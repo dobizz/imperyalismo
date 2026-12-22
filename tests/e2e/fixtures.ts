@@ -1,0 +1,27 @@
+import { test as base, expect, type Page } from "@playwright/test";
+
+export { expect };
+
+/** Collects everything the page reports as an error, from now on. */
+export function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console: ${message.text()} (${message.location().url})`);
+    }
+  });
+  page.on("pageerror", (error) => errors.push(`uncaught: ${error.stack ?? error.message}`));
+  return errors;
+}
+
+/** Use this instead of Playwright's own `test`: it fails a test whose page reports an error. */
+export const test = base.extend<{ failOnPageErrors: undefined }>({
+  failOnPageErrors: [
+    async ({ page }, use) => {
+      const errors = collectErrors(page);
+      await use(undefined);
+      expect(errors, "the page reported errors").toEqual([]);
+    },
+    { auto: true },
+  ],
+});

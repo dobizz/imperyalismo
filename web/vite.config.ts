@@ -1,12 +1,18 @@
 import react from "@vitejs/plugin-react";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
-const gameServer = "http://127.0.0.1:8080";
+// The browser tests set these, so they can run beside `make dev`.
+const env = loadEnv("", ".", ["WEB_PORT", "WEB_CACHE_DIR", "GAME_SERVER_URL"]);
+const port = Number(env.WEB_PORT || 5173);
+const gameServer = env.GAME_SERVER_URL || "http://127.0.0.1:8080";
 
 export default defineConfig({
+  // Vite allows one development server per cache directory.
+  cacheDir: env.WEB_CACHE_DIR || undefined,
   plugins: [react()],
   server: {
-    port: 5173,
+    port,
     strictPort: true,
     // Same-origin in development, so session cookies work as they do in production.
     proxy: {

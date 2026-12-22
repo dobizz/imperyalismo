@@ -21,7 +21,7 @@ export
 	generate proto-check proto-breaking
 
 help: ## Show this help
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z0-9-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 setup: ## Install dependencies and git hooks
 	cd server && go mod download
@@ -91,6 +91,21 @@ cover-server: ## Go tests with a coverage minimum
 
 cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
 	$(WEB) run test --coverage
+
+.PHONY: test-e2e lint-e2e
+E2E := pnpm --dir tests/e2e
+# Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".
+E2E_ARGS ?=
+
+test-e2e: build ## Run the browser tests on free ports, beside anything already running
+	$(E2E) install --frozen-lockfile
+	$(E2E) exec playwright install --only-shell chromium
+	$(E2E) exec playwright test $(E2E_ARGS)
+
+lint-e2e: ## Type-check and lint the browser tests
+	$(E2E) install --frozen-lockfile
+	$(E2E) run typecheck
+	cd tests/e2e && ../../web/node_modules/.bin/biome check .
 
 lint: ## Format and lint every tracked file
 	pre-commit run --all-files

@@ -1,0 +1,4 @@
+{
+  "extends": ["../../web/biome.json"],
+  "files": { "includes": ["!playwright-report", "!test-results"] }
+}

@@ -54,7 +54,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-07: Browser test harness
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-01
 - **Files:** `tests/e2e`
 - **Do:** Set up Playwright to start the stack, server and client, with one test for the home page.
