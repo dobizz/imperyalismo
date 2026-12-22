@@ -51,19 +51,6 @@ jobs:
   test-server:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: imperyalismo
-          POSTGRES_PASSWORD: imperyalismo
-          POSTGRES_DB: imperyalismo
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U imperyalismo"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,6 +59,8 @@ jobs:
         with:
           go-version: "1.26" # the newest patch release
           cache-dependency-path: server/go.*
+      # The tests sign in at the real login page, so they need the same stack as developers.
+      - run: make up
       - run: make test-server
       - run: make cover-server
 
