@@ -59,10 +59,14 @@ test("greets a signed-in player, who can sign out", async () => {
   expect(leave).toHaveBeenCalledWith("/bye");
 });
 
-test("has something to call a player without a name", async () => {
+test("asks a new player for a name first", async () => {
   answers["/api/auth/session"] = { user: { display_name: "", email: "" } };
   render(<App />);
   expect(await screen.findByText("New player")).toBeTruthy();
+  answers["/api/auth/session"] = { user: alice };
+  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+  expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
+  expect(screen.getByText("Lapulapu")).toBeTruthy();
 });
 
 test("says so when signing out fails", async () => {

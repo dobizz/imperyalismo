@@ -1,4 +1,4 @@
-import { expect, signIn, test } from "./fixtures";
+import { chooseName, expect, signIn, test } from "./fixtures";
 
 test("alice signs in and out", async ({ page }) => {
   await page.goto("/");
@@ -8,8 +8,9 @@ test("alice signs in and out", async ({ page }) => {
 
   const session = (await page.context().cookies()).find((cookie) => cookie.name === "session");
   expect(session).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+  await chooseName(page, "Lapulapu");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("navigation").getByText("Lapulapu")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   // Keycloak asks before it ends its own session.

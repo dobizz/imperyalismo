@@ -52,7 +52,12 @@ func (g *game) browser() *browser { return &browser{g, map[string]string{}} }
 
 func (b *browser) do(method, target string) *http.Response {
 	b.g.t.Helper()
-	req := httptest.NewRequestWithContext(b.g.t.Context(), method, target, nil)
+	return b.send(method, target, "")
+}
+
+func (b *browser) send(method, target, body string) *http.Response {
+	b.g.t.Helper()
+	req := httptest.NewRequestWithContext(b.g.t.Context(), method, target, strings.NewReader(body))
 	req.Header.Set("User-Agent", "Test browser")
 	for name, value := range b.cookies {
 		req.AddCookie(&http.Cookie{Name: name, Value: value}) //nolint:gosec // A request cookie has no flags.
@@ -109,6 +114,17 @@ func (b *browser) wantBody(what, method, target, want string) {
 	body, err := io.ReadAll(b.wantStatus(what, method, target, http.StatusOK).Body)
 	if got := strings.TrimSpace(string(body)); err != nil || got != want {
 		b.g.t.Errorf("%s: answer = %s, %v, want %s", what, got, err, want)
+	}
+}
+
+// wantAnswer sends a body, and checks the status and the error code, if any.
+func (b *browser) wantAnswer(what, method, target, body string, status int, code string) {
+	b.g.t.Helper()
+	res := b.send(method, target, body)
+	var answer struct{ Error string }
+	_ = json.NewDecoder(res.Body).Decode(&answer) // Not every answer has a body.
+	if res.StatusCode != status || answer.Error != code {
+		b.g.t.Errorf("%s: answer = %d %q, want %d %q", what, res.StatusCode, answer.Error, status, code)
 	}
 }
 

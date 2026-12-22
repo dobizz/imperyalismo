@@ -116,11 +116,14 @@ func TestSetDisplayName(t *testing.T) {
 	if got, _ := s.User(t.Context(), alice.ID); got.DisplayName != "Lapulapu" {
 		t.Errorf("name = %q", got.DisplayName)
 	}
-	for _, name := range []string{"Lapulapu", "lapulapu", "LAPULAPU"} {
+	for _, name := range []string{"Lapulapu", "lapulapu", "LAPULAPU", "Lapu Lapu", "lapu_1apu", "Iapu-iapu"} {
 		wantErr(t, name, s.SetDisplayName(t.Context(), bob.ID, name), store.ErrNameTaken)
 	}
 	if err := s.SetDisplayName(t.Context(), alice.ID, "LapuLapu"); err != nil {
 		t.Errorf("changing the case of one's own name: %v", err)
+	}
+	if err := s.SetDisplayName(t.Context(), bob.ID, "Lapulapo"); err != nil {
+		t.Errorf("a different name: %v", err)
 	}
 	if err := s.SetDisplayName(t.Context(), bob.ID, "ab"); err == nil {
 		t.Error("a name of two characters was accepted")

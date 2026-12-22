@@ -32,7 +32,8 @@ CREATE TABLE users (
   created_at    timestamptz NOT NULL DEFAULT now(),
   last_seen_at  timestamptz
 );
-CREATE UNIQUE INDEX users_display_name_key ON users (lower(display_name));
+-- Names that look alike count as the same: case, separators, 0 and o, and 1, i and l do not matter.
+CREATE UNIQUE INDEX users_display_name_key ON users (translate(lower(display_name), '01i -_', 'oll'));
 
 -- Identity is (issuer, subject). Email is contact data only.
 CREATE TABLE user_identities (

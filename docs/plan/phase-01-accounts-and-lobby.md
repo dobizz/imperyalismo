@@ -46,7 +46,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-06: Display name setup
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-05
 - **Files:** `web/src/features/account`, `server/internal/httpapi`
 - **Do:** Ask for a unique name at first login. Validate length, allowed characters and a blocked-word list.

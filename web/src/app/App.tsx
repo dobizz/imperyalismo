@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LoginScreen } from "../features/account/LoginScreen";
-import { useSession } from "../features/account/useSession";
+import { NameForm } from "../features/account/NameForm";
+import { type User, useSession } from "../features/account/useSession";
 import { MatchScreen } from "../features/match/MatchScreen";
 import { request } from "../net/api";
 import { leave } from "../net/leave";
@@ -39,14 +40,17 @@ function Shell({ path }: { path: string }) {
           </>
         )}
         {session.status === "signed-out" && <LoginScreen />}
-        {session.status === "signed-in" && <Page path={path} />}
+        {session.status === "signed-in" && <Page path={path} user={session.user} reload={reload} />}
       </main>
     </div>
   );
 }
 
 /** A page that needs a signed-in player. */
-function Page({ path }: { path: string }) {
+function Page({ path, user, reload }: { path: string; user: User; reload: () => Promise<void> }) {
+  if (!user.display_name) {
+    return <NameForm onSaved={reload} />;
+  }
   if (path !== "/") {
     return <h2>There is no such page</h2>;
   }
