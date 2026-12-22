@@ -1,0 +1,77 @@
+- key: morocco
+  name: "Kingdom of Fez (Morocco)"
+  sources:
+    - "Wikipedia, \"Wattasid dynasty\", https://en.wikipedia.org/wiki/Wattasid_dynasty (revision 1387342297)" # ruled only the north; the south was several principalities
+    - "Wikipedia, \"Abu Abd Allah al-Sheikh Muhammad ibn Yahya\", https://en.wikipedia.org/wiki/Abu_Abd_Allah_al-Sheikh_Muhammad_ibn_Yahya (revision 1375706740)"
+    - "Wikipedia, \"Fez, Morocco\", https://en.wikipedia.org/wiki/Fez,_Morocco (revision 1391434179)"
+    - "Wikipedia, \"History of Marrakesh\", https://en.wikipedia.org/wiki/History_of_Marrakesh (revision 1378349886)" # under Hintata emirs
+    - "Wikipedia, \"Taroudant\", https://en.wikipedia.org/wiki/Taroudant (revision 1392718489)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 18, \"Morocco\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Morocco (revision 9067806)" # the Wattasids "never held sway" over the south
+  ahistorical: true
+  explanation: >-
+    In 1500 the Wattasid sultans ruled little more than Fez and the north. Hintata emirs held
+    Marrakesh, and the Sous around Taroudant and the south had their own rulers. One province would
+    not be playable, so the game gives Fez the lands that earlier dynasties had ruled from there.
+  culture: moroccan_arab
+  rulers:
+    - {name: Abu Abd Allah al-Sheikh Muhammad ibn Yahya, title: Sultan, from: 1472}
+  capital: fez
+  provinces: [fez, marrakesh, sijilmasa, taroudant]
+
+- key: songhai
+  name: "Songhai (Songhai Empire)"
+  sources:
+    - "Wikipedia, \"Songhai Empire\", https://en.wikipedia.org/wiki/Songhai_Empire (revision 1392853250)"
+    - "Wikipedia, \"Askia Muhammad I\", https://en.wikipedia.org/wiki/Askia_Muhammad_I (revision 1379853381)"
+    - "Wikipedia, \"Timbuktu\", https://en.wikipedia.org/wiki/Timbuktu (revision 1392693945)" # taken in 1468
+    - "Wikipedia, \"Djenné\", https://en.wikipedia.org/wiki/Djenn%C3%A9 (revision 1390189548)"
+    - "Wikipedia, \"Oualata\", https://en.wikipedia.org/wiki/Oualata (revision 1391419994)" # Walata, a tributary
+    - "Wikipedia, \"Taghaza\", https://en.wikipedia.org/wiki/Taghaza (revision 1378233663)"
+    - "BBC World Service, The Story of Africa, \"Songhay\", https://www.bbc.co.uk/worldservice/africa/features/storyofafrica/4chapter4.shtml"
+  # The year in which Walata and Taghaza came under Songhai is not known, only that it was under
+  # Askia Muhammad.
+  circa: true
+  culture: songhai
+  rulers:
+    - {name: Askia Muhammad I, title: Askia, from: 1493}
+  capital: gao
+  provinces: [gao, timbuktu, djenne, walata, taghaza]
+
+- key: ethiopia
+  name: "Mängəśtä ʾItyop̣p̣ya (Ethiopia)"
+  sources:
+    - "Wikipedia, \"Ethiopian Empire\", https://en.wikipedia.org/wiki/Ethiopian_Empire (revision 1392752506)"
+    - "Wikipedia, \"Na'od\", https://en.wikipedia.org/wiki/Na'od (revision 1392752734)"
+    - "Wikipedia, \"Debre Birhan\", https://en.wikipedia.org/wiki/Debre_Birhan (revision 1381059325)" # built by Zara Yaqob, who died in 1468
+    - "Wikipedia, \"Axum\", https://en.wikipedia.org/wiki/Axum (revision 1392752303)"
+    - "Wikipedia, \"Daga Island\", https://en.wikipedia.org/wiki/Daga_Island (revision 1363953441)" # burial place of several emperors
+    - "Wikipedia, \"Massawa\", https://en.wikipedia.org/wiki/Massawa (revision 1392487027)" # belonged to the ruler of Dahlak, a vassal of Aden
+    - "Alexandros Ph. Lagopoulos and M.-G. Lily Stylianoudi, \"The Symbolism of Space in Ethiopia\", Aethiopica 4 (2001), 55-95, https://doi.org/10.15460/aethiopica.4.1.491" # no fixed capital from 1270 to about 1550
+  ahistorical: true
+  explanation: >-
+    Ethiopia had no fixed capital in 1500. The emperor and his court lived in a great camp that moved
+    through the country. The game needs one seat of government and uses Debre Berhan, where Emperor
+    Zara Yaqob had kept a palace a generation earlier.
+  culture: amhara
+  rulers:
+    - {name: Na'od, title: Emperor of Ethiopia, from: 1494}
+  capital: debre_berhan
+  provinces: [debre_berhan, daga_estifanos, lalibela, aksum]
+
+- key: kongo
+  name: "Kongo dya Ntotila (Kingdom of Kongo)"
+  sources:
+    - "Wikipedia, \"Kingdom of Kongo\", https://en.wikipedia.org/wiki/Kingdom_of_Kongo (revision 1389343562)"
+    - "Wikipedia, \"João I of Kongo\", https://en.wikipedia.org/wiki/Jo%C3%A3o_I_of_Kongo (revision 1358925941)"
+    - "Wikipedia, \"Nsundi\", https://en.wikipedia.org/wiki/Nsundi (revision 1359296378)"
+    - "Wikipedia, \"Soyo\", https://en.wikipedia.org/wiki/Soyo (revision 1391213351)"
+    - "Wikipedia, \"Ilha de Luanda\", https://en.wikipedia.org/wiki/Ilha_de_Luanda (revision 1352001830)" # its people paid tribute to Kongo
+    - "Royal Museum for Central Africa, \"The Kongo kingdom\", https://www.africamuseum.be/en/discover/history_articles/kongo-kingdom"
+    - "South African History Online, \"Kingdom of Kongo 1390-1914\", https://sahistory.org.za/article/kingdom-kongo-1390-1914"
+  # The sources do not agree on the reign: it began in 1470 or 1483 and ended in 1506 or 1509.
+  circa: true
+  culture: kongo
+  rulers:
+    - {name: Nzinga a Nkuwu (João I), title: Manikongo, from: 1470, circa: true}
+  capital: mbanza_kongo
+  provinces: [mbanza_kongo, soyo, nsundi, luanda_island]
