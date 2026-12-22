@@ -40,6 +40,8 @@ To change a port or password, copy `.env.example` to `.env`.
 | --- | --- |
 | `make help` | Lists every command |
 | `make up` / `make down` | Starts or stops the containers |
+| `make migrate` | Applies all pending database migrations |
+| `make migrate-down` | Rolls back the newest migration |
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |

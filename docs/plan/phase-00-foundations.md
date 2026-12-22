@@ -14,7 +14,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-02: Database migrations
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/migrations`, `server/internal/store`, `Makefile`
 - **Do:** Add goose with embedded SQL files and `make migrate` and `make migrate-down`. Add a pgx connection pool and `DATABASE_URL` in config.

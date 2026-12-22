@@ -1,0 +1,68 @@
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"strings"
+	"testing"
+)
+
+func TestLoad(t *testing.T) {
+	defaults := Config{ //nolint:gosec // Local container password.
+		HTTPAddr:    "127.0.0.1:8080",
+		DatabaseURL: "postgres://imperyalismo:imperyalismo@127.0.0.1:5432/imperyalismo?sslmode=disable",
+	}
+	overrides := Config{
+		HTTPAddr:    "127.0.0.1:1",
+		DatabaseURL: "postgres://db.example/game",
+	}
+	tests := []struct {
+		name string
+		env  Config
+		want Config
+	}{
+		{"defaults", Config{}, defaults},
+		{"overrides", overrides, overrides},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("HTTP_ADDR", tt.env.HTTPAddr)
+			t.Setenv("DATABASE_URL", tt.env.DatabaseURL.Reveal())
+			if got := Load(); got != tt.want {
+				t.Fatalf("Load() did not match: HTTPAddr = %q, DatabaseURL = %q", got.HTTPAddr, got.DatabaseURL.Reveal())
+			}
+		})
+	}
+}
+
+func TestSecretIsNeverPrinted(t *testing.T) {
+	const value = "hunter2"
+	cfg := Config{DatabaseURL: value}
+
+	encoded, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	slog.New(slog.NewJSONHandler(&logs, nil)).Info("x", "url", cfg.DatabaseURL, "cfg", cfg)
+	slog.New(slog.NewTextHandler(&logs, nil)).Info("x", "url", cfg.DatabaseURL, "cfg", cfg)
+
+	outputs := map[string]string{
+		"json": string(encoded),
+		"slog": logs.String(),
+		"%v":   fmt.Sprintf("%v", cfg),
+		"%+v":  fmt.Sprintf("%+v", cfg),
+		"%#v":  fmt.Sprintf("%#v", cfg),
+		"%q":   fmt.Sprintf("%q", cfg.DatabaseURL),
+	}
+	for name, out := range outputs {
+		if strings.Contains(out, value) || !strings.Contains(out, redacted) {
+			t.Errorf("%s output is not redacted: %s", name, out)
+		}
+	}
+	if got := cfg.DatabaseURL.Reveal(); got != value {
+		t.Errorf("Reveal() = %q, want %q", got, value)
+	}
+}

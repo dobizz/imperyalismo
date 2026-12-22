@@ -16,7 +16,7 @@ COVER_MIN := 90
 -include .env
 export
 
-.PHONY: help setup up down reset-data ps logs psql dev dev-server dev-web \
+.PHONY: help setup up down reset-data ps logs psql migrate migrate-down dev dev-server dev-web \
 	build build-server build-web test test-server test-web cover cover-server cover-web lint check clean \
 	generate proto-check proto-breaking
 
@@ -46,6 +46,12 @@ logs: ## Follow container logs
 
 psql: ## Open a SQL shell on the game database
 	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+migrate: ## Apply all pending database migrations
+	cd server && go run ./cmd/migrate up
+
+migrate-down: ## Roll back the newest database migration
+	cd server && go run ./cmd/migrate down
 
 dev: up ## Run the game server and web client together
 	@$(MAKE) -j2 dev-server dev-web
