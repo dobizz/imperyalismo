@@ -1,6 +1,10 @@
 package content
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // Kind is a category of content. Its value is the name of the directory that holds it.
 type Kind string
@@ -26,6 +30,11 @@ func (GoodRef) refersTo() Kind { return KindGoods }
 type TechRef string
 
 func (TechRef) refersTo() Kind { return KindTechs }
+
+// ProvinceRef is the key of a [Province]. Load rejects a key that does not exist.
+type ProvinceRef string
+
+func (ProvinceRef) refersTo() Kind { return KindMap }
 
 // reference is implemented by string types that hold the key of another entry.
 type reference interface{ refersTo() Kind }
@@ -77,10 +86,113 @@ type MaybeHistorical struct {
 	Accuracy
 }
 
-// Place is a named location on the map.
-type Place struct {
+// The size of the map in hexes. The layout is described in docs/design/architecture.md.
+const (
+	MapWidth  = 360
+	MapHeight = 150
+)
+
+// Province types.
+const (
+	ProvinceLand = "land"
+	ProvinceSea  = "sea"
+)
+
+// Terrain letters, as used in [TileRun]. Coast is shallow sea next to land.
+const (
+	landTerrain = "pafjhmdts" // plains, farmland, forest, jungle, hills, mountains, desert, tundra, swamp
+	seaTerrain  = "co"        // coast, ocean
+)
+
+// Province is an area of the map: land with one town, or a sea zone. Load checks each province by
+// itself. That the provinces together cover every hex exactly once is checked by sim/world.
+type Province struct {
 	Header
 	Historical
+	// Type is ProvinceLand or ProvinceSea.
+	Type string `content:"type"`
+	// Culture is the main culture of a land province.
+	Culture string `content:"culture,optional"`
+	// Town is required on land and not allowed at sea.
+	Town  Town      `content:"town,optional"`
+	Tiles []TileRun `content:"tiles"`
+}
+
+func (p Province) validate() []violation {
+	out := p.Historical.validate()
+	terrain, other := landTerrain, ProvinceSea
+	switch p.Type {
+	case ProvinceLand:
+		if p.Culture == "" {
+			out = append(out, violation{"culture", "a land province needs a culture"})
+		}
+		if p.Town == (Town{}) {
+			out = append(out, violation{"town", "a land province needs a town"})
+		} else if !p.contains(p.Town.Row, p.Town.Col) {
+			out = append(out, violation{"town", "the town is not on a tile of its province"})
+		}
+	case ProvinceSea:
+		terrain, other = seaTerrain, ProvinceLand
+		if p.Culture != "" {
+			out = append(out, violation{"culture", "only allowed on land"})
+		}
+		if p.Town != (Town{}) {
+			out = append(out, violation{"town", "only allowed on land"})
+		}
+	default:
+		return append(out, violation{"type", fmt.Sprintf("must be %s or %s", ProvinceLand, ProvinceSea)})
+	}
+	for _, run := range p.Tiles {
+		if strings.Trim(run.Terrain, terrain) != "" && strings.Trim(run.Terrain, landTerrain+seaTerrain) == "" {
+			out = append(out, violation{"tiles", fmt.Sprintf("row %d has %s terrain in a %s province", run.Row, other, p.Type)})
+		}
+	}
+	return out
+}
+
+func (p Province) contains(row, col int64) bool {
+	for _, run := range p.Tiles {
+		if run.Row == row && col >= run.Col && col < run.Col+int64(len(run.Terrain)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Town is the settlement of a land province.
+type Town struct {
+	// Name is the period name with a modern gloss.
+	Name string `content:"name"`
+	Row  int64  `content:"row"`
+	Col  int64  `content:"col"`
+}
+
+// TileRun is a stretch of tiles from west to east in one row, with one terrain letter for each:
+//
+//	p plains  a farmland  f forest  j jungle  h hills  m mountains  d desert  t tundra  s swamp
+//	c coast (shallow sea)  o ocean
+//
+// A stretch that crosses the edge of the map is written as two runs.
+type TileRun struct {
+	Row     int64  `content:"row"`
+	Col     int64  `content:"col"`
+	Terrain string `content:"terrain"`
+}
+
+func (r TileRun) validate() []violation {
+	var out []violation
+	if r.Row < 0 || r.Row >= MapHeight {
+		out = append(out, violation{"row", fmt.Sprintf("must be from 0 to %d", MapHeight-1)})
+	}
+	if r.Col < 0 || r.Col >= MapWidth {
+		out = append(out, violation{"col", fmt.Sprintf("must be from 0 to %d", MapWidth-1)})
+	} else if r.Col+int64(len(r.Terrain)) > MapWidth {
+		out = append(out, violation{"terrain", "runs past the eastern edge of the map"})
+	}
+	if strings.Trim(r.Terrain, landTerrain+seaTerrain) != "" {
+		out = append(out, violation{"terrain", "has an unknown terrain letter"})
+	}
+	return out
 }
 
 // Nation is a playable or minor nation.
@@ -89,6 +201,18 @@ type Nation struct {
 	Historical
 	// HeadStart is the technology that only this nation has at the start, or empty for none.
 	HeadStart TechRef `content:"head_start,optional"`
+	// Capital is the province with the seat of government. It is one of Provinces.
+	Capital ProvinceRef `content:"capital,optional"`
+	// Provinces are the land provinces that the nation owns at the start.
+	Provinces []ProvinceRef `content:"provinces,optional"`
+}
+
+func (n Nation) validate() []violation {
+	out := n.Historical.validate()
+	if (n.Capital != "" || len(n.Provinces) > 0) && !slices.Contains(n.Provinces, n.Capital) {
+		out = append(out, violation{"capital", "must be one of the nation's provinces"})
+	}
+	return out
 }
 
 // Good is something that can be stockpiled and traded.

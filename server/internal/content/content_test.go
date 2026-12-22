@@ -94,7 +94,7 @@ func TestLoadValidSet(t *testing.T) {
 	if _, ok := set.Goods.Get("missing"); ok {
 		t.Error("Get() found a missing key")
 	}
-	if set.Map.Len() != 1 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 1 {
+	if set.Map.Len() != 2 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 1 {
 		t.Error("wrong number of entries")
 	}
 }
@@ -213,12 +213,12 @@ func TestInvalidEntries(t *testing.T) {
 		{"invalid UTF-8", "goods/a.yaml", "- {key: a, name: \xff}\n", []string{" file is not valid UTF-8"}},
 		{"UTF-16", "goods/a.yaml", "\xff\xfe-\x00", []string{" file is not valid UTF-8"}},
 		{"no source", "events/a.yaml", "- key: a\n  name: A\n", []string{`1: missing field "sources"`}},
-		{"empty sources", "map/a.yaml", "- key: a\n  name: A\n  sources: []\n", []string{"3: sources: must have at least one item"}},
+		{"empty sources", "events/a.yaml", "- key: a\n  name: A\n  sources: []\n", []string{"3: sources: must have at least one item"}},
 		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n", []string{"3: sources[1]: must not be blank"}},
 		{"unexplained ahistorical", "goods/a.yaml", "- key: a\n  name: A\n  ahistorical: true\n", []string{
 			"3: ahistorical: an ahistorical entry needs an explanation",
 		}},
-		{"explanation without flag", "map/a.yaml", "- key: a\n  name: A\n  explanation: B\n  " + source, []string{
+		{"explanation without flag", "events/a.yaml", "- key: a\n  name: A\n  explanation: B\n  " + source, []string{
 			"3: explanation: only allowed when ahistorical is true",
 		}},
 		{"missing references", "techs/a.yaml", "- key: a\n  name: A\n  available_from: 1\n  " + source +
@@ -462,7 +462,8 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 	check("original", valid)
 	for _, c := range [][3]string{
 		{"map/places.yaml", "Old", "Older"},
-		{"map/places.yaml", "example_town", "example_city"},
+		{"map/places.yaml", "example_sea", "example_lake"},
+		{"map/places.yaml", "terrain: hm", "terrain: hh"},
 		{"map/places.yaml", "[Test fixture, not", "[Test fixture not"}, // two sources become one
 		{"nations/major.yaml", "circa: true", "circa: false"},
 		{"nations/major.yaml", "example_tech", "example_advance"},
@@ -516,7 +517,7 @@ func TestHashEncoding(t *testing.T) {
 		t.Error("hash does not match the documented encoding")
 	}
 	// The hash of a running match is stored in the database, so it must not change by accident.
-	const golden = "fbd06a7182aa637623f1f8de04609440b2016ff70e539596aa14a85c7677abb0"
+	const golden = "6f692c376567c4eabaac4e8ffa474f16acc6aeeded305295078bebcda8bce9a4"
 	if got := mustLoad(t, os.DirFS("testdata/valid")).Hash.String(); got != golden {
 		t.Errorf("fixture hash = %s, want %s: change hashVersion if the encoding changed", got, golden)
 	}

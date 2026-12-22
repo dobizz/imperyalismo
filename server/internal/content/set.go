@@ -11,7 +11,7 @@ import (
 // Set is a complete, valid collection of content. It is shared between matches, so callers must
 // not modify it or the slices inside its entries.
 type Set struct {
-	Map       Table[Place]
+	Map       Table[Province]
 	Nations   Table[Nation]
 	Goods     Table[Good]
 	Buildings Table[Building]

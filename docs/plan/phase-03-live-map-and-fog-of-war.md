@@ -80,7 +80,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 - [ ] Done
 - **Depends on:** P0-05, P2-03
-- **Files:** `content/map`, `tools/mapgen`
+- **Files:** `content/map`, `server/cmd/mapgen`
 - **Do:** Convert public-domain Natural Earth data into terrain and provinces with period names.
 - **Verify:** A validator finds every land hex in one connected province or island group, and all start towns on land.
 
