@@ -22,7 +22,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-03: Database test helper
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-02
 - **Files:** `server/internal/store/storetest`
 - **Do:** Give each test its own temporary database, migrated and dropped afterwards. Skip with a clear message if PostgreSQL is absent; fail instead when `CI` is set.

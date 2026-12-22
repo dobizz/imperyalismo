@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/dobizz/imperyalismo/server/internal/store/testdb"
 	"github.com/dobizz/imperyalismo/server/migrations"
 )
 
@@ -99,7 +100,7 @@ func TestMigratorRejectsEmptySet(t *testing.T) {
 
 // The real migrations must go up, all the way down, and up again.
 func TestMigrationsUpDownUp(t *testing.T) {
-	databaseURL := newTestDatabase(t)
+	databaseURL := testdb.New(t)
 	want, err := fs.Glob(migrations.FS, "*.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +141,7 @@ func TestMigrationsUpDownUp(t *testing.T) {
 
 // The baseline creates nothing, so check the effect on the schema with sample files.
 func TestMigratorChangesSchema(t *testing.T) {
-	databaseURL := newTestDatabase(t)
+	databaseURL := testdb.New(t)
 	pool := openTestPool(t, databaseURL)
 	m := openTestMigrator(t, databaseURL, sampleMigrations())
 
@@ -175,7 +176,7 @@ func TestMigratorChangesSchema(t *testing.T) {
 func TestUpReportsMigrationsAppliedBeforeAFailure(t *testing.T) {
 	files := sampleMigrations()
 	files["00002_two.sql"] = &fstest.MapFile{Data: []byte("-- +goose Up\nSELECT broken;\n")}
-	m := openTestMigrator(t, newTestDatabase(t), files)
+	m := openTestMigrator(t, testdb.New(t), files)
 
 	applied, err := m.Up(t.Context())
 	if err == nil {
@@ -187,7 +188,7 @@ func TestUpReportsMigrationsAppliedBeforeAFailure(t *testing.T) {
 }
 
 func TestConcurrentMigrationsApplyOnce(t *testing.T) {
-	databaseURL := newTestDatabase(t)
+	databaseURL := testdb.New(t)
 	var wg sync.WaitGroup
 	applied := make([][]string, 2)
 	errs := make([]error, 2)
