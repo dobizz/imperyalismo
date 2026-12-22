@@ -30,7 +30,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-04: World state
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-01, P2-03, P0-05
 - **Files:** `server/internal/sim/world`
 - **Do:** Define tiles, provinces, nations, towns and units with ID-ordered storage and a constructor from content.

@@ -3,12 +3,14 @@ package world
 import (
 	"errors"
 	"fmt"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
 )
 
-// The size of the map in hexes.
+// The size of the map in hexes. It is the size that map content is written for.
 const (
-	Width  = 360
-	Height = 150
+	Width  = content.MapWidth
+	Height = content.MapHeight
 )
 
 // ErrOffMap reports a row north or south of the map.

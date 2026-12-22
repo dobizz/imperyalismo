@@ -120,9 +120,11 @@ func TestDistance(t *testing.T) {
 
 // A breadth-first search over Neighbours gives the true number of steps to every hex.
 func TestDistanceMatchesSearch(t *testing.T) {
+	t.Parallel()
 	hexes := allHexes()
 	for _, origin := range origins {
 		t.Run(fmt.Sprint(origin), func(t *testing.T) {
+			t.Parallel()
 			steps := map[Hex]int{origin: 0}
 			for queue := []Hex{origin}; len(queue) > 0; queue = queue[1:] {
 				for _, n := range queue[0].Neighbours() {
@@ -190,6 +192,7 @@ func checkRange(t *testing.T, hexes []Hex, h Hex, radii ...int) {
 }
 
 func TestRangeMatchesScan(t *testing.T) {
+	t.Parallel()
 	hexes := allHexes()
 	for _, h := range origins {
 		// 179 to 181 are where a full row first meets itself on the far side of the world.
@@ -273,9 +276,11 @@ func checkLine(t *testing.T, a, b Hex) {
 }
 
 func TestLineProperties(t *testing.T) {
+	t.Parallel()
 	hexes := allHexes()
 	for _, origin := range origins {
 		t.Run(fmt.Sprint(origin), func(t *testing.T) {
+			t.Parallel()
 			// 11 shares no factor with 360, so this visits every column and both row parities.
 			for i := 0; i < len(hexes); i += 11 {
 				checkLine(t, origin, hexes[i])
