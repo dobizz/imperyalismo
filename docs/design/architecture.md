@@ -50,7 +50,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 
 ## Time
 
-The simulation runs at **5 ticks per second** (one tick is 200 ms). The client interpolates between ticks, so movement looks smooth.
+The simulation runs at **5 ticks per second** (one tick is 200 ms). The client interpolates between ticks, so movement looks smooth. A match that falls behind runs at most 5 ticks in one go and skips the rest of the lost time. Time spent paused is not caught up.
 
 | Cadence | Ticks | Runs |
 | --- | --- | --- |

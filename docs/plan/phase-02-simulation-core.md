@@ -70,7 +70,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-09: Match runner
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-07
 - **Files:** `server/internal/match`
 - **Do:** One goroutine per match at 5 ticks per second with an injected clock, pause, and catch-up capped at 5 ticks.
