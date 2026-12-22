@@ -14,7 +14,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-02: Ledger
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-04
 - **Files:** `server/internal/sim/economy`
 - **Do:** One function to move goods and money with a reason; named sources and sinks; conservation check.
