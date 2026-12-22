@@ -1,0 +1,13 @@
+- key: example_tech
+  name: Example technology
+  sources: ["Test fixture, not a real source"]
+  ahistorical: true
+  explanation: |
+    This technology exists only in tests.
+    It never existed anywhere.
+  available_from: 1500
+- key: example_advance
+  name: Example advance
+  sources: ["Test fixture, not a real source"]
+  available_from: 1600
+  prerequisites: [example_tech]

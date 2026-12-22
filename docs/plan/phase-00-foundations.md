@@ -38,7 +38,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-05: Content loader
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/content`, `content/`
 - **Do:** Load typed YAML files, reject unknown fields and broken references, and compute one stable content hash.
