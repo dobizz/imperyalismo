@@ -46,6 +46,29 @@ func (a *Auth) sessionHash(r *http.Request) ([]byte, bool) {
 	return hashToken(cookie.Value), true
 }
 
+type userView struct {
+	// DisplayName is empty until the player has chosen one.
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
+}
+
+// currentSession says who is signed in, if anyone. Being signed out is a normal answer here and
+// not an error, because the client asks on every visit.
+func (a *Auth) currentSession(w http.ResponseWriter, r *http.Request) {
+	var answer struct {
+		User *userView `json:"user"`
+	}
+	user, err := a.user(r)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		a.internalError(w, r, err)
+		return
+	}
+	if err == nil {
+		answer.User = &userView{DisplayName: user.DisplayName, Email: user.Email}
+	}
+	writeJSON(w, answer)
+}
+
 // logout ends the session. It succeeds without one too, so a client can always reach a clean state.
 // The answer says where to go next to sign out of the issuer as well.
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {

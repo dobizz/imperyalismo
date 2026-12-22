@@ -160,7 +160,9 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 - Over plain HTTP, which is only for local development, cookies lack `Secure` because Safari drops them otherwise.
 - After a failed login the browser returns to `/?login=<reason>`: `failed`, `cancelled`, `blocked` or `unavailable`.
 - A user is identified by `(issuer, subject)`. **Never by email**: Apple can hide it and addresses get reused.
-- Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page.
+- Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page. If the provider is not set up there, Keycloak shows its own page instead. A fourth link always opens that page.
+- `GET /api/auth/session` says who is signed in. Being signed out is a normal answer, `{"user": null}`.
+- The local realm also accepts any port on `127.0.0.1`, for the browser tests. No other realm may do that.
 - Local development uses Keycloak's own users: `alice`, `bob`, `carol`, all with password `password`.
 
 | Provider | Note |

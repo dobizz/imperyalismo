@@ -25,3 +25,12 @@ export const test = base.extend<{ failOnPageErrors: undefined }>({
     { auto: true },
   ],
 });
+
+/** Signs in with a user of the local Keycloak. Starts at the current page and returns there. */
+export async function signIn(page: Page, username: "alice" | "bob" | "carol") {
+  await page.getByRole("link", { name: "Other ways to sign in" }).click();
+  await page.getByLabel("Username or email").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill("password");
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+}

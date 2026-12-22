@@ -10,6 +10,7 @@
     {
       "clientId": "imperyalismo-server",
       "name": "Game server (local)",
+      "description": "FOR LOCAL DEVELOPMENT ONLY. The address on 127.0.0.1 names no port, so Keycloak accepts every port there. The browser tests need this because each run picks free ports. Any other realm must list only the exact public address of the game.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -19,12 +20,13 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "http://localhost:5173/api/auth/callback"
+        "http://localhost:5173/api/auth/callback",
+        "http://127.0.0.1/api/auth/callback"
       ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/"
+        "post.logout.redirect.uris": "http://localhost:5173/##http://127.0.0.1/"
       }
     }
   ],

@@ -61,6 +61,7 @@ func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/login", a.login)
 	mux.HandleFunc("GET "+callbackPath, a.callback)
 	mux.HandleFunc("POST /api/auth/logout", a.logout)
+	mux.HandleFunc("GET /api/auth/session", a.currentSession)
 	mux.HandleFunc("GET /api/auth/sessions", a.RequireUser(a.listSessions))
 	mux.HandleFunc("DELETE /api/auth/sessions/{id}", a.RequireUser(a.revokeSession))
 }

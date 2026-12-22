@@ -1,0 +1,64 @@
+package main
+
+import (
+	"crypto/rand"
+	"errors"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/store/testdb"
+)
+
+func TestCreateAndDrop(t *testing.T) {
+	t.Parallel()
+	u, err := url.Parse(testdb.New(t)) // Skips the test without PostgreSQL.
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/imperyalismo_e2e_" + strings.ToLower(rand.Text())
+	databaseURL := u.String()
+	if err := run(t.Context(), []string{"create", databaseURL}); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := store.OpenPool(t.Context(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := store.New(pool).SignIn(t.Context(), store.Identity{Issuer: "i", Subject: "s"}, ""); err != nil {
+		t.Errorf("the new database is not migrated: %v", err)
+	}
+	if err := run(t.Context(), []string{"create", databaseURL}); err == nil {
+		t.Error("an existing database was created again")
+	}
+	for _, when := range []string{"while it is in use", "when it is gone"} {
+		if err := run(t.Context(), []string{"drop", databaseURL}); err != nil {
+			t.Errorf("dropping %s: %v", when, err)
+		}
+	}
+	if err := pool.Ping(t.Context()); err == nil {
+		t.Error("the database still exists")
+	}
+}
+
+func TestRefusals(t *testing.T) {
+	const nowhere = "postgres://u@127.0.0.1:1/"
+	for _, args := range [][]string{nil, {"create"}, {"reset", nowhere + "imperyalismo_e2e_a"}} {
+		if err := run(t.Context(), args); !errors.Is(err, errUsage) {
+			t.Errorf("run(%q) = %v, want usage", args, err)
+		}
+	}
+	for _, name := range []string{"", "imperyalismo", "imperyalismo_e2e_", "imperyalismo_e2e_a;b", "x_imperyalismo_e2e_a", "%zz"} {
+		if err := run(t.Context(), []string{"drop", nowhere + name}); err == nil || !strings.Contains(err.Error(), "must start with") {
+			t.Errorf("drop %q: %v, want the name refused", name, err)
+		}
+	}
+	if err := run(t.Context(), []string{"create", nowhere + "imperyalismo_e2e_a"}); err == nil {
+		t.Error("created a database without a server")
+	}
+	if err := migrate(t.Context(), "postgres://host:bad"); err == nil {
+		t.Error("a bad URL was accepted")
+	}
+}

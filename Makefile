@@ -97,9 +97,10 @@ E2E := pnpm --dir tests/e2e
 # Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".
 E2E_ARGS ?=
 
-test-e2e: build ## Run the browser tests on free ports, beside anything already running
+test-e2e: build ## Run the browser tests on free ports, beside anything already running. Needs `make up`
 	$(E2E) install --frozen-lockfile
 	$(E2E) exec playwright install --only-shell chromium
+	cd server && go build -o bin/e2edb ./cmd/e2edb
 	$(E2E) exec playwright test $(E2E_ARGS)
 
 lint-e2e: ## Type-check and lint the browser tests

@@ -38,7 +38,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-05: App shell and login screen
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-03
 - **Files:** `web/src/app`, `web/src/features/account`
 - **Do:** Add routing, a session query, and buttons for Google, Microsoft and Apple that pass a provider hint.

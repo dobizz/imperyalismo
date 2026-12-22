@@ -24,6 +24,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Otherwise style sheets read as empty, and app.css.test.ts could not check the colors.
+    css: true,
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/net/gen/**", "src/**/*.test.{ts,tsx}"],

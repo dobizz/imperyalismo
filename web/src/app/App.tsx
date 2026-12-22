@@ -1,14 +1,74 @@
+import { useState } from "react";
+import { LoginScreen } from "../features/account/LoginScreen";
+import { useSession } from "../features/account/useSession";
 import { MatchScreen } from "../features/match/MatchScreen";
+import { request } from "../net/api";
+import { leave } from "../net/leave";
+import "./app.css";
+import { Link } from "./Link";
 import { usePath } from "./usePath";
 
 export function App() {
-  if (usePath() === "/match") {
-    return <MatchScreen />;
+  const path = usePath();
+  // The map fills the page, so a match has no shell.
+  return path === "/match" ? <MatchScreen /> : <Shell path={path} />;
+}
+
+/** The frame around every page except the match, and the choice of page. */
+function Shell({ path }: { path: string }) {
+  const { session, reload } = useSession();
+  return (
+    <div className="shell">
+      {session.status === "signed-in" && (
+        <nav aria-label="Account">
+          <span>{session.user.display_name || "New player"}</span>
+          <Link to="/">Home</Link>
+          <SignOut />
+        </nav>
+      )}
+      <main>
+        <h1>Imperyalismo</h1>
+        <p>A real-time strategy game of trade, diplomacy and war, starting in 1500.</p>
+        {session.status === "loading" && <p role="status">Checking who is signed in…</p>}
+        {session.status === "failed" && (
+          <>
+            <p role="alert">The game server cannot be reached.</p>
+            <button type="button" className="button" onClick={reload}>
+              Try again
+            </button>
+          </>
+        )}
+        {session.status === "signed-out" && <LoginScreen />}
+        {session.status === "signed-in" && <Page path={path} />}
+      </main>
+    </div>
+  );
+}
+
+/** A page that needs a signed-in player. */
+function Page({ path }: { path: string }) {
+  if (path !== "/") {
+    return <h2>There is no such page</h2>;
+  }
+  return <h2>Welcome</h2>;
+}
+
+function SignOut() {
+  const [failed, setFailed] = useState(false);
+  async function signOut() {
+    try {
+      // The issuer has a session of its own, which ends at the address in the answer.
+      leave((await request<{ redirect: string }>("POST", "/api/auth/logout")).redirect);
+    } catch {
+      setFailed(true);
+    }
   }
   return (
-    <main>
-      <h1>Imperyalismo</h1>
-      <p>A real-time strategy game of trade, diplomacy and war, starting in 1500.</p>
-    </main>
+    <>
+      <button type="button" className="button quiet" onClick={signOut}>
+        Sign out
+      </button>
+      {failed && <span role="alert">Signing out did not work. Please try again.</span>}
+    </>
   );
 }

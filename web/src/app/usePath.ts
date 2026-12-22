@@ -9,3 +9,10 @@ function subscribe(onChange: () => void) {
 export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }
+
+/** Opens another page of the game without loading the document again. */
+export function navigate(path: string) {
+  window.history.pushState(null, "", path);
+  // Browsers report only their own buttons.
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
