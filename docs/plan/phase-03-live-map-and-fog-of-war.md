@@ -70,7 +70,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-09: Phaser in React
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-07
 - **Files:** `web/src/game`, `web/package.json`
 - **Do:** Mount Phaser 4 from React with clean start and stop and a typed event bridge.

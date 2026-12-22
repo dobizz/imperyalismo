@@ -11,6 +11,8 @@ export default defineConfig({
   // Vite allows one development server per cache directory.
   cacheDir: env.WEB_CACHE_DIR || undefined,
   plugins: [react()],
+  // Phaser is one chunk of about 1.55 MB, loaded only with a match. Warn about anything larger.
+  build: { chunkSizeWarningLimit: 1700 },
   server: {
     port,
     strictPort: true,

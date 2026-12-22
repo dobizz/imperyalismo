@@ -1,0 +1,104 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+
+const loading = (page: Page) => page.getByRole("status");
+const canvas = (page: Page) => page.locator("canvas");
+const home = (page: Page) => page.getByRole("heading", { name: "Imperyalismo" });
+
+declare global {
+  interface Window {
+    /** The most canvases that were in the page at the same time. */
+    mostCanvases: number;
+  }
+}
+
+/** Opens the home page with /match as the next entry in the history. */
+async function openHome(page: Page) {
+  await page.addInitScript(() => {
+    window.mostCanvases = 0;
+    new MutationObserver(() => {
+      const count = document.querySelectorAll("canvas").length;
+      window.mostCanvases = Math.max(window.mostCanvases, count);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/");
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/match");
+    window.history.back();
+  });
+  await expect(page).toHaveURL("/");
+  await expect(home(page)).toBeVisible();
+}
+
+test("a match runs in one canvas that fills the page", async ({ page }) => {
+  await page.goto("/match");
+  await expect(canvas(page)).toHaveCount(1);
+  await expect(loading(page)).toHaveCount(0);
+  expect(await canvas(page).boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+});
+
+test("entering and leaving a match 20 times leaves nothing behind", async ({ page }) => {
+  const warnings: string[] = [];
+  page.on("console", (message) => {
+    // Chromium warns when canvases that nobody uses keep their graphics contexts.
+    if (message.type() === "warning" && message.text().includes("context")) {
+      warnings.push(message.text());
+    }
+  });
+  await openHome(page);
+  for (let i = 0; i < 20; i++) {
+    await page.goForward();
+    await expect(canvas(page)).toHaveCount(1);
+    await expect(loading(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(home(page)).toBeVisible();
+    await expect(canvas(page)).toHaveCount(0);
+  }
+  expect(await page.evaluate(() => window.mostCanvases)).toBe(1);
+  expect(warnings).toEqual([]);
+});
+
+test("leaving a match while it is still starting leaves nothing behind", async ({ page }) => {
+  await openHome(page);
+  for (let i = 0; i < 20; i++) {
+    // Each round waits a little longer, to interrupt the start at different points.
+    await page.evaluate(async (delay) => {
+      const changed = () =>
+        new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      let arrived = changed();
+      window.history.forward();
+      await arrived;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      arrived = changed();
+      window.history.back();
+      await arrived;
+    }, i * 3);
+  }
+  await expect(home(page)).toBeVisible();
+  await page.goForward();
+  await expect(canvas(page)).toHaveCount(1);
+  await expect(loading(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.mostCanvases)).toBe(1);
+});
+
+test("only a match downloads Phaser", async ({ page }) => {
+  const scripts: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script") {
+      scripts.push(response.text());
+    }
+  });
+  const loadedPhaser = async () =>
+    (await Promise.all(scripts)).some((text) => text.includes("Phaser v"));
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(await loadedPhaser()).toBe(false);
+
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/match");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(canvas(page)).toHaveCount(1);
+  expect(await loadedPhaser()).toBe(true);
+});
