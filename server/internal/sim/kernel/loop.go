@@ -118,6 +118,21 @@ type scheduled[W any] struct {
 //
 // It returns an error that wraps one of the errors above for each system that is not valid.
 func NewLoop[W any](seed []byte, world W, systems ...System[W]) (*Loop[W], error) {
+	loop, err := newLoop(world, systems)
+	if err != nil {
+		return nil, err
+	}
+	for i := range loop.systems {
+		s := &loop.systems[i]
+		if s.random, err = NewStream(seed, s.name()); err != nil {
+			return nil, err
+		}
+	}
+	return loop, nil
+}
+
+// newLoop returns a loop whose random streams have no position yet.
+func newLoop[W any](world W, systems []System[W]) (*Loop[W], error) {
 	systems = slices.Clone(systems)
 	slices.SortStableFunc(systems, func(a, b System[W]) int {
 		return cmp.Or(cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.Cadence, b.Cadence))
@@ -139,11 +154,7 @@ func NewLoop[W any](seed []byte, world W, systems ...System[W]) (*Loop[W], error
 		if s.Run == nil {
 			report(s, ErrNoRun)
 		}
-		random, err := NewStream(seed, s.name())
-		if err != nil {
-			return nil, err // The seed is at fault, so every system would fail.
-		}
-		loop.systems = append(loop.systems, scheduled[W]{s, random})
+		loop.systems = append(loop.systems, scheduled[W]{s, new(Stream)})
 	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)

@@ -312,3 +312,89 @@ func TestReplayGivesTheSameHashes(t *testing.T) {
 		t.Error("a snapshot does not hold the commands that wait")
 	}
 }
+
+func TestQueueIsRestored(t *testing.T) {
+	t.Parallel()
+	queue, loop := newQueue(t)
+	submit(t, queue, 1, 1, "1+5")
+	step(t, loop, 2)
+	submit(t, queue, 1, 2, "1+7")
+	good, err := EncodeState(loop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restore := func(data []byte) (*testQueue, *Loop[*register], error) {
+		queue, _ := newQueue(t)
+		loop, err := DecodeState(data, &register{}, queue.System())
+		return queue, loop, err
+	}
+	restored, restoredLoop, err := restore(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := submit(t, restored, 1, 1, "1+5"); got.Result != Accepted {
+		t.Errorf("a repeat after the restart got %+v", got)
+	}
+	if got := submit(t, restored, 1, 3, "1+9"); got != (Receipt{Waiting, 4, 3}) {
+		t.Errorf("a new command after the restart got %+v", got)
+	}
+	step(t, restoredLoop, 2)
+	if got := restoredLoop.World().sums[1]; got != 5+7+9 {
+		t.Errorf("sum = %d, want 21", got)
+	}
+
+	for name, damage := range map[string]func(*testQueue){
+		"unknown result":      func(q *testQueue) { q.results[0][0].result = resultCount },
+		"unfinished result":   func(q *testQueue) { q.results[0][0].result = Waiting },
+		"too many results":    func(q *testQueue) { q.results[0] = slices.Repeat(q.results[0], MaxRemembered+1) },
+		"seat 0":              func(q *testQueue) { q.waiting[0].Seat = 0 },
+		"tick that ran":       func(q *testQueue) { q.waiting[0].Tick = 2 },
+		"sequence of nobody":  func(q *testQueue) { q.last = 1 },
+		"commands not sorted": func(q *testQueue) { q.waiting = slices.Repeat(q.waiting, 2) },
+		"large payload":       func(q *testQueue) { q.waiting[0].Payload = make([]byte, MaxPayload+1) },
+	} {
+		queue, loop, err := restore(good)
+		if err != nil {
+			t.Fatal(err)
+		}
+		damage(queue)
+		data, err := EncodeState(loop)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := restore(data); !errors.Is(err, ErrEncoding) {
+			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+}
+
+// Damaged state must never panic, and state that is accepted must be written back unchanged.
+func FuzzDecodeState(f *testing.F) {
+	queue, loop := newQueue(f)
+	submit(f, queue, 1, 1, "1+5")
+	for range 2 {
+		if err := loop.Step(); err != nil {
+			f.Fatal(err)
+		}
+	}
+	submit(f, queue, 2, 2, "2+7")
+	good, err := EncodeState(loop)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(good)
+	f.Add(good[:len(good)/2])
+	f.Fuzz(func(t *testing.T, data []byte) {
+		queue, _ := newQueue(t)
+		loop, err := DecodeState(data, &register{}, queue.System())
+		if err != nil {
+			return
+		}
+		if got, err := EncodeState(loop); err != nil || !bytes.Equal(got, data) {
+			t.Errorf("the state changed when it was loaded and saved: %v", err)
+		}
+		for range 3 {
+			_ = loop.Step() // It may fail, but not panic.
+		}
+	})
+}

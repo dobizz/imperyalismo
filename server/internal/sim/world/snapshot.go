@@ -1,0 +1,105 @@
+package world
+
+import (
+	"bytes"
+	"compress/flate"
+	"crypto/sha256"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+)
+
+// SnapshotVersion is the version of the snapshot format. Raise it whenever the lines of a State method
+// change. Matches outlive a release, so that release must then still read the version before it.
+const SnapshotVersion = 1
+
+// A snapshot is snapshotMagic, the version in two bytes, the SHA-256 checksum of the state, and the
+// state compressed with DEFLATE. All numbers are big endian.
+const (
+	snapshotMagic  = "IMPY"
+	snapshotHeader = len(snapshotMagic) + 2 + sha256.Size
+	// maxState is the largest state in bytes, many times that of a full match. It stops a small
+	// snapshot from unpacking into all of the memory.
+	maxState = 64 << 20
+)
+
+var (
+	// ErrSnapshot reports data that is not a snapshot, or is damaged.
+	ErrSnapshot = errors.New("invalid snapshot")
+	// ErrSnapshotVersion reports a snapshot in a format of another version.
+	ErrSnapshotVersion = errors.New("unsupported snapshot version")
+)
+
+// EncodeSnapshot returns a snapshot of a match between two ticks: the world, the random streams, the
+// memory of the systems and the commands that wait. It is secret, like the world.
+//
+// Equal states can give different snapshots after an upgrade of Go, which may compress better.
+// Compare hashes from [kernel.HashState] instead.
+func EncodeSnapshot(loop *kernel.Loop[*World]) ([]byte, error) {
+	state, err := kernel.EncodeState(loop)
+	if err != nil {
+		return nil, fmt.Errorf("encode snapshot: %w", err)
+	}
+	return packState(state, maxState)
+}
+
+// DecodeSnapshot returns a match that carries on from a snapshot. The content must be the one that the
+// world was built from, and the systems the same as before, with new memory. No seed is needed,
+// because the snapshot holds the position of every random stream.
+//
+// It returns an error that wraps [ErrSnapshot], [ErrSnapshotVersion] or [kernel.ErrEncoding] if the
+// snapshot is damaged or does not fit. Discard the systems then.
+func DecodeSnapshot(
+	data []byte, set *content.Set, systems ...kernel.System[*World],
+) (*kernel.Loop[*World], error) {
+	state, err := unpackState(data, maxState)
+	if err != nil {
+		return nil, err
+	}
+	loop, err := kernel.DecodeState(state, &World{content: set}, systems...)
+	if err != nil {
+		return nil, fmt.Errorf("decode snapshot: %w", err)
+	}
+	return loop, nil
+}
+
+func packState(state []byte, limit int) ([]byte, error) {
+	if len(state) > limit { // It could be written, but never read again.
+		return nil, fmt.Errorf("%w: a state of %d bytes, the limit is %d", ErrSnapshot, len(state), limit)
+	}
+	checksum := sha256.Sum256(state)
+	header := binary.BigEndian.AppendUint16([]byte(snapshotMagic), SnapshotVersion)
+	packed := bytes.NewBuffer(append(header, checksum[:]...))
+	// Only a bad level or a failing writer gives an error, and a buffer never fails.
+	w, _ := flate.NewWriter(packed, flate.DefaultCompression)
+	_, _ = w.Write(state)
+	_ = w.Close()
+	return packed.Bytes(), nil
+}
+
+func unpackState(data []byte, limit int) ([]byte, error) {
+	if len(data) < snapshotHeader || string(data[:len(snapshotMagic)]) != snapshotMagic {
+		return nil, fmt.Errorf("%w: no header", ErrSnapshot)
+	}
+	version := binary.BigEndian.Uint16(data[len(snapshotMagic):])
+	if version != SnapshotVersion {
+		return nil, fmt.Errorf("%w: %d, want %d", ErrSnapshotVersion, version, SnapshotVersion)
+	}
+	packed := bytes.NewReader(data[snapshotHeader:])
+	state, err := io.ReadAll(io.LimitReader(flate.NewReader(packed), int64(limit)+1))
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("%w: %w", ErrSnapshot, err)
+	case len(state) > limit:
+		return nil, fmt.Errorf("%w: the state is larger than %d bytes", ErrSnapshot, limit)
+	case packed.Len() > 0:
+		return nil, fmt.Errorf("%w: %d bytes are left over", ErrSnapshot, packed.Len())
+	case sha256.Sum256(state) != [sha256.Size]byte(data[snapshotHeader-sha256.Size:snapshotHeader]):
+		return nil, fmt.Errorf("%w: the checksum does not match", ErrSnapshot)
+	}
+	return state, nil
+}

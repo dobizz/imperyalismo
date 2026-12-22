@@ -62,7 +62,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-08: Snapshot format
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-06
 - **Files:** `server/internal/sim/world`
 - **Do:** Versioned, compressed encoding of the full state including random streams.
