@@ -14,11 +14,21 @@ func TestLoad(t *testing.T) {
 		HTTPAddr:    "127.0.0.1:8080",
 		MetricsAddr: "127.0.0.1:9464",
 		DatabaseURL: "postgres://imperyalismo:imperyalismo@127.0.0.1:5432/imperyalismo?sslmode=disable",
+
+		PublicURL:        "http://localhost:5173",
+		OIDCIssuer:       "http://localhost:8081/realms/imperyalismo",
+		OIDCClientID:     "imperyalismo-server",
+		OIDCClientSecret: "local-dev-only",
 	}
 	overrides := Config{
 		HTTPAddr:    "127.0.0.1:1",
 		MetricsAddr: "127.0.0.1:2",
 		DatabaseURL: "postgres://db.example/game",
+
+		PublicURL:        "https://play.example",
+		OIDCIssuer:       "https://id.example",
+		OIDCClientID:     "client",
+		OIDCClientSecret: "s3cret",
 	}
 	tests := []struct {
 		name string
@@ -33,11 +43,22 @@ func TestLoad(t *testing.T) {
 			t.Setenv("HTTP_ADDR", tt.env.HTTPAddr)
 			t.Setenv("METRICS_ADDR", tt.env.MetricsAddr)
 			t.Setenv("DATABASE_URL", tt.env.DatabaseURL.Reveal())
+			t.Setenv("PUBLIC_URL", tt.env.PublicURL)
+			t.Setenv("OIDC_ISSUER", tt.env.OIDCIssuer)
+			t.Setenv("OIDC_CLIENT_ID", tt.env.OIDCClientID)
+			t.Setenv("OIDC_CLIENT_SECRET", tt.env.OIDCClientSecret.Reveal())
 			if got := Load(); got != tt.want {
 				t.Fatalf("Load() did not match: HTTPAddr = %q, MetricsAddr = %q, DatabaseURL = %q",
 					got.HTTPAddr, got.MetricsAddr, got.DatabaseURL.Reveal())
 			}
 		})
+	}
+}
+
+func TestPublicURLHasNoTrailingSlash(t *testing.T) {
+	t.Setenv("PUBLIC_URL", "https://play.example/")
+	if got := Load().PublicURL; got != "https://play.example" {
+		t.Errorf("PublicURL = %q", got)
 	}
 }
 

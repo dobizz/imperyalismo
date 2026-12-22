@@ -32,7 +32,7 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 | Keycloak admin | <http://localhost:8081> | `admin` / `admin` |
 | PostgreSQL | `localhost:5432` | `imperyalismo` / `imperyalismo` |
 
-Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. The app does not use them until login is built (task P1-02). All these passwords are for local use only.
+Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. The server can sign them in at `/api/auth/login`; the login screen comes with task P1-05. All these passwords are for local use only.
 
 To give a player a premium feature locally, run `cd server && go run ./cmd/admin grant USER_ID nation_pick 30` for 30 days.
 

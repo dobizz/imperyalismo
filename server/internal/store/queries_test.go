@@ -130,7 +130,8 @@ func TestSetDisplayName(t *testing.T) {
 
 func TestSessions(t *testing.T) {
 	t.Parallel()
-	s := store.New(storetest.New(t))
+	pool := storetest.New(t)
+	s := store.New(pool)
 	ctx := t.Context()
 	alice, bob := signIn(t, s, "alice"), signIn(t, s, "bob")
 	now := time.Now()
@@ -155,6 +156,15 @@ func TestSessions(t *testing.T) {
 	list, err := s.Sessions(ctx, alice.ID, now)
 	if err != nil || len(list) != 2 || string(list[0].TokenHash) != "phone" || list[1].UserAgent != "Firefox" {
 		t.Errorf("Sessions() = %+v, %v", list, err)
+	}
+
+	for _, status := range []string{"suspended", "banned", "deleted", "active"} {
+		if _, err := pool.Exec(ctx, "UPDATE users SET status = $1 WHERE id = $2", status, alice.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SessionUser(ctx, laptop, now); (err == nil) != (status == store.StatusActive) {
+			t.Errorf("live session of a player who is %s: error = %v", status, err)
+		}
 	}
 
 	wantErr(t, "revoking someone else's", s.RevokeSession(ctx, bob.ID, laptop, now), store.ErrNotFound)

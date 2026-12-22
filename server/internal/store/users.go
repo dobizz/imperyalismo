@@ -15,6 +15,9 @@ var ErrNameTaken = errors.New("display name is taken")
 // UserID identifies a player. It is a UUID.
 type UserID string
 
+// StatusActive is the status of an account in good standing. Any other status bars the player.
+const StatusActive = "active"
+
 // Identity is how a login provider names a person. Email is not part of it, because providers can
 // hide or reuse addresses.
 type Identity struct {

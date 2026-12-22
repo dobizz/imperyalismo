@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/config"
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -50,7 +51,13 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, err
 	}
 	metrics := telemetry.NewMetrics()
-	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db))
+	login := auth.New(auth.Config{
+		Issuer:       cfg.OIDCIssuer,
+		ClientID:     cfg.OIDCClientID,
+		ClientSecret: cfg.OIDCClientSecret.Reveal(),
+		PublicURL:    cfg.PublicURL,
+	}, store.New(db), logger)
+	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, login))
 	public, err := listen(ctx, "public", cfg.HTTPAddr, handler, logger)
 	if err != nil {
 		db.Close()
