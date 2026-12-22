@@ -35,7 +35,7 @@ Later options: supporter packs, scenario packs in which only the host needs to p
 2. The provider calls our webhook. We verify the signature, store the event once, and update `entitlements`.
 3. The game checks `entitlements` at the moment of use: picking, hosting, or connecting an agent.
 
-Use a **merchant of record** at launch. It handles sales tax and VAT worldwide, which matters more to a small team than a lower fee. A small interface in `billing` keeps the provider replaceable.
+**PayPal** is the first provider, behind an interface in `billing` that leaves room for others such as Stripe or crypto. PayPal is not a merchant of record, so sales tax and VAT are our responsibility. [Decision 0001](../decisions/0001-payment-provider.md) has the reasons and the design rules.
 
 | Situation | Behaviour |
 | --- | --- |
@@ -46,6 +46,7 @@ Use a **merchant of record** at launch. It handles sales tax and VAT worldwide, 
 
 ## Before charging anyone
 
+- Sales tax and VAT: decide where to sell, then register, charge and file there.
 - Terms of service, privacy policy and refund rules reviewed by a lawyer.
 - Age check, and rules for children's accounts in each launch market.
 - Cancelling is as easy as subscribing.

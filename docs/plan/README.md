@@ -52,7 +52,7 @@ flowchart LR
 
 ## Start here
 
-These tasks depend on nothing and can run in parallel: P0-01, P0-02, P0-04, P0-05, P0-06, P2-01, P2-02, P2-03. P11-02 (choosing a payment provider) is also free, but is not needed yet.
+These tasks depend on nothing and can run in parallel: P0-01, P0-02, P0-04, P0-05, P0-06, P2-01, P2-02, P2-03.
 
 ## Handing a task to an agent
 
@@ -90,6 +90,8 @@ Decided by the owner:
 | Paid agents | Allowed in every match |
 | Infinite matches | Only the host needs premium |
 | Repository | `github.com/dobizz/imperyalismo` |
+| Payment provider | PayPal first, replaceable: [decision 0001](../decisions/0001-payment-provider.md) |
+| Safavid Persia, which held little in 1500 | Starts with its conquests of the next ten years, marked `ahistorical` |
 
 Still open. The plan uses the default until you say otherwise.
 

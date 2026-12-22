@@ -42,7 +42,7 @@ There are 24 for 16 seats, so random assignment varies. Task P9-01 verifies each
 
 Notes for the content author:
 
-- Safavid rule begins in 1501, so it carries `circa: true`.
+- Safavid rule begins in 1501, and most of its land followed within ten years. So that it is playable, it starts with those early conquests, marked `ahistorical: true` with an explanation.
 - Japan was politically divided in 1500. It is one seat, with unrest at the start.
 - Isolated nations get enough local resources and an early exploration path to be viable.
 
