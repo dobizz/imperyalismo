@@ -82,7 +82,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
-- A state hash is recorded every 300 ticks.
+- A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
 ## Hex grid
 

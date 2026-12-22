@@ -1,0 +1,120 @@
+package world
+
+import "github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+
+// State passes the whole state to a coder, which hashes, saves or loads it. A new field of World
+// gets a line here, and a new field of an entity a line in the function for that entity. A test
+// fails until it does. Changing the lines changes the snapshot format: see SnapshotVersion.
+func (w *World) State(c *kernel.Coder) {
+	w.codeContent(c)
+	for i := range w.tiles {
+		codeTile(c, &w.tiles[i])
+	}
+	codeTable(c, &w.nations, codeNation)
+	codeTable(c, &w.provinces, codeProvince)
+	codeTable(c, &w.towns, codeTown)
+	codeTable(c, &w.units, codeUnit)
+	if c.Reading() && c.Err() == nil {
+		w.check(c)
+	}
+}
+
+func codeTile(c *kernel.Coder, t *Tile) {
+	kernel.CodeInt(c, &t.Terrain)
+	kernel.CodeInt(c, &t.Province)
+}
+
+func codeNation(c *kernel.Coder, n *Nation) {
+	kernel.CodeInt(c, &n.ID)
+	c.Text(&n.Key)
+	kernel.CodeInt(c, &n.Capital)
+}
+
+func codeProvince(c *kernel.Coder, p *Province) {
+	kernel.CodeInt(c, &p.ID)
+	c.Text(&p.Key)
+	c.Bool(&p.Sea)
+	kernel.CodeInt(c, &p.Owner)
+	kernel.CodeInt(c, &p.Town)
+}
+
+func codeTown(c *kernel.Coder, t *Town) {
+	kernel.CodeInt(c, &t.ID)
+	kernel.CodeInt(c, &t.Province)
+	codeHex(c, &t.Hex)
+}
+
+func codeUnit(c *kernel.Coder, u *Unit) {
+	kernel.CodeInt(c, &u.ID)
+	kernel.CodeInt(c, &u.Owner)
+	c.Text(&u.Type)
+	codeHex(c, &u.Hex)
+}
+
+func codeHex(c *kernel.Coder, h *Hex) {
+	kernel.CodeInt(c, &h.col)
+	kernel.CodeInt(c, &h.row)
+	if h.col < 0 || h.col >= Width || h.row < 0 || h.row >= Height {
+		c.Fail("a hex is off the map")
+	}
+}
+
+// codeContent codes which content the world was built from. The content itself is loaded separately.
+func (w *World) codeContent(c *kernel.Coder) {
+	hash := w.content.Hash
+	c.Fixed(hash[:])
+	if hash != w.content.Hash {
+		c.Fail("the world was built from other content")
+	}
+}
+
+func codeTable[K ~uint16 | ~uint32, E entity[K]](c *kernel.Coder, t *table[K, E], row func(*kernel.Coder, *E)) {
+	kernel.CodeInt(c, &t.last)
+	kernel.CodeList(c, &t.rows, row)
+	if !c.Reading() {
+		return
+	}
+	var previous K
+	for _, e := range t.rows {
+		if e.entityID() <= previous || e.entityID() > t.last {
+			c.Fail("ID %d comes after %d in a table that ends at %d", e.entityID(), previous, t.last)
+		}
+		previous = e.entityID()
+	}
+}
+
+// check looks for what other code relies on in a world that was read: every reference leads
+// somewhere, so that no rule meets a missing entity.
+func (w *World) check(c *kernel.Coder) {
+	for i, t := range w.tiles {
+		if _, ok := w.provinces.get(t.Province); !ok || t.Terrain == UnknownTerrain || t.Terrain >= TerrainCount {
+			c.Fail("tile %d is not valid", i)
+			return
+		}
+	}
+	for _, n := range w.nations.rows {
+		_, known := w.content.Nations.Get(n.Key)
+		if _, ok := w.provinces.get(n.Capital); !known || !ok {
+			c.Fail("nation %d is not valid", n.ID)
+		}
+	}
+	for _, p := range w.provinces.rows {
+		_, known := w.content.Map.Get(p.Key)
+		_, owned := w.nations.get(p.Owner)
+		_, settled := w.towns.get(p.Town)
+		if !known || !owned && p.Owner != 0 || settled == p.Sea {
+			c.Fail("province %d is not valid", p.ID)
+		}
+	}
+	for _, t := range w.towns.rows {
+		if _, ok := w.provinces.get(t.Province); !ok {
+			c.Fail("town %d is not valid", t.ID)
+		}
+	}
+	for _, u := range w.units.rows {
+		_, known := w.content.Units.Get(u.Type)
+		if _, ok := w.nations.get(u.Owner); !ok || !known {
+			c.Fail("unit %d is not valid", u.ID)
+		}
+	}
+}

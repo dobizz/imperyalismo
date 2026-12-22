@@ -46,7 +46,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-06: State hash and determinism test
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-05
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Hash the whole state in a canonical order and compare two runs.
