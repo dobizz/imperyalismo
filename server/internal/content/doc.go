@@ -21,6 +21,19 @@
 // loaded entries without further code. A required list must not be empty. Rules about one struct go
 // in a validate method. TestSchemaIsSupported fails if a type cannot be loaded.
 //
+// # Rules about the economy
+//
+// Rules that need several entries are in economy.go. Load applies them once every entry is valid by
+// itself, so content that breaks them never reaches a match:
+//
+//   - Buildings extract only natural goods, and recipes make only materials and finished goods.
+//   - Recipes never form a loop, so no chain of them can create goods from nothing.
+//   - A nation that owns money and suitable land, but no goods, can in time construct every building
+//     and obtain every good.
+//
+// What the design asks of the real data, but a small set may lack, is in repository_test.go: the
+// full list of goods, the example recipes, the documented balance numbers, and a use for each good.
+//
 // # Content hash
 //
 // [Set.Hash] is the SHA-256 of a canonical encoding of the loaded values, so it does not depend on

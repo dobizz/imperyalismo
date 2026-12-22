@@ -1,2 +1,4 @@
 - key: lumber
   name: Lumber
+  tier: material
+  luxury: true

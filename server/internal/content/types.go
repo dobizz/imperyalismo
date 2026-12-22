@@ -215,27 +215,175 @@ func (n Nation) validate() []violation {
 	return out
 }
 
+// The tiers of goods. The first four are natural: buildings extract them from land or sea. The last
+// two are made by recipes.
+const (
+	TierFood     = "food"
+	TierRaw      = "raw"
+	TierRegional = "regional"
+	TierPrecious = "precious"
+	TierMaterial = "material"
+	TierFinished = "finished"
+)
+
+// Kinds of deposit.
+const (
+	// DepositVisible is a deposit that anyone who sees the land can see, such as wild horses.
+	DepositVisible = "visible"
+	// DepositHidden is a mineral deposit that stays hidden until prospected.
+	DepositHidden = "hidden"
+)
+
 // Good is something that can be stockpiled and traded.
 type Good struct {
 	Header
 	MaybeHistorical
+	// Tier is one of the Tier constants. Every unit of a TierFood good feeds the same.
+	Tier string `content:"tier"`
+	// Deposit is set if the good can be extracted only at a deposit placed by the match seed. A
+	// natural good without it can be extracted wherever its building may stand.
+	Deposit string `content:"deposit,optional"`
+	// Luxury marks a good that artisans and masters consume.
+	Luxury bool `content:"luxury,optional"`
+	// CoinValue is the income from one unit of a precious metal, in thousandths of a ducat.
+	CoinValue int64 `content:"coin_value,optional"`
 }
 
-// Building is a structure that fills a province's building slot.
+// Natural reports whether the good is extracted and not made by a recipe.
+func (g Good) Natural() bool {
+	return g.Tier != TierMaterial && g.Tier != TierFinished
+}
+
+func (g Good) validate() []violation {
+	var out []violation
+	switch g.Tier {
+	case TierFood, TierRaw:
+	case TierRegional, TierPrecious:
+		if g.Deposit == "" {
+			out = append(out, violation{"deposit", fmt.Sprintf("a %s good needs a deposit", g.Tier)})
+		}
+	case TierMaterial, TierFinished:
+		if g.Deposit != "" {
+			out = append(out, violation{"deposit", "not allowed on a good that is made by a recipe"})
+		}
+	default:
+		out = append(out, violation{"tier", "must be food, raw, regional, precious, material or finished"})
+	}
+	if g.Deposit != "" && g.Deposit != DepositVisible && g.Deposit != DepositHidden {
+		out = append(out, violation{"deposit", fmt.Sprintf("must be %s or %s", DepositVisible, DepositHidden)})
+	}
+	if g.CoinValue < 0 {
+		out = append(out, violation{"coin_value", "must not be negative"})
+	}
+	if g.CoinValue != 0 && g.Tier != TierPrecious {
+		out = append(out, violation{"coin_value", "only allowed on precious goods"})
+	}
+	return out
+}
+
+// Building roles: what a building does that is not production. The rules find these buildings by
+// role, not by key.
+const (
+	RoleGovernor = "governor" // adds administrative capacity
+	RoleRoad     = "road"     // links its province by land
+	RolePort     = "port"     // links its province by sea
+	RoleFort     = "fort"     // fortifies its town
+)
+
+// Building is a structure that fills a province's building slot. It extracts goods, runs recipes
+// or has a role.
 type Building struct {
 	Header
 	MaybeHistorical
+	Cost Cost `content:"cost"`
+	// BuildTime is a number of economy ticks.
+	BuildTime int64 `content:"build_time"`
+	// Upkeep is in thousandths of a ducat per economy tick.
+	Upkeep int64 `content:"upkeep,optional"`
+	// Terrain holds the letters of the land that the building can stand on, or is empty for any.
+	Terrain string `content:"terrain,optional"`
+	// Coast is set if the building must stand on land next to the sea.
+	Coast bool `content:"coast,optional"`
+	// Extracts lists what the building can take from its site. If there is more than one, every good
+	// needs a deposit, and the deposit under the building decides which it extracts.
+	Extracts []Extraction `content:"extracts,optional"`
+	// Recipes lists alternatives. The building is one workshop and runs one of them at a time.
 	Recipes []Recipe `content:"recipes,optional"`
+	// Role is one of the Role constants, or empty.
+	Role string `content:"role,optional"`
 }
+
+func (b Building) validate() []violation {
+	var out []violation
+	if b.BuildTime <= 0 {
+		out = append(out, violation{"build_time", "must be greater than 0"})
+	}
+	if b.Upkeep < 0 {
+		out = append(out, violation{"upkeep", "must not be negative"})
+	}
+	for i, letter := range b.Terrain {
+		if !strings.ContainsRune(landTerrain, letter) {
+			out = append(out, violation{"terrain", fmt.Sprintf("%q is not a land terrain letter", letter)})
+		} else if strings.ContainsRune(b.Terrain[:i], letter) {
+			out = append(out, violation{"terrain", fmt.Sprintf("%q is listed more than once", letter)})
+		}
+	}
+	switch b.Role {
+	case "", RoleGovernor, RoleRoad, RolePort, RoleFort:
+	default:
+		out = append(out, violation{"role", "must be governor, road, port or fort"})
+	}
+	if len(b.Extracts) == 0 && len(b.Recipes) == 0 && b.Role == "" {
+		out = append(out, violation{"", "a building needs extracts, recipes or a role"})
+	}
+	extracted := make([]Ingredient, 0, len(b.Extracts))
+	for _, e := range b.Extracts {
+		extracted = append(extracted, e.Ingredient)
+	}
+	return append(out, repeatedGoods("extracts", extracted)...)
+}
+
+// Cost is what a nation pays to construct a building.
+type Cost struct {
+	// Money is in thousandths of a ducat.
+	Money int64        `content:"money"`
+	Goods []Ingredient `content:"goods,optional"`
+}
+
+func (c Cost) validate() []violation {
+	out := repeatedGoods("goods", c.Goods)
+	if c.Money <= 0 {
+		out = append(out, violation{"money", "must be greater than 0"})
+	}
+	return out
+}
+
+// Extraction is what a building takes from its site per economy tick.
+type Extraction struct {
+	Ingredient
+	// Labour is what full output needs, in thousandths.
+	Labour int64 `content:"labour"`
+}
+
+func (e Extraction) validate() []violation { return positiveLabour(e.Labour) }
 
 // Recipe turns inputs into outputs, per workshop and economy tick.
 type Recipe struct {
 	Inputs  []Ingredient `content:"inputs"`
 	Outputs []Ingredient `content:"outputs"`
+	// Labour is what full output needs, in thousandths.
+	Labour int64 `content:"labour"`
 }
 
 func (r Recipe) validate() []violation {
-	return append(repeatedGoods("inputs", r.Inputs), repeatedGoods("outputs", r.Outputs)...)
+	return slices.Concat(repeatedGoods("inputs", r.Inputs), repeatedGoods("outputs", r.Outputs), positiveLabour(r.Labour))
+}
+
+func positiveLabour(labour int64) []violation {
+	if labour <= 0 {
+		return []violation{{"labour", "must be greater than 0"}}
+	}
+	return nil
 }
 
 func repeatedGoods(field string, list []Ingredient) []violation {
@@ -288,7 +436,7 @@ type Event struct {
 // Parameter is one balance number.
 type Parameter struct {
 	Key string `content:"key"`
-	// Value is a whole number. The code that reads the parameter defines its unit.
+	// Value is a whole number. A comment next to the key in the file gives its unit.
 	Value int64 `content:"value"`
 }
 

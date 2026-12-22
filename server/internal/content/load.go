@@ -50,6 +50,9 @@ func Load(fsys fs.FS) (*Set, error) {
 	for _, k := range set.kinds() {
 		k.table.sort()
 	}
+	if l.checkEconomy(set); len(l.problems) > 0 {
+		return nil, newError(l.problems)
+	}
 	set.Hash = hashSet(set)
 	return set, nil
 }

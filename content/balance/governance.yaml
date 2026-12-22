@@ -1,0 +1,34 @@
+# Balance numbers of the Governance section of docs/design/gameplay.md. The comment gives the unit.
+# Load and capacity are counted in whole points, not in thousandths.
+
+# Administrative load
+- key: load_per_province # points per province
+  value: 10
+- key: load_per_population # points per population unit
+  value: 1
+- key: load_distance_hexes # hexes to the capital per point of load
+  value: 5
+- key: load_sea_distance_percent # percent of its length that a sea route counts for
+  value: 50
+- key: load_new_province # points for a conquered or colonised province while it is new
+  value: 10
+- key: load_new_province_hours # hours that a conquered or colonised province stays new
+  value: 24
+- key: load_foreign_culture # points for a province whose culture is not accepted
+  value: 5
+
+# Administrative capacity
+- key: capacity_base # points per nation
+  value: 100
+- key: capacity_per_governor_seat # points per governor's seat
+  value: 25
+
+# Effects of overextension
+- key: tax_efficiency_minimum_percent # percent of full tax, the least that overextension leaves
+  value: 20
+- key: overextension_per_unrest # percent of overextension per point of unrest per hour
+  value: 10
+- key: overextension_per_upkeep_percent # percent of overextension per extra percent of army upkeep
+  value: 2
+- key: unrest_rebellion # points of unrest at which a province rebels
+  value: 100
