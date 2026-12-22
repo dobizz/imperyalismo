@@ -22,7 +22,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-03: Hex grid maths
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/sim/world`
 - **Do:** Coordinates, neighbours, distance, range and line on a 360 by 150 grid that wraps east to west.
