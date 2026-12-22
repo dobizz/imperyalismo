@@ -46,7 +46,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-06: Structured logging and metrics
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/telemetry`
 - **Do:** Add request IDs, JSON logs and a Prometheus endpoint on a separate private port.

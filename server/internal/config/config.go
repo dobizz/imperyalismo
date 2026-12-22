@@ -25,6 +25,8 @@ func (Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
 type Config struct {
 	// HTTPAddr is the listen address, for example "127.0.0.1:8080".
 	HTTPAddr string
+	// MetricsAddr is the listen address for Prometheus metrics. Keep it private.
+	MetricsAddr string
 	// DatabaseURL is the PostgreSQL connection string. It contains a password.
 	DatabaseURL Secret
 }
@@ -32,7 +34,8 @@ type Config struct {
 // Load reads the configuration, using local development defaults for unset variables.
 func Load() Config {
 	return Config{
-		HTTPAddr: envOr("HTTP_ADDR", "127.0.0.1:8080"),
+		HTTPAddr:    envOr("HTTP_ADDR", "127.0.0.1:8080"),
+		MetricsAddr: envOr("METRICS_ADDR", "127.0.0.1:9464"),
 		// Matches docker-compose.yaml.
 		DatabaseURL: Secret(envOr("DATABASE_URL",
 			"postgres://imperyalismo:imperyalismo@127.0.0.1:5432/imperyalismo?sslmode=disable")),

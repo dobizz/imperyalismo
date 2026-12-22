@@ -12,10 +12,12 @@ import (
 func TestLoad(t *testing.T) {
 	defaults := Config{ //nolint:gosec // Local container password.
 		HTTPAddr:    "127.0.0.1:8080",
+		MetricsAddr: "127.0.0.1:9464",
 		DatabaseURL: "postgres://imperyalismo:imperyalismo@127.0.0.1:5432/imperyalismo?sslmode=disable",
 	}
 	overrides := Config{
 		HTTPAddr:    "127.0.0.1:1",
+		MetricsAddr: "127.0.0.1:2",
 		DatabaseURL: "postgres://db.example/game",
 	}
 	tests := []struct {
@@ -29,9 +31,11 @@ func TestLoad(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("HTTP_ADDR", tt.env.HTTPAddr)
+			t.Setenv("METRICS_ADDR", tt.env.MetricsAddr)
 			t.Setenv("DATABASE_URL", tt.env.DatabaseURL.Reveal())
 			if got := Load(); got != tt.want {
-				t.Fatalf("Load() did not match: HTTPAddr = %q, DatabaseURL = %q", got.HTTPAddr, got.DatabaseURL.Reveal())
+				t.Fatalf("Load() did not match: HTTPAddr = %q, MetricsAddr = %q, DatabaseURL = %q",
+					got.HTTPAddr, got.MetricsAddr, got.DatabaseURL.Reveal())
 			}
 		})
 	}
