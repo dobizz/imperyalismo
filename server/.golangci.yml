@@ -32,8 +32,11 @@ linters:
         - pattern: ^float(32|64)$
           msg: the simulation uses fixed-point integers
   exclusions:
+    paths: [internal/gen/]
     rules:
       - path-except: internal/sim/
         linters: [forbidigo]
 formatters:
   enable: [gofumpt]
+  exclusions:
+    paths: [internal/gen/]

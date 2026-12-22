@@ -1,0 +1,160 @@
+// Package prototest checks that Go and TypeScript read each other's messages.
+//
+// Each side writes its encoding of the same messages to testdata and decodes the other's. The
+// TypeScript half is web/src/net/protocol.test.ts. After changing a message, change both and run:
+//
+//	cd server && go test ./internal/prototest -update
+//	pnpm --dir web exec vitest run src/net/protocol.test.ts --update
+package prototest
+
+import (
+	"encoding/json"
+	"flag"
+	"maps"
+	"math"
+	"os"
+	"slices"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+)
+
+const (
+	goFixture         = "testdata/go.json"
+	typescriptFixture = "testdata/typescript.json"
+	commandID         = "0b9f6a52-6f0c-4d0e-9a55-3f1f2f7f3c11"
+)
+
+var update = flag.Bool("update", false, "rewrite testdata/go.json")
+
+// messages must match the messages in web/src/net/protocol.test.ts.
+var messages = map[string]proto.Message{
+	"client.hello": &pb.ClientMessage{Message: &pb.ClientMessage_Hello{
+		Hello: &pb.Hello{ProtocolVersion: 1},
+	}},
+	"client.command": &pb.ClientMessage{Message: &pb.ClientMessage_Command{
+		Command: &pb.Command{ClientCommandId: commandID},
+	}},
+	"client.set_viewport": &pb.ClientMessage{Message: &pb.ClientMessage_SetViewport{
+		SetViewport: &pb.SetViewport{WestColumn: 350, NorthRow: 0, Columns: 40, Rows: 25},
+	}},
+	"client.ping": &pb.ClientMessage{Message: &pb.ClientMessage_Ping{
+		Ping: &pb.Ping{Nonce: math.MaxUint32},
+	}},
+	"server.welcome": &pb.ServerMessage{Message: &pb.ServerMessage_Welcome{
+		Welcome: &pb.Welcome{ProtocolVersion: 1, Tick: 12_960_000},
+	}},
+	"server.view_snapshot": &pb.ServerMessage{Message: &pb.ServerMessage_ViewSnapshot{
+		ViewSnapshot: &pb.ViewSnapshot{Sequence: 7, Tick: 300},
+	}},
+	"server.view_delta": &pb.ServerMessage{Message: &pb.ServerMessage_ViewDelta{
+		ViewDelta: &pb.ViewDelta{Sequence: 8, Tick: 301},
+	}},
+	"server.command_result": &pb.ServerMessage{Message: &pb.ServerMessage_CommandResult{
+		CommandResult: &pb.CommandResult{
+			ClientCommandId: commandID,
+			Code:            pb.CommandResultCode_COMMAND_RESULT_CODE_INVALID_TARGET,
+		},
+	}},
+	"server.notice": &pb.ServerMessage{Message: &pb.ServerMessage_Notice{
+		Notice: &pb.Notice{Code: pb.NoticeCode_NOTICE_CODE_UNSUPPORTED_PROTOCOL_VERSION},
+	}},
+	"server.pong": &pb.ServerMessage{Message: &pb.ServerMessage_Pong{
+		Pong: &pb.Pong{Nonce: math.MaxUint32, Tick: 302},
+	}},
+}
+
+func TestEveryEnvelopeCaseIsCovered(t *testing.T) {
+	var want []string
+	for prefix, envelope := range map[string]proto.Message{
+		"client.": &pb.ClientMessage{},
+		"server.": &pb.ServerMessage{},
+	} {
+		fields := envelope.ProtoReflect().Descriptor().Oneofs().ByName("message").Fields()
+		for i := range fields.Len() {
+			want = append(want, prefix+string(fields.Get(i).Name()))
+		}
+	}
+	slices.Sort(want)
+
+	if got := slices.Sorted(maps.Keys(messages)); !slices.Equal(got, want) {
+		t.Fatalf("messages = %q, want %q", got, want)
+	}
+}
+
+func TestGoFixtureIsCurrent(t *testing.T) {
+	encoded := make(map[string][]byte, len(messages))
+	for name, message := range messages {
+		data, err := proto.MarshalOptions{Deterministic: true}.Marshal(message)
+		if err != nil {
+			t.Fatalf("marshal %s: %v", name, err)
+		}
+		encoded[name] = data
+	}
+	want, err := json.MarshalIndent(encoded, "", "  ") // Sorts the names and writes bytes as base64.
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = append(want, '\n')
+
+	if *update {
+		if err := os.WriteFile(goFixture, want, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(goFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("%s is stale, rerun with -update\ngot:\n%s\nwant:\n%s", goFixture, got, want)
+	}
+}
+
+func TestDecodesTypeScriptMessages(t *testing.T) {
+	data, err := os.ReadFile(typescriptFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var encoded map[string][]byte
+	if err := json.Unmarshal(data, &encoded); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := slices.Sorted(maps.Keys(encoded)), slices.Sorted(maps.Keys(messages)); !slices.Equal(got, want) {
+		t.Fatalf("fixture has %q, want %q", got, want)
+	}
+
+	for name, want := range messages {
+		t.Run(name, func(t *testing.T) {
+			got := want.ProtoReflect().New().Interface()
+			if err := proto.Unmarshal(encoded[name], got); err != nil {
+				t.Fatal(err)
+			}
+			if !proto.Equal(got, want) {
+				t.Fatalf("decoded %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// Naming a hidden target differently from a missing one would tell a player that it exists.
+func TestOnlyOneResultCodeConcernsTheTarget(t *testing.T) {
+	want := []protoreflect.Name{
+		"COMMAND_RESULT_CODE_UNSPECIFIED",
+		"COMMAND_RESULT_CODE_ACCEPTED",
+		"COMMAND_RESULT_CODE_MALFORMED",
+		"COMMAND_RESULT_CODE_RATE_LIMITED",
+		"COMMAND_RESULT_CODE_INVALID_TARGET",
+	}
+	values := pb.CommandResultCode(0).Descriptor().Values()
+	var got []protoreflect.Name
+	for i := range values.Len() {
+		got = append(got, values.Get(i).Name())
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("result codes = %q, want %q; check that a new code reveals nothing hidden", got, want)
+	}
+}

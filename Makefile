@@ -3,13 +3,19 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose
 WEB := pnpm --dir web
+BUF := web/node_modules/.bin/buf
+# Scratch space for the proto checks, ignored by git.
+PROTO_TMP := web/node_modules/.cache/proto
+# The branch that proto-breaking compares with.
+PROTO_BASE ?= origin/main
 
 # Load local overrides for commands started from here, when present.
 -include .env
 export
 
 .PHONY: help setup up down reset-data ps logs psql dev dev-server dev-web \
-	build build-server build-web test test-server test-web lint check clean
+	build build-server build-web test test-server test-web lint check clean \
+	generate proto-check proto-breaking
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -66,7 +72,38 @@ test-web: ## Run web client tests
 lint: ## Format and lint every tracked file
 	pre-commit run --all-files
 
-check: lint test build ## Run everything CI must pass
+$(BUF):
+	@echo "buf is not installed. Run 'make setup' first." >&2; exit 1
+
+generate: $(BUF) ## Generate Go and TypeScript code from proto/
+	$(BUF) generate
+
+# Compares a fresh copy with the working tree, so uncommitted work is judged as it is and never changed.
+proto-check: $(BUF) ## Lint proto/ and fail if generated code is stale
+	$(BUF) lint
+	$(BUF) format --diff --exit-code
+	$(BUF) generate --output $(PROTO_TMP)
+	@stale=; for dir in server/internal/gen web/src/net/gen; do \
+		diff -ruN "$$dir" "$(PROTO_TMP)/$$dir" || stale=1; \
+	done; \
+	if [ -n "$$stale" ]; then echo "Generated code is stale. Run 'make generate'." >&2; exit 1; fi; \
+	echo "Generated code is up to date."
+
+# Compares with the commit this branch started from, so newer work on the base is not seen as removed.
+proto-breaking: $(BUF) ## Fail if proto/ breaks compatibility with main
+	@set -e; \
+	base="$$(git merge-base HEAD "$(PROTO_BASE)")" || \
+		{ echo "Cannot find where this branch left $(PROTO_BASE). Fetch it with full history." >&2; exit 1; }; \
+	files="$$(git ls-tree -r --name-only "$$base" -- proto)"; \
+	if ! grep -q '\.proto$$' <<< "$$files"; then \
+		echo "No proto files in $(PROTO_BASE) yet, nothing to compare."; exit 0; \
+	fi; \
+	mkdir -p $(PROTO_TMP); \
+	git archive --output $(PROTO_TMP)/base.tar "$$base" -- buf.yaml proto; \
+	$(BUF) breaking --against $(PROTO_TMP)/base.tar; \
+	echo "No breaking changes since $$base."
+
+check: lint proto-check proto-breaking test build ## Run everything CI must pass
 
 clean: ## Remove build output
 	rm -rf server/bin web/dist

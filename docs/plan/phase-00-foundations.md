@@ -30,7 +30,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-04: Protobuf pipeline
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `proto/`, `buf.yaml`, `buf.gen.yaml`, `Makefile`
 - **Do:** Generate Go and TypeScript code with `make generate`. Define the envelope messages listed in the network protocol section of architecture.md.

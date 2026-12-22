@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package imperyalismo.v1;
+
+option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
+
+// ServerMessage is the envelope for everything the server sends over the game socket.
+//
+// Ticks and view sequence numbers are uint32, which TypeScript reads as number. At 5 ticks per
+// second they last 27 years. Quantities and money need int64, which TypeScript reads as bigint.
+message ServerMessage {
+  oneof message {
+    Welcome welcome = 1;
+    ViewSnapshot view_snapshot = 2;
+    ViewDelta view_delta = 3;
+    CommandResult command_result = 4;
+    Notice notice = 5;
+    Pong pong = 6;
+  }
+}
+
+// Welcome accepts a Hello.
+message Welcome {
+  uint32 protocol_version = 1;
+  // The current tick of the match.
+  uint32 tick = 2;
+}
+
+// ViewSnapshot replaces everything the client knows. Only sim/vision may fill in the view, and a
+// field added here is sent to players, so add one deliberately.
+message ViewSnapshot {
+  // The next ViewDelta has this number plus one.
+  uint32 sequence = 1;
+  uint32 tick = 2;
+}
+
+// ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
+// for a new ViewSnapshot. The rule for new fields in ViewSnapshot applies here too.
+message ViewDelta {
+  uint32 sequence = 1;
+  uint32 tick = 2;
+}
+
+// CommandResult answers one Command.
+message CommandResult {
+  string client_command_id = 1;
+  CommandResultCode code = 2;
+}
+
+enum CommandResultCode {
+  COMMAND_RESULT_CODE_UNSPECIFIED = 0;
+  COMMAND_RESULT_CODE_ACCEPTED = 1;
+  COMMAND_RESULT_CODE_MALFORMED = 2;
+  COMMAND_RESULT_CODE_RATE_LIMITED = 3;
+  // The target is hidden from the player or does not exist. The two must stay indistinguishable, so
+  // never add a separate code for either.
+  COMMAND_RESULT_CODE_INVALID_TARGET = 4;
+}
+
+// Notice tells the player about something that is not the result of a command.
+message Notice {
+  NoticeCode code = 1;
+}
+
+enum NoticeCode {
+  NOTICE_CODE_UNSPECIFIED = 0;
+  // The server does not speak the version in Hello. The client must be reloaded.
+  NOTICE_CODE_UNSUPPORTED_PROTOCOL_VERSION = 1;
+}
+
+// Pong answers a Ping.
+message Pong {
+  uint32 nonce = 1;
+  // The current tick of the match.
+  uint32 tick = 2;
+}

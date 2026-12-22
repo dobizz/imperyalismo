@@ -1,0 +1,3 @@
+# Written by `make generate`.
+/server/internal/gen/** linguist-generated
+/web/src/net/gen/** linguist-generated
