@@ -102,7 +102,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-13: Pathfinding
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-04
 - **Files:** `server/internal/sim/world`
 - **Do:** A* over terrain cost for land and sea, using a caller-supplied knowledge view and fixed tie-breaking.

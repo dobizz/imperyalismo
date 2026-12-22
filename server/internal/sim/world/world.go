@@ -157,3 +157,6 @@ func (w *World) RemoveUnit(id UnitID) error {
 
 // index returns the position of the hex when the map is read row by row.
 func (h Hex) index() int { return h.row*Width + h.col }
+
+// hexAtIndex is the reverse of index.
+func hexAtIndex(i int) Hex { return Hex{col: i % Width, row: i / Width} }
