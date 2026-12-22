@@ -37,7 +37,7 @@ linters:
       - path-except: internal/sim/
         linters: [forbidigo]
       # Responses recorded in memory hold no connection to close.
-      - path: internal/auth/(auth|keycloak)_test\.go
+      - path: internal/auth/(account|auth|keycloak)_test\.go
         linters: [bodyclose]
 formatters:
   enable: [gofumpt]

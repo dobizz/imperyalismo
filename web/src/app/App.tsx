@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { AccountScreen } from "../features/account/AccountScreen";
+import { Farewell } from "../features/account/Farewell";
 import { LoginScreen } from "../features/account/LoginScreen";
 import { NameForm } from "../features/account/NameForm";
 import { type User, useSession } from "../features/account/useSession";
@@ -18,12 +20,22 @@ export function App() {
 /** The frame around every page except the match, and the choice of page. */
 function Shell({ path }: { path: string }) {
   const { session, reload } = useSession();
+  const [farewell, setFarewell] = useState("");
+  if (farewell) {
+    return (
+      <main className="shell">
+        <h1>Imperyalismo</h1>
+        <Farewell next={farewell} />
+      </main>
+    );
+  }
   return (
     <div className="shell">
       {session.status === "signed-in" && (
         <nav aria-label="Account">
           <span>{session.user.display_name || "New player"}</span>
           <Link to="/">Home</Link>
+          <Link to="/account">Account</Link>
           <SignOut />
         </nav>
       )}
@@ -40,14 +52,27 @@ function Shell({ path }: { path: string }) {
           </>
         )}
         {session.status === "signed-out" && <LoginScreen />}
-        {session.status === "signed-in" && <Page path={path} user={session.user} reload={reload} />}
+        {session.status === "signed-in" && (
+          <Page path={path} user={session.user} reload={reload} onDeleted={setFarewell} />
+        )}
       </main>
     </div>
   );
 }
 
+interface PageProps {
+  path: string;
+  user: User;
+  reload: () => Promise<void>;
+  onDeleted: (next: string) => void;
+}
+
 /** A page that needs a signed-in player. */
-function Page({ path, user, reload }: { path: string; user: User; reload: () => Promise<void> }) {
+function Page({ path, user, reload, onDeleted }: PageProps) {
+  // Also open to a player without a name, who may want to leave instead.
+  if (path === "/account") {
+    return <AccountScreen user={user} onDeleted={onDeleted} />;
+  }
   if (!user.display_name) {
     return <NameForm onSaved={reload} />;
   }

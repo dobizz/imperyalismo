@@ -300,4 +300,11 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Chat, agent calls | 90 days after the end |
 | Purchases | As tax law requires, detached from a deleted account |
 
-Deleting an account removes identities, sessions, email and name. Its seat passes to a bot so other players' match continues.
+Deleting an account removes the row in `users`, and with it the identities, sessions, email, name and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
+
+- In a match that has not ended, the player's seat passes to a medium bot, so the other players' match continues. This includes a running match that the player hosts, which then has no host.
+- A match that the player hosts and that is still in the lobby is cancelled, because nobody else could start it.
+- A match that the player named after themselves is renamed.
+- Chat messages stay for the time above, without a sender.
+
+A player can download the same data as JSON first. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

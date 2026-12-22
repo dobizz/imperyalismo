@@ -72,3 +72,11 @@ Do this on staging with one Google account, one personal Microsoft account and o
 - **Email:** Keycloak marks a Google address as verified. It does not trust one from Microsoft, because an administrator of a work directory can enter any address there. The game server drops unverified addresses, so most Microsoft players have no email in the game.
 - **One person, two providers:** if the address already belongs to another login, Keycloak asks the player to prove that both are theirs. That needs either a sign-in with the first provider or an email server under **Realm settings > Email**.
 - **First sign-in:** Keycloak shows its *Review profile* page if the provider gave no name or address.
+
+## A player wants to be forgotten
+
+Players delete their game account themselves on the **Account** page. Keycloak still has a user with their address and the link to Google or Microsoft. The game keeps no trace that would lead there, so the player must ask for this and name the address:
+
+1. In the Keycloak admin page, open **Users** in the realm and search for the address.
+2. Check with the player that it is theirs, for example by a message to that address.
+3. Choose **Delete**.

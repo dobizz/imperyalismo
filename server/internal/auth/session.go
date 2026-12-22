@@ -81,6 +81,11 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	a.signedOut(w, r)
+}
+
+// signedOut makes the browser forget its session, and says where to go next.
+func (a *Auth) signedOut(w http.ResponseWriter, r *http.Request) {
 	a.clearCookie(w, a.sessionCookie())
 	next := a.provider.logoutURL(r.Context())
 	if next == "" {

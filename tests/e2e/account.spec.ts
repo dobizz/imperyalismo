@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { chooseName, expect, signIn, test } from "./fixtures";
 
 test("alice signs in and out", async ({ page }) => {
@@ -24,3 +25,46 @@ test("a provider that is not set up leads to the ordinary login page", async ({ 
   await page.getByRole("link", { name: "Continue with Google" }).click();
   await expect(page.getByLabel("Username or email")).toBeVisible();
 });
+
+// Keep this the only test of carol: it deletes her account.
+test("carol takes her data and deletes her account", async ({ page }) => {
+  await page.goto("/account");
+  await signIn(page, "carol");
+  await expect(page).toHaveURL("/account");
+  await page.getByRole("link", { name: "Home" }).click();
+  await chooseName(page, "Carol of Cebu");
+  await page.getByRole("link", { name: "Account" }).click();
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download my data" }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe("imperyalismo-account.json");
+  const data = JSON.parse(await readFile(await file.path(), "utf8"));
+  expect(data.account).toMatchObject({ display_name: "Carol of Cebu", email: "carol@example.com" });
+
+  await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByRole("link", { name: "Finish signing out" }).click();
+  await page.getByRole("button", { name: "Logout" }).click();
+  await expect(page).toHaveURL("/");
+  await signIn(page, "carol");
+  await expect(page.getByRole("heading", { name: "Choose your name" })).toBeVisible();
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the login screen works by keyboard and shows the focus in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    const google = page.getByRole("link", { name: "Continue with Google" });
+    await expect(google).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(google).toBeFocused();
+    await expect(google).toHaveCSS("outline-style", "solid");
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background).toBe(colorScheme === "dark" ? "rgb(22, 25, 29)" : "rgb(250, 247, 240)");
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Username or email")).toBeVisible();
+  });
+}

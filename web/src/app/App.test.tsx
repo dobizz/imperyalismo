@@ -69,6 +69,20 @@ test("asks a new player for a name first", async () => {
   expect(screen.getByText("Lapulapu")).toBeTruthy();
 });
 
+test("says goodbye after deleting an account, even one without a name", async () => {
+  answers["/api/auth/session"] = { user: { display_name: "", email: "" } };
+  answers["/api/account/delete"] = { redirect: "/bye" };
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Account" }));
+  expect(window.location.pathname).toBe("/account");
+  fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+  const heading = await screen.findByRole("heading", { name: "Your account is deleted" });
+  expect(document.activeElement).toBe(heading);
+  expect(screen.queryByRole("navigation")).toBeNull();
+  const link = screen.getByRole("link", { name: "Finish signing out" });
+  expect(link.getAttribute("href")).toBe("/bye");
+});
+
 test("says so when signing out fails", async () => {
   answers["/api/auth/logout"] = new ApiError("internal");
   render(<App />);

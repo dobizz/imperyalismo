@@ -65,6 +65,8 @@ func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/sessions", a.RequireUser(a.listSessions))
 	mux.HandleFunc("DELETE /api/auth/sessions/{id}", a.RequireUser(a.revokeSession))
 	mux.HandleFunc("PUT /api/account/name", a.RequireUser(a.setName))
+	mux.HandleFunc("GET /api/account/export", a.RequireUser(a.exportAccount))
+	mux.HandleFunc("POST /api/account/delete", a.RequireUser(a.deleteAccount))
 }
 
 // attempt is one login in progress. The browser keeps it in a cookie, which ties the answer from

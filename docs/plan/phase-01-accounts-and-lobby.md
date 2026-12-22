@@ -110,7 +110,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-14: Account deletion and export
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-03, P1-09
 - **Files:** `server/internal/auth`, `web/src/features/account`
 - **Do:** Export personal data as JSON. Delete per the retention section and turn seats over to a bot.
