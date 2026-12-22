@@ -15,9 +15,12 @@ repos:
       - id: check-yaml
       - id: detect-private-key
       - id: end-of-file-fixer
+        exclude: &generated ^(server/internal/gen|web/src/net/gen)/
       - id: mixed-line-ending
         args: [--fix=lf]
+        exclude: *generated
       - id: trailing-whitespace
+        exclude: *generated
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1

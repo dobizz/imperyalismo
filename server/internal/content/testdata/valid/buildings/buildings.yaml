@@ -1,0 +1,5 @@
+- key: sawmill
+  name: Sawmill
+  recipes:
+    - inputs: [{good: timber, amount: 2000}]
+      outputs: [{good: lumber, amount: 1000}]

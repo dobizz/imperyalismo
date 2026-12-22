@@ -1,0 +1,8 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use: [STANDARD]
+breaking:
+  # Covers the wire format and the names used by generated code.
+  use: [PACKAGE]

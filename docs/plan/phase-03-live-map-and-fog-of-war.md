@@ -33,7 +33,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 - [ ] Done
 - **Depends on:** P3-02, P3-03
 - **Files:** `server/internal/sim/vision`
-- **Do:** Produce changes since the last acknowledged view with sequence numbers.
+- **Do:** Produce changes since the last view sent with sequence numbers.
 - **Verify:** Applying random deltas always equals a fresh snapshot.
 
 ## P3-05: Non-interference test

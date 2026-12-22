@@ -6,7 +6,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-01: Continuous integration
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `.github/workflows/ci.yaml`
 - **Do:** Run lint, server tests, web tests and builds as parallel jobs with dependency caching. Pin actions by commit SHA.
@@ -14,7 +14,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-02: Database migrations
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/migrations`, `server/internal/store`, `Makefile`
 - **Do:** Add goose with embedded SQL files and `make migrate` and `make migrate-down`. Add a pgx connection pool and `DATABASE_URL` in config.
@@ -30,7 +30,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-04: Protobuf pipeline
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `proto/`, `buf.yaml`, `buf.gen.yaml`, `Makefile`
 - **Do:** Generate Go and TypeScript code with `make generate`. Define the envelope messages listed in the network protocol section of architecture.md.
@@ -38,7 +38,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-05: Content loader
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/content`, `content/`
 - **Do:** Load typed YAML files, reject unknown fields and broken references, and compute one stable content hash.
@@ -46,7 +46,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-06: Structured logging and metrics
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/telemetry`
 - **Do:** Add request IDs, JSON logs and a Prometheus endpoint on a separate private port.

@@ -3,13 +3,22 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose
 WEB := pnpm --dir web
+BUF := web/node_modules/.bin/buf
+# Scratch space for the proto checks, ignored by git.
+PROTO_TMP := web/node_modules/.cache/proto
+# The branch that proto-breaking compares with.
+PROTO_BASE ?= origin/main
+
+# Lowest accepted Go statement coverage, in percent.
+COVER_MIN := 90
 
 # Load local overrides for commands started from here, when present.
 -include .env
 export
 
-.PHONY: help setup up down reset-data ps logs psql dev dev-server dev-web \
-	build build-server build-web test test-server test-web lint check clean
+.PHONY: help setup up down reset-data ps logs psql migrate migrate-down dev dev-server dev-web \
+	build build-server build-web test test-server test-web cover cover-server cover-web lint check clean \
+	generate proto-check proto-breaking
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -38,6 +47,12 @@ logs: ## Follow container logs
 psql: ## Open a SQL shell on the game database
 	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
+migrate: ## Apply all pending database migrations
+	cd server && go run ./cmd/migrate up
+
+migrate-down: ## Roll back the newest database migration
+	cd server && go run ./cmd/migrate down
+
 dev: up ## Run the game server and web client together
 	@$(MAKE) -j2 dev-server dev-web
 
@@ -63,10 +78,55 @@ test-server: ## Run Go tests with the race detector
 test-web: ## Run web client tests
 	$(WEB) run test
 
+cover: cover-server cover-web ## Run tests and fail if coverage is too low
+
+# Counts statements, leaving out generated code. A profile line ends in
+# "<statements> <times run>".
+# Runs without the race detector, which makes counting very slow. test-server covers races.
+cover-server: ## Go tests with a coverage minimum
+	cd server && go test -coverprofile=coverage.out ./...
+	@awk -v min=$(COVER_MIN) 'NR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
+		END { if (!all) { print "No statements measured."; exit 1 } \
+		pct = 100 * hit / all; printf "Server coverage: %.1f%% (minimum %d%%)\n", pct, min; exit pct < min }' server/coverage.out
+
+cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
+	$(WEB) run test --coverage
+
 lint: ## Format and lint every tracked file
 	pre-commit run --all-files
 
-check: lint test build ## Run everything CI must pass
+$(BUF):
+	@echo "buf is not installed. Run 'make setup' first." >&2; exit 1
+
+generate: $(BUF) ## Generate Go and TypeScript code from proto/
+	$(BUF) generate
+
+# Compares a fresh copy with the working tree, so uncommitted work is judged as it is and never changed.
+proto-check: $(BUF) ## Lint proto/ and fail if generated code is stale
+	$(BUF) lint
+	$(BUF) format --diff --exit-code
+	$(BUF) generate --output $(PROTO_TMP)
+	@stale=; for dir in server/internal/gen web/src/net/gen; do \
+		diff -ruN "$$dir" "$(PROTO_TMP)/$$dir" || stale=1; \
+	done; \
+	if [ -n "$$stale" ]; then echo "Generated code is stale. Run 'make generate'." >&2; exit 1; fi; \
+	echo "Generated code is up to date."
+
+# Compares with the commit this branch started from, so newer work on the base is not seen as removed.
+proto-breaking: $(BUF) ## Fail if proto/ breaks compatibility with main
+	@set -e; \
+	base="$$(git merge-base HEAD "$(PROTO_BASE)")" || \
+		{ echo "Cannot find where this branch left $(PROTO_BASE). Fetch it with full history." >&2; exit 1; }; \
+	files="$$(git ls-tree -r --name-only "$$base" -- proto)"; \
+	if ! grep -q '\.proto$$' <<< "$$files"; then \
+		echo "No proto files in $(PROTO_BASE) yet, nothing to compare."; exit 0; \
+	fi; \
+	mkdir -p $(PROTO_TMP); \
+	git archive --output $(PROTO_TMP)/base.tar "$$base" -- buf.yaml proto; \
+	$(BUF) breaking --against $(PROTO_TMP)/base.tar; \
+	echo "No breaking changes since $$base."
+
+check: lint proto-check proto-breaking test-server cover build ## Run everything CI must pass
 
 clean: ## Remove build output
-	rm -rf server/bin web/dist
+	rm -rf server/bin server/coverage.out web/dist web/coverage

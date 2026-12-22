@@ -1,0 +1,6 @@
+- key: example_nation
+  name: Example Nation
+  sources:
+    - Test fixture, not a real source
+  circa: true
+  head_start: example_tech

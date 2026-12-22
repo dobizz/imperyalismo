@@ -6,7 +6,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-01: Fixed-point numbers
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Quantity type in thousandths with overflow-checked add, subtract, multiply and divide and one rounding rule.
@@ -14,7 +14,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-02: Random number streams
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Implement a documented PRNG with named, saveable streams derived from the match seed.
@@ -22,7 +22,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-03: Hex grid maths
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/sim/world`
 - **Do:** Coordinates, neighbours, distance, range and line on a 360 by 150 grid that wraps east to west.

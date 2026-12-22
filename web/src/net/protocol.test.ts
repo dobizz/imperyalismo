@@ -1,0 +1,84 @@
+// The Go half, and how to update the fixtures, is in server/internal/prototest/interop_test.go.
+import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import { base64Decode, base64Encode } from "@bufbuild/protobuf/wire";
+import { expect, test } from "vitest";
+import goFixture from "../../../server/internal/prototest/testdata/go.json";
+import { ClientMessageSchema } from "./gen/imperyalismo/v1/client_pb";
+import {
+  CommandResultCode,
+  NoticeCode,
+  ServerMessageSchema,
+} from "./gen/imperyalismo/v1/server_pb";
+
+const commandId = "0b9f6a52-6f0c-4d0e-9a55-3f1f2f7f3c11";
+const maxUint32 = 0xffff_ffff;
+
+type ClientInit = MessageInitShape<typeof ClientMessageSchema>["message"];
+type ServerInit = MessageInitShape<typeof ServerMessageSchema>["message"];
+
+// These must match the messages in the Go test.
+const clientMessages: Record<string, ClientInit> = {
+  "client.command": { case: "command", value: { clientCommandId: commandId } },
+  "client.hello": { case: "hello", value: { protocolVersion: 1 } },
+  "client.ping": { case: "ping", value: { nonce: maxUint32 } },
+  "client.set_viewport": {
+    case: "setViewport",
+    value: { westColumn: 350, northRow: 0, columns: 40, rows: 25 },
+  },
+};
+const serverMessages: Record<string, ServerInit> = {
+  "server.command_result": {
+    case: "commandResult",
+    value: { clientCommandId: commandId, code: CommandResultCode.INVALID_TARGET },
+  },
+  "server.notice": {
+    case: "notice",
+    value: { code: NoticeCode.UNSUPPORTED_PROTOCOL_VERSION },
+  },
+  "server.pong": { case: "pong", value: { nonce: maxUint32, tick: 302 } },
+  "server.view_delta": { case: "viewDelta", value: { sequence: 8, tick: 301 } },
+  "server.view_snapshot": { case: "viewSnapshot", value: { sequence: 7, tick: 300 } },
+  "server.welcome": { case: "welcome", value: { protocolVersion: 1, tick: 12_960_000 } },
+};
+
+const fromGo: Record<string, string> = goFixture;
+
+function decodeGo(name: string): Uint8Array {
+  const encoded = fromGo[name];
+  if (encoded === undefined) throw new Error(`go.json has no ${name}`);
+  return base64Decode(encoded);
+}
+
+test("covers every message Go encoded", () => {
+  const names = [...Object.keys(clientMessages), ...Object.keys(serverMessages)];
+  expect(names.sort()).toEqual(Object.keys(fromGo).sort());
+});
+
+test.each(Object.entries(clientMessages))("decodes %s from Go", (name, message) => {
+  expect(fromBinary(ClientMessageSchema, decodeGo(name))).toEqual(
+    create(ClientMessageSchema, { message }),
+  );
+});
+
+test.each(Object.entries(serverMessages))("decodes %s from Go", (name, message) => {
+  expect(fromBinary(ServerMessageSchema, decodeGo(name))).toEqual(
+    create(ServerMessageSchema, { message }),
+  );
+});
+
+test("the fixture that Go decodes is current", async () => {
+  const encoded: Record<string, string> = {};
+  for (const [name, message] of Object.entries(clientMessages)) {
+    encoded[name] = base64Encode(
+      toBinary(ClientMessageSchema, create(ClientMessageSchema, { message })),
+    );
+  }
+  for (const [name, message] of Object.entries(serverMessages)) {
+    encoded[name] = base64Encode(
+      toBinary(ServerMessageSchema, create(ServerMessageSchema, { message })),
+    );
+  }
+  await expect(`${JSON.stringify(encoded, null, 2)}\n`).toMatchFileSnapshot(
+    "../../../server/internal/prototest/testdata/typescript.json",
+  );
+});

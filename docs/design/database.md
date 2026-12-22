@@ -70,7 +70,7 @@ CREATE TABLE matches (
   is_private       boolean NOT NULL DEFAULT false,
   ruleset_version  text NOT NULL,
   content_hash     bytea NOT NULL,
-  seed             bytea NOT NULL,                                 -- secret until finished
+  seed             bytea NOT NULL CHECK (octet_length(seed) >= 16),  -- secret until finished; write 32 random bytes
   current_tick     bigint NOT NULL DEFAULT 0 CHECK (current_tick >= 0),
   end_tick         bigint CHECK (end_tick > 0),
   created_at       timestamptz NOT NULL DEFAULT now(),

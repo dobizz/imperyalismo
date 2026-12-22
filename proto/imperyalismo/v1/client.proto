@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package imperyalismo.v1;
+
+option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
+
+// ClientMessage is the envelope for everything a client sends over the game socket.
+//
+// The client is untrusted. No message here may state a result, a balance, ownership, the current
+// time or who the player is: the server computes those, and takes identity from the session.
+message ClientMessage {
+  oneof message {
+    Hello hello = 1;
+    Command command = 2;
+    SetViewport set_viewport = 3;
+    Ping ping = 4;
+  }
+}
+
+// Hello is the first message on a socket. The ticket that opened the socket identifies the player.
+message Hello {
+  uint32 protocol_version = 1;
+}
+
+// Command asks the server to do something. The task that adds a kind of command adds its intention
+// here, in a oneof.
+message Command {
+  // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
+  string client_command_id = 1;
+}
+
+// SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
+// widens vision. The map wraps east to west, so the rectangle may cross the last column.
+message SetViewport {
+  uint32 west_column = 1;
+  uint32 north_row = 2;
+  uint32 columns = 3;
+  uint32 rows = 4;
+}
+
+// Ping checks that the connection is alive. The server repeats the nonce in Pong.
+message Ping {
+  uint32 nonce = 1;
+}

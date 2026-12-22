@@ -1,0 +1,115 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/httpapi"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+)
+
+const shutdownTimeout = 10 * time.Second
+
+// app is a server that has bound its addresses but does not answer requests yet.
+type app struct {
+	logger  *slog.Logger
+	db      *pgxpool.Pool
+	public  *endpoint
+	metrics *endpoint
+}
+
+// endpoint is an HTTP server on an address of its own.
+type endpoint struct {
+	name     string
+	server   *http.Server
+	listener net.Listener
+}
+
+func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	a, err := newApp(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	return a.serve(ctx)
+}
+
+func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, error) {
+	// This does not connect, so the server starts and stays alive without a
+	// database. /readyz reports whether the database can be reached.
+	db, err := store.OpenPool(ctx, cfg.DatabaseURL.Reveal())
+	if err != nil {
+		return nil, err
+	}
+	metrics := telemetry.NewMetrics()
+	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db))
+	public, err := listen(ctx, "public", cfg.HTTPAddr, handler, logger)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("listen on HTTP_ADDR: %w", err)
+	}
+	private, err := listen(ctx, "metrics", cfg.MetricsAddr, metrics.Handler(), logger)
+	if err != nil {
+		db.Close()
+		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
+	}
+	return &app{logger: logger, db: db, public: public, metrics: private}, nil
+}
+
+func listen(ctx context.Context, name, addr string, handler http.Handler, logger *slog.Logger) (*endpoint, error) {
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	return &endpoint{
+		name:     name,
+		listener: listener,
+		server: &http.Server{
+			Handler:           handler,
+			ReadHeaderTimeout: 5 * time.Second,
+			ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		},
+	}, nil
+}
+
+// serve answers requests until ctx ends or an endpoint fails, then shuts both down.
+func (a *app) serve(ctx context.Context) error {
+	defer a.db.Close()
+
+	// The public endpoint stops first, so its last requests can still be measured.
+	endpoints := []*endpoint{a.public, a.metrics}
+	failed := make(chan error, len(endpoints))
+	for _, e := range endpoints {
+		go func() {
+			if err := e.server.Serve(e.listener); !errors.Is(err, http.ErrServerClosed) {
+				failed <- fmt.Errorf("serve %s: %w", e.name, err)
+			}
+		}()
+		a.logger.Info("listening", "endpoint", e.name, "addr", e.listener.Addr().String())
+	}
+
+	var errs []error
+	select {
+	case err := <-failed:
+		errs = append(errs, err)
+	case <-ctx.Done():
+	}
+	a.logger.Info("shutting down")
+
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	for _, e := range endpoints {
+		if err := e.server.Shutdown(shutdownCtx); err != nil {
+			errs = append(errs, fmt.Errorf("shut down %s: %w", e.name, err), e.server.Close())
+		}
+	}
+	return errors.Join(errs...)
+}

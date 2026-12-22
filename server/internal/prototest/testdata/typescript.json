@@ -1,0 +1,12 @@
+{
+  "client.command": "EiYKJDBiOWY2YTUyLTZmMGMtNGQwZS05YTU1LTNmMWYyZjdmM2MxMQ==",
+  "client.hello": "CgIIAQ==",
+  "client.ping": "IgYI/////w8=",
+  "client.set_viewport": "GgcI3gIYKCAZ",
+  "server.command_result": "IigKJDBiOWY2YTUyLTZmMGMtNGQwZS05YTU1LTNmMWYyZjdmM2MxMRAE",
+  "server.notice": "KgIIAQ==",
+  "server.pong": "MgkI/////w8QrgI=",
+  "server.view_delta": "GgUICBCtAg==",
+  "server.view_snapshot": "EgUIBxCsAg==",
+  "server.welcome": "CgcIARCAgpcG"
+}

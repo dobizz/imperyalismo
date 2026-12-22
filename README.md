@@ -17,8 +17,9 @@ A free-to-play, real-time multiplayer strategy game in the browser. Up to 16 peo
 You need Go 1.26+, Node 24+, pnpm 10+, Docker with Compose, and [pre-commit](https://pre-commit.com).
 
 ```sh
-make setup   # install dependencies and git hooks
-make dev     # start PostgreSQL, Keycloak, the server and the web client
+make setup        # install dependencies and git hooks
+make up migrate   # start the containers and prepare the database
+make dev          # run the server and the web client
 ```
 
 The first `git commit` or `make lint` takes a few minutes while the hooks are built.
@@ -27,6 +28,7 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 | --- | --- | --- |
 | Web client | <http://localhost:5173> | None yet |
 | Game server | <http://localhost:8080/healthz> | |
+| Metrics | <http://localhost:9464/metrics> | |
 | Keycloak admin | <http://localhost:8081> | `admin` / `admin` |
 | PostgreSQL | `localhost:5432` | `imperyalismo` / `imperyalismo` |
 
@@ -40,9 +42,13 @@ To change a port or password, copy `.env.example` to `.env`.
 | --- | --- |
 | `make help` | Lists every command |
 | `make up` / `make down` | Starts or stops the containers |
+| `make migrate` | Applies all pending database migrations |
+| `make migrate-down` | Rolls back the newest migration |
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
-| `make check` | Runs lint, tests and builds |
+| `make cover` | Runs all unit tests and fails if coverage is under 90% |
+| `make generate` | Regenerates code after a change in `proto/` |
+| `make check` | Runs everything CI does |
 | `make reset-data` | Deletes all local data, after asking |
 
 ## Layout
