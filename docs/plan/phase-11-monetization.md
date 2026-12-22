@@ -6,7 +6,7 @@ Optional purchases that never affect fairness.
 
 ## P11-01: Billing tables
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-12
 - **Files:** `server/migrations`, `server/internal/store`
 - **Do:** Create the remaining Billing tables.
