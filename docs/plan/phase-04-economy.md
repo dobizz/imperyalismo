@@ -6,7 +6,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-01: Goods and recipes data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05
 - **Files:** `content/goods`, `content/buildings`, `content/balance`
 - **Do:** Write the goods, buildings and recipes in gameplay.md with costs.

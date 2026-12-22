@@ -18,10 +18,10 @@ export
 
 .PHONY: help setup up down reset-data ps logs psql migrate migrate-down dev dev-server dev-web \
 	build build-server build-web test test-server test-web cover cover-server cover-web lint check clean \
-	generate proto-check proto-breaking
+	generate proto-check proto-breaking map
 
 help: ## Show this help
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z0-9-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 setup: ## Install dependencies and git hooks
 	cd server && go mod download
@@ -92,6 +92,55 @@ cover-server: ## Go tests with a coverage minimum
 cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
 	$(WEB) run test --coverage
 
+.PHONY: test-e2e lint-e2e
+E2E := pnpm --dir tests/e2e
+# Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".
+E2E_ARGS ?=
+
+test-e2e: build ## Run the browser tests on free ports, beside anything already running
+	$(E2E) install --frozen-lockfile
+	$(E2E) exec playwright install --only-shell chromium
+	$(E2E) exec playwright test $(E2E_ARGS)
+
+lint-e2e: ## Type-check and lint the browser tests
+	$(E2E) install --frozen-lockfile
+	$(E2E) run typecheck
+	cd tests/e2e && ../../web/node_modules/.bin/biome check .
+
+.PHONY: image image-platforms test-image
+IMAGE ?= imperyalismo-server:dev
+
+image: ## Build the server container image
+	docker build --tag $(IMAGE) server
+
+image-platforms: ## Check that the server image builds for amd64 and arm64
+	docker build --platform linux/amd64 --output type=cacheonly server
+	docker build --platform linux/arm64 --output type=cacheonly server
+
+# Uses a free port, a read-only disk and no privileges. The container is
+# disposable: Docker discards it once it stops, and nothing else is touched.
+test-image: image ## Build the server image, start it and check it
+	@set -euo pipefail; \
+	id="$$(docker run --detach --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+		--publish 127.0.0.1::8080 $(IMAGE))"; \
+	trap 'docker stop "$$id" > /dev/null 2>&1 || true' EXIT; \
+	fail() { echo "FAIL: $$1" >&2; docker logs "$$id" >&2 || true; exit 1; }; \
+	url="http://$$(docker port "$$id" 8080/tcp)"; \
+	status="$$(curl --silent --output /dev/null --write-out '%{http_code}' \
+		--retry 20 --retry-delay 1 --retry-all-errors --max-time 5 "$$url/healthz" || true)"; \
+	[ "$$status" = 200 ] || fail "/healthz answered $$status"; \
+	uids="$$(docker top "$$id" -eo uid,pid | awk 'NR > 1 { print $$1 }')"; \
+	[ "$$uids" = 65532 ] || fail "the process runs as user '$$uids'"; \
+	logs="$$(docker logs "$$id")"; \
+	[[ "$$logs" == *'"endpoint":"metrics","addr":"127.0.0.1:'* ]] || fail "metrics are not private"; \
+	exec 3< <(docker wait "$$id"); sleep 1; \
+	docker stop --time 15 "$$id" > /dev/null; \
+	read -r code <&3; \
+	[ "$$code" = 0 ] || fail "SIGTERM ended the server with code $$code"; \
+	usage="$$(docker run --rm --network none --entrypoint /migrate $(IMAGE) 2>&1 || true)"; \
+	[[ "$$usage" == *"usage: migrate up|down"* ]] || fail "/migrate answered: $$usage"; \
+	echo "The image is healthy, not root, keeps metrics private, stops on SIGTERM and can migrate."
+
 lint: ## Format and lint every tracked file
 	pre-commit run --all-files
 
@@ -100,6 +149,9 @@ $(BUF):
 
 generate: $(BUF) ## Generate Go and TypeScript code from proto/
 	$(BUF) generate
+
+map: ## Generate content/map from the tables in server/cmd/mapgen
+	cd server && go run ./cmd/mapgen
 
 # Compares a fresh copy with the working tree, so uncommitted work is judged as it is and never changed.
 proto-check: $(BUF) ## Lint proto/ and fail if generated code is stale
@@ -126,7 +178,7 @@ proto-breaking: $(BUF) ## Fail if proto/ breaks compatibility with main
 	$(BUF) breaking --against $(PROTO_TMP)/base.tar; \
 	echo "No breaking changes since $$base."
 
-check: lint proto-check proto-breaking test-server cover build ## Run everything CI must pass
+check: lint lint-e2e proto-check proto-breaking test-server cover build test-e2e test-image image-platforms ## Run everything CI must pass
 
 clean: ## Remove build output
 	rm -rf server/bin server/coverage.out web/dist web/coverage

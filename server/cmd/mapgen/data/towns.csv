@@ -1,0 +1,463 @@
+key,name,province_name,culture,lon,lat,sources,circa
+aceh,Bandar Aceh (Banda Aceh),Aceh,acehnese,95.32,5.55,"Wikipedia, ""Banda Aceh"", https://en.wikipedia.org/wiki/Banda_Aceh (revision 1392059470)",
+acoma,ʼáakʼu (Acoma),Western Keres Country,keres,-107.58,34.90,"Wikipedia, ""Acoma Pueblo"", https://en.wikipedia.org/wiki/Acoma_Pueblo (revision 1391909157)",
+aden,Aden,Tahirid Yemen,yemeni_arab,45.03,12.80,"Wikipedia, ""Aden"", https://en.wikipedia.org/wiki/Aden (revision 1389940259)",
+agadez,Agadez,Aïr,tuareg,7.99,16.97,"Wikipedia, ""Agadez"", https://en.wikipedia.org/wiki/Agadez (revision 1391215735)",
+agra,Agra,Agra,hindustani,78.02,27.18,"Wikipedia, ""Agra"", https://en.wikipedia.org/wiki/Agra (revision 1390530741)",true
+ahmedabad,Ahmedabad,Gujarat Sultanate,gujarati,72.57,23.02,"Wikipedia, ""Ahmedabad"", https://en.wikipedia.org/wiki/Ahmedabad (revision 1390185828)",
+aksum,Aksum,Tigray,tigrayan,38.73,14.12,"Wikipedia, ""Axum"", https://en.wikipedia.org/wiki/Axum (revision 1392752303)",
+aleppo,Halab (Aleppo),Mamluk Province of Aleppo,levantine_arab,37.16,36.20,"Wikipedia, ""Aleppo"", https://en.wikipedia.org/wiki/Aleppo (revision 1391582138)",
+alexandria,Alexandria,Western Delta,egyptian,29.89,31.20,"Wikipedia, ""Alexandria"", https://en.wikipedia.org/wiki/Alexandria (revision 1392450042)",
+algiers,Algiers,Mitidja,algerian_arab,3.09,36.73,"Wikipedia, ""Algiers"", https://en.wikipedia.org/wiki/Algiers (revision 1392543038)",
+amasya,Amasya,Rum Eyalet,turkish,35.83,40.65,"Wikipedia, ""Amasya"", https://en.wikipedia.org/wiki/Amasya (revision 1390821534)",
+ambohimanga,Ambohimanga,Imerina,malagasy,47.56,-18.76,"Wikipedia, ""Ambohimanga"", https://en.wikipedia.org/wiki/Ambohimanga (revision 1390096873)",true
+amsterdam,Amsterdam,County of Holland,dutch,4.89,52.37,"Wikipedia, ""Amsterdam"", https://en.wikipedia.org/wiki/Amsterdam (revision 1391685829)",
+angkor,Angkor,Northern Cambodia,khmer,103.87,13.41,"Wikipedia, ""Angkor"", https://en.wikipedia.org/wiki/Angkor (revision 1391548602)",
+angra,Angra (Angra do Heroísmo),Azores,portuguese,-27.22,38.66,"Wikipedia, ""Angra do Heroísmo"", https://en.wikipedia.org/wiki/Angra_do_Hero%C3%ADsmo (revision 1385307343)",
+anhaica,Anhaica (Tallahassee),Apalachee,apalachee,-84.27,30.43,"Wikipedia, ""Anhaica"", https://en.wikipedia.org/wiki/Anhaica (revision 1387799656)",
+antwerp,Antwerpen (Antwerp),Duchy of Brabant,dutch,4.40,51.22,"Wikipedia, ""Antwerp"", https://en.wikipedia.org/wiki/Antwerp (revision 1392405457)",
+ardabil,Ardabil,Eastern Azerbaijan,azerbaijani,48.30,38.25,"Wikipedia, ""Ardabil"", https://en.wikipedia.org/wiki/Ardabil (revision 1389091096)",
+arguin,Arguin,Banc d'Arguin,sanhaja,-16.45,20.60,"Wikipedia, ""Arguin"", https://en.wikipedia.org/wiki/Arguin (revision 1374692930)",
+astrakhan,Hajji Tarkhan (Astrakhan),Astrakhan Khanate,astrakhan_tatar,48.03,46.35,"Wikipedia, ""Astrakhan"", https://en.wikipedia.org/wiki/Astrakhan (revision 1392535867)",
+athens,Atina (Athens),Attica,greek,23.73,37.98,"Wikipedia, ""Athens"", https://en.wikipedia.org/wiki/Athens (revision 1392546901)",
+ava,Ava (Inwa),Kingdom of Ava,burmese,95.98,21.86,"Wikipedia, ""Inwa"", https://en.wikipedia.org/wiki/Inwa (revision 1385253395)",
+awjila,Awjila,Cyrenaica,amazigh,21.29,29.11,"Wikipedia, ""Awjila"", https://en.wikipedia.org/wiki/Awjila (revision 1377557464)",
+ayutthaya,Ayutthaya,Lower Chao Phraya,thai,100.56,14.35,"Wikipedia, ""Phra Nakhon Si Ayutthaya (city)"", https://en.wikipedia.org/wiki/Phra_Nakhon_Si_Ayutthaya_(city) (revision 1386467842)",
+azak,Azak (Azov),Lower Don,crimean_tatar,39.42,47.11,"Wikipedia, ""Azov"", https://en.wikipedia.org/wiki/Azov (revision 1374957663)",
+baawitigong,Baawitigong (Sault Ste. Marie),Upper Great Lakes,ojibwe,-84.35,46.56,"Wikipedia, ""Sault Ste. Marie, Ontario"", https://en.wikipedia.org/wiki/Sault_Ste._Marie,_Ontario (revision 1388210635)",true
+bacata,Bacatá (Funza),Muisca Confederation,muisca,-74.22,4.72,"Wikipedia, ""Funza"", https://en.wikipedia.org/wiki/Funza (revision 1375882686)",
+baghdad,Baghdad,Arab Iraq,iraqi_arab,44.37,33.32,"Wikipedia, ""Baghdad"", https://en.wikipedia.org/wiki/Baghdad (revision 1392642257)",
+bahla,Bahla,Inner Oman,omani_arab,57.30,22.97,"Wikipedia, ""Bahla"", https://en.wikipedia.org/wiki/Bahla (revision 1392802119) | Wikipedia, ""Nabhani dynasty"", https://en.wikipedia.org/wiki/Nabhani_dynasty (revision 1384523336)",
+balkh,Balkh,Balkh,tajik,66.90,36.76,"Wikipedia, ""Balkh"", https://en.wikipedia.org/wiki/Balkh (revision 1390050144)",
+banda,Neira (Banda),Banda Islands,bandanese,129.90,-4.52,"Wikipedia, ""Banda Neira"", https://en.wikipedia.org/wiki/Banda_Neira (revision 1373834617)",
+barcelona,Barcelona,Principality of Catalonia,catalan,2.18,41.38,"Wikipedia, ""Barcelona"", https://en.wikipedia.org/wiki/Barcelona (revision 1392657192)",
+bari,Bari,Apulia,apulian,16.87,41.13,"Wikipedia, ""Bari"", https://en.wikipedia.org/wiki/Bari (revision 1378543451)",
+barus,Barus,Batak Country,batak,98.40,2.00,"Wikipedia, ""Barus"", https://en.wikipedia.org/wiki/Barus (revision 1385776016)",
+basra,al-Basra (Basra),Lower Iraq,iraqi_arab,47.81,30.52,"Wikipedia, ""Basra"", https://en.wikipedia.org/wiki/Basra (revision 1390910100)",
+bastia,Bastia,Corsica,corsican,9.45,42.70,"Wikipedia, ""Bastia"", https://en.wikipedia.org/wiki/Bastia (revision 1381794897)",
+beijing,Beijing,North Zhili,han_chinese,116.40,39.91,"Wikipedia, ""Beijing"", https://en.wikipedia.org/wiki/Beijing (revision 1391520823)",
+belgrade,Nándorfehérvár (Belgrade),Southern Hungary,serbian,20.46,44.82,"Wikipedia, ""Belgrade"", https://en.wikipedia.org/wiki/Belgrade (revision 1392405339)",
+benin_city,Edo (Benin City),Benin,edo,5.62,6.33,"Wikipedia, ""Benin City"", https://en.wikipedia.org/wiki/Benin_City (revision 1392462317)",
+berbera,Berbera,Barbara Coast,somali,45.02,10.44,"Wikipedia, ""Berbera"", https://en.wikipedia.org/wiki/Berbera (revision 1385618386)",
+bergen,Bergen,Western Norway,norwegian,5.33,60.39,"Wikipedia, ""Bergen"", https://en.wikipedia.org/wiki/Bergen (revision 1392524859)",
+berlin,Berlin,Margraviate of Brandenburg,german,13.40,52.52,"Wikipedia, ""Berlin"", https://en.wikipedia.org/wiki/Berlin (revision 1392808237)",
+bern,Bern,Old Swiss Confederacy,swiss,7.45,46.95,"Wikipedia, ""Bern"", https://en.wikipedia.org/wiki/Bern (revision 1389791784)",
+bhatkal,Bhatkal,Kanara Coast,kannada,74.57,13.97,"Wikipedia, ""Bhatkal"", https://en.wikipedia.org/wiki/Bhatkal (revision 1390435356)",
+bidar,Bidar,Bahmani Sultanate,kannada,77.52,17.91,"Wikipedia, ""Bidar"", https://en.wikipedia.org/wiki/Bidar (revision 1388090537)",
+bigo,Bigo bya Mugenyi,Katonga Valley,nyoro,31.25,0.15,"Wikipedia, ""Bigo bya Mugenyi"", https://en.wikipedia.org/wiki/Bigo_bya_Mugenyi (revision 1391593879)",true
+bihar_sharif,Bihar (Bihar Sharif),Bihar,bihari,85.52,25.20,"Wikipedia, ""Bihar Sharif"", https://en.wikipedia.org/wiki/Bihar_Sharif (revision 1390085233)",
+bilma,Bilma,Kawar,kanuri,12.92,18.68,"Wikipedia, ""Bilma"", https://en.wikipedia.org/wiki/Bilma (revision 1391215289)",true
+binalatongan,Binalatongan (San Carlos),Caboloan,pangasinan,120.35,15.93,"Wikipedia, ""Caboloan"", https://en.wikipedia.org/wiki/Caboloan (revision 1392856726) | Wikipedia, ""San Carlos, Pangasinan"", https://en.wikipedia.org/wiki/San_Carlos,_Pangasinan (revision 1389857089)",true
+blood_run,Blood Run,Big Sioux Valley,oneota,-96.58,43.47,"Wikipedia, ""Blood Run Site"", https://en.wikipedia.org/wiki/Blood_Run_Site (revision 1391641579)",true
+bonga,Bonga,Kaffa,kafa,36.24,7.27,"Wikipedia, ""Kingdom of Kaffa"", https://en.wikipedia.org/wiki/Kingdom_of_Kaffa (revision 1376580306) | Wikipedia, ""Bonga"", https://en.wikipedia.org/wiki/Bonga (revision 1378503410)",true
+bordeaux,Bordeaux,Guyenne,occitan,-0.58,44.84,"Wikipedia, ""Bordeaux"", https://en.wikipedia.org/wiki/Bordeaux (revision 1391214157)",
+brewarrina,Ngunnhu (Brewarrina Fish Traps),Barwon River,ngemba,146.85,-29.96,"Wikipedia, ""Brewarrina Aboriginal Fish Traps"", https://en.wikipedia.org/wiki/Brewarrina_Aboriginal_Fish_Traps (revision 1391600332)",true
+brunei,Brunei (Bandar Seri Begawan),Brunei,malay,114.94,4.89,"Wikipedia, ""Bandar Seri Begawan"", https://en.wikipedia.org/wiki/Bandar_Seri_Begawan (revision 1390051610)",
+bruny_island,Lunawanna-allonah (Bruny Island),Lutruwita (Tasmania),aboriginal_tasmanian,147.30,-43.30,"Wikipedia, ""Bruny Island"", https://en.wikipedia.org/wiki/Bruny_Island (revision 1388826905)",true
+buda,Buda (Budapest),Central Hungary,hungarian,19.05,47.47,"Wikipedia, ""Buda"", https://en.wikipedia.org/wiki/Buda (revision 1374705089)",
+budj_bim,Budj Bim,Western Victoria,gunditjmara,141.93,-38.06,"Wikipedia, ""Budj Bim"", https://en.wikipedia.org/wiki/Budj_Bim (revision 1391430969)",true
+bukhara,Bukhara,Bukhara,tajik,64.42,39.77,"Wikipedia, ""Bukhara"", https://en.wikipedia.org/wiki/Bukhara (revision 1391415452)",
+burkhan_khaldun,Burkhan Khaldun,Khentii Mountains,mongol,109.01,48.76,"Wikipedia, ""Burkhan Khaldun"", https://en.wikipedia.org/wiki/Burkhan_Khaldun (revision 1391421133)",true
+butuan,Butuan,Caraga,butuanon,125.54,8.95,"Wikipedia, ""Butuan"", https://en.wikipedia.org/wiki/Butuan (revision 1392853119)",
+cagliari,Cagliari,Kingdom of Sardinia,sardinian,9.11,39.23,"Wikipedia, ""Cagliari"", https://en.wikipedia.org/wiki/Cagliari (revision 1385836366)",
+cairo,al-Qahira (Cairo),Lower Egypt,egyptian,31.24,30.04,"Wikipedia, ""Cairo"", https://en.wikipedia.org/wiki/Cairo (revision 1392575079)",
+calicut,Kozhikode (Calicut),Malabar,malayali,75.78,11.25,"Wikipedia, ""Kozhikode"", https://en.wikipedia.org/wiki/Kozhikode (revision 1391132083)",
+calos,Calos (Mound Key),Calusa Coast,calusa,-81.87,26.42,"Wikipedia, ""Mound Key Archaeological State Park"", https://en.wikipedia.org/wiki/Mound_Key_Archaeological_State_Park (revision 1387803202)",
+candia,Candia (Heraklion),Kingdom of Candia,greek,25.13,35.34,"Wikipedia, ""Heraklion"", https://en.wikipedia.org/wiki/Heraklion (revision 1390647456)",
+cebu,Sugbu (Cebu),Visayas,visayan,123.90,10.29,"Wikipedia, ""Cebu City"", https://en.wikipedia.org/wiki/Cebu_City (revision 1387125419)",true
+celilo,Wyam (Celilo Falls),Columbia Plateau,sahaptin,-120.98,45.65,"Wikipedia, ""Celilo Falls"", https://en.wikipedia.org/wiki/Celilo_Falls (revision 1390337915)",true
+cempoala,Cempoala,Totonacapan,totonac,-96.41,19.45,"Wikipedia, ""Cempoala"", https://en.wikipedia.org/wiki/Cempoala (revision 1390884020)",
+chamdo,Chamdo,Kham,tibetan,97.17,31.14,"Wikipedia, ""Chamdo"", https://en.wikipedia.org/wiki/Chamdo (revision 1374267100)",true
+chan_chan,Chan Chan,Chimor,chimu,-79.07,-8.11,"Wikipedia, ""Chan Chan"", https://en.wikipedia.org/wiki/Chan_Chan (revision 1392557263)",
+chandragiri,Chandragiri,Chandragiri,telugu,79.32,13.58,"Wikipedia, ""Chandragiri"", https://en.wikipedia.org/wiki/Chandragiri (revision 1377580533)",
+charaideo,Charaideo,Ahom Kingdom,ahom,94.88,26.94,"Wikipedia, ""Charaideo"", https://en.wikipedia.org/wiki/Charaideo (revision 1387673738)",
+chengdu,Chengdu,Sichuan,han_chinese,104.06,30.66,"Wikipedia, ""Chengdu"", https://en.wikipedia.org/wiki/Chengdu (revision 1392497086)",
+cherdyn,Cherdyn,Great Perm,komi,56.50,60.42,"Wikipedia, ""Cherdyn, Perm Krai"", https://en.wikipedia.org/wiki/Cherdyn,_Perm_Krai (revision 1375471303)",
+chiang_mai,Chiang Mai,Lan Na,tai_yuan,99.00,18.80,"Wikipedia, ""Chiang Mai"", https://en.wikipedia.org/wiki/Chiang_Mai (revision 1389011653)",
+chiloe,Chiloé (Castro),Chiloé,huilliche,-73.80,-42.47,"Wikipedia, ""Castro, Chile"", https://en.wikipedia.org/wiki/Castro,_Chile (revision 1391219545) | Wikipedia, ""Chono people"", https://en.wikipedia.org/wiki/Chono_people (revision 1385898124)",true
+chittagong,Chatigaon (Chittagong),Chittagong,bengali,91.83,22.34,"Wikipedia, ""Chittagong"", https://en.wikipedia.org/wiki/Chittagong (revision 1392701859)",
+chittor,Chittor (Chittorgarh),Mewar,rajput,74.63,24.88,"Wikipedia, ""Chittorgarh"", https://en.wikipedia.org/wiki/Chittorgarh (revision 1384282435)",
+chucuito,Chucuito,Lake Titicaca,aymara,-69.89,-15.89,"Wikipedia, ""Chucuito"", https://en.wikipedia.org/wiki/Chucuito (revision 1335800576)",
+cologne,Köln (Cologne),Electorate of Cologne,german,6.95,50.94,"Wikipedia, ""Cologne"", https://en.wikipedia.org/wiki/Cologne (revision 1391906238)",
+comechingon_villages,Comechingón villages (Córdoba),Sierras de Córdoba,henia_kamiare,-64.18,-31.42,"Wikipedia, ""Córdoba, Argentina"", https://en.wikipedia.org/wiki/C%C3%B3rdoba,_Argentina (revision 1391416475) | Wikipedia, ""Comechingón"", https://en.wikipedia.org/wiki/Comeching%C3%B3n (revision 1392711059)",true
+como,Como,Duchy of Milan,lombard,9.08,45.82,"Wikipedia, ""Como"", https://en.wikipedia.org/wiki/Como (revision 1392634989)",
+constantinople,Kostantiniyye (Istanbul),Bosporus,turkish,28.95,41.01,"Wikipedia, ""Istanbul"", https://en.wikipedia.org/wiki/Istanbul (revision 1391688306)",
+coosa,Coosa,Coosa,muskogean,-84.68,34.61,"Wikipedia, ""Coosa chiefdom"", https://en.wikipedia.org/wiki/Coosa_chiefdom (revision 1391818191) | Wikipedia, ""Little Egypt (archaeological site)"", https://en.wikipedia.org/wiki/Little_Egypt_(archaeological_site) (revision 1392094656)",
+copenhagen,København (Copenhagen),Zealand,danish,12.57,55.68,"Wikipedia, ""Copenhagen"", https://en.wikipedia.org/wiki/Copenhagen (revision 1392389915)",
+corfu,Corfu (Kerkyra),Ionian Islands,greek,19.92,39.62,"Wikipedia, ""Corfu (city)"", https://en.wikipedia.org/wiki/Corfu_(city) (revision 1391581059)",
+coro,Curiana (Coro),Curiana,caquetio,-69.67,11.42,"Wikipedia, ""Coro, Venezuela"", https://en.wikipedia.org/wiki/Coro,_Venezuela (revision 1375652742) | Wikipedia, ""Caquetio"", https://en.wikipedia.org/wiki/Caquetio (revision 1391065543)",true
+culiacan,Colhuacan (Culiacán),Northwest Mexico,cahita,-107.39,24.81,"Wikipedia, ""Culiacán"", https://en.wikipedia.org/wiki/Culiac%C3%A1n (revision 1382827564)",true
+cusco,Qusqu (Cusco),Qullasuyu Heartland,quechua,-71.98,-13.52,"Wikipedia, ""Cusco"", https://en.wikipedia.org/wiki/Cusco (revision 1389870177)",
+cuttack,Kataka (Cuttack),Gajapati Kingdom,odia,85.79,20.52,"Wikipedia, ""Cuttack"", https://en.wikipedia.org/wiki/Cuttack (revision 1392693220)",
+cuzcatlan,Cuzcatlan,Cuzcatlan,pipil,-89.23,13.67,"Wikipedia, ""Cuzcatlan"", https://en.wikipedia.org/wiki/Cuzcatlan (revision 1389526870)",true
+daga_estifanos,Daga Estifanos,Lake Tana,amhara,37.30,11.88,"Wikipedia, ""Daga Island"", https://en.wikipedia.org/wiki/Daga_Island (revision 1363953441)",true
+dali,Dali,Western Yunnan,bai,100.30,25.68,"Wikipedia, ""Dali City"", https://en.wikipedia.org/wiki/Dali_City (revision 1390412899)",
+damascus,Dimashq (Damascus),Mamluk Province of Damascus,levantine_arab,36.31,33.51,"Wikipedia, ""Damascus"", https://en.wikipedia.org/wiki/Damascus (revision 1392551977)",
+debre_berhan,Debre Berhan,Shewa,amhara,39.53,9.68,"Wikipedia, ""Debre Birhan"", https://en.wikipedia.org/wiki/Debre_Birhan (revision 1381059325)",
+delhi,Dilli (Delhi),Delhi,hindustani,77.23,28.61,"Wikipedia, ""Delhi"", https://en.wikipedia.org/wiki/Delhi (revision 1392734917)",
+demak,Demak,North Java Coast,javanese,110.64,-6.89,"Wikipedia, ""Demak Regency"", https://en.wikipedia.org/wiki/Demak_Regency (revision 1375773280)",
+derbent,Derbent,Southern Dagestan,lezgin,48.29,42.06,"Wikipedia, ""Derbent"", https://en.wikipedia.org/wiki/Derbent (revision 1385540263)",
+dijon,Dijon,Duchy of Burgundy,french,5.02,47.32,"Wikipedia, ""Dijon"", https://en.wikipedia.org/wiki/Dijon (revision 1392308507)",
+diriyah,Diriyah,Najd,najdi_arab,46.58,24.73,"Wikipedia, ""Diriyah"", https://en.wikipedia.org/wiki/Diriyah (revision 1383789081)",
+diyarbakir,Amid (Diyarbakır),Diyar Bakr,kurdish,40.24,37.91,"Wikipedia, ""Diyarbakır"", https://en.wikipedia.org/wiki/Diyarbak%C4%B1r (revision 1391100021)",
+djenne,Djenné,Inner Niger Delta,soninke,-4.55,13.91,"Wikipedia, ""Djenné"", https://en.wikipedia.org/wiki/Djenn%C3%A9 (revision 1390189548)",
+dominica,Wai'tu kubuli (Dominica),Windward Islands,kalinago,-61.33,15.42,"Wikipedia, ""Dominica"", https://en.wikipedia.org/wiki/Dominica (revision 1392715411) | Wikipedia, ""Kalinago"", https://en.wikipedia.org/wiki/Kalinago (revision 1387716297)",true
+domoni,Domoni,Comoro Islands,comorian,44.53,-12.26,"Wikipedia, ""Domoni"", https://en.wikipedia.org/wiki/Domoni (revision 1377774118)",
+double_ditch,Double Ditch,Upper Missouri,mandan,-100.90,46.94,"Wikipedia, ""Double Ditch"", https://en.wikipedia.org/wiki/Double_Ditch (revision 1391730468)",
+dublin,Dublin,The Pale,irish,-6.26,53.35,"Wikipedia, ""Dublin"", https://en.wikipedia.org/wiki/Dublin (revision 1392507621)",
+edinburgh,Edinburgh,Lothian,scots,-3.19,55.95,"Wikipedia, ""Edinburgh"", https://en.wikipedia.org/wiki/Edinburgh (revision 1392747852)",
+edirne,Edirne,Thrace,turkish,26.56,41.68,"Wikipedia, ""Edirne"", https://en.wikipedia.org/wiki/Edirne (revision 1390922143)",
+edo,Edo (Tokyo),Musashi,japanese,139.77,35.68,"Wikipedia, ""Edo"", https://en.wikipedia.org/wiki/Edo (revision 1392522896)",
+efate,Efate (Chief Roi Mata's Domain),Efate,efate,168.18,-17.63,"Wikipedia, ""Roi Mata"", https://en.wikipedia.org/wiki/Roi_Mata (revision 1374076247)",true
+elmina,Edina (Elmina),Gold Coast,fante,-1.35,5.08,"Wikipedia, ""Elmina"", https://en.wikipedia.org/wiki/Elmina (revision 1383863655)",
+engaruka,Engaruka,Northern Rift Valley,iraqw,35.95,-2.98,"Wikipedia, ""Engaruka"", https://en.wikipedia.org/wiki/Engaruka (revision 1391557075)",true
+etzanoa,Etzanoa (Arkansas City),Great Plains South,wichita,-97.01,37.07,"Wikipedia, ""Etzanoa"", https://en.wikipedia.org/wiki/Etzanoa (revision 1391571460)",
+evora,Évora,Alentejo,portuguese,-7.90,38.57,"Wikipedia, ""Évora"", https://en.wikipedia.org/wiki/%C3%89vora (revision 1392855512)",
+exeter,Exeter,Devon and Cornwall,english,-3.53,50.73,"Wikipedia, ""Exeter"", https://en.wikipedia.org/wiki/Exeter (revision 1391296772)",
+fashoda,Fashoda (Kodok),Shilluk Kingdom,shilluk,32.11,9.89,"Wikipedia, ""Shilluk Kingdom"", https://en.wikipedia.org/wiki/Shilluk_Kingdom (revision 1381497390) | Wikipedia, ""Kodok"", https://en.wikipedia.org/wiki/Kodok (revision 1383242034)",true
+fez,Fas (Fez),Kingdom of Fez,moroccan_arab,-5.00,34.04,"Wikipedia, ""Fez, Morocco"", https://en.wikipedia.org/wiki/Fez,_Morocco (revision 1391434179)",
+florence,Firenze (Florence),Tuscany,tuscan,11.25,43.77,"Wikipedia, ""Florence"", https://en.wikipedia.org/wiki/Florence (revision 1391976105)",
+foumban,Foumban,Bamum Kingdom,bamum,10.92,5.72,"Wikipedia, ""Foumban"", https://en.wikipedia.org/wiki/Foumban (revision 1382384687)",
+funchal,Funchal,Madeira,portuguese,-16.92,32.65,"Wikipedia, ""Funchal"", https://en.wikipedia.org/wiki/Funchal (revision 1388726244)",
+fuzhou,Fuzhou,Fujian,min_chinese,119.30,26.07,"Wikipedia, ""Fuzhou"", https://en.wikipedia.org/wiki/Fuzhou (revision 1392144076)",
+galway,Galway,Connacht,irish,-9.05,53.27,"Wikipedia, ""Galway"", https://en.wikipedia.org/wiki/Galway (revision 1389251843)",
+ganzhou,Ganzhou (Zhangye),Hexi Corridor,han_chinese,100.45,38.92,"Wikipedia, ""Zhangye"", https://en.wikipedia.org/wiki/Zhangye (revision 1384516481)",
+gao,Gao,Songhai Heartland,songhai,-0.05,16.27,"Wikipedia, ""Gao"", https://en.wikipedia.org/wiki/Gao (revision 1378099311)",
+garha,Garha (Jabalpur),Garha Kingdom,gond,79.90,23.16,"Wikipedia, ""Garha kingdom"", https://en.wikipedia.org/wiki/Garha_kingdom (revision 1392869255)",true
+gaur,Gaur (Lakhnauti),Bengal Sultanate,bengali,88.13,24.87,"Wikipedia, ""Gauḍa (city)"", https://en.wikipedia.org/wiki/Gau%E1%B8%8Da_(city) (revision 1391554396)",
+gdansk,Danzig (Gdańsk),Royal Prussia,german,18.66,54.35,"Wikipedia, ""Gdańsk"", https://en.wikipedia.org/wiki/Gda%C5%84sk (revision 1392653959)",
+gelgel,Gelgel,Bali,balinese,115.41,-8.56,"Wikipedia, ""Gelgel, Indonesia"", https://en.wikipedia.org/wiki/Gelgel,_Indonesia (revision 1351142951)",
+genoa,Genova (Genoa),Liguria,ligurian,8.93,44.41,"Wikipedia, ""Genoa"", https://en.wikipedia.org/wiki/Genoa (revision 1392279127)",
+ghadames,Ghadames,Northern Sahara,amazigh,9.50,30.13,"Wikipedia, ""Ghadames"", https://en.wikipedia.org/wiki/Ghadames (revision 1391421932)",
+goa,Gove (Old Goa),Konkan,konkani,73.91,15.50,"Wikipedia, ""Old Goa"", https://en.wikipedia.org/wiki/Old_Goa (revision 1386487746)",
+gowa,Gowa (Makassar),South Sulawesi,makassarese,119.40,-5.19,"Wikipedia, ""Sultanate of Gowa"", https://en.wikipedia.org/wiki/Sultanate_of_Gowa (revision 1383959845) | Wikipedia, ""Fort Somba Opu"", https://en.wikipedia.org/wiki/Fort_Somba_Opu (revision 1391918461)",true
+granada,Granada,Kingdom of Granada,andalusi,-3.60,37.17,"Wikipedia, ""Granada"", https://en.wikipedia.org/wiki/Granada (revision 1391613411)",
+graz,Graz,Duchy of Styria,austrian,15.44,47.07,"Wikipedia, ""Graz"", https://en.wikipedia.org/wiki/Graz (revision 1391337310)",
+great_zimbabwe,Great Zimbabwe,Zimbabwe Plateau,shona,30.93,-20.27,"Wikipedia, ""Great Zimbabwe"", https://en.wikipedia.org/wiki/Great_Zimbabwe (revision 1392682295)",true
+guanabara,Guanabara (Rio de Janeiro),Tupinambá Coast,tupinamba,-43.16,-22.79,"Wikipedia, ""Guanabara Bay"", https://en.wikipedia.org/wiki/Guanabara_Bay (revision 1366808168)",true
+guanahani,Guanahani (San Salvador),Lucayan Archipelago,taino,-74.50,24.04,"Wikipedia, ""San Salvador Island"", https://en.wikipedia.org/wiki/San_Salvador_Island (revision 1390659997)",true
+guangzhou,Guangzhou,Guangdong,yue_chinese,113.26,23.13,"Wikipedia, ""Guangzhou"", https://en.wikipedia.org/wiki/Guangzhou (revision 1392791319)",
+guilin,Guilin,Guangxi,zhuang,110.30,25.27,"Wikipedia, ""Guilin"", https://en.wikipedia.org/wiki/Guilin (revision 1392236362)",
+guiyang,Guizhou (Guiyang),Guizhou,miao,106.63,26.65,"Wikipedia, ""Guiyang"", https://en.wikipedia.org/wiki/Guiyang (revision 1391164244)",
+gyeongju,Gyeongju,Gyeongsang,korean,129.22,35.85,"Wikipedia, ""Gyeongju"", https://en.wikipedia.org/wiki/Gyeongju (revision 1390194321)",
+hakata,Hakata (Fukuoka),Chikuzen,japanese,130.41,33.59,"Wikipedia, ""Hakata-ku"", https://en.wikipedia.org/wiki/Hakata-ku (revision 1386029807)",
+hami,Qumul (Hami),Kara Del,uyghur,93.52,42.82,"Wikipedia, ""Hami"", https://en.wikipedia.org/wiki/Hami (revision 1377785420)",
+hangzhou,Hangzhou,Zhejiang,wu_chinese,120.15,30.27,"Wikipedia, ""Hangzhou"", https://en.wikipedia.org/wiki/Hangzhou (revision 1392441308)",
+hanoi,Đông Kinh (Hanoi),Red River Delta,vietnamese,105.85,21.00,"Wikipedia, ""Hanoi"", https://en.wikipedia.org/wiki/Hanoi (revision 1392864738)",
+hanseong,Hanseong (Seoul),Gyeonggi,korean,126.99,37.56,"Wikipedia, ""Seoul"", https://en.wikipedia.org/wiki/Seoul (revision 1391864783)",
+harar,Harar,Harar Plateau,harari,42.13,9.31,"Wikipedia, ""Harar"", https://en.wikipedia.org/wiki/Harar (revision 1391798822)",
+head_smashed_in,Head-Smashed-In,Northwestern Plains,blackfoot,-113.62,49.75,"Wikipedia, ""Head-Smashed-In Buffalo Jump"", https://en.wikipedia.org/wiki/Head-Smashed-In_Buffalo_Jump (revision 1391549210)",
+herat,Herat,Timurid Khorasan,persian,62.20,34.34,"Wikipedia, ""Herat"", https://en.wikipedia.org/wiki/Herat (revision 1391005271)",
+hiraizumi,Hiraizumi,Mutsu,japanese,141.11,38.99,"Wikipedia, ""Hiraizumi"", https://en.wikipedia.org/wiki/Hiraizumi (revision 1373629683)",
+hochelaga,Hochelaga (Montreal),St. Lawrence Valley,st_lawrence_iroquoian,-73.54,45.57,"Wikipedia, ""Hochelaga (village)"", https://en.wikipedia.org/wiki/Hochelaga_(village) (revision 1391421253)",true
+hoeryong,Hoeryong,Six Garrisons,korean,129.75,42.43,"Wikipedia, ""Hoeryong"", https://en.wikipedia.org/wiki/Hoeryong (revision 1374326984)",
+hofuf,al-Ahsa (Hofuf),Jabrid Emirate,gulf_arab,49.60,25.36,"Wikipedia, ""Hofuf"", https://en.wikipedia.org/wiki/Hofuf (revision 1381427797) | Wikipedia, ""Jabrids"", https://en.wikipedia.org/wiki/Jabrids (revision 1375395839)",
+hopedale,Agvituk (Hopedale),Nunatsiavut,inuit,-60.23,55.46,"Wikipedia, ""Hopedale, Newfoundland and Labrador"", https://en.wikipedia.org/wiki/Hopedale,_Newfoundland_and_Labrador (revision 1375866835)",true
+hormuz,Hormuz,Kingdom of Hormuz,persian,56.45,27.10,"Wikipedia, ""Kingdom of Hormuz"", https://en.wikipedia.org/wiki/Kingdom_of_Hormuz (revision 1386264984)",
+house_of_taga,Taga (Tinian),Mariana Islands,chamorro,145.62,14.97,"Wikipedia, ""House of Taga"", https://en.wikipedia.org/wiki/House_of_Taga (revision 1391731527)",true
+huanuco_pampa,Wanuku Pampa (Huánuco Pampa),Huánuco,quechua,-76.82,-9.87,"Wikipedia, ""Huánuco Pampa"", https://en.wikipedia.org/wiki/Hu%C3%A1nuco_Pampa (revision 1391582299)",
+hue,Hóa Châu (Huế),Thuận Hóa,vietnamese,107.59,16.46,"Wikipedia, ""Huế"", https://en.wikipedia.org/wiki/Hu%E1%BA%BF (revision 1391260215)",
+ife,Ile-Ife (Ife),Ife,yoruba,4.56,7.48,"Wikipedia, ""Ifẹ"", https://en.wikipedia.org/wiki/If%E1%BA%B9 (revision 1392875612)",
+igloolik,Iglulik (Igloolik),Foxe Basin,inuit,-81.80,69.38,"Wikipedia, ""Igloolik"", https://en.wikipedia.org/wiki/Igloolik (revision 1389253060)",true
+imphal,Kangla (Imphal),Manipur,meitei,93.94,24.81,"Wikipedia, ""Kangla Fort"", https://en.wikipedia.org/wiki/Kangla_Fort (revision 1391550337)",
+ingombe_ilede,Ingombe Ilede,Middle Zambezi,tonga_zambezi,28.80,-16.16,"Wikipedia, ""Ingombe Ilede"", https://en.wikipedia.org/wiki/Ingombe_Ilede (revision 1391561631)",true
+innsbruck,Innsbruck,County of Tyrol,austrian,11.39,47.27,"Wikipedia, ""Innsbruck"", https://en.wikipedia.org/wiki/Innsbruck (revision 1391498937)",
+inverness,Inbhir Nis (Inverness),Scottish Highlands,scottish_gaelic,-4.22,57.48,"Wikipedia, ""Inverness"", https://en.wikipedia.org/wiki/Inverness (revision 1391954473)",
+isfahan,Isfahan,Isfahan,persian,51.67,32.67,"Wikipedia, ""Isfahan"", https://en.wikipedia.org/wiki/Isfahan (revision 1392730953)",
+izmir,İzmir,Aydın,turkish,27.13,38.42,"Wikipedia, ""İzmir"", https://en.wikipedia.org/wiki/%C4%B0zmir (revision 1392551866)",
+jaffna,Nallur (Jaffna),Jaffna Kingdom,sri_lankan_tamil,80.03,9.67,"Wikipedia, ""Nallur, Jaffna"", https://en.wikipedia.org/wiki/Nallur,_Jaffna (revision 1391098238)",
+jaunpur,Jaunpur,Jaunpur,awadhi,82.68,25.73,"Wikipedia, ""Jaunpur, Uttar Pradesh"", https://en.wikipedia.org/wiki/Jaunpur,_Uttar_Pradesh (revision 1383905669)",
+jeju,Jeju,Jeju Island,jeju,126.52,33.51,"Wikipedia, ""Jeju-mok Government Office"", https://en.wikipedia.org/wiki/Jeju-mok_Government_Office (revision 1391649645)",
+jeonju,Jeonju,Jeolla,korean,127.15,35.82,"Wikipedia, ""Jeonju"", https://en.wikipedia.org/wiki/Jeonju (revision 1389948803)",
+jerusalem,al-Quds (Jerusalem),Palestine,levantine_arab,35.23,31.78,"Wikipedia, ""Jerusalem"", https://en.wikipedia.org/wiki/Jerusalem (revision 1392695063)",
+jinan,Jinan,Shandong,han_chinese,117.02,36.67,"Wikipedia, ""Jinan"", https://en.wikipedia.org/wiki/Jinan (revision 1392661101)",
+jingdezhen,Jingdezhen,Jiangxi,gan_chinese,117.20,29.29,"Wikipedia, ""Jingdezhen"", https://en.wikipedia.org/wiki/Jingdezhen (revision 1392394896)",
+jolo,Jolo,Sulu Sultanate,tausug,121.00,6.05,"Wikipedia, ""Jolo, Sulu"", https://en.wikipedia.org/wiki/Jolo,_Sulu (revision 1384365661)",
+junagadh,Junagadh,Saurashtra,gujarati,70.46,21.52,"Wikipedia, ""Junagadh"", https://en.wikipedia.org/wiki/Junagadh (revision 1386952812)",
+kabul,Kabul,Kabulistan,tajik,69.18,34.53,"Wikipedia, ""Kabul"", https://en.wikipedia.org/wiki/Kabul (revision 1391322836)",
+kagoshima,Kagoshima,Satsuma,japanese,130.56,31.60,"Wikipedia, ""Kagoshima"", https://en.wikipedia.org/wiki/Kagoshima (revision 1391167014)",
+kaifeng,Kaifeng,Henan,han_chinese,114.34,34.80,"Wikipedia, ""Kaifeng"", https://en.wikipedia.org/wiki/Kaifeng (revision 1390390559)",
+kalat,Kalat,Balochistan,baloch,66.59,29.03,"Wikipedia, ""Kalat, Balochistan"", https://en.wikipedia.org/wiki/Kalat,_Balochistan (revision 1391653369)",true
+kandahar,Kandahar,Kandahar,pashtun,65.66,31.60,"Wikipedia, ""Old Kandahar"", https://en.wikipedia.org/wiki/Old_Kandahar (revision 1372591700)",
+kangaba,Kaba (Kangaba),Mali Heartland,mandinka,-8.42,11.93,"Wikipedia, ""Kangaba"", https://en.wikipedia.org/wiki/Kangaba (revision 1384689591)",true
+kano,Kano,Sultanate of Kano,hausa,8.52,12.00,"Wikipedia, ""Kano (city)"", https://en.wikipedia.org/wiki/Kano_(city) (revision 1392878038)",
+kansala,Kansala,Kaabu,mandinka,-14.19,12.54,"Wikipedia, ""Kaabu"", https://en.wikipedia.org/wiki/Kaabu (revision 1377287852) | Wikipedia, ""Kansala"", https://en.wikipedia.org/wiki/Kansala (revision 1391648507)",true
+karakorum,Karakorum,Orkhon Valley,mongol,102.85,47.21,"Wikipedia, ""Karakorum"", https://en.wikipedia.org/wiki/Karakorum (revision 1391556188)",
+kashgar,Kashgar,Western Tarim,uyghur,75.99,39.47,"Wikipedia, ""Kashgar"", https://en.wikipedia.org/wiki/Kashgar (revision 1392525081)",
+kassa,Kassa (Košice),Upper Hungary,hungarian,21.25,48.72,"Wikipedia, ""Košice"", https://en.wikipedia.org/wiki/Ko%C5%A1ice (revision 1391949918)",
+kasugayama,Kasugayama (Jōetsu),Echigo,japanese,138.21,37.15,"Wikipedia, ""Kasugayama Castle"", https://en.wikipedia.org/wiki/Kasugayama_Castle (revision 1365008487)",
+kathio,Izatys (Mille Lacs),Mille Lacs,dakota,-93.74,46.13,"Wikipedia, ""Mille Lacs Kathio State Park"", https://en.wikipedia.org/wiki/Mille_Lacs_Kathio_State_Park (revision 1391603357)",true
+kathmandu,Kantipur (Kathmandu),Nepal Valley,newar,85.32,27.71,"Wikipedia, ""Kathmandu"", https://en.wikipedia.org/wiki/Kathmandu (revision 1390519701)",
+kazan,Kazan,Khanate of Kazan,kazan_tatar,49.11,55.80,"Wikipedia, ""Kazan"", https://en.wikipedia.org/wiki/Kazan (revision 1391350997)",
+kediri,Daha (Kediri),Majapahit,javanese,112.00,-7.81,"Wikipedia, ""Kediri (city)"", https://en.wikipedia.org/wiki/Kediri_(city) (revision 1383912408)",
+kefe,Kefe (Feodosia),Southern Crimea,crimean_tatar,35.38,45.03,"Wikipedia, ""Feodosia"", https://en.wikipedia.org/wiki/Feodosia (revision 1385145075)",
+kerman,Kerman,Kerman,persian,57.06,30.26,"Wikipedia, ""Kerman"", https://en.wikipedia.org/wiki/Kerman (revision 1390793857)",
+khami,Khami,Butua,kalanga,28.42,-20.14,"Wikipedia, ""Khami"", https://en.wikipedia.org/wiki/Khami (revision 1391551532)",
+khlynov,Khlynov (Kirov),Vyatka Land,russian,49.68,58.60,"Wikipedia, ""Kirov, Kirov Oblast"", https://en.wikipedia.org/wiki/Kirov,_Kirov_Oblast (revision 1385693709)",
+kholmogory,Kholmogory,Dvina Land,russian,41.65,64.23,"Wikipedia, ""Kholmogory, Arkhangelsk Oblast"", https://en.wikipedia.org/wiki/Kholmogory,_Arkhangelsk_Oblast (revision 1375037181)",
+khotan,Khotan (Hotan),Southern Tarim,uyghur,79.92,37.12,"Wikipedia, ""Hotan"", https://en.wikipedia.org/wiki/Hotan (revision 1382130993)",
+kilwa,Kilwa Kisiwani,Kilwa Sultanate,swahili,39.51,-8.96,"Wikipedia, ""Kilwa Kisiwani"", https://en.wikipedia.org/wiki/Kilwa_Kisiwani (revision 1392129988)",
+kings_park,"Kaarta Garup (Kings Park, Perth)",Swan River,noongar,115.83,-31.96,"Wikipedia, ""Kings Park, Western Australia"", https://en.wikipedia.org/wiki/Kings_Park,_Western_Australia (revision 1368100491)",true
+kiwulan,Kiwulan,Northeast Taiwan,kavalan,121.77,24.82,"Wikipedia, ""Jiaoxi, Yilan"", https://en.wikipedia.org/wiki/Jiaoxi,_Yilan (revision 1376259832) | Li-Ying Wang and Ben Marwick, ""Trade ornaments as indicators of social changes resulting from indirect effects of colonialism in northeastern Taiwan"", Archaeological Research in Asia 24, 2020, https://faculty.washington.edu/bmarwick/PDFs/Wang-and-Marwick-2020-KWL-ornaments.pdf",true
+klukwan,Tlakw Áan (Klukwan),Lingít Aaní,tlingit,-135.89,59.40,"Wikipedia, ""Klukwan, Alaska"", https://en.wikipedia.org/wiki/Klukwan,_Alaska (revision 1374453643)",true
+kollam,Kollam (Quilon),Venad,malayali,76.59,8.89,"Wikipedia, ""Kollam"", https://en.wikipedia.org/wiki/Kollam (revision 1391244831)",
+kolozsvar,Kolozsvár (Cluj-Napoca),Transylvania,hungarian,23.58,46.77,"Wikipedia, ""Cluj-Napoca"", https://en.wikipedia.org/wiki/Cluj-Napoca (revision 1390876237)",
+kondoa,Kolo (Kondoa),Central Tanzania,sandawe,35.83,-4.72,"Wikipedia, ""Kondoa Rock-Art Sites"", https://en.wikipedia.org/wiki/Kondoa_Rock-Art_Sites (revision 1391562424)",true
+kong,Kong,Kong,senufo,-4.62,9.15,"Wikipedia, ""Kong, Ivory Coast"", https://en.wikipedia.org/wiki/Kong,_Ivory_Coast (revision 1378315597)",true
+konigsberg,Königsberg (Kaliningrad),State of the Teutonic Order,german,20.51,54.71,"Wikipedia, ""Königsberg"", https://en.wikipedia.org/wiki/K%C3%B6nigsberg (revision 1391914437)",
+konya,Konya,Karaman,turkish,32.49,37.87,"Wikipedia, ""Konya"", https://en.wikipedia.org/wiki/Konya (revision 1390266032)",
+kotte,Kotte (Sri Jayawardenepura Kotte),Kingdom of Kotte,sinhalese,79.89,6.91,"Wikipedia, ""Sri Jayawardenepura Kotte"", https://en.wikipedia.org/wiki/Sri_Jayawardenepura_Kotte (revision 1376908641)",
+krakow,Kraków,Lesser Poland,polish,19.94,50.06,"Wikipedia, ""Kraków"", https://en.wikipedia.org/wiki/Krak%C3%B3w (revision 1391414712)",
+kuhikugu,Kuhikugu,Upper Xingu,kuikuro,-53.11,-12.56,"Wikipedia, ""Kuhikugu"", https://en.wikipedia.org/wiki/Kuhikugu (revision 1391143983)",true
+kunming,Yunnan (Kunming),Yunnan,yi,102.71,25.05,"Wikipedia, ""Kunming"", https://en.wikipedia.org/wiki/Kunming (revision 1392667208)",
+kutai,Kutai Lama,East Borneo,kutai,117.28,-0.57,"Wikipedia, ""Kutai"", https://en.wikipedia.org/wiki/Kutai (revision 1379467050)",true
+kyiv,Kyiv,Kiev Voivodeship,ruthenian,30.52,50.45,"Wikipedia, ""Kyiv"", https://en.wikipedia.org/wiki/Kyiv (revision 1392868809)",
+kyoto,Kyō (Kyoto),Yamashiro,japanese,135.77,35.01,"Wikipedia, ""Kyoto"", https://en.wikipedia.org/wiki/Kyoto (revision 1390553796)",
+lagos_algarve,Lagos,Kingdom of the Algarve,portuguese,-8.67,37.10,"Wikipedia, ""Lagos, Portugal"", https://en.wikipedia.org/wiki/Lagos,_Portugal (revision 1389539121)",
+lahore,Lahore,Punjab,punjabi,74.34,31.55,"Wikipedia, ""Lahore"", https://en.wikipedia.org/wiki/Lahore (revision 1392387177)",
+lalibela,Lalibela,Lasta,amhara,39.04,12.03,"Wikipedia, ""Lalibela"", https://en.wikipedia.org/wiki/Lalibela (revision 1392752646)",
+lambare,Lambaré,Cario Country,guarani,-57.64,-25.33,"Wikipedia, ""Lambaré"", https://en.wikipedia.org/wiki/Lambar%C3%A9 (revision 1384621810)",true
+las_palmas,Real de Las Palmas (Las Palmas),Gran Canaria,castilian,-15.44,28.13,"Wikipedia, ""Las Palmas"", https://en.wikipedia.org/wiki/Las_Palmas (revision 1389947464)",
+leh,Leh,Ladakh,ladakhi,77.58,34.15,"Wikipedia, ""Leh"", https://en.wikipedia.org/wiki/Leh (revision 1389382234)",
+lhasa,Lhasa,Ü,tibetan,91.12,29.65,"Wikipedia, ""Lhasa"", https://en.wikipedia.org/wiki/Lhasa (revision 1391482785)",
+liaoyang,Liaoyang,Liaodong,han_chinese,123.18,41.28,"Wikipedia, ""Liaoyang"", https://en.wikipedia.org/wiki/Liaoyang (revision 1390629071)",
+linguere,Linguère,Jolof Empire,wolof,-15.12,15.39,"Wikipedia, ""Linguère"", https://en.wikipedia.org/wiki/Lingu%C3%A8re (revision 1390220963)",true
+lisbon,Lisboa (Lisbon),Estremadura,portuguese,-9.15,38.73,"Wikipedia, ""Lisbon"", https://en.wikipedia.org/wiki/Lisbon (revision 1392166158)",
+ljubljana,Laibach (Ljubljana),Duchy of Carniola,slovene,14.51,46.05,"Wikipedia, ""Ljubljana"", https://en.wikipedia.org/wiki/Ljubljana (revision 1392715254)",
+loango,Buali (Loango),Loango,vili,11.84,-4.71,"Wikipedia, ""Kingdom of Loango"", https://en.wikipedia.org/wiki/Kingdom_of_Loango (revision 1390720843)",true
+london,London,South East England,english,-0.13,51.51,"Wikipedia, ""London"", https://en.wikipedia.org/wiki/London (revision 1392560637)",
+los_buchillones,Los Buchillones,Central Cuba,taino,-78.81,22.38,"Eos, ""Taíno Stilt Houses May Have Been an Adaptation to Climate Change"", 2021, https://eos.org/articles/taino-stilt-houses-may-have-been-an-adaptation-to-climate-change | Archaeology, Newsbriefs on Los Buchillones, 1999, https://archive.archaeology.org/9911/newsbriefs/taino.html",
+luanda_island,Luanda Island (Ilha de Luanda),Luanda Island,kongo,13.24,-8.78,"Wikipedia, ""Ilha de Luanda"", https://en.wikipedia.org/wiki/Ilha_de_Luanda (revision 1352001830) | Wikipedia, ""Kingdom of Kongo"", https://en.wikipedia.org/wiki/Kingdom_of_Kongo (revision 1389343562)",true
+luang_prabang,Xieng Dong Xieng Thong (Luang Prabang),Lan Xang,lao,102.13,19.89,"Wikipedia, ""Luang Prabang"", https://en.wikipedia.org/wiki/Luang_Prabang (revision 1390938148)",
+lubeck,Lübeck,Free City of Lübeck,german,10.69,53.87,"Wikipedia, ""Lübeck"", https://en.wikipedia.org/wiki/L%C3%BCbeck (revision 1392407263)",
+lulea,Luleå (Gammelstad),Norrbotten,swedish,22.03,65.65,"Wikipedia, ""Gammelstad Church Town"", https://en.wikipedia.org/wiki/Gammelstad_Church_Town (revision 1375844995)",
+lviv,Lwów (Lviv),Red Ruthenia,ruthenian,24.03,49.84,"Wikipedia, ""Lviv"", https://en.wikipedia.org/wiki/Lviv (revision 1392214858)",
+lyon,Lyon,Lyonnais,french,4.83,45.77,"Wikipedia, ""Lyon"", https://en.wikipedia.org/wiki/Lyon (revision 1392300229)",
+madurai,Madurai,Pandya Country,tamil,78.12,9.93,"Wikipedia, ""Madurai"", https://en.wikipedia.org/wiki/Madurai (revision 1392493813)",
+mailu,Mailu,Southeast Papua,mailu,149.36,-10.39,"Wikipedia, ""Mailu Island"", https://en.wikipedia.org/wiki/Mailu_Island (revision 1376444445) | Geoffrey Irwin, ""The Emergence of Mailu: as a central place in coastal Papuan prehistory"", 1985, https://openresearch-repository.anu.edu.au/items/1d2646d3-ab66-42e8-8682-76fe5f8f7c94",true
+malacca,Melaka (Malacca),Malacca Sultanate,malay,102.25,2.19,"Wikipedia, ""Malacca City"", https://en.wikipedia.org/wiki/Malacca_City (revision 1382955868)",
+male,Malé,Maldives,maldivian,73.51,4.18,"Wikipedia, ""Malé"", https://en.wikipedia.org/wiki/Mal%C3%A9 (revision 1392651846)",
+malindi,Malindi,Northern Swahili Coast,swahili,40.13,-3.22,"Wikipedia, ""Malindi"", https://en.wikipedia.org/wiki/Malindi (revision 1378389256)",
+mandu,Mandu,Malwa Sultanate,malwi,75.42,22.34,"Wikipedia, ""Mandu, Madhya Pradesh"", https://en.wikipedia.org/wiki/Mandu,_Madhya_Pradesh (revision 1392641456)",
+mani,Maní,Tutul-Xiu,yucatec_maya,-89.40,20.38,"Wikipedia, ""Maní, Yucatán"", https://en.wikipedia.org/wiki/Man%C3%AD,_Yucat%C3%A1n (revision 1376408495)",
+mankhamba,Mankhamba,Maravi,chewa,34.50,-14.20,"Wikipedia, ""Mankhamba"", https://en.wikipedia.org/wiki/Mankhamba (revision 1391648698)",true
+manta,Manta,Manteño Coast,manteno,-80.72,-0.95,"Wikipedia, ""Manta, Ecuador"", https://en.wikipedia.org/wiki/Manta,_Ecuador (revision 1374537734) | Wikipedia, ""Manteño-Huancavilca culture"", https://en.wikipedia.org/wiki/Mante%C3%B1o-Huancavilca_culture (revision 1361599701)",true
+mapocho,Mapocho (Santiago),Central Chile,picunche,-70.65,-33.44,"Wikipedia, ""Santiago"", https://en.wikipedia.org/wiki/Santiago (revision 1392501418)",true
+marrakesh,Marrakush (Marrakesh),Haouz,amazigh,-8.01,31.63,"Wikipedia, ""Marrakesh"", https://en.wikipedia.org/wiki/Marrakesh (revision 1392717619)",
+marseille,Marseille,Provence,occitan,5.37,43.30,"Wikipedia, ""Marseille"", https://en.wikipedia.org/wiki/Marseille (revision 1392198430)",
+massawa,Mitsiwa (Massawa),Red Sea Coast,tigrinya,39.43,15.60,"Wikipedia, ""Massawa"", https://en.wikipedia.org/wiki/Massawa (revision 1392487027)",
+maynila,Maynila (Manila),Southern Luzon,tagalog,120.98,14.60,"Wikipedia, ""Manila"", https://en.wikipedia.org/wiki/Manila (revision 1392215711)",
+mbanza_kongo,Mbanza Kongo,Mpemba,kongo,14.25,-6.27,"Wikipedia, ""M'banza-Kongo"", https://en.wikipedia.org/wiki/M%27banza-Kongo (revision 1392549056) | Wikipedia, ""Kingdom of Kongo"", https://en.wikipedia.org/wiki/Kingdom_of_Kongo (revision 1389343562)",
+mecca,Makka (Mecca),Sharifate of Mecca,hejazi_arab,39.82,21.42,"Wikipedia, ""Mecca"", https://en.wikipedia.org/wiki/Mecca (revision 1392650864)",
+medina,al-Madina (Medina),Northern Hejaz,hejazi_arab,39.61,24.47,"Wikipedia, ""Medina"", https://en.wikipedia.org/wiki/Medina (revision 1388812532)",
+merv,Marv (Merv),Marv,turkmen,62.19,37.66,"Wikipedia, ""Merv"", https://en.wikipedia.org/wiki/Merv (revision 1391549217)",
+metepenagiag,Metepenagiag (Red Bank),Miramichi,mikmaq,-65.82,46.93,"Wikipedia, ""Metepenagiag Mi'kmaq Nation"", https://en.wikipedia.org/wiki/Metepenagiag_Mi%27kmaq_Nation (revision 1391137724)",
+metztitlan,Metztitlan,Sierra Otomí,otomi,-98.77,20.60,"Wikipedia, ""Metztitlán"", https://en.wikipedia.org/wiki/Metztitl%C3%A1n (revision 1382485708)",
+minisink,Minisink,Lenapehoking,lenape,-74.99,41.09,"Wikipedia, ""Minisink Archaeological Site"", https://en.wikipedia.org/wiki/Minisink_Archaeological_Site (revision 1391648115)",true
+mistissini,Mistissini,Eeyou Istchee,cree,-73.87,50.42,"Wikipedia, ""Mistissini"", https://en.wikipedia.org/wiki/Mistissini (revision 1374758935)",true
+mogadishu,Muqdisho (Mogadishu),Ajuran Coast,somali,45.34,2.04,"Wikipedia, ""Mogadishu"", https://en.wikipedia.org/wiki/Mogadishu (revision 1391886460)",
+mogaung,Mong Kawng (Mogaung),Northern Shan States,shan,96.94,25.30,"Wikipedia, ""Mogaung"", https://en.wikipedia.org/wiki/Mogaung (revision 1376776573)",
+moscow,Moskva (Moscow),Grand Principality of Moscow,russian,37.62,55.76,"Wikipedia, ""Moscow"", https://en.wikipedia.org/wiki/Moscow (revision 1392868260)",
+mossel_bay,Aguada de São Brás (Mossel Bay),Southern Cape,khoikhoi,22.13,-34.18,"Wikipedia, ""Mossel Bay"", https://en.wikipedia.org/wiki/Mossel_Bay (revision 1385519971)",
+moxos,Llanos de Moxos (Trinidad),Llanos de Moxos,moxo,-64.90,-14.83,"Wikipedia, ""Llanos de Moxos (archaeology)"", https://en.wikipedia.org/wiki/Llanos_de_Moxos_(archaeology) (revision 1390089675) | Wikipedia, ""Trinidad, Beni"", https://en.wikipedia.org/wiki/Trinidad,_Beni (revision 1376979302)",true
+mozambique_island,Mozambique (Island of Mozambique),Mozambique Island,swahili,40.73,-15.04,"Wikipedia, ""Island of Mozambique"", https://en.wikipedia.org/wiki/Island_of_Mozambique (revision 1392272971)",
+mrauk_u,Mrauk U,Arakan,rakhine,93.19,20.59,"Wikipedia, ""Mrauk U"", https://en.wikipedia.org/wiki/Mrauk_U (revision 1376860816)",
+mua,Muʻa,Tonga,tongan,-175.12,-21.18,"Wikipedia, ""Muʻa (Tongatapu)"", https://en.wikipedia.org/wiki/Mu%CA%BBa_(Tongatapu) (revision 1391973512)",
+multan,Multan,Langah Sultanate,saraiki,71.47,30.20,"Wikipedia, ""Multan"", https://en.wikipedia.org/wiki/Multan (revision 1392809868)",
+murujuga,Murujuga (Burrup Peninsula),Pilbara,ngarda_ngarli,116.80,-20.60,"Wikipedia, ""Burrup Peninsula"", https://en.wikipedia.org/wiki/Burrup_Peninsula (revision 1366152692)",true
+muscat,Muscat,Omani Coast,omani_arab,58.41,23.59,"Wikipedia, ""Muscat"", https://en.wikipedia.org/wiki/Muscat (revision 1392031115)",
+nadym,Nadym Fort,Lower Ob,nenets,71.58,65.95,"Wikipedia, ""Nadym fortified settlement"", https://en.wikipedia.org/wiki/Nadym_fortified_settlement (revision 1357259810)",
+nakhon_si_thammarat,Nakhon Si Thammarat,Ligor,thai,99.96,8.44,"Wikipedia, ""Nakhon Si Thammarat"", https://en.wikipedia.org/wiki/Nakhon_Si_Thammarat (revision 1381579166)",
+nan_madol,Nan Madol,Pohnpei,pohnpeian,158.33,6.84,"Wikipedia, ""Nan Madol"", https://en.wikipedia.org/wiki/Nan_Madol (revision 1391549908)",
+nanjing,Nanjing,South Zhili,han_chinese,118.78,32.06,"Wikipedia, ""Nanjing"", https://en.wikipedia.org/wiki/Nanjing (revision 1392500898)",
+naples,Napoli (Naples),Kingdom of Naples,neapolitan,14.25,40.84,"Wikipedia, ""Naples"", https://en.wikipedia.org/wiki/Naples (revision 1392396365)",
+nata,Natá,Gran Coclé,cocle,-80.52,8.33,"Wikipedia, ""Natá, Coclé"", https://en.wikipedia.org/wiki/Nat%C3%A1,_Cocl%C3%A9 (revision 1377784615)",
+ngazargamu,Ngazargamu,Bornu,kanuri,12.37,13.08,"Wikipedia, ""Ngazargamu"", https://en.wikipedia.org/wiki/Ngazargamu (revision 1379761261)",
+nibutani,Nibutani,Ezo (Hokkaido),ainu,142.16,42.64,"Wikipedia, ""Nibutani"", https://en.wikipedia.org/wiki/Nibutani (revision 1337762932)",true
+nicosia,Lefkosia (Nicosia),Venetian Cyprus,greek,33.37,35.17,"Wikipedia, ""Nicosia"", https://en.wikipedia.org/wiki/Nicosia (revision 1392097265)",
+ningxia,Ningxia (Yinchuan),Ningxia,han_chinese,106.22,38.48,"Wikipedia, ""Yinchuan"", https://en.wikipedia.org/wiki/Yinchuan (revision 1391164542)",
+nizhny_novgorod,Nizhny Novgorod,Nizhny Novgorod Land,russian,44.01,56.33,"Wikipedia, ""Nizhny Novgorod"", https://en.wikipedia.org/wiki/Nizhny_Novgorod (revision 1391137948)",
+nojpeten,Nojpetén (Flores),Itza Kingdom,itza_maya,-89.89,16.93,"Wikipedia, ""Nojpetén"", https://en.wikipedia.org/wiki/Nojpet%C3%A9n (revision 1382613746)",
+norridgewock,Nanrantsouak (Norridgewock),Kennebec Valley,abenaki,-69.88,44.77,"Wikipedia, ""Norridgewock"", https://en.wikipedia.org/wiki/Norridgewock (revision 1391594398)",true
+norwich,Norwich,East Anglia,english,1.29,52.63,"Wikipedia, ""Norwich"", https://en.wikipedia.org/wiki/Norwich (revision 1386180317)",
+novgorod,Novgorod (Veliky Novgorod),Novgorod Land,russian,31.27,58.55,"Wikipedia, ""Veliky Novgorod"", https://en.wikipedia.org/wiki/Veliky_Novgorod (revision 1388676490)",
+nri,Nri,Igboland,igbo,7.03,6.16,"Wikipedia, ""Kingdom of Nri"", https://en.wikipedia.org/wiki/Kingdom_of_Nri (revision 1385910135)",
+nsundi,Mbanza Nsundi (Kindoki),Nsundi,kongo,15.02,-5.07,"Wikipedia, ""Nsundi"", https://en.wikipedia.org/wiki/Nsundi (revision 1359296378) | Wikipedia, ""Kingdom of Kongo"", https://en.wikipedia.org/wiki/Kingdom_of_Kongo (revision 1389343562) | Bernard Clist et al., ""The Elusive Archaeology of Kongo Urbanism: the Case of Kindoki, Mbanza Nsundi (Lower Congo, DRC)"", African Archaeological Review 32, 2015, https://link.springer.com/10.1007/s10437-015-9199-2",true
+nunalleq,Nunalleq (Quinhagak),Yukon-Kuskokwim Delta,yupik,-161.90,59.75,"Wikipedia, ""Quinhagak, Alaska"", https://en.wikipedia.org/wiki/Quinhagak,_Alaska (revision 1373517680)",
+nuremberg,Nürnberg (Nuremberg),Franconia,german,11.08,49.45,"Wikipedia, ""Nuremberg"", https://en.wikipedia.org/wiki/Nuremberg (revision 1390394744)",
+old_dongola,Dongola (Old Dongola),Makuria,nubian,30.74,18.22,"Wikipedia, ""Old Dongola"", https://en.wikipedia.org/wiki/Old_Dongola (revision 1391552323)",
+olkhon,Oikhon (Olkhon Island),Lake Baikal,buryat,107.38,53.16,"Wikipedia, ""Olkhon Island"", https://en.wikipedia.org/wiki/Olkhon_Island (revision 1384369390)",true
+onondaga,Onondaga,Haudenosaunee Country,onondaga,-75.85,42.93,"Wikipedia, ""Onondaga (village)"", https://en.wikipedia.org/wiki/Onondaga_(village) (revision 1378608629) | Wikipedia, ""Cazenovia, New York"", https://en.wikipedia.org/wiki/Cazenovia,_New_York (revision 1392457719)",true
+oraibi,Orayvi (Oraibi),Hopi Mesas,hopi,-110.64,35.88,"Wikipedia, ""Oraibi, Arizona"", https://en.wikipedia.org/wiki/Oraibi,_Arizona (revision 1391598031)",
+oslo,Oslo,Eastern Norway,norwegian,10.74,59.91,"Wikipedia, ""Oslo"", https://en.wikipedia.org/wiki/Oslo (revision 1392795024)",
+otago,Muaūpoko (Otago Peninsula),Te Waipounamu (South Island),maori,170.65,-45.86,"Wikipedia, ""Otago Peninsula"", https://en.wikipedia.org/wiki/Otago_Peninsula (revision 1386633698)",true
+ouadane,Wadan (Ouadane),Adrar,sanhaja,-11.62,20.92,"Wikipedia, ""Ouadane"", https://en.wikipedia.org/wiki/Ouadane (revision 1391420002)",
+ouagadougou,Wogodogo (Ouagadougou),Mossi Kingdoms,mossi,-1.53,12.37,"Wikipedia, ""Ouagadougou"", https://en.wikipedia.org/wiki/Ouagadougou (revision 1389423107)",
+oyo_ile,Oyo-Ile (Old Oyo),Oyo,yoruba,4.31,8.97,"Wikipedia, ""Old Oyo"", https://en.wikipedia.org/wiki/Old_Oyo (revision 1385323129)",true
+ozette,Ozette,Olympic Peninsula,makah,-124.73,48.16,"Wikipedia, ""Ozette Indian Village Archeological Site"", https://en.wikipedia.org/wiki/Ozette_Indian_Village_Archeological_Site (revision 1391669487)",true
+pachacamac,Pachacamac,Ychsma,ychsma,-76.90,-12.26,"Wikipedia, ""Pachacamac"", https://en.wikipedia.org/wiki/Pachacamac (revision 1391548604)",
+pagaruyung,Pagaruyung,Minangkabau Highlands,minangkabau,100.61,-0.46,"Wikipedia, ""Pagaruyung kingdom"", https://en.wikipedia.org/wiki/Pagaruyung_kingdom (revision 1341615426)",
+pakuan,Pakuan Pajajaran (Bogor),Sunda Kingdom,sundanese,106.80,-6.60,"Wikipedia, ""Pakuan Pajajaran"", https://en.wikipedia.org/wiki/Pakuan_Pajajaran (revision 1377346375) | Wikipedia, ""Bogor"", https://en.wikipedia.org/wiki/Bogor (revision 1389888184)",
+palembang,Palembang,South Sumatra,malay,104.76,-2.99,"Wikipedia, ""Palembang"", https://en.wikipedia.org/wiki/Palembang (revision 1390893402)",
+palermo,Palermo,Kingdom of Sicily,sicilian,13.35,38.11,"Wikipedia, ""Palermo"", https://en.wikipedia.org/wiki/Palermo (revision 1392199105)",
+palma,Ciutat de Mallorca (Palma),Kingdom of Majorca,catalan,2.65,39.57,"Wikipedia, ""Palma de Mallorca"", https://en.wikipedia.org/wiki/Palma_de_Mallorca (revision 1388628579)",
+paris,Paris,Île-de-France,french,2.35,48.86,"Wikipedia, ""Paris"", https://en.wikipedia.org/wiki/Paris (revision 1392519642)",
+parkin,Casqui (Parkin),Casqui,mississippian,-90.56,35.28,"Wikipedia, ""Parkin Archeological State Park"", https://en.wikipedia.org/wiki/Parkin_Archeological_State_Park (revision 1391641056)",true
+patani,Patani (Pattani),Patani,malay,101.25,6.87,"Wikipedia, ""Patani Kingdom"", https://en.wikipedia.org/wiki/Patani_Kingdom (revision 1382050934) | Wikipedia, ""Pattani, Thailand"", https://en.wikipedia.org/wiki/Pattani,_Thailand (revision 1390425860)",
+pegu,Pegu (Bago),Hanthawaddy,mon,96.48,17.33,"Wikipedia, ""Bago, Myanmar"", https://en.wikipedia.org/wiki/Bago,_Myanmar (revision 1387512741)",
+phan_rang,Panduranga (Phan Rang),Champa,cham,108.98,11.57,"Wikipedia, ""Phan Rang–Tháp Chàm"", https://en.wikipedia.org/wiki/Phan_Rang%E2%80%93Th%C3%A1p_Ch%C3%A0m (revision 1391261965)",
+phetchaburi,Phetchaburi,Upper Peninsula,thai,99.95,13.11,"Wikipedia, ""Phetchaburi"", https://en.wikipedia.org/wiki/Phetchaburi (revision 1390432807)",
+phitsanulok,Phitsanulok,Northern Cities,thai,100.26,16.82,"Wikipedia, ""Phitsanulok"", https://en.wikipedia.org/wiki/Phitsanulok (revision 1377797471)",
+phnom_penh,Phnom Penh,Southern Cambodia,khmer,104.92,11.57,"Wikipedia, ""Phnom Penh"", https://en.wikipedia.org/wiki/Phnom_Penh (revision 1392753416)",
+polotsk,Polotsk,Land of Polotsk,ruthenian,28.80,55.48,"Wikipedia, ""Polotsk"", https://en.wikipedia.org/wiki/Polotsk (revision 1391473504)",
+porco,Porco,Charcas (Potosí),qaraqara,-66.00,-19.75,"Wikipedia, ""Porco Municipality"", https://en.wikipedia.org/wiki/Porco_Municipality (revision 1378796488) | Wikipedia, ""Cerro Rico"", https://en.wikipedia.org/wiki/Cerro_Rico (revision 1368753199)",
+port_au_choix,Port au Choix,Newfoundland,beothuk,-57.35,50.70,"Wikipedia, ""Port au Choix"", https://en.wikipedia.org/wiki/Port_au_Choix (revision 1378146267) | Wikipedia, ""Beothuk"", https://en.wikipedia.org/wiki/Beothuk (revision 1391216805)",true
+porto,Porto,Entre Douro e Minho,portuguese,-8.61,41.15,"Wikipedia, ""Porto"", https://en.wikipedia.org/wiki/Porto (revision 1392313371)",
+porto_seguro,Porto Seguro,Tupiniquim Coast,tupiniquim,-39.08,-16.43,"Wikipedia, ""Porto Seguro"", https://en.wikipedia.org/wiki/Porto_Seguro (revision 1380648345)",true
+potonchan,Potonchán,Tabasco,chontal_maya,-92.65,18.53,"Wikipedia, ""Potonchán"", https://en.wikipedia.org/wiki/Potonch%C3%A1n (revision 1392446853)",true
+prague,Praha (Prague),Kingdom of Bohemia,czech,14.42,50.09,"Wikipedia, ""Prague"", https://en.wikipedia.org/wiki/Prague (revision 1392196553)",
+pskov,Pskov,Pskov Republic,russian,28.33,57.82,"Wikipedia, ""Pskov"", https://en.wikipedia.org/wiki/Pskov (revision 1380546261)",
+pulemelei,Pulemelei,Savaiʻi,samoan,-172.32,-13.73,"Wikipedia, ""Pulemelei Mound"", https://en.wikipedia.org/wiki/Pulemelei_Mound (revision 1380335287)",true
+puren,Purén,Araucanía,mapuche,-73.07,-38.03,"Wikipedia, ""Purén"", https://en.wikipedia.org/wiki/Pur%C3%A9n (revision 1391220119) | Wikipedia, ""Mapuche history"", https://en.wikipedia.org/wiki/Mapuche_history (revision 1387027875)",true
+pustozersk,Pustozersk,Pechora,nenets,52.58,67.53,"Wikipedia, ""Pustozersk"", https://en.wikipedia.org/wiki/Pustozersk (revision 1344917057)",true
+pyongyang,Pyongyang,Pyeongan,korean,125.75,39.02,"Wikipedia, ""Pyongyang"", https://en.wikipedia.org/wiki/Pyongyang (revision 1392154833)",
+qashliq,Isker (Qashliq),Khanate of Sibir,siberian_tatar,68.52,58.15,"Wikipedia, ""Qashliq"", https://en.wikipedia.org/wiki/Qashliq (revision 1388259014)",
+qazvin,Qazvin,Persian Iraq,persian,50.01,36.29,"Wikipedia, ""Qazvin"", https://en.wikipedia.org/wiki/Qazvin (revision 1387497828)",
+qiongzhou,Qiongzhou (Haikou),Hainan,hlai,110.35,20.00,"Wikipedia, ""Qiongshan, Haikou"", https://en.wikipedia.org/wiki/Qiongshan,_Haikou (revision 1384516187)",
+quilmes,Quilmes,Calchaquí Valleys,diaguita,-66.04,-26.46,"Wikipedia, ""Ruins of Quilmes"", https://en.wikipedia.org/wiki/Ruins_of_Quilmes (revision 1360864522)",
+quito,Kitu (Quito),Chinchaysuyu North,quitu,-78.51,-0.22,"Wikipedia, ""Quito"", https://en.wikipedia.org/wiki/Quito (revision 1391416299)",
+qumarkaj,Qʼumarkaj (Utatlán),Kʼicheʼ Kingdom,kiche_maya,-91.17,15.02,"Wikipedia, ""Qʼumarkaj"", https://en.wikipedia.org/wiki/Q%CA%BCumarkaj (revision 1391549482)",
+qus,Qus,Upper Egypt,egyptian,32.77,25.93,"Wikipedia, ""Qus"", https://en.wikipedia.org/wiki/Qus (revision 1386462044)",
+rajahmundry,Rajamahendravaram (Rajahmundry),Coastal Andhra,telugu,81.78,17.01,"Wikipedia, ""Rajahmundry"", https://en.wikipedia.org/wiki/Rajahmundry (revision 1391506677)",
+rapa_nui,Rano Raraku,Rapa Nui,rapa_nui,-109.29,-27.12,"Wikipedia, ""Rano Raraku"", https://en.wikipedia.org/wiki/Rano_Raraku (revision 1339992618)",
+ratanpur,Ratanpur,Chhattisgarh,chhattisgarhi,82.17,22.29,"Wikipedia, ""Ratanpur, Chhattisgarh"", https://en.wikipedia.org/wiki/Ratanpur,_Chhattisgarh (revision 1376592138)",
+rennes,Rennes,Duchy of Brittany,breton,-1.68,48.11,"Wikipedia, ""Rennes"", https://en.wikipedia.org/wiki/Rennes (revision 1391033670)",
+reval,Reval (Tallinn),Harria,estonian,24.75,59.44,"Wikipedia, ""Tallinn"", https://en.wikipedia.org/wiki/Tallinn (revision 1392299010)",
+rhodes,Rhodes,Knights Hospitaller Rhodes,greek,28.22,36.43,"Wikipedia, ""Rhodes (city)"", https://en.wikipedia.org/wiki/Rhodes_(city) (revision 1388670205)",
+ribeira_grande,Ribeira Grande (Cidade Velha),Cape Verde Islands,portuguese,-23.61,14.92,"Wikipedia, ""Cidade Velha"", https://en.wikipedia.org/wiki/Cidade_Velha (revision 1389496957)",
+riga,Riga,Livonia,german,24.11,56.95,"Wikipedia, ""Riga"", https://en.wikipedia.org/wiki/Riga (revision 1392336267)",
+rivas,Quauhcapolca (Rivas),Lake Nicaragua,nicarao,-85.83,11.44,"Wikipedia, ""Nicarao people"", https://en.wikipedia.org/wiki/Nicarao_people (revision 1385985461) | Wikipedia, ""Rivas, Nicaragua"", https://en.wikipedia.org/wiki/Rivas,_Nicaragua (revision 1387383386) | Geoffrey McCafferty, ""Domestic Practice in Postclassic Santa Isabel, Nicaragua"", Latin American Antiquity 19, 2008, https://doi.org/10.1017/s1045663500007665",true
+rome,Roma (Rome),Papal States,italian,12.48,41.89,"Wikipedia, ""Rome"", https://en.wikipedia.org/wiki/Rome (revision 1392822711)",
+rotorua,Ohinemutu (Rotorua),Te Ika-a-Māui (North Island),maori,176.25,-38.14,"Wikipedia, ""Rotorua"", https://en.wikipedia.org/wiki/Rotorua (revision 1392549443)",true
+rouen,Rouen,Normandy,norman,1.09,49.44,"Wikipedia, ""Rouen"", https://en.wikipedia.org/wiki/Rouen (revision 1392303513)",
+ryazan,Pereyaslavl-Ryazansky (Ryazan),Principality of Ryazan,russian,39.74,54.63,"Wikipedia, ""Ryazan"", https://en.wikipedia.org/wiki/Ryazan (revision 1385689774)",
+samaipata,Samaipata,Eastern Andes,chane,-63.82,-18.18,"Wikipedia, ""El Fuerte de Samaipata"", https://en.wikipedia.org/wiki/El_Fuerte_de_Samaipata (revision 1391555295)",
+samarkand,Samarqand (Samarkand),Transoxiana,uzbek,66.98,39.65,"Wikipedia, ""Samarkand"", https://en.wikipedia.org/wiki/Samarkand (revision 1390128221)",
+san_julian,San Julián,Patagonia,tehuelche,-67.72,-49.30,"Wikipedia, ""Puerto San Julián"", https://en.wikipedia.org/wiki/Puerto_San_Juli%C3%A1n (revision 1376700861)",true
+san_marcos_springs,San Marcos Springs,Edwards Plateau,coahuiltecan,-97.93,29.89,"Wikipedia, ""San Marcos Springs"", https://en.wikipedia.org/wiki/San_Marcos_Springs (revision 1383125819)",true
+san_pedro_atacama,Quitor (San Pedro de Atacama),Atacama,atacameno,-68.21,-22.89,"Wikipedia, ""Pukará de Quitor"", https://en.wikipedia.org/wiki/Pukar%C3%A1_de_Quitor (revision 1302066669)",true
+sanaa,San'a (Sanaa),Yemen Highlands,yemeni_arab,44.21,15.35,"Wikipedia, ""Sanaa"", https://en.wikipedia.org/wiki/Sanaa (revision 1392771477)",
+santa_barbara,Chumash villages (Santa Barbara),Chumash Coast,chumash,-119.70,34.42,"Wikipedia, ""Santa Barbara, California"", https://en.wikipedia.org/wiki/Santa_Barbara,_California (revision 1387422422)",true
+santarem,Tapajós (Santarém),Lower Amazon,tapajo,-54.72,-2.43,"Wikipedia, ""Santarém, Pará"", https://en.wikipedia.org/wiki/Santar%C3%A9m,_Par%C3%A1 (revision 1391999463) | Gomes et al., ""Archaeological Evidence of the Development of a Regional Society in Santarém (AD 1000–1600), Lower Amazon"", Journal of World Prehistory 36, 2023, https://link.springer.com/article/10.1007/s10963-023-09177-3",true
+santiago_de_compostela,Santiago de Compostela,Kingdom of Galicia,galician,-8.54,42.88,"Wikipedia, ""Santiago de Compostela"", https://en.wikipedia.org/wiki/Santiago_de_Compostela (revision 1384299474)",
+santo_domingo,Santo Domingo,Hispaniola,taino,-69.94,18.46,"Wikipedia, ""Santo Domingo"", https://en.wikipedia.org/wiki/Santo_Domingo (revision 1392818421)",
+sao_luis,Upaon-Açu (São Luís),Maranhão,tupinamba,-44.30,-2.53,"Wikipedia, ""São Luís, Maranhão"", https://en.wikipedia.org/wiki/S%C3%A3o_Lu%C3%ADs,_Maranh%C3%A3o (revision 1388465914)",true
+sao_tome,São Tomé,São Tomé Island,portuguese,6.73,0.34,"Wikipedia, ""São Tomé"", https://en.wikipedia.org/wiki/S%C3%A3o_Tom%C3%A9 (revision 1391674902)",
+sarajevo,Saraybosna (Sarajevo),Sanjak of Bosnia,bosnian,18.41,43.86,"Wikipedia, ""Sarajevo"", https://en.wikipedia.org/wiki/Sarajevo (revision 1392773116)",
+saraychik,Saraychik,Nogai Horde,nogai,51.73,47.50,"Wikipedia, ""Saray-Jük"", https://en.wikipedia.org/wiki/Saray-J%C3%BCk (revision 1391561639)",
+selanik,Selanik (Thessaloniki),Central Macedonia,greek,22.94,40.64,"Wikipedia, ""Thessaloniki"", https://en.wikipedia.org/wiki/Thessaloniki (revision 1392190765)",
+sermermiut,Sermermiut,West Greenland,inuit,-51.13,69.20,"Wikipedia, ""Sermermiut"", https://en.wikipedia.org/wiki/Sermermiut (revision 1269162313)",
+seville,Sevilla (Seville),Kingdom of Seville,castilian,-6.00,37.39,"Wikipedia, ""Seville"", https://en.wikipedia.org/wiki/Seville (revision 1392845579)",
+sgang_gwaay,SG̱ang Gwaay,Haida Gwaii,haida,-131.22,52.10,"Wikipedia, ""Ninstints"", https://en.wikipedia.org/wiki/Ninstints (revision 1391565487)",true
+shamakhi,Shamakhi,Shirvan,shirvani,48.64,40.63,"Wikipedia, ""Shamakhi"", https://en.wikipedia.org/wiki/Shamakhi (revision 1376851191)",
+shibam,Shibam,Hadhramaut,hadhrami_arab,48.63,15.93,"Wikipedia, ""Shibam"", https://en.wikipedia.org/wiki/Shibam (revision 1392824806)",
+shigatse,Shigatse,Tsang,tibetan,88.88,29.27,"Wikipedia, ""Samzhubzê, Xigazê"", https://en.wikipedia.org/wiki/Samzhubz%C3%AA,_Xigaz%C3%AA (revision 1376763984)",
+shiraz,Shiraz,Fars,persian,52.54,29.61,"Wikipedia, ""Shiraz"", https://en.wikipedia.org/wiki/Shiraz (revision 1391139575)",
+shuri,Shuri (Naha),Ryukyu Kingdom,ryukyuan,127.72,26.22,"Wikipedia, ""Shuri, Okinawa"", https://en.wikipedia.org/wiki/Shuri,_Okinawa (revision 1389982219)",
+shushtar,Shushtar,Khuzestan,persian,48.86,32.05,"Wikipedia, ""Shoushtar"", https://en.wikipedia.org/wiki/Shoushtar (revision 1380032611)",
+sijilmasa,Sijilmasa,Tafilalt,amazigh,-4.28,31.28,"Wikipedia, ""Sijilmasa"", https://en.wikipedia.org/wiki/Sijilmasa (revision 1391553691)",true
+skalholt,Skálholt,Iceland,icelandic,-20.52,64.13,"Wikipedia, ""Skálholt"", https://en.wikipedia.org/wiki/Sk%C3%A1lholt (revision 1385728195)",
+smolensk,Smolensk,Land of Smolensk,ruthenian,32.05,54.78,"Wikipedia, ""Smolensk"", https://en.wikipedia.org/wiki/Smolensk (revision 1390346387)",
+soba,Soba,Alodia,nubian,32.68,15.52,"Wikipedia, ""Soba (city)"", https://en.wikipedia.org/wiki/Soba_(city) (revision 1353174710)",true
+sofala,Sofala,Sofala,swahili,34.72,-20.15,"Wikipedia, ""Sofala"", https://en.wikipedia.org/wiki/Sofala (revision 1335845185)",
+sofia,Sofya (Sofia),Rumelia,bulgarian,23.33,42.70,"Wikipedia, ""Sofia"", https://en.wikipedia.org/wiki/Sofia (revision 1392739776)",
+soyo,Mpinda (Soyo),Soyo,kongo,12.37,-6.13,"Wikipedia, ""Soyo"", https://en.wikipedia.org/wiki/Soyo (revision 1391213351) | Wikipedia, ""Kingdom of Kongo"", https://en.wikipedia.org/wiki/Kingdom_of_Kongo (revision 1389343562)",
+srinagar,Srinagar,Kashmir Sultanate,kashmiri,74.79,34.09,"Wikipedia, ""Srinagar"", https://en.wikipedia.org/wiki/Srinagar (revision 1391638388)",
+srirangapatna,Srirangapatna,Mysore,kannada,76.70,12.41,"Wikipedia, ""Srirangapatna"", https://en.wikipedia.org/wiki/Srirangapatna (revision 1384809889)",
+stockholm,Stockholm,Svealand,swedish,18.07,59.33,"Wikipedia, ""Stockholm"", https://en.wikipedia.org/wiki/Stockholm (revision 1391172509)",
+strasbourg,Straßburg (Strasbourg),Alsace,german,7.75,48.58,"Wikipedia, ""Strasbourg"", https://en.wikipedia.org/wiki/Strasbourg (revision 1390656523)",
+suakin,Suakin,Red Sea Hills,beja,37.33,19.10,"Wikipedia, ""Suakin"", https://en.wikipedia.org/wiki/Suakin (revision 1391419516)",
+suceava,Suceava,Moldavia,romanian,26.26,47.65,"Wikipedia, ""Suceava"", https://en.wikipedia.org/wiki/Suceava (revision 1390429068)",
+sukadana,Sukadana,West Borneo,malay,109.95,-1.25,"Wikipedia, ""Sukadana"", https://en.wikipedia.org/wiki/Sukadana (revision 1376931600)",true
+table_bay,ǁHui ǃGaeb (Table Bay),Western Cape,khoikhoi,18.45,-33.85,"Wikipedia, ""Table Bay"", https://en.wikipedia.org/wiki/Table_Bay (revision 1366773026) | Wikipedia, ""Khoekhoe"", https://en.wikipedia.org/wiki/Khoekhoe (revision 1392493465)",true
+tabriz,Tabriz,Azerbaijan,azerbaijani,46.30,38.07,"Wikipedia, ""Tabriz"", https://en.wikipedia.org/wiki/Tabriz (revision 1389843379)",
+taghaza,Taghaza,Taghaza Salt Mines,amazigh,-5.00,23.60,"Wikipedia, ""Taghaza"", https://en.wikipedia.org/wiki/Taghaza (revision 1378233663)",
+tamentit,Tamentit,Tuat,amazigh,-0.27,27.77,"Wikipedia, ""Tamentit"", https://en.wikipedia.org/wiki/Tamentit (revision 1380697743)",
+tanana,Nuchalawoyyet (Tanana),Middle Yukon,koyukon,-152.08,65.17,"Wikipedia, ""Tanana, Alaska"", https://en.wikipedia.org/wiki/Tanana,_Alaska (revision 1376888069)",true
+taputapuatea,Taputapuātea,Raiatea,tahitian,-151.36,-16.84,"Wikipedia, ""Taputapuatea marae"", https://en.wikipedia.org/wiki/Taputapuatea_marae (revision 1386068491)",
+targoviste,Târgoviște,Wallachia,romanian,25.46,44.92,"Wikipedia, ""Târgoviște"", https://en.wikipedia.org/wiki/T%C3%A2rgovi%C8%99te (revision 1389576832)",
+taroudant,Taroudant,Sous,amazigh,-8.88,30.47,"Wikipedia, ""Taroudant"", https://en.wikipedia.org/wiki/Taroudant (revision 1392718489)",
+tayma,Tayma,Northwest Arabia,najdi_arab,38.54,27.63,"Wikipedia, ""Tayma"", https://en.wikipedia.org/wiki/Tayma (revision 1386023023)",
+tbilisi,Tpilisi (Tbilisi),Kingdom of Kartli,georgian,44.79,41.72,"Wikipedia, ""Tbilisi"", https://en.wikipedia.org/wiki/Tbilisi (revision 1392282819)",
+tehuantepec,Tehuantepec,Isthmus of Tehuantepec,zapotec,-95.24,16.32,"Wikipedia, ""Tehuantepec"", https://en.wikipedia.org/wiki/Tehuantepec (revision 1377607240)",
+tenasserim,Tanaosi (Tanintharyi),Tenasserim,mon,99.02,12.08,"Wikipedia, ""Tanintharyi (town)"", https://en.wikipedia.org/wiki/Tanintharyi_(town) (revision 1376949889)",
+tenochtitlan,Tenochtitlan (Mexico City),Valley of Mexico,nahua,-99.13,19.43,"Wikipedia, ""Tenochtitlan"", https://en.wikipedia.org/wiki/Tenochtitlan (revision 1391548138)",
+tepecoacuilco,Tepecoacuilco,Northern Guerrero,nahua,-99.48,18.30,"Wikipedia, ""Tepecoacuilco de Trujano"", https://en.wikipedia.org/wiki/Tepecoacuilco_de_Trujano (revision 1377607866)",
+ternate,Ternate,North Maluku,ternatean,127.38,0.78,"Wikipedia, ""Ternate"", https://en.wikipedia.org/wiki/Ternate (revision 1377311709)",
+teyuna,Teyuna (Ciudad Perdida),Sierra Nevada de Santa Marta,tairona,-73.93,11.04,"Wikipedia, ""Ciudad Perdida"", https://en.wikipedia.org/wiki/Ciudad_Perdida (revision 1391551286)",
+thatta,Thatta,Sindh,sindhi,67.92,24.75,"Wikipedia, ""Thatta"", https://en.wikipedia.org/wiki/Thatta (revision 1386280141)",
+thimlich_ohinga,Thimlich Ohinga,Lake Victoria East,great_lakes_bantu,34.33,-0.89,"Wikipedia, ""Thimlich Ohinga"", https://en.wikipedia.org/wiki/Thimlich_Ohinga (revision 1391584996)",true
+tierra_del_fuego,Wulaia,Onashaga (Beagle Channel),yaghan,-68.15,-55.05,"Wikipedia, ""Bahía Wulaia"", https://en.wikipedia.org/wiki/Bah%C3%ADa_Wulaia (revision 1266529308) | Wikipedia, ""Yahgan people"", https://en.wikipedia.org/wiki/Yahgan_people (revision 1391410421)",
+tilcara,Tilcara,Quebrada de Humahuaca,omaguaca,-65.40,-23.59,"Wikipedia, ""Pucará de Tilcara"", https://en.wikipedia.org/wiki/Pucar%C3%A1_de_Tilcara (revision 1244364207)",
+timbuktu,Timbuktu,Niger Bend,songhai,-3.01,16.78,"Wikipedia, ""Timbuktu"", https://en.wikipedia.org/wiki/Timbuktu (revision 1392693945)",
+tlemcen,Tilimsan (Tlemcen),Zayyanid Kingdom,algerian_arab,-1.32,34.88,"Wikipedia, ""Tlemcen"", https://en.wikipedia.org/wiki/Tlemcen (revision 1392314185)",
+tochpan,Tochpan (Tuxpan),Huasteca,huastec,-97.40,20.95,"Wikipedia, ""Tuxpan"", https://en.wikipedia.org/wiki/Tuxpan (revision 1378547182)",
+toledo,Toledo,New Castile,castilian,-4.02,39.86,"Wikipedia, ""Toledo, Spain"", https://en.wikipedia.org/wiki/Toledo,_Spain (revision 1392821194)",
+tomebamba,Tumipampa (Cuenca),Cañari Country,canari,-79.00,-2.91,"Wikipedia, ""Tumebamba"", https://en.wikipedia.org/wiki/Tumebamba (revision 1392367101)",
+torshavn,Tórshavn,Faroe Islands,faroese,-6.77,62.01,"Wikipedia, ""Tórshavn"", https://en.wikipedia.org/wiki/T%C3%B3rshavn (revision 1392673833)",
+toulouse,Toulouse,Languedoc,occitan,1.44,43.60,"Wikipedia, ""Toulouse"", https://en.wikipedia.org/wiki/Toulouse (revision 1392724107)",
+trabzon,Trabzon,Pontus,pontic_greek,39.72,41.01,"Wikipedia, ""Trabzon"", https://en.wikipedia.org/wiki/Trabzon (revision 1392262794)",
+tripoli,Tarabulus (Tripoli),Tripolitania,libyan_arab,13.19,32.89,"Wikipedia, ""Tripoli, Libya"", https://en.wikipedia.org/wiki/Tripoli,_Libya (revision 1388945563)",
+trondheim,Nidaros (Trondheim),Trøndelag,norwegian,10.39,63.43,"Wikipedia, ""Trondheim"", https://en.wikipedia.org/wiki/Trondheim (revision 1392525893)",
+tsaparang,Tsaparang,Guge,tibetan,79.67,31.47,"Wikipedia, ""Tsaparang"", https://en.wikipedia.org/wiki/Tsaparang (revision 1391567571)",
+tsodilo,Tsodilo,Tsodilo Hills,san,21.73,-18.75,"Wikipedia, ""Tsodilo"", https://en.wikipedia.org/wiki/Tsodilo (revision 1391556353)",true
+tulum,Zama (Tulum),Eastern Yucatán,yucatec_maya,-87.43,20.21,"Wikipedia, ""Tulum"", https://en.wikipedia.org/wiki/Tulum (revision 1392555431)",
+tunis,Tunis,Hafsid Ifriqiya,tunisian_arab,10.18,36.81,"Wikipedia, ""Tunis"", https://en.wikipedia.org/wiki/Tunis (revision 1392784348)",
+turkistan,Turkistan,Syr Darya,kazakh,68.27,43.30,"Wikipedia, ""Turkistan (city)"", https://en.wikipedia.org/wiki/Turkistan_(city) (revision 1390223026)",
+turku,Åbo (Turku),Finland Proper,finnish,22.27,60.45,"Wikipedia, ""Turku"", https://en.wikipedia.org/wiki/Turku (revision 1391809761)",
+turpan,Turfan (Turpan),Uyghurstan,uyghur,89.19,42.95,"Wikipedia, ""Turpan"", https://en.wikipedia.org/wiki/Turpan (revision 1385569298)",
+twyfelfontein,ǀUi-ǁAis (Twyfelfontein),Damaraland,khoikhoi,14.37,-20.60,"Wikipedia, ""Twyfelfontein"", https://en.wikipedia.org/wiki/Twyfelfontein (revision 1377957578)",true
+tyr,Tyr,Lower Amur,nivkh,139.77,52.93,"Wikipedia, ""Tyr, Russia"", https://en.wikipedia.org/wiki/Tyr,_Russia (revision 1376216231)",
+tzintzuntzan,Tzintzuntzan,Irechikwa Tzintzuntzani,purepecha,-101.57,19.62,"Wikipedia, ""Tzintzuntzan (Mesoamerican site)"", https://en.wikipedia.org/wiki/Tzintzuntzan_(Mesoamerican_site) (revision 1370142415)",
+ubirr,Ubirr,Kakadu,bininj,132.96,-12.41,"Wikipedia, ""Ubirr"", https://en.wikipedia.org/wiki/Ubirr (revision 1324946950)",true
+uelen,Uvelen (Uelen),Chukotka,chukchi,-169.81,66.16,"Wikipedia, ""Uelen"", https://en.wikipedia.org/wiki/Uelen (revision 1392820799)",true
+uluru,Uluru,Western Desert,anangu,131.04,-25.34,"Wikipedia, ""Uluru"", https://en.wikipedia.org/wiki/Uluru (revision 1387773321)",true
+unalaska,Iluulux̂ (Unalaska),Aleutian Islands,unangax,-166.53,53.89,"Wikipedia, ""Unalaska, Alaska"", https://en.wikipedia.org/wiki/Unalaska,_Alaska (revision 1391811345)",true
+upemba,Upemba (Upemba Depression),Upemba,luba,26.40,-8.60,"Wikipedia, ""Upemba Depression"", https://en.wikipedia.org/wiki/Upemba_Depression (revision 1391880132)",true
+urgench,Urgench (Konye-Urgench),Khwarazm,turkmen,59.15,42.33,"Wikipedia, ""Konye-Urgench"", https://en.wikipedia.org/wiki/Konye-Urgench (revision 1392210563)",true
+ustyug,Ustyug (Veliky Ustyug),Upper Dvina,russian,46.30,60.77,"Wikipedia, ""Veliky Ustyug"", https://en.wikipedia.org/wiki/Veliky_Ustyug (revision 1380391445)",
+utqiagvik,Ukpiaġvik (Utqiagvik),North Slope,inupiat,-156.79,71.29,"Wikipedia, ""Utqiagvik, Alaska"", https://en.wikipedia.org/wiki/Utqiagvik,_Alaska (revision 1392751737)",true
+valencia,València (Valencia),Kingdom of Valencia,valencian,-0.38,39.47,"Wikipedia, ""Valencia"", https://en.wikipedia.org/wiki/Valencia (revision 1390877216)",
+valladolid,Valladolid,Old Castile,castilian,-4.72,41.65,"Wikipedia, ""Valladolid"", https://en.wikipedia.org/wiki/Valladolid (revision 1391457451)",
+van,Van,Vaspurakan,armenian,43.38,38.49,"Wikipedia, ""Van, Turkey"", https://en.wikipedia.org/wiki/Van,_Turkey (revision 1391461322)",
+vardo,Vardøhus (Vardø),Finnmark,norwegian,31.09,70.37,"Wikipedia, ""Vardøhus Fortress"", https://en.wikipedia.org/wiki/Vard%C3%B8hus_Fortress (revision 1391530564)",
+venice,Venezia (Venice),Dogado,venetian,12.34,45.44,"Wikipedia, ""Venice"", https://en.wikipedia.org/wiki/Venice (revision 1392858709)",
+viborg,Viborg,North Jutland,danish,9.40,56.43,"Wikipedia, ""Viborg, Denmark"", https://en.wikipedia.org/wiki/Viborg,_Denmark (revision 1376970693)",
+vienna,Wien (Vienna),Lower Austria,austrian,16.37,48.21,"Wikipedia, ""Vienna"", https://en.wikipedia.org/wiki/Vienna (revision 1392237608)",
+vijayanagara,Vijayanagara (Hampi),Karnataka,kannada,76.46,15.33,"Wikipedia, ""Vijayanagara"", https://en.wikipedia.org/wiki/Vijayanagara (revision 1388086404)",
+vilnius,Vilnius,Lithuania Proper,lithuanian,25.28,54.69,"Wikipedia, ""Vilnius"", https://en.wikipedia.org/wiki/Vilnius (revision 1392533787)",
+visby,Visby,Gotland,gutnish,18.30,57.63,"Wikipedia, ""Visby"", https://en.wikipedia.org/wiki/Visby (revision 1373680216)",
+vohemar,Iharana (Vohemar),Northern Madagascar,malagasy,50.00,-13.35,"Wikipedia, ""Vohemar"", https://en.wikipedia.org/wiki/Vohemar (revision 1388790650)",
+vyborg,Viborg (Vyborg),Karelia,finnish,28.77,60.72,"Wikipedia, ""Vyborg"", https://en.wikipedia.org/wiki/Vyborg (revision 1389733986)",
+waipio,Waipiʻo,Hawaiʻi,hawaiian,-155.59,20.12,"Wikipedia, ""Waipiʻo Valley"", https://en.wikipedia.org/wiki/Waipi%CA%BBo_Valley (revision 1374649675)",
+walata,Walata (Oualata),Walata,soninke,-7.03,17.30,"Wikipedia, ""Oualata"", https://en.wikipedia.org/wiki/Oualata (revision 1391419994)",
+warangal,Warangal,Telangana,telugu,79.59,17.97,"Wikipedia, ""Warangal"", https://en.wikipedia.org/wiki/Warangal (revision 1391683608)",
+warsaw,Warszawa (Warsaw),Duchy of Masovia,polish,21.01,52.23,"Wikipedia, ""Warsaw"", https://en.wikipedia.org/wiki/Warsaw (revision 1392156229)",
+wehali,Laran (Wehali),Timor,tetum,124.91,-9.57,"Wikipedia, ""Wehali"", https://en.wikipedia.org/wiki/Wehali (revision 1389279057)",true
+werowocomoco,Werowocomoco,Powhatan Country,powhatan,-76.65,37.41,"Wikipedia, ""Werowocomoco"", https://en.wikipedia.org/wiki/Werowocomoco (revision 1392795261)",
+wroclaw,Breslau (Wrocław),Silesia,german,17.03,51.11,"Wikipedia, ""Wrocław"", https://en.wikipedia.org/wiki/Wroc%C5%82aw (revision 1392235527)",
+wuchang,Wuchang (Wuhan),Huguang,han_chinese,114.34,30.56,"Wikipedia, ""Wuchang, Wuhan"", https://en.wikipedia.org/wiki/Wuchang,_Wuhan (revision 1375492736)",
+xaragua,Yaguana (Léogâne),Xaragua,taino,-72.63,18.51,"Wikipedia, ""Jaragua (Hispaniola)"", https://en.wikipedia.org/wiki/Jaragua_(Hispaniola) (revision 1390999258) | Wikipedia, ""Léogâne"", https://en.wikipedia.org/wiki/L%C3%A9og%C3%A2ne (revision 1388612684)",true
+xian,Xi'an,Shaanxi,han_chinese,108.94,34.26,"Wikipedia, ""Xi'an"", https://en.wikipedia.org/wiki/Xi%27an (revision 1392501972)",
+xoconochco,Xoconochco (Soconusco),Xoconochco,mixe_zoque,-92.73,15.32,"Wikipedia, ""Soconusco"", https://en.wikipedia.org/wiki/Soconusco (revision 1384372438)",
+yakutsk,Tuymaada (Yakutsk),Middle Lena,sakha,129.73,62.03,"Wikipedia, ""Yakuts"", https://en.wikipedia.org/wiki/Yakuts (revision 1391871983) | Wikipedia, ""Yakutsk"", https://en.wikipedia.org/wiki/Yakutsk (revision 1392698115)",true
+yamaguchi,Yamaguchi,Suō,japanese,131.47,34.18,"Wikipedia, ""Yamaguchi (city)"", https://en.wikipedia.org/wiki/Yamaguchi_(city) (revision 1389392476)",
+york,York,Yorkshire,english,-1.08,53.96,"Wikipedia, ""York"", https://en.wikipedia.org/wiki/York (revision 1391035260)",
+yuquot,Yuquot,Vancouver Island,nuu_chah_nulth,-126.62,49.60,"Wikipedia, ""Yuquot"", https://en.wikipedia.org/wiki/Yuquot (revision 1391558775)",true
+zabid,Zabid,Tihama,yemeni_arab,43.32,14.20,"Wikipedia, ""Zabid"", https://en.wikipedia.org/wiki/Zabid (revision 1386754883)",
+zagreb,Zagreb,Slavonia,croatian,15.98,45.81,"Wikipedia, ""Zagreb"", https://en.wikipedia.org/wiki/Zagreb (revision 1392872602)",
+zanzibar,Unguja (Zanzibar),Zanzibar,swahili,39.20,-6.17,"Wikipedia, ""Zanzibar City"", https://en.wikipedia.org/wiki/Zanzibar_City (revision 1388519459)",
+zara,Zara (Zadar),Venetian Dalmatia,dalmatian,15.23,44.11,"Wikipedia, ""Zadar"", https://en.wikipedia.org/wiki/Zadar (revision 1391680428)",
+zaragoza,Zaragoza,Kingdom of Aragon,aragonese,-0.88,41.65,"Wikipedia, ""Zaragoza"", https://en.wikipedia.org/wiki/Zaragoza (revision 1392005663)",
+zeila,Zayla (Zeila),Adal Sultanate,somali,43.47,11.35,"Wikipedia, ""Zeila"", https://en.wikipedia.org/wiki/Zeila (revision 1391878651)",
+zvongombe,Zvongombe,Mutapa,shona,31.21,-16.71,"Wikipedia, ""Zvongombe"", https://en.wikipedia.org/wiki/Zvongombe (revision 1337050693)",true

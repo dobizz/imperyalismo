@@ -1,6 +1,10 @@
 package content
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // Kind is a category of content. Its value is the name of the directory that holds it.
 type Kind string
@@ -26,6 +30,11 @@ func (GoodRef) refersTo() Kind { return KindGoods }
 type TechRef string
 
 func (TechRef) refersTo() Kind { return KindTechs }
+
+// ProvinceRef is the key of a [Province]. Load rejects a key that does not exist.
+type ProvinceRef string
+
+func (ProvinceRef) refersTo() Kind { return KindMap }
 
 // reference is implemented by string types that hold the key of another entry.
 type reference interface{ refersTo() Kind }
@@ -77,10 +86,113 @@ type MaybeHistorical struct {
 	Accuracy
 }
 
-// Place is a named location on the map.
-type Place struct {
+// The size of the map in hexes. The layout is described in docs/design/architecture.md.
+const (
+	MapWidth  = 360
+	MapHeight = 150
+)
+
+// Province types.
+const (
+	ProvinceLand = "land"
+	ProvinceSea  = "sea"
+)
+
+// Terrain letters, as used in [TileRun]. Coast is shallow sea next to land.
+const (
+	landTerrain = "pafjhmdts" // plains, farmland, forest, jungle, hills, mountains, desert, tundra, swamp
+	seaTerrain  = "co"        // coast, ocean
+)
+
+// Province is an area of the map: land with one town, or a sea zone. Load checks each province by
+// itself. That the provinces together cover every hex exactly once is checked by sim/world.
+type Province struct {
 	Header
 	Historical
+	// Type is ProvinceLand or ProvinceSea.
+	Type string `content:"type"`
+	// Culture is the main culture of a land province.
+	Culture string `content:"culture,optional"`
+	// Town is required on land and not allowed at sea.
+	Town  Town      `content:"town,optional"`
+	Tiles []TileRun `content:"tiles"`
+}
+
+func (p Province) validate() []violation {
+	out := p.Historical.validate()
+	terrain, other := landTerrain, ProvinceSea
+	switch p.Type {
+	case ProvinceLand:
+		if p.Culture == "" {
+			out = append(out, violation{"culture", "a land province needs a culture"})
+		}
+		if p.Town == (Town{}) {
+			out = append(out, violation{"town", "a land province needs a town"})
+		} else if !p.contains(p.Town.Row, p.Town.Col) {
+			out = append(out, violation{"town", "the town is not on a tile of its province"})
+		}
+	case ProvinceSea:
+		terrain, other = seaTerrain, ProvinceLand
+		if p.Culture != "" {
+			out = append(out, violation{"culture", "only allowed on land"})
+		}
+		if p.Town != (Town{}) {
+			out = append(out, violation{"town", "only allowed on land"})
+		}
+	default:
+		return append(out, violation{"type", fmt.Sprintf("must be %s or %s", ProvinceLand, ProvinceSea)})
+	}
+	for _, run := range p.Tiles {
+		if strings.Trim(run.Terrain, terrain) != "" && strings.Trim(run.Terrain, landTerrain+seaTerrain) == "" {
+			out = append(out, violation{"tiles", fmt.Sprintf("row %d has %s terrain in a %s province", run.Row, other, p.Type)})
+		}
+	}
+	return out
+}
+
+func (p Province) contains(row, col int64) bool {
+	for _, run := range p.Tiles {
+		if run.Row == row && col >= run.Col && col < run.Col+int64(len(run.Terrain)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Town is the settlement of a land province.
+type Town struct {
+	// Name is the period name with a modern gloss.
+	Name string `content:"name"`
+	Row  int64  `content:"row"`
+	Col  int64  `content:"col"`
+}
+
+// TileRun is a stretch of tiles from west to east in one row, with one terrain letter for each:
+//
+//	p plains  a farmland  f forest  j jungle  h hills  m mountains  d desert  t tundra  s swamp
+//	c coast (shallow sea)  o ocean
+//
+// A stretch that crosses the edge of the map is written as two runs.
+type TileRun struct {
+	Row     int64  `content:"row"`
+	Col     int64  `content:"col"`
+	Terrain string `content:"terrain"`
+}
+
+func (r TileRun) validate() []violation {
+	var out []violation
+	if r.Row < 0 || r.Row >= MapHeight {
+		out = append(out, violation{"row", fmt.Sprintf("must be from 0 to %d", MapHeight-1)})
+	}
+	if r.Col < 0 || r.Col >= MapWidth {
+		out = append(out, violation{"col", fmt.Sprintf("must be from 0 to %d", MapWidth-1)})
+	} else if r.Col+int64(len(r.Terrain)) > MapWidth {
+		out = append(out, violation{"terrain", "runs past the eastern edge of the map"})
+	}
+	if strings.Trim(r.Terrain, landTerrain+seaTerrain) != "" {
+		out = append(out, violation{"terrain", "has an unknown terrain letter"})
+	}
+	return out
 }
 
 // Nation is a playable or minor nation.
@@ -89,29 +201,189 @@ type Nation struct {
 	Historical
 	// HeadStart is the technology that only this nation has at the start, or empty for none.
 	HeadStart TechRef `content:"head_start,optional"`
+	// Capital is the province with the seat of government. It is one of Provinces.
+	Capital ProvinceRef `content:"capital,optional"`
+	// Provinces are the land provinces that the nation owns at the start.
+	Provinces []ProvinceRef `content:"provinces,optional"`
 }
+
+func (n Nation) validate() []violation {
+	out := n.Historical.validate()
+	if (n.Capital != "" || len(n.Provinces) > 0) && !slices.Contains(n.Provinces, n.Capital) {
+		out = append(out, violation{"capital", "must be one of the nation's provinces"})
+	}
+	return out
+}
+
+// The tiers of goods. The first four are natural: buildings extract them from land or sea. The last
+// two are made by recipes.
+const (
+	TierFood     = "food"
+	TierRaw      = "raw"
+	TierRegional = "regional"
+	TierPrecious = "precious"
+	TierMaterial = "material"
+	TierFinished = "finished"
+)
+
+// Kinds of deposit.
+const (
+	// DepositVisible is a deposit that anyone who sees the land can see, such as wild horses.
+	DepositVisible = "visible"
+	// DepositHidden is a mineral deposit that stays hidden until prospected.
+	DepositHidden = "hidden"
+)
 
 // Good is something that can be stockpiled and traded.
 type Good struct {
 	Header
 	MaybeHistorical
+	// Tier is one of the Tier constants. Every unit of a TierFood good feeds the same.
+	Tier string `content:"tier"`
+	// Deposit is set if the good can be extracted only at a deposit placed by the match seed. A
+	// natural good without it can be extracted wherever its building may stand.
+	Deposit string `content:"deposit,optional"`
+	// Luxury marks a good that artisans and masters consume.
+	Luxury bool `content:"luxury,optional"`
+	// CoinValue is the income from one unit of a precious metal, in thousandths of a ducat.
+	CoinValue int64 `content:"coin_value,optional"`
 }
 
-// Building is a structure that fills a province's building slot.
+// Natural reports whether the good is extracted and not made by a recipe.
+func (g Good) Natural() bool {
+	return g.Tier != TierMaterial && g.Tier != TierFinished
+}
+
+func (g Good) validate() []violation {
+	var out []violation
+	switch g.Tier {
+	case TierFood, TierRaw:
+	case TierRegional, TierPrecious:
+		if g.Deposit == "" {
+			out = append(out, violation{"deposit", fmt.Sprintf("a %s good needs a deposit", g.Tier)})
+		}
+	case TierMaterial, TierFinished:
+		if g.Deposit != "" {
+			out = append(out, violation{"deposit", "not allowed on a good that is made by a recipe"})
+		}
+	default:
+		out = append(out, violation{"tier", "must be food, raw, regional, precious, material or finished"})
+	}
+	if g.Deposit != "" && g.Deposit != DepositVisible && g.Deposit != DepositHidden {
+		out = append(out, violation{"deposit", fmt.Sprintf("must be %s or %s", DepositVisible, DepositHidden)})
+	}
+	if g.CoinValue < 0 {
+		out = append(out, violation{"coin_value", "must not be negative"})
+	}
+	if g.CoinValue != 0 && g.Tier != TierPrecious {
+		out = append(out, violation{"coin_value", "only allowed on precious goods"})
+	}
+	return out
+}
+
+// Building roles: what a building does that is not production. The rules find these buildings by
+// role, not by key.
+const (
+	RoleGovernor = "governor" // adds administrative capacity
+	RoleRoad     = "road"     // links its province by land
+	RolePort     = "port"     // links its province by sea
+	RoleFort     = "fort"     // fortifies its town
+)
+
+// Building is a structure that fills a province's building slot. It extracts goods, runs recipes
+// or has a role.
 type Building struct {
 	Header
 	MaybeHistorical
+	Cost Cost `content:"cost"`
+	// BuildTime is a number of economy ticks.
+	BuildTime int64 `content:"build_time"`
+	// Upkeep is in thousandths of a ducat per economy tick.
+	Upkeep int64 `content:"upkeep,optional"`
+	// Terrain holds the letters of the land that the building can stand on, or is empty for any.
+	Terrain string `content:"terrain,optional"`
+	// Coast is set if the building must stand on land next to the sea.
+	Coast bool `content:"coast,optional"`
+	// Extracts lists what the building can take from its site. If there is more than one, every good
+	// needs a deposit, and the deposit under the building decides which it extracts.
+	Extracts []Extraction `content:"extracts,optional"`
+	// Recipes lists alternatives. The building is one workshop and runs one of them at a time.
 	Recipes []Recipe `content:"recipes,optional"`
+	// Role is one of the Role constants, or empty.
+	Role string `content:"role,optional"`
 }
+
+func (b Building) validate() []violation {
+	var out []violation
+	if b.BuildTime <= 0 {
+		out = append(out, violation{"build_time", "must be greater than 0"})
+	}
+	if b.Upkeep < 0 {
+		out = append(out, violation{"upkeep", "must not be negative"})
+	}
+	for i, letter := range b.Terrain {
+		if !strings.ContainsRune(landTerrain, letter) {
+			out = append(out, violation{"terrain", fmt.Sprintf("%q is not a land terrain letter", letter)})
+		} else if strings.ContainsRune(b.Terrain[:i], letter) {
+			out = append(out, violation{"terrain", fmt.Sprintf("%q is listed more than once", letter)})
+		}
+	}
+	switch b.Role {
+	case "", RoleGovernor, RoleRoad, RolePort, RoleFort:
+	default:
+		out = append(out, violation{"role", "must be governor, road, port or fort"})
+	}
+	if len(b.Extracts) == 0 && len(b.Recipes) == 0 && b.Role == "" {
+		out = append(out, violation{"", "a building needs extracts, recipes or a role"})
+	}
+	extracted := make([]Ingredient, 0, len(b.Extracts))
+	for _, e := range b.Extracts {
+		extracted = append(extracted, e.Ingredient)
+	}
+	return append(out, repeatedGoods("extracts", extracted)...)
+}
+
+// Cost is what a nation pays to construct a building.
+type Cost struct {
+	// Money is in thousandths of a ducat.
+	Money int64        `content:"money"`
+	Goods []Ingredient `content:"goods,optional"`
+}
+
+func (c Cost) validate() []violation {
+	out := repeatedGoods("goods", c.Goods)
+	if c.Money <= 0 {
+		out = append(out, violation{"money", "must be greater than 0"})
+	}
+	return out
+}
+
+// Extraction is what a building takes from its site per economy tick.
+type Extraction struct {
+	Ingredient
+	// Labour is what full output needs, in thousandths.
+	Labour int64 `content:"labour"`
+}
+
+func (e Extraction) validate() []violation { return positiveLabour(e.Labour) }
 
 // Recipe turns inputs into outputs, per workshop and economy tick.
 type Recipe struct {
 	Inputs  []Ingredient `content:"inputs"`
 	Outputs []Ingredient `content:"outputs"`
+	// Labour is what full output needs, in thousandths.
+	Labour int64 `content:"labour"`
 }
 
 func (r Recipe) validate() []violation {
-	return append(repeatedGoods("inputs", r.Inputs), repeatedGoods("outputs", r.Outputs)...)
+	return slices.Concat(repeatedGoods("inputs", r.Inputs), repeatedGoods("outputs", r.Outputs), positiveLabour(r.Labour))
+}
+
+func positiveLabour(labour int64) []violation {
+	if labour <= 0 {
+		return []violation{{"labour", "must be greater than 0"}}
+	}
+	return nil
 }
 
 func repeatedGoods(field string, list []Ingredient) []violation {
@@ -164,7 +436,7 @@ type Event struct {
 // Parameter is one balance number.
 type Parameter struct {
 	Key string `content:"key"`
-	// Value is a whole number. The code that reads the parameter defines its unit.
+	// Value is a whole number. A comment next to the key in the file gives its unit.
 	Value int64 `content:"value"`
 }
 

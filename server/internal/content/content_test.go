@@ -84,7 +84,7 @@ func TestLoadValidSet(t *testing.T) {
 		t.Errorf("nation = %+v", nation)
 	}
 	mill, _ := set.Buildings.Get("sawmill")
-	recipes := []Recipe{{Inputs: []Ingredient{{"timber", 2000}}, Outputs: []Ingredient{{"lumber", 1000}}}}
+	recipes := []Recipe{{Inputs: []Ingredient{{"timber", 2000}}, Outputs: []Ingredient{{"lumber", 1000}}, Labour: 1500}}
 	if !reflect.DeepEqual(mill.Recipes, recipes) {
 		t.Errorf("recipes = %+v, want %+v", mill.Recipes, recipes)
 	}
@@ -94,19 +94,9 @@ func TestLoadValidSet(t *testing.T) {
 	if _, ok := set.Goods.Get("missing"); ok {
 		t.Error("Get() found a missing key")
 	}
-	if set.Map.Len() != 1 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 1 {
+	if set.Map.Len() != 2 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 1 {
 		t.Error("wrong number of entries")
 	}
-}
-
-// TestRepositoryContent keeps the real game data loadable.
-func TestRepositoryContent(t *testing.T) {
-	root, err := os.OpenRoot("../../../content")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = root.Close() }()
-	mustLoad(t, root.FS())
 }
 
 func TestLoadEmpty(t *testing.T) {
@@ -129,11 +119,11 @@ func TestLoadUnreadableRoot(t *testing.T) {
 
 func TestIterationIsSorted(t *testing.T) {
 	set := mustLoad(t, files(
-		"goods/a.yaml", "- {key: wool, name: W}\n- {key: coal, name: C}\n",
-		"goods/b.yaml", "- {key: tin, name: T}\n- {key: a1, name: A}\n- {key: a_b, name: A}\n",
+		"units/a.yaml", "- {key: wool, name: W}\n- {key: coal, name: C}\n",
+		"units/b.yaml", "- {key: tin, name: T}\n- {key: a1, name: A}\n- {key: a_b, name: A}\n",
 	))
 	var got []string
-	for key, good := range set.Goods.All() {
+	for key, good := range set.Units.All() {
 		if key != good.Key {
 			t.Errorf("key %q has entry %q", key, good.Key)
 		}
@@ -142,7 +132,7 @@ func TestIterationIsSorted(t *testing.T) {
 	if want := []string{"a1", "a_b", "coal", "tin", "wool"}; !slices.Equal(got, want) {
 		t.Errorf("order = %v, want %v", got, want)
 	}
-	for range set.Goods.All() {
+	for range set.Units.All() {
 		break // stopping early must not panic
 	}
 }
@@ -150,75 +140,77 @@ func TestIterationIsSorted(t *testing.T) {
 func TestInvalidEntries(t *testing.T) {
 	long := strings.Repeat("a", maxKeyLength+1)
 	badKey := " use lowercase words joined by _, starting with a letter, at most 64 characters"
+	const cost = "  cost: {money: 1}\n  build_time: 1\n"
 	tests := []struct {
 		name, file, data string
 		want             []string
 	}{
-		{"unknown field", "goods/a.yaml", "- key: a\n  name: A\n  colour: red\n", []string{`3: unknown field "colour"`}},
-		{"unknown nested field", "buildings/a.yaml", "- key: a\n  name: A\n  recipes:\n  - tool: 1\n", []string{
-			`4: missing field "recipes[0].inputs"`,
-			`4: missing field "recipes[0].outputs"`,
-			`4: unknown field "recipes[0].tool"`,
+		{"unknown field", "units/a.yaml", "- key: a\n  name: A\n  colour: red\n", []string{`3: unknown field "colour"`}},
+		{"unknown nested field", "buildings/a.yaml", "- key: a\n  name: A\n" + cost + "  recipes:\n  - tool: 1\n", []string{
+			`6: missing field "recipes[0].inputs"`,
+			`6: missing field "recipes[0].labour"`,
+			`6: missing field "recipes[0].outputs"`,
+			`6: unknown field "recipes[0].tool"`,
 		}},
-		{"merge key", "goods/a.yaml", "- key: a\n  name: A\n  <<: {}\n", []string{`3: unknown field "<<"`}},
+		{"merge key", "units/a.yaml", "- key: a\n  name: A\n  <<: {}\n", []string{`3: unknown field "<<"`}},
 		{"missing fields", "techs/a.yaml", "- key: a\n", []string{
 			`1: missing field "available_from"`, `1: missing field "name"`, `1: missing field "sources"`,
 		}},
-		{"missing key", "goods/a.yaml", "- name: A\n", []string{`1: missing field "key"`}},
-		{"duplicate YAML key", "goods/a.yaml", "- key: a\n  name: A\n  name: B\n", []string{
+		{"missing key", "units/a.yaml", "- name: A\n", []string{`1: missing field "key"`}},
+		{"duplicate YAML key", "units/a.yaml", "- key: a\n  name: A\n  name: B\n", []string{
 			"3: name: field is given more than once, first on line 2",
 		}},
-		{"duplicate content key", "goods/a.yaml", "- {key: a, name: A}\n- {key: a, name: B}\n", []string{
-			`2: duplicate key "a" in goods, first defined at goods/a.yaml:1`,
+		{"duplicate content key", "units/a.yaml", "- {key: a, name: A}\n- {key: a, name: B}\n", []string{
+			`2: duplicate key "a" in units, first defined at units/a.yaml:1`,
 		}},
-		{"uppercase key", "goods/a.yaml", "- {key: Iron, name: A}\n", []string{`1: bad key "Iron":` + badKey}},
-		{"dashed key", "goods/a.yaml", "- {key: iron-ore, name: A}\n", []string{`1: bad key "iron-ore":` + badKey}},
-		{"numeric start", "goods/a.yaml", "- {key: 1a, name: A}\n", []string{`1: bad key "1a":` + badKey}},
-		{"trailing newline in key", "goods/a.yaml", "- {key: \"a\\n\", name: A}\n", []string{`1: bad key "a\n":` + badKey}},
-		{"long key", "goods/a.yaml", "- {key: " + long + ", name: A}\n", []string{`1: bad key "` + long + `":` + badKey}},
-		{"entry is text", "goods/a.yaml", "- iron\n", []string{`1: must be a set of named fields, not "iron"`}},
-		{"field name is a list", "goods/a.yaml", "- key: a\n  name: A\n  ? [b]\n  : 1\n", []string{
+		{"uppercase key", "units/a.yaml", "- {key: Iron, name: A}\n", []string{`1: bad key "Iron":` + badKey}},
+		{"dashed key", "units/a.yaml", "- {key: iron-ore, name: A}\n", []string{`1: bad key "iron-ore":` + badKey}},
+		{"numeric start", "units/a.yaml", "- {key: 1a, name: A}\n", []string{`1: bad key "1a":` + badKey}},
+		{"trailing newline in key", "units/a.yaml", "- {key: \"a\\n\", name: A}\n", []string{`1: bad key "a\n":` + badKey}},
+		{"long key", "units/a.yaml", "- {key: " + long + ", name: A}\n", []string{`1: bad key "` + long + `":` + badKey}},
+		{"entry is text", "units/a.yaml", "- iron\n", []string{`1: must be a set of named fields, not "iron"`}},
+		{"field name is a list", "units/a.yaml", "- key: a\n  name: A\n  ? [b]\n  : 1\n", []string{
 			"3: a field name must be text, not a list",
 		}},
-		{"unquoted number as text", "goods/a.yaml", "- key: a\n  name: 1500\n", []string{
+		{"unquoted number as text", "units/a.yaml", "- key: a\n  name: 1500\n", []string{
 			"2: name: must be text, but YAML reads 1500 as another type: put it in quotes",
 		}},
-		{"empty text", "goods/a.yaml", "- key: a\n  name:\n", []string{"2: name: must be text, not an empty value"}},
-		{"blank text", "goods/a.yaml", "- key: a\n  name: ' '\n", []string{"2: name: must not be blank"}},
-		{"mapping as text", "goods/a.yaml", "- key: a\n  name: {b: c}\n", []string{
+		{"empty text", "units/a.yaml", "- key: a\n  name:\n", []string{"2: name: must be text, not an empty value"}},
+		{"blank text", "units/a.yaml", "- key: a\n  name: ' '\n", []string{"2: name: must not be blank"}},
+		{"mapping as text", "units/a.yaml", "- key: a\n  name: {b: c}\n", []string{
 			"2: name: must be text, not a set of named fields",
 		}},
-		{"control character", "goods/a.yaml", "- key: a\n  name: \"a\\0b\"\n", []string{
+		{"control character", "units/a.yaml", "- key: a\n  name: \"a\\0b\"\n", []string{
 			"2: name: must not contain control characters",
 		}},
-		{"text as list", "goods/a.yaml", "- key: a\n  name: A\n  sources: B\n", []string{`3: sources: must be a list, not "B"`}},
-		{"bad boolean", "goods/a.yaml", "- key: a\n  name: A\n  circa: yes\n", []string{
+		{"text as list", "units/a.yaml", "- key: a\n  name: A\n  sources: B\n", []string{`3: sources: must be a list, not "B"`}},
+		{"bad boolean", "units/a.yaml", "- key: a\n  name: A\n  circa: yes\n", []string{
 			`3: circa: must be true or false, not "yes"`,
 		}},
-		{"anchor", "goods/a.yaml", "- key: a\n  name: &n A\n", []string{"2: name: YAML anchors and aliases are not allowed"}},
-		{"alias", "goods/a.yaml", "- key: a\n  &k name: *k\n", []string{
+		{"anchor", "units/a.yaml", "- key: a\n  name: &n A\n", []string{"2: name: YAML anchors and aliases are not allowed"}},
+		{"alias", "units/a.yaml", "- key: a\n  &k name: *k\n", []string{
 			`1: missing field "name"`, "2: YAML anchors and aliases are not allowed",
 		}},
-		{"tag", "goods/a.yaml", "- key: a\n  name: !!str 5\n", []string{"2: name: YAML tags are not allowed"}},
-		{"short tag", "goods/a.yaml", "- key: a\n  name: ! 5\n", []string{"2: name: YAML tags are not allowed"}},
-		{"tagged file", "goods/a.yaml", "!x [{key: a, name: A}]\n", []string{"1: YAML tags are not allowed"}},
-		{"file is a mapping", "goods/a.yaml", "key: a\n", []string{"1: must be a list of entries, not a set of named fields"}},
-		{"empty file", "goods/a.yaml", "", []string{" file has no entries"}},
-		{"only a comment", "goods/a.yaml", "# nothing\n", []string{" file has no entries"}},
-		{"only a marker", "goods/a.yaml", "---\n", []string{" file has no entries"}},
-		{"empty list", "goods/a.yaml", "[]\n", []string{" file has no entries"}},
-		{"second document", "goods/a.yaml", "- {key: a, name: A}\n---\n- {key: b, name: B}\n", []string{
+		{"tag", "units/a.yaml", "- key: a\n  name: !!str 5\n", []string{"2: name: YAML tags are not allowed"}},
+		{"short tag", "units/a.yaml", "- key: a\n  name: ! 5\n", []string{"2: name: YAML tags are not allowed"}},
+		{"tagged file", "units/a.yaml", "!x [{key: a, name: A}]\n", []string{"1: YAML tags are not allowed"}},
+		{"file is a mapping", "units/a.yaml", "key: a\n", []string{"1: must be a list of entries, not a set of named fields"}},
+		{"empty file", "units/a.yaml", "", []string{" file has no entries"}},
+		{"only a comment", "units/a.yaml", "# nothing\n", []string{" file has no entries"}},
+		{"only a marker", "units/a.yaml", "---\n", []string{" file has no entries"}},
+		{"empty list", "units/a.yaml", "[]\n", []string{" file has no entries"}},
+		{"second document", "units/a.yaml", "- {key: a, name: A}\n---\n- {key: b, name: B}\n", []string{
 			"2: a file must hold one YAML document, but another starts here",
 		}},
-		{"invalid UTF-8", "goods/a.yaml", "- {key: a, name: \xff}\n", []string{" file is not valid UTF-8"}},
-		{"UTF-16", "goods/a.yaml", "\xff\xfe-\x00", []string{" file is not valid UTF-8"}},
+		{"invalid UTF-8", "units/a.yaml", "- {key: a, name: \xff}\n", []string{" file is not valid UTF-8"}},
+		{"UTF-16", "units/a.yaml", "\xff\xfe-\x00", []string{" file is not valid UTF-8"}},
 		{"no source", "events/a.yaml", "- key: a\n  name: A\n", []string{`1: missing field "sources"`}},
-		{"empty sources", "map/a.yaml", "- key: a\n  name: A\n  sources: []\n", []string{"3: sources: must have at least one item"}},
+		{"empty sources", "events/a.yaml", "- key: a\n  name: A\n  sources: []\n", []string{"3: sources: must have at least one item"}},
 		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n", []string{"3: sources[1]: must not be blank"}},
-		{"unexplained ahistorical", "goods/a.yaml", "- key: a\n  name: A\n  ahistorical: true\n", []string{
+		{"unexplained ahistorical", "units/a.yaml", "- key: a\n  name: A\n  ahistorical: true\n", []string{
 			"3: ahistorical: an ahistorical entry needs an explanation",
 		}},
-		{"explanation without flag", "map/a.yaml", "- key: a\n  name: A\n  explanation: B\n  " + source, []string{
+		{"explanation without flag", "events/a.yaml", "- key: a\n  name: A\n  explanation: B\n  " + source, []string{
 			"3: explanation: only allowed when ahistorical is true",
 		}},
 		{"missing references", "techs/a.yaml", "- key: a\n  name: A\n  available_from: 1\n  " + source +
@@ -226,19 +218,19 @@ func TestInvalidEntries(t *testing.T) {
 			`7: prerequisites[1]: no entry "b" in techs`,
 			`8: prerequisites[2]: "a" is listed more than once`,
 		}},
-		{"recipe rules", "buildings/a.yaml", "- key: a\n  name: A\n  recipes:\n  - inputs:\n    - {good: x, amount: 0}\n" +
-			"    - {good: x, amount: 1}\n    outputs: []\n", []string{
-			`4: recipes[0].inputs: good "x" is listed more than once`,
-			"5: recipes[0].inputs[0].amount: must be greater than 0",
-			`5: recipes[0].inputs[0].good: no entry "x" in goods`,
-			`6: recipes[0].inputs[1].good: no entry "x" in goods`,
-			"7: recipes[0].outputs: must have at least one item",
+		{"recipe rules", "buildings/a.yaml", "- key: a\n  name: A\n" + cost + "  recipes:\n  - inputs:\n    - {good: x, amount: 0}\n" +
+			"    - {good: x, amount: 1}\n    outputs: []\n    labour: 1\n", []string{
+			`6: recipes[0].inputs: good "x" is listed more than once`,
+			"7: recipes[0].inputs[0].amount: must be greater than 0",
+			`7: recipes[0].inputs[0].good: no entry "x" in goods`,
+			`8: recipes[0].inputs[1].good: no entry "x" in goods`,
+			"9: recipes[0].outputs: must have at least one item",
 		}},
-		{"no rule for a malformed field", "buildings/a.yaml", "- key: a\n  name: A\n  recipes:\n  - inputs: [{good: 1, amount: x}]\n" +
-			"    outputs: 5\n", []string{
-			`4: recipes[0].inputs[0].amount: must be a whole number, not "x"`,
-			"4: recipes[0].inputs[0].good: must be text, but YAML reads 1 as another type: put it in quotes",
-			`5: recipes[0].outputs: must be a list, not "5"`,
+		{"no rule for a malformed field", "buildings/a.yaml", "- key: a\n  name: A\n" + cost + "  recipes:\n  - inputs: [{good: 1, amount: x}]\n" +
+			"    outputs: 5\n    labour: 1\n", []string{
+			`6: recipes[0].inputs[0].amount: must be a whole number, not "x"`,
+			"6: recipes[0].inputs[0].good: must be text, but YAML reads 1 as another type: put it in quotes",
+			`7: recipes[0].outputs: must be a list, not "5"`,
 		}},
 	}
 	for _, tt := range tests {
@@ -254,16 +246,16 @@ func TestInvalidEntries(t *testing.T) {
 
 func TestInvalidYAML(t *testing.T) {
 	for name, tt := range map[string]struct{ data, prefix string }{
-		"syntax":             {"- key: a\n- b: c: d\n", "goods/a.yaml:2: invalid YAML: "},
-		"later document":     {"- {key: a, name: A}\n---\n- b: c: d\n", "goods/a.yaml:3: invalid YAML: "},
-		"unknown alias":      {"- *x\n", "goods/a.yaml:1: invalid YAML: "},
-		"nested too deep":    {strings.Repeat("[", 200_000), "goods/a.yaml:1: invalid YAML: "},
-		"raw control":        {"- \x00\n", "goods/a.yaml: invalid YAML: "},
-		"billion laughs":     {"- &a [x]\n- &b [*a, *a]\n- [*b, *b]\n", "goods/a.yaml:1: YAML anchors"},
-		"content after dots": {"- {key: a, name: A}\n...\nhidden\n", "goods/a.yaml:3: a file must hold one YAML document"},
+		"syntax":             {"- key: a\n- b: c: d\n", "units/a.yaml:2: invalid YAML: "},
+		"later document":     {"- {key: a, name: A}\n---\n- b: c: d\n", "units/a.yaml:3: invalid YAML: "},
+		"unknown alias":      {"- *x\n", "units/a.yaml:1: invalid YAML: "},
+		"nested too deep":    {strings.Repeat("[", 200_000), "units/a.yaml:1: invalid YAML: "},
+		"raw control":        {"- \x00\n", "units/a.yaml: invalid YAML: "},
+		"billion laughs":     {"- &a [x]\n- &b [*a, *a]\n- [*b, *b]\n", "units/a.yaml:1: YAML anchors"},
+		"content after dots": {"- {key: a, name: A}\n...\nhidden\n", "units/a.yaml:3: a file must hold one YAML document"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := problemsIn(t, files("goods/a.yaml", tt.data)); !strings.HasPrefix(got[0], tt.prefix) {
+			if got := problemsIn(t, files("units/a.yaml", tt.data)); !strings.HasPrefix(got[0], tt.prefix) {
 				t.Errorf("problem = %.200q, want prefix %q", got[0], tt.prefix)
 			}
 		})
@@ -313,20 +305,20 @@ func TestSymlinkOnDiskIsNotFollowed(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("- {key: a, name: A}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(dir, "goods"), 0o750); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, "units"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(dir, "goods", "a.yaml")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(dir, "units", "a.yaml")); err != nil {
 		t.Skipf("cannot create symbolic links here: %v", err)
 	}
-	wantProblems(t, os.DirFS(dir), "goods/a.yaml: symbolic links are not allowed")
+	wantProblems(t, os.DirFS(dir), "units/a.yaml: symbolic links are not allowed")
 }
 
 func TestFileSize(t *testing.T) {
 	entry := "- {key: a, name: A}\n"
 	full := entry + "#" + strings.Repeat("x", MaxFileSize-len(entry)-1)
-	mustLoad(t, files("goods/a.yaml", full))
-	wantProblems(t, files("goods/a.yaml", full+"x"), "goods/a.yaml: file is larger than 1048576 bytes")
+	mustLoad(t, files("units/a.yaml", full))
+	wantProblems(t, files("units/a.yaml", full+"x"), "units/a.yaml: file is larger than 1048576 bytes")
 }
 
 // brokenFS fails to open some names or to read them.
@@ -360,25 +352,25 @@ func (b brokenFS) ReadDir(name string) ([]fs.DirEntry, error) {
 }
 
 func TestReadErrors(t *testing.T) {
-	good := files("goods/a.yaml", "- {key: a, name: A}\n")
-	wantProblems(t, brokenFS{MapFS: good, open: "goods/a.yaml"}, "goods/a.yaml: cannot open: broken disk")
-	wantProblems(t, brokenFS{MapFS: good, read: "goods/a.yaml"}, "goods/a.yaml: cannot read: broken disk")
-	wantProblems(t, brokenFS{MapFS: good, open: "goods"}, "goods: cannot read directory: broken disk")
+	good := files("units/a.yaml", "- {key: a, name: A}\n")
+	wantProblems(t, brokenFS{MapFS: good, open: "units/a.yaml"}, "units/a.yaml: cannot open: broken disk")
+	wantProblems(t, brokenFS{MapFS: good, read: "units/a.yaml"}, "units/a.yaml: cannot read: broken disk")
+	wantProblems(t, brokenFS{MapFS: good, open: "units"}, "units: cannot read directory: broken disk")
 }
 
 func TestAllProblemsAreReportedInOrder(t *testing.T) {
 	wantProblems(t, files(
 		"techs/b.yaml", "- key: t\n  name: T\n  available_from: 1.5\n  extra: 1\n  prerequisites: [none]\n",
 		"nations/a.yaml", "- key: n\n  name: N\n  head_start: gone\n  "+source,
-		"goods/b.yaml", "- {key: a, name: A}\n",
-		"goods/a.yaml", "\n- {key: a, name: A}\n",
+		"units/b.yaml", "- {key: a, name: A}\n",
+		"units/a.yaml", "\n- {key: a, name: A}\n",
 	),
-		`goods/b.yaml:1: duplicate key "a" in goods, first defined at goods/a.yaml:2`,
 		`nations/a.yaml:3: head_start: no entry "gone" in techs`,
 		`techs/b.yaml:1: missing field "sources"`,
 		"techs/b.yaml:3: available_from: must be a whole number in plain decimal digits, not 1.5",
 		`techs/b.yaml:4: unknown field "extra"`,
 		`techs/b.yaml:5: prerequisites[0]: no entry "none" in techs`,
+		`units/b.yaml:1: duplicate key "a" in units, first defined at units/a.yaml:2`,
 	)
 }
 
@@ -399,12 +391,12 @@ func TestUnreadableEntriesDoNotCascade(t *testing.T) {
 }
 
 func TestSameKeyInTwoKinds(t *testing.T) {
-	mustLoad(t, files("goods/a.yaml", "- {key: a, name: A}", "units/a.yaml", "- {key: a, name: A}"))
+	mustLoad(t, files("balance/a.yaml", "- {key: a, value: 1}", "units/a.yaml", "- {key: a, name: A}"))
 }
 
 func TestErrorText(t *testing.T) {
-	_, err := Load(files("goods/a.yaml", "- {key: a}", "goods/b.yaml", ""))
-	want := "invalid content, problems found: 2\ngoods/a.yaml:1: missing field \"name\"\ngoods/b.yaml: file has no entries"
+	_, err := Load(files("units/a.yaml", "- {key: a}", "units/b.yaml", ""))
+	want := "invalid content, problems found: 2\nunits/a.yaml:1: missing field \"name\"\nunits/b.yaml: file has no entries"
 	if err == nil || err.Error() != want {
 		t.Errorf("error = %v, want %s", err, want)
 	}
@@ -412,24 +404,24 @@ func TestErrorText(t *testing.T) {
 
 func TestHashIgnoresPresentation(t *testing.T) {
 	want := mustLoad(t, files(
-		"goods/a.yaml", "- key: a\n  name: Big A\n  sources: [X, Y]\n- key: b\n  name: B\n  ahistorical: true\n  explanation: |\n    one\n    two\n",
-		"units/a.yaml", "- {key: u, name: U}\n",
+		"units/a.yaml", "- key: a\n  name: Big A\n  sources: [X, Y]\n- key: b\n  name: B\n  ahistorical: true\n  explanation: |\n    one\n    two\n",
+		"balance/a.yaml", "- {key: u, value: 1}\n",
 	)).Hash
 	for name, fsys := range map[string]fstest.MapFS{
 		"other files and order": files(
-			"goods/z/b.yaml", "- {key: a, name: Big A, sources: [X, Y]}\n",
-			"goods/a.yaml", "- key: b\n  name: B\n  ahistorical: true\n  explanation: \"one\\ntwo\\n\"\n",
-			"units/x.yaml", "- {key: u, name: U}\n",
+			"units/z/b.yaml", "- {key: a, name: Big A, sources: [X, Y]}\n",
+			"units/a.yaml", "- key: b\n  name: B\n  ahistorical: true\n  explanation: \"one\\ntwo\\n\"\n",
+			"balance/x.yaml", "- {key: u, value: 1}\n",
 		),
 		"comments, field order and defaults": files(
-			"goods/a.yaml", "# note\n- sources: # note\n    - 'X'\n    - \"Y\"\n  circa: false\n  name: Big A\n  key: a\n"+
+			"units/a.yaml", "# note\n- sources: # note\n    - 'X'\n    - \"Y\"\n  circa: false\n  name: Big A\n  key: a\n"+
 				"- explanation: |\n    one\n    two\n  ahistorical: true\n  name: B\n  key: b\n  sources: []\n",
-			"units/a.yaml", "- {name: U, key: u}\n",
+			"balance/a.yaml", "- {value: 1, key: u}\n",
 		),
 		"Windows line endings and byte order mark": files(
-			"goods/a.yaml", "\ufeff- key: a\r\n  name: Big A\r\n  sources: [X, Y]\r\n- key: b\r\n  name: B\r\n"+
+			"units/a.yaml", "\ufeff- key: a\r\n  name: Big A\r\n  sources: [X, Y]\r\n- key: b\r\n  name: B\r\n"+
 				"  ahistorical: true\r\n  explanation: |\r\n    one\r\n    two\r\n",
-			"units/a.yaml", "- {key: u, name: U}\r\n",
+			"balance/a.yaml", "- {key: u, value: 1}\r\n",
 		),
 	} {
 		if got := mustLoad(t, fsys).Hash; got != want {
@@ -462,7 +454,8 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 	check("original", valid)
 	for _, c := range [][3]string{
 		{"map/places.yaml", "Old", "Older"},
-		{"map/places.yaml", "example_town", "example_city"},
+		{"map/places.yaml", "example_sea", "example_lake"},
+		{"map/places.yaml", "terrain: hm", "terrain: hh"},
 		{"map/places.yaml", "[Test fixture, not", "[Test fixture not"}, // two sources become one
 		{"nations/major.yaml", "circa: true", "circa: false"},
 		{"nations/major.yaml", "example_tech", "example_advance"},
@@ -470,6 +463,18 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		{"goods/raw.yaml", "name: Timber", "name: timber"},
 		{"buildings/buildings.yaml", "2000", "2001"},
 		{"buildings/buildings.yaml", "good: timber", "good: iron_ore"},
+		{"buildings/buildings.yaml", "1500", "1501"},
+		{"buildings/buildings.yaml", "money: 50000", "money: 50001"},
+		{"buildings/buildings.yaml", "build_time: 15", "build_time: 16"},
+		{"buildings/buildings.yaml", "upkeep: 100", "upkeep: 101"},
+		{"buildings/buildings.yaml", "terrain: fj", "terrain: f"},
+		{"buildings/buildings.yaml", "labour: 2500", "labour: 2501"},
+		{"buildings/buildings.yaml", "  coast: true\n", ""},
+		{"buildings/buildings.yaml", "role: port", "role: road"},
+		{"goods/raw.yaml", "tier: raw", "tier: food"},
+		{"goods/raw.yaml", "deposit: hidden", "deposit: visible"},
+		{"goods/raw.yaml", "8000", "8001"},
+		{"goods/made.yaml", "luxury: true", "luxury: false"},
 		{"units/units.yaml", "Example unit", "Example units"},
 		{"techs/techs.yaml", "1600", "1601"},
 		{"techs/techs.yaml", "only in tests", "in tests"},
@@ -489,13 +494,13 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		check(c[0]+": "+c[1]+" → "+c[2], changed)
 	}
 	// The kind, the order of a list and the limits between texts all count.
-	check("good", files("goods/a.yaml", "- {key: a, name: A}"))
-	check("unit", files("units/a.yaml", "- {key: a, name: A}"))
-	check("list order 1", files("goods/a.yaml", "- {key: a, name: A, sources: [x, y]}"))
-	check("list order 2", files("goods/a.yaml", "- {key: a, name: A, sources: [y, x]}"))
-	check("joined text", files("goods/a.yaml", "- {key: a, name: A, sources: [xy]}"))
-	check("text limits 1", files("goods/a.yaml", "- {key: a, name: A, sources: [xy, z]}"))
-	check("text limits 2", files("goods/a.yaml", "- {key: a, name: A, sources: [x, yz]}"))
+	check("event", files("events/a.yaml", "- {key: a, name: A, sources: [x]}"))
+	check("unit", files("units/a.yaml", "- {key: a, name: A, sources: [x]}"))
+	check("list order 1", files("units/a.yaml", "- {key: a, name: A, sources: [x, y]}"))
+	check("list order 2", files("units/a.yaml", "- {key: a, name: A, sources: [y, x]}"))
+	check("joined text", files("units/a.yaml", "- {key: a, name: A, sources: [xy]}"))
+	check("text limits 1", files("units/a.yaml", "- {key: a, name: A, sources: [xy, z]}"))
+	check("text limits 2", files("units/a.yaml", "- {key: a, name: A, sources: [x, yz]}"))
 }
 
 // TestHashEncoding compares the hash with bytes written by hand from the package documentation.
@@ -507,16 +512,16 @@ func TestHashEncoding(t *testing.T) {
 		text("balance") + "l" + n(1) + "m" + n(2) +
 		text("key") + "s" + text("p") +
 		text("value") + "i" + strings.Repeat("\xff", 7) + "\xfe" +
-		text("goods") + "l" + n(1) + "m" + n(3) +
+		text("units") + "l" + n(1) + "m" + n(3) +
 		text("circa") + "b\x01" +
 		text("key") + "s" + text("g") +
 		text("name") + "s" + text("G")
-	set := mustLoad(t, files("balance/a.yaml", "- {key: p, value: -2}", "goods/a.yaml", "- {key: g, name: G, circa: true}"))
+	set := mustLoad(t, files("balance/a.yaml", "- {key: p, value: -2}", "units/a.yaml", "- {key: g, name: G, circa: true}"))
 	if set.Hash != sha256.Sum256([]byte(want)) {
 		t.Error("hash does not match the documented encoding")
 	}
 	// The hash of a running match is stored in the database, so it must not change by accident.
-	const golden = "fbd06a7182aa637623f1f8de04609440b2016ff70e539596aa14a85c7677abb0"
+	const golden = "db7c83555f9e6ea80d766573d28b6683b8dcb5f578a6161202a63f2fe022a8a5"
 	if got := mustLoad(t, os.DirFS("testdata/valid")).Hash.String(); got != golden {
 		t.Errorf("fixture hash = %s, want %s: change hashVersion if the encoding changed", got, golden)
 	}

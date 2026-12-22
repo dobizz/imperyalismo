@@ -3,3 +3,26 @@
   recipes:
     - inputs: [{good: timber, amount: 2000}]
       outputs: [{good: lumber, amount: 1000}]
+      labour: 1500
+  cost: {money: 150000, goods: [{good: timber, amount: 10000}]}
+  build_time: 30
+  upkeep: 100
+- key: logging_camp
+  name: Logging camp
+  cost: {money: 50000}
+  build_time: 15
+  terrain: fj
+  extracts: [{good: timber, amount: 4000, labour: 2500}]
+- key: mine
+  name: Mine
+  cost: {money: 200000}
+  build_time: 45
+  extracts:
+    - {good: iron_ore, amount: 3000, labour: 3000}
+    - {good: silver, amount: 500, labour: 3000}
+- key: port
+  name: Port
+  cost: {money: 300000}
+  build_time: 120
+  coast: true
+  role: port

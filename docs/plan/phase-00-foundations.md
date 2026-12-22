@@ -22,7 +22,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-03: Database test helper
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-02
 - **Files:** `server/internal/store/storetest`
 - **Do:** Give each test its own temporary database, migrated and dropped afterwards. Skip with a clear message if PostgreSQL is absent; fail instead when `CI` is set.
@@ -54,7 +54,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-07: Browser test harness
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-01
 - **Files:** `tests/e2e`
 - **Do:** Set up Playwright to start the stack, server and client, with one test for the home page.
@@ -62,7 +62,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-08: Server container image
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-01
 - **Files:** `server/Dockerfile`, `server/.dockerignore`
 - **Do:** Multi-stage build, non-root user, minimal final image.

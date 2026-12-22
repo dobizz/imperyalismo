@@ -1,0 +1,155 @@
+# Workshops. A building is one workshop and runs one of its recipes per economy tick.
+# The five example recipes in docs/design/gameplay.md must stay exactly as written there.
+# The sawmill needs only timber, and nothing on the way to tools needs tools.
+
+- key: sawmill
+  name: Sawmill
+  cost: {money: 150000, goods: [{good: timber, amount: 10000}]}
+  build_time: 30
+  upkeep: 100
+  recipes:
+    - inputs: [{good: timber, amount: 2000}]
+      outputs: [{good: lumber, amount: 1000}]
+      labour: 1000
+
+- key: weaving_shop
+  name: Weaving shop
+  cost: {money: 200000, goods: [{good: lumber, amount: 10000}]}
+  build_time: 45
+  upkeep: 100
+  recipes:
+    - inputs: [{good: wool, amount: 2000}]
+      outputs: [{good: fabric, amount: 1000}]
+      labour: 2000
+    - inputs: [{good: cotton, amount: 2000}]
+      outputs: [{good: fabric, amount: 1000}]
+      labour: 2000
+
+- key: paper_mill
+  name: Paper mill
+  cost: {money: 200000, goods: [{good: lumber, amount: 10000}]}
+  build_time: 45
+  upkeep: 100
+  recipes:
+    - inputs: [{good: fabric, amount: 1000}]
+      outputs: [{good: paper, amount: 2000}]
+      labour: 2000
+    - inputs: [{good: timber, amount: 2000}]
+      outputs: [{good: paper, amount: 1000}]
+      labour: 2000
+
+- key: ironworks
+  name: Ironworks
+  cost: {money: 250000, goods: [{good: lumber, amount: 15000}]}
+  build_time: 60
+  upkeep: 150
+  recipes:
+    - inputs: [{good: iron_ore, amount: 1000}, {good: coal, amount: 1000}]
+      outputs: [{good: iron, amount: 1000}]
+      labour: 2000
+
+- key: bronze_foundry
+  name: Bronze foundry
+  cost: {money: 250000, goods: [{good: lumber, amount: 15000}]}
+  build_time: 60
+  upkeep: 150
+  recipes:
+    - inputs: [{good: copper, amount: 1000}, {good: tin, amount: 1000}]
+      outputs: [{good: bronze, amount: 2000}]
+      labour: 2000
+
+- key: tool_workshop
+  name: Tool workshop
+  cost: {money: 200000, goods: [{good: lumber, amount: 10000}]}
+  build_time: 45
+  upkeep: 100
+  recipes:
+    - inputs: [{good: iron, amount: 1000}, {good: lumber, amount: 1000}]
+      outputs: [{good: tools, amount: 1000}]
+      labour: 2000
+    - inputs: [{good: bronze, amount: 1000}, {good: lumber, amount: 1000}]
+      outputs: [{good: tools, amount: 1000}]
+      labour: 2000
+
+- key: furniture_workshop
+  name: Furniture workshop
+  cost: {money: 200000, goods: [{good: lumber, amount: 10000}, {good: tools, amount: 2000}]}
+  build_time: 45
+  upkeep: 100
+  recipes:
+    - inputs: [{good: lumber, amount: 2000}]
+      outputs: [{good: furniture, amount: 1000}]
+      labour: 2000
+
+- key: tailor_shop
+  name: Tailor's shop
+  cost: {money: 200000, goods: [{good: lumber, amount: 10000}, {good: tools, amount: 2000}]}
+  build_time: 45
+  upkeep: 100
+  recipes:
+    - inputs: [{good: fabric, amount: 2000}]
+      outputs: [{good: clothing, amount: 1000}]
+      labour: 2000
+
+- key: steelworks
+  name: Steelworks
+  cost: {money: 400000, goods: [{good: lumber, amount: 20000}, {good: tools, amount: 5000}]}
+  build_time: 90
+  upkeep: 200
+  recipes:
+    - inputs: [{good: iron, amount: 2000}, {good: coal, amount: 1000}]
+      outputs: [{good: steel, amount: 1000}]
+      labour: 3000
+
+- key: powder_mill
+  name: Powder mill
+  cost: {money: 300000, goods: [{good: lumber, amount: 15000}, {good: tools, amount: 5000}]}
+  build_time: 60
+  upkeep: 150
+  recipes:
+    - inputs: [{good: saltpeter, amount: 2000}, {good: sulfur, amount: 1000}, {good: coal, amount: 1000}]
+      outputs: [{good: gunpowder, amount: 3000}]
+      labour: 2000
+
+- key: armoury
+  name: Armoury
+  cost: {money: 300000, goods: [{good: lumber, amount: 15000}, {good: tools, amount: 5000}]}
+  build_time: 60
+  upkeep: 150
+  recipes:
+    - inputs: [{good: steel, amount: 1000}, {good: lumber, amount: 1000}]
+      outputs: [{good: arms, amount: 1000}]
+      labour: 3000
+
+- key: cannon_foundry
+  name: Cannon foundry
+  cost: {money: 400000, goods: [{good: lumber, amount: 20000}, {good: tools, amount: 10000}]}
+  build_time: 90
+  upkeep: 200
+  recipes:
+    - inputs: [{good: bronze, amount: 4000}]
+      outputs: [{good: cannon, amount: 1000}]
+      labour: 4000
+    - inputs: [{good: iron, amount: 4000}]
+      outputs: [{good: cannon, amount: 1000}]
+      labour: 4000
+
+- key: sugar_refinery
+  name: Sugar refinery
+  cost: {money: 250000, goods: [{good: lumber, amount: 15000}, {good: tools, amount: 5000}]}
+  build_time: 60
+  upkeep: 150
+  recipes:
+    - inputs: [{good: sugar, amount: 2000}]
+      outputs: [{good: refined_sugar, amount: 1000}]
+      labour: 2000
+
+- key: porcelain_kiln
+  name: Porcelain kiln
+  cost: {money: 300000, goods: [{good: lumber, amount: 15000}, {good: tools, amount: 5000}]}
+  build_time: 60
+  upkeep: 150
+  recipes:
+    - inputs: [{good: porcelain_clay, amount: 2000}, {good: timber, amount: 1000}]
+      outputs: [{good: porcelain, amount: 1000}]
+      labour: 3000

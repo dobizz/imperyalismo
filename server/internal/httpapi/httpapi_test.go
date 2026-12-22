@@ -37,7 +37,7 @@ func TestHealthAndReadiness(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			NewHandler(tt.db).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			NewHandler(tt.db, "http://localhost").ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
 
 			if rec.Code != tt.wantCode {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantCode)

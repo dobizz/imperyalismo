@@ -1,0 +1,176 @@
+package content
+
+import (
+	"io/fs"
+	"os"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// These tests check the real game data against docs/design/gameplay.md. Rules that any content must
+// follow are in Load.
+
+func repositoryFS(t *testing.T) fs.FS {
+	t.Helper()
+	root, err := os.OpenRoot("../../../content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	return root.FS()
+}
+
+// TestRepositoryContent keeps the real game data loadable. Load itself proves that every good can
+// be obtained and that no recipe loop exists.
+func TestRepositoryContent(t *testing.T) { mustLoad(t, repositoryFS(t)) }
+
+func TestRepositoryGoods(t *testing.T) {
+	want := map[string]string{
+		TierFood:     "fish grain livestock",
+		TierRaw:      "coal copper cotton horses iron_ore saltpeter sulfur timber tin wool",
+		TierRegional: "cacao coffee furs porcelain_clay silk spices sugar tea tobacco",
+		TierPrecious: "gems gold silver",
+		TierMaterial: "bronze fabric gunpowder iron lumber paper steel",
+		TierFinished: "arms cannon clothing furniture porcelain refined_sugar tools",
+	}
+	got := map[string]string{}
+	for key, good := range mustLoad(t, repositoryFS(t)).Goods.All() {
+		got[good.Tier] = strings.TrimSpace(got[good.Tier] + " " + key)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("goods = %v\nwant %v", got, want)
+	}
+}
+
+func TestRepositoryExampleRecipes(t *testing.T) {
+	set := mustLoad(t, repositoryFS(t))
+	type list = []Ingredient
+	for output, want := range map[GoodRef][][2]list{
+		"lumber":    {{{{"timber", 2000}}, {{"lumber", 1000}}}},
+		"fabric":    {{{{"wool", 2000}}, {{"fabric", 1000}}}, {{{"cotton", 2000}}, {{"fabric", 1000}}}},
+		"iron":      {{{{"iron_ore", 1000}, {"coal", 1000}}, {{"iron", 1000}}}},
+		"bronze":    {{{{"copper", 1000}, {"tin", 1000}}, {{"bronze", 2000}}}},
+		"gunpowder": {{{{"saltpeter", 2000}, {"sulfur", 1000}, {"coal", 1000}}, {{"gunpowder", 3000}}}},
+	} {
+		var got [][2]list
+		for _, b := range set.Buildings.All() {
+			for _, r := range b.Recipes {
+				if slices.ContainsFunc(r.Outputs, func(i Ingredient) bool { return i.Good == output }) {
+					got = append(got, [2]list{r.Inputs, r.Outputs})
+				}
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("recipes for %s = %v, want %v", output, got, want)
+		}
+	}
+}
+
+// TestRepositoryGoodsAreUsed checks that each good is eaten, enjoyed, coined, worked or built with.
+func TestRepositoryGoodsAreUsed(t *testing.T) {
+	set := mustLoad(t, repositoryFS(t))
+	used := map[GoodRef]bool{}
+	for _, b := range set.Buildings.All() {
+		lists := [][]Ingredient{b.Cost.Goods}
+		for _, r := range b.Recipes {
+			lists = append(lists, r.Inputs)
+		}
+		for _, i := range slices.Concat(lists...) {
+			used[i.Good] = true
+		}
+	}
+	// The design uses these only for armies: cavalry, weapons and supply. Task P5-01 adds the units
+	// whose costs use them, and must then remove them from this list.
+	forUnits := []string{"arms", "cannon", "gunpowder", "horses"}
+	for key, good := range set.Goods.All() {
+		isUsed := used[GoodRef(key)] || good.Tier == TierFood || good.Luxury || good.CoinValue > 0
+		if waiting := slices.Contains(forUnits, key); isUsed == waiting {
+			t.Errorf("%s: used = %v, listed as waiting for units = %v", key, isUsed, waiting)
+		}
+	}
+}
+
+// TestRepositoryNeedsNoRareGoods checks that a nation without any regional or precious deposit can
+// still construct every building and make every good that is not itself made of regional goods.
+func TestRepositoryNeedsNoRareGoods(t *testing.T) {
+	set := mustLoad(t, repositoryFS(t))
+	lacking := map[GoodRef]bool{}
+	for key, good := range set.Goods.All() {
+		if good.Tier == TierRegional || good.Tier == TierPrecious {
+			lacking[GoodRef(key)] = true
+		}
+	}
+	goods, buildings := obtainable(set, lacking)
+	for key := range set.Buildings.All() {
+		if !buildings[key] {
+			t.Errorf("building %s needs a regional or precious good", key)
+		}
+	}
+	for key, good := range set.Goods.All() {
+		if want := good.Natural() && !lacking[GoodRef(key)] || !good.Natural() && key != "refined_sugar" && key != "porcelain"; goods[GoodRef(key)] != want {
+			t.Errorf("%s: obtainable = %v, want %v", key, !want, want)
+		}
+	}
+}
+
+// TestRepositoryBalance checks the numbers that gameplay.md states.
+func TestRepositoryBalance(t *testing.T) {
+	set := mustLoad(t, repositoryFS(t))
+	for key, want := range map[string]int64{
+		"province_building_slots":          8,
+		"food_per_population":              1000,
+		"labour_per_laborer":               1000,
+		"labour_per_artisan":               2000,
+		"labour_per_master":                4000,
+		"credit_limit_hours":               24,
+		"bankruptcy_hours":                 24,
+		"load_per_province":                10,
+		"load_per_population":              1,
+		"load_distance_hexes":              5,
+		"load_sea_distance_percent":        50,
+		"load_new_province":                10,
+		"load_new_province_hours":          24,
+		"load_foreign_culture":             5,
+		"capacity_base":                    100,
+		"capacity_per_governor_seat":       25,
+		"tax_efficiency_minimum_percent":   20,
+		"overextension_per_unrest":         10,
+		"overextension_per_upkeep_percent": 2,
+		"unrest_rebellion":                 100,
+	} {
+		if p, ok := set.Balance.Get(key); !ok || p.Value != want {
+			t.Errorf("%s = %d (exists: %v), want %d", key, p.Value, ok, want)
+		}
+	}
+}
+
+// TestRepositoryBalanceUnits checks that every balance key has a comment, which gives its unit.
+func TestRepositoryBalanceUnits(t *testing.T) {
+	fsys := repositoryFS(t)
+	names, err := fs.Glob(fsys, "balance/*.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyLine, commented, keys := regexp.MustCompile(`\bkey:`), regexp.MustCompile(`^- key: \w+ # \w`), 0
+	for _, name := range names {
+		data, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			if !keyLine.MatchString(line) || strings.HasPrefix(line, "#") {
+				continue
+			}
+			keys++
+			if !commented.MatchString(line) {
+				t.Errorf("%s:%d: write the unit after the key: - key: name # unit", name, i+1)
+			}
+		}
+	}
+	if total := mustLoad(t, fsys).Balance.Len(); keys != total {
+		t.Errorf("checked %d keys of %d", keys, total)
+	}
+}

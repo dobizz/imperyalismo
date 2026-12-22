@@ -180,7 +180,11 @@ func (d *decoder) decodeStruct(n *yaml.Node, v reflect.Value, field string) bool
 		if failed[broken.field] {
 			continue
 		}
-		d.reportAt(cmp.Or(given[broken.field], n), join(field, broken.field), "%s", broken.message)
+		at := field // a rule about the whole struct names no field
+		if broken.field != "" {
+			at = join(field, broken.field)
+		}
+		d.reportAt(cmp.Or(given[broken.field], n), at, "%s", broken.message)
 	}
 	return true
 }

@@ -1,0 +1,62 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// ErrDuplicate reports an entitlement that this source has already given.
+var ErrDuplicate = errors.New("already granted by this source")
+
+// Entitlement is something a player may use for a time.
+type Entitlement struct {
+	User UserID
+	Key  string
+	// Item says which cosmetic, and is empty for every other key.
+	Item string
+	// Source says why the player has it, for example "subscription:<id>".
+	Source   string
+	StartsAt time.Time
+	// EndsAt is the zero time if the entitlement does not end.
+	EndsAt time.Time
+}
+
+// HasEntitlement reports whether any source gives the player the key at the given time.
+func (s *Store) HasEntitlement(ctx context.Context, user UserID, key string, now time.Time) (bool, error) {
+	var has bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT FROM entitlements
+			WHERE user_id = $1 AND key = $2 AND starts_at <= $3
+				AND (ends_at IS NULL OR ends_at > $3)
+				AND (revoked_at IS NULL OR revoked_at > $3))`, user, key, now).Scan(&has)
+	return has, wrap("check entitlement", err)
+}
+
+// GrantEntitlement stores an entitlement. It returns ErrDuplicate if the source has already given
+// it, and ErrNotFound if there is no such player.
+func (s *Store) GrantEntitlement(ctx context.Context, e Entitlement) error {
+	var endsAt *time.Time
+	if !e.EndsAt.IsZero() {
+		endsAt = &e.EndsAt
+	}
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO entitlements (user_id, key, item_key, source, starts_at, ends_at)
+		VALUES ($1, $2, nullif($3, ''), $4, $5, $6)`, e.User, e.Key, e.Item, e.Source, e.StartsAt, endsAt)
+	switch {
+	case violates(err, "entitlements_user_id_key_item_key_source_key"):
+		return ErrDuplicate
+	case violates(err, "entitlements_user_id_fkey"):
+		return ErrNotFound
+	}
+	return wrap("grant entitlement", err)
+}
+
+// RevokeEntitlements ends everything that a source gave a player, from the given time on.
+func (s *Store) RevokeEntitlements(ctx context.Context, user UserID, source string, at time.Time) error {
+	_, err := s.pool.Exec(ctx, `
+		UPDATE entitlements SET revoked_at = $3
+		WHERE user_id = $1 AND source = $2 AND revoked_at IS NULL`, user, source, at)
+	return wrap("revoke entitlements", err)
+}

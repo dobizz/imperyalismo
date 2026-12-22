@@ -70,7 +70,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-09: Phaser in React
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-07
 - **Files:** `web/src/game`, `web/package.json`
 - **Do:** Mount Phaser 4 from React with clean start and stop and a typed event bridge.
@@ -78,9 +78,9 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-10: World map data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05, P2-03
-- **Files:** `content/map`, `tools/mapgen`
+- **Files:** `content/map`, `server/cmd/mapgen`
 - **Do:** Convert public-domain Natural Earth data into terrain and provinces with period names.
 - **Verify:** A validator finds every land hex in one connected province or island group, and all start towns on land.
 

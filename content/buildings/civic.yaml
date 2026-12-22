@@ -1,0 +1,30 @@
+# Buildings with a special role instead of a product. The size of each effect is in content/balance.
+
+- key: governor_seat
+  name: Governor's seat
+  cost: {money: 500000, goods: [{good: lumber, amount: 20000}, {good: paper, amount: 10000}]}
+  build_time: 240
+  upkeep: 1000
+  role: governor
+
+- key: road
+  name: Road
+  cost: {money: 100000, goods: [{good: timber, amount: 10000}]}
+  build_time: 60
+  upkeep: 50
+  role: road
+
+- key: port
+  name: Port
+  cost: {money: 300000, goods: [{good: lumber, amount: 20000}]}
+  build_time: 120
+  upkeep: 300
+  coast: true
+  role: port
+
+- key: fort
+  name: Fort
+  cost: {money: 400000, goods: [{good: lumber, amount: 30000}, {good: tools, amount: 10000}]}
+  build_time: 240
+  upkeep: 500
+  role: fort

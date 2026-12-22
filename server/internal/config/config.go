@@ -1,7 +1,10 @@
 // Package config reads server configuration from environment variables.
 package config
 
-import "os"
+import (
+	"os"
+	"strings"
+)
 
 const redacted = "[REDACTED]"
 
@@ -29,6 +32,12 @@ type Config struct {
 	MetricsAddr string
 	// DatabaseURL is the PostgreSQL connection string. It contains a password.
 	DatabaseURL Secret
+	// PublicURL is the address of the game in the browser, without a slash at the end.
+	PublicURL string
+	// OIDCIssuer is the login service, exactly as it names itself in its tokens.
+	OIDCIssuer       string
+	OIDCClientID     string
+	OIDCClientSecret Secret
 }
 
 // Load reads the configuration, using local development defaults for unset variables.
@@ -39,6 +48,11 @@ func Load() Config {
 		// Matches docker-compose.yaml.
 		DatabaseURL: Secret(envOr("DATABASE_URL",
 			"postgres://imperyalismo:imperyalismo@127.0.0.1:5432/imperyalismo?sslmode=disable")),
+		PublicURL: strings.TrimRight(envOr("PUBLIC_URL", "http://localhost:5173"), "/"),
+		// Match deploy/keycloak/realm-imperyalismo.json.
+		OIDCIssuer:       envOr("OIDC_ISSUER", "http://localhost:8081/realms/imperyalismo"),
+		OIDCClientID:     envOr("OIDC_CLIENT_ID", "imperyalismo-server"),
+		OIDCClientSecret: Secret(envOr("OIDC_CLIENT_SECRET", "local-dev-only")),
 	}
 }
 

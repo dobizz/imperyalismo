@@ -30,7 +30,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-04: World state
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-01, P2-03, P0-05
 - **Files:** `server/internal/sim/world`
 - **Do:** Define tiles, provinces, nations, towns and units with ID-ordered storage and a constructor from content.
@@ -38,7 +38,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-05: Tick loop
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-02, P2-04
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Run registered systems in the fixed order at base, economy and governance cadence.
@@ -102,7 +102,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-13: Pathfinding
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-04
 - **Files:** `server/internal/sim/world`
 - **Do:** A* over terrain cost for land and sea, using a caller-supplied knowledge view and fixed tie-breaking.

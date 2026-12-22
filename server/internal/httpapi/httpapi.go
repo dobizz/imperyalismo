@@ -15,12 +15,18 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// NewHandler returns the root HTTP handler.
+// Routes adds a feature's routes. Every pattern must name its method.
+type Routes interface {
+	Register(mux *http.ServeMux)
+}
+
+// NewHandler returns the root HTTP handler. Requests that change something are accepted only from
+// pages at publicURL.
 //
 // /healthz says that the process is alive and never touches a dependency, so a
 // database outage does not make a supervisor restart the server. /readyz says
 // whether the server can do useful work, which needs the database.
-func NewHandler(db Pinger) http.Handler {
+func NewHandler(db Pinger, publicURL string, features ...Routes) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeStatus(w, http.StatusOK, "ok")
@@ -35,7 +41,10 @@ func NewHandler(db Pinger) http.Handler {
 		}
 		writeStatus(w, http.StatusOK, "ok")
 	})
-	return mux
+	for _, f := range features {
+		f.Register(mux)
+	}
+	return requireOrigin(publicURL, mux)
 }
 
 func writeStatus(w http.ResponseWriter, code int, status string) {

@@ -17,6 +17,18 @@ This period includes slavery, forced labour, epidemics and the destruction of pe
 - Epidemics are events that harm, never a tool a player can use.
 - A reader with relevant expertise reviews nation and event text before release (task P9-09).
 
+## Map projection and sources
+
+`server/cmd/mapgen` makes the map. Its [README](../../server/cmd/mapgen/README.md) lists the terrain rules, the licences and the approximations.
+
+- **Projection:** equirectangular. A hex is 1° of longitude wide and rows are 0.9° of latitude apart. Shapes are true at the equator and look wider towards the poles.
+- **Extent:** from 78°N to 57°S. This leaves out Antarctica and the far north of Greenland and Svalbard, and includes Cape Horn.
+- **Seam:** 169°W, in the Bering Strait. No land on the map crosses it. Saint Lawrence Island, which would, is too small to appear.
+- **Position:** the centre of row `r`, column `c` is at latitude 77.55 − 0.9`r` and longitude −168.5 + `c`, plus 0.5 in odd rows.
+- **Sources:** Natural Earth (coasts, lakes, regions), ETOPO5 (relief), Beck et al. 2023 (climate) and HYDE 3.3 (cropland in 1500).
+- **Small places:** a hex is up to 111 km wide. Important islands, straits and isthmuses that the grid would lose are kept by an explicit list with a reason and source for each.
+- **Sea zones:** named seas follow Natural Earth and the International Hydrographic Organization. Oceans are cut into parts such as "Western North Pacific". The borders are a game rule: each hex joins the nearest zone.
+
 ## Playable nations in 1500
 
 There are 24 for 16 seats, so random assignment varies. Task P9-01 verifies each with sources.

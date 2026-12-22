@@ -58,6 +58,8 @@ The simulation runs at **5 ticks per second** (one tick is 200 ms). The client i
 | Economy | 300 (1 minute) | Production, transport, consumption, markets, construction |
 | Governance | 18,000 (1 hour) | Unrest, relations drift, credit rating, scores |
 
+Tick 0 is the initial state; the first step runs tick 1, and each cadence runs on the ticks it divides.
+
 A game year is a fixed number of ticks, so every timed match spans 1500 to 1800:
 
 | Match | Total ticks | Ticks per year | Real time per year |
@@ -115,6 +117,10 @@ One process owns a match through a row in `match_leases`. Each takeover increase
 
 The Go server is a confidential OIDC client (authorization code with PKCE). The browser holds only a `HttpOnly`, `Secure`, `SameSite=Lax` session cookie and never sees a token.
 
+- A session lasts 30 days. The server stores only a hash of its token and checks the session and the account's status on every request, so a revoked session or a ban works at once.
+- State-changing requests need an `Origin` header that equals `PUBLIC_URL`.
+- Over plain HTTP, which is only for local development, cookies lack `Secure` because Safari drops them otherwise.
+- After a failed login the browser returns to `/?login=<reason>`: `failed`, `cancelled`, `blocked` or `unavailable`.
 - A user is identified by `(issuer, subject)`. **Never by email**: Apple can hide it and addresses get reused.
 - Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page.
 - Local development uses Keycloak's own users: `alice`, `bob`, `carol`, all with password `password`.

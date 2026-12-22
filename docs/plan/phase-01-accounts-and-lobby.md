@@ -6,7 +6,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-01: Account tables
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-03
 - **Files:** `server/migrations`, `server/internal/store`
 - **Do:** Create the Accounts tables from database.md and their queries.
@@ -14,7 +14,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-02: OIDC login
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-01
 - **Files:** `server/internal/auth`, `server/internal/httpapi`
 - **Do:** Add `/api/auth/login` and `/api/auth/callback` using code flow with PKCE, state and nonce. Create the user at first login.
@@ -22,7 +22,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-03: Sessions and logout
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-02
 - **Files:** `server/internal/auth`
 - **Do:** Issue opaque cookies, store only hashes, add expiry, logout, a session list and revoke.
@@ -30,7 +30,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-04: Cross-site request protection
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-03
 - **Files:** `server/internal/httpapi`
 - **Do:** Reject state-changing requests with a missing or foreign `Origin`.
@@ -70,7 +70,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-09: Match tables
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-01
 - **Files:** `server/migrations`, `server/internal/store`
 - **Do:** Create the Matches tables from database.md.
@@ -94,7 +94,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-12: Entitlement check
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-01
 - **Files:** `server/migrations`, `server/internal/billing`
 - **Do:** Create `entitlements` and one `Has(user, key, now)` function, plus an admin command to grant one.

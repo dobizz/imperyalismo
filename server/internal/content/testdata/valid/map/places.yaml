@@ -1,3 +1,15 @@
 - key: example_town
   name: Old Example (New Example)
   sources: [Test fixture, not a real source]
+  type: land
+  culture: example
+  town: {name: Old Example (New Example), row: 10, col: 21}
+  tiles:
+    - {row: 10, col: 20, terrain: paf}
+    - {row: 11, col: 20, terrain: hm}
+- key: example_sea
+  name: Example Sea
+  sources: ["Test fixture, not a real source"]
+  type: sea
+  tiles:
+    - {row: 10, col: 23, terrain: coo}

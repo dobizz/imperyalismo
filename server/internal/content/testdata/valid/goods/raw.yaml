@@ -1,4 +1,12 @@
 - key: timber
   name: Timber
+  tier: raw
 - key: iron_ore
   name: Iron ore
+  tier: raw
+  deposit: hidden
+- key: silver
+  name: Silver
+  tier: precious
+  deposit: hidden
+  coin_value: 8000

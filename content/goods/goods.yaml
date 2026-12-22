@@ -1,0 +1,52 @@
+# The goods of docs/design/gameplay.md, by tier. The fields are explained in content/README.md.
+
+# Food: each unit feeds one unit of population.
+- {key: grain, name: Grain, tier: food}
+- {key: fish, name: Fish, tier: food}
+- {key: livestock, name: Livestock, tier: food}
+
+# Raw
+- {key: timber, name: Timber, tier: raw}
+- {key: wool, name: Wool, tier: raw}
+- {key: cotton, name: Cotton, tier: raw, deposit: visible}
+- {key: iron_ore, name: Iron ore, tier: raw, deposit: hidden}
+- {key: copper, name: Copper, tier: raw, deposit: hidden}
+- {key: tin, name: Tin, tier: raw, deposit: hidden}
+- {key: coal, name: Coal, tier: raw, deposit: hidden}
+- {key: sulfur, name: Sulfur, tier: raw, deposit: hidden}
+- {key: saltpeter, name: Saltpeter, tier: raw, deposit: hidden}
+- {key: horses, name: Horses, tier: raw, deposit: visible}
+
+# Regional
+- {key: spices, name: Spices, tier: regional, deposit: visible, luxury: true}
+- {key: sugar, name: Sugar, tier: regional, deposit: visible}
+- {key: tea, name: Tea, tier: regional, deposit: visible, luxury: true}
+- {key: coffee, name: Coffee, tier: regional, deposit: visible, luxury: true}
+- {key: cacao, name: Cacao, tier: regional, deposit: visible, luxury: true}
+- {key: tobacco, name: Tobacco, tier: regional, deposit: visible, luxury: true}
+- {key: silk, name: Silk, tier: regional, deposit: visible, luxury: true}
+- {key: furs, name: Furs, tier: regional, deposit: visible, luxury: true}
+- {key: porcelain_clay, name: Porcelain clay, tier: regional, deposit: hidden}
+
+# Precious: gold and silver become money, gems are a luxury.
+- {key: gold, name: Gold, tier: precious, deposit: hidden, coin_value: 20000}
+- {key: silver, name: Silver, tier: precious, deposit: hidden, coin_value: 8000}
+- {key: gems, name: Gems, tier: precious, deposit: hidden, luxury: true}
+
+# Materials
+- {key: lumber, name: Lumber, tier: material}
+- {key: fabric, name: Fabric, tier: material}
+- {key: paper, name: Paper, tier: material}
+- {key: iron, name: Iron, tier: material}
+- {key: bronze, name: Bronze, tier: material}
+- {key: steel, name: Steel, tier: material}
+- {key: gunpowder, name: Gunpowder, tier: material}
+
+# Finished
+- {key: tools, name: Tools, tier: finished}
+- {key: furniture, name: Furniture, tier: finished, luxury: true}
+- {key: clothing, name: Clothing, tier: finished, luxury: true}
+- {key: arms, name: Arms, tier: finished}
+- {key: cannon, name: Cannon, tier: finished}
+- {key: refined_sugar, name: Refined sugar, tier: finished, luxury: true}
+- {key: porcelain, name: Porcelain, tier: finished, luxury: true}

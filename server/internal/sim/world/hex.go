@@ -3,12 +3,14 @@ package world
 import (
 	"errors"
 	"fmt"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
 )
 
-// The size of the map in hexes.
+// The size of the map in hexes. It is the size that map content is written for.
 const (
-	Width  = 360
-	Height = 150
+	Width  = content.MapWidth
+	Height = content.MapHeight
 )
 
 // ErrOffMap reports a row north or south of the map.
@@ -48,19 +50,40 @@ var neighbourSteps = [6][2]int{{1, 0}, {1, -1}, {0, -1}, {-1, 0}, {-1, 1}, {0, 1
 // south-west, south-east. Rows 0 and Height-1 have four, because nothing lies beyond them.
 func (h Hex) Neighbours() []Hex {
 	result := make([]Hex, 0, len(neighbourSteps))
-	q := axialQ(h.col, h.row)
-	for _, step := range neighbourSteps {
-		if row := h.row + step[1]; row >= 0 && row < Height {
-			result = append(result, fromAxial(q+step[0], row))
+	for direction := range neighbourSteps {
+		if n, ok := h.neighbour(direction); ok {
+			result = append(result, n)
 		}
 	}
 	return result
 }
 
+// neighbour returns the adjacent hex in a direction, which is an index of neighbourSteps, and
+// whether it is on the map.
+func (h Hex) neighbour(direction int) (Hex, bool) {
+	step := neighbourSteps[direction]
+	row := h.row + step[1]
+	if row < 0 || row >= Height {
+		return Hex{}, false
+	}
+	// The same as fromAxial, without its division: the column is at most one off the map.
+	col := h.col + step[0] + row/2 - h.row/2
+	if col < 0 {
+		col += Width
+	} else if col >= Width {
+		col -= Width
+	}
+	return Hex{col, row}, true
+}
+
 // Distance returns the fewest steps between two hexes, going across the seam if that is shorter.
 func (h Hex) Distance(to Hex) int {
-	_, _, distance := h.nearest(to)
-	return distance
+	// Measured in half hexes, so that odd rows can sit half a hex further east.
+	dx := abs((2*h.col + h.row&1) - (2*to.col + to.row&1))
+	dx = min(dx, 2*Width-dx)
+	dy := abs(h.row - to.row)
+	// Each step to another row also moves half a hex sideways. The rest takes whole steps.
+	return dy + max(0, dx-dy)/2
 }
 
 // Range returns every hex within radius steps, including h itself, sorted by row and then column.

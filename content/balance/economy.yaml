@@ -1,0 +1,54 @@
+# Balance numbers of the Economy section of docs/design/gameplay.md. The comment gives the unit.
+# An economy tick is 1 minute and a governance tick is 1 hour.
+
+# Provinces
+- key: province_building_slots # buildings per province
+  value: 8
+
+# Labour and population
+- key: food_per_population # thousandths of food per population unit per economy tick
+  value: 1000
+- key: labour_per_laborer # thousandths of labour per worker per economy tick
+  value: 1000
+- key: labour_per_artisan # thousandths of labour per worker per economy tick
+  value: 2000
+- key: labour_per_master # thousandths of labour per worker per economy tick
+  value: 4000
+- key: luxuries_per_artisan # thousandths of luxury goods of any kind per worker per economy tick
+  value: 100
+- key: luxuries_per_master # thousandths of luxury goods of any kind per worker per economy tick
+  value: 250
+- key: training_artisan_paper # thousandths of paper to train one laborer as an artisan
+  value: 2000
+- key: training_artisan_money # thousandths of a ducat to train one laborer as an artisan
+  value: 100000
+- key: training_master_paper # thousandths of paper to train one artisan as a master
+  value: 4000
+- key: training_master_money # thousandths of a ducat to train one artisan as a master
+  value: 300000
+
+# Transport
+- key: transport_per_wagon # thousandths of goods per wagon per economy tick
+  value: 10000
+- key: transport_per_merchant_ship # thousandths of goods per ship per economy tick
+  value: 50000
+
+# Money
+- key: tax_per_population # thousandths of a ducat per population unit per economy tick, at 100% tax efficiency
+  value: 200
+
+# Market
+- key: tariff_default_percent # percent of the price of imported goods, for a partner without an agreement
+  value: 10
+- key: tariff_agreement_percent # percent of the price of imported goods, for a partner with a trade agreement
+  value: 5
+- key: tariff_maximum_percent # percent of the price of imported goods, the most a nation may set
+  value: 50
+
+# Solvency
+- key: credit_limit_hours # hours of average income that a nation may owe, before the reputation adjustment
+  value: 24
+- key: debt_interest_percent # percent of the debt per governance tick
+  value: 1
+- key: bankruptcy_hours # hours of unbroken insolvency before a nation is bankrupt
+  value: 24

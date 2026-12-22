@@ -1,0 +1,98 @@
+# Buildings that take goods from the land or sea. They cost no more than timber, and the logging
+# camp only money, so a nation that has lost all its goods can always start again.
+
+- key: logging_camp
+  name: Logging camp
+  cost: {money: 50000}
+  build_time: 15
+  upkeep: 50
+  terrain: fj
+  extracts:
+    - {good: timber, amount: 4000, labour: 2000}
+
+- key: grain_farm
+  name: Grain farm
+  cost: {money: 80000, goods: [{good: timber, amount: 5000}]}
+  build_time: 20
+  upkeep: 50
+  terrain: pa
+  extracts:
+    - {good: grain, amount: 5000, labour: 2000}
+
+- key: pasture
+  name: Pasture
+  cost: {money: 80000, goods: [{good: timber, amount: 5000}]}
+  build_time: 20
+  upkeep: 50
+  terrain: phdt
+  extracts:
+    - {good: livestock, amount: 4000, labour: 2000}
+
+- key: fishery
+  name: Fishery
+  cost: {money: 80000, goods: [{good: timber, amount: 8000}]}
+  build_time: 20
+  upkeep: 50
+  coast: true
+  extracts:
+    - {good: fish, amount: 4000, labour: 2000}
+
+- key: sheep_farm
+  name: Sheep farm
+  cost: {money: 80000, goods: [{good: timber, amount: 5000}]}
+  build_time: 20
+  upkeep: 50
+  terrain: ph
+  extracts:
+    - {good: wool, amount: 4000, labour: 2000}
+
+- key: stud_farm
+  name: Stud farm
+  cost: {money: 150000, goods: [{good: timber, amount: 10000}]}
+  build_time: 30
+  upkeep: 100
+  terrain: pahd
+  extracts:
+    - {good: horses, amount: 1000, labour: 2000}
+
+- key: cash_crop_farm
+  name: Cash crop farm
+  cost: {money: 150000, goods: [{good: timber, amount: 10000}]}
+  build_time: 30
+  upkeep: 100
+  terrain: pafjh
+  extracts:
+    - {good: cotton, amount: 4000, labour: 2000}
+    - {good: sugar, amount: 4000, labour: 2000}
+    - {good: spices, amount: 2000, labour: 2000}
+    - {good: tea, amount: 2000, labour: 2000}
+    - {good: coffee, amount: 2000, labour: 2000}
+    - {good: cacao, amount: 2000, labour: 2000}
+    - {good: tobacco, amount: 2000, labour: 2000}
+    - {good: silk, amount: 1000, labour: 2000}
+
+- key: trapping_camp
+  name: Trapping camp
+  cost: {money: 80000, goods: [{good: timber, amount: 5000}]}
+  build_time: 20
+  upkeep: 50
+  terrain: ft
+  extracts:
+    - {good: furs, amount: 2000, labour: 2000}
+
+- key: mine
+  name: Mine
+  cost: {money: 200000, goods: [{good: timber, amount: 15000}]}
+  build_time: 45
+  upkeep: 100
+  extracts:
+    - {good: iron_ore, amount: 3000, labour: 3000}
+    - {good: copper, amount: 3000, labour: 3000}
+    - {good: tin, amount: 2000, labour: 3000}
+    - {good: coal, amount: 4000, labour: 3000}
+    - {good: sulfur, amount: 2000, labour: 3000}
+    - {good: saltpeter, amount: 2000, labour: 3000}
+    - {good: porcelain_clay, amount: 3000, labour: 3000}
+    - {good: silver, amount: 500, labour: 3000}
+    - {good: gold, amount: 250, labour: 3000}
+    - {good: gems, amount: 250, labour: 3000}

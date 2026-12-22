@@ -32,7 +32,9 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 | Keycloak admin | <http://localhost:8081> | `admin` / `admin` |
 | PostgreSQL | `localhost:5432` | `imperyalismo` / `imperyalismo` |
 
-Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. The app does not use them until login is built (task P1-02). All these passwords are for local use only.
+Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. The server can sign them in at `/api/auth/login`; the login screen comes with task P1-05. All these passwords are for local use only.
+
+To give a player a premium feature locally, run `cd server && go run ./cmd/admin grant USER_ID nation_pick 30` for 30 days.
 
 To change a port or password, copy `.env.example` to `.env`.
 
@@ -47,6 +49,11 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |
+| `make test-e2e` | Runs the browser tests. Downloads Chromium the first time |
+| `make lint-e2e` | Type-checks and lints the browser tests |
+| `make image` | Builds the server container image. Its second program, `/migrate`, runs with `docker run --rm -e DATABASE_URL=... --entrypoint /migrate imperyalismo-server:dev up` |
+| `make test-image` | Builds the image, starts it and checks it |
+| `make image-platforms` | Checks that the image builds for amd64 and arm64 |
 | `make generate` | Regenerates code after a change in `proto/` |
 | `make check` | Runs everything CI does |
 | `make reset-data` | Deletes all local data, after asking |
