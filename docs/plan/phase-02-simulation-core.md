@@ -6,7 +6,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-01: Fixed-point numbers
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Quantity type in thousandths with overflow-checked add, subtract, multiply and divide and one rounding rule.
