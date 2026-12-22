@@ -54,7 +54,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-07: Command queue
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-05, P0-04
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Order by tick and sequence, check ownership from the seat, reject bad input, and return the first result for a repeated ID.

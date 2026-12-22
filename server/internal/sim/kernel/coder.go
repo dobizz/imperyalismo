@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -14,7 +15,7 @@ type Stateful interface {
 	// State passes a pointer to each part of the state to the Coder, always in the same order. The
 	// same method writes, hashes and reads, so each field has one line in one place.
 	//
-	// It must reach slices in their stored order and never iterate over a map. After reading a value
+	// It must reach slices in their stored order and never iterate over a map. When Reading,
 	// it must check whatever other code relies on, and call Fail if that does not hold.
 	State(c *Coder)
 }
@@ -38,7 +39,7 @@ const (
 	reading
 )
 
-// Reading reports whether values are being read. Most code needs this only to rebuild derived data.
+// Reading reports whether values are being read. Only then can they be wrong.
 func (c *Coder) Reading() bool { return c.mode == reading }
 
 // Hashing reports whether the bytes are for a hash and not for a snapshot. Use it to leave out what
@@ -75,13 +76,18 @@ func (c *Coder) Bool(v *bool) {
 }
 
 // Text codes a string.
-func (c *Coder) Text(v *string) {
+func (c *Coder) Text(v *string) { codeText(c, v) }
+
+// Bytes codes a byte slice of any length. A nil one is read back as empty.
+func (c *Coder) Bytes(v *[]byte) { codeText(c, v) }
+
+func codeText[T ~string | ~[]byte](c *Coder, v *T) {
 	size := len(*v)
 	c.size(&size)
 	switch {
 	case c.err != nil:
 	case c.Reading():
-		*v = string(c.data[:size])
+		*v = T(bytes.Clone(c.data[:size])) // Not a view of the data, which would keep all of it.
 		c.data = c.data[size:]
 	default:
 		c.data = append(c.data, *v...)

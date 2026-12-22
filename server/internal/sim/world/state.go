@@ -54,7 +54,7 @@ func codeUnit(c *kernel.Coder, u *Unit) {
 func codeHex(c *kernel.Coder, h *Hex) {
 	kernel.CodeInt(c, &h.col)
 	kernel.CodeInt(c, &h.row)
-	if h.col < 0 || h.col >= Width || h.row < 0 || h.row >= Height {
+	if c.Reading() && (h.col < 0 || h.col >= Width || h.row < 0 || h.row >= Height) {
 		c.Fail("a hex is off the map")
 	}
 }

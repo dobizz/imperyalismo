@@ -15,6 +15,7 @@ type sample struct {
 	huge   uint64
 	flag   bool
 	text   string
+	bytes  []byte
 	fixed  [3]byte
 	list   []string
 	nested [][]uint16
@@ -27,6 +28,7 @@ func (s *sample) State(c *Coder) {
 	CodeInt(c, &s.huge)
 	c.Bool(&s.flag)
 	c.Text(&s.text)
+	c.Bytes(&s.bytes)
 	c.Fixed(s.fixed[:])
 	CodeList(c, &s.list, (*Coder).Text)
 	CodeList(c, &s.nested, func(c *Coder, row *[]uint16) { CodeList(c, row, CodeInt[uint16]) })
@@ -43,6 +45,7 @@ func samples() []*sample {
 		{},
 		{
 			math.MinInt8, math.MinInt64, math.MaxUint8, math.MaxUint64, true, "north\x00",
+			[]byte{0xff, 0},
 			[3]byte{1, 2, 3},
 			[]string{"", "a"},
 			[][]uint16{nil, {0, math.MaxUint16}},
@@ -59,7 +62,7 @@ func TestCoderReadsWhatItWrote(t *testing.T) {
 		c := &Coder{mode: reading, data: data}
 		got.State(c)
 		if c.Err() != nil || len(c.data) != 0 || !bytes.Equal(write(&got), data) || got.text != s.text ||
-			got.small != s.small || got.large != s.large || got.huge != s.huge || got.flag != s.flag {
+			got.small != s.small || got.large != s.large || got.huge != s.huge || !bytes.Equal(got.bytes, s.bytes) || got.flag != s.flag {
 			t.Errorf("sample %d: got %+v, want %+v, error %v, %d bytes left", i, got, *s, c.Err(), len(c.data))
 		}
 		// Every shorter piece ends too early, whatever the field.

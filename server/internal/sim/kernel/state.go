@@ -24,6 +24,10 @@ func HashState[W Stateful](l *Loop[W]) (Hash, error) {
 	return sha256.Sum256(data), nil
 }
 
+// EncodeState returns the whole state between two ticks, for a snapshot. Unlike a hash it includes the
+// commands that wait. The bytes are secret. Errors are those of HashState.
+func EncodeState[W Stateful](l *Loop[W]) ([]byte, error) { return encode(l, writing) }
+
 func encode[W Stateful](l *Loop[W], mode coderMode) ([]byte, error) {
 	if l.failed != nil {
 		return nil, l.failed

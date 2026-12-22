@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"unsafe"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
@@ -116,9 +117,10 @@ func (w *walker) walk(path string, v reflect.Value, commit func()) {
 }
 
 func (w *walker) fields(path string, v reflect.Value, commit func()) {
+	name, _, _ := strings.Cut(v.Type().Name(), "[") // Without type arguments.
 	for i := range v.NumField() {
 		field := v.Type().Field(i)
-		if slices.Contains(w.skip, v.Type().Name()+"."+field.Name) {
+		if slices.Contains(w.skip, name+"."+field.Name) {
 			continue
 		}
 		// Going through the address gives access to unexported fields.

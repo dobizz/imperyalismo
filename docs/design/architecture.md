@@ -97,6 +97,8 @@ States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `ca
 3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick.
 4. The kernel executes it and the player receives `accepted` or `rejected`.
 
+A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too.
+
 A snapshot is written every 5 minutes and on graceful shutdown. Recovery loads the newest snapshot, replays later commands and resumes. Match length is counted in ticks, so downtime pauses a match and does not consume it.
 
 Rules can change between releases, so a replay never crosses versions: deploys drain matches, snapshot them, and start the new version from that snapshot. Each command records the `ruleset_version` that ran it.
