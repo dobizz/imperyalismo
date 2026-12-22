@@ -168,8 +168,8 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 
 | Provider | Note |
 | --- | --- |
-| Google | Built into Keycloak |
-| Microsoft | Built into Keycloak; allow personal and work accounts |
+| Google | Built into Keycloak. `make identity` sets it up from the environment, see the [runbook](../runbooks/identity.md) |
+| Microsoft | The same, with personal and work accounts. Its addresses are not trusted, so the game does not store them |
 | Apple | Not covered by a confirmed built-in provider. It needs `form_post` responses, a public HTTPS callback, and a client secret that is a signed token lasting at most 6 months. Task P1-08 evaluates a maintained extension and automates renewal. |
 
 ## Performance targets

@@ -38,6 +38,8 @@ Keycloak reads `deploy/keycloak/realm-imperyalismo.json` only when the realm doe
 
 To give a player a premium feature locally, run `cd server && go run ./cmd/admin grant USER_ID nation_pick 30` for 30 days.
 
+To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
+
 To change a port or password, copy `.env.example` to `.env`.
 
 ## Commands
@@ -48,6 +50,7 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make up` / `make down` | Starts or stops the containers |
 | `make migrate` | Applies all pending database migrations |
 | `make migrate-down` | Rolls back the newest migration |
+| `make identity` | Sets up Google and Microsoft sign-in in Keycloak |
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |

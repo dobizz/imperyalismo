@@ -53,6 +53,10 @@ migrate: ## Apply all pending database migrations
 migrate-down: ## Roll back the newest database migration
 	cd server && go run ./cmd/migrate down
 
+.PHONY: identity
+identity: ## Set up Google and Microsoft sign-in in Keycloak, see docs/runbooks/identity.md
+	cd server && go run ./cmd/identity
+
 dev: up ## Run the game server and web client together
 	@$(MAKE) -j2 dev-server dev-web
 
