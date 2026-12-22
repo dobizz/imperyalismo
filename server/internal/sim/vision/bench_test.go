@@ -61,3 +61,43 @@ func BenchmarkUpdate(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkSnapshot builds the views of all 16 nations, which have explored much of the map. This
+// happens when a player connects and not in every tick.
+func BenchmarkSnapshot(b *testing.B) {
+	v := explorers(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		for n := range v.world.Nations() {
+			snapshot(b, v, n.ID)
+		}
+	}
+}
+
+func BenchmarkAppendMemory(b *testing.B) {
+	v := explorers(b)
+	data := v.AppendMemory(nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		data = v.AppendMemory(data[:0])
+	}
+	b.ReportMetric(float64(len(data)), "bytes") //nolint:forbidigo // What the function takes.
+}
+
+func BenchmarkKnown(b *testing.B) {
+	v := explorers(b)
+	for b.Loop() {
+		v.Known(1, func(world.NationID) bool { return true })
+	}
+}
+
+// explorers returns the vision of a crowd that has moved about for a while.
+func explorers(tb testing.TB) *Vision {
+	w, ids := crowd(tb)
+	v := New(w, ranges(3))
+	for tick := 1; tick <= 100; tick++ {
+		step(tb, w, ids, tick, 1)
+		v.Update(kernel.Tick(tick))
+	}
+	return v
+}

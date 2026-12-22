@@ -21,6 +21,82 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Terrain int32
+
+const (
+	Terrain_TERRAIN_UNSPECIFIED Terrain = 0
+	Terrain_TERRAIN_PLAINS      Terrain = 1
+	Terrain_TERRAIN_FARMLAND    Terrain = 2
+	Terrain_TERRAIN_FOREST      Terrain = 3
+	Terrain_TERRAIN_JUNGLE      Terrain = 4
+	Terrain_TERRAIN_HILLS       Terrain = 5
+	Terrain_TERRAIN_MOUNTAINS   Terrain = 6
+	Terrain_TERRAIN_DESERT      Terrain = 7
+	Terrain_TERRAIN_TUNDRA      Terrain = 8
+	Terrain_TERRAIN_SWAMP       Terrain = 9
+	Terrain_TERRAIN_COAST       Terrain = 10
+	Terrain_TERRAIN_OCEAN       Terrain = 11
+)
+
+// Enum value maps for Terrain.
+var (
+	Terrain_name = map[int32]string{
+		0:  "TERRAIN_UNSPECIFIED",
+		1:  "TERRAIN_PLAINS",
+		2:  "TERRAIN_FARMLAND",
+		3:  "TERRAIN_FOREST",
+		4:  "TERRAIN_JUNGLE",
+		5:  "TERRAIN_HILLS",
+		6:  "TERRAIN_MOUNTAINS",
+		7:  "TERRAIN_DESERT",
+		8:  "TERRAIN_TUNDRA",
+		9:  "TERRAIN_SWAMP",
+		10: "TERRAIN_COAST",
+		11: "TERRAIN_OCEAN",
+	}
+	Terrain_value = map[string]int32{
+		"TERRAIN_UNSPECIFIED": 0,
+		"TERRAIN_PLAINS":      1,
+		"TERRAIN_FARMLAND":    2,
+		"TERRAIN_FOREST":      3,
+		"TERRAIN_JUNGLE":      4,
+		"TERRAIN_HILLS":       5,
+		"TERRAIN_MOUNTAINS":   6,
+		"TERRAIN_DESERT":      7,
+		"TERRAIN_TUNDRA":      8,
+		"TERRAIN_SWAMP":       9,
+		"TERRAIN_COAST":       10,
+		"TERRAIN_OCEAN":       11,
+	}
+)
+
+func (x Terrain) Enum() *Terrain {
+	p := new(Terrain)
+	*p = x
+	return p
+}
+
+func (x Terrain) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Terrain) Descriptor() protoreflect.EnumDescriptor {
+	return file_imperyalismo_v1_server_proto_enumTypes[0].Descriptor()
+}
+
+func (Terrain) Type() protoreflect.EnumType {
+	return &file_imperyalismo_v1_server_proto_enumTypes[0]
+}
+
+func (x Terrain) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Terrain.Descriptor instead.
+func (Terrain) EnumDescriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{0}
+}
+
 type CommandResultCode int32
 
 const (
@@ -62,11 +138,11 @@ func (x CommandResultCode) String() string {
 }
 
 func (CommandResultCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_imperyalismo_v1_server_proto_enumTypes[0].Descriptor()
+	return file_imperyalismo_v1_server_proto_enumTypes[1].Descriptor()
 }
 
 func (CommandResultCode) Type() protoreflect.EnumType {
-	return &file_imperyalismo_v1_server_proto_enumTypes[0]
+	return &file_imperyalismo_v1_server_proto_enumTypes[1]
 }
 
 func (x CommandResultCode) Number() protoreflect.EnumNumber {
@@ -75,7 +151,7 @@ func (x CommandResultCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CommandResultCode.Descriptor instead.
 func (CommandResultCode) EnumDescriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{0}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{1}
 }
 
 type NoticeCode int32
@@ -109,11 +185,11 @@ func (x NoticeCode) String() string {
 }
 
 func (NoticeCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_imperyalismo_v1_server_proto_enumTypes[1].Descriptor()
+	return file_imperyalismo_v1_server_proto_enumTypes[2].Descriptor()
 }
 
 func (NoticeCode) Type() protoreflect.EnumType {
-	return &file_imperyalismo_v1_server_proto_enumTypes[1]
+	return &file_imperyalismo_v1_server_proto_enumTypes[2]
 }
 
 func (x NoticeCode) Number() protoreflect.EnumNumber {
@@ -122,7 +198,7 @@ func (x NoticeCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NoticeCode.Descriptor instead.
 func (NoticeCode) EnumDescriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{1}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{2}
 }
 
 // ServerMessage is the envelope for everything the server sends over the game socket.
@@ -331,11 +407,25 @@ func (x *Welcome) GetTick() uint32 {
 
 // ViewSnapshot replaces everything the client knows. Only sim/vision may fill in the view, and a
 // field added here is sent to players, so add one deliberately.
+//
+// Nations, provinces and unit types are given by the key of their content. The server's own IDs
+// never appear, because they count things that the player may not know about.
 type ViewSnapshot struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The next ViewDelta has this number plus one.
-	Sequence      uint32 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Tick          uint32 `protobuf:"varint,2,opt,name=tick,proto3" json:"tick,omitempty"`
+	Sequence uint32 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	Tick     uint32 `protobuf:"varint,2,opt,name=tick,proto3" json:"tick,omitempty"`
+	// The nation that this view belongs to.
+	Nation string `protobuf:"bytes,3,opt,name=nation,proto3" json:"nation,omitempty"`
+	// Every hex that the nation knows, by row and then column. All others are unexplored.
+	Hexes []*HexRun `protobuf:"bytes,4,rep,name=hexes,proto3" json:"hexes,omitempty"`
+	// The towns on those hexes, in the same order.
+	Towns []*Town `protobuf:"bytes,5,rep,name=towns,proto3" json:"towns,omitempty"`
+	// The nation's own units and the foreign ones on visible hexes.
+	Units []*Unit `protobuf:"bytes,6,rep,name=units,proto3" json:"units,omitempty"`
+	// Foreign units that stood on a hex when it was last visible. They may be elsewhere or gone, and
+	// one that is visible elsewhere now is not linked to it.
+	LastSeenUnits []*Unit `protobuf:"bytes,7,rep,name=last_seen_units,json=lastSeenUnits,proto3" json:"last_seen_units,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -384,6 +474,262 @@ func (x *ViewSnapshot) GetTick() uint32 {
 	return 0
 }
 
+func (x *ViewSnapshot) GetNation() string {
+	if x != nil {
+		return x.Nation
+	}
+	return ""
+}
+
+func (x *ViewSnapshot) GetHexes() []*HexRun {
+	if x != nil {
+		return x.Hexes
+	}
+	return nil
+}
+
+func (x *ViewSnapshot) GetTowns() []*Town {
+	if x != nil {
+		return x.Towns
+	}
+	return nil
+}
+
+func (x *ViewSnapshot) GetUnits() []*Unit {
+	if x != nil {
+		return x.Units
+	}
+	return nil
+}
+
+func (x *ViewSnapshot) GetLastSeenUnits() []*Unit {
+	if x != nil {
+		return x.LastSeenUnits
+	}
+	return nil
+}
+
+// HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
+// never crosses the last column.
+type HexRun struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Column uint32                 `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"`
+	Row    uint32                 `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`
+	// One for each hex.
+	Terrain  []Terrain `protobuf:"varint,3,rep,packed,name=terrain,proto3,enum=imperyalismo.v1.Terrain" json:"terrain,omitempty"`
+	Province string    `protobuf:"bytes,4,opt,name=province,proto3" json:"province,omitempty"`
+	// Whether the hexes are visible now. If not, the fields below say what was seen last.
+	Visible bool `protobuf:"varint,5,opt,name=visible,proto3" json:"visible,omitempty"`
+	// The tick at which the hexes were last visible. Set only if they are not visible now.
+	LastSeenTick uint32 `protobuf:"varint,6,opt,name=last_seen_tick,json=lastSeenTick,proto3" json:"last_seen_tick,omitempty"`
+	// The nation that owns the province, or empty for none.
+	Owner         string `protobuf:"bytes,7,opt,name=owner,proto3" json:"owner,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HexRun) Reset() {
+	*x = HexRun{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HexRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HexRun) ProtoMessage() {}
+
+func (x *HexRun) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HexRun.ProtoReflect.Descriptor instead.
+func (*HexRun) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *HexRun) GetColumn() uint32 {
+	if x != nil {
+		return x.Column
+	}
+	return 0
+}
+
+func (x *HexRun) GetRow() uint32 {
+	if x != nil {
+		return x.Row
+	}
+	return 0
+}
+
+func (x *HexRun) GetTerrain() []Terrain {
+	if x != nil {
+		return x.Terrain
+	}
+	return nil
+}
+
+func (x *HexRun) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *HexRun) GetVisible() bool {
+	if x != nil {
+		return x.Visible
+	}
+	return false
+}
+
+func (x *HexRun) GetLastSeenTick() uint32 {
+	if x != nil {
+		return x.LastSeenTick
+	}
+	return 0
+}
+
+func (x *HexRun) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+// Town is the settlement of the province that its hex belongs to.
+type Town struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Column        uint32                 `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"`
+	Row           uint32                 `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Town) Reset() {
+	*x = Town{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Town) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Town) ProtoMessage() {}
+
+func (x *Town) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Town.ProtoReflect.Descriptor instead.
+func (*Town) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Town) GetColumn() uint32 {
+	if x != nil {
+		return x.Column
+	}
+	return 0
+}
+
+func (x *Town) GetRow() uint32 {
+	if x != nil {
+		return x.Row
+	}
+	return 0
+}
+
+// Unit is a unit as the player sees it. It has no ID yet: one that is random for each viewer comes
+// with task P3-03. Units are sorted by row, column, owner and type, which reveals nothing.
+type Unit struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Column        uint32                 `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"`
+	Row           uint32                 `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`
+	Owner         string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	Type          string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Unit) Reset() {
+	*x = Unit{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Unit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Unit) ProtoMessage() {}
+
+func (x *Unit) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Unit.ProtoReflect.Descriptor instead.
+func (*Unit) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Unit) GetColumn() uint32 {
+	if x != nil {
+		return x.Column
+	}
+	return 0
+}
+
+func (x *Unit) GetRow() uint32 {
+	if x != nil {
+		return x.Row
+	}
+	return 0
+}
+
+func (x *Unit) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *Unit) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
 // for a new ViewSnapshot. The rule for new fields in ViewSnapshot applies here too.
 type ViewDelta struct {
@@ -396,7 +742,7 @@ type ViewDelta struct {
 
 func (x *ViewDelta) Reset() {
 	*x = ViewDelta{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[3]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -408,7 +754,7 @@ func (x *ViewDelta) String() string {
 func (*ViewDelta) ProtoMessage() {}
 
 func (x *ViewDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[3]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -421,7 +767,7 @@ func (x *ViewDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewDelta.ProtoReflect.Descriptor instead.
 func (*ViewDelta) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{3}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ViewDelta) GetSequence() uint32 {
@@ -449,7 +795,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[4]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -461,7 +807,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[4]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -474,7 +820,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{4}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CommandResult) GetClientCommandId() string {
@@ -501,7 +847,7 @@ type Notice struct {
 
 func (x *Notice) Reset() {
 	*x = Notice{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[5]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -513,7 +859,7 @@ func (x *Notice) String() string {
 func (*Notice) ProtoMessage() {}
 
 func (x *Notice) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[5]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -526,7 +872,7 @@ func (x *Notice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notice.ProtoReflect.Descriptor instead.
 func (*Notice) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{5}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Notice) GetCode() NoticeCode {
@@ -548,7 +894,7 @@ type Pong struct {
 
 func (x *Pong) Reset() {
 	*x = Pong{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +906,7 @@ func (x *Pong) String() string {
 func (*Pong) ProtoMessage() {}
 
 func (x *Pong) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +919,7 @@ func (x *Pong) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pong.ProtoReflect.Descriptor instead.
 func (*Pong) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{6}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Pong) GetNonce() uint32 {
@@ -606,10 +952,31 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\amessage\"H\n" +
 	"\aWelcome\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x12\n" +
-	"\x04tick\x18\x02 \x01(\rR\x04tick\">\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick\"\x9e\x02\n" +
 	"\fViewSnapshot\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
-	"\x04tick\x18\x02 \x01(\rR\x04tick\";\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick\x12\x16\n" +
+	"\x06nation\x18\x03 \x01(\tR\x06nation\x12-\n" +
+	"\x05hexes\x18\x04 \x03(\v2\x17.imperyalismo.v1.HexRunR\x05hexes\x12+\n" +
+	"\x05towns\x18\x05 \x03(\v2\x15.imperyalismo.v1.TownR\x05towns\x12+\n" +
+	"\x05units\x18\x06 \x03(\v2\x15.imperyalismo.v1.UnitR\x05units\x12=\n" +
+	"\x0flast_seen_units\x18\a \x03(\v2\x15.imperyalismo.v1.UnitR\rlastSeenUnits\"\xd8\x01\n" +
+	"\x06HexRun\x12\x16\n" +
+	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\x122\n" +
+	"\aterrain\x18\x03 \x03(\x0e2\x18.imperyalismo.v1.TerrainR\aterrain\x12\x1a\n" +
+	"\bprovince\x18\x04 \x01(\tR\bprovince\x12\x18\n" +
+	"\avisible\x18\x05 \x01(\bR\avisible\x12$\n" +
+	"\x0elast_seen_tick\x18\x06 \x01(\rR\flastSeenTick\x12\x14\n" +
+	"\x05owner\x18\a \x01(\tR\x05owner\"0\n" +
+	"\x04Town\x12\x16\n" +
+	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\"Z\n" +
+	"\x04Unit\x12\x16\n" +
+	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\x12\x14\n" +
+	"\x05owner\x18\x03 \x01(\tR\x05owner\x12\x12\n" +
+	"\x04type\x18\x04 \x01(\tR\x04type\";\n" +
 	"\tViewDelta\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\"s\n" +
@@ -620,7 +987,21 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x04code\x18\x01 \x01(\x0e2\x1b.imperyalismo.v1.NoticeCodeR\x04code\"0\n" +
 	"\x04Pong\x12\x14\n" +
 	"\x05nonce\x18\x01 \x01(\rR\x05nonce\x12\x12\n" +
-	"\x04tick\x18\x02 \x01(\rR\x04tick*\xcb\x01\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick*\xff\x01\n" +
+	"\aTerrain\x12\x17\n" +
+	"\x13TERRAIN_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eTERRAIN_PLAINS\x10\x01\x12\x14\n" +
+	"\x10TERRAIN_FARMLAND\x10\x02\x12\x12\n" +
+	"\x0eTERRAIN_FOREST\x10\x03\x12\x12\n" +
+	"\x0eTERRAIN_JUNGLE\x10\x04\x12\x11\n" +
+	"\rTERRAIN_HILLS\x10\x05\x12\x15\n" +
+	"\x11TERRAIN_MOUNTAINS\x10\x06\x12\x12\n" +
+	"\x0eTERRAIN_DESERT\x10\a\x12\x12\n" +
+	"\x0eTERRAIN_TUNDRA\x10\b\x12\x11\n" +
+	"\rTERRAIN_SWAMP\x10\t\x12\x11\n" +
+	"\rTERRAIN_COAST\x10\n" +
+	"\x12\x11\n" +
+	"\rTERRAIN_OCEAN\x10\v*\xcb\x01\n" +
 	"\x11CommandResultCode\x12#\n" +
 	"\x1fCOMMAND_RESULT_CODE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCOMMAND_RESULT_CODE_ACCEPTED\x10\x01\x12!\n" +
@@ -644,33 +1025,42 @@ func file_imperyalismo_v1_server_proto_rawDescGZIP() []byte {
 	return file_imperyalismo_v1_server_proto_rawDescData
 }
 
-var file_imperyalismo_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_imperyalismo_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_imperyalismo_v1_server_proto_goTypes = []any{
-	(CommandResultCode)(0), // 0: imperyalismo.v1.CommandResultCode
-	(NoticeCode)(0),        // 1: imperyalismo.v1.NoticeCode
-	(*ServerMessage)(nil),  // 2: imperyalismo.v1.ServerMessage
-	(*Welcome)(nil),        // 3: imperyalismo.v1.Welcome
-	(*ViewSnapshot)(nil),   // 4: imperyalismo.v1.ViewSnapshot
-	(*ViewDelta)(nil),      // 5: imperyalismo.v1.ViewDelta
-	(*CommandResult)(nil),  // 6: imperyalismo.v1.CommandResult
-	(*Notice)(nil),         // 7: imperyalismo.v1.Notice
-	(*Pong)(nil),           // 8: imperyalismo.v1.Pong
+	(Terrain)(0),           // 0: imperyalismo.v1.Terrain
+	(CommandResultCode)(0), // 1: imperyalismo.v1.CommandResultCode
+	(NoticeCode)(0),        // 2: imperyalismo.v1.NoticeCode
+	(*ServerMessage)(nil),  // 3: imperyalismo.v1.ServerMessage
+	(*Welcome)(nil),        // 4: imperyalismo.v1.Welcome
+	(*ViewSnapshot)(nil),   // 5: imperyalismo.v1.ViewSnapshot
+	(*HexRun)(nil),         // 6: imperyalismo.v1.HexRun
+	(*Town)(nil),           // 7: imperyalismo.v1.Town
+	(*Unit)(nil),           // 8: imperyalismo.v1.Unit
+	(*ViewDelta)(nil),      // 9: imperyalismo.v1.ViewDelta
+	(*CommandResult)(nil),  // 10: imperyalismo.v1.CommandResult
+	(*Notice)(nil),         // 11: imperyalismo.v1.Notice
+	(*Pong)(nil),           // 12: imperyalismo.v1.Pong
 }
 var file_imperyalismo_v1_server_proto_depIdxs = []int32{
-	3, // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
-	4, // 1: imperyalismo.v1.ServerMessage.view_snapshot:type_name -> imperyalismo.v1.ViewSnapshot
-	5, // 2: imperyalismo.v1.ServerMessage.view_delta:type_name -> imperyalismo.v1.ViewDelta
-	6, // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
-	7, // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
-	8, // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
-	0, // 6: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
-	1, // 7: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	4,  // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
+	5,  // 1: imperyalismo.v1.ServerMessage.view_snapshot:type_name -> imperyalismo.v1.ViewSnapshot
+	9,  // 2: imperyalismo.v1.ServerMessage.view_delta:type_name -> imperyalismo.v1.ViewDelta
+	10, // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
+	11, // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
+	12, // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
+	6,  // 6: imperyalismo.v1.ViewSnapshot.hexes:type_name -> imperyalismo.v1.HexRun
+	7,  // 7: imperyalismo.v1.ViewSnapshot.towns:type_name -> imperyalismo.v1.Town
+	8,  // 8: imperyalismo.v1.ViewSnapshot.units:type_name -> imperyalismo.v1.Unit
+	8,  // 9: imperyalismo.v1.ViewSnapshot.last_seen_units:type_name -> imperyalismo.v1.Unit
+	0,  // 10: imperyalismo.v1.HexRun.terrain:type_name -> imperyalismo.v1.Terrain
+	1,  // 11: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
+	2,  // 12: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_server_proto_init() }
@@ -691,8 +1081,8 @@ func file_imperyalismo_v1_server_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_server_proto_rawDesc), len(file_imperyalismo_v1_server_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   7,
+			NumEnums:      3,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

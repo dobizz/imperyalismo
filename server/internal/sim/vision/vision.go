@@ -49,6 +49,7 @@ type Vision struct {
 	spare state // The one before that. Only its memory is used again.
 	gone  []source
 	disc  []int32
+	stand standing
 }
 
 // state is the part of a world that vision depends on.
@@ -62,6 +63,9 @@ type source struct {
 	world.Unit
 	index  int32 // Of its hex.
 	radius int
+	// next is the index of its hex in the state after this one, or -1 if it is gone or there is no
+	// later state yet.
+	next int32
 }
 
 // sight is what one nation sees and has seen.
@@ -71,6 +75,11 @@ type sight struct {
 	// lastSeen is one more than the tick at which an explored hex was last visible. It is 0 for
 	// hexes that are visible or unexplored. Protocol messages have 32 bits for ticks as well.
 	lastSeen []uint32
+	// lastOwner is who owned the province of an explored hex then. It is 0 wherever lastSeen is.
+	lastOwner []world.NationID
+	// lastUnits holds the foreign units that stood on explored hexes then, by the index of the hex.
+	// Look things up in it, but never let its order matter: see darkWithUnits.
+	lastUnits map[int32][]seenUnit
 	// dark lists the hexes that this update hides.
 	dark []int32
 }
@@ -92,8 +101,10 @@ func newVision(w *world.World, params Params) *Vision {
 			v.nations = append(v.nations, nil)
 		}
 		v.nations[n.ID] = &sight{
-			sources:  make([]uint32, hexCount),
-			lastSeen: make([]uint32, hexCount),
+			sources:   make([]uint32, hexCount),
+			lastSeen:  make([]uint32, hexCount),
+			lastOwner: make([]world.NationID, hexCount),
+			lastUnits: map[int32][]seenUnit{},
 		}
 	}
 	return v
@@ -139,15 +150,20 @@ func areas(w *world.World, params Params) [][]int32 {
 //
 // The work depends on how much changed, not on how much is visible.
 func (v *Vision) Update(tick kernel.Tick) {
-	next := state{units: v.spare.units[:0], owners: v.spare.owners[:0]}
-	for u := range v.world.Units() {
-		next.units = append(next.units, source{Unit: u, index: indexOf(u.Hex), radius: v.params.Unit(u)})
+	v.advance(tick, observe(v.world, v.params, v.spare))
+}
+
+// observe returns the state of the world. It uses the memory of a state that is no longer needed.
+func observe(w *world.World, params Params, spare state) state {
+	s := state{units: spare.units[:0], owners: spare.owners[:0]}
+	for u := range w.Units() {
+		s.units = append(s.units, source{Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1})
 	}
-	next.owners = append(next.owners, 0) // There is no province 0.
-	for p := range v.world.Provinces() {
-		next.owners = append(next.owners, p.Owner)
+	s.owners = append(s.owners, 0) // There is no province 0.
+	for p := range w.Provinces() {
+		s.owners = append(s.owners, p.Owner)
 	}
-	v.advance(tick, next)
+	return s
 }
 
 // advance moves vision on to a new state. It first adds everything that sees from a new place and
@@ -161,6 +177,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 			old = old[1:]
 		}
 		if len(old) > 0 && old[0].ID == u.ID {
+			old[0].next = u.index
 			before := old[0]
 			old = old[1:]
 			if before.index == u.index && before.radius == u.radius && before.Owner == u.Owner {
@@ -186,11 +203,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 		}
 	}
 
-	for _, s := range v.nations {
-		if s != nil {
-			v.remember(s)
-		}
-	}
+	v.remember()
 	v.spare, v.state, v.tick = v.state, next, tick
 }
 
@@ -200,19 +213,12 @@ func (v *Vision) around(u source) []int32 {
 	return v.disc
 }
 
-// remember records that the hexes that just went dark were last visible at the update before.
-func (v *Vision) remember(s *sight) {
-	for _, i := range s.dark {
-		s.lastSeen[i] = uint32(v.tick) + 1 //nolint:gosec // 32 bits last 27 years.
-	}
-	s.dark = s.dark[:0]
-}
-
 // see adds something that sees some hexes.
 func (s *sight) see(hexes []int32) {
 	for _, i := range hexes {
-		if s.sources[i] == 0 {
-			s.lastSeen[i] = 0
+		if s.sources[i] == 0 && s.lastSeen[i] != 0 {
+			s.lastSeen[i], s.lastOwner[i] = 0, 0
+			delete(s.lastUnits, i)
 		}
 		s.sources[i]++
 	}

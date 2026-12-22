@@ -1,0 +1,244 @@
+package vision
+
+import (
+	"fmt"
+	"maps"
+	"path"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+	"google.golang.org/protobuf/reflect/protoreflect"
+)
+
+// decision says what players may learn from one field of the world. Exactly one part is set.
+type decision struct {
+	sentAs   []string // The fields of the view that show it, on visible hexes or as last seen.
+	withheld string   // Why no player gets it.
+	inside   bool     // The field holds structs whose fields have decisions of their own.
+}
+
+func sentAs(fields ...string) decision { return decision{sentAs: fields} }
+func withheld(reason string) decision  { return decision{withheld: reason} }
+func decidedInside() decision          { return decision{inside: true} }
+
+// empty reports whether nothing is decided, as for a field that is not in the table.
+func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" && !d.inside }
+
+// roots are the types that hold the state of a match. If state is ever kept outside the world, add
+// its type.
+var roots = []reflect.Type{reflect.TypeFor[world.World]()}
+
+// decisions records for every field of the world whether players may get it. A field is hidden until
+// view.go copies it, whatever this table says, so the table must describe what view.go does.
+var decisions = map[string]decision{
+	"world.World.content":   withheld("the rules of the match. The view names what it shows by key"),
+	"world.World.tiles":     decidedInside(),
+	"world.World.nations":   decidedInside(),
+	"world.World.provinces": decidedInside(),
+	"world.World.towns":     decidedInside(),
+	"world.World.units":     decidedInside(),
+
+	"world.table.rows": decidedInside(),
+	"world.table.last": withheld("tells how many were ever created"),
+
+	"world.Tile.Terrain":  sentAs("HexRun.terrain"),
+	"world.Tile.Province": sentAs("HexRun.province"),
+
+	"world.Nation.ID":      withheld("internal ID. The view has the key"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "Unit.owner"),
+	"world.Nation.Capital": withheld("no design says who may know it"),
+
+	"world.Province.ID":    withheld("internal ID. The view has the key"),
+	"world.Province.Key":   sentAs("HexRun.province"),
+	"world.Province.Sea":   withheld("the terrain shows it"),
+	"world.Province.Owner": sentAs("HexRun.owner"),
+	"world.Province.Town":  withheld("internal ID. The view has the hex of the town"),
+
+	"world.Town.ID":       withheld("internal ID"),
+	"world.Town.Province": withheld("internal ID. The hex of the town has the province"),
+	"world.Town.Hex":      sentAs("Town.column", "Town.row"),
+
+	"world.Unit.ID":    withheld("tells how many units exist. Task P3-03 adds an ID for each viewer"),
+	"world.Unit.Owner": sentAs("Unit.owner"),
+	"world.Unit.Type":  sentAs("Unit.type"),
+	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row"),
+}
+
+// ownFields are the fields of the view that come from vision itself and not from a field of the
+// world.
+var ownFields = []string{
+	"ViewSnapshot.sequence", "ViewSnapshot.tick", "HexRun.column", "HexRun.row", "HexRun.visible",
+	"HexRun.last_seen_tick",
+}
+
+// This is the check that task P3-02 asks for.
+func TestEveryFieldHasADecision(t *testing.T) {
+	for _, problem := range checkDecisions(roots, decisions) {
+		t.Error(problem)
+	}
+}
+
+// checkDecisions returns what is wrong with the decisions for some types.
+func checkDecisions(roots []reflect.Type, decisions map[string]decision) []string {
+	var problems []string
+	used := map[string]bool{}
+	queue := slices.Clone(roots)
+	seen := map[reflect.Type]bool{}
+	for len(queue) > 0 {
+		typ := queue[0]
+		queue = queue[1:]
+		if seen[typ] {
+			continue
+		}
+		seen[typ] = true
+		// The name of a generic type goes on with its arguments, such as table[...].
+		name, _, _ := strings.Cut(typ.Name(), "[")
+		for field := range typ.Fields() {
+			key := path.Base(typ.PkgPath()) + "." + name + "." + field.Name
+			used[key] = true
+			d := decisions[key]
+			if d.empty() {
+				problems = append(problems, noDecision(key))
+			} else if d.inside {
+				inner := structsIn(field.Type)
+				if len(inner) == 0 {
+					problems = append(problems, fmt.Sprintf(
+						"%s holds no structs, so decidedInside() decides nothing. Use sentAs or withheld.", key))
+				}
+				queue = append(queue, inner...)
+			}
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(decisions)) {
+		if !used[key] {
+			problems = append(problems, fmt.Sprintf(
+				"%s has a decision but was not found in the world. Remove or rename its entry in decisions.", key))
+		}
+	}
+	return problems
+}
+
+func noDecision(key string) string {
+	return fmt.Sprintf(`%[1]s has no recorded decision to send or withhold it. Players do not get it now.
+Add one line for it to decisions in server/internal/sim/vision/decisions_test.go:
+  - to keep it hidden, which is the right choice when in doubt:
+        %[1]q: withheld("why no player gets it"),
+  - if it only holds structs whose fields should be decided one by one:
+        %[1]q: decidedInside(),
+  - to show it to players, read "Fog of war" in docs/design/anti-cheat.md, add a field to the view in
+    proto/imperyalismo/v1/server.proto, run make generate, fill it in in view.go only for those who
+    may know it, keep the old value in memory.go if it can change out of sight, and add:
+        %[1]q: sentAs("Message.field"),`, key)
+}
+
+// structsIn returns the struct types that a value of a type can hold directly or in lists.
+func structsIn(typ reflect.Type) []reflect.Type {
+	switch typ.Kind() {
+	case reflect.Struct:
+		return []reflect.Type{typ}
+	case reflect.Pointer, reflect.Slice, reflect.Array:
+		return structsIn(typ.Elem())
+	case reflect.Map:
+		return append(structsIn(typ.Key()), structsIn(typ.Elem())...)
+	}
+	return nil
+}
+
+// The other direction: nothing is in the view that no decision mentions.
+func TestEveryViewFieldComesFromADecision(t *testing.T) {
+	inView := viewFields((*pb.ViewSnapshot)(nil).ProtoReflect().Descriptor())
+	decided := slices.Clone(ownFields)
+	for _, d := range decisions {
+		decided = append(decided, d.sentAs...)
+	}
+	for _, field := range inView {
+		if !slices.Contains(decided, field) {
+			t.Errorf("players get %s, but no decision mentions it. Add it to the sentAs of the field of the world "+
+				"that it shows, or to ownFields if it shows none.", field)
+		}
+	}
+	for _, field := range decided {
+		if !slices.Contains(inView, field) {
+			t.Errorf("a decision mentions %s, which is not in the view", field)
+		}
+	}
+}
+
+// viewFields returns the fields of a message and of the messages in it, except those that only hold
+// messages.
+func viewFields(message protoreflect.MessageDescriptor) []string {
+	var fields []string
+	for i := range message.Fields().Len() {
+		field := message.Fields().Get(i)
+		if field.Message() != nil {
+			fields = append(fields, viewFields(field.Message())...)
+		} else {
+			fields = append(fields, string(message.Name())+"."+string(field.Name()))
+		}
+	}
+	return fields
+}
+
+type (
+	plantedWorld struct {
+		towns map[plantedKey]*[]plantedTown
+		ports [2]int
+	}
+	plantedKey  struct{ good string }
+	plantedTown struct{ stock int }
+)
+
+func TestNewFieldsAreFound(t *testing.T) {
+	_ = plantedWorld{towns: nil, ports: [2]int{}} // Only their types matter.
+	_ = plantedTown{stock: 0}
+	_ = plantedKey{good: ""}
+	planted := []reflect.Type{reflect.TypeFor[plantedWorld]()}
+	towns, ports := decidedInside(), withheld("a reason")
+	for _, tt := range []struct {
+		name      string
+		decisions map[string]decision
+		want      []string // The start of each problem.
+	}{
+		{"nothing decided", nil, []string{
+			"vision.plantedWorld.towns has no recorded", "vision.plantedWorld.ports has no recorded",
+		}},
+		{"new fields deeper down", map[string]decision{
+			"vision.plantedWorld.towns": towns, "vision.plantedWorld.ports": ports,
+		}, []string{"vision.plantedKey.good has no recorded", "vision.plantedTown.stock has no recorded"}},
+		{"withheld as a whole", map[string]decision{
+			"vision.plantedWorld.towns": withheld("a reason"), "vision.plantedWorld.ports": ports,
+		}, nil},
+		{"no reason", map[string]decision{
+			"vision.plantedWorld.towns": withheld(""), "vision.plantedWorld.ports": ports,
+		}, []string{"vision.plantedWorld.towns has no recorded"}},
+		{"nothing inside, and a field that is gone", map[string]decision{
+			"vision.plantedWorld.towns": withheld("a reason"), "vision.plantedWorld.ports": decidedInside(),
+			"vision.plantedWorld.forts": ports,
+		}, []string{"vision.plantedWorld.ports holds no structs", "vision.plantedWorld.forts has a decision but"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			problems := checkDecisions(planted, tt.decisions)
+			if len(problems) != len(tt.want) {
+				t.Fatalf("%d problems, want %d: %q", len(problems), len(tt.want), problems)
+			}
+			for i, want := range tt.want {
+				if !strings.HasPrefix(problems[i], want) {
+					t.Errorf("problem %d is %q, want %q", i, problems[i], want)
+				}
+			}
+		})
+	}
+	// The message must say what to do without a look at this file.
+	message := noDecision("world.Town.Stock")
+	for _, part := range []string{
+		"decisions_test.go", `"world.Town.Stock": withheld(`, `"world.Town.Stock": sentAs(`, "server.proto", "view.go",
+	} {
+		if !strings.Contains(message, part) {
+			t.Errorf("the message does not mention %s", part)
+		}
+	}
+}

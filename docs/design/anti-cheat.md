@@ -35,7 +35,12 @@ Each nation has a visibility level for every hex:
 | Explored | Terrain and the last-seen state with its age |
 | Visible | Current units and buildings |
 
-Vision comes from units, towns, ships, spies and allies. `sim/vision` builds a **separate message per nation from an allow-list**: a new field in world state is not sent until someone adds it deliberately.
+Vision comes from units, towns, ships, spies and allies. `sim/vision` builds a **separate message per nation from an allow-list**: a new field in world state is not sent until someone adds it deliberately. A test fails for a field in world state without a recorded decision to send or withhold it.
+
+- A nation always sees its own units, towns and provinces, and some way around them. Terrain does not block sight.
+- The last-seen state is what was true when the hex was last visible: its owner and the foreign units on it. It stays, right or wrong, until the hex is visible again.
+- A foreign unit that the nation watched move away is not remembered where it was. One that was lost from sight is, even if it is visible again elsewhere: that it is the same unit is not revealed.
+- Views use content keys, never the server's IDs, and list units in an order that does not depend on those IDs.
 
 ### Side channels
 

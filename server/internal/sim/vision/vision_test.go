@@ -49,19 +49,6 @@ func removeUnit(t testing.TB, w *world.World, id world.UnitID) {
 	}
 }
 
-// observe returns the state of the world, which a test may change before it advances to it. The world
-// has no way yet to give a province to another nation.
-func observe(w *world.World, params Params) state {
-	next := state{owners: []world.NationID{0}}
-	for u := range w.Units() {
-		next.units = append(next.units, source{Unit: u, index: indexOf(u.Hex), radius: params.Unit(u)})
-	}
-	for p := range w.Provinces() {
-		next.owners = append(next.owners, p.Owner)
-	}
-	return next
-}
-
 func TestDiscIsRange(t *testing.T) {
 	for _, centre := range []world.Hex{
 		at(0, 0), at(359, 0), at(0, 1), at(359, 149), at(180, 75), at(1, 74), at(358, 73),
@@ -207,13 +194,14 @@ func TestProvinceChangesHands(t *testing.T) {
 	town := at(0, 22)
 	province := w.Tile(town).Province
 
-	next := observe(w, params)
+	// The world has no way yet to give a province to another nation, so the observation is changed.
+	next := observe(w, params, state{})
 	next.owners[province] = 1
 	v.advance(1, next)
 	if a, b := v.Level(1, town), v.Level(2, town); a != Visible || b != Explored {
 		t.Errorf("levels %d for the new owner and %d for the old", a, b)
 	}
-	next = observe(w, params)
+	next = observe(w, params, state{})
 	next.owners[province] = 0
 	v.advance(2, next)
 	if a, b := v.Level(1, town), v.Level(2, town); a != Explored || b != Explored {
@@ -257,6 +245,7 @@ func look(seen []bool, from world.Hex, radius int) {
 
 // This is the check that task P3-01 asks for.
 func TestIncrementalEqualsRecomputed(t *testing.T) {
+	t.Parallel()
 	random := rand.New(rand.NewPCG(3, 1)) //nolint:gosec // Any numbers will do.
 	w := worldtest.New()
 	params := Params{
@@ -275,7 +264,7 @@ func TestIncrementalEqualsRecomputed(t *testing.T) {
 			land = append(land, p.ID)
 		}
 	}
-	owners := observe(w, params).owners
+	owners := observe(w, params, state{}).owners
 	v := New(w, params)
 	explored := make([][]bool, nations+1)
 	for n := range explored {
@@ -301,7 +290,7 @@ func TestIncrementalEqualsRecomputed(t *testing.T) {
 			}
 		}
 	}
-	start := observe(w, params)
+	start := observe(w, params, state{})
 	for n := range world.NationID(nations) {
 		check(0, start, n+1)
 	}
@@ -330,7 +319,7 @@ func TestIncrementalEqualsRecomputed(t *testing.T) {
 			owners[p] = u.Owner
 			clear(fromLand)
 		}
-		next := observe(w, params)
+		next := observe(w, params, state{})
 		copy(next.owners, owners)
 		v.advance(kernel.Tick(move), next)
 		for _, n := range affected {

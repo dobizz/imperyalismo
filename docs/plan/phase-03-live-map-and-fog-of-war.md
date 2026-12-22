@@ -14,7 +14,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-02: View builder
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-01, P0-04
 - **Files:** `server/internal/sim/vision`
 - **Do:** Build a per-nation snapshot from an explicit allow-list, with last-seen state for explored hexes.
