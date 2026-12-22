@@ -113,6 +113,8 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
 | `GET /api/matches/{id}` | None | 200 details |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
+| `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
+| `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat |
 
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
 - `open` holds the newest 100 public matches that the player can join. `mine` holds the player's active matches.
@@ -120,17 +122,19 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation` and `picked`.
 - The host takes seat 1. Joining twice changes nothing and succeeds.
 - Only players in a match can see it once it leaves the lobby, or if it is private. The seed is never sent.
+- Reserving again replaces the earlier reservation. Only the host may start, with at least 2 seats taken. Seats that nobody took stay empty.
+- Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
 - An invite link should carry the match ID in the path and the code after `#`, which browsers do not send, so the code stays out of access logs.
 
 An error is `{"error": "<code>"}`:
 
 | Status | Codes |
 | --- | --- |
-| 400 | `bad_request`, `invalid_name`, `invalid_duration`, `invalid_seats`, `invalid_bots` |
+| 400 | `bad_request`, `invalid_name`, `invalid_duration`, `invalid_seats`, `invalid_bots`, `unknown_nation` |
 | 401 | `not_signed_in` |
-| 403 | `foreign_origin`, `premium_required` |
+| 403 | `foreign_origin`, `premium_required`, `not_host` |
 | 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. |
-| 409 | `match_closed` (it left the lobby), `match_full`, `too_many_matches` |
+| 409 | `match_closed` (it left the lobby), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players` |
 | 413 | `too_large` |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
 

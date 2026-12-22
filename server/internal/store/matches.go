@@ -2,10 +2,14 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// ErrNationTaken reports a nation that another seat in the match has.
+var ErrNationTaken = errors.New("nation is taken")
 
 // MatchID identifies a match. It is a UUID.
 type MatchID string
@@ -251,4 +255,62 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 		return nil
 	})
 	return matches, err
+}
+
+// ReserveNation gives the player's seat a nation, in place of any it had reserved. It first calls
+// allow with the match, which cannot change in between, and changes nothing if that returns an
+// error. It returns ErrNationTaken if another seat has the nation, and ErrNotFound if there is no
+// such match or the player has no seat in it.
+func (s *Store) ReserveNation(ctx context.Context, id MatchID, user UserID, nation string, allow func(Match) error) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		m, err := lockMatch(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := allow(m); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `
+			UPDATE match_seats SET nation_key = $3, picked = true
+			WHERE match_id = $1 AND user_id = $2`, id, user, nation)
+		if err == nil && tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return err
+	})
+	if violates(err, "match_seats_match_id_nation_key_key") {
+		return ErrNationTaken
+	}
+	return wrap("reserve nation", err)
+}
+
+// StartMatch moves a match from the lobby to starting, and pins it to the given rules and game data.
+// It first calls assign with the match, which cannot change in between, and the secret seed. The
+// result holds the nation of each seat that has not reserved one, by seat number. An error from
+// assign changes nothing. StartMatch returns ErrNotFound if there is no such match.
+func (s *Store) StartMatch(ctx context.Context, id MatchID, rulesetVersion string, contentHash []byte, assign func(m Match, seed []byte) (map[int]string, error)) error {
+	return wrap("start match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		m, err := lockMatch(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		var seed []byte
+		if err := tx.QueryRow(ctx, `
+			UPDATE matches SET status = 'starting', ruleset_version = $2, content_hash = $3
+			WHERE id = $1 RETURNING seed`, id, rulesetVersion, contentHash).Scan(&seed); err != nil {
+			return err
+		}
+		nations, err := assign(m, seed)
+		if err != nil {
+			return err // This also undoes the change of status.
+		}
+		for no, nation := range nations {
+			if _, err := tx.Exec(ctx, `
+				UPDATE match_seats SET nation_key = $3, picked = false
+				WHERE match_id = $1 AND seat_no = $2`, id, no, nation); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
 }

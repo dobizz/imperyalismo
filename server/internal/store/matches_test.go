@@ -125,6 +125,61 @@ func TestJoinMatchTakesTheLowestFreeSeat(t *testing.T) {
 	wantErr(t, "unknown player", s.JoinMatch(t.Context(), id, unknownUser, allowJoin), store.ErrNotFound)
 }
 
+func TestReserveNation(t *testing.T) {
+	t.Parallel()
+	s := store.New(storetest.New(t))
+	alice, bob, carol := signIn(t, s, "alice").ID, signIn(t, s, "bob").ID, signIn(t, s, "carol").ID
+	id := createMatch(t, s, newMatch(alice))
+	if err := s.JoinMatch(t.Context(), id, bob, allowJoin); err != nil {
+		t.Fatal(err)
+	}
+	reserve := func(id store.MatchID, user store.UserID, nation string) error {
+		return s.ReserveNation(t.Context(), id, user, nation, func(store.Match) error { return nil })
+	}
+	if err := reserve(id, alice, "ming"); err != nil {
+		t.Fatal(err)
+	}
+	wantErr(t, "taken", reserve(id, bob, "ming"), store.ErrNationTaken)
+	wantErr(t, "no seat", reserve(id, carol, "venice"), store.ErrNotFound)
+	wantErr(t, "unknown match", reserve(store.MatchID(unknownUser), alice, "venice"), store.ErrNotFound)
+	wantErr(t, "refused", s.ReserveNation(t.Context(), id, alice, "venice", func(m store.Match) error {
+		if seat, _ := m.SeatOf(alice); seat.Nation != "ming" || !seat.Picked {
+			t.Errorf("asked about %+v", seat)
+		}
+		return errRefused
+	}), errRefused)
+	if err := reserve(createMatch(t, s, newMatch(alice)), alice, "ming"); err != nil {
+		t.Errorf("the same nation in another match: %v", err)
+	}
+}
+
+func TestStartMatch(t *testing.T) {
+	t.Parallel()
+	s := store.New(storetest.New(t))
+	alice := signIn(t, s, "alice").ID
+	id := createMatch(t, s, newMatch(alice))
+	start := func(id store.MatchID, nations map[int]string, err error) error {
+		return s.StartMatch(t.Context(), id, "2", []byte{2}, func(m store.Match, seed []byte) (map[int]string, error) {
+			if m.ID != id || m.Status != store.StatusLobby || string(seed) != "0123456789abcdef" {
+				t.Errorf("asked about %+v with seed %q", m, seed)
+			}
+			return nations, err
+		})
+	}
+	wantErr(t, "refused", start(id, nil, errRefused), errRefused)
+	if err := start(id, map[int]string{1: "ming", 2: "ming"}, nil); err == nil {
+		t.Error("one nation for two seats was accepted")
+	}
+	wantErr(t, "unknown match", start(store.MatchID(unknownUser), nil, nil), store.ErrNotFound)
+	if err := start(id, map[int]string{1: "ming", 2: "venice"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	m, err := s.Match(t.Context(), id)
+	if err != nil || m.Status != "starting" || m.Seats[0].Nation != "ming" || m.Seats[1].Nation != "venice" || m.Seats[1].Picked {
+		t.Errorf("match = %+v, %v", m, err)
+	}
+}
+
 func TestMatchLists(t *testing.T) {
 	t.Parallel()
 	pool := storetest.New(t)
@@ -174,7 +229,9 @@ func TestMatchQueriesReportDatabaseErrors(t *testing.T) {
 		_, activeErr := s.ActiveMatches(ctx, alice)
 		for name, err := range map[string]error{
 			"create": createErr, "get": getErr, "open": openErr, "active": activeErr,
-			"join": s.JoinMatch(ctx, id, bob, allowJoin),
+			"join":    s.JoinMatch(ctx, id, bob, allowJoin),
+			"reserve": s.ReserveNation(ctx, id, alice, "ming", func(store.Match) error { return nil }),
+			"start":   s.StartMatch(ctx, id, "1", nil, func(store.Match, []byte) (map[int]string, error) { return nil, nil }),
 		} {
 			if err == nil || errors.Is(err, store.ErrNotFound) {
 				t.Errorf("%s with %s: error = %v, want a database error", name, what, err)

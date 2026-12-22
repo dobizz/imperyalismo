@@ -86,7 +86,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-11: Nation pick and random assignment
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-10, P0-05
 - **Files:** `server/internal/lobby`
 - **Do:** Reserve a nation if entitled, first come, first served. At start, assign the rest at random from what is left.

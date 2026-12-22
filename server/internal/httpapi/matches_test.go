@@ -120,6 +120,8 @@ func TestMatchesNeedASessionAndTheOrigin(t *testing.T) {
 		{post, matchesPath},
 		{get, missingMatch},
 		{post, missingMatch + "/join"},
+		{http.MethodPut, missingMatch + "/nation"},
+		{post, missingMatch + "/start"},
 	} {
 		s.refuse(http.StatusUnauthorized, "not_signed_in", "", route[0], route[1], "{}")
 		if route[0] == get {
@@ -175,6 +177,37 @@ func TestCreateListAndJoin(t *testing.T) {
 	if log := s.log.String(); strings.Contains(log, code) || !strings.Contains(log, `"/api/matches/{id}/join"`) {
 		t.Errorf("want an access log without the invite code, got:\n%s", log)
 	}
+}
+
+func TestPickNationAndStart(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "ming", "venice")
+	alice := s.signIn("alice")
+	s.signIn("bob")
+	if err := billing.NewEntitlements(s.store).Grant(t.Context(), alice, billing.NationPick, "test", time.Now().Add(-time.Hour), 0); err != nil {
+		t.Fatal(err)
+	}
+	created := s.want(http.StatusCreated, "alice", post, matchesPath, `{"name":"Game one","max_seats":2,"duration_days":7}`)
+	path := fmt.Sprint(matchesPath, "/", created["id"])
+	const put = http.MethodPut
+	ming := `{"nation":"ming"}`
+
+	s.refuse(http.StatusConflict, "too_few_players", "alice", post, path+"/start", "")
+	s.refuse(http.StatusForbidden, "premium_required", "bob", put, path+"/nation", ming)
+	s.refuse(http.StatusBadRequest, "unknown_nation", "alice", put, path+"/nation", `{}`)
+	s.refuse(http.StatusBadRequest, "bad_request", "alice", put, path+"/nation", `{"nation":1}`)
+	s.refuse(http.StatusNotFound, "not_found", "alice", put, missingMatch+"/nation", ming)
+	s.want(http.StatusOK, "bob", post, path+"/join", `{}`)
+	seat := func(match map[string]any, i int) map[string]any { return match["seats"].([]any)[i].(map[string]any) }
+	if got := seat(s.want(http.StatusOK, "alice", put, path+"/nation", ming), 0); got["nation"] != "ming" || got["picked"] != true {
+		t.Errorf("alice's seat = %v", got)
+	}
+	s.refuse(http.StatusForbidden, "not_host", "bob", post, path+"/start", "")
+	started := s.want(http.StatusOK, "alice", post, path+"/start", "")
+	if got := seat(started, 1); started["status"] != "starting" || got["nation"] != "venice" || got["picked"] != false {
+		t.Errorf("match = %v", started)
+	}
+	s.refuse(http.StatusConflict, "match_closed", "alice", post, path+"/start", "")
 }
 
 func TestMatchRefusals(t *testing.T) {

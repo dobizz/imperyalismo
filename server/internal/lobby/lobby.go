@@ -43,6 +43,10 @@ const (
 	ErrMatchFull       Refusal = "match_full"
 	ErrMatchClosed     Refusal = "match_closed" // it has left the lobby
 	ErrTooFewNations   Refusal = "too_few_nations"
+	ErrUnknownNation   Refusal = "unknown_nation"
+	ErrNationTaken     Refusal = "nation_taken"
+	ErrNotHost         Refusal = "not_host"
+	ErrTooFewPlayers   Refusal = "too_few_players"
 )
 
 // Entitlements says what a player has paid for.

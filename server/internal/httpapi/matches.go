@@ -39,6 +39,8 @@ func (h *Matches) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/matches", h.gate.RequireUser(h.create))
 	mux.HandleFunc("GET /api/matches/{id}", h.gate.RequireUser(h.get))
 	mux.HandleFunc("POST /api/matches/{id}/join", h.gate.RequireUser(h.join))
+	mux.HandleFunc("PUT /api/matches/{id}/nation", h.gate.RequireUser(h.pickNation))
+	mux.HandleFunc("POST /api/matches/{id}/start", h.gate.RequireUser(h.start))
 }
 
 type matchSummary struct {
@@ -173,6 +175,23 @@ func (h *Matches) join(w http.ResponseWriter, r *http.Request, user store.User) 
 	h.answer(w, r, http.StatusOK, user, m, err)
 }
 
+func (h *Matches) pickNation(w http.ResponseWriter, r *http.Request, user store.User) {
+	var body struct {
+		Nation string `json:"nation"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	m, err := h.lobby.PickNation(r.Context(), user.ID, r.PathValue("id"), body.Nation)
+	h.answer(w, r, http.StatusOK, user, m, err)
+}
+
+// start needs no body and ignores one.
+func (h *Matches) start(w http.ResponseWriter, r *http.Request, user store.User) {
+	m, err := h.lobby.Start(r.Context(), user.ID, r.PathValue("id"))
+	h.answer(w, r, http.StatusOK, user, m, err)
+}
+
 // answer sends the match, or the error if there is one.
 func (h *Matches) answer(w http.ResponseWriter, r *http.Request, status int, user store.User, m store.Match, err error) {
 	if err != nil {
@@ -188,7 +207,9 @@ var refusalStatus = map[lobby.Refusal]int{
 	lobby.ErrInvalidDuration: http.StatusBadRequest,
 	lobby.ErrInvalidSeats:    http.StatusBadRequest,
 	lobby.ErrInvalidBots:     http.StatusBadRequest,
+	lobby.ErrUnknownNation:   http.StatusBadRequest,
 	lobby.ErrPremiumRequired: http.StatusForbidden,
+	lobby.ErrNotHost:         http.StatusForbidden,
 	lobby.ErrTooFewNations:   http.StatusServiceUnavailable,
 }
 
