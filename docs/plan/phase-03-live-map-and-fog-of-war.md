@@ -6,7 +6,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-01: Vision levels
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-04
 - **Files:** `server/internal/sim/vision`
 - **Do:** Compute unexplored, explored and visible per nation, updating only what changed.
