@@ -199,6 +199,11 @@ func (r TileRun) validate() []violation {
 type Nation struct {
 	Header
 	Historical
+	// Culture is the main culture of the nation, a value of [Province.Culture].
+	Culture string `content:"culture"`
+	// Rulers lists who ruled at the start. There are several if they ruled together or if one
+	// playable nation stands for several realms, and none if no single ruler is known.
+	Rulers []Ruler `content:"rulers,optional"`
 	// HeadStart is the technology that only this nation has at the start, or empty for none.
 	HeadStart TechRef `content:"head_start,optional"`
 	// Capital is the province with the seat of government. It is one of Provinces.
@@ -213,6 +218,24 @@ func (n Nation) validate() []violation {
 		out = append(out, violation{"capital", "must be one of the nation's provinces"})
 	}
 	return out
+}
+
+// Ruler is a head of state at the start of the match.
+type Ruler struct {
+	Name string `content:"name"`
+	// Title is the office, with a modern gloss if it needs one.
+	Title string `content:"title"`
+	// From is the year in which the reign began.
+	From int64 `content:"from"`
+	// Circa marks an uncertain year.
+	Circa bool `content:"circa,optional"`
+}
+
+func (r Ruler) validate() []violation {
+	if r.From <= 0 {
+		return []violation{{"from", "must be greater than 0"}}
+	}
+	return nil
 }
 
 // The tiers of goods. The first four are natural: buildings extract them from land or sea. The last

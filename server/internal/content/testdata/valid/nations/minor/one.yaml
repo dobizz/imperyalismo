@@ -1,3 +1,4 @@
 - key: example_minor
   name: Example Minor
   sources: ["Test fixture, not a real source"]
+  culture: example

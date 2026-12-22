@@ -68,11 +68,39 @@ func TestProvinceRules(t *testing.T) {
 func TestNationCapital(t *testing.T) {
 	const (
 		places = "- key: a\n  name: A\n  " + source + "  type: sea\n  tiles: [{row: 1, col: 5, terrain: o}]\n"
-		nation = "- key: n\n  name: N\n  " + source
+		nation = "- key: n\n  name: N\n  culture: c\n  " + source
 	)
 	const notOwned = "capital: must be one of the nation's provinces"
-	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  capital: a\n"), "nations/n.yaml:4: "+notOwned)
+	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  capital: a\n"), "nations/n.yaml:5: "+notOwned)
 	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  provinces: [a]\n"), "nations/n.yaml:1: "+notOwned)
 	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  capital: b\n  provinces: [b]\n"),
-		`nations/n.yaml:4: capital: no entry "b" in map`, `nations/n.yaml:5: provinces[0]: no entry "b" in map`)
+		`nations/n.yaml:5: capital: no entry "b" in map`, `nations/n.yaml:6: provinces[0]: no entry "b" in map`)
+}
+
+func TestNationRules(t *testing.T) {
+	const head = "- key: n\n  name: N\n"
+	for _, tt := range []struct {
+		name, yaml string
+		want       []string
+	}{
+		{"nothing but a key and name", head, []string{
+			`nations/n.yaml:1: missing field "culture"`,
+			`nations/n.yaml:1: missing field "sources"`,
+		}},
+		{"no sources", head + "  culture: c\n  sources: []\n", []string{"nations/n.yaml:4: sources: must have at least one item"}},
+		{"empty ruler", head + "  culture: c\n  " + source + "  rulers: [{}]\n", []string{
+			`nations/n.yaml:5: missing field "rulers[0].from"`,
+			`nations/n.yaml:5: missing field "rulers[0].name"`,
+			`nations/n.yaml:5: missing field "rulers[0].title"`,
+		}},
+		{
+			"bad year", head + "  culture: c\n  " + source + "  rulers:\n    - {name: R, title: King, from: 0}\n",
+			[]string{"nations/n.yaml:6: rulers[0].from: must be greater than 0"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) { wantProblems(t, files("nations/n.yaml", tt.yaml), tt.want...) })
+	}
+	t.Run("no known ruler", func(t *testing.T) {
+		mustLoad(t, files("nations/n.yaml", head+"  culture: c\n  "+source))
+	})
 }

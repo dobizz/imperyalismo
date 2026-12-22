@@ -3,6 +3,10 @@
   sources:
     - Test fixture, not a real source
   circa: true
+  culture: example
+  rulers:
+    - {name: Example Ruler, title: Queen, from: 1490, circa: true}
+    - {name: Second Ruler, title: King, from: 1495}
   head_start: example_tech
   capital: example_town
   provinces: [example_town]
