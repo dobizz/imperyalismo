@@ -34,6 +34,8 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 
 Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. The app does not use them until login is built (task P1-02). All these passwords are for local use only.
 
+To give a player a premium feature locally, run `cd server && go run ./cmd/admin grant USER_ID nation_pick 30` for 30 days.
+
 To change a port or password, copy `.env.example` to `.env`.
 
 ## Commands

@@ -6,7 +6,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-01: Account tables
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-03
 - **Files:** `server/migrations`, `server/internal/store`
 - **Do:** Create the Accounts tables from database.md and their queries.
@@ -70,7 +70,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-09: Match tables
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-01
 - **Files:** `server/migrations`, `server/internal/store`
 - **Do:** Create the Matches tables from database.md.
@@ -94,7 +94,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-12: Entitlement check
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-01
 - **Files:** `server/migrations`, `server/internal/billing`
 - **Do:** Create `entitlements` and one `Has(user, key, now)` function, plus an admin command to grant one.

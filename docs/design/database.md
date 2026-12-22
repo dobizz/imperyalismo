@@ -24,7 +24,7 @@ Live world state is deliberately not in tables. Writing thousands of changing ro
 ```sql
 CREATE TABLE users (
   id            uuid PRIMARY KEY DEFAULT uuidv7(),
-  display_name  text NOT NULL CHECK (char_length(display_name) BETWEEN 3 AND 24),
+  display_name  text CHECK (char_length(display_name) BETWEEN 3 AND 24),  -- NULL until chosen after first login
   email         text,
   locale        text NOT NULL DEFAULT 'en',
   role          text NOT NULL DEFAULT 'player' CHECK (role IN ('player', 'moderator', 'admin')),
@@ -36,8 +36,8 @@ CREATE UNIQUE INDEX users_display_name_key ON users (lower(display_name));
 
 -- Identity is (issuer, subject). Email is contact data only.
 CREATE TABLE user_identities (
-  issuer      text NOT NULL,
-  subject     text NOT NULL,
+  issuer      text NOT NULL CHECK (issuer <> ''),
+  subject     text NOT NULL CHECK (subject <> ''),
   user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   created_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (issuer, subject)
