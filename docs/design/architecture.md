@@ -58,6 +58,8 @@ The simulation runs at **5 ticks per second** (one tick is 200 ms). The client i
 | Economy | 300 (1 minute) | Production, transport, consumption, markets, construction |
 | Governance | 18,000 (1 hour) | Unrest, relations drift, credit rating, scores |
 
+Tick 0 is the initial state; the first step runs tick 1, and each cadence runs on the ticks it divides.
+
 A game year is a fixed number of ticks, so every timed match spans 1500 to 1800:
 
 | Match | Total ticks | Ticks per year | Real time per year |
