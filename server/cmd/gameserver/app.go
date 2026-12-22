@@ -95,9 +95,10 @@ func loadContent(dir string) (*content.Set, error) {
 }
 
 func lobbyConfig(set *content.Set) lobby.Config {
-	cfg := lobby.Config{ContentHash: set.Hash[:], RulesetVersion: rulesetVersion}
-	for key := range set.Nations.All() {
+	cfg := lobby.Config{ContentHash: set.Hash[:], RulesetVersion: rulesetVersion, NationNames: map[string]string{}}
+	for key, nation := range set.Nations.All() {
 		cfg.Nations = append(cfg.Nations, key)
+		cfg.NationNames[key] = nation.Name
 	}
 	return cfg
 }

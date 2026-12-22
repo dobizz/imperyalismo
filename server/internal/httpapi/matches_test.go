@@ -38,7 +38,7 @@ func newSite(t *testing.T, nations ...string) *site {
 	s.store = store.New(s.pool)
 	logger := telemetry.NewLogger(s.log)
 	gate := auth.New(auth.Config{PublicURL: testOrigin}, s.store, logger)
-	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1"})
+	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1", NationNames: map[string]string{"france": "France"}})
 	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger)))
 	return s
 }
@@ -122,6 +122,8 @@ func TestMatchesNeedASessionAndTheOrigin(t *testing.T) {
 		{post, missingMatch + "/join"},
 		{http.MethodPut, missingMatch + "/nation"},
 		{post, missingMatch + "/start"},
+		{http.MethodDelete, missingMatch + "/seat"},
+		{get, "/api/nations"},
 	} {
 		s.refuse(http.StatusUnauthorized, "not_signed_in", "", route[0], route[1], "{}")
 		if route[0] == get {
@@ -260,4 +262,31 @@ func TestMatchRefusals(t *testing.T) {
 	}
 	s.refuse(http.StatusInternalServerError, "internal", "bob", get, matchesPath, "")
 	s.refuse(http.StatusInternalServerError, "internal", "bob", post, join, `{}`)
+}
+
+func TestLeaveMatch(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "england", "france")
+	s.signIn("alice")
+	s.signIn("bob")
+	m := s.want(http.StatusCreated, "alice", post, matchesPath, `{"name":"Test match","duration_days":7,"max_seats":2}`)
+	path := fmt.Sprint(matchesPath, "/", m["id"])
+	s.refuse(http.StatusNotFound, "not_found", "bob", http.MethodDelete, path+"/seat", "")
+	s.want(http.StatusOK, "bob", post, path+"/join", "{}")
+	if rec := s.do("bob", http.MethodDelete, path+"/seat", ""); rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Errorf("leave = %d %s, want 204", rec.Code, rec.Body)
+	}
+	s.equal("seats taken", s.want(http.StatusOK, "alice", get, path, "")["seats_taken"], "1")
+	if rec := s.do("alice", http.MethodDelete, path+"/seat", ""); rec.Code != http.StatusNoContent {
+		t.Errorf("the host leaves = %d %s, want 204", rec.Code, rec.Body)
+	}
+	s.refuse(http.StatusConflict, "match_closed", "alice", http.MethodDelete, path+"/seat", "")
+	s.equal("status", s.want(http.StatusOK, "alice", get, path, "")["status"], `"cancelled"`)
+}
+
+func TestListNations(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "france")
+	s.signIn("alice")
+	s.equal("nations", s.want(http.StatusOK, "alice", get, "/api/nations", ""), `{"nations":[{"key":"france","name":"France"}]}`)
 }

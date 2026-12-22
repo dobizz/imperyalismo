@@ -146,7 +146,7 @@ func TestLobbyConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := lobbyConfig(set)
-	if !slices.Equal(cfg.Nations, []string{"ming", "venice"}) || !bytes.Equal(cfg.ContentHash, set.Hash[:]) || cfg.RulesetVersion == "" {
+	if !slices.Equal(cfg.Nations, []string{"ming", "venice"}) || !bytes.Equal(cfg.ContentHash, set.Hash[:]) || cfg.RulesetVersion == "" || cfg.NationNames["ming"] != "Ming" {
 		t.Errorf("lobbyConfig() = %+v", cfg)
 	}
 }

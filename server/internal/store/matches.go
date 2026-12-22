@@ -314,3 +314,26 @@ func (s *Store) StartMatch(ctx context.Context, id MatchID, rulesetVersion strin
 		return nil
 	}))
 }
+
+// LeaveMatch takes the player's seat in a match away. It first calls allow with the match, which
+// cannot change in between, and changes nothing if that returns an error. If allow returns true the
+// match is cancelled instead, and keeps its seats as a record. LeaveMatch returns ErrNotFound if
+// there is no such match.
+func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow func(Match) (cancel bool, err error)) error {
+	return wrap("leave match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		m, err := lockMatch(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		cancel, err := allow(m)
+		if err != nil {
+			return err
+		}
+		if cancel {
+			_, err = tx.Exec(ctx, `UPDATE matches SET status = 'cancelled' WHERE id = $1`, id)
+		} else {
+			_, err = tx.Exec(ctx, `DELETE FROM match_seats WHERE match_id = $1 AND user_id = $2`, id, user)
+		}
+		return err
+	}))
+}

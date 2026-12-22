@@ -113,6 +113,8 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
 | `GET /api/matches/{id}` | None | 200 details |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
+| `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
+| `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
 | `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat |
 
@@ -121,6 +123,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private` and `created_at`.
 - **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation` and `picked`.
 - The host takes seat 1. Joining twice changes nothing and succeeds.
+- Leaving is possible only in the lobby. It frees the seat and a reserved nation.
 - Only players in a match can see it once it leaves the lobby, or if it is private. The seed is never sent.
 - Reserving again replaces the earlier reservation. Only the host may start, with at least 2 seats taken. Seats that nobody took stay empty.
 - Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
@@ -134,7 +137,7 @@ An error is `{"error": "<code>"}`:
 | 401 | `not_signed_in` |
 | 403 | `foreign_origin`, `premium_required`, `not_host` |
 | 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. |
-| 409 | `match_closed` (it left the lobby), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players` |
+| 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players` |
 | 413 | `too_large` |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
 

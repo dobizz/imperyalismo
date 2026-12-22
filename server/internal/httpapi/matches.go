@@ -39,6 +39,8 @@ func (h *Matches) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/matches", h.gate.RequireUser(h.create))
 	mux.HandleFunc("GET /api/matches/{id}", h.gate.RequireUser(h.get))
 	mux.HandleFunc("POST /api/matches/{id}/join", h.gate.RequireUser(h.join))
+	mux.HandleFunc("DELETE /api/matches/{id}/seat", h.gate.RequireUser(h.leave))
+	mux.HandleFunc("GET /api/nations", h.gate.RequireUser(h.nations))
 	mux.HandleFunc("PUT /api/matches/{id}/nation", h.gate.RequireUser(h.pickNation))
 	mux.HandleFunc("POST /api/matches/{id}/start", h.gate.RequireUser(h.start))
 }
@@ -173,6 +175,28 @@ func (h *Matches) join(w http.ResponseWriter, r *http.Request, user store.User) 
 	}
 	m, err := h.lobby.Join(r.Context(), user.ID, r.PathValue("id"), body.InviteCode)
 	h.answer(w, r, http.StatusOK, user, m, err)
+}
+
+// leave needs no body and ignores one.
+func (h *Matches) leave(w http.ResponseWriter, r *http.Request, user store.User) {
+	if err := h.lobby.Leave(r.Context(), user.ID, r.PathValue("id")); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type nationView struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+func (h *Matches) nations(w http.ResponseWriter, _ *http.Request, _ store.User) {
+	views := []nationView{}
+	for _, n := range h.lobby.Nations() {
+		views = append(views, nationView(n))
+	}
+	sendJSON(w, http.StatusOK, map[string][]nationView{"nations": views})
 }
 
 func (h *Matches) pickNation(w http.ResponseWriter, r *http.Request, user store.User) {

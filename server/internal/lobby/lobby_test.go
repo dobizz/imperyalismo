@@ -495,3 +495,100 @@ func TestFailuresAreReported(t *testing.T) {
 	_, _, err = c.List(ctx, host)
 	wantErr(t, "list", err, context.Canceled)
 }
+
+func TestLeave(t *testing.T) {
+	t.Parallel()
+	c := newClub(t)
+	alice, bob, eve := c.player("alice"), c.player("bob"), c.player("eve")
+	c.grant(bob, billing.NationPick)
+	settings := Settings{Name: "Test match", DurationDays: 7, Seats: 3}
+	m, err := c.Create(t.Context(), alice, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := string(m.ID)
+	if _, err := c.Join(t.Context(), bob, id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.PickNation(t.Context(), bob, id, "nation_03"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		user store.UserID
+		id   string
+	}{{eve, id}, {bob, unknownMatch}, {bob, "nonsense"}} {
+		if err := c.Leave(t.Context(), tt.user, tt.id); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("Leave(%s) = %v, want ErrNotFound", tt.id, err)
+		}
+	}
+
+	// A guest frees the seat and the nation, and may come back.
+	if err := c.Leave(t.Context(), bob, id); err != nil {
+		t.Fatal(err)
+	}
+	m, err = c.Match(t.Context(), alice, id)
+	if err != nil || m.Status != store.StatusLobby || len(m.Seats) != 1 || m.Seats[0].User != alice {
+		t.Errorf("after the guest left: %+v, %v", m, err)
+	}
+	c.grant(eve, billing.NationPick)
+	if _, err := c.Join(t.Context(), eve, id, ""); err != nil {
+		t.Error(err)
+	}
+	if _, err := c.PickNation(t.Context(), eve, id, "nation_03"); err != nil {
+		t.Errorf("the nation is still taken: %v", err)
+	}
+	if _, err := c.Join(t.Context(), bob, id, ""); err != nil {
+		t.Error(err)
+	}
+
+	// The host takes the match along, for the guests too.
+	if err := c.Leave(t.Context(), alice, id); err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range []store.UserID{alice, bob, eve} {
+		if _, mine, err := c.List(t.Context(), user); err != nil || len(mine) != 0 {
+			t.Errorf("active matches = %+v, %v, want none", mine, err)
+		}
+	}
+	if err := c.Leave(t.Context(), bob, id); !errors.Is(err, ErrMatchClosed) {
+		t.Errorf("leaving a cancelled match = %v, want ErrMatchClosed", err)
+	}
+	if _, err := c.Join(t.Context(), c.player("late"), id, ""); !errors.Is(err, ErrMatchClosed) {
+		t.Errorf("joining a cancelled match = %v, want ErrMatchClosed", err)
+	}
+
+	// Abandoned lobbies no longer block a player at the limit.
+	for range freeMatches + 1 {
+		m, err := c.Create(t.Context(), alice, settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Leave(t.Context(), alice, string(m.ID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestCannotLeaveAStartedMatch(t *testing.T) {
+	t.Parallel()
+	c := newClub(t)
+	alice := c.player("alice")
+	m, err := c.Create(t.Context(), alice, Settings{Name: "Test match", DurationDays: 7, Seats: 2, Bots: []string{"easy"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Start(t.Context(), alice, string(m.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Leave(t.Context(), alice, string(m.ID)); !errors.Is(err, ErrMatchClosed) {
+		t.Errorf("Leave = %v, want ErrMatchClosed", err)
+	}
+}
+
+func TestNations(t *testing.T) {
+	t.Parallel()
+	l := New(nil, nil, Config{Nations: []string{"b", "a", "b"}, NationNames: map[string]string{"a": "Aland", "b": "Borneo"}})
+	if got := l.Nations(); !slices.Equal(got, []Nation{{"a", "Aland"}, {"b", "Borneo"}}) {
+		t.Errorf("Nations() = %v", got)
+	}
+}

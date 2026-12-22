@@ -103,9 +103,9 @@ People can sign in, create a match, invite others and get a nation.
 ## P1-13: Lobby screens
 
 - [ ] Done
-- **Depends on:** P1-10, P1-11, P1-05
+- **Depends on:** P1-10, P1-11, P1-05, P1-15
 - **Files:** `web/src/features/lobby`
-- **Do:** List, create, join, nation pick and ready states.
+- **Do:** List, create, join, leave, nation pick and start. The host starts the match; there is no separate ready state.
 - **Verify:** End-to-end test with two browsers reaching the started state.
 
 ## P1-14: Account deletion and export
@@ -115,3 +115,11 @@ People can sign in, create a match, invite others and get a nation.
 - **Files:** `server/internal/auth`, `web/src/features/account`
 - **Do:** Export personal data as JSON. Delete per the retention section and turn seats over to a bot.
 - **Verify:** After deletion no table holds the email, name or identity, and the match still loads.
+
+## P1-15: Leave and cancel a lobby
+
+- [x] Done
+- **Depends on:** P1-10, P1-11
+- **Files:** `server/internal/lobby`, `server/internal/store`, `server/internal/httpapi`
+- **Do:** Let a player leave before the start and cancel the match when the host leaves, so that abandoned lobbies do not use up the match limit. List the nations for the picker.
+- **Verify:** After leaving, the seat and nation are free again, and a player at the limit can create a new match.

@@ -18,6 +18,21 @@ const (
 	nationStream = "lobby/nations"
 )
 
+// Nation is a nation that a player can get.
+type Nation struct {
+	Key  string
+	Name string
+}
+
+// Nations lists the nations that players can get, in order of their keys.
+func (l *Lobby) Nations() []Nation {
+	nations := make([]Nation, 0, len(l.cfg.Nations))
+	for _, key := range l.cfg.Nations {
+		nations = append(nations, Nation{Key: key, Name: l.cfg.NationNames[key]})
+	}
+	return nations
+}
+
 // PickNation reserves a nation for the player, in place of any they reserved before. The first
 // player to ask gets it. It returns store.ErrNotFound unless the player is in the match.
 func (l *Lobby) PickNation(ctx context.Context, user store.UserID, id, nation string) (store.Match, error) {

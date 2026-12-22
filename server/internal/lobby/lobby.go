@@ -57,7 +57,9 @@ type Entitlements interface {
 // Config is what new matches are played with.
 type Config struct {
 	// Nations are the keys of the nations that players can get, in any order.
-	Nations        []string
+	Nations []string
+	// NationNames holds the name of each nation by its key.
+	NationNames    map[string]string
 	ContentHash    []byte
 	RulesetVersion string
 }
@@ -206,6 +208,24 @@ func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode stri
 		return store.Match{}, err
 	}
 	return l.store.Match(ctx, store.MatchID(id))
+}
+
+// Leave gives up the player's seat, together with a nation they reserved. If the host leaves, the
+// match is cancelled for everyone. It works only in the lobby: a nation in a running match cannot
+// simply disappear. It returns store.ErrNotFound unless the player is in the match.
+func (l *Lobby) Leave(ctx context.Context, user store.UserID, id string) error {
+	if !validID(id) {
+		return store.ErrNotFound
+	}
+	return l.store.LeaveMatch(ctx, store.MatchID(id), user, func(m store.Match) (cancel bool, err error) {
+		if _, member := m.SeatOf(user); !member {
+			return false, store.ErrNotFound
+		}
+		if m.Status != store.StatusLobby {
+			return false, ErrMatchClosed
+		}
+		return m.Host == user, nil
+	})
 }
 
 // require returns ErrPremiumRequired if the player lacks the entitlement now.
