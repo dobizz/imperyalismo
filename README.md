@@ -42,7 +42,9 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make up` / `make down` | Starts or stops the containers |
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
-| `make check` | Runs lint, tests and builds |
+| `make cover` | Runs all unit tests and fails if coverage is under 90% |
+| `make generate` | Regenerates code after a change in `proto/` |
+| `make check` | Runs everything CI does |
 | `make reset-data` | Deletes all local data, after asking |
 
 ## Layout

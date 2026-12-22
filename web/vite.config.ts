@@ -14,5 +14,12 @@ export default defineConfig({
       "/ws": { target: gameServer, ws: true },
     },
   },
-  test: { environment: "jsdom" },
+  test: {
+    environment: "jsdom",
+    coverage: {
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/net/gen/**", "src/**/*.test.{ts,tsx}"],
+      thresholds: { statements: 90, branches: 90, functions: 90, lines: 90 },
+    },
+  },
 });

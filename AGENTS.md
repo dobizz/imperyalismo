@@ -7,7 +7,7 @@ Imperyalismo is a real-time multiplayer strategy game: Go server, React and Phas
 1. Read the task, then the design documents it touches. The task index says which.
 2. Check that everything under "Depends on" is merged. If not, stop and say so.
 3. Do only that task. Report other problems you notice; do not fix them.
-4. Cover the "Verify" line with an automated test wherever possible.
+4. Write unit tests for every change and keep coverage as high as possible. Cover the "Verify" line with an automated test wherever possible.
 5. Run `make check`. Report what you ran and the real result, including failures and skipped steps.
 6. Tick the task's box in the same change.
 
@@ -20,6 +20,8 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Install | `make setup` |
 | Start PostgreSQL and Keycloak | `make up` |
 | Everything CI needs | `make check` |
+| Tests with the coverage minimum | `make cover` |
+| After changing `proto/` | `make generate` |
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |
 | One web test | `pnpm --dir web exec vitest run src/app/App.test.tsx` |
 

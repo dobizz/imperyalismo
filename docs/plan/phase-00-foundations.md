@@ -6,7 +6,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-01: Continuous integration
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `.github/workflows/ci.yaml`
 - **Do:** Run lint, server tests, web tests and builds as parallel jobs with dependency caching. Pin actions by commit SHA.

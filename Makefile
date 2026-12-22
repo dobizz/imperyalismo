@@ -9,12 +9,15 @@ PROTO_TMP := web/node_modules/.cache/proto
 # The branch that proto-breaking compares with.
 PROTO_BASE ?= origin/main
 
+# Lowest accepted Go statement coverage, in percent.
+COVER_MIN := 90
+
 # Load local overrides for commands started from here, when present.
 -include .env
 export
 
 .PHONY: help setup up down reset-data ps logs psql dev dev-server dev-web \
-	build build-server build-web test test-server test-web lint check clean \
+	build build-server build-web test test-server test-web cover cover-server cover-web lint check clean \
 	generate proto-check proto-breaking
 
 help: ## Show this help
@@ -69,6 +72,19 @@ test-server: ## Run Go tests with the race detector
 test-web: ## Run web client tests
 	$(WEB) run test
 
+cover: cover-server cover-web ## Run tests and fail if coverage is too low
+
+# Counts statements, leaving out generated code. A profile line ends in
+# "<statements> <times run>".
+cover-server: ## Go tests with the race detector and a coverage minimum
+	cd server && go test -race -covermode=atomic -coverprofile=coverage.out ./...
+	@awk -v min=$(COVER_MIN) 'NR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
+		END { if (!all) { print "No statements measured."; exit 1 } \
+		pct = 100 * hit / all; printf "Server coverage: %.1f%% (minimum %d%%)\n", pct, min; exit pct < min }' server/coverage.out
+
+cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
+	$(WEB) run test --coverage
+
 lint: ## Format and lint every tracked file
 	pre-commit run --all-files
 
@@ -103,7 +119,7 @@ proto-breaking: $(BUF) ## Fail if proto/ breaks compatibility with main
 	$(BUF) breaking --against $(PROTO_TMP)/base.tar; \
 	echo "No breaking changes since $$base."
 
-check: lint proto-check proto-breaking test build ## Run everything CI must pass
+check: lint proto-check proto-breaking cover build ## Run everything CI must pass
 
 clean: ## Remove build output
-	rm -rf server/bin web/dist
+	rm -rf server/bin server/coverage.out web/dist web/coverage
