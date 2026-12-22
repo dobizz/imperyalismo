@@ -76,11 +76,15 @@ Two scales apply:
 
 The same ruleset, content, seed and ordered command log must give the same state on every run. This makes crash recovery, replays, cheat investigation and bug reports possible.
 
-- All quantities are `int64` in thousandths of a unit. Arithmetic is overflow-checked.
-- Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. Go's standard library generators are not used, so a Go upgrade cannot change a match.
+- All quantities are `int64` in thousandths of a unit. Arithmetic is overflow-checked. Results between two thousandths are always rounded down, towards negative infinity.
+- Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
 - A state hash is recorded every 300 ticks.
+
+## Hex grid
+
+The map has 360 columns and 150 rows and wraps east to west. Hexes have a point at the top, row 0 is the northern edge, and odd rows sit half a hex further east ("odd-r" layout). `sim/world` and the Phaser map must use the same layout.
 
 ## Match lifecycle and persistence
 
@@ -102,6 +106,7 @@ One process owns a match through a row in `match_leases`. Each takeover increase
 - Client to server: `Hello`, `Command`, `SetViewport`, `Ping`.
 - Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`.
 - `SetViewport` only reduces what is sent. It can never widen vision.
+- Each delta builds on the last view sent. The socket keeps messages in order, so views need no acknowledgement.
 - Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`.
 - A slow client is moved to snapshots, then disconnected. It never slows the tick loop.
 - The socket opens with a single-use ticket that lasts 30 seconds, obtained over the authenticated REST API. The server also checks `Origin`.
@@ -129,6 +134,11 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 | Traffic per player, average | Under 5 KB/s |
 | Recovery after a crash | Under 60 s |
 | Client frame rate on a mid-range laptop | 60 fps |
+
+## Health and metrics
+
+- `/healthz` says the process is alive. `/readyz` also needs the database.
+- Prometheus metrics are served only on `METRICS_ADDR`, which must stay private.
 
 ## Security baseline
 

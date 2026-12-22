@@ -82,8 +82,9 @@ cover: cover-server cover-web ## Run tests and fail if coverage is too low
 
 # Counts statements, leaving out generated code. A profile line ends in
 # "<statements> <times run>".
-cover-server: ## Go tests with the race detector and a coverage minimum
-	cd server && go test -race -covermode=atomic -coverprofile=coverage.out ./...
+# Runs without the race detector, which makes counting very slow. test-server covers races.
+cover-server: ## Go tests with a coverage minimum
+	cd server && go test -coverprofile=coverage.out ./...
 	@awk -v min=$(COVER_MIN) 'NR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
 		END { if (!all) { print "No statements measured."; exit 1 } \
 		pct = 100 * hit / all; printf "Server coverage: %.1f%% (minimum %d%%)\n", pct, min; exit pct < min }' server/coverage.out
@@ -125,7 +126,7 @@ proto-breaking: $(BUF) ## Fail if proto/ breaks compatibility with main
 	$(BUF) breaking --against $(PROTO_TMP)/base.tar; \
 	echo "No breaking changes since $$base."
 
-check: lint proto-check proto-breaking cover build ## Run everything CI must pass
+check: lint proto-check proto-breaking test-server cover build ## Run everything CI must pass
 
 clean: ## Remove build output
 	rm -rf server/bin server/coverage.out web/dist web/coverage

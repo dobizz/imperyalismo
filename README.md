@@ -17,8 +17,9 @@ A free-to-play, real-time multiplayer strategy game in the browser. Up to 16 peo
 You need Go 1.26+, Node 24+, pnpm 10+, Docker with Compose, and [pre-commit](https://pre-commit.com).
 
 ```sh
-make setup   # install dependencies and git hooks
-make dev     # start PostgreSQL, Keycloak, the server and the web client
+make setup        # install dependencies and git hooks
+make up migrate   # start the containers and prepare the database
+make dev          # run the server and the web client
 ```
 
 The first `git commit` or `make lint` takes a few minutes while the hooks are built.
@@ -27,6 +28,7 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 | --- | --- | --- |
 | Web client | <http://localhost:5173> | None yet |
 | Game server | <http://localhost:8080/healthz> | |
+| Metrics | <http://localhost:9464/metrics> | |
 | Keycloak admin | <http://localhost:8081> | `admin` / `admin` |
 | PostgreSQL | `localhost:5432` | `imperyalismo` / `imperyalismo` |
 
