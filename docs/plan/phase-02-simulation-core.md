@@ -14,7 +14,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-02: Random number streams
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Implement a documented PRNG with named, saveable streams derived from the match seed.
