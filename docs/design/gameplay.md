@@ -18,7 +18,7 @@ Explore and prospect → connect resources → feed workers → make goods → s
 
 ## Map
 
-- The real world on a hex grid, 360 × 150, wrapping east to west. About 400 land provinces, plus sea zones.
+- The real world on a hex grid, 360 × 150, wrapping east to west. About 460 land provinces and 60 sea zones.
 - Terrain: plains, farmland, forest, jungle, hills, mountains, desert, tundra, swamp, coast, ocean.
 - Each province has one town, one culture, and up to 8 building slots.
 - Geography is fixed. Deposits vary by match: see [world-and-history.md](world-and-history.md).

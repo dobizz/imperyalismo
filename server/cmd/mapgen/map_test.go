@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	simworld "github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
 const (
@@ -25,8 +26,8 @@ func listOf(set *content.Set) []content.Province {
 	return out
 }
 
-// loadMap returns the committed provinces and the terrain of each hex.
-func loadMap(t *testing.T) ([]content.Province, []byte) {
+// loadContent returns the real content of the game.
+func loadContent(t *testing.T) *content.Set {
 	t.Helper()
 	root, err := os.OpenRoot("../../../content")
 	if err != nil {
@@ -37,7 +38,13 @@ func loadMap(t *testing.T) ([]content.Province, []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provinces := listOf(set)
+	return set
+}
+
+// loadMap returns the committed provinces and the terrain of each hex.
+func loadMap(t *testing.T) ([]content.Province, []byte) {
+	t.Helper()
+	provinces := listOf(loadContent(t))
 	terrain := make([]byte, width*height)
 	for _, p := range provinces {
 		for _, run := range p.Tiles {
@@ -51,6 +58,33 @@ func TestCommittedMapIsValid(t *testing.T) {
 	provinces, _ := loadMap(t)
 	for _, problem := range check(provinces) {
 		t.Error(problem)
+	}
+}
+
+// A match can start on the committed map: every hex has a province and every town stands on land.
+func TestCommittedMapFormsAWorld(t *testing.T) {
+	set := loadContent(t)
+	w, err := simworld.New(set, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	towns, err := readTowns(committedData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed := 0
+	for town := range w.Towns() {
+		placed++
+		tile := w.Tile(town.Hex)
+		if tile.Province != town.Province {
+			t.Errorf("town %d stands in province %d, not in its own, %d", town.ID, tile.Province, town.Province)
+		}
+		if tile.Terrain == simworld.Coast || tile.Terrain == simworld.Ocean {
+			t.Errorf("town %d stands on water", town.ID)
+		}
+	}
+	if placed != len(towns) {
+		t.Errorf("the world has %d towns, want the %d in towns.csv", placed, len(towns))
 	}
 }
 
@@ -125,6 +159,8 @@ func TestLandmarks(t *testing.T) {
 		{"Constantinople", 28.98, 41.01, anyLand},
 		{"Copenhagen", 12.57, 55.68, anyLand},
 		{"Tahiti", -149.45, -17.65, anyLand},
+		{"Efate, Vanuatu", 168.35, -17.67, anyLand},
+		{"Unalaska, Aleutians", -166.65, 53.67, anyLand},
 		{"Strait of Gibraltar", -5.6, 35.95, "c"},
 		{"Strait of Malacca", 101.6, 2.2, "c"},
 		{"Bay of Bengal", 88, 14, "o"},

@@ -431,11 +431,12 @@
     - {row: 24, col: 332, terrain: oooooooooooooooooooooooooooo}
     - {row: 25, col: 0, terrain: ooooooocccooooo}
     - {row: 25, col: 332, terrain: oooooooooooooooooooooooooooo}
-    - {row: 26, col: 0, terrain: ooooooooooooooo}
+    - {row: 26, col: 0, terrain: occoooooooooooo}
     - {row: 26, col: 333, terrain: ooooooooooooooooooooooooooo}
-    - {row: 27, col: 0, terrain: oooooooooooooo}
+    - {row: 27, col: 0, terrain: c}
+    - {row: 27, col: 2, terrain: cooooooooooo}
     - {row: 27, col: 333, terrain: ooooooooooooooooooooooooooo}
-    - {row: 28, col: 0, terrain: oooooooooooooo}
+    - {row: 28, col: 0, terrain: occooooooooooo}
     - {row: 28, col: 334, terrain: oooooooooooooooooooooooooo}
     - {row: 29, col: 0, terrain: ooooooooooooo}
     - {row: 29, col: 335, terrain: ooooooooooooooooooooooooo}
@@ -661,9 +662,10 @@
     - {row: 102, col: 313, terrain: ccooooooooooooooooooooooooooooooo}
     - {row: 103, col: 314, terrain: coooooooooooooooooooooooooooooo}
     - {row: 104, col: 314, terrain: cooooooooooooooooooooooooooooooo}
-    - {row: 105, col: 314, terrain: coooooooooooooooooooooooooooooo}
-    - {row: 106, col: 315, terrain: cooooooooooooooooooooooooooooo}
-    - {row: 107, col: 315, terrain: ccooooooooooooooooooooooooooo}
+    - {row: 105, col: 314, terrain: coooooooooooooooooooooccooooooo}
+    - {row: 106, col: 315, terrain: cooooooooooooooooooooc}
+    - {row: 106, col: 338, terrain: coooooo}
+    - {row: 107, col: 315, terrain: ccoooooooooooooooooooccoooooo}
     - {row: 108, col: 317, terrain: coooooooooooooooooooooooooo}
     - {row: 109, col: 317, terrain: coooooooooooooooccoooooooo}
     - {row: 110, col: 318, terrain: ccoooooooooooooc}

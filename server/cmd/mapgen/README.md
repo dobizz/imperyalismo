@@ -18,7 +18,7 @@ All are CSV files in UTF-8 with a header row. Separate several sources with ` | 
 | `seas.csv` | A sea zone and a point in it | `key,name,lon,lat,sources` |
 | `overrides.csv` | A hex that the grid gets wrong | `name,lon,lat,terrain,reason,sources` |
 
-The `terrain` of an override is a kind of land, `water`, or `land`, which leaves the kind to the rules below. Use overrides for small islands, straits, isthmuses and wetlands, and give the reason. Two overrides on one hex are an error.
+The `terrain` of an override is a kind of land, `water`, or `land`, which leaves the kind to the rules below. In `towns.csv`, `circa` is `true` when the position is approximate or the sources do not show that the town existed in 1500 itself. Use overrides for small islands, straits, isthmuses and wetlands, and give the reason. Two overrides on one hex are an error.
 
 ## Layers
 

@@ -78,7 +78,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-10: World map data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05, P2-03
 - **Files:** `content/map`, `server/cmd/mapgen`
 - **Do:** Convert public-domain Natural Earth data into terrain and provinces with period names.
