@@ -111,11 +111,11 @@ lint-e2e: ## Type-check and lint the browser tests
 IMAGE ?= imperyalismo-server:dev
 
 image: ## Build the server container image
-	docker build --tag $(IMAGE) server
+	docker build --build-context content=content --tag $(IMAGE) server
 
 image-platforms: ## Check that the server image builds for amd64 and arm64
-	docker build --platform linux/amd64 --output type=cacheonly server
-	docker build --platform linux/arm64 --output type=cacheonly server
+	docker build --build-context content=content --platform linux/amd64 --output type=cacheonly server
+	docker build --build-context content=content --platform linux/arm64 --output type=cacheonly server
 
 # Uses a free port, a read-only disk and no privileges. The container is
 # disposable: Docker discards it once it stops, and nothing else is touched.

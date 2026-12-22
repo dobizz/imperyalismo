@@ -7,11 +7,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
@@ -21,6 +24,7 @@ func testConfig() config.Config {
 		HTTPAddr:    "127.0.0.1:0",
 		MetricsAddr: "127.0.0.1:0",
 		DatabaseURL: "postgres://someone:hunter2@127.0.0.1:1/game?sslmode=disable",
+		ContentDir:  "../../../content",
 	}
 }
 
@@ -88,6 +92,7 @@ func TestServesWithoutDatabaseAndShutsDown(t *testing.T) {
 		want int
 	}{
 		{"alive while the database is down", public, "/healthz?token=hunter2", http.StatusOK},
+		{"lobby needs a session", public, "/api/matches", http.StatusUnauthorized},
 		{"not ready while the database is down", public, "/readyz", http.StatusServiceUnavailable},
 		{"no metrics on the public port", public, "/metrics", http.StatusNotFound},
 		{"metrics on the private port", private, "/metrics", http.StatusOK},
@@ -135,6 +140,17 @@ func TestRunStopsWhenAsked(t *testing.T) {
 	}
 }
 
+func TestLobbyConfig(t *testing.T) {
+	set, err := content.Load(fstest.MapFS{"nations/a.yaml": {Data: []byte("- {key: venice, name: Venice, sources: [A book]}\n- {key: ming, name: Ming, sources: [A book]}\n")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := lobbyConfig(set)
+	if !slices.Equal(cfg.Nations, []string{"ming", "venice"}) || !bytes.Equal(cfg.ContentHash, set.Hash[:]) || cfg.RulesetVersion == "" {
+		t.Errorf("lobbyConfig() = %+v", cfg)
+	}
+}
+
 func TestStartupErrors(t *testing.T) {
 	busy, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -150,6 +166,7 @@ func TestStartupErrors(t *testing.T) {
 		{"public address in use", func(c *config.Config) { c.HTTPAddr = busy.Addr().String() }, "HTTP_ADDR"},
 		{"metrics address in use", func(c *config.Config) { c.MetricsAddr = busy.Addr().String() }, "METRICS_ADDR"},
 		{"invalid database URL", func(c *config.Config) { c.DatabaseURL = "postgres://a:hunter2@h:x/" }, "database URL"},
+		{"no game data", func(c *config.Config) { c.ContentDir = "missing" }, "CONTENT_DIR"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

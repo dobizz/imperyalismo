@@ -1,0 +1,234 @@
+package lobby
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/dobizz/imperyalismo/server/internal/billing"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+)
+
+const (
+	minNameLength, maxNameLength = 3, 60
+	minSeats, maxSeats           = 2, 16
+	// Active matches at once. See docs/design/monetization.md.
+	freeMatches, premiumMatches = 2, 6
+	ticksPerDay                 = 24 * 60 * 60 * 5
+	seedSize                    = 32
+)
+
+// Refusal is why the lobby turned a request down. Its text is the code that the client receives.
+type Refusal string
+
+// Error implements error.
+func (r Refusal) Error() string { return string(r) }
+
+// The reasons for a refusal. A match that does not exist, or that the player may not know about,
+// gives store.ErrNotFound instead.
+const (
+	ErrInvalidName     Refusal = "invalid_name"
+	ErrInvalidDuration Refusal = "invalid_duration"
+	ErrInvalidSeats    Refusal = "invalid_seats"
+	ErrInvalidBots     Refusal = "invalid_bots"
+	ErrPremiumRequired Refusal = "premium_required"
+	ErrTooManyMatches  Refusal = "too_many_matches"
+	ErrMatchFull       Refusal = "match_full"
+	ErrMatchClosed     Refusal = "match_closed" // it has left the lobby
+	ErrTooFewNations   Refusal = "too_few_nations"
+)
+
+// Entitlements says what a player has paid for.
+type Entitlements interface {
+	Has(ctx context.Context, user store.UserID, key billing.Key, now time.Time) (bool, error)
+}
+
+// Config is what new matches are played with.
+type Config struct {
+	// Nations are the keys of the nations that players can get, in any order.
+	Nations        []string
+	ContentHash    []byte
+	RulesetVersion string
+}
+
+// Lobby creates matches and fills their seats. It is safe for concurrent use.
+type Lobby struct {
+	store        *store.Store
+	entitlements Entitlements
+	cfg          Config
+	now          func() time.Time
+}
+
+// New returns a Lobby.
+func New(s *store.Store, e Entitlements, cfg Config) *Lobby {
+	cfg.Nations = slices.Compact(slices.Sorted(slices.Values(cfg.Nations)))
+	return &Lobby{store: s, entitlements: e, cfg: cfg, now: time.Now}
+}
+
+// Settings are a host's choices for a new match.
+type Settings struct {
+	Name string
+	// DurationDays is 7, 14 or 30, or 0 for a match without an end.
+	DurationDays int
+	// Seats counts the host and the bots too.
+	Seats   int
+	Private bool
+	// Bots holds the level of each bot.
+	Bots []string
+}
+
+func (l *Lobby) validate(s Settings) error {
+	length := utf8.RuneCountInString(s.Name)
+	switch {
+	case length < minNameLength || length > maxNameLength || strings.ContainsFunc(s.Name, unprintable):
+		return ErrInvalidName
+	case !slices.Contains([]int{0, 7, 14, 30}, s.DurationDays):
+		return ErrInvalidDuration
+	case s.Seats < minSeats || s.Seats > maxSeats:
+		return ErrInvalidSeats
+	case len(s.Bots) >= s.Seats || slices.ContainsFunc(s.Bots, unknownLevel):
+		return ErrInvalidBots
+	case s.Seats > len(l.cfg.Nations):
+		return ErrTooFewNations
+	}
+	return nil
+}
+
+// unprintable also covers invisible characters that could make one name look like another.
+func unprintable(r rune) bool { return !unicode.IsPrint(r) }
+
+func unknownLevel(level string) bool {
+	return !slices.Contains([]string{"easy", "medium", "hard", "insane"}, level)
+}
+
+// Create makes a match with the player as its host, in seat 1.
+func (l *Lobby) Create(ctx context.Context, host store.UserID, s Settings) (store.Match, error) {
+	s.Name = strings.TrimSpace(s.Name)
+	if err := l.validate(s); err != nil {
+		return store.Match{}, err
+	}
+	if s.DurationDays == 0 {
+		if err := l.require(ctx, host, billing.InfiniteMatch); err != nil {
+			return store.Match{}, err
+		}
+	}
+	limit, err := l.matchLimit(ctx, host)
+	if err != nil {
+		return store.Match{}, err
+	}
+	seed := make([]byte, seedSize)
+	_, _ = rand.Read(seed) // It never fails: it ends the program instead.
+	code := ""
+	if s.Private {
+		code = rand.Text()
+	}
+	id, err := l.store.CreateMatch(ctx, store.NewMatch{
+		Name: s.Name, Host: host, DurationDays: s.DurationDays, EndTick: int64(s.DurationDays) * ticksPerDay,
+		MaxSeats: s.Seats, Private: s.Private, InviteCode: code, BotLevels: s.Bots,
+		RulesetVersion: l.cfg.RulesetVersion, ContentHash: l.cfg.ContentHash, Seed: seed,
+	}, func(active int) error {
+		if active >= limit {
+			return ErrTooManyMatches
+		}
+		return nil
+	})
+	if err != nil {
+		return store.Match{}, err
+	}
+	return l.store.Match(ctx, id)
+}
+
+// List returns the public matches that the player can join and the active matches they are in.
+func (l *Lobby) List(ctx context.Context, user store.UserID) (open, mine []store.Match, err error) {
+	if open, err = l.store.OpenMatches(ctx, user); err != nil {
+		return nil, nil, err
+	}
+	mine, err = l.store.ActiveMatches(ctx, user)
+	return open, mine, err
+}
+
+// Match returns a match that the player is in, or a public one that has not started. Any other
+// gives store.ErrNotFound, whether it exists or not.
+func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.Match, error) {
+	if !validID(id) {
+		return store.Match{}, store.ErrNotFound
+	}
+	m, err := l.store.Match(ctx, store.MatchID(id))
+	if err != nil {
+		return store.Match{}, err
+	}
+	if _, member := m.SeatOf(user); !member && (m.Private || m.Status != store.StatusLobby) {
+		return store.Match{}, store.ErrNotFound
+	}
+	return m, nil
+}
+
+// Join gives the player a seat. A player who already has one keeps it, so a repeated request does no
+// harm. A private match needs its invite code; without it the answer is store.ErrNotFound, the same
+// as for a match that does not exist.
+func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode string) (store.Match, error) {
+	if !validID(id) {
+		return store.Match{}, store.ErrNotFound
+	}
+	limit, err := l.matchLimit(ctx, user)
+	if err != nil {
+		return store.Match{}, err
+	}
+	const alreadyIn = Refusal("already_in")
+	err = l.store.JoinMatch(ctx, store.MatchID(id), user, func(m store.Match, active int) error {
+		_, member := m.SeatOf(user)
+		switch {
+		case member:
+			return alreadyIn
+		case m.Private && subtle.ConstantTimeCompare([]byte(inviteCode), []byte(m.InviteCode)) != 1:
+			return store.ErrNotFound // First, so that no other answer gives the match away.
+		case m.Status != store.StatusLobby:
+			return ErrMatchClosed
+		case len(m.Seats) >= m.MaxSeats:
+			return ErrMatchFull
+		case active >= limit:
+			return ErrTooManyMatches
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, alreadyIn) {
+		return store.Match{}, err
+	}
+	return l.store.Match(ctx, store.MatchID(id))
+}
+
+// require returns ErrPremiumRequired if the player lacks the entitlement now.
+func (l *Lobby) require(ctx context.Context, user store.UserID, key billing.Key) error {
+	has, err := l.entitlements.Has(ctx, user, key, l.now())
+	if err == nil && !has {
+		return ErrPremiumRequired
+	}
+	return err
+}
+
+// matchLimit returns how many active matches the player may be in. The premium subscription gives
+// both keys below and nothing else does, so either one shows a premium player.
+func (l *Lobby) matchLimit(ctx context.Context, user store.UserID) (int, error) {
+	for _, key := range []billing.Key{billing.InfiniteMatch, billing.NationPick} {
+		has, err := l.entitlements.Has(ctx, user, key, l.now())
+		if err != nil {
+			return 0, err
+		}
+		if has {
+			return premiumMatches, nil
+		}
+	}
+	return freeMatches, nil
+}
+
+var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+// validID keeps text that PostgreSQL would refuse as a UUID away from it.
+func validID(id string) bool { return uuidPattern.MatchString(id) }

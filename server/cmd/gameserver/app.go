@@ -7,18 +7,26 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
+	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
+	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
-const shutdownTimeout = 10 * time.Second
+const (
+	shutdownTimeout = 10 * time.Second
+	// rulesetVersion names the game rules that this program runs. A match never changes rules by itself.
+	rulesetVersion = "1"
+)
 
 // app is a server that has bound its addresses but does not answer requests yet.
 type app struct {
@@ -44,6 +52,10 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 }
 
 func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, error) {
+	set, err := loadContent(cfg.ContentDir)
+	if err != nil {
+		return nil, fmt.Errorf("load CONTENT_DIR: %w", err)
+	}
 	// This does not connect, so the server starts and stays alive without a
 	// database. /readyz reports whether the database can be reached.
 	db, err := store.OpenPool(ctx, cfg.DatabaseURL.Reveal())
@@ -51,13 +63,15 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, err
 	}
 	metrics := telemetry.NewMetrics()
+	data := store.New(db)
 	login := auth.New(auth.Config{
 		Issuer:       cfg.OIDCIssuer,
 		ClientID:     cfg.OIDCClientID,
 		ClientSecret: cfg.OIDCClientSecret.Reveal(),
 		PublicURL:    cfg.PublicURL,
-	}, store.New(db), logger)
-	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, login))
+	}, data, logger)
+	matches := httpapi.NewMatches(lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set)), login, logger)
+	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, login, matches))
 	public, err := listen(ctx, "public", cfg.HTTPAddr, handler, logger)
 	if err != nil {
 		db.Close()
@@ -69,6 +83,23 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
 	return &app{logger: logger, db: db, public: public, metrics: private}, nil
+}
+
+func loadContent(dir string) (*content.Set, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	return content.Load(root.FS())
+}
+
+func lobbyConfig(set *content.Set) lobby.Config {
+	cfg := lobby.Config{ContentHash: set.Hash[:], RulesetVersion: rulesetVersion}
+	for key := range set.Nations.All() {
+		cfg.Nations = append(cfg.Nations, key)
+	}
+	return cfg
 }
 
 func listen(ctx context.Context, name, addr string, handler http.Handler, logger *slog.Logger) (*endpoint, error) {

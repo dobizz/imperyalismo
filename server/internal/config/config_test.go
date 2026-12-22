@@ -19,6 +19,7 @@ func TestLoad(t *testing.T) {
 		OIDCIssuer:       "http://localhost:8081/realms/imperyalismo",
 		OIDCClientID:     "imperyalismo-server",
 		OIDCClientSecret: "local-dev-only",
+		ContentDir:       "../content",
 	}
 	overrides := Config{
 		HTTPAddr:    "127.0.0.1:1",
@@ -29,6 +30,7 @@ func TestLoad(t *testing.T) {
 		OIDCIssuer:       "https://id.example",
 		OIDCClientID:     "client",
 		OIDCClientSecret: "s3cret",
+		ContentDir:       "/content",
 	}
 	tests := []struct {
 		name string
@@ -47,6 +49,7 @@ func TestLoad(t *testing.T) {
 			t.Setenv("OIDC_ISSUER", tt.env.OIDCIssuer)
 			t.Setenv("OIDC_CLIENT_ID", tt.env.OIDCClientID)
 			t.Setenv("OIDC_CLIENT_SECRET", tt.env.OIDCClientSecret.Reveal())
+			t.Setenv("CONTENT_DIR", tt.env.ContentDir)
 			if got := Load(); got != tt.want {
 				t.Fatalf("Load() did not match: HTTPAddr = %q, MetricsAddr = %q, DatabaseURL = %q",
 					got.HTTPAddr, got.MetricsAddr, got.DatabaseURL.Reveal())

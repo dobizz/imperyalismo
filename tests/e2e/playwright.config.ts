@@ -41,6 +41,7 @@ export default defineConfig({
       env: {
         HTTP_ADDR: `127.0.0.1:${serverPort}`,
         METRICS_ADDR: "127.0.0.1:0",
+        CONTENT_DIR: "../../content",
         // No test needs a database yet. Never fall back to the developer's.
         DATABASE_URL: "postgres://e2e@127.0.0.1:1/none",
       },

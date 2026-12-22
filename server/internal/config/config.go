@@ -38,6 +38,8 @@ type Config struct {
 	OIDCIssuer       string
 	OIDCClientID     string
 	OIDCClientSecret Secret
+	// ContentDir is the directory with the game data.
+	ContentDir string
 }
 
 // Load reads the configuration, using local development defaults for unset variables.
@@ -53,6 +55,8 @@ func Load() Config {
 		OIDCIssuer:       envOr("OIDC_ISSUER", "http://localhost:8081/realms/imperyalismo"),
 		OIDCClientID:     envOr("OIDC_CLIENT_ID", "imperyalismo-server"),
 		OIDCClientSecret: Secret(envOr("OIDC_CLIENT_SECRET", "local-dev-only")),
+		// For commands started in server/, like those in the Makefile.
+		ContentDir: envOr("CONTENT_DIR", "../content"),
 	}
 }
 

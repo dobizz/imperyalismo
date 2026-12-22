@@ -235,6 +235,10 @@ func TestMatchConstraints(t *testing.T) {
 		{"unsupported length", match(", duration_days, end_tick", ", 8, 5"), check},
 		{"unknown status", match(", status", ", 'lost'"), check},
 		{"17 seats", match(", max_seats", ", 17"), check},
+		{"private match without a code", match(", is_private", ", true"), check},
+		{"public match with a code", match(", invite_code", ", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'"), check},
+		{"short code", match(", is_private, invite_code", ", true, 'ABC'"), check},
+		{"private match", match(", is_private, invite_code", ", true, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'"), ""},
 		{"short seed", `INSERT INTO matches (name, ruleset_version, content_hash, seed) VALUES ('Test match', '1', '', '\x00')`, check},
 
 		{"first seat", human(1, alice, "'ming'"), ""},

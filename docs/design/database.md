@@ -68,6 +68,7 @@ CREATE TABLE matches (
   duration_days    smallint CHECK (duration_days IN (7, 14, 30)),  -- NULL means infinite
   max_seats        smallint NOT NULL DEFAULT 16 CHECK (max_seats BETWEEN 2 AND 16),
   is_private       boolean NOT NULL DEFAULT false,
+  invite_code      text CHECK (char_length(invite_code) >= 16),      -- secret; only the host may read it
   ruleset_version  text NOT NULL,
   content_hash     bytea NOT NULL,
   seed             bytea NOT NULL CHECK (octet_length(seed) >= 16),  -- secret until finished; write 32 random bytes
@@ -76,7 +77,8 @@ CREATE TABLE matches (
   created_at       timestamptz NOT NULL DEFAULT now(),
   started_at       timestamptz,
   finished_at      timestamptz,
-  CHECK ((duration_days IS NULL) = (end_tick IS NULL))
+  CHECK ((duration_days IS NULL) = (end_tick IS NULL)),
+  CHECK (is_private = (invite_code IS NOT NULL))
 );
 CREATE INDEX matches_status_idx ON matches (status, created_at DESC);
 

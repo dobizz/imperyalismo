@@ -103,6 +103,37 @@ Rules can change between releases, so a replay never crosses versions: deploys d
 
 One process owns a match through a row in `match_leases`. Each takeover increases a fencing token, and every command or snapshot write checks it. A process that lost its lease therefore cannot write.
 
+## Lobby API
+
+JSON over REST, for signed-in players only. The rules are in `lobby` and the endpoints in `httpapi`. Changes need the right `Origin`, and a body of at most 4 KiB without unknown fields.
+
+| Request | Body | Success |
+| --- | --- | --- |
+| `GET /api/matches` | None | 200 `{"open": [summary], "mine": [summary]}` |
+| `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
+| `GET /api/matches/{id}` | None | 200 details |
+| `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
+
+- `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
+- `open` holds the newest 100 public matches that the player can join. `mine` holds the player's active matches.
+- A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private` and `created_at`.
+- **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation` and `picked`.
+- The host takes seat 1. Joining twice changes nothing and succeeds.
+- Only players in a match can see it once it leaves the lobby, or if it is private. The seed is never sent.
+- An invite link should carry the match ID in the path and the code after `#`, which browsers do not send, so the code stays out of access logs.
+
+An error is `{"error": "<code>"}`:
+
+| Status | Codes |
+| --- | --- |
+| 400 | `bad_request`, `invalid_name`, `invalid_duration`, `invalid_seats`, `invalid_bots` |
+| 401 | `not_signed_in` |
+| 403 | `foreign_origin`, `premium_required` |
+| 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. |
+| 409 | `match_closed` (it left the lobby), `match_full`, `too_many_matches` |
+| 413 | `too_large` |
+| 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
+
 ## Network protocol
 
 - Client to server: `Hello`, `Command`, `SetViewport`, `Ping`.

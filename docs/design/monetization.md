@@ -19,6 +19,8 @@ The game is free to play. Payments start only after the free game is stable and 
 | MCP agent access | No | Separate add-on |
 | Cosmetics (flags, map styles, unit skins) | A few | Monthly item; others sold singly |
 
+A match is active for a player while they hold a seat in it, are not eliminated, and it is not finished or cancelled. A player counts as premium for this limit while they hold the `infinite_match` or the `nation_pick` entitlement, because the subscription gives both and nothing else gives either. `mcp_access` and `cosmetic` do not count.
+
 Later options: supporter packs, scenario packs in which only the host needs to pay, private leagues, and school licenses.
 
 ## Fairness risks

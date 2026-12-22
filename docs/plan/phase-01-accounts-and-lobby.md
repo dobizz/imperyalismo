@@ -78,7 +78,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-10: Create, list and join matches
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-09, P1-04
 - **Files:** `server/internal/lobby`, `server/internal/httpapi`
 - **Do:** Support duration, seats, privacy, invite codes, and bot seats with a level. Enforce active match limits.

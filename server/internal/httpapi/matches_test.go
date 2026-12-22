@@ -1,0 +1,230 @@
+package httpapi
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dobizz/imperyalismo/server/internal/auth"
+	"github.com/dobizz/imperyalismo/server/internal/billing"
+	"github.com/dobizz/imperyalismo/server/internal/lobby"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+)
+
+const testOrigin = "http://localhost:5173"
+
+// site is the whole API with real sessions and a database of its own.
+type site struct {
+	t       *testing.T
+	store   *store.Store
+	pool    *pgxpool.Pool
+	handler http.Handler
+	log     *bytes.Buffer
+}
+
+func newSite(t *testing.T, nations ...string) *site {
+	t.Helper()
+	s := &site{t: t, pool: storetest.New(t), log: &bytes.Buffer{}}
+	s.store = store.New(s.pool)
+	logger := telemetry.NewLogger(s.log)
+	gate := auth.New(auth.Config{PublicURL: testOrigin}, s.store, logger)
+	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1"})
+	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger)))
+	return s
+}
+
+// signIn returns the account of a named player. Their session token is the name.
+func (s *site) signIn(name string) store.UserID {
+	s.t.Helper()
+	user, err := s.store.SignIn(s.t.Context(), store.Identity{Issuer: "i", Subject: name}, name+"@example.com")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	hash := sha256.Sum256([]byte(name))
+	if err := s.store.CreateSession(s.t.Context(), user.ID, hash[:], "", time.Now().Add(time.Hour)); err != nil {
+		s.t.Fatal(err)
+	}
+	if err := s.store.SetDisplayName(s.t.Context(), user.ID, name); err != nil {
+		s.t.Fatal(err)
+	}
+	return user.ID
+}
+
+// do sends a request as the named player, or as nobody.
+func (s *site) do(player, method, path, body string) *httptest.ResponseRecorder {
+	s.t.Helper()
+	r := httptest.NewRequestWithContext(s.t.Context(), method, path, strings.NewReader(body))
+	r.Header.Set("Origin", testOrigin)
+	if player != "" {
+		r.AddCookie(&http.Cookie{Name: "session", Value: player}) //nolint:gosec // A request cookie has no flags.
+	}
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, r)
+	return rec
+}
+
+// want sends a request, checks the status and decodes the answer.
+func (s *site) want(status int, player, method, path, body string) map[string]any {
+	s.t.Helper()
+	rec := s.do(player, method, path, body)
+	if rec.Code != status {
+		s.t.Errorf("%s %s %s as %q: status = %d %s, want %d", method, path, body, player, rec.Code, rec.Body, status)
+	}
+	var answer map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		s.t.Fatalf("%s %s: %v", method, path, err)
+	}
+	return answer
+}
+
+func (s *site) refuse(status int, code, player, method, path, body string) {
+	s.t.Helper()
+	if got := s.want(status, player, method, path, body)["error"]; got != code {
+		s.t.Errorf("%s %s %s: error = %v, want %s", method, path, body, got, code)
+	}
+}
+
+// equal compares JSON values by their text.
+func (s *site) equal(what string, got any, want string) {
+	s.t.Helper()
+	text, err := json.Marshal(got)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if string(text) != want {
+		s.t.Errorf("%s = %s\nwant %s", what, text, want)
+	}
+}
+
+const (
+	get, post, matchesPath = http.MethodGet, http.MethodPost, "/api/matches"
+	missingMatch           = matchesPath + "/00000000-0000-4000-8000-000000000000"
+)
+
+func TestMatchesNeedASessionAndTheOrigin(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.signIn("alice")
+	for _, route := range [][2]string{
+		{get, matchesPath},
+		{post, matchesPath},
+		{get, missingMatch},
+		{post, missingMatch + "/join"},
+	} {
+		s.refuse(http.StatusUnauthorized, "not_signed_in", "", route[0], route[1], "{}")
+		if route[0] == get {
+			continue
+		}
+		r := httptest.NewRequestWithContext(t.Context(), route[0], route[1], strings.NewReader("{}"))
+		r.AddCookie(&http.Cookie{Name: "session", Value: "alice"}) //nolint:gosec // A request cookie has no flags.
+		rec := httptest.NewRecorder()
+		s.handler.ServeHTTP(rec, r)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%v without an origin: status = %d", route, rec.Code)
+		}
+	}
+}
+
+func TestCreateListAndJoin(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "ming", "venice", "mali", "inca")
+	s.signIn("alice")
+	s.signIn("bob")
+
+	created := s.want(http.StatusCreated, "alice", post, matchesPath,
+		`{"name":"Friday game","duration_days":7,"max_seats":4,"private":true,"bots":["hard"]}`)
+	id, code := fmt.Sprint(created["id"]), fmt.Sprint(created["invite_code"])
+	at, _ := json.Marshal(created["created_at"])
+	common := `"created_at":` + string(at) + `,"duration_days":7,"host":"alice","id":"` + id + `",`
+	aliceSeat := `{"bot_level":null,"controller":"human","nation":null,"picked":false,"player":"alice","seat_no":1,"you":%t},`
+	botSeat := `{"bot_level":"hard","controller":"bot","nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
+	s.equal("created", created, `{"bots":1,`+common+`"invite_code":"`+code+
+		`","is_host":true,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, true)+botSeat+
+		`],"seats_taken":2,"status":"lobby"}`)
+
+	path := matchesPath + "/" + id
+	s.equal("bob's list", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"mine":[],"open":[]}`)
+	// A private match and one that does not exist answer the same, byte for byte.
+	for _, body := range []string{`{}`, `{"invite_code":"wrong"}`} {
+		private, missing := s.do("bob", post, path+"/join", body), s.do("bob", post, missingMatch+"/join", body)
+		if private.Code != http.StatusNotFound || private.Code != missing.Code || private.Body.String() != missing.Body.String() {
+			t.Errorf("private answers %d %s, missing answers %d %s", private.Code, private.Body, missing.Code, missing.Body)
+		}
+	}
+	s.refuse(http.StatusNotFound, "not_found", "bob", get, path, "")
+	s.refuse(http.StatusNotFound, "not_found", "bob", get, matchesPath+"/nonsense", "")
+
+	joined := s.want(http.StatusOK, "bob", post, path+"/join", `{"invite_code":"`+code+`"}`)
+	s.equal("joined", joined, `{"bots":1,`+common+
+		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, false)+botSeat+
+		`,{"bot_level":null,"controller":"human","nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby"}`)
+	s.equal("seen again", s.want(http.StatusOK, "bob", get, path, ""), func() string { b, _ := json.Marshal(joined); return string(b) }())
+	s.equal("bob's list after joining", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"mine":[{"bots":1,`+common+
+		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby"}],"open":[]}`)
+
+	if log := s.log.String(); strings.Contains(log, code) || !strings.Contains(log, `"/api/matches/{id}/join"`) {
+		t.Errorf("want an access log without the invite code, got:\n%s", log)
+	}
+}
+
+func TestMatchRefusals(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "ming", "venice", "mali")
+	alice := s.signIn("alice")
+	s.signIn("bob")
+	const bad = http.StatusBadRequest
+	for _, tt := range []struct {
+		status     int
+		code, body string
+	}{
+		{bad, "bad_request", ``},
+		{bad, "bad_request", `[]`},
+		{bad, "bad_request", `{"name":"Game one","max_seats":2,"duration_days":7}{}`},
+		{bad, "bad_request", `{"name":"Game one","max_seats":2,"duration_days":7,"host":"bob"}`},
+		{bad, "bad_request", `{"name":"Game one","max_seats":"2"}`},
+		{http.StatusRequestEntityTooLarge, "too_large", `{"name":"` + strings.Repeat("a", maxLobbyBody) + `"}`},
+		{http.StatusRequestEntityTooLarge, "too_large", `{}` + strings.Repeat(" ", maxLobbyBody)},
+		{bad, "invalid_name", `null`},
+		{bad, "invalid_name", `{"name":"x","max_seats":2,"duration_days":7}`},
+		{bad, "invalid_duration", `{"name":"Game one","max_seats":2,"duration_days":0}`},
+		{bad, "invalid_duration", `{"name":"Game one","max_seats":2,"duration_days":8}`},
+		{bad, "invalid_seats", `{"name":"Game one","duration_days":7}`},
+		{bad, "invalid_bots", `{"name":"Game one","max_seats":2,"duration_days":7,"bots":["x"]}`},
+		{http.StatusForbidden, "premium_required", `{"name":"Game one","max_seats":2,"duration_days":null}`},
+		{http.StatusServiceUnavailable, "too_few_nations", `{"name":"Game one","max_seats":4,"duration_days":7}`},
+	} {
+		s.refuse(tt.status, tt.code, "alice", post, matchesPath, tt.body)
+	}
+
+	small := `{"name":"Game one","max_seats":2,"duration_days":7,"bots":["easy"]}`
+	full := s.want(http.StatusCreated, "alice", post, matchesPath, small)
+	s.want(http.StatusCreated, "alice", post, matchesPath, small)
+	s.refuse(http.StatusConflict, "too_many_matches", "alice", post, matchesPath, small)
+	join := fmt.Sprint(matchesPath, "/", full["id"], "/join")
+	s.refuse(http.StatusConflict, "match_full", "bob", post, join, `{}`)
+	s.refuse(bad, "bad_request", "bob", post, join, `{"user_id":"`+string(alice)+`"}`)
+
+	if _, err := s.pool.Exec(t.Context(), "DELETE FROM users WHERE id = $1", alice); err != nil {
+		t.Fatal(err)
+	}
+	orphan := s.want(http.StatusOK, "bob", get, strings.TrimSuffix(join, "/join"), "")
+	if orphan["host"] != nil || orphan["is_host"] != false {
+		t.Errorf("match without a host = %v", orphan)
+	}
+
+	if _, err := s.pool.Exec(t.Context(), "DROP TABLE match_seats CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	s.refuse(http.StatusInternalServerError, "internal", "bob", get, matchesPath, "")
+	s.refuse(http.StatusInternalServerError, "internal", "bob", post, join, `{}`)
+}
