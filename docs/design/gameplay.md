@@ -1,0 +1,212 @@
+# Gameplay
+
+Imperyalismo is a real-time strategy game about running a nation from 1500 to 1800. Imperialism II inspires its economy; all names, art, text and code must be original.
+
+Numbers here are starting values. They live in `content/balance/` and are tuned by simulation, not in code.
+
+## Design pillars
+
+1. **Three equal paths.** Economy, diplomacy and military each win games.
+2. **Growth has a cost.** Land without food, administrators and garrisons makes a nation weaker.
+3. **Life goes on.** A nation keeps working, sensibly, while its player sleeps.
+4. **Information is a resource.** Scouts, envoys and spies matter because the server hides everything else.
+5. **History first.** Names, places and events are real and sourced.
+
+## The core loop
+
+Explore and prospect → connect resources → feed workers → make goods → sell, build or arm → negotiate or fight for more → govern what you gained.
+
+## Map
+
+- The real world on a hex grid, 360 × 150, wrapping east to west. About 400 land provinces, plus sea zones.
+- Terrain: plains, farmland, forest, jungle, hills, mountains, desert, tundra, swamp, coast, ocean.
+- Each province has one town, one culture, and up to 8 building slots.
+- Geography is fixed. Deposits vary by match: see [world-and-history.md](world-and-history.md).
+
+## Economy
+
+### Goods
+
+| Tier | Goods |
+| --- | --- |
+| Food | Grain, fish, livestock |
+| Raw | Timber, wool, cotton, iron ore, copper, tin, coal, sulfur, saltpeter, horses |
+| Regional | Spices, sugar, tea, coffee, cacao, tobacco, silk, furs, porcelain clay |
+| Precious | Gold, silver, gems |
+| Materials | Lumber, fabric, paper, iron, bronze, steel, gunpowder |
+| Finished | Tools, furniture, clothing, arms, cannon, refined sugar, porcelain |
+
+Example recipes, per workshop per economy tick: 2 timber → 1 lumber; 2 wool or 2 cotton → 1 fabric; 1 iron ore + 1 coal → 1 iron; 1 copper + 1 tin → 2 bronze; 2 saltpeter + 1 sulfur + 1 coal → 3 gunpowder.
+
+### Transport
+
+Goods count only when they reach the national stockpile. A province needs a road or river link to the capital, or a port. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
+
+### Labour and population
+
+- Population is counted in units. Each eats 1 food per economy tick.
+- Workers are laborers (1 labour), artisans (2) or masters (4). Training costs paper and money. Artisans and masters also consume luxuries.
+- Unfed population first loses output, then riots, then dies. Growth needs a food surplus and calm.
+
+### Money
+
+Income: taxes, tariffs, exports, precious metals, tribute. Costs: army, navy, administrators, buildings, subsidies, interest. The currency is the **ducat**.
+
+### Market
+
+A world market matches buy and sell offers once per economy tick. Offers carry good, quantity, limit price and permitted partners.
+
+- Goods or money are **escrowed when the offer is posted**, so nobody can sell what they lack.
+- Best price wins. Ties go to the better trade relation, then the older offer.
+- Goods then physically travel. An intercepted cargo is lost to the raider.
+- Embargoes and tariffs apply per partner.
+
+### Solvency
+
+| Stage | Trigger | Effect |
+| --- | --- | --- |
+| Solvent | Treasury at or above 0 | None |
+| In debt | Below 0, within the credit limit | Interest each governance tick |
+| Insolvent | Credit limit exceeded | No recruiting or building, morale falls, creditors are told |
+| Bankrupt | Insolvent for 24 hours without a break | The nation is eliminated |
+
+Credit limit is 24 hours of average income, adjusted by reputation. Exits from insolvency: sell provinces, take a bailout, cut the army, or become a vassal.
+
+## Governance: the brake on fast expansion
+
+Each province adds **administrative load**. The nation has **administrative capacity**.
+
+```text
+load(province) = 10
+               + 1 per population unit
+               + 1 per 5 hexes to the capital (sea routes count half)
+               + 10 if conquered or colonised less than 24 hours ago
+               + 5 if the culture is not accepted
+capacity       = 100 + 25 per governor's seat + technology and institution bonuses
+overextension  = max(0, load - capacity) * 100 / capacity        (percent)
+```
+
+| Overextension | Tax efficiency | Unrest per hour | Army upkeep |
+| --- | --- | --- | --- |
+| 0% | 100% | 0 | 100% |
+| 25% | 75% | +2 | 112% |
+| 50% | 50% | +5 | 125% |
+| 80% or more | 20% | +8 or more | 140% or more |
+
+These follow `tax = max(20, 100 - o)`, `unrest = o / 10` rounded down, and `upkeep = 100 + o / 2` rounded down.
+
+Border provinces also need a garrison in proportion to visible neighbouring forces. A shortfall adds unrest and invites raids by minor nations. At unrest 100 a province rebels.
+
+**Balance check:** a bot that expands as fast as possible must score worse at the end than one that keeps overextension under 25%. This is automated in task P8-08.
+
+## Diplomacy
+
+Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public and falls when a nation breaks its word.
+
+| Agreement | Effect |
+| --- | --- |
+| Embassy | Shows rough figures about the host; required for other treaties |
+| Trade agreement | Lower tariffs, better matching |
+| Non-aggression pact | War requires 12 hours' notice |
+| Defensive pact | Partners are called when attacked |
+| Alliance | Shared vision and passage; joint war |
+| Vassalage | Tribute for protection; the vassal keeps its economy |
+| Royal marriage | Relation bonus and succession claims; only where historically practised |
+| Embargo | Closes trade with a target |
+| Loan or subsidy | Money or goods on a schedule |
+
+- Proposals can combine terms: "alliance + 500 grain now, for an embargo on Venice". Accepting executes every term at once or none.
+- War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
+- **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
+- **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
+- **Congress:** every 25 game years, nations vote on a resolution such as an embargo, recognition of a claim or condemnation. Votes depend on reputation and relations.
+
+## Military
+
+| Class | 1500 | Later | Strong against | Weak against |
+| --- | --- | --- | --- | --- |
+| Infantry | Pikemen, swordsmen | Musketeers, line infantry | Cavalry | Artillery |
+| Ranged | Archers, crossbowmen | Arquebusiers, skirmishers | Infantry | Cavalry |
+| Cavalry | Lancers, light horse | Dragoons, hussars | Ranged, artillery | Infantry |
+| Artillery | Catapults | Bombards, field guns | Forts, infantry | Cavalry |
+| Navy | Galleys, junks, carracks | Galleons, frigates, ships of the line | Trade, transports | Coastal forts |
+
+- **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
+- **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.
+- **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general.
+- **Morale:** a unit at 0 routs to the nearest friendly town.
+- **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
+- **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
+
+## Technology and espionage
+
+About 60 technologies in five branches: agriculture, industry, seafaring, warfare, statecraft. Each has a historical year before which nobody can unlock it.
+
+| Route | How it works |
+| --- | --- |
+| Research | Spend money and paper; cost follows calendar pace |
+| Diffusion | Each partner or neighbour who knows it lowers the cost by 10%, up to 50% |
+| Treaty | Trade it as a treaty term |
+| Espionage | A spy steals progress, at risk of capture |
+
+**Every nation has one head start** that no other nation knows at the beginning, and all starting packages have equal value. Ming China has gunpowder, Venice double-entry banking and Portugal the ocean-going caravel. Everyone else must research, trade for or steal these. The full list is in [world-and-history.md](world-and-history.md#starting-technology).
+
+Spies are units with a skill level. Missions: scout a province, steal technology, sabotage, incite unrest, counter-spy. The chance of success is shown to the owner. A caught spy costs relations and reveals who sent it.
+
+## Offline play: standing orders
+
+Standing orders are part of the simulation and run identically whether or not the player is connected. Other players cannot see whether someone is online.
+
+| Order | Example |
+| --- | --- |
+| Trade | Buy up to 200 grain at 5 ducats or less while stock is under 500 |
+| Build queue | Ordered list per province; waits for resources |
+| Reserves | Never let grain fall under 300 or treasury under 1,000 |
+| Recruitment | Keep 6 infantry in each border town |
+| Military stance | Hold, defend, or fall back at 40% strength |
+| Fallback | Retreat to the nearest owned or allied town with a safe path; if none exists, hold |
+| Diplomacy | Auto-accept trade agreements above relation 50; always join defensive wars |
+| Alerts | Email or browser notification for war, siege, insolvency or a proposal |
+
+Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the "while you were away" report with its reason.
+
+After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
+
+## Winning
+
+### Elimination
+
+| Route | Condition |
+| --- | --- |
+| Military | No provinces left |
+| Economic | Bankrupt |
+| Diplomatic | Peacefully annexed after at least 72 hours as a vassal, by treaty |
+
+A bankrupt nation's provinces become minor nations. The last nation standing wins at once, in any match type.
+
+### Score
+
+When a timed match ends, the highest total wins. Each category gives 0 to 1,000 points, as a share of the leading nation's value.
+
+| Category | Made of |
+| --- | --- |
+| Economy | Net worth 40%, income 30%, food security 15%, luxury supply 15% |
+| Diplomacy | Reputation 30%, active treaties weighted by partner size 30%, vassals and annexations 25%, congress wins 15% |
+| Military | Army and navy strength 50%, war contribution 30%, defended borders 20% |
+
+Ties are broken by the higher lowest category, then reputation. Balanced nations are therefore favoured. During play, rivals' scores are shown in broad bands and are 6 hours old, so they do not reveal hidden armies.
+
+Infinite matches end only with a last nation standing. They publish a season ranking every 30 days.
+
+## Bots
+
+A match has up to 16 seats, filled with any mix of people and bots.
+
+| Level | Decides every | Behaviour |
+| --- | --- | --- |
+| Easy | 60 s | Local goals, slow to respond, rarely attacks first |
+| Medium | 20 s | Balanced economy, honours treaties, defends well |
+| Hard | 5 s | Plans trade and war together, scouts, exploits weak neighbours |
+| Insane | 1 s | Longer planning, coordinated fronts, active diplomacy and espionage |
+
+**No level cheats.** All receive the same fog-filtered view and the same resources as a person.

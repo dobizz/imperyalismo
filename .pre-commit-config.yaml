@@ -1,0 +1,68 @@
+# Install with `make setup`. Run on every file with `make lint`.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-json
+        exclude: ^web/tsconfig\.json$
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: trailing-whitespace
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.50.1
+    hooks:
+      - id: markdownlint
+
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v4.21.0
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
+
+  - repo: local
+    hooks:
+      - id: golangci-lint
+        name: golangci-lint (format and lint)
+        language: golang
+        additional_dependencies:
+          - github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+        entry: bash -c 'cd server && golangci-lint fmt && golangci-lint run'
+        files: ^server/.*(\.go|go\.mod|go\.sum|\.golangci\.yml)$
+        pass_filenames: false
+
+      - id: biome
+        name: biome (format and lint)
+        language: system
+        entry: pnpm --dir web run format
+        files: ^web/.*\.(ts|tsx|js|json|css|html)$
+        pass_filenames: false
+
+      - id: typecheck
+        name: typescript
+        language: system
+        entry: pnpm --dir web run typecheck
+        files: ^web/.*\.(ts|tsx|json)$
+        pass_filenames: false
+
+      - id: compose-config
+        name: docker compose config
+        language: system
+        entry: docker compose config --quiet
+        files: ^(docker-compose\.yaml|\.env\.example)$
+        pass_filenames: false

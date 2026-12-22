@@ -1,0 +1,92 @@
+# Anti-cheat
+
+## Principle
+
+**The client is untrusted, so it is never given a secret and never asked for a fact.** Assume each player runs a modified client that shows every byte received and can send any message.
+
+Two rules follow:
+
+1. If a player may not know something, the server does not send it. Hiding it in the UI does not count.
+2. Clients send intentions ("build a farm here"). They never send results, amounts owned, positions or times.
+
+## Threats
+
+| Threat | Prevention |
+| --- | --- |
+| Map hack | Hidden data never leaves the server |
+| Spoofed resources | No message can state a balance; the server computes all of them |
+| Double spending | Commands run one at a time in the match goroutine; costs are escrowed |
+| Replayed or duplicated commands | Unique `client_command_id` per player; repeats return the first result |
+| Commanding others' units | Ownership is checked against the session, never a field in the message |
+| Negative or huge amounts | Range checks and overflow-checked arithmetic |
+| Speed hack | Only server ticks advance time |
+| Command flooding | Token bucket per seat, shared by its browser and MCP connections |
+| Stolen session | HttpOnly cookie, single-use socket ticket, session list with revoke |
+| Multiple accounts, collusion | Detection and review; see below |
+| Unlicensed automation | Rate limits and signals; the MCP server is the permitted route |
+
+## Fog of war
+
+Each nation has a visibility level for every hex:
+
+| Level | Player receives |
+| --- | --- |
+| Unexplored | Nothing, not even terrain |
+| Explored | Terrain and the last-seen state with its age |
+| Visible | Current units and buildings |
+
+Vision comes from units, towns, ships, spies and allies. `sim/vision` builds a **separate message per nation from an allow-list**: a new field in world state is not sent until someone adds it deliberately.
+
+### Side channels
+
+Removing hidden units is not enough. Each leak below has a test in P3 or P10.
+
+| Leak | Rule |
+| --- | --- |
+| Sequential IDs reveal how many units exist | Each viewer gets their own random entity IDs |
+| Following one unit by ID through fog | It gets a new ID each time it re-enters vision |
+| Error text ("blocked by enemy fort") | Hidden and nonexistent targets give the identical `INVALID_TARGET` |
+| Paths bending around unseen objects | Paths are planned only with what the nation knows |
+| Build refused because of an unseen unit | Accept, then resolve on arrival |
+| Market offers reveal location or wealth | Show only good, price, quantity and nation |
+| Scores reveal army size | Broad bands, 6 hours old |
+| Sounds or alerts from hidden places | Sent only when the source is visible |
+| Online status | Never shown to rivals |
+| Map seed | Never sent before the match ends; it would reveal all deposits |
+| Replays | Available only after the match ends |
+| Logs, metrics and debug endpoints | Not reachable by players; admins in a match cannot inspect it |
+| Message size or timing | Fixed send cadence; nothing is sent about changes in hidden places |
+
+### The key test: non-interference
+
+Take two worlds that are identical in everything nation A can know and different elsewhere: extra enemy armies, other deposits, another treasury. Run both and compare what A receives.
+
+**The bytes must be identical.** This property test runs on random worlds in CI and covers views, command results and notices. It catches leaks nobody listed.
+
+## Resource integrity
+
+- One ledger function changes stock and money. It takes a source, a destination, an amount and a reason.
+- Goods only appear from named sources (production, deposits) and vanish into named sinks (consumption, loss).
+- After every economy tick: total before + sources - sinks = total after. A mismatch pauses the match and alerts staff.
+- Nothing may go below zero except the treasury, down to the credit limit.
+- Any match can be replayed from its log. A state hash that differs shows tampering or a bug.
+
+## Detection
+
+Prevention is absolute where possible. The rest produces signals for review.
+
+| Signal | Suggests |
+| --- | --- |
+| Actions repeatedly aimed at hidden targets | Leak or probing |
+| Constant reaction times, no rest for days | Unlicensed bot |
+| One-sided trades between related accounts | Feeding |
+| Shared device, network or payment method | Multiple accounts; weak alone, since families share networks |
+| Many malformed messages | Modified client |
+
+Signals never ban automatically. They build a case in `cheat_signals`. A person reviews it with the replay, acts, and the player can appeal. Actions: warning, removal from ranking, suspension, ban.
+
+One account may hold one seat per match. Trades far from the market price are flagged, and allied feeding is limited by a gift cap.
+
+## Limits we accept
+
+A player can share a screen with an ally or run a second account on another network. Technology cannot fully stop this. We reduce its value and handle reports.

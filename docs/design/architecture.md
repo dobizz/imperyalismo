@@ -1,0 +1,135 @@
+# Architecture
+
+## Stack
+
+| Concern | Choice | Reason |
+| --- | --- | --- |
+| UI | React 19, Vite, TypeScript | Menus, trade desks and treaty screens are ordinary UI work |
+| Map rendering | Phaser 4 | A full engine (camera, input, audio, loader, animation) with hexagonal tilemaps built in, MIT licensed |
+| Server | Go, one binary | One goroutine per match suits a tick loop; one binary is simple to run |
+| Database | PostgreSQL 18 | Accounts, lobby, command log, snapshots, billing |
+| Identity | Keycloak | Brokers Google, Microsoft and Apple behind one OIDC issuer |
+| Wire format | Protobuf over WebSocket in a match, JSON over REST elsewhere | Compact, versioned, and generated for both Go and TypeScript |
+
+There is no cache or message broker. Add one only when a measurement shows PostgreSQL is not enough.
+
+```mermaid
+flowchart LR
+  B["Browser: React + Phaser"] -->|REST| API[httpapi]
+  B <-->|WebSocket| GW[gateway]
+  A["Player's AI agent"] -->|MCP| MCP[mcpserver]
+  API --> LOBBY[lobby]
+  GW -->|commands| M["match (one goroutine)"]
+  MCP -->|commands| M
+  BOTS[bots] -->|commands| M
+  M --> SIM["sim (pure, deterministic)"]
+  SIM --> V["vision filter"]
+  V -->|per-nation views| GW
+  V -->|per-nation views| MCP
+  V -->|per-nation views| BOTS
+  M --> DB[(PostgreSQL)]
+  LOBBY --> DB
+  API --> KC[Keycloak]
+```
+
+Humans, bots and MCP agents use the same two interfaces: **commands in** and **vision-filtered views out**. Nothing else reaches or leaves a match.
+
+## Repository boundaries
+
+| Path | Owns | Must not |
+| --- | --- | --- |
+| `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
+| `server/internal/sim/vision` | Everything a player may see | Be bypassed |
+| `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
+| `server/internal/gateway` | Sockets and rate limits | Read world state directly |
+| `server/internal/store` | All SQL | Contain game rules |
+| `server/internal/billing` | Purchases to entitlements | Touch `sim` |
+| `web/src/game` | Phaser scenes | Decide rule outcomes |
+| `web/src/features` | React screens | Talk to the socket except through `web/src/net` |
+| `content/` | Data: nations, goods, units, techs, events | Contain logic |
+
+## Time
+
+The simulation runs at **5 ticks per second** (one tick is 200 ms). The client interpolates between ticks, so movement looks smooth.
+
+| Cadence | Ticks | Runs |
+| --- | --- | --- |
+| Base | 1 | Commands, movement, combat, vision |
+| Economy | 300 (1 minute) | Production, transport, consumption, markets, construction |
+| Governance | 18,000 (1 hour) | Unrest, relations drift, credit rating, scores |
+
+A game year is a fixed number of ticks, so every timed match spans 1500 to 1800:
+
+| Match | Total ticks | Ticks per year | Real time per year |
+| --- | --- | --- | --- |
+| 7 days | 3,024,000 | 10,080 | 33.6 minutes |
+| 14 days | 6,048,000 | 20,160 | 67.2 minutes |
+| 30 days | 12,960,000 | 43,200 | 2.4 hours |
+| Infinite | None | 43,200 | 2.4 hours |
+
+Two scales apply:
+
+- **Wall-clock pace** (same in every match): movement, combat, sieges, production, construction.
+- **Calendar pace** (scales with match length): historical events, research cost, population growth.
+
+## Determinism
+
+The same ruleset, content, seed and ordered command log must give the same state on every run. This makes crash recovery, replays, cheat investigation and bug reports possible.
+
+- All quantities are `int64` in thousandths of a unit. Arithmetic is overflow-checked.
+- Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. Go's standard library generators are not used, so a Go upgrade cannot change a match.
+- Go map iteration order is random. Systems iterate over ID-sorted slices.
+- Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
+- A state hash is recorded every 300 ticks.
+
+## Match lifecycle and persistence
+
+States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `cancelled` from `lobby`.
+
+1. The gateway checks a command's shape, session and rate limit.
+2. The match assigns it a sequence number and an execution tick at least 2 ticks ahead.
+3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick.
+4. The kernel executes it and the player receives `accepted` or `rejected`.
+
+A snapshot is written every 5 minutes and on graceful shutdown. Recovery loads the newest snapshot, replays later commands and resumes. Match length is counted in ticks, so downtime pauses a match and does not consume it.
+
+Rules can change between releases, so a replay never crosses versions: deploys drain matches, snapshot them, and start the new version from that snapshot. Each command records the `ruleset_version` that ran it.
+
+One process owns a match through a row in `match_leases`. Each takeover increases a fencing token, and every command or snapshot write checks it. A process that lost its lease therefore cannot write.
+
+## Network protocol
+
+- Client to server: `Hello`, `Command`, `SetViewport`, `Ping`.
+- Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`.
+- `SetViewport` only reduces what is sent. It can never widen vision.
+- Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`.
+- A slow client is moved to snapshots, then disconnected. It never slows the tick loop.
+- The socket opens with a single-use ticket that lasts 30 seconds, obtained over the authenticated REST API. The server also checks `Origin`.
+
+## Authentication
+
+The Go server is a confidential OIDC client (authorization code with PKCE). The browser holds only a `HttpOnly`, `Secure`, `SameSite=Lax` session cookie and never sees a token.
+
+- A user is identified by `(issuer, subject)`. **Never by email**: Apple can hide it and addresses get reused.
+- Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page.
+- Local development uses Keycloak's own users: `alice`, `bob`, `carol`, all with password `password`.
+
+| Provider | Note |
+| --- | --- |
+| Google | Built into Keycloak |
+| Microsoft | Built into Keycloak; allow personal and work accounts |
+| Apple | Not covered by a confirmed built-in provider. It needs `form_post` responses, a public HTTPS callback, and a client secret that is a signed token lasting at most 6 months. Task P1-08 evaluates a maintained extension and automates renewal. |
+
+## Performance targets
+
+| Measure | Target |
+| --- | --- |
+| Tick time, 16 nations and 3,200 units, p99 | Under 20 ms |
+| Command to visible result, excluding network, p99 | Under 600 ms |
+| Traffic per player, average | Under 5 KB/s |
+| Recovery after a crash | Under 60 s |
+| Client frame rate on a mid-range laptop | 60 fps |
+
+## Security baseline
+
+Command validation and vision rules are in [anti-cheat.md](anti-cheat.md). In addition: state-changing REST calls check `Origin`; chat and names are rendered as text only; secrets come from the environment; every admin action is written to `audit_events`.

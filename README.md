@@ -1,0 +1,71 @@
+# Imperyalismo
+
+A free-to-play, real-time multiplayer strategy game in the browser. Up to 16 people and bots lead real nations from the year 1500 and win through trade, diplomacy or war.
+
+> **Status:** project skeleton. The server answers a health check and the web client shows a title page. The game is not built yet; see the [plan](docs/plan/README.md).
+
+## What makes it different
+
+- **Three ways to win:** economy, diplomacy and military count equally.
+- **Growth has limits:** every new province needs food, administrators and a garrison.
+- **It runs without you:** matches last 7, 14 or 30 days, or have no end. Your standing orders run the nation while you are away.
+- **Real history:** nations, resources, technologies and events follow the period.
+- **No map hacks:** the server never sends what you cannot see.
+
+## Quick start
+
+You need Go 1.26+, Node 24+, pnpm 10+, Docker with Compose, and [pre-commit](https://pre-commit.com).
+
+```sh
+make setup   # install dependencies and git hooks
+make dev     # start PostgreSQL, Keycloak, the server and the web client
+```
+
+The first `git commit` or `make lint` takes a few minutes while the hooks are built.
+
+| Service | Address | Login |
+| --- | --- | --- |
+| Web client | <http://localhost:5173> | None yet |
+| Game server | <http://localhost:8080/healthz> | |
+| Keycloak admin | <http://localhost:8081> | `admin` / `admin` |
+| PostgreSQL | `localhost:5432` | `imperyalismo` / `imperyalismo` |
+
+Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. The app does not use them until login is built (task P1-02). All these passwords are for local use only.
+
+To change a port or password, copy `.env.example` to `.env`.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `make help` | Lists every command |
+| `make up` / `make down` | Starts or stops the containers |
+| `make test` | Runs all unit tests |
+| `make lint` | Formats and lints all tracked files |
+| `make check` | Runs lint, tests and builds |
+| `make reset-data` | Deletes all local data, after asking |
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `server/` | Go server. `internal/sim` holds the game rules |
+| `web/` | React interface and Phaser map |
+| `proto/` | Messages shared by server and client |
+| `content/` | Game data: nations, goods, units, technologies, events |
+| `deploy/` | Keycloak and PostgreSQL setup |
+| `tests/` | End-to-end and load tests |
+| `docs/design/` | How the game and system work |
+| `docs/plan/` | What to build, in order |
+
+## Documentation
+
+- [Gameplay](docs/design/gameplay.md)
+- [World and history](docs/design/world-and-history.md)
+- [Architecture](docs/design/architecture.md)
+- [Database](docs/design/database.md)
+- [Anti-cheat](docs/design/anti-cheat.md)
+- [Monetization](docs/design/monetization.md)
+- [MCP server](docs/design/mcp-server.md)
+- [Development plan](docs/plan/README.md)
+- [Guide for coding agents](AGENTS.md)

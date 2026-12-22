@@ -1,0 +1,300 @@
+# Database
+
+PostgreSQL 18. Migrations are in `server/migrations`, one per change, never edited after merge.
+
+## What is stored where
+
+| Data | Place |
+| --- | --- |
+| Accounts, lobby, billing, moderation | Tables below |
+| Live world: units, stock, treaties, standing orders | Match memory, saved as snapshots plus the command log |
+| Game data: nations, goods, units, technologies | `content/` files, pinned to a match by hash |
+
+Live world state is deliberately not in tables. Writing thousands of changing rows five times a second would be slow, and a second copy could disagree with the simulation.
+
+## Conventions
+
+- Keys are UUIDv7, except where a natural key is clearer.
+- Times are `timestamptz`. Game time is a `bigint` tick.
+- Money is `bigint` in minor units with a currency code.
+- States are `text` with a `CHECK`, which is easier to change than an enum.
+
+## Accounts
+
+```sql
+CREATE TABLE users (
+  id            uuid PRIMARY KEY DEFAULT uuidv7(),
+  display_name  text NOT NULL CHECK (char_length(display_name) BETWEEN 3 AND 24),
+  email         text,
+  locale        text NOT NULL DEFAULT 'en',
+  role          text NOT NULL DEFAULT 'player' CHECK (role IN ('player', 'moderator', 'admin')),
+  status        text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'banned', 'deleted')),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_seen_at  timestamptz
+);
+CREATE UNIQUE INDEX users_display_name_key ON users (lower(display_name));
+
+-- Identity is (issuer, subject). Email is contact data only.
+CREATE TABLE user_identities (
+  issuer      text NOT NULL,
+  subject     text NOT NULL,
+  user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (issuer, subject)
+);
+CREATE INDEX user_identities_user_idx ON user_identities (user_id);
+
+-- Only a hash is stored, so a database leak does not expose live sessions.
+CREATE TABLE sessions (
+  token_hash  bytea PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  user_agent  text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz NOT NULL,
+  revoked_at  timestamptz
+);
+CREATE INDEX sessions_user_idx ON sessions (user_id);
+```
+
+## Matches
+
+```sql
+CREATE TABLE matches (
+  id               uuid PRIMARY KEY DEFAULT uuidv7(),
+  name             text NOT NULL CHECK (char_length(name) BETWEEN 3 AND 60),
+  host_user_id     uuid REFERENCES users (id) ON DELETE SET NULL,
+  status           text NOT NULL DEFAULT 'lobby'
+                   CHECK (status IN ('lobby', 'starting', 'running', 'paused', 'finished', 'cancelled')),
+  duration_days    smallint CHECK (duration_days IN (7, 14, 30)),  -- NULL means infinite
+  max_seats        smallint NOT NULL DEFAULT 16 CHECK (max_seats BETWEEN 2 AND 16),
+  is_private       boolean NOT NULL DEFAULT false,
+  ruleset_version  text NOT NULL,
+  content_hash     bytea NOT NULL,
+  seed             bytea NOT NULL,                                 -- secret until finished
+  current_tick     bigint NOT NULL DEFAULT 0 CHECK (current_tick >= 0),
+  end_tick         bigint CHECK (end_tick > 0),
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  started_at       timestamptz,
+  finished_at      timestamptz,
+  CHECK ((duration_days IS NULL) = (end_tick IS NULL))
+);
+CREATE INDEX matches_status_idx ON matches (status, created_at DESC);
+
+CREATE TABLE match_seats (
+  match_id        uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  seat_no         smallint NOT NULL CHECK (seat_no BETWEEN 1 AND 16),
+  user_id         uuid REFERENCES users (id) ON DELETE SET NULL,
+  controller      text NOT NULL CHECK (controller IN ('human', 'bot')),
+  bot_level       text CHECK (bot_level IN ('easy', 'medium', 'hard', 'insane')),
+  nation_key      text,                                            -- NULL until picked or assigned
+  picked          boolean NOT NULL DEFAULT false,                  -- true for a premium reservation
+  joined_at       timestamptz NOT NULL DEFAULT now(),
+  eliminated_tick bigint,
+  elimination     text CHECK (elimination IN ('military', 'economic', 'diplomatic', 'resigned')),
+  PRIMARY KEY (match_id, seat_no),
+  UNIQUE (match_id, nation_key),                                   -- first come, first served
+  UNIQUE (match_id, user_id),                                      -- one seat per account
+  CHECK ((controller = 'bot') = (bot_level IS NOT NULL)),
+  CHECK (NOT picked OR nation_key IS NOT NULL),
+  CHECK ((eliminated_tick IS NULL) = (elimination IS NULL))
+);
+CREATE INDEX match_seats_user_idx ON match_seats (user_id);
+
+CREATE TABLE match_leases (
+  match_id       uuid PRIMARY KEY REFERENCES matches (id) ON DELETE CASCADE,
+  owner          text NOT NULL,
+  fencing_token  bigint NOT NULL,
+  expires_at     timestamptz NOT NULL
+);
+
+CREATE TABLE match_commands (
+  match_id           uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  seq                bigint NOT NULL,                              -- total order in the match
+  tick               bigint NOT NULL,
+  seat_no            smallint NOT NULL,
+  source             text NOT NULL CHECK (source IN ('web', 'mcp', 'bot', 'system')),
+  client_command_id  uuid NOT NULL,
+  payload            bytea NOT NULL,                               -- protobuf
+  ruleset_version    text NOT NULL,
+  received_at        timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, seq),
+  UNIQUE (match_id, seat_no, client_command_id),                   -- idempotency
+  FOREIGN KEY (match_id, seat_no) REFERENCES match_seats (match_id, seat_no) ON DELETE CASCADE
+);
+
+CREATE TABLE match_snapshots (
+  match_id         uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  tick             bigint NOT NULL,
+  last_seq         bigint NOT NULL,
+  ruleset_version  text NOT NULL,
+  state_hash       bytea NOT NULL,
+  state            bytea NOT NULL,                                 -- compressed
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, tick)
+);
+
+CREATE TABLE match_results (
+  match_id         uuid NOT NULL,
+  seat_no          smallint NOT NULL,
+  rank             smallint NOT NULL CHECK (rank >= 1),
+  economy_score    integer NOT NULL CHECK (economy_score BETWEEN 0 AND 1000),
+  diplomacy_score  integer NOT NULL CHECK (diplomacy_score BETWEEN 0 AND 1000),
+  military_score   integer NOT NULL CHECK (military_score BETWEEN 0 AND 1000),
+  total_score      integer GENERATED ALWAYS AS (economy_score + diplomacy_score + military_score) STORED,
+  PRIMARY KEY (match_id, seat_no),
+  FOREIGN KEY (match_id, seat_no) REFERENCES match_seats (match_id, seat_no) ON DELETE CASCADE
+);
+
+CREATE TABLE chat_messages (
+  id              uuid PRIMARY KEY DEFAULT uuidv7(),
+  match_id        uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  sender_seat     smallint NOT NULL,
+  recipient_seat  smallint,                                        -- NULL means everyone
+  body            text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000),
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX chat_messages_match_idx ON chat_messages (match_id, id);
+```
+
+## Trust and safety
+
+```sql
+CREATE TABLE cheat_signals (
+  id          uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  match_id    uuid REFERENCES matches (id) ON DELETE SET NULL,
+  kind        text NOT NULL,
+  weight      smallint NOT NULL CHECK (weight BETWEEN 1 AND 100),
+  evidence    jsonb NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX cheat_signals_user_idx ON cheat_signals (user_id, created_at DESC);
+
+CREATE TABLE player_reports (
+  id           uuid PRIMARY KEY DEFAULT uuidv7(),
+  reporter_id  uuid REFERENCES users (id) ON DELETE SET NULL,
+  reported_id  uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  match_id     uuid REFERENCES matches (id) ON DELETE SET NULL,
+  reason       text NOT NULL CHECK (reason IN ('cheating', 'abuse', 'name', 'other')),
+  details      text CHECK (char_length(details) <= 2000),
+  status       text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'actioned', 'dismissed')),
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX player_reports_open_idx ON player_reports (created_at) WHERE status = 'open';
+
+CREATE TABLE sanctions (
+  id          uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  kind        text NOT NULL CHECK (kind IN ('warning', 'unranked', 'chat_mute', 'suspension', 'ban')),
+  reason      text NOT NULL,
+  issued_by   uuid REFERENCES users (id) ON DELETE SET NULL,
+  starts_at   timestamptz NOT NULL DEFAULT now(),
+  ends_at     timestamptz,
+  lifted_at   timestamptz
+);
+CREATE INDEX sanctions_user_idx ON sanctions (user_id);
+
+CREATE TABLE audit_events (
+  id          uuid PRIMARY KEY DEFAULT uuidv7(),
+  actor_id    uuid REFERENCES users (id) ON DELETE SET NULL,
+  action      text NOT NULL,
+  target      text NOT NULL,
+  details     jsonb NOT NULL DEFAULT '{}',
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+```
+
+## Billing
+
+```sql
+-- Provider events are stored first and processed once.
+CREATE TABLE billing_events (
+  provider      text NOT NULL,
+  event_id      text NOT NULL,
+  payload       jsonb NOT NULL,
+  received_at   timestamptz NOT NULL DEFAULT now(),
+  processed_at  timestamptz,
+  PRIMARY KEY (provider, event_id)
+);
+
+CREATE TABLE subscriptions (
+  id                  uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id             uuid REFERENCES users (id) ON DELETE SET NULL,
+  provider            text NOT NULL,
+  provider_ref        text NOT NULL,
+  plan_key            text NOT NULL,
+  status              text NOT NULL CHECK (status IN ('trialing', 'active', 'past_due', 'canceled')),
+  current_period_end  timestamptz NOT NULL,
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider, provider_ref)
+);
+CREATE INDEX subscriptions_user_idx ON subscriptions (user_id);
+
+CREATE TABLE purchases (
+  id            uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id       uuid REFERENCES users (id) ON DELETE SET NULL,
+  provider      text NOT NULL,
+  provider_ref  text NOT NULL,
+  product_key   text NOT NULL,
+  amount_minor  bigint NOT NULL CHECK (amount_minor >= 0),
+  currency      char(3) NOT NULL,
+  status        text NOT NULL CHECK (status IN ('paid', 'refunded', 'disputed')),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider, provider_ref)
+);
+
+-- The game reads only this table. It never asks the payment provider.
+CREATE TABLE entitlements (
+  id          uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  key         text NOT NULL CHECK (key IN ('nation_pick', 'infinite_match', 'mcp_access', 'cosmetic')),
+  item_key    text,                                                -- which cosmetic
+  source      text NOT NULL,                                       -- e.g. subscription:<id>
+  starts_at   timestamptz NOT NULL DEFAULT now(),
+  ends_at     timestamptz,
+  revoked_at  timestamptz,
+  CHECK ((key = 'cosmetic') = (item_key IS NOT NULL)),
+  UNIQUE NULLS NOT DISTINCT (user_id, key, item_key, source)
+);
+```
+
+## MCP agents
+
+```sql
+-- Which agent may act for which seat, and how far.
+CREATE TABLE agent_grants (
+  id           uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id      uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  match_id     uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  client_id    text NOT NULL,                                      -- OAuth client
+  scopes       text[] NOT NULL CHECK (
+                 cardinality(scopes) > 0 AND
+                 scopes <@ ARRAY['game:read', 'game:economy', 'game:military', 'game:diplomacy', 'game:chat']),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  revoked_at   timestamptz
+);
+CREATE UNIQUE INDEX agent_grants_active_key ON agent_grants (user_id, match_id, client_id)
+  WHERE revoked_at IS NULL;
+
+CREATE TABLE agent_calls (
+  id          uuid PRIMARY KEY DEFAULT uuidv7(),
+  grant_id    uuid NOT NULL REFERENCES agent_grants (id) ON DELETE CASCADE,
+  tool        text NOT NULL,
+  arguments   jsonb NOT NULL,
+  outcome     text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
+```
+
+## Retention
+
+| Data | Kept |
+| --- | --- |
+| Snapshots, running match | Newest 12 plus one per day |
+| Commands and final snapshot | 90 days after the end, longer if a report is open |
+| Commands, infinite match | Older than 90 days are removed once a newer snapshot exists |
+| Chat, agent calls | 90 days after the end |
+| Purchases | As tax law requires, detached from a deleted account |
+
+Deleting an account removes identities, sessions, email and name. Its seat passes to a bot so other players' match continues.

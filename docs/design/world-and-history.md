@@ -1,0 +1,155 @@
+# World and history
+
+## Accuracy rules
+
+1. Every nation, ruler, place, technology and event in `content/` has a `sources` list with at least one citable reference.
+2. Uncertain dates are marked `circa: true`. Never invent a name to fill a gap.
+3. Use the period name with a modern gloss: "Edo (Tokyo)".
+4. Where a game rule differs from history, set `ahistorical: true` and explain it.
+5. A match starts from history and then diverges. Events have conditions, not guarantees.
+
+### Difficult history
+
+This period includes slavery, forced labour, epidemics and the destruction of peoples. The game must not hide this or make it a reward.
+
+- Enslaved people are never a tradable good or a unit. Events and the in-game encyclopedia describe the slave trade plainly, along with resistance to it.
+- Peoples outside Europe are full playable nations with their own strengths. No map region is labelled empty when people lived there.
+- Epidemics are events that harm, never a tool a player can use.
+- A reader with relevant expertise reviews nation and event text before release (task P9-09).
+
+## Playable nations in 1500
+
+There are 24 for 16 seats, so random assignment varies. Task P9-01 verifies each with sources.
+
+| Region | Nations |
+| --- | --- |
+| Europe | Portugal, Castile and Aragon, England, France, Venice, Austria, Poland-Lithuania, Muscovy, Denmark |
+| Middle East and Africa | Ottoman Empire, Mamluk Sultanate, Safavid Persia (1501), Morocco, Songhai, Ethiopia, Kongo |
+| Asia | Ming China, Joseon Korea, Japan, Ayutthaya, Vijayanagara, Delhi Sultanate |
+| Americas | Aztec Triple Alliance, Inca Empire |
+
+Notes for the content author:
+
+- Safavid rule begins in 1501, so it carries `circa: true`.
+- Japan was politically divided in 1500. It is one seat, with unrest at the start.
+- Isolated nations get enough local resources and an early exploration path to be viable.
+
+Minor nations are computer-run. Examples: Maynila, Tondo, Sulu, Brunei, Malacca, Aceh, Benin, Kilwa, Hormuz, Genoa, Florence, Scotland, Hungary, the Maya states, the Mapuche.
+
+## Choosing a nation
+
+- **Standard players** are assigned a random free nation when the match starts.
+- **Premium players** may reserve one in the lobby, first come, first served. A unique key on `(match_id, nation_key)` settles simultaneous claims.
+- Reservations are settled before random assignment, so a standard player never loses a nation already given.
+- Nations are balanced to a win rate within 3 percentage points of even in bot tests. Choice is a matter of taste, not power.
+
+## Resource placement
+
+Geography is fixed, and deposits are generated from a secret per-match seed:
+
+1. Each good lists regions with a weight. A weight of 0 means it never appears there.
+2. Each region has a minimum and maximum, so every match is playable.
+3. Each start position is guaranteed food, timber and one tradable speciality within reach.
+4. Minerals stay hidden until prospected.
+
+| Good | Regions in 1500 |
+| --- | --- |
+| Spices | Maluku, Malabar, Sri Lanka, Sumatra |
+| Silk | China, Persia, Italy (smaller) |
+| Tea | China, Japan |
+| Coffee | Yemen, Ethiopia |
+| Cacao, tobacco | Mesoamerica; tobacco also in wider America |
+| Sugar | India, Mediterranean, Atlantic islands |
+| Silver | Andes, Mexico, Central Europe, Japan |
+| Gold | West Africa, Andes, Mexico |
+| Furs | Siberia, North America, Scandinavia |
+| Porcelain clay | China, Korea |
+| Tin | Malay Peninsula, Cornwall, Bohemia, Andes |
+| Horses | Eurasia and North Africa; none in the Americas until traded |
+
+Some crops can be transplanted to a similar climate after a technology and an event, as happened historically.
+
+## Starting technology
+
+Every technology has an `available_from` year, taken from history. **No route unlocks it earlier**: not research, trade, spying or an event. A nation's starting knowledge has three layers:
+
+1. **Common:** what every nation knew by 1500.
+2. **Regional:** what neighbours shared.
+3. **Head start:** one technology that only this nation has at the start. Others can obtain it by research, treaty or espionage.
+
+### Balance
+
+Each technology has a value in `content/balance`. Regional knowledge plus head start must be worth the same for all 24 nations, within 5%. A nation with little regional knowledge therefore gets a stronger head start. Bot matches then check the real effect on win rates (task P8-08).
+
+### Head starts
+
+These are proposals. Task P6-11 confirms each with sources and may replace one that does not hold up.
+
+| Nation | Head start | Helps |
+| --- | --- | --- |
+| Portugal | Ocean-going caravel | Exploration |
+| Castile and Aragon | Merino wool husbandry | Wool exports |
+| England | Broadcloth finishing | Fabric |
+| France | Standing cavalry companies | Army upkeep |
+| Venice | Double-entry banking | Income, credit |
+| Austria | Imperial postal relay | Administration |
+| Poland-Lithuania | River grain trade | Food exports |
+| Muscovy | Service-estate cavalry | Cavalry cost |
+| Denmark | Sound toll | Tariffs |
+| Ottoman Empire | Janissary corps | Infantry |
+| Mamluk Sultanate | Furusiyya horsemanship | Cavalry skill |
+| Safavid Persia | Carpet workshops | Luxury exports |
+| Morocco | Fine leather tanning | Luxury exports |
+| Songhai | Niger river fleet | Transport |
+| Ethiopia | Highland plough farming | Food |
+| Kongo | Raffia cloth weaving | Fabric |
+| Ming China | Gunpowder | Warfare |
+| Joseon Korea | Metal movable type | Research |
+| Japan | Tatara steelmaking | Steel |
+| Ayutthaya | Deep-water rice | Food |
+| Vijayanagara | Crucible steel | Steel |
+| Delhi Sultanate | Persian wheel irrigation | Food |
+| Aztec Triple Alliance | Chinampa farming | Food |
+| Inca Empire | Royal road and relay runners | Transport, administration |
+
+### Regional knowledge
+
+| Technology | Known at the start by |
+| --- | --- |
+| Printing press | Venice, France, Austria, Castile and Aragon, England, Poland-Lithuania |
+| Porcelain | Ming, Joseon |
+| Terrace farming | Inca, Ayutthaya, Ming |
+| Qanat irrigation | Safavid Persia, Morocco |
+| Saharan caravans | Songhai, Morocco, Mamluks |
+
+An exclusive head start sometimes simplifies history. Gunpowder, for example, was invented in China centuries earlier but by 1500 was already used across Europe, the Ottoman Empire and much of Asia. Such entries are marked `ahistorical: true`, and the encyclopedia explains the real story.
+
+## Historical events
+
+Each event has a date window, conditions, choices and effects. Task P9-04 writes them in small batches.
+
+| Window | Event | Effect idea |
+| --- | --- | --- |
+| 1501–1510 | Portuguese voyages to India | Reveals sea routes; spice competition |
+| 1511 | Fall of Malacca | Strait trade contested |
+| 1517 | Protestant Reformation | Unrest, choice of confession, new causes for war |
+| 1519–1521 | Fall of Tenochtitlan | Crisis for the Aztec player with real ways to survive |
+| 1519–1522 | Magellan-Elcano voyage; Battle of Mactan | Pacific route; resistance in the Visayas |
+| 1545 | Silver at Potosí | Silver supply, inflation, forced labour described |
+| 1565–1815 | Manila galleon trade | Trans-Pacific route |
+| 1571 | Lepanto | Mediterranean naval crisis |
+| 1592–1598 | Imjin War | Japan, Korea and Ming conflict; turtle ships |
+| 1600–1602 | English and Dutch East India companies | Chartered company institution |
+| 1618–1648 | Thirty Years' War; Westphalia | Coalition war; congress |
+| 1644 | Ming-Qing transition | Major stability test for China |
+| 1756–1763 | Seven Years' War | Alliance obligations tested worldwide |
+| 1776, 1789, 1791 | American, French and Haitian revolutions | Colonial unrest, reform choices |
+
+An event applies only if its actors still exist and its conditions hold. A well-run nation can avoid a historical disaster.
+
+## Basic audio and visual assets
+
+The first releases use simple placeholders: flat-colour hex tiles, one silhouette per unit class, heraldic colours, interface icons, about 12 sound effects and 2 period-style music loops. There is no recorded video; key events use a still image with text.
+
+- `web/public/assets/manifest.json` maps logical names such as `unit.cavalry.idle` to files. Code uses logical names only, so final art can replace placeholders without code changes.
+- Every file has an entry in `web/public/assets/LICENSES.md` with source, author and license. Allowed: original work, CC0, and CC BY with credit. Nothing may come from Imperialism II or Red Alert.

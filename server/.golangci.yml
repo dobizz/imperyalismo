@@ -1,0 +1,39 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - forbidigo
+    - gosec
+    - revive
+    - sqlclosecheck
+  settings:
+    depguard:
+      rules:
+        # The simulation must stay deterministic and free of I/O. See docs/design/architecture.md.
+        sim-purity:
+          files:
+            - "**/internal/sim/**/*.go"
+            - "!$test"
+          deny:
+            - { pkg: "math/rand", desc: "use the match PRNG in sim/kernel" }
+            - { pkg: "crypto/rand", desc: "use the match PRNG in sim/kernel" }
+            - { pkg: "database/sql", desc: "the simulation does no I/O" }
+            - { pkg: "github.com/jackc/pgx", desc: "the simulation does no I/O" }
+            - { pkg: "net", desc: "the simulation does no I/O" }
+            - { pkg: "os", desc: "the simulation does no I/O" }
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^time\.(Now|Since|Until|Sleep|After|Tick|NewTimer|NewTicker)$
+          msg: the simulation reads time only from the tick counter
+        - pattern: ^float(32|64)$
+          msg: the simulation uses fixed-point integers
+  exclusions:
+    rules:
+      - path-except: internal/sim/
+        linters: [forbidigo]
+formatters:
+  enable: [gofumpt]

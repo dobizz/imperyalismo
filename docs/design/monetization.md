@@ -1,0 +1,56 @@
+# Monetization
+
+The game is free to play. Payments start only after the free game is stable and players return to it (phase 11).
+
+## The promise
+
+**Money never buys resources, units, speed, vision, extra commands or score.** There are no loot boxes and no paid currency. `billing` and `sim` share no code, and a test enforces it.
+
+## What is sold
+
+| Offer | Free | Premium (subscription) |
+| --- | --- | --- |
+| 7, 14 and 30 day matches | Yes | Yes |
+| Full map, all nations, all rules | Yes | Yes |
+| Nation | Random | May reserve one, first come, first served |
+| Infinite match | May join | May host and join |
+| Active matches at once | 2 | 6 |
+| Match history and replays | 30 days | As long as retained |
+| MCP agent access | No | Separate add-on |
+| Cosmetics (flags, map styles, unit skins) | A few | Monthly item; others sold singly |
+
+Later options: supporter packs, scenario packs in which only the host needs to pay, private leagues, and school licenses.
+
+## Fairness risks
+
+| Risk | Response |
+| --- | --- |
+| Nation choice helps win | Balance nations within 3 points; publish win rates |
+| Agents play all day and are allowed in every match | One command budget per seat, shared with the browser; seats with an agent are labelled; win rates with and without agents are published and the budget adjusted if they drift apart |
+| More matches at once | No effect inside a match |
+
+## How it works
+
+1. The player pays on the provider's hosted page. No card data reaches our servers.
+2. The provider calls our webhook. We verify the signature, store the event once, and update `entitlements`.
+3. The game checks `entitlements` at the moment of use: picking, hosting, or connecting an agent.
+
+Use a **merchant of record** at launch. It handles sales tax and VAT worldwide, which matters more to a small team than a lower fee. A small interface in `billing` keeps the provider replaceable.
+
+| Situation | Behaviour |
+| --- | --- |
+| Subscription ends mid-match | The nation and seat stay. Agent access stops when the paid period ends. |
+| Host of an infinite match stops paying | It runs 30 more days. Another premium player may take over as host; otherwise it ends and is ranked. |
+| Payment fails | 7 days of grace |
+| Refund or dispute | Matching entitlement is revoked; no effect on past matches |
+
+## Before charging anyone
+
+- Terms of service, privacy policy and refund rules reviewed by a lawyer.
+- Age check, and rules for children's accounts in each launch market.
+- Cancelling is as easy as subscribing.
+- Data export and account deletion work.
+
+## Measures
+
+Track second-week return rate, match completion, conversion, cancellations, and server cost per active match. Infinite matches cost money forever, so review their cost monthly. Decide prices from the measured cost and a small test, not in this plan.
