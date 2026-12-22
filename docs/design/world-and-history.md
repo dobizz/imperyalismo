@@ -175,4 +175,6 @@ An event applies only if its actors still exist and its conditions hold. A well-
 The first releases use simple placeholders: flat-colour hex tiles, one silhouette per unit class, heraldic colours, interface icons, about 12 sound effects and 2 period-style music loops. There is no recorded video; key events use a still image with text.
 
 - `web/public/assets/manifest.json` maps logical names such as `unit.cavalry.idle` to files. Code uses logical names only, so final art can replace placeholders without code changes.
+- `make assets` draws the placeholders from code in `web/scripts/assets`: SVG for visuals and WAV for sounds, about 1 MB in all. Nothing was downloaded.
+- Unit shapes and the shield are white with a dark outline. The game multiplies them by a colour from `heraldry.colours`, which has one for each of the 16 seats.
 - Every file has an entry in `web/public/assets/LICENSES.md` with source, author and license. Allowed: original work, CC0, and CC BY with credit. Nothing may come from Imperialism II or Red Alert.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="148">
+<rect width="100%" height="100%" fill="#4f7f47"/>
+<path transform="translate(64 34)" fill="#000" fill-opacity=".22" d="M0-14l10 18h-20zM0 4v6"/>
+<path transform="translate(34 62)" fill="#000" fill-opacity=".22" d="M0-14l10 18h-20zM0 4v6"/>
+<path transform="translate(94 62)" fill="#000" fill-opacity=".22" d="M0-14l10 18h-20zM0 4v6"/>
+<path transform="translate(48 104)" fill="#000" fill-opacity=".22" d="M0-14l10 18h-20zM0 4v6"/>
+<path transform="translate(84 108)" fill="#000" fill-opacity=".22" d="M0-14l10 18h-20zM0 4v6"/>
+</svg>

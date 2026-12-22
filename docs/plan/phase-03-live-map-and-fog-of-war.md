@@ -102,7 +102,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-13: Placeholder asset set
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-09
 - **Files:** `web/public/assets`
 - **Do:** Create the basic visuals and sounds from world-and-history.md with a manifest and license list.

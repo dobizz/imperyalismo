@@ -27,8 +27,13 @@ export default defineConfig({
     // Otherwise style sheets read as empty, and app.css.test.ts could not check the colors.
     css: true,
     coverage: {
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/net/gen/**", "src/**/*.test.{ts,tsx}"],
+      include: ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
+      exclude: [
+        "src/net/gen/**",
+        "**/*.test.{ts,tsx}",
+        // Only writes to disk what the tested functions return.
+        "scripts/make-*.ts",
+      ],
       thresholds: { statements: 90, branches: 90, functions: 90, lines: 90 },
     },
   },
