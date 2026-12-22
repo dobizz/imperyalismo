@@ -51,6 +51,9 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |
 | `make test-e2e` | Runs the browser tests. Downloads Chromium the first time |
 | `make lint-e2e` | Type-checks and lints the browser tests |
+| `make image` | Builds the server container image. Its second program, `/migrate`, runs with `docker run --rm -e DATABASE_URL=... --entrypoint /migrate imperyalismo-server:dev up` |
+| `make test-image` | Builds the image, starts it and checks it |
+| `make image-platforms` | Checks that the image builds for amd64 and arm64 |
 | `make generate` | Regenerates code after a change in `proto/` |
 | `make check` | Runs everything CI does |
 | `make reset-data` | Deletes all local data, after asking |

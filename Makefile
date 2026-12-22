@@ -107,6 +107,40 @@ lint-e2e: ## Type-check and lint the browser tests
 	$(E2E) run typecheck
 	cd tests/e2e && ../../web/node_modules/.bin/biome check .
 
+.PHONY: image image-platforms test-image
+IMAGE ?= imperyalismo-server:dev
+
+image: ## Build the server container image
+	docker build --tag $(IMAGE) server
+
+image-platforms: ## Check that the server image builds for amd64 and arm64
+	docker build --platform linux/amd64 --output type=cacheonly server
+	docker build --platform linux/arm64 --output type=cacheonly server
+
+# Uses a free port, a read-only disk and no privileges. The container is
+# disposable: Docker discards it once it stops, and nothing else is touched.
+test-image: image ## Build the server image, start it and check it
+	@set -euo pipefail; \
+	id="$$(docker run --detach --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+		--publish 127.0.0.1::8080 $(IMAGE))"; \
+	trap 'docker stop "$$id" > /dev/null 2>&1 || true' EXIT; \
+	fail() { echo "FAIL: $$1" >&2; docker logs "$$id" >&2 || true; exit 1; }; \
+	url="http://$$(docker port "$$id" 8080/tcp)"; \
+	status="$$(curl --silent --output /dev/null --write-out '%{http_code}' \
+		--retry 20 --retry-delay 1 --retry-all-errors --max-time 5 "$$url/healthz" || true)"; \
+	[ "$$status" = 200 ] || fail "/healthz answered $$status"; \
+	uids="$$(docker top "$$id" -eo uid,pid | awk 'NR > 1 { print $$1 }')"; \
+	[ "$$uids" = 65532 ] || fail "the process runs as user '$$uids'"; \
+	logs="$$(docker logs "$$id")"; \
+	[[ "$$logs" == *'"endpoint":"metrics","addr":"127.0.0.1:'* ]] || fail "metrics are not private"; \
+	exec 3< <(docker wait "$$id"); sleep 1; \
+	docker stop --time 15 "$$id" > /dev/null; \
+	read -r code <&3; \
+	[ "$$code" = 0 ] || fail "SIGTERM ended the server with code $$code"; \
+	usage="$$(docker run --rm --network none --entrypoint /migrate $(IMAGE) 2>&1 || true)"; \
+	[[ "$$usage" == *"usage: migrate up|down"* ]] || fail "/migrate answered: $$usage"; \
+	echo "The image is healthy, not root, keeps metrics private, stops on SIGTERM and can migrate."
+
 lint: ## Format and lint every tracked file
 	pre-commit run --all-files
 

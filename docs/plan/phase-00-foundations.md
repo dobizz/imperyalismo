@@ -62,7 +62,7 @@ Shared tools, contracts and pipelines, so later tasks can run in parallel.
 
 ## P0-08: Server container image
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-01
 - **Files:** `server/Dockerfile`, `server/.dockerignore`
 - **Do:** Multi-stage build, non-root user, minimal final image.

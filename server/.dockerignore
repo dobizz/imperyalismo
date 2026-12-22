@@ -1,0 +1,9 @@
+# Send only what the build needs, so secrets and local files never enter it.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!migrations
+**/*_test.go
+**/testdata
