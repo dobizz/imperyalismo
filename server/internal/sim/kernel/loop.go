@@ -1,0 +1,173 @@
+package kernel
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+)
+
+// Tick counts simulation steps of 200 ms. Tick 0 is the world as it was built, before any system has
+// run. The first step runs tick 1, so the state "at tick n" is the state after n steps.
+type Tick int64
+
+// Cadence is how often a system runs, in ticks.
+type Cadence int64
+
+// The cadences. A system runs on every tick that its cadence divides, starting from tick 1. The
+// slower ones therefore first run at the end of their first full period, on tick 300 and tick
+// 18,000, and nothing runs on tick 0: no time has passed yet that could be produced, taxed or paid
+// for. A match that lasts a whole number of hours ends with a governance run.
+const (
+	Base       Cadence = 1
+	Economy    Cadence = 300    // 1 minute.
+	Governance Cadence = 18_000 // 1 hour.
+)
+
+func (c Cadence) String() string {
+	switch c {
+	case Base:
+		return "base"
+	case Economy:
+		return "economy"
+	case Governance:
+		return "governance"
+	}
+	return fmt.Sprintf("Cadence(%d)", int64(c))
+}
+
+// Slot is a system's place in the order within a tick.
+type Slot int
+
+// The slots, in the order in which they run. docs/design/architecture.md defines it.
+const (
+	SlotCommands Slot = iota
+	SlotOrders
+	SlotMovement
+	SlotCombat
+	SlotEconomy
+	SlotDiplomacy
+	SlotTech
+	SlotEvents
+	SlotVictory
+	SlotVision
+	slotCount = iota
+)
+
+var slotNames = [slotCount]string{
+	"commands", "orders", "movement", "combat", "economy", "diplomacy", "tech", "events", "victory", "vision",
+}
+
+func (s Slot) known() bool { return s >= 0 && s < slotCount }
+
+func (s Slot) String() string {
+	if !s.known() {
+		return fmt.Sprintf("Slot(%d)", int(s))
+	}
+	return slotNames[s]
+}
+
+// System is one part of the game rules. W is the type of the world.
+type System[W any] struct {
+	Slot    Slot
+	Cadence Cadence
+	// Run advances the world by one run of the system. The stream belongs to this system alone. Run
+	// must depend on nothing but its arguments. An error means that the state can no longer be
+	// trusted, so a rule that merely says no, such as a rejected command, must not return one.
+	Run func(world W, tick Tick, random *Stream) error
+}
+
+// name identifies the system in errors. It also names its random stream, so changing the name of a
+// slot or cadence changes every match.
+func (s System[W]) name() string { return s.Slot.String() + "/" + s.Cadence.String() }
+
+var (
+	// ErrUnknownSlot reports a system whose slot is not one of the Slot constants.
+	ErrUnknownSlot = errors.New("unknown slot")
+	// ErrUnknownCadence reports a system whose cadence is not one of the Cadence constants.
+	ErrUnknownCadence = errors.New("unknown cadence")
+	// ErrDuplicateSystem reports a second system with the same slot and cadence.
+	ErrDuplicateSystem = errors.New("duplicate system")
+	// ErrNoRun reports a system without a Run function.
+	ErrNoRun = errors.New("system has no run function")
+)
+
+// Loop runs the systems of one match tick by tick. Create it with NewLoop. It reads no clock: the
+// caller decides when to step. It is not safe for concurrent use.
+//
+// The loop works with any type of world, because the world package builds on this one.
+type Loop[W any] struct {
+	world   W
+	tick    Tick
+	systems []scheduled[W]
+	failed  error
+}
+
+type scheduled[W any] struct {
+	System[W]
+	random *Stream
+}
+
+// NewLoop returns a loop at tick 0. Systems may be given in any order. They run by slot, and within a
+// slot from the fastest cadence to the slowest, so a slot can hold one system for each cadence.
+//
+// It returns an error that wraps one of the errors above for each system that is not valid.
+func NewLoop[W any](seed []byte, world W, systems ...System[W]) (*Loop[W], error) {
+	systems = slices.Clone(systems)
+	slices.SortStableFunc(systems, func(a, b System[W]) int {
+		return cmp.Or(cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.Cadence, b.Cadence))
+	})
+
+	loop := &Loop[W]{world: world}
+	var problems []error
+	report := func(s System[W], err error) { problems = append(problems, fmt.Errorf("system %s: %w", s.name(), err)) }
+	for i, s := range systems {
+		if !s.Slot.known() {
+			report(s, ErrUnknownSlot)
+		}
+		if s.Cadence != Base && s.Cadence != Economy && s.Cadence != Governance {
+			report(s, ErrUnknownCadence)
+		}
+		if i > 0 && s.Slot == systems[i-1].Slot && s.Cadence == systems[i-1].Cadence {
+			report(s, ErrDuplicateSystem)
+		}
+		if s.Run == nil {
+			report(s, ErrNoRun)
+		}
+		random, err := NewStream(seed, s.name())
+		if err != nil {
+			return nil, err // The seed is at fault, so every system would fail.
+		}
+		loop.systems = append(loop.systems, scheduled[W]{s, random})
+	}
+	if len(problems) > 0 {
+		return nil, errors.Join(problems...)
+	}
+	return loop, nil
+}
+
+// Tick returns the last tick that ran completely.
+func (l *Loop[W]) Tick() Tick { return l.tick }
+
+// Step runs the next tick.
+//
+// If a system fails, the rest of the tick does not run and Step returns an error with the system and
+// the tick. The world is then half way through a tick and must not be saved or shown. The loop stays
+// stopped: Step keeps returning the same error, so a caller cannot carry on by mistake.
+func (l *Loop[W]) Step() error {
+	if l.failed != nil {
+		return l.failed
+	}
+	tick := l.tick + 1
+	for _, s := range l.systems {
+		if int64(tick)%int64(s.Cadence) != 0 {
+			continue
+		}
+		if err := s.Run(l.world, tick, s.random); err != nil {
+			l.failed = fmt.Errorf("tick %d: system %s: %w", tick, s.name(), err)
+			return l.failed
+		}
+	}
+	l.tick = tick
+	return nil
+}

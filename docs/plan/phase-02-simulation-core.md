@@ -38,7 +38,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-05: Tick loop
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-02, P2-04
 - **Files:** `server/internal/sim/kernel`
 - **Do:** Run registered systems in the fixed order at base, economy and governance cadence.
