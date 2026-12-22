@@ -18,7 +18,7 @@ export
 
 .PHONY: help setup up down reset-data ps logs psql migrate migrate-down dev dev-server dev-web \
 	build build-server build-web test test-server test-web cover cover-server cover-web lint check clean \
-	generate proto-check proto-breaking
+	generate proto-check proto-breaking map
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z0-9-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -149,6 +149,9 @@ $(BUF):
 
 generate: $(BUF) ## Generate Go and TypeScript code from proto/
 	$(BUF) generate
+
+map: ## Generate content/map from the tables in server/cmd/mapgen
+	cd server && go run ./cmd/mapgen
 
 # Compares a fresh copy with the working tree, so uncommitted work is judged as it is and never changed.
 proto-check: $(BUF) ## Lint proto/ and fail if generated code is stale

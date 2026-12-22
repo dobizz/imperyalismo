@@ -1,0 +1,13 @@
+key,name,province_name,culture,lon,lat,sources,circa
+lisbon,Lisboa (Lisbon),Estremadura,portuguese,-9.14,38.71,"Encyclopædia Britannica, ""Lisbon""",
+constantinople,Kostantiniyye (Istanbul),Rumelia,turkish,28.98,41.01,"Encyclopædia Britannica, ""Istanbul""",
+moscow,Moskva (Moscow),Muscovy,russian,37.62,55.75,"Encyclopædia Britannica, ""Moscow""",
+cairo,al-Qahira (Cairo),Lower Egypt,egyptian,31.24,30.04,"Encyclopædia Britannica, ""Cairo""",
+timbuktu,Tombouctou (Timbuktu),Songhai,songhai,-3.01,16.77,"UNESCO World Heritage Centre, ""Timbuktu"", list no. 119",
+mbanza_kongo,Mbanza Kongo (M'banza-Kongo),Kongo,kongo,14.25,-6.27,"UNESCO World Heritage Centre, ""Mbanza Kongo, Vestiges of the Capital of the former Kingdom of Kongo"", list no. 1511",
+delhi,Dilli (Delhi),Delhi,hindustani,77.21,28.65,"Encyclopædia Britannica, ""Delhi""",
+beijing,Beijing,Bei Zhili (Hebei),chinese,116.4,39.9,"Encyclopædia Britannica, ""Beijing""",
+kyoto,Kyoto,Yamashiro (southern Kyoto Prefecture),japanese,135.77,35.01,"Encyclopædia Britannica, ""Kyoto""",
+malacca,Melaka (Malacca),Melaka,malay,102.25,2.19,"UNESCO World Heritage Centre, ""Melaka and George Town, Historic Cities of the Straits of Malacca"", list no. 1223",
+tenochtitlan,Tenochtitlan (Mexico City),Valley of Mexico,nahua,-99.13,19.43,"Encyclopædia Britannica, ""Tenochtitlán""",
+cusco,Qosqo (Cusco),Qosqo (Cusco region),quechua,-71.98,-13.52,"UNESCO World Heritage Centre, ""City of Cuzco"", list no. 273",
