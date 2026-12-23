@@ -28,7 +28,8 @@ message Command {
   // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
   string client_command_id = 1;
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
-  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, and 40 to 49 for the economy.
+  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy, and
+  // 50 to 59 for the military.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -40,6 +41,10 @@ message Command {
     MoveConstruction move_construction = 41;
     CancelConstruction cancel_construction = 42;
     TrainWorkers train_workers = 43;
+    RecruitUnit recruit_unit = 50;
+    MoveRecruitment move_recruitment = 51;
+    CancelRecruitment cancel_recruitment = 52;
+    DisbandUnit disband_unit = 53;
   }
 }
 
@@ -152,6 +157,36 @@ message TrainWorkers {
   uint32 artisans = 2;
   // Artisans to train as masters, at most 1000.
   uint32 masters = 3;
+}
+
+// RecruitUnit adds a unit to the end of the recruitment queue of the player's own province. The training
+// starts when the nation has the cost and the province the people, which the server knows.
+message RecruitUnit {
+  // The key of the province in the content.
+  string province = 1;
+  // The key of the unit in the content.
+  string unit = 2;
+}
+
+// MoveRecruitment changes the order of a recruitment queue.
+message MoveRecruitment {
+  string province = 1;
+  // The number of the entry within its province.
+  uint32 recruitment = 2;
+  // The new place, where 0 is the first. A place past the end means the last.
+  uint32 position = 3;
+}
+
+// CancelRecruitment takes a unit out of a recruitment queue. The server works out the refund.
+message CancelRecruitment {
+  string province = 1;
+  uint32 recruitment = 2;
+}
+
+// DisbandUnit ends a unit of the player for good. Its people go back to work, and there is no refund.
+message DisbandUnit {
+  // The ID of the unit in the player's view.
+  fixed64 unit = 1;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
