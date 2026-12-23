@@ -40,6 +40,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | --- | --- | --- |
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
+| `server/internal/sim/military` | Recruiting, disbanding and the morale of units, later movement, combat and sieges | Pay upkeep, which `sim/economy` does with that of buildings |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
@@ -57,7 +58,7 @@ The simulation runs at **5 ticks per second** (one tick is 200 ms). The client i
 | Cadence | Ticks | Runs |
 | --- | --- | --- |
 | Base | 1 | Commands, movement, combat, vision |
-| Economy | 300 (1 minute) | Production, transport, consumption, markets, construction |
+| Economy | 300 (1 minute) | Production, transport, consumption, markets, construction, upkeep, recruitment, morale |
 | Governance | 18,000 (1 hour) | Unrest, relations drift, credit rating, scores |
 
 Tick 0 is the initial state; the first step runs tick 1, and each cadence runs on the ticks it divides.
@@ -86,6 +87,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server; the IDs that players see are encrypted with AES. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
+- Within an economy tick, the armies come after everything else in the economy: recruits get what buildings and upkeep have left, and morale follows from whether the nation could pay just now.
 - A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
 ## Hex grid
