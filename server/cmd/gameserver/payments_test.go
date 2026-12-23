@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -9,7 +12,10 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
+	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
 )
 
@@ -71,6 +77,9 @@ func TestPayments(t *testing.T) {
 			if c.wantErr != "" {
 				t.Fatalf("newApp() succeeded, want an error about %q", c.wantErr)
 			}
+			if (a.payments != nil) != c.on {
+				t.Errorf("payments are checked = %v, want %v", a.payments != nil, c.on)
+			}
 			// PayPal sends no Origin. Without its headers this is refused before anyone is asked.
 			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/billing/webhooks/paypal", strings.NewReader("{}"))
 			w := httptest.NewRecorder()
@@ -83,5 +92,67 @@ func TestPayments(t *testing.T) {
 				t.Errorf("webhook answered %d, want %d", w.Code, want)
 			}
 		})
+	}
+}
+
+type reconcileFunc func(ctx context.Context, limit int) (billing.Report, error)
+
+func (f reconcileFunc) Reconcile(ctx context.Context, limit int) (billing.Report, error) {
+	return f(ctx, limit)
+}
+
+func TestKeepReconciling(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var logs bytes.Buffer
+		runs := 0
+		payments := reconcileFunc(func(context.Context, int) (billing.Report, error) {
+			runs++
+			switch runs {
+			case 1:
+				return billing.Report{}, errors.New("no database")
+			case 2:
+				return billing.Report{Checkouts: 3, Failed: 1}, nil
+			}
+			return billing.Report{}, nil
+		})
+		ctx, stop := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			keepReconciling(ctx, payments, 5*time.Minute, slog.New(slog.NewTextHandler(&logs, nil)))
+		}()
+		time.Sleep(16 * time.Minute)
+		stop()
+		<-done
+		if runs != 4 {
+			t.Errorf("%d checks in 16 minutes, want one at the start and three after", runs)
+		}
+		text := logs.String()
+		if strings.Count(text, "\n") != 2 || !strings.Contains(text, "no database") || !strings.Contains(text, "checkouts=3 failed=1") {
+			t.Errorf("log = %s, want the error and the one check that found something", text)
+		}
+	})
+}
+
+func TestServerWaitsForPaymentCheck(t *testing.T) {
+	a, err := newApp(t.Context(), testConfig(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, finished := make(chan struct{}), false
+	a.payments = reconcileFunc(func(ctx context.Context, _ int) (billing.Report, error) {
+		close(started)
+		<-ctx.Done()
+		finished = true
+		return billing.Report{}, ctx.Err()
+	})
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- a.serve(ctx) }()
+	<-started
+	stop()
+	if err := waitFor(t, done); err != nil || !finished {
+		t.Errorf("serve() = %v with the check finished = %v", err, finished)
 	}
 }

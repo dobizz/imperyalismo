@@ -201,7 +201,7 @@ func (s *Service) sync(ctx context.Context, p Provider, c store.Checkout) error 
 	if !ok {
 		return fmt.Errorf("checkout %s: product %q is missing from the catalogue", c.ID, c.Product)
 	}
-	captured := false
+	captured, canceled := false, false
 	for range maxReads {
 		state, err := s.read(ctx, p, c)
 		if err != nil {
@@ -212,6 +212,14 @@ func (s *Service) sync(ctx context.Context, p Provider, c store.Checkout) error 
 				return fmt.Errorf("capture checkout %s at %s: %w", c.ID, p.Name(), err)
 			}
 			captured = true
+			continue
+		}
+		if !canceled && mustCancel(c, state) {
+			if err := p.Cancel(ctx, Ref{ID: c.Ref, Recurring: true}); err != nil {
+				return fmt.Errorf("cancel checkout %s at %s: %w", c.ID, p.Name(), err)
+			}
+			s.Logger.InfoContext(ctx, "subscription of a deleted account cancelled", "provider", p.Name(), "checkout", c.ID)
+			canceled = true
 			continue
 		}
 		result, problem := settle(product, c, state, s.Now())

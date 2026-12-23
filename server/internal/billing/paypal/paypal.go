@@ -191,6 +191,20 @@ func (p *PayPal) Capture(ctx context.Context, ref billing.Ref) error {
 	return err
 }
 
+// Cancel implements billing.Provider.
+func (p *PayPal) Cancel(ctx context.Context, ref billing.Ref) error {
+	if !ref.Recurring {
+		return nil
+	}
+	reason := object{"reason": "The account was deleted."}
+	err := p.call(ctx, http.MethodPost, "/v1/billing/subscriptions/"+url.PathEscape(ref.ID)+"/cancel", "", reason, nil)
+	var refused *apiError
+	if errors.As(err, &refused) && refused.status == http.StatusUnprocessableEntity {
+		return nil // Already cancelled or expired. The state of the subscription says which.
+	}
+	return err
+}
+
 // safeID matches what PayPal uses as IDs. Nothing else goes into an address.
 var safeID = regexp.MustCompile(`^[A-Za-z0-9-]{1,50}$`)
 

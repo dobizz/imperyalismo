@@ -160,6 +160,16 @@ func checkAdapter(t *testing.T, w World, recurring bool) {
 		}
 	}
 
+	must(t, p.Cancel(t.Context(), ref))
+	must(t, p.Cancel(t.Context(), ref)) // Cancelling twice is harmless.
+	afterwards := billing.Paid
+	if recurring {
+		afterwards = billing.Canceled
+	}
+	if state := read(afterwards); !state.PaidAt.Equal(at) {
+		t.Errorf("Read() after cancelling = %+v, want the payment to stay", state)
+	}
+
 	w.SetDown(true)
 	_, checkoutErr := p.Checkout(t.Context(), o)
 	_, readErr := p.Read(t.Context(), ref)
@@ -307,6 +317,23 @@ func cases() []testCase {
 			s.deliver(s.do(PayTooLittle))
 			s.want(false, "after paying too little")
 		}},
+		{"account deleted", false, func(s *sale) {
+			s.deliver(s.do(Pay))
+			s.deleteUser()
+			s.advance(time.Minute)
+			due := 0 // A single payment needs nothing from us.
+			if s.ref.Recurring {
+				due = 1
+			}
+			s.reconcile(due)
+			s.wantNoRenewal()
+		}},
+		{"paid after deleting the account", false, func(s *sale) {
+			s.deleteUser()
+			s.deliver(s.do(Pay))
+			s.wantNoRenewal()
+			s.wantRows(0, "entitlements")
+		}},
 		{"never paid", false, func(s *sale) {
 			s.deliver(s.do(Lapse))
 			s.want(false, "without a payment")
@@ -434,6 +461,20 @@ func (s *sale) want(want bool, when string) {
 	if err != nil || has != want {
 		s.t.Errorf("%s: entitled = %v, %v, want %v", when, has, err, want)
 	}
+}
+
+func (s *sale) deleteUser() { must(s.t, s.store.DeleteUser(s.t.Context(), s.user)) }
+
+// wantNoRenewal checks that nobody will be charged again, and that we know it.
+func (s *sale) wantNoRenewal() {
+	s.t.Helper()
+	if !s.ref.Recurring {
+		return
+	}
+	if state, err := s.world.Provider().Read(s.t.Context(), s.ref); err != nil || state.Status != billing.Canceled {
+		s.t.Errorf("Read() = %+v, %v; want a cancelled subscription", state, err)
+	}
+	s.wantRows(1, "subscriptions WHERE status = 'canceled'")
 }
 
 func (s *sale) wantRows(want int, table string) {

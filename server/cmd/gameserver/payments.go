@@ -1,16 +1,52 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/billing/paypal"
 	"github.com/dobizz/imperyalismo/server/internal/config"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
+
+const (
+	reconcileEvery = 5 * time.Minute
+	reconcileLimit = 100
+)
+
+// reconciler is the part of billing.Service that keepReconciling needs.
+type reconciler interface {
+	Reconcile(ctx context.Context, limit int) (billing.Report, error)
+}
+
+// keepReconciling checks payments now and then every so often, until ctx ends. This finds what a
+// lost notification or a stop of this server left unfinished.
+func keepReconciling(ctx context.Context, payments reconciler, every time.Duration, logger *slog.Logger) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		report, err := payments.Reconcile(ctx, reconcileLimit)
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err != nil:
+			logger.ErrorContext(ctx, "payments not checked", "error", err)
+		case report != billing.Report{}:
+			logger.InfoContext(ctx, "payments checked",
+				"events", report.Events, "checkouts", report.Checkouts, "failed", report.Failed)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
 
 // newPayments returns the shop, or nil while no payment provider is configured. A new provider gets
 // its entry here. A provider that is only half configured is an error, because players would notice

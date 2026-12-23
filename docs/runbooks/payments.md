@@ -63,9 +63,7 @@ These are examples, not decided prices. `minor` is in cents.
 
 ## The regular check
 
-`billing.Service.Reconcile` finishes interrupted work and finds lost notifications. **Nothing runs it yet.** Before the first sale, the game server has to call it every 5 minutes, for example with a limit of 100. It is safe on several servers at once. Repeat at once while it reports as many items as the limit.
-
-Until then, a lost notification stays lost unless PayPal sends it again.
+`billing.Service.Reconcile` finishes interrupted work and finds lost notifications. The game server runs it when it starts and then every 5 minutes, for up to 100 events and 100 payments at a time. It is safe on several servers at once. The log line `payments checked` says what it did.
 
 ## Never tested against PayPal
 
@@ -101,4 +99,4 @@ To see what happened to a sale, look it up by the `checkout` ID of the return ad
 SELECT status, provider, provider_ref, provider_status, read_at, next_check_at FROM checkouts WHERE id = '...';
 ```
 
-Deleting an account does not cancel its subscription at PayPal. Until account deletion does that, cancel it in the PayPal dashboard.
+Deleting an account makes its subscriptions due for a check, and the next one cancels them at the provider, normally within 5 minutes. If the provider is down, it tries again. This only works while the provider is configured, so before switching one off, cancel the subscriptions of deleted accounts in its dashboard.

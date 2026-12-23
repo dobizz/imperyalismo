@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,6 +35,8 @@ type app struct {
 	db      *pgxpool.Pool
 	public  *endpoint
 	metrics *endpoint
+	// payments is nil while no payment provider is configured.
+	payments reconciler
 }
 
 // endpoint is an HTTP server on an address of its own.
@@ -91,7 +94,11 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	return &app{logger: logger, db: db, public: public, metrics: private}, nil
+	a := &app{logger: logger, db: db, public: public, metrics: private}
+	if payments != nil {
+		a.payments = payments
+	}
+	return a, nil
 }
 
 func loadContent(dir string) (*content.Set, error) {
@@ -131,6 +138,15 @@ func listen(ctx context.Context, name, addr string, handler http.Handler, logger
 // serve answers requests until ctx ends or an endpoint fails, then shuts both down.
 func (a *app) serve(ctx context.Context) error {
 	defer a.db.Close()
+
+	// Work in the background ends before the database closes.
+	background, stop := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	defer stop()
+	if a.payments != nil {
+		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
+	}
 
 	// The public endpoint stops first, so its last requests can still be measured.
 	endpoints := []*endpoint{a.public, a.metrics}

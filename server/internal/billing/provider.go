@@ -32,6 +32,9 @@ type Provider interface {
 	// Capture takes a payment that Read called Approved. The caller reads the state again
 	// afterwards, so a payment that was refused or already taken is not an error.
 	Capture(ctx context.Context, ref Ref) error
+	// Cancel stops a recurring payment from ever charging again. The time already paid for stays.
+	// One that has already ended, or a single payment, is not an error.
+	Cancel(ctx context.Context, ref Ref) error
 }
 
 // Capabilities says what a provider can do.

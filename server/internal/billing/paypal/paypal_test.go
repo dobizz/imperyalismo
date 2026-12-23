@@ -215,6 +215,23 @@ func TestCapture(t *testing.T) {
 	}
 }
 
+func TestCancel(t *testing.T) {
+	t.Parallel()
+	f := newFake(t)
+	ref, p := start(t, f, testPlan)
+	p.status = "SUSPENDED" // A renewal failed. PayPal would try again.
+	if err := f.paypal.Cancel(t.Context(), ref); err != nil || p.status != "CANCELLED" {
+		t.Errorf("Cancel() = %v, status %s", err, p.status)
+	}
+	f.SetDown(true)
+	if err := f.paypal.Cancel(t.Context(), ref); err == nil {
+		t.Error("no error although PayPal is down")
+	}
+	if err := f.paypal.Cancel(t.Context(), billing.Ref{ID: "5O1"}); err != nil {
+		t.Errorf("single payment: %v, want nothing to do", err)
+	}
+}
+
 func TestCheckoutRefusals(t *testing.T) {
 	t.Parallel()
 	links := func(id, href, rel string) func(http.ResponseWriter) {

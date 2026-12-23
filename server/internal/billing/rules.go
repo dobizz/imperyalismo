@@ -74,6 +74,14 @@ func settle(p Product, c store.Checkout, st State, now time.Time) (result store.
 	return result, problem
 }
 
+// mustCancel says whether a subscription would go on charging someone who deleted their account.
+func mustCancel(c store.Checkout, st State) bool {
+	if c.User != "" || c.Plan == "" || st.Checkout != c.ID {
+		return false
+	}
+	return st.Status == Paid || st.Status == Pending || st.Status == PastDue
+}
+
 var (
 	subscriptionStatus = map[Status]string{Paid: "active", PastDue: "past_due", Canceled: "canceled"}
 	purchaseStatus     = map[Reversal]string{NotReversed: "paid", Refunded: "refunded", Disputed: "disputed"}

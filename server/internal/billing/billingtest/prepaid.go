@@ -118,6 +118,9 @@ func (p *Prepaid) Read(_ context.Context, ref billing.Ref) (billing.State, error
 // Capture implements billing.Provider. The player sends the money, so there is nothing to take.
 func (*Prepaid) Capture(context.Context, billing.Ref) error { return nil }
 
+// Cancel implements billing.Provider. Nothing here is charged again.
+func (*Prepaid) Cancel(context.Context, billing.Ref) error { return nil }
+
 // Provider implements World.
 func (p *Prepaid) Provider() billing.Provider { return p }
 

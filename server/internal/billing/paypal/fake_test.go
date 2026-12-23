@@ -108,6 +108,8 @@ func (f *fakePayPal) serve(w http.ResponseWriter, r *http.Request) {
 		f.create(w, r, body)
 	case strings.HasPrefix(route, "GET /v1/billing/subscriptions/") && last == "transactions":
 		f.transactions(w, r, parts[3])
+	case strings.HasPrefix(route, "POST /v1/billing/subscriptions/") && last == "cancel":
+		f.cancel(w, parts[3], body)
 	case strings.HasPrefix(route, "GET /v1/billing/subscriptions/"):
 		f.read(w, last, true)
 	case strings.HasPrefix(route, "POST /v2/checkout/orders/") && last == "capture":
@@ -246,6 +248,23 @@ func (f *fakePayPal) capture(w http.ResponseWriter, id string) {
 	}
 	p.status, p.payment = "COMPLETED", p.next
 	reply(w, http.StatusCreated, object{"id": id, "status": p.status})
+}
+
+func (f *fakePayPal) cancel(w http.ResponseWriter, id string, body []byte) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil || in.Reason == "" || len(in.Reason) > 128 {
+		refuse(w, http.StatusBadRequest, "INVALID_REQUEST")
+		return
+	}
+	p := f.payments[id]
+	if p.status != "ACTIVE" && p.status != "SUSPENDED" {
+		refuse(w, http.StatusUnprocessableEntity, "SUBSCRIPTION_STATUS_INVALID")
+		return
+	}
+	p.status = "CANCELLED"
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (f *fakePayPal) transactions(w http.ResponseWriter, r *http.Request, id string) {

@@ -25,9 +25,10 @@ type stub struct {
 	order    billing.Order
 	orders   int
 	captures int
+	cancels  int
 	read     func() (billing.State, error)
 	event    billing.Event
-	fail     error // from Checkout and Capture
+	fail     error // from Checkout, Capture and Cancel
 }
 
 func (*stub) Name() string                         { return "stub" }
@@ -52,6 +53,11 @@ func (s *stub) Read(context.Context, billing.Ref) (billing.State, error) {
 
 func (s *stub) Capture(context.Context, billing.Ref) error {
 	s.captures++
+	return s.fail
+}
+
+func (s *stub) Cancel(context.Context, billing.Ref) error {
+	s.cancels++
 	return s.fail
 }
 
@@ -437,6 +443,47 @@ func TestReconcile(t *testing.T) {
 	s.report(s.stub.order, billing.State{Status: billing.Paid, PaidAt: s.clock})
 	if err := s.notify(); err == nil || !strings.Contains(err.Error(), "removed") {
 		t.Errorf("product missing from the catalogue: %v, want an error that names it", err)
+	}
+}
+
+func TestDeletedAccountIsNotCharged(t *testing.T) {
+	t.Parallel()
+	s := newShop(t)
+	s.buy("sub", billing.State{Status: billing.Paid, PaidAt: s.clock})
+	s.mustNotify()
+	// The account goes while a check that loaded the checkout before is still reading.
+	read := s.stub.read
+	s.stub.read = func() (billing.State, error) {
+		if s.user != "" {
+			if err := s.store.DeleteUser(t.Context(), s.user); err != nil {
+				t.Error(err)
+			}
+			s.user = ""
+		}
+		return read()
+	}
+	s.stub.event.ID, s.stub.fail = "again", errors.New("down")
+	if err := s.notify(); !errors.Is(err, s.stub.fail) || s.stub.cancels != 1 {
+		t.Errorf("Notify() = %v after %d tries to cancel, want the provider's error after one", err, s.stub.cancels)
+	}
+	// The provider agrees, but still calls the subscription live. We ask again another day.
+	s.stub.fail = nil
+	s.mustNotify()
+	if s.stub.cancels != 2 {
+		t.Errorf("%d tries to cancel, want 2", s.stub.cancels)
+	}
+	s.clock = s.clock.Add(24 * time.Hour)
+	if report, err := s.Reconcile(t.Context(), 10); err != nil || report != (billing.Report{Checkouts: 1}) || s.stub.cancels != 3 {
+		t.Errorf("Reconcile() = %+v, %v after %d tries to cancel, want a third", report, err, s.stub.cancels)
+	}
+	// Someone else's subscription is not ours to cancel.
+	s.stub.read = func() (billing.State, error) {
+		return billing.State{Status: billing.Paid, PaidAt: s.clock, Checkout: "another"}, nil
+	}
+	s.stub.event.ID = "foreign"
+	s.mustNotify()
+	if s.stub.cancels != 3 {
+		t.Error("a subscription that belongs to another checkout was cancelled")
 	}
 }
 

@@ -41,6 +41,21 @@ func newPlayed(t *testing.T) *played {
 			t.Fatal(err)
 		}
 	}
+	for user, name := range map[store.UserID]string{p.alice.ID: "her", p.bob.ID: "his"} {
+		p.exec(t, `
+			WITH sold AS (
+				INSERT INTO checkouts (user_id, provider, provider_ref, product_key, plan_ref, amount_minor, currency, status)
+				VALUES ($1, 'test', $2 || '-subscription', 'premium', 'P-1', 599, 'USD', 'paid'),
+					($1, 'test', $2 || '-purchase', 'flag', NULL, 100, 'USD', 'paid')
+				RETURNING *
+			), subscribed AS (
+				INSERT INTO subscriptions (checkout_id, user_id, provider, provider_ref, plan_key, status, current_period_end)
+				SELECT id, user_id, provider, provider_ref, product_key, 'active', now() FROM sold WHERE plan_ref IS NOT NULL
+			)
+			INSERT INTO purchases (checkout_id, user_id, provider, provider_ref, product_key, amount_minor, currency, status, starts_at)
+			SELECT id, user_id, provider, provider_ref, product_key, amount_minor, currency, 'paid', now()
+			FROM sold WHERE plan_ref IS NULL`, user, name)
+	}
 	for _, m := range []struct {
 		name, status string
 		host         store.UserID
@@ -120,7 +135,10 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 		"alice-subject@example.com": {"public.users"},
 		"Lapulapu":                  {"public.matches", "public.sessions", "public.users"},
 		"alice-subject":             {"public.user_identities", "public.users"},
-		string(p.alice.ID):          {"public.entitlements", "public.match_seats", "public.matches", "public.sessions", "public.user_identities", "public.users"},
+		string(p.alice.ID): {
+			"public.checkouts", "public.entitlements", "public.match_seats", "public.matches", "public.purchases",
+			"public.sessions", "public.subscriptions", "public.user_identities", "public.users",
+		},
 	}
 	for text, want := range traces {
 		if got := p.tablesHolding(t, text); !slices.Equal(got, want) {
@@ -183,6 +201,28 @@ func TestMatchesOutliveADeletedPlayer(t *testing.T) {
 	}
 }
 
+// Money that moved stays on record, without saying whose it was.
+func TestSalesOutliveADeletedPlayer(t *testing.T) {
+	t.Parallel()
+	p := newPlayed(t)
+	if err := p.store.DeleteUser(t.Context(), p.alice.ID); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := p.pool.QueryRow(t.Context(), `
+		SELECT string_agg(concat_ws(' ', provider_ref, user_id IS NULL, next_check_at <= now(), version), ', ' ORDER BY provider_ref)
+		FROM checkouts`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	// Only her subscription has to be looked at, to cancel it.
+	if want := "her-purchase t 0, her-subscription t t 1, his-purchase f 0, his-subscription f 0"; got != want {
+		t.Errorf("checkouts = %s, want %s", got, want)
+	}
+	if got := p.tablesHolding(t, "her-"); !slices.Equal(got, []string{"public.checkouts", "public.purchases", "public.subscriptions"}) {
+		t.Errorf("her sales are in %v", got)
+	}
+}
+
 // Deleting an account fails if a table refers to it in any other way, also one added later.
 func TestEveryReferenceToAUserAllowsDeletion(t *testing.T) {
 	t.Parallel()
@@ -213,6 +253,7 @@ func TestDeleteUserChangesNothingWhenItFails(t *testing.T) {
 		"ALTER TABLE matches ADD CHECK (status <> 'cancelled')",
 		"ALTER TABLE matches ADD CHECK (name <> 'Renamed match')",
 		"ALTER TABLE match_seats ADD CHECK (controller <> 'bot')",
+		"ALTER TABLE checkouts ADD CHECK (version = 0)",
 		"CREATE TABLE extra (user_id uuid REFERENCES users); INSERT INTO extra SELECT id FROM users",
 	} {
 		p := newPlayed(t)
@@ -244,7 +285,16 @@ func TestExportUser(t *testing.T) {
 			UserAgent string `json:"user_agent"`
 		}
 		Entitlements []struct{ Key string }
-		Matches      []struct {
+		Checkouts    []struct {
+			Ref string `json:"provider_ref"`
+		}
+		Subscriptions []struct {
+			Plan string `json:"plan_key"`
+		}
+		Purchases []struct {
+			Product string `json:"product_key"`
+		}
+		Matches []struct {
 			Name string
 			Host bool
 			Seat struct {
@@ -262,6 +312,10 @@ func TestExportUser(t *testing.T) {
 		len(got.Entitlements) != 1 || got.Entitlements[0].Key != "nation_pick" || len(got.Matches) != 5 {
 		t.Fatalf("export = %s", document)
 	}
+	if len(got.Checkouts) != 2 || len(got.Subscriptions) != 1 || got.Subscriptions[0].Plan != "premium" ||
+		len(got.Purchases) != 1 || got.Purchases[0].Product != "flag" {
+		t.Errorf("sales = %+v, %+v, %+v", got.Checkouts, got.Subscriptions, got.Purchases)
+	}
 	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Result == nil || m.Result.Rank != 1 ||
 		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" {
 		t.Errorf("finished match = %+v", m)
@@ -270,7 +324,7 @@ func TestExportUser(t *testing.T) {
 		t.Error("she is said to host his lobby")
 	}
 	for what, secret := range map[string]string{
-		"the other player": string(p.bob.ID), "his name": "Magellan", "his messages": "from him", "his nation": "venice",
+		"the other player": string(p.bob.ID), "his name": "Magellan", "his messages": "from him", "his nation": "venice", "his sales": "his-",
 		"a session token": hex.EncodeToString([]byte("secret of")), "a seed": hex.EncodeToString([]byte("seed")), "the name of a seed": "seed",
 	} {
 		if strings.Contains(string(document), secret) {

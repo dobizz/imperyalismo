@@ -23,6 +23,15 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 			'entitlements', (
 				SELECT coalesce(jsonb_agg(to_jsonb(e) - 'user_id' ORDER BY e.starts_at, e.id), '[]')
 				FROM entitlements e WHERE e.user_id = u.id),
+			'checkouts', (
+				SELECT coalesce(jsonb_agg(to_jsonb(c) - 'user_id' - 'version' - 'next_check_at' ORDER BY c.created_at, c.id), '[]')
+				FROM checkouts c WHERE c.user_id = u.id),
+			'subscriptions', (
+				SELECT coalesce(jsonb_agg(to_jsonb(b) - 'user_id' ORDER BY b.id), '[]')
+				FROM subscriptions b WHERE b.user_id = u.id),
+			'purchases', (
+				SELECT coalesce(jsonb_agg(to_jsonb(b) - 'user_id' ORDER BY b.created_at, b.id), '[]')
+				FROM purchases b WHERE b.user_id = u.id),
 			'matches', (
 				SELECT coalesce(jsonb_agg(jsonb_build_object(
 					'id', m.id, 'name', m.name, 'status', m.status, 'created_at', m.created_at,
@@ -72,6 +81,13 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 			FROM matches m
 			WHERE m.id = s.match_id AND s.user_id = $1 AND s.eliminated_tick IS NULL
 				AND m.status NOT IN ('finished', 'cancelled')`, id); err != nil {
+			return err
+		}
+		// Billing cancels subscriptions of deleted accounts at its next check, which is now due. The
+		// new version makes a check that is already running start over and notice.
+		if _, err := tx.Exec(ctx, `
+			UPDATE checkouts SET next_check_at = now(), version = version + 1
+			WHERE user_id = $1 AND plan_ref IS NOT NULL AND status NOT IN ('failed', 'expired')`, id); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, id)
