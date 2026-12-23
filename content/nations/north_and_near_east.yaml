@@ -1,0 +1,90 @@
+- key: denmark
+  name: "Danmark (Denmark, with Norway)"
+  sources:
+    - "Wikipedia, \"Denmark\", https://en.wikipedia.org/wiki/Denmark (revision 1392769301)"
+    - "Wikipedia, \"Hans, King of Denmark\", https://en.wikipedia.org/wiki/Hans,_King_of_Denmark (revision 1361800799)"
+    - "Wikipedia, \"Kalmar Union\", https://en.wikipedia.org/wiki/Kalmar_Union (revision 1383761091)" # Norway with Iceland and the Faroe Islands
+    - "Wikipedia, \"Visby\", https://en.wikipedia.org/wiki/Visby (revision 1373680216)" # Gotland, sold to Queen Margaret in 1409
+    - "Wikipedia, \"Vardøhus Fortress\", https://en.wikipedia.org/wiki/Vard%C3%B8hus_Fortress (revision 1391530564)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 8, \"Denmark\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Denmark (revision 12051549)"
+  # Hans became king of Denmark in 1482, of Norway in 1483 and of Sweden in 1497. The Swedes ended his
+  # rule in 1501. The nation is Denmark with Norway, so the Swedish provinces are left out.
+  culture: danish
+  rulers:
+    - {name: Hans (John), title: "King of Denmark, Norway and Sweden", from: 1482}
+  capital: copenhagen
+  provinces: [copenhagen, viborg, visby, oslo, bergen, trondheim, vardo, skalholt, torshavn]
+
+- key: ottoman_empire
+  name: "Devlet-i ʿAlīye-i ʿOs̱mānīye (Ottoman Empire)"
+  sources:
+    - "Wikipedia, \"Ottoman Empire\", https://en.wikipedia.org/wiki/Ottoman_Empire (revision 1392794486)"
+    - "Wikipedia, \"Bayezid II\", https://en.wikipedia.org/wiki/Bayezid_II (revision 1392794366)"
+    - "Wikipedia, \"Rumelia Eyalet\", https://en.wikipedia.org/wiki/Rumelia_Eyalet (revision 1366347777)" # Edirne, Sofia and Selanik
+    - "Wikipedia, \"Athens\", https://en.wikipedia.org/wiki/Athens (revision 1392892822)" # taken in 1458
+    - "Wikipedia, \"Sarajevo\", https://en.wikipedia.org/wiki/Sarajevo (revision 1392773116)"
+    - "Wikipedia, \"Feodosia\", https://en.wikipedia.org/wiki/Feodosia (revision 1385145075)" # Kefe, taken in 1475
+    - "Wikipedia, \"Azov\", https://en.wikipedia.org/wiki/Azov (revision 1374957663)" # Azak, taken in 1471
+    - "Wikipedia, \"İzmir\", https://en.wikipedia.org/wiki/%C4%B0zmir (revision 1392894997)" # Ottoman from 1425
+    - "Wikipedia, \"Karaman Eyalet\", https://en.wikipedia.org/wiki/Karaman_Eyalet (revision 1392439945)" # Konya
+    - "Wikipedia, \"Rûm Eyalet\", https://en.wikipedia.org/wiki/R%C3%BBm_Eyalet (revision 1392437477)" # Amasya
+    - "Wikipedia, \"Trabzon\", https://en.wikipedia.org/wiki/Trabzon (revision 1392262794)" # taken in 1461
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Turkey\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Turkey (revision 15674688)"
+  culture: turkish
+  rulers:
+    - {name: Bayezid II, title: Sultan, from: 1481}
+  capital: constantinople
+  provinces:
+    - constantinople
+    - edirne
+    - sofia
+    - selanik
+    - sarajevo
+    - athens
+    - kefe
+    - azak
+    - izmir
+    - konya
+    - amasya
+    - trabzon
+
+- key: mamluk_sultanate
+  name: "Dawlat al-Atrāk (Mamluk Sultanate)"
+  sources:
+    - "Wikipedia, \"Mamluk Sultanate\", https://en.wikipedia.org/wiki/Mamluk_Sultanate (revision 1387802160)"
+    - "Wikipedia, \"Abu Sa'id Qansuh\", https://en.wikipedia.org/wiki/Abu_Sa'id_Qansuh (revision 1358511243)"
+    - "Wikipedia, \"History of the Mamluk Sultanate\", https://en.wikipedia.org/wiki/History_of_the_Mamluk_Sultanate (revision 1382789011)" # Qansuh fell in June 1500
+    - "Wikipedia, \"Sharifate of Mecca\", https://en.wikipedia.org/wiki/Sharifate_of_Mecca (revision 1371860550)" # a Mamluk province ruled through the sharifs
+    - "Wikipedia, \"Medina\", https://en.wikipedia.org/wiki/Medina (revision 1388812532)"
+    - "Wikipedia, \"Qus\", https://en.wikipedia.org/wiki/Qus (revision 1386462044)" # the second city of medieval Egypt
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 9, \"Egypt\", section 3 History, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Egypt/3_History (revision 16074065)"
+  # Suakin was Mamluk in the 13th century, but the Hedareb had taken it over by 1500.
+  culture: egyptian
+  rulers:
+    - {name: al-Zahir Abu Sa'id Qansuh, title: Sultan of Egypt and Syria, from: 1498}
+  capital: cairo
+  provinces: [cairo, alexandria, qus, jerusalem, damascus, aleppo, mecca, medina]
+
+- key: safavid_persia
+  name: "Mamâlek-e Mahruse-ye Irân (Safavid Persia)"
+  sources:
+    - "Wikipedia, \"Safavid Iran\", https://en.wikipedia.org/wiki/Safavid_Iran (revision 1389303230)"
+    - "Wikipedia, \"Ismail I\", https://en.wikipedia.org/wiki/Ismail_I (revision 1389428113)"
+    - "Wikipedia, \"Campaigns of Ismail I\", https://en.wikipedia.org/wiki/Campaigns_of_Ismail_I (revision 1391291301)"
+    - "Wikipedia, \"Siege of Tabriz (1501)\", https://en.wikipedia.org/wiki/Siege_of_Tabriz_(1501) (revision 1370745604)"
+    - "Wikipedia, \"Ardabil\", https://en.wikipedia.org/wiki/Ardabil (revision 1389091096)" # home of the Safavid order
+    - "Wikipedia, \"Musha'sha'\", https://en.wikipedia.org/wiki/Musha'sha' (revision 1390377521)" # Khuzestan, subdued by 1508
+    - "New World Encyclopedia, \"Safavid Empire\", https://www.newworldencyclopedia.org/entry/Safavid_Dynasty"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Persia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Persia (revision 14637276)"
+  ahistorical: true
+  explanation: >-
+    On 1 January 1500 there was no Safavid state. Ismail, aged twelve, led only the Safavid religious
+    order, and the Aq Qoyunlu ruled most of this land. He took Tabriz and the title of shah in 1501,
+    Persian Iraq, Fars and Kerman by 1504, and Khuzestan by 1508. So that it is playable, the nation
+    starts with these conquests already made. His other conquests up to 1510, such as Diyarbakir,
+    Baghdad and Herat, are not included.
+  culture: persian
+  rulers:
+    - {name: Ismail I, title: Shah of Iran, from: 1501}
+  capital: tabriz
+  provinces: [tabriz, ardabil, qazvin, isfahan, shiraz, kerman, shushtar]
