@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { EventBridge } from "./bridge";
 import type { Box } from "./camera";
-import { CHUNK_COUNT } from "./chunks";
+import { SPRITES } from "./figures";
 import { HEX_WIDTH, hexCentre, WORLD_WIDTH } from "./hex";
 import { MapScene, START_VIEW } from "./MapScene";
+import type { MapDrawing, SeenUnits } from "./mapSource";
 import { plainMap } from "./testMap";
 import { hexIndex, type KnownMap, TERRAINS } from "./worldMap";
 
@@ -27,6 +28,10 @@ class FakeObject {
   zoom = 1;
   centre = { x: 0, y: 0 };
   members: { frame: number }[] = [];
+  size = 0;
+  fills = 0;
+  tint = 0xffffff;
+  alpha = 1;
   destroyed = false;
   constructor(readonly label = "") {}
   setVisible(visible: boolean) {
@@ -45,8 +50,24 @@ class FakeObject {
     this.centre = { x, y };
     return this;
   }
-  resize() {
+  get memberCount() {
+    return this.members.length;
+  }
+  resize(size: number) {
+    this.size = size;
+    this.removeMembers();
+  }
+  removeMembers() {
     this.members = [];
+    this.fills++;
+  }
+  setTint(tint: number) {
+    this.tint = tint;
+    return this;
+  }
+  setAlpha(alpha: number) {
+    this.alpha = alpha;
+    return this;
   }
   addMember(member: { frame: number }) {
     this.members.push(member);
@@ -98,17 +119,19 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   bridge.on("failed", heard.failed, signal);
   bridge.on("overview", heard.overview, signal);
   bridge.on("view", heard.view, signal);
-  let show: (map: KnownMap) => void = () => {};
+  let drawing: MapDrawing = { showMap() {}, showUnits() {}, holdUnits() {} };
   const scene = new MapScene(bridge, controller.signal, async (callback) => {
-    show = callback;
+    drawing = callback;
     if (source instanceof Error) {
       throw source;
     }
-    callback(source);
+    callback.showMap(source);
   });
 
   const keys = new Map<string, { isDown: boolean }>();
+  /** Three for each chunk that was on the screen: tiles, borders and fog. */
   const layers: FakeObject[] = [];
+  const unitLayers: FakeObject[] = [];
   const texts: FakeObject[] = [];
   const images: FakeObject[] = [];
   const textures = new Map<string, ReturnType<typeof fakeTexture>>();
@@ -139,11 +162,15 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
     input,
     scale,
     cameras: { main, add: () => seam },
+    cache: { json: { get: () => ({ gules: "#c0392b", azure: "#2559a7" }) } },
     textures: { createCanvas, get: (key: string) => textures.get(key) ?? fakeTexture() },
     add: {
       image: (_x: number, _y: number, key: string) => push(images, new FakeObject(key)),
       text: (_x: number, _y: number, text: string) => push(texts, new FakeObject(text)),
-      spriteGPULayer: () => push(layers, new FakeObject()),
+      spriteGPULayer: (texture: string) => {
+        const layer = new FakeObject(texture);
+        return push(texture === "sheet" ? layers : unitLayers, layer);
+      },
     },
   });
   const run = async () => {
@@ -156,7 +183,10 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const frame = (delta = 10) => scene.update(0, delta);
   return {
     ...{ bridge, controller, heard, scene, keys, layers, texts, images, input, load, main, seam },
-    ...{ scale, createCanvas, run, pointer, frame, show: (map: KnownMap) => show(map) },
+    ...{ scale, createCanvas, run, pointer, frame, unitLayers },
+    show: (map: KnownMap) => drawing.showMap(map),
+    showUnits: (units: SeenUnits) => drawing.showUnits(units),
+    holdUnits: () => drawing.holdUnits(),
   };
 }
 
@@ -182,16 +212,22 @@ describe("loading", () => {
     expect(load.json).toHaveBeenCalledWith("manifest", "/assets/manifest.json");
     load.emit("filecomplete-json-manifest", "manifest", "json", { "tile.plains": "x/new.svg" });
     expect(load.svg).toHaveBeenCalledWith("tile.plains", "/assets/x/new.svg");
-    expect(load.svg).toHaveBeenCalledTimes(TERRAINS.length + 1);
+    expect(load.svg).toHaveBeenCalledTimes(TERRAINS.length + 2 + SPRITES.length);
   });
 
   test("draws the map, then says that it is ready", async () => {
-    const { heard, layers, run } = start();
+    const { heard, layers, run, frame } = start();
     await run();
     expect(heard.ready).toHaveBeenCalledOnce();
     expect(heard.overview).toHaveBeenCalledWith("data:,small");
-    expect(layers).toHaveLength(2 * CHUNK_COUNT);
-    expect(layers.every(({ members }, i) => members.length === (i % 2 === 0 ? 225 : 0))).toBe(true);
+    // Only what is on the screen is built.
+    expect(layers).toHaveLength(0);
+    frame();
+    expect(layers.length).toBeGreaterThan(0);
+    expect(layers.length).toBeLessThan(3 * 20);
+    expect(layers.map(({ members }) => members.length)).toEqual(
+      layers.map((_, i) => (i % 3 === 0 ? 225 : 0)),
+    );
   });
 
   test("reports a source that fails, once", async () => {
@@ -233,6 +269,16 @@ describe("loading", () => {
     expect(heard.ready).not.toHaveBeenCalled();
     expect(heard.failed).not.toHaveBeenCalled();
   });
+
+  test("draws nothing more after an abort while it runs", async () => {
+    const { controller, heard, run, show, frame, layers } = start();
+    await run();
+    controller.abort();
+    show(plainMap("plains"));
+    frame();
+    expect(layers).toEqual([]);
+    expect(heard.overview).toHaveBeenCalledOnce();
+  });
 });
 
 describe("drawing", () => {
@@ -242,7 +288,7 @@ describe("drawing", () => {
     frame();
     const visible = () => layers.filter((layer) => layer.visible).length;
     expect(visible()).toBeGreaterThan(0);
-    expect(visible()).toBeLessThan(40);
+    expect(visible()).toBeLessThan(20);
     for (let i = 0; i < 20; i++) {
       input.emit("wheel", pointer(640, 360), [], 0, 300);
     }
@@ -264,26 +310,113 @@ describe("drawing", () => {
   });
 
   test("builds only the chunks with a change again", async () => {
-    const { run, show, layers, heard } = start({ source: plainMap("unknown") });
+    const source = { ...plainMap("unknown"), home: { col: 7, row: 7 } };
+    const { run, show, layers, heard, frame } = start({ source });
     await run();
+    frame();
     const before = layers.map(({ members }) => members);
+    const rebuilt = () => layers.filter(({ members }, i) => members !== before[i]);
     const next = plainMap("unknown");
     next.terrain[hexIndex(5, 5)] = 1;
+    next.visible[hexIndex(5, 5)] = 1;
+    // Nobody looks at this one, so it is not built.
+    next.terrain[hexIndex(200, 100)] = 1;
     show(next);
-    const changed = layers.filter(({ members }, i) => members !== before[i]);
-    expect(changed).toEqual([layers[0], layers[1]]);
-    expect(layers[0]?.members[5 * 15 + 5]?.frame).toBe(1);
-    expect(layers[0]?.members[0]?.frame).toBe(0);
+    expect(rebuilt()).toEqual([]);
+    frame();
+    const [tiles, borders, fog] = layers;
+    expect(rebuilt()).toEqual([tiles, borders]);
+    expect(tiles?.members[5 * 15 + 5]?.frame).toBe(1);
+    expect(tiles?.members[0]?.frame).toBe(0);
     expect(heard.ready).toHaveBeenCalledOnce();
+
+    const hidden = { ...next, visible: plainMap("unknown").visible };
+    show(hidden);
+    frame();
+    expect(rebuilt()).toEqual([tiles, borders, fog]);
+    expect(tiles?.fills).toBe(2);
+    expect(fog?.members).toHaveLength(1);
+    expect(fog?.visible).toBe(true);
+  });
+
+  test("paints the overview again only when something changed, and once a second at most", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    const { run, show, heard, frame } = start();
+    await run();
+    frame();
+    now.mockReturnValue(20_000);
+    show(plainMap("ocean"));
+    frame();
+    expect(heard.overview).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 5; i++) {
+      const next = plainMap("ocean");
+      next.visible[hexIndex(5, 5 + i)] = 0;
+      show(next);
+      frame();
+      now.mockReturnValue(20_000 + 190 * i);
+    }
     expect(heard.overview).toHaveBeenCalledTimes(2);
+    now.mockReturnValue(21_000);
+    frame();
+    frame();
+    expect(heard.overview).toHaveBeenCalledTimes(3);
+  });
+
+  test("starts at the player's home", async () => {
+    const home = { col: 300, row: 40 };
+    const { run, frame, main, show } = start({ source: { ...plainMap("plains"), home } });
+    await run();
+    frame();
+    expect(main.centre).toEqual(hexCentre(300, 40));
+    // After that the camera belongs to the player.
+    show({ ...plainMap("plains"), home: { col: 10, row: 40 } });
+    frame();
+    expect(main.centre).toEqual(hexCentre(300, 40));
+  });
+
+  test("draws frontiers in the colour of the owner", async () => {
+    const source = { ...plainMap("plains"), home: { col: 7, row: 7 } };
+    source.owner[hexIndex(5, 5)] = 1;
+    const { run, frame, layers } = start({ source });
+    await run();
+    frame();
+    expect(layers[1]?.members).toHaveLength(6);
+    expect(layers[1]?.members[0]).toMatchObject({ tintTopLeft: 0xc0392b });
+  });
+
+  test("shows units, and lets them stand still when they are out of date", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    const { run, frame, showUnits, holdUnits, unitLayers } = start();
+    const live = () => unitLayers[1]?.members as unknown as { x: number }[];
+    await run();
+    const seen = (col: number, tick: number): SeenUnits => ({
+      ...{ tick, nation: "ming", lastSeen: new Map(), towns: new Set(), fresh: false },
+      ownerNumber: () => 1,
+      units: new Map([[1n, { column: col, row: 46, owner: "ming", type: "archers" }]]),
+    });
+    showUnits(seen(182, 5));
+    frame();
+    expect(live()).toHaveLength(2);
+    expect(live()[0]).toMatchObject({ x: START_VIEW.x, tintTopLeft: 0xc0392b });
+    now.mockReturnValue(10_200);
+    showUnits(seen(183, 6));
+    now.mockReturnValue(10_500);
+    frame();
+    const x = live()[0]?.x;
+    expect(x).toBeGreaterThan(START_VIEW.x);
+    holdUnits();
+    now.mockReturnValue(10_550);
+    frame();
+    expect(live()[0]?.x).toBe(x);
   });
 
   test("draws the borders of provinces", async () => {
-    const source = plainMap("plains");
+    const source = { ...plainMap("plains"), home: { col: 7, row: 7 } };
     source.province.fill(0);
     source.province[hexIndex(5, 5)] = 1;
-    const { run, layers } = start({ source });
+    const { run, layers, frame } = start({ source });
     await run();
+    frame();
     expect(layers[1]?.members).toHaveLength(6);
   });
 });
@@ -326,6 +459,19 @@ describe("towns", () => {
     }
     frame();
     expect(marker?.visible).toBe(false);
+  });
+
+  test("have the colour of their owner, and are fainter in fog", async () => {
+    const source = { ...plainMap("plains"), towns: towns.slice(0, 3) };
+    source.owner[hexIndex(180, 46)] = 2;
+    source.visible[hexIndex(181, 46)] = 0;
+    const { run, frame, images, texts } = start({ source });
+    await run();
+    frame();
+    const markers = images.filter(({ label }) => label === "town.idle");
+    expect(markers.map(({ tint }) => tint)).toEqual([0x2559a7, 0xffffff, 0xffffff]);
+    expect(markers.map(({ alpha }) => alpha)).toEqual([1, 0.6, 1]);
+    expect(texts.map(({ alpha }) => alpha)).toEqual([1, 0.6, 1]);
   });
 
   test("go away when a new map does not have them", async () => {

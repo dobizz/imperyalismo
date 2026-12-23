@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "../../app/Link";
+import type { MatchMap } from "../../game/matchMap";
 import type { MatchStore } from "../../net/matchStore";
 import { type Details, explain, isRefusal, lobbyPage, matchApi } from "../lobby/lobby";
 import { useNations } from "../lobby/useNations";
@@ -11,7 +12,7 @@ const PAUSE = 30_000;
 const STARTING_PAUSE = 1_000;
 
 /** Says over the map which match this is and which nation the player has. */
-export function MatchBar({ id, store }: { id: string; store: MatchStore }) {
+export function MatchBar({ id, store, map }: { id: string; store: MatchStore; map: MatchMap }) {
   const [pause, setPause] = useState(PAUSE);
   const { data: match, error } = usePolled<Details>(matchApi(id), pause);
   const { nationName } = useNations();
@@ -22,6 +23,9 @@ export function MatchBar({ id, store }: { id: string; store: MatchStore }) {
   if (match?.status === "running" && !started) {
     setStarted(true);
   }
+  // Before the effect that opens the store, because the first view needs the colours of the seats.
+  const seats = match?.seats;
+  useEffect(() => map.setSeats(seats ?? []), [map, seats]);
   useEffect(() => {
     if (started) {
       store.open();

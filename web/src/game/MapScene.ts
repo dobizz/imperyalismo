@@ -14,30 +14,53 @@ import {
   wheelFactor,
   zoomAt,
 } from "./camera";
-import { CHUNK_COUNT, changedChunks, chunkBorders, chunkBox, chunkTiles } from "./chunks";
+import {
+  CHUNK_COUNT,
+  changes,
+  chunkBorders,
+  chunkBox,
+  chunkFog,
+  chunkFrontiers,
+  chunkTiles,
+} from "./chunks";
+import { SPRITES } from "./figures";
+import { type Heraldry, nationColours, tint } from "./heraldry";
 import { HEX_HEIGHT, HEX_WIDTH, hexCentre, WORLD_HEIGHT, WORLD_TOP, WORLD_WIDTH } from "./hex";
-import type { MapSource } from "./mapSource";
+import type { MapDrawing, MapSource } from "./mapSource";
 import {
   BORDER_FRAME,
   type Colour,
   drawSheet,
+  FOG_FRAME,
   OVERVIEW_HEIGHT,
   OVERVIEW_WIDTH,
   overviewHexes,
+  overviewLines,
   paintOverview,
   SHEET_SCALE,
   SHEET_SIZE,
   sheetFrame,
 } from "./tileSheet";
-import { type KnownMap, TERRAINS, type Town } from "./worldMap";
+import { UnitLayer } from "./UnitLayer";
+import { drawUnitSheet, FRAME_COUNT, UNIT_SHEET, unitFrame } from "./unitSheet";
+import { hexIndex, type KnownMap, MAP_ROWS, NO_OWNER, TERRAINS, type Town } from "./worldMap";
 
 /**
- * What lies above what. Units (P3-14) belong between towns and fog, and fog (P3-12) above units.
+ * What lies above what. Fog covers only the land. Towns and units in it are drawn fainter instead,
+ * because stripes would make names and shapes hard to read.
  * Objects have one place in the world, from 0 to WORLD_WIDTH. The seam camera shows the copies.
  */
-export const DEPTH = { overview: 0, terrain: 10, borders: 20, towns: 30, units: 40, fog: 50 };
+export const DEPTH = {
+  overview: 0,
+  terrain: 10,
+  borders: 20,
+  fog: 25,
+  towns: 30,
+  lastSeen: 35,
+  units: 40,
+};
 
-/** The camera at the start, over the Mediterranean, until the player's capital is known. */
+/** The camera at the start, over the Mediterranean, if the map does not know the player's home. */
 export const START_VIEW: View = { ...hexCentre(182, 46), zoom: 0.75 };
 
 /**
@@ -51,14 +74,23 @@ const NAMES_FROM = 0.7;
 
 /** How fast the keys move the camera, in screen pixels per millisecond. */
 const KEY_SPEED = 0.9;
+/** The overview costs several milliseconds, so what changes is painted at most this often. */
+const OVERVIEW_PAUSE = 1000;
+/** How visible a town is that the player only remembers. */
+const FADED = 0.6;
 /** Drawing a name takes long, so only a few are made in each frame. */
 const NEW_TOWNS_PER_FRAME = 4;
 
 interface Chunk {
-  box: Box;
-  tiles: GameObjects.SpriteGPULayer;
-  borders: GameObjects.SpriteGPULayer;
+  readonly box: Box;
+  /** Undefined until the chunk is on the screen for the first time. */
+  layers?: Record<"tiles" | "borders" | "fog", GameObjects.SpriteGPULayer>;
+  /** What must be built again before the chunk is shown. */
+  landChanged: boolean;
+  fogChanged: boolean;
 }
+
+type Member = Partial<Types.GameObjects.SpriteGPULayer.Member>;
 
 interface TownObjects {
   marker: GameObjects.Image;
@@ -66,6 +98,14 @@ interface TownObjects {
 }
 
 const tileName = (terrain: (typeof TERRAINS)[number]): AssetName => `tile.${terrain}`;
+const spriteName = (unit: (typeof SPRITES)[number]) => `unit.${unit}.idle` as const;
+
+const inColour = (colour: number): Member => ({
+  tintTopLeft: colour,
+  tintTopRight: colour,
+  tintBottomLeft: colour,
+  tintBottomRight: colour,
+});
 
 /** Returns the image for the minimap, at twice its size on the page for sharp screens. */
 function smallCopy(overview: HTMLCanvasElement): string {
@@ -91,7 +131,13 @@ export class MapScene extends Scene {
   #sent = "";
   #failed = false;
   #colours: Colour[] = [];
+  #nationColour!: (owner: number) => Colour;
+  #units!: UnitLayer;
   #overviewHexes: Uint16Array = new Uint16Array();
+  #overviewPixels!: ImageData;
+  /** The first and last row of hexes that the overview shows as they were. */
+  #overviewRows: readonly [first: number, last: number] | undefined;
+  #overviewPainted = Number.NEGATIVE_INFINITY;
   #seamCamera!: Cameras.Scene2D.Camera;
   #keys: Record<"left" | "right" | "up" | "down", { isDown: boolean }[]> | undefined;
   #drag: { x: number; y: number } | undefined;
@@ -109,7 +155,10 @@ export class MapScene extends Scene {
       for (const terrain of TERRAINS) {
         this.load.svg(tileName(terrain), assetUrl(files, tileName(terrain)));
       }
-      this.load.svg("town.idle", assetUrl(files, "town.idle"));
+      for (const name of ["town.idle", "heraldry.shield", ...SPRITES.map(spriteName)] as const) {
+        this.load.svg(name, assetUrl(files, name));
+      }
+      this.load.json("heraldry", assetUrl(files, "heraldry.colours"));
     });
     this.load.json("manifest", MANIFEST_URL);
   }
@@ -119,10 +168,15 @@ export class MapScene extends Scene {
     if (this.#ended()) {
       return;
     }
-    this.#createSheet();
+    this.#createTextures();
     this.#seamCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.#listen();
-    this.#source((map) => this.#show(map), this.#signal).catch((error) => this.#fail(error));
+    const drawing: MapDrawing = {
+      showMap: (map) => this.#show(map),
+      showUnits: (units) => this.#units.show(units, performance.now()),
+      holdUnits: () => this.#units.hold(),
+    };
+    this.#source(drawing, this.#signal).catch((error) => this.#fail(error));
   }
 
   override update(_time: number, delta: number): void {
@@ -140,12 +194,10 @@ export class MapScene extends Scene {
     this.#seamCamera.setVisible(copy !== 0);
     this.#seamCamera.setZoom(zoom).centerOn(x + copy, y);
 
-    for (const chunk of this.#chunks) {
-      const visible = zoom >= TILES_FROM && isVisible(chunk.box, view, screen);
-      chunk.tiles.setVisible(visible);
-      chunk.borders.setVisible(visible);
-    }
-    this.#placeTowns(this.#map.towns, view, screen);
+    this.#placeChunks(this.#map, view, screen);
+    this.#placeTowns(this.#map, view, screen);
+    this.#units.draw(view, screen, performance.now());
+    this.#updateOverview(this.#map, performance.now());
 
     const state = [x, y, zoom, screen.width, screen.height].join();
     if (state !== this.#sent) {
@@ -172,21 +224,38 @@ export class MapScene extends Scene {
   }
 
   /** Makes the textures that every map shares. */
-  #createSheet(): void {
+  #createTextures(): void {
+    const image = (name: AssetName) =>
+      this.textures.get(name).getSourceImage() as CanvasImageSource;
     const sheet = this.#canvasTexture("sheet", SHEET_SIZE, SHEET_SIZE);
-    const images = TERRAINS.map(
-      (terrain) => this.textures.get(tileName(terrain)).getSourceImage() as CanvasImageSource,
+    this.#colours = drawSheet(
+      sheet.context,
+      TERRAINS.map((terrain) => image(tileName(terrain))),
     );
-    this.#colours = drawSheet(sheet.context, images);
-    for (let frame = 0; frame <= BORDER_FRAME; frame++) {
+    for (let frame = 0; frame <= FOG_FRAME; frame++) {
       const { x, y, width, height } = sheetFrame(frame);
       sheet.add(frame, 0, x, y, width, height);
     }
     sheet.refresh();
 
+    this.#nationColour = nationColours(this.cache.json.get("heraldry") as Heraldry);
+    const figures = this.#canvasTexture("units", UNIT_SHEET.width, UNIT_SHEET.height);
+    drawUnitSheet(
+      figures.context,
+      image("heraldry.shield"),
+      SPRITES.map((sprite) => image(spriteName(sprite))),
+    );
+    for (let frame = 0; frame < FRAME_COUNT; frame++) {
+      const { x, y, width, height } = unitFrame(frame);
+      figures.add(frame, 0, x, y, width, height);
+    }
+    figures.refresh();
+    this.#units = new UnitLayer(this, "units", DEPTH, (owner) => tint(this.#nationColour(owner)));
+
     // It stays under the tiles, so that their soft edges blend into the right colour.
     this.#overviewHexes = overviewHexes();
-    this.#canvasTexture("overview", OVERVIEW_WIDTH, OVERVIEW_HEIGHT);
+    const overview = this.#canvasTexture("overview", OVERVIEW_WIDTH, OVERVIEW_HEIGHT);
+    this.#overviewPixels = overview.context.createImageData(OVERVIEW_WIDTH, OVERVIEW_HEIGHT);
     this.add
       .image(0, WORLD_TOP, "overview")
       .setOrigin(0)
@@ -202,87 +271,136 @@ export class MapScene extends Scene {
     return texture;
   }
 
-  /** Draws a map in place of the last one. Only what changed is built again. */
+  /** Takes a map in place of the last one. Only what changed is drawn again, once it is visible. */
   #show(map: KnownMap): void {
     if (this.#ended()) {
       return;
     }
-    const first = this.#map === undefined;
-    if (first) {
-      this.#createChunks();
-    }
-    for (const index of changedChunks(this.#map, map)) {
-      this.#buildChunk(this.#chunks[index] as Chunk, map, index);
-    }
+    const last = this.#map;
     this.#map = map;
-    for (const [town, { marker, name }] of this.#towns) {
-      if (!map.towns.includes(town)) {
-        marker.destroy();
-        name.destroy();
-        this.#towns.delete(town);
+    if (!last) {
+      for (let index = 0; index < CHUNK_COUNT; index++) {
+        this.#chunks.push({ box: chunkBox(index), landChanged: true, fogChanged: true });
       }
+      if (map.home) {
+        this.#view = { ...this.#view, ...hexCentre(map.home.col, map.home.row) };
+      }
+      this.#overviewRows = [0, MAP_ROWS - 1];
+      this.#updateOverview(map, performance.now());
+      this.#bridge.emit("ready");
+      return;
     }
 
+    const { land, fog, rows } = changes(last, map);
+    for (const index of land) {
+      (this.#chunks[index] as Chunk).landChanged = true;
+    }
+    for (const index of fog) {
+      (this.#chunks[index] as Chunk).fogChanged = true;
+    }
+    if (rows) {
+      const [first, end] = this.#overviewRows ?? rows;
+      this.#overviewRows = [Math.min(first, rows[0]), Math.max(end, rows[1])];
+    }
+    if (map.towns !== last.towns) {
+      const towns = new Set(map.towns);
+      for (const [town, { marker, name }] of this.#towns) {
+        if (!towns.has(town)) {
+          marker.destroy();
+          name.destroy();
+          this.#towns.delete(town);
+        }
+      }
+    }
+  }
+
+  /** Paints what changed in the overview, but not more often than it is worth. */
+  #updateOverview(map: KnownMap, now: number): void {
+    if (!this.#overviewRows || now - this.#overviewPainted < OVERVIEW_PAUSE) {
+      return;
+    }
+    const lines = overviewLines(...this.#overviewRows);
+    this.#overviewRows = undefined;
+    this.#overviewPainted = now;
     const overview = this.textures.get("overview") as Phaser.Textures.CanvasTexture;
-    const image = overview.context.createImageData(OVERVIEW_WIDTH, OVERVIEW_HEIGHT);
-    paintOverview(image.data, this.#overviewHexes, map.terrain, this.#colours);
-    overview.context.putImageData(image, 0, 0);
+    const image = this.#overviewPixels;
+    const { data } = image;
+    paintOverview(data, this.#overviewHexes, map, this.#colours, this.#nationColour, lines);
+    const [from, to] = lines;
+    overview.context.putImageData(image, 0, 0, 0, from, OVERVIEW_WIDTH, to - from);
     overview.refresh();
     this.#bridge.emit("overview", smallCopy(overview.canvas));
-    if (first) {
-      this.#bridge.emit("ready");
+  }
+
+  /** Shows the chunks on the screen, and builds those of them that have changed. */
+  #placeChunks(map: KnownMap, view: View, screen: Size): void {
+    for (const [index, chunk] of this.#chunks.entries()) {
+      const visible = view.zoom >= TILES_FROM && isVisible(chunk.box, view, screen);
+      if (visible) {
+        const layers = this.#buildChunk(chunk, map, index);
+        for (const layer of Object.values(layers)) {
+          layer.setVisible(layer.memberCount > 0);
+        }
+      } else if (chunk.layers) {
+        for (const layer of Object.values(chunk.layers)) {
+          layer.setVisible(false);
+        }
+      }
     }
   }
 
-  #createChunks(): void {
-    for (let index = 0; index < CHUNK_COUNT; index++) {
-      this.#chunks.push({
-        box: chunkBox(index),
-        tiles: this.add.spriteGPULayer("sheet", 0).setDepth(DEPTH.terrain),
-        borders: this.add.spriteGPULayer("sheet", 0).setDepth(DEPTH.borders),
-      });
-    }
-  }
-
-  #buildChunk(chunk: Chunk, map: KnownMap, index: number): void {
+  #buildChunk(chunk: Chunk, map: KnownMap, index: number): NonNullable<Chunk["layers"]> {
+    const layer = (depth: number) => this.add.spriteGPULayer("sheet", 0).setDepth(depth);
+    chunk.layers ??= {
+      tiles: layer(DEPTH.terrain),
+      borders: layer(DEPTH.borders),
+      fog: layer(DEPTH.fog),
+    };
+    const { tiles, borders, fog } = chunk.layers;
     const scale = 1 / SHEET_SCALE;
-    const fill = (
-      layer: GameObjects.SpriteGPULayer,
-      members: Partial<Types.GameObjects.SpriteGPULayer.Member>[],
-    ) => {
+    const fill = (layer: GameObjects.SpriteGPULayer, members: Member[]) => {
       layer.resize(members.length, true);
       for (const member of members) {
-        layer.addMember({ ...member, scaleX: scale, scaleY: scale });
+        layer.addMember({ scaleX: scale, scaleY: scale, ...member });
       }
     };
-    fill(
-      chunk.tiles,
-      chunkTiles(map, index).map(({ x, y, terrain }) => ({ x, y, frame: terrain })),
-    );
-    fill(
-      chunk.borders,
-      chunkBorders(map, index).map(({ x, y, angle }) => ({
-        x,
-        y,
-        rotation: angle,
-        frame: BORDER_FRAME,
-        alpha: 0.65,
-        tintTopLeft: 0x3a1f14,
-        tintTopRight: 0x3a1f14,
-        tintBottomLeft: 0x3a1f14,
-        tintBottomRight: 0x3a1f14,
-      })),
-    );
+    if (chunk.landChanged) {
+      chunk.landChanged = false;
+      fill(
+        tiles,
+        chunkTiles(map, index).map(({ x, y, terrain }) => ({ x, y, frame: terrain })),
+      );
+      fill(borders, [
+        ...chunkFrontiers(map, index).map(({ x, y, angle, owner }) => ({
+          ...{ x, y, rotation: angle, frame: BORDER_FRAME, alpha: 0.9 },
+          // Wider than a border, and shorter because it lies inside the hex.
+          ...{ scaleX: 1.6 * scale, scaleY: 0.88 * scale },
+          ...inColour(tint(this.#nationColour(owner))),
+        })),
+        ...chunkBorders(map, index).map(({ x, y, angle }) => ({
+          ...{ x, y, rotation: angle, frame: BORDER_FRAME, alpha: 0.65 },
+          ...inColour(0x3a1f14),
+        })),
+      ]);
+    }
+    if (chunk.fogChanged) {
+      chunk.fogChanged = false;
+      fill(
+        fog,
+        chunkFog(map, index).map(({ x, y }) => ({ x, y, frame: FOG_FRAME })),
+      );
+    }
+    return chunk.layers;
   }
 
   /** Shows the towns on the screen, always at the same size. */
-  #placeTowns(towns: readonly Town[], view: View, screen: Size): void {
+  #placeTowns(map: KnownMap, view: View, screen: Size): void {
     let created = 0;
     const visible = new Set<Town>();
     if (view.zoom >= TOWNS_FROM) {
       // Room for a name next to a town that is itself off the screen.
       const margin = 100 / view.zoom;
-      for (const town of towns) {
+      for (const town of map.towns) {
         const { x, y } = hexCentre(town.col, town.row);
         const box = { left: x - margin, top: y - margin, width: 2 * margin, height: 2 * margin };
         if (isVisible(box, view, screen)) {
@@ -305,6 +423,13 @@ export class MapScene extends Scene {
         this.#towns.set(town, objects);
       }
       const { y } = hexCentre(town.col, town.row);
+      const hex = hexIndex(town.col, town.row);
+      const owner = map.owner[hex] as number;
+      const alpha = map.visible[hex] ? 1 : FADED;
+      objects.marker
+        .setTint(owner === NO_OWNER ? 0xffffff : tint(this.#nationColour(owner)))
+        .setAlpha(alpha);
+      objects.name.setAlpha(alpha);
       objects.marker.setScale(Math.min(0.25 / view.zoom, HEX_WIDTH / 128));
       objects.name.setScale(1 / view.zoom).setY(y + Math.min(14 / view.zoom, HEX_HEIGHT / 2));
     }

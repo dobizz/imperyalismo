@@ -3,10 +3,15 @@
 import { Game, Scale, WEBGL } from "phaser";
 import type { EventBridge } from "./bridge";
 import { MapScene } from "./MapScene";
-import { staticGeography } from "./mapSource";
+import type { MapSource } from "./mapSource";
 
-/** Runs the game inside parent until the signal aborts. */
-export function startGame(parent: HTMLElement, bridge: EventBridge, signal: AbortSignal): void {
+/** Runs the game inside parent until the signal aborts, with the map from a source. */
+export function startGame(
+  parent: HTMLElement,
+  bridge: EventBridge,
+  source: MapSource,
+  signal: AbortSignal,
+): void {
   const game = new Game({
     // The map needs it, and every browser has it. Without it the constructor throws.
     type: WEBGL,
@@ -18,7 +23,7 @@ export function startGame(parent: HTMLElement, bridge: EventBridge, signal: Abor
     // Smaller copies of the tiles, so that they do not flicker when zoomed out.
     // The tiles have soft edges of their own, so antialiasGL would only cost time.
     render: { mipmapFilter: "LINEAR_MIPMAP_LINEAR", antialiasGL: false },
-    scene: new MapScene(bridge, signal, staticGeography),
+    scene: new MapScene(bridge, signal, source),
   });
   signal.addEventListener("abort", () => game.destroy(true), { once: true });
 }

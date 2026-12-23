@@ -25,7 +25,7 @@ vi.mock("phaser", () => ({
 test("runs the map in the parent and destroys the game and its canvas on abort", () => {
   const parent = document.createElement("div");
   const controller = new AbortController();
-  startGame(parent, new EventBridge(), controller.signal);
+  startGame(parent, new EventBridge(), async () => {}, controller.signal);
   const [game] = games;
   expect(game?.config.parent).toBe(parent);
   expect(game?.config.scene).toBeTruthy();

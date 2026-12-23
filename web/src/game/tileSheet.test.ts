@@ -1,11 +1,14 @@
 import { expect, test, vi } from "vitest";
+import { plainMap } from "./testMap";
 import {
   averageColour,
-  BORDER_FRAME,
+  type Colour,
   drawSheet,
+  FOG_FRAME,
   OVERVIEW_HEIGHT,
   OVERVIEW_WIDTH,
   overviewHexes,
+  overviewLines,
   paintOverview,
   SHEET_SIZE,
   sheetFrame,
@@ -13,7 +16,7 @@ import {
 import { MAP_COLUMNS, MAP_ROWS, TERRAINS } from "./worldMap";
 
 test("the frames are whole, on the sheet and well apart", () => {
-  const frames = Array.from({ length: BORDER_FRAME + 1 }, (_, index) => sheetFrame(index));
+  const frames = Array.from({ length: FOG_FRAME + 1 }, (_, index) => sheetFrame(index));
   for (const [i, a] of frames.entries()) {
     expect(Object.values(a).every(Number.isInteger)).toBe(true);
     expect(a.x).toBeGreaterThanOrEqual(0);
@@ -48,8 +51,9 @@ test("draws each image cut to a hex, and returns its colour", () => {
   const colours = drawSheet(ctx as unknown as CanvasRenderingContext2D, images);
   expect(colours).toEqual(TERRAINS.map(() => [1, 2, 3]));
   expect(ctx.drawImage.mock.calls.map(([image]) => image)).toEqual(images);
-  expect(ctx.clip).toHaveBeenCalledTimes(images.length);
-  expect(ctx.fillRect).toHaveBeenCalledOnce();
+  // The fog is cut to a hex too, and the border is a rectangle.
+  expect(ctx.clip).toHaveBeenCalledTimes(images.length + 1);
+  expect(ctx.fillRect).toHaveBeenCalledTimes(2);
 });
 
 test("the overview shows each hex in its colour", () => {
@@ -59,12 +63,46 @@ test("the overview shows each hex in its colour", () => {
   expect(hexes[8 * OVERVIEW_WIDTH]).toBe(2 * MAP_COLUMNS - 1);
 
   const pixels = new Uint8ClampedArray(4 * OVERVIEW_WIDTH * OVERVIEW_HEIGHT);
-  const terrain = new Uint8Array(MAP_COLUMNS * MAP_ROWS);
-  terrain[hexes.at(-1) as number] = 1;
-  paintOverview(pixels, hexes, terrain, [
+  const map = plainMap("unknown");
+  map.terrain[hexes.at(-1) as number] = 1;
+  map.visible[hexes.at(-1) as number] = 1;
+  const colours: Colour[] = [
     [1, 2, 3],
     [4, 5, 6],
-  ]);
+  ];
+  paintOverview(pixels, hexes, map, colours, () => [0, 0, 0]);
   expect([...pixels.slice(0, 4)]).toEqual([1, 2, 3, 255]);
   expect([...pixels.slice(-4)]).toEqual([4, 5, 6, 255]);
+});
+
+test("the overview shows owners, and fog as dark stripes, in the lines that it is asked for", () => {
+  const hexes = overviewHexes();
+  const pixels = new Uint8ClampedArray(4 * OVERVIEW_WIDTH * OVERVIEW_HEIGHT);
+  const map = plainMap("unknown");
+  map.terrain.fill(1);
+  map.owner.fill(3, 0, MAP_COLUMNS);
+  map.visible.fill(1, 0, MAP_COLUMNS);
+  const nation = vi.fn((): Colour => [0, 200, 0]);
+  const lines = overviewLines(0, 1);
+  paintOverview(pixels, hexes, map, [[], [100, 100, 100]] as unknown as Colour[], nation, lines);
+  expect(nation).toHaveBeenLastCalledWith(3);
+  expect([...pixels.slice(0, 3)]).toEqual([45, 155, 45]);
+  const line = (lines[1] - 1) * OVERVIEW_WIDTH;
+  const reds = new Set(
+    Array.from({ length: OVERVIEW_WIDTH }, (_, x) => pixels[4 * (line + x)] as number),
+  );
+  expect([...reds].sort()).toEqual([36, 62]);
+  expect(pixels[4 * lines[1] * OVERVIEW_WIDTH + 3]).toBe(0);
+});
+
+test("the lines of the overview hold all of their rows", () => {
+  const hexes = overviewHexes();
+  const rows = (line: number) =>
+    Array.from({ length: OVERVIEW_WIDTH }, (_, x) =>
+      Math.floor((hexes[line * OVERVIEW_WIDTH + x] as number) / MAP_COLUMNS),
+    );
+  const [from, to] = overviewLines(40, 41);
+  expect(Math.max(...rows(from - 1))).toBeLessThan(40);
+  expect(Math.min(...rows(to))).toBeGreaterThan(41);
+  expect(overviewLines(0, MAP_ROWS - 1)).toEqual([0, OVERVIEW_HEIGHT]);
 });
