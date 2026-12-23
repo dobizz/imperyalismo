@@ -273,6 +273,34 @@ message ProvinceEconomy {
   // Laborers who become artisans, and artisans who become masters. Not set if none are to be trained.
   Training artisan_training = 17;
   Training master_training = 18;
+  // The survey of the province. Not set if the nation has not surveyed it and none is ordered.
+  Survey survey = 19;
+  // The deposits that the nation knows of in the province: those that everyone can see, those under its
+  // buildings, and all of them once it has surveyed the province.
+  repeated ProvinceDeposit deposits = 20;
+}
+
+// Survey is the search for the hidden deposits of a province.
+message Survey {
+  // Whether the nation has surveyed the province. Then nothing else is set.
+  bool finished = 1;
+  // Economy ticks of work, each of which is a minute.
+  uint32 done = 2;
+  uint32 needed = 3;
+  WaitReason wait = 4;
+  // What the nation lacks of the cost, if it waits for RESOURCES.
+  repeated Stock missing = 5;
+}
+
+// ProvinceDeposit is a deposit in a province of the player.
+message ProvinceDeposit {
+  string good = 1;
+  uint32 column = 2;
+  uint32 row = 3;
+  // Whether only a survey shows it.
+  bool underground = 4;
+  // Whether a building stands on it or is going to.
+  bool used = 5;
 }
 
 // Building is a finished building and what it did in the last economy tick.

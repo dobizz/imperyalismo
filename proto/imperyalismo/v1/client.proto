@@ -41,6 +41,8 @@ message Command {
     MoveConstruction move_construction = 41;
     CancelConstruction cancel_construction = 42;
     TrainWorkers train_workers = 43;
+    ProspectProvince prospect_province = 44;
+    CancelProspecting cancel_prospecting = 45;
     RecruitUnit recruit_unit = 50;
     MoveRecruitment move_recruitment = 51;
     CancelRecruitment cancel_recruitment = 52;
@@ -157,6 +159,19 @@ message TrainWorkers {
   uint32 artisans = 2;
   // Artisans to train as masters, at most 1000.
   uint32 masters = 3;
+}
+
+// ProspectProvince orders a survey of a province that the player owns, which finds its hidden deposits for
+// the player's nation alone. It waits until the nation can pay for it.
+message ProspectProvince {
+  // The key of the province.
+  string province = 1;
+}
+
+// CancelProspecting ends a survey and gives back the part of its cost for the work that is not done.
+message CancelProspecting {
+  // The key of a province with a survey that the player ordered.
+  string province = 1;
 }
 
 // RecruitUnit adds a unit to the end of the recruitment queue of the player's own province. The training
