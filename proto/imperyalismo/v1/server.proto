@@ -46,6 +46,8 @@ message ViewSnapshot {
   // Foreign units that stood on a hex when it was last visible. They may be elsewhere or gone, and
   // one that is visible elsewhere now is not linked to it.
   repeated Unit last_seen_units = 7;
+  // The economy of the nation itself. There is never anything here about that of another.
+  Economy economy = 8;
 }
 
 // HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
@@ -119,6 +121,8 @@ message ViewDelta {
   repeated UnitMove moved_units = 8;
   // The IDs of units that are no longer in view. Whether a foreign one died or went away is unknown.
   repeated fixed64 removed_units = 9;
+  // Not set if nothing changed in the economy, which is so in most ticks.
+  EconomyDelta economy = 10;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -139,6 +143,220 @@ message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
   uint32 row = 3;
+}
+
+// Economy is what a nation has and does. All amounts are in thousandths of a unit or ducat, and shares in
+// thousandths of the whole. Goods and buildings are given by their keys. Most of it changes only in the
+// economy tick, once a minute.
+//
+// Where something does not go on, the server gives the reason. The client must not work one out.
+message Economy {
+  Finances finances = 1;
+  // The goods that the nation has, by key.
+  repeated Stock stock = 2;
+  // What moved in the minute that ended with the last economy tick, by good, with money first, and then by
+  // reason. All flows of a good together are how its stock changed in that minute.
+  repeated Flow flows = 3;
+  // The provinces that the nation owns.
+  repeated ProvinceEconomy provinces = 4;
+}
+
+// EconomyDelta holds the parts of an Economy that changed. Each replaces the part that it names.
+message EconomyDelta {
+  // Not set if it is the same as before.
+  Finances finances = 1;
+  // An amount of 0 takes the good out of the list.
+  repeated Stock stock = 2;
+  // A flow is named by its good and reason. One without amounts is taken out of the list.
+  repeated Flow flows = 3;
+  repeated ProvinceEconomy provinces = 4;
+  // The keys of provinces that the nation no longer owns.
+  repeated string lost_provinces = 5;
+}
+
+// Finances is the money of a nation. What it has less what it owes is its treasury.
+message Finances {
+  int64 money = 1;
+  int64 debt = 2;
+  // The average per hour.
+  int64 income = 3;
+  // The largest debt before the nation is insolvent.
+  int64 credit_limit = 4;
+  SolvencyStage stage = 5;
+  // The tick at which the nation is bankrupt if it stays insolvent. Set only while it is insolvent.
+  uint32 bankrupt_tick = 6;
+}
+
+enum SolvencyStage {
+  SOLVENCY_STAGE_UNSPECIFIED = 0;
+  SOLVENCY_STAGE_SOLVENT = 1;
+  SOLVENCY_STAGE_IN_DEBT = 2;
+  SOLVENCY_STAGE_INSOLVENT = 3;
+  SOLVENCY_STAGE_BANKRUPT = 4;
+}
+
+// Stock is an amount of one good, or of money if the good is empty.
+message Stock {
+  string good = 1;
+  int64 amount = 2;
+}
+
+// Flow is what a nation gained and lost of a good, or of money if the good is empty, for one reason.
+message Flow {
+  string good = 1;
+  FlowReason reason = 2;
+  int64 gained = 3;
+  int64 lost = 4;
+}
+
+// FlowReason says why goods or money moved. The numbers are those of the reasons in sim/economy. Tasks add
+// reasons, so a client must be able to show a flow whose reason it does not know.
+enum FlowReason {
+  FLOW_REASON_UNSPECIFIED = 0;
+  FLOW_REASON_ENDOWMENT = 1;
+  FLOW_REASON_EXTRACTION = 2;
+  FLOW_REASON_PRODUCTION = 3;
+  FLOW_REASON_COINAGE = 4;
+  FLOW_REASON_TAXATION = 5;
+  FLOW_REASON_CONSUMPTION = 6;
+  FLOW_REASON_RECIPE_INPUT = 7;
+  FLOW_REASON_MINTED_METAL = 8;
+  FLOW_REASON_CONSTRUCTION = 9;
+  FLOW_REASON_RECRUITMENT = 10;
+  FLOW_REASON_TRAINING = 11;
+  FLOW_REASON_RESEARCH = 12;
+  FLOW_REASON_UPKEEP = 13;
+  FLOW_REASON_INTEREST = 14;
+  FLOW_REASON_MILITARY_STOCK = 15;
+  FLOW_REASON_LOSS = 16;
+  FLOW_REASON_ESCROW = 17;
+  FLOW_REASON_RELEASE = 18;
+  FLOW_REASON_TRADE = 19;
+  FLOW_REASON_TARIFF = 20;
+  FLOW_REASON_SHIPMENT = 21;
+  FLOW_REASON_CAPTURE = 22;
+  FLOW_REASON_AGREEMENT = 23;
+  FLOW_REASON_ANNEXATION = 24;
+  FLOW_REASON_BORROWING = 25;
+  FLOW_REASON_REPAYMENT = 26;
+}
+
+// ProvinceEconomy is the economy of a province that the player owns.
+message ProvinceEconomy {
+  // The key of the province.
+  string province = 1;
+  // In the order in which they were finished. Those that make food get labour first, then others that take
+  // goods from the land, then workshops, each in this order.
+  repeated Building buildings = 2;
+  // The construction queue. Work goes on only at its first entry.
+  repeated Construction queue = 3;
+  // How many buildings and entries of the queue fit in the province, and how many more do now.
+  uint32 slots = 4;
+  uint32 free_slots = 5;
+  // What the province has a place for, whether or not there is a free slot. It says nothing about what the
+  // nation does not know, such as a deposit that nobody has found.
+  repeated BuildingChoice can_build = 6;
+
+  int64 laborers = 7;
+  int64 artisans = 8;
+  int64 masters = 9;
+  HungerStage hunger = 10;
+  // The shares of the needed food and luxuries that were missing in the last economy tick.
+  uint32 unfed = 11;
+  uint32 wanting = 12;
+  // What the people can do in the next economy tick, and what they did in the last one.
+  int64 labour = 13;
+  int64 labour_used = 14;
+  // The labour that they would do besides, if they had enough food and luxuries.
+  int64 labour_lost_to_hunger = 15;
+  int64 labour_lost_to_wants = 16;
+  // Laborers who become artisans, and artisans who become masters. Not set if none are to be trained.
+  Training artisan_training = 17;
+  Training master_training = 18;
+}
+
+// Building is a finished building and what it did in the last economy tick.
+message Building {
+  // The key of the building.
+  string building = 1;
+  // The good that it extracts, or empty.
+  string good = 2;
+  // The share of its full output that it made.
+  uint32 share = 3;
+  BuildingLimit limit = 4;
+  // The input that was short, if the limit is INPUT.
+  string lacking = 5;
+  // What it made.
+  repeated Stock made = 6;
+}
+
+enum BuildingLimit {
+  // It makes nothing, like a road.
+  BUILDING_LIMIT_UNSPECIFIED = 0;
+  // It made as much as it can.
+  BUILDING_LIMIT_NONE = 1;
+  // The people of the province had too little labour left for it.
+  BUILDING_LIMIT_LABOUR = 2;
+  // The nation had too little of an input.
+  BUILDING_LIMIT_INPUT = 3;
+  // It has not worked for the nation yet.
+  BUILDING_LIMIT_NEW = 4;
+}
+
+// Construction is an entry of a construction queue.
+message Construction {
+  // The number of the entry within its province, for commands.
+  uint32 id = 1;
+  string building = 2;
+  // The good that it will extract, or empty.
+  string good = 3;
+  // Economy ticks of work, each of which is a minute.
+  uint32 done = 4;
+  uint32 needed = 5;
+  // Whether the cost is set aside.
+  bool paid = 6;
+  WaitReason wait = 7;
+  // What the nation lacks of the cost, if it waits for RESOURCES.
+  repeated Stock missing = 8;
+}
+
+// Training is an order to train workers of one kind.
+message Training {
+  // How many are still to be trained, in whole workers.
+  uint32 workers = 1;
+  WaitReason wait = 2;
+  repeated Stock missing = 3;
+}
+
+// WaitReason says why an order is not carried out yet.
+enum WaitReason {
+  // It goes on in the next economy tick.
+  WAIT_REASON_UNSPECIFIED = 0;
+  // Others in the queue come first.
+  WAIT_REASON_TURN = 1;
+  // The nation lacks goods or money.
+  WAIT_REASON_RESOURCES = 2;
+  // The nation is insolvent.
+  WAIT_REASON_INSOLVENT = 3;
+  // The people of the province are hungry.
+  WAIT_REASON_HUNGER = 4;
+  // The province has nobody to train.
+  WAIT_REASON_WORKERS = 5;
+}
+
+enum HungerStage {
+  HUNGER_STAGE_UNSPECIFIED = 0;
+  HUNGER_STAGE_FED = 1;
+  HUNGER_STAGE_HUNGRY = 2;
+  HUNGER_STAGE_RIOTING = 3;
+  HUNGER_STAGE_STARVING = 4;
+}
+
+// BuildingChoice is a building that a province has a place for.
+message BuildingChoice {
+  string building = 1;
+  // The goods that it can extract there. Empty if it extracts none.
+  repeated string goods = 2;
 }
 
 // CommandResult answers one Command.

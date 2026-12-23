@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file imperyalismo/v1/server.proto.
  */
 export const file_imperyalismo_v1_server: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvc2VydmVyLnByb3RvEg9pbXBlcnlhbGlzbW8udjEivQIKDVNlcnZlck1lc3NhZ2USKwoHd2VsY29tZRgBIAEoCzIYLmltcGVyeWFsaXNtby52MS5XZWxjb21lSAASNgoNdmlld19zbmFwc2hvdBgCIAEoCzIdLmltcGVyeWFsaXNtby52MS5WaWV3U25hcHNob3RIABIwCgp2aWV3X2RlbHRhGAMgASgLMhouaW1wZXJ5YWxpc21vLnYxLlZpZXdEZWx0YUgAEjgKDmNvbW1hbmRfcmVzdWx0GAQgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRIABIpCgZub3RpY2UYBSABKAsyFy5pbXBlcnlhbGlzbW8udjEuTm90aWNlSAASJQoEcG9uZxgGIAEoCzIVLmltcGVyeWFsaXNtby52MS5Qb25nSABCCQoHbWVzc2FnZSIxCgdXZWxjb21lEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDAoEdGljaxgCIAEoDSLiAQoMVmlld1NuYXBzaG90EhAKCHNlcXVlbmNlGAEgASgNEgwKBHRpY2sYAiABKA0SDgoGbmF0aW9uGAMgASgJEiYKBWhleGVzGAQgAygLMhcuaW1wZXJ5YWxpc21vLnYxLkhleFJ1bhIkCgV0b3ducxgFIAMoCzIVLmltcGVyeWFsaXNtby52MS5Ub3duEiQKBXVuaXRzGAYgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSLgoPbGFzdF9zZWVuX3VuaXRzGAcgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQimgEKBkhleFJ1bhIOCgZjb2x1bW4YASABKA0SCwoDcm93GAIgASgNEikKB3RlcnJhaW4YAyADKA4yGC5pbXBlcnlhbGlzbW8udjEuVGVycmFpbhIQCghwcm92aW5jZRgEIAEoCRIPCgd2aXNpYmxlGAUgASgIEhYKDmxhc3Rfc2Vlbl90aWNrGAYgASgNEg0KBW93bmVyGAcgASgJIiMKBFRvd24SDgoGY29sdW1uGAEgASgNEgsKA3JvdxgCIAEoDSJMCgRVbml0Eg4KBmNvbHVtbhgBIAEoDRILCgNyb3cYAiABKA0SDQoFb3duZXIYAyABKAkSDAoEdHlwZRgEIAEoCRIKCgJpZBgFIAEoBiLRAgoJVmlld0RlbHRhEhAKCHNlcXVlbmNlGAEgASgNEgwKBHRpY2sYAiABKA0SKgoJbmV3X2hleGVzGAMgAygLMhcuaW1wZXJ5YWxpc21vLnYxLkhleFJ1bhIoCgluZXdfdG93bnMYBCADKAsyFS5pbXBlcnlhbGlzbW8udjEuVG93bhIxCg1jaGFuZ2VkX2hleGVzGAUgAygLMhouaW1wZXJ5YWxpc21vLnYxLkhleENoYW5nZRIuCg9sYXN0X3NlZW5fdW5pdHMYBiADKAsyFS5pbXBlcnlhbGlzbW8udjEuVW5pdBIkCgV1bml0cxgHIAMoCzIVLmltcGVyeWFsaXNtby52MS5Vbml0Ei4KC21vdmVkX3VuaXRzGAggAygLMhkuaW1wZXJ5YWxpc21vLnYxLlVuaXRNb3ZlEhUKDXJlbW92ZWRfdW5pdHMYCSADKAYiZQoJSGV4Q2hhbmdlEhEKCXN0cmV0Y2hlcxgBIAMoDRIPCgd2aXNpYmxlGAIgASgIEhYKDmxhc3Rfc2Vlbl90aWNrGAMgASgNEhIKBW93bmVyGAQgASgJSACIAQFCCAoGX293bmVyIjMKCFVuaXRNb3ZlEgoKAmlkGAEgASgGEg4KBmNvbHVtbhgCIAEoDRILCgNyb3cYAyABKA0iagoNQ29tbWFuZFJlc3VsdBIZChFjbGllbnRfY29tbWFuZF9pZBgBIAEoCRIwCgRjb2RlGAIgASgOMiIuaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRDb2RlEgwKBHRpY2sYAyABKA0iMwoGTm90aWNlEikKBGNvZGUYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuTm90aWNlQ29kZSIjCgRQb25nEg0KBW5vbmNlGAEgASgNEgwKBHRpY2sYAiABKA0q/wEKB1RlcnJhaW4SFwoTVEVSUkFJTl9VTlNQRUNJRklFRBAAEhIKDlRFUlJBSU5fUExBSU5TEAESFAoQVEVSUkFJTl9GQVJNTEFORBACEhIKDlRFUlJBSU5fRk9SRVNUEAMSEgoOVEVSUkFJTl9KVU5HTEUQBBIRCg1URVJSQUlOX0hJTExTEAUSFQoRVEVSUkFJTl9NT1VOVEFJTlMQBhISCg5URVJSQUlOX0RFU0VSVBAHEhIKDlRFUlJBSU5fVFVORFJBEAgSEQoNVEVSUkFJTl9TV0FNUBAJEhEKDVRFUlJBSU5fQ09BU1QQChIRCg1URVJSQUlOX09DRUFOEAsq7QEKEUNvbW1hbmRSZXN1bHRDb2RlEiMKH0NPTU1BTkRfUkVTVUxUX0NPREVfVU5TUEVDSUZJRUQQABIgChxDT01NQU5EX1JFU1VMVF9DT0RFX0FDQ0VQVEVEEAESIQodQ09NTUFORF9SRVNVTFRfQ09ERV9NQUxGT1JNRUQQAhIkCiBDT01NQU5EX1JFU1VMVF9DT0RFX1JBVEVfTElNSVRFRBADEiYKIkNPTU1BTkRfUkVTVUxUX0NPREVfSU5WQUxJRF9UQVJHRVQQBBIgChxDT01NQU5EX1JFU1VMVF9DT0RFX05PVF9BQkxFEAUqVwoKTm90aWNlQ29kZRIbChdOT1RJQ0VfQ09ERV9VTlNQRUNJRklFRBAAEiwKKE5PVElDRV9DT0RFX1VOU1VQUE9SVEVEX1BST1RPQ09MX1ZFUlNJT04QAUJTWlFnaXRodWIuY29tL2RvYml6ei9pbXBlcnlhbGlzbW8vc2VydmVyL2ludGVybmFsL2dlbi9pbXBlcnlhbGlzbW8vdjE7aW1wZXJ5YWxpc21vdjFiBnByb3RvMw");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvc2VydmVyLnByb3RvEg9pbXBlcnlhbGlzbW8udjEivQIKDVNlcnZlck1lc3NhZ2USKwoHd2VsY29tZRgBIAEoCzIYLmltcGVyeWFsaXNtby52MS5XZWxjb21lSAASNgoNdmlld19zbmFwc2hvdBgCIAEoCzIdLmltcGVyeWFsaXNtby52MS5WaWV3U25hcHNob3RIABIwCgp2aWV3X2RlbHRhGAMgASgLMhouaW1wZXJ5YWxpc21vLnYxLlZpZXdEZWx0YUgAEjgKDmNvbW1hbmRfcmVzdWx0GAQgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRIABIpCgZub3RpY2UYBSABKAsyFy5pbXBlcnlhbGlzbW8udjEuTm90aWNlSAASJQoEcG9uZxgGIAEoCzIVLmltcGVyeWFsaXNtby52MS5Qb25nSABCCQoHbWVzc2FnZSIxCgdXZWxjb21lEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDAoEdGljaxgCIAEoDSKNAgoMVmlld1NuYXBzaG90EhAKCHNlcXVlbmNlGAEgASgNEgwKBHRpY2sYAiABKA0SDgoGbmF0aW9uGAMgASgJEiYKBWhleGVzGAQgAygLMhcuaW1wZXJ5YWxpc21vLnYxLkhleFJ1bhIkCgV0b3ducxgFIAMoCzIVLmltcGVyeWFsaXNtby52MS5Ub3duEiQKBXVuaXRzGAYgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSLgoPbGFzdF9zZWVuX3VuaXRzGAcgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSKQoHZWNvbm9teRgIIAEoCzIYLmltcGVyeWFsaXNtby52MS5FY29ub215IpoBCgZIZXhSdW4SDgoGY29sdW1uGAEgASgNEgsKA3JvdxgCIAEoDRIpCgd0ZXJyYWluGAMgAygOMhguaW1wZXJ5YWxpc21vLnYxLlRlcnJhaW4SEAoIcHJvdmluY2UYBCABKAkSDwoHdmlzaWJsZRgFIAEoCBIWCg5sYXN0X3NlZW5fdGljaxgGIAEoDRINCgVvd25lchgHIAEoCSIjCgRUb3duEg4KBmNvbHVtbhgBIAEoDRILCgNyb3cYAiABKA0iTAoEVW5pdBIOCgZjb2x1bW4YASABKA0SCwoDcm93GAIgASgNEg0KBW93bmVyGAMgASgJEgwKBHR5cGUYBCABKAkSCgoCaWQYBSABKAYigQMKCVZpZXdEZWx0YRIQCghzZXF1ZW5jZRgBIAEoDRIMCgR0aWNrGAIgASgNEioKCW5ld19oZXhlcxgDIAMoCzIXLmltcGVyeWFsaXNtby52MS5IZXhSdW4SKAoJbmV3X3Rvd25zGAQgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlRvd24SMQoNY2hhbmdlZF9oZXhlcxgFIAMoCzIaLmltcGVyeWFsaXNtby52MS5IZXhDaGFuZ2USLgoPbGFzdF9zZWVuX3VuaXRzGAYgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSJAoFdW5pdHMYByADKAsyFS5pbXBlcnlhbGlzbW8udjEuVW5pdBIuCgttb3ZlZF91bml0cxgIIAMoCzIZLmltcGVyeWFsaXNtby52MS5Vbml0TW92ZRIVCg1yZW1vdmVkX3VuaXRzGAkgAygGEi4KB2Vjb25vbXkYCiABKAsyHS5pbXBlcnlhbGlzbW8udjEuRWNvbm9teURlbHRhImUKCUhleENoYW5nZRIRCglzdHJldGNoZXMYASADKA0SDwoHdmlzaWJsZRgCIAEoCBIWCg5sYXN0X3NlZW5fdGljaxgDIAEoDRISCgVvd25lchgEIAEoCUgAiAEBQggKBl9vd25lciIzCghVbml0TW92ZRIKCgJpZBgBIAEoBhIOCgZjb2x1bW4YAiABKA0SCwoDcm93GAMgASgNIrgBCgdFY29ub215EisKCGZpbmFuY2VzGAEgASgLMhkuaW1wZXJ5YWxpc21vLnYxLkZpbmFuY2VzEiUKBXN0b2NrGAIgAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrEiQKBWZsb3dzGAMgAygLMhUuaW1wZXJ5YWxpc21vLnYxLkZsb3cSMwoJcHJvdmluY2VzGAQgAygLMiAuaW1wZXJ5YWxpc21vLnYxLlByb3ZpbmNlRWNvbm9teSLVAQoMRWNvbm9teURlbHRhEisKCGZpbmFuY2VzGAEgASgLMhkuaW1wZXJ5YWxpc21vLnYxLkZpbmFuY2VzEiUKBXN0b2NrGAIgAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrEiQKBWZsb3dzGAMgAygLMhUuaW1wZXJ5YWxpc21vLnYxLkZsb3cSMwoJcHJvdmluY2VzGAQgAygLMiAuaW1wZXJ5YWxpc21vLnYxLlByb3ZpbmNlRWNvbm9teRIWCg5sb3N0X3Byb3ZpbmNlcxgFIAMoCSKTAQoIRmluYW5jZXMSDQoFbW9uZXkYASABKAMSDAoEZGVidBgCIAEoAxIOCgZpbmNvbWUYAyABKAMSFAoMY3JlZGl0X2xpbWl0GAQgASgDEi0KBXN0YWdlGAUgASgOMh4uaW1wZXJ5YWxpc21vLnYxLlNvbHZlbmN5U3RhZ2USFQoNYmFua3J1cHRfdGljaxgGIAEoDSIlCgVTdG9jaxIMCgRnb29kGAEgASgJEg4KBmFtb3VudBgCIAEoAyJfCgRGbG93EgwKBGdvb2QYASABKAkSKwoGcmVhc29uGAIgASgOMhsuaW1wZXJ5YWxpc21vLnYxLkZsb3dSZWFzb24SDgoGZ2FpbmVkGAMgASgDEgwKBGxvc3QYBCABKAMipAQKD1Byb3ZpbmNlRWNvbm9teRIQCghwcm92aW5jZRgBIAEoCRIsCglidWlsZGluZ3MYAiADKAsyGS5pbXBlcnlhbGlzbW8udjEuQnVpbGRpbmcSLAoFcXVldWUYAyADKAsyHS5pbXBlcnlhbGlzbW8udjEuQ29uc3RydWN0aW9uEg0KBXNsb3RzGAQgASgNEhIKCmZyZWVfc2xvdHMYBSABKA0SMgoJY2FuX2J1aWxkGAYgAygLMh8uaW1wZXJ5YWxpc21vLnYxLkJ1aWxkaW5nQ2hvaWNlEhAKCGxhYm9yZXJzGAcgASgDEhAKCGFydGlzYW5zGAggASgDEg8KB21hc3RlcnMYCSABKAMSLAoGaHVuZ2VyGAogASgOMhwuaW1wZXJ5YWxpc21vLnYxLkh1bmdlclN0YWdlEg0KBXVuZmVkGAsgASgNEg8KB3dhbnRpbmcYDCABKA0SDgoGbGFib3VyGA0gASgDEhMKC2xhYm91cl91c2VkGA4gASgDEh0KFWxhYm91cl9sb3N0X3RvX2h1bmdlchgPIAEoAxIcChRsYWJvdXJfbG9zdF90b193YW50cxgQIAEoAxIzChBhcnRpc2FuX3RyYWluaW5nGBEgASgLMhkuaW1wZXJ5YWxpc21vLnYxLlRyYWluaW5nEjIKD21hc3Rlcl90cmFpbmluZxgSIAEoCzIZLmltcGVyeWFsaXNtby52MS5UcmFpbmluZyKfAQoIQnVpbGRpbmcSEAoIYnVpbGRpbmcYASABKAkSDAoEZ29vZBgCIAEoCRINCgVzaGFyZRgDIAEoDRItCgVsaW1pdBgEIAEoDjIeLmltcGVyeWFsaXNtby52MS5CdWlsZGluZ0xpbWl0Eg8KB2xhY2tpbmcYBSABKAkSJAoEbWFkZRgGIAMoCzIWLmltcGVyeWFsaXNtby52MS5TdG9jayK6AQoMQ29uc3RydWN0aW9uEgoKAmlkGAEgASgNEhAKCGJ1aWxkaW5nGAIgASgJEgwKBGdvb2QYAyABKAkSDAoEZG9uZRgEIAEoDRIOCgZuZWVkZWQYBSABKA0SDAoEcGFpZBgGIAEoCBIpCgR3YWl0GAcgASgOMhsuaW1wZXJ5YWxpc21vLnYxLldhaXRSZWFzb24SJwoHbWlzc2luZxgIIAMoCzIWLmltcGVyeWFsaXNtby52MS5TdG9jayJvCghUcmFpbmluZxIPCgd3b3JrZXJzGAEgASgNEikKBHdhaXQYAiABKA4yGy5pbXBlcnlhbGlzbW8udjEuV2FpdFJlYXNvbhInCgdtaXNzaW5nGAMgAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrIjEKDkJ1aWxkaW5nQ2hvaWNlEhAKCGJ1aWxkaW5nGAEgASgJEg0KBWdvb2RzGAIgAygJImoKDUNvbW1hbmRSZXN1bHQSGQoRY2xpZW50X2NvbW1hbmRfaWQYASABKAkSMAoEY29kZRgCIAEoDjIiLmltcGVyeWFsaXNtby52MS5Db21tYW5kUmVzdWx0Q29kZRIMCgR0aWNrGAMgASgNIjMKBk5vdGljZRIpCgRjb2RlGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLk5vdGljZUNvZGUiIwoEUG9uZxINCgVub25jZRgBIAEoDRIMCgR0aWNrGAIgASgNKv8BCgdUZXJyYWluEhcKE1RFUlJBSU5fVU5TUEVDSUZJRUQQABISCg5URVJSQUlOX1BMQUlOUxABEhQKEFRFUlJBSU5fRkFSTUxBTkQQAhISCg5URVJSQUlOX0ZPUkVTVBADEhIKDlRFUlJBSU5fSlVOR0xFEAQSEQoNVEVSUkFJTl9ISUxMUxAFEhUKEVRFUlJBSU5fTU9VTlRBSU5TEAYSEgoOVEVSUkFJTl9ERVNFUlQQBxISCg5URVJSQUlOX1RVTkRSQRAIEhEKDVRFUlJBSU5fU1dBTVAQCRIRCg1URVJSQUlOX0NPQVNUEAoSEQoNVEVSUkFJTl9PQ0VBThALKqIBCg1Tb2x2ZW5jeVN0YWdlEh4KGlNPTFZFTkNZX1NUQUdFX1VOU1BFQ0lGSUVEEAASGgoWU09MVkVOQ1lfU1RBR0VfU09MVkVOVBABEhoKFlNPTFZFTkNZX1NUQUdFX0lOX0RFQlQQAhIcChhTT0xWRU5DWV9TVEFHRV9JTlNPTFZFTlQQAxIbChdTT0xWRU5DWV9TVEFHRV9CQU5LUlVQVBAEKt8FCgpGbG93UmVhc29uEhsKF0ZMT1dfUkVBU09OX1VOU1BFQ0lGSUVEEAASGQoVRkxPV19SRUFTT05fRU5ET1dNRU5UEAESGgoWRkxPV19SRUFTT05fRVhUUkFDVElPThACEhoKFkZMT1dfUkVBU09OX1BST0RVQ1RJT04QAxIXChNGTE9XX1JFQVNPTl9DT0lOQUdFEAQSGAoURkxPV19SRUFTT05fVEFYQVRJT04QBRIbChdGTE9XX1JFQVNPTl9DT05TVU1QVElPThAGEhwKGEZMT1dfUkVBU09OX1JFQ0lQRV9JTlBVVBAHEhwKGEZMT1dfUkVBU09OX01JTlRFRF9NRVRBTBAIEhwKGEZMT1dfUkVBU09OX0NPTlNUUlVDVElPThAJEhsKF0ZMT1dfUkVBU09OX1JFQ1JVSVRNRU5UEAoSGAoURkxPV19SRUFTT05fVFJBSU5JTkcQCxIYChRGTE9XX1JFQVNPTl9SRVNFQVJDSBAMEhYKEkZMT1dfUkVBU09OX1VQS0VFUBANEhgKFEZMT1dfUkVBU09OX0lOVEVSRVNUEA4SHgoaRkxPV19SRUFTT05fTUlMSVRBUllfU1RPQ0sQDxIUChBGTE9XX1JFQVNPTl9MT1NTEBASFgoSRkxPV19SRUFTT05fRVNDUk9XEBESFwoTRkxPV19SRUFTT05fUkVMRUFTRRASEhUKEUZMT1dfUkVBU09OX1RSQURFEBMSFgoSRkxPV19SRUFTT05fVEFSSUZGEBQSGAoURkxPV19SRUFTT05fU0hJUE1FTlQQFRIXChNGTE9XX1JFQVNPTl9DQVBUVVJFEBYSGQoVRkxPV19SRUFTT05fQUdSRUVNRU5UEBcSGgoWRkxPV19SRUFTT05fQU5ORVhBVElPThAYEhkKFUZMT1dfUkVBU09OX0JPUlJPV0lORxAZEhkKFUZMT1dfUkVBU09OX1JFUEFZTUVOVBAaKpUBCg1CdWlsZGluZ0xpbWl0Eh4KGkJVSUxESU5HX0xJTUlUX1VOU1BFQ0lGSUVEEAASFwoTQlVJTERJTkdfTElNSVRfTk9ORRABEhkKFUJVSUxESU5HX0xJTUlUX0xBQk9VUhACEhgKFEJVSUxESU5HX0xJTUlUX0lOUFVUEAMSFgoSQlVJTERJTkdfTElNSVRfTkVXEAQqpgEKCldhaXRSZWFzb24SGwoXV0FJVF9SRUFTT05fVU5TUEVDSUZJRUQQABIUChBXQUlUX1JFQVNPTl9UVVJOEAESGQoVV0FJVF9SRUFTT05fUkVTT1VSQ0VTEAISGQoVV0FJVF9SRUFTT05fSU5TT0xWRU5UEAMSFgoSV0FJVF9SRUFTT05fSFVOR0VSEAQSFwoTV0FJVF9SRUFTT05fV09SS0VSUxAFKo8BCgtIdW5nZXJTdGFnZRIcChhIVU5HRVJfU1RBR0VfVU5TUEVDSUZJRUQQABIUChBIVU5HRVJfU1RBR0VfRkVEEAESFwoTSFVOR0VSX1NUQUdFX0hVTkdSWRACEhgKFEhVTkdFUl9TVEFHRV9SSU9USU5HEAMSGQoVSFVOR0VSX1NUQUdFX1NUQVJWSU5HEAQq7QEKEUNvbW1hbmRSZXN1bHRDb2RlEiMKH0NPTU1BTkRfUkVTVUxUX0NPREVfVU5TUEVDSUZJRUQQABIgChxDT01NQU5EX1JFU1VMVF9DT0RFX0FDQ0VQVEVEEAESIQodQ09NTUFORF9SRVNVTFRfQ09ERV9NQUxGT1JNRUQQAhIkCiBDT01NQU5EX1JFU1VMVF9DT0RFX1JBVEVfTElNSVRFRBADEiYKIkNPTU1BTkRfUkVTVUxUX0NPREVfSU5WQUxJRF9UQVJHRVQQBBIgChxDT01NQU5EX1JFU1VMVF9DT0RFX05PVF9BQkxFEAUqVwoKTm90aWNlQ29kZRIbChdOT1RJQ0VfQ09ERV9VTlNQRUNJRklFRBAAEiwKKE5PVElDRV9DT0RFX1VOU1VQUE9SVEVEX1BST1RPQ09MX1ZFUlNJT04QAUJTWlFnaXRodWIuY29tL2RvYml6ei9pbXBlcnlhbGlzbW8vc2VydmVyL2ludGVybmFsL2dlbi9pbXBlcnlhbGlzbW8vdjE7aW1wZXJ5YWxpc21vdjFiBnByb3RvMw");
 
 /**
  * ServerMessage is the envelope for everything the server sends over the game socket.
@@ -153,6 +153,13 @@ export type ViewSnapshot = Message<"imperyalismo.v1.ViewSnapshot"> & {
    * @generated from field: repeated imperyalismo.v1.Unit last_seen_units = 7;
    */
   lastSeenUnits: Unit[];
+
+  /**
+   * The economy of the nation itself. There is never anything here about that of another.
+   *
+   * @generated from field: imperyalismo.v1.Economy economy = 8;
+   */
+  economy?: Economy | undefined;
 };
 
 /**
@@ -353,6 +360,13 @@ export type ViewDelta = Message<"imperyalismo.v1.ViewDelta"> & {
    * @generated from field: repeated fixed64 removed_units = 9;
    */
   removedUnits: bigint[];
+
+  /**
+   * Not set if nothing changed in the economy, which is so in most ticks.
+   *
+   * @generated from field: imperyalismo.v1.EconomyDelta economy = 10;
+   */
+  economy?: EconomyDelta | undefined;
 };
 
 /**
@@ -434,6 +448,505 @@ export const UnitMoveSchema: GenMessage<UnitMove> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_server, 8);
 
 /**
+ * Economy is what a nation has and does. All amounts are in thousandths of a unit or ducat, and shares in
+ * thousandths of the whole. Goods and buildings are given by their keys. Most of it changes only in the
+ * economy tick, once a minute.
+ *
+ * Where something does not go on, the server gives the reason. The client must not work one out.
+ *
+ * @generated from message imperyalismo.v1.Economy
+ */
+export type Economy = Message<"imperyalismo.v1.Economy"> & {
+  /**
+   * @generated from field: imperyalismo.v1.Finances finances = 1;
+   */
+  finances?: Finances | undefined;
+
+  /**
+   * The goods that the nation has, by key.
+   *
+   * @generated from field: repeated imperyalismo.v1.Stock stock = 2;
+   */
+  stock: Stock[];
+
+  /**
+   * What moved in the minute that ended with the last economy tick, by good, with money first, and then by
+   * reason. All flows of a good together are how its stock changed in that minute.
+   *
+   * @generated from field: repeated imperyalismo.v1.Flow flows = 3;
+   */
+  flows: Flow[];
+
+  /**
+   * The provinces that the nation owns.
+   *
+   * @generated from field: repeated imperyalismo.v1.ProvinceEconomy provinces = 4;
+   */
+  provinces: ProvinceEconomy[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.Economy.
+ * Use `create(EconomySchema)` to create a new message.
+ */
+export const EconomySchema: GenMessage<Economy> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 9);
+
+/**
+ * EconomyDelta holds the parts of an Economy that changed. Each replaces the part that it names.
+ *
+ * @generated from message imperyalismo.v1.EconomyDelta
+ */
+export type EconomyDelta = Message<"imperyalismo.v1.EconomyDelta"> & {
+  /**
+   * Not set if it is the same as before.
+   *
+   * @generated from field: imperyalismo.v1.Finances finances = 1;
+   */
+  finances?: Finances | undefined;
+
+  /**
+   * An amount of 0 takes the good out of the list.
+   *
+   * @generated from field: repeated imperyalismo.v1.Stock stock = 2;
+   */
+  stock: Stock[];
+
+  /**
+   * A flow is named by its good and reason. One without amounts is taken out of the list.
+   *
+   * @generated from field: repeated imperyalismo.v1.Flow flows = 3;
+   */
+  flows: Flow[];
+
+  /**
+   * @generated from field: repeated imperyalismo.v1.ProvinceEconomy provinces = 4;
+   */
+  provinces: ProvinceEconomy[];
+
+  /**
+   * The keys of provinces that the nation no longer owns.
+   *
+   * @generated from field: repeated string lost_provinces = 5;
+   */
+  lostProvinces: string[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.EconomyDelta.
+ * Use `create(EconomyDeltaSchema)` to create a new message.
+ */
+export const EconomyDeltaSchema: GenMessage<EconomyDelta> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 10);
+
+/**
+ * Finances is the money of a nation. What it has less what it owes is its treasury.
+ *
+ * @generated from message imperyalismo.v1.Finances
+ */
+export type Finances = Message<"imperyalismo.v1.Finances"> & {
+  /**
+   * @generated from field: int64 money = 1;
+   */
+  money: bigint;
+
+  /**
+   * @generated from field: int64 debt = 2;
+   */
+  debt: bigint;
+
+  /**
+   * The average per hour.
+   *
+   * @generated from field: int64 income = 3;
+   */
+  income: bigint;
+
+  /**
+   * The largest debt before the nation is insolvent.
+   *
+   * @generated from field: int64 credit_limit = 4;
+   */
+  creditLimit: bigint;
+
+  /**
+   * @generated from field: imperyalismo.v1.SolvencyStage stage = 5;
+   */
+  stage: SolvencyStage;
+
+  /**
+   * The tick at which the nation is bankrupt if it stays insolvent. Set only while it is insolvent.
+   *
+   * @generated from field: uint32 bankrupt_tick = 6;
+   */
+  bankruptTick: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.Finances.
+ * Use `create(FinancesSchema)` to create a new message.
+ */
+export const FinancesSchema: GenMessage<Finances> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 11);
+
+/**
+ * Stock is an amount of one good, or of money if the good is empty.
+ *
+ * @generated from message imperyalismo.v1.Stock
+ */
+export type Stock = Message<"imperyalismo.v1.Stock"> & {
+  /**
+   * @generated from field: string good = 1;
+   */
+  good: string;
+
+  /**
+   * @generated from field: int64 amount = 2;
+   */
+  amount: bigint;
+};
+
+/**
+ * Describes the message imperyalismo.v1.Stock.
+ * Use `create(StockSchema)` to create a new message.
+ */
+export const StockSchema: GenMessage<Stock> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 12);
+
+/**
+ * Flow is what a nation gained and lost of a good, or of money if the good is empty, for one reason.
+ *
+ * @generated from message imperyalismo.v1.Flow
+ */
+export type Flow = Message<"imperyalismo.v1.Flow"> & {
+  /**
+   * @generated from field: string good = 1;
+   */
+  good: string;
+
+  /**
+   * @generated from field: imperyalismo.v1.FlowReason reason = 2;
+   */
+  reason: FlowReason;
+
+  /**
+   * @generated from field: int64 gained = 3;
+   */
+  gained: bigint;
+
+  /**
+   * @generated from field: int64 lost = 4;
+   */
+  lost: bigint;
+};
+
+/**
+ * Describes the message imperyalismo.v1.Flow.
+ * Use `create(FlowSchema)` to create a new message.
+ */
+export const FlowSchema: GenMessage<Flow> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 13);
+
+/**
+ * ProvinceEconomy is the economy of a province that the player owns.
+ *
+ * @generated from message imperyalismo.v1.ProvinceEconomy
+ */
+export type ProvinceEconomy = Message<"imperyalismo.v1.ProvinceEconomy"> & {
+  /**
+   * The key of the province.
+   *
+   * @generated from field: string province = 1;
+   */
+  province: string;
+
+  /**
+   * In the order in which they were finished. Those that make food get labour first, then others that take
+   * goods from the land, then workshops, each in this order.
+   *
+   * @generated from field: repeated imperyalismo.v1.Building buildings = 2;
+   */
+  buildings: Building[];
+
+  /**
+   * The construction queue. Work goes on only at its first entry.
+   *
+   * @generated from field: repeated imperyalismo.v1.Construction queue = 3;
+   */
+  queue: Construction[];
+
+  /**
+   * How many buildings and entries of the queue fit in the province, and how many more do now.
+   *
+   * @generated from field: uint32 slots = 4;
+   */
+  slots: number;
+
+  /**
+   * @generated from field: uint32 free_slots = 5;
+   */
+  freeSlots: number;
+
+  /**
+   * What the province has a place for, whether or not there is a free slot. It says nothing about what the
+   * nation does not know, such as a deposit that nobody has found.
+   *
+   * @generated from field: repeated imperyalismo.v1.BuildingChoice can_build = 6;
+   */
+  canBuild: BuildingChoice[];
+
+  /**
+   * @generated from field: int64 laborers = 7;
+   */
+  laborers: bigint;
+
+  /**
+   * @generated from field: int64 artisans = 8;
+   */
+  artisans: bigint;
+
+  /**
+   * @generated from field: int64 masters = 9;
+   */
+  masters: bigint;
+
+  /**
+   * @generated from field: imperyalismo.v1.HungerStage hunger = 10;
+   */
+  hunger: HungerStage;
+
+  /**
+   * The shares of the needed food and luxuries that were missing in the last economy tick.
+   *
+   * @generated from field: uint32 unfed = 11;
+   */
+  unfed: number;
+
+  /**
+   * @generated from field: uint32 wanting = 12;
+   */
+  wanting: number;
+
+  /**
+   * What the people can do in the next economy tick, and what they did in the last one.
+   *
+   * @generated from field: int64 labour = 13;
+   */
+  labour: bigint;
+
+  /**
+   * @generated from field: int64 labour_used = 14;
+   */
+  labourUsed: bigint;
+
+  /**
+   * The labour that they would do besides, if they had enough food and luxuries.
+   *
+   * @generated from field: int64 labour_lost_to_hunger = 15;
+   */
+  labourLostToHunger: bigint;
+
+  /**
+   * @generated from field: int64 labour_lost_to_wants = 16;
+   */
+  labourLostToWants: bigint;
+
+  /**
+   * Laborers who become artisans, and artisans who become masters. Not set if none are to be trained.
+   *
+   * @generated from field: imperyalismo.v1.Training artisan_training = 17;
+   */
+  artisanTraining?: Training | undefined;
+
+  /**
+   * @generated from field: imperyalismo.v1.Training master_training = 18;
+   */
+  masterTraining?: Training | undefined;
+};
+
+/**
+ * Describes the message imperyalismo.v1.ProvinceEconomy.
+ * Use `create(ProvinceEconomySchema)` to create a new message.
+ */
+export const ProvinceEconomySchema: GenMessage<ProvinceEconomy> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 14);
+
+/**
+ * Building is a finished building and what it did in the last economy tick.
+ *
+ * @generated from message imperyalismo.v1.Building
+ */
+export type Building = Message<"imperyalismo.v1.Building"> & {
+  /**
+   * The key of the building.
+   *
+   * @generated from field: string building = 1;
+   */
+  building: string;
+
+  /**
+   * The good that it extracts, or empty.
+   *
+   * @generated from field: string good = 2;
+   */
+  good: string;
+
+  /**
+   * The share of its full output that it made.
+   *
+   * @generated from field: uint32 share = 3;
+   */
+  share: number;
+
+  /**
+   * @generated from field: imperyalismo.v1.BuildingLimit limit = 4;
+   */
+  limit: BuildingLimit;
+
+  /**
+   * The input that was short, if the limit is INPUT.
+   *
+   * @generated from field: string lacking = 5;
+   */
+  lacking: string;
+
+  /**
+   * What it made.
+   *
+   * @generated from field: repeated imperyalismo.v1.Stock made = 6;
+   */
+  made: Stock[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.Building.
+ * Use `create(BuildingSchema)` to create a new message.
+ */
+export const BuildingSchema: GenMessage<Building> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 15);
+
+/**
+ * Construction is an entry of a construction queue.
+ *
+ * @generated from message imperyalismo.v1.Construction
+ */
+export type Construction = Message<"imperyalismo.v1.Construction"> & {
+  /**
+   * The number of the entry within its province, for commands.
+   *
+   * @generated from field: uint32 id = 1;
+   */
+  id: number;
+
+  /**
+   * @generated from field: string building = 2;
+   */
+  building: string;
+
+  /**
+   * The good that it will extract, or empty.
+   *
+   * @generated from field: string good = 3;
+   */
+  good: string;
+
+  /**
+   * Economy ticks of work, each of which is a minute.
+   *
+   * @generated from field: uint32 done = 4;
+   */
+  done: number;
+
+  /**
+   * @generated from field: uint32 needed = 5;
+   */
+  needed: number;
+
+  /**
+   * Whether the cost is set aside.
+   *
+   * @generated from field: bool paid = 6;
+   */
+  paid: boolean;
+
+  /**
+   * @generated from field: imperyalismo.v1.WaitReason wait = 7;
+   */
+  wait: WaitReason;
+
+  /**
+   * What the nation lacks of the cost, if it waits for RESOURCES.
+   *
+   * @generated from field: repeated imperyalismo.v1.Stock missing = 8;
+   */
+  missing: Stock[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.Construction.
+ * Use `create(ConstructionSchema)` to create a new message.
+ */
+export const ConstructionSchema: GenMessage<Construction> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 16);
+
+/**
+ * Training is an order to train workers of one kind.
+ *
+ * @generated from message imperyalismo.v1.Training
+ */
+export type Training = Message<"imperyalismo.v1.Training"> & {
+  /**
+   * How many are still to be trained, in whole workers.
+   *
+   * @generated from field: uint32 workers = 1;
+   */
+  workers: number;
+
+  /**
+   * @generated from field: imperyalismo.v1.WaitReason wait = 2;
+   */
+  wait: WaitReason;
+
+  /**
+   * @generated from field: repeated imperyalismo.v1.Stock missing = 3;
+   */
+  missing: Stock[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.Training.
+ * Use `create(TrainingSchema)` to create a new message.
+ */
+export const TrainingSchema: GenMessage<Training> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 17);
+
+/**
+ * BuildingChoice is a building that a province has a place for.
+ *
+ * @generated from message imperyalismo.v1.BuildingChoice
+ */
+export type BuildingChoice = Message<"imperyalismo.v1.BuildingChoice"> & {
+  /**
+   * @generated from field: string building = 1;
+   */
+  building: string;
+
+  /**
+   * The goods that it can extract there. Empty if it extracts none.
+   *
+   * @generated from field: repeated string goods = 2;
+   */
+  goods: string[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.BuildingChoice.
+ * Use `create(BuildingChoiceSchema)` to create a new message.
+ */
+export const BuildingChoiceSchema: GenMessage<BuildingChoice> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 18);
+
+/**
  * CommandResult answers one Command.
  *
  * @generated from message imperyalismo.v1.CommandResult
@@ -463,7 +976,7 @@ export type CommandResult = Message<"imperyalismo.v1.CommandResult"> & {
  * Use `create(CommandResultSchema)` to create a new message.
  */
 export const CommandResultSchema: GenMessage<CommandResult> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 9);
+  messageDesc(file_imperyalismo_v1_server, 19);
 
 /**
  * Notice tells the player about something that is not the result of a command.
@@ -482,7 +995,7 @@ export type Notice = Message<"imperyalismo.v1.Notice"> & {
  * Use `create(NoticeSchema)` to create a new message.
  */
 export const NoticeSchema: GenMessage<Notice> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 10);
+  messageDesc(file_imperyalismo_v1_server, 20);
 
 /**
  * Pong answers a Ping.
@@ -508,7 +1021,7 @@ export type Pong = Message<"imperyalismo.v1.Pong"> & {
  * Use `create(PongSchema)` to create a new message.
  */
 export const PongSchema: GenMessage<Pong> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 11);
+  messageDesc(file_imperyalismo_v1_server, 21);
 
 /**
  * @generated from enum imperyalismo.v1.Terrain
@@ -582,6 +1095,328 @@ export const TerrainSchema: GenEnum<Terrain> = /*@__PURE__*/
   enumDesc(file_imperyalismo_v1_server, 0);
 
 /**
+ * @generated from enum imperyalismo.v1.SolvencyStage
+ */
+export enum SolvencyStage {
+  /**
+   * @generated from enum value: SOLVENCY_STAGE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SOLVENCY_STAGE_SOLVENT = 1;
+   */
+  SOLVENT = 1,
+
+  /**
+   * @generated from enum value: SOLVENCY_STAGE_IN_DEBT = 2;
+   */
+  IN_DEBT = 2,
+
+  /**
+   * @generated from enum value: SOLVENCY_STAGE_INSOLVENT = 3;
+   */
+  INSOLVENT = 3,
+
+  /**
+   * @generated from enum value: SOLVENCY_STAGE_BANKRUPT = 4;
+   */
+  BANKRUPT = 4,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.SolvencyStage.
+ */
+export const SolvencyStageSchema: GenEnum<SolvencyStage> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 1);
+
+/**
+ * FlowReason says why goods or money moved. The numbers are those of the reasons in sim/economy. Tasks add
+ * reasons, so a client must be able to show a flow whose reason it does not know.
+ *
+ * @generated from enum imperyalismo.v1.FlowReason
+ */
+export enum FlowReason {
+  /**
+   * @generated from enum value: FLOW_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FLOW_REASON_ENDOWMENT = 1;
+   */
+  ENDOWMENT = 1,
+
+  /**
+   * @generated from enum value: FLOW_REASON_EXTRACTION = 2;
+   */
+  EXTRACTION = 2,
+
+  /**
+   * @generated from enum value: FLOW_REASON_PRODUCTION = 3;
+   */
+  PRODUCTION = 3,
+
+  /**
+   * @generated from enum value: FLOW_REASON_COINAGE = 4;
+   */
+  COINAGE = 4,
+
+  /**
+   * @generated from enum value: FLOW_REASON_TAXATION = 5;
+   */
+  TAXATION = 5,
+
+  /**
+   * @generated from enum value: FLOW_REASON_CONSUMPTION = 6;
+   */
+  CONSUMPTION = 6,
+
+  /**
+   * @generated from enum value: FLOW_REASON_RECIPE_INPUT = 7;
+   */
+  RECIPE_INPUT = 7,
+
+  /**
+   * @generated from enum value: FLOW_REASON_MINTED_METAL = 8;
+   */
+  MINTED_METAL = 8,
+
+  /**
+   * @generated from enum value: FLOW_REASON_CONSTRUCTION = 9;
+   */
+  CONSTRUCTION = 9,
+
+  /**
+   * @generated from enum value: FLOW_REASON_RECRUITMENT = 10;
+   */
+  RECRUITMENT = 10,
+
+  /**
+   * @generated from enum value: FLOW_REASON_TRAINING = 11;
+   */
+  TRAINING = 11,
+
+  /**
+   * @generated from enum value: FLOW_REASON_RESEARCH = 12;
+   */
+  RESEARCH = 12,
+
+  /**
+   * @generated from enum value: FLOW_REASON_UPKEEP = 13;
+   */
+  UPKEEP = 13,
+
+  /**
+   * @generated from enum value: FLOW_REASON_INTEREST = 14;
+   */
+  INTEREST = 14,
+
+  /**
+   * @generated from enum value: FLOW_REASON_MILITARY_STOCK = 15;
+   */
+  MILITARY_STOCK = 15,
+
+  /**
+   * @generated from enum value: FLOW_REASON_LOSS = 16;
+   */
+  LOSS = 16,
+
+  /**
+   * @generated from enum value: FLOW_REASON_ESCROW = 17;
+   */
+  ESCROW = 17,
+
+  /**
+   * @generated from enum value: FLOW_REASON_RELEASE = 18;
+   */
+  RELEASE = 18,
+
+  /**
+   * @generated from enum value: FLOW_REASON_TRADE = 19;
+   */
+  TRADE = 19,
+
+  /**
+   * @generated from enum value: FLOW_REASON_TARIFF = 20;
+   */
+  TARIFF = 20,
+
+  /**
+   * @generated from enum value: FLOW_REASON_SHIPMENT = 21;
+   */
+  SHIPMENT = 21,
+
+  /**
+   * @generated from enum value: FLOW_REASON_CAPTURE = 22;
+   */
+  CAPTURE = 22,
+
+  /**
+   * @generated from enum value: FLOW_REASON_AGREEMENT = 23;
+   */
+  AGREEMENT = 23,
+
+  /**
+   * @generated from enum value: FLOW_REASON_ANNEXATION = 24;
+   */
+  ANNEXATION = 24,
+
+  /**
+   * @generated from enum value: FLOW_REASON_BORROWING = 25;
+   */
+  BORROWING = 25,
+
+  /**
+   * @generated from enum value: FLOW_REASON_REPAYMENT = 26;
+   */
+  REPAYMENT = 26,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.FlowReason.
+ */
+export const FlowReasonSchema: GenEnum<FlowReason> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 2);
+
+/**
+ * @generated from enum imperyalismo.v1.BuildingLimit
+ */
+export enum BuildingLimit {
+  /**
+   * It makes nothing, like a road.
+   *
+   * @generated from enum value: BUILDING_LIMIT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It made as much as it can.
+   *
+   * @generated from enum value: BUILDING_LIMIT_NONE = 1;
+   */
+  NONE = 1,
+
+  /**
+   * The people of the province had too little labour left for it.
+   *
+   * @generated from enum value: BUILDING_LIMIT_LABOUR = 2;
+   */
+  LABOUR = 2,
+
+  /**
+   * The nation had too little of an input.
+   *
+   * @generated from enum value: BUILDING_LIMIT_INPUT = 3;
+   */
+  INPUT = 3,
+
+  /**
+   * It has not worked for the nation yet.
+   *
+   * @generated from enum value: BUILDING_LIMIT_NEW = 4;
+   */
+  NEW = 4,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.BuildingLimit.
+ */
+export const BuildingLimitSchema: GenEnum<BuildingLimit> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 3);
+
+/**
+ * WaitReason says why an order is not carried out yet.
+ *
+ * @generated from enum imperyalismo.v1.WaitReason
+ */
+export enum WaitReason {
+  /**
+   * It goes on in the next economy tick.
+   *
+   * @generated from enum value: WAIT_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Others in the queue come first.
+   *
+   * @generated from enum value: WAIT_REASON_TURN = 1;
+   */
+  TURN = 1,
+
+  /**
+   * The nation lacks goods or money.
+   *
+   * @generated from enum value: WAIT_REASON_RESOURCES = 2;
+   */
+  RESOURCES = 2,
+
+  /**
+   * The nation is insolvent.
+   *
+   * @generated from enum value: WAIT_REASON_INSOLVENT = 3;
+   */
+  INSOLVENT = 3,
+
+  /**
+   * The people of the province are hungry.
+   *
+   * @generated from enum value: WAIT_REASON_HUNGER = 4;
+   */
+  HUNGER = 4,
+
+  /**
+   * The province has nobody to train.
+   *
+   * @generated from enum value: WAIT_REASON_WORKERS = 5;
+   */
+  WORKERS = 5,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.WaitReason.
+ */
+export const WaitReasonSchema: GenEnum<WaitReason> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 4);
+
+/**
+ * @generated from enum imperyalismo.v1.HungerStage
+ */
+export enum HungerStage {
+  /**
+   * @generated from enum value: HUNGER_STAGE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: HUNGER_STAGE_FED = 1;
+   */
+  FED = 1,
+
+  /**
+   * @generated from enum value: HUNGER_STAGE_HUNGRY = 2;
+   */
+  HUNGRY = 2,
+
+  /**
+   * @generated from enum value: HUNGER_STAGE_RIOTING = 3;
+   */
+  RIOTING = 3,
+
+  /**
+   * @generated from enum value: HUNGER_STAGE_STARVING = 4;
+   */
+  STARVING = 4,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.HungerStage.
+ */
+export const HungerStageSchema: GenEnum<HungerStage> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 5);
+
+/**
  * @generated from enum imperyalismo.v1.CommandResultCode
  */
 export enum CommandResultCode {
@@ -626,7 +1461,7 @@ export enum CommandResultCode {
  * Describes the enum imperyalismo.v1.CommandResultCode.
  */
 export const CommandResultCodeSchema: GenEnum<CommandResultCode> = /*@__PURE__*/
-  enumDesc(file_imperyalismo_v1_server, 1);
+  enumDesc(file_imperyalismo_v1_server, 6);
 
 /**
  * @generated from enum imperyalismo.v1.NoticeCode
@@ -649,5 +1484,5 @@ export enum NoticeCode {
  * Describes the enum imperyalismo.v1.NoticeCode.
  */
 export const NoticeCodeSchema: GenEnum<NoticeCode> = /*@__PURE__*/
-  enumDesc(file_imperyalismo_v1_server, 2);
+  enumDesc(file_imperyalismo_v1_server, 7);
 
