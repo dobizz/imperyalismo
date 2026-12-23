@@ -127,7 +127,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -154,6 +154,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
 | `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
+| `GET /api/catalogue` | None | 200 [game data to display](#game-data-to-display) |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
 | `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat |
 | `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
@@ -169,6 +170,13 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
 - An invite link is `/lobby/{id}#<code>`. Browsers do not send the part after `#`, so the code stays out of access logs. The client keeps it in the tab's session storage during a sign-in, which would lose it.
 - `/lobby/{id}` shows a match before it starts and `/match/{id}` its map. There is no push to the lobby: its pages ask again every 3 seconds (one match) or 10 seconds (the list), and not while the tab is hidden.
+
+### Game data to display
+
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep and recipes from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 28 KB. The client shows it and decides nothing with it.
+
+- It holds `goods`, `buildings`, `provinces` (those on land), `artisan_cost` and `master_cost`.
+- Amounts are whole thousandths. In a list of costs, money has an empty `good`.
 
 An error is `{"error": "<code>"}`:
 
@@ -195,6 +203,19 @@ An error is `{"error": "<code>"}`:
 - `CommandResult` goes only to the connection that sent the command, and says at which tick it ran. It comes before the view of that tick. The tick is 0 if the command was refused before it could run, or if it is a repeat of one that had already run.
 - `RATE_LIMITED` means that the command was not taken. The client may send it again with the same ID, after a pause.
 - `SetViewport` is checked, but does not reduce anything yet.
+
+### A nation's own economy
+
+A view has an `Economy` part with only the nation's own data. Amounts are `int64` thousandths.
+
+- **Finances:** money, debt, credit limit, average income and the stage of solvency.
+- **Stock and flows:** what is in stock, and what came and went in the last minute, for each good and reason. The ledger adds these up and the match saves them. A reason that the client does not know is shown as "Other".
+- **Each own province:** buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, and what can be built.
+- **Reasons:** the server says why something is blocked, as an enum. The client only puts it into words.
+
+A deposit that the nation has not found is missing from what can be built, as if it did not exist. A province that is lost disappears from the part.
+
+A delta names only the goods, flows and provinces that changed and those that are gone. The economy and the ledger count their changes, so a tick without one costs a single comparison. The part has 1.5 to 8 KB in the first snapshot of a nation. A quiet delta has at most 10 bytes in all, and the delta of a minute about 70 bytes for a small nation.
 
 ### Game socket
 
@@ -255,7 +276,7 @@ A client that takes nothing gets no code either, and sees 1006.
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
 
-- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again.
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes.
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.

@@ -94,7 +94,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-12: Economy screens
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-05, P4-08, P4-09, P3-08
 - **Files:** `web/src/features/economy`
 - **Do:** Stock, flows, production, workers, queue and budget, each showing why something is blocked.
