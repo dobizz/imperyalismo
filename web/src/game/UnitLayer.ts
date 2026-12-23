@@ -1,7 +1,7 @@
 import type { GameObjects, Scene, Types } from "phaser";
-import { isVisible, type Size, type View } from "./camera";
+import { type Box, isVisible, type Size, type View, wrap } from "./camera";
 import { arrange, type Drawable, type Figure, type Slot } from "./figures";
-import { HEX_WIDTH, type Point, placeCentre } from "./hex";
+import { HEX_WIDTH, type Point, placeCentre, shortWay } from "./hex";
 import type { SeenUnits } from "./mapSource";
 import { Motion } from "./motion";
 import {
@@ -100,6 +100,56 @@ export class UnitLayer {
       fill(this.#live, this.#members(this.#figures, near, view.zoom, 1));
       fill(this.#remembered, this.#members(this.#memories, near, view.zoom, FADED));
     }
+  }
+
+  /**
+   * The player's own units of the figure at a place in the world, or none. `reach` is how far from
+   * its middle a small figure can still be hit.
+   */
+  pick(place: Point, zoom: number, reach: number): bigint[] {
+    let nearest = Number.POSITIVE_INFINITY;
+    let picked: Live[] = [];
+    for (const { units, x, y, size } of this.#spread(zoom)) {
+      const distance = Math.hypot(shortWay(x, place.x), place.y - y);
+      if (units.some(({ owner }) => owner === this.#seen?.nation) && distance < nearest) {
+        if (distance <= Math.max(size / 2, reach)) {
+          nearest = distance;
+          picked = units;
+        }
+      }
+    }
+    return this.#own(picked);
+  }
+
+  /** The player's own units whose figure has its middle in a box, which may reach over the seam. */
+  inBox(box: Box, zoom: number): bigint[] {
+    return this.#spread(zoom).flatMap(({ units, x, y }) =>
+      wrap(x - box.left) <= box.width && y >= box.top && y <= box.top + box.height
+        ? this.#own(units)
+        : [],
+    );
+  }
+
+  /** Where the figures are that have one of these units, and how large they are. */
+  marks(ids: ReadonlySet<bigint>, zoom: number): { x: number; y: number; size: number }[] {
+    return this.#spread(zoom).filter(({ units }) => units.some(({ id }) => ids.has(id)));
+  }
+
+  #own(units: readonly Live[]): bigint[] {
+    return units.flatMap(({ id, owner }) => (owner === this.#seen?.nation ? [id] : []));
+  }
+
+  /** Each figure in view where it is drawn now. */
+  #spread(zoom: number) {
+    return this.#figures.map(({ units }) => {
+      const [{ id }] = units as [Live];
+      const place = this.#motion.position(id);
+      if (zoom < FIGURES_FROM) {
+        return { units, ...place, size: Math.max(DOT, SMALLEST_DOT / zoom) };
+      }
+      const { x, y, size } = this.#spots.get(id) as Slot;
+      return { units, x: place.x + x, y: place.y + y, size };
+    });
   }
 
   #group(): void {

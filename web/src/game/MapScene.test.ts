@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { EventBridge } from "./bridge";
+import { EventBridge, type GameEvents } from "./bridge";
 import type { Box } from "./camera";
 import { SPRITES } from "./figures";
 import { HEX_WIDTH, hexCentre, WORLD_WIDTH } from "./hex";
 import { MapScene, START_VIEW } from "./MapScene";
 import type { MapDrawing, SeenUnits } from "./mapSource";
+import { fakeGraphics } from "./testGraphics";
 import { plainMap } from "./testMap";
 import { hexIndex, type KnownMap, TERRAINS } from "./worldMap";
 
@@ -135,7 +136,9 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const texts: FakeObject[] = [];
   const images: FakeObject[] = [];
   const textures = new Map<string, ReturnType<typeof fakeTexture>>();
+  const orders = fakeGraphics();
   const input = Object.assign(new FakeEvents(), {
+    mouse: { disableContextMenu: vi.fn() },
     enabled: true,
     keyboard: keyboard
       ? {
@@ -167,6 +170,7 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
     add: {
       image: (_x: number, _y: number, key: string) => push(images, new FakeObject(key)),
       text: (_x: number, _y: number, text: string) => push(texts, new FakeObject(text)),
+      graphics: () => orders.graphics,
       spriteGPULayer: (texture: string) => {
         const layer = new FakeObject(texture);
         return push(texture === "sheet" ? layers : unitLayers, layer);
@@ -183,7 +187,7 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const frame = (delta = 10) => scene.update(0, delta);
   return {
     ...{ bridge, controller, heard, scene, keys, layers, texts, images, input, load, main, seam },
-    ...{ scale, createCanvas, run, pointer, frame, unitLayers },
+    ...{ scale, createCanvas, run, pointer, frame, unitLayers, orders },
     show: (map: KnownMap) => drawing.showMap(map),
     showUnits: (units: SeenUnits) => drawing.showUnits(units),
     holdUnits: () => drawing.holdUnits(),
@@ -583,4 +587,126 @@ describe("the camera", () => {
 test("the camera starts on a hex", () => {
   expect(START_VIEW.x % (HEX_WIDTH / 2)).toBe(0);
   expect(hexCentre(182, 46)).toMatchObject({ x: START_VIEW.x, y: START_VIEW.y });
+});
+
+describe("orders", () => {
+  /** A scene with one own unit in the middle of the screen, and what it says to React. */
+  async function orders() {
+    vi.spyOn(performance, "now").mockReturnValue(10_000);
+    const made = start();
+    const said = {
+      clicked: vi.fn<(data: GameEvents["hexClicked"]) => void>(),
+      hovered: vi.fn<(data: GameEvents["hexHovered"]) => void>(),
+      boxed: vi.fn<(data: GameEvents["unitsBoxed"]) => void>(),
+    };
+    const { signal } = new AbortController();
+    made.bridge.on("hexClicked", said.clicked, signal);
+    made.bridge.on("hexHovered", said.hovered, signal);
+    made.bridge.on("unitsBoxed", said.boxed, signal);
+    await made.run();
+    made.showUnits({
+      ...{ tick: 5, nation: "ming", lastSeen: new Map(), towns: new Set(), fresh: false },
+      ownerNumber: () => 1,
+      units: new Map([[1n, { column: 182, row: 46, owner: "ming", type: "archers" }]]),
+    });
+    made.frame();
+    const at = (x: number, y: number, more = {}) => ({ x, y, isDown: true, button: 0, ...more });
+    return { ...made, said, at };
+  }
+  const HOME = hexIndex(182, 46);
+  const shift = { event: { shiftKey: true } };
+
+  test("a click says which hex and which own units are under the pointer", async () => {
+    const { input, at, said } = await orders();
+    expect(input.mouse.disableContextMenu).toHaveBeenCalled();
+    input.emit("pointerdown", at(640, 360));
+    input.emit("pointermove", at(642, 361)); // A click may shake a little.
+    input.emit("pointerup", at(642, 361));
+    expect(said.clicked).toHaveBeenLastCalledWith({
+      ...{ hex: HOME, own: [1n] },
+      ...{ second: false, add: false, touch: false },
+    });
+    input.emit("pointerdown", at(900, 360, { button: 2, ...shift }));
+    input.emit("pointerup", at(900, 360, { wasTouch: true }));
+    expect(said.clicked.mock.lastCall?.[0]).toMatchObject({
+      ...{ own: [], second: true, add: true, touch: true },
+    });
+    expect(said.clicked.mock.lastCall?.[0].hex).not.toBe(HOME);
+  });
+
+  test("a drag moves the camera and is no click", async () => {
+    const { input, at, said, frame, main } = await orders();
+    input.emit("pointerdown", at(640, 360, { button: 2 }));
+    input.emit("pointermove", at(540, 360));
+    input.emit("pointerup", at(540, 360));
+    frame();
+    expect(main.centre.x).toBeGreaterThan(START_VIEW.x);
+    expect(said.clicked).not.toHaveBeenCalled();
+    // The second button shows where it points until the drag begins.
+    expect(said.hovered.mock.calls.map(([data]) => data)).toEqual([
+      { hex: HOME, second: true },
+      { hex: undefined, second: false },
+    ]);
+    input.emit("pointerup", at(540, 360)); // Released without having gone down.
+    expect(said.clicked).not.toHaveBeenCalled();
+  });
+
+  test("Shift or box mode makes a drag draw a box around units", async () => {
+    const { input, at, said, frame, main, orders: drawn, bridge } = await orders();
+    input.emit("pointerdown", at(600, 320, shift));
+    input.emit("pointermove", at(700, 400, shift));
+    frame();
+    expect(drawn.calls("strokeRect")).toHaveLength(1);
+    input.emit("pointerup", at(700, 400));
+    frame();
+    expect(drawn.calls("strokeRect")).toHaveLength(0);
+    expect(said.boxed).toHaveBeenLastCalledWith({ ids: [1n], add: true });
+    expect(main.centre.x).toBe(START_VIEW.x);
+
+    bridge.emit("boxMode", true);
+    input.emit("pointerdown", at(100, 100));
+    input.emit("pointermove", at(50, 50));
+    input.emit("pointerup", at(50, 50));
+    expect(said.boxed).toHaveBeenLastCalledWith({ ids: [], add: false });
+  });
+
+  test("says which hex the mouse is over, once for each", async () => {
+    const { input, at, said } = await orders();
+    const hover = { isDown: false };
+    input.emit("pointermove", at(640, 360, hover));
+    input.emit("pointermove", at(641, 360, hover));
+    expect(said.hovered).toHaveBeenCalledTimes(1);
+    input.emit("gameout");
+    expect(said.hovered).toHaveBeenLastCalledWith({ hex: undefined, second: false });
+  });
+
+  test("a press that ends outside the map, or while a panel is open, does nothing", async () => {
+    const { input, at, said, bridge } = await orders();
+    for (const end of [
+      () => input.emit("pointerupoutside"),
+      () => bridge.emit("inputEnabled", false),
+    ]) {
+      input.emit("pointerdown", at(640, 360));
+      end();
+      input.emit("pointerup", at(640, 360));
+    }
+    expect(said.clicked).not.toHaveBeenCalled();
+    expect(said.boxed).not.toHaveBeenCalled();
+  });
+
+  test("draws rings around the selected units, and their ways", async () => {
+    const { frame, bridge, orders: drawn } = await orders();
+    expect(drawn.calls("strokeCircle")).toEqual([]);
+    bridge.emit("selected", new Set([1n]));
+    bridge.emit("ways", { preview: [[HOME, HOME + 1]], routes: [] });
+    frame();
+    expect(drawn.calls("strokeCircle")).toEqual([
+      [START_VIEW.x, expect.any(Number), expect.any(Number)],
+    ]);
+    expect(drawn.calls("lineTo")).toHaveLength(1);
+    bridge.emit("selected", new Set());
+    bridge.emit("ways", { preview: [], routes: [] });
+    frame();
+    expect(drawn.calls("strokeCircle")).toEqual([]);
+  });
 });

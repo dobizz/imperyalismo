@@ -276,3 +276,133 @@ test("a long stall is not made up for slowly", () => {
   motion.advance(5000);
   expect(motion.position("a")).toEqual(hexCentre(7, 10));
 });
+
+describe("along the steps that the server says", () => {
+  const here = hexCentre(20, 10).x;
+  const step = (column: number, fromTick: number, toTick: number) => ({
+    ...at(column),
+    fromTick,
+    toTick,
+  });
+  const marcher = (column: number, on?: ReturnType<typeof step>) => ({ ...at(column), step: on });
+
+  /** A motion that gets a view in each tick and draws 10 ms frames. Tick n is at the time n * TICK. */
+  function watch() {
+    const motion = new Motion<string>();
+    let now = 0;
+    return {
+      motion,
+      /** Draws up to a tick, then takes its view. Returns x in part of a hex from column 20. */
+      view(tick: number, place: ReturnType<typeof marcher>, fresh = false) {
+        this.until(tick * TICK);
+        motion.receive(one(place), tick, tick * TICK, fresh);
+      },
+      until(time: number) {
+        for (; now < time; now += 10) {
+          motion.advance(now);
+        }
+        motion.advance(time);
+      },
+      get x() {
+        return (motion.position("a").x - here) / HEX_WIDTH;
+      },
+    };
+  }
+
+  test("a unit glides for as long as the step takes, and on to the next one", () => {
+    const seen = watch();
+    const path: number[] = [];
+    for (let tick = 10; tick <= 34; tick++) {
+      const place =
+        tick < 20
+          ? marcher(20, step(21, 10, 20))
+          : tick < 30
+            ? marcher(21, step(22, 20, 30))
+            : marcher(22);
+      seen.view(tick, place);
+      // Drawn two ticks behind, so this is where the unit was then.
+      path.push(seen.x);
+    }
+    for (const [i, x] of path.entries()) {
+      const drawn = 10 + i - 2;
+      expect(x).toBeCloseTo(Math.min(2, Math.max(0, (drawn - 10) / 10)), 1);
+    }
+    expect(seen.motion.moving).toBe(false);
+  });
+
+  test("a late view does not take a unit beyond what the server has said", () => {
+    const seen = watch();
+    seen.view(10, marcher(20, step(21, 10, 30)));
+    seen.view(11, marcher(20, step(21, 10, 30)));
+    seen.until(20 * TICK);
+    expect(seen.x).toBeCloseTo(1 / 20);
+  });
+
+  test("a unit that stops goes back to its hex, without a jump", () => {
+    const seen = watch();
+    for (let tick = 10; tick < 16; tick++) {
+      seen.view(tick, marcher(20, step(21, 10, 20)));
+    }
+    seen.view(16, marcher(20));
+    let last = seen.x;
+    expect(last).toBeGreaterThan(0.2);
+    for (let time = 16 * TICK; time <= 19 * TICK; time += 10) {
+      seen.until(time);
+      expect(Math.abs(seen.x - last)).toBeLessThan(0.1);
+      last = seen.x;
+    }
+    expect(last).toBeCloseTo(0);
+  });
+
+  test("a new order turns a unit, and one that has not been drawn yet is dropped", () => {
+    const seen = watch();
+    seen.view(10, marcher(20));
+    seen.view(11, marcher(20, step(21, 11, 21)));
+    seen.view(12, marcher(20, step(19, 12, 22)));
+    seen.until(30 * TICK);
+    seen.view(13, marcher(20, step(19, 12, 22)));
+    seen.until(100 * TICK);
+    expect(seen.x).toBeLessThan(0);
+  });
+
+  test("an order that changes nothing about the step changes nothing", () => {
+    const seen = watch();
+    seen.view(10, marcher(20, step(21, 10, 20)));
+    seen.view(11, marcher(20, step(21, 10, 20)));
+    const way = seen.motion.way("a");
+    seen.view(12, marcher(20, step(21, 10, 20)));
+    expect(seen.motion.way("a")).toBe(way);
+  });
+
+  test("a step that is seen only halfway does not make the unit jump", () => {
+    const seen = watch();
+    seen.view(14, marcher(20));
+    seen.view(15, marcher(20, step(21, 10, 20)));
+    expect(seen.x).toBeCloseTo(0);
+    seen.view(16, marcher(20, step(21, 10, 20)));
+    seen.view(17, marcher(20, step(21, 10, 20)));
+    expect(seen.x).toBeGreaterThan(0);
+    expect(seen.x).toBeLessThan(0.5);
+  });
+
+  test("a unit that is elsewhere than its step led glides or jumps there", () => {
+    const seen = watch();
+    seen.view(10, marcher(20, step(21, 10, 30)));
+    seen.view(13, marcher(20, step(21, 10, 30)));
+    seen.view(14, marcher(19));
+    seen.until(30 * TICK);
+    expect(seen.x).toBeCloseTo(-1);
+    seen.view(31, marcher(19, step(20, 31, 40)), true);
+    seen.view(32, marcher(100));
+    expect(seen.x).toBeCloseTo(80);
+  });
+
+  test("a step that was over before the unit stopped needs no way back", () => {
+    const seen = watch();
+    seen.view(10, marcher(20, step(21, 8, 10)));
+    seen.view(11, marcher(20, step(21, 8, 10)));
+    seen.view(12, marcher(20));
+    seen.until(30 * TICK);
+    expect(seen.x).toBeCloseTo(0);
+  });
+});

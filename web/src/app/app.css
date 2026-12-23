@@ -224,6 +224,13 @@ code {
   overflow-wrap: anywhere;
 }
 
+.units-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
 /* A panel over the map: beside it on a large screen, and all of a small one. */
 .panel {
   position: fixed;
