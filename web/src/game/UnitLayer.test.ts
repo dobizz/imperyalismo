@@ -280,8 +280,10 @@ test("finds the own units under the pointer, in a box and by their IDs", () => {
   expect(units.pick(here, 1, 0)).toEqual([1n, 2n]);
   expect(units.pick({ x: here.x + WORLD_WIDTH, y: here.y }, 1, 0)).toEqual([1n, 2n]);
   expect(units.pick(hexCentre(21, 20), 1, 0)).toEqual([]); // Not the player's.
-  expect(units.pick({ x: here.x, y: here.y + 30 }, 1, 0)).toEqual([]);
-  expect(units.pick({ x: here.x, y: here.y + 30 }, 1, 40)).toEqual([1n, 2n]);
+  // Beside the figure but on its hex, and then off the hex.
+  expect(units.pick({ x: here.x, y: here.y + 30 }, 1, 0)).toEqual([1n, 2n]);
+  expect(units.pick({ x: here.x, y: here.y + 45 }, 1, 0)).toEqual([]);
+  expect(units.pick({ x: here.x, y: here.y + 45 }, 1, 50)).toEqual([1n, 2n]);
   // As dots when zoomed far out.
   expect(units.pick(here, 0.1, 0)).toEqual([1n, 2n]);
 

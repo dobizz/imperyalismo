@@ -1,7 +1,7 @@
 import type { GameObjects, Scene, Types } from "phaser";
 import { type Box, isVisible, type Size, type View, wrap } from "./camera";
 import { arrange, type Drawable, type Figure, type Slot } from "./figures";
-import { HEX_WIDTH, type Point, placeCentre, shortWay } from "./hex";
+import { HEX_WIDTH, hexIndexAt, type Point, placeCentre, shortWay } from "./hex";
 import type { SeenUnits } from "./mapSource";
 import { Motion } from "./motion";
 import {
@@ -12,7 +12,7 @@ import {
   OWN_DOT_FRAME,
   PLATE_FRAME,
 } from "./unitSheet";
-import { NO_OWNER } from "./worldMap";
+import { hexIndex, NO_OWNER } from "./worldMap";
 
 /** Below this zoom, at 20 pixels for a hex, each figure is only a dot. */
 const FIGURES_FROM = 0.32;
@@ -103,8 +103,9 @@ export class UnitLayer {
   }
 
   /**
-   * The player's own units of the figure at a place in the world, or none. `reach` is how far from
-   * its middle a small figure can still be hit.
+   * The player's own units of the figure at a place in the world, or else those that stand on the hex
+   * there, whose figure makes room for a town. `reach` is how far from its middle a small figure can
+   * still be hit.
    */
   pick(place: Point, zoom: number, reach: number): bigint[] {
     let nearest = Number.POSITIVE_INFINITY;
@@ -118,7 +119,14 @@ export class UnitLayer {
         }
       }
     }
-    return this.#own(picked);
+    if (picked.length > 0) {
+      return this.#own(picked);
+    }
+    const hex = hexIndexAt(wrap(place.x), place.y);
+    const units = [...(this.#seen?.units ?? [])];
+    return units.flatMap(([id, { column, row, owner }]) =>
+      owner === this.#seen?.nation && hexIndex(column, row) === hex ? [id] : [],
+    );
   }
 
   /** The player's own units whose figure has its middle in a box, which may reach over the seam. */
