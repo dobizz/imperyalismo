@@ -49,6 +49,8 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await expect(panel.getByRole("heading", { name: "Economy" })).toBeFocused();
   await expect(panel.getByRole("row", { name: /^Timber/ })).toContainText("100");
   await shot("stock-start");
+  const transport = panel.getByRole("region", { name: "Transport" });
+  await expect(transport).toContainText("Over land: 0 of ");
 
   // The first province with land for a grain farm. Every nation has one.
   await button(page, "Provinces").click();
@@ -118,7 +120,11 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await expectNoSidewaysScroll(panel);
   await shot("budget-phone");
   await page.setViewportSize({ width: 1280, height: 720 });
+  await button(page, "Provinces").click();
+  await expect(production).toContainText(/Connected to the capital|The capital:/);
+  await shot("connection-desktop");
   await button(page, "Stock").click();
+  await expect(transport).toContainText(/Over land: [\d,.]+ of [1-9]/);
   await shot("stock-desktop");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);

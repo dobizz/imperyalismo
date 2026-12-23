@@ -6,6 +6,7 @@ import { ApiError, request } from "../../net/api";
 import {
   BuildingLimit,
   CommandResultCode,
+  Connection,
   FlowReason,
   HungerStage,
   SolvencyStage,
@@ -156,6 +157,23 @@ test("shows the stock with its flows, and what waits for more", async () => {
   ]);
   await click("Budget");
   expect(text()).toContain("Too little money for: building Grain farm in Vienna");
+});
+
+test("shows what the wagons and ships carried", async () => {
+  await open(economy({ transport: { landUsed: 12_500n, land: 70_000n, sea: 100_000n } }));
+  const section = screen.getByRole("region", { name: "Transport" });
+  expect(section.textContent).toContain("Over land: 12.5 of 70 carried in the last minute.");
+  expect(section.textContent).toContain("Over sea: 0 of 100 carried in the last minute.");
+  show(economy({ stock: [], flows: [], provinces: [], transport: { land: 40_000n } }), 11);
+  expect(text()).toContain("The nation has no goods.");
+  expect(text()).toContain("Over land: 0 of 40");
+});
+
+test("shows how a province is connected", async () => {
+  await open(economy({ provinces: [province({ connection: Connection.BLOCKADED })] }), "Provinces");
+  expect(screen.getByText("Cut off: a port on the way is blockaded.").className).toBe("blocked");
+  show(economy({ provinces: [province({ connection: Connection.LAND })] }), 11);
+  expect(screen.getByText("Connected to the capital by land.").className).toBe("");
 });
 
 test("a nation without anything", async () => {

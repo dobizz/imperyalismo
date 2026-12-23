@@ -7,6 +7,7 @@ import {
   type Building,
   BuildingLimit,
   CommandResultCode,
+  Connection,
   FlowReason,
   HungerStage,
   SolvencyStage,
@@ -74,9 +75,34 @@ export function describeLimit(
       return `Held up: there is too little ${catalogue.good(lacking).toLowerCase()}.`;
     case BuildingLimit.NEW:
       return "New. It starts work within a minute.";
+    case BuildingLimit.TRANSPORT:
+      return "Held up: not all of its goods can be carried to the capital.";
     default:
       return "Held up.";
   }
+}
+
+/** Says how the goods of a province get to the capital, or nothing if a newer server knows another way. */
+export function describeConnection(connection: Connection): string {
+  switch (connection) {
+    case Connection.CAPITAL:
+      return "The capital: its goods need no transport.";
+    case Connection.LAND:
+      return "Connected to the capital by land.";
+    case Connection.SEA:
+      return "Connected to the capital by sea.";
+    case Connection.NO_LINK:
+      return "Not connected: no road, river or port leads to the capital.";
+    case Connection.BLOCKADED:
+      return "Cut off: a port on the way is blockaded.";
+    default:
+      return "";
+  }
+}
+
+/** Whether no goods leave a province. */
+export function isCutOff(connection: Connection): boolean {
+  return connection === Connection.NO_LINK || connection === Connection.BLOCKADED;
 }
 
 export function describeWait(

@@ -182,6 +182,11 @@ test("a delta changes parts of the economy, and the others stay the same objects
   expect([paid.stock, paid.flows, paid.provinces]).toEqual([old.stock, old.flows, old.provinces]);
   expect(paid.stock === old.stock && paid.flows === old.flows).toBe(true);
   expect(paid.provinces).toBe(old.provinces);
+  expect(paid.transport).toBeUndefined();
+
+  const carried = applyDelta(before, economyDelta({ transport: { land: 40n, landUsed: 5n } }));
+  expect(carried.economy?.transport?.landUsed).toBe(5n);
+  expect(applyDelta(carried, economyDelta({})).economy?.transport).toBe(carried.economy?.transport);
 
   const after = applyDelta(
     before,
