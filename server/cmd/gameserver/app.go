@@ -17,6 +17,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/gateway"
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/match"
@@ -37,6 +38,7 @@ type app struct {
 	public  *endpoint
 	metrics *endpoint
 	matches *match.Host
+	sockets *gateway.Gateway
 	// payments is nil while no payment provider is configured.
 	payments reconciler
 }
@@ -75,8 +77,12 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		ClientSecret: cfg.OIDCClientSecret.Reveal(),
 		PublicURL:    cfg.PublicURL,
 	}, data, logger)
-	matches := httpapi.NewMatches(lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set)), login, logger)
-	features := []httpapi.Routes{login, matches}
+	rooms := lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set))
+	host := match.NewHost(match.HostConfig{Store: data, Rules: matchRules(set), Logger: logger})
+	sockets := gateway.New(gateway.Config{
+		PublicURL: cfg.PublicURL, Store: data, Gate: login, Lobby: rooms, Running: runningOn(host), Logger: logger,
+	})
+	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), sockets}
 	payments, err := newPayments(cfg, data, logger)
 	if err != nil {
 		db.Close()
@@ -96,10 +102,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	a := &app{
-		logger: logger, db: db, public: public, metrics: private,
-		matches: match.NewHost(match.HostConfig{Store: data, Rules: matchRules(set), Logger: logger}),
-	}
+	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets}
 	if payments != nil {
 		a.payments = payments
 	}
@@ -150,6 +153,7 @@ func (a *app) serve(ctx context.Context) error {
 	defer wg.Wait()
 	defer stop()
 	wg.Go(func() { a.matches.Run(background) })
+	wg.Go(func() { a.sockets.Run(background) }) // Shutdown below does not know about sockets.
 	if a.payments != nil {
 		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
 	}

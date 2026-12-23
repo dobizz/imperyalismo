@@ -20,12 +20,12 @@ import (
 )
 
 // withDatabase serves an app on the database of a test, until the returned function is called.
-func withDatabase(t *testing.T, pool *pgxpool.Pool) (a *app, stop func()) {
+func withDatabase(t *testing.T, pool *pgxpool.Pool, logger *slog.Logger) (a *app, stop func()) {
 	t.Helper()
 	cfg := testConfig()
 	cfg.DatabaseURL = config.Secret(pool.Config().ConnString())
 	ctx, cancel := context.WithCancel(t.Context())
-	a, err := newApp(ctx, cfg, slog.New(slog.DiscardHandler))
+	a, err := newApp(ctx, cfg, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestMatchStartedInTheLobbyRunsAndSurvivesARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, stop := withDatabase(t, pool)
+	a, stop := withDatabase(t, pool, slog.New(slog.DiscardHandler))
 	rooms := lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set))
 	m, err := rooms.Create(t.Context(), host.ID, lobby.Settings{Name: "Test match", DurationDays: 7, Seats: 2, Bots: []string{"easy"}})
 	if err != nil {
@@ -98,7 +98,7 @@ func TestMatchStartedInTheLobbyRunsAndSurvivesARestart(t *testing.T) {
 		t.Errorf("status %q after the stop, %v", got.Status, err)
 	}
 
-	a, stop = withDatabase(t, pool)
+	a, stop = withDatabase(t, pool, slog.New(slog.DiscardHandler))
 	eventually(t, "the match to run again", func() bool { _, ok := a.matches.Match(m.ID); return ok })
 	running, _ = a.matches.Match(m.ID)
 	eventually(t, "a command to have its turn", func() bool {

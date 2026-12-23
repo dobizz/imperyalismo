@@ -1,2 +1,2 @@
-// Package gateway terminates game WebSockets, authenticates them and forwards commands and views.
+// Package gateway gives out tickets for game WebSockets, serves the sockets, and passes on commands and views.
 package gateway

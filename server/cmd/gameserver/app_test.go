@@ -18,6 +18,8 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
+const testOrigin = "http://game.example"
+
 // testConfig uses free ports and a database address where nothing listens.
 func testConfig() config.Config {
 	return config.Config{ //nolint:gosec // Made-up password.
@@ -25,6 +27,7 @@ func testConfig() config.Config {
 		MetricsAddr: "127.0.0.1:0",
 		DatabaseURL: "postgres://someone:hunter2@127.0.0.1:1/game?sslmode=disable",
 		ContentDir:  "../../../content",
+		PublicURL:   testOrigin,
 	}
 }
 
@@ -93,6 +96,7 @@ func TestServesWithoutDatabaseAndShutsDown(t *testing.T) {
 	}{
 		{"alive while the database is down", public, "/healthz?token=hunter2", http.StatusOK},
 		{"lobby needs a session", public, "/api/matches", http.StatusUnauthorized},
+		{"no socket without the origin", public, "/ws/matches/1", http.StatusForbidden},
 		{"not ready while the database is down", public, "/readyz", http.StatusServiceUnavailable},
 		{"no metrics on the public port", public, "/metrics", http.StatusNotFound},
 		{"metrics on the private port", private, "/metrics", http.StatusOK},
