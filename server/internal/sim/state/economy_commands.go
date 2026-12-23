@@ -9,7 +9,10 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
-var errMissing = errors.New("the command lacks a value")
+var (
+	errMissing = errors.New("the command lacks a value")
+	errTooMany = errors.New("the command asks for too much")
+)
 
 // ownProvince returns the province with a key, if the nation owns it. It does not say whether a province
 // is missing or foreign.
@@ -88,4 +91,29 @@ func decodeCancelConstruction(m *pb.CancelConstruction) (order, error) {
 func (o cancelConstruction) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	id, _ := ownProvince(s, nation, o.province)
 	return kernel.Accepted, s.Economy.CancelBuilding(s.Ledger, id, o.entry)
+}
+
+type trainWorkers struct {
+	province          string
+	artisans, masters uint16
+}
+
+func decodeTrainWorkers(m *pb.TrainWorkers) (order, error) {
+	if m.GetProvince() == "" {
+		return nil, errMissing
+	}
+	if max(m.GetArtisans(), m.GetMasters()) > economy.MaxTraining {
+		return nil, errTooMany
+	}
+	return trainWorkers{m.GetProvince(), uint16(m.GetArtisans()), uint16(m.GetMasters())}, nil //nolint:gosec // See above.
+}
+
+func (o trainWorkers) owns(s *State, nation world.NationID) bool {
+	_, ok := ownProvince(s, nation, o.province)
+	return ok
+}
+
+func (o trainWorkers) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+	id, _ := ownProvince(s, nation, o.province)
+	return kernel.Accepted, s.Economy.Train(s.Ledger, nation, id, o.artisans, o.masters)
 }

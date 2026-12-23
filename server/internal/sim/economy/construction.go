@@ -60,7 +60,7 @@ func (e *Economy) QueueBuilding(
 		return kernel.Malformed, nil
 	}
 	p := e.province(id)
-	if err := e.dropForeignQueue(l, p, owner); err != nil {
+	if err := e.dropForeignOrders(l, p, owner); err != nil {
 		return 0, err
 	}
 	if len(p.buildings)+len(p.queue) >= e.rules.balance.slots {
@@ -147,9 +147,9 @@ func (e *Economy) refund(l *Ledger, to world.NationID, w work) error {
 	return l.Move(transfers...)
 }
 
-// dropForeignQueue cancels everything in a queue that another nation ordered, before it lost the province.
-// That nation gets the refund.
-func (e *Economy) dropForeignQueue(l *Ledger, p *province, owner world.NationID) error {
+// dropForeignOrders cancels everything that another nation ordered in a province before it lost it. That
+// nation gets the refund.
+func (e *Economy) dropForeignOrders(l *Ledger, p *province, owner world.NationID) error {
 	if p.builder == owner {
 		return nil
 	}
@@ -158,7 +158,7 @@ func (e *Economy) dropForeignQueue(l *Ledger, p *province, owner world.NationID)
 			return err
 		}
 	}
-	p.queue, p.builder = nil, owner
+	p.queue, p.newArtisans, p.newMasters, p.builder = nil, 0, 0, owner
 	return nil
 }
 
@@ -168,7 +168,7 @@ func (e *Economy) dropForeignQueue(l *Ledger, p *province, owner world.NationID)
 func (e *Economy) construct(w *world.World, l *Ledger) error {
 	for i, owner := range e.owners(w) {
 		p := &e.provinces[i]
-		if err := e.dropForeignQueue(l, p, owner); err != nil {
+		if err := e.dropForeignOrders(l, p, owner); err != nil {
 			return err
 		}
 		if len(p.queue) == 0 || e.nation(owner).stage() >= Insolvent {

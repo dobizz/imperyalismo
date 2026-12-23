@@ -19,7 +19,7 @@ func BenchmarkRun(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			if err := e.Start(w, l); err != nil {
+			if err := e.Start(w, l, weekYear); err != nil {
 				b.Fatal(err)
 			}
 			if full {
@@ -51,7 +51,7 @@ func fill(b *testing.B, w *world.World, l *Ledger, e *Economy) {
 			continue
 		}
 		at := e.province(p.ID)
-		at.laborers, at.buildings = 100*kernel.One, nil
+		at.laborers, at.artisans, at.masters, at.buildings = 100*kernel.One, 10*kernel.One, 10*kernel.One, nil
 		// Only owned land works, so three times as many buildings make up for the rest.
 		for i := range 3 * e.rules.balance.slots {
 			kind := i % len(e.rules.buildings)

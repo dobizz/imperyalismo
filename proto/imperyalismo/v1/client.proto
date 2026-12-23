@@ -39,6 +39,7 @@ message Command {
     QueueBuilding queue_building = 40;
     MoveConstruction move_construction = 41;
     CancelConstruction cancel_construction = 42;
+    TrainWorkers train_workers = 43;
   }
 }
 
@@ -141,6 +142,16 @@ message MoveConstruction {
 message CancelConstruction {
   string province = 1;
   uint32 construction = 2;
+}
+
+// TrainWorkers sets how many workers of the player's own province to train. It replaces the numbers of an
+// earlier TrainWorkers, so 0 stops the training. Each worker is trained when the nation has the cost.
+message TrainWorkers {
+  string province = 1;
+  // Laborers to train as artisans, at most 1000.
+  uint32 artisans = 2;
+  // Artisans to train as masters, at most 1000.
+  uint32 masters = 3;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never

@@ -20,15 +20,26 @@ type Economy struct {
 	nations   []nation // In ID order.
 	// lastEscrow is the newest ID of a construction account.
 	lastEscrow uint32
+	// ticksPerYear is how long a game year lasts, which depends on the length of the match.
+	ticksPerYear int64
 }
 
 // province is compact, because a match has hundreds.
 type province struct {
 	buildings []building // In the order in which they were finished.
-	laborers  kernel.Quantity
-	queue     []work
-	lastWork  uint32         // The newest ID in the queue, even if it is gone.
-	builder   world.NationID // The nation that ordered the queue.
+
+	// The population is all workers.
+	laborers, artisans, masters kernel.Quantity
+	// unfed and wanting are the shares of the needed food and luxuries that were missing in the last
+	// economy tick, from 0 to 1.
+	unfed, wanting kernel.Quantity
+	hunger         uint16 // Economy ticks without enough food, less the ones of recovery.
+
+	// What the owner ordered.
+	queue                   []work
+	lastWork                uint32         // The newest ID in the queue, even if it is gone.
+	newArtisans, newMasters uint16         // Workers to train.
+	builder                 world.NationID // The nation that gave the orders.
 }
 
 // building is one workshop, farm, mine or other structure.
@@ -95,23 +106,20 @@ func (r *rules) describe(b building) Building {
 	return d
 }
 
-// Population returns the people of a province, in thousandths of a unit.
-func (e *Economy) Population(id world.ProvinceID) kernel.Quantity {
-	if p := e.province(id); p != nil {
-		return p.population()
-	}
-	return 0
-}
-
-func (p *province) population() kernel.Quantity { return p.laborers }
-
-// Run is the economy tick: production, construction, then taxes and upkeep.
+// Run is the economy tick: production, food, construction, training, then taxes and upkeep. Hunger therefore
+// shows in the production of the next tick.
 func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	if err := e.produce(w, l); err != nil {
 		return fmt.Errorf("production: %w", err)
 	}
+	if err := e.eat(w, l); err != nil {
+		return fmt.Errorf("food: %w", err)
+	}
 	if err := e.construct(w, l); err != nil {
 		return fmt.Errorf("construction: %w", err)
+	}
+	if err := e.train(w, l); err != nil {
+		return fmt.Errorf("training: %w", err)
 	}
 	if err := e.settle(w, l, tick); err != nil {
 		return fmt.Errorf("treasury: %w", err)

@@ -22,6 +22,7 @@ func (e *Economy) State(c *kernel.Coder) {
 		e.nations[i].state(c)
 	}
 	kernel.CodeInt(c, &e.lastEscrow)
+	kernel.CodeInt(c, &e.ticksPerYear)
 }
 
 func (n *nation) state(c *kernel.Coder) {
@@ -36,11 +37,19 @@ func (n *nation) state(c *kernel.Coder) {
 	kernel.CodeInt(c, &n.limit)
 	kernel.CodeInt(c, &n.insolventSince)
 	c.Bool(&n.bankrupt)
+	kernel.CodeInt(c, &n.foodBefore)
 }
 
 func (p *province) state(c *kernel.Coder) {
 	kernel.CodeList(c, &p.buildings, func(c *kernel.Coder, b *building) { b.state(c) })
 	kernel.CodeInt(c, &p.laborers)
+	kernel.CodeInt(c, &p.artisans)
+	kernel.CodeInt(c, &p.masters)
+	kernel.CodeInt(c, &p.unfed)
+	kernel.CodeInt(c, &p.wanting)
+	kernel.CodeInt(c, &p.hunger)
+	kernel.CodeInt(c, &p.newArtisans)
+	kernel.CodeInt(c, &p.newMasters)
 	kernel.CodeList(c, &p.queue, func(c *kernel.Coder, w *work) {
 		w.building.state(c)
 		kernel.CodeInt(c, &w.id)
@@ -60,6 +69,9 @@ func (b *building) state(c *kernel.Coder) {
 // Validate checks everything that the rules rely on, for an economy that was read. The error wraps
 // ErrState.
 func (e *Economy) Validate(w *world.World, l *Ledger) error {
+	if e.ticksPerYear < 1 || e.ticksPerYear > largeNumber {
+		return fmt.Errorf("%w: %w", ErrState, ErrYear)
+	}
 	paid := map[uint32]bool{} // For lookup only.
 	for p := range w.Provinces() {
 		if err := e.validateProvince(w, l, p, paid); err != nil {
@@ -67,7 +79,7 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 		}
 	}
 	for _, n := range e.nations {
-		if min(n.debt, n.earned, n.income, n.limit, kernel.Quantity(n.insolventSince)) < 0 {
+		if min(n.debt, n.earned, n.income, n.limit, n.foodBefore, kernel.Quantity(n.insolventSince)) < 0 {
 			return fmt.Errorf("%w: nation %d has an amount below zero", ErrState, n.id)
 		}
 	}
@@ -84,11 +96,20 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 
 func (e *Economy) validateProvince(w *world.World, l *Ledger, at world.Province, paid map[uint32]bool) error {
 	p := &e.provinces[at.ID-1]
-	if p.laborers < 0 {
-		return errors.New("fewer people than none")
+	var people sum
+	for _, kind := range []kernel.Quantity{p.laborers, p.artisans, p.masters} {
+		if people.add(kind, nil); kind < 0 || people.err != nil {
+			return errors.New("an impossible number of people")
+		}
 	}
-	if at.Sea && (p.population() != 0 || len(p.buildings)+len(p.queue) != 0) {
+	if at.Sea && (people.total != 0 || len(p.buildings)+len(p.queue) != 0 || p.newArtisans+p.newMasters != 0) {
 		return errors.New("a sea zone has people or buildings")
+	}
+	if min(p.unfed, p.wanting) < 0 || max(p.unfed, p.wanting) > kernel.One || int64(p.hunger) > e.rules.balance.starveTicks {
+		return errors.New("impossible hunger")
+	}
+	if max(p.newArtisans, p.newMasters) > MaxTraining {
+		return errors.New("too many workers to train")
 	}
 	if len(p.buildings)+len(p.queue) > e.rules.balance.slots {
 		return errors.New("more buildings than slots")
@@ -115,8 +136,8 @@ func (e *Economy) validateProvince(w *world.World, l *Ledger, at world.Province,
 			return err
 		}
 	}
-	if _, ok := w.Nation(p.builder); !ok && len(p.queue) > 0 {
-		return errors.New("a queue belongs to nobody")
+	if _, ok := w.Nation(p.builder); !ok && len(p.queue)+int(p.newArtisans+p.newMasters) > 0 {
+		return errors.New("orders of nobody")
 	}
 	return nil
 }

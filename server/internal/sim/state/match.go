@@ -105,7 +105,7 @@ func newState(config Config) (*State, error) {
 	if s.Economy, err = economy.New(s.World); err != nil {
 		return nil, err
 	}
-	return s, s.Economy.Start(s.World, s.Ledger)
+	return s, s.Economy.Start(s.World, s.Ledger, int64(s.Calendar.YearLength()))
 }
 
 // Restore returns the match that [Match.Snapshot] saved. The content must be the same. It returns an

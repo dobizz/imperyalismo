@@ -20,7 +20,7 @@ func goodName(world.NationID) int64 { return 70 }
 
 func (g *game) govern(reputation func(world.NationID) int64) {
 	g.Helper()
-	if err := g.e.Govern(g.l, reputation); err != nil {
+	if err := g.e.Govern(g.w, g.l, reputation); err != nil {
 		g.Fatal(err)
 	}
 	g.check()
@@ -307,8 +307,8 @@ func TestTreasuryRefusesOverflow(t *testing.T) {
 			g.raise(n.id, 1)
 		}, tick},
 		"debt":     {func(g *game, n *nation, _ *province) { n.debt = most; g.raise(n.id, 1) }, tick},
-		"interest": {func(_ *game, n *nation, _ *province) { n.debt = most }, func(g *game) error { return g.e.Govern(g.l, goodName) }},
-		"credit":   {func(_ *game, n *nation, _ *province) { n.income = most }, func(g *game) error { return g.e.Govern(g.l, goodName) }},
+		"interest": {func(_ *game, n *nation, _ *province) { n.debt = most }, func(g *game) error { return g.e.Govern(g.w, g.l, goodName) }},
+		"credit":   {func(_ *game, n *nation, _ *province) { n.income = most }, func(g *game) error { return g.e.Govern(g.w, g.l, goodName) }},
 		"debts":    {func(g *game, _ *nation, _ *province) { g.e.nations[0].debt, g.e.nations[1].debt = most, most }, func(g *game) error { return g.e.checkDebts(g.l) }},
 	} {
 		g := newLab(t)

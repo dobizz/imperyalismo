@@ -25,8 +25,9 @@ const (
 
 // rules is what the content and the map say, in the form that the systems need. It never changes.
 type rules struct {
-	buildings []buildingRule // In key order, so that a building can hold its position.
-	food      []Asset        // In key order.
+	buildings               []buildingRule // In key order, so that a building can hold its position.
+	food, luxuries          []Asset        // In key order.
+	artisanCost, masterCost []amount       // Of training one worker.
 	// stapleFood is the food that a nation starts with, and staples are the other goods.
 	stapleFood Asset
 	staples    []Asset                    // In key order.
@@ -42,7 +43,20 @@ type rules struct {
 type balance struct {
 	slots               int
 	labourPerLaborer    kernel.Quantity
+	labourPerArtisan    kernel.Quantity
+	labourPerMaster     kernel.Quantity
+	luxuriesPerArtisan  kernel.Quantity
+	luxuriesPerMaster   kernel.Quantity
 	foodPerPopulation   kernel.Quantity
+	riotTicks           int64
+	starveTicks         int64
+	recovery            int64
+	hungryLabourLoss    kernel.Quantity // From 0 to 1, like the next three.
+	riotLabourLoss      kernel.Quantity
+	riotTax             kernel.Quantity
+	starvePercent       kernel.Quantity
+	leastPopulation     kernel.Quantity
+	growthPercent       int64
 	taxPerPopulation    kernel.Quantity
 	incomeHours         int64
 	creditHours         int64
@@ -102,12 +116,22 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 	r := &rules{unitUpkeep: map[string]kernel.Quantity{}}
 	reader := balanceReader{set: set}
 	r.balance = reader.balance()
+	cost := func(kind string) []amount {
+		return []amount{{Money, reader.amount("training_" + kind + "_money")}, {"paper", reader.amount("training_" + kind + "_paper")}}
+	}
+	r.artisanCost, r.masterCost = cost("artisan"), cost("master")
+	if r.balance.riotTicks > r.balance.starveTicks {
+		reader.problems = append(reader.problems, fmt.Errorf("%w: people must riot before they starve", ErrBalance))
+	}
 	if len(reader.problems) > 0 {
 		return nil, errors.Join(reader.problems...)
 	}
 	for key, g := range set.Goods.All() {
 		if g.Tier == content.TierFood {
 			r.food = append(r.food, Asset(key))
+		}
+		if g.Luxury {
+			r.luxuries = append(r.luxuries, Asset(key))
 		}
 		if g.CoinValue > 0 {
 			r.coins = append(r.coins, amount{Asset(key), kernel.Quantity(g.CoinValue)})
@@ -208,11 +232,29 @@ func (r *balanceReader) amount(key string) kernel.Quantity {
 	return kernel.Quantity(r.number(key, 0, largeNumber))
 }
 
+// percent returns a percentage as a share from 0 to 1.
+func (r *balanceReader) percent(key string) kernel.Quantity {
+	return kernel.Quantity(r.number(key, 0, 100)) * kernel.One / 100
+}
+
 func (r *balanceReader) balance() balance {
 	return balance{
 		slots:               int(r.number("province_building_slots", 1, 100)),
 		labourPerLaborer:    r.amount("labour_per_laborer"),
-		foodPerPopulation:   r.amount("food_per_population"),
+		labourPerArtisan:    r.amount("labour_per_artisan"),
+		labourPerMaster:     r.amount("labour_per_master"),
+		luxuriesPerArtisan:  r.amount("luxuries_per_artisan"),
+		luxuriesPerMaster:   r.amount("luxuries_per_master"),
+		foodPerPopulation:   kernel.Quantity(r.number("food_per_population", 1, largeNumber)),
+		riotTicks:           r.number("hunger_riot_ticks", 1, math.MaxUint16),
+		starveTicks:         r.number("hunger_starve_ticks", 1, math.MaxUint16),
+		recovery:            r.number("hunger_recovery", 1, math.MaxUint16),
+		hungryLabourLoss:    r.percent("hunger_labour_loss_percent"),
+		riotLabourLoss:      r.percent("hunger_riot_labour_loss_percent"),
+		riotTax:             r.percent("hunger_riot_tax_percent"),
+		starvePercent:       r.percent("hunger_starve_percent"),
+		leastPopulation:     r.amount("population_minimum"),
+		growthPercent:       r.number("population_growth_percent", 0, 1000),
 		taxPerPopulation:    r.amount("tax_per_population"),
 		incomeHours:         r.number("income_average_hours", 1, 1000),
 		creditHours:         r.number("credit_limit_hours", 0, 1000),

@@ -43,6 +43,29 @@
 - key: training_master_money # thousandths of a ducat to train one artisan as a master
   value: 300000
 
+# Hunger, in ticks of not enough food. A shortage of a part of the food has that part of the effect on
+# labour and deaths.
+- key: hunger_riot_ticks # economy ticks of hunger until people riot
+  value: 240
+- key: hunger_starve_ticks # economy ticks of hunger until people die
+  value: 720
+- key: hunger_recovery # economy ticks of hunger that one tick with enough food makes up for
+  value: 4
+- key: hunger_labour_loss_percent # percent of labour lost without any food, before the riots
+  value: 40
+- key: hunger_riot_labour_loss_percent # percent of labour lost without any food, from the riots on
+  value: 70
+- key: hunger_riot_tax_percent # percent of its taxes that a province pays from the riots on
+  value: 50
+- key: hunger_starve_percent # percent of the population that dies per governance tick without any food
+  value: 5
+- key: population_minimum # thousandths of population in a province that never starve
+  value: 1000
+
+# Growth
+- key: population_growth_percent # percent per game year of a calm province, if the nation has the food
+  value: 1
+
 # Transport
 - key: transport_per_wagon # thousandths of goods per wagon per economy tick
   value: 10000

@@ -54,7 +54,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-07: Population and food
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-05
 - **Files:** `server/internal/sim/economy`
 - **Do:** Eating, growth, hunger stages, and worker training.

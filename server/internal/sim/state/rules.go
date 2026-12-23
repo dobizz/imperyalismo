@@ -59,7 +59,7 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 }
 
 func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {
-	err := s.Economy.Govern(s.Ledger, func(id world.NationID) int64 {
+	err := s.Economy.Govern(s.World, s.Ledger, func(id world.NationID) int64 {
 		reputation, _ := s.Relations.Reputation(id)
 		return reputation
 	})

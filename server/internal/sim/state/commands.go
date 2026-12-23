@@ -50,6 +50,8 @@ func decode(payload []byte) (order, error) {
 		return decodeMoveConstruction(m.MoveConstruction)
 	case *pb.Command_CancelConstruction:
 		return decodeCancelConstruction(m.CancelConstruction)
+	case *pb.Command_TrainWorkers:
+		return decodeTrainWorkers(m.TrainWorkers)
 	}
 	return nil, errNoKind
 }

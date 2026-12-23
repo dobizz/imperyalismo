@@ -89,6 +89,9 @@ func newBusyGame(t *testing.T) *game {
 	nation, capital := g.home("ming_china")
 	g.queue(nation, capital, "logging_camp", "")
 	g.queue(nation, capital, "port", "")
+	if err := g.e.Train(g.l, nation, capital, 3, 1); err != nil {
+		t.Fatal(err)
+	}
 	g.run()
 	return g
 }

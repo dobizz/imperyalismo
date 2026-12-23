@@ -73,9 +73,20 @@ Goods count only when they reach the national stockpile. A province needs a road
 
 ### Labour and population
 
-- Population is counted in units. Each eats 1 food per economy tick.
-- Workers are laborers (1 labour), artisans (2) or masters (4). Training costs paper and money. Artisans and masters also consume luxuries.
-- Unfed population first loses output, then riots, then dies. Growth needs a food surplus and calm.
+- Population is counted in units. Everybody works. Each unit eats 1 food per economy tick, any kind of food, from the national stockpile.
+- Workers are laborers (1 labour), artisans (2) or masters (4). Artisans and masters also consume luxuries. Without them they do no more than laborers.
+- If a nation has too little food, all its provinces get the same share of what they need. The effects below are in proportion to the share that is missing.
+- **Hunger** is counted per province in economy ticks:
+
+| Stage | Begins after | Effect without any food |
+| --- | --- | --- |
+| Hungry | 1 tick | 40% of labour is lost |
+| Rioting | 4 hours | 70% of labour is lost, and the province pays half its taxes, whatever share is missing |
+| Starving | 12 hours | As rioting, and 5% of the people die per governance tick, down to 1 unit |
+
+- One tick with enough food makes up for four ticks of hunger, so a province recovers through the same stages within 3 hours. Labour returns as soon as the people are fed.
+- **Growth:** a calm province grows by 1% per game year. The births of a nation are limited to the people that its food surplus of the last hour can feed. New people are laborers.
+- **Training** is an order per province: how many laborers become artisans, and artisans masters. It costs paper and money. A province trains at most one worker of each kind per economy tick, and waits while the nation cannot pay or is insolvent, or while the province is hungry.
 
 ### Money
 

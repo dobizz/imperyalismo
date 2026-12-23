@@ -75,11 +75,6 @@ func (e *Economy) owners(w *world.World) []world.NationID {
 	return owners
 }
 
-// labour returns what the people of a province can do in one economy tick.
-func (e *Economy) labour(p *province) (kernel.Quantity, error) {
-	return p.laborers.Mul(e.rules.balance.labourPerLaborer)
-}
-
 // choose returns what a building does this tick, and the share of its full output that labour and inputs
 // allow, in whole thousandths. A workshop with several recipes runs the one that it can run most of, or
 // the first of them if several are equal.

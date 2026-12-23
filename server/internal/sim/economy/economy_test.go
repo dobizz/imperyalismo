@@ -1,6 +1,7 @@
 package economy
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"math"
@@ -51,7 +52,7 @@ func newGame(t *testing.T, seed string) *game {
 	if g.e, err = New(g.w); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.e.Start(g.w, g.l); err != nil {
+	if err := g.e.Start(g.w, g.l, weekYear); err != nil {
 		t.Fatal(err)
 	}
 	return g
@@ -77,7 +78,12 @@ func newWorld(t testing.TB, seed string) *world.World {
 	return w
 }
 
-const someSeed = "a seed for the economy"
+const (
+	someSeed = "a seed for the economy"
+	// The game years of a match of 7 days, and of 30 days, in ticks.
+	weekYear  = 10_080
+	monthYear = 43_200
+)
 
 // newLab returns a game in which nobody owns anything and no province has people or buildings.
 func newLab(t *testing.T) *game {
@@ -87,6 +93,7 @@ func newLab(t *testing.T) *game {
 	if g.e, err = New(g.w); err != nil {
 		t.Fatal(err)
 	}
+	g.e.ticksPerYear = weekYear
 	return g
 }
 
@@ -335,7 +342,7 @@ func TestStartRefusesOverflow(t *testing.T) {
 	} {
 		g := newLab(t)
 		change(g.e.rules)
-		if err := g.e.Start(g.w, g.l); !errors.Is(err, kernel.ErrOverflow) {
+		if err := g.e.Start(g.w, g.l, weekYear); !errors.Is(err, kernel.ErrOverflow) {
 			t.Errorf("%s: %v, want ErrOverflow", name, err)
 		}
 	}
@@ -345,7 +352,7 @@ func TestStartWithNothing(t *testing.T) {
 	g := newLab(t)
 	b := &g.e.rules.balance
 	b.startMoney, b.startStaples, b.startFoodTicks, b.startBuildingsLimit = 0, 0, 0, 0
-	if err := g.e.Start(g.w, g.l); err != nil {
+	if err := g.e.Start(g.w, g.l, weekYear); err != nil {
 		t.Fatal(err)
 	}
 	_, capital := g.home("venice")
@@ -423,17 +430,28 @@ func TestSites(t *testing.T) {
 	}
 }
 
-// TestRandomEconomiesConserve builds random provinces on random stockpiles.
+// TestRandomEconomiesConserve builds random provinces, with people of every kind, on random stockpiles.
 func TestRandomEconomiesConserve(t *testing.T) {
 	random := rand.New(rand.NewPCG(4, 5)) //nolint:gosec // A fixed seed repeats the test.
 	g := newLab(t)
+	debtor, _ := g.home("ming_china")
+	g.raise(debtor, 1000)
 	for round := range 20 {
 		for p := range g.w.Provinces() {
 			if p.Sea {
 				continue
 			}
 			at := g.e.province(p.ID)
-			*at = province{laborers: kernel.Quantity(random.Int64N(12_000))}
+			*at = province{
+				laborers: kernel.Quantity(random.Int64N(12_000)),
+				artisans: kernel.Quantity(random.Int64N(3000)), masters: kernel.Quantity(random.Int64N(3000)),
+				newArtisans: small[uint16](random.IntN(3)), newMasters: small[uint16](random.IntN(3)),
+				hunger:  small[uint16](random.IntN(int(g.e.rules.balance.starveTicks) + 1)),
+				builder: max(p.Owner, 1), // The orders for free land lapse.
+			}
+			if random.IntN(2) == 0 {
+				at.hunger = 0
+			}
 			for range random.IntN(g.e.rules.balance.slots + 1) {
 				b := building{kind: small[uint16](random.IntN(len(g.e.rules.buildings)))}
 				if rule := g.e.rules.buildings[b.kind]; rule.extracts {
@@ -454,9 +472,16 @@ func TestRandomEconomiesConserve(t *testing.T) {
 				t.Fatalf("round %d: %v", round, err)
 			}
 		}
+		if err := errors.Join(g.e.Govern(g.w, g.l, goodName), g.l.Check(), g.e.checkDebts(g.l)); err != nil {
+			t.Fatalf("round %d, after the hour: %v", round, err)
+		}
 	}
-	for _, reason := range []Reason{Extraction, Production, RecipeInput} {
-		if g.l.Flow(reason, "timber")+g.l.Flow(reason, "lumber") == 0 {
+	for _, reason := range []Reason{Extraction, Production, RecipeInput, Consumption, Training, Borrowing} {
+		moved := false
+		for _, a := range g.l.Assets() {
+			moved = moved || g.l.Flow(reason, a) != 0
+		}
+		if !moved {
 			t.Errorf("no %s happened", reason)
 		}
 	}
@@ -484,6 +509,13 @@ func TestValidateNations(t *testing.T) {
 		}
 	}
 	g := newLab(t)
+	g.e.ticksPerYear = 0
+	if err := g.e.Validate(g.w, g.l); !errors.Is(err, ErrState) || !errors.Is(err, ErrYear) {
+		t.Errorf("no year: %v", err)
+	}
+	if err := g.e.Start(g.w, g.l, 0); !errors.Is(err, ErrYear) {
+		t.Errorf("Start() without a year = %v", err)
+	}
 	g.e.nations[0].id = 99
 	if _, err := load(g.w, g.l, g.save()); !errors.Is(err, kernel.ErrEncoding) {
 		t.Errorf("another nation: %v, want ErrEncoding", err)
@@ -515,6 +547,13 @@ func TestValidate(t *testing.T) {
 		at     *province
 		damage func(*province)
 	}{
+		"nobody at all":     {p, func(p *province) { p.artisans = -1 }},
+		"too many people":   {p, func(p *province) { p.artisans = math.MaxInt64 }},
+		"too much hunger":   {p, func(p *province) { p.hunger = 721 }},
+		"negative hunger":   {p, func(p *province) { p.unfed = -1 }},
+		"more than all":     {p, func(p *province) { p.wanting = 1001 }},
+		"too much training": {p, func(p *province) { p.newMasters, p.builder = 1001, 1 }},
+		"training by none":  {p, func(p *province) { p.newMasters, p.builder = 1, 0 }},
 		"negative people":   {p, func(p *province) { p.laborers = -1 }},
 		"people at sea":     {sea, func(p *province) { p.laborers = 1 }},
 		"too many":          {p, func(p *province) { p.buildings = make([]building, 9) }},
@@ -585,6 +624,13 @@ func TestNewRefuses(t *testing.T) {
 		t.Errorf("without balance: %v", err)
 	}
 	files := testFiles(t, "goods", "buildings", "balance")
+	data := files["balance/economy.yaml"].Data
+	hasty := bytes.Replace(data, []byte("value: 720"), []byte("value: 100"), 1)
+	files["balance/economy.yaml"] = &fstest.MapFile{Data: hasty}
+	if err := build(files); !errors.Is(err, ErrBalance) || !strings.Contains(err.Error(), "riot") {
+		t.Errorf("death before riots: %v", err)
+	}
+	files["balance/economy.yaml"] = &fstest.MapFile{Data: data}
 	files["buildings/both.yaml"] = &fstest.MapFile{Data: []byte(`
 - {key: both, name: Both, cost: {money: 1}, build_time: 1, extracts: [{good: wool, amount: 1, labour: 1}],
    recipes: [{inputs: [{good: wool, amount: 1}], outputs: [{good: fabric, amount: 1}], labour: 1}]}

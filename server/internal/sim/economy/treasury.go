@@ -23,6 +23,8 @@ type nation struct {
 	// insolventSince is the economy tick at which the nation became insolvent, or 0 if it is not.
 	insolventSince kernel.Tick
 	bankrupt       bool // For good.
+	// foodBefore is the stock of food at the last governance tick.
+	foodBefore kernel.Quantity
 }
 
 // Stage says how solvent a nation is.
@@ -52,11 +54,16 @@ func (n *nation) stage() Stage {
 
 // nation returns the state of a nation, or nil if there is none with this ID.
 func (e *Economy) nation(id world.NationID) *nation {
-	i, ok := slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
+	i, ok := e.position(id)
 	if !ok {
 		return nil
 	}
 	return &e.nations[i]
+}
+
+// position returns the place of a nation in nations, and whether it is there.
+func (e *Economy) position(id world.NationID) (int, bool) {
+	return slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
 }
 
 // Finances describes the money of a nation, in thousandths of a ducat.
@@ -104,11 +111,8 @@ func (s *sum) add(q kernel.Quantity, err error) {
 // goes to its debt first.
 func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 	taxes, costs := make([]sum, len(e.nations)), make([]sum, len(e.nations))
-	position := func(id world.NationID) (int, bool) {
-		return slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
-	}
 	for i, owner := range e.owners(w) {
-		n, ok := position(owner)
+		n, ok := e.position(owner)
 		if !ok {
 			continue
 		}
@@ -118,7 +122,7 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 		}
 	}
 	for u := range w.Units() {
-		n, _ := position(u.Owner)
+		n, _ := e.position(u.Owner)
 		costs[n].add(e.rules.unitUpkeep[u.Type], nil)
 	}
 	for i := range e.nations {
@@ -136,7 +140,11 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 
 // tax returns what a province pays per economy tick, rounded down.
 func (e *Economy) tax(p *province) (kernel.Quantity, error) {
-	return p.population().Mul(e.rules.balance.taxPerPopulation)
+	tax, err := p.population().Mul(e.rules.balance.taxPerPopulation)
+	if e.rules.hunger(p) >= Rioting {
+		tax = part(tax, e.rules.balance.riotTax)
+	}
+	return tax, err
 }
 
 func (e *Economy) settleNation(l *Ledger, n *nation, taxes, costs sum) error {
@@ -206,9 +214,12 @@ func (n *nation) rate(tick, bankruptcy kernel.Tick) {
 	}
 }
 
-// Govern is the governance tick: it charges interest and sets the credit limits for the next hour. The
-// function returns the reputation of a nation.
-func (e *Economy) Govern(l *Ledger, reputation func(world.NationID) int64) error {
+// Govern is the governance tick: births and deaths, then interest and the credit limits for the next hour.
+// The function returns the reputation of a nation.
+func (e *Economy) Govern(w *world.World, l *Ledger, reputation func(world.NationID) int64) error {
+	if err := e.grow(w, l); err != nil {
+		return fmt.Errorf("population: %w", err)
+	}
 	for i := range e.nations {
 		n := &e.nations[i]
 		if n.bankrupt {

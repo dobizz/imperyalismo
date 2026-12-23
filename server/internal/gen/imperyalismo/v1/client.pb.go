@@ -254,6 +254,7 @@ type Command struct {
 	//	*Command_QueueBuilding
 	//	*Command_MoveConstruction
 	//	*Command_CancelConstruction
+	//	*Command_TrainWorkers
 	Intention     isCommand_Intention `protobuf_oneof:"intention"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -384,6 +385,15 @@ func (x *Command) GetCancelConstruction() *CancelConstruction {
 	return nil
 }
 
+func (x *Command) GetTrainWorkers() *TrainWorkers {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_TrainWorkers); ok {
+			return x.TrainWorkers
+		}
+	}
+	return nil
+}
+
 type isCommand_Intention interface {
 	isCommand_Intention()
 }
@@ -424,6 +434,10 @@ type Command_CancelConstruction struct {
 	CancelConstruction *CancelConstruction `protobuf:"bytes,42,opt,name=cancel_construction,json=cancelConstruction,proto3,oneof"`
 }
 
+type Command_TrainWorkers struct {
+	TrainWorkers *TrainWorkers `protobuf:"bytes,43,opt,name=train_workers,json=trainWorkers,proto3,oneof"`
+}
+
 func (*Command_ProposeTreaty) isCommand_Intention() {}
 
 func (*Command_CounterTreaty) isCommand_Intention() {}
@@ -441,6 +455,8 @@ func (*Command_QueueBuilding) isCommand_Intention() {}
 func (*Command_MoveConstruction) isCommand_Intention() {}
 
 func (*Command_CancelConstruction) isCommand_Intention() {}
+
+func (*Command_TrainWorkers) isCommand_Intention() {}
 
 // ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
 type ProposeTreaty struct {
@@ -1176,6 +1192,70 @@ func (x *CancelConstruction) GetConstruction() uint32 {
 	return 0
 }
 
+// TrainWorkers sets how many workers of the player's own province to train. It replaces the numbers of an
+// earlier TrainWorkers, so 0 stops the training. Each worker is trained when the nation has the cost.
+type TrainWorkers struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Province string                 `protobuf:"bytes,1,opt,name=province,proto3" json:"province,omitempty"`
+	// Laborers to train as artisans, at most 1000.
+	Artisans uint32 `protobuf:"varint,2,opt,name=artisans,proto3" json:"artisans,omitempty"`
+	// Artisans to train as masters, at most 1000.
+	Masters       uint32 `protobuf:"varint,3,opt,name=masters,proto3" json:"masters,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrainWorkers) Reset() {
+	*x = TrainWorkers{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrainWorkers) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrainWorkers) ProtoMessage() {}
+
+func (x *TrainWorkers) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrainWorkers.ProtoReflect.Descriptor instead.
+func (*TrainWorkers) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *TrainWorkers) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *TrainWorkers) GetArtisans() uint32 {
+	if x != nil {
+		return x.Artisans
+	}
+	return 0
+}
+
+func (x *TrainWorkers) GetMasters() uint32 {
+	if x != nil {
+		return x.Masters
+	}
+	return 0
+}
+
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
 // widens vision. The map wraps east to west, so the rectangle may cross the last column.
 type SetViewport struct {
@@ -1190,7 +1270,7 @@ type SetViewport struct {
 
 func (x *SetViewport) Reset() {
 	*x = SetViewport{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[15]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1202,7 +1282,7 @@ func (x *SetViewport) String() string {
 func (*SetViewport) ProtoMessage() {}
 
 func (x *SetViewport) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[15]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1215,7 +1295,7 @@ func (x *SetViewport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetViewport.ProtoReflect.Descriptor instead.
 func (*SetViewport) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{15}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SetViewport) GetWestColumn() uint32 {
@@ -1256,7 +1336,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[16]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1348,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[16]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,7 +1361,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{16}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Ping) GetNonce() uint32 {
@@ -1303,7 +1383,7 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x04ping\x18\x04 \x01(\v2\x15.imperyalismo.v1.PingH\x00R\x04pingB\t\n" +
 	"\amessage\"2\n" +
 	"\x05Hello\x12)\n" +
-	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xef\x05\n" +
+	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xb5\x06\n" +
 	"\aCommand\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x12G\n" +
 	"\x0epropose_treaty\x18\x14 \x01(\v2\x1e.imperyalismo.v1.ProposeTreatyH\x00R\rproposeTreaty\x12G\n" +
@@ -1314,7 +1394,8 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\fchoose_event\x18\x1e \x01(\v2\x1c.imperyalismo.v1.ChooseEventH\x00R\vchooseEvent\x12G\n" +
 	"\x0equeue_building\x18( \x01(\v2\x1e.imperyalismo.v1.QueueBuildingH\x00R\rqueueBuilding\x12P\n" +
 	"\x11move_construction\x18) \x01(\v2!.imperyalismo.v1.MoveConstructionH\x00R\x10moveConstruction\x12V\n" +
-	"\x13cancel_construction\x18* \x01(\v2#.imperyalismo.v1.CancelConstructionH\x00R\x12cancelConstructionB\v\n" +
+	"\x13cancel_construction\x18* \x01(\v2#.imperyalismo.v1.CancelConstructionH\x00R\x12cancelConstruction\x12D\n" +
+	"\rtrain_workers\x18+ \x01(\v2\x1d.imperyalismo.v1.TrainWorkersH\x00R\ftrainWorkersB\v\n" +
 	"\tintention\"Z\n" +
 	"\rProposeTreaty\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x121\n" +
@@ -1360,7 +1441,11 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\bposition\x18\x03 \x01(\rR\bposition\"T\n" +
 	"\x12CancelConstruction\x12\x1a\n" +
 	"\bprovince\x18\x01 \x01(\tR\bprovince\x12\"\n" +
-	"\fconstruction\x18\x02 \x01(\rR\fconstruction\"y\n" +
+	"\fconstruction\x18\x02 \x01(\rR\fconstruction\"`\n" +
+	"\fTrainWorkers\x12\x1a\n" +
+	"\bprovince\x18\x01 \x01(\tR\bprovince\x12\x1a\n" +
+	"\bartisans\x18\x02 \x01(\rR\bartisans\x12\x18\n" +
+	"\amasters\x18\x03 \x01(\rR\amasters\"y\n" +
 	"\vSetViewport\x12\x1f\n" +
 	"\vwest_column\x18\x01 \x01(\rR\n" +
 	"westColumn\x12\x1b\n" +
@@ -1388,7 +1473,7 @@ func file_imperyalismo_v1_client_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(TreatySide)(0),             // 0: imperyalismo.v1.TreatySide
 	(*ClientMessage)(nil),       // 1: imperyalismo.v1.ClientMessage
@@ -1406,14 +1491,15 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(*QueueBuilding)(nil),       // 13: imperyalismo.v1.QueueBuilding
 	(*MoveConstruction)(nil),    // 14: imperyalismo.v1.MoveConstruction
 	(*CancelConstruction)(nil),  // 15: imperyalismo.v1.CancelConstruction
-	(*SetViewport)(nil),         // 16: imperyalismo.v1.SetViewport
-	(*Ping)(nil),                // 17: imperyalismo.v1.Ping
+	(*TrainWorkers)(nil),        // 16: imperyalismo.v1.TrainWorkers
+	(*SetViewport)(nil),         // 17: imperyalismo.v1.SetViewport
+	(*Ping)(nil),                // 18: imperyalismo.v1.Ping
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	2,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
 	3,  // 1: imperyalismo.v1.ClientMessage.command:type_name -> imperyalismo.v1.Command
-	16, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
-	17, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
+	17, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
+	18, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
 	4,  // 4: imperyalismo.v1.Command.propose_treaty:type_name -> imperyalismo.v1.ProposeTreaty
 	5,  // 5: imperyalismo.v1.Command.counter_treaty:type_name -> imperyalismo.v1.CounterTreaty
 	6,  // 6: imperyalismo.v1.Command.accept_treaty:type_name -> imperyalismo.v1.AcceptTreaty
@@ -1423,16 +1509,17 @@ var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	13, // 10: imperyalismo.v1.Command.queue_building:type_name -> imperyalismo.v1.QueueBuilding
 	14, // 11: imperyalismo.v1.Command.move_construction:type_name -> imperyalismo.v1.MoveConstruction
 	15, // 12: imperyalismo.v1.Command.cancel_construction:type_name -> imperyalismo.v1.CancelConstruction
-	10, // 13: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	10, // 14: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	11, // 15: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
-	0,  // 16: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
-	12, // 17: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	16, // 13: imperyalismo.v1.Command.train_workers:type_name -> imperyalismo.v1.TrainWorkers
+	10, // 14: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	10, // 15: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	11, // 16: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
+	0,  // 17: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
+	12, // 18: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -1456,6 +1543,7 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*Command_QueueBuilding)(nil),
 		(*Command_MoveConstruction)(nil),
 		(*Command_CancelConstruction)(nil),
+		(*Command_TrainWorkers)(nil),
 	}
 	file_imperyalismo_v1_client_proto_msgTypes[9].OneofWrappers = []any{
 		(*TreatyTerm_Payment)(nil),
@@ -1470,7 +1558,7 @@ func file_imperyalismo_v1_client_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_client_proto_rawDesc), len(file_imperyalismo_v1_client_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

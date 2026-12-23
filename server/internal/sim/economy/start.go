@@ -2,19 +2,27 @@ package economy
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
+// ErrYear reports a game year of an impossible length.
+var ErrYear = errors.New("invalid game year")
+
 // ticksPerHour is the number of economy ticks between two governance ticks.
 const ticksPerHour = int64(kernel.Governance / kernel.Economy)
 
 // Start gives a new match its people, buildings and stockpiles. Call it once, after the deposits are
 // placed. The rules are in the Start section of docs/design/gameplay.md and the numbers in
-// content/balance/economy.yaml.
-func (e *Economy) Start(w *world.World, l *Ledger) error {
+// content/balance/economy.yaml. A game year lasts ticksPerYear, which must be positive.
+func (e *Economy) Start(w *world.World, l *Ledger, ticksPerYear int64) error {
+	if ticksPerYear < 1 || ticksPerYear > largeNumber {
+		return fmt.Errorf("%w: a year of %d ticks", ErrYear, ticksPerYear)
+	}
+	e.ticksPerYear = ticksPerYear
 	for p := range w.Provinces() {
 		if !p.Sea {
 			e.provinces[p.ID-1].laborers = e.rules.balance.startProvince
@@ -85,6 +93,7 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 	if err != nil {
 		return err
 	}
+	state.foodBefore = stored
 	stock := []amount{{Money, balance.startMoney}, {e.rules.stapleFood, stored}}
 	for _, staple := range e.rules.staples {
 		stock = append(stock, amount{staple, balance.startStaples})

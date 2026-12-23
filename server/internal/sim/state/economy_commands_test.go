@@ -28,6 +28,12 @@ func cancelCommand(province string, entry uint32) *pb.Command {
 	}}
 }
 
+func trainCommand(province string, artisans, masters uint32) *pb.Command {
+	return &pb.Command{Intention: &pb.Command_TrainWorkers{
+		TrainWorkers: &pb.TrainWorkers{Province: province, Artisans: artisans, Masters: masters},
+	}}
+}
+
 // sendAll submits commands from a seat, runs them and returns the results.
 func sendAll(t *testing.T, m *Match, seat kernel.Seat, commands ...*pb.Command) []kernel.Result {
 	t.Helper()
@@ -52,7 +58,7 @@ func sendAll(t *testing.T, m *Match, seat kernel.Seat, commands ...*pb.Command) 
 	return results
 }
 
-func TestConstructionCommands(t *testing.T) {
+func TestEconomyCommands(t *testing.T) {
 	t.Parallel()
 	config := fullMatch()
 	config.Seats = map[kernel.Seat]string{1: "england", 2: "france"}
@@ -96,6 +102,14 @@ func TestConstructionCommands(t *testing.T) {
 		cancelCommand("york", 0),
 		{Intention: &pb.Command_QueueBuilding{}},
 	}, kernel.Malformed, kernel.Malformed, kernel.Malformed, kernel.Malformed, kernel.Malformed, kernel.Malformed, kernel.Malformed)
+	expect(
+		1, []*pb.Command{trainCommand("york", 3, 1000), trainCommand("york", 1001, 0), trainCommand("york", 0, 1<<16), trainCommand("", 1, 1)},
+		kernel.Accepted, kernel.Malformed, kernel.Malformed, kernel.Malformed,
+	)
+	expect(2, []*pb.Command{trainCommand("york", 0, 0), trainCommand("atlantis", 0, 0)}, kernel.InvalidTarget, kernel.InvalidTarget)
+	if people := m.State().Economy.People(york); people.TrainArtisans != 3 || people.TrainMasters != 1000 {
+		t.Errorf("people = %+v", people)
+	}
 	for m.Tick() < 300 {
 		if err := m.Step(); err != nil {
 			t.Fatal(err)
