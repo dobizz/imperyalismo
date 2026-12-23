@@ -39,6 +39,7 @@ Vision comes from units, towns, ships, spies and allies. `sim/vision` builds a *
 
 - A nation always sees its own units, towns and provinces, and some way around them. Terrain does not block sight. The ranges are in `content/units` and `content/balance/vision.yaml`.
 - The last-seen state is what was true when the hex was last visible: its owner and the foreign units on it. It stays, right or wrong, until the hex is visible again.
+- The step of a foreign unit is sent only while the hex it is stepping to is visible to the viewer. Its route and goal are never sent.
 - A foreign unit that the nation watched move away is not remembered where it was. One that was lost from sight is, even if it is visible again elsewhere: that it is the same unit is not revealed.
 - When a foreign unit disappears from view, the player is not told whether it died or went away.
 - Views use content keys, never the server's IDs, and list units in an order that does not depend on those IDs.
@@ -61,7 +62,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Sequential IDs reveal how many units exist | Each viewer gets their own random entity IDs |
 | Following one unit by ID through fog | It gets a new ID each time it re-enters vision |
 | Error text ("blocked by enemy fort") | Hidden and nonexistent targets give the identical `INVALID_TARGET` |
-| Paths bending around unseen objects | Paths are planned only with what the nation knows |
+| Paths bending around unseen objects | Paths are planned only with what the nation knows. The real map is consulted only for the next hex, next to the unit |
+| How soon a unit starts tells how busy others are | Each nation has its own budget for planning ways. A nation's own long searches delay its own later units, which an observer of those could notice; it says nothing about the map or about anyone's units |
 | "Why can I not build here?" reveals a deposit | A deposit that the nation has not found is treated as missing |
 | A survey reveals a deposit before it ends | Its cost, time, progress, answers and refusals do not depend on the deposits |
 | Another nation's surveys reveal where the minerals are | Surveys and findings are sent only to the nation that made them |

@@ -231,6 +231,18 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
 - **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
 
+### Movement
+
+A player orders one or more units to a hex, or orders them to stop.
+
+- **Speed:** a unit with speed 1000 in `content/units` enters a hex of cost 100 in one minute. Costs per terrain are in `content/balance/movement.yaml`: plains are 100, forests 150, hills 200, mountains 300. A step takes the unit's speed and the cost of the hex it enters, rounded up to whole ticks.
+- **Land and sea:** land units move on land and ships on water. There is no embarking yet.
+- **The way** is the cheapest one over the map as the nation knows it. Unexplored hexes count as open, at a cost of their own. A unit that finds the next hex closed plans again with what it now sees, and stops if there is no way left.
+- **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
+- **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
+- **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
+- Units pass through each other. Combat (P5-03) and borders (P5-04) do not stop them yet.
+
 ### Recruitment
 
 - Each province has one queue, beside that for buildings, with at most 8 units. It is worked on from the front, one unit at a time. It can be reordered like the queue for buildings.
