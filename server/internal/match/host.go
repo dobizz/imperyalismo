@@ -221,6 +221,7 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	tick := game.Tick() // The match owns the game from here on.
 	running.Match, err = Start(ctx, Config{
 		Simulation: game, Commands: game, Log: matchLog{h.config.Store, lease}, Clock: h.config.Clock, Logger: logger,
+		Feed:          game.Feed,
 		SnapshotEvery: h.config.SnapshotEvery,
 		Capture: func() (func(context.Context) error, error) {
 			pack, err := r.capture(game)

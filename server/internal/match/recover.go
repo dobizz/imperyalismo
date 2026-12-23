@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -32,6 +33,8 @@ type Game interface {
 	// Last returns the newest command that the game has taken.
 	Last() kernel.Sequence
 	Hash() (kernel.Hash, error)
+	// Feed returns the start of a feed with what a seat may see, and whether the seat has a nation.
+	Feed(seat kernel.Seat) (*vision.Feed, bool)
 	// Capture copies the game quickly. pack makes a snapshot of the copy, in any goroutine.
 	Capture() (pack func() ([]byte, error), err error)
 }

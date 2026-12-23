@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -172,6 +173,8 @@ type testGame struct {
 func (g testGame) Hash() (kernel.Hash, error) { return kernel.HashState(g.Loop) }
 
 func (g testGame) Capture() (func() ([]byte, error), error) { return world.CaptureSnapshot(g.Loop) }
+
+func (g testGame) Feed(seat kernel.Seat) (*vision.Feed, bool) { return testFeed(g.Loop, seat) }
 
 func testGames(t *testing.T) Rules {
 	return Rules{
