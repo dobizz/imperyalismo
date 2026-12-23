@@ -6,7 +6,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-01: Relations and reputation
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-05
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Pairwise relations, public reputation, drift, and a list of causes shown to players.

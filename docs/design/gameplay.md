@@ -108,6 +108,11 @@ Border provinces also need a garrison in proportion to visible neighbouring forc
 
 Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public and falls when a nation breaks its word.
 
+- Relations start at 0 and are the same in both directions. Reputation starts at 70.
+- Both are the sum of their **causes**, such as an alliance, a broken treaty or a refused call. Players see each cause with its points.
+- Causes fade: each loses 1 point per hour in a relation, and 1 point per 4 hours in a reputation. Points beyond a limit are lost.
+- The causes and their points are in `content/balance/diplomacy.yaml`.
+
 | Agreement | Effect |
 | --- | --- |
 | Embassy | Shows rough figures about the host; required for other treaties |
