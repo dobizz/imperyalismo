@@ -86,7 +86,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-11: Technology data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05, P4-01, P5-01, P9-01
 - **Files:** `content/techs`, `content/balance`
 - **Do:** About 60 technologies with sources, earliest year, prerequisites, effects and value, plus the common, regional and head start lists.

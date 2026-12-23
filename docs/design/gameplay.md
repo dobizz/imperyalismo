@@ -156,7 +156,9 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 
 ## Technology and espionage
 
-About 60 technologies in five branches: agriculture, industry, seafaring, warfare, statecraft. Each has a historical year before which nobody can unlock it.
+About 60 technologies in five branches: agriculture, industry, seafaring, warfare, statecraft. Each has a historical year before which nobody can unlock it. They are in `content/techs`.
+
+A technology unlocks a unit or a building, or changes one number of the nation by a percentage: an output, a stat of a unit class, or a balance number such as tax or transport. Without any technology a nation can make everything except porcelain, gunpowder and cannon, and has a unit in every class.
 
 | Route | How it works |
 | --- | --- |
