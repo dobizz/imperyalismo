@@ -18,7 +18,7 @@ export
 
 .PHONY: help setup up down reset-data ps logs psql migrate migrate-down dev dev-server dev-web \
 	build build-server build-web test test-server test-web cover cover-server cover-web lint check clean \
-	generate proto-check proto-breaking map
+	generate proto-check proto-breaking map assets
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z0-9-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -53,6 +53,10 @@ migrate: ## Apply all pending database migrations
 migrate-down: ## Roll back the newest database migration
 	cd server && go run ./cmd/migrate down
 
+.PHONY: identity
+identity: ## Set up Google and Microsoft sign-in in Keycloak, see docs/runbooks/identity.md
+	cd server && go run ./cmd/identity
+
 dev: up ## Run the game server and web client together
 	@$(MAKE) -j2 dev-server dev-web
 
@@ -72,8 +76,10 @@ build-web: ## Type-check and build the web client into web/dist
 
 test: test-server test-web ## Run all unit tests
 
+# Go does not notice changes in content/, which is outside its module, so -count=1 turns off cached
+# results.
 test-server: ## Run Go tests with the race detector
-	cd server && go test -race ./...
+	cd server && go test -count=1 -race ./...
 
 test-web: ## Run web client tests
 	$(WEB) run test
@@ -84,7 +90,7 @@ cover: cover-server cover-web ## Run tests and fail if coverage is too low
 # "<statements> <times run>".
 # Runs without the race detector, which makes counting very slow. test-server covers races.
 cover-server: ## Go tests with a coverage minimum
-	cd server && go test -coverprofile=coverage.out ./...
+	cd server && go test -count=1 -coverprofile=coverage.out ./...
 	@awk -v min=$(COVER_MIN) 'NR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
 		END { if (!all) { print "No statements measured."; exit 1 } \
 		pct = 100 * hit / all; printf "Server coverage: %.1f%% (minimum %d%%)\n", pct, min; exit pct < min }' server/coverage.out
@@ -97,9 +103,10 @@ E2E := pnpm --dir tests/e2e
 # Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".
 E2E_ARGS ?=
 
-test-e2e: build ## Run the browser tests on free ports, beside anything already running
+test-e2e: build ## Run the browser tests on free ports, beside anything already running. Needs `make up`
 	$(E2E) install --frozen-lockfile
 	$(E2E) exec playwright install --only-shell chromium
+	cd server && go build -o bin/e2edb ./cmd/e2edb
 	$(E2E) exec playwright test $(E2E_ARGS)
 
 lint-e2e: ## Type-check and lint the browser tests
@@ -111,11 +118,11 @@ lint-e2e: ## Type-check and lint the browser tests
 IMAGE ?= imperyalismo-server:dev
 
 image: ## Build the server container image
-	docker build --tag $(IMAGE) server
+	docker build --build-context content=content --tag $(IMAGE) server
 
 image-platforms: ## Check that the server image builds for amd64 and arm64
-	docker build --platform linux/amd64 --output type=cacheonly server
-	docker build --platform linux/arm64 --output type=cacheonly server
+	docker build --build-context content=content --platform linux/amd64 --output type=cacheonly server
+	docker build --build-context content=content --platform linux/arm64 --output type=cacheonly server
 
 # Uses a free port, a read-only disk and no privileges. The container is
 # disposable: Docker discards it once it stops, and nothing else is touched.
@@ -150,8 +157,12 @@ $(BUF):
 generate: $(BUF) ## Generate Go and TypeScript code from proto/
 	$(BUF) generate
 
-map: ## Generate content/map from the tables in server/cmd/mapgen
+map: ## Generate content/map from the tables in server/cmd/mapgen, and the client's copy
 	cd server && go run ./cmd/mapgen
+	$(WEB) run map
+
+assets: ## Draw the placeholder visuals and sounds in web/public/assets
+	$(WEB) run assets
 
 # Compares a fresh copy with the working tree, so uncommitted work is judged as it is and never changed.
 proto-check: $(BUF) ## Lint proto/ and fail if generated code is stale

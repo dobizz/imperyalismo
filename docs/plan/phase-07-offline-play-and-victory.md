@@ -7,7 +7,7 @@ A match that runs for days and ends fairly.
 ## P7-01: Standing order engine
 
 - [ ] Done
-- **Depends on:** P2-07, P4-02
+- **Depends on:** P2-07, P4-02, P2-15
 - **Files:** `server/internal/sim/orders`
 - **Do:** Store prioritised rules, evaluate them on a fixed cadence, and respect reserves.
 - **Verify:** Reserves always win; the result is the same online and offline.

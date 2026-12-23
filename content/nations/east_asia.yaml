@@ -1,0 +1,99 @@
+- key: ming_china
+  name: "Dà Míng (Ming China)"
+  sources:
+    - "Wikipedia, \"Ming dynasty\", https://en.wikipedia.org/wiki/Ming_dynasty (revision 1388629115)"
+    - "Wikipedia, \"Hongzhi Emperor\", https://en.wikipedia.org/wiki/Hongzhi_Emperor (revision 1389399903)"
+    - "Wikipedia, \"Beijing\", https://en.wikipedia.org/wiki/Beijing (revision 1391520823)" # a second capital from 1403, the main one from 1420
+    - "Wikipedia, \"Guizhou\", https://en.wikipedia.org/wiki/Guizhou (revision 1389253073)" # a province from 1413
+    - "Wikipedia, \"Dali City\", https://en.wikipedia.org/wiki/Dali_City (revision 1390412899)"
+    - "Wikipedia, \"Hainan\", https://en.wikipedia.org/wiki/Hainan (revision 1392766675)"
+    - "Wikipedia, \"Yinchuan\", https://en.wikipedia.org/wiki/Yinchuan (revision 1391164542)" # Ningxia
+    - "Wikipedia, \"Liaoyang\", https://en.wikipedia.org/wiki/Liaoyang (revision 1390629071)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 6, \"China\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/China (revision 12762558)"
+  culture: han_chinese
+  rulers:
+    - {name: Hongzhi (Zhu Youcheng), title: Emperor, from: 1487}
+  capital: beijing
+  provinces:
+    - beijing
+    - nanjing
+    - hangzhou
+    - kaifeng
+    - xian
+    - jinan
+    - chengdu
+    - wuchang
+    - jingdezhen
+    - fuzhou
+    - guangzhou
+    - guilin
+    - qiongzhou
+    - guiyang
+    - kunming
+    - dali
+    - ganzhou
+    - ningxia
+    - liaoyang
+
+- key: joseon_korea
+  name: "Joseon (Korea)"
+  sources:
+    - "Wikipedia, \"Joseon\", https://en.wikipedia.org/wiki/Joseon (revision 1392441109)"
+    - "Wikipedia, \"Yeonsangun of Joseon\", https://en.wikipedia.org/wiki/Yeonsangun_of_Joseon (revision 1392751786)"
+    - "Kang Haewon and others, \"An Annotated Translation of Daily Records of King Yeonsangun, Chapter One\", The Review of Korean Studies 20, no. 1 (2017), 173-218, https://www.accesson.kr/rks/assets/pdf/7827/journal-20-1-173.pdf" # took the throne at the end of the twelfth lunar month of 1494, in January 1495
+    - "Wikipedia, \"Seoul\", https://en.wikipedia.org/wiki/Seoul (revision 1391864783)" # Hanseong
+    - "Wikipedia, \"Eight Provinces of Korea\", https://en.wikipedia.org/wiki/Eight_Provinces_of_Korea (revision 1389896657)"
+    - "Wikipedia, \"Hoeryong\", https://en.wikipedia.org/wiki/Hoeryong (revision 1374326984)" # one of the six garrisons on the northern border
+    - "Wikipedia, \"Jeju-mok Government Office\", https://en.wikipedia.org/wiki/Jeju-mok_Government_Office (revision 1391649645)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Korea\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Korea (revision 11692381)"
+  culture: korean
+  rulers:
+    - {name: Yeonsangun, title: King of Joseon, from: 1495}
+  capital: hanseong
+  provinces: [hanseong, pyongyang, gyeongju, jeonju, hoeryong, jeju]
+
+- key: japan
+  name: "Nippon (Japan)"
+  sources:
+    - "Wikipedia, \"Ashikaga shogunate\", https://en.wikipedia.org/wiki/Ashikaga_shogunate (revision 1379286344)"
+    - "Wikipedia, \"Sengoku period\", https://en.wikipedia.org/wiki/Sengoku_period (revision 1390514013)"
+    - "Wikipedia, \"Emperor Go-Tsuchimikado\", https://en.wikipedia.org/wiki/Emperor_Go-Tsuchimikado (revision 1385821074)"
+    - "Wikipedia, \"Ashikaga Yoshizumi\", https://en.wikipedia.org/wiki/Ashikaga_Yoshizumi (revision 1385266872)"
+    - "Wikipedia, \"Meiō incident\", https://en.wikipedia.org/wiki/Mei%C5%8D_incident (revision 1370628033)"
+    - "Wikipedia, \"Names of Japan\", https://en.wikipedia.org/wiki/Names_of_Japan (revision 1392237898)"
+    - "Wikipedia, \"Ōuchi clan\", https://en.wikipedia.org/wiki/%C5%8Cuchi_clan (revision 1390198827)" # Yamaguchi
+    - "Wikipedia, \"Kagoshima\", https://en.wikipedia.org/wiki/Kagoshima (revision 1391167014)" # held by the Shimazu clan
+    - "Wikipedia, \"Edo Castle\", https://en.wikipedia.org/wiki/Edo_Castle (revision 1392509927)" # built in 1457 for the Ōgigayatsu Uesugi, who lost it in 1524
+    - "Wikipedia, \"Nagao clan\", https://en.wikipedia.org/wiki/Nagao_clan (revision 1307825880)" # deputy governors of Echigo, with their castle at Kasugayama
+    - "Wikipedia, \"Hiraizumi\", https://en.wikipedia.org/wiki/Hiraizumi (revision 1373629683)" # an obscure town after its destruction in 1189
+    - "Hiroko Nishida, \"The trade activities of sixteenth-century Christian daimyo Ōtomo Sōrin\", in Tamara H. Bentley, ed., Picturing Commerce in and from the East Asian Maritime Circuits, 1550-1800 (Amsterdam University Press, 2019), 113-124, https://doi.org/10.1017/9789048535446.004" # the Ōtomo clan held Hakata by 1471
+    - "Columbia University, Asia for Educators, \"Timelines: Japan\", https://afe.easia.columbia.edu/timelines/japan_timeline.htm"
+  # No source found says who held Hiraizumi in 1500. Hakata was contested between several clans.
+  ahistorical: true
+  explanation: >-
+    Japan was divided in 1500. The emperor and the Ashikaga shogun in Kyoto had little power, and
+    regional lords such as the Ōuchi, the Uesugi and the Shimazu ruled their own lands and fought each
+    other. The game makes Japan one nation.
+  culture: japanese
+  rulers:
+    - {name: Go-Tsuchimikado, title: Emperor, from: 1464}
+    - {name: Ashikaga Yoshizumi, title: Shogun, from: 1494}
+  capital: kyoto
+  provinces: [kyoto, edo, kasugayama, yamaguchi, hakata, kagoshima, hiraizumi]
+
+- key: ayutthaya
+  name: "Krung Thep Dvaravati Si Ayutthaya (Siam)"
+  sources:
+    - "Wikipedia, \"Ayutthaya Kingdom\", https://en.wikipedia.org/wiki/Ayutthaya_Kingdom (revision 1391945940)"
+    - "Wikipedia, \"Ramathibodi II\", https://en.wikipedia.org/wiki/Ramathibodi_II (revision 1385034642)"
+    - "History of Ayutthaya, \"Historical Events: Timeline 1500-1549\", https://ayutthaya-history.com/Historical_Events15.html" # after the Royal Chronicles and W. A. R. Wood: Ramathibodi II reigned in 1500
+    - "Wikipedia, \"Phitsanulok\", https://en.wikipedia.org/wiki/Phitsanulok (revision 1377797471)"
+    - "Wikipedia, \"Phetchaburi\", https://en.wikipedia.org/wiki/Phetchaburi (revision 1390432807)"
+    - "Wikipedia, \"Nakhon Si Thammarat\", https://en.wikipedia.org/wiki/Nakhon_Si_Thammarat (revision 1381579166)"
+    - "Wikipedia, \"Tanintharyi (town)\", https://en.wikipedia.org/wiki/Tanintharyi_(town) (revision 1376949889)" # Tenasserim
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 25, \"Siam\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Siam (revision 12561854)"
+  culture: thai
+  rulers:
+    - {name: Ramathibodi II, title: King of Ayutthaya, from: 1491}
+  capital: ayutthaya
+  provinces: [ayutthaya, phitsanulok, phetchaburi, nakhon_si_thammarat, tenasserim]

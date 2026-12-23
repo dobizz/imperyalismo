@@ -80,8 +80,10 @@ func TestLoadValidSet(t *testing.T) {
 	if advance, _ := set.Techs.Get("example_advance"); !slices.Equal(advance.Prerequisites, []TechRef{"example_tech"}) {
 		t.Errorf("prerequisites = %v", advance.Prerequisites)
 	}
-	if nation, _ := set.Nations.Get("example_nation"); nation.HeadStart != "example_tech" || !nation.Circa {
+	if nation, _ := set.Nations.Get("example_nation"); nation.HeadStart != "example_tech" || !nation.Circa || nation.Culture != "example" {
 		t.Errorf("nation = %+v", nation)
+	} else if want := []Ruler{{"Example Ruler", "Queen", 1490, true}, {"Second Ruler", "King", 1495, false}}; !slices.Equal(nation.Rulers, want) {
+		t.Errorf("rulers = %+v, want %+v", nation.Rulers, want)
 	}
 	mill, _ := set.Buildings.Get("sawmill")
 	recipes := []Recipe{{Inputs: []Ingredient{{"timber", 2000}}, Outputs: []Ingredient{{"lumber", 1000}}, Labour: 1500}}
@@ -206,7 +208,7 @@ func TestInvalidEntries(t *testing.T) {
 		{"UTF-16", "units/a.yaml", "\xff\xfe-\x00", []string{" file is not valid UTF-8"}},
 		{"no source", "events/a.yaml", "- key: a\n  name: A\n", []string{`1: missing field "sources"`}},
 		{"empty sources", "events/a.yaml", "- key: a\n  name: A\n  sources: []\n", []string{"3: sources: must have at least one item"}},
-		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n", []string{"3: sources[1]: must not be blank"}},
+		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n  culture: c\n", []string{"3: sources[1]: must not be blank"}},
 		{"unexplained ahistorical", "units/a.yaml", "- key: a\n  name: A\n  ahistorical: true\n", []string{
 			"3: ahistorical: an ahistorical entry needs an explanation",
 		}},
@@ -361,7 +363,7 @@ func TestReadErrors(t *testing.T) {
 func TestAllProblemsAreReportedInOrder(t *testing.T) {
 	wantProblems(t, files(
 		"techs/b.yaml", "- key: t\n  name: T\n  available_from: 1.5\n  extra: 1\n  prerequisites: [none]\n",
-		"nations/a.yaml", "- key: n\n  name: N\n  head_start: gone\n  "+source,
+		"nations/a.yaml", "- key: n\n  name: N\n  head_start: gone\n  culture: c\n  "+source,
 		"units/b.yaml", "- {key: a, name: A}\n",
 		"units/a.yaml", "\n- {key: a, name: A}\n",
 	),
@@ -376,7 +378,7 @@ func TestAllProblemsAreReportedInOrder(t *testing.T) {
 
 // A key may be missing only because its file is broken, so references to that kind are not judged.
 func TestUnreadableEntriesDoNotCascade(t *testing.T) {
-	nation := "- key: n\n  name: N\n  head_start: t\n  " + source
+	nation := "- key: n\n  name: N\n  head_start: t\n  culture: c\n  " + source
 	for name, tt := range map[string]struct{ data, want string }{
 		"unreadable file":  {"[]", "techs/a.yaml: file has no entries"},
 		"unreadable entry": {"- t", `techs/a.yaml:1: must be a set of named fields, not "t"`},
@@ -457,7 +459,10 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		{"map/places.yaml", "example_sea", "example_lake"},
 		{"map/places.yaml", "terrain: hm", "terrain: hh"},
 		{"map/places.yaml", "[Test fixture, not", "[Test fixture not"}, // two sources become one
-		{"nations/major.yaml", "circa: true", "circa: false"},
+		{"nations/major.yaml", "\n  circa: true", "\n  circa: false"},
+		{"nations/major.yaml", "culture: example", "culture: other"},
+		{"nations/major.yaml", "from: 1495", "from: 1496"},
+		{"nations/major.yaml", "1490, circa: true", "1490"},
 		{"nations/major.yaml", "example_tech", "example_advance"},
 		{"nations/major.yaml", "  head_start: example_tech\n", ""},
 		{"goods/raw.yaml", "name: Timber", "name: timber"},
@@ -521,7 +526,7 @@ func TestHashEncoding(t *testing.T) {
 		t.Error("hash does not match the documented encoding")
 	}
 	// The hash of a running match is stored in the database, so it must not change by accident.
-	const golden = "db7c83555f9e6ea80d766573d28b6683b8dcb5f578a6161202a63f2fe022a8a5"
+	const golden = "fb7a6e498e6aa2670e42f1f889093e357ddafa4c64f7d26fd27739255ccff815"
 	if got := mustLoad(t, os.DirFS("testdata/valid")).Hash.String(); got != golden {
 		t.Errorf("fixture hash = %s, want %s: change hashVersion if the encoding changed", got, golden)
 	}

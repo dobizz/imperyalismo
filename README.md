@@ -2,7 +2,7 @@
 
 A free-to-play, real-time multiplayer strategy game in the browser. Up to 16 people and bots lead real nations from the year 1500 and win through trade, diplomacy or war.
 
-> **Status:** project skeleton. The server answers a health check and the web client shows a title page. The game is not built yet; see the [plan](docs/plan/README.md).
+> **Status:** early development. People can sign in, but the game is not built yet; see the [plan](docs/plan/README.md).
 
 ## What makes it different
 
@@ -26,15 +26,19 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 
 | Service | Address | Login |
 | --- | --- | --- |
-| Web client | <http://localhost:5173> | None yet |
+| Web client | <http://localhost:5173> | A test player, see below |
 | Game server | <http://localhost:8080/healthz> | |
 | Metrics | <http://localhost:9464/metrics> | |
 | Keycloak admin | <http://localhost:8081> | `admin` / `admin` |
 | PostgreSQL | `localhost:5432` | `imperyalismo` / `imperyalismo` |
 
-Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. The server can sign them in at `/api/auth/login`; the login screen comes with task P1-05. All these passwords are for local use only.
+Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. Every button on the login screen leads to Keycloak's own page until you set up a provider. All these passwords are for local use only.
+
+Keycloak reads `deploy/keycloak/realm-imperyalismo.json` only when the realm does not exist yet. If a login or a browser test shows "Invalid parameter: redirect_uri", your realm is older than that file. Open the Keycloak admin page, choose the realm `imperyalismo`, delete it under **Realm settings > Action**, and run `docker compose restart keycloak`. This removes only local logins; the test players return with the same IDs.
 
 To give a player a premium feature locally, run `cd server && go run ./cmd/admin grant USER_ID nation_pick 30` for 30 days.
+
+To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
 
 To change a port or password, copy `.env.example` to `.env`.
 
@@ -46,10 +50,11 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make up` / `make down` | Starts or stops the containers |
 | `make migrate` | Applies all pending database migrations |
 | `make migrate-down` | Rolls back the newest migration |
+| `make identity` | Sets up Google and Microsoft sign-in in Keycloak |
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |
-| `make test-e2e` | Runs the browser tests. Downloads Chromium the first time |
+| `make test-e2e` | Runs the browser tests. Needs `make up`. Downloads Chromium the first time |
 | `make lint-e2e` | Type-checks and lints the browser tests |
 | `make image` | Builds the server container image. Its second program, `/migrate`, runs with `docker run --rm -e DATABASE_URL=... --entrypoint /migrate imperyalismo-server:dev up` |
 | `make test-image` | Builds the image, starts it and checks it |

@@ -1,0 +1,101 @@
+- key: vijayanagara
+  name: "Karnata Rajya (Vijayanagara Empire)"
+  sources:
+    - "Wikipedia, \"Vijayanagara Empire\", https://en.wikipedia.org/wiki/Vijayanagara_Empire (revision 1387767640)"
+    - "Wikipedia, \"Narasimha Raya II\", https://en.wikipedia.org/wiki/Narasimha_Raya_II (revision 1341845344)"
+    - "Wikipedia, \"Tuluva Narasa Nayaka\", https://en.wikipedia.org/wiki/Tuluva_Narasa_Nayaka (revision 1366112820)" # brought Madurai and Srirangapatna back under the empire by 1497
+    - "Wikipedia, \"Bhatkal\", https://en.wikipedia.org/wiki/Bhatkal (revision 1390435356)" # held by Gersoppa, a vassal
+    - "Wikipedia, \"Chandragiri\", https://en.wikipedia.org/wiki/Chandragiri (revision 1377580533)"
+    - "Wikipedia, \"Madurai\", https://en.wikipedia.org/wiki/Madurai (revision 1392493813)"
+    - "Robert Sewell, A Forgotten Empire (Vijayanagar), Project Gutenberg no. 3310, https://www.gutenberg.org/ebooks/3310" # the chronicle of Nuniz: Narasa kept the government; a note lists Nayakas of Madurai from 1499
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 28, \"Vijayanagar\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Vijayanagar (revision 12061329)"
+  # The emperor reigned in name, and the regent ruled.
+  culture: kannada
+  rulers:
+    - {name: Narasimha Raya II, title: Emperor, from: 1491}
+    - {name: Tuluva Narasa Nayaka, title: Regent, from: 1491}
+  capital: vijayanagara
+  provinces: [vijayanagara, chandragiri, srirangapatna, bhatkal, madurai]
+
+- key: delhi_sultanate
+  name: "Salṭanat-i-Dehlī (Delhi Sultanate)"
+  sources:
+    - "Wikipedia, \"Delhi Sultanate\", https://en.wikipedia.org/wiki/Delhi_Sultanate (revision 1392893178)"
+    - "Wikipedia, \"Sikandar Lodi\", https://en.wikipedia.org/wiki/Sikandar_Lodi (revision 1392848662)"
+    - "Wikipedia, \"Lodi dynasty\", https://en.wikipedia.org/wiki/Lodi_dynasty (revision 1392850082)"
+    - "Wikipedia, \"Jaunpur, Uttar Pradesh\", https://en.wikipedia.org/wiki/Jaunpur,_Uttar_Pradesh (revision 1383905669)"
+    - "Wikipedia, \"Lahore\", https://en.wikipedia.org/wiki/Lahore (revision 1392387177)" # Sikandar changed its governor in 1500
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 7, \"Delhi\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Delhi (revision 9040001)"
+  # Delhi was still the capital: Sikandar moved to Agra a few years later.
+  culture: hindustani
+  rulers:
+    - {name: Sikandar Lodi, title: Sultan of Delhi, from: 1489}
+  capital: delhi
+  provinces: [delhi, agra, jaunpur, bihar_sharif, lahore]
+
+- key: aztec_triple_alliance
+  name: "Ēxcān Tlahtōlōyān (Aztec Triple Alliance)"
+  sources:
+    - "Wikipedia, \"Aztec Empire\", https://en.wikipedia.org/wiki/Aztec_Empire (revision 1389525882)"
+    - "Wikipedia, \"Ahuitzotl\", https://en.wikipedia.org/wiki/Ahuitzotl (revision 1383221944)"
+    - "British Museum, \"Fragment of a stone box (tepetlacalli)\", Google Arts & Culture, https://artsandculture.google.com/asset/fragment-of-a-stone-box-tepetlacalli/hAEJPFjWGK-HIA" # Ahuitzotl, 1486-1502
+    - "Wikipedia, \"Cempoala\", https://en.wikipedia.org/wiki/Cempoala (revision 1390884020)"
+    - "Wikipedia, \"Tuxpan\", https://en.wikipedia.org/wiki/Tuxpan (revision 1378547182)" # Tochpan, a tributary province; its conqueror is not known
+    - "Wikipedia, \"Soconusco\", https://en.wikipedia.org/wiki/Soconusco (revision 1384372438)" # Xoconochco, taken by Ahuitzotl
+    - "Wikipedia, \"Tepecoacuilco de Trujano\", https://en.wikipedia.org/wiki/Tepecoacuilco_de_Trujano (revision 1377607866)" # a tributary province with a garrison
+    - "Tim L. Merrill and Ramón Miró, eds., Mexico: A Country Study (Library of Congress, 1996), \"The Aztec\", https://countrystudies.us/mexico/5.htm"
+  # Many conquered towns kept their own rulers and paid tribute; others had Aztec governors. Texcoco
+  # and Tlacopan, the partners in the alliance, also had their own rulers.
+  circa: true
+  culture: nahua
+  rulers:
+    - {name: Ahuitzotl, title: "Huey Tlatoani (great speaker) of Tenochtitlan", from: 1486}
+  capital: tenochtitlan
+  provinces: [tenochtitlan, cempoala, tochpan, xoconochco, tepecoacuilco]
+
+- key: inca_empire
+  name: "Tawantinsuyu (Inca Empire)"
+  sources:
+    - "Wikipedia, \"Inca Empire\", https://en.wikipedia.org/wiki/Inca_Empire (revision 1391202602)"
+    - "Wikipedia, \"Huayna Capac\", https://en.wikipedia.org/wiki/Huayna_Capac (revision 1374158437)"
+    - "Wikipedia, \"Topa Inca Yupanqui\", https://en.wikipedia.org/wiki/Topa_Inca_Yupanqui (revision 1379719927)"
+    - "Wikipedia, \"Quito\", https://en.wikipedia.org/wiki/Quito (revision 1391416299)"
+    - "Wikipedia, \"Tumebamba\", https://en.wikipedia.org/wiki/Tumebamba (revision 1392367101)"
+    - "Wikipedia, \"Huánuco Pampa\", https://en.wikipedia.org/wiki/Hu%C3%A1nuco_Pampa (revision 1391582299)"
+    - "Wikipedia, \"Pachacamac\", https://en.wikipedia.org/wiki/Pachacamac (revision 1391548604)"
+    - "Wikipedia, \"Chan Chan\", https://en.wikipedia.org/wiki/Chan_Chan (revision 1392557263)"
+    - "Wikipedia, \"El Fuerte de Samaipata\", https://en.wikipedia.org/wiki/El_Fuerte_de_Samaipata (revision 1391555295)"
+    - "Wikipedia, \"Pucará de Tilcara\", https://en.wikipedia.org/wiki/Pucar%C3%A1_de_Tilcara (revision 1244364207)"
+    - "Wikipedia, \"Calchaquí\", https://en.wikipedia.org/wiki/Calchaqu%C3%AD (revision 1360624314)" # the valleys of Quilmes, traditionally from 1480
+    - "Wikipedia, \"Quilme people\", https://en.wikipedia.org/wiki/Quilme_people (revision 1370223682)" # resisted the Inca in the 15th century
+    - "Myriam Tarragó and others, \"Presencia del Inca en Yocavil\", Boletín del Museo Chileno de Arte Precolombino 22, no. 1 (2017), 95-117, http://www.redalyc.org/articulo.oa?id=359952291005" # Inca sites and road in the valley of Quilmes
+    - "Wikipedia, \"Atacama people\", https://en.wikipedia.org/wiki/Atacama_people (revision 1392711321)"
+    - "Thomas F. Lynch and Lautaro Núñez, \"Nuevas evidencias incas entre Collahuasi y Río Frío\", Estudios Atacameños 11 (1994), 145-164, https://estudiosatacamenos.ucn.cl/index.php/estudios-atacamenos/article/download/427/412/869" # Catarpe, the Inca centre beside San Pedro de Atacama
+    - "Beau Murphy and others, \"A high-precision radiocarbon chronology of Inka rule in the Upper Loa River Region of northern Chile\", Radiocarbon 66, no. 4 (2024), https://www.cambridge.org/core/product/448BDAC681D393CE38BDE38116F8A918" # Inca rule there from about 1401-1437
+    - "Wikipedia, \"Incas in Central Chile\", https://en.wikipedia.org/wiki/Incas_in_Central_Chile (revision 1388181145)"
+    - "Brendan J. M. Weaver, \"Para beneficiar la plata\", Boletín de Arqueología PUCP 21 (2016), 99-121, https://revistas.pucp.edu.pe/index.php/boletindearqueologia/article/view/19340" # Porco, an Inca mine
+    - "Mary Van Buren and Claire R. Cohen, \"Technological Changes in Silver Production after the Spanish Conquest in Porco, Bolivia\", Boletín del Museo Chileno de Arte Precolombino 15, no. 2 (2010), 29-46, http://www.redalyc.org/articulo.oa?id=359933363003" # its silver adorned the temple in Cusco
+    - "Wikipedia, \"Lupaca\", https://en.wikipedia.org/wiki/Lupaca (revision 1391417802)" # Chucuito, capital of an Inca province from about 1463
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Peru\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Peru (revision 14328419)"
+  # The dates of the conquests far from Cusco come from later chronicles and are uncertain. Radiocarbon
+  # dates suggest that some in the south came decades earlier. The people of Quilmes resisted the Inca,
+  # and no source found dates Inca rule over the town itself or over Porco.
+  circa: true
+  culture: quechua
+  rulers:
+    - {name: Huayna Capac, title: Sapa Inca, from: 1493, circa: true}
+  capital: cusco
+  provinces:
+    - cusco
+    - quito
+    - tomebamba
+    - huanuco_pampa
+    - pachacamac
+    - chan_chan
+    - chucuito
+    - porco
+    - samaipata
+    - tilcara
+    - quilmes
+    - san_pedro_atacama
+    - mapocho

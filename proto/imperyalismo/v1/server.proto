@@ -28,10 +28,70 @@ message Welcome {
 
 // ViewSnapshot replaces everything the client knows. Only sim/vision may fill in the view, and a
 // field added here is sent to players, so add one deliberately.
+//
+// Nations, provinces and unit types are given by the key of their content. The server's own IDs
+// never appear, because they count things that the player may not know about.
 message ViewSnapshot {
   // The next ViewDelta has this number plus one.
   uint32 sequence = 1;
   uint32 tick = 2;
+  // The nation that this view belongs to.
+  string nation = 3;
+  // Every hex that the nation knows, by row and then column. All others are unexplored.
+  repeated HexRun hexes = 4;
+  // The towns on those hexes, in the same order.
+  repeated Town towns = 5;
+  // The nation's own units and the foreign ones on visible hexes.
+  repeated Unit units = 6;
+  // Foreign units that stood on a hex when it was last visible. They may be elsewhere or gone, and
+  // one that is visible elsewhere now is not linked to it.
+  repeated Unit last_seen_units = 7;
+}
+
+// HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
+// never crosses the last column.
+message HexRun {
+  uint32 column = 1;
+  uint32 row = 2;
+  // One for each hex.
+  repeated Terrain terrain = 3;
+  string province = 4;
+  // Whether the hexes are visible now. If not, the fields below say what was seen last.
+  bool visible = 5;
+  // The tick at which the hexes were last visible. Set only if they are not visible now.
+  uint32 last_seen_tick = 6;
+  // The nation that owns the province, or empty for none.
+  string owner = 7;
+}
+
+enum Terrain {
+  TERRAIN_UNSPECIFIED = 0;
+  TERRAIN_PLAINS = 1;
+  TERRAIN_FARMLAND = 2;
+  TERRAIN_FOREST = 3;
+  TERRAIN_JUNGLE = 4;
+  TERRAIN_HILLS = 5;
+  TERRAIN_MOUNTAINS = 6;
+  TERRAIN_DESERT = 7;
+  TERRAIN_TUNDRA = 8;
+  TERRAIN_SWAMP = 9;
+  TERRAIN_COAST = 10;
+  TERRAIN_OCEAN = 11;
+}
+
+// Town is the settlement of the province that its hex belongs to.
+message Town {
+  uint32 column = 1;
+  uint32 row = 2;
+}
+
+// Unit is a unit as the player sees it. It has no ID yet: one that is random for each viewer comes
+// with task P3-03. Units are sorted by row, column, owner and type, which reveals nothing.
+message Unit {
+  uint32 column = 1;
+  uint32 row = 2;
+  string owner = 3;
+  string type = 4;
 }
 
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait

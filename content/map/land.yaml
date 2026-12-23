@@ -1373,7 +1373,7 @@
     - {row: 59, col: 61, terrain: mmh}
     - {row: 60, col: 62, terrain: mm}
 - key: cusco
-  name: "Qullasuyu Heartland"
+  name: "Cusco Heartland"
   sources:
     - "Wikipedia, \"Cusco\", https://en.wikipedia.org/wiki/Cusco (revision 1389870177)"
   type: land

@@ -75,6 +75,9 @@ type System[W any] struct {
 	// must depend on nothing but its arguments. An error means that the state can no longer be
 	// trusted, so a rule that merely says no, such as a rejected command, must not return one.
 	Run func(world W, tick Tick, random *Stream) error
+	// Memory is what the system itself keeps from one run to the next, or nil. It is hashed and saved
+	// with the world. Game rules keep their state in the world instead.
+	Memory Stateful
 }
 
 // name identifies the system in errors. It also names its random stream, so changing the name of a
@@ -90,6 +93,8 @@ var (
 	ErrDuplicateSystem = errors.New("duplicate system")
 	// ErrNoRun reports a system without a Run function.
 	ErrNoRun = errors.New("system has no run function")
+	// ErrInterrupted reports a tick that ended in a panic, which a caller recovered from.
+	ErrInterrupted = errors.New("a tick was interrupted")
 )
 
 // Loop runs the systems of one match tick by tick. Create it with NewLoop. It reads no clock: the
@@ -113,6 +118,21 @@ type scheduled[W any] struct {
 //
 // It returns an error that wraps one of the errors above for each system that is not valid.
 func NewLoop[W any](seed []byte, world W, systems ...System[W]) (*Loop[W], error) {
+	loop, err := newLoop(world, systems)
+	if err != nil {
+		return nil, err
+	}
+	for i := range loop.systems {
+		s := &loop.systems[i]
+		if s.random, err = NewStream(seed, s.name()); err != nil {
+			return nil, err
+		}
+	}
+	return loop, nil
+}
+
+// newLoop returns a loop whose random streams have no position yet.
+func newLoop[W any](world W, systems []System[W]) (*Loop[W], error) {
 	systems = slices.Clone(systems)
 	slices.SortStableFunc(systems, func(a, b System[W]) int {
 		return cmp.Or(cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.Cadence, b.Cadence))
@@ -134,17 +154,16 @@ func NewLoop[W any](seed []byte, world W, systems ...System[W]) (*Loop[W], error
 		if s.Run == nil {
 			report(s, ErrNoRun)
 		}
-		random, err := NewStream(seed, s.name())
-		if err != nil {
-			return nil, err // The seed is at fault, so every system would fail.
-		}
-		loop.systems = append(loop.systems, scheduled[W]{s, random})
+		loop.systems = append(loop.systems, scheduled[W]{s, new(Stream)})
 	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)
 	}
 	return loop, nil
 }
+
+// World returns the world that the loop drives.
+func (l *Loop[W]) World() W { return l.world }
 
 // Tick returns the last tick that ran completely.
 func (l *Loop[W]) Tick() Tick { return l.tick }
@@ -158,6 +177,7 @@ func (l *Loop[W]) Step() error {
 	if l.failed != nil {
 		return l.failed
 	}
+	l.failed = ErrInterrupted // This stays if a system panics.
 	tick := l.tick + 1
 	for _, s := range l.systems {
 		if int64(tick)%int64(s.Cadence) != 0 {
@@ -169,5 +189,6 @@ func (l *Loop[W]) Step() error {
 		}
 	}
 	l.tick = tick
+	l.failed = nil
 	return nil
 }

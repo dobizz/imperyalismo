@@ -19,6 +19,8 @@ const (
 	KindTechs     Kind = "techs"
 	KindEvents    Kind = "events"
 	KindBalance   Kind = "balance"
+	// KindDeposits is a directory inside that of KindMap.
+	KindDeposits Kind = "map/deposits"
 )
 
 // GoodRef is the key of a [Good]. Load rejects a key that does not exist.
@@ -199,6 +201,11 @@ func (r TileRun) validate() []violation {
 type Nation struct {
 	Header
 	Historical
+	// Culture is the main culture of the nation, a value of [Province.Culture].
+	Culture string `content:"culture"`
+	// Rulers lists who ruled at the start. There are several if they ruled together or if one
+	// playable nation stands for several realms, and none if no single ruler is known.
+	Rulers []Ruler `content:"rulers,optional"`
 	// HeadStart is the technology that only this nation has at the start, or empty for none.
 	HeadStart TechRef `content:"head_start,optional"`
 	// Capital is the province with the seat of government. It is one of Provinces.
@@ -213,6 +220,24 @@ func (n Nation) validate() []violation {
 		out = append(out, violation{"capital", "must be one of the nation's provinces"})
 	}
 	return out
+}
+
+// Ruler is a head of state at the start of the match.
+type Ruler struct {
+	Name string `content:"name"`
+	// Title is the office, with a modern gloss if it needs one.
+	Title string `content:"title"`
+	// From is the year in which the reign began.
+	From int64 `content:"from"`
+	// Circa marks an uncertain year.
+	Circa bool `content:"circa,optional"`
+}
+
+func (r Ruler) validate() []violation {
+	if r.From <= 0 {
+		return []violation{{"from", "must be greater than 0"}}
+	}
+	return nil
 }
 
 // The tiers of goods. The first four are natural: buildings extract them from land or sea. The last
@@ -234,6 +259,15 @@ const (
 	DepositHidden = "hidden"
 )
 
+// What a start position is guaranteed to have within reach.
+const (
+	// StartStaple is a good that every start can extract. If the land does not suit it, the match gets a
+	// deposit of it there. For food, any food will do.
+	StartStaple = "staple"
+	// StartSpeciality is one of the goods of which every start has at least one deposit.
+	StartSpeciality = "speciality"
+)
+
 // Good is something that can be stockpiled and traded.
 type Good struct {
 	Header
@@ -247,6 +281,8 @@ type Good struct {
 	Luxury bool `content:"luxury,optional"`
 	// CoinValue is the income from one unit of a precious metal, in thousandths of a ducat.
 	CoinValue int64 `content:"coin_value,optional"`
+	// Start is StartStaple, StartSpeciality or empty.
+	Start string `content:"start,optional"`
 }
 
 // Natural reports whether the good is extracted and not made by a recipe.
@@ -272,11 +308,56 @@ func (g Good) validate() []violation {
 	if g.Deposit != "" && g.Deposit != DepositVisible && g.Deposit != DepositHidden {
 		out = append(out, violation{"deposit", fmt.Sprintf("must be %s or %s", DepositVisible, DepositHidden)})
 	}
+	switch {
+	case g.Start != "" && g.Start != StartStaple && g.Start != StartSpeciality:
+		out = append(out, violation{"start", fmt.Sprintf("must be %s or %s", StartStaple, StartSpeciality)})
+	case g.Start == StartStaple && (g.Deposit != "" || !g.Natural()):
+		out = append(out, violation{"start", "a staple must be a natural good that needs no deposit"})
+	case g.Start == StartSpeciality && g.Deposit == "":
+		out = append(out, violation{"start", "a speciality needs a deposit"})
+	}
 	if g.CoinValue < 0 {
 		out = append(out, violation{"coin_value", "must not be negative"})
 	}
 	if g.CoinValue != 0 && g.Tier != TierPrecious {
 		out = append(out, violation{"coin_value", "only allowed on precious goods"})
+	}
+	return out
+}
+
+// MaxDepositWeight is the largest weight and number of deposits of a [DepositRegion].
+const MaxDepositWeight = 1000
+
+// DepositRegion is a group of provinces where a match may place deposits of one good. A province that
+// is in no region of a good never has a deposit of it.
+type DepositRegion struct {
+	Header
+	Historical
+	// Good must be one that needs a deposit.
+	Good GoodRef `content:"good"`
+	// Provinces are on land. A province is in at most one region of each good.
+	Provinces []ProvinceRef `content:"provinces"`
+	// Weight is the chance of each extra deposit, relative to the other regions of the good. With 0 the
+	// good never appears here, which is the same as leaving the region out but can cite a source.
+	Weight int64 `content:"weight"`
+	// Min and Max limit the number of deposits in the region.
+	Min int64 `content:"min"`
+	Max int64 `content:"max"`
+}
+
+func (r DepositRegion) validate() []violation {
+	out := r.Historical.validate()
+	if r.Weight < 0 || r.Weight > MaxDepositWeight {
+		out = append(out, violation{"weight", fmt.Sprintf("must be from 0 to %d", MaxDepositWeight)})
+	}
+	if r.Min < 0 {
+		out = append(out, violation{"min", "must not be negative"})
+	}
+	if r.Max < r.Min || r.Max > MaxDepositWeight {
+		out = append(out, violation{"max", fmt.Sprintf("must be from min to %d", MaxDepositWeight)})
+	}
+	if (r.Weight == 0) != (r.Max == 0) {
+		out = append(out, violation{"max", "must be 0 exactly when the weight is 0"})
 	}
 	return out
 }
@@ -343,7 +424,7 @@ func (b Building) validate() []violation {
 	return append(out, repeatedGoods("extracts", extracted)...)
 }
 
-// Cost is what a nation pays to construct a building.
+// Cost is what a nation pays to construct a building or recruit a unit.
 type Cost struct {
 	// Money is in thousandths of a ducat.
 	Money int64        `content:"money"`
@@ -412,10 +493,86 @@ func (i Ingredient) validate() []violation {
 	return nil
 }
 
-// Unit is a military or civilian unit type.
+// Unit classes. Their matchups are balance numbers: see [MatchupPrefix].
+const (
+	ClassInfantry  = "infantry"
+	ClassRanged    = "ranged"
+	ClassCavalry   = "cavalry"
+	ClassArtillery = "artillery"
+	ClassNavy      = "navy"      // warships
+	ClassTransport = "transport" // ships that carry goods and armies
+)
+
+var unitClasses = []string{ClassInfantry, ClassRanged, ClassCavalry, ClassArtillery, ClassNavy, ClassTransport}
+
+// Unit is a military or civilian unit type. Enslaved people are never a unit: see "Difficult history" in
+// docs/design/world-and-history.md.
 type Unit struct {
 	Header
 	MaybeHistorical
+	// Class is one of the Class constants, or empty for a civilian unit. With a class, every number
+	// below must be above zero.
+	Class string `content:"class,optional"`
+	Cost  Cost   `content:"cost,optional"`
+	// Population is how much of its province's population joins the unit, in thousandths.
+	Population int64 `content:"population,optional"`
+	// RecruitTime is a number of economy ticks.
+	RecruitTime int64 `content:"recruit_time,optional"`
+	// Upkeep is in thousandths of a ducat per economy tick.
+	Upkeep int64 `content:"upkeep,optional"`
+	// Food is in thousandths of any food per economy tick.
+	Food int64 `content:"food,optional"`
+	// Supplies lists what else the unit uses, per economy tick.
+	Supplies []Ingredient `content:"supplies,optional"`
+	// Speed is in thousandths of a hex per economy tick on the easiest terrain, or at sea for ships.
+	Speed int64 `content:"speed,optional"`
+	// Vision is how far the unit sees on open terrain, in hexes.
+	Vision int64 `content:"vision,optional"`
+	// Strength is that of a full unit, in thousandths.
+	Strength int64 `content:"strength,optional"`
+	// Requires lists the keys of technologies that a nation needs to recruit the unit. They are plain
+	// text until task P6-11 adds the technologies and makes this a list of TechRef.
+	Requires []string `content:"requires,optional"`
+}
+
+// Naval reports whether the unit is a ship.
+func (u Unit) Naval() bool { return u.Class == ClassNavy || u.Class == ClassTransport }
+
+func (u Unit) validate() []violation {
+	out := repeatedGoods("supplies", u.Supplies)
+	if u.Class != "" && !slices.Contains(unitClasses, u.Class) {
+		out = append(out, violation{"class", "must be " + strings.Join(unitClasses, ", ")})
+	}
+	if u.Class != "" && u.Cost.Money == 0 {
+		out = append(out, violation{"cost", "a military unit needs a cost"})
+	}
+	for _, n := range []struct {
+		field string
+		value int64
+	}{
+		{"population", u.Population},
+		{"recruit_time", u.RecruitTime},
+		{"upkeep", u.Upkeep},
+		{"food", u.Food},
+		{"speed", u.Speed},
+		{"vision", u.Vision},
+		{"strength", u.Strength},
+	} {
+		if n.value < 0 {
+			out = append(out, violation{n.field, "must not be negative"})
+		} else if n.value == 0 && u.Class != "" {
+			out = append(out, violation{n.field, "must be greater than 0 for a military unit"})
+		}
+	}
+	for i, key := range u.Requires {
+		if !keyPattern.MatchString(key) {
+			out = append(out, violation{"requires", fmt.Sprintf("%q is not the key of a technology", key)})
+		}
+		if slices.Contains(u.Requires[:i], key) {
+			out = append(out, violation{"requires", fmt.Sprintf("%q is listed more than once", key)})
+		}
+	}
+	return out
 }
 
 // Tech is a technology.

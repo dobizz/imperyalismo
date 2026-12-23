@@ -6,7 +6,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-01: Vision levels
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-04
 - **Files:** `server/internal/sim/vision`
 - **Do:** Compute unexplored, explored and visible per nation, updating only what changed.
@@ -14,7 +14,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-02: View builder
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-01, P0-04
 - **Files:** `server/internal/sim/vision`
 - **Do:** Build a per-nation snapshot from an explicit allow-list, with last-seen state for explored hexes.
@@ -86,7 +86,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-11: Hex map rendering
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-09, P3-10
 - **Files:** `web/src/game`
 - **Do:** Draw the wrapped map with pan, zoom, limits, a minimap and only visible tiles.
@@ -102,7 +102,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-13: Placeholder asset set
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-09
 - **Files:** `web/public/assets`
 - **Do:** Create the basic visuals and sounds from world-and-history.md with a manifest and license list.

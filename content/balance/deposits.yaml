@@ -1,0 +1,47 @@
+# Balance numbers of the Resource placement section of docs/design/world-and-history.md.
+
+# Start guarantees
+- key: start_reach_hexes # hexes from the capital within which free land counts as within reach
+  value: 5
+
+# Deposits of each good in a match. The regions in content/map/deposits set the limits.
+- key: deposits_cotton # deposits on the map
+  value: 13
+- key: deposits_iron_ore # deposits on the map
+  value: 21
+- key: deposits_copper # deposits on the map
+  value: 15
+- key: deposits_tin # deposits on the map
+  value: 9
+- key: deposits_coal # deposits on the map
+  value: 14
+- key: deposits_sulfur # deposits on the map
+  value: 7
+- key: deposits_saltpeter # deposits on the map
+  value: 6
+- key: deposits_horses # deposits on the map
+  value: 17
+- key: deposits_spices # deposits on the map
+  value: 8
+- key: deposits_sugar # deposits on the map
+  value: 10
+- key: deposits_tea # deposits on the map
+  value: 5
+- key: deposits_coffee # deposits on the map
+  value: 4
+- key: deposits_cacao # deposits on the map
+  value: 5
+- key: deposits_tobacco # deposits on the map
+  value: 6
+- key: deposits_silk # deposits on the map
+  value: 8
+- key: deposits_furs # deposits on the map
+  value: 13
+- key: deposits_porcelain_clay # deposits on the map
+  value: 5
+- key: deposits_gold # deposits on the map
+  value: 8
+- key: deposits_silver # deposits on the map
+  value: 14
+- key: deposits_gems # deposits on the map
+  value: 7

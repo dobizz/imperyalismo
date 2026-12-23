@@ -136,7 +136,7 @@ func nationFile() []byte {
 			}
 		}
 		fmt.Fprintf(&b, "- key: %s\n  name: Test Nation %c\n", key, 'A'+i)
-		b.WriteString("  sources: [\"Test fixture, not a real source\"]\n")
+		b.WriteString("  culture: test\n  sources: [\"Test fixture, not a real source\"]\n")
 		fmt.Fprintf(&b, "  capital: %s\n  provinces:\n", provinces[0])
 		for _, p := range provinces {
 			fmt.Fprintf(&b, "    - %s\n", p)

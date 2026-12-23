@@ -1,37 +1,38 @@
 # The goods of docs/design/gameplay.md, by tier. The fields are explained in content/README.md.
+# Horses, iron ore, coal, sulfur and saltpeter are for industry and war, so they are no speciality.
 
 # Food: each unit feeds one unit of population.
-- {key: grain, name: Grain, tier: food}
+- {key: grain, name: Grain, tier: food, start: staple}
 - {key: fish, name: Fish, tier: food}
 - {key: livestock, name: Livestock, tier: food}
 
 # Raw
-- {key: timber, name: Timber, tier: raw}
+- {key: timber, name: Timber, tier: raw, start: staple}
 - {key: wool, name: Wool, tier: raw}
-- {key: cotton, name: Cotton, tier: raw, deposit: visible}
+- {key: cotton, name: Cotton, tier: raw, deposit: visible, start: speciality}
 - {key: iron_ore, name: Iron ore, tier: raw, deposit: hidden}
-- {key: copper, name: Copper, tier: raw, deposit: hidden}
-- {key: tin, name: Tin, tier: raw, deposit: hidden}
+- {key: copper, name: Copper, tier: raw, deposit: hidden, start: speciality}
+- {key: tin, name: Tin, tier: raw, deposit: hidden, start: speciality}
 - {key: coal, name: Coal, tier: raw, deposit: hidden}
 - {key: sulfur, name: Sulfur, tier: raw, deposit: hidden}
 - {key: saltpeter, name: Saltpeter, tier: raw, deposit: hidden}
 - {key: horses, name: Horses, tier: raw, deposit: visible}
 
 # Regional
-- {key: spices, name: Spices, tier: regional, deposit: visible, luxury: true}
-- {key: sugar, name: Sugar, tier: regional, deposit: visible}
-- {key: tea, name: Tea, tier: regional, deposit: visible, luxury: true}
-- {key: coffee, name: Coffee, tier: regional, deposit: visible, luxury: true}
-- {key: cacao, name: Cacao, tier: regional, deposit: visible, luxury: true}
-- {key: tobacco, name: Tobacco, tier: regional, deposit: visible, luxury: true}
-- {key: silk, name: Silk, tier: regional, deposit: visible, luxury: true}
-- {key: furs, name: Furs, tier: regional, deposit: visible, luxury: true}
-- {key: porcelain_clay, name: Porcelain clay, tier: regional, deposit: hidden}
+- {key: spices, name: Spices, tier: regional, deposit: visible, luxury: true, start: speciality}
+- {key: sugar, name: Sugar, tier: regional, deposit: visible, start: speciality}
+- {key: tea, name: Tea, tier: regional, deposit: visible, luxury: true, start: speciality}
+- {key: coffee, name: Coffee, tier: regional, deposit: visible, luxury: true, start: speciality}
+- {key: cacao, name: Cacao, tier: regional, deposit: visible, luxury: true, start: speciality}
+- {key: tobacco, name: Tobacco, tier: regional, deposit: visible, luxury: true, start: speciality}
+- {key: silk, name: Silk, tier: regional, deposit: visible, luxury: true, start: speciality}
+- {key: furs, name: Furs, tier: regional, deposit: visible, luxury: true, start: speciality}
+- {key: porcelain_clay, name: Porcelain clay, tier: regional, deposit: hidden, start: speciality}
 
 # Precious: gold and silver become money, gems are a luxury.
-- {key: gold, name: Gold, tier: precious, deposit: hidden, coin_value: 20000}
-- {key: silver, name: Silver, tier: precious, deposit: hidden, coin_value: 8000}
-- {key: gems, name: Gems, tier: precious, deposit: hidden, luxury: true}
+- {key: gold, name: Gold, tier: precious, deposit: hidden, coin_value: 20000, start: speciality}
+- {key: silver, name: Silver, tier: precious, deposit: hidden, coin_value: 8000, start: speciality}
+- {key: gems, name: Gems, tier: precious, deposit: hidden, luxury: true, start: speciality}
 
 # Materials
 - {key: lumber, name: Lumber, tier: material}

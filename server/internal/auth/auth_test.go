@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -51,7 +52,12 @@ func (g *game) browser() *browser { return &browser{g, map[string]string{}} }
 
 func (b *browser) do(method, target string) *http.Response {
 	b.g.t.Helper()
-	req := httptest.NewRequestWithContext(b.g.t.Context(), method, target, nil)
+	return b.send(method, target, "")
+}
+
+func (b *browser) send(method, target, body string) *http.Response {
+	b.g.t.Helper()
+	req := httptest.NewRequestWithContext(b.g.t.Context(), method, target, strings.NewReader(body))
 	req.Header.Set("User-Agent", "Test browser")
 	for name, value := range b.cookies {
 		req.AddCookie(&http.Cookie{Name: name, Value: value}) //nolint:gosec // A request cookie has no flags.
@@ -100,6 +106,26 @@ func (b *browser) wantStatus(what, method, target string, want int) *http.Respon
 		b.g.t.Errorf("%s: status = %d, want %d", what, res.StatusCode, want)
 	}
 	return res
+}
+
+// wantBody checks the whole answer to a request.
+func (b *browser) wantBody(what, method, target, want string) {
+	b.g.t.Helper()
+	body, err := io.ReadAll(b.wantStatus(what, method, target, http.StatusOK).Body)
+	if got := strings.TrimSpace(string(body)); err != nil || got != want {
+		b.g.t.Errorf("%s: answer = %s, %v, want %s", what, got, err, want)
+	}
+}
+
+// wantAnswer sends a body, and checks the status and the error code, if any.
+func (b *browser) wantAnswer(what, method, target, body string, status int, code string) {
+	b.g.t.Helper()
+	res := b.send(method, target, body)
+	var answer struct{ Error string }
+	_ = json.NewDecoder(res.Body).Decode(&answer) // Not every answer has a body.
+	if res.StatusCode != status || answer.Error != code {
+		b.g.t.Errorf("%s: answer = %d %q, want %d %q", what, res.StatusCode, answer.Error, status, code)
+	}
 }
 
 func (b *browser) sessions() (list []sessionView) {
@@ -339,6 +365,18 @@ func TestSessionLifecycle(t *testing.T) {
 	stranger.wantStatus("expired session", http.MethodGet, "/api/auth/sessions", http.StatusUnauthorized)
 }
 
+func TestCurrentSession(t *testing.T) {
+	t.Parallel()
+	g := newGame(t, "https://play.example")
+	b := g.browser()
+	b.wantBody("signed out", http.MethodGet, "/api/auth/session", `{"user":null}`)
+	b.signIn()
+	b.wantBody("signed in", http.MethodGet, "/api/auth/session", `{"user":{"display_name":"","email":"alice@example.com"}}`)
+	b.do(http.MethodPost, "/api/auth/logout")
+	b.cookies["__Host-session"] = "forged"
+	b.wantBody("forged cookie", http.MethodGet, "/api/auth/session", `{"user":null}`)
+}
+
 func TestLogoutWithoutIssuerPage(t *testing.T) {
 	t.Parallel()
 	g := newGame(t, "https://play.example")
@@ -357,7 +395,7 @@ func TestDatabaseFailure(t *testing.T) {
 	b.signIn()
 	id := b.sessions()[0].ID
 	for table, requests := range map[string][][2]string{
-		"sessions": {{http.MethodGet, "/api/auth/sessions"}, {http.MethodDelete, "/api/auth/sessions/" + id}, {http.MethodPost, "/api/auth/logout"}},
+		"sessions": {{http.MethodGet, "/api/auth/session"}, {http.MethodGet, "/api/auth/sessions"}, {http.MethodDelete, "/api/auth/sessions/" + id}, {http.MethodPost, "/api/auth/logout"}},
 	} {
 		loginURL := b.startLogin("")
 		if _, err := g.pool.Exec(t.Context(), "ALTER TABLE "+table+" RENAME TO gone"); err != nil {

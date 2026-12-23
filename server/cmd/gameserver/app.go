@@ -7,18 +7,27 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
+	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
+	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
-const shutdownTimeout = 10 * time.Second
+const (
+	shutdownTimeout = 10 * time.Second
+	// rulesetVersion names the game rules that this program runs. A match never changes rules by itself.
+	rulesetVersion = "1"
+)
 
 // app is a server that has bound its addresses but does not answer requests yet.
 type app struct {
@@ -26,6 +35,8 @@ type app struct {
 	db      *pgxpool.Pool
 	public  *endpoint
 	metrics *endpoint
+	// payments is nil while no payment provider is configured.
+	payments reconciler
 }
 
 // endpoint is an HTTP server on an address of its own.
@@ -44,6 +55,10 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 }
 
 func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, error) {
+	set, err := loadContent(cfg.ContentDir)
+	if err != nil {
+		return nil, fmt.Errorf("load CONTENT_DIR: %w", err)
+	}
 	// This does not connect, so the server starts and stays alive without a
 	// database. /readyz reports whether the database can be reached.
 	db, err := store.OpenPool(ctx, cfg.DatabaseURL.Reveal())
@@ -51,13 +66,24 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, err
 	}
 	metrics := telemetry.NewMetrics()
+	data := store.New(db)
 	login := auth.New(auth.Config{
 		Issuer:       cfg.OIDCIssuer,
 		ClientID:     cfg.OIDCClientID,
 		ClientSecret: cfg.OIDCClientSecret.Reveal(),
 		PublicURL:    cfg.PublicURL,
-	}, store.New(db), logger)
-	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, login))
+	}, data, logger)
+	matches := httpapi.NewMatches(lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set)), login, logger)
+	features := []httpapi.Routes{login, matches}
+	payments, err := newPayments(cfg, data, logger)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("set up payments: %w", err)
+	}
+	if payments != nil {
+		features = append(features, billing.NewRoutes(payments, login))
+	}
+	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, features...))
 	public, err := listen(ctx, "public", cfg.HTTPAddr, handler, logger)
 	if err != nil {
 		db.Close()
@@ -68,7 +94,29 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	return &app{logger: logger, db: db, public: public, metrics: private}, nil
+	a := &app{logger: logger, db: db, public: public, metrics: private}
+	if payments != nil {
+		a.payments = payments
+	}
+	return a, nil
+}
+
+func loadContent(dir string) (*content.Set, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	return content.Load(root.FS())
+}
+
+func lobbyConfig(set *content.Set) lobby.Config {
+	cfg := lobby.Config{ContentHash: set.Hash[:], RulesetVersion: rulesetVersion, NationNames: map[string]string{}}
+	for key, nation := range set.Nations.All() {
+		cfg.Nations = append(cfg.Nations, key)
+		cfg.NationNames[key] = nation.Name
+	}
+	return cfg
 }
 
 func listen(ctx context.Context, name, addr string, handler http.Handler, logger *slog.Logger) (*endpoint, error) {
@@ -90,6 +138,15 @@ func listen(ctx context.Context, name, addr string, handler http.Handler, logger
 // serve answers requests until ctx ends or an endpoint fails, then shuts both down.
 func (a *app) serve(ctx context.Context) error {
 	defer a.db.Close()
+
+	// Work in the background ends before the database closes.
+	background, stop := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	defer stop()
+	if a.payments != nil {
+		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
+	}
 
 	// The public endpoint stops first, so its last requests can still be measured.
 	endpoints := []*endpoint{a.public, a.metrics}

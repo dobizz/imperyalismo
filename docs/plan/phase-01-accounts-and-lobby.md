@@ -38,7 +38,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-05: App shell and login screen
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-03
 - **Files:** `web/src/app`, `web/src/features/account`
 - **Do:** Add routing, a session query, and buttons for Google, Microsoft and Apple that pass a provider hint.
@@ -46,7 +46,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-06: Display name setup
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-05
 - **Files:** `web/src/features/account`, `server/internal/httpapi`
 - **Do:** Ask for a unique name at first login. Validate length, allowed characters and a blocked-word list.
@@ -78,7 +78,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-10: Create, list and join matches
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-09, P1-04
 - **Files:** `server/internal/lobby`, `server/internal/httpapi`
 - **Do:** Support duration, seats, privacy, invite codes, and bot seats with a level. Enforce active match limits.
@@ -86,7 +86,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-11: Nation pick and random assignment
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-10, P0-05
 - **Files:** `server/internal/lobby`
 - **Do:** Reserve a nation if entitled, first come, first served. At start, assign the rest at random from what is left.
@@ -103,15 +103,23 @@ People can sign in, create a match, invite others and get a nation.
 ## P1-13: Lobby screens
 
 - [ ] Done
-- **Depends on:** P1-10, P1-11, P1-05
+- **Depends on:** P1-10, P1-11, P1-05, P1-15
 - **Files:** `web/src/features/lobby`
-- **Do:** List, create, join, nation pick and ready states.
+- **Do:** List, create, join, leave, nation pick and start. The host starts the match; there is no separate ready state.
 - **Verify:** End-to-end test with two browsers reaching the started state.
 
 ## P1-14: Account deletion and export
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-03, P1-09
 - **Files:** `server/internal/auth`, `web/src/features/account`
 - **Do:** Export personal data as JSON. Delete per the retention section and turn seats over to a bot.
 - **Verify:** After deletion no table holds the email, name or identity, and the match still loads.
+
+## P1-15: Leave and cancel a lobby
+
+- [x] Done
+- **Depends on:** P1-10, P1-11
+- **Files:** `server/internal/lobby`, `server/internal/store`, `server/internal/httpapi`
+- **Do:** Let a player leave before the start and cancel the match when the host leaves, so that abandoned lobbies do not use up the match limit. List the nations for the picker.
+- **Verify:** After leaving, the seat and nation are free again, and a player at the limit can create a new match.

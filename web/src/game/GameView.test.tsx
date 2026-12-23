@@ -36,6 +36,15 @@ test("shows progress until the game is ready", async () => {
   expect(screen.queryByRole("status")).toBeNull();
 });
 
+test("says so when the map cannot load", async () => {
+  const bridge = new EventBridge();
+  render(<GameView bridge={bridge} />);
+  await settle();
+  act(() => bridge.emit("failed"));
+  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
 test("starts one game in StrictMode", async () => {
   render(
     <StrictMode>

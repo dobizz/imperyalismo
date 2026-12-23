@@ -6,7 +6,7 @@ Optional purchases that never affect fairness.
 
 ## P11-01: Billing tables
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-12
 - **Files:** `server/migrations`, `server/internal/store`
 - **Do:** Create the remaining Billing tables.
@@ -14,7 +14,7 @@ Optional purchases that never affect fairness.
 
 ## P11-02: Choose a provider
 
-- [ ] Done
+- [x] Done
 - **Depends on:** nothing
 - **Files:** `docs/decisions`
 - **Do:** Compare merchants of record on fees, countries, tax and refunds, using current published terms.
@@ -22,11 +22,11 @@ Optional purchases that never affect fairness.
 
 ## P11-03: Checkout and webhooks
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P11-01, P11-02
 - **Files:** `server/internal/billing`
-- **Do:** Hosted checkout, signature check, stored events, and safe repeat processing.
-- **Verify:** Replayed, reordered, forged and lost events all end in the right state.
+- **Do:** A provider interface as in decision 0001, and PayPal as its first adapter: hosted checkout, signature check, stored events, and safe repeat processing.
+- **Verify:** A shared adapter test suite passes for PayPal and for a fake prepaid provider. Replayed, reordered, forged and lost events all end in the right state.
 
 ## P11-04: Entitlement rules
 

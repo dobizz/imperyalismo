@@ -69,7 +69,7 @@ func TestRepositoryExampleRecipes(t *testing.T) {
 	}
 }
 
-// TestRepositoryGoodsAreUsed checks that each good is eaten, enjoyed, coined, worked or built with.
+// TestRepositoryGoodsAreUsed checks that each good is eaten, enjoyed, coined, worked, built with or used by units.
 func TestRepositoryGoodsAreUsed(t *testing.T) {
 	set := mustLoad(t, repositoryFS(t))
 	used := map[GoodRef]bool{}
@@ -82,13 +82,14 @@ func TestRepositoryGoodsAreUsed(t *testing.T) {
 			used[i.Good] = true
 		}
 	}
-	// The design uses these only for armies: cavalry, weapons and supply. Task P5-01 adds the units
-	// whose costs use them, and must then remove them from this list.
-	forUnits := []string{"arms", "cannon", "gunpowder", "horses"}
+	for _, u := range set.Units.All() {
+		for _, i := range slices.Concat(u.Cost.Goods, u.Supplies) {
+			used[i.Good] = true
+		}
+	}
 	for key, good := range set.Goods.All() {
-		isUsed := used[GoodRef(key)] || good.Tier == TierFood || good.Luxury || good.CoinValue > 0
-		if waiting := slices.Contains(forUnits, key); isUsed == waiting {
-			t.Errorf("%s: used = %v, listed as waiting for units = %v", key, isUsed, waiting)
+		if !used[GoodRef(key)] && good.Tier != TierFood && !good.Luxury && good.CoinValue == 0 {
+			t.Errorf("%s has no use", key)
 		}
 	}
 }

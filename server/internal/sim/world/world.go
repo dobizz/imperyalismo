@@ -19,6 +19,8 @@ type (
 	TownID uint32
 	// UnitID identifies a [Unit].
 	UnitID uint32
+	// DepositID identifies a [Deposit].
+	DepositID uint32
 )
 
 var (
@@ -72,6 +74,18 @@ type Unit struct {
 	Hex  Hex
 }
 
+// Deposit is a place where a good can be extracted that does not grow everywhere. A deposit of a staple
+// is a start guarantee: it lets the staple be extracted on terrain that does not suit it.
+type Deposit struct {
+	ID DepositID
+	// Good is the key of its [content.Good].
+	Good string
+	Hex  Hex
+	// Hidden is set on minerals, which no nation knows of before it has prospected the hex.
+	Hidden bool
+}
+
+func (d Deposit) entityID() DepositID   { return d.ID }
 func (n Nation) entityID() NationID     { return n.ID }
 func (p Province) entityID() ProvinceID { return p.ID }
 func (t Town) entityID() TownID         { return t.ID }
@@ -89,6 +103,7 @@ type World struct {
 	provinces table[ProvinceID, Province]
 	towns     table[TownID, Town]
 	units     table[UnitID, Unit]
+	deposits  table[DepositID, Deposit]
 }
 
 // Content returns the content that the world was built from. It must not be modified.
@@ -120,6 +135,12 @@ func (w *World) Unit(id UnitID) (Unit, bool) { return w.units.get(id) }
 
 // Units iterates over the units.
 func (w *World) Units() iter.Seq[Unit] { return w.units.all() }
+
+// Deposit returns a deposit, and whether it exists.
+func (w *World) Deposit(id DepositID) (Deposit, bool) { return w.deposits.get(id) }
+
+// Deposits iterates over the deposits. The world has none before [World.PlaceDeposits].
+func (w *World) Deposits() iter.Seq[Deposit] { return w.deposits.all() }
 
 // AddUnit creates a unit and returns its new ID. It returns ErrNoNation or ErrNoUnitType if the
 // owner or type does not exist. Whether the unit can stand on the hex is for the caller to check.

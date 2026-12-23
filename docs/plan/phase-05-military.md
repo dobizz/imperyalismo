@@ -6,7 +6,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-01: Unit data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05, P4-01
 - **Files:** `content/units`
 - **Do:** Define each unit's cost, upkeep, speed, vision, strength, class and requirements.

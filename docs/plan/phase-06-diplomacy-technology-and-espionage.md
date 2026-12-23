@@ -6,7 +6,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-01: Relations and reputation
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-05
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Pairwise relations, public reputation, drift, and a list of causes shown to players.
@@ -15,7 +15,7 @@ Negotiation and knowledge as real ways to win.
 ## P6-02: Treaty engine
 
 - [ ] Done
-- **Depends on:** P6-01, P4-02
+- **Depends on:** P6-01, P4-02, P2-15
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Propose, counter, accept, expire and break bundles that execute all terms or none.
 - **Verify:** If one term cannot be met, nothing changes.

@@ -6,7 +6,7 @@ Replace test data with sourced history and improve the look and sound.
 
 ## P9-01: Nation data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05, P3-10
 - **Files:** `content/nations`
 - **Do:** Write 24 nations with period name, ruler, capital, provinces, culture and sources. Work in batches of four.
@@ -23,7 +23,7 @@ Replace test data with sourced history and improve the look and sound.
 ## P9-03: Event engine
 
 - [ ] Done
-- **Depends on:** P2-05, P6-01
+- **Depends on:** P2-05, P6-01, P2-15
 - **Files:** `server/internal/sim/kernel`, `content/events`
 - **Do:** Date windows, conditions, choices, timeouts and effects from data.
 - **Verify:** An event with a missing actor never fires; an unanswered choice takes its default.

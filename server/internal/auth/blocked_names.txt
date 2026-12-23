@@ -1,0 +1,31 @@
+# Words that a display name may not use, one per line, in lowercase letters.
+#
+# A word is blocked when it is the whole name or one part of it, so "rape" does not block "Grape".
+# With * in front it is blocked anywhere, also inside other words and across separators. Use that
+# only for words that no harmless name contains. Digits that stand for letters are seen through,
+# and so is l for i.
+
+# Names that sound official.
+admin
+administrator
+mod
+moderator
+staff
+support
+system
+*imperyalismo
+
+# Insults and hate. Keep this short: players can report the rest.
+*fuck
+*nigger
+*nigga
+*faggot
+*hitler
+*whore
+cunt
+kike
+nazi
+rape
+rapist
+shit
+slut

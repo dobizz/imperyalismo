@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { EventBridge } from "./bridge";
+import { Minimap } from "./Minimap";
 
 type Status = "loading" | "ready" | "failed";
 
@@ -17,6 +18,7 @@ export function GameView({ bridge }: { bridge: EventBridge }) {
     const { signal } = controller;
     setStatus("loading");
     bridge.on("ready", () => setStatus("ready"), signal);
+    bridge.on("failed", () => setStatus("failed"), signal);
     import("./startGame")
       .then(({ startGame }) => {
         if (!signal.aborted) {
@@ -41,6 +43,7 @@ export function GameView({ bridge }: { bridge: EventBridge }) {
       {status === "loading" && <p role="status">Loading the map…</p>}
       {status === "failed" && <p role="alert">The map could not be loaded. Reload the page.</p>}
       <div ref={host} style={{ position: "absolute", inset: 0 }} />
+      <Minimap bridge={bridge} />
     </>
   );
 }

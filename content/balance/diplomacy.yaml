@@ -1,0 +1,74 @@
+# Balance numbers of the Diplomacy section of docs/design/gameplay.md. The comment gives the unit.
+
+# Limits. Relations start at 0 and move back to it. Reputation moves back to its start.
+- key: relation_minimum # points
+  value: -200
+- key: relation_maximum # points
+  value: 200
+- key: reputation_minimum # points
+  value: 0
+- key: reputation_maximum # points
+  value: 100
+- key: reputation_start # points
+  value: 70
+
+# Drift. Each time, every cause loses one point.
+- key: relation_drift_hours # hours between two steps
+  value: 1
+- key: reputation_drift_hours # hours between two steps
+  value: 4
+
+# Causes: relation_<cause> changes the relation of both nations, and reputation_<cause> the reputation of
+# the nation that acted. The causes are explained in server/internal/sim/diplomacy/cause.go.
+- key: relation_trade_agreement # points
+  value: 10
+- key: relation_trade_completed # points
+  value: 1
+- key: relation_embassy_opened # points
+  value: 5
+- key: relation_non_aggression_pact # points
+  value: 10
+- key: relation_defensive_pact # points
+  value: 20
+- key: relation_alliance # points
+  value: 40
+- key: relation_royal_marriage # points
+  value: 25
+- key: relation_gift # points
+  value: 10
+- key: relation_treaty_kept # points
+  value: 5
+- key: reputation_treaty_kept # points
+  value: 2
+- key: relation_call_honoured # points
+  value: 30
+- key: reputation_call_honoured # points
+  value: 5
+- key: relation_peace_signed # points
+  value: 20
+- key: relation_embargo # points
+  value: -25
+- key: relation_loan_default # points
+  value: -30
+- key: reputation_loan_default # points
+  value: -10
+- key: relation_spy_caught # points
+  value: -30
+- key: relation_call_refused # points
+  value: -50
+- key: reputation_call_refused # points
+  value: -15
+- key: relation_treaty_broken # points
+  value: -60
+- key: reputation_treaty_broken # points
+  value: -20
+- key: relation_war_declared # points
+  value: -80
+- key: relation_war_without_cause # points
+  value: -100
+- key: reputation_war_without_cause # points
+  value: -15
+- key: relation_minor_conquered # points
+  value: -50
+- key: reputation_minor_conquered # points
+  value: -10

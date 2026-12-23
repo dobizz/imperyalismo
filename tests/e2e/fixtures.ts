@@ -25,3 +25,24 @@ export const test = base.extend<{ failOnPageErrors: undefined }>({
     { auto: true },
   ],
 });
+
+/** Signs in with a user of the local Keycloak. Starts at the current page and returns there. */
+export async function signIn(page: Page, username: "alice" | "bob" | "carol") {
+  await page.getByRole("link", { name: "Other ways to sign in" }).click();
+  await page.getByLabel("Username or email").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill("password");
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+}
+
+/** Gives a player a name, unless an earlier test on the same database has done so. */
+export async function chooseName(page: Page, name: string) {
+  const welcome = page.getByRole("heading", { name: "Welcome" });
+  const field = page.getByLabel("Name");
+  await expect(welcome.or(field)).toBeVisible();
+  if (await field.isVisible()) {
+    await field.fill(name);
+    await page.getByRole("button", { name: "Save name" }).click();
+    await expect(welcome).toBeVisible();
+  }
+}

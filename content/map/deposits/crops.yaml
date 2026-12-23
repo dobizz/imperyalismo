@@ -1,0 +1,311 @@
+# Where cash crops may grow, by good. The provinces are those of content/map/land.yaml.
+# The fields are explained in content/README.md.
+
+- key: cotton_india
+  name: India
+  good: cotton
+  sources:
+    - "Wikipedia, \"Cotton\", https://en.wikipedia.org/wiki/Cotton (revision 1392570417)"
+    - "Wikipedia, \"Delhi Sultanate\", https://en.wikipedia.org/wiki/Delhi_Sultanate (revision 1392893178)"
+    - "Wikipedia, \"Vijayanagara Empire\", https://en.wikipedia.org/wiki/Vijayanagara_Empire (revision 1387767640)"
+    - "Wikipedia, \"Muslin\", https://en.wikipedia.org/wiki/Muslin (revision 1382883616)"
+    - "Wikipedia, \"Malwa\", https://en.wikipedia.org/wiki/Malwa (revision 1392207311)"
+  provinces: [ahmedabad, junagadh, mandu, delhi, agra, lahore, bidar, vijayanagara, madurai, gaur,
+    chittagong]
+  weight: 8
+  min: 2
+  max: 5
+
+- key: cotton_china
+  name: Lower Yangtze
+  good: cotton
+  sources:
+    - "Wikipedia, \"Songjiang, Shanghai\", https://en.wikipedia.org/wiki/Songjiang,_Shanghai (revision 1391784077)"
+  provinces: [nanjing, hangzhou]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: cotton_egypt
+  name: Egypt
+  good: cotton
+  sources:
+    - "Wikipedia, \"History of cotton\", https://en.wikipedia.org/wiki/History_of_cotton (revision 1382388762)"
+  circa: true
+  provinces: [cairo, alexandria, qus]
+  weight: 2
+  min: 0
+  max: 1
+
+- key: cotton_west_africa
+  name: West Africa
+  good: cotton
+  sources:
+    - "Wikipedia, \"Djenné\", https://en.wikipedia.org/wiki/Djenné (revision 1390189548)"
+    - "Wikipedia, \"Mali Empire\", https://en.wikipedia.org/wiki/Mali_Empire (revision 1391204714)"
+    - "Wikipedia, \"Kano (city)\", https://en.wikipedia.org/wiki/Kano_(city) (revision 1392878038)"
+  provinces: [kano, djenne, timbuktu, gao, kangaba, kansala, ngazargamu]
+  weight: 5
+  min: 2
+  max: 4
+
+- key: cotton_mesoamerica
+  name: Mesoamerica
+  good: cotton
+  sources:
+    - "Wikipedia, \"Cotton\", https://en.wikipedia.org/wiki/Cotton (revision 1392570417)"
+    - "Wikipedia, \"Maya civilization\", https://en.wikipedia.org/wiki/Maya_civilization (revision 1392238037)"
+  provinces: [cempoala, tochpan, tepecoacuilco, tzintzuntzan, mani, tulum]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: cotton_andes
+  name: Andes and Pacific coast
+  good: cotton
+  sources:
+    - "Wikipedia, \"Gossypium barbadense\", https://en.wikipedia.org/wiki/Gossypium_barbadense (revision 1392456050)"
+    - "Wikipedia, \"Cotton\", https://en.wikipedia.org/wiki/Cotton (revision 1392570417)"
+  circa: true
+  provinces: [chan_chan, pachacamac, manta, quito, cusco]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: sugar_india
+  name: India
+  good: sugar
+  sources:
+    - "Wikipedia, \"Sugarcane\", https://en.wikipedia.org/wiki/Sugarcane (revision 1387717619)"
+    - "Wikipedia, \"Vijayanagara Empire\", https://en.wikipedia.org/wiki/Vijayanagara_Empire (revision 1387767640)"
+    - "Wikipedia, \"Bengal Sultanate\", https://en.wikipedia.org/wiki/Bengal_Sultanate (revision 1391494613)"
+  provinces: [gaur, bihar_sharif, jaunpur, agra, delhi, vijayanagara]
+  weight: 6
+  min: 2
+  max: 4
+
+- key: sugar_mediterranean
+  name: Mediterranean
+  good: sugar
+  sources:
+    - "Wikipedia, \"History of sugar\", https://en.wikipedia.org/wiki/History_of_sugar (revision 1390659939)"
+    - "Wikipedia, \"Kingdom of Cyprus\", https://en.wikipedia.org/wiki/Kingdom_of_Cyprus (revision 1392255006)"
+    - "Wikipedia, \"Emirate of Granada\", https://en.wikipedia.org/wiki/Emirate_of_Granada (revision 1391855247)"
+  provinces: [nicosia, palermo, granada, cairo, alexandria, damascus]
+  weight: 5
+  min: 2
+  max: 4
+
+- key: sugar_morocco
+  name: Sous
+  good: sugar
+  sources:
+    - "Wikipedia, \"Saadi Sultanate\", https://en.wikipedia.org/wiki/Saadi_Sultanate (revision 1390178859)"
+  provinces: [taroudant, marrakesh]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: sugar_atlantic_islands
+  name: Atlantic islands
+  good: sugar
+  sources:
+    - "Wikipedia, \"Madeira\", https://en.wikipedia.org/wiki/Madeira (revision 1392871155)"
+    - "Wikipedia, \"Canary Islands\", https://en.wikipedia.org/wiki/Canary_Islands (revision 1392404673)"
+    - "Wikipedia, \"São Tomé and Príncipe\", https://en.wikipedia.org/wiki/São_Tomé_and_Príncipe (revision 1391515186)"
+  provinces: [funchal, las_palmas, sao_tome]
+  weight: 5
+  min: 2
+  max: 3
+
+- key: spices_maluku
+  name: Maluku
+  good: spices
+  sources:
+    - "Wikipedia, \"Maluku Islands\", https://en.wikipedia.org/wiki/Maluku_Islands (revision 1392638044)"
+    - "Wikipedia, \"Banda Islands\", https://en.wikipedia.org/wiki/Banda_Islands (revision 1374268490)"
+  provinces: [ternate, banda]
+  weight: 6
+  min: 2
+  max: 4
+
+- key: spices_malabar
+  name: Malabar
+  good: spices
+  sources:
+    - "Wikipedia, \"Malabar Coast\", https://en.wikipedia.org/wiki/Malabar_Coast (revision 1391011172)"
+    - "Wikipedia, \"Black pepper\", https://en.wikipedia.org/wiki/Black_pepper (revision 1390083271)"
+    - "Wikipedia, \"Vijayanagara Empire\", https://en.wikipedia.org/wiki/Vijayanagara_Empire (revision 1387767640)"
+  provinces: [calicut, kollam, bhatkal]
+  weight: 5
+  min: 1
+  max: 3
+
+- key: spices_sri_lanka
+  name: Sri Lanka
+  good: spices
+  sources:
+    - "Wikipedia, \"Kingdom of Kotte\", https://en.wikipedia.org/wiki/Kingdom_of_Kotte (revision 1390327142)"
+    - "Wikipedia, \"Cinnamon\", https://en.wikipedia.org/wiki/Cinnamon (revision 1392508995)"
+  provinces: [kotte]
+  weight: 4
+  min: 1
+  max: 1
+
+- key: spices_sumatra
+  name: Sumatra
+  good: spices
+  sources:
+    - "Wikipedia, \"Aceh Sultanate\", https://en.wikipedia.org/wiki/Aceh_Sultanate (revision 1391867787)"
+  provinces: [aceh, barus, pagaruyung, palembang]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: tea_china
+  name: Southern China
+  good: tea
+  sources:
+    - "Wikipedia, \"Chinese tea culture\", https://en.wikipedia.org/wiki/Chinese_tea_culture (revision 1389433856)"
+    - "Wikipedia, \"Economy of the Ming dynasty\", https://en.wikipedia.org/wiki/Economy_of_the_Ming_dynasty (revision 1392162939)"
+  provinces: [fuzhou, hangzhou, jingdezhen, chengdu, kunming, dali]
+  weight: 6
+  min: 2
+  max: 5
+
+- key: tea_japan
+  name: Japan
+  good: tea
+  sources:
+    - "Wikipedia, \"Uji\", https://en.wikipedia.org/wiki/Uji (revision 1391135414)"
+  provinces: [kyoto]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: coffee_yemen
+  name: Yemen
+  good: coffee
+  sources:
+    - "Wikipedia, \"History of coffee\", https://en.wikipedia.org/wiki/History_of_coffee (revision 1391948354)"
+  provinces: [sanaa, zabid, aden]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: coffee_ethiopia
+  name: Ethiopia
+  good: coffee
+  sources:
+    - "Wikipedia, \"History of coffee\", https://en.wikipedia.org/wiki/History_of_coffee (revision 1391948354)"
+    - "Wikipedia, \"Kingdom of Kaffa\", https://en.wikipedia.org/wiki/Kingdom_of_Kaffa (revision 1376580306)"
+  provinces: [bonga]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: cacao_mesoamerica
+  name: Mesoamerica
+  good: cacao
+  sources:
+    - "Wikipedia, \"Soconusco\", https://en.wikipedia.org/wiki/Soconusco (revision 1384372438)"
+    - "Wikipedia, \"Cocoa bean\", https://en.wikipedia.org/wiki/Cocoa_bean (revision 1392030135)"
+    - "Wikipedia, \"Maya civilization\", https://en.wikipedia.org/wiki/Maya_civilization (revision 1392238037)"
+  provinces: [xoconochco, potonchan, tehuantepec, qumarkaj, nojpeten, mani, cuzcatlan]
+  weight: 5
+  min: 3
+  max: 6
+
+- key: tobacco_mesoamerica
+  name: Mesoamerica
+  good: tobacco
+  sources:
+    - "Wikipedia, \"Tobacco\", https://en.wikipedia.org/wiki/Tobacco (revision 1391471785)"
+  provinces: [cempoala, tochpan, potonchan, mani, tepecoacuilco]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: tobacco_caribbean
+  name: Caribbean
+  good: tobacco
+  sources:
+    - "Wikipedia, \"History of tobacco\", https://en.wikipedia.org/wiki/History_of_tobacco (revision 1391896200)"
+    - "Wikipedia, \"Tobacco\", https://en.wikipedia.org/wiki/Tobacco (revision 1391471785)"
+  provinces: [los_buchillones, santo_domingo, xaragua]
+  weight: 3
+  min: 1
+  max: 3
+
+- key: tobacco_south_america
+  name: South America
+  good: tobacco
+  sources:
+    - "Wikipedia, \"Nicotiana tabacum\", https://en.wikipedia.org/wiki/Nicotiana_tabacum (revision 1378629623)"
+  provinces: [samaipata, moxos, lambare]
+  weight: 2
+  min: 0
+  max: 2
+
+- key: tobacco_north_america
+  name: Eastern North America
+  good: tobacco
+  sources:
+    - "Wikipedia, \"History of tobacco\", https://en.wikipedia.org/wiki/History_of_tobacco (revision 1391896200)"
+    - "Wikipedia, \"Tobacco\", https://en.wikipedia.org/wiki/Tobacco (revision 1391471785)"
+  provinces: [werowocomoco, coosa, onondaga, minisink]
+  weight: 2
+  min: 0
+  max: 2
+
+- key: silk_china
+  name: China
+  good: silk
+  sources:
+    - "Wikipedia, \"Economy of the Ming dynasty\", https://en.wikipedia.org/wiki/Economy_of_the_Ming_dynasty (revision 1392162939)"
+    - "Wikipedia, \"History of silk\", https://en.wikipedia.org/wiki/History_of_silk (revision 1390244299)"
+  provinces: [hangzhou, nanjing]
+  weight: 8
+  min: 3
+  max: 5
+
+- key: silk_persia
+  name: Gilan
+  good: silk
+  sources:
+    - "Wikipedia, \"Gilan province\", https://en.wikipedia.org/wiki/Gilan_province (revision 1375439737)"
+  provinces: [qazvin, ardabil]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: silk_italy
+  name: Calabria
+  good: silk
+  sources:
+    - "Wikipedia, \"Silk\", https://en.wikipedia.org/wiki/Silk (revision 1387184249)"
+  provinces: [bari, naples]
+  weight: 1
+  min: 0
+  max: 1
+
+- key: silk_spain
+  name: Granada and Valencia
+  good: silk
+  sources:
+    - "Wikipedia, \"Emirate of Granada\", https://en.wikipedia.org/wiki/Emirate_of_Granada (revision 1391855247)"
+    - "Wikipedia, \"Valencia\", https://en.wikipedia.org/wiki/Valencia (revision 1390877216)"
+  provinces: [granada, valencia]
+  weight: 1
+  min: 0
+  max: 1
+
+- key: silk_korea
+  name: Gyeongsang
+  good: silk
+  sources:
+    - "Wikipedia, \"Sangju\", https://en.wikipedia.org/wiki/Sangju (revision 1379885068)"
+  provinces: [gyeongju]
+  weight: 1
+  min: 0
+  max: 1

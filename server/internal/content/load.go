@@ -50,7 +50,10 @@ func Load(fsys fs.FS) (*Set, error) {
 	for _, k := range set.kinds() {
 		k.table.sort()
 	}
-	if l.checkEconomy(set); len(l.problems) > 0 {
+	l.checkEconomy(set)
+	l.checkDeposits(set)
+	l.checkUnits(set)
+	if len(l.problems) > 0 {
 		return nil, newError(l.problems)
 	}
 	set.Hash = hashSet(set)
@@ -88,6 +91,9 @@ func (l *loader) visit(name string, d fs.DirEntry, err error) error {
 	at := position{file: name}
 	top, _, nested := strings.Cut(name, "/")
 	kind := Kind(top)
+	if name == string(KindDeposits) || strings.HasPrefix(name, string(KindDeposits)+"/") {
+		kind = KindDeposits
+	}
 	if err != nil {
 		if name == "." {
 			return err

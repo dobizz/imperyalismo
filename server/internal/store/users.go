@@ -9,7 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ErrNameTaken reports a display name that another player has, in any letter case.
+// ErrNameTaken reports a display name that another player has, or one that looks like it. The index
+// users_display_name_key decides what looks alike.
 var ErrNameTaken = errors.New("display name is taken")
 
 // UserID identifies a player. It is a UUID.
@@ -95,8 +96,8 @@ func (s *Store) User(ctx context.Context, id UserID) (User, error) {
 	return user, wrap("get user", err)
 }
 
-// SetDisplayName gives a player a name. It returns ErrNameTaken if another player has it, and
-// ErrNotFound if there is no such player.
+// SetDisplayName gives a player a name. It returns ErrNameTaken if another player has a name
+// like it, and ErrNotFound if there is no such player.
 func (s *Store) SetDisplayName(ctx context.Context, id UserID, name string) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE users SET display_name = $2 WHERE id = $1`, id, name)
 	switch {

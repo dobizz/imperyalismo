@@ -1,0 +1,83 @@
+# The playable nations in 1500, as on 1 January. A province belongs to a nation if the nation governed
+# its town itself or through a local ruler who was its vassal or tributary. Rulers are the ones on
+# that day.
+
+- key: portugal
+  name: "Reino de Portugal (Portugal)"
+  sources:
+    - "Wikipedia, \"Kingdom of Portugal\", https://en.wikipedia.org/wiki/Kingdom_of_Portugal (revision 1386944171)"
+    - "Wikipedia, \"Manuel I of Portugal\", https://en.wikipedia.org/wiki/Manuel_I_of_Portugal (revision 1392373127)"
+    - "Wikipedia, \"Portuguese Empire\", https://en.wikipedia.org/wiki/Portuguese_Empire (revision 1391508079)" # Madeira, the Azores, Cape Verde and Arguin
+    - "Wikipedia, \"São Tomé\", https://en.wikipedia.org/wiki/S%C3%A3o_Tom%C3%A9 (revision 1391674902)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 9, \"Emanuel I.\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Emanuel_I. (revision 12122393)"
+  culture: portuguese
+  rulers:
+    - {name: Manuel I, title: King of Portugal, from: 1495}
+  capital: lisbon
+  provinces: [lisbon, porto, evora, lagos_algarve, funchal, angra, arguin, ribeira_grande, sao_tome]
+
+- key: castile_and_aragon
+  name: "Corona de Castilla y Corona de Aragón (Castile and Aragon)"
+  sources:
+    - "Wikipedia, \"Crown of Castile\", https://en.wikipedia.org/wiki/Crown_of_Castile (revision 1388391747)"
+    - "Wikipedia, \"Crown of Aragon\", https://en.wikipedia.org/wiki/Crown_of_Aragon (revision 1391656345)" # Aragon, Catalonia, Valencia, Majorca, Sicily and Sardinia
+    - "Wikipedia, \"Isabella I of Castile\", https://en.wikipedia.org/wiki/Isabella_I_of_Castile (revision 1392063683)"
+    - "Wikipedia, \"Ferdinand II of Aragon\", https://en.wikipedia.org/wiki/Ferdinand_II_of_Aragon (revision 1387857035)"
+    - "Wikipedia, \"Valladolid\", https://en.wikipedia.org/wiki/Valladolid (revision 1391457451)" # residence of the kings of Castile by the 15th century
+    - "Wikipedia, \"Granada\", https://en.wikipedia.org/wiki/Granada (revision 1391613411)" # taken in 1492
+    - "Wikipedia, \"Las Palmas\", https://en.wikipedia.org/wiki/Las_Palmas (revision 1389947464)" # island taken by 1483
+    - "Wikipedia, \"Santo Domingo\", https://en.wikipedia.org/wiki/Santo_Domingo (revision 1392818421)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 14, \"Isabella of Castile\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Isabella_of_Castile (revision 16092603)"
+  # The two crowns shared their rulers but kept separate laws. The court travelled, so the capital is
+  # a city where the kings of Castile resided.
+  culture: castilian
+  rulers:
+    - {name: Isabella I, title: Queen of Castile and León, from: 1474}
+    - {name: Ferdinand II, title: "King of Aragon, and of Castile as Ferdinand V", from: 1479}
+  capital: valladolid
+  provinces:
+    - valladolid
+    - toledo
+    - santiago_de_compostela
+    - seville
+    - granada
+    - las_palmas
+    - santo_domingo
+    - zaragoza
+    - barcelona
+    - valencia
+    - palma
+    - palermo
+    - cagliari
+
+- key: england
+  name: "Kingdom of Engelond (England)"
+  sources:
+    - "Wikipedia, \"Kingdom of England\", https://en.wikipedia.org/wiki/Kingdom_of_England (revision 1392880262)"
+    - "Wikipedia, \"Henry VII of England\", https://en.wikipedia.org/wiki/Henry_VII_of_England (revision 1391484318)"
+    - "Wikipedia, \"Lordship of Ireland\", https://en.wikipedia.org/wiki/Lordship_of_Ireland (revision 1391451165)" # direct rule only in the Pale around Dublin
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Henry VII. of England\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Henry_VII._of_England (revision 7954460)"
+  culture: english
+  rulers:
+    - {name: Henry VII, title: King of England and Lord of Ireland, from: 1485}
+  capital: london
+  provinces: [london, norwich, york, exeter, dublin]
+
+- key: france
+  name: "Royaulme de France (France)"
+  sources:
+    - "Wikipedia, \"Kingdom of France\", https://en.wikipedia.org/wiki/Kingdom_of_France (revision 1390838536)"
+    - "Wikipedia, \"Louis XII\", https://en.wikipedia.org/wiki/Louis_XII (revision 1382266578)"
+    - "Wikipedia, \"Guyenne\", https://en.wikipedia.org/wiki/Guyenne (revision 1392722447)"
+    - "Wikipedia, \"Provence\", https://en.wikipedia.org/wiki/Provence (revision 1392721294)" # French from 1481
+    - "Wikipedia, \"Duchy of Burgundy\", https://en.wikipedia.org/wiki/Duchy_of_Burgundy (revision 1389122184)" # its last duke died in 1477
+    - "Wikipedia, \"Duchy of Brittany\", https://en.wikipedia.org/wiki/Duchy_of_Brittany (revision 1385001961)"
+    - "Wikipedia, \"Duchy of Milan\", https://en.wikipedia.org/wiki/Duchy_of_Milan (revision 1389425965)" # French from 1499 to 1512
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Louis XII. of France\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Louis_XII._of_France (revision 12141243)"
+  # Rennes: Brittany was legally a separate duchy, held by the queen, Anne of Brittany.
+  # Como: Louis XII took the Duchy of Milan in 1499. It rose against him and he retook it in 1500.
+  culture: french
+  rulers:
+    - {name: Louis XII, title: King of France and Duke of Milan, from: 1498}
+  capital: paris
+  provinces: [paris, rouen, rennes, bordeaux, toulouse, lyon, dijon, marseille, como]

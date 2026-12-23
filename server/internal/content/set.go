@@ -12,6 +12,7 @@ import (
 // not modify it or the slices inside its entries.
 type Set struct {
 	Map       Table[Province]
+	Deposits  Table[DepositRegion]
 	Nations   Table[Nation]
 	Goods     Table[Good]
 	Buildings Table[Building]
@@ -32,6 +33,7 @@ func (s *Set) kinds() []kindTable {
 		{KindEvents, &s.Events},
 		{KindGoods, &s.Goods},
 		{KindMap, &s.Map},
+		{KindDeposits, &s.Deposits},
 		{KindNations, &s.Nations},
 		{KindTechs, &s.Techs},
 		{KindUnits, &s.Units},

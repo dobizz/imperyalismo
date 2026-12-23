@@ -39,7 +39,7 @@ Explore and prospect → connect resources → feed workers → make goods → s
 Example recipes, per workshop per economy tick: 2 timber → 1 lumber; 2 wool or 2 cotton → 1 fabric; 1 iron ore + 1 coal → 1 iron; 1 copper + 1 tin → 2 bronze; 2 saltpeter + 1 sulfur + 1 coal → 3 gunpowder. The other recipes, and the cost of each building, are in `content/buildings/`.
 
 - Food, raw, regional and precious goods are extracted from the land or sea. Materials and finished goods are made in workshops. One building is one workshop.
-- Grain, fish, livestock, timber and wool come from any suitable terrain or coast. Every other extracted good needs a deposit.
+- Grain, fish, livestock, timber and wool come from any suitable terrain or coast. Every other extracted good needs a deposit. A start that lacks food or timber gets a deposit of it, where its building may stand on any terrain.
 - Gold and silver become money. Spices, tea, coffee, cacao, tobacco, silk, furs, gems, furniture, clothing, refined sugar and porcelain are luxuries.
 - A logging camp costs only money, and other extraction buildings cost only money and timber, so a nation without goods can always start again.
 
@@ -108,6 +108,11 @@ Border provinces also need a garrison in proportion to visible neighbouring forc
 
 Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public and falls when a nation breaks its word.
 
+- Relations start at 0 and are the same in both directions. Reputation starts at 70.
+- Both are the sum of their **causes**, such as an alliance, a broken treaty or a refused call. Players see each cause with its points.
+- Causes fade: each loses 1 point per hour in a relation, and 1 point per 4 hours in a reputation. Points beyond a limit are lost.
+- The causes and their points are in `content/balance/diplomacy.yaml`.
+
 | Agreement | Effect |
 | --- | --- |
 | Embassy | Shows rough figures about the host; required for other treaties |
@@ -135,6 +140,9 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 | Cavalry | Lancers, light horse | Dragoons, hussars | Ranged, artillery | Infantry |
 | Artillery | Catapults | Bombards, field guns | Forts, infantry | Cavalry |
 | Navy | Galleys, junks, carracks | Galleons, frigates, ships of the line | Trade, transports | Coastal forts |
+| Transport | Merchant ships | Merchant ships | None | Navy |
+
+The units and their numbers are in `content/units/`, and the matchups in `content/balance/military.yaml`.
 
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
 - **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.

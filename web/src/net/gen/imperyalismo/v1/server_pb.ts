@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file imperyalismo/v1/server.proto.
  */
 export const file_imperyalismo_v1_server: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvc2VydmVyLnByb3RvEg9pbXBlcnlhbGlzbW8udjEivQIKDVNlcnZlck1lc3NhZ2USKwoHd2VsY29tZRgBIAEoCzIYLmltcGVyeWFsaXNtby52MS5XZWxjb21lSAASNgoNdmlld19zbmFwc2hvdBgCIAEoCzIdLmltcGVyeWFsaXNtby52MS5WaWV3U25hcHNob3RIABIwCgp2aWV3X2RlbHRhGAMgASgLMhouaW1wZXJ5YWxpc21vLnYxLlZpZXdEZWx0YUgAEjgKDmNvbW1hbmRfcmVzdWx0GAQgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRIABIpCgZub3RpY2UYBSABKAsyFy5pbXBlcnlhbGlzbW8udjEuTm90aWNlSAASJQoEcG9uZxgGIAEoCzIVLmltcGVyeWFsaXNtby52MS5Qb25nSABCCQoHbWVzc2FnZSIxCgdXZWxjb21lEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDAoEdGljaxgCIAEoDSIuCgxWaWV3U25hcHNob3QSEAoIc2VxdWVuY2UYASABKA0SDAoEdGljaxgCIAEoDSIrCglWaWV3RGVsdGESEAoIc2VxdWVuY2UYASABKA0SDAoEdGljaxgCIAEoDSJcCg1Db21tYW5kUmVzdWx0EhkKEWNsaWVudF9jb21tYW5kX2lkGAEgASgJEjAKBGNvZGUYAiABKA4yIi5pbXBlcnlhbGlzbW8udjEuQ29tbWFuZFJlc3VsdENvZGUiMwoGTm90aWNlEikKBGNvZGUYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuTm90aWNlQ29kZSIjCgRQb25nEg0KBW5vbmNlGAEgASgNEgwKBHRpY2sYAiABKA0qywEKEUNvbW1hbmRSZXN1bHRDb2RlEiMKH0NPTU1BTkRfUkVTVUxUX0NPREVfVU5TUEVDSUZJRUQQABIgChxDT01NQU5EX1JFU1VMVF9DT0RFX0FDQ0VQVEVEEAESIQodQ09NTUFORF9SRVNVTFRfQ09ERV9NQUxGT1JNRUQQAhIkCiBDT01NQU5EX1JFU1VMVF9DT0RFX1JBVEVfTElNSVRFRBADEiYKIkNPTU1BTkRfUkVTVUxUX0NPREVfSU5WQUxJRF9UQVJHRVQQBCpXCgpOb3RpY2VDb2RlEhsKF05PVElDRV9DT0RFX1VOU1BFQ0lGSUVEEAASLAooTk9USUNFX0NPREVfVU5TVVBQT1JURURfUFJPVE9DT0xfVkVSU0lPThABQlNaUWdpdGh1Yi5jb20vZG9iaXp6L2ltcGVyeWFsaXNtby9zZXJ2ZXIvaW50ZXJuYWwvZ2VuL2ltcGVyeWFsaXNtby92MTtpbXBlcnlhbGlzbW92MWIGcHJvdG8z");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvc2VydmVyLnByb3RvEg9pbXBlcnlhbGlzbW8udjEivQIKDVNlcnZlck1lc3NhZ2USKwoHd2VsY29tZRgBIAEoCzIYLmltcGVyeWFsaXNtby52MS5XZWxjb21lSAASNgoNdmlld19zbmFwc2hvdBgCIAEoCzIdLmltcGVyeWFsaXNtby52MS5WaWV3U25hcHNob3RIABIwCgp2aWV3X2RlbHRhGAMgASgLMhouaW1wZXJ5YWxpc21vLnYxLlZpZXdEZWx0YUgAEjgKDmNvbW1hbmRfcmVzdWx0GAQgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRIABIpCgZub3RpY2UYBSABKAsyFy5pbXBlcnlhbGlzbW8udjEuTm90aWNlSAASJQoEcG9uZxgGIAEoCzIVLmltcGVyeWFsaXNtby52MS5Qb25nSABCCQoHbWVzc2FnZSIxCgdXZWxjb21lEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDAoEdGljaxgCIAEoDSLiAQoMVmlld1NuYXBzaG90EhAKCHNlcXVlbmNlGAEgASgNEgwKBHRpY2sYAiABKA0SDgoGbmF0aW9uGAMgASgJEiYKBWhleGVzGAQgAygLMhcuaW1wZXJ5YWxpc21vLnYxLkhleFJ1bhIkCgV0b3ducxgFIAMoCzIVLmltcGVyeWFsaXNtby52MS5Ub3duEiQKBXVuaXRzGAYgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSLgoPbGFzdF9zZWVuX3VuaXRzGAcgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQimgEKBkhleFJ1bhIOCgZjb2x1bW4YASABKA0SCwoDcm93GAIgASgNEikKB3RlcnJhaW4YAyADKA4yGC5pbXBlcnlhbGlzbW8udjEuVGVycmFpbhIQCghwcm92aW5jZRgEIAEoCRIPCgd2aXNpYmxlGAUgASgIEhYKDmxhc3Rfc2Vlbl90aWNrGAYgASgNEg0KBW93bmVyGAcgASgJIiMKBFRvd24SDgoGY29sdW1uGAEgASgNEgsKA3JvdxgCIAEoDSJACgRVbml0Eg4KBmNvbHVtbhgBIAEoDRILCgNyb3cYAiABKA0SDQoFb3duZXIYAyABKAkSDAoEdHlwZRgEIAEoCSIrCglWaWV3RGVsdGESEAoIc2VxdWVuY2UYASABKA0SDAoEdGljaxgCIAEoDSJcCg1Db21tYW5kUmVzdWx0EhkKEWNsaWVudF9jb21tYW5kX2lkGAEgASgJEjAKBGNvZGUYAiABKA4yIi5pbXBlcnlhbGlzbW8udjEuQ29tbWFuZFJlc3VsdENvZGUiMwoGTm90aWNlEikKBGNvZGUYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuTm90aWNlQ29kZSIjCgRQb25nEg0KBW5vbmNlGAEgASgNEgwKBHRpY2sYAiABKA0q/wEKB1RlcnJhaW4SFwoTVEVSUkFJTl9VTlNQRUNJRklFRBAAEhIKDlRFUlJBSU5fUExBSU5TEAESFAoQVEVSUkFJTl9GQVJNTEFORBACEhIKDlRFUlJBSU5fRk9SRVNUEAMSEgoOVEVSUkFJTl9KVU5HTEUQBBIRCg1URVJSQUlOX0hJTExTEAUSFQoRVEVSUkFJTl9NT1VOVEFJTlMQBhISCg5URVJSQUlOX0RFU0VSVBAHEhIKDlRFUlJBSU5fVFVORFJBEAgSEQoNVEVSUkFJTl9TV0FNUBAJEhEKDVRFUlJBSU5fQ09BU1QQChIRCg1URVJSQUlOX09DRUFOEAsqywEKEUNvbW1hbmRSZXN1bHRDb2RlEiMKH0NPTU1BTkRfUkVTVUxUX0NPREVfVU5TUEVDSUZJRUQQABIgChxDT01NQU5EX1JFU1VMVF9DT0RFX0FDQ0VQVEVEEAESIQodQ09NTUFORF9SRVNVTFRfQ09ERV9NQUxGT1JNRUQQAhIkCiBDT01NQU5EX1JFU1VMVF9DT0RFX1JBVEVfTElNSVRFRBADEiYKIkNPTU1BTkRfUkVTVUxUX0NPREVfSU5WQUxJRF9UQVJHRVQQBCpXCgpOb3RpY2VDb2RlEhsKF05PVElDRV9DT0RFX1VOU1BFQ0lGSUVEEAASLAooTk9USUNFX0NPREVfVU5TVVBQT1JURURfUFJPVE9DT0xfVkVSU0lPThABQlNaUWdpdGh1Yi5jb20vZG9iaXp6L2ltcGVyeWFsaXNtby9zZXJ2ZXIvaW50ZXJuYWwvZ2VuL2ltcGVyeWFsaXNtby92MTtpbXBlcnlhbGlzbW92MWIGcHJvdG8z");
 
 /**
  * ServerMessage is the envelope for everything the server sends over the game socket.
@@ -100,6 +100,9 @@ export const WelcomeSchema: GenMessage<Welcome> = /*@__PURE__*/
  * ViewSnapshot replaces everything the client knows. Only sim/vision may fill in the view, and a
  * field added here is sent to players, so add one deliberately.
  *
+ * Nations, provinces and unit types are given by the key of their content. The server's own IDs
+ * never appear, because they count things that the player may not know about.
+ *
  * @generated from message imperyalismo.v1.ViewSnapshot
  */
 export type ViewSnapshot = Message<"imperyalismo.v1.ViewSnapshot"> & {
@@ -114,6 +117,42 @@ export type ViewSnapshot = Message<"imperyalismo.v1.ViewSnapshot"> & {
    * @generated from field: uint32 tick = 2;
    */
   tick: number;
+
+  /**
+   * The nation that this view belongs to.
+   *
+   * @generated from field: string nation = 3;
+   */
+  nation: string;
+
+  /**
+   * Every hex that the nation knows, by row and then column. All others are unexplored.
+   *
+   * @generated from field: repeated imperyalismo.v1.HexRun hexes = 4;
+   */
+  hexes: HexRun[];
+
+  /**
+   * The towns on those hexes, in the same order.
+   *
+   * @generated from field: repeated imperyalismo.v1.Town towns = 5;
+   */
+  towns: Town[];
+
+  /**
+   * The nation's own units and the foreign ones on visible hexes.
+   *
+   * @generated from field: repeated imperyalismo.v1.Unit units = 6;
+   */
+  units: Unit[];
+
+  /**
+   * Foreign units that stood on a hex when it was last visible. They may be elsewhere or gone, and
+   * one that is visible elsewhere now is not linked to it.
+   *
+   * @generated from field: repeated imperyalismo.v1.Unit last_seen_units = 7;
+   */
+  lastSeenUnits: Unit[];
 };
 
 /**
@@ -122,6 +161,123 @@ export type ViewSnapshot = Message<"imperyalismo.v1.ViewSnapshot"> & {
  */
 export const ViewSnapshotSchema: GenMessage<ViewSnapshot> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_server, 2);
+
+/**
+ * HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
+ * never crosses the last column.
+ *
+ * @generated from message imperyalismo.v1.HexRun
+ */
+export type HexRun = Message<"imperyalismo.v1.HexRun"> & {
+  /**
+   * @generated from field: uint32 column = 1;
+   */
+  column: number;
+
+  /**
+   * @generated from field: uint32 row = 2;
+   */
+  row: number;
+
+  /**
+   * One for each hex.
+   *
+   * @generated from field: repeated imperyalismo.v1.Terrain terrain = 3;
+   */
+  terrain: Terrain[];
+
+  /**
+   * @generated from field: string province = 4;
+   */
+  province: string;
+
+  /**
+   * Whether the hexes are visible now. If not, the fields below say what was seen last.
+   *
+   * @generated from field: bool visible = 5;
+   */
+  visible: boolean;
+
+  /**
+   * The tick at which the hexes were last visible. Set only if they are not visible now.
+   *
+   * @generated from field: uint32 last_seen_tick = 6;
+   */
+  lastSeenTick: number;
+
+  /**
+   * The nation that owns the province, or empty for none.
+   *
+   * @generated from field: string owner = 7;
+   */
+  owner: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.HexRun.
+ * Use `create(HexRunSchema)` to create a new message.
+ */
+export const HexRunSchema: GenMessage<HexRun> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 3);
+
+/**
+ * Town is the settlement of the province that its hex belongs to.
+ *
+ * @generated from message imperyalismo.v1.Town
+ */
+export type Town = Message<"imperyalismo.v1.Town"> & {
+  /**
+   * @generated from field: uint32 column = 1;
+   */
+  column: number;
+
+  /**
+   * @generated from field: uint32 row = 2;
+   */
+  row: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.Town.
+ * Use `create(TownSchema)` to create a new message.
+ */
+export const TownSchema: GenMessage<Town> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 4);
+
+/**
+ * Unit is a unit as the player sees it. It has no ID yet: one that is random for each viewer comes
+ * with task P3-03. Units are sorted by row, column, owner and type, which reveals nothing.
+ *
+ * @generated from message imperyalismo.v1.Unit
+ */
+export type Unit = Message<"imperyalismo.v1.Unit"> & {
+  /**
+   * @generated from field: uint32 column = 1;
+   */
+  column: number;
+
+  /**
+   * @generated from field: uint32 row = 2;
+   */
+  row: number;
+
+  /**
+   * @generated from field: string owner = 3;
+   */
+  owner: string;
+
+  /**
+   * @generated from field: string type = 4;
+   */
+  type: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.Unit.
+ * Use `create(UnitSchema)` to create a new message.
+ */
+export const UnitSchema: GenMessage<Unit> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 5);
 
 /**
  * ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
@@ -146,7 +302,7 @@ export type ViewDelta = Message<"imperyalismo.v1.ViewDelta"> & {
  * Use `create(ViewDeltaSchema)` to create a new message.
  */
 export const ViewDeltaSchema: GenMessage<ViewDelta> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 3);
+  messageDesc(file_imperyalismo_v1_server, 6);
 
 /**
  * CommandResult answers one Command.
@@ -170,7 +326,7 @@ export type CommandResult = Message<"imperyalismo.v1.CommandResult"> & {
  * Use `create(CommandResultSchema)` to create a new message.
  */
 export const CommandResultSchema: GenMessage<CommandResult> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 4);
+  messageDesc(file_imperyalismo_v1_server, 7);
 
 /**
  * Notice tells the player about something that is not the result of a command.
@@ -189,7 +345,7 @@ export type Notice = Message<"imperyalismo.v1.Notice"> & {
  * Use `create(NoticeSchema)` to create a new message.
  */
 export const NoticeSchema: GenMessage<Notice> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 5);
+  messageDesc(file_imperyalismo_v1_server, 8);
 
 /**
  * Pong answers a Ping.
@@ -215,7 +371,78 @@ export type Pong = Message<"imperyalismo.v1.Pong"> & {
  * Use `create(PongSchema)` to create a new message.
  */
 export const PongSchema: GenMessage<Pong> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 6);
+  messageDesc(file_imperyalismo_v1_server, 9);
+
+/**
+ * @generated from enum imperyalismo.v1.Terrain
+ */
+export enum Terrain {
+  /**
+   * @generated from enum value: TERRAIN_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TERRAIN_PLAINS = 1;
+   */
+  PLAINS = 1,
+
+  /**
+   * @generated from enum value: TERRAIN_FARMLAND = 2;
+   */
+  FARMLAND = 2,
+
+  /**
+   * @generated from enum value: TERRAIN_FOREST = 3;
+   */
+  FOREST = 3,
+
+  /**
+   * @generated from enum value: TERRAIN_JUNGLE = 4;
+   */
+  JUNGLE = 4,
+
+  /**
+   * @generated from enum value: TERRAIN_HILLS = 5;
+   */
+  HILLS = 5,
+
+  /**
+   * @generated from enum value: TERRAIN_MOUNTAINS = 6;
+   */
+  MOUNTAINS = 6,
+
+  /**
+   * @generated from enum value: TERRAIN_DESERT = 7;
+   */
+  DESERT = 7,
+
+  /**
+   * @generated from enum value: TERRAIN_TUNDRA = 8;
+   */
+  TUNDRA = 8,
+
+  /**
+   * @generated from enum value: TERRAIN_SWAMP = 9;
+   */
+  SWAMP = 9,
+
+  /**
+   * @generated from enum value: TERRAIN_COAST = 10;
+   */
+  COAST = 10,
+
+  /**
+   * @generated from enum value: TERRAIN_OCEAN = 11;
+   */
+  OCEAN = 11,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.Terrain.
+ */
+export const TerrainSchema: GenEnum<Terrain> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 0);
 
 /**
  * @generated from enum imperyalismo.v1.CommandResultCode
@@ -254,7 +481,7 @@ export enum CommandResultCode {
  * Describes the enum imperyalismo.v1.CommandResultCode.
  */
 export const CommandResultCodeSchema: GenEnum<CommandResultCode> = /*@__PURE__*/
-  enumDesc(file_imperyalismo_v1_server, 0);
+  enumDesc(file_imperyalismo_v1_server, 1);
 
 /**
  * @generated from enum imperyalismo.v1.NoticeCode
@@ -277,5 +504,5 @@ export enum NoticeCode {
  * Describes the enum imperyalismo.v1.NoticeCode.
  */
 export const NoticeCodeSchema: GenEnum<NoticeCode> = /*@__PURE__*/
-  enumDesc(file_imperyalismo_v1_server, 1);
+  enumDesc(file_imperyalismo_v1_server, 2);
 

@@ -14,9 +14,11 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # Has CA certificates and time zones, but no shell or package manager.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/gameserver /out/migrate /
+# The game data is outside this directory, so the build gets it as a context of its own. See `make image`.
+COPY --from=content . /content
 # Metrics keep their default address, 127.0.0.1:9464, so nothing outside the
 # container can read them. Set METRICS_ADDR to let a private network scrape them.
-ENV HTTP_ADDR=0.0.0.0:8080
+ENV HTTP_ADDR=0.0.0.0:8080 CONTENT_DIR=/content
 EXPOSE 8080
 # Numeric, so an orchestrator can check that it is not root.
 USER 65532:65532

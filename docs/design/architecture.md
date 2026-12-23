@@ -5,7 +5,7 @@
 | Concern | Choice | Reason |
 | --- | --- | --- |
 | UI | React 19, Vite, TypeScript | Menus, trade desks and treaty screens are ordinary UI work |
-| Map rendering | Phaser 4 | A full engine (camera, input, audio, loader, animation) with hexagonal tilemaps built in, MIT licensed |
+| Map rendering | Phaser 4 | A full engine (camera, input, audio, loader, animation), MIT licensed |
 | Server | Go, one binary | One goroutine per match suits a tick loop; one binary is simple to run |
 | Database | PostgreSQL 18 | Accounts, lobby, command log, snapshots, billing |
 | Identity | Keycloak | Brokers Google, Microsoft and Apple behind one OIDC issuer |
@@ -50,7 +50,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 
 ## Time
 
-The simulation runs at **5 ticks per second** (one tick is 200 ms). The client interpolates between ticks, so movement looks smooth.
+The simulation runs at **5 ticks per second** (one tick is 200 ms). The client interpolates between ticks, so movement looks smooth. A match that falls behind runs at most 5 ticks in one go and skips the rest of the lost time. Time spent paused is not caught up.
 
 | Cadence | Ticks | Runs |
 | --- | --- | --- |
@@ -82,11 +82,19 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
-- A state hash is recorded every 300 ticks.
+- A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
 ## Hex grid
 
 The map has 360 columns and 150 rows and wraps east to west. Hexes have a point at the top, row 0 is the northern edge, and odd rows sit half a hex further east ("odd-r" layout). `sim/world` and the Phaser map must use the same layout.
+
+### Drawing the map
+
+- **Chunks:** tiles and borders are in chunks of 15 by 15 hexes, kept on the graphics card (`SpriteGPULayer`). Only chunks on the screen are drawn, and only changed ones are built again. Phaser's tilemaps are not used, because they process every visible tile in every frame.
+- **Far zoom:** when a hex is narrower than 9 pixels, one image of the whole known map replaces the tiles.
+- **Wrap:** every object has one position in the world. Near the seam a second camera draws the world again, one map width away.
+- **Limits:** the screen never shows a place twice, nor anything beyond the northern and southern edges.
+- **Source:** the scene draws what a `MapSource` gives it, and an unknown hex is a terrain of its own. Until the socket exists (P3-08), the source is `web/public/assets/map/world.json`: terrain, provinces and towns from `content/map`, which are public. Deposits, owners and units must never be in that file.
 
 ## Match lifecycle and persistence
 
@@ -97,11 +105,51 @@ States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `ca
 3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick.
 4. The kernel executes it and the player receives `accepted` or `rejected`.
 
-A snapshot is written every 5 minutes and on graceful shutdown. Recovery loads the newest snapshot, replays later commands and resumes. Match length is counted in ticks, so downtime pauses a match and does not consume it.
+A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too.
+
+A snapshot is written every 5 minutes and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Recovery loads the newest snapshot, replays later commands and resumes. Match length is counted in ticks, so downtime pauses a match and does not consume it.
 
 Rules can change between releases, so a replay never crosses versions: deploys drain matches, snapshot them, and start the new version from that snapshot. Each command records the `ruleset_version` that ran it.
 
 One process owns a match through a row in `match_leases`. Each takeover increases a fencing token, and every command or snapshot write checks it. A process that lost its lease therefore cannot write.
+
+## Lobby API
+
+JSON over REST, for signed-in players only. The rules are in `lobby` and the endpoints in `httpapi`. Changes need the right `Origin`, and a body of at most 4 KiB without unknown fields.
+
+| Request | Body | Success |
+| --- | --- | --- |
+| `GET /api/matches` | None | 200 `{"open": [summary], "mine": [summary]}` |
+| `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
+| `GET /api/matches/{id}` | None | 200 details |
+| `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
+| `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
+| `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
+| `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
+| `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat |
+
+- `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
+- `open` holds the newest 100 public matches that the player can join. `mine` holds the player's active matches.
+- A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private` and `created_at`.
+- **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation` and `picked`.
+- The host takes seat 1. Joining twice changes nothing and succeeds.
+- Leaving is possible only in the lobby. It frees the seat and a reserved nation.
+- Only players in a match can see it once it leaves the lobby, or if it is private. The seed is never sent.
+- Reserving again replaces the earlier reservation. Only the host may start, with at least 2 seats taken. Seats that nobody took stay empty.
+- Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
+- An invite link should carry the match ID in the path and the code after `#`, which browsers do not send, so the code stays out of access logs.
+
+An error is `{"error": "<code>"}`:
+
+| Status | Codes |
+| --- | --- |
+| 400 | `bad_request`, `invalid_name`, `invalid_duration`, `invalid_seats`, `invalid_bots`, `unknown_nation` |
+| 401 | `not_signed_in` |
+| 403 | `foreign_origin`, `premium_required`, `not_host` |
+| 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. |
+| 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players` |
+| 413 | `too_large` |
+| 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
 
 ## Network protocol
 
@@ -122,13 +170,16 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 - Over plain HTTP, which is only for local development, cookies lack `Secure` because Safari drops them otherwise.
 - After a failed login the browser returns to `/?login=<reason>`: `failed`, `cancelled`, `blocked` or `unavailable`.
 - A user is identified by `(issuer, subject)`. **Never by email**: Apple can hide it and addresses get reused.
-- Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page.
+- Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page. If the provider is not set up there, Keycloak shows its own page instead. A fourth link always opens that page.
+- `GET /api/auth/session` says who is signed in. Being signed out is a normal answer, `{"user": null}`.
+- The local realm also accepts any port on `127.0.0.1`, for the browser tests. No other realm may do that.
+- At first login a player picks a display name of 3 to 24 characters: letters `a` to `z`, digits, and single spaces, hyphens or underscores between them. The server decides, with the words in `internal/auth/blocked_names.txt`; the database refuses a name that looks like a taken one.
 - Local development uses Keycloak's own users: `alice`, `bob`, `carol`, all with password `password`.
 
 | Provider | Note |
 | --- | --- |
-| Google | Built into Keycloak |
-| Microsoft | Built into Keycloak; allow personal and work accounts |
+| Google | Built into Keycloak. `make identity` sets it up from the environment, see the [runbook](../runbooks/identity.md) |
+| Microsoft | The same, with personal and work accounts. Its addresses are not trusted, so the game does not store them |
 | Apple | Not covered by a confirmed built-in provider. It needs `form_post` responses, a public HTTPS callback, and a client secret that is a signed token lasting at most 6 months. Task P1-08 evaluates a maintained extension and automates renewal. |
 
 ## Performance targets

@@ -14,7 +14,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-02: Ledger
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-04
 - **Files:** `server/internal/sim/economy`
 - **Do:** One function to move goods and money with a reason; named sources and sinks; conservation check.
@@ -22,7 +22,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-03: Deposit generation
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-01, P2-02, P3-10
 - **Files:** `server/internal/sim/world`, `content/map`
 - **Do:** Place deposits by regional weight, minimum and maximum, plus the start guarantees.
@@ -31,7 +31,7 @@ A working chain from land to goods to market, with real limits on growth.
 ## P4-04: Prospecting
 
 - [ ] Done
-- **Depends on:** P4-03, P3-02
+- **Depends on:** P4-03, P3-02, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Reveal minerals by prospecting, only to the nation that did it.
 - **Verify:** Non-interference test still passes with different hidden deposits.
@@ -39,7 +39,7 @@ A working chain from land to goods to market, with real limits on growth.
 ## P4-05: Production
 
 - [ ] Done
-- **Depends on:** P4-02, P4-01
+- **Depends on:** P4-02, P4-01, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Run extraction and workshops each economy tick, limited by inputs, labour and capacity.
 - **Verify:** Table tests for each recipe and for shortage of each input.
@@ -63,7 +63,7 @@ A working chain from land to goods to market, with real limits on growth.
 ## P4-08: Construction queue
 
 - [ ] Done
-- **Depends on:** P4-02
+- **Depends on:** P4-02, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Ordered queue per province with escrowed cost, time, cancel and refund.
 - **Verify:** Cancelling returns the documented amount; a queue waits for resources and then continues.
@@ -71,7 +71,7 @@ A working chain from land to goods to market, with real limits on growth.
 ## P4-09: Taxes, upkeep and solvency
 
 - [ ] Done
-- **Depends on:** P4-02
+- **Depends on:** P4-02, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Income, upkeep, credit, interest and the four solvency stages.
 - **Verify:** Scenario test passes through each stage and out of insolvency by each exit that exists so far.

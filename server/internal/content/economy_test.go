@@ -13,6 +13,10 @@ func TestGoodRules(t *testing.T) {
 		{"material with deposit", "tier: material, deposit: hidden", []string{"deposit: not allowed on a good that is made by a recipe"}},
 		{"finished with deposit", "tier: finished, deposit: visible", []string{"deposit: not allowed on a good that is made by a recipe"}},
 		{"unknown deposit", "tier: raw, deposit: deep", []string{"deposit: must be visible or hidden"}},
+		{"unknown start", "tier: raw, start: maybe", []string{"start: must be staple or speciality"}},
+		{"staple with deposit", "tier: raw, deposit: visible, start: staple", []string{"start: a staple must be a natural good that needs no deposit"}},
+		{"made staple", "tier: material, start: staple", []string{"start: a staple must be a natural good that needs no deposit"}},
+		{"speciality without deposit", "tier: raw, start: speciality", []string{"start: a speciality needs a deposit"}},
 		{"negative coin value", "tier: precious, deposit: hidden, coin_value: -1", []string{"coin_value: must not be negative"}},
 		{"coin value elsewhere", "tier: raw, coin_value: 1", []string{"coin_value: only allowed on precious goods"}},
 	}
