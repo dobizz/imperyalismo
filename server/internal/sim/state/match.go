@@ -62,7 +62,7 @@ func build(config Config, decode decoder) (*Match, error) {
 	if m.loop, err = kernel.NewLoop(config.Seed, s, systems...); err != nil {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
-	if err := m.vision.Attach(s.World); err != nil {
+	if err := m.vision.Attach(s.World, s.books()); err != nil {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
 	return m, nil
@@ -128,7 +128,7 @@ func restore(data []byte, set *content.Set, decode decoder) (*Match, error) {
 	if m.loop, err = world.DecodeSnapshot(data, s, systems...); err != nil {
 		return nil, fmt.Errorf("restore match: %w", err)
 	}
-	if err := m.vision.Attach(m.loop.World().World); err != nil {
+	if err := m.vision.Attach(m.State().World, m.State().books()); err != nil {
 		return nil, fmt.Errorf("restore match: %w", err)
 	}
 	return m, nil

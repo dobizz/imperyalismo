@@ -48,6 +48,9 @@ func blank(set *content.Set) *State {
 	return &State{World: world.Blank(set), Ledger: economy.NewLedger(set)}
 }
 
+// books returns what vision shows each nation of its own economy.
+func (s *State) books() vision.Books { return vision.Books{Economy: s.Economy, Ledger: s.Ledger} }
+
 // newRelations returns relations without history between all nations in the world.
 func newRelations(w *world.World) (*diplomacy.Relations, error) {
 	var ids []world.NationID
@@ -116,6 +119,12 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Err() == nil {
 		s.Events.State(c)
+	}
+	if c.Since(2) {
+		s.Ledger.StateFlows(c, func(id world.NationID) bool {
+			_, ok := s.World.Nation(id)
+			return ok
+		})
 	}
 	if c.Reading() && c.Err() == nil {
 		s.check(c)

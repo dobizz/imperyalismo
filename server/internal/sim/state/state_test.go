@@ -128,7 +128,7 @@ func newTestMatch(t testing.TB) *Match {
 		}
 	}
 	// The units came after the first look at the world, so look again, as a restored match does.
-	if err := m.vision.Attach(m.State().World); err != nil {
+	if err := m.vision.Attach(m.State().World, m.State().books()); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -485,8 +485,9 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"World.content", "Ledger.assets", "Economy.rules", "Military.rules",
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content",
-		"State.vision", // Its system saves it.
-		"Clause.Term",  // An interface. The tests of sim/diplomacy check every kind of term.
+		"State.vision",                        // Its system saves it.
+		"Ledger.revision", "Economy.revision", // They only tell vision to look again.
+		"Clause.Term", // An interface. The tests of sim/diplomacy check every kind of term.
 	}
 	for _, path := range kerneltest.Unencoded(m.State(), encode, skip...) {
 		t.Errorf("%s is not encoded", path)

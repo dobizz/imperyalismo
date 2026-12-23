@@ -62,7 +62,7 @@ func newMatch(t *testing.T) (*kernel.Loop[*world.World], *System) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Attach(w); err != nil {
+	if err := s.Attach(w, Books{}); err != nil {
 		t.Fatal(err)
 	}
 	return loop, s
@@ -82,7 +82,7 @@ func TestSnapshotKeepsWhatNationsRemember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := again.Attach(restored.World()); err != nil {
+	if err := again.Attach(restored.World(), Books{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, more := range []int{0, 60} {
@@ -118,7 +118,7 @@ func TestHashCoversMemory(t *testing.T) {
 func TestSystemNeedsALoopFirst(t *testing.T) {
 	t.Parallel()
 	s := NewSystem(ranges(3))
-	if err := s.Attach(worldtest.New()); !errors.Is(err, ErrNoSecret) || s.Vision() != nil {
+	if err := s.Attach(worldtest.New(), Books{}); !errors.Is(err, ErrNoSecret) || s.Vision() != nil {
 		t.Errorf("Attach before the loop = %v, want ErrNoSecret", err)
 	}
 	if err := s.Start(new(kernel.Stream)); !errors.Is(err, kernel.ErrStreamState) || s.secret != nil {
@@ -137,7 +137,7 @@ func TestSeedDecidesIDs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Attach(loop.World()); err != nil {
+		if err := s.Attach(loop.World(), Books{}); err != nil {
 			t.Fatal(err)
 		}
 		for _, u := range snapshot(t, s.Vision(), 1).GetUnits() {
@@ -169,7 +169,7 @@ func TestSystemNeedsAWorld(t *testing.T) {
 	}
 	for _, saved := range [][]byte{{}, {99}} { // Empty memory is damaged too, not a new match.
 		s.saved = saved
-		if err := s.Attach(worldtest.New()); !errors.Is(err, ErrMemory) {
+		if err := s.Attach(worldtest.New(), Books{}); !errors.Is(err, ErrMemory) {
 			t.Errorf("Attach with memory %v = %v, want ErrMemory", saved, err)
 		}
 	}

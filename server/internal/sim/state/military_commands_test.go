@@ -261,7 +261,7 @@ func TestInsolventArmy(t *testing.T) {
 		m := duel(t)
 		england, _ = m.State().Nation(1)
 		addUnits(t, m, england, "ships_of_the_line", townOf(t, m, england), 1000) // 1,500 ducats a minute.
-		if err := m.vision.Attach(m.State().World); err != nil {
+		if err := m.vision.Attach(m.State().World, m.State().books()); err != nil {
 			t.Fatal(err)
 		}
 		give(t, m, england, "lumber", 4000)

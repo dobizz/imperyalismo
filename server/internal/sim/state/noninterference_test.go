@@ -249,7 +249,7 @@ func (p *pair) placeUnits(s *side, early, late []unitPlan) {
 // look works out the first view again, after a change to a match that has not run yet.
 func (p *pair) look(s *side) {
 	p.t.Helper()
-	if err := s.vision.Attach(s.State().World); err != nil {
+	if err := s.vision.Attach(s.State().World, s.State().books()); err != nil {
 		p.t.Fatal(err)
 	}
 }
@@ -327,6 +327,8 @@ var hiddenChanges = []hiddenChange{
 		}
 	}},
 	{"treasuries and stocks", (*pair).enrich},
+	{"empty stores of others", (*pair).impoverish},
+	{"people and hunger of others", (*pair).crowd},
 	{"relations of others", func(p *pair) {
 		for range 1 + p.rng.IntN(5) {
 			actor, other := p.twoRivals()
@@ -365,6 +367,7 @@ var hiddenChanges = []hiddenChange{
 	{"units that others disband", func(p *pair) { p.disband = true }}, // See changeUnits.
 	{"morale of others", func(p *pair) { p.demoralize = true }},       // The same.
 	{"deposits", (*pair).changeDeposits},
+	{"deposits of the player", (*pair).changeOwnDeposits},
 	{"events of others", func(p *pair) {
 		// The event of eventContent happens at tick 300 and asks Venice.
 		for id, key := range p.keys {
@@ -520,12 +523,66 @@ func (p *pair) enrich() {
 	p.used["treasuries and stocks"] = true
 }
 
+// crowd gives some others ten times the laborers, more than they can feed once their stores are empty. Nothing
+// in a match does that so soon, so the test reaches into the economy.
+func (p *pair) crowd() {
+	provinces := reflect.ValueOf(p.other.State().Economy).Elem().FieldByName("provinces")
+	rival := pick(p.rng, p.rivals)
+	for x := range p.other.State().World.Provinces() {
+		if x.Owner == rival {
+			laborers := provinces.Index(int(x.ID) - 1).FieldByName("laborers").Addr().UnsafePointer()
+			*(*kernel.Quantity)(laborers) *= 10
+		}
+	}
+	p.empty(rival)
+	p.used["people and hunger of others"] = true
+}
+
+// impoverish takes everything from some others.
+func (p *pair) impoverish() {
+	for range 1 + p.rng.IntN(3) {
+		p.empty(pick(p.rng, p.rivals))
+	}
+	p.used["empty stores of others"] = true
+}
+
+func (p *pair) empty(rival world.NationID) {
+	ledger, account := p.other.State().Ledger, economy.NationAccount(rival)
+	var spent []economy.Transfer
+	for asset, amount := range ledger.Balances(account) {
+		spent = append(spent, economy.Transfer{
+			From: account, To: economy.Outside, Asset: asset, Amount: amount, Reason: economy.Construction,
+		})
+	}
+	if err := ledger.Move(spent...); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// deposits returns those of the second match. A match never changes them, so the tests reach into the world.
+func (p *pair) deposits() []world.Deposit {
+	field := reflect.ValueOf(p.other.State().World).Elem().FieldByName("deposits").FieldByName("rows")
+	return unsafe.Slice((*world.Deposit)(field.UnsafePointer()), field.Len()) //nolint:gosec // See above.
+}
+
+// changeOwnDeposits gives other goods to deposits in the provinces of the player, who has not found them.
+func (p *pair) changeOwnDeposits() {
+	w := p.other.State().World
+	rows := p.deposits()
+	for i := range rows {
+		province, _ := w.Province(w.Tile(rows[i].Hex).Province)
+		if good := pick(p.rng, rows).Good; rows[i].Hidden && province.Owner == p.player && rows[i].Good != good {
+			rows[i].Good = good
+			p.used["deposits of the player"] = true
+		}
+	}
+}
+
 // changeDeposits gives other goods to deposits that nobody has prospected, outside the provinces of the
-// player. A match never does that, so the test reaches into the world.
+// player.
 func (p *pair) changeDeposits() {
 	w := p.other.State().World
-	field := reflect.ValueOf(w).Elem().FieldByName("deposits").FieldByName("rows")
-	rows := unsafe.Slice((*world.Deposit)(field.UnsafePointer()), field.Len()) //nolint:gosec // See above.
+	rows := p.deposits()
 	goods := map[string]bool{}
 	for _, d := range rows {
 		goods[d.Good] = true
@@ -857,6 +914,26 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+	// The next two are mistakes in the economy of the player.
+	"the flows of all nations": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeEconomy(batch, func(e *pb.Economy) {
+			e.Flows = append(e.Flows, &pb.Flow{
+				Good: "grain", Reason: pb.FlowReason_FLOW_REASON_EXTRACTION,
+				Gained: int64(s.State().Ledger.Flow(economy.Extraction, "grain")),
+				Lost:   int64(s.State().Ledger.Flow(economy.Consumption, "grain")),
+			})
+		})
+	},
+	"a place for a mine on a hidden deposit": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeEconomy(batch, func(e *pb.Economy) {
+			w := s.State().World
+			for d := range w.Deposits() {
+				if at, _ := w.Province(w.Tile(d.Hex).Province); at.Owner == p.player {
+					e.Provinces[0].CanBuild = append(e.Provinces[0].CanBuild, &pb.BuildingChoice{Building: "mine", Goods: []string{d.Good}})
+				}
+			}
+		})
+	},
 	"a message when others act": func(p *pair, s *side, batch []delivery) []delivery {
 		if s.Tick() > 0 && slices.ContainsFunc(s.Outcomes(), func(o kernel.Outcome) bool { return o.Seat != p.seat }) {
 			batch = append(batch, delivery{what: "notice", tick: s.Tick()})
@@ -905,6 +982,22 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+}
+
+// changeEconomy changes the economy in every whole view of a batch.
+func (p *pair) changeEconomy(batch []delivery, change func(*pb.Economy)) []delivery {
+	for i := range batch {
+		if batch[i].what != "view" {
+			continue
+		}
+		view := &pb.ViewSnapshot{}
+		if err := proto.Unmarshal(batch[i].data, view); err != nil {
+			p.t.Fatal(err)
+		}
+		change(view.GetEconomy())
+		batch[i].data = p.encode(view)
+	}
+	return batch
 }
 
 // existsForRival reports whether the ID in a walk belongs to a unit of another player.

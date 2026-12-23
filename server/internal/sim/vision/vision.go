@@ -1,6 +1,9 @@
 package vision
 
 import (
+	"slices"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -55,6 +58,10 @@ type Vision struct {
 	stand standing
 	fresh []int32
 	diff  differ
+
+	// books is empty until Follow. The revisions are those that the views were made from.
+	books                           Books
+	economyRevision, ledgerRevision uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -110,6 +117,8 @@ type sight struct {
 	// known counts the hexes that are visible or explored.
 	known int
 	log   changeLog
+	// economy is the nation's own, or nil before Follow. Feeds and views share it, so it never changes.
+	economy *pb.Economy
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -197,8 +206,10 @@ func observe(w *world.World, params Params, spare state) state {
 
 // advance moves vision on to a new state.
 func (v *Vision) advance(tick kernel.Tick, next state) {
+	newOwners := !slices.Equal(v.state.owners, next.owners)
 	v.look(tick, next)
 	v.number()
+	v.updateEconomy(newOwners)
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and

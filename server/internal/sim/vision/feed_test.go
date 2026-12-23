@@ -1,6 +1,7 @@
 package vision
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -24,6 +25,19 @@ type client struct {
 	towns          map[uint32]bool
 	units          map[uint64]clientUnit
 	lastSeen       map[uint32][]clientUnit
+	economy        *clientEconomy // Nil until there is one.
+}
+
+type clientEconomy struct {
+	finances  *pb.Finances
+	stock     map[string]int64
+	flows     map[flowKey][2]int64
+	provinces map[string]*pb.ProvinceEconomy
+}
+
+type flowKey struct {
+	good   string
+	reason pb.FlowReason
 }
 
 type clientHex struct {
@@ -46,6 +60,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			hexes: map[uint32]clientHex{}, towns: map[uint32]bool{},
 			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{},
 		}
+		if e := view.GetEconomy(); e != nil {
+			c.economy = &clientEconomy{stock: map[string]int64{}, flows: map[flowKey][2]int64{}, provinces: map[string]*pb.ProvinceEconomy{}}
+			if err := c.economy.apply(&pb.EconomyDelta{
+				Finances: e.GetFinances(), Stock: e.GetStock(), Flows: e.GetFlows(), Provinces: e.GetProvinces(),
+			}); err != nil {
+				return err
+			}
+		}
 		return c.add(view.GetHexes(), view.GetTowns(), view.GetUnits(), view.GetLastSeenUnits())
 	}
 	delta := message.GetViewDelta()
@@ -53,6 +75,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 		return fmt.Errorf("a delta with number %d after %d", delta.GetSequence(), c.sequence)
 	}
 	c.sequence, c.tick = delta.GetSequence(), delta.GetTick()
+	if e := delta.GetEconomy(); e != nil {
+		if proto.Size(e) == 0 {
+			return errors.New("an empty change of the economy")
+		}
+		if err := c.economy.apply(e); err != nil {
+			return err
+		}
+	}
 	for _, change := range delta.GetChangedHexes() {
 		if err := c.change(change); err != nil {
 			return err
@@ -74,6 +104,55 @@ func (c *client) apply(message *pb.ServerMessage) error {
 		c.units[move.GetId()] = u
 	}
 	return c.add(delta.GetNewHexes(), delta.GetNewTowns(), delta.GetUnits(), delta.GetLastSeenUnits())
+}
+
+func (e *clientEconomy) apply(delta *pb.EconomyDelta) error {
+	if delta.Finances != nil {
+		if proto.Equal(e.finances, delta.GetFinances()) {
+			return errors.New("the finances did not change")
+		}
+		e.finances = delta.GetFinances()
+	}
+	for _, s := range delta.GetStock() {
+		if e.stock[s.GetGood()] == s.GetAmount() {
+			return fmt.Errorf("the stock of %s did not change", s.GetGood())
+		}
+		e.stock[s.GetGood()] = s.GetAmount()
+		if s.GetAmount() == 0 {
+			delete(e.stock, s.GetGood())
+		}
+	}
+	for _, f := range delta.GetFlows() {
+		key, amounts := flowKey{f.GetGood(), f.GetReason()}, [2]int64{f.GetGained(), f.GetLost()}
+		if e.flows[key] == amounts {
+			return fmt.Errorf("the flow %v did not change", key)
+		}
+		e.flows[key] = amounts
+		if amounts == [2]int64{} {
+			delete(e.flows, key)
+		}
+	}
+	for _, p := range delta.GetProvinces() {
+		if proto.Equal(e.provinces[p.GetProvince()], p) {
+			return fmt.Errorf("the economy of %s did not change", p.GetProvince())
+		}
+		e.provinces[p.GetProvince()] = p
+	}
+	for _, key := range delta.GetLostProvinces() {
+		if e.provinces[key] == nil {
+			return fmt.Errorf("unknown province %s is lost", key)
+		}
+		delete(e.provinces, key)
+	}
+	return nil
+}
+
+func (e *clientEconomy) same(f *clientEconomy) bool {
+	if e == nil || f == nil {
+		return e == f
+	}
+	return proto.Equal(e.finances, f.finances) && maps.Equal(e.stock, f.stock) && maps.Equal(e.flows, f.flows) &&
+		maps.EqualFunc(e.provinces, f.provinces, func(a, b *pb.ProvinceEconomy) bool { return proto.Equal(a, b) })
 }
 
 func (c *client) change(change *pb.HexChange) error {
@@ -138,7 +217,7 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 func (c *client) same(d *client) bool {
 	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
-		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit])
+		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy)
 }
 
 func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {
