@@ -76,8 +76,10 @@ build-web: ## Type-check and build the web client into web/dist
 
 test: test-server test-web ## Run all unit tests
 
+# Go does not notice changes in content/, which is outside its module, so -count=1 turns off cached
+# results.
 test-server: ## Run Go tests with the race detector
-	cd server && go test -race ./...
+	cd server && go test -count=1 -race ./...
 
 test-web: ## Run web client tests
 	$(WEB) run test
@@ -88,7 +90,7 @@ cover: cover-server cover-web ## Run tests and fail if coverage is too low
 # "<statements> <times run>".
 # Runs without the race detector, which makes counting very slow. test-server covers races.
 cover-server: ## Go tests with a coverage minimum
-	cd server && go test -coverprofile=coverage.out ./...
+	cd server && go test -count=1 -coverprofile=coverage.out ./...
 	@awk -v min=$(COVER_MIN) 'NR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
 		END { if (!all) { print "No statements measured."; exit 1 } \
 		pct = 100 * hit / all; printf "Server coverage: %.1f%% (minimum %d%%)\n", pct, min; exit pct < min }' server/coverage.out
