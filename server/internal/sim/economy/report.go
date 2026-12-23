@@ -22,6 +22,7 @@ type Report struct {
 	BankruptAt kernel.Tick
 	Stock      []Amount // Goods in key order, leaving out those that the nation has none of.
 	Flows      []Flow   // Of the last minute.
+	Transport  Transport
 	Provinces  []ProvinceReport
 }
 
@@ -29,6 +30,8 @@ type Report struct {
 type ProvinceReport struct {
 	ID     world.ProvinceID
 	People People
+	// Connection is how its goods get to the capital now.
+	Connection Connection
 	// Labour is what the people can do in the next economy tick, and LabourUsed what they did in the last.
 	Labour, LabourUsed kernel.Quantity
 	// LostToHunger and LostToWants are the labour that they would do besides, if they had food and luxuries.
@@ -92,7 +95,8 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 		return Report{}
 	}
 	account := NationAccount(id)
-	r := Report{Money: l.Balance(account, Money), Debt: n.debt, Finances: e.Finances(l, id), Flows: l.LastFlows(id)}
+	r := Report{Money: l.Balance(account, Money), Debt: n.debt, Finances: e.Finances(l, id), Flows: l.LastFlows(id), Transport: n.transport}
+	links := e.links(w)
 	if n.stage() == Insolvent {
 		r.BankruptAt = n.insolventSince + e.rules.balance.bankruptcy
 	}
@@ -108,7 +112,9 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 	}
 	for p := range w.Provinces() {
 		if p.Owner == id {
-			r.Provinces = append(r.Provinces, e.reportProvince(l, id, p.ID, deposits[p.ID-1]))
+			province := e.reportProvince(l, id, p.ID, deposits[p.ID-1])
+			province.Connection = links[p.ID-1]
+			r.Provinces = append(r.Provinces, province)
 		}
 	}
 	return r

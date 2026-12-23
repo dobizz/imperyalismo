@@ -23,6 +23,7 @@ type Economy struct {
 	// ticksPerYear is how long a game year lasts, which depends on the length of the match.
 	ticksPerYear int64
 	revision     uint64 // See Revision.
+	network      network
 }
 
 // province is compact, because a match has hundreds.
@@ -42,6 +43,7 @@ type province struct {
 	hunger         uint16 // Economy ticks without enough food, less the ones of recovery.
 
 	// What the owner ordered.
+	blockaded               bool // See SetBlockade.
 	queue                   []work
 	lastWork                uint32         // The newest ID in the queue, even if it is gone.
 	newArtisans, newMasters uint16         // Workers to train.

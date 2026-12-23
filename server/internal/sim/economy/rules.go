@@ -37,6 +37,10 @@ type rules struct {
 	// terrain and shore hold the terrain of the hexes of each province, and of those next to the sea, by
 	// position in Economy.provinces.
 	terrain, shore []terrainSet
+	// routes is what the map and the rivers say about transport.
+	routes routes
+	// carriers are the types of unit that carry goods over sea, for lookup only.
+	carriers map[string]bool
 }
 
 // balance holds the numbers from content/balance.
@@ -73,6 +77,10 @@ type balance struct {
 	startBuildingsLimit int
 	surveyCost          amount
 	surveyTicks         int64
+	wagonsBase          int64
+	wagonsPerRoad       int64
+	shipsPerPort        int64
+	perWagon, perShip   kernel.Quantity
 }
 
 // terrainSet has one bit for each kind of terrain.
@@ -87,6 +95,8 @@ type buildingRule struct {
 	cost    []amount
 	time    int64 // Economy ticks.
 	upkeep  kernel.Quantity
+	// road and port say what the building does for transport.
+	road, port bool
 	// extracts says that the options are goods to extract and not recipes.
 	extracts bool
 	options  []option
@@ -115,7 +125,7 @@ func amounts(list []content.Ingredient) []amount {
 
 func newRules(w *world.World, provinces int) (*rules, error) {
 	set := w.Content()
-	r := &rules{unitUpkeep: map[string]kernel.Quantity{}}
+	r := &rules{unitUpkeep: map[string]kernel.Quantity{}, carriers: map[string]bool{}}
 	reader := balanceReader{set: set}
 	r.balance = reader.balance()
 	r.artisanCost, r.masterCost = reader.training("artisan"), reader.training("master")
@@ -149,13 +159,18 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 	}
 	for key, u := range set.Units.All() {
 		r.unitUpkeep[key] = kernel.Quantity(u.Upkeep)
+		if u.Class == content.ClassTransport {
+			r.carriers[key] = true
+		}
 	}
 	r.surveyLand(w, provinces)
+	r.routes = newRoutes(w, provinces)
 	return r, nil
 }
 
 func newBuildingRule(set *content.Set, key string, b content.Building) buildingRule {
 	rule := buildingRule{key: key, shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime, upkeep: kernel.Quantity(b.Upkeep)}
+	rule.road, rule.port = b.Role == content.RoleRoad, b.Role == content.RolePort
 	rule.cost = append([]amount{{Money, kernel.Quantity(b.Cost.Money)}}, amounts(b.Cost.Goods)...)
 	for i := range len(b.Terrain) {
 		rule.terrain |= 1 << world.ParseTerrain(b.Terrain[i])
@@ -288,5 +303,10 @@ func (r *balanceReader) balance() balance {
 		startFoodTicks:      r.number("start_food_ticks", 0, largeNumber),
 		startFoodPercent:    r.number("start_food_output_percent", 0, 1000),
 		startBuildingsLimit: int(r.number("start_buildings_limit", 0, 100)),
+		wagonsBase:          r.number("transport_wagons_base", 0, largeNumber),
+		wagonsPerRoad:       r.number("transport_wagons_per_road", 0, largeNumber),
+		shipsPerPort:        r.number("transport_ships_per_port", 0, largeNumber),
+		perWagon:            r.amount("transport_per_wagon"),
+		perShip:             r.amount("transport_per_merchant_ship"),
 	}
 }

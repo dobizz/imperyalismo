@@ -1,0 +1,362 @@
+package economy
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// Connection is how the goods of a province get to the capital of its owner. The rules are in the Transport
+// section of docs/design/gameplay.md.
+type Connection uint8
+
+// The connections.
+const (
+	// NoLink is for a province that no chain of roads, rivers and ports leads to.
+	NoLink Connection = iota
+	// Blockaded is for one that a chain would lead to if no port were blockaded.
+	Blockaded
+	// ByCapital is for the capital, whose goods are there already.
+	ByCapital
+	// ByLand uses wagons.
+	ByLand
+	// BySea uses ships.
+	BySea
+	// ByLandAndSea uses both, because no way leads there by land or by sea alone.
+	ByLandAndSea
+)
+
+// Transport is what a nation could carry in an economy tick, and what it did.
+type Transport struct {
+	LandUsed, Land kernel.Quantity
+	SeaUsed, Sea   kernel.Quantity
+}
+
+func (t Transport) valid() bool {
+	return t.LandUsed >= 0 && t.LandUsed <= t.Land && t.SeaUsed >= 0 && t.SeaUsed <= t.Sea
+}
+
+// routes is what never changes about where goods can go. All lists are by position in Economy.provinces.
+type routes struct {
+	land   [][]world.ProvinceID // The land provinces next to each.
+	river  [][]world.ProvinceID // The ones next to it on a river.
+	waters [][]uint16           // The bodies of water that its land touches, in ascending order.
+	bodies int
+}
+
+func newRoutes(w *world.World, provinces int) routes {
+	r := routes{
+		land: make([][]world.ProvinceID, provinces), river: make([][]world.ProvinceID, provinces),
+		waters: make([][]uint16, provinces),
+	}
+	// Sea hexes that touch form one body of water, so a lake is one of its own.
+	body := make([]uint16, world.Width*world.Height) // 0 for land and water not reached yet.
+	var queue []world.Hex
+	index := func(h world.Hex) int { return h.Row()*world.Width + h.Col() }
+	for row := range world.Height {
+		for col := range world.Width {
+			start, _ := world.HexAt(col, row) // Always on the map.
+			if !w.Tile(start).Terrain.IsSea() || body[index(start)] != 0 {
+				continue
+			}
+			r.bodies++
+			id := uint16(r.bodies) //nolint:gosec // Far fewer than the hexes of the map.
+			body[index(start)] = id
+			for queue = append(queue[:0], start); len(queue) > 0; queue = queue[1:] {
+				for _, n := range queue[0].Neighbours() {
+					if w.Tile(n).Terrain.IsSea() && body[index(n)] == 0 {
+						body[index(n)] = id
+						queue = append(queue, n)
+					}
+				}
+			}
+		}
+	}
+	for row := range world.Height {
+		for col := range world.Width {
+			h, _ := world.HexAt(col, row)
+			tile := w.Tile(h)
+			if tile.Terrain.IsSea() {
+				continue
+			}
+			at := int(tile.Province) - 1
+			for _, n := range h.Neighbours() {
+				switch next := w.Tile(n); {
+				case next.Terrain.IsSea():
+					r.waters[at] = insert(r.waters[at], body[index(n)])
+				case next.Province != tile.Province:
+					r.land[at] = insert(r.land[at], next.Province)
+				}
+			}
+		}
+	}
+	r.addRivers(w)
+	return r
+}
+
+func (r *routes) addRivers(w *world.World) {
+	ids := map[string]world.ProvinceID{} // For lookup only.
+	for p := range w.Provinces() {
+		ids[p.Key] = p.ID
+	}
+	for _, river := range w.Content().Rivers.All() {
+		for i := 1; i < len(river.Provinces); i++ {
+			a, b := ids[string(river.Provinces[i-1])], ids[string(river.Provinces[i])]
+			r.river[a-1] = insert(r.river[a-1], b)
+			r.river[b-1] = insert(r.river[b-1], a)
+		}
+	}
+}
+
+// insert adds a value to a sorted list that does not have it yet.
+func insert[T ~uint16](list []T, v T) []T {
+	i, found := slices.BinarySearch(list, v)
+	if found {
+		return list
+	}
+	return slices.Insert(list, i, v)
+}
+
+// node is what the connections depend on in a province.
+type node struct {
+	owner                 world.NationID
+	road, port, blockaded bool
+}
+
+// network holds the connections of every province, and what they were worked out from. It is not part of the
+// state, because it follows from it.
+type network struct {
+	nodes    []node
+	capitals []world.ProvinceID // Of the nations, in ID order.
+	links    []Connection       // By position in Economy.provinces.
+}
+
+func (e *Economy) node(id int, owner world.NationID) node {
+	n := node{owner: owner, blockaded: e.provinces[id].blockaded}
+	for _, b := range e.provinces[id].buildings {
+		rule := &e.rules.buildings[b.kind]
+		n.road, n.port = n.road || rule.road, n.port || rule.port
+	}
+	return n
+}
+
+// links returns the connection of every province, by position. They are worked out again only if an owner, a
+// road, a port, a blockade or a capital is not what it was.
+func (e *Economy) links(w *world.World) []Connection {
+	nodes := make([]node, len(e.provinces))
+	for i, owner := range e.owners(w) {
+		nodes[i] = e.node(i, owner)
+	}
+	var capitals []world.ProvinceID
+	for n := range w.Nations() {
+		capitals = append(capitals, n.Capital)
+	}
+	if slices.Equal(nodes, e.network.nodes) && slices.Equal(capitals, e.network.capitals) {
+		return e.network.links
+	}
+	links := make([]Connection, len(nodes))
+	for n := range w.Nations() {
+		e.rules.routes.connect(nodes, links, n.ID, n.Capital)
+	}
+	e.network = network{nodes, capitals, links}
+	return links
+}
+
+// way says which links a search may take.
+type way struct {
+	land, sea    bool
+	runBlockades bool
+}
+
+// connect writes the connections of one nation. A way without sea is preferred, then one without land.
+func (r *routes) connect(nodes []node, links []Connection, nation world.NationID, capital world.ProvinceID) {
+	if nodes[capital-1].owner != nation {
+		return // A nation without its capital has no connections.
+	}
+	for _, step := range []struct {
+		way        way
+		connection Connection
+	}{
+		{way{land: true}, ByLand},
+		{way{sea: true}, BySea},
+		{way{land: true, sea: true}, ByLandAndSea},
+		{way{land: true, sea: true, runBlockades: true}, Blockaded},
+	} {
+		for i, reached := range r.reach(nodes, nation, capital, step.way) {
+			if reached && links[i] == NoLink {
+				links[i] = step.connection
+			}
+		}
+	}
+	links[capital-1] = ByCapital
+}
+
+// reach returns the provinces of a nation that a chain of links of some kinds leads to from the capital.
+func (r *routes) reach(nodes []node, nation world.NationID, capital world.ProvinceID, by way) []bool {
+	reached := make([]bool, len(nodes))
+	var queue []world.ProvinceID
+	visit := func(id world.ProvinceID) {
+		if !reached[id-1] && nodes[id-1].owner == nation {
+			reached[id-1] = true
+			queue = append(queue, id)
+		}
+	}
+	open := func(id world.ProvinceID) bool {
+		n := nodes[id-1]
+		return n.port && (by.runBlockades || !n.blockaded)
+	}
+	// harbours holds the provinces with an open port on each body of water.
+	harbours := make([][]world.ProvinceID, r.bodies+1)
+	if by.sea {
+		for i, n := range nodes {
+			id := world.ProvinceID(i + 1) //nolint:gosec // At most the number of provinces.
+			if n.owner == nation && open(id) {
+				for _, body := range r.waters[i] {
+					harbours[body] = append(harbours[body], id)
+				}
+			}
+		}
+	}
+	road := func(id world.ProvinceID) bool { return id == capital || nodes[id-1].road }
+	for visit(capital); len(queue) > 0; queue = queue[1:] {
+		at := queue[0]
+		if by.land {
+			for _, next := range r.river[at-1] {
+				visit(next)
+			}
+			if road(at) {
+				for _, next := range r.land[at-1] {
+					if road(next) {
+						visit(next)
+					}
+				}
+			}
+		}
+		if by.sea && open(at) {
+			for _, body := range r.waters[at-1] {
+				for _, next := range harbours[body] {
+					visit(next)
+				}
+				harbours[body] = nil // All of them are reached now.
+			}
+		}
+	}
+	return reached
+}
+
+// SetBlockade sets or lifts the blockade of a province, which stops everything through its port. It reports
+// whether there is such a land province. Only the rules of war may call it: no command of a player does.
+func (e *Economy) SetBlockade(w *world.World, id world.ProvinceID, blockaded bool) bool {
+	if at, ok := w.Province(id); !ok || at.Sea {
+		return false
+	}
+	if p := e.province(id); p.blockaded != blockaded {
+		p.blockaded = blockaded
+		e.revision++
+	}
+	return true
+}
+
+// capacity returns what a nation can carry in an economy tick, with nothing carried yet.
+func (e *Economy) capacity(w *world.World, id world.NationID) (Transport, error) {
+	balance := &e.rules.balance
+	var roads, ports, ships int64
+	for p := range w.Provinces() {
+		if p.Owner != id {
+			continue
+		}
+		for _, b := range e.provinces[p.ID-1].buildings {
+			switch rule := &e.rules.buildings[b.kind]; {
+			case rule.road:
+				roads++
+			case rule.port:
+				ports++
+			}
+		}
+	}
+	for u := range w.Units() {
+		if u.Owner == id && e.rules.carriers[u.Type] {
+			ships++
+		}
+	}
+	// The balance numbers and the counts are far too small to overflow.
+	wagons := balance.wagonsBase + balance.wagonsPerRoad*roads
+	ships += balance.shipsPerPort * ports
+	var t Transport
+	var err error
+	if t.Land, err = balance.perWagon.Scale(wagons, 1); err != nil {
+		return t, fmt.Errorf("wagons: %w", err)
+	}
+	if t.Sea, err = balance.perShip.Scale(ships, 1); err != nil {
+		return t, fmt.Errorf("ships: %w", err)
+	}
+	return t, nil
+}
+
+// demand is what the buildings of a pass would make, by the capacity that carries it.
+type demand struct{ land, sea, both kernel.Quantity }
+
+func (l *demand) add(c Connection, q kernel.Quantity) {
+	switch c {
+	case ByLand:
+		l.land += q
+	case BySea:
+		l.sea += q
+	case ByLandAndSea:
+		l.both += q
+	}
+}
+
+// shares is the part of its output, from 0 to 1, that each building of a pass can have carried.
+type shares struct{ land, sea, both kernel.Quantity }
+
+func (s shares) of(c Connection) kernel.Quantity {
+	switch c {
+	case ByLand:
+		return s.land
+	case BySea:
+		return s.sea
+	default:
+		return s.both
+	}
+}
+
+// divide gives every building that needs a capacity the same share of what it would make, if there is not
+// enough of it. A building that needs both gets the smaller share, and what that leaves of the other
+// capacity goes to the buildings that need only that one.
+func divide(land, sea kernel.Quantity, l demand) shares {
+	byLand, bySea := share(land, l.land+l.both), share(sea, l.sea+l.both)
+	if bySea <= byLand {
+		return shares{land: share(land-partUp(l.both, bySea), l.land), sea: bySea, both: bySea}
+	}
+	return shares{land: byLand, sea: share(sea-partUp(l.both, byLand), l.sea), both: byLand}
+}
+
+// carry books what a building made against the capacity of its owner.
+func (t *Transport) carry(c Connection, q kernel.Quantity) {
+	if c == ByLand || c == ByLandAndSea {
+		t.LandUsed += q
+	}
+	if c == BySea || c == ByLandAndSea {
+		t.SeaUsed += q
+	}
+}
+
+// transportState codes what version 3 of the state added.
+func (e *Economy) transportState(c *kernel.Coder) {
+	if !c.Since(3) {
+		return
+	}
+	for i := range e.provinces {
+		c.Bool(&e.provinces[i].blockaded)
+	}
+	for i := range e.nations {
+		t := &e.nations[i].transport
+		kernel.CodeInt(c, &t.LandUsed)
+		kernel.CodeInt(c, &t.Land)
+		kernel.CodeInt(c, &t.SeaUsed)
+		kernel.CodeInt(c, &t.Sea)
+	}
+}

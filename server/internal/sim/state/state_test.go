@@ -487,7 +487,8 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Treaties.rules", "Events.content",
 		"State.vision",                        // Its system saves it.
 		"Ledger.revision", "Economy.revision", // They only tell vision to look again.
-		"Clause.Term", // An interface. The tests of sim/diplomacy check every kind of term.
+		"Economy.network", // Follows from the owners, buildings, blockades and capitals.
+		"Clause.Term",     // An interface. The tests of sim/diplomacy check every kind of term.
 	}
 	for _, path := range kerneltest.Unencoded(m.State(), encode, skip...) {
 		t.Errorf("%s is not encoded", path)

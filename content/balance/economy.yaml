@@ -72,7 +72,14 @@
 - key: population_growth_percent # percent per game year of a calm province, if the nation has the food
   value: 1
 
-# Transport
+# Transport. A nation has some wagons of its own and more for each road, and coasters for each port. Every unit
+# of merchant ships that it owns is one more ship.
+- key: transport_wagons_base # wagons that every nation has
+  value: 4
+- key: transport_wagons_per_road # wagons for each road of the nation
+  value: 1
+- key: transport_ships_per_port # ships for each port of the nation
+  value: 1
 - key: transport_per_wagon # thousandths of goods per wagon per economy tick
   value: 10000
 - key: transport_per_merchant_ship # thousandths of goods per ship per economy tick

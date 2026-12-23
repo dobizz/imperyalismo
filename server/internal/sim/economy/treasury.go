@@ -25,6 +25,8 @@ type nation struct {
 	bankrupt       bool // For good.
 	// foodBefore is the stock of food at the last governance tick.
 	foodBefore kernel.Quantity
+	// transport is what the nation could carry in the last economy tick, and what it did.
+	transport Transport
 }
 
 // Stage says how solvent a nation is.
@@ -59,6 +61,12 @@ func (e *Economy) nation(id world.NationID) *nation {
 		return nil
 	}
 	return &e.nations[i]
+}
+
+// nationAt returns the place in nations of one that exists.
+func (e *Economy) nationAt(id world.NationID) int {
+	i, _ := e.position(id)
+	return i
 }
 
 // position returns the place of a nation in nations, and whether it is there.

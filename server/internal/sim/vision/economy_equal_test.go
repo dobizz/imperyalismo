@@ -11,12 +11,13 @@ import (
 
 // TestEqualLooksAtEveryField changes each field of a full message in turn, however deep it is.
 func TestEqualLooksAtEveryField(t *testing.T) {
-	finances, province := &pb.Finances{}, &pb.ProvinceEconomy{}
+	finances, province, transport := &pb.Finances{}, &pb.ProvinceEconomy{}, &pb.Transport{}
 	for _, m := range []struct {
 		message proto.Message
 		equal   func(proto.Message) bool
 	}{
 		{finances, func(m proto.Message) bool { return equalFinances(finances, m.(*pb.Finances)) }},
+		{transport, func(m proto.Message) bool { return equalTransport(transport, m.(*pb.Transport)) }},
 		{province, func(m proto.Message) bool { return equalProvinces(province, m.(*pb.ProvinceEconomy)) }},
 	} {
 		fill(m.message.ProtoReflect())
@@ -28,7 +29,7 @@ func TestEqualLooksAtEveryField(t *testing.T) {
 			left := i
 			path := changeField(changed.ProtoReflect(), &left)
 			if path == "" {
-				if i < 5 {
+				if i < 4 {
 					t.Errorf("only %d fields of %T", i, m.message)
 				}
 				break

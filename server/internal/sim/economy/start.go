@@ -91,6 +91,11 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 		}
 	}
 
+	e.startLinks(n, own)
+	if state.transport, err = e.capacity(w, n.ID); err != nil {
+		return err
+	}
+
 	stored, err := need.Scale(balance.startFoodTicks, 1)
 	if err != nil {
 		return err

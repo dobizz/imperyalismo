@@ -23,7 +23,8 @@ func (e *Economy) State(c *kernel.Coder) {
 	}
 	kernel.CodeInt(c, &e.lastEscrow)
 	kernel.CodeInt(c, &e.ticksPerYear)
-	if !c.Since(2) { // Every building counts as new until it has run.
+	defer e.transportState(c) // Version 3.
+	if !c.Since(2) {          // Every building counts as new until it has run.
 		return
 	}
 	for i := range e.provinces {
@@ -98,6 +99,9 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 		}
 	}
 	for _, n := range e.nations {
+		if !n.transport.valid() {
+			return fmt.Errorf("%w: nation %d carried what it cannot", ErrState, n.id)
+		}
 		if min(n.debt, n.earned, n.income, n.limit, n.foodBefore, kernel.Quantity(n.insolventSince)) < 0 {
 			return fmt.Errorf("%w: nation %d has an amount below zero", ErrState, n.id)
 		}
@@ -120,6 +124,9 @@ func (e *Economy) validateProvince(w *world.World, l *Ledger, at world.Province,
 		if people.add(kind, nil); kind < 0 || people.err != nil {
 			return errors.New("an impossible number of people")
 		}
+	}
+	if at.Sea && p.blockaded {
+		return errors.New("a sea zone is blockaded")
 	}
 	if at.Sea && (people.total != 0 || len(p.buildings)+len(p.queue) != 0 || p.newArtisans+p.newMasters != 0) {
 		return errors.New("a sea zone has people or buildings")
@@ -235,7 +242,7 @@ func (e *Economy) possible(b building, r run) bool {
 	switch r.limit {
 	case NoLimit:
 		return r.level == kernel.One && r.input == 0
-	case LackOfLabour:
+	case LackOfLabour, LackOfTransport:
 		return r.level < kernel.One && r.input == 0
 	case LackOfInput:
 		return r.level < kernel.One && int(r.input) < len(rule.options[r.option].inputs)

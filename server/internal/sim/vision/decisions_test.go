@@ -111,6 +111,7 @@ var decisions = map[string]decision{
 	"economy.Economy.lastEscrow":   withheld("tells how much all nations have built"),
 
 	"economy.Economy.revision": withheld("tells how much all nations do"),
+	"economy.Economy.network":  sentAs("ProvinceEconomy.connection"),
 
 	"economy.nation.id":             withheld("internal ID"),
 	"economy.nation.debt":           sentAs("Finances.debt", "Finances.stage"),
@@ -120,6 +121,7 @@ var decisions = map[string]decision{
 	"economy.nation.insolventSince": sentAs("Finances.bankrupt_tick"),
 	"economy.nation.foodBefore":     withheld("only for the rules"),
 	"economy.nation.bankrupt":       sentAs("Finances.stage"),
+	"economy.nation.transport":      sentAs("Transport.land_used", "Transport.land", "Transport.sea_used", "Transport.sea"),
 
 	"economy.province.buildings":   decidedInside(),
 	"economy.province.laborers":    sentAs("ProvinceEconomy.laborers", "ProvinceEconomy.labour"),
@@ -131,6 +133,7 @@ var decisions = map[string]decision{
 	"economy.province.newArtisans": sentAs("Training.workers", "Training.wait"),
 	"economy.province.newMasters":  sentAs("Training.workers", "Training.wait"),
 	"economy.province.queue":       decidedInside(),
+	"economy.province.blockaded":   sentAs("ProvinceEconomy.connection"),
 	"economy.province.lastWork":    withheld("tells how much was ever ordered in the province"),
 	"economy.province.builder":     withheld("internal ID. The orders are shown only to the nation that gave them"),
 

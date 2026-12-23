@@ -357,7 +357,8 @@ func TestStartWithNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, capital := g.home("venice")
-	if len(g.l.Accounts()) != 0 || len(g.e.Buildings(capital)) != 0 {
+	links := func(b Building) bool { return b.Key == "road" || b.Key == "port" }
+	if len(g.l.Accounts()) != 0 || slices.ContainsFunc(g.e.Buildings(capital), func(b Building) bool { return !links(b) }) {
 		t.Error("a nation starts with something")
 	}
 }
@@ -453,7 +454,10 @@ func TestRandomEconomiesConserve(t *testing.T) {
 			if random.IntN(2) == 0 {
 				at.hunger = 0
 			}
-			for range random.IntN(g.e.rules.balance.slots + 1) {
+			if random.IntN(4) != 0 { // Most can send their goods to the capital.
+				at.buildings = append(at.buildings, building{kind: g.kind("road")}, building{kind: g.kind("port")})
+			}
+			for range random.IntN(g.e.rules.balance.slots - len(at.buildings) + 1) {
 				b := building{kind: small[uint16](random.IntN(len(g.e.rules.buildings)))}
 				if rule := g.e.rules.buildings[b.kind]; rule.extracts {
 					b.option = small[uint8](random.IntN(len(rule.options)))
@@ -466,6 +470,10 @@ func TestRandomEconomiesConserve(t *testing.T) {
 				if q := random.Int64N(9000) - 4000; q > 0 {
 					g.give(n.ID, a, kernel.Quantity(q))
 				}
+			}
+			if n.ID%2 == 0 { // Some can pay for training. The others run into debt.
+				g.give(n.ID, Money, 500_000)
+				g.give(n.ID, "grain", 500_000)
 			}
 		}
 		for range 10 {

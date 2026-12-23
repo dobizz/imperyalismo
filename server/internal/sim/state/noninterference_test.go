@@ -336,6 +336,14 @@ var hiddenChanges = []hiddenChange{
 	{"treasuries and stocks", (*pair).enrich},
 	{"empty stores of others", (*pair).impoverish},
 	{"people and hunger of others", (*pair).crowd},
+	{"roads and ports of others", (*pair).relink},
+	{"ships of others", func(p *pair) {
+		for range 1 + p.rng.IntN(5) {
+			p.late = append(p.late, unitPlan{pick(p.rng, p.rivals), "merchant_ships", pick(p.rng, p.far)})
+		}
+		p.used["ships of others"] = true
+	}},
+	{"blockades of others", (*pair).blockade},
 	{"relations of others", func(p *pair) {
 		for range 1 + p.rng.IntN(5) {
 			actor, other := p.twoRivals()
@@ -570,6 +578,48 @@ func (p *pair) empty(rival world.NationID) {
 	}
 	if err := ledger.Move(spent...); err != nil {
 		p.t.Fatal(err)
+	}
+}
+
+// relink cuts some roads and ports of a rival, and gives it more of others. Nothing in a match can tear them
+// down, so the test reaches into the economy.
+func (p *pair) relink() {
+	s := p.other.State()
+	provinces := reflect.ValueOf(s.Economy).Elem().FieldByName("provinces")
+	rival := pick(p.rng, p.rivals)
+	var own []world.ProvinceID
+	for x := range s.World.Provinces() {
+		if x.Owner == rival {
+			own = append(own, x.ID)
+		}
+	}
+	for _, id := range own {
+		field := provinces.Index(int(id) - 1).FieldByName("buildings")
+		buildings := reflect.NewAt(field.Type(), field.Addr().UnsafePointer()).Elem()
+		kept := reflect.MakeSlice(buildings.Type(), 0, buildings.Len())
+		for i, b := range s.Economy.Buildings(id) {
+			link := b.Key == "road" || b.Key == "port"
+			if link && p.rng.IntN(2) == 0 {
+				p.used["roads and ports of others"] = true
+				continue
+			}
+			kept = reflect.Append(kept, buildings.Index(i))
+			if link && len(s.Economy.Buildings(id)) < 6 { // One more of it, which carries more.
+				kept = reflect.Append(kept, buildings.Index(i))
+				p.used["roads and ports of others"] = true
+			}
+		}
+		buildings.Set(kept)
+	}
+}
+
+func (p *pair) blockade() {
+	s := p.other.State()
+	rival := pick(p.rng, p.rivals)
+	for x := range s.World.Provinces() {
+		if x.Owner == rival && p.rng.IntN(2) == 0 && s.Economy.SetBlockade(s.World, x.ID, true) {
+			p.used["blockades of others"] = true
+		}
 	}
 }
 
