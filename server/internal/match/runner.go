@@ -36,7 +36,10 @@ type Simulation interface {
 
 // Commands is the part of a [kernel.Queue] that a match needs.
 type Commands interface {
-	Submit(seat kernel.Seat, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
+	Reserve(seat kernel.Seat, id kernel.CommandID, payload []byte) (receipt kernel.Receipt, fresh bool, err error)
+	Place(ahead kernel.Tick) []kernel.Command
+	Commit(sequence kernel.Sequence) error
+	Release(sequence kernel.Sequence)
 	Outcomes() []kernel.Outcome
 }
 
@@ -45,6 +48,8 @@ type Commands interface {
 type Config struct {
 	Simulation Simulation
 	Commands   Commands
+	// Log stores every command before it runs.
+	Log Log
 	// Clock is SystemClock if nil.
 	Clock Clock
 	// Logger may be nil. It gets the errors of the simulation, which players must not see.
@@ -67,12 +72,13 @@ type Match struct {
 	paused bool
 	due    time.Time        // When the next tick is due.
 	wake   <-chan time.Time // Receives a value at that time, or is nil.
+	log    commandLog
 }
 
 // Start begins to run a match. The first tick is due after one TickLength. The match runs until Stop is
 // called, the context ends or the simulation fails.
 func Start(ctx context.Context, config Config) (*Match, error) {
-	if config.Simulation == nil || config.Commands == nil {
+	if config.Simulation == nil || config.Commands == nil || config.Log == nil {
 		return nil, ErrConfig
 	}
 	if config.Clock == nil {
@@ -82,7 +88,9 @@ func Start(ctx context.Context, config Config) (*Match, error) {
 		config.Logger = slog.New(slog.DiscardHandler)
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	m := &Match{config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{})}
+	m := &Match{
+		config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{}), log: newCommandLog(),
+	}
 	m.schedule()
 	go m.run(ctx)
 	return m, nil
@@ -107,17 +115,6 @@ func (m *Match) Err() error {
 	default:
 		return nil
 	}
-}
-
-// Submit gives the match a command from a seat, which must come from the session of the player. A
-// paused match accepts commands and runs them once it continues. OnTick gets the result.
-func (m *Match) Submit(
-	ctx context.Context, seat kernel.Seat, id kernel.CommandID, payload []byte,
-) (receipt kernel.Receipt, err error) {
-	if callErr := m.call(ctx, func() { receipt, err = m.config.Commands.Submit(seat, id, payload) }); callErr != nil {
-		return kernel.Receipt{}, callErr
-	}
-	return receipt, err
 }
 
 // Pause stops the ticks. When it returns, no tick is running.
@@ -165,25 +162,46 @@ func (m *Match) call(ctx context.Context, f func()) error {
 func (m *Match) run(ctx context.Context) {
 	defer close(m.done)
 	defer m.cancel()
+	m.err = guard(func() error { return m.loop(ctx) })
+	if m.log.saving { // Nothing may be written once the match has ended.
+		m.err = errors.Join(m.err, guard(func() error { return m.finishSave(<-m.log.saved) }))
+	}
+	if m.err != nil {
+		m.config.Logger.Error("match failed", "tick", m.config.Simulation.Tick(), "error", m.err)
+	}
+}
+
+// guard turns a panic into an error. Without it, a bug in one match would end the process and with it
+// every other match.
+func guard(f func() error) (err error) {
 	defer func() {
-		// Without this, a bug in one match would end the process and with it every other match.
 		if reason := recover(); reason != nil {
-			m.err = fmt.Errorf("%w: %v\n%s", ErrPanic, reason, debug.Stack())
-		}
-		if m.err != nil {
-			m.config.Logger.Error("match failed", "tick", m.config.Simulation.Tick(), "error", m.err)
+			err = fmt.Errorf("%w: %v\n%s", ErrPanic, reason, debug.Stack())
 		}
 	}()
+	return f()
+}
+
+func (m *Match) loop(ctx context.Context) error {
 	for {
+		var err error
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case request := <-m.requests:
 			request()
 		case <-m.wake:
-			if m.err = m.catchUp(ctx); m.err != nil {
-				return
+			err = m.catchUp(ctx)
+		case result := <-m.log.saved:
+			if err = m.finishSave(result); err == nil {
+				m.save()
 			}
+		case <-m.log.retry:
+			m.log.retry = nil
+			m.save()
+		}
+		if err != nil {
+			return err
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -116,6 +117,10 @@ type Queue[W, C any] struct {
 	waiting  []Command                  // In the order in which they run.
 	results  [MaxSeats][]rememberedItem // Oldest first.
 	outcomes []Outcome                  // Of the last tick, for the caller. Not part of the state.
+
+	// Commands that are not stored yet are not part of the state either: after a restart they never were.
+	reserved []Command // In the order of their sequence.
+	issued   Sequence  // The newest number that was given out, so that none is used twice.
 }
 
 type rememberedItem struct {
@@ -137,36 +142,86 @@ func (q *Queue[W, C]) System() System[W] {
 	return System[W]{Slot: SlotCommands, Cadence: Base, Run: q.run, Memory: q}
 }
 
-// Submit takes a new command from a seat and places it MinDelay ticks ahead, after all earlier ones.
+// Submit takes a new command from a seat and places it MinDelay ticks ahead, after all earlier ones. It
+// is for matches without a command log. Others use Reserve, Place and Commit. The answer is that of
+// Reserve.
+func (q *Queue[W, C]) Submit(seat Seat, id CommandID, payload []byte) (Receipt, error) {
+	receipt, fresh, err := q.Reserve(seat, id, payload)
+	if err != nil || !fresh {
+		return receipt, err
+	}
+	return receipt, q.Commit(receipt.Sequence)
+}
+
+// Reserve gives a new command from a seat a place MinDelay ticks ahead, after all earlier ones, and
+// reports it as fresh. It does not run before Commit, so that the caller can store it first.
 //
 // If the seat has sent the ID before, nothing new happens, whatever the payload: the receipt says how
 // the first command fared. A command that is refused at once, for its size or because too many are
 // waiting, never enters the match, so its ID can be used again.
-func (q *Queue[W, C]) Submit(seat Seat, id CommandID, payload []byte) (Receipt, error) {
+func (q *Queue[W, C]) Reserve(seat Seat, id CommandID, payload []byte) (receipt Receipt, fresh bool, err error) {
 	if !seat.valid() {
-		return Receipt{}, fmt.Errorf("%w: %d", ErrSeat, seat)
+		return Receipt{}, false, fmt.Errorf("%w: %d", ErrSeat, seat)
 	}
 	if receipt, ok := q.find(seat, id); ok {
-		return receipt, nil
+		return receipt, false, nil
 	}
 	if len(payload) > MaxPayload {
-		return Receipt{Result: Malformed}, nil
+		return Receipt{Result: Malformed}, false, nil
 	}
 	count := 0
-	for _, c := range q.waiting {
-		if c.Seat == seat {
-			count++
+	for _, list := range [][]Command{q.waiting, q.reserved} {
+		for _, c := range list {
+			if c.Seat == seat {
+				count++
+			}
 		}
 	}
 	if count >= MaxWaiting {
-		return Receipt{Result: RateLimited}, nil
+		return Receipt{Result: RateLimited}, false, nil
 	}
-	command := Command{Tick: q.tick + MinDelay, Sequence: q.last + 1, Seat: seat, ID: id, Payload: payload}
-	if err := q.Enqueue(command); err != nil {
-		return Receipt{}, err
+	newest := max(q.last, q.issued)
+	if newest == math.MaxInt64 {
+		return Receipt{}, false, fmt.Errorf("%w: no sequence numbers are left", ErrCommand)
 	}
-	return Receipt{Tick: command.Tick, Sequence: command.Sequence}, nil
+	q.issued = newest + 1
+	command := Command{q.tick + MinDelay, q.issued, seat, id, bytes.Clone(payload)}
+	q.reserved = append(q.reserved, command)
+	return Receipt{Tick: command.Tick, Sequence: command.Sequence}, true, nil
 }
+
+// Place moves every reserved command that is due earlier to the given number of ticks ahead, and returns
+// all of them in order of their sequence. The caller stores them where they are now. The payloads must
+// not be changed.
+func (q *Queue[W, C]) Place(ahead Tick) []Command {
+	for i := range q.reserved {
+		q.reserved[i].Tick = max(q.reserved[i].Tick, q.tick+ahead)
+	}
+	return slices.Clone(q.reserved)
+}
+
+// Commit makes the oldest reserved command, which is stored now, run at its tick. If that tick is over it
+// returns ErrTooLate and the command stays reserved: Place it again, and store the new tick.
+func (q *Queue[W, C]) Commit(sequence Sequence) error {
+	if len(q.reserved) == 0 || q.reserved[0].Sequence != sequence {
+		return fmt.Errorf("%w: sequence %d is not the oldest reserved one", ErrCommand, sequence)
+	}
+	command := q.reserved[0]
+	if err := command.check(q.tick); err != nil {
+		return err
+	}
+	q.Release(sequence)
+	return q.Enqueue(command)
+}
+
+// Release forgets a reserved command that could not be stored, so its ID can be used again.
+func (q *Queue[W, C]) Release(sequence Sequence) {
+	q.reserved = slices.DeleteFunc(q.reserved, func(c Command) bool { return c.Sequence == sequence })
+}
+
+// Last returns the sequence of the newest command that the queue has taken. A snapshot holds everything
+// up to it, and none of the reserved commands after it.
+func (q *Queue[W, C]) Last() Sequence { return q.last }
 
 // Enqueue adds a command that already has its place, such as one from the command log. Sequence
 // numbers must rise from call to call, but may skip some. The limit on waiting commands does not
@@ -241,9 +296,11 @@ func (q *Queue[W, C]) find(seat Seat, id CommandID) (Receipt, bool) {
 			return Receipt{Result: r.result}, true
 		}
 	}
-	for _, c := range q.waiting {
-		if c.Seat == seat && c.ID == id {
-			return Receipt{Tick: c.Tick, Sequence: c.Sequence}, true
+	for _, list := range [][]Command{q.waiting, q.reserved} {
+		for _, c := range list {
+			if c.Seat == seat && c.ID == id {
+				return Receipt{Tick: c.Tick, Sequence: c.Sequence}, true
+			}
 		}
 	}
 	return Receipt{}, false

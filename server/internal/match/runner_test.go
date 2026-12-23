@@ -13,7 +13,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
-	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
+	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 // Every test runs in a synctest bubble. There synctest.Wait returns once the match has nothing left to
@@ -75,6 +75,7 @@ type testWorld = *world.World
 type game struct {
 	*Match
 	clock    *fakeClock
+	log      *fakeLog
 	loop     *kernel.Loop[testWorld]
 	outcomes []kernel.Outcome
 	logs     bytes.Buffer
@@ -82,9 +83,8 @@ type game struct {
 
 var errBroken = errors.New("ledger does not balance")
 
-func newGame(t *testing.T, change func(*Config)) *game {
-	t.Helper()
-	queue, err := kernel.NewQueue(kernel.Rules[testWorld, string]{
+func testRules() kernel.Rules[testWorld, string] {
+	return kernel.Rules[testWorld, string]{
 		Decode: func(payload []byte) (string, error) { return string(payload), nil },
 		Owns:   func(testWorld, kernel.Seat, string) bool { return true },
 		Apply: func(_ testWorld, _ kernel.Tick, _ *kernel.Stream, _ kernel.Seat, command string) (kernel.Result, error) {
@@ -96,17 +96,15 @@ func newGame(t *testing.T, change func(*Config)) *game {
 			}
 			return 0, errBroken
 		},
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
-	loop, err := kernel.NewLoop([]byte("sixteen byte seed"), worldtest.New(), queue.System())
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := &game{clock: newClock(), loop: loop}
+}
+
+func newGame(t *testing.T, change func(*Config)) *game {
+	t.Helper()
+	queue, loop := newLoop(t)
+	g := &game{clock: newClock(), loop: loop, log: &fakeLog{}}
 	config := Config{
-		Simulation: loop, Commands: queue, Clock: g.clock,
+		Simulation: loop, Commands: queue, Log: g.log, Clock: g.clock,
 		Logger: slog.New(slog.NewTextHandler(&g.logs, nil)),
 		OnTick: func(tick kernel.Tick, outcomes []kernel.Outcome) error {
 			if tick != loop.Tick() {
@@ -119,6 +117,7 @@ func newGame(t *testing.T, change func(*Config)) *game {
 	if change != nil {
 		change(&config)
 	}
+	var err error
 	if g.Match, err = Start(t.Context(), config); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +141,7 @@ func (g *game) stop(t *testing.T) {
 
 func (g *game) submit(t *testing.T, id byte, payload string) kernel.Receipt {
 	t.Helper()
-	receipt, err := g.Submit(t.Context(), 1, kernel.CommandID{id}, []byte(payload))
+	receipt, err := g.Submit(t.Context(), 1, store.SourceWeb, kernel.CommandID{id}, []byte(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +248,7 @@ func TestCommandsReachTheSimulation(t *testing.T) {
 		if got := g.submit(t, 9, "ok"); got != (kernel.Receipt{Tick: 2, Sequence: 1}) {
 			t.Errorf("receipt = %+v", got)
 		}
-		if _, err := g.Submit(t.Context(), 0, kernel.CommandID{}, nil); !errors.Is(err, kernel.ErrSeat) {
+		if _, err := g.Submit(t.Context(), 0, store.SourceWeb, kernel.CommandID{}, nil); !errors.Is(err, kernel.ErrSeat) {
 			t.Errorf("seat 0: %v", err)
 		}
 		g.clock.advance(2 * TickLength)
@@ -287,7 +286,7 @@ func TestFailureStopsOneMatch(t *testing.T) {
 			if _, err := kernel.HashState(broken.loop); err == nil {
 				t.Errorf("%s: a half-finished tick can be saved", payload)
 			}
-			if _, err := broken.Submit(t.Context(), 1, kernel.CommandID{2}, nil); !errors.Is(err, ErrStopped) {
+			if _, err := broken.Submit(t.Context(), 1, store.SourceWeb, kernel.CommandID{2}, nil); !errors.Is(err, ErrStopped) {
 				t.Errorf("%s: a command after the failure: %v", payload, err)
 			}
 			healthy.wantTick(t, 5)
@@ -328,7 +327,7 @@ func TestStopping(t *testing.T) {
 			}
 		})
 		g.stop(t)
-		m, err := Start(ctx, Config{Simulation: loop, Commands: g.config.Commands, Clock: g.clock, OnTick: g.config.OnTick})
+		m, err := Start(ctx, Config{Simulation: loop, Commands: g.config.Commands, Log: g.log, Clock: g.clock, OnTick: g.config.OnTick})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -343,7 +342,7 @@ func TestStopping(t *testing.T) {
 	})
 }
 
-// slowCommands holds the match up in Submit until released, then panics if told to.
+// slowCommands holds the match up in Reserve until released, then panics if told to.
 type slowCommands struct {
 	entered, release chan struct{}
 	panics           bool
@@ -351,13 +350,17 @@ type slowCommands struct {
 
 func (*slowCommands) Outcomes() []kernel.Outcome { return nil }
 
-func (s *slowCommands) Submit(kernel.Seat, kernel.CommandID, []byte) (kernel.Receipt, error) {
+func (*slowCommands) Place(kernel.Tick) []kernel.Command { return nil }
+func (*slowCommands) Commit(kernel.Sequence) error       { return nil }
+func (*slowCommands) Release(kernel.Sequence)            {}
+
+func (s *slowCommands) Reserve(kernel.Seat, kernel.CommandID, []byte) (kernel.Receipt, bool, error) {
 	close(s.entered)
 	<-s.release
 	if s.panics {
 		panic("bug in the queue")
 	}
-	return kernel.Receipt{Tick: 7}, nil
+	return kernel.Receipt{Result: kernel.Accepted, Tick: 7}, false, nil
 }
 
 func TestCallsDuringAStop(t *testing.T) {
@@ -367,7 +370,7 @@ func TestCallsDuringAStop(t *testing.T) {
 			g := newGame(t, func(c *Config) { c.Commands = slow })
 			result := make(chan error, 1)
 			go func() {
-				receipt, err := g.Submit(context.Background(), 1, kernel.CommandID{}, nil)
+				receipt, err := g.Submit(context.Background(), 1, store.SourceWeb, kernel.CommandID{}, nil)
 				if err == nil && receipt.Tick != 7 {
 					err = errors.New("the receipt was lost")
 				}

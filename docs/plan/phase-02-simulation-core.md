@@ -78,7 +78,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-10: Command log
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-09, P1-09, P2-15
 - **Files:** `server/internal/match`, `server/internal/store`
 - **Do:** Store each command before it executes; move it to a later tick if the write is slow.

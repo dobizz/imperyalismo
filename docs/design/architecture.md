@@ -106,10 +106,12 @@ States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `ca
 
 1. The gateway checks a command's shape, session and rate limit.
 2. The match assigns it a sequence number and an execution tick at least 2 ticks ahead.
-3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick.
+3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick, and that tick is stored first too.
 4. The kernel executes it and the player receives `accepted` or `rejected`.
 
-A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too.
+The match never waits for the database. One write runs at a time and holds every command that waits to be stored, in order of their sequence. A failed write is repeated until it succeeds or the match stops, because nobody can know whether the database has stored it after all. So a sender gets no answer during an outage, and learns what became of a command by sending the same `client_command_id` again. After a restart, stored commands that had no turn yet run.
+
+A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
 A snapshot is written every 5 minutes and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Recovery loads the newest snapshot, replays later commands and resumes. Match length is counted in ticks, so downtime pauses a match and does not consume it.
 
