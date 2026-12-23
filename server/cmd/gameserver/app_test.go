@@ -141,7 +141,7 @@ func TestRunStopsWhenAsked(t *testing.T) {
 }
 
 func TestLobbyConfig(t *testing.T) {
-	set, err := content.Load(fstest.MapFS{"nations/a.yaml": {Data: []byte("- {key: venice, name: Venice, sources: [A book]}\n- {key: ming, name: Ming, sources: [A book]}\n")}})
+	set, err := content.Load(fstest.MapFS{"nations/a.yaml": {Data: []byte("- {key: venice, name: Venice, culture: a, sources: [A book]}\n- {key: ming, name: Ming, culture: b, sources: [A book]}\n")}})
 	if err != nil {
 		t.Fatal(err)
 	}
