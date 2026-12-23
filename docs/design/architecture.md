@@ -142,6 +142,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
 | `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat |
+| `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
 
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
 - `open` holds the newest 100 public matches that the player can join. `mine` holds the player's active matches.
@@ -162,8 +163,8 @@ An error is `{"error": "<code>"}`:
 | 400 | `bad_request`, `invalid_name`, `invalid_duration`, `invalid_seats`, `invalid_bots`, `unknown_nation` |
 | 401 | `not_signed_in` |
 | 403 | `foreign_origin`, `premium_required`, `not_host` |
-| 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. |
-| 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players` |
+| 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. So does asking for a ticket without controlling a seat. |
+| 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match) |
 | 413 | `too_large` |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
 
@@ -175,9 +176,64 @@ An error is `{"error": "<code>"}`:
 - Each delta builds on the last view sent. The socket keeps messages in order, so views need no acknowledgement.
 - Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`. It also does so when a delta would be larger, or when the client is so far behind that the server no longer knows what it has.
 - Each connection has its own last view and its own numbers, which start at 1. They are not part of the match state, so they are not hashed or saved.
-- A message is sent at every step of the cadence. If nothing changed for the player, it is an empty delta.
-- A slow client is moved to snapshots, then disconnected. It never slows the tick loop.
-- The socket opens with a single-use ticket that lasts 30 seconds, obtained over the authenticated REST API. The server also checks `Origin`.
+- A message is sent after every tick, five times a second. If nothing changed for the player, it is an empty delta. A slower pace could not show the result of a command within 600 ms. Ticks that a late match catches up in one go are shown together.
+- `CommandResult` goes only to the connection that sent the command, and says at which tick it ran. It comes before the view of that tick. The tick is 0 if the command was refused before it could run, or if it is a repeat of one that had already run.
+- `RATE_LIMITED` means that the command was not taken. The client may send it again with the same ID.
+- `SetViewport` is checked, but does not reduce anything yet.
+
+### Game socket
+
+The socket is `GET /ws/matches/{id}`. Each message is one binary Protobuf message, without compression.
+
+1. The client asks for a ticket over the REST API. The ticket is random, works once and lasts 30 seconds. The database holds only its hash, the session and the match.
+2. It opens the socket with two subprotocols: `imperyalismo.v1`, which the server chooses, and `ticket.<ticket>`. A page can set no other header for a WebSocket, and an address ends up in access logs. The ticket never goes in the address, and our log has no headers. A proxy in front must not log `Sec-WebSocket-Protocol`.
+3. The server checks `Origin`, the ticket, the session, the account and the seat before the upgrade. The player and the seat come from the ticket and are never in a message.
+4. The client sends `Hello` within 5 seconds. The server answers `Welcome` and a `ViewSnapshot`, then a view after every tick.
+
+The server refuses a handshake with a status that a page cannot read: 401 `invalid_ticket` (whatever is wrong with it), 403 `foreign_origin`, 500 `internal`, or 503 `match_not_here` or `shutting_down`. The client then asks for another ticket, which names the reason if it is a lasting one. It waits longer after each attempt.
+
+| Limit | Value |
+| --- | --- |
+| Message from a client | 4 KiB |
+| Rest of a message that has begun | 5 seconds |
+| Commands of a socket without a result | 32; more get `RATE_LIMITED` |
+| Views that wait to be sent | 5, which is one second |
+| Views missed in a row before the client is dropped | 50, which is 10 seconds |
+| Other messages that wait to be sent | 64 |
+| Sending one message | 15 seconds |
+| Ping of the WebSocket protocol, which browsers answer by themselves | Every 15 seconds, answered within 10 |
+| Agreeing to the end | 2 seconds |
+
+`Ping` in our protocol is optional. It measures the delay and gives the current tick.
+
+**Slow clients:** the match puts messages into an outbox and never waits. A client that is five views behind gets no more until it has taken those. The next one is a snapshot. The match builds nothing for it in the meantime.
+
+**Commands** of a socket go to the match one after the other, so they run in the order in which they were sent, even if storing one takes long. Views and pongs go on meanwhile.
+
+**One socket for each seat:** the newest wins, and the older one closes. So a reconnect works at once, even if the server has not noticed yet that the old connection is dead.
+
+**Losing the right to play:** the server asks the database every 5 seconds whether the session and the account are still good. So a socket closes at most 5 seconds after signing out, a ban or a deletion. A seat that passes to a bot is noticed when the seats are read again, also every 5 seconds, and from then on no view is sent and no command taken. While the database is down nobody can know, but then the match stops when its lease runs out.
+
+| Close code | Meaning | What the client does |
+| --- | --- | --- |
+| 1001 | The server stops | Reconnect |
+| 1009 | Message too big | A bug, do not repeat |
+| 1011 | Internal error | Reconnect, waiting longer each time |
+| 4000 | Malformed message, or one at the wrong time | A bug, do not repeat |
+| 4001 | Unsupported protocol version, after a `Notice` | Reload the page |
+| 4002 | No `Hello` in time | Reconnect |
+| 4003 | The session or the account has ended | Sign in |
+| 4004 | A bot plays the seat now | Leave the match |
+| 4005 | Replaced by a newer socket | Wait until the player asks for it |
+| 4006 | Too slow | Reconnect, waiting longer each time |
+| 4007 | The match has stopped here: it ended, failed or moved to another server | Ask for a ticket, which says whether it still runs |
+| 4008 | No answer to a ping | Reconnect |
+
+A client that takes nothing gets no code either, and sees 1006.
+
+**Several servers:** any of them issues tickets, because they share the database. The socket must reach the one that runs the match. Servers do not pass sockets on to each other and do not know each other's address. A proxy can route by the match ID in the address, which is why it is there. Any other server answers `match_not_here` and uses the ticket up, so the client tries again with a new one. One server is enough for launch.
+
+**Cost:** making the views for 16 connections holds up the match for 0.7 ms at p50 and 2.2 ms at p99 if one unit in five moves in every tick, and for 1.2 and 2.5 ms if all 3,200 do. Turning them into bytes and sending them happens beside it. Measured by `BenchmarkSixteenSockets` in `gateway` on an Apple M1 Pro. A view then has about 0.9 or 4 KB, and 0.1 KB if one unit in fifty moves.
 
 ## Authentication
 

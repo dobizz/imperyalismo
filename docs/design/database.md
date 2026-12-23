@@ -157,6 +157,15 @@ CREATE TABLE chat_messages (
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX chat_messages_match_idx ON chat_messages (match_id, id);
+
+-- Opens one game socket. The session names the player. Using a ticket deletes it, and issuing one deletes
+-- those that have expired.
+CREATE TABLE socket_tickets (
+  ticket_hash   bytea PRIMARY KEY,
+  session_hash  bytea NOT NULL REFERENCES sessions (token_hash) ON DELETE CASCADE,
+  match_id      uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  expires_at    timestamptz NOT NULL                               -- 30 seconds after it was issued
+);
 ```
 
 ## Trust and safety
@@ -332,6 +341,7 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Snapshots, running match | Newest 12 plus one per day |
 | Commands and final snapshot | 90 days after the end, longer if a report is open |
 | Commands, infinite match | Older than 90 days are removed once a newer snapshot exists |
+| Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
 
