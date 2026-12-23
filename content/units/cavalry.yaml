@@ -1,0 +1,61 @@
+# Cavalry: strong against ranged and artillery, weak against infantry. The fields are explained in content/README.md.
+
+- key: lancers
+  name: Lancers
+  sources:
+    - "Wikipedia, \"Lancer\", https://en.wikipedia.org/wiki/Lancer (revision 1392131080)"
+  class: cavalry
+  cost: {money: 150000, goods: [{good: horses, amount: 1000}, {good: arms, amount: 2000}]}
+  population: 2000
+  recruit_time: 30
+  upkeep: 250
+  food: 2000
+  speed: 1600
+  vision: 3
+  strength: 15000
+
+- key: light_horse
+  name: Light horse
+  sources:
+    - "Wikipedia, \"Light cavalry\", https://en.wikipedia.org/wiki/Light_cavalry (revision 1379225801)"
+    - "Wikipedia, \"Stratioti\", https://en.wikipedia.org/wiki/Stratioti (revision 1389553654)"
+  class: cavalry
+  cost: {money: 100000, goods: [{good: horses, amount: 1000}, {good: arms, amount: 1000}]}
+  population: 2000
+  recruit_time: 25
+  upkeep: 180
+  food: 2000
+  speed: 2200
+  vision: 4
+  strength: 11000
+
+- key: dragoons
+  name: Dragoons
+  sources:
+    - "Wikipedia, \"Dragoon\", https://en.wikipedia.org/wiki/Dragoon (revision 1392095463)"
+  class: cavalry
+  cost: {money: 180000, goods: [{good: horses, amount: 1000}, {good: arms, amount: 2000}]}
+  population: 2000
+  recruit_time: 30
+  upkeep: 300
+  food: 2000
+  supplies: [{good: gunpowder, amount: 50}]
+  speed: 1800
+  vision: 3
+  strength: 17000
+  requires: [gunpowder, dragoon_tactics]
+
+- key: hussars
+  name: Hussars
+  sources:
+    - "Wikipedia, \"Hussar\", https://en.wikipedia.org/wiki/Hussar (revision 1390054466)"
+  class: cavalry
+  cost: {money: 170000, goods: [{good: horses, amount: 1000}, {good: arms, amount: 1000}, {good: clothing, amount: 1000}]}
+  population: 2000
+  recruit_time: 30
+  upkeep: 280
+  food: 2000
+  speed: 2400
+  vision: 4
+  strength: 16000
+  requires: [light_cavalry_regiments]

@@ -424,7 +424,7 @@ func (b Building) validate() []violation {
 	return append(out, repeatedGoods("extracts", extracted)...)
 }
 
-// Cost is what a nation pays to construct a building.
+// Cost is what a nation pays to construct a building or recruit a unit.
 type Cost struct {
 	// Money is in thousandths of a ducat.
 	Money int64        `content:"money"`
@@ -493,10 +493,86 @@ func (i Ingredient) validate() []violation {
 	return nil
 }
 
-// Unit is a military or civilian unit type.
+// Unit classes. Their matchups are balance numbers: see [MatchupPrefix].
+const (
+	ClassInfantry  = "infantry"
+	ClassRanged    = "ranged"
+	ClassCavalry   = "cavalry"
+	ClassArtillery = "artillery"
+	ClassNavy      = "navy"      // warships
+	ClassTransport = "transport" // ships that carry goods and armies
+)
+
+var unitClasses = []string{ClassInfantry, ClassRanged, ClassCavalry, ClassArtillery, ClassNavy, ClassTransport}
+
+// Unit is a military or civilian unit type. Enslaved people are never a unit: see "Difficult history" in
+// docs/design/world-and-history.md.
 type Unit struct {
 	Header
 	MaybeHistorical
+	// Class is one of the Class constants, or empty for a civilian unit. With a class, every number
+	// below must be above zero.
+	Class string `content:"class,optional"`
+	Cost  Cost   `content:"cost,optional"`
+	// Population is how much of its province's population joins the unit, in thousandths.
+	Population int64 `content:"population,optional"`
+	// RecruitTime is a number of economy ticks.
+	RecruitTime int64 `content:"recruit_time,optional"`
+	// Upkeep is in thousandths of a ducat per economy tick.
+	Upkeep int64 `content:"upkeep,optional"`
+	// Food is in thousandths of any food per economy tick.
+	Food int64 `content:"food,optional"`
+	// Supplies lists what else the unit uses, per economy tick.
+	Supplies []Ingredient `content:"supplies,optional"`
+	// Speed is in thousandths of a hex per economy tick on the easiest terrain, or at sea for ships.
+	Speed int64 `content:"speed,optional"`
+	// Vision is how far the unit sees on open terrain, in hexes.
+	Vision int64 `content:"vision,optional"`
+	// Strength is that of a full unit, in thousandths.
+	Strength int64 `content:"strength,optional"`
+	// Requires lists the keys of technologies that a nation needs to recruit the unit. They are plain
+	// text until task P6-11 adds the technologies and makes this a list of TechRef.
+	Requires []string `content:"requires,optional"`
+}
+
+// Naval reports whether the unit is a ship.
+func (u Unit) Naval() bool { return u.Class == ClassNavy || u.Class == ClassTransport }
+
+func (u Unit) validate() []violation {
+	out := repeatedGoods("supplies", u.Supplies)
+	if u.Class != "" && !slices.Contains(unitClasses, u.Class) {
+		out = append(out, violation{"class", "must be " + strings.Join(unitClasses, ", ")})
+	}
+	if u.Class != "" && u.Cost.Money == 0 {
+		out = append(out, violation{"cost", "a military unit needs a cost"})
+	}
+	for _, n := range []struct {
+		field string
+		value int64
+	}{
+		{"population", u.Population},
+		{"recruit_time", u.RecruitTime},
+		{"upkeep", u.Upkeep},
+		{"food", u.Food},
+		{"speed", u.Speed},
+		{"vision", u.Vision},
+		{"strength", u.Strength},
+	} {
+		if n.value < 0 {
+			out = append(out, violation{n.field, "must not be negative"})
+		} else if n.value == 0 && u.Class != "" {
+			out = append(out, violation{n.field, "must be greater than 0 for a military unit"})
+		}
+	}
+	for i, key := range u.Requires {
+		if !keyPattern.MatchString(key) {
+			out = append(out, violation{"requires", fmt.Sprintf("%q is not the key of a technology", key)})
+		}
+		if slices.Contains(u.Requires[:i], key) {
+			out = append(out, violation{"requires", fmt.Sprintf("%q is listed more than once", key)})
+		}
+	}
+	return out
 }
 
 // Tech is a technology.

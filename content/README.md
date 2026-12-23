@@ -27,7 +27,7 @@ Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `unit
 | `map/deposits` (regions) | `key`, `name`, `sources`, `good`, `provinces`, `weight`, `min`, `max` | history |
 | `goods` | `key`, `name`, `tier` | `sources`, history, `deposit`, `luxury`, `coin_value`, `start` |
 | `buildings` | `key`, `name`, `cost`, `build_time`, and at least one of `extracts`, `recipes` and `role` | `sources`, history, `upkeep`, `terrain`, `coast` |
-| `units` | `key`, `name` | `sources`, history |
+| `units` | `key`, `name`; with a `class` also `cost`, `population`, `recruit_time`, `upkeep`, `food`, `speed`, `vision`, `strength` | `sources`, history, `class`, `supplies`, `requires` |
 | `balance` | `key`, `value` | |
 
 "History" means `circa`, `ahistorical` and `explanation`. Later tasks add fields in `types.go`.
@@ -127,6 +127,29 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
 - A building with several goods under `extracts` takes the one whose deposit it stands on, so all of them must need a deposit.
 - Recipes must not form a loop, even one that loses goods.
 - A nation that has money and land but no goods must be able to build every building, in some order, and obtain every good.
+
+### Units
+
+```yaml
+- key: example_guards
+  name: Example guards
+  class: infantry              # or ranged, cavalry, artillery, navy, transport; leave out for civilians
+  cost: {money: 60000, goods: [{good: arms, amount: 1000}]}
+  population: 1000             # taken from the province, in thousandths
+  recruit_time: 15             # economy ticks
+  upkeep: 100                  # money per economy tick
+  food: 1000                   # any food per economy tick
+  supplies: [{good: gunpowder, amount: 50}] # other goods per economy tick
+  speed: 1000                  # thousandths of a hex per economy tick on the easiest terrain
+  vision: 2                    # hexes on open terrain
+  strength: 10000              # of a full unit, in thousandths
+  requires: [example_tech]     # technologies needed to recruit it
+```
+
+- The balance number `matchup_<attacker>_<defender>` is the strength of one class against another, in percent. `fort` stands for a fortified town. A pair without a number is 100.
+- Every class in use needs a counter: another class in use, or a fort, with a matchup above 100 against it.
+- Until task P6-11 adds the technologies, `requires` is not checked against them.
+- Enslaved people are never a unit or a good.
 
 ### Balance
 

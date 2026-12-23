@@ -1,0 +1,61 @@
+# Infantry: strong against cavalry, weak against artillery. The fields are explained in content/README.md.
+
+- key: pikemen
+  name: Pikemen
+  sources:
+    - "Wikipedia, \"Pike (weapon)\", https://en.wikipedia.org/wiki/Pike_(weapon) (revision 1385430300)"
+  class: infantry
+  cost: {money: 60000, goods: [{good: arms, amount: 1000}]}
+  population: 1000
+  recruit_time: 15
+  upkeep: 100
+  food: 1000
+  speed: 1000
+  vision: 2
+  strength: 10000
+
+- key: swordsmen
+  name: Swordsmen
+  sources:
+    - "Wikipedia, \"Swordsmanship\", https://en.wikipedia.org/wiki/Swordsmanship (revision 1390960393)"
+  class: infantry
+  cost: {money: 80000, goods: [{good: arms, amount: 2000}]}
+  population: 1000
+  recruit_time: 15
+  upkeep: 120
+  food: 1000
+  speed: 1000
+  vision: 2
+  strength: 11000
+
+- key: musketeers
+  name: Musketeers
+  sources:
+    - "Wikipedia, \"Musketeer\", https://en.wikipedia.org/wiki/Musketeer (revision 1391546279)"
+  class: infantry
+  cost: {money: 120000, goods: [{good: arms, amount: 2000}]}
+  population: 1000
+  recruit_time: 20
+  upkeep: 200
+  food: 1000
+  supplies: [{good: gunpowder, amount: 50}]
+  speed: 1000
+  vision: 2
+  strength: 14000
+  requires: [gunpowder, matchlock_musket]
+
+- key: line_infantry
+  name: Line infantry
+  sources:
+    - "Wikipedia, \"Line infantry\", https://en.wikipedia.org/wiki/Line_infantry (revision 1366798828)"
+  class: infantry
+  cost: {money: 150000, goods: [{good: arms, amount: 2000}, {good: clothing, amount: 1000}]}
+  population: 1000
+  recruit_time: 25
+  upkeep: 250
+  food: 1000
+  supplies: [{good: gunpowder, amount: 75}]
+  speed: 1100
+  vision: 2
+  strength: 18000
+  requires: [gunpowder, flintlock_and_bayonet]

@@ -1,0 +1,91 @@
+# Warships: strong against transports, weak against coastal forts. The fields are explained in content/README.md.
+
+- key: galleys
+  name: Galleys
+  sources:
+    - "Wikipedia, \"Galley\", https://en.wikipedia.org/wiki/Galley (revision 1386837990)"
+  class: navy
+  cost: {money: 200000, goods: [{good: lumber, amount: 15000}, {good: fabric, amount: 2000}]}
+  population: 2000
+  recruit_time: 40
+  upkeep: 350
+  food: 2000
+  speed: 2500
+  vision: 3
+  strength: 10000
+
+- key: junks
+  name: War junks
+  sources:
+    - "Wikipedia, \"Junk (ship)\", https://en.wikipedia.org/wiki/Junk_(ship) (revision 1391025986)"
+  class: navy
+  cost: {money: 250000, goods: [{good: lumber, amount: 20000}, {good: fabric, amount: 4000}]}
+  population: 2000
+  recruit_time: 50
+  upkeep: 350
+  food: 2000
+  speed: 2800
+  vision: 3
+  strength: 14000
+
+- key: carracks
+  name: Carracks
+  sources:
+    - "Wikipedia, \"Carrack\", https://en.wikipedia.org/wiki/Carrack (revision 1390856431)"
+  class: navy
+  cost: {money: 300000, goods: [{good: lumber, amount: 25000}, {good: fabric, amount: 5000}]}
+  population: 2000
+  recruit_time: 60
+  upkeep: 400
+  food: 2000
+  speed: 2800
+  vision: 3
+  strength: 16000
+
+- key: galleons
+  name: Galleons
+  sources:
+    - "Wikipedia, \"Galleon\", https://en.wikipedia.org/wiki/Galleon (revision 1391182065)"
+  class: navy
+  cost: {money: 500000, goods: [{good: lumber, amount: 35000}, {good: fabric, amount: 8000}, {good: cannon, amount: 6000}]}
+  population: 3000
+  recruit_time: 90
+  upkeep: 700
+  food: 3000
+  supplies: [{good: gunpowder, amount: 200}]
+  speed: 3000
+  vision: 3
+  strength: 24000
+  requires: [gunpowder, galleon_construction]
+
+- key: frigates
+  name: Frigates
+  sources:
+    - "Wikipedia, \"Frigate\", https://en.wikipedia.org/wiki/Frigate (revision 1392743667)"
+  class: navy
+  cost: {money: 600000, goods: [{good: lumber, amount: 35000}, {good: fabric, amount: 10000}, {good: cannon, amount: 8000}]}
+  population: 3000
+  recruit_time: 90
+  upkeep: 800
+  food: 3000
+  supplies: [{good: gunpowder, amount: 200}]
+  speed: 4000
+  vision: 5
+  strength: 26000
+  requires: [gunpowder, frigate_construction]
+
+- key: ships_of_the_line
+  name: Ships of the line
+  sources:
+    - "Wikipedia, \"Ship of the line\", https://en.wikipedia.org/wiki/Ship_of_the_line (revision 1392369519)"
+  class: navy
+  cost: {money: 1000000, goods: [{good: lumber, amount: 60000}, {good: fabric, amount: 15000}, {good: cannon, amount: 20000}]}
+  population: 6000
+  recruit_time: 150
+  upkeep: 1500
+  food: 6000
+  supplies: [{good: gunpowder, amount: 500}]
+  speed: 3000
+  vision: 3
+  strength: 40000
+  requires: [gunpowder, line_of_battle]

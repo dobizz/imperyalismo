@@ -135,6 +135,9 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 | Cavalry | Lancers, light horse | Dragoons, hussars | Ranged, artillery | Infantry |
 | Artillery | Catapults | Bombards, field guns | Forts, infantry | Cavalry |
 | Navy | Galleys, junks, carracks | Galleons, frigates, ships of the line | Trade, transports | Coastal forts |
+| Transport | Merchant ships | Merchant ships | None | Navy |
+
+The units and their numbers are in `content/units/`, and the matchups in `content/balance/military.yaml`.
 
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
 - **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.

@@ -1,0 +1,62 @@
+# Ranged: strong against infantry, weak against cavalry. The fields are explained in content/README.md.
+
+- key: archers
+  name: Archers
+  sources:
+    - "Wikipedia, \"Bow and arrow\", https://en.wikipedia.org/wiki/Bow_and_arrow (revision 1385820364)"
+    - "Wikipedia, \"Longbow\", https://en.wikipedia.org/wiki/Longbow (revision 1391547318)"
+  class: ranged
+  cost: {money: 50000, goods: [{good: lumber, amount: 2000}]}
+  population: 1000
+  recruit_time: 15
+  upkeep: 90
+  food: 1000
+  speed: 1100
+  vision: 2
+  strength: 8000
+
+- key: crossbowmen
+  name: Crossbowmen
+  sources:
+    - "Wikipedia, \"Crossbow\", https://en.wikipedia.org/wiki/Crossbow (revision 1392862714)"
+  class: ranged
+  cost: {money: 70000, goods: [{good: lumber, amount: 1000}, {good: arms, amount: 1000}]}
+  population: 1000
+  recruit_time: 15
+  upkeep: 110
+  food: 1000
+  speed: 1000
+  vision: 2
+  strength: 9000
+
+- key: arquebusiers
+  name: Arquebusiers
+  sources:
+    - "Wikipedia, \"Arquebus\", https://en.wikipedia.org/wiki/Arquebus (revision 1391415813)"
+  class: ranged
+  cost: {money: 100000, goods: [{good: arms, amount: 1000}]}
+  population: 1000
+  recruit_time: 20
+  upkeep: 170
+  food: 1000
+  supplies: [{good: gunpowder, amount: 50}]
+  speed: 1000
+  vision: 2
+  strength: 12000
+  requires: [gunpowder]
+
+- key: skirmishers
+  name: Skirmishers
+  sources:
+    - "Wikipedia, \"Skirmisher\", https://en.wikipedia.org/wiki/Skirmisher (revision 1388884526)"
+  class: ranged
+  cost: {money: 140000, goods: [{good: arms, amount: 2000}]}
+  population: 1000
+  recruit_time: 25
+  upkeep: 220
+  food: 1000
+  supplies: [{good: gunpowder, amount: 50}]
+  speed: 1300
+  vision: 3
+  strength: 15000
+  requires: [gunpowder, rifled_firearms]

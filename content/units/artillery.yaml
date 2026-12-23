@@ -1,0 +1,51 @@
+# Artillery: strong against forts and infantry, weak against cavalry. The fields are explained in content/README.md.
+
+- key: catapults
+  name: Catapults
+  sources:
+    - "Wikipedia, \"Trebuchet\", https://en.wikipedia.org/wiki/Trebuchet (revision 1390362543)"
+  ahistorical: true
+  explanation: >-
+    Trebuchets were near the end of their use: the one that Cortés built at Tenochtitlan in 1521 was among
+    the last on record. In the game they are the artillery of every nation without gunpowder.
+  class: artillery
+  cost: {money: 120000, goods: [{good: lumber, amount: 6000}, {good: tools, amount: 1000}]}
+  population: 1000
+  recruit_time: 30
+  upkeep: 200
+  food: 1000
+  speed: 500
+  vision: 1
+  strength: 12000
+
+- key: bombards
+  name: Bombards
+  sources:
+    - "Wikipedia, \"Bombard (weapon)\", https://en.wikipedia.org/wiki/Bombard_(weapon) (revision 1382005323)"
+  class: artillery
+  cost: {money: 250000, goods: [{good: cannon, amount: 2000}, {good: lumber, amount: 2000}]}
+  population: 1000
+  recruit_time: 45
+  upkeep: 400
+  food: 1000
+  supplies: [{good: gunpowder, amount: 200}]
+  speed: 400
+  vision: 1
+  strength: 20000
+  requires: [gunpowder]
+
+- key: field_guns
+  name: Field guns
+  sources:
+    - "Wikipedia, \"Field gun\", https://en.wikipedia.org/wiki/Field_gun (revision 1343152446)"
+  class: artillery
+  cost: {money: 300000, goods: [{good: cannon, amount: 2000}, {good: lumber, amount: 2000}, {good: horses, amount: 1000}]}
+  population: 2000
+  recruit_time: 45
+  upkeep: 450
+  food: 2000
+  supplies: [{good: gunpowder, amount: 200}]
+  speed: 800
+  vision: 1
+  strength: 24000
+  requires: [gunpowder, field_artillery]

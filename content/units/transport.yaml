@@ -1,0 +1,15 @@
+# Transports: they carry goods and armies, and need warships to protect them. The fields are explained in content/README.md.
+
+- key: merchant_ships
+  name: Merchant ships
+  sources:
+    - "Wikipedia, \"Merchant ship\", https://en.wikipedia.org/wiki/Merchant_ship (revision 1391645906)"
+  class: transport
+  cost: {money: 150000, goods: [{good: lumber, amount: 15000}, {good: fabric, amount: 3000}]}
+  population: 1000
+  recruit_time: 40
+  upkeep: 200
+  food: 1000
+  speed: 2600
+  vision: 2
+  strength: 4000

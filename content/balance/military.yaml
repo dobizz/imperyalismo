@@ -1,0 +1,32 @@
+# Balance numbers of the Military section of docs/design/gameplay.md. The comment gives the unit.
+
+# Matchups: matchup_<attacker>_<defender> is the strength of the attacker against the defender. The names
+# are the classes in content/units, and fort for a fortified town. A pair without a number is 100.
+- key: matchup_infantry_cavalry # percent of strength
+  value: 150
+- key: matchup_infantry_artillery # percent of strength
+  value: 75
+- key: matchup_ranged_infantry # percent of strength
+  value: 150
+- key: matchup_ranged_cavalry # percent of strength
+  value: 75
+- key: matchup_cavalry_ranged # percent of strength
+  value: 150
+- key: matchup_cavalry_artillery # percent of strength
+  value: 150
+- key: matchup_cavalry_infantry # percent of strength
+  value: 75
+- key: matchup_artillery_infantry # percent of strength
+  value: 150
+- key: matchup_artillery_fort # percent of strength
+  value: 200
+- key: matchup_artillery_cavalry # percent of strength
+  value: 75
+- key: matchup_navy_transport # percent of strength
+  value: 200
+- key: matchup_navy_fort # percent of strength
+  value: 75
+- key: matchup_fort_navy # percent of strength
+  value: 150
+- key: matchup_transport_navy # percent of strength
+  value: 50
