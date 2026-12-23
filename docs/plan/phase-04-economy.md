@@ -38,7 +38,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-05: Production
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P4-01, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Run extraction and workshops each economy tick, limited by inputs, labour and capacity.
@@ -54,7 +54,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-07: Population and food
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-05
 - **Files:** `server/internal/sim/economy`
 - **Do:** Eating, growth, hunger stages, and worker training.
@@ -62,7 +62,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-08: Construction queue
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Ordered queue per province with escrowed cost, time, cancel and refund.
@@ -70,7 +70,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-09: Taxes, upkeep and solvency
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Income, upkeep, credit, interest and the four solvency stages.

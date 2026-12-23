@@ -1,0 +1,443 @@
+package vision
+
+import (
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"slices"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
+)
+
+// client is a player's view, kept as a client would: it knows only the messages. It refuses whatever
+// does not fit what it has, or tells it something that it has already.
+type client struct {
+	sequence, tick uint32
+	nation         string
+	hexes          map[uint32]clientHex
+	towns          map[uint32]bool
+	units          map[uint64]clientUnit
+	lastSeen       map[uint32][]clientUnit
+}
+
+type clientHex struct {
+	terrain  pb.Terrain
+	province string
+	visible  bool
+	lastSeen uint32
+	owner    string
+}
+
+type clientUnit struct {
+	hex         uint32
+	owner, kind string
+}
+
+func (c *client) apply(message *pb.ServerMessage) error {
+	if view := message.GetViewSnapshot(); view != nil {
+		*c = client{
+			sequence: view.GetSequence(), tick: view.GetTick(), nation: view.GetNation(),
+			hexes: map[uint32]clientHex{}, towns: map[uint32]bool{},
+			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{},
+		}
+		return c.add(view.GetHexes(), view.GetTowns(), view.GetUnits(), view.GetLastSeenUnits())
+	}
+	delta := message.GetViewDelta()
+	if delta.GetSequence() != c.sequence+1 {
+		return fmt.Errorf("a delta with number %d after %d", delta.GetSequence(), c.sequence)
+	}
+	c.sequence, c.tick = delta.GetSequence(), delta.GetTick()
+	for _, change := range delta.GetChangedHexes() {
+		if err := c.change(change); err != nil {
+			return err
+		}
+	}
+	for _, id := range delta.GetRemovedUnits() {
+		if _, ok := c.units[id]; !ok {
+			return fmt.Errorf("unknown unit %x is removed", id)
+		}
+		delete(c.units, id)
+	}
+	for _, move := range delta.GetMovedUnits() {
+		u, ok := c.units[move.GetId()]
+		to := move.GetRow()*world.Width + move.GetColumn()
+		if !ok || u.hex == to {
+			return fmt.Errorf("unit %x at %d moves to %d", move.GetId(), u.hex, to)
+		}
+		u.hex = to
+		c.units[move.GetId()] = u
+	}
+	return c.add(delta.GetNewHexes(), delta.GetNewTowns(), delta.GetUnits(), delta.GetLastSeenUnits())
+}
+
+func (c *client) change(change *pb.HexChange) error {
+	i := uint32(0)
+	for pair := range slices.Chunk(change.GetStretches(), 2) {
+		i += pair[0]
+		for range pair[1] {
+			before, ok := c.hexes[i]
+			now := before
+			now.visible, now.lastSeen = change.GetVisible(), change.GetLastSeenTick()
+			if change.Owner != nil {
+				if now.owner = change.GetOwner(); now.owner == before.owner {
+					return fmt.Errorf("hex %d has the owner %q already", i, now.owner)
+				}
+			}
+			if !ok || now == before {
+				return fmt.Errorf("hex %d changes from %v to %v", i, before, now)
+			}
+			c.hexes[i] = now
+			delete(c.lastSeen, i)
+			i++
+		}
+	}
+	return nil
+}
+
+func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb.Unit) error {
+	for _, run := range hexes {
+		for i, terrain := range run.GetTerrain() {
+			at := run.GetRow()*world.Width + run.GetColumn() + uint32(i) //nolint:gosec // Below 54,000.
+			if _, ok := c.hexes[at]; ok {
+				return fmt.Errorf("hex %d is new twice", at)
+			}
+			c.hexes[at] = clientHex{terrain, run.GetProvince(), run.GetVisible(), run.GetLastSeenTick(), run.GetOwner()}
+		}
+	}
+	for _, town := range towns {
+		at := town.GetRow()*world.Width + town.GetColumn()
+		if _, ok := c.hexes[at]; !ok || c.towns[at] {
+			return fmt.Errorf("a town on hex %d, which is unknown or has one", at)
+		}
+		c.towns[at] = true
+	}
+	for _, u := range units {
+		now := clientUnit{u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType()}
+		if old, ok := c.units[u.GetId()]; ok && old.owner == now.owner && old.kind == now.kind {
+			return fmt.Errorf("unit %x is new twice", u.GetId())
+		}
+		c.units[u.GetId()] = now
+	}
+	for _, u := range lastSeen {
+		at := u.GetRow()*world.Width + u.GetColumn()
+		if h, ok := c.hexes[at]; !ok || h.visible || u.GetId() != 0 {
+			return fmt.Errorf("unit %v is remembered on hex %v", u, h)
+		}
+		c.lastSeen[at] = append(c.lastSeen[at], clientUnit{at, u.GetOwner(), u.GetType()})
+	}
+	return nil
+}
+
+// same reports whether two clients show the same.
+func (c *client) same(d *client) bool {
+	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
+		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
+		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit])
+}
+
+func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {
+	t.Helper()
+	feed, ok := v.Feed(nation)
+	if !ok {
+		t.Fatalf("no feed for nation %d", nation)
+	}
+	return feed
+}
+
+// connection is a feed with the client at its other end.
+type connection struct {
+	client
+	feed *Feed
+}
+
+func connect(t testing.TB, v *Vision, nation world.NationID) *connection {
+	t.Helper()
+	return &connection{feed: newFeed(t, v, nation)}
+}
+
+// receive takes the next message and compares the result with a fresh snapshot. It returns the delta,
+// or nil if the message was a snapshot.
+func (c *connection) receive(t testing.TB) *pb.ViewDelta {
+	t.Helper()
+	message := c.feed.Next()
+	if err := c.apply(message); err != nil {
+		t.Fatalf("tick %d: %v", c.feed.vision.tick, err)
+	}
+	var want client
+	fresh := &pb.ServerMessage{Message: &pb.ServerMessage_ViewSnapshot{
+		ViewSnapshot: snapshot(t, c.feed.vision, c.feed.nation),
+	}}
+	if err := want.apply(fresh); err != nil {
+		t.Fatal(err)
+	}
+	if !c.same(&want) {
+		t.Fatalf("tick %d: the client of nation %d does not have what a fresh snapshot has", c.tick, c.feed.nation)
+	}
+	return message.GetViewDelta()
+}
+
+// This is the check that task P3-04 asks for.
+func TestDeltasEqualASnapshot(t *testing.T) {
+	t.Parallel()
+	random := rand.New(rand.NewPCG(3, 7)) //nolint:gosec // Any numbers will do.
+	w := worldtest.New()
+	const nations = 3
+	somewhere := func() world.Hex { return at(random.IntN(50)-25, 100+random.IntN(50)) }
+	var units []world.UnitID
+	for i := range 60 {
+		units = append(units, addUnit(t, w, world.NationID(i%nations+1), somewhere())) //nolint:gosec // At most 3.
+	}
+	params := ranges(3)
+	v := start(w, params)
+	// The world has no way yet to give away provinces or units or to change their type, so the
+	// observation is changed.
+	owners := observe(w, params, state{}).owners
+	changed := map[world.UnitID]seenUnit{}
+
+	// Two connections for each nation, which receive at different times.
+	var connections []*connection
+	for i := range 2 * nations {
+		connections = append(connections, connect(t, v, world.NationID(i%nations+1))) //nolint:gosec // At most 3.
+	}
+	deltas, late := 0, 0
+	for tick := range 300 {
+		if tick > 0 {
+			skirmish(t, w, random, units)
+			if random.IntN(3) == 0 {
+				units = append(units, addUnit(t, w, 1+world.NationID(random.Uint32N(nations)), somewhere()))
+			}
+			if random.IntN(10) == 0 {
+				p := w.Tile(somewhere()).Province
+				if province, _ := w.Province(p); !province.Sea {
+					owners[p] = world.NationID(random.Uint32N(nations + 1))
+				}
+			}
+			if random.IntN(5) == 0 {
+				kind := []string{worldtest.UnitType, "another_type"}[random.IntN(2)]
+				changed[units[random.IntN(len(units))]] = seenUnit{1 + world.NationID(random.Uint32N(nations)), kind}
+			}
+			next := observe(w, params, state{})
+			copy(next.owners, owners)
+			for i := range next.units {
+				if u, ok := changed[next.units[i].ID]; ok {
+					next.units[i].Owner, next.units[i].Type = u.owner, u.kind
+				}
+			}
+			v.advance(kernel.Tick(tick), next)
+		}
+		for i, c := range connections {
+			if i >= nations && random.IntN(8) != 0 {
+				continue
+			}
+			behind := tick - int(c.tick)
+			if c.receive(t) != nil {
+				deltas++
+				if behind > 1 {
+					late++
+				}
+			}
+			switch random.IntN(60) {
+			case 0: // The player connects again.
+				connections[i] = connect(t, v, c.feed.nation)
+			case 1: // A message is lost.
+				c.feed.Next()
+				c.feed.Reset()
+			}
+		}
+	}
+	if deltas < 500 || late < 50 {
+		t.Errorf("%d deltas, %d of them over several ticks, so this tests little", deltas, late)
+	}
+}
+
+func TestSequenceNumbers(t *testing.T) {
+	w := worldtest.New()
+	v := start(w, ranges(2))
+	c, other := connect(t, v, 1), connect(t, v, 1)
+	check := func(when string, c *connection, delta *pb.ViewDelta, isDelta bool, sequence uint32) {
+		t.Helper()
+		if (delta != nil) != isDelta || c.sequence != sequence {
+			t.Errorf("%s: number %d, a delta: %v; want %d, %v", when, c.sequence, delta != nil, sequence, isDelta)
+		}
+	}
+	check("first message", c, c.receive(t), false, 1)
+	v.Update(1)
+	delta := c.receive(t)
+	check("next message", c, delta, true, 2)
+	if want := (&pb.ViewDelta{Sequence: 2, Tick: 1}); !proto.Equal(delta, want) {
+		t.Errorf("nothing changed, but the delta is %v", delta)
+	}
+	check("no update in between", c, c.receive(t), true, 3)
+	check("another connection", other, other.receive(t), false, 1)
+	c.feed.Reset()
+	check("after a reset", c, c.receive(t), false, 4)
+	check("after that", c, c.receive(t), true, 5)
+
+	for _, nation := range []world.NationID{0, 17} {
+		if feed, ok := v.Feed(nation); ok || feed != nil {
+			t.Errorf("nation %d has a feed", nation)
+		}
+	}
+}
+
+// What was sent, and to how many clients, must not reach the state of the match.
+func TestFeedsAreNotState(t *testing.T) {
+	t.Parallel()
+	loop, s := newMatch(t)
+	quiet, _ := newMatch(t)
+	feed := newFeed(t, s.Vision(), 1)
+	for range 20 {
+		steps(t, loop, 1)
+		steps(t, quiet, 1)
+		feed.Next()
+		newFeed(t, s.Vision(), 2).Next()
+		if hash(t, loop) != hash(t, quiet) {
+			t.Fatal("the hash depends on what clients were sent")
+		}
+	}
+}
+
+// A unit that dies in view and one that walks out of it must look the same, whether or not its hex goes
+// dark in the same tick.
+func TestRemovalDoesNotTellDeath(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		play := func(dies bool) (*pb.ViewDelta, uint64) {
+			w := worldtest.New()
+			scout := addUnit(t, w, 1, far)
+			enemy := addUnit(t, w, 2, at(101, 142))
+			v := start(w, ranges(2))
+			c := connect(t, v, 1)
+			c.receive(t)
+			id := visibleIDs(t, v, 1)[enemy]
+			if dies {
+				removeUnit(t, w, enemy)
+			} else {
+				moveUnit(t, w, enemy, at(150, 142))
+			}
+			if dark {
+				moveUnit(t, w, scout, at(98, 142))
+			}
+			v.Update(1)
+			return c.receive(t), id
+		}
+		died, id := play(true)
+		left, _ := play(false)
+		if died == nil || !proto.Equal(died, left) {
+			t.Errorf("dark %v: %v if the unit dies, %v if it leaves", dark, died, left)
+		}
+		if !slices.Equal(died.GetRemovedUnits(), []uint64{id}) || (len(died.GetLastSeenUnits()) == 1) != dark {
+			t.Errorf("dark %v: removed %v and remembered %v", dark, died.GetRemovedUnits(), died.GetLastSeenUnits())
+		}
+	}
+}
+
+// Equal units that go together must not be listed by age.
+func TestDeltaListsAreInRandomOrder(t *testing.T) {
+	w := worldtest.New()
+	addUnit(t, w, 1, far)
+	var army []world.UnitID
+	for range 20 {
+		army = append(army, addUnit(t, w, 2, far))
+	}
+	v := start(w, ranges(2))
+	c := connect(t, v, 1)
+	c.receive(t)
+	for tick, to := range []world.Hex{at(101, 142), at(120, 142)} {
+		for _, id := range army {
+			moveUnit(t, w, id, to)
+		}
+		v.Update(kernel.Tick(tick + 1))
+		delta := c.receive(t)
+		ids := slices.Clone(delta.GetRemovedUnits())
+		for _, move := range delta.GetMovedUnits() {
+			ids = append(ids, move.GetId())
+		}
+		if len(ids) != len(army) || !slices.IsSorted(ids) {
+			t.Errorf("tick %d: IDs %v", tick+1, ids)
+		}
+	}
+}
+
+func TestSnapshotIfSmaller(t *testing.T) {
+	w := worldtest.New()
+	var army []world.UnitID
+	for range 5000 {
+		army = append(army, addUnit(t, w, 1, at(5, 142)))
+	}
+	v := start(w, ranges(0))
+	c := connect(t, v, 1)
+	c.receive(t)
+	// Larger than one byte for each known hex, but still smaller than a snapshot.
+	for _, id := range army[:v.nations[1].known/8+1] {
+		removeUnit(t, w, id)
+	}
+	v.Update(1)
+	if c.receive(t) == nil {
+		t.Error("a snapshot, although a delta is smaller")
+	}
+	for _, id := range army[v.nations[1].known/8+1:] {
+		removeUnit(t, w, id)
+	}
+	v.Update(2)
+	if c.receive(t) != nil {
+		t.Error("a delta, although a snapshot is smaller")
+	}
+	v.Update(3)
+	if c.receive(t) == nil {
+		t.Error("a snapshot, although nothing changed")
+	}
+}
+
+// The log forgets old changes. Only a client that is far behind may notice.
+func TestLogIsLimited(t *testing.T) {
+	w := worldtest.New()
+	scout := addUnit(t, w, 1, far)
+	v := start(w, ranges(20))
+	current, slow := connect(t, v, 1), connect(t, v, 1)
+	current.receive(t)
+	slow.receive(t)
+	log := &v.nations[1].log
+	for tick := 1; log.dropped == 0; tick++ {
+		moveUnit(t, w, scout, at(100+40*(tick%2), 142))
+		v.Update(kernel.Tick(tick))
+		if current.receive(t) == nil {
+			t.Fatalf("tick %d: a client that is up to date gets a snapshot", tick)
+		}
+		if len(log.entries) > 2*logSize {
+			t.Fatalf("tick %d: the log has %d entries", tick, len(log.entries))
+		}
+	}
+	if slow.receive(t) != nil {
+		t.Error("a delta for a client that is too far behind")
+	}
+}
+
+// Both ways to count the known hexes must agree, because a snapshot is judged by it.
+func TestKnownHexesAreCounted(t *testing.T) {
+	w := worldtest.New()
+	scout := addUnit(t, w, 1, far)
+	v := start(w, ranges(3))
+	moveUnit(t, w, scout, at(110, 142))
+	v.Update(1)
+	for _, sight := range []int{1, 3} {
+		restored, err := Restore(w, ranges(sight), v.AppendMemory(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for id, s := range restored.nations {
+			if s == nil {
+				continue
+			}
+			want := len(s.knownHexes())
+			if s.known != want || v.nations[id].known != want {
+				t.Fatalf("nation %d knows %d hexes, counted %d and %d", id, want, v.nations[id].known, s.known)
+			}
+		}
+	}
+}

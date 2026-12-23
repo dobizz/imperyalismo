@@ -14,9 +14,9 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-02: Treaty engine
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-01, P4-02, P2-15
-- **Files:** `server/internal/sim/diplomacy`
+- **Files:** `server/internal/sim/diplomacy`, `server/internal/sim/state`, `proto`
 - **Do:** Propose, counter, accept, expire and break bundles that execute all terms or none.
 - **Verify:** If one term cannot be met, nothing changes.
 
@@ -86,7 +86,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-11: Technology data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05, P4-01, P5-01, P9-01
 - **Files:** `content/techs`, `content/balance`
 - **Do:** About 60 technologies with sources, earliest year, prerequisites, effects and value, plus the common, regional and head start lists.

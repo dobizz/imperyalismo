@@ -22,9 +22,9 @@ Replace test data with sourced history and improve the look and sound.
 
 ## P9-03: Event engine
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-05, P6-01, P2-15
-- **Files:** `server/internal/sim/kernel`, `content/events`
+- **Files:** `server/internal/sim/events`, `server/internal/sim/calendar`, `server/internal/sim/state`, `server/internal/content`, `proto`
 - **Do:** Date windows, conditions, choices, timeouts and effects from data.
 - **Verify:** An event with a missing actor never fires; an unanswered choice takes its default.
 

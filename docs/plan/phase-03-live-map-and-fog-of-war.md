@@ -22,7 +22,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-03: Per-viewer entity IDs
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-02
 - **Files:** `server/internal/sim/vision`
 - **Do:** Give each viewer random IDs, renewed when a foreign unit re-enters vision, and translate incoming ones.
@@ -30,7 +30,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-04: View deltas
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-02, P3-03
 - **Files:** `server/internal/sim/vision`
 - **Do:** Produce changes since the last view sent with sequence numbers.
@@ -118,7 +118,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-15: Sound playback
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-13
 - **Files:** `web/src/game`
 - **Do:** Play music and effects by logical name with volume, mute and browser autoplay handling.

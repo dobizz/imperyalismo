@@ -72,7 +72,13 @@ func TestLoadValidSet(t *testing.T) {
 			Ahistorical: true,
 			Explanation: "This technology exists only in tests.\nIt never existed anywhere.\n",
 		}},
+		Branch:        BranchIndustry,
 		AvailableFrom: 1500,
+		Effects: []TechEffect{
+			{Kind: TechEffectUnlockBuilding, Building: "port"},
+			{Kind: TechEffectBalance, Number: "capacity_base", Percent: 10},
+			{Kind: TechEffectOutput, Good: "lumber", Percent: -5},
+		},
 	}
 	if !ok || !reflect.DeepEqual(tech, want) {
 		t.Errorf("tech = %+v, want %+v", tech, want)
@@ -80,7 +86,7 @@ func TestLoadValidSet(t *testing.T) {
 	if advance, _ := set.Techs.Get("example_advance"); !slices.Equal(advance.Prerequisites, []TechRef{"example_tech"}) {
 		t.Errorf("prerequisites = %v", advance.Prerequisites)
 	}
-	if nation, _ := set.Nations.Get("example_nation"); nation.HeadStart != "example_tech" || !nation.Circa || nation.Culture != "example" {
+	if nation, _ := set.Nations.Get("example_nation"); nation.HeadStart != "example_tech" || !slices.Equal(nation.Regional, []TechRef{"example_custom"}) || !nation.Circa || nation.Culture != "example" {
 		t.Errorf("nation = %+v", nation)
 	} else if want := []Ruler{{"Example Ruler", "Queen", 1490, true}, {"Second Ruler", "King", 1495, false}}; !slices.Equal(nation.Rulers, want) {
 		t.Errorf("rulers = %+v, want %+v", nation.Rulers, want)
@@ -96,7 +102,7 @@ func TestLoadValidSet(t *testing.T) {
 	if _, ok := set.Goods.Get("missing"); ok {
 		t.Error("Get() found a missing key")
 	}
-	if set.Map.Len() != 2 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 1 {
+	if set.Map.Len() != 2 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 2 {
 		t.Error("wrong number of entries")
 	}
 }
@@ -156,7 +162,7 @@ func TestInvalidEntries(t *testing.T) {
 		}},
 		{"merge key", "units/a.yaml", "- key: a\n  name: A\n  <<: {}\n", []string{`3: unknown field "<<"`}},
 		{"missing fields", "techs/a.yaml", "- key: a\n", []string{
-			`1: missing field "available_from"`, `1: missing field "name"`, `1: missing field "sources"`,
+			`1: missing field "available_from"`, `1: missing field "branch"`, `1: missing field "name"`, `1: missing field "sources"`,
 		}},
 		{"missing key", "units/a.yaml", "- name: A\n", []string{`1: missing field "key"`}},
 		{"duplicate YAML key", "units/a.yaml", "- key: a\n  name: A\n  name: B\n", []string{
@@ -206,19 +212,19 @@ func TestInvalidEntries(t *testing.T) {
 		}},
 		{"invalid UTF-8", "units/a.yaml", "- {key: a, name: \xff}\n", []string{" file is not valid UTF-8"}},
 		{"UTF-16", "units/a.yaml", "\xff\xfe-\x00", []string{" file is not valid UTF-8"}},
-		{"no source", "events/a.yaml", "- key: a\n  name: A\n", []string{`1: missing field "sources"`}},
-		{"empty sources", "events/a.yaml", "- key: a\n  name: A\n  sources: []\n", []string{"3: sources: must have at least one item"}},
+		{"no source", "nations/a.yaml", "- key: a\n  name: A\n  culture: c\n", []string{`1: missing field "sources"`}},
+		{"empty sources", "nations/a.yaml", "- key: a\n  name: A\n  sources: []\n  culture: c\n", []string{"3: sources: must have at least one item"}},
 		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n  culture: c\n", []string{"3: sources[1]: must not be blank"}},
 		{"unexplained ahistorical", "units/a.yaml", "- key: a\n  name: A\n  ahistorical: true\n", []string{
 			"3: ahistorical: an ahistorical entry needs an explanation",
 		}},
-		{"explanation without flag", "events/a.yaml", "- key: a\n  name: A\n  explanation: B\n  " + source, []string{
+		{"explanation without flag", "nations/a.yaml", "- key: a\n  name: A\n  explanation: B\n  culture: c\n  " + source, []string{
 			"3: explanation: only allowed when ahistorical is true",
 		}},
-		{"missing references", "techs/a.yaml", "- key: a\n  name: A\n  available_from: 1\n  " + source +
+		{"missing references", "techs/a.yaml", "- key: a\n  name: A\n  branch: warfare\n  available_from: 1\n  " + source +
 			"  prerequisites:\n  - a\n  - b\n  - a\n", []string{
-			`7: prerequisites[1]: no entry "b" in techs`,
-			`8: prerequisites[2]: "a" is listed more than once`,
+			`8: prerequisites[1]: no entry "b" in techs`,
+			`9: prerequisites[2]: "a" is listed more than once`,
 		}},
 		{"recipe rules", "buildings/a.yaml", "- key: a\n  name: A\n" + cost + "  recipes:\n  - inputs:\n    - {good: x, amount: 0}\n" +
 			"    - {good: x, amount: 1}\n    outputs: []\n    labour: 1\n", []string{
@@ -362,7 +368,7 @@ func TestReadErrors(t *testing.T) {
 
 func TestAllProblemsAreReportedInOrder(t *testing.T) {
 	wantProblems(t, files(
-		"techs/b.yaml", "- key: t\n  name: T\n  available_from: 1.5\n  extra: 1\n  prerequisites: [none]\n",
+		"techs/b.yaml", "- key: t\n  name: T\n  available_from: 1.5\n  branch: warfare\n  extra: 1\n  prerequisites: [none]\n",
 		"nations/a.yaml", "- key: n\n  name: N\n  head_start: gone\n  culture: c\n  "+source,
 		"units/b.yaml", "- {key: a, name: A}\n",
 		"units/a.yaml", "\n- {key: a, name: A}\n",
@@ -370,8 +376,8 @@ func TestAllProblemsAreReportedInOrder(t *testing.T) {
 		`nations/a.yaml:3: head_start: no entry "gone" in techs`,
 		`techs/b.yaml:1: missing field "sources"`,
 		"techs/b.yaml:3: available_from: must be a whole number in plain decimal digits, not 1.5",
-		`techs/b.yaml:4: unknown field "extra"`,
-		`techs/b.yaml:5: prerequisites[0]: no entry "none" in techs`,
+		`techs/b.yaml:5: unknown field "extra"`,
+		`techs/b.yaml:6: prerequisites[0]: no entry "none" in techs`,
 		`units/b.yaml:1: duplicate key "a" in units, first defined at units/a.yaml:2`,
 	)
 }
@@ -388,7 +394,7 @@ func TestUnreadableEntriesDoNotCascade(t *testing.T) {
 		})
 	}
 	// An entry with a known key but another problem still counts as present.
-	wantProblems(t, files("techs/a.yaml", "- {key: t, name: T, sources: [B]}", "nations/a.yaml", nation),
+	wantProblems(t, files("techs/a.yaml", "- {key: t, name: T, branch: warfare, sources: [B]}", "nations/a.yaml", nation),
 		`techs/a.yaml:1: missing field "available_from"`)
 }
 
@@ -463,7 +469,7 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		{"nations/major.yaml", "culture: example", "culture: other"},
 		{"nations/major.yaml", "from: 1495", "from: 1496"},
 		{"nations/major.yaml", "1490, circa: true", "1490"},
-		{"nations/major.yaml", "example_tech", "example_advance"},
+		{"nations/major.yaml", "  regional: [example_custom]\n", ""},
 		{"nations/major.yaml", "  head_start: example_tech\n", ""},
 		{"goods/raw.yaml", "name: Timber", "name: timber"},
 		{"buildings/buildings.yaml", "2000", "2001"},
@@ -482,9 +488,19 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		{"goods/made.yaml", "luxury: true", "luxury: false"},
 		{"units/units.yaml", "Example unit", "Example units"},
 		{"techs/techs.yaml", "1600", "1601"},
+		{"techs/techs.yaml", "branch: industry", "branch: warfare"},
+		{"techs/techs.yaml", "  common: true\n", ""},
+		{"techs/techs.yaml", "percent: 20", "percent: 21"},
+		{"techs/techs.yaml", "stat: speed", "stat: cost"},
 		{"techs/techs.yaml", "only in tests", "in tests"},
 		{"techs/techs.yaml", "  prerequisites: [example_tech]\n", ""},
 		{"events/events.yaml", "Example event", "Example"},
+		{"events/events.yaml", "from: 1510", "from: 1511"},
+		{"events/events.yaml", "example_nation, example_minor]", "example_minor, example_nation]"},
+		{"events/events.yaml", ", not: true", ""},
+		{"events/events.yaml", "times: 3", "times: 4"},
+		{"events/events.yaml", "default: refuse", "default: pay"},
+		{"events/events.yaml", "percent: 25", "percent: 26"},
 		{"balance/balance.yaml", "-5", "5"},
 		{"balance/balance.yaml", "value: 0", "value: 1"},
 		{"balance/balance.yaml", "- key: example_zero\n  value: 0\n", ""},
@@ -498,8 +514,7 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		changed[c[0]] = &fstest.MapFile{Data: []byte(after)}
 		check(c[0]+": "+c[1]+" → "+c[2], changed)
 	}
-	// The kind, the order of a list and the limits between texts all count.
-	check("event", files("events/a.yaml", "- {key: a, name: A, sources: [x]}"))
+	// The order of a list and the limits between texts all count.
 	check("unit", files("units/a.yaml", "- {key: a, name: A, sources: [x]}"))
 	check("list order 1", files("units/a.yaml", "- {key: a, name: A, sources: [x, y]}"))
 	check("list order 2", files("units/a.yaml", "- {key: a, name: A, sources: [y, x]}"))
@@ -526,7 +541,7 @@ func TestHashEncoding(t *testing.T) {
 		t.Error("hash does not match the documented encoding")
 	}
 	// The hash of a running match is stored in the database, so it must not change by accident.
-	const golden = "fb7a6e498e6aa2670e42f1f889093e357ddafa4c64f7d26fd27739255ccff815"
+	const golden = "31c963f57faff943f08c9f2db022850cc592c2ddb98b54a278c3d4f385107184"
 	if got := mustLoad(t, os.DirFS("testdata/valid")).Hash.String(); got != golden {
 		t.Errorf("fixture hash = %s, want %s: change hashVersion if the encoding changed", got, golden)
 	}
@@ -594,7 +609,7 @@ func TestUnsupportedTypesPanic(t *testing.T) {
 func FuzzLoad(f *testing.F) {
 	for _, seed := range []string{
 		"", "[]", "- {key: a, name: A}", "- key: a\n  value: 1.5\n", "- &a [*a]", "- ? {a: b}\n  : c", "---\n---\n",
-		"- key: a\n  name: A\n  sources: [B]\n  available_from: 1500\n  prerequisites: [a]\n",
+		"- key: a\n  name: A\n  sources: [B]\n  branch: warfare\n  available_from: 1500\n  prerequisites: [a]\n  effects: [{kind: balance, number: a, percent: 1}]\n",
 		"- key: a\n  name: A\n  recipes: [{inputs: [{good: a, amount: 1}], outputs: []}]\n",
 		"%YAML 1.2\n--- !!seq\n- |+\n  x\n...\n", "- <<: *a", "\ufeff- \"\\ud800\"",
 	} {

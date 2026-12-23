@@ -43,7 +43,7 @@
   speed: 1800
   vision: 3
   strength: 17000
-  requires: [gunpowder, dragoon_tactics]
+  requires: [dragoon_tactics]
 
 - key: hussars
   name: Hussars

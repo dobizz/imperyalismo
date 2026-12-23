@@ -1,0 +1,151 @@
+# Balance numbers of the Technology and espionage section of docs/design/gameplay.md. The comment gives
+# the unit.
+
+- key: research_cost_percent # percent of the normal cost of research
+  value: 100
+- key: tariff_income_percent # percent of the tariffs collected that reaches the treasury
+  value: 100
+
+# Values: tech_value_<key> compares the technology with the others. The starting package of a nation is
+# its regional knowledge and its head start, and all packages must be within 5% of each other.
+#
+# The values are a first estimate that bot matches will correct (P8-08). Each effect adds, for 1%:
+#   output       3 for grain, 1 for finished goods, silk and sugar, 2 for all other goods
+#   unit         4 for strength, 2 for cost or upkeep, 1 for recruiting time or speed
+#   balance      5 for tax, 4 for administrative capacity or research cost, 2 for transport or tariffs,
+#                1 for credit or training
+# Something unlocked adds 30 for a unit and 10 for a building.
+
+# Known to every nation. They are in no package and nobody researches them, so the value has no use yet
+- key: tech_value_crop_farming # points
+  value: 10
+- key: tech_value_weaving # points
+  value: 10
+- key: tech_value_copper_working # points
+  value: 10
+- key: tech_value_pottery # points
+  value: 10
+- key: tech_value_boat_building # points
+  value: 10
+- key: tech_value_town_fortification # points
+  value: 10
+- key: tech_value_tribute_taxation # points
+  value: 10
+
+# Regional knowledge
+- key: tech_value_printing_press # points
+  value: 15
+- key: tech_value_porcelain # points
+  value: 10
+- key: tech_value_terrace_farming # points
+  value: 9
+- key: tech_value_qanat_irrigation # points
+  value: 10
+- key: tech_value_saharan_caravans # points
+  value: 10
+
+# Head starts
+- key: tech_value_ocean_going_caravel # points
+  value: 85
+- key: tech_value_merino_wool # points
+  value: 85
+- key: tech_value_broadcloth_finishing # points
+  value: 85
+- key: tech_value_standing_cavalry_companies # points
+  value: 85
+- key: tech_value_double_entry_banking # points
+  value: 85
+- key: tech_value_imperial_post # points
+  value: 85
+- key: tech_value_river_grain_trade # points
+  value: 85
+- key: tech_value_service_estate_cavalry # points
+  value: 100
+- key: tech_value_sound_toll # points
+  value: 85
+- key: tech_value_janissary_corps # points
+  value: 100
+- key: tech_value_furusiyya # points
+  value: 90
+- key: tech_value_carpet_workshops # points
+  value: 90
+- key: tech_value_fine_leather # points
+  value: 80
+- key: tech_value_niger_river_fleet # points
+  value: 90
+- key: tech_value_highland_plough_farming # points
+  value: 100
+- key: tech_value_raffia_cloth # points
+  value: 100
+- key: tech_value_gunpowder # points
+  value: 80
+- key: tech_value_metal_movable_type # points
+  value: 90
+- key: tech_value_tatara_steelmaking # points
+  value: 100
+- key: tech_value_deep_water_rice # points
+  value: 90
+- key: tech_value_crucible_steel # points
+  value: 100
+- key: tech_value_persian_wheel_irrigation # points
+  value: 100
+- key: tech_value_chinampa_farming # points
+  value: 100
+- key: tech_value_royal_road # points
+  value: 90
+
+# Later technologies
+- key: tech_value_matchlock_musket # points
+  value: 30
+- key: tech_value_volley_fire # points
+  value: 40
+- key: tech_value_dragoon_tactics # points
+  value: 30
+- key: tech_value_field_artillery # points
+  value: 30
+- key: tech_value_light_cavalry_regiments # points
+  value: 30
+- key: tech_value_flintlock_and_bayonet # points
+  value: 30
+- key: tech_value_rifled_firearms # points
+  value: 30
+- key: tech_value_iron_cased_rockets # points
+  value: 40
+- key: tech_value_galleon_construction # points
+  value: 30
+- key: tech_value_turtle_ships # points
+  value: 40
+- key: tech_value_fluyt # points
+  value: 50
+- key: tech_value_frigate_construction # points
+  value: 30
+- key: tech_value_line_of_battle # points
+  value: 30
+- key: tech_value_octant # points
+  value: 20
+- key: tech_value_marine_chronometer # points
+  value: 30
+- key: tech_value_copper_sheathing # points
+  value: 30
+- key: tech_value_sweet_potato_cultivation # points
+  value: 45
+- key: tech_value_four_course_rotation # points
+  value: 50
+- key: tech_value_seed_drill # points
+  value: 30
+- key: tech_value_selective_breeding # points
+  value: 60
+- key: tech_value_coke_smelting # points
+  value: 50
+- key: tech_value_atmospheric_engine # points
+  value: 50
+- key: tech_value_flying_shuttle # points
+  value: 30
+- key: tech_value_spinning_jenny # points
+  value: 40
+- key: tech_value_joint_stock_company # points
+  value: 60
+- key: tech_value_scientific_society # points
+  value: 60
+- key: tech_value_public_bank # points
+  value: 50

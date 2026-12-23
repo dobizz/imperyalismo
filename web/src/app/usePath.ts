@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-function subscribe(onChange: () => void) {
+/** Calls onChange when the address changes, in the path or after "#". */
+export function subscribe(onChange: () => void) {
   window.addEventListener("popstate", onChange);
   return () => window.removeEventListener("popstate", onChange);
 }

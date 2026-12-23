@@ -39,6 +39,7 @@ func (h *Matches) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/matches", h.gate.RequireUser(h.create))
 	mux.HandleFunc("GET /api/matches/{id}", h.gate.RequireUser(h.get))
 	mux.HandleFunc("POST /api/matches/{id}/join", h.gate.RequireUser(h.join))
+	mux.HandleFunc("POST /api/matches/join", h.gate.RequireUser(h.joinByCode))
 	mux.HandleFunc("DELETE /api/matches/{id}/seat", h.gate.RequireUser(h.leave))
 	mux.HandleFunc("GET /api/nations", h.gate.RequireUser(h.nations))
 	mux.HandleFunc("PUT /api/matches/{id}/nation", h.gate.RequireUser(h.pickNation))
@@ -174,6 +175,17 @@ func (h *Matches) join(w http.ResponseWriter, r *http.Request, user store.User) 
 		return
 	}
 	m, err := h.lobby.Join(r.Context(), user.ID, r.PathValue("id"), body.InviteCode)
+	h.answer(w, r, http.StatusOK, user, m, err)
+}
+
+func (h *Matches) joinByCode(w http.ResponseWriter, r *http.Request, user store.User) {
+	var body struct {
+		InviteCode string `json:"invite_code"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	m, err := h.lobby.JoinByCode(r.Context(), user.ID, body.InviteCode)
 	h.answer(w, r, http.StatusOK, user, m, err)
 }
 

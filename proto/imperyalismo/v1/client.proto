@@ -27,6 +27,131 @@ message Hello {
 message Command {
   // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
   string client_command_id = 1;
+  // What to do. A target that is missing, hidden or not the player's own gives the same result.
+  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, and 40 to 49 for the economy.
+  oneof intention {
+    ProposeTreaty propose_treaty = 20;
+    CounterTreaty counter_treaty = 21;
+    AcceptTreaty accept_treaty = 22;
+    CloseTreatyProposal close_treaty_proposal = 23;
+    BreakTreaty break_treaty = 24;
+    ChooseEvent choose_event = 30;
+    QueueBuilding queue_building = 40;
+    MoveConstruction move_construction = 41;
+    CancelConstruction cancel_construction = 42;
+    TrainWorkers train_workers = 43;
+  }
+}
+
+// ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
+message ProposeTreaty {
+  // The key of the other nation.
+  string nation = 1;
+  repeated TreatyTerm terms = 2;
+}
+
+// CounterTreaty answers a proposal from a nation with other terms, and ends it.
+message CounterTreaty {
+  string nation = 1;
+  // Identifies the proposal among those between the two nations.
+  uint32 number = 2;
+  repeated TreatyTerm terms = 3;
+}
+
+// AcceptTreaty signs a proposal from a nation. Either all terms take effect or none.
+message AcceptTreaty {
+  string nation = 1;
+  uint32 number = 2;
+}
+
+// CloseTreatyProposal withdraws a proposal of the sender, or declines one from the other nation.
+message CloseTreatyProposal {
+  string nation = 1;
+  uint32 number = 2;
+}
+
+// BreakTreaty ends a treaty that is in force, at a cost in relations and reputation.
+message BreakTreaty {
+  string nation = 1;
+  uint32 number = 2;
+}
+
+// ChooseEvent answers a historical event that asks the sender's nation to choose.
+message ChooseEvent {
+  // The key of the event.
+  string event = 1;
+  // The key of one of its choices.
+  string choice = 2;
+}
+
+// TreatyTerm is one part of a treaty. Later tasks add kinds.
+message TreatyTerm {
+  oneof term {
+    TreatyPayment payment = 1;
+  }
+}
+
+// TreatyPayment hands over money or a good.
+message TreatyPayment {
+  TreatySide payer = 1;
+  oneof asset {
+    // In thousandths of a ducat.
+    int64 money = 2;
+    GoodAmount good = 3;
+  }
+  // Hours from the signature to the payment. 0 is at once.
+  uint32 after_hours = 4;
+}
+
+// TreatySide is a nation as seen by the sender of the command.
+enum TreatySide {
+  TREATY_SIDE_UNSPECIFIED = 0;
+  TREATY_SIDE_SENDER = 1;
+  TREATY_SIDE_OTHER = 2;
+}
+
+// GoodAmount is an amount of one good.
+message GoodAmount {
+  // The key of the good.
+  string good = 1;
+  // In thousandths of a unit.
+  int64 amount = 2;
+}
+
+// QueueBuilding adds a building to the end of the construction queue of the player's own province. The
+// work starts when the nation has the cost, which the server knows.
+message QueueBuilding {
+  // The key of the province in the content.
+  string province = 1;
+  // The key of the building in the content.
+  string building = 2;
+  // The good to extract, for a building that can extract several. It may be empty for others.
+  string good = 3;
+}
+
+// MoveConstruction changes the order of a construction queue.
+message MoveConstruction {
+  string province = 1;
+  // The number of the entry within its province.
+  uint32 construction = 2;
+  // The new place, where 0 is the first. A place past the end means the last.
+  uint32 position = 3;
+}
+
+// CancelConstruction takes a building out of a construction queue. The server works out the refund.
+message CancelConstruction {
+  string province = 1;
+  uint32 construction = 2;
+}
+
+// TrainWorkers sets how many workers of the player's own province to train. It replaces the numbers of an
+// earlier TrainWorkers, so 0 stops the training. Each worker is trained when the nation has the cost.
+message TrainWorkers {
+  string province = 1;
+  // Laborers to train as artisans, at most 1000.
+  uint32 artisans = 2;
+  // Artisans to train as masters, at most 1000.
+  uint32 masters = 3;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never

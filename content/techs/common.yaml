@@ -1,0 +1,73 @@
+# What every nation knows at the start. The other numbers in content/ already include this knowledge, so
+# these technologies have no effects. Each stands for skills that people on several continents worked
+# out for themselves, so the year is that of the earliest find that the source describes, not of one
+# invention that spread. Archery is not here: the bow was absent from much of western South America.
+
+- key: crop_farming
+  name: Crop farming
+  branch: agriculture
+  sources:
+    - "Juan F. Gibaja et al., \"The first Neolithic boats in the Mediterranean\", PLoS ONE 19(3) (2024), e0299765, https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0299765" # the Neolithic in the Near East from about 10,000 BC
+    - "Melinda A. Zeder, \"Domestication and early agriculture in the Mediterranean Basin\", PNAS 105 (2008), 11597-11604, https://pmc.ncbi.nlm.nih.gov/articles/PMC2575338/"
+  circa: true
+  available_from: -10000
+  common: true
+
+- key: weaving
+  name: Weaving
+  branch: industry
+  sources:
+    - "Margarita Gleba et al., \"Multidisciplinary investigation reveals the earliest textiles and cinnabar-coloured cloth in Iberian Peninsula\", Scientific Reports 11 (2021), 21918, https://pmc.ncbi.nlm.nih.gov/articles/PMC8578544/"
+  # The source dates loom-woven cloth in Iberia to the second half of the fourth millennium BC. Weaving
+  # is older in other places, so this year is a safe latest date.
+  circa: true
+  available_from: -3500
+  common: true
+
+- key: copper_working
+  name: Copper working
+  branch: industry
+  sources:
+    - "\"Ice-core evidence of earliest extensive copper metallurgy in the Andes 2700 years ago\", Scientific Reports 7 (2017), 41855, https://www.nature.com/articles/srep41855" # possible smelting in South America from about 2000 BC
+  # The year is that of the Andes, where the evidence is disputed. Copper is older in Asia and Europe.
+  circa: true
+  available_from: -2000
+  common: true
+
+- key: pottery
+  name: Pottery
+  branch: industry
+  sources:
+    - "\"Radiocarbon dating of charcoal and bone collagen associated with early pottery at Yuchanyan Cave, Hunan Province, China\", PNAS 106 (2009), 9595-9600, https://pmc.ncbi.nlm.nih.gov/articles/PMC2689310/" # 18,300 to 15,430 years before 1950
+  circa: true
+  available_from: -16300
+  common: true
+
+- key: boat_building
+  name: Boat building
+  branch: seafaring
+  sources:
+    - "Juan F. Gibaja et al., \"The first Neolithic boats in the Mediterranean\", PLoS ONE 19(3) (2024), e0299765, https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0299765" # the Pesse canoe, 7920-6470 BC
+  circa: true
+  available_from: -7900
+  common: true
+
+- key: town_fortification
+  name: Town walls
+  branch: warfare
+  sources:
+    - "New World Encyclopedia, \"Jericho\", https://www.newworldencyclopedia.org/entry/Jericho" # the stone wall of 8350-7370 BC
+  circa: true
+  available_from: -8300
+  common: true
+
+- key: tribute_taxation
+  name: Tribute and taxation
+  branch: statecraft
+  sources:
+    - "Brian Muhs, The Ancient Egyptian Economy (Cambridge University Press, 2016), chapter 1, https://www.cambridge.org/core/books/ancient-egyptian-economy/early-dynastic-period-c-30002686-bce/0DB61A5A16C5DC5ABEEDEAEADEE52533"
+  # The first royal counts that are clearly recorded are of King Ninetjer, in the Second Dynasty (about
+  # 2890 to 2686 BC). The author doubts that they covered individual people.
+  circa: true
+  available_from: -2800
+  common: true

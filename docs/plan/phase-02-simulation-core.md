@@ -78,7 +78,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-10: Command log
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-09, P1-09, P2-15
 - **Files:** `server/internal/match`, `server/internal/store`
 - **Do:** Store each command before it executes; move it to a later tick if the write is slow.
@@ -86,7 +86,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-11: Snapshots and recovery
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-08, P2-10
 - **Files:** `server/internal/match`
 - **Do:** Snapshot every 5 minutes and at shutdown. Recover from the newest one and replay.
@@ -94,7 +94,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-12: Leases and fencing
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-11
 - **Files:** `server/internal/match`, `server/internal/store`
 - **Do:** Take, renew and lose ownership of a match; check the token on every write.
@@ -110,7 +110,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-14: Load benchmark
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-09, P2-13
 - **Files:** `tests/load`, `Makefile`
 - **Do:** Benchmark a synthetic 16-nation, 3,200-unit world and record tick times.
@@ -118,7 +118,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-15: Match state
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-08, P3-01, P4-02, P4-03, P5-01, P6-01
 - **Files:** `server/internal/sim/state`, `content/balance`
 - **Do:** Hold the world, ledger, relations and vision of a match in one type. Build it from content, seats and seed, with deposits placed and vision ranges from content; all systems, hashes and snapshots use it.

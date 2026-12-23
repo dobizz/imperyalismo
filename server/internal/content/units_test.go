@@ -1,6 +1,7 @@
 package content
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -22,7 +23,7 @@ func TestUnitRules(t *testing.T) {
 		want         []string
 	}{
 		{"civilian", "vision: 2", nil},
-		{"soldier", "class: infantry, " + unitNumbers + ", supplies: [{good: x, amount: 1}], requires: [a_tech, b]", nil},
+		{"soldier", "class: infantry, " + unitNumbers + ", supplies: [{good: x, amount: 1}], requires: [guns, drill]", nil},
 		{"civilian with a negative number", "speed: -1", []string{"speed: must not be negative"}},
 		{"unknown class", "class: magic, " + unitNumbers, []string{
 			"class: must be infantry, ranged, cavalry, artillery, navy, transport",
@@ -38,13 +39,17 @@ func TestUnitRules(t *testing.T) {
 		{"unknown good in the cost", "cost: {money: 1, goods: [{good: people, amount: 1}]}", []string{`cost.goods[0].good: no entry "people" in goods`}},
 		{"unknown good in the supplies", "supplies: [{good: people, amount: 1}]", []string{`supplies[0].good: no entry "people" in goods`}},
 		{"repeated supplies", "supplies: [{good: x, amount: 1}, {good: x, amount: 1}]", []string{`supplies: good "x" is listed more than once`}},
-		{"bad requirement", "requires: [Guns]", []string{`requires: "Guns" is not the key of a technology`}},
-		{"repeated requirement", "requires: [guns, guns]", []string{`requires: "guns" is listed more than once`}},
+		{"bad requirement", "requires: [bows]", []string{`requires[0]: no entry "bows" in techs`}},
+		{"repeated requirement", "requires: [guns, guns]", []string{`requires[1]: "guns" is listed more than once`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fsys := files("goods/a.yaml", unitGoods, "buildings/a.yaml", unitCamp, "balance/a.yaml", selfCounter,
 				"units/a.yaml", "- {key: a, name: A, "+tt.fields+"}")
+			if strings.Contains(tt.fields, "requires: [guns") {
+				maps.Copy(fsys, techFiles(
+					"- {key: guns, effects: [{kind: unlock_unit, unit: a}]}", "- {key: drill, effects: [{kind: unlock_unit, unit: a}]}"))
+			}
 			if tt.want == nil {
 				mustLoad(t, fsys)
 				return
@@ -108,13 +113,16 @@ func TestRepositoryUnits(t *testing.T) {
 		ClassNavy:      "carracks frigates galleons galleys junks ships_of_the_line",
 		ClassTransport: "merchant_ships",
 	}
-	// Names of technologies that task P6-11 must add, or change here.
-	known := []string{
-		"dragoon_tactics", "field_artillery", "flintlock_and_bayonet", "frigate_construction", "galleon_construction",
-		"gunpowder", "light_cavalry_regiments", "line_of_battle", "matchlock_musket", "rifled_firearms",
+	set := mustLoad(t, repositoryFS(t))
+	var needsGunpowder func(techs []TechRef) bool
+	needsGunpowder = func(techs []TechRef) bool {
+		return slices.ContainsFunc(techs, func(ref TechRef) bool {
+			tech, _ := set.Techs.Get(string(ref))
+			return ref == "gunpowder" || needsGunpowder(tech.Prerequisites)
+		})
 	}
-	got, required, free := map[string]string{}, map[string]bool{}, map[string]bool{}
-	for key, u := range mustLoad(t, repositoryFS(t)).Units.All() {
+	got, free := map[string]string{}, map[string]bool{}
+	for key, u := range set.Units.All() {
 		got[u.Class] = strings.TrimSpace(got[u.Class] + " " + key)
 		if len(u.Sources) == 0 {
 			t.Errorf("%s has no source", key)
@@ -122,11 +130,8 @@ func TestRepositoryUnits(t *testing.T) {
 		usesPowder := slices.ContainsFunc(slices.Concat(u.Cost.Goods, u.Supplies), func(i Ingredient) bool {
 			return i.Good == "gunpowder" || i.Good == "cannon"
 		})
-		if usesPowder != slices.Contains(u.Requires, "gunpowder") {
+		if usesPowder != needsGunpowder(u.Requires) {
 			t.Errorf("%s: uses gunpowder or cannon = %v, but requires %v", key, usesPowder, u.Requires)
-		}
-		for _, tech := range u.Requires {
-			required[tech] = true
 		}
 		free[u.Class] = free[u.Class] || len(u.Requires) == 0
 		if u.Naval() != (u.Class == ClassNavy || u.Class == ClassTransport) {
@@ -140,14 +145,6 @@ func TestRepositoryUnits(t *testing.T) {
 		if !free[class] {
 			t.Errorf("no %s unit can be recruited without a technology", class)
 		}
-	}
-	for tech := range required {
-		if !slices.Contains(known, tech) {
-			t.Errorf("a unit requires the unknown technology %q", tech)
-		}
-	}
-	if len(required) != len(known) {
-		t.Errorf("units require %d technologies, want %d", len(required), len(known))
 	}
 }
 

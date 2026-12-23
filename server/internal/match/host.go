@@ -1,0 +1,273 @@
+package match
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+)
+
+const (
+	// scanEvery is the time between two looks for matches that have to run.
+	scanEvery = time.Second
+	// leaseTime is how long a match stays with a server that gives no sign of life.
+	leaseTime = 15 * time.Second
+	// renewalsPerLease is how often a lease is renewed in that time. The seats are read as often.
+	renewalsPerLease = 3
+	// renewTimeout is the longest that a renewal may take, and the pause after one that failed.
+	renewTimeout = time.Second
+	// claimTimeout is the longest that claiming matches or giving one back may take.
+	claimTimeout = 5 * time.Second
+)
+
+// HostConfig describes a Host. Only Store and Rules are required.
+type HostConfig struct {
+	Store  Store
+	Rules  Rules
+	Clock  Clock
+	Logger *slog.Logger
+	// SnapshotEvery is the same as in Config.
+	SnapshotEvery kernel.Tick
+	// LeaseTime is how long a lease lasts without being renewed, or 0 for the usual time.
+	LeaseTime time.Duration
+}
+
+// Host runs all matches that have started. It finds them in the database, so a match that starts in the
+// lobby runs a moment later, and after a restart the matches go on. Several servers can share a database: each match belongs to the one that
+// holds its lease. It is safe for concurrent use.
+type Host struct {
+	config HostConfig
+	owner  string
+
+	mu      sync.Mutex
+	running map[store.MatchID]*Running
+	// taken holds the matches that this host works on, and those that it has given up.
+	taken map[store.MatchID]bool
+}
+
+// Running is a match that a Host runs.
+type Running struct {
+	*Match
+	seats atomic.Pointer[[]store.Seat]
+}
+
+// Seats returns who controls each taken seat, as of a few seconds ago at most. A seat keeps its nation for
+// the whole match, but a bot takes over from a player who deletes the account or leaves. The rules never
+// notice, so it plays no part in the state. Whoever sends commands for a seat must look here first. The
+// slice must not be changed.
+func (r *Running) Seats() []store.Seat { return *r.seats.Load() }
+
+// NewHost returns a Host. Call Run to start it.
+func NewHost(config HostConfig) *Host {
+	if config.Clock == nil {
+		config.Clock = SystemClock{}
+	}
+	config.LeaseTime = cmp.Or(config.LeaseTime, leaseTime)
+	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
+	return &Host{config: config, owner: rand.Text(), running: map[store.MatchID]*Running{}, taken: map[store.MatchID]bool{}}
+}
+
+// Match returns a match that is running here, and whether there is one.
+func (h *Host) Match(id store.MatchID) (*Running, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r, ok := h.running[id]
+	return r, ok
+}
+
+// Run runs matches until ctx ends, and returns once all of them have stopped and are saved.
+func (h *Host) Run(ctx context.Context) {
+	var matches sync.WaitGroup
+	defer matches.Wait()
+	failing := false
+	for {
+		claimed := h.config.Clock.Now() // Before the claim, so that the lease lasts longer than we think.
+		leases, err := h.claim(ctx)
+		if ctx.Err() == nil && (err != nil) != failing { // Not every second again.
+			failing = err != nil
+			h.config.Logger.Warn("looking for matches", "works", !failing, "error", err)
+		}
+		for _, lease := range leases {
+			h.take(lease.Match)
+			matches.Go(func() { h.host(ctx, lease, claimed) })
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-h.config.Clock.After(scanEvery):
+		}
+	}
+}
+
+func (h *Host) claim(ctx context.Context) ([]store.Lease, error) {
+	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
+	defer cancel()
+	return h.config.Store.ClaimMatches(ctx, h.owner, h.config.LeaseTime, h.untouchable())
+}
+
+func (h *Host) take(id store.MatchID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.taken[id] = true
+}
+
+// untouchable returns the matches that this host must not claim.
+func (h *Host) untouchable() []store.MatchID {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Collect(maps.Keys(h.taken))
+}
+
+// host runs one match until it stops or the lease is lost, and gives the lease back. If the match is just
+// not ours any more, or the database was the problem, it can be claimed again. After any other error it
+// would only fail in the same way, so this host leaves it alone.
+func (h *Host) host(ctx context.Context, lease store.Lease, claimed time.Time) {
+	logger := h.config.Logger.With("match", string(lease.Match), "token", lease.Token)
+	owning, lose := context.WithCancelCause(ctx)
+	running := &Running{}
+	var renewals sync.WaitGroup
+	renewals.Go(func() { h.keep(owning, lease, claimed, running, lose, logger) })
+	err := guard(func() error { return h.run(owning, lease, running, logger) })
+	if cause := context.Cause(owning); errors.Is(cause, store.ErrLeaseLost) {
+		err = cause // Whatever else went wrong is a result of this.
+	}
+	lose(nil)
+	renewals.Wait()
+	if err != nil && ctx.Err() == nil {
+		logger.Error("match does not run", "error", err)
+	}
+	release, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimTimeout)
+	defer cancel()
+	if err := h.config.Store.ReleaseLease(release, lease); err != nil {
+		logger.Warn("lease not released", "error", err) // It runs out.
+	}
+	if err == nil || errors.Is(err, errStorage) || errors.Is(err, store.ErrLeaseLost) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		delete(h.taken, lease.Match)
+	}
+}
+
+// keep renews a lease and reads the seats until ctx ends. If the match belongs to somebody else, or the
+// lease runs out without an answer from the database, it calls lose.
+func (h *Host) keep(
+	ctx context.Context, lease store.Lease, renewed time.Time, running *Running,
+	lose context.CancelCauseFunc, logger *slog.Logger,
+) {
+	pause := h.config.LeaseTime / renewalsPerLease
+	next := pause
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-h.config.Clock.After(next):
+		}
+		now := h.config.Clock.Now()
+		err := h.renew(ctx, lease, running, logger)
+		switch {
+		case ctx.Err() != nil:
+			return
+		case errors.Is(err, store.ErrLeaseLost):
+			lose(err)
+			return
+		case err == nil:
+			renewed, next = now, pause
+			continue
+		}
+		logger.Warn("lease not renewed", "error", err)
+		next = min(renewTimeout, pause)
+		if h.config.Clock.Now().Sub(renewed) >= h.config.LeaseTime {
+			lose(fmt.Errorf("%w, or may do so: %w", store.ErrLeaseLost, err))
+			return
+		}
+	}
+}
+
+func (h *Host) renew(ctx context.Context, lease store.Lease, running *Running, logger *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(ctx, renewTimeout)
+	defer cancel()
+	tick := int64(0) // Ignored while the match still recovers.
+	if m, ok := h.Match(lease.Match); ok {
+		tick = int64(m.Tick())
+	}
+	if err := h.config.Store.RenewLease(ctx, lease, h.config.LeaseTime, tick); err != nil {
+		return err
+	}
+	if err := h.readSeats(ctx, lease.Match, running); err != nil && ctx.Err() == nil {
+		logger.Warn("seats not read", "error", err)
+	}
+	return nil
+}
+
+func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, logger *slog.Logger) error {
+	r := recovery{store: h.config.Store, rules: h.config.Rules, logger: logger, lease: lease}
+	game, err := r.game(ctx)
+	if err != nil {
+		return err
+	}
+	if err := h.readSeats(ctx, lease.Match, running); err != nil {
+		return err
+	}
+	tick := game.Tick() // The match owns the game from here on.
+	running.Match, err = Start(ctx, Config{
+		Simulation: game, Commands: game, Log: matchLog{h.config.Store, lease}, Clock: h.config.Clock, Logger: logger,
+		SnapshotEvery: h.config.SnapshotEvery,
+		Capture: func() (func(context.Context) error, error) {
+			pack, err := r.capture(game)
+			return func(ctx context.Context) error {
+				snapshot, err := pack()
+				if err != nil {
+					return err
+				}
+				return h.config.Store.SaveSnapshot(ctx, lease, snapshot)
+			}, err
+		},
+	})
+	if err != nil {
+		return err
+	}
+	h.publish(lease.Match, running)
+	defer h.publish(lease.Match, nil)
+	logger.Info("match runs", "tick", tick)
+	<-running.Done()
+	return running.Err()
+}
+
+func (h *Host) publish(id store.MatchID, running *Running) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if running == nil {
+		delete(h.running, id)
+	} else {
+		h.running[id] = running
+	}
+}
+
+func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running) error {
+	m, err := h.config.Store.Match(ctx, id)
+	if err != nil {
+		return errors.Join(errStorage, err)
+	}
+	running.seats.Store(&m.Seats)
+	return nil
+}
+
+// matchLog is the command log of one match.
+type matchLog struct {
+	store Store
+	lease store.Lease
+}
+
+func (l matchLog) SaveCommands(ctx context.Context, commands []store.Command) ([]int64, error) {
+	return l.store.SaveCommands(ctx, l.lease, commands)
+}

@@ -395,7 +395,7 @@ func TestDepositsSurviveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	loop := newLoop(t, w)
-	loaded, err := world.DecodeSnapshot(save(t, loop), set)
+	loaded, err := world.DecodeSnapshot(save(t, loop), world.Blank(set))
 	if err != nil {
 		t.Fatal(err)
 	}

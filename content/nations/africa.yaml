@@ -17,6 +17,8 @@
   culture: moroccan_arab
   rulers:
     - {name: Abu Abd Allah al-Sheikh Muhammad ibn Yahya, title: Sultan, from: 1472}
+  head_start: fine_leather
+  regional: [qanat_irrigation, saharan_caravans]
   capital: fez
   provinces: [fez, marrakesh, sijilmasa, taroudant]
 
@@ -36,6 +38,8 @@
   culture: songhai
   rulers:
     - {name: Askia Muhammad I, title: Askia, from: 1493}
+  head_start: niger_river_fleet
+  regional: [saharan_caravans]
   capital: gao
   provinces: [gao, timbuktu, djenne, walata, taghaza]
 
@@ -59,6 +63,7 @@
   culture: amhara
   rulers:
     - {name: Na'od, title: Emperor of Ethiopia, from: 1494}
+  head_start: highland_plough_farming
   capital: debre_berhan
   provinces: [debre_berhan, daga_estifanos, lalibela, aksum]
 
@@ -79,5 +84,6 @@
   culture: kongo
   rulers:
     - {name: Nzinga a Nkuwu (João I), title: Manikongo, from: 1470, circa: true}
+  head_start: raffia_cloth
   capital: mbanza_kongo
   provinces: [mbanza_kongo, soyo, nsundi, luanda_island]

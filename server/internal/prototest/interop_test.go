@@ -148,6 +148,7 @@ func TestOnlyOneResultCodeConcernsTheTarget(t *testing.T) {
 		"COMMAND_RESULT_CODE_MALFORMED",
 		"COMMAND_RESULT_CODE_RATE_LIMITED",
 		"COMMAND_RESULT_CODE_INVALID_TARGET",
+		"COMMAND_RESULT_CODE_NOT_ABLE",
 	}
 	values := pb.CommandResultCode(0).Descriptor().Values()
 	var got []protoreflect.Name

@@ -1,0 +1,56 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+
+declare global {
+  interface Window {
+    /** The output of the music, once it has started. */
+    music?: { gain: number; state: string };
+  }
+}
+
+const mute = (page: Page) => page.getByRole("button", { name: "Mute" });
+const music = (page: Page) => page.evaluate(() => window.music);
+
+test("music starts at the first click, and mute lasts across a reload", async ({ page }) => {
+  // The sound needs a match only for its address, so no player has to use up a seat.
+  await page.route("**/api/matches/*", (route) =>
+    route.fulfill({
+      json: { id: "x", name: "Test match", status: "starting", seats: [] },
+    }),
+  );
+  await page.route("**/api/nations", (route) => route.fulfill({ json: { nations: [] } }));
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (...to: unknown[]) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, ...to: unknown[]) {
+      const [target] = to;
+      if (this instanceof AudioBufferSourceNode && this.loop && target instanceof GainNode) {
+        window.music = {
+          get gain() {
+            return target.gain.value;
+          },
+          get state() {
+            return target.context.state;
+          },
+        };
+      }
+      return connect.apply(this, to);
+    } as typeof connect;
+  });
+  await page.goto("/match/01890a5d-ac96-774b-bcce-b302099a8057");
+  await expect(page.getByText("Test match")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  expect(await music(page)).toBeUndefined();
+
+  await page.getByText("Volume").click();
+  await expect.poll(() => music(page)).toEqual({ gain: 0.5, state: "running" });
+  await page.getByLabel("Music").press("ArrowRight");
+  await expect.poll(async () => (await music(page))?.gain).toBeCloseTo(0.55);
+  await mute(page).click();
+  await expect.poll(async () => (await music(page))?.gain).toBe(0);
+
+  await page.reload();
+  await expect(mute(page)).toHaveAttribute("aria-pressed", "true");
+  await page.getByText("Volume").click();
+  await expect.poll(() => music(page)).toEqual({ gain: 0, state: "running" });
+  await expect(page.getByLabel("Music")).toHaveValue("55");
+});

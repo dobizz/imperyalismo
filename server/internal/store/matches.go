@@ -152,6 +152,16 @@ func (s *Store) Match(ctx context.Context, id MatchID) (Match, error) {
 	return m, wrap("get match", err)
 }
 
+// InvitedMatch returns the private match with the invite code, or ErrNotFound.
+func (s *Store) InvitedMatch(ctx context.Context, inviteCode string) (MatchID, error) {
+	var id MatchID
+	err := s.pool.QueryRow(ctx, `SELECT id FROM matches WHERE invite_code = $1`, inviteCode).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, wrap("find invited match", err)
+}
+
 // OpenMatches lists the newest public matches that have a free seat and that the player is not in.
 func (s *Store) OpenMatches(ctx context.Context, user UserID) ([]Match, error) {
 	matches, err := readMatches(ctx, s.pool, `

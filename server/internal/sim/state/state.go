@@ -1,0 +1,164 @@
+package state
+
+import (
+	"fmt"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/events"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// State is everything that the rules of a match work on. It is secret: players get only what
+// [Match.View] returns.
+type State struct {
+	World     *world.World
+	Ledger    *economy.Ledger
+	Economy   *economy.Economy
+	Relations *diplomacy.Relations
+	Treaties  *diplomacy.Treaties
+	// Calendar says which game year it is. It never changes.
+	Calendar calendar.Calendar
+	Events   *events.Events
+
+	// seats holds the nation of each seat, from seat 1. An empty seat has nation 0.
+	seats [kernel.MaxSeats]world.NationID
+}
+
+// blank returns a state for a snapshot to be read into.
+func blank(set *content.Set) *State {
+	return &State{World: world.Blank(set), Ledger: economy.NewLedger(set)}
+}
+
+// newRelations returns relations without history between all nations in the world.
+func newRelations(w *world.World) (*diplomacy.Relations, error) {
+	var ids []world.NationID
+	for n := range w.Nations() {
+		ids = append(ids, n.ID)
+	}
+	return diplomacy.NewRelations(w.Content(), ids)
+}
+
+// Nation returns the nation that a seat plays, and whether there is one.
+func (s *State) Nation(seat kernel.Seat) (world.NationID, bool) {
+	if seat < 1 || seat > kernel.MaxSeats {
+		return 0, false
+	}
+	id := s.seats[seat-1]
+	return id, id != 0
+}
+
+// State implements [kernel.Stateful].
+func (s *State) State(c *kernel.Coder) {
+	s.World.State(c)
+	codeBinary(c, "ledger", s.Ledger)
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Relations, err = newRelations(s.World); err != nil {
+			c.Fail("relations: %v", err)
+		}
+	}
+	codeBinary(c, "relations", s.Relations)
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Economy, err = economy.New(s.World); err != nil {
+			c.Fail("economy: %v", err)
+		}
+	}
+	if c.Err() == nil {
+		s.Economy.State(c)
+	}
+	for i := range s.seats {
+		kernel.CodeInt(c, &s.seats[i])
+	}
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Treaties, err = diplomacy.NewTreaties(s.World.Content()); err != nil {
+			c.Fail("treaties: %v", err)
+		}
+	}
+	if c.Err() == nil {
+		s.Treaties.State(c)
+	}
+	s.Calendar.State(c)
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Events, err = events.New(s.World.Content()); err != nil {
+			c.Fail("events: %v", err)
+		}
+	}
+	if c.Err() == nil {
+		s.Events.State(c)
+	}
+	if c.Reading() && c.Err() == nil {
+		s.check(c)
+	}
+}
+
+type binaryPart interface {
+	MarshalBinary() ([]byte, error)
+	UnmarshalBinary(data []byte) error
+}
+
+// codeBinary codes a part that has a binary format of its own.
+func codeBinary(c *kernel.Coder, name string, part binaryPart) {
+	if c.Err() != nil {
+		return
+	}
+	var data []byte
+	var err error
+	if !c.Reading() {
+		data, err = part.MarshalBinary()
+	}
+	c.Bytes(&data)
+	if c.Reading() && c.Err() == nil {
+		err = part.UnmarshalBinary(data)
+	}
+	if err != nil {
+		c.Fail("%s: %v", name, err)
+	}
+}
+
+// check looks for references between the parts that lead nowhere.
+func (s *State) check(c *kernel.Coder) {
+	for _, a := range s.Ledger.Accounts() {
+		if a.Kind() != economy.KindNation {
+			continue
+		}
+		if _, ok := s.World.Nation(world.NationID(a.ID())); !ok {
+			c.Fail("the ledger has an account of a missing nation")
+		}
+	}
+	if err := s.checkSeats(); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Treaties.Check(s.Ledger, s.Relations); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
+		c.Fail("%v", err)
+	}
+}
+
+// checkSeats checks that each nation has exactly one seat.
+func (s *State) checkSeats() error {
+	taken := map[world.NationID]bool{} // For lookup only.
+	for i, id := range s.seats {
+		if id == 0 {
+			continue
+		}
+		if _, ok := s.World.Nation(id); !ok || taken[id] {
+			return fmt.Errorf("%w: seat %d", ErrSeats, i+1)
+		}
+		taken[id] = true
+	}
+	for n := range s.World.Nations() {
+		if !taken[n.ID] {
+			return fmt.Errorf("%w: nation %d has none", ErrSeats, n.ID)
+		}
+	}
+	return nil
+}

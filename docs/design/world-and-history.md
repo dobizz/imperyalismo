@@ -96,56 +96,58 @@ Some crops can be transplanted to a similar climate after a technology and an ev
 
 Every technology has an `available_from` year, taken from history. **No route unlocks it earlier**: not research, trade, spying or an event. A nation's starting knowledge has three layers:
 
-1. **Common:** what every nation knew by 1500.
+1. **Common:** what every nation knew by 1500: crop farming, weaving, copper working, pottery, boat building, town walls, and tribute and taxation. The other numbers of the game already include it, so it has no effects.
 2. **Regional:** what neighbours shared.
 3. **Head start:** one technology that only this nation has at the start. Others can obtain it by research, treaty or espionage.
 
 ### Balance
 
-Each technology has a value in `content/balance`. Regional knowledge plus head start must be worth the same for all 24 nations, within 5%. A nation with little regional knowledge therefore gets a stronger head start. Bot matches then check the real effect on win rates (task P8-08).
+Each technology has a value in `content/balance`. Regional knowledge plus head start must be worth the same for all 24 nations, within 5%. A nation with little regional knowledge therefore gets a stronger head start. The packages are now worth 99 or 100 points each. Bot matches then check the real effect on win rates (task P8-08).
 
 ### Head starts
 
-These are proposals. Task P6-11 confirms each with sources and may replace one that does not hold up.
+The sources are in `content/techs/head_starts.yaml`. The year is the earliest that they support, and often uncertain. A star marks an entry that is `ahistorical`, mostly because other peoples knew the technology too.
 
-| Nation | Head start | Helps |
-| --- | --- | --- |
-| Portugal | Ocean-going caravel | Exploration |
-| Castile and Aragon | Merino wool husbandry | Wool exports |
-| England | Broadcloth finishing | Fabric |
-| France | Standing cavalry companies | Army upkeep |
-| Venice | Double-entry banking | Income, credit |
-| Austria | Imperial postal relay | Administration |
-| Poland-Lithuania | River grain trade | Food exports |
-| Muscovy | Service-estate cavalry | Cavalry cost |
-| Denmark | Sound toll | Tariffs |
-| Ottoman Empire | Janissary corps | Infantry |
-| Mamluk Sultanate | Furusiyya horsemanship | Cavalry skill |
-| Safavid Persia | Carpet workshops | Luxury exports |
-| Morocco | Fine leather tanning | Luxury exports |
-| Songhai | Niger river fleet | Transport |
-| Ethiopia | Highland plough farming | Food |
-| Kongo | Raffia cloth weaving | Fabric |
-| Ming China | Gunpowder | Warfare |
-| Joseon Korea | Metal movable type | Research |
-| Japan | Tatara steelmaking | Steel |
-| Ayutthaya | Deep-water rice | Food |
-| Vijayanagara | Crucible steel | Steel |
-| Delhi Sultanate | Persian wheel irrigation | Food |
-| Aztec Triple Alliance | Chinampa farming | Food |
-| Inca Empire | Royal road and relay runners | Transport, administration |
+| Nation | Head start | Known from | Helps |
+| --- | --- | --- | --- |
+| Portugal | Ocean-going caravel | about 1445 | Ships, sea transport |
+| Castile and Aragon | Merino wool husbandry | about 1450 | Wool, income |
+| England | Broadcloth finishing * | about 1495 | Fabric, clothing |
+| France | Standing cavalry companies | 1445 | Cavalry upkeep and recruiting |
+| Venice | Double-entry banking * | 1340 | Income, credit, tariffs |
+| Austria | Imperial postal relay * | 1490 | Administration, income |
+| Poland-Lithuania | River grain trade | 1466 | Grain, transport |
+| Muscovy | Service-estate cavalry * | 1478 | Cavalry cost and upkeep |
+| Denmark | Sound toll | 1429 | Tariffs, income |
+| Ottoman Empire | Janissary corps * | about 1380 | Infantry |
+| Mamluk Sultanate | Furusiyya (horsemanship) | about 1300 | Cavalry strength and speed |
+| Safavid Persia | Carpet workshops * | about 1405 | Fabric, silk, tariffs |
+| Morocco | Fine leather tanning * | about 1100 | Clothing, livestock, tariffs |
+| Songhai | Niger river fleet | about 1468 | Transport |
+| Ethiopia | Highland plough farming * | about 500 BC | Grain, income |
+| Kongo | Raffia cloth weaving | about 1500 | Fabric, income |
+| Ming China | Gunpowder * | about 850 | Firearms, gunpowder, cannon |
+| Joseon Korea | Metal movable type * | 1403 | Research, paper |
+| Japan | Tatara steelmaking | about 575 | Steel, arms |
+| Ayutthaya | Deep-water rice * | about 1350 | Grain |
+| Vijayanagara | Crucible steel (wootz) * | about 300 BC | Steel, arms, tariffs |
+| Delhi Sultanate | Persian wheel irrigation * | about 1200 | Grain, cotton, sugar |
+| Aztec Triple Alliance | Chinampa farming | about 1325 | Grain, income |
+| Inca Empire | Royal road and relay runners | about 1450 | Transport, administration, infantry speed |
 
 ### Regional knowledge
 
 | Technology | Known at the start by |
 | --- | --- |
-| Printing press | Venice, France, Austria, Castile and Aragon, England, Poland-Lithuania |
+| Printing press | Venice, France, Austria, Castile and Aragon, England, Poland-Lithuania, Portugal, Denmark |
 | Porcelain | Ming, Joseon |
 | Terrace farming | Inca, Ayutthaya, Ming |
 | Qanat irrigation | Safavid Persia, Morocco |
 | Saharan caravans | Songhai, Morocco, Mamluks |
 
 An exclusive head start sometimes simplifies history. Gunpowder, for example, was invented in China centuries earlier but by 1500 was already used across Europe, the Ottoman Empire and much of Asia. Such entries are marked `ahistorical: true`, and the encyclopedia explains the real story.
+
+The janissary corps needs special care. Its men were taken as boys from Christian families and were legally slaves of the sultan. The entry says so plainly, and in the game the technology only improves ordinary infantry.
 
 ## Historical events
 
@@ -168,7 +170,9 @@ Each event has a date window, conditions, choices and effects. Task P9-04 writes
 | 1756–1763 | Seven Years' War | Alliance obligations tested worldwide |
 | 1776, 1789, 1791 | American, French and Haitian revolutions | Colonial unrest, reform choices |
 
-An event applies only if its actors still exist and its conditions hold. A well-run nation can avoid a historical disaster.
+An event happens at most once unless its data says otherwise. It may ask its first actor to choose, with a time limit in real hours, because a short match gives a year only half an hour. Without an answer the default applies. The conditions and effects that exist are in [content/README.md](../../content/README.md#events).
+
+An event applies only if its actors still exist and its conditions hold. A nation without land no longer exists. A well-run nation can avoid a historical disaster.
 
 ## Basic audio and visual assets
 
@@ -177,4 +181,5 @@ The first releases use simple placeholders: flat-colour hex tiles, one silhouett
 - `web/public/assets/manifest.json` maps logical names such as `unit.cavalry.idle` to files. Code uses logical names only, so final art can replace placeholders without code changes.
 - `make assets` draws the placeholders from code in `web/scripts/assets`: SVG for visuals and WAV for sounds, about 1 MB in all. Nothing was downloaded.
 - Unit shapes and the shield are white with a dark outline. The game multiplies them by a colour from `heraldry.colours`, which has one for each of the 16 seats.
+- `web/src/game/sound.ts` plays sounds by logical name, starting with the player's first click or key press, because browsers block sound before. Volume and mute are saved in the browser. A sound of the match plays only if its source is in the player's current view.
 - Every file has an entry in `web/public/assets/LICENSES.md` with source, author and license. Allowed: original work, CC0, and CC BY with credit. Nothing may come from Imperialism II or Red Alert.

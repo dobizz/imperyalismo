@@ -43,15 +43,50 @@ Example recipes, per workshop per economy tick: 2 timber → 1 lumber; 2 wool or
 - Gold and silver become money. Spices, tea, coffee, cacao, tobacco, silk, furs, gems, furniture, clothing, refined sugar and porcelain are luxuries.
 - A logging camp costs only money, and other extraction buildings cost only money and timber, so a nation without goods can always start again.
 
+### Start
+
+The match gives every nation the same rules, not the same amounts. The numbers are in `content/balance/economy.yaml`.
+
+- Every land province has people, also where no nation of the match rules: 8 units in a capital and 4 elsewhere. They start as laborers.
+- A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
+- It has 1,000 ducats, 100 timber, and grain for 2 hours.
+
+### Production
+
+- Labour stays in its province. Food gets it first, then other extraction, then workshops, each in the order in which the buildings were finished.
+- With too little labour or input a building makes a smaller share, in steps of a thousandth. Inputs are rounded up and outputs down.
+- A workshop with several recipes runs the one that it can run most of, or else the first in the content.
+- A building needs suitable land somewhere in its province, not a hex of its own. Each deposit has room for one building.
+- Nobody works in a province without an owner.
+
+### Construction
+
+- Each province has one queue. It is worked on from the front, one building at a time. Buildings and queue together fill at most the 8 slots.
+- When a building reaches the front, its whole cost is set aside. If the nation lacks any part, the queue waits, and nothing is taken.
+- Queues can be reordered at any time. Work that has begun keeps its progress and waits for its next turn.
+- Cancelling gives back the part of the cost for the work that is not done, rounded down: everything before the work starts, half of it halfway.
+- If a province changes owner, its queue is cancelled and the nation that paid gets the refund.
+
 ### Transport
 
 Goods count only when they reach the national stockpile. A province needs a road or river link to the capital, or a port. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
 
 ### Labour and population
 
-- Population is counted in units. Each eats 1 food per economy tick.
-- Workers are laborers (1 labour), artisans (2) or masters (4). Training costs paper and money. Artisans and masters also consume luxuries.
-- Unfed population first loses output, then riots, then dies. Growth needs a food surplus and calm.
+- Population is counted in units. Everybody works. Each unit eats 1 food per economy tick, any kind of food, from the national stockpile.
+- Workers are laborers (1 labour), artisans (2) or masters (4). Artisans and masters also consume luxuries. Without them they do no more than laborers.
+- If a nation has too little food, all its provinces get the same share of what they need. The effects below are in proportion to the share that is missing.
+- **Hunger** is counted per province in economy ticks:
+
+| Stage | Begins after | Effect without any food |
+| --- | --- | --- |
+| Hungry | 1 tick | 40% of labour is lost |
+| Rioting | 4 hours | 70% of labour is lost, and the province pays half its taxes, whatever share is missing |
+| Starving | 12 hours | As rioting, and 5% of the people die per governance tick, down to 1 unit |
+
+- One tick with enough food makes up for four ticks of hunger, so a province recovers through the same stages within 3 hours. Labour returns as soon as the people are fed.
+- **Growth:** a calm province grows by 1% per game year. The births of a nation are limited to the people that its food surplus of the last hour can feed. New people are laborers.
+- **Training** is an order per province: how many laborers become artisans, and artisans masters. It costs paper and money. A province trains at most one worker of each kind per economy tick, and waits while the nation cannot pay or is insolvent, or while the province is hungry.
 
 ### Money
 
@@ -76,6 +111,13 @@ A world market matches buy and sell offers once per economy tick. Offers carry g
 | Bankrupt | Insolvent for 24 hours without a break | The nation is eliminated |
 
 Credit limit is 24 hours of average income, adjusted by reputation. Exits from insolvency: sell provinces, take a bailout, cut the army, or become a vassal.
+
+- Taxes come in and upkeep goes out every economy tick. A nation borrows only for what it cannot avoid: upkeep and interest. Everything that a player orders waits until the money is there.
+- Money that a nation in debt has left pays back the debt first.
+- Average income moves by a 24th towards the income of each new hour. It counts taxes and coins, not loans and gifts.
+- The credit limit changes by 1% for each point of reputation above or below 70, where every nation starts.
+- Work on buildings rests while a nation is insolvent.
+- Interest is rounded up. A bankrupt nation neither earns nor pays until it is eliminated.
 
 ## Governance: the brake on fast expansion
 
@@ -126,6 +168,9 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 | Loan or subsidy | Money or goods on a schedule |
 
 - Proposals can combine terms: "alliance + 500 grain now, for an embargo on Venice". Accepting executes every term at once or none.
+- What a nation gives is set aside as soon as it agrees: the proposer's part with the proposal, the other part with the acceptance. A proposer is never told that the other side could not pay.
+- A proposal can be answered with other terms, declined or withdrawn, and lapses after 24 hours. A nation has at most 10 open proposals, two nations at most 10 treaties in force, and a treaty at most 8 terms.
+- A payment is due at once or up to 7 days later. Breaking the treaty stops the payments that are not yet due and counts as a broken word. Meeting an obligation of 24 hours or more earns trust when the treaty ends.
 - War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
@@ -153,7 +198,9 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 
 ## Technology and espionage
 
-About 60 technologies in five branches: agriculture, industry, seafaring, warfare, statecraft. Each has a historical year before which nobody can unlock it.
+About 60 technologies in five branches: agriculture, industry, seafaring, warfare, statecraft. Each has a historical year before which nobody can unlock it. They are in `content/techs`.
+
+A technology unlocks a unit or a building, or changes one number of the nation by a percentage: an output, a stat of a unit class, or a balance number such as tax or transport. Without any technology a nation can make everything except porcelain, gunpowder and cannon, and has a unit in every class.
 
 | Route | How it works |
 | --- | --- |

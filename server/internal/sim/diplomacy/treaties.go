@@ -1,0 +1,532 @@
+package diplomacy
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// These errors say that a nation asked for something that cannot be done. Nothing has changed then. None
+// of them depends on anything that the nation may not know: see [Treaties].
+var (
+	// ErrTerms reports terms that make no sense in any match with this content.
+	ErrTerms = errors.New("invalid terms")
+	// ErrNoTreaty reports a treaty that does not exist, or in which the nation cannot do this.
+	ErrNoTreaty = errors.New("no such treaty")
+	// ErrLimit reports a nation with too many open proposals, or a pair with too many treaties.
+	ErrLimit = errors.New("too many treaties")
+	// ErrCannotPay reports a nation that lacks what it would have to give itself.
+	ErrCannotPay = errors.New("the nation cannot pay")
+)
+
+// ErrTreaties reports treaties that do not fit the rest of the state.
+var ErrTreaties = errors.New("invalid treaties")
+
+// firstEscrow is the number of the escrow account before that of the first treaty. Treaties have the upper
+// half of the numbers, so that they never share an account with an offer or a building.
+const firstEscrow = 1 << 31
+
+// Treaty is a bundle of terms between two nations: a proposal until the recipient accepts it, and then in
+// force until all terms are fulfilled or one side breaks it.
+type Treaty struct {
+	id uint32 // Across the match, so it is secret. The escrow account is made from it.
+	// Number identifies the treaty between its two nations. It counts only their own, so it tells them
+	// nothing about others, and it is never used again.
+	Number              uint32
+	Proposer, Recipient world.NationID
+	// Signed is false for a proposal.
+	Signed bool
+	// Since is the tick of the proposal or, if signed, of the signature.
+	Since   kernel.Tick
+	Clauses []Clause
+}
+
+// Clause is a term of a treaty and whether it is fulfilled.
+type Clause struct {
+	Term Term
+	Done bool
+}
+
+// Side returns the side of a nation, or 0 if it has no part in the treaty.
+func (t *Treaty) Side(n world.NationID) Side {
+	switch n {
+	case t.Proposer:
+		return Proposer
+	case t.Recipient:
+		return Recipient
+	}
+	return noSide
+}
+
+func (t *Treaty) parties() *parties {
+	return &parties{t.Proposer, t.Recipient, economy.EscrowAccount(firstEscrow + t.id)}
+}
+
+// open collects transfers of the clauses that are not fulfilled.
+func (t *Treaty) open(transfers func(Term) []economy.Transfer) []economy.Transfer {
+	var list []economy.Transfer
+	for _, c := range t.Clauses {
+		if !c.Done {
+			list = append(list, transfers(c.Term)...)
+		}
+	}
+	return list
+}
+
+func (t *Treaty) hold(side Side) []economy.Transfer {
+	return t.open(func(term Term) []economy.Transfer { return term.hold(t.parties(), side) })
+}
+
+func (t *Treaty) giveBack(side Side) []economy.Transfer {
+	return t.open(func(term Term) []economy.Transfer { return term.giveBack(t.parties(), side) })
+}
+
+// treatyRules is what the content says about treaties. It never changes.
+type treatyRules struct {
+	assets       []economy.Asset
+	proposal     kernel.Tick // How long a proposal stays open.
+	kept         kernel.Tick // How long an obligation must last to earn trust.
+	paymentHours int64       // The longest delay of a payment.
+	proposals    int         // The most open proposals of a nation.
+	perPair      int         // The most treaties in force between two nations.
+	terms        int         // The most terms in a treaty.
+}
+
+// Treaties holds the proposals and treaties of a match. Create it with [NewTreaties]. It is not safe for
+// concurrent use.
+//
+// Whatever a nation gives is set aside as soon as it agrees: the proposer pays into escrow with the
+// proposal, and the recipient with the acceptance. An acceptance can therefore fail only because the
+// recipient cannot pay, and only the recipient learns of it. The proposer cannot tell it from silence, so
+// asking for goods does not reveal whether the other nation has them.
+type Treaties struct {
+	rules treatyRules
+	last  uint32   // The newest id.
+	list  []Treaty // By id.
+	// numbers holds the last Number of each pair that ever had a proposal, by pair. It must outlive the
+	// treaties: if a number came back, an acceptance on its way could sign other terms.
+	numbers []pairNumber
+}
+
+type pairNumber struct {
+	low, high world.NationID
+	last      uint32
+}
+
+func (p pairNumber) compare(q pairNumber) int {
+	return cmp.Or(cmp.Compare(p.low, q.low), cmp.Compare(p.high, q.high))
+}
+
+// NewTreaties returns no treaties, with the rules in the balance numbers of the content.
+func NewTreaties(set *content.Set) (*Treaties, error) {
+	r := reader{set: set}
+	positive := func(key string, highest int64) int64 {
+		known := len(r.problems)
+		n := r.number(key)
+		if len(r.problems) == known && (n < 1 || n > highest) {
+			r.problems = append(r.problems, fmt.Errorf("%w: %s must be from 1 to %d", ErrBalance, key, highest))
+		}
+		return n
+	}
+	const (
+		mostHours = 100_000 // Far longer than a match.
+		mostItems = 100     // Keeps the state small.
+	)
+	t := &Treaties{rules: treatyRules{
+		assets:       economy.NewLedger(set).Assets(),
+		proposal:     hours(positive("treaty_proposal_hours", mostHours)),
+		kept:         hours(positive("treaty_kept_hours", mostHours)),
+		paymentHours: positive("treaty_payment_hours_maximum", mostHours),
+		proposals:    int(positive("treaty_proposals_maximum", mostItems)),
+		perPair:      int(positive("treaty_pair_maximum", mostItems)),
+		terms:        int(positive("treaty_terms_maximum", mostItems)),
+	}}
+	return t, errors.Join(r.problems...)
+}
+
+// Of returns the proposals and treaties of a nation, oldest first. The caller must not modify the clauses.
+func (t *Treaties) Of(nation world.NationID) []Treaty {
+	var list []Treaty
+	for _, treaty := range t.list {
+		if treaty.Side(nation) != noSide {
+			list = append(list, treaty)
+		}
+	}
+	return list
+}
+
+// Get returns the treaty with a number between two nations, in either order, and whether it exists.
+func (t *Treaties) Get(a, b world.NationID, number uint32) (Treaty, bool) {
+	i := t.find(a, b, number)
+	if i < 0 {
+		return Treaty{}, false
+	}
+	return t.list[i], true
+}
+
+func (t *Treaties) find(a, b world.NationID, number uint32) int {
+	return slices.IndexFunc(t.list, func(treaty Treaty) bool {
+		return treaty.Number == number && a != b && treaty.Side(a) != noSide && treaty.Side(b) != noSide
+	})
+}
+
+// proposal returns the position of a proposal that is still open, or ErrNoTreaty.
+func (t *Treaties) proposal(tick kernel.Tick, a, b world.NationID, number uint32) (int, error) {
+	i := t.find(a, b, number)
+	if i < 0 || t.list[i].Signed || t.expired(t.list[i], tick) {
+		return 0, ErrNoTreaty
+	}
+	return i, nil
+}
+
+func (t *Treaties) expired(treaty Treaty, tick kernel.Tick) bool {
+	return !treaty.Signed && tick-treaty.Since >= t.rules.proposal
+}
+
+// Propose offers terms to another nation and sets aside what the proposer would give. It returns the
+// number of the proposal. Whether the recipient could pay is not checked, because the proposer must not
+// learn it.
+func (t *Treaties) Propose(
+	tick kernel.Tick, ledger *economy.Ledger, proposer, recipient world.NationID, terms []Term,
+) (uint32, error) {
+	return t.propose(tick, ledger, proposer, recipient, terms, nil)
+}
+
+// Counter answers an open proposal with other terms. The sides change: the nation that counters is the
+// proposer now. The first proposal ends, unless the new one is refused.
+func (t *Treaties) Counter(
+	tick kernel.Tick, ledger *economy.Ledger, nation, other world.NationID, number uint32, terms []Term,
+) (uint32, error) {
+	i, err := t.proposal(tick, nation, other, number)
+	if err != nil || t.list[i].Side(nation) != Recipient {
+		return 0, ErrNoTreaty
+	}
+	return t.propose(tick, ledger, nation, other, terms, &t.list[i])
+}
+
+func (t *Treaties) propose(
+	tick kernel.Tick, ledger *economy.Ledger, proposer, recipient world.NationID, terms []Term, answered *Treaty,
+) (uint32, error) {
+	treaty := Treaty{Proposer: proposer, Recipient: recipient, Since: tick}
+	for _, term := range terms {
+		treaty.Clauses = append(treaty.Clauses, Clause{Term: term})
+	}
+	if proposer == recipient || proposer == 0 || recipient == 0 {
+		return 0, fmt.Errorf("%w: %d and %d", ErrNation, proposer, recipient)
+	}
+	if !t.sensible(treaty.Clauses) {
+		return 0, ErrTerms
+	}
+	proposals := 0
+	for _, other := range t.list {
+		if other.Proposer == proposer && !other.Signed {
+			proposals++
+		}
+	}
+	place, pair := t.lastNumber(proposer, recipient)
+	if proposals >= t.rules.proposals || t.last >= firstEscrow-1 || pair.last == math.MaxUint32 {
+		return 0, ErrLimit
+	}
+	pair.last++
+	treaty.id, treaty.Number = t.last+1, pair.last
+	transfers := treaty.hold(Proposer)
+	if answered != nil {
+		transfers = append(transfers, answered.giveBack(Proposer)...)
+	}
+	if err := pay(ledger, transfers); err != nil {
+		return 0, err
+	}
+	if answered != nil {
+		t.remove(answered.id)
+	}
+	if pair.last == 1 {
+		t.numbers = slices.Insert(t.numbers, place, pair)
+	}
+	t.numbers[place] = pair
+	t.last = treaty.id
+	t.list = append(t.list, treaty)
+	return treaty.Number, nil
+}
+
+func (t *Treaties) sensible(clauses []Clause) bool {
+	return len(clauses) > 0 && len(clauses) <= t.rules.terms &&
+		!slices.ContainsFunc(clauses, func(c Clause) bool { return c.Term == nil || !c.Term.valid(&t.rules) })
+}
+
+// lastNumber returns the last number of a pair, which is 0 for a new pair, and its place in numbers.
+func (t *Treaties) lastNumber(a, b world.NationID) (int, pairNumber) {
+	pair := pairNumber{low: min(a, b), high: max(a, b)}
+	place, ok := slices.BinarySearchFunc(t.numbers, pair, pairNumber.compare)
+	if ok {
+		pair = t.numbers[place]
+	}
+	return place, pair
+}
+
+// pay moves everything or nothing. Any error but ErrCannotPay means that the state cannot be trusted.
+func pay(ledger *economy.Ledger, transfers []economy.Transfer) error {
+	err := ledger.Move(transfers...)
+	if errors.Is(err, economy.ErrInsufficient) {
+		return ErrCannotPay // Without the reason, which has no business in an answer to a player.
+	}
+	return err
+}
+
+// Accept signs an open proposal to the nation. The terms that are due at once are fulfilled with it. If the
+// nation cannot pay everything that it would have to give, nothing changes.
+func (t *Treaties) Accept(
+	tick kernel.Tick, ledger *economy.Ledger, nation, other world.NationID, number uint32,
+) error {
+	i, err := t.proposal(tick, nation, other, number)
+	if err != nil || t.list[i].Side(nation) != Recipient {
+		return ErrNoTreaty
+	}
+	signed := 0
+	for _, treaty := range t.list {
+		if treaty.Signed && treaty.Side(nation) != noSide && treaty.Side(other) != noSide {
+			signed++
+		}
+	}
+	treaty := &t.list[i]
+	lasting := slices.ContainsFunc(treaty.Clauses, func(c Clause) bool { return c.Term.length() > 0 })
+	if lasting && signed >= t.rules.perPair {
+		return ErrLimit
+	}
+	// The recipient must have everything by itself, before it gets anything.
+	if err := pay(ledger, treaty.hold(Recipient)); err != nil {
+		return err
+	}
+	treaty.Signed, treaty.Since = true, tick
+	if err := t.fulfil(tick, ledger, treaty); err != nil {
+		return err
+	}
+	if !lasting {
+		t.remove(treaty.id)
+	}
+	return nil
+}
+
+// fulfil carries out the terms of a signed treaty that are due.
+func (t *Treaties) fulfil(tick kernel.Tick, ledger *economy.Ledger, treaty *Treaty) error {
+	for i := range treaty.Clauses {
+		c := &treaty.Clauses[i]
+		if c.Done || tick-treaty.Since < c.Term.length() {
+			continue
+		}
+		if err := ledger.Move(c.Term.fulfil(treaty.parties())...); err != nil {
+			return fmt.Errorf("%w: a promise is not covered: %w", ErrTreaties, err)
+		}
+		c.Done = true
+	}
+	return nil
+}
+
+// Close ends an open proposal: the proposer withdraws it, or the recipient declines it. The proposer gets
+// back what was set aside.
+func (t *Treaties) Close(
+	tick kernel.Tick, ledger *economy.Ledger, nation, other world.NationID, number uint32,
+) error {
+	i, err := t.proposal(tick, nation, other, number)
+	if err != nil {
+		return err
+	}
+	return t.drop(ledger, &t.list[i])
+}
+
+// Break ends a treaty in force. What is not yet paid goes back to the payer, and the breaker loses the
+// other nation's favour and everyone's trust.
+func (t *Treaties) Break(
+	ledger *economy.Ledger, relations *Relations, nation, other world.NationID, number uint32,
+) error {
+	i := t.find(nation, other, number)
+	if i < 0 || !t.list[i].Signed {
+		return ErrNoTreaty
+	}
+	if err := relations.Record(TreatyBroken, nation, other); err != nil {
+		return err
+	}
+	return t.drop(ledger, &t.list[i])
+}
+
+// drop removes a treaty and gives back what it holds.
+func (t *Treaties) drop(ledger *economy.Ledger, treaty *Treaty) error {
+	transfers := treaty.giveBack(Proposer)
+	if treaty.Signed {
+		transfers = append(transfers, treaty.giveBack(Recipient)...)
+	}
+	if err := ledger.Move(transfers...); err != nil {
+		return fmt.Errorf("%w: a promise is not covered: %w", ErrTreaties, err)
+	}
+	t.remove(treaty.id)
+	return nil
+}
+
+func (t *Treaties) remove(id uint32) {
+	t.list = slices.DeleteFunc(t.list, func(treaty Treaty) bool { return treaty.id == id })
+}
+
+// Run ends the proposals that nobody answered in time and carries out the terms that are due. Call it at
+// the economy cadence. A nation that has met a long obligation by the end of its treaty is trusted more.
+func (t *Treaties) Run(tick kernel.Tick, ledger *economy.Ledger, relations *Relations) error {
+	for i := 0; i < len(t.list); {
+		treaty := &t.list[i]
+		if t.expired(*treaty, tick) {
+			if err := t.drop(ledger, treaty); err != nil {
+				return err
+			}
+			continue
+		}
+		if treaty.Signed {
+			if err := t.fulfil(tick, ledger, treaty); err != nil {
+				return err
+			}
+			if !slices.ContainsFunc(treaty.Clauses, func(c Clause) bool { return !c.Done }) {
+				if err := t.reward(relations, treaty); err != nil {
+					return err
+				}
+				t.remove(treaty.id)
+				continue
+			}
+		}
+		i++
+	}
+	return t.Check(ledger, relations)
+}
+
+// reward records that a treaty was kept to its end by each side that was bound for long enough. Without
+// that condition, friends could build a reputation by paying each other a coin every hour.
+func (t *Treaties) reward(relations *Relations, treaty *Treaty) error {
+	for _, nation := range []world.NationID{treaty.Proposer, treaty.Recipient} {
+		side := treaty.Side(nation)
+		if !slices.ContainsFunc(treaty.Clauses, func(c Clause) bool {
+			return c.Term.binds(side) && c.Term.length() >= t.rules.kept
+		}) {
+			continue
+		}
+		other := treaty.Proposer
+		if side == Proposer {
+			other = treaty.Recipient
+		}
+		if err := relations.Record(TreatyKept, nation, other); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Check proves that the escrow of each treaty holds exactly what its terms have promised, that no other
+// escrow of a treaty exists, and that all nations are in the match. The error wraps ErrTreaties.
+func (t *Treaties) Check(ledger *economy.Ledger, relations *Relations) error {
+	covered := map[economy.Account]bool{} // For lookup only.
+	for i := range t.list {
+		treaty := &t.list[i]
+		if _, ok := relations.Relation(treaty.Proposer, treaty.Recipient); !ok {
+			return fmt.Errorf("%w: a treaty with a missing nation", ErrTreaties)
+		}
+		promised := map[economy.Asset]kernel.Quantity{} // For lookup only.
+		transfers := treaty.giveBack(Proposer)
+		if treaty.Signed {
+			transfers = append(transfers, treaty.giveBack(Recipient)...)
+		}
+		for _, transfer := range transfers {
+			sum, err := promised[transfer.Asset].Add(transfer.Amount)
+			if err != nil {
+				return fmt.Errorf("%w: %w", ErrTreaties, err)
+			}
+			promised[transfer.Asset] = sum
+		}
+		account := treaty.parties().escrow
+		covered[account] = true
+		for _, asset := range t.rules.assets {
+			if ledger.Balance(account, asset) != promised[asset] {
+				return fmt.Errorf("%w: an escrow does not hold what was promised", ErrTreaties)
+			}
+		}
+	}
+	for _, account := range ledger.Accounts() {
+		if account.Kind() == economy.KindEscrow && account.ID() >= firstEscrow && !covered[account] {
+			return fmt.Errorf("%w: an escrow without a treaty", ErrTreaties)
+		}
+	}
+	return nil
+}
+
+// State implements [kernel.Stateful]. When reading, use a value from [NewTreaties], and then
+// [Treaties.Check] once the ledger and the relations are there too.
+func (t *Treaties) State(c *kernel.Coder) {
+	kernel.CodeInt(c, &t.last)
+	kernel.CodeList(c, &t.list, func(c *kernel.Coder, treaty *Treaty) {
+		kernel.CodeInt(c, &treaty.id)
+		kernel.CodeInt(c, &treaty.Number)
+		kernel.CodeInt(c, &treaty.Proposer)
+		kernel.CodeInt(c, &treaty.Recipient)
+		c.Bool(&treaty.Signed)
+		kernel.CodeInt(c, &treaty.Since)
+		kernel.CodeList(c, &treaty.Clauses, codeClause)
+	})
+	kernel.CodeList(c, &t.numbers, func(c *kernel.Coder, p *pairNumber) {
+		kernel.CodeInt(c, &p.low)
+		kernel.CodeInt(c, &p.high)
+		kernel.CodeInt(c, &p.last)
+	})
+	if c.Reading() && c.Err() == nil {
+		t.checkRead(c)
+	}
+}
+
+func codeClause(c *kernel.Coder, clause *Clause) {
+	c.Bool(&clause.Done)
+	kind := noTerm
+	if clause.Term != nil {
+		kind = clause.Term.kind()
+	}
+	kernel.CodeInt(c, &kind)
+	if c.Reading() && c.Err() == nil {
+		if clause.Term = blankTerm(kind); clause.Term == nil {
+			c.Fail("%d is not a kind of term", kind)
+		}
+	}
+	if clause.Term != nil {
+		clause.Term.code(c)
+	}
+}
+
+// checkRead checks what the methods rely on.
+func (t *Treaties) checkRead(c *kernel.Coder) {
+	for i, p := range t.numbers {
+		if p.low == 0 || p.low >= p.high || p.last == 0 || i > 0 && t.numbers[i-1].compare(p) >= 0 {
+			c.Fail("the treaty numbers of a pair are not valid")
+			return
+		}
+	}
+	if t.last >= firstEscrow {
+		c.Fail("the last treaty is out of range")
+	}
+	previous := uint32(0)
+	for i, treaty := range t.list {
+		_, pair := t.lastNumber(treaty.Proposer, treaty.Recipient)
+		done := 0
+		for _, clause := range treaty.Clauses {
+			if clause.Done {
+				done++
+			}
+		}
+		switch {
+		case treaty.id <= previous || treaty.id > t.last:
+			c.Fail("treaties are out of order")
+		case treaty.Number == 0 || treaty.Number > pair.last ||
+			t.find(treaty.Proposer, treaty.Recipient, treaty.Number) != i:
+			c.Fail("the number of a treaty is not valid")
+		case treaty.Since < 0 || !t.sensible(treaty.Clauses) || done == len(treaty.Clauses) || done > 0 && !treaty.Signed:
+			c.Fail("a treaty is not valid")
+		}
+		previous = treaty.id
+	}
+}

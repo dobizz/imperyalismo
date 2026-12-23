@@ -34,10 +34,21 @@
 // Rules about deposit regions, which also need the map and the balance numbers, are in deposits.go. Their
 // kind has a directory inside that of another kind, map/deposits.
 //
-// Rules about unit classes and their matchups are in units.go.
+// Rules about unit classes and their matchups are in units.go, and everything about events in events.go.
+//
+// # Rules about technologies
+//
+// These are in techs.go, with the types:
+//
+//   - Prerequisites form no loop, and none dates from later than what needs it.
+//   - What a technology unlocks requires it, and what requires a technology is unlocked by it.
+//   - A head start belongs to one nation only: no other nation knows it at the start.
+//   - Nothing known at the start dates from after [StartYear] or lacks a prerequisite.
+//   - The starting packages of all nations with a head start have nearly the same value.
 //
 // What the design asks of the real data, but a small set may lack, is in repository_test.go: the
-// full list of goods, the example recipes, the documented balance numbers, and a use for each good.
+// full list of goods, the example recipes, the documented balance numbers, a use for each good, and a
+// head start for each playable nation.
 //
 // # Content hash
 //

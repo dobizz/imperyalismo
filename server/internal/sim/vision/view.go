@@ -9,9 +9,9 @@ import (
 )
 
 // Snapshot returns everything that a nation may know after the last update, and whether there is
-// such a nation. The caller owns the result. Task P3-04 sets the sequence number.
+// such a nation. The caller owns the result. It has no sequence number: use a [Feed] for a client.
 //
-// This is an allow-list: only what the code below copies is sent. TestEveryFieldHasADecision records
+// This is an allow-list: only what the code below and in feed.go copies is sent. TestEveryFieldHasADecision records
 // the decision for every field in the world, and fails for a field that has none.
 //
 // Whatever changes during a match must come from what the last update found and never from the world,
@@ -24,9 +24,9 @@ func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
 	return &pb.ViewSnapshot{
 		Tick:          uint32(v.tick), //nolint:gosec // 32 bits last 27 years.
 		Nation:        v.nationKey(nation),
-		Hexes:         v.viewHexes(s),
-		Towns:         v.viewTowns(s),
-		Units:         v.viewUnits(nation, s),
+		Hexes:         v.viewHexes(s, s.knownHexes()),
+		Towns:         v.viewTowns(func(i int32) bool { return s.level(i) != Unexplored }),
+		Units:         v.viewUnits(nation, v.appendVisible(nil, s)),
 		LastSeenUnits: v.viewLastSeenUnits(s),
 	}, true
 }
@@ -37,54 +37,72 @@ func (v *Vision) nationKey(id world.NationID) string {
 	return n.Key
 }
 
-func (v *Vision) viewHexes(s *sight) []*pb.HexRun {
-	// known is what all hexes of a run share.
-	type known struct {
-		province world.ProvinceID
-		owner    world.NationID
-		mark     uint64
+// hexState is what a nation knows of a hex and can change: how well it knows the hex, as one of the
+// marks of saved memory, and who owns the province as far as it knows. It is zero for a hex that is
+// unexplored.
+type hexState struct {
+	mark  uint32
+	owner world.NationID
+}
+
+func (h hexState) visible() bool { return h.mark == markVisible }
+
+// lastSeenTick returns the tick at which an explored hex was last visible, and 0 for others.
+func (h hexState) lastSeenTick() uint32 { return max(h.mark, markExplored) - markExplored }
+
+// known returns what a nation knows of a hex.
+func (v *Vision) known(s *sight, i int32) hexState {
+	h := hexState{s.mark(i), s.lastOwner[i]}
+	if h.visible() {
+		h.owner = v.state.owners[v.world.Tile(hexAt(i)).Province]
 	}
-	var runs []*pb.HexRun
-	var run *pb.HexRun // Nil if the next hex starts a new one.
-	var shared known
+	return h
+}
+
+// knownHexes returns all hexes that are not unexplored, in ascending order.
+func (s *sight) knownHexes() []int32 {
+	hexes := make([]int32, 0, s.known)
 	for i := range int32(hexCount) {
+		if s.level(i) != Unexplored {
+			hexes = append(hexes, i)
+		}
+	}
+	return hexes
+}
+
+// viewHexes returns known hexes, which must be in ascending order.
+func (v *Vision) viewHexes(s *sight, hexes []int32) []*pb.HexRun {
+	var runs []*pb.HexRun
+	var run *pb.HexRun
+	var province world.ProvinceID // These three are shared by all hexes of the run.
+	var state hexState
+	next := int32(-1)
+	for _, i := range hexes {
 		col, row := position(i)
-		if col == 0 {
-			run = nil
-		}
-		level := s.level(i)
-		if level == Unexplored {
-			run = nil
-			continue
-		}
-		tile := v.world.Tile(hexAt(i))
-		here := known{tile.Province, s.lastOwner[i], s.mark(i)}
-		if level == Visible {
-			here.owner = v.state.owners[tile.Province]
-		}
-		if run == nil || here != shared {
-			province, _ := v.world.Province(tile.Province)
+		tile, here := v.world.Tile(hexAt(i)), v.known(s, i)
+		if i != next || col == 0 || tile.Province != province || here != state {
+			province, state = tile.Province, here
+			p, _ := v.world.Province(province)
 			run = &pb.HexRun{
 				Column: col, Row: row,
-				Province: province.Key,
-				Visible:  level == Visible,
-				Owner:    v.nationKey(here.owner),
+				Province:     p.Key,
+				Visible:      here.visible(),
+				LastSeenTick: here.lastSeenTick(),
+				Owner:        v.nationKey(here.owner),
 			}
-			if level == Explored {
-				run.LastSeenTick = s.lastSeen[i] - 1
-			}
-			shared = here
 			runs = append(runs, run)
 		}
+		next = i + 1
 		run.Terrain = append(run.Terrain, pb.Terrain(tile.Terrain)) // The numbers are the same.
 	}
 	return runs
 }
 
-func (v *Vision) viewTowns(s *sight) []*pb.Town {
+// viewTowns returns the towns on the hexes for which shown is true.
+func (v *Vision) viewTowns(shown func(int32) bool) []*pb.Town {
 	var known []int32
 	for town := range v.world.Towns() {
-		if i := indexOf(town.Hex); s.level(i) != Unexplored {
+		if i := indexOf(town.Hex); shown(i) {
 			known = append(known, i)
 		}
 	}
@@ -97,44 +115,67 @@ func (v *Vision) viewTowns(s *sight) []*pb.Town {
 	return towns
 }
 
-func (v *Vision) viewUnits(nation world.NationID, s *sight) []*pb.Unit {
-	type placed struct {
-		seenUnit
-		index int32
-	}
-	var visible []placed
-	for _, u := range v.state.units {
-		// A nation always sees its own units, so the first condition is only a safeguard.
-		if u.Owner == nation || s.sources[u.index] > 0 {
-			visible = append(visible, placed{seenUnit{u.Owner, u.Type}, u.index})
+// visibleUnit is a unit that a nation sees.
+type visibleUnit struct {
+	seenUnit
+	index  int32
+	serial uint64 // See [issuer].
+	unit   world.UnitID
+}
+
+// appendVisible appends the units that a nation sees, in the order of their server IDs.
+func (v *Vision) appendVisible(list []visibleUnit, s *sight) []visibleUnit {
+	for position, serial := range s.serials {
+		if serial != 0 {
+			u := &v.state.units[position]
+			list = append(list, visibleUnit{u.seen(), u.index, serial, u.ID})
 		}
 	}
-	// The order of unit IDs would tell which unit is older.
-	slices.SortFunc(visible, func(a, b placed) int {
-		return cmp.Or(cmp.Compare(a.index, b.index), compareSeen(a.seenUnit, b.seenUnit))
-	})
-	units := make([]*pb.Unit, 0, len(visible))
-	for _, u := range visible {
-		units = append(units, v.viewUnit(u.index, u.seenUnit))
+	return list
+}
+
+func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Unit {
+	type named struct {
+		visibleUnit
+		id uint64
 	}
-	return units
+	visible := make([]named, 0, len(units))
+	for _, u := range units {
+		visible = append(visible, named{u, v.issuer.id(nation, u.serial)})
+	}
+	// The order of server IDs or serial numbers would tell which of two equal units is older.
+	slices.SortFunc(visible, func(a, b named) int {
+		return cmp.Or(
+			cmp.Compare(a.index, b.index), compareSeen(a.seenUnit, b.seenUnit), cmp.Compare(a.id, b.id),
+		)
+	})
+	list := make([]*pb.Unit, 0, len(visible))
+	for _, u := range visible {
+		unit := v.viewUnit(u.index, u.seenUnit)
+		unit.Id = u.id
+		list = append(list, unit)
+	}
+	return list
 }
 
 func (v *Vision) viewLastSeenUnits(s *sight) []*pb.Unit {
 	var units []*pb.Unit
 	for _, i := range s.darkWithUnits() {
-		for _, u := range s.lastUnits[i] {
-			units = append(units, v.viewUnit(i, u))
-		}
+		units = v.appendLastSeen(units, s, i)
 	}
 	return units
 }
 
-// viewUnit is the only place that turns a unit into something a player sees.
-//
-// Units have no ID here yet. Task P3-03 adds one that is random for each viewer: to seenUnit, so that
-// remembered units keep theirs, and to the message. It must never be the [world.UnitID] or anything
-// computed from it alone.
+// appendLastSeen appends the units that a nation remembers on one hex.
+func (v *Vision) appendLastSeen(units []*pb.Unit, s *sight, i int32) []*pb.Unit {
+	for _, u := range s.lastUnits[i] {
+		units = append(units, v.viewUnit(i, u))
+	}
+	return units
+}
+
+// viewUnit is the only place that turns a unit into something a player sees. It sets no ID, because a
+// remembered unit has none. The ID of a visible one comes from [issuer], never from the [world.UnitID].
 func (v *Vision) viewUnit(i int32, u seenUnit) *pb.Unit {
 	col, row := position(i)
 	return &pb.Unit{Column: col, Row: row, Owner: v.nationKey(u.owner), Type: u.kind}

@@ -39,6 +39,8 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | Path | Owns | Must not |
 | --- | --- | --- |
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
+| `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
+| `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |
@@ -69,6 +71,8 @@ A game year is a fixed number of ticks, so every timed match spans 1500 to 1800:
 | 30 days | 12,960,000 | 43,200 | 2.4 hours |
 | Infinite | None | 43,200 | 2.4 hours |
 
+Only `sim/calendar` turns ticks into years. A match length outside the table follows the same rule: 300 years in all.
+
 Two scales apply:
 
 - **Wall-clock pace** (same in every match): movement, combat, sieges, production, construction.
@@ -79,7 +83,7 @@ Two scales apply:
 The same ruleset, content, seed and ordered command log must give the same state on every run. This makes crash recovery, replays, cheat investigation and bug reports possible.
 
 - All quantities are `int64` in thousandths of a unit. Arithmetic is overflow-checked. Results between two thousandths are always rounded down, towards negative infinity.
-- Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server. Go's standard library generators are not used, so a Go upgrade cannot change a match.
+- Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server; the IDs that players see are encrypted with AES. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
 - A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
@@ -102,16 +106,26 @@ States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `ca
 
 1. The gateway checks a command's shape, session and rate limit.
 2. The match assigns it a sequence number and an execution tick at least 2 ticks ahead.
-3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick.
+3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick, and that tick is stored first too.
 4. The kernel executes it and the player receives `accepted` or `rejected`.
 
-A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too.
+The match never waits for the database. One write runs at a time and holds every command that waits to be stored, in order of their sequence. A failed write is repeated until it succeeds or the match stops, because nobody can know whether the database has stored it after all. So a sender gets no answer during an outage, and learns what became of a command by sending the same `client_command_id` again. After a restart, stored commands that had no turn yet run.
 
-A snapshot is written every 5 minutes and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Recovery loads the newest snapshot, replays later commands and resumes. Match length is counted in ticks, so downtime pauses a match and does not consume it.
+A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-Rules can change between releases, so a replay never crosses versions: deploys drain matches, snapshot them, and start the new version from that snapshot. Each command records the `ruleset_version` that ran it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
-One process owns a match through a row in `match_leases`. Each takeover increases a fencing token, and every command or snapshot write checks it. A process that lost its lease therefore cannot write.
+Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
+
+Recovery loads the newest snapshot, checks its state hash, and tries the one before it if it is damaged. It then runs the later commands at full speed, up to the last tick that the database knows of, and resumes. A stored command that never had its turn, because it was too late for its tick, moves to a later tick first. Match length is counted in ticks, so downtime pauses a match and does not consume it.
+
+A match that fails for any other reason than the database is left alone until the server restarts, because it would fail again in the same way.
+
+A server refuses a match that was started with another `content_hash` or `ruleset_version`, because it would go on differently. Rules can change between releases, and a replay never crosses versions: to carry a match over, a deploy must drain it, snapshot it, and start the new version from that snapshot. That last step does not exist yet. Each command records the `ruleset_version` that ran it.
+
+The simulation does not know who controls a seat: a seat keeps its nation for the whole match. If a player deletes the account or leaves, the lobby or `DeleteUser` turns the seat into a bot in `match_seats`. The server that runs the match reads the seats again with every renewal of its lease, and `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
+
+One process owns a match through a row in `match_leases`. A lease lasts 15 seconds and is renewed every 5, which also records the tick that the match has reached. Each takeover increases a fencing token, and every command, snapshot and renewal checks it in its own SQL statement, while a lock on the row holds back a takeover. A process that lost its lease therefore cannot write. It stops the match without a snapshot as soon as a write is refused, or when it could not renew the lease in time. A server that shuts down gives its leases back at once; those of a server that died run out.
 
 ## Lobby API
 
@@ -123,6 +137,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
 | `GET /api/matches/{id}` | None | 200 details |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
+| `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
 | `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
@@ -137,7 +152,8 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - Only players in a match can see it once it leaves the lobby, or if it is private. The seed is never sent.
 - Reserving again replaces the earlier reservation. Only the host may start, with at least 2 seats taken. Seats that nobody took stay empty.
 - Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
-- An invite link should carry the match ID in the path and the code after `#`, which browsers do not send, so the code stays out of access logs.
+- An invite link is `/lobby/{id}#<code>`. Browsers do not send the part after `#`, so the code stays out of access logs. The client keeps it in the tab's session storage during a sign-in, which would lose it.
+- `/lobby/{id}` shows a match before it starts and `/match/{id}` its map. There is no push to the lobby: its pages ask again every 3 seconds (one match) or 10 seconds (the list), and not while the tab is hidden.
 
 An error is `{"error": "<code>"}`:
 
@@ -157,7 +173,9 @@ An error is `{"error": "<code>"}`:
 - Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`.
 - `SetViewport` only reduces what is sent. It can never widen vision.
 - Each delta builds on the last view sent. The socket keeps messages in order, so views need no acknowledgement.
-- Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`.
+- Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`. It also does so when a delta would be larger, or when the client is so far behind that the server no longer knows what it has.
+- Each connection has its own last view and its own numbers, which start at 1. They are not part of the match state, so they are not hashed or saved.
+- A message is sent at every step of the cadence. If nothing changed for the player, it is an empty delta.
 - A slow client is moved to snapshots, then disconnected. It never slows the tick loop.
 - The socket opens with a single-use ticket that lasts 30 seconds, obtained over the authenticated REST API. The server also checks `Origin`.
 

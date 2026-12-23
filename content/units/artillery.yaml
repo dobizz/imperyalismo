@@ -48,4 +48,4 @@
   speed: 800
   vision: 1
   strength: 24000
-  requires: [gunpowder, field_artillery]
+  requires: [field_artillery]

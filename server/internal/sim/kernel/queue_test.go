@@ -398,3 +398,97 @@ func FuzzDecodeState(f *testing.F) {
 		}
 	})
 }
+
+func TestReservedCommandsRunOnlyOnceCommitted(t *testing.T) {
+	t.Parallel()
+	queue, loop := newQueue(t)
+	reserve := func(seat Seat, id int, payload string) (Receipt, bool) {
+		t.Helper()
+		receipt, fresh, err := queue.Reserve(seat, testID(id), []byte(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return receipt, fresh
+	}
+	for i := 1; i <= 3; i++ {
+		if got, fresh := reserve(1, i, fmt.Sprintf("1+%d", i)); !fresh || got != (Receipt{Waiting, 2, Sequence(i)}) {
+			t.Errorf("reserved %+v, fresh %v", got, fresh)
+		}
+	}
+	if got, fresh := reserve(1, 2, "1+900"); fresh || got != (Receipt{Waiting, 2, 2}) {
+		t.Errorf("a repeat got %+v, fresh %v", got, fresh)
+	}
+	if err := queue.Commit(2); !errors.Is(err, ErrCommand) {
+		t.Errorf("committing out of order: %v", err)
+	}
+	if err := queue.Commit(1); err != nil || queue.Last() != 1 {
+		t.Errorf("Commit(1) = %v, last %d", err, queue.Last())
+	}
+	step(t, loop, 5)
+	if want := []string{"2:1+1"}; !slices.Equal(loop.World().log, want) {
+		t.Fatalf("ran %v, want %v", loop.World().log, want)
+	}
+	// The others are late now, and stay reserved until they have a new place.
+	if err := queue.Commit(2); !errors.Is(err, ErrTooLate) {
+		t.Errorf("committing a late command: %v", err)
+	}
+	reserve(2, 4, "2+4")
+	placed := queue.Place(4)
+	if len(placed) != 3 {
+		t.Fatalf("placed %v", placed)
+	}
+	for i, c := range placed {
+		if c.Tick != 9 || c.Sequence != Sequence(i+2) {
+			t.Errorf("command %d is at tick %d", c.Sequence, c.Tick)
+		}
+	}
+	queue.Release(2)
+	for _, sequence := range []Sequence{3, 4} {
+		if err := queue.Commit(sequence); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, fresh := reserve(1, 2, "1+2"); !fresh || got.Sequence != 5 {
+		t.Errorf("a released ID got %+v, fresh %v", got, fresh)
+	}
+	queue.Release(5)
+	if got, _ := reserve(1, 6, "1+6"); got.Sequence != 6 {
+		t.Errorf("sequence %d was given out twice", got.Sequence)
+	}
+	step(t, loop, 5)
+	if want := []string{"2:1+1", "9:1+3", "9:2+4"}; !slices.Equal(loop.World().log, want) {
+		t.Errorf("ran %v, want %v", loop.World().log, want)
+	}
+}
+
+func TestReservedCommandsCountAsWaiting(t *testing.T) {
+	t.Parallel()
+	queue, _ := newQueue(t)
+	for i := range MaxWaiting { // First some that wait for their tick, then some that wait to be stored.
+		if i < 10 {
+			submit(t, queue, 1, i, "1+1")
+		} else if _, fresh, err := queue.Reserve(1, testID(i), []byte("1+1")); err != nil || !fresh {
+			t.Fatal(fresh, err)
+		}
+	}
+	if got, fresh, err := queue.Reserve(1, testID(999), nil); err != nil || fresh || got.Result != RateLimited {
+		t.Errorf("a command too many got %+v, %v, %v", got, fresh, err)
+	}
+}
+
+// Whether a command waits for the database depends on the clock, so no state may show it.
+func TestReservedCommandsAreNotState(t *testing.T) {
+	t.Parallel()
+	queue, loop := newQueue(t)
+	step(t, loop, 1)
+	before, err := EncodeState(loop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := queue.Reserve(1, testID(1), []byte("1+1")); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := EncodeState(loop); err != nil || !bytes.Equal(before, after) {
+		t.Errorf("a reserved command changed the state, %v", err)
+	}
+}

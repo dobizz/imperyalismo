@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 const (
@@ -36,7 +38,10 @@ type Simulation interface {
 
 // Commands is the part of a [kernel.Queue] that a match needs.
 type Commands interface {
-	Submit(seat kernel.Seat, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
+	Reserve(seat kernel.Seat, id kernel.CommandID, payload []byte) (receipt kernel.Receipt, fresh bool, err error)
+	Place(ahead kernel.Tick) []kernel.Command
+	Commit(sequence kernel.Sequence) error
+	Release(sequence kernel.Sequence)
 	Outcomes() []kernel.Outcome
 }
 
@@ -45,6 +50,13 @@ type Commands interface {
 type Config struct {
 	Simulation Simulation
 	Commands   Commands
+	// Log stores every command before it runs.
+	Log Log
+	// Capture may be nil. It copies the state for a snapshot. It runs in the goroutine of the match, so it
+	// leaves the slow work to save, which runs in another one.
+	Capture func() (save func(context.Context) error, err error)
+	// SnapshotEvery is how many ticks lie between two snapshots, or 0 for the usual number.
+	SnapshotEvery kernel.Tick
 	// Clock is SystemClock if nil.
 	Clock Clock
 	// Logger may be nil. It gets the errors of the simulation, which players must not see.
@@ -62,17 +74,24 @@ type Match struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
 	err      error // Written before done is closed.
+	tick     atomic.Int64
 
 	// Only the goroutine of the match uses these.
 	paused bool
 	due    time.Time        // When the next tick is due.
 	wake   <-chan time.Time // Receives a value at that time, or is nil.
+	log    commandLog
+	// snapshots holds the result of a save. It has room for the only one, so that the saver never waits.
+	snapshots    chan error
+	snapshotting bool
+	nextSnapshot kernel.Tick
 }
 
 // Start begins to run a match. The first tick is due after one TickLength. The match runs until Stop is
-// called, the context ends or the simulation fails.
+// called, the context ends or the simulation fails. If store.ErrLeaseLost is the cause of the end of the
+// context, the match belongs to somebody else and stops without a last snapshot.
 func Start(ctx context.Context, config Config) (*Match, error) {
-	if config.Simulation == nil || config.Commands == nil {
+	if config.Simulation == nil || config.Commands == nil || config.Log == nil {
 		return nil, ErrConfig
 	}
 	if config.Clock == nil {
@@ -81,20 +100,30 @@ func Start(ctx context.Context, config Config) (*Match, error) {
 	if config.Logger == nil {
 		config.Logger = slog.New(slog.DiscardHandler)
 	}
+	if config.SnapshotEvery == 0 {
+		config.SnapshotEvery = snapshotEvery
+	}
 	ctx, cancel := context.WithCancel(ctx)
-	m := &Match{config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{})}
+	m := &Match{
+		config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{}), log: newCommandLog(),
+		snapshots: make(chan error, 1), nextSnapshot: config.Simulation.Tick() + config.SnapshotEvery,
+	}
+	m.tick.Store(int64(config.Simulation.Tick()))
 	m.schedule()
 	go m.run(ctx)
 	return m, nil
 }
 
-// Stop ends the match after the tick that is running, waits for it and returns the same as Err. It may
-// be called more than once.
+// Stop ends the match after the tick that is running, takes a last snapshot and returns the same as Err. It
+// may be called more than once.
 func (m *Match) Stop() error {
 	m.cancel()
 	<-m.done
 	return m.err
 }
+
+// Tick returns the last tick that ran completely.
+func (m *Match) Tick() kernel.Tick { return kernel.Tick(m.tick.Load()) }
 
 // Done returns a channel that is closed when the match has ended.
 func (m *Match) Done() <-chan struct{} { return m.done }
@@ -107,17 +136,6 @@ func (m *Match) Err() error {
 	default:
 		return nil
 	}
-}
-
-// Submit gives the match a command from a seat, which must come from the session of the player. A
-// paused match accepts commands and runs them once it continues. OnTick gets the result.
-func (m *Match) Submit(
-	ctx context.Context, seat kernel.Seat, id kernel.CommandID, payload []byte,
-) (receipt kernel.Receipt, err error) {
-	if callErr := m.call(ctx, func() { receipt, err = m.config.Commands.Submit(seat, id, payload) }); callErr != nil {
-		return kernel.Receipt{}, callErr
-	}
-	return receipt, err
 }
 
 // Pause stops the ticks. When it returns, no tick is running.
@@ -165,25 +183,58 @@ func (m *Match) call(ctx context.Context, f func()) error {
 func (m *Match) run(ctx context.Context) {
 	defer close(m.done)
 	defer m.cancel()
+	m.err = guard(func() error { return m.loop(ctx) })
+	// Nothing may be written once the match has ended.
+	if m.log.saving {
+		m.err = errors.Join(m.err, guard(func() error { return m.finishSave(<-m.log.saved) }))
+	}
+	if m.snapshotting {
+		m.err = errors.Join(m.err, m.finishSnapshot(<-m.snapshots))
+	}
+	if m.err == nil {
+		m.err = guard(m.lastSnapshot)
+	}
+	if m.err != nil {
+		m.config.Logger.Error("match failed", "tick", m.config.Simulation.Tick(), "error", m.err)
+	}
+}
+
+// guard turns a panic into an error. Without it, a bug in one match would end the process and with it
+// every other match.
+func guard(f func() error) (err error) {
 	defer func() {
-		// Without this, a bug in one match would end the process and with it every other match.
 		if reason := recover(); reason != nil {
-			m.err = fmt.Errorf("%w: %v\n%s", ErrPanic, reason, debug.Stack())
-		}
-		if m.err != nil {
-			m.config.Logger.Error("match failed", "tick", m.config.Simulation.Tick(), "error", m.err)
+			err = fmt.Errorf("%w: %v\n%s", ErrPanic, reason, debug.Stack())
 		}
 	}()
+	return f()
+}
+
+func (m *Match) loop(ctx context.Context) error {
 	for {
+		var err error
 		select {
 		case <-ctx.Done():
-			return
+			if cause := context.Cause(ctx); errors.Is(cause, store.ErrLeaseLost) {
+				return cause
+			}
+			return nil
 		case request := <-m.requests:
 			request()
 		case <-m.wake:
-			if m.err = m.catchUp(ctx); m.err != nil {
-				return
+			err = m.catchUp(ctx)
+		case result := <-m.log.saved:
+			if err = m.finishSave(result); err == nil {
+				m.save()
 			}
+		case result := <-m.snapshots:
+			err = m.finishSnapshot(result)
+		case <-m.log.retry:
+			m.log.retry = nil
+			m.save()
+		}
+		if err != nil {
+			return err
 		}
 	}
 }
@@ -215,11 +266,17 @@ func (m *Match) catchUp(ctx context.Context) error {
 		if err := m.config.Simulation.Step(); err != nil {
 			return err
 		}
-		if m.config.OnTick == nil {
-			continue
+		tick := m.config.Simulation.Tick()
+		m.tick.Store(int64(tick))
+		if m.config.OnTick != nil {
+			if err := m.config.OnTick(tick, m.config.Commands.Outcomes()); err != nil {
+				return fmt.Errorf("after tick %d: %w", tick, err)
+			}
 		}
-		if err := m.config.OnTick(m.config.Simulation.Tick(), m.config.Commands.Outcomes()); err != nil {
-			return fmt.Errorf("after tick %d: %w", m.config.Simulation.Tick(), err)
+		if tick >= m.nextSnapshot && !m.snapshotting {
+			if err := m.startSnapshot(tick); err != nil {
+				return err
+			}
 		}
 	}
 	m.wake = m.config.Clock.After(m.due.Sub(m.config.Clock.Now()))

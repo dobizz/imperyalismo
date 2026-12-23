@@ -12,6 +12,7 @@ Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `unit
   circa: true                  # optional: the date is uncertain
   ahistorical: true            # optional: a game rule differs from history
   explanation: How it differs  # required if ahistorical is true, else not allowed
+  branch: industry
   available_from: 1500
   prerequisites: [other_tech]
 ```
@@ -21,12 +22,12 @@ Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `unit
 | Kind | Required | Optional |
 | --- | --- | --- |
 | `map` (provinces) | `key`, `name`, `sources`, `type`, `tiles`; on land also `culture`, `town` | history |
-| `events` | `key`, `name`, `sources` | history |
-| `nations` | `key`, `name`, `sources`, `culture` | history, `rulers`, `head_start` (technology), `capital` and `provinces` (land provinces) |
-| `techs` | `key`, `name`, `sources`, `available_from` (year) | history, `prerequisites` (technologies) |
+| `events` | `key`, `name`, `sources`, `text`, `window`, `actors`, and at least one of `effects` and `choices` | history, `conditions`, `times`, `every_years`, `default`, `timeout_hours` |
+| `nations` | `key`, `name`, `sources`, `culture` | history, `rulers`, `head_start` (technology), `regional` (technologies), `capital` and `provinces` (land provinces) |
+| `techs` | `key`, `name`, `sources`, `branch`, `available_from` (year) | history, `common`, `prerequisites` (technologies), `effects` |
 | `map/deposits` (regions) | `key`, `name`, `sources`, `good`, `provinces`, `weight`, `min`, `max` | history |
 | `goods` | `key`, `name`, `tier` | `sources`, history, `deposit`, `luxury`, `coin_value`, `start` |
-| `buildings` | `key`, `name`, `cost`, `build_time`, and at least one of `extracts`, `recipes` and `role` | `sources`, history, `upkeep`, `terrain`, `coast` |
+| `buildings` | `key`, `name`, `cost`, `build_time`, and at least one of `extracts`, `recipes` and `role` | `sources`, history, `upkeep`, `terrain`, `coast`, `requires` |
 | `units` | `key`, `name`; with a `class` also `cost`, `population`, `recruit_time`, `upkeep`, `food`, `speed`, `vision`, `strength` | `sources`, history, `class`, `supplies`, `requires` |
 | `balance` | `key`, `value` | |
 
@@ -58,12 +59,15 @@ Land: `p` plains, `a` farmland, `f` forest, `j` jungle, `h` hills, `m` mountains
   culture: example             # the main culture, spelt as in the provinces
   rulers:                      # on 1 January 1500; leave out if no single ruler is known
     - {name: Example Ruler, title: Queen, from: 1490, circa: true}
+  head_start: example_tech     # known to no other nation at the start
+  regional: [other_tech]       # also known at the start, shared with neighbours
   capital: example_province    # one of the provinces
   provinces: [example_province]
 ```
 
 - List several rulers if they ruled together, or if one nation stands for several realms. `from` is the year in which the reign began, and `circa` marks an uncertain year.
 - A province belongs to at most one nation. Give it to the nation that governed its town, itself or through a local ruler who was its vassal or tributary. Leave out other lands: they belong to minor nations.
+- Every playable nation needs a head start. See [Technologies](#technologies) for the rules.
 - Every playable nation needs a ruler and a source other than Wikipedia. Give the revision of each Wikipedia page.
 
 ### Deposit regions
@@ -121,6 +125,7 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
       outputs: [{good: fabric, amount: 1000}]
       labour: 2000
   role: port                   # or governor, road, fort
+  requires: [example_tech]     # technologies needed to construct it
 ```
 
 - A building is one workshop. It runs one of its recipes at a time.
@@ -148,8 +153,89 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
 
 - The balance number `matchup_<attacker>_<defender>` is the strength of one class against another, in percent. `fort` stands for a fortified town. A pair without a number is 100.
 - Every class in use needs a counter: another class in use, or a fort, with a matchup above 100 against it.
-- Until task P6-11 adds the technologies, `requires` is not checked against them.
+- List in `requires` only what unlocks the unit, not the prerequisites of that technology.
 - Enslaved people are never a unit or a good.
+
+### Events
+
+```yaml
+- key: example_quarrel
+  name: Example quarrel
+  sources: ["Author, Title (Publisher, year), page"]
+  text: What the players read.
+  window: {from: 1510, to: 1520}  # game years, both included
+  actors: [example_nation, other_nation]
+  conditions:                  # all must hold
+    - {kind: owns_province, nation: example_nation, province: example_province}
+    - {kind: reputation_at_least, nation: other_nation, value: 50, not: true}
+  times: 2                     # how often it can happen; leave out for once
+  every_years: 5               # the shortest time between two; only with times
+  effects:                     # apply at once
+    - {kind: lose_good, nation: example_nation, good: grain, percent: 10}
+  choices:                     # none, or at least two
+    - {key: endure, name: Endure it}
+    - key: retaliate
+      name: Retaliate
+      effects: [{kind: relation, nation: example_nation, other: other_nation, cause: embargo}]
+  default: endure              # with choices: applies if there is no answer in time
+  timeout_hours: 12            # with choices: hours of real time, at most 168
+```
+
+- An event happens as soon as the year is in its window, every actor is in the match and owns land, and every condition holds. It is checked once a minute, so events with the same window start together.
+- The first actor makes the choice. Conditions and effects may name only actors.
+- `not: true` turns any condition round.
+
+| Condition | Fields | Holds if |
+| --- | --- | --- |
+| `owns_province` | `nation`, `province` | The nation owns the province |
+| `relation_at_least` | `nation`, `other`, `value` | Their relation is `value` or more |
+| `reputation_at_least` | `nation`, `value` | Its reputation is `value` or more |
+| `stock_at_least` | `nation`, `good`, `amount` | Its stockpile has the amount |
+| `treasury_at_least` | `nation`, `money` | Its treasury has the money |
+| `event_happened` | `event` | The other event has happened, whatever was chosen |
+
+| Effect | Fields | Does |
+| --- | --- | --- |
+| `relation` | `nation`, `other`, `cause` | Records a cause of `balance/diplomacy.yaml`, with `nation` as the one who acted |
+| `lose_good` | `nation`, `good`, `percent` | Destroys that share of the stockpile |
+| `transfer_good` | `nation`, `other`, `good`, `amount` | Moves the good from `nation` to `other`, or what there is of it |
+| `transfer_money` | `nation`, `other`, `money` | Moves the money from `nation` to `other`, or what there is of it |
+| `units` | `nation`, `unit`, `province`, `count` | Adds land units in the town of the province, if the nation owns it |
+
+Epidemics are events that harm. Never give a player a choice that spreads one to others.
+
+### Technologies
+
+```yaml
+- key: example_tech
+  name: Example technology
+  sources: ["Author, Title (Publisher, year), page"]
+  branch: industry             # or agriculture, seafaring, warfare, statecraft
+  available_from: 1709         # nobody can have it earlier; -500 is 500 BC, and there is no year 0
+  common: true                 # every nation knows it at the start; then it has no effects
+  prerequisites: [other_tech]  # what a nation must know first, none of them newer
+  effects:
+    - {kind: unlock_unit, unit: example_guards}
+    - {kind: unlock_building, building: example_works}
+    - {kind: balance, number: tax_per_population, percent: 5}
+    - {kind: output, good: grain, percent: 10}
+    - {kind: unit, class: cavalry, stat: upkeep, percent: -20}
+```
+
+| Effect | What it does for the nation |
+| --- | --- |
+| `unlock_unit`, `unlock_building` | Allows the unit or building. Its `requires` must name the technology, and the other way round |
+| `balance` | Changes a balance number. Only numbers that can differ between nations are allowed: `nationNumbers` in `techs.go` lists them. The change must be a whole number |
+| `output` | Changes how much of a good its buildings extract or make, for the same labour and inputs |
+| `unit` | Changes the `cost`, `upkeep`, `recruit_time`, `strength` or `speed` of all units of a class |
+
+- `percent` is the change, from -50 to 100 and not 0. If several effects change the same number, add their percentages and apply the sum once to the original number, rounding down.
+- The year is that of the first use anywhere that a source supports. Mark it `circa` if it is uncertain. Say in a comment what is disputed.
+- Every technology has a value in points, the balance number `tech_value_<key>`. `balance/technology.yaml` explains how the values are chosen.
+- At the start a nation knows the common technologies, its `regional` list and its `head_start`. All of these date from 1500 or earlier, and the nation also knows their prerequisites.
+- A head start belongs to one nation: it is not common, nor on any `regional` list. If other peoples knew it too, mark it `ahistorical` and tell the real story.
+- The values of `regional` and `head_start` add up to a package. The best package may be worth at most 5% more than the poorest.
+- A nation must be able to play without any unlock. At present only porcelain, gunpowder and cannon need one, and only units that use gunpowder or cannon, and hussars, depend on a technology.
 
 ### Balance
 

@@ -129,6 +129,15 @@ func FuzzQuantity(f *testing.F) {
 		units, err := FromInt(a)
 		checkExact(t, "from int", a, b, units, err, new(big.Int).Mul(x, thousand))
 
+		scaled, err := q.Scale(3, b)
+		if b == 0 {
+			if scaled != 0 || !errors.Is(err, ErrDivideByZero) {
+				t.Fatalf("scale(%d, 3, 0) = %d, %v; want ErrDivideByZero", a, scaled, err)
+			}
+		} else {
+			checkExact(t, "scale by 3 over", a, b, scaled, err, floorDiv(new(big.Int).Mul(x, big.NewInt(3)), y))
+		}
+
 		quotient, err := q.Div(r)
 		if b == 0 {
 			if quotient != 0 || !errors.Is(err, ErrDivideByZero) {

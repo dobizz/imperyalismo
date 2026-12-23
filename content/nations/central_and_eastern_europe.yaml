@@ -11,6 +11,8 @@
   culture: venetian
   rulers:
     - {name: Agostino Barbarigo, title: Doge of Venice, from: 1486}
+  head_start: double_entry_banking
+  regional: [printing_press]
   capital: venice
   provinces: [venice, zara, candia, corfu, nicosia]
 
@@ -29,6 +31,8 @@
   culture: austrian
   rulers:
     - {name: Maximilian I, title: Archduke of Austria and King of the Romans, from: 1493}
+  head_start: imperial_post
+  regional: [printing_press]
   capital: vienna
   provinces: [vienna, graz, innsbruck, ljubljana]
 
@@ -57,6 +61,8 @@
   rulers:
     - {name: John I Albert, title: King of Poland, from: 1492}
     - {name: Alexander Jagiellon, title: Grand Duke of Lithuania, from: 1492}
+  head_start: river_grain_trade
+  regional: [printing_press]
   capital: krakow
   provinces: [krakow, warsaw, gdansk, lviv, vilnius, polotsk, kyiv, smolensk]
 
@@ -76,6 +82,7 @@
   culture: russian
   rulers:
     - {name: Ivan III, title: Grand Prince of Moscow and all Russia, from: 1462}
+  head_start: service_estate_cavalry
   capital: moscow
   provinces:
     - moscow

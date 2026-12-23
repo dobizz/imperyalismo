@@ -97,7 +97,7 @@ func TestEveryFieldOfTheQueueIsEncoded(t *testing.T) {
 		}
 		return data
 	}
-	if got := kerneltest.Unencoded(queue, encode, "Queue.rules", "Queue.outcomes"); len(got) > 0 {
+	if got := kerneltest.Unencoded(queue, encode, "Queue.rules", "Queue.outcomes", "Queue.reserved", "Queue.issued"); len(got) > 0 {
 		t.Errorf("not encoded: %q", got)
 	}
 }

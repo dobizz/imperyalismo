@@ -98,7 +98,8 @@ label {
   font-weight: 600;
 }
 
-input {
+input,
+select {
   box-sizing: border-box;
   width: 100%;
   max-width: 20rem;
@@ -109,6 +110,118 @@ input {
   background: var(--page);
   color: var(--text);
   font: inherit;
+}
+
+summary {
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+  cursor: pointer;
+}
+
+.button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+input[type="radio"] {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  margin: 0;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: normal;
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.row > input,
+.row > select {
+  flex: 1 1 12rem;
+}
+
+.notice {
+  padding: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.375rem;
+}
+
+.matches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.matches li > div {
+  flex: 1 1 14rem;
+}
+
+.matches li p {
+  margin: 0;
+}
+
+/* A name or code may be one long word. */
+h2,
+.matches,
+.seats,
+code {
+  overflow-wrap: anywhere;
+}
+
+.seats li {
+  padding: 0.25rem 0;
+}
+
+.match-bar {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  box-sizing: border-box;
+  max-width: calc(100% - 1rem);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--page);
+  overflow-wrap: anywhere;
 }
 
 input[aria-invalid="true"] {

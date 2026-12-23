@@ -37,10 +37,20 @@ Each nation has a visibility level for every hex:
 
 Vision comes from units, towns, ships, spies and allies. `sim/vision` builds a **separate message per nation from an allow-list**: a new field in world state is not sent until someone adds it deliberately. A test fails for a field in world state without a recorded decision to send or withhold it.
 
-- A nation always sees its own units, towns and provinces, and some way around them. Terrain does not block sight.
+- A nation always sees its own units, towns and provinces, and some way around them. Terrain does not block sight. The ranges are in `content/units` and `content/balance/vision.yaml`.
 - The last-seen state is what was true when the hex was last visible: its owner and the foreign units on it. It stays, right or wrong, until the hex is visible again.
 - A foreign unit that the nation watched move away is not remembered where it was. One that was lost from sight is, even if it is visible again elsewhere: that it is the same unit is not revealed.
+- When a foreign unit disappears from view, the player is not told whether it died or went away.
 - Views use content keys, never the server's IDs, and list units in an order that does not depend on those IDs.
+
+### Entity IDs
+
+A player names a unit by an ID that belongs to that player alone.
+
+- An ID is a number that counts the units this player has seen, encrypted together with the player's nation. The key is drawn from the random stream of `vision` and saved with the match. So IDs look random, never repeat, never match between players, and do not depend on what a player cannot see.
+- A player's own units keep their IDs. A foreign unit keeps its ID only while it is visible at the end of every tick. Coming and going within one tick changes nothing, because nobody sees it.
+- Last-seen units have no ID. The player can see where they were, but cannot ask the server about them.
+- An ID that is invented, stale, another player's, or of a unit out of sight gives the same answer: `INVALID_TARGET`.
 
 ### Side channels
 
@@ -53,6 +63,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Error text ("blocked by enemy fort") | Hidden and nonexistent targets give the identical `INVALID_TARGET` |
 | Paths bending around unseen objects | Paths are planned only with what the nation knows |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
+| A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
+| Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
 | Market offers reveal location or wealth | Show only good, price, quantity and nation |
 | Scores reveal army size | Broad bands, 6 hours old |
 | Sounds or alerts from hidden places | Sent only when the source is visible |

@@ -1,0 +1,273 @@
+package economy
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// ErrBalance reports balance numbers that are missing or make no sense.
+var ErrBalance = errors.New("invalid economy balance")
+
+// ErrContent reports buildings that this package cannot handle: far too many, or one that both extracts
+// goods and runs recipes.
+var ErrContent = errors.New("unsupported economy content")
+
+// The most kinds of building, and the most options of one, that fit in a building.
+const (
+	maxKinds   = math.MaxUint16
+	maxOptions = math.MaxUint8
+)
+
+// rules is what the content and the map say, in the form that the systems need. It never changes.
+type rules struct {
+	buildings               []buildingRule // In key order, so that a building can hold its position.
+	food, luxuries          []Asset        // In key order.
+	artisanCost, masterCost []amount       // Of training one worker.
+	// stapleFood is the food that a nation starts with, and staples are the other goods.
+	stapleFood Asset
+	staples    []Asset                    // In key order.
+	coins      []amount                   // The precious metals that become money, with the value of one unit.
+	unitUpkeep map[string]kernel.Quantity // By key of the unit type, for lookup only.
+	balance    balance
+	// terrain and shore hold the terrain of the hexes of each province, and of those next to the sea, by
+	// position in Economy.provinces.
+	terrain, shore []terrainSet
+}
+
+// balance holds the numbers from content/balance.
+type balance struct {
+	slots               int
+	labourPerLaborer    kernel.Quantity
+	labourPerArtisan    kernel.Quantity
+	labourPerMaster     kernel.Quantity
+	luxuriesPerArtisan  kernel.Quantity
+	luxuriesPerMaster   kernel.Quantity
+	foodPerPopulation   kernel.Quantity
+	riotTicks           int64
+	starveTicks         int64
+	recovery            int64
+	hungryLabourLoss    kernel.Quantity // From 0 to 1, like the next three.
+	riotLabourLoss      kernel.Quantity
+	riotTax             kernel.Quantity
+	starvePercent       kernel.Quantity
+	leastPopulation     kernel.Quantity
+	growthPercent       int64
+	taxPerPopulation    kernel.Quantity
+	incomeHours         int64
+	creditHours         int64
+	evenReputation      int64
+	creditPerReputation int64
+	interestPercent     int64
+	bankruptcy          kernel.Tick
+	startCapital        kernel.Quantity
+	startProvince       kernel.Quantity
+	startMoney          kernel.Quantity
+	startStaples        kernel.Quantity
+	startFoodTicks      int64
+	startFoodPercent    int64
+	startBuildingsLimit int
+}
+
+// terrainSet has one bit for each kind of terrain.
+type terrainSet uint16
+
+const anyTerrain = math.MaxUint16
+
+type buildingRule struct {
+	key     string
+	terrain terrainSet
+	shore   bool
+	cost    []amount
+	time    int64 // Economy ticks.
+	upkeep  kernel.Quantity
+	// extracts says that the options are goods to extract and not recipes.
+	extracts bool
+	options  []option
+}
+
+// option is one thing that a building can do in an economy tick.
+type option struct {
+	inputs, outputs []amount
+	labour          kernel.Quantity
+	food            bool // It extracts food.
+	deposit         bool // It needs a deposit of its output.
+}
+
+type amount struct {
+	asset  Asset
+	amount kernel.Quantity
+}
+
+func amounts(list []content.Ingredient) []amount {
+	out := make([]amount, 0, len(list))
+	for _, i := range list {
+		out = append(out, amount{Asset(i.Good), kernel.Quantity(i.Amount)})
+	}
+	return out
+}
+
+func newRules(w *world.World, provinces int) (*rules, error) {
+	set := w.Content()
+	r := &rules{unitUpkeep: map[string]kernel.Quantity{}}
+	reader := balanceReader{set: set}
+	r.balance = reader.balance()
+	cost := func(kind string) []amount {
+		return []amount{{Money, reader.amount("training_" + kind + "_money")}, {"paper", reader.amount("training_" + kind + "_paper")}}
+	}
+	r.artisanCost, r.masterCost = cost("artisan"), cost("master")
+	if r.balance.riotTicks > r.balance.starveTicks {
+		reader.problems = append(reader.problems, fmt.Errorf("%w: people must riot before they starve", ErrBalance))
+	}
+	if len(reader.problems) > 0 {
+		return nil, errors.Join(reader.problems...)
+	}
+	for key, g := range set.Goods.All() {
+		if g.Tier == content.TierFood {
+			r.food = append(r.food, Asset(key))
+		}
+		if g.Luxury {
+			r.luxuries = append(r.luxuries, Asset(key))
+		}
+		if g.CoinValue > 0 {
+			r.coins = append(r.coins, amount{Asset(key), kernel.Quantity(g.CoinValue)})
+		}
+		if g.Start == content.StartStaple && g.Tier == content.TierFood {
+			r.stapleFood = Asset(key)
+		} else if g.Start == content.StartStaple {
+			r.staples = append(r.staples, Asset(key))
+		}
+	}
+	for key, b := range set.Buildings.All() {
+		r.buildings = append(r.buildings, newBuildingRule(set, key, b))
+		if len(r.buildings) > maxKinds || len(b.Extracts)+len(b.Recipes) > maxOptions || len(b.Extracts) > 0 && len(b.Recipes) > 0 {
+			return nil, fmt.Errorf("%w: building %s has too much to do", ErrContent, key)
+		}
+	}
+	for key, u := range set.Units.All() {
+		r.unitUpkeep[key] = kernel.Quantity(u.Upkeep)
+	}
+	r.survey(w, provinces)
+	return r, nil
+}
+
+func newBuildingRule(set *content.Set, key string, b content.Building) buildingRule {
+	rule := buildingRule{key: key, shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime, upkeep: kernel.Quantity(b.Upkeep)}
+	rule.cost = append([]amount{{Money, kernel.Quantity(b.Cost.Money)}}, amounts(b.Cost.Goods)...)
+	for i := range len(b.Terrain) {
+		rule.terrain |= 1 << world.ParseTerrain(b.Terrain[i])
+	}
+	if b.Terrain == "" {
+		rule.terrain = anyTerrain
+	}
+	for _, e := range b.Extracts {
+		good, _ := set.Goods.Get(string(e.Good))
+		rule.options = append(rule.options, option{
+			outputs: amounts([]content.Ingredient{e.Ingredient}), labour: kernel.Quantity(e.Labour),
+			food: good.Tier == content.TierFood, deposit: good.Deposit != "",
+		})
+	}
+	for _, recipe := range b.Recipes {
+		rule.options = append(rule.options, option{
+			inputs: amounts(recipe.Inputs), outputs: amounts(recipe.Outputs), labour: kernel.Quantity(recipe.Labour),
+		})
+	}
+	return rule
+}
+
+// survey records the terrain of every province.
+func (r *rules) survey(w *world.World, provinces int) {
+	r.terrain, r.shore = make([]terrainSet, provinces), make([]terrainSet, provinces)
+	for row := range world.Height {
+		for col := range world.Width {
+			h, _ := world.HexAt(col, row) // Always on the map.
+			tile := w.Tile(h)
+			if tile.Terrain.IsSea() {
+				continue
+			}
+			at := int(tile.Province) - 1
+			r.terrain[at] |= 1 << tile.Terrain
+			for _, n := range h.Neighbours() {
+				if w.Tile(n).Terrain.IsSea() {
+					r.shore[at] |= 1 << tile.Terrain
+					break
+				}
+			}
+		}
+	}
+}
+
+// suits reports whether the land of a province has a place for the building.
+func (r *rules) suits(at int, b *buildingRule) bool {
+	land := r.terrain[at]
+	if b.shore {
+		land = r.shore[at]
+	}
+	return land&b.terrain != 0
+}
+
+// balanceReader reads balance numbers and collects the problems.
+type balanceReader struct {
+	set      *content.Set
+	problems []error
+}
+
+// largeNumber is far above any sensible balance number, and small enough to multiply two of them.
+const largeNumber = 1_000_000_000
+
+func (r *balanceReader) number(key string, least, most int64) int64 {
+	p, ok := r.set.Balance.Get(key)
+	if !ok || p.Value < least || p.Value > most {
+		r.problems = append(r.problems, fmt.Errorf("%w: %s must be from %d to %d", ErrBalance, key, least, most))
+		return least
+	}
+	return p.Value
+}
+
+func (r *balanceReader) amount(key string) kernel.Quantity {
+	return kernel.Quantity(r.number(key, 0, largeNumber))
+}
+
+// percent returns a percentage as a share from 0 to 1.
+func (r *balanceReader) percent(key string) kernel.Quantity {
+	return kernel.Quantity(r.number(key, 0, 100)) * kernel.One / 100
+}
+
+func (r *balanceReader) balance() balance {
+	return balance{
+		slots:               int(r.number("province_building_slots", 1, 100)),
+		labourPerLaborer:    r.amount("labour_per_laborer"),
+		labourPerArtisan:    r.amount("labour_per_artisan"),
+		labourPerMaster:     r.amount("labour_per_master"),
+		luxuriesPerArtisan:  r.amount("luxuries_per_artisan"),
+		luxuriesPerMaster:   r.amount("luxuries_per_master"),
+		foodPerPopulation:   kernel.Quantity(r.number("food_per_population", 1, largeNumber)),
+		riotTicks:           r.number("hunger_riot_ticks", 1, math.MaxUint16),
+		starveTicks:         r.number("hunger_starve_ticks", 1, math.MaxUint16),
+		recovery:            r.number("hunger_recovery", 1, math.MaxUint16),
+		hungryLabourLoss:    r.percent("hunger_labour_loss_percent"),
+		riotLabourLoss:      r.percent("hunger_riot_labour_loss_percent"),
+		riotTax:             r.percent("hunger_riot_tax_percent"),
+		starvePercent:       r.percent("hunger_starve_percent"),
+		leastPopulation:     r.amount("population_minimum"),
+		growthPercent:       r.number("population_growth_percent", 0, 1000),
+		taxPerPopulation:    r.amount("tax_per_population"),
+		incomeHours:         r.number("income_average_hours", 1, 1000),
+		creditHours:         r.number("credit_limit_hours", 0, 1000),
+		evenReputation:      r.number("credit_even_reputation", 0, 1000),
+		creditPerReputation: r.number("credit_percent_per_reputation", 0, 100),
+		interestPercent:     r.number("debt_interest_percent", 0, 100),
+		bankruptcy:          kernel.Tick(r.number("bankruptcy_hours", 1, 1000)) * kernel.Tick(kernel.Governance),
+		startCapital:        r.amount("start_population_capital"),
+		startProvince:       r.amount("start_population_province"),
+		startMoney:          r.amount("start_money"),
+		startStaples:        r.amount("start_staples"),
+		startFoodTicks:      r.number("start_food_ticks", 0, largeNumber),
+		startFoodPercent:    r.number("start_food_output_percent", 0, 1000),
+		startBuildingsLimit: int(r.number("start_buildings_limit", 0, 100)),
+	}
+}

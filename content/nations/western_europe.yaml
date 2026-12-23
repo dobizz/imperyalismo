@@ -13,6 +13,8 @@
   culture: portuguese
   rulers:
     - {name: Manuel I, title: King of Portugal, from: 1495}
+  head_start: ocean_going_caravel
+  regional: [printing_press]
   capital: lisbon
   provinces: [lisbon, porto, evora, lagos_algarve, funchal, angra, arguin, ribeira_grande, sao_tome]
 
@@ -34,6 +36,8 @@
   rulers:
     - {name: Isabella I, title: Queen of Castile and León, from: 1474}
     - {name: Ferdinand II, title: "King of Aragon, and of Castile as Ferdinand V", from: 1479}
+  head_start: merino_wool
+  regional: [printing_press]
   capital: valladolid
   provinces:
     - valladolid
@@ -60,6 +64,8 @@
   culture: english
   rulers:
     - {name: Henry VII, title: King of England and Lord of Ireland, from: 1485}
+  head_start: broadcloth_finishing
+  regional: [printing_press]
   capital: london
   provinces: [london, norwich, york, exeter, dublin]
 
@@ -79,5 +85,7 @@
   culture: french
   rulers:
     - {name: Louis XII, title: King of France and Duke of Milan, from: 1498}
+  head_start: standing_cavalry_companies
+  regional: [printing_press]
   capital: paris
   provinces: [paris, rouen, rennes, bordeaux, toulouse, lyon, dijon, marseille, como]

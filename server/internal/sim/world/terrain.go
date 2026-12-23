@@ -47,7 +47,7 @@ func (t Terrain) IsSea() bool { return t == Coast || t == Ocean }
 // terrainLetters holds the letter of each terrain in map files, in the order of the constants.
 const terrainLetters = "?pafjhmdtsco"
 
-// parseTerrain returns the terrain for a letter of the map files, or UnknownTerrain if there is none.
-func parseTerrain(letter byte) Terrain {
+// ParseTerrain returns the terrain for a letter of the map files, or UnknownTerrain if there is none.
+func ParseTerrain(letter byte) Terrain {
 	return Terrain(max(0, strings.IndexByte(terrainLetters, letter))) //nolint:gosec // At most 11.
 }

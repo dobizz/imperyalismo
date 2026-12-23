@@ -56,7 +56,7 @@
   speed: 3000
   vision: 3
   strength: 24000
-  requires: [gunpowder, galleon_construction]
+  requires: [galleon_construction]
 
 - key: frigates
   name: Frigates
@@ -72,7 +72,7 @@
   speed: 4000
   vision: 5
   strength: 26000
-  requires: [gunpowder, frigate_construction]
+  requires: [frigate_construction]
 
 - key: ships_of_the_line
   name: Ships of the line
@@ -88,4 +88,4 @@
   speed: 3000
   vision: 3
   strength: 40000
-  requires: [gunpowder, line_of_battle]
+  requires: [line_of_battle]

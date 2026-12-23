@@ -26,3 +26,4 @@
   build_time: 120
   coast: true
   role: port
+  requires: [example_tech]

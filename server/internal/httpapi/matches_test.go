@@ -120,6 +120,7 @@ func TestMatchesNeedASessionAndTheOrigin(t *testing.T) {
 		{post, matchesPath},
 		{get, missingMatch},
 		{post, missingMatch + "/join"},
+		{post, matchesPath + "/join"},
 		{http.MethodPut, missingMatch + "/nation"},
 		{post, missingMatch + "/start"},
 		{http.MethodDelete, missingMatch + "/seat"},
@@ -178,6 +179,26 @@ func TestCreateListAndJoin(t *testing.T) {
 
 	if log := s.log.String(); strings.Contains(log, code) || !strings.Contains(log, `"/api/matches/{id}/join"`) {
 		t.Errorf("want an access log without the invite code, got:\n%s", log)
+	}
+}
+
+func TestJoinByCode(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "ming", "venice")
+	s.signIn("alice")
+	s.signIn("bob")
+	created := s.want(http.StatusCreated, "alice", post, matchesPath,
+		`{"name":"Friday game","duration_days":7,"max_seats":2,"private":true}`)
+	code := fmt.Sprint(created["invite_code"])
+	const join = matchesPath + "/join"
+	s.refuse(http.StatusBadRequest, "bad_request", "bob", post, join, `[]`)
+	s.refuse(http.StatusNotFound, "not_found", "bob", post, join, `{}`)
+	joined := s.want(http.StatusOK, "bob", post, join, `{"invite_code":"`+code+`"}`)
+	if joined["id"] != created["id"] || joined["seats_taken"] != 2.0 || joined["invite_code"] != nil {
+		t.Errorf("joined = %v", joined)
+	}
+	if strings.Contains(s.log.String(), code) {
+		t.Error("the access log holds the invite code")
 	}
 }
 

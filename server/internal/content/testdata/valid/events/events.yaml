@@ -1,3 +1,36 @@
 - key: example_event
   name: Example event
   sources: ["Test fixture, not a real source"]
+  text: Something happens.
+  window: {from: 1510, to: 1520}
+  actors: [example_nation, example_minor]
+  conditions:
+    - {kind: owns_province, nation: example_nation, province: example_town}
+    - {kind: relation_at_least, nation: example_nation, other: example_minor, value: 5}
+    - {kind: reputation_at_least, nation: example_minor}
+    - {kind: stock_at_least, nation: example_nation, good: timber, amount: 1000}
+    - {kind: treasury_at_least, nation: example_nation, money: 2000, not: true}
+    - {kind: event_happened, event: example_notice}
+  times: 3
+  every_years: 2
+  effects:
+    - {kind: relation, nation: example_nation, other: example_minor, cause: example}
+  choices:
+    - key: pay
+      name: Pay
+      effects:
+        - {kind: transfer_money, nation: example_nation, other: example_minor, money: 500}
+        - {kind: transfer_good, nation: example_nation, other: example_minor, good: timber, amount: 700}
+    - key: refuse
+      name: Refuse
+  default: refuse
+  timeout_hours: 12
+- key: example_notice
+  name: Example notice
+  sources: ["Test fixture, not a real source"]
+  text: Something else happens.
+  window: {from: 1500, to: 1500}
+  actors: [example_nation]
+  effects:
+    - {kind: lose_good, nation: example_nation, good: timber, percent: 25}
+    - {kind: units, nation: example_nation, unit: example_unit, province: example_town, count: 2}

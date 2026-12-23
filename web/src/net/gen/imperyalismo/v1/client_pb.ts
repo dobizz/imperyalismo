@@ -2,15 +2,15 @@
 // @generated from file imperyalismo/v1/client.proto (package imperyalismo.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file imperyalismo/v1/client.proto.
  */
 export const file_imperyalismo_v1_client: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0iJAoHQ29tbWFuZBIZChFjbGllbnRfY29tbWFuZF9pZBgBIAEoCSJUCgtTZXRWaWV3cG9ydBITCgt3ZXN0X2NvbHVtbhgBIAEoDRIRCglub3J0aF9yb3cYAiABKA0SDwoHY29sdW1ucxgDIAEoDRIMCgRyb3dzGAQgASgNIhUKBFBpbmcSDQoFbm9uY2UYASABKA1CU1pRZ2l0aHViLmNvbS9kb2JpenovaW1wZXJ5YWxpc21vL3NlcnZlci9pbnRlcm5hbC9nZW4vaW1wZXJ5YWxpc21vL3YxO2ltcGVyeWFsaXNtb3YxYgZwcm90bzM");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0ihgUKB0NvbW1hbmQSGQoRY2xpZW50X2NvbW1hbmRfaWQYASABKAkSOAoOcHJvcG9zZV90cmVhdHkYFCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUHJvcG9zZVRyZWF0eUgAEjgKDmNvdW50ZXJfdHJlYXR5GBUgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvdW50ZXJUcmVhdHlIABI2Cg1hY2NlcHRfdHJlYXR5GBYgASgLMh0uaW1wZXJ5YWxpc21vLnYxLkFjY2VwdFRyZWF0eUgAEkUKFWNsb3NlX3RyZWF0eV9wcm9wb3NhbBgXIAEoCzIkLmltcGVyeWFsaXNtby52MS5DbG9zZVRyZWF0eVByb3Bvc2FsSAASNAoMYnJlYWtfdHJlYXR5GBggASgLMhwuaW1wZXJ5YWxpc21vLnYxLkJyZWFrVHJlYXR5SAASNAoMY2hvb3NlX2V2ZW50GB4gASgLMhwuaW1wZXJ5YWxpc21vLnYxLkNob29zZUV2ZW50SAASOAoOcXVldWVfYnVpbGRpbmcYKCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUXVldWVCdWlsZGluZ0gAEj4KEW1vdmVfY29uc3RydWN0aW9uGCkgASgLMiEuaW1wZXJ5YWxpc21vLnYxLk1vdmVDb25zdHJ1Y3Rpb25IABJCChNjYW5jZWxfY29uc3RydWN0aW9uGCogASgLMiMuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbENvbnN0cnVjdGlvbkgAEjYKDXRyYWluX3dvcmtlcnMYKyABKAsyHS5pbXBlcnlhbGlzbW8udjEuVHJhaW5Xb3JrZXJzSABCCwoJaW50ZW50aW9uIksKDVByb3Bvc2VUcmVhdHkSDgoGbmF0aW9uGAEgASgJEioKBXRlcm1zGAIgAygLMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVRlcm0iWwoNQ291bnRlclRyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNEioKBXRlcm1zGAMgAygLMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVRlcm0iLgoMQWNjZXB0VHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIOCgZudW1iZXIYAiABKA0iNQoTQ2xvc2VUcmVhdHlQcm9wb3NhbBIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIi0KC0JyZWFrVHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIOCgZudW1iZXIYAiABKA0iLAoLQ2hvb3NlRXZlbnQSDQoFZXZlbnQYASABKAkSDgoGY2hvaWNlGAIgASgJIkcKClRyZWF0eVRlcm0SMQoHcGF5bWVudBgBIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlQYXltZW50SABCBgoEdGVybSKXAQoNVHJlYXR5UGF5bWVudBIqCgVwYXllchgBIAEoDjIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlTaWRlEg8KBW1vbmV5GAIgASgDSAASKwoEZ29vZBgDIAEoCzIbLmltcGVyeWFsaXNtby52MS5Hb29kQW1vdW50SAASEwoLYWZ0ZXJfaG91cnMYBCABKA1CBwoFYXNzZXQiKgoKR29vZEFtb3VudBIMCgRnb29kGAEgASgJEg4KBmFtb3VudBgCIAEoAyJBCg1RdWV1ZUJ1aWxkaW5nEhAKCHByb3ZpbmNlGAEgASgJEhAKCGJ1aWxkaW5nGAIgASgJEgwKBGdvb2QYAyABKAkiTAoQTW92ZUNvbnN0cnVjdGlvbhIQCghwcm92aW5jZRgBIAEoCRIUCgxjb25zdHJ1Y3Rpb24YAiABKA0SEAoIcG9zaXRpb24YAyABKA0iPAoSQ2FuY2VsQ29uc3RydWN0aW9uEhAKCHByb3ZpbmNlGAEgASgJEhQKDGNvbnN0cnVjdGlvbhgCIAEoDSJDCgxUcmFpbldvcmtlcnMSEAoIcHJvdmluY2UYASABKAkSEAoIYXJ0aXNhbnMYAiABKA0SDwoHbWFzdGVycxgDIAEoDSJUCgtTZXRWaWV3cG9ydBITCgt3ZXN0X2NvbHVtbhgBIAEoDRIRCglub3J0aF9yb3cYAiABKA0SDwoHY29sdW1ucxgDIAEoDRIMCgRyb3dzGAQgASgNIhUKBFBpbmcSDQoFbm9uY2UYASABKA0qWAoKVHJlYXR5U2lkZRIbChdUUkVBVFlfU0lERV9VTlNQRUNJRklFRBAAEhYKElRSRUFUWV9TSURFX1NFTkRFUhABEhUKEVRSRUFUWV9TSURFX09USEVSEAJCU1pRZ2l0aHViLmNvbS9kb2JpenovaW1wZXJ5YWxpc21vL3NlcnZlci9pbnRlcm5hbC9nZW4vaW1wZXJ5YWxpc21vL3YxO2ltcGVyeWFsaXNtb3YxYgZwcm90bzM");
 
 /**
  * ClientMessage is the envelope for everything a client sends over the game socket.
@@ -90,6 +90,74 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
    * @generated from field: string client_command_id = 1;
    */
   clientCommandId: string;
+
+  /**
+   * What to do. A target that is missing, hidden or not the player's own gives the same result.
+   * Numbers 20 to 29 are for diplomacy, 30 to 39 for events, and 40 to 49 for the economy.
+   *
+   * @generated from oneof imperyalismo.v1.Command.intention
+   */
+  intention: {
+    /**
+     * @generated from field: imperyalismo.v1.ProposeTreaty propose_treaty = 20;
+     */
+    value: ProposeTreaty;
+    case: "proposeTreaty";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.CounterTreaty counter_treaty = 21;
+     */
+    value: CounterTreaty;
+    case: "counterTreaty";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.AcceptTreaty accept_treaty = 22;
+     */
+    value: AcceptTreaty;
+    case: "acceptTreaty";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.CloseTreatyProposal close_treaty_proposal = 23;
+     */
+    value: CloseTreatyProposal;
+    case: "closeTreatyProposal";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.BreakTreaty break_treaty = 24;
+     */
+    value: BreakTreaty;
+    case: "breakTreaty";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.ChooseEvent choose_event = 30;
+     */
+    value: ChooseEvent;
+    case: "chooseEvent";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.QueueBuilding queue_building = 40;
+     */
+    value: QueueBuilding;
+    case: "queueBuilding";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.MoveConstruction move_construction = 41;
+     */
+    value: MoveConstruction;
+    case: "moveConstruction";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.CancelConstruction cancel_construction = 42;
+     */
+    value: CancelConstruction;
+    case: "cancelConstruction";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.TrainWorkers train_workers = 43;
+     */
+    value: TrainWorkers;
+    case: "trainWorkers";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -98,6 +166,388 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
  */
 export const CommandSchema: GenMessage<Command> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_client, 2);
+
+/**
+ * ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
+ *
+ * @generated from message imperyalismo.v1.ProposeTreaty
+ */
+export type ProposeTreaty = Message<"imperyalismo.v1.ProposeTreaty"> & {
+  /**
+   * The key of the other nation.
+   *
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: repeated imperyalismo.v1.TreatyTerm terms = 2;
+   */
+  terms: TreatyTerm[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.ProposeTreaty.
+ * Use `create(ProposeTreatySchema)` to create a new message.
+ */
+export const ProposeTreatySchema: GenMessage<ProposeTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 3);
+
+/**
+ * CounterTreaty answers a proposal from a nation with other terms, and ends it.
+ *
+ * @generated from message imperyalismo.v1.CounterTreaty
+ */
+export type CounterTreaty = Message<"imperyalismo.v1.CounterTreaty"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * Identifies the proposal among those between the two nations.
+   *
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+
+  /**
+   * @generated from field: repeated imperyalismo.v1.TreatyTerm terms = 3;
+   */
+  terms: TreatyTerm[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.CounterTreaty.
+ * Use `create(CounterTreatySchema)` to create a new message.
+ */
+export const CounterTreatySchema: GenMessage<CounterTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 4);
+
+/**
+ * AcceptTreaty signs a proposal from a nation. Either all terms take effect or none.
+ *
+ * @generated from message imperyalismo.v1.AcceptTreaty
+ */
+export type AcceptTreaty = Message<"imperyalismo.v1.AcceptTreaty"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.AcceptTreaty.
+ * Use `create(AcceptTreatySchema)` to create a new message.
+ */
+export const AcceptTreatySchema: GenMessage<AcceptTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 5);
+
+/**
+ * CloseTreatyProposal withdraws a proposal of the sender, or declines one from the other nation.
+ *
+ * @generated from message imperyalismo.v1.CloseTreatyProposal
+ */
+export type CloseTreatyProposal = Message<"imperyalismo.v1.CloseTreatyProposal"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.CloseTreatyProposal.
+ * Use `create(CloseTreatyProposalSchema)` to create a new message.
+ */
+export const CloseTreatyProposalSchema: GenMessage<CloseTreatyProposal> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 6);
+
+/**
+ * BreakTreaty ends a treaty that is in force, at a cost in relations and reputation.
+ *
+ * @generated from message imperyalismo.v1.BreakTreaty
+ */
+export type BreakTreaty = Message<"imperyalismo.v1.BreakTreaty"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.BreakTreaty.
+ * Use `create(BreakTreatySchema)` to create a new message.
+ */
+export const BreakTreatySchema: GenMessage<BreakTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 7);
+
+/**
+ * ChooseEvent answers a historical event that asks the sender's nation to choose.
+ *
+ * @generated from message imperyalismo.v1.ChooseEvent
+ */
+export type ChooseEvent = Message<"imperyalismo.v1.ChooseEvent"> & {
+  /**
+   * The key of the event.
+   *
+   * @generated from field: string event = 1;
+   */
+  event: string;
+
+  /**
+   * The key of one of its choices.
+   *
+   * @generated from field: string choice = 2;
+   */
+  choice: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.ChooseEvent.
+ * Use `create(ChooseEventSchema)` to create a new message.
+ */
+export const ChooseEventSchema: GenMessage<ChooseEvent> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 8);
+
+/**
+ * TreatyTerm is one part of a treaty. Later tasks add kinds.
+ *
+ * @generated from message imperyalismo.v1.TreatyTerm
+ */
+export type TreatyTerm = Message<"imperyalismo.v1.TreatyTerm"> & {
+  /**
+   * @generated from oneof imperyalismo.v1.TreatyTerm.term
+   */
+  term: {
+    /**
+     * @generated from field: imperyalismo.v1.TreatyPayment payment = 1;
+     */
+    value: TreatyPayment;
+    case: "payment";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message imperyalismo.v1.TreatyTerm.
+ * Use `create(TreatyTermSchema)` to create a new message.
+ */
+export const TreatyTermSchema: GenMessage<TreatyTerm> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 9);
+
+/**
+ * TreatyPayment hands over money or a good.
+ *
+ * @generated from message imperyalismo.v1.TreatyPayment
+ */
+export type TreatyPayment = Message<"imperyalismo.v1.TreatyPayment"> & {
+  /**
+   * @generated from field: imperyalismo.v1.TreatySide payer = 1;
+   */
+  payer: TreatySide;
+
+  /**
+   * @generated from oneof imperyalismo.v1.TreatyPayment.asset
+   */
+  asset: {
+    /**
+     * In thousandths of a ducat.
+     *
+     * @generated from field: int64 money = 2;
+     */
+    value: bigint;
+    case: "money";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.GoodAmount good = 3;
+     */
+    value: GoodAmount;
+    case: "good";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * Hours from the signature to the payment. 0 is at once.
+   *
+   * @generated from field: uint32 after_hours = 4;
+   */
+  afterHours: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.TreatyPayment.
+ * Use `create(TreatyPaymentSchema)` to create a new message.
+ */
+export const TreatyPaymentSchema: GenMessage<TreatyPayment> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 10);
+
+/**
+ * GoodAmount is an amount of one good.
+ *
+ * @generated from message imperyalismo.v1.GoodAmount
+ */
+export type GoodAmount = Message<"imperyalismo.v1.GoodAmount"> & {
+  /**
+   * The key of the good.
+   *
+   * @generated from field: string good = 1;
+   */
+  good: string;
+
+  /**
+   * In thousandths of a unit.
+   *
+   * @generated from field: int64 amount = 2;
+   */
+  amount: bigint;
+};
+
+/**
+ * Describes the message imperyalismo.v1.GoodAmount.
+ * Use `create(GoodAmountSchema)` to create a new message.
+ */
+export const GoodAmountSchema: GenMessage<GoodAmount> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 11);
+
+/**
+ * QueueBuilding adds a building to the end of the construction queue of the player's own province. The
+ * work starts when the nation has the cost, which the server knows.
+ *
+ * @generated from message imperyalismo.v1.QueueBuilding
+ */
+export type QueueBuilding = Message<"imperyalismo.v1.QueueBuilding"> & {
+  /**
+   * The key of the province in the content.
+   *
+   * @generated from field: string province = 1;
+   */
+  province: string;
+
+  /**
+   * The key of the building in the content.
+   *
+   * @generated from field: string building = 2;
+   */
+  building: string;
+
+  /**
+   * The good to extract, for a building that can extract several. It may be empty for others.
+   *
+   * @generated from field: string good = 3;
+   */
+  good: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.QueueBuilding.
+ * Use `create(QueueBuildingSchema)` to create a new message.
+ */
+export const QueueBuildingSchema: GenMessage<QueueBuilding> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 12);
+
+/**
+ * MoveConstruction changes the order of a construction queue.
+ *
+ * @generated from message imperyalismo.v1.MoveConstruction
+ */
+export type MoveConstruction = Message<"imperyalismo.v1.MoveConstruction"> & {
+  /**
+   * @generated from field: string province = 1;
+   */
+  province: string;
+
+  /**
+   * The number of the entry within its province.
+   *
+   * @generated from field: uint32 construction = 2;
+   */
+  construction: number;
+
+  /**
+   * The new place, where 0 is the first. A place past the end means the last.
+   *
+   * @generated from field: uint32 position = 3;
+   */
+  position: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.MoveConstruction.
+ * Use `create(MoveConstructionSchema)` to create a new message.
+ */
+export const MoveConstructionSchema: GenMessage<MoveConstruction> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 13);
+
+/**
+ * CancelConstruction takes a building out of a construction queue. The server works out the refund.
+ *
+ * @generated from message imperyalismo.v1.CancelConstruction
+ */
+export type CancelConstruction = Message<"imperyalismo.v1.CancelConstruction"> & {
+  /**
+   * @generated from field: string province = 1;
+   */
+  province: string;
+
+  /**
+   * @generated from field: uint32 construction = 2;
+   */
+  construction: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.CancelConstruction.
+ * Use `create(CancelConstructionSchema)` to create a new message.
+ */
+export const CancelConstructionSchema: GenMessage<CancelConstruction> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 14);
+
+/**
+ * TrainWorkers sets how many workers of the player's own province to train. It replaces the numbers of an
+ * earlier TrainWorkers, so 0 stops the training. Each worker is trained when the nation has the cost.
+ *
+ * @generated from message imperyalismo.v1.TrainWorkers
+ */
+export type TrainWorkers = Message<"imperyalismo.v1.TrainWorkers"> & {
+  /**
+   * @generated from field: string province = 1;
+   */
+  province: string;
+
+  /**
+   * Laborers to train as artisans, at most 1000.
+   *
+   * @generated from field: uint32 artisans = 2;
+   */
+  artisans: number;
+
+  /**
+   * Artisans to train as masters, at most 1000.
+   *
+   * @generated from field: uint32 masters = 3;
+   */
+  masters: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.TrainWorkers.
+ * Use `create(TrainWorkersSchema)` to create a new message.
+ */
+export const TrainWorkersSchema: GenMessage<TrainWorkers> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 15);
 
 /**
  * SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
@@ -132,7 +582,7 @@ export type SetViewport = Message<"imperyalismo.v1.SetViewport"> & {
  * Use `create(SetViewportSchema)` to create a new message.
  */
 export const SetViewportSchema: GenMessage<SetViewport> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 3);
+  messageDesc(file_imperyalismo_v1_client, 16);
 
 /**
  * Ping checks that the connection is alive. The server repeats the nonce in Pong.
@@ -151,5 +601,33 @@ export type Ping = Message<"imperyalismo.v1.Ping"> & {
  * Use `create(PingSchema)` to create a new message.
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 4);
+  messageDesc(file_imperyalismo_v1_client, 17);
+
+/**
+ * TreatySide is a nation as seen by the sender of the command.
+ *
+ * @generated from enum imperyalismo.v1.TreatySide
+ */
+export enum TreatySide {
+  /**
+   * @generated from enum value: TREATY_SIDE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TREATY_SIDE_SENDER = 1;
+   */
+  SENDER = 1,
+
+  /**
+   * @generated from enum value: TREATY_SIDE_OTHER = 2;
+   */
+  OTHER = 2,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.TreatySide.
+ */
+export const TreatySideSchema: GenEnum<TreatySide> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_client, 0);
 

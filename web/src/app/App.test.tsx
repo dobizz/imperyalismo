@@ -17,7 +17,12 @@ const alice = { display_name: "Lapulapu", email: "alice@example.com" };
 let answers: Record<string, unknown>;
 
 beforeEach(() => {
-  answers = { "/api/auth/session": { user: alice }, "/api/auth/logout": { redirect: "/bye" } };
+  answers = {
+    "/api/auth/session": { user: alice },
+    "/api/auth/logout": { redirect: "/bye" },
+    "/api/matches": { open: [], mine: [] },
+    "/api/nations": { nations: [] },
+  };
   vi.mocked(request).mockImplementation(async (_, path) => {
     const answer = answers[path];
     if (answer instanceof Error) {
@@ -30,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", "/");
 });
 
@@ -65,7 +71,7 @@ test("asks a new player for a name first", async () => {
   expect(await screen.findByText("New player")).toBeTruthy();
   answers["/api/auth/session"] = { user: alice };
   fireEvent.click(screen.getByRole("button", { name: "Save name" }));
-  expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Matches" })).toBeTruthy();
   expect(screen.getByText("Lapulapu")).toBeTruthy();
 });
 
@@ -87,7 +93,8 @@ test("says so when signing out fails", async () => {
   answers["/api/auth/logout"] = new ApiError("internal");
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
-  expect((await screen.findByRole("alert")).textContent).toMatch("Signing out did not work");
+  const problem = await screen.findByText(/Signing out did not work/);
+  expect(problem.getAttribute("role")).toBe("alert");
   expect(leave).not.toHaveBeenCalled();
 });
 
@@ -98,7 +105,7 @@ test("recovers when the server comes back", async () => {
   answers["/api/auth/session"] = { user: alice };
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Lapulapu")).toBeTruthy();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/cannot be reached/)).toBeNull();
 });
 
 test("links change the page without loading it again", async () => {
@@ -113,7 +120,7 @@ test("links change the page without loading it again", async () => {
   expect(window.location.pathname).toBe("/nowhere");
   fireEvent.click(home);
   expect(window.location.pathname).toBe("/");
-  expect(screen.getByRole("heading", { name: "Welcome" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Matches" })).toBeTruthy();
 });
 
 test("shows the match at /match and follows the address", async () => {
@@ -124,4 +131,34 @@ test("shows the match at /match and follows the address", async () => {
   goTo("/");
   expect(screen.getByRole("heading", { name: "Imperyalismo" })).toBeTruthy();
   expect(await screen.findByText("Lapulapu")).toBeTruthy();
+});
+
+const id = "01890a5d-ac96-774b-bcce-b302099a8057";
+
+test("remembers an invitation while the player signs in", async () => {
+  answers["/api/auth/session"] = { user: null };
+  window.history.replaceState(null, "", `/lobby/${id}#CODE`);
+  const { unmount } = render(<App />);
+  await screen.findByRole("link", { name: "Continue with Google" });
+  unmount();
+  // The sign-in service returns the player without the part after "#".
+  window.history.replaceState(null, "", `/lobby/${id}`);
+  answers["/api/auth/session"] = { user: alice };
+  answers[`/api/matches/${id}`] = new ApiError("not_found");
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "You are invited to a match" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "All matches" }));
+  expect(screen.getByRole("link", { name: "Go to that match" })).toBeTruthy();
+});
+
+test("opens the form for a new match and the map of a match", async () => {
+  answers[`/api/matches/${id}`] = new ApiError("not_found");
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Create a match" }));
+  const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name of the match" });
+  expect(name.value).toBe("Match of Lapulapu");
+  goTo(`/match/${id}`);
+  expect((await screen.findByRole("alert")).textContent).toMatch("No such match");
+  goTo("/match/nonsense");
+  expect(await screen.findByRole("heading", { name: "There is no such page" })).toBeTruthy();
 });

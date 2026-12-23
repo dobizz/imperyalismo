@@ -1,0 +1,9 @@
+# How far nations see, for the "Fog of war" section of docs/design/anti-cheat.md. Military units have their
+# own number in content/units. The comment gives the unit.
+
+- key: vision_town # hexes around the town of an owned province
+  value: 3
+- key: vision_province # hexes past the edge of an owned province
+  value: 1
+- key: vision_civilian # hexes around a unit without a class
+  value: 2

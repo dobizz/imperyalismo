@@ -19,6 +19,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
+	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
@@ -35,6 +36,7 @@ type app struct {
 	db      *pgxpool.Pool
 	public  *endpoint
 	metrics *endpoint
+	matches *match.Host
 	// payments is nil while no payment provider is configured.
 	payments reconciler
 }
@@ -94,7 +96,10 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	a := &app{logger: logger, db: db, public: public, metrics: private}
+	a := &app{
+		logger: logger, db: db, public: public, metrics: private,
+		matches: match.NewHost(match.HostConfig{Store: data, Rules: matchRules(set), Logger: logger}),
+	}
 	if payments != nil {
 		a.payments = payments
 	}
@@ -144,6 +149,7 @@ func (a *app) serve(ctx context.Context) error {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	defer stop()
+	wg.Go(func() { a.matches.Run(background) })
 	if a.payments != nil {
 		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
 	}

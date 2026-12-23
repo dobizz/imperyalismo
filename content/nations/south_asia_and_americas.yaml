@@ -14,6 +14,7 @@
   rulers:
     - {name: Narasimha Raya II, title: Emperor, from: 1491}
     - {name: Tuluva Narasa Nayaka, title: Regent, from: 1491}
+  head_start: crucible_steel
   capital: vijayanagara
   provinces: [vijayanagara, chandragiri, srirangapatna, bhatkal, madurai]
 
@@ -30,6 +31,7 @@
   culture: hindustani
   rulers:
     - {name: Sikandar Lodi, title: Sultan of Delhi, from: 1489}
+  head_start: persian_wheel_irrigation
   capital: delhi
   provinces: [delhi, agra, jaunpur, bihar_sharif, lahore]
 
@@ -50,6 +52,7 @@
   culture: nahua
   rulers:
     - {name: Ahuitzotl, title: "Huey Tlatoani (great speaker) of Tenochtitlan", from: 1486}
+  head_start: chinampa_farming
   capital: tenochtitlan
   provinces: [tenochtitlan, cempoala, tochpan, xoconochco, tepecoacuilco]
 
@@ -84,6 +87,8 @@
   culture: quechua
   rulers:
     - {name: Huayna Capac, title: Sapa Inca, from: 1493, circa: true}
+  head_start: royal_road
+  regional: [terrace_farming]
   capital: cusco
   provinces:
     - cusco

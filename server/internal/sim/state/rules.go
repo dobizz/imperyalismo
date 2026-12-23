@@ -1,0 +1,112 @@
+package state
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// ErrBalance reports balance numbers that are missing or make no sense.
+var ErrBalance = errors.New("invalid balance")
+
+// maxVision keeps a mistake in the content from slowing down every tick.
+const maxVision = 20
+
+// assemble returns a match without a loop, and the systems for the loop. There is one system for each
+// slot and cadence, so a new rule often is a step in one that exists.
+func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State], error) {
+	queue, err := newQueue(decode)
+	if err != nil {
+		return nil, nil, err
+	}
+	params, err := visionParams(set)
+	if err != nil {
+		return nil, nil, err
+	}
+	m := &Match{queue: queue, vision: vision.NewSystem(params)}
+	return m, []kernel.System[*State]{
+		queue.System(),
+		{Slot: kernel.SlotEconomy, Cadence: kernel.Economy, Run: runEconomy},
+		{Slot: kernel.SlotEconomy, Cadence: kernel.Governance, Run: runGovernance},
+		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
+		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Governance, Run: runDiplomacy},
+		{Slot: kernel.SlotEvents, Cadence: kernel.Economy, Run: runEvents},
+		onWorld(m.vision.Kernel()),
+	}, nil
+}
+
+// onWorld makes a system that needs only the world run on the whole state.
+func onWorld(system kernel.System[*world.World]) kernel.System[*State] {
+	return kernel.System[*State]{
+		Slot: system.Slot, Cadence: system.Cadence, Memory: system.Memory,
+		Run: func(s *State, tick kernel.Tick, random *kernel.Stream) error {
+			return system.Run(s.World, tick, random)
+		},
+	}
+}
+
+// runEconomy ends with proof that nothing appeared from nowhere, so that a mistake stops the match before
+// it is saved.
+func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	if err := s.Economy.Run(s.World, s.Ledger, tick); err != nil {
+		return err
+	}
+	return s.Ledger.Check()
+}
+
+func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {
+	err := s.Economy.Govern(s.World, s.Ledger, func(id world.NationID) int64 {
+		reputation, _ := s.Relations.Reputation(id)
+		return reputation
+	})
+	if err != nil {
+		return err
+	}
+	return s.Ledger.Check()
+}
+
+func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	s.Relations.Drift(tick)
+	return nil
+}
+
+// runTreaties also proves that every promise is covered by escrow.
+func runTreaties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	return s.Treaties.Run(tick, s.Ledger, s.Relations)
+}
+
+func runEvents(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	return s.Events.Run(s.eventMatch(), tick)
+}
+
+func visionParams(set *content.Set) (vision.Params, error) {
+	var problems []error
+	number := func(key string, value int64, ok bool) int {
+		if !ok || value < 0 || value > maxVision {
+			problems = append(problems, fmt.Errorf("%w: %s must be from 0 to %d hexes", ErrBalance, key, maxVision))
+			return 0
+		}
+		return int(value)
+	}
+	balance := func(key string) int {
+		p, ok := set.Balance.Get(key)
+		return number(key, p.Value, ok)
+	}
+	civilian := balance("vision_civilian")
+	units := map[string]int{} // For lookup only.
+	for key, u := range set.Units.All() {
+		units[key] = civilian
+		if u.Class != "" {
+			units[key] = number("the vision of "+key, u.Vision, true)
+		}
+	}
+	params := vision.Params{
+		Unit: func(u world.Unit) int { return units[u.Type] },
+		Town: balance("vision_town"), Province: balance("vision_province"),
+	}
+	return params, errors.Join(problems...)
+}

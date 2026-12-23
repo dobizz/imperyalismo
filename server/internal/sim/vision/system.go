@@ -7,6 +7,9 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
+// ErrNoSecret reports a new match whose [System] was attached before the loop was created.
+var ErrNoSecret = errors.New("vision needs a loop before it is attached")
+
 // ErrNotAttached reports a [System] that was used before [System.Attach].
 var ErrNotAttached = errors.New("vision is not attached to a world")
 
@@ -17,6 +20,7 @@ var ErrNotAttached = errors.New("vision is not attached to a world")
 // [kernel.NewLoop] or [world.DecodeSnapshot], and then call Attach with the world of the loop.
 type System struct {
 	params Params
+	secret *Secret // Of a new match. Nil until Start.
 	vision *Vision
 	saved  []byte // Memory from a snapshot, until Attach. Nil in a new match.
 }
@@ -30,10 +34,13 @@ func (s *System) Kernel() kernel.System[*world.World] {
 }
 
 // Attach works out what the nations see in a new match, or restores what a snapshot says. It returns
-// an error that wraps [ErrMemory] if the memory in the snapshot does not fit the world.
+// [ErrNoSecret] if the loop of a new match does not exist yet, and an error that wraps [ErrMemory] if the memory in the snapshot does not fit the world.
 func (s *System) Attach(w *world.World) error {
 	if s.saved == nil {
-		s.vision = New(w, s.params)
+		if s.secret == nil {
+			return ErrNoSecret
+		}
+		s.vision = New(w, s.params, *s.secret)
 		return nil
 	}
 	v, err := Restore(w, s.params, s.saved)
@@ -46,6 +53,17 @@ func (s *System) Attach(w *world.World) error {
 
 // Vision returns what the nations see. It is nil before Attach.
 func (s *System) Vision() *Vision { return s.vision }
+
+// Start implements [kernel.Starter]. It draws the secret behind the IDs that players see, so that there
+// are IDs from tick 0 on.
+func (s *System) Start(random *kernel.Stream) error {
+	secret, err := drawSecret(random)
+	if err != nil {
+		return err
+	}
+	s.secret = &secret
+	return nil
+}
 
 // State implements [kernel.Stateful]. When reading it only keeps the data, which Attach checks.
 func (s *System) State(c *kernel.Coder) {

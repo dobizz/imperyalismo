@@ -72,3 +72,17 @@
   value: -50
 - key: reputation_minor_conquered # points
   value: -10
+
+# Treaties
+- key: treaty_proposal_hours # hours that a proposal stays open
+  value: 24
+- key: treaty_kept_hours # hours, the shortest obligation that earns the points for a kept treaty
+  value: 24
+- key: treaty_payment_hours_maximum # hours, the longest time between a treaty and a payment in it
+  value: 168
+- key: treaty_proposals_maximum # open proposals that a nation has made
+  value: 10
+- key: treaty_pair_maximum # treaties in force between two nations
+  value: 10
+- key: treaty_terms_maximum # terms in a treaty
+  value: 8

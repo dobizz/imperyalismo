@@ -102,7 +102,7 @@ People can sign in, create a match, invite others and get a nation.
 
 ## P1-13: Lobby screens
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-10, P1-11, P1-05, P1-15
 - **Files:** `web/src/features/lobby`
 - **Do:** List, create, join, leave, nation pick and start. The host starts the match; there is no separate ready state.

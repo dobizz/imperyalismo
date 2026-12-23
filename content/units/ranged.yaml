@@ -59,4 +59,4 @@
   speed: 1300
   vision: 3
   strength: 15000
-  requires: [gunpowder, rifled_firearms]
+  requires: [rifled_firearms]

@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -34,6 +36,8 @@ func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" &
 // outside the world.
 var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
+	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
+	reflect.TypeFor[economy.Economy](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -54,40 +58,81 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "Unit.owner"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
 	"world.Province.Key":   sentAs("HexRun.province"),
 	"world.Province.Sea":   withheld("the terrain shows it"),
-	"world.Province.Owner": sentAs("HexRun.owner"),
+	"world.Province.Owner": sentAs("HexRun.owner", "HexChange.owner"),
 	"world.Province.Town":  withheld("internal ID. The view has the hex of the town"),
 
 	"world.Town.ID":       withheld("internal ID"),
 	"world.Town.Province": withheld("internal ID. The hex of the town has the province"),
 	"world.Town.Hex":      sentAs("Town.column", "Town.row"),
 
-	"world.Unit.ID":    withheld("tells how many units exist. Task P3-03 adds an ID for each viewer"),
+	"world.Unit.ID":    withheld("tells how many units exist. Unit.id is another one, made in ids.go"),
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
-	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row"),
+	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row", "UnitMove.column", "UnitMove.row"),
 
 	"economy.Ledger.assets":   withheld("the content has the goods"),
 	"economy.Ledger.accounts": withheld("a nation may get only its own, and the view has no place for it yet"),
 	"economy.Ledger.flows":    withheld("the totals of all nations"),
+
+	"economy.Economy.rules":     withheld("the rules, which are in the content, and the map"),
+	"economy.Economy.provinces": decidedInside(),
+
+	"economy.Economy.nations":      decidedInside(),
+	"economy.Economy.ticksPerYear": withheld("the pace of the match, which the lobby shows"),
+	"economy.Economy.lastEscrow":   withheld("tells how much all nations have built"),
+
+	"economy.nation.id":             withheld("internal ID"),
+	"economy.nation.debt":           withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.earned":         withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.income":         withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.limit":          withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.insolventSince": withheld("creditors are told that a nation is insolvent, but no notice exists yet"),
+	"economy.nation.foodBefore":     withheld("only for the rules"),
+	"economy.nation.bankrupt":       withheld("everybody learns it when task P7-08 eliminates the nation"),
+
+	"economy.province.buildings":   withheld("no design says yet who sees a building. Task P4-12 shows a nation its own"),
+	"economy.province.laborers":    withheld("a nation may get only its own, and the view has no place for it yet"),
+	"economy.province.artisans":    withheld("a nation may get only its own, and the view has no place for it yet"),
+	"economy.province.masters":     withheld("a nation may get only its own, and the view has no place for it yet"),
+	"economy.province.unfed":       withheld("only for the owner. Task P4-12 sends it"),
+	"economy.province.wanting":     withheld("only for the owner. Task P4-12 sends it"),
+	"economy.province.hunger":      withheld("only for the owner. Task P4-12 sends it"),
+	"economy.province.newArtisans": withheld("only for the owner. Task P4-12 sends it"),
+	"economy.province.newMasters":  withheld("only for the owner. Task P4-12 sends it"),
+	"economy.province.queue":       withheld("only for the owner. Task P4-12 sends it"),
+	"economy.province.lastWork":    withheld("tells how much was ever ordered in the province"),
+	"economy.province.builder":     withheld("internal ID"),
 
 	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
 	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),
 	"diplomacy.Relations.nations":    withheld("internal IDs"),
 	"diplomacy.Relations.pairs":      withheld("no design says who may know the relation of two other nations"),
 	"diplomacy.Relations.trust":      withheld("public, but the view has no place for it yet"),
+
+	"diplomacy.Treaties.rules":   withheld("the rules, which are in the content"),
+	"diplomacy.Treaties.last":    withheld("tells how much all nations negotiate"),
+	"diplomacy.Treaties.list":    withheld("only for the two nations of each treaty, and the view has no place for it yet. Task P6-14 shows it"),
+	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
+
+	"calendar.Calendar.days": withheld("public, but the view has no place for it yet"),
+
+	"events.Events.content": withheld("the rules, which are in the content"),
+	"events.Events.history": withheld("no design says who learns of an event. The view has no place yet for those that ask the nation"),
 }
 
 // ownFields are the fields of the view that come from vision itself and not from a field of the
 // world.
 var ownFields = []string{
 	"ViewSnapshot.sequence", "ViewSnapshot.tick", "HexRun.column", "HexRun.row", "HexRun.visible",
-	"HexRun.last_seen_tick",
+	"HexRun.last_seen_tick", "Unit.id",
+	"ViewDelta.sequence", "ViewDelta.tick", "ViewDelta.removed_units", "HexChange.stretches",
+	"HexChange.visible", "HexChange.last_seen_tick", "UnitMove.id",
 }
 
 // This is the check that task P3-02 asks for.
@@ -146,7 +191,7 @@ Add one line for it to decisions in server/internal/sim/vision/decisions_test.go
         %[1]q: decidedInside(),
   - to show it to players, read "Fog of war" in docs/design/anti-cheat.md, add a field to the view in
     proto/imperyalismo/v1/server.proto, run make generate, fill it in in view.go only for those who
-    may know it, keep the old value in memory.go if it can change out of sight, and add:
+    may know it, send its changes in feed.go, keep the old value in memory.go if it can change out of sight, and add:
         %[1]q: sentAs("Message.field"),`, key)
 }
 
@@ -165,7 +210,10 @@ func structsIn(typ reflect.Type) []reflect.Type {
 
 // The other direction: nothing is in the view that no decision mentions.
 func TestEveryViewFieldComesFromADecision(t *testing.T) {
-	inView := viewFields((*pb.ViewSnapshot)(nil).ProtoReflect().Descriptor())
+	inView := slices.Concat(
+		viewFields((*pb.ViewSnapshot)(nil).ProtoReflect().Descriptor()),
+		viewFields((*pb.ViewDelta)(nil).ProtoReflect().Descriptor()),
+	)
 	decided := slices.Clone(ownFields)
 	for _, d := range decisions {
 		decided = append(decided, d.sentAs...)

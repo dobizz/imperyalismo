@@ -31,9 +31,13 @@ func unitAt(h world.Hex) *pb.Unit {
 	return &pb.Unit{Column: col, Row: row, Owner: "nation_b", Type: worldtest.UnitType}
 }
 
+// checkUnits compares units without their IDs, which TestIDs is about.
 func checkUnits(t *testing.T, when string, got []*pb.Unit, want ...*pb.Unit) {
 	t.Helper()
-	if !slices.EqualFunc(got, want, func(a, b *pb.Unit) bool { return proto.Equal(a, b) }) {
+	if !slices.EqualFunc(got, want, func(a, b *pb.Unit) bool {
+		return a.GetColumn() == b.GetColumn() && a.GetRow() == b.GetRow() &&
+			a.GetOwner() == b.GetOwner() && a.GetType() == b.GetType()
+	}) {
 		t.Errorf("%s: units %v, want %v", when, got, want)
 	}
 }
@@ -70,7 +74,7 @@ func TestTerrainNumbersMatch(t *testing.T) {
 func TestSnapshotHasExactlyTheKnownHexes(t *testing.T) {
 	w := worldtest.New()
 	id := addUnit(t, w, 1, at(359, 140))
-	v := New(w, ranges(3))
+	v := start(w, ranges(3))
 	moveUnit(t, w, id, at(2, 141))
 	v.Update(7)
 	view := snapshot(t, v, 1)
@@ -131,7 +135,7 @@ func TestSnapshotHasExactlyTheKnownHexes(t *testing.T) {
 }
 
 func TestNoViewWithoutANation(t *testing.T) {
-	v := New(worldtest.New(), ranges(1))
+	v := start(worldtest.New(), ranges(1))
 	for _, id := range []world.NationID{0, 17} {
 		if view, ok := v.Snapshot(id); ok || view != nil {
 			t.Errorf("nation %d has a view", id)
@@ -148,7 +152,7 @@ func TestLastSeenState(t *testing.T) {
 	scout := addUnit(t, w, 1, far)
 	h, away := at(101, 142), at(150, 142)
 	enemy := addUnit(t, w, 2, h)
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	view := snapshot(t, v, 1)
 	checkUnits(t, "in sight", foreign(view), unitAt(h))
 	checkUnits(t, "in sight", view.GetLastSeenUnits())
@@ -189,7 +193,7 @@ func TestLastSeenUnitsAreSorted(t *testing.T) {
 	for _, owner := range []world.NationID{3, 2, 4, 2} {
 		addUnit(t, w, owner, far)
 	}
-	v := New(w, ranges(0))
+	v := start(w, ranges(0))
 	var owners []string
 	for _, u := range foreign(snapshot(t, v, 1)) {
 		owners = append(owners, u.GetOwner())
@@ -213,7 +217,7 @@ func TestUnitSeenLeavingIsNotRemembered(t *testing.T) {
 	scout := addUnit(t, w, 1, far)
 	from, to := at(99, 142), at(103, 142)
 	enemy := addUnit(t, w, 2, from)
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	moveUnit(t, w, scout, at(102, 142))
 	moveUnit(t, w, enemy, to)
 	v.Update(1)
@@ -233,7 +237,7 @@ func TestUnitSeenLeavingIsNotRemembered(t *testing.T) {
 func TestOwnUnitsAreNotRemembered(t *testing.T) {
 	w := worldtest.New()
 	id := addUnit(t, w, 1, far)
-	v := New(w, ranges(1))
+	v := start(w, ranges(1))
 	removeUnit(t, w, id)
 	v.Update(1)
 	checkUnits(t, "after the loss of a unit", snapshot(t, v, 1).GetLastSeenUnits())
@@ -244,7 +248,7 @@ func TestLastSeenOwner(t *testing.T) {
 	town := at(0, 22) // Of nation 2.
 	scout := addUnit(t, w, 1, town)
 	params := ranges(1)
-	v := New(w, params)
+	v := start(w, params)
 	moveUnit(t, w, scout, far)
 	next := observe(w, params, state{})
 	next.owners[w.Tile(town).Province] = 3 // In the same tick, so the scout does not see it.
@@ -262,7 +266,7 @@ func TestSnapshotIsFromTheLastUpdate(t *testing.T) {
 	w := worldtest.New()
 	addUnit(t, w, 1, far)
 	enemy := addUnit(t, w, 2, at(150, 142))
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	moveUnit(t, w, enemy, far)
 	checkUnits(t, "before the update", foreign(snapshot(t, v, 1)))
 	v.Update(1)
@@ -275,7 +279,7 @@ func TestKnown(t *testing.T) {
 	near, distant := at(101, 142), at(121, 142)
 	addUnit(t, w, 2, near)
 	addUnit(t, w, 3, distant)
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	enemies := func(owner world.NationID) bool { return owner == 2 }
 	check := func(when string, blocks func(world.NationID) bool, h world.Hex, known, passable bool) {
 		t.Helper()
@@ -303,7 +307,7 @@ func TestKnown(t *testing.T) {
 // Two worlds that differ only where nation 1 cannot see must give it the same bytes. Task P3-05 does
 // this at random and for everything else that a player receives.
 func TestHiddenThingsChangeNothing(t *testing.T) {
-	play := func(hidden bool) (message []byte, path world.Path) {
+	play := func(hidden bool) (messages []byte, path world.Path) {
 		w := worldtest.New()
 		var army []world.UnitID
 		if hidden { // First, so that it also shifts the IDs of all other units.
@@ -314,7 +318,15 @@ func TestHiddenThingsChangeNothing(t *testing.T) {
 		scout := addUnit(t, w, 1, far)
 		addUnit(t, w, 2, at(101, 142))
 		addUnit(t, w, 3, at(99, 142))
-		v := New(w, ranges(3))
+		v := start(w, ranges(3))
+		feed := newFeed(t, v, 1)
+		send := func(message proto.Message) {
+			data, err := proto.MarshalOptions{Deterministic: true}.Marshal(message)
+			if err != nil {
+				t.Fatal(err)
+			}
+			messages = append(messages, data...)
+		}
 		for tick := 1; tick <= 20; tick++ {
 			moveUnit(t, w, scout, at(100+tick, 142))
 			for i, id := range army {
@@ -322,25 +334,23 @@ func TestHiddenThingsChangeNothing(t *testing.T) {
 				moveUnit(t, w, id, at(min(40+3*tick, 100)+i%5, 142))
 			}
 			v.Update(kernel.Tick(tick))
+			send(feed.Next())
 			for _, id := range army {
 				if u, _ := w.Unit(id); v.Level(1, u.Hex) == Visible {
 					t.Fatalf("the army is seen at %v in tick %d, so this tests nothing", u.Hex, tick)
 				}
 			}
 		}
-		message, err := proto.MarshalOptions{Deterministic: true}.Marshal(snapshot(t, v, 1))
-		if err != nil {
-			t.Fatal(err)
-		}
+		send(snapshot(t, v, 1))
 		costs := world.Costs{}
 		for i := range costs {
 			costs[i] = 1
 		}
-		path, err = new(world.Pathfinder).Find(at(120, 142), far, v.Known(1, func(world.NationID) bool { return true }), &costs)
+		path, err := new(world.Pathfinder).Find(at(120, 142), far, v.Known(1, func(world.NationID) bool { return true }), &costs)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return message, path
+		return messages, path
 	}
 	quiet, quietPath := play(false)
 	busy, busyPath := play(true)
@@ -375,7 +385,7 @@ func TestMemorySurvivesARestart(t *testing.T) {
 	for i := range 60 {
 		ids = append(ids, addUnit(t, w, world.NationID(i%4+1), at(90+random.IntN(20), 135+random.IntN(15)))) //nolint:gosec // At most 4.
 	}
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	same := func(tick int, other *Vision) {
 		t.Helper()
 		if !bytes.Equal(v.AppendMemory(nil), other.AppendMemory(nil)) {
@@ -418,7 +428,7 @@ func TestRestoreWithShorterRanges(t *testing.T) {
 	addUnit(t, w, 1, far)
 	edge := at(103, 142)
 	addUnit(t, w, 2, edge)
-	v := New(w, ranges(3))
+	v := start(w, ranges(3))
 	v.Update(9)
 	restored, err := Restore(w, ranges(1), v.AppendMemory(nil))
 	if err != nil {
@@ -432,8 +442,7 @@ func TestRestoreWithShorterRanges(t *testing.T) {
 	checkUnits(t, "out of range", view.GetLastSeenUnits(), unitAt(edge))
 }
 
-// binaryNumbers encodes numbers as saved memory does. The version is a number below 128, so it looks
-// the same.
+// binaryNumbers encodes numbers as saved memory does.
 func binaryNumbers(numbers ...uint64) []byte {
 	var data []byte
 	for _, n := range numbers {
@@ -447,7 +456,7 @@ func TestRestoreRejectsDamage(t *testing.T) {
 	w := worldtest.New()
 	scout := addUnit(t, w, 1, far)
 	addUnit(t, w, 2, far)
-	v := New(w, ranges(1))
+	v := start(w, ranges(1))
 	moveUnit(t, w, scout, at(120, 142))
 	v.Update(1)
 	good := v.AppendMemory(nil)
@@ -459,25 +468,46 @@ func TestRestoreRejectsDamage(t *testing.T) {
 	}
 	refused("too long", w, append(slices.Clone(good), 0))
 	refused("another version", w, append([]byte{99}, good[1:]...))
+	refused("cut off in the secret", w, good[:9])
 	two, err := world.New(worldtest.Content(), worldtest.Nations()[:2])
 	if err != nil {
 		t.Fatal(err)
 	}
 	refused("fewer nations", two, good)
-	for _, length := range []int{0, 1, 2, 3, 4, 5, 20, len(good) / 2, len(good) - 1} {
+	for _, length := range []int{0, 1, 16, 17, 18, 19, 20, 21, 40, len(good) / 2, len(good) - 1} {
 		refused("cut off", w, good[:length])
 	}
 
 	// A map that is all unexplored, and then what follows it.
 	unexplored := binaryNumbers(hexCount, markUnexplored)
-	start := binaryNumbers(memoryVersion, 1, 16, 1)
-	refused("wrong nation", w, binaryNumbers(memoryVersion, 1, 16, 2))
+	header := append([]byte{memoryVersion}, make([]byte, len(Secret{}))...)
+	start := slices.Concat(header, binaryNumbers(1, 16, 1))
+	refused("wrong nation", w, slices.Concat(header, binaryNumbers(1, 16, 2)))
 	refused("empty stretch", w, slices.Concat(start, binaryNumbers(0, markVisible)))
 	refused("seen in the future", w, slices.Concat(start, binaryNumbers(hexCount, markExplored+2, 0)))
 	refused("unknown owner", w, slices.Concat(start, binaryNumbers(hexCount, markExplored, 17)))
 	refused("unit on an unexplored hex", w, slices.Concat(start, unexplored, binaryNumbers(1, 5, 2, 1, 'x')))
 	refused("unit of nobody", w, slices.Concat(start, binaryNumbers(hexCount, markExplored, 0, 1, 5, 0, 1, 'x')))
 	refused("long type", w, slices.Concat(start, binaryNumbers(hexCount, markExplored, 0, 1, 5, 2, 9, 'x')))
+
+	// The world has the units 1 and 2. What follows for a nation that remembers none: the last serial
+	// number, the number of units, and their IDs and serial numbers.
+	for _, tt := range []struct {
+		name    string
+		numbers []uint64
+	}{
+		{"endless serial numbers", []uint64{maxSerial + 1, 0}},
+		{"more units than there are", []uint64{9, 3, 1, 1, 2, 2, 3, 3}},
+		{"unknown unit", []uint64{9, 1, 3, 1}},
+		{"unit twice", []uint64{9, 2, 1, 1, 1, 2}},
+		{"units out of order", []uint64{9, 2, 2, 1, 1, 2}},
+		{"unit without a number", []uint64{9, 1, 1, 0}},
+		{"number from the future", []uint64{9, 1, 1, 10}},
+		{"two units with one number", []uint64{9, 2, 1, 5, 2, 5}},
+	} {
+		units := slices.Concat(start, unexplored, binaryNumbers(0), binaryNumbers(tt.numbers...))
+		refused(tt.name, w, units)
+	}
 
 	// Whatever else is wrong, nothing panics and no unit is remembered on an unexplored hex.
 	random := rand.New(rand.NewPCG(3, 3)) //nolint:gosec // Any numbers will do.

@@ -106,6 +106,7 @@
   cost: {money: 300000, goods: [{good: lumber, amount: 15000}, {good: tools, amount: 5000}]}
   build_time: 60
   upkeep: 150
+  requires: [gunpowder]
   recipes:
     - inputs: [{good: saltpeter, amount: 2000}, {good: sulfur, amount: 1000}, {good: coal, amount: 1000}]
       outputs: [{good: gunpowder, amount: 3000}]
@@ -126,6 +127,7 @@
   cost: {money: 400000, goods: [{good: lumber, amount: 20000}, {good: tools, amount: 10000}]}
   build_time: 90
   upkeep: 200
+  requires: [gunpowder]
   recipes:
     - inputs: [{good: bronze, amount: 4000}]
       outputs: [{good: cannon, amount: 1000}]
@@ -149,6 +151,7 @@
   cost: {money: 300000, goods: [{good: lumber, amount: 15000}, {good: tools, amount: 5000}]}
   build_time: 60
   upkeep: 150
+  requires: [porcelain]
   recipes:
     - inputs: [{good: porcelain_clay, amount: 2000}, {good: timber, amount: 1000}]
       outputs: [{good: porcelain, amount: 1000}]

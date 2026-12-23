@@ -5,6 +5,22 @@
 - key: province_building_slots # buildings per province
   value: 8
 
+# Start. A nation starts with enough farms for itself and some growth, wood, and money for a few buildings.
+- key: start_population_capital # thousandths of population in the capital of a nation
+  value: 8000
+- key: start_population_province # thousandths of population in every other land province
+  value: 4000
+- key: start_food_output_percent # percent of what the nation eats that its first farms are built to produce
+  value: 125
+- key: start_buildings_limit # buildings in a province at the start, at most
+  value: 4
+- key: start_money # thousandths of a ducat per nation
+  value: 1000000
+- key: start_food_ticks # economy ticks that the first stock of food lasts
+  value: 120
+- key: start_staples # thousandths of each staple that is not food, per nation
+  value: 100000
+
 # Labour and population
 - key: food_per_population # thousandths of food per population unit per economy tick
   value: 1000
@@ -27,6 +43,29 @@
 - key: training_master_money # thousandths of a ducat to train one artisan as a master
   value: 300000
 
+# Hunger, in ticks of not enough food. A shortage of a part of the food has that part of the effect on
+# labour and deaths.
+- key: hunger_riot_ticks # economy ticks of hunger until people riot
+  value: 240
+- key: hunger_starve_ticks # economy ticks of hunger until people die
+  value: 720
+- key: hunger_recovery # economy ticks of hunger that one tick with enough food makes up for
+  value: 4
+- key: hunger_labour_loss_percent # percent of labour lost without any food, before the riots
+  value: 40
+- key: hunger_riot_labour_loss_percent # percent of labour lost without any food, from the riots on
+  value: 70
+- key: hunger_riot_tax_percent # percent of its taxes that a province pays from the riots on
+  value: 50
+- key: hunger_starve_percent # percent of the population that dies per governance tick without any food
+  value: 5
+- key: population_minimum # thousandths of population in a province that never starve
+  value: 1000
+
+# Growth
+- key: population_growth_percent # percent per game year of a calm province, if the nation has the food
+  value: 1
+
 # Transport
 - key: transport_per_wagon # thousandths of goods per wagon per economy tick
   value: 10000
@@ -46,6 +85,12 @@
   value: 50
 
 # Solvency
+- key: income_average_hours # hours over which income is averaged: each hour moves the average by one part of this
+  value: 24
+- key: credit_even_reputation # reputation at which the credit limit needs no adjustment
+  value: 70
+- key: credit_percent_per_reputation # percent of the credit limit added or lost per point of reputation above or below
+  value: 1
 - key: credit_limit_hours # hours of average income that a nation may owe, before the reputation adjustment
   value: 24
 - key: debt_interest_percent # percent of the debt per governance tick

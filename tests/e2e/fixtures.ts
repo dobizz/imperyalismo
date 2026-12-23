@@ -37,12 +37,28 @@ export async function signIn(page: Page, username: "alice" | "bob" | "carol") {
 
 /** Gives a player a name, unless an earlier test on the same database has done so. */
 export async function chooseName(page: Page, name: string) {
-  const welcome = page.getByRole("heading", { name: "Welcome" });
-  const field = page.getByLabel("Name");
-  await expect(welcome.or(field)).toBeVisible();
-  if (await field.isVisible()) {
-    await field.fill(name);
+  const nav = page.getByRole("navigation");
+  await expect(nav).toBeVisible();
+  if (await nav.getByText("New player").isVisible()) {
+    await page.getByLabel("Name", { exact: true }).fill(name);
     await page.getByRole("button", { name: "Save name" }).click();
-    await expect(welcome).toBeVisible();
+    await expect(nav.getByText(name)).toBeVisible();
   }
+}
+
+/**
+ * Makes the button of a provider name one that Keycloak does not have. The local Keycloak may have the
+ * real one set up, and a test must not send anything to it.
+ */
+export async function withoutProvider(page: Page, provider: string) {
+  await page.route(
+    (url) => url.pathname === "/api/auth/login" && url.searchParams.get("provider") === provider,
+    async (route) => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      const target = new URL(response.headers().location ?? "");
+      expect(target.searchParams.get("kc_idp_hint")).toBe(provider);
+      target.searchParams.set("kc_idp_hint", "not-set-up");
+      await route.fulfill({ response, headers: { ...response.headers(), location: target.href } });
+    },
+  );
 }
