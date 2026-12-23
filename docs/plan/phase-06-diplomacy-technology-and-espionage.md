@@ -14,9 +14,9 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-02: Treaty engine
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-01, P4-02, P2-15
-- **Files:** `server/internal/sim/diplomacy`
+- **Files:** `server/internal/sim/diplomacy`, `server/internal/sim/state`, `proto`
 - **Do:** Propose, counter, accept, expire and break bundles that execute all terms or none.
 - **Verify:** If one term cannot be met, nothing changes.
 

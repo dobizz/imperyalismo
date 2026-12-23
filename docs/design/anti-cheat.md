@@ -63,6 +63,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Error text ("blocked by enemy fort") | Hidden and nonexistent targets give the identical `INVALID_TARGET` |
 | Paths bending around unseen objects | Paths are planned only with what the nation knows |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
+| A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
+| Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
 | Market offers reveal location or wealth | Show only good, price, quantity and nation |
 | Scores reveal army size | Broad bands, 6 hours old |
 | Sounds or alerts from hidden places | Sent only when the source is visible |

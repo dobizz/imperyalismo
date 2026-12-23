@@ -31,6 +31,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	return m, []kernel.System[*State]{
 		queue.System(),
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Economy, Run: runEconomy},
+		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Governance, Run: runDiplomacy},
 		onWorld(m.vision.Kernel()),
 	}, nil
@@ -53,6 +54,11 @@ func runEconomy(s *State, _ kernel.Tick, _ *kernel.Stream) error { return s.Ledg
 func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	s.Relations.Drift(tick)
 	return nil
+}
+
+// runTreaties also proves that every promise is covered by escrow.
+func runTreaties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	return s.Treaties.Run(tick, s.Ledger, s.Relations)
 }
 
 func visionParams(set *content.Set) (vision.Params, error) {

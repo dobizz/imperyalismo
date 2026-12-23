@@ -107,6 +107,9 @@ const (
 	// The target is hidden from the player or does not exist. The two must stay indistinguishable, so
 	// never add a separate code for either.
 	CommandResultCode_COMMAND_RESULT_CODE_INVALID_TARGET CommandResultCode = 4
+	// The player's own nation cannot do it now: it lacks the goods or money, or has reached a limit. The
+	// reason is always something that the player can see. It never tells anything about another nation.
+	CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE CommandResultCode = 5
 )
 
 // Enum value maps for CommandResultCode.
@@ -117,6 +120,7 @@ var (
 		2: "COMMAND_RESULT_CODE_MALFORMED",
 		3: "COMMAND_RESULT_CODE_RATE_LIMITED",
 		4: "COMMAND_RESULT_CODE_INVALID_TARGET",
+		5: "COMMAND_RESULT_CODE_NOT_ABLE",
 	}
 	CommandResultCode_value = map[string]int32{
 		"COMMAND_RESULT_CODE_UNSPECIFIED":    0,
@@ -124,6 +128,7 @@ var (
 		"COMMAND_RESULT_CODE_MALFORMED":      2,
 		"COMMAND_RESULT_CODE_RATE_LIMITED":   3,
 		"COMMAND_RESULT_CODE_INVALID_TARGET": 4,
+		"COMMAND_RESULT_CODE_NOT_ABLE":       5,
 	}
 )
 
@@ -1231,13 +1236,14 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\rTERRAIN_SWAMP\x10\t\x12\x11\n" +
 	"\rTERRAIN_COAST\x10\n" +
 	"\x12\x11\n" +
-	"\rTERRAIN_OCEAN\x10\v*\xcb\x01\n" +
+	"\rTERRAIN_OCEAN\x10\v*\xed\x01\n" +
 	"\x11CommandResultCode\x12#\n" +
 	"\x1fCOMMAND_RESULT_CODE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCOMMAND_RESULT_CODE_ACCEPTED\x10\x01\x12!\n" +
 	"\x1dCOMMAND_RESULT_CODE_MALFORMED\x10\x02\x12$\n" +
 	" COMMAND_RESULT_CODE_RATE_LIMITED\x10\x03\x12&\n" +
-	"\"COMMAND_RESULT_CODE_INVALID_TARGET\x10\x04*W\n" +
+	"\"COMMAND_RESULT_CODE_INVALID_TARGET\x10\x04\x12 \n" +
+	"\x1cCOMMAND_RESULT_CODE_NOT_ABLE\x10\x05*W\n" +
 	"\n" +
 	"NoticeCode\x12\x1b\n" +
 	"\x17NOTICE_CODE_UNSPECIFIED\x10\x00\x12,\n" +

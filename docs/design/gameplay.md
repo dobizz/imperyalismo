@@ -126,6 +126,9 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 | Loan or subsidy | Money or goods on a schedule |
 
 - Proposals can combine terms: "alliance + 500 grain now, for an embargo on Venice". Accepting executes every term at once or none.
+- What a nation gives is set aside as soon as it agrees: the proposer's part with the proposal, the other part with the acceptance. A proposer is never told that the other side could not pay.
+- A proposal can be answered with other terms, declined or withdrawn, and lapses after 24 hours. A nation has at most 10 open proposals, two nations at most 10 treaties in force, and a treaty at most 8 terms.
+- A payment is due at once or up to 7 days later. Breaking the treaty stops the payments that are not yet due and counts as a broken word. Meeting an obligation of 24 hours or more earns trust when the treaty ends.
 - War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.

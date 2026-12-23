@@ -8,6 +8,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
@@ -84,7 +85,10 @@ func newState(config Config) (*State, error) {
 	if err := s.World.PlaceDeposits(random); err != nil {
 		return nil, err
 	}
-	s.Relations, err = newRelations(s.World)
+	if s.Relations, err = newRelations(s.World); err != nil {
+		return nil, err
+	}
+	s.Treaties, err = diplomacy.NewTreaties(config.Content)
 	return s, err
 }
 

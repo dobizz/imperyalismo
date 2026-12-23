@@ -48,6 +48,10 @@ const (
 	// InvalidTarget means that the target is missing, hidden or not under the seat's control. The
 	// player must not learn which, so there is no result for each.
 	InvalidTarget
+	// NotAble means that the seat's own nation cannot do it now, because it lacks the goods or money or
+	// has reached a limit. Use it only for reasons that the player can see, never for one that depends on
+	// another nation.
+	NotAble
 	resultCount
 )
 

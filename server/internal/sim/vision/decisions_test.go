@@ -34,6 +34,7 @@ func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" &
 // outside the world.
 var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
+	reflect.TypeFor[diplomacy.Treaties](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -81,6 +82,11 @@ var decisions = map[string]decision{
 	"diplomacy.Relations.nations":    withheld("internal IDs"),
 	"diplomacy.Relations.pairs":      withheld("no design says who may know the relation of two other nations"),
 	"diplomacy.Relations.trust":      withheld("public, but the view has no place for it yet"),
+
+	"diplomacy.Treaties.rules":   withheld("the rules, which are in the content"),
+	"diplomacy.Treaties.last":    withheld("tells how much all nations negotiate"),
+	"diplomacy.Treaties.list":    withheld("only for the two nations of each treaty, and the view has no place for it yet. Task P6-14 shows it"),
+	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
 }
 
 // ownFields are the fields of the view that come from vision itself and not from a field of the

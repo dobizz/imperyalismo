@@ -27,6 +27,82 @@ message Hello {
 message Command {
   // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
   string client_command_id = 1;
+
+  // Numbers 20 to 29 are for diplomacy.
+  oneof intention {
+    ProposeTreaty propose_treaty = 20;
+    CounterTreaty counter_treaty = 21;
+    AcceptTreaty accept_treaty = 22;
+    CloseTreatyProposal close_treaty_proposal = 23;
+    BreakTreaty break_treaty = 24;
+  }
+}
+
+// ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
+message ProposeTreaty {
+  // The key of the other nation.
+  string nation = 1;
+  repeated TreatyTerm terms = 2;
+}
+
+// CounterTreaty answers a proposal from a nation with other terms, and ends it.
+message CounterTreaty {
+  string nation = 1;
+  // Identifies the proposal among those between the two nations.
+  uint32 number = 2;
+  repeated TreatyTerm terms = 3;
+}
+
+// AcceptTreaty signs a proposal from a nation. Either all terms take effect or none.
+message AcceptTreaty {
+  string nation = 1;
+  uint32 number = 2;
+}
+
+// CloseTreatyProposal withdraws a proposal of the sender, or declines one from the other nation.
+message CloseTreatyProposal {
+  string nation = 1;
+  uint32 number = 2;
+}
+
+// BreakTreaty ends a treaty that is in force, at a cost in relations and reputation.
+message BreakTreaty {
+  string nation = 1;
+  uint32 number = 2;
+}
+
+// TreatyTerm is one part of a treaty. Later tasks add kinds.
+message TreatyTerm {
+  oneof term {
+    TreatyPayment payment = 1;
+  }
+}
+
+// TreatyPayment hands over money or a good.
+message TreatyPayment {
+  TreatySide payer = 1;
+  oneof asset {
+    // In thousandths of a ducat.
+    int64 money = 2;
+    GoodAmount good = 3;
+  }
+  // Hours from the signature to the payment. 0 is at once.
+  uint32 after_hours = 4;
+}
+
+// TreatySide is a nation as seen by the sender of the command.
+enum TreatySide {
+  TREATY_SIDE_UNSPECIFIED = 0;
+  TREATY_SIDE_SENDER = 1;
+  TREATY_SIDE_OTHER = 2;
+}
+
+// GoodAmount is an amount of one good.
+message GoodAmount {
+  // The key of the good.
+  string good = 1;
+  // In thousandths of a unit.
+  int64 amount = 2;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never

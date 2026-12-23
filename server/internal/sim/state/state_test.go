@@ -296,7 +296,7 @@ func TestForeignAndMissingUnitsLookTheSame(t *testing.T) {
 	}
 }
 
-func TestDecodeRefusesEverythingYet(t *testing.T) {
+func TestDecodeRefusesNoIntention(t *testing.T) {
 	t.Parallel()
 	valid, err := proto.Marshal(&pb.Command{ClientCommandId: "0198c6a0-0000-7000-8000-000000000001"})
 	if err != nil {
@@ -400,6 +400,8 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	skip := []string{
 		"World.content", "Ledger.assets",
 		"Relations.relation", "Relations.reputation", "Relations.nations",
+		"Treaties.rules",
+		"Clause.Term", // An interface. The tests of sim/diplomacy check every kind of term.
 	}
 	for _, path := range kerneltest.Unencoded(m.State(), encode, skip...) {
 		t.Errorf("%s is not encoded", path)

@@ -25,10 +25,23 @@ type order interface {
 // any world.
 type decoder func(payload []byte) (order, error)
 
-// decode reads a Command of the protocol. The first kind comes with task P3-14.
+// decode reads a Command of the protocol.
 func decode(payload []byte) (order, error) {
-	if err := proto.Unmarshal(payload, &pb.Command{}); err != nil {
+	var command pb.Command
+	if err := proto.Unmarshal(payload, &command); err != nil {
 		return nil, err
+	}
+	switch m := command.GetIntention().(type) {
+	case *pb.Command_ProposeTreaty:
+		return decodePropose(m.ProposeTreaty)
+	case *pb.Command_CounterTreaty:
+		return decodeCounter(m.CounterTreaty)
+	case *pb.Command_AcceptTreaty:
+		return decodeAccept(m.AcceptTreaty)
+	case *pb.Command_CloseTreatyProposal:
+		return decodeClose(m.CloseTreatyProposal)
+	case *pb.Command_BreakTreaty:
+		return decodeBreak(m.BreakTreaty)
 	}
 	return nil, errNoKind
 }

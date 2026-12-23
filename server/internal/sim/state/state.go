@@ -16,6 +16,7 @@ type State struct {
 	World     *world.World
 	Ledger    *economy.Ledger
 	Relations *diplomacy.Relations
+	Treaties  *diplomacy.Treaties
 
 	// seats holds the nation of each seat, from seat 1. An empty seat has nation 0.
 	seats [kernel.MaxSeats]world.NationID
@@ -59,6 +60,15 @@ func (s *State) State(c *kernel.Coder) {
 		kernel.CodeInt(c, &s.seats[i])
 	}
 	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Treaties, err = diplomacy.NewTreaties(s.World.Content()); err != nil {
+			c.Fail("treaties: %v", err)
+		}
+	}
+	if c.Err() == nil {
+		s.Treaties.State(c)
+	}
+	if c.Reading() && c.Err() == nil {
 		s.check(c)
 	}
 }
@@ -98,6 +108,9 @@ func (s *State) check(c *kernel.Coder) {
 		}
 	}
 	if err := s.checkSeats(); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Treaties.Check(s.Ledger, s.Relations); err != nil {
 		c.Fail("%v", err)
 	}
 }

@@ -2,15 +2,15 @@
 // @generated from file imperyalismo/v1/client.proto (package imperyalismo.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file imperyalismo/v1/client.proto.
  */
 export const file_imperyalismo_v1_client: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0iJAoHQ29tbWFuZBIZChFjbGllbnRfY29tbWFuZF9pZBgBIAEoCSJUCgtTZXRWaWV3cG9ydBITCgt3ZXN0X2NvbHVtbhgBIAEoDRIRCglub3J0aF9yb3cYAiABKA0SDwoHY29sdW1ucxgDIAEoDRIMCgRyb3dzGAQgASgNIhUKBFBpbmcSDQoFbm9uY2UYASABKA1CU1pRZ2l0aHViLmNvbS9kb2JpenovaW1wZXJ5YWxpc21vL3NlcnZlci9pbnRlcm5hbC9nZW4vaW1wZXJ5YWxpc21vL3YxO2ltcGVyeWFsaXNtb3YxYgZwcm90bzM");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0i2gIKB0NvbW1hbmQSGQoRY2xpZW50X2NvbW1hbmRfaWQYASABKAkSOAoOcHJvcG9zZV90cmVhdHkYFCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUHJvcG9zZVRyZWF0eUgAEjgKDmNvdW50ZXJfdHJlYXR5GBUgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvdW50ZXJUcmVhdHlIABI2Cg1hY2NlcHRfdHJlYXR5GBYgASgLMh0uaW1wZXJ5YWxpc21vLnYxLkFjY2VwdFRyZWF0eUgAEkUKFWNsb3NlX3RyZWF0eV9wcm9wb3NhbBgXIAEoCzIkLmltcGVyeWFsaXNtby52MS5DbG9zZVRyZWF0eVByb3Bvc2FsSAASNAoMYnJlYWtfdHJlYXR5GBggASgLMhwuaW1wZXJ5YWxpc21vLnYxLkJyZWFrVHJlYXR5SABCCwoJaW50ZW50aW9uIksKDVByb3Bvc2VUcmVhdHkSDgoGbmF0aW9uGAEgASgJEioKBXRlcm1zGAIgAygLMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVRlcm0iWwoNQ291bnRlclRyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNEioKBXRlcm1zGAMgAygLMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVRlcm0iLgoMQWNjZXB0VHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIOCgZudW1iZXIYAiABKA0iNQoTQ2xvc2VUcmVhdHlQcm9wb3NhbBIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIi0KC0JyZWFrVHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIOCgZudW1iZXIYAiABKA0iRwoKVHJlYXR5VGVybRIxCgdwYXltZW50GAEgASgLMh4uaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVBheW1lbnRIAEIGCgR0ZXJtIpcBCg1UcmVhdHlQYXltZW50EioKBXBheWVyGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVNpZGUSDwoFbW9uZXkYAiABKANIABIrCgRnb29kGAMgASgLMhsuaW1wZXJ5YWxpc21vLnYxLkdvb2RBbW91bnRIABITCgthZnRlcl9ob3VycxgEIAEoDUIHCgVhc3NldCIqCgpHb29kQW1vdW50EgwKBGdvb2QYASABKAkSDgoGYW1vdW50GAIgASgDIlQKC1NldFZpZXdwb3J0EhMKC3dlc3RfY29sdW1uGAEgASgNEhEKCW5vcnRoX3JvdxgCIAEoDRIPCgdjb2x1bW5zGAMgASgNEgwKBHJvd3MYBCABKA0iFQoEUGluZxINCgVub25jZRgBIAEoDSpYCgpUcmVhdHlTaWRlEhsKF1RSRUFUWV9TSURFX1VOU1BFQ0lGSUVEEAASFgoSVFJFQVRZX1NJREVfU0VOREVSEAESFQoRVFJFQVRZX1NJREVfT1RIRVIQAkJTWlFnaXRodWIuY29tL2RvYml6ei9pbXBlcnlhbGlzbW8vc2VydmVyL2ludGVybmFsL2dlbi9pbXBlcnlhbGlzbW8vdjE7aW1wZXJ5YWxpc21vdjFiBnByb3RvMw");
 
 /**
  * ClientMessage is the envelope for everything a client sends over the game socket.
@@ -90,6 +90,43 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
    * @generated from field: string client_command_id = 1;
    */
   clientCommandId: string;
+
+  /**
+   * Numbers 20 to 29 are for diplomacy.
+   *
+   * @generated from oneof imperyalismo.v1.Command.intention
+   */
+  intention: {
+    /**
+     * @generated from field: imperyalismo.v1.ProposeTreaty propose_treaty = 20;
+     */
+    value: ProposeTreaty;
+    case: "proposeTreaty";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.CounterTreaty counter_treaty = 21;
+     */
+    value: CounterTreaty;
+    case: "counterTreaty";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.AcceptTreaty accept_treaty = 22;
+     */
+    value: AcceptTreaty;
+    case: "acceptTreaty";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.CloseTreatyProposal close_treaty_proposal = 23;
+     */
+    value: CloseTreatyProposal;
+    case: "closeTreatyProposal";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.BreakTreaty break_treaty = 24;
+     */
+    value: BreakTreaty;
+    case: "breakTreaty";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -98,6 +135,233 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
  */
 export const CommandSchema: GenMessage<Command> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_client, 2);
+
+/**
+ * ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
+ *
+ * @generated from message imperyalismo.v1.ProposeTreaty
+ */
+export type ProposeTreaty = Message<"imperyalismo.v1.ProposeTreaty"> & {
+  /**
+   * The key of the other nation.
+   *
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: repeated imperyalismo.v1.TreatyTerm terms = 2;
+   */
+  terms: TreatyTerm[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.ProposeTreaty.
+ * Use `create(ProposeTreatySchema)` to create a new message.
+ */
+export const ProposeTreatySchema: GenMessage<ProposeTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 3);
+
+/**
+ * CounterTreaty answers a proposal from a nation with other terms, and ends it.
+ *
+ * @generated from message imperyalismo.v1.CounterTreaty
+ */
+export type CounterTreaty = Message<"imperyalismo.v1.CounterTreaty"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * Identifies the proposal among those between the two nations.
+   *
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+
+  /**
+   * @generated from field: repeated imperyalismo.v1.TreatyTerm terms = 3;
+   */
+  terms: TreatyTerm[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.CounterTreaty.
+ * Use `create(CounterTreatySchema)` to create a new message.
+ */
+export const CounterTreatySchema: GenMessage<CounterTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 4);
+
+/**
+ * AcceptTreaty signs a proposal from a nation. Either all terms take effect or none.
+ *
+ * @generated from message imperyalismo.v1.AcceptTreaty
+ */
+export type AcceptTreaty = Message<"imperyalismo.v1.AcceptTreaty"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.AcceptTreaty.
+ * Use `create(AcceptTreatySchema)` to create a new message.
+ */
+export const AcceptTreatySchema: GenMessage<AcceptTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 5);
+
+/**
+ * CloseTreatyProposal withdraws a proposal of the sender, or declines one from the other nation.
+ *
+ * @generated from message imperyalismo.v1.CloseTreatyProposal
+ */
+export type CloseTreatyProposal = Message<"imperyalismo.v1.CloseTreatyProposal"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.CloseTreatyProposal.
+ * Use `create(CloseTreatyProposalSchema)` to create a new message.
+ */
+export const CloseTreatyProposalSchema: GenMessage<CloseTreatyProposal> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 6);
+
+/**
+ * BreakTreaty ends a treaty that is in force, at a cost in relations and reputation.
+ *
+ * @generated from message imperyalismo.v1.BreakTreaty
+ */
+export type BreakTreaty = Message<"imperyalismo.v1.BreakTreaty"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.BreakTreaty.
+ * Use `create(BreakTreatySchema)` to create a new message.
+ */
+export const BreakTreatySchema: GenMessage<BreakTreaty> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 7);
+
+/**
+ * TreatyTerm is one part of a treaty. Later tasks add kinds.
+ *
+ * @generated from message imperyalismo.v1.TreatyTerm
+ */
+export type TreatyTerm = Message<"imperyalismo.v1.TreatyTerm"> & {
+  /**
+   * @generated from oneof imperyalismo.v1.TreatyTerm.term
+   */
+  term: {
+    /**
+     * @generated from field: imperyalismo.v1.TreatyPayment payment = 1;
+     */
+    value: TreatyPayment;
+    case: "payment";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message imperyalismo.v1.TreatyTerm.
+ * Use `create(TreatyTermSchema)` to create a new message.
+ */
+export const TreatyTermSchema: GenMessage<TreatyTerm> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 8);
+
+/**
+ * TreatyPayment hands over money or a good.
+ *
+ * @generated from message imperyalismo.v1.TreatyPayment
+ */
+export type TreatyPayment = Message<"imperyalismo.v1.TreatyPayment"> & {
+  /**
+   * @generated from field: imperyalismo.v1.TreatySide payer = 1;
+   */
+  payer: TreatySide;
+
+  /**
+   * @generated from oneof imperyalismo.v1.TreatyPayment.asset
+   */
+  asset: {
+    /**
+     * In thousandths of a ducat.
+     *
+     * @generated from field: int64 money = 2;
+     */
+    value: bigint;
+    case: "money";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.GoodAmount good = 3;
+     */
+    value: GoodAmount;
+    case: "good";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * Hours from the signature to the payment. 0 is at once.
+   *
+   * @generated from field: uint32 after_hours = 4;
+   */
+  afterHours: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.TreatyPayment.
+ * Use `create(TreatyPaymentSchema)` to create a new message.
+ */
+export const TreatyPaymentSchema: GenMessage<TreatyPayment> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 9);
+
+/**
+ * GoodAmount is an amount of one good.
+ *
+ * @generated from message imperyalismo.v1.GoodAmount
+ */
+export type GoodAmount = Message<"imperyalismo.v1.GoodAmount"> & {
+  /**
+   * The key of the good.
+   *
+   * @generated from field: string good = 1;
+   */
+  good: string;
+
+  /**
+   * In thousandths of a unit.
+   *
+   * @generated from field: int64 amount = 2;
+   */
+  amount: bigint;
+};
+
+/**
+ * Describes the message imperyalismo.v1.GoodAmount.
+ * Use `create(GoodAmountSchema)` to create a new message.
+ */
+export const GoodAmountSchema: GenMessage<GoodAmount> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 10);
 
 /**
  * SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
@@ -132,7 +396,7 @@ export type SetViewport = Message<"imperyalismo.v1.SetViewport"> & {
  * Use `create(SetViewportSchema)` to create a new message.
  */
 export const SetViewportSchema: GenMessage<SetViewport> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 3);
+  messageDesc(file_imperyalismo_v1_client, 11);
 
 /**
  * Ping checks that the connection is alive. The server repeats the nonce in Pong.
@@ -151,5 +415,33 @@ export type Ping = Message<"imperyalismo.v1.Ping"> & {
  * Use `create(PingSchema)` to create a new message.
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 4);
+  messageDesc(file_imperyalismo_v1_client, 12);
+
+/**
+ * TreatySide is a nation as seen by the sender of the command.
+ *
+ * @generated from enum imperyalismo.v1.TreatySide
+ */
+export enum TreatySide {
+  /**
+   * @generated from enum value: TREATY_SIDE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TREATY_SIDE_SENDER = 1;
+   */
+  SENDER = 1,
+
+  /**
+   * @generated from enum value: TREATY_SIDE_OTHER = 2;
+   */
+  OTHER = 2,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.TreatySide.
+ */
+export const TreatySideSchema: GenEnum<TreatySide> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_client, 0);
 

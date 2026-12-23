@@ -155,6 +155,9 @@ enum CommandResultCode {
   // The target is hidden from the player or does not exist. The two must stay indistinguishable, so
   // never add a separate code for either.
   COMMAND_RESULT_CODE_INVALID_TARGET = 4;
+  // The player's own nation cannot do it now: it lacks the goods or money, or has reached a limit. The
+  // reason is always something that the player can see. It never tells anything about another nation.
+  COMMAND_RESULT_CODE_NOT_ABLE = 5;
 }
 
 // Notice tells the player about something that is not the result of a command.
