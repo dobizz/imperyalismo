@@ -3,7 +3,13 @@ import type { Intention, MatchStore } from "../../net/matchStore";
 import { describeProblem } from "./words";
 
 /** The intentions of this feature. */
-type OrderCase = "queueBuilding" | "moveConstruction" | "cancelConstruction" | "trainWorkers";
+type OrderCase =
+  | "queueBuilding"
+  | "moveConstruction"
+  | "cancelConstruction"
+  | "trainWorkers"
+  | "prospectProvince"
+  | "cancelProspecting";
 type Order<Case extends OrderCase> = Extract<Intention, { case: Case }>["value"];
 
 export interface Orders {

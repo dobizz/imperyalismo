@@ -3,6 +3,7 @@ import type { Economy } from "../../net/view";
 import { formatMoney, formatShare } from "./amounts";
 import { ConstructionSection } from "./ConstructionSection";
 import { type Catalogue, listAmounts } from "./catalogue";
+import { ProspectingSection } from "./ProspectingSection";
 import { countBlocked } from "./shortages";
 import type { Orders } from "./useOrders";
 import { WorkersSection } from "./WorkersSection";
@@ -50,6 +51,12 @@ export function ProvincePage({
       {/* What was typed for one province must not go to another. */}
       <ConstructionSection
         key={`queue ${key}`}
+        province={shown}
+        catalogue={catalogue}
+        orders={orders}
+      />
+      <ProspectingSection
+        key={`survey ${key}`}
         province={shown}
         catalogue={catalogue}
         orders={orders}

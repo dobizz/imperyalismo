@@ -144,6 +144,9 @@ const INVALID_TARGETS: Partial<Record<string, string>> = {
   moveConstruction: "The order was not moved. It is finished, cancelled or no longer yours.",
   cancelConstruction: "Nothing was cancelled. The order is finished, gone or no longer yours.",
   trainWorkers: "The training was not changed. The province is no longer yours.",
+  prospectProvince:
+    "No survey was ordered. The province is surveyed, one is ordered already, or it is no longer yours.",
+  cancelProspecting: "Nothing was cancelled. The survey is finished, gone or no longer yours.",
 };
 
 /** Says why a command did not work, or returns nothing if it did. */

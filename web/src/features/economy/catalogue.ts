@@ -30,6 +30,8 @@ export interface SentCatalogue {
   })[];
   artisan_cost: SentAmount[];
   master_cost: SentAmount[];
+  survey_cost: SentAmount[];
+  survey_minutes: number;
 }
 
 export interface Work {
@@ -57,6 +59,9 @@ export interface Catalogue {
   readonly info: (building: string) => BuildingInfo | undefined;
   readonly artisanCost: readonly Amount[];
   readonly masterCost: readonly Amount[];
+  /** What a survey of a province costs, and how long it takes. */
+  readonly surveyCost: readonly Amount[];
+  readonly surveyMinutes: number;
 }
 
 const amounts = (list: readonly SentAmount[]): Amount[] =>
@@ -90,6 +95,8 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     info: (key) => buildings.get(key),
     artisanCost: amounts(sent?.artisan_cost ?? []),
     masterCost: amounts(sent?.master_cost ?? []),
+    surveyCost: amounts(sent?.survey_cost ?? []),
+    surveyMinutes: sent?.survey_minutes ?? 0,
   };
 }
 

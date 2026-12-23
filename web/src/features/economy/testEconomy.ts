@@ -69,6 +69,8 @@ export const sentCatalogue: SentCatalogue = {
     { good: "paper", amount: 1_000 },
   ],
   master_cost: [{ good: "", amount: 60_000 }],
+  survey_cost: [{ good: "", amount: 100_000 }],
+  survey_minutes: 30,
 };
 
 type SentProvince = MessageInitShape<typeof ProvinceEconomySchema>;
