@@ -71,7 +71,16 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		PublicURL:    cfg.PublicURL,
 	}, data, logger)
 	matches := httpapi.NewMatches(lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set)), login, logger)
-	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, login, matches))
+	features := []httpapi.Routes{login, matches}
+	payments, err := newPayments(cfg, data, logger)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("set up payments: %w", err)
+	}
+	if payments != nil {
+		features = append(features, billing.NewRoutes(payments, login))
+	}
+	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, features...))
 	public, err := listen(ctx, "public", cfg.HTTPAddr, handler, logger)
 	if err != nil {
 		db.Close()

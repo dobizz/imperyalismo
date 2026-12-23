@@ -34,6 +34,6 @@ Adding a provider means one new package, one configuration entry and passing the
 
 ## PayPal facts used
 
-- Webhooks are signed over `transmission_id|transmission_time|webhook_id|crc32(body)` with a certificate from the `paypal-cert-url` header, and retried up to 25 times over 3 days ([webhooks](https://developer.paypal.com/api/rest/webhooks/rest)). The adapter must accept certificate addresses only on PayPal's own hosts, because that header comes from the caller.
+- Webhooks are signed over `transmission_id|transmission_time|webhook_id|crc32(body)` with a certificate from the `paypal-cert-url` header, and retried up to 25 times over 3 days ([webhooks](https://developer.paypal.com/api/rest/webhooks/rest)). The adapter must accept certificate addresses only on PayPal's own hosts, because that header comes from the caller. We use the other documented way: PayPal's `verify-webhook-signature` endpoint checks the signature, so we never open that address.
 - The documentation promises neither order nor single delivery, so we assume neither.
 - A subscription starts as `APPROVAL_PENDING`, and the player approves it on PayPal's page ([subscriptions](https://developer.paypal.com/api/subscriptions/v1/subscriptions-create)).

@@ -22,7 +22,7 @@ Optional purchases that never affect fairness.
 
 ## P11-03: Checkout and webhooks
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P11-01, P11-02
 - **Files:** `server/internal/billing`
 - **Do:** A provider interface as in decision 0001, and PayPal as its first adapter: hosted checkout, signature check, stored events, and safe repeat processing.

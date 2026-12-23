@@ -40,6 +40,20 @@ type Config struct {
 	OIDCClientSecret Secret
 	// ContentDir is the directory with the game data.
 	ContentDir string
+	// PayPal is empty while payments are off, which is the default.
+	PayPal PayPal
+	// BillingCatalogue is the path of a JSON file with everything for sale.
+	BillingCatalogue string
+}
+
+// PayPal identifies an app in PayPal's developer dashboard. See docs/runbooks/payments.md.
+type PayPal struct {
+	// Environment is "sandbox" or "live". Only live moves real money.
+	Environment  string
+	ClientID     string
+	ClientSecret Secret
+	WebhookID    string
+	MerchantID   string
 }
 
 // Load reads the configuration, using local development defaults for unset variables.
@@ -57,6 +71,14 @@ func Load() Config {
 		OIDCClientSecret: Secret(envOr("OIDC_CLIENT_SECRET", "local-dev-only")),
 		// For commands started in server/, like those in the Makefile.
 		ContentDir: envOr("CONTENT_DIR", "../content"),
+		PayPal: PayPal{
+			Environment:  envOr("PAYPAL_ENVIRONMENT", "sandbox"),
+			ClientID:     os.Getenv("PAYPAL_CLIENT_ID"),
+			ClientSecret: Secret(os.Getenv("PAYPAL_CLIENT_SECRET")),
+			WebhookID:    os.Getenv("PAYPAL_WEBHOOK_ID"),
+			MerchantID:   os.Getenv("PAYPAL_MERCHANT_ID"),
+		},
+		BillingCatalogue: os.Getenv("BILLING_CATALOGUE"),
 	}
 }
 

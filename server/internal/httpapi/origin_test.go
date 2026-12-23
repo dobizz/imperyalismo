@@ -51,3 +51,19 @@ func TestOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyWebhooksNeedNoOrigin(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/billing/webhooks/paypal": true, "/api/billing/webhooks/": false, "/api/billing/webhooks": false,
+		"/api/billing/webhooks/paypal/x": false, "/api/billing/webhooks/../checkouts": false,
+		"/api/billing/checkouts": false, "/x/api/billing/webhooks/paypal": false,
+	} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+		r.URL.Path = path
+		rec := httptest.NewRecorder()
+		NewHandler(nil, "https://play.example").ServeHTTP(rec, r)
+		if got := rec.Code != http.StatusForbidden; got != want {
+			t.Errorf("%s answered %d, want let in = %v", path, rec.Code, want)
+		}
+	}
+}
