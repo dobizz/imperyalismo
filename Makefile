@@ -98,6 +98,10 @@ cover-server: ## Go tests with a coverage minimum
 cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
 	$(WEB) run test --coverage
 
+.PHONY: bench
+bench: ## Measure the ticks of a full match, see tests/load/README.md
+	cd server && go run ./cmd/loadbench
+
 .PHONY: test-e2e lint-e2e
 E2E := pnpm --dir tests/e2e
 # Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".

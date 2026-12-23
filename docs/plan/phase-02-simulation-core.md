@@ -110,7 +110,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-14: Load benchmark
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-09, P2-13
 - **Files:** `tests/load`, `Makefile`
 - **Do:** Benchmark a synthetic 16-nation, 3,200-unit world and record tick times.
