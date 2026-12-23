@@ -13,6 +13,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -57,6 +58,7 @@ func build(config Config, decode decoder) (*Match, error) {
 	if err != nil {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
+	s.vision = m.vision
 	if m.loop, err = kernel.NewLoop(config.Seed, s, systems...); err != nil {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
@@ -105,6 +107,9 @@ func newState(config Config) (*State, error) {
 	if s.Economy, err = economy.New(s.World); err != nil {
 		return nil, err
 	}
+	if s.Military, err = military.New(s.World); err != nil {
+		return nil, err
+	}
 	return s, s.Economy.Start(s.World, s.Ledger, int64(s.Calendar.YearLength()))
 }
 
@@ -118,7 +123,9 @@ func restore(data []byte, set *content.Set, decode decoder) (*Match, error) {
 	if err != nil {
 		return nil, fmt.Errorf("restore match: %w", err)
 	}
-	if m.loop, err = world.DecodeSnapshot(data, blank(set), systems...); err != nil {
+	s := blank(set)
+	s.vision = m.vision
+	if m.loop, err = world.DecodeSnapshot(data, s, systems...); err != nil {
 		return nil, fmt.Errorf("restore match: %w", err)
 	}
 	if err := m.vision.Attach(m.loop.World().World); err != nil {

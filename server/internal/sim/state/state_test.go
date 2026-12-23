@@ -24,6 +24,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel/kerneltest"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
@@ -360,29 +361,34 @@ func TestNewRefuses(t *testing.T) {
 	}
 }
 
-func TestNewNeedsTheEconomyBalance(t *testing.T) {
+func TestNewNeedsTheBalance(t *testing.T) {
 	t.Parallel()
-	files := fstest.MapFS{}
-	root := os.DirFS("../../../../content")
-	err := fs.WalkDir(root, ".", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	// No technology changes these numbers, so the content is still valid without them.
+	for number, want := range map[string]error{
+		"province_building_slots": economy.ErrBalance,
+		"recruitment_queue_limit": military.ErrBalance,
+	} {
+		files := fstest.MapFS{}
+		root := os.DirFS("../../../../content")
+		err := fs.WalkDir(root, ".", func(name string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			data, err := fs.ReadFile(root, name)
+			data = bytes.Replace(data, []byte("key: "+number), []byte("key: other"), 1)
+			files[name] = &fstest.MapFile{Data: data}
 			return err
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		data, err := fs.ReadFile(root, name)
-		// No technology changes this number, so the content is still valid without it.
-		data = bytes.Replace(data, []byte("key: province_building_slots"), []byte("key: other"), 1)
-		files[name] = &fstest.MapFile{Data: data}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	config := fullMatch()
-	if config.Content, err = content.Load(files); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := New(config); !errors.Is(err, economy.ErrBalance) {
-		t.Errorf("New() = %v, want ErrBalance", err)
+		config := fullMatch()
+		if config.Content, err = content.Load(files); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := New(config); !errors.Is(err, want) {
+			t.Errorf("without %s: New() = %v, want %v", number, err, want)
+		}
 	}
 }
 
@@ -476,10 +482,11 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	}
 	// The hash of the content covers these.
 	skip := []string{
-		"World.content", "Ledger.assets", "Economy.rules",
+		"World.content", "Ledger.assets", "Economy.rules", "Military.rules",
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content",
-		"Clause.Term", // An interface. The tests of sim/diplomacy check every kind of term.
+		"State.vision", // Its system saves it.
+		"Clause.Term",  // An interface. The tests of sim/diplomacy check every kind of term.
 	}
 	for _, path := range kerneltest.Unencoded(m.State(), encode, skip...) {
 		t.Errorf("%s is not encoded", path)
@@ -517,6 +524,13 @@ func TestRestoreRefusesDamage(t *testing.T) {
 				t.Error(err)
 			}
 			m.State().Economy = other.State().Economy
+		},
+		"money for a unit that nobody recruits": func(m *Match) {
+			if err := m.State().Ledger.Move(economy.Transfer{
+				From: economy.Outside, To: economy.RecruitmentAccount(1), Asset: economy.Money, Amount: 1, Reason: money,
+			}); err != nil {
+				t.Error(err)
+			}
 		},
 		"ledger of other goods": func(m *Match) { m.State().Ledger = economy.NewLedger(worldtest.Content()) },
 		"relations of fewer nations": func(m *Match) {
