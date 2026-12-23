@@ -3,9 +3,11 @@ package vision
 import (
 	"errors"
 	"fmt"
+	"iter"
 	"maps"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -51,6 +53,24 @@ type clientHex struct {
 type clientUnit struct {
 	hex         uint32
 	owner, kind string
+	// step and route are as in the messages, written out. They are empty for a unit that stands.
+	step, route string
+}
+
+func stepText(s *pb.UnitStep) string {
+	if s == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d,%d,%d,%d", s.GetColumn(), s.GetRow(), s.GetFromTick(), s.GetToTick())
+}
+
+// routeText writes a route as a list of hexes that each end with a semicolon.
+func routeText(r *pb.UnitRoute) string {
+	var b strings.Builder
+	for _, h := range r.GetHexes() {
+		fmt.Fprintf(&b, "%d;", h)
+	}
+	return b.String()
 }
 
 func (c *client) apply(message *pb.ServerMessage) error {
@@ -97,10 +117,20 @@ func (c *client) apply(message *pb.ServerMessage) error {
 	for _, move := range delta.GetMovedUnits() {
 		u, ok := c.units[move.GetId()]
 		to := move.GetRow()*world.Width + move.GetColumn()
-		if !ok || u.hex == to {
-			return fmt.Errorf("unit %x at %d moves to %d", move.GetId(), u.hex, to)
+		if !ok {
+			return fmt.Errorf("unknown unit %x moves", move.GetId())
+		}
+		before := u
+		u.step = stepText(move.GetStep())
+		if move.Route != nil {
+			u.route = routeText(move.GetRoute())
+		} else if first, rest, ok := strings.Cut(u.route, ";"); ok && first == fmt.Sprint(to) {
+			u.route = rest
 		}
 		u.hex = to
+		if u == before {
+			return fmt.Errorf("unit %x at %d does not change", move.GetId(), to)
+		}
 		c.units[move.GetId()] = u
 	}
 	return c.add(delta.GetNewHexes(), delta.GetNewTowns(), delta.GetUnits(), delta.GetLastSeenUnits())
@@ -197,7 +227,7 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		c.towns[at] = true
 	}
 	for _, u := range units {
-		now := clientUnit{u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType()}
+		now := clientUnit{u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute())}
 		if old, ok := c.units[u.GetId()]; ok && old.owner == now.owner && old.kind == now.kind {
 			return fmt.Errorf("unit %x is new twice", u.GetId())
 		}
@@ -208,7 +238,10 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		if h, ok := c.hexes[at]; !ok || h.visible || u.GetId() != 0 {
 			return fmt.Errorf("unit %v is remembered on hex %v", u, h)
 		}
-		c.lastSeen[at] = append(c.lastSeen[at], clientUnit{at, u.GetOwner(), u.GetType()})
+		if u.GetStep() != nil || u.GetRoute() != nil {
+			return fmt.Errorf("a remembered unit on its way: %v", u)
+		}
+		c.lastSeen[at] = append(c.lastSeen[at], clientUnit{hex: at, owner: u.GetOwner(), kind: u.GetType()})
 	}
 	return nil
 }
@@ -274,6 +307,8 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	}
 	params := ranges(3)
 	v := start(w, params)
+	marches := &fakeMarches{routes: map[world.UnitID]world.March{}}
+	v.books.Marches = marches
 	// The world has no way yet to give away provinces or units or to change their type, so the
 	// observation is changed.
 	owners := observe(w, params, state{}).owners
@@ -301,7 +336,9 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 				kind := []string{worldtest.UnitType, "another_type"}[random.IntN(2)]
 				changed[units[random.IntN(len(units))]] = seenUnit{1 + world.NationID(random.Uint32N(nations)), kind}
 			}
+			marches.change(t, w, random, units, kernel.Tick(tick))
 			next := observe(w, params, state{})
+			v.readMarches(next.units)
 			copy(next.owners, owners)
 			for i := range next.units {
 				if u, ok := changed[next.units[i].ID]; ok {
@@ -329,6 +366,9 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 				c.feed.Reset()
 			}
 		}
+	}
+	if marches.followed < 100 {
+		t.Errorf("only %d units went along their route", marches.followed)
 	}
 	if deltas < 500 || late < 50 {
 		t.Errorf("%d deltas, %d of them over several ticks, so this tests little", deltas, late)
@@ -517,6 +557,55 @@ func TestKnownHexesAreCounted(t *testing.T) {
 			if s.known != want || v.nations[id].known != want {
 				t.Fatalf("nation %d knows %d hexes, counted %d and %d", id, want, v.nations[id].known, s.known)
 			}
+		}
+	}
+}
+
+// fakeMarches holds made-up routes of units.
+type fakeMarches struct {
+	routes   map[world.UnitID]world.March
+	followed int // How often a unit went along its route.
+}
+
+func (f *fakeMarches) Marches() iter.Seq[world.March] {
+	return func(yield func(world.March) bool) {
+		for _, id := range slices.Sorted(maps.Keys(f.routes)) {
+			if !yield(f.routes[id]) {
+				return
+			}
+		}
+	}
+}
+
+// change starts, ends and goes along some marches.
+func (f *fakeMarches) change(t testing.TB, w *world.World, random *rand.Rand, units []world.UnitID, tick kernel.Tick) {
+	t.Helper()
+	for _, id := range units {
+		u, ok := w.Unit(id)
+		if !ok {
+			continue // Its march stays, as that of no unit.
+		}
+		march, on := f.routes[id]
+		switch {
+		case on && random.IntN(3) == 0 && u.Hex.Distance(march.Route[0]) == 1:
+			moveUnit(t, w, id, march.Route[0])
+			f.followed++
+			if march.Route = march.Route[1:]; len(march.Route) == 0 {
+				delete(f.routes, id)
+				continue
+			}
+			march.From, march.To = tick, tick+3
+			f.routes[id] = march
+		case on && random.IntN(10) == 0:
+			delete(f.routes, id)
+		case random.IntN(8) == 0:
+			var route []world.Hex
+			for at := u.Hex; len(route) < 1+random.IntN(4); {
+				next := at.Neighbours()
+				at = next[random.IntN(len(next))]
+				route = append(route, at)
+			}
+			f.routes[id] = world.March{Unit: id, From: tick, To: tick + 3, Route: route}
 		}
 	}
 }

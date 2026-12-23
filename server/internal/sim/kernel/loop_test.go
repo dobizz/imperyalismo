@@ -250,3 +250,37 @@ func TestSystemsHaveTheirOwnStreams(t *testing.T) {
 		}
 	}
 }
+
+// A system that draws no random numbers leaves the state as it is without it.
+func TestSystemWithoutRandomness(t *testing.T) {
+	t.Parallel()
+	quiet := System[*register]{Slot: SlotMovement, Cadence: Base, NoRandom: true, Run: func(_ *register, _ Tick, random *Stream) error {
+		if random != nil {
+			return errors.New("a system without randomness got a stream")
+		}
+		return nil
+	}}
+	encode := func(systems ...System[*register]) []byte {
+		loop, err := NewLoop(testSeed(), &register{}, systems...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		step(t, loop, 3)
+		data, err := EncodeState(loop)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	without := encode()
+	if with := encode(quiet); !slices.Equal(with, without) {
+		t.Errorf("the state changes: %x and %x", with, without)
+	}
+	if _, err := DecodeState(without, &register{}, quiet); err != nil {
+		t.Errorf("DecodeState() = %v", err)
+	}
+	quiet.Memory = &register{}
+	if _, err := NewLoop(testSeed(), &register{}, quiet); !errors.Is(err, ErrMemoryWithoutRandom) {
+		t.Errorf("NewLoop() = %v, want ErrMemoryWithoutRandom", err)
+	}
+}

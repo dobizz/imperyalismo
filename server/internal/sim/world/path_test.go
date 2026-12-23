@@ -456,3 +456,19 @@ func BenchmarkFind(b *testing.B) {
 		})
 	}
 }
+
+func TestExpanded(t *testing.T) {
+	t.Parallel()
+	var f world.Pathfinder
+	for _, tt := range []struct {
+		to   world.Hex
+		want int
+	}{{at(13, 10), 3}, {at(10, 10), 0}, {at(12, 10), 2}} {
+		if _, err := f.Find(at(10, 10), tt.to, openPlains, &walking); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.Expanded(); got != tt.want {
+			t.Errorf("to %v: Expanded() = %d, want %d", tt.to, got, tt.want)
+		}
+	}
+}

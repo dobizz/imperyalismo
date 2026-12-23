@@ -98,6 +98,25 @@ message Unit {
   // player's own units keep it. A foreign one keeps it only while it stays visible, and gets another
   // when it comes back. Last-seen units have none, because nothing can be asked about them.
   fixed64 id = 5;
+  // The step that the unit is on. It is not set for a unit that stands. For a unit of another nation it
+  // is set only while the player can see the hex that it goes to. Last-seen units have none.
+  UnitStep step = 6;
+  // The rest of the way of a unit of the player that is on a step. Never set for others.
+  UnitRoute route = 7;
+}
+
+// UnitStep is the way of a unit from the hex where it is to the next one. It arrives at to_tick.
+message UnitStep {
+  uint32 column = 1;
+  uint32 row = 2;
+  uint32 from_tick = 3;
+  uint32 to_tick = 4;
+}
+
+// UnitRoute lists the hexes that a unit still has to enter, as row times the width of the map plus column.
+// The first is the one of its step, and the last is where it was ordered to go.
+message UnitRoute {
+  repeated uint32 hexes = 1;
 }
 
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
@@ -138,11 +157,16 @@ message HexChange {
   optional string owner = 4;
 }
 
-// UnitMove is a unit that is still in view, on another hex.
+// UnitMove is a unit that is still in view, on another hex, or with another step or route.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
   uint32 row = 3;
+  // The step that the unit is on now, as in Unit. It is not set if there is none.
+  UnitStep step = 4;
+  // The route that replaces that of the unit. An empty one takes it away. If it is not set, the unit
+  // keeps its route, except that the first hex is dropped if the unit is on it now.
+  UnitRoute route = 5;
 }
 
 // Economy is what a nation has and does. All amounts are in thousandths of a unit or ducat, and shares in

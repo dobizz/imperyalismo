@@ -1111,7 +1111,12 @@ type Unit struct {
 	// Names the unit in commands and in later views. It is random and different for each player. The
 	// player's own units keep it. A foreign one keeps it only while it stays visible, and gets another
 	// when it comes back. Last-seen units have none, because nothing can be asked about them.
-	Id            uint64 `protobuf:"fixed64,5,opt,name=id,proto3" json:"id,omitempty"`
+	Id uint64 `protobuf:"fixed64,5,opt,name=id,proto3" json:"id,omitempty"`
+	// The step that the unit is on. It is not set for a unit that stands. For a unit of another nation it
+	// is set only while the player can see the hex that it goes to. Last-seen units have none.
+	Step *UnitStep `protobuf:"bytes,6,opt,name=step,proto3" json:"step,omitempty"`
+	// The rest of the way of a unit of the player that is on a step. Never set for others.
+	Route         *UnitRoute `protobuf:"bytes,7,opt,name=route,proto3" json:"route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1181,6 +1186,135 @@ func (x *Unit) GetId() uint64 {
 	return 0
 }
 
+func (x *Unit) GetStep() *UnitStep {
+	if x != nil {
+		return x.Step
+	}
+	return nil
+}
+
+func (x *Unit) GetRoute() *UnitRoute {
+	if x != nil {
+		return x.Route
+	}
+	return nil
+}
+
+// UnitStep is the way of a unit from the hex where it is to the next one. It arrives at to_tick.
+type UnitStep struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Column        uint32                 `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"`
+	Row           uint32                 `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`
+	FromTick      uint32                 `protobuf:"varint,3,opt,name=from_tick,json=fromTick,proto3" json:"from_tick,omitempty"`
+	ToTick        uint32                 `protobuf:"varint,4,opt,name=to_tick,json=toTick,proto3" json:"to_tick,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnitStep) Reset() {
+	*x = UnitStep{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnitStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnitStep) ProtoMessage() {}
+
+func (x *UnitStep) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnitStep.ProtoReflect.Descriptor instead.
+func (*UnitStep) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UnitStep) GetColumn() uint32 {
+	if x != nil {
+		return x.Column
+	}
+	return 0
+}
+
+func (x *UnitStep) GetRow() uint32 {
+	if x != nil {
+		return x.Row
+	}
+	return 0
+}
+
+func (x *UnitStep) GetFromTick() uint32 {
+	if x != nil {
+		return x.FromTick
+	}
+	return 0
+}
+
+func (x *UnitStep) GetToTick() uint32 {
+	if x != nil {
+		return x.ToTick
+	}
+	return 0
+}
+
+// UnitRoute lists the hexes that a unit still has to enter, as row times the width of the map plus column.
+// The first is the one of its step, and the last is where it was ordered to go.
+type UnitRoute struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hexes         []uint32               `protobuf:"varint,1,rep,packed,name=hexes,proto3" json:"hexes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnitRoute) Reset() {
+	*x = UnitRoute{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnitRoute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnitRoute) ProtoMessage() {}
+
+func (x *UnitRoute) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnitRoute.ProtoReflect.Descriptor instead.
+func (*UnitRoute) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *UnitRoute) GetHexes() []uint32 {
+	if x != nil {
+		return x.Hexes
+	}
+	return nil
+}
+
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
 // for a new ViewSnapshot. The rule for new fields in ViewSnapshot applies here too.
 //
@@ -1211,7 +1345,7 @@ type ViewDelta struct {
 
 func (x *ViewDelta) Reset() {
 	*x = ViewDelta{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1357,7 @@ func (x *ViewDelta) String() string {
 func (*ViewDelta) ProtoMessage() {}
 
 func (x *ViewDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[6]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,7 +1370,7 @@ func (x *ViewDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewDelta.ProtoReflect.Descriptor instead.
 func (*ViewDelta) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{6}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ViewDelta) GetSequence() uint32 {
@@ -1327,7 +1461,7 @@ type HexChange struct {
 
 func (x *HexChange) Reset() {
 	*x = HexChange{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1473,7 @@ func (x *HexChange) String() string {
 func (*HexChange) ProtoMessage() {}
 
 func (x *HexChange) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1486,7 @@ func (x *HexChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HexChange.ProtoReflect.Descriptor instead.
 func (*HexChange) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{7}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *HexChange) GetStretches() []uint32 {
@@ -1383,19 +1517,24 @@ func (x *HexChange) GetOwner() string {
 	return ""
 }
 
-// UnitMove is a unit that is still in view, on another hex.
+// UnitMove is a unit that is still in view, on another hex, or with another step or route.
 type UnitMove struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"fixed64,1,opt,name=id,proto3" json:"id,omitempty"`
-	Column        uint32                 `protobuf:"varint,2,opt,name=column,proto3" json:"column,omitempty"`
-	Row           uint32                 `protobuf:"varint,3,opt,name=row,proto3" json:"row,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     uint64                 `protobuf:"fixed64,1,opt,name=id,proto3" json:"id,omitempty"`
+	Column uint32                 `protobuf:"varint,2,opt,name=column,proto3" json:"column,omitempty"`
+	Row    uint32                 `protobuf:"varint,3,opt,name=row,proto3" json:"row,omitempty"`
+	// The step that the unit is on now, as in Unit. It is not set if there is none.
+	Step *UnitStep `protobuf:"bytes,4,opt,name=step,proto3" json:"step,omitempty"`
+	// The route that replaces that of the unit. An empty one takes it away. If it is not set, the unit
+	// keeps its route, except that the first hex is dropped if the unit is on it now.
+	Route         *UnitRoute `protobuf:"bytes,5,opt,name=route,proto3" json:"route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UnitMove) Reset() {
 	*x = UnitMove{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1407,7 +1546,7 @@ func (x *UnitMove) String() string {
 func (*UnitMove) ProtoMessage() {}
 
 func (x *UnitMove) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1420,7 +1559,7 @@ func (x *UnitMove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnitMove.ProtoReflect.Descriptor instead.
 func (*UnitMove) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{8}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UnitMove) GetId() uint64 {
@@ -1442,6 +1581,20 @@ func (x *UnitMove) GetRow() uint32 {
 		return x.Row
 	}
 	return 0
+}
+
+func (x *UnitMove) GetStep() *UnitStep {
+	if x != nil {
+		return x.Step
+	}
+	return nil
+}
+
+func (x *UnitMove) GetRoute() *UnitRoute {
+	if x != nil {
+		return x.Route
+	}
+	return nil
 }
 
 // Economy is what a nation has and does. All amounts are in thousandths of a unit or ducat, and shares in
@@ -1466,7 +1619,7 @@ type Economy struct {
 
 func (x *Economy) Reset() {
 	*x = Economy{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1478,7 +1631,7 @@ func (x *Economy) String() string {
 func (*Economy) ProtoMessage() {}
 
 func (x *Economy) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1491,7 +1644,7 @@ func (x *Economy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Economy.ProtoReflect.Descriptor instead.
 func (*Economy) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{9}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Economy) GetFinances() *Finances {
@@ -1543,7 +1696,7 @@ type Transport struct {
 
 func (x *Transport) Reset() {
 	*x = Transport{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[10]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1555,7 +1708,7 @@ func (x *Transport) String() string {
 func (*Transport) ProtoMessage() {}
 
 func (x *Transport) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[10]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1568,7 +1721,7 @@ func (x *Transport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transport.ProtoReflect.Descriptor instead.
 func (*Transport) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{10}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Transport) GetLandUsed() int64 {
@@ -1619,7 +1772,7 @@ type EconomyDelta struct {
 
 func (x *EconomyDelta) Reset() {
 	*x = EconomyDelta{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[11]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1784,7 @@ func (x *EconomyDelta) String() string {
 func (*EconomyDelta) ProtoMessage() {}
 
 func (x *EconomyDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[11]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +1797,7 @@ func (x *EconomyDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EconomyDelta.ProtoReflect.Descriptor instead.
 func (*EconomyDelta) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{11}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EconomyDelta) GetFinances() *Finances {
@@ -1707,7 +1860,7 @@ type Finances struct {
 
 func (x *Finances) Reset() {
 	*x = Finances{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1719,7 +1872,7 @@ func (x *Finances) String() string {
 func (*Finances) ProtoMessage() {}
 
 func (x *Finances) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1732,7 +1885,7 @@ func (x *Finances) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Finances.ProtoReflect.Descriptor instead.
 func (*Finances) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{12}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Finances) GetMoney() int64 {
@@ -1788,7 +1941,7 @@ type Stock struct {
 
 func (x *Stock) Reset() {
 	*x = Stock{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[13]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1800,7 +1953,7 @@ func (x *Stock) String() string {
 func (*Stock) ProtoMessage() {}
 
 func (x *Stock) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[13]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1813,7 +1966,7 @@ func (x *Stock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Stock.ProtoReflect.Descriptor instead.
 func (*Stock) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{13}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Stock) GetGood() string {
@@ -1843,7 +1996,7 @@ type Flow struct {
 
 func (x *Flow) Reset() {
 	*x = Flow{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[14]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1855,7 +2008,7 @@ func (x *Flow) String() string {
 func (*Flow) ProtoMessage() {}
 
 func (x *Flow) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[14]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1868,7 +2021,7 @@ func (x *Flow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Flow.ProtoReflect.Descriptor instead.
 func (*Flow) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{14}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Flow) GetGood() string {
@@ -1944,7 +2097,7 @@ type ProvinceEconomy struct {
 
 func (x *ProvinceEconomy) Reset() {
 	*x = ProvinceEconomy{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[15]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1956,7 +2109,7 @@ func (x *ProvinceEconomy) String() string {
 func (*ProvinceEconomy) ProtoMessage() {}
 
 func (x *ProvinceEconomy) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[15]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1969,7 +2122,7 @@ func (x *ProvinceEconomy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvinceEconomy.ProtoReflect.Descriptor instead.
 func (*ProvinceEconomy) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{15}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ProvinceEconomy) GetProvince() string {
@@ -2136,7 +2289,7 @@ type Survey struct {
 
 func (x *Survey) Reset() {
 	*x = Survey{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[16]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2148,7 +2301,7 @@ func (x *Survey) String() string {
 func (*Survey) ProtoMessage() {}
 
 func (x *Survey) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[16]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2161,7 +2314,7 @@ func (x *Survey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Survey.ProtoReflect.Descriptor instead.
 func (*Survey) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{16}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Survey) GetFinished() bool {
@@ -2215,7 +2368,7 @@ type ProvinceDeposit struct {
 
 func (x *ProvinceDeposit) Reset() {
 	*x = ProvinceDeposit{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[17]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2227,7 +2380,7 @@ func (x *ProvinceDeposit) String() string {
 func (*ProvinceDeposit) ProtoMessage() {}
 
 func (x *ProvinceDeposit) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[17]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2240,7 +2393,7 @@ func (x *ProvinceDeposit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvinceDeposit.ProtoReflect.Descriptor instead.
 func (*ProvinceDeposit) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{17}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ProvinceDeposit) GetGood() string {
@@ -2298,7 +2451,7 @@ type Building struct {
 
 func (x *Building) Reset() {
 	*x = Building{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[18]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2310,7 +2463,7 @@ func (x *Building) String() string {
 func (*Building) ProtoMessage() {}
 
 func (x *Building) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[18]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2323,7 +2476,7 @@ func (x *Building) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Building.ProtoReflect.Descriptor instead.
 func (*Building) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{18}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Building) GetBuilding() string {
@@ -2390,7 +2543,7 @@ type Construction struct {
 
 func (x *Construction) Reset() {
 	*x = Construction{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[19]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2402,7 +2555,7 @@ func (x *Construction) String() string {
 func (*Construction) ProtoMessage() {}
 
 func (x *Construction) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[19]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2415,7 +2568,7 @@ func (x *Construction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Construction.ProtoReflect.Descriptor instead.
 func (*Construction) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{19}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Construction) GetId() uint32 {
@@ -2487,7 +2640,7 @@ type Training struct {
 
 func (x *Training) Reset() {
 	*x = Training{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[20]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2499,7 +2652,7 @@ func (x *Training) String() string {
 func (*Training) ProtoMessage() {}
 
 func (x *Training) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[20]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2512,7 +2665,7 @@ func (x *Training) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Training.ProtoReflect.Descriptor instead.
 func (*Training) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{20}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Training) GetWorkers() uint32 {
@@ -2548,7 +2701,7 @@ type BuildingChoice struct {
 
 func (x *BuildingChoice) Reset() {
 	*x = BuildingChoice{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[21]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2560,7 +2713,7 @@ func (x *BuildingChoice) String() string {
 func (*BuildingChoice) ProtoMessage() {}
 
 func (x *BuildingChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[21]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2573,7 +2726,7 @@ func (x *BuildingChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildingChoice.ProtoReflect.Descriptor instead.
 func (*BuildingChoice) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{21}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *BuildingChoice) GetBuilding() string {
@@ -2604,7 +2757,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[22]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2616,7 +2769,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[22]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2629,7 +2782,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{22}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CommandResult) GetClientCommandId() string {
@@ -2663,7 +2816,7 @@ type Notice struct {
 
 func (x *Notice) Reset() {
 	*x = Notice{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[23]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2675,7 +2828,7 @@ func (x *Notice) String() string {
 func (*Notice) ProtoMessage() {}
 
 func (x *Notice) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[23]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2688,7 +2841,7 @@ func (x *Notice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notice.ProtoReflect.Descriptor instead.
 func (*Notice) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{23}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Notice) GetCode() NoticeCode {
@@ -2710,7 +2863,7 @@ type Pong struct {
 
 func (x *Pong) Reset() {
 	*x = Pong{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[24]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2722,7 +2875,7 @@ func (x *Pong) String() string {
 func (*Pong) ProtoMessage() {}
 
 func (x *Pong) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[24]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2735,7 +2888,7 @@ func (x *Pong) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pong.ProtoReflect.Descriptor instead.
 func (*Pong) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{24}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Pong) GetNonce() uint32 {
@@ -2788,13 +2941,22 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05owner\x18\a \x01(\tR\x05owner\"0\n" +
 	"\x04Town\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x02 \x01(\rR\x03row\"j\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\"\xcb\x01\n" +
 	"\x04Unit\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\rR\x03row\x12\x14\n" +
 	"\x05owner\x18\x03 \x01(\tR\x05owner\x12\x12\n" +
 	"\x04type\x18\x04 \x01(\tR\x04type\x12\x0e\n" +
-	"\x02id\x18\x05 \x01(\x06R\x02id\"\xec\x03\n" +
+	"\x02id\x18\x05 \x01(\x06R\x02id\x12-\n" +
+	"\x04step\x18\x06 \x01(\v2\x19.imperyalismo.v1.UnitStepR\x04step\x120\n" +
+	"\x05route\x18\a \x01(\v2\x1a.imperyalismo.v1.UnitRouteR\x05route\"j\n" +
+	"\bUnitStep\x12\x16\n" +
+	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\x12\x1b\n" +
+	"\tfrom_tick\x18\x03 \x01(\rR\bfromTick\x12\x17\n" +
+	"\ato_tick\x18\x04 \x01(\rR\x06toTick\"!\n" +
+	"\tUnitRoute\x12\x14\n" +
+	"\x05hexes\x18\x01 \x03(\rR\x05hexes\"\xec\x03\n" +
 	"\tViewDelta\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\x124\n" +
@@ -2813,11 +2975,13 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\avisible\x18\x02 \x01(\bR\avisible\x12$\n" +
 	"\x0elast_seen_tick\x18\x03 \x01(\rR\flastSeenTick\x12\x19\n" +
 	"\x05owner\x18\x04 \x01(\tH\x00R\x05owner\x88\x01\x01B\b\n" +
-	"\x06_owner\"D\n" +
+	"\x06_owner\"\xa5\x01\n" +
 	"\bUnitMove\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x03 \x01(\rR\x03row\"\x95\x02\n" +
+	"\x03row\x18\x03 \x01(\rR\x03row\x12-\n" +
+	"\x04step\x18\x04 \x01(\v2\x19.imperyalismo.v1.UnitStepR\x04step\x120\n" +
+	"\x05route\x18\x05 \x01(\v2\x1a.imperyalismo.v1.UnitRouteR\x05route\"\x95\x02\n" +
 	"\aEconomy\x125\n" +
 	"\bfinances\x18\x01 \x01(\v2\x19.imperyalismo.v1.FinancesR\bfinances\x12,\n" +
 	"\x05stock\x18\x02 \x03(\v2\x16.imperyalismo.v1.StockR\x05stock\x12+\n" +
@@ -3028,7 +3192,7 @@ func file_imperyalismo_v1_server_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(Terrain)(0),            // 0: imperyalismo.v1.Terrain
 	(SolvencyStage)(0),      // 1: imperyalismo.v1.SolvencyStage
@@ -3045,82 +3209,88 @@ var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(*HexRun)(nil),          // 12: imperyalismo.v1.HexRun
 	(*Town)(nil),            // 13: imperyalismo.v1.Town
 	(*Unit)(nil),            // 14: imperyalismo.v1.Unit
-	(*ViewDelta)(nil),       // 15: imperyalismo.v1.ViewDelta
-	(*HexChange)(nil),       // 16: imperyalismo.v1.HexChange
-	(*UnitMove)(nil),        // 17: imperyalismo.v1.UnitMove
-	(*Economy)(nil),         // 18: imperyalismo.v1.Economy
-	(*Transport)(nil),       // 19: imperyalismo.v1.Transport
-	(*EconomyDelta)(nil),    // 20: imperyalismo.v1.EconomyDelta
-	(*Finances)(nil),        // 21: imperyalismo.v1.Finances
-	(*Stock)(nil),           // 22: imperyalismo.v1.Stock
-	(*Flow)(nil),            // 23: imperyalismo.v1.Flow
-	(*ProvinceEconomy)(nil), // 24: imperyalismo.v1.ProvinceEconomy
-	(*Survey)(nil),          // 25: imperyalismo.v1.Survey
-	(*ProvinceDeposit)(nil), // 26: imperyalismo.v1.ProvinceDeposit
-	(*Building)(nil),        // 27: imperyalismo.v1.Building
-	(*Construction)(nil),    // 28: imperyalismo.v1.Construction
-	(*Training)(nil),        // 29: imperyalismo.v1.Training
-	(*BuildingChoice)(nil),  // 30: imperyalismo.v1.BuildingChoice
-	(*CommandResult)(nil),   // 31: imperyalismo.v1.CommandResult
-	(*Notice)(nil),          // 32: imperyalismo.v1.Notice
-	(*Pong)(nil),            // 33: imperyalismo.v1.Pong
+	(*UnitStep)(nil),        // 15: imperyalismo.v1.UnitStep
+	(*UnitRoute)(nil),       // 16: imperyalismo.v1.UnitRoute
+	(*ViewDelta)(nil),       // 17: imperyalismo.v1.ViewDelta
+	(*HexChange)(nil),       // 18: imperyalismo.v1.HexChange
+	(*UnitMove)(nil),        // 19: imperyalismo.v1.UnitMove
+	(*Economy)(nil),         // 20: imperyalismo.v1.Economy
+	(*Transport)(nil),       // 21: imperyalismo.v1.Transport
+	(*EconomyDelta)(nil),    // 22: imperyalismo.v1.EconomyDelta
+	(*Finances)(nil),        // 23: imperyalismo.v1.Finances
+	(*Stock)(nil),           // 24: imperyalismo.v1.Stock
+	(*Flow)(nil),            // 25: imperyalismo.v1.Flow
+	(*ProvinceEconomy)(nil), // 26: imperyalismo.v1.ProvinceEconomy
+	(*Survey)(nil),          // 27: imperyalismo.v1.Survey
+	(*ProvinceDeposit)(nil), // 28: imperyalismo.v1.ProvinceDeposit
+	(*Building)(nil),        // 29: imperyalismo.v1.Building
+	(*Construction)(nil),    // 30: imperyalismo.v1.Construction
+	(*Training)(nil),        // 31: imperyalismo.v1.Training
+	(*BuildingChoice)(nil),  // 32: imperyalismo.v1.BuildingChoice
+	(*CommandResult)(nil),   // 33: imperyalismo.v1.CommandResult
+	(*Notice)(nil),          // 34: imperyalismo.v1.Notice
+	(*Pong)(nil),            // 35: imperyalismo.v1.Pong
 }
 var file_imperyalismo_v1_server_proto_depIdxs = []int32{
 	10, // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
 	11, // 1: imperyalismo.v1.ServerMessage.view_snapshot:type_name -> imperyalismo.v1.ViewSnapshot
-	15, // 2: imperyalismo.v1.ServerMessage.view_delta:type_name -> imperyalismo.v1.ViewDelta
-	31, // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
-	32, // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
-	33, // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
+	17, // 2: imperyalismo.v1.ServerMessage.view_delta:type_name -> imperyalismo.v1.ViewDelta
+	33, // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
+	34, // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
+	35, // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
 	12, // 6: imperyalismo.v1.ViewSnapshot.hexes:type_name -> imperyalismo.v1.HexRun
 	13, // 7: imperyalismo.v1.ViewSnapshot.towns:type_name -> imperyalismo.v1.Town
 	14, // 8: imperyalismo.v1.ViewSnapshot.units:type_name -> imperyalismo.v1.Unit
 	14, // 9: imperyalismo.v1.ViewSnapshot.last_seen_units:type_name -> imperyalismo.v1.Unit
-	18, // 10: imperyalismo.v1.ViewSnapshot.economy:type_name -> imperyalismo.v1.Economy
+	20, // 10: imperyalismo.v1.ViewSnapshot.economy:type_name -> imperyalismo.v1.Economy
 	0,  // 11: imperyalismo.v1.HexRun.terrain:type_name -> imperyalismo.v1.Terrain
-	12, // 12: imperyalismo.v1.ViewDelta.new_hexes:type_name -> imperyalismo.v1.HexRun
-	13, // 13: imperyalismo.v1.ViewDelta.new_towns:type_name -> imperyalismo.v1.Town
-	16, // 14: imperyalismo.v1.ViewDelta.changed_hexes:type_name -> imperyalismo.v1.HexChange
-	14, // 15: imperyalismo.v1.ViewDelta.last_seen_units:type_name -> imperyalismo.v1.Unit
-	14, // 16: imperyalismo.v1.ViewDelta.units:type_name -> imperyalismo.v1.Unit
-	17, // 17: imperyalismo.v1.ViewDelta.moved_units:type_name -> imperyalismo.v1.UnitMove
-	20, // 18: imperyalismo.v1.ViewDelta.economy:type_name -> imperyalismo.v1.EconomyDelta
-	21, // 19: imperyalismo.v1.Economy.finances:type_name -> imperyalismo.v1.Finances
-	22, // 20: imperyalismo.v1.Economy.stock:type_name -> imperyalismo.v1.Stock
-	23, // 21: imperyalismo.v1.Economy.flows:type_name -> imperyalismo.v1.Flow
-	24, // 22: imperyalismo.v1.Economy.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
-	19, // 23: imperyalismo.v1.Economy.transport:type_name -> imperyalismo.v1.Transport
-	21, // 24: imperyalismo.v1.EconomyDelta.finances:type_name -> imperyalismo.v1.Finances
-	22, // 25: imperyalismo.v1.EconomyDelta.stock:type_name -> imperyalismo.v1.Stock
-	23, // 26: imperyalismo.v1.EconomyDelta.flows:type_name -> imperyalismo.v1.Flow
-	24, // 27: imperyalismo.v1.EconomyDelta.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
-	19, // 28: imperyalismo.v1.EconomyDelta.transport:type_name -> imperyalismo.v1.Transport
-	1,  // 29: imperyalismo.v1.Finances.stage:type_name -> imperyalismo.v1.SolvencyStage
-	2,  // 30: imperyalismo.v1.Flow.reason:type_name -> imperyalismo.v1.FlowReason
-	27, // 31: imperyalismo.v1.ProvinceEconomy.buildings:type_name -> imperyalismo.v1.Building
-	28, // 32: imperyalismo.v1.ProvinceEconomy.queue:type_name -> imperyalismo.v1.Construction
-	30, // 33: imperyalismo.v1.ProvinceEconomy.can_build:type_name -> imperyalismo.v1.BuildingChoice
-	6,  // 34: imperyalismo.v1.ProvinceEconomy.hunger:type_name -> imperyalismo.v1.HungerStage
-	29, // 35: imperyalismo.v1.ProvinceEconomy.artisan_training:type_name -> imperyalismo.v1.Training
-	29, // 36: imperyalismo.v1.ProvinceEconomy.master_training:type_name -> imperyalismo.v1.Training
-	25, // 37: imperyalismo.v1.ProvinceEconomy.survey:type_name -> imperyalismo.v1.Survey
-	26, // 38: imperyalismo.v1.ProvinceEconomy.deposits:type_name -> imperyalismo.v1.ProvinceDeposit
-	3,  // 39: imperyalismo.v1.ProvinceEconomy.connection:type_name -> imperyalismo.v1.Connection
-	5,  // 40: imperyalismo.v1.Survey.wait:type_name -> imperyalismo.v1.WaitReason
-	22, // 41: imperyalismo.v1.Survey.missing:type_name -> imperyalismo.v1.Stock
-	4,  // 42: imperyalismo.v1.Building.limit:type_name -> imperyalismo.v1.BuildingLimit
-	22, // 43: imperyalismo.v1.Building.made:type_name -> imperyalismo.v1.Stock
-	5,  // 44: imperyalismo.v1.Construction.wait:type_name -> imperyalismo.v1.WaitReason
-	22, // 45: imperyalismo.v1.Construction.missing:type_name -> imperyalismo.v1.Stock
-	5,  // 46: imperyalismo.v1.Training.wait:type_name -> imperyalismo.v1.WaitReason
-	22, // 47: imperyalismo.v1.Training.missing:type_name -> imperyalismo.v1.Stock
-	7,  // 48: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
-	8,  // 49: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
-	50, // [50:50] is the sub-list for method output_type
-	50, // [50:50] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	15, // 12: imperyalismo.v1.Unit.step:type_name -> imperyalismo.v1.UnitStep
+	16, // 13: imperyalismo.v1.Unit.route:type_name -> imperyalismo.v1.UnitRoute
+	12, // 14: imperyalismo.v1.ViewDelta.new_hexes:type_name -> imperyalismo.v1.HexRun
+	13, // 15: imperyalismo.v1.ViewDelta.new_towns:type_name -> imperyalismo.v1.Town
+	18, // 16: imperyalismo.v1.ViewDelta.changed_hexes:type_name -> imperyalismo.v1.HexChange
+	14, // 17: imperyalismo.v1.ViewDelta.last_seen_units:type_name -> imperyalismo.v1.Unit
+	14, // 18: imperyalismo.v1.ViewDelta.units:type_name -> imperyalismo.v1.Unit
+	19, // 19: imperyalismo.v1.ViewDelta.moved_units:type_name -> imperyalismo.v1.UnitMove
+	22, // 20: imperyalismo.v1.ViewDelta.economy:type_name -> imperyalismo.v1.EconomyDelta
+	15, // 21: imperyalismo.v1.UnitMove.step:type_name -> imperyalismo.v1.UnitStep
+	16, // 22: imperyalismo.v1.UnitMove.route:type_name -> imperyalismo.v1.UnitRoute
+	23, // 23: imperyalismo.v1.Economy.finances:type_name -> imperyalismo.v1.Finances
+	24, // 24: imperyalismo.v1.Economy.stock:type_name -> imperyalismo.v1.Stock
+	25, // 25: imperyalismo.v1.Economy.flows:type_name -> imperyalismo.v1.Flow
+	26, // 26: imperyalismo.v1.Economy.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
+	21, // 27: imperyalismo.v1.Economy.transport:type_name -> imperyalismo.v1.Transport
+	23, // 28: imperyalismo.v1.EconomyDelta.finances:type_name -> imperyalismo.v1.Finances
+	24, // 29: imperyalismo.v1.EconomyDelta.stock:type_name -> imperyalismo.v1.Stock
+	25, // 30: imperyalismo.v1.EconomyDelta.flows:type_name -> imperyalismo.v1.Flow
+	26, // 31: imperyalismo.v1.EconomyDelta.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
+	21, // 32: imperyalismo.v1.EconomyDelta.transport:type_name -> imperyalismo.v1.Transport
+	1,  // 33: imperyalismo.v1.Finances.stage:type_name -> imperyalismo.v1.SolvencyStage
+	2,  // 34: imperyalismo.v1.Flow.reason:type_name -> imperyalismo.v1.FlowReason
+	29, // 35: imperyalismo.v1.ProvinceEconomy.buildings:type_name -> imperyalismo.v1.Building
+	30, // 36: imperyalismo.v1.ProvinceEconomy.queue:type_name -> imperyalismo.v1.Construction
+	32, // 37: imperyalismo.v1.ProvinceEconomy.can_build:type_name -> imperyalismo.v1.BuildingChoice
+	6,  // 38: imperyalismo.v1.ProvinceEconomy.hunger:type_name -> imperyalismo.v1.HungerStage
+	31, // 39: imperyalismo.v1.ProvinceEconomy.artisan_training:type_name -> imperyalismo.v1.Training
+	31, // 40: imperyalismo.v1.ProvinceEconomy.master_training:type_name -> imperyalismo.v1.Training
+	27, // 41: imperyalismo.v1.ProvinceEconomy.survey:type_name -> imperyalismo.v1.Survey
+	28, // 42: imperyalismo.v1.ProvinceEconomy.deposits:type_name -> imperyalismo.v1.ProvinceDeposit
+	3,  // 43: imperyalismo.v1.ProvinceEconomy.connection:type_name -> imperyalismo.v1.Connection
+	5,  // 44: imperyalismo.v1.Survey.wait:type_name -> imperyalismo.v1.WaitReason
+	24, // 45: imperyalismo.v1.Survey.missing:type_name -> imperyalismo.v1.Stock
+	4,  // 46: imperyalismo.v1.Building.limit:type_name -> imperyalismo.v1.BuildingLimit
+	24, // 47: imperyalismo.v1.Building.made:type_name -> imperyalismo.v1.Stock
+	5,  // 48: imperyalismo.v1.Construction.wait:type_name -> imperyalismo.v1.WaitReason
+	24, // 49: imperyalismo.v1.Construction.missing:type_name -> imperyalismo.v1.Stock
+	5,  // 50: imperyalismo.v1.Training.wait:type_name -> imperyalismo.v1.WaitReason
+	24, // 51: imperyalismo.v1.Training.missing:type_name -> imperyalismo.v1.Stock
+	7,  // 52: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
+	8,  // 53: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
+	54, // [54:54] is the sub-list for method output_type
+	54, // [54:54] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_server_proto_init() }
@@ -3136,14 +3306,14 @@ func file_imperyalismo_v1_server_proto_init() {
 		(*ServerMessage_Notice)(nil),
 		(*ServerMessage_Pong)(nil),
 	}
-	file_imperyalismo_v1_server_proto_msgTypes[7].OneofWrappers = []any{}
+	file_imperyalismo_v1_server_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_server_proto_rawDesc), len(file_imperyalismo_v1_server_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

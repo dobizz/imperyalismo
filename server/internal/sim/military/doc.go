@@ -1,8 +1,10 @@
 // Package military simulates the armies and fleets of a match.
 //
-// So far it recruits and disbands units and changes their morale. The units themselves are in sim/world,
-// and their upkeep is paid by sim/economy, together with that of buildings. Movement, supply, combat,
+// So far it recruits, moves and disbands units and changes their morale. The units themselves are in
+// sim/world, and their upkeep is paid by sim/economy, together with that of buildings. Supply, combat,
 // sieges and retreat follow in later tasks.
+//
+// A way is planned only with what the owner of a unit knows of the map, so that it tells nothing else.
 //
 // # People and goods
 //

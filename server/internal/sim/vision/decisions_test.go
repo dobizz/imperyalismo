@@ -164,6 +164,19 @@ var decisions = map[string]decision{
 	"military.Military.provinces":  decidedInside(),
 	"military.Military.lastEscrow": withheld("tells how much all nations have recruited"),
 
+	"military.Military.marches":   decidedInside(),
+	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
+	"military.Military.ready":     withheld("only for the rules"),
+	"military.Military.finder":    withheld("working memory of path searches"),
+
+	"military.march.unit":  withheld("internal ID. The view has the unit"),
+	"military.march.owner": withheld("internal ID"),
+	"military.march.goal":  sentAs("UnitRoute.hexes"),
+	"military.march.asked": withheld("tells how many orders all nations have given"),
+	"military.march.route": sentAs("UnitStep.column", "UnitStep.row"),
+	"military.march.from":  sentAs("UnitStep.from_tick"),
+	"military.march.to":    sentAs("UnitStep.to_tick"),
+
 	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
 	"military.province.last":      withheld("tells how much was ever ordered in the province"),
 	"military.province.recruiter": withheld("internal ID"),

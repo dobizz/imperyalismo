@@ -69,13 +69,22 @@ func codeLoop[W Stateful](c *Coder, l *Loop[W]) {
 	if c.Reading() && l.tick < 0 {
 		c.Fail("the tick is negative")
 	}
-	count := len(l.systems)
+	saved := 0
+	for _, s := range l.systems {
+		if !s.NoRandom {
+			saved++
+		}
+	}
+	count := saved
 	CodeInt(c, &count)
-	if count != len(l.systems) {
-		c.Fail("the state has %d systems, the match %d", count, len(l.systems))
+	if count != saved {
+		c.Fail("the state has %d systems, the match %d", count, saved)
 	}
 	for i := range l.systems {
 		s := &l.systems[i]
+		if s.NoRandom {
+			continue
+		}
 		name := s.name()
 		c.Text(&name)
 		if name != s.name() {

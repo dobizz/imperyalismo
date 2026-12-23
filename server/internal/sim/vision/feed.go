@@ -107,7 +107,7 @@ func (f *Feed) Reset() { f.based = false }
 // which kind and size, then depends only on what the player may know.
 func (f *Feed) Next() *pb.ServerMessage {
 	f.sequence++
-	f.units, f.spare = f.vision.appendVisible(f.spare[:0], f.sight), f.units
+	f.units, f.spare = f.vision.appendVisible(f.spare[:0], f.sight, f.nation), f.units
 	var delta *pb.ViewDelta
 	if f.based && f.position >= f.sight.log.dropped {
 		delta = f.delta(f.spare, f.units)
@@ -242,9 +242,8 @@ func (f *Feed) addUnits(delta *pb.ViewDelta, before, now []visibleUnit) {
 			fresh = append(fresh, u)
 		case old.seenUnit != u.seenUnit:
 			fresh = append(fresh, u)
-		case old.index != u.index:
-			col, row := position(u.index)
-			delta.MovedUnits = append(delta.MovedUnits, &pb.UnitMove{Id: id(u), Column: col, Row: row})
+		case old.index != u.index || old.leg != u.leg || !slices.Equal(old.route, u.route):
+			delta.MovedUnits = append(delta.MovedUnits, unitMove(id(u), old, u))
 		}
 	}
 	for _, u := range before {

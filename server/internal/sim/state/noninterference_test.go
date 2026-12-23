@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -44,13 +45,20 @@ const (
 	maxSteps = 6
 )
 
-// A walk is an order for tests, because units cannot move yet. The payload is walkMark, the kind of ID, the
-// ID and a direction.
+// A walk is an order for tests that moves a unit one hex at once, which changes what is seen far sooner than a
+// march. The payload is walkMark, the kind of ID, the ID and a direction.
+//
+// Rivals march with a drill, which names units by their server IDs, as their IDs may differ between the
+// worlds. The payload is drillMark, the place of the unit in the list, the column and row of the goal, and
+// whether it stops instead.
 const (
 	walkMark   = 0xff // Never starts a Command.
 	byViewerID = 1    // As a player names a unit.
 	byServerID = 2    // For the other seats, whose IDs may differ between the worlds.
 	walkLength = 11
+
+	drillMark   = 0xfe
+	drillLength = 14
 )
 
 func walk(kind byte, id uint64, direction int) []byte {
@@ -82,6 +90,40 @@ func (s *side) unit(nation world.NationID, payload []byte) (world.UnitID, bool) 
 	return world.UnitID(id), true //nolint:gosec // It came from a UnitID.
 }
 
+func drill(unit uint64, goal world.Hex, stop bool) []byte {
+	payload := binary.BigEndian.AppendUint64([]byte{drillMark}, unit)
+	payload = binary.BigEndian.AppendUint16(payload, uint16(goal.Col())) //nolint:gosec // On the map.
+	payload = binary.BigEndian.AppendUint16(payload, uint16(goal.Row())) //nolint:gosec // On the map.
+	if stop {
+		return append(payload, 1)
+	}
+	return append(payload, 0)
+}
+
+type drillOrder []byte
+
+func (o drillOrder) unit() world.UnitID {
+	return world.UnitID(binary.BigEndian.Uint64(o[1:])) //nolint:gosec // It came from a UnitID.
+}
+
+func (o drillOrder) owns(s *State, nation world.NationID) bool {
+	u, ok := s.World.Unit(o.unit())
+	return ok && u.Owner == nation
+}
+
+func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+	u, _ := s.World.Unit(o.unit())
+	if o[drillLength-1] != 0 {
+		s.Military.Halt(u.ID)
+		return kernel.Accepted, nil
+	}
+	goal, err := world.HexAt(int(binary.BigEndian.Uint16(o[9:])), int(binary.BigEndian.Uint16(o[11:])))
+	if err != nil {
+		return 0, err
+	}
+	return s.Military.Move(s.known(nation), []world.Unit{u}, goal), nil
+}
+
 type walkOrder struct {
 	side    *side
 	payload []byte
@@ -106,6 +148,9 @@ func newSide(t *testing.T, config Config) *side {
 	m, err := build(config, func(payload []byte) (order, error) {
 		if len(payload) == walkLength && payload[0] == walkMark {
 			return walkOrder{s, payload}, nil
+		}
+		if len(payload) == drillLength && payload[0] == drillMark {
+			return drillOrder(payload), nil
 		}
 		return decode(payload)
 	})
@@ -153,12 +198,13 @@ type pair struct {
 	late   []unitPlan         // The same, after all others.
 	// scatter moves or removes the units of others that the player cannot see.
 	scatter bool
-	// disband and demoralize do something to the units of others in the second match, once they are there.
-	disband, demoralize bool
-	plan                []planned
-	sent                map[kernel.CommandID]planned
-	used                map[string]bool // The hidden changes that took effect.
-	own                 int             // Commands of the player that were accepted.
+	// disband, demoralize and order do something to the units of others in the second match, once they are
+	// there.
+	disband, demoralize, order bool
+	plan                       []planned
+	sent                       map[kernel.CommandID]planned
+	used                       map[string]bool // The hidden changes that took effect.
+	own                        int             // Commands of the player that were accepted.
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
@@ -381,6 +427,7 @@ var hiddenChanges = []hiddenChange{
 	}},
 	{"units that others disband", func(p *pair) { p.disband = true }}, // See changeUnits.
 	{"morale of others", func(p *pair) { p.demoralize = true }},       // The same.
+	{"orders of unseen units", func(p *pair) { p.order = true }},      // The same.
 	{"surveys of others", func(p *pair) {
 		for range 3 {
 			rival := pick(p.rng, p.rivals)
@@ -499,6 +546,9 @@ func (p *pair) placeOther() {
 // units of others, also of those that the player sees.
 func (p *pair) changeUnits() {
 	w := p.other.State().World
+	if p.order {
+		p.orderUnseen()
+	}
 	if p.disband {
 		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool { return !p.isFar[u.Hex] })
 		if len(hidden) > 0 { // The view of one rival is enough, because views take long to make.
@@ -524,6 +574,32 @@ func (p *pair) changeUnits() {
 				p.t.Fatal(err)
 			}
 			p.used["morale of others"] = true
+		}
+	}
+}
+
+// orderUnseen plans that others march and stop units that the player cannot see.
+func (p *pair) orderUnseen() {
+	w := p.other.State().World
+	hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
+		return u.Owner == p.player || !p.isFar[u.Hex]
+	})
+	if len(hidden) == 0 {
+		return
+	}
+	rival := pick(p.rng, hidden).Owner
+	view, _ := p.other.View(p.seats[rival])
+	for _, u := range view.GetUnits() {
+		h, err := world.HexAt(int(u.GetColumn()), int(u.GetRow()))
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		if u.GetOwner() != p.keys[rival] || !p.isFar[h] {
+			continue
+		}
+		p.command("orders of unseen units", p.seats[rival], p.pack(marchCommand(pick(p.rng, h.Range(maxSteps)), u.GetId())))
+		if p.rng.IntN(3) == 0 {
+			p.command("orders of unseen units", p.seats[rival], p.pack(stopCommand(u.GetId())))
 		}
 	}
 }
@@ -806,16 +882,28 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	for range maxSteps / 2 {
 		both(p.seat, kernel.Accepted, walk(byViewerID, pick(p.rng, own[1:]), step()))
 	}
+	goal := func() world.Hex { return pick(p.rng, p.town(p.player).Range(maxSteps)) }
+	for range 3 {
+		both(p.seat, kernel.Waiting, p.pack(marchCommand(goal(), pick(p.rng, own[1:]), pick(p.rng, own[1:]))))
+	}
+	both(p.seat, kernel.Accepted, p.pack(stopCommand(pick(p.rng, own[1:]))))
+	both(p.seat, refused, p.pack(marchCommand(goal(), p.rng.Uint64())))
+	both(p.seat, refused, p.pack(stopCommand(own[1], p.rng.Uint64())))
 	if len(theirs.GetUnits()) > 0 {
+		id := pick(p.rng, theirs.GetUnits()).GetId()
+		both(p.seat, refused, p.pack(marchCommand(goal(), id)))
+		both(p.seat, refused, p.pack(stopCommand(id)))
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, theirs.GetUnits()).GetId(), step()))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, theirs.GetUnits()).GetId())))
 	}
 	if len(foreign) > 0 { // Seen at the start, and perhaps out of sight by then.
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, foreign), step()))
+		both(p.seat, refused, p.pack(marchCommand(goal(), pick(p.rng, foreign))))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, foreign))))
 	}
 	if hiddenUnit != 0 { // The ID of a unit that is only in the second match, as its owner knows it.
 		both(p.seat, refused, walk(byViewerID, hiddenUnit, step()))
+		both(p.seat, refused, p.pack(marchCommand(goal(), own[1], hiddenUnit)))
 		both(p.seat, refused, p.pack(disbandCommand(hiddenUnit)))
 	}
 	for i, u := range p.units {
@@ -823,6 +911,8 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 			for range p.rng.IntN(maxSteps) {
 				both(p.seats[u.owner], kernel.Waiting, walk(byServerID, uint64(i), step())) //nolint:gosec // Small.
 			}
+			both(p.seats[u.owner], kernel.Waiting, drill(uint64(i), goal(), false))              //nolint:gosec // Small.
+			both(p.seats[u.owner], kernel.Waiting, drill(uint64(i), goal(), p.rng.IntN(2) == 0)) //nolint:gosec // Small.
 		}
 	}
 	both(p.seats[rival], kernel.Waiting, p.pack(p.building(rival)))
@@ -922,6 +1012,10 @@ func (p *pair) submit(s *side, c planned, number uint64) []delivery {
 	payload := c.payload
 	if len(payload) == walkLength && payload[0] == walkMark && payload[1] == byServerID {
 		payload = walk(byServerID, uint64(s.units[binary.BigEndian.Uint64(payload[2:])]), int(payload[walkLength-1]))
+	}
+	if len(payload) == drillLength && payload[0] == drillMark {
+		payload = slices.Clone(payload)
+		binary.BigEndian.PutUint64(payload[1:], uint64(s.units[binary.BigEndian.Uint64(payload[1:])]))
 	}
 	receipt, err := s.Submit(c.seat, id, payload)
 	if err != nil {
@@ -1024,6 +1118,17 @@ func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, plan
 	return p, firstDifference(p.plain.got, p.other.got)
 }
 
+// quickMarches makes units ten times as fast, so that a short run sees them march some way.
+func quickMarches(files fstest.MapFS) {
+	for name, file := range files {
+		if strings.HasPrefix(name, "units/") {
+			file.Data = speedLine.ReplaceAll(file.Data, []byte("${0}0"))
+		}
+	}
+}
+
+var speedLine = regexp.MustCompile(`speed: \d+`)
+
 const shortRun = kernel.Tick(kernel.Economy) + 20
 
 // quickSurveys makes a survey end at the first economy tick, which is within a short run.
@@ -1052,7 +1157,7 @@ func (p *pair) findings() (count int) {
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickSurveys)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys)
 	var mu sync.Mutex
 	uses := map[string]int{}
 	ran, acted := 0, 0
@@ -1213,6 +1318,24 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+	"the way of units out of sight": func(p *pair, s *side, batch []delivery) []delivery {
+		var ways []byte
+		for m := range s.State().Military.Marches() {
+			u, _ := s.State().World.Unit(m.Unit)
+			if u.Owner != p.player && s.vision.Vision().Level(p.player, u.Hex) != vision.Visible {
+				ways = append(ways, p.encode(&pb.UnitMove{
+					Step:  &pb.UnitStep{Column: uint32(m.Route[0].Col()), Row: uint32(m.Route[0].Row()), FromTick: uint32(m.From), ToTick: uint32(m.To)}, //nolint:gosec // Small.
+					Route: &pb.UnitRoute{Hexes: []uint32{uint32(len(m.Route))}},                                                                          //nolint:gosec // Small.
+				})...)
+			}
+		}
+		for i := range batch {
+			if batch[i].what == "feed" {
+				batch[i].data = append(batch[i].data, ways...)
+			}
+		}
+		return batch
+	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
 			if batch[i].what == "result" {
@@ -1273,7 +1396,7 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickSurveys)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys)
 	for name, planted := range leaks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

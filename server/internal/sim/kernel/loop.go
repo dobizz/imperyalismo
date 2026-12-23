@@ -78,6 +78,10 @@ type System[W any] struct {
 	// Memory is what the system itself keeps from one run to the next, or nil. It is hashed and saved
 	// with the world. Game rules keep their state in the world instead.
 	Memory Stateful
+	// NoRandom is for a system that draws no random numbers and has no Memory. It gets no stream, and the
+	// state of the loop says nothing about it. Adding such a system therefore leaves the format of the state
+	// as it was, so older snapshots can still be read.
+	NoRandom bool
 }
 
 // Starter is implemented by the Memory of a system that needs random numbers before the first tick.
@@ -98,6 +102,8 @@ var (
 	ErrUnknownCadence = errors.New("unknown cadence")
 	// ErrDuplicateSystem reports a second system with the same slot and cadence.
 	ErrDuplicateSystem = errors.New("duplicate system")
+	// ErrMemoryWithoutRandom reports a system with NoRandom that has a Memory, which would not be saved.
+	ErrMemoryWithoutRandom = errors.New("a system without randomness has memory")
 	// ErrNoRun reports a system without a Run function.
 	ErrNoRun = errors.New("system has no run function")
 	// ErrInterrupted reports a tick that ended in a panic, which a caller recovered from.
@@ -131,6 +137,9 @@ func NewLoop[W any](seed []byte, world W, systems ...System[W]) (*Loop[W], error
 	}
 	for i := range loop.systems {
 		s := &loop.systems[i]
+		if s.NoRandom {
+			continue
+		}
 		if s.random, err = NewStream(seed, s.name()); err != nil {
 			return nil, err
 		}
@@ -166,7 +175,14 @@ func newLoop[W any](world W, systems []System[W]) (*Loop[W], error) {
 		if s.Run == nil {
 			report(s, ErrNoRun)
 		}
-		loop.systems = append(loop.systems, scheduled[W]{s, new(Stream)})
+		if s.NoRandom && s.Memory != nil {
+			report(s, ErrMemoryWithoutRandom)
+		}
+		var random *Stream
+		if !s.NoRandom {
+			random = new(Stream)
+		}
+		loop.systems = append(loop.systems, scheduled[W]{s, random})
 	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)

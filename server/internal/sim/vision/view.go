@@ -28,7 +28,7 @@ func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
 		Nation:        v.nationKey(nation),
 		Hexes:         v.viewHexes(s, s.knownHexes()),
 		Towns:         v.viewTowns(func(i int32) bool { return s.level(i) != Unexplored }),
-		Units:         v.viewUnits(nation, v.appendVisible(nil, s)),
+		Units:         v.viewUnits(nation, v.appendVisible(nil, s, nation)),
 		LastSeenUnits: v.viewLastSeenUnits(s),
 		Economy:       s.economy,
 	}, true
@@ -124,14 +124,19 @@ type visibleUnit struct {
 	index  int32
 	serial uint64 // See [issuer].
 	unit   world.UnitID
+	// step and route are what the viewer may know of the way of the unit, see [Vision.way].
+	leg   leg
+	route []world.Hex
 }
 
 // appendVisible appends the units that a nation sees, in the order of their server IDs.
-func (v *Vision) appendVisible(list []visibleUnit, s *sight) []visibleUnit {
+func (v *Vision) appendVisible(list []visibleUnit, s *sight, nation world.NationID) []visibleUnit {
 	for position, serial := range s.serials {
 		if serial != 0 {
 			u := &v.state.units[position]
-			list = append(list, visibleUnit{u.seen(), u.index, serial, u.ID})
+			unit := visibleUnit{seenUnit: u.seen(), index: u.index, serial: serial, unit: u.ID}
+			unit.leg, unit.route = way(u, s, nation)
+			list = append(list, unit)
 		}
 	}
 	return list
@@ -156,6 +161,7 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 	for _, u := range visible {
 		unit := v.viewUnit(u.index, u.seenUnit)
 		unit.Id = u.id
+		unit.Step, unit.Route = viewStep(u.leg), viewRoute(u.route)
 		list = append(list, unit)
 	}
 	return list

@@ -483,6 +483,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	// The hash of the content covers these.
 	skip := []string{
 		"World.content", "Ledger.assets", "Economy.rules", "Military.rules",
+		"Military.finder", // Only working memory.
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content",
 		"State.vision",                        // Its system saves it.

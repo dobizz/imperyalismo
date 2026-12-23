@@ -49,7 +49,14 @@ func blank(set *content.Set) *State {
 }
 
 // books returns what vision shows each nation of its own economy.
-func (s *State) books() vision.Books { return vision.Books{Economy: s.Economy, Ledger: s.Ledger} }
+func (s *State) books() vision.Books {
+	return vision.Books{Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military}
+}
+
+// known returns the map as a nation knows it, which is all that a way may depend on.
+func (s *State) known(nation world.NationID) world.Knowledge {
+	return s.vision.Vision().Known(nation, nil) // Nothing blocks yet: units pass through each other.
+}
 
 // newRelations returns relations without history between all nations in the world.
 func newRelations(w *world.World) (*diplomacy.Relations, error) {

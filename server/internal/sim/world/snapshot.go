@@ -20,8 +20,8 @@ import (
 // Version 2 added what buildings did in the last economy tick, the flows of goods and money, the morale of
 // units and the recruitment queues.
 //
-// Version 3 added the surveys of provinces, the nations that know their deposits, blockades and what nations
-// carried.
+// Version 3 added the surveys of provinces, the nations that know their deposits, blockades, what nations
+// carried, and the orders to move and the marches of units.
 const SnapshotVersion = 3
 
 // oldestSnapshot is the oldest version that can be read.

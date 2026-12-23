@@ -47,6 +47,8 @@ message Command {
     MoveRecruitment move_recruitment = 51;
     CancelRecruitment cancel_recruitment = 52;
     DisbandUnit disband_unit = 53;
+    MoveUnits move_units = 54;
+    StopUnits stop_units = 55;
   }
 }
 
@@ -202,6 +204,26 @@ message CancelRecruitment {
 message DisbandUnit {
   // The ID of the unit in the player's view.
   fixed64 unit = 1;
+}
+
+// MoveUnits orders units of the player to a hex. It replaces their earlier orders. The server plans the
+// ways with what the nation knows, and the units go as fast as their type and the land allow.
+//
+// Either every unit is taken or none: if one is not a unit of the player in view, the result is
+// INVALID_TARGET. The result is NOT_ABLE if the player knows that none of the units can ever enter the
+// hex, such as a land unit and the open sea. A unit that finds no way stops.
+message MoveUnits {
+  // The IDs of the units in the player's view, at most 400, which keeps the command below 4 KiB. A
+  // repeated ID counts once.
+  repeated fixed64 units = 1;
+  uint32 column = 2;
+  uint32 row = 3;
+}
+
+// StopUnits ends the orders of units of the player, which stay on the hex where they are. The rules for
+// units are those of MoveUnits.
+message StopUnits {
+  repeated fixed64 units = 1;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
