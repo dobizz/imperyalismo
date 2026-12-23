@@ -194,10 +194,11 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	}
 	p.target = pick(p.rng, p.rivals)
 	p.planUnits()
+	// The player can recruit. This comes before the units, because placing them works out the first view.
+	p.arm(p.plain, p.player)
+	p.arm(p.other, p.player)
 	p.placeUnits(p.plain, nil, nil)
 	p.findFar()
-	p.arm(p.plain, p.player) // So that the player can recruit.
-	p.arm(p.other, p.player)
 	return p
 }
 

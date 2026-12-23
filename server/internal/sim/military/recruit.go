@@ -142,7 +142,7 @@ func (m *Military) release(e *economy.Economy, l *economy.Ledger, id world.Provi
 }
 
 // dropForeignOrders cancels everything that another nation ordered in a province before it lost it. That
-// nation gets the refund.
+// nation gets the refund. The numbers start again, because they would tell the new owner how much was ordered.
 func (m *Military) dropForeignOrders(e *economy.Economy, l *economy.Ledger, id world.ProvinceID, owner world.NationID) error {
 	p := m.province(id)
 	if p.recruiter == owner {
@@ -153,7 +153,7 @@ func (m *Military) dropForeignOrders(e *economy.Economy, l *economy.Ledger, id w
 			return err
 		}
 	}
-	p.queue, p.recruiter = nil, owner
+	p.queue, p.last, p.recruiter = nil, 0, owner
 	return nil
 }
 

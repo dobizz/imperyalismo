@@ -424,6 +424,9 @@ func TestLostProvinceDropsTheQueue(t *testing.T) {
 		} else {
 			g.train()
 		}
+		if q := g.m.Queue(capital); reorder && (len(q) == 0 || q[0].ID != 1) {
+			t.Errorf("queue %+v, want numbers that start again", q)
+		}
 		if g.has(nation, economy.Money) != 48_000 || g.e.Population(capital) != 5000 ||
 			len(g.m.Queue(capital)) != map[bool]int{false: 0, true: 1}[reorder] {
 			t.Errorf("%d money back, %d people, queue %+v", g.has(nation, economy.Money), g.e.Population(capital), g.m.Queue(capital))

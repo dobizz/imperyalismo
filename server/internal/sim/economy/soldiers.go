@@ -14,6 +14,7 @@ func (e *Economy) Enlist(id world.ProvinceID, people kernel.Quantity) bool {
 	if p == nil || people < 0 || people > p.laborers || p.population()-people < e.rules.balance.leastPopulation {
 		return false
 	}
+	e.revision++
 	p.laborers -= people
 	return true
 }
@@ -24,6 +25,7 @@ func (e *Economy) Discharge(id world.ProvinceID, people kernel.Quantity) error {
 	if _, err := p.population().Add(people); err != nil {
 		return err
 	}
+	e.revision++
 	p.laborers += people
 	return nil
 }

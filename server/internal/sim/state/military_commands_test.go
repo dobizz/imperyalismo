@@ -184,6 +184,14 @@ func TestDisbandCommands(t *testing.T) {
 	if after := m.State().Economy.Population(capital); after != before+2000 || len(unitIDs(t, m, 1, "england")) != 0 {
 		t.Errorf("%d people before and %d after", before, after)
 	}
+	// The player sees at once that they are back, and not only after the next economy tick.
+	key, _ := m.State().World.Province(capital)
+	view, _ := m.View(1)
+	for _, p := range view.GetEconomy().GetProvinces() {
+		if want := m.State().Economy.People(capital).Laborers; p.GetProvince() == key.Key && p.GetLaborers() != int64(want) {
+			t.Errorf("the view has %d laborers, want %d", p.GetLaborers(), want)
+		}
+	}
 	// Twice in one tick: the ID is still in the view then, but the unit is gone.
 	addUnits(t, m, 1, "lancers", home, 1)
 	if err := m.Step(); err != nil {
