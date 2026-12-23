@@ -38,7 +38,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-05: Non-interference test
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-04, P2-07
 - **Files:** `server/internal/sim/vision`
 - **Do:** Implement the key test from anti-cheat.md for views, command results and notices.
@@ -46,7 +46,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-06: Game socket
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-09, P3-04, P1-03
 - **Files:** `server/internal/gateway`
 - **Do:** Single-use tickets, origin check, hello, heartbeat, snapshots and deltas, and slow client handling.

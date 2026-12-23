@@ -1005,8 +1005,11 @@ type CommandResult struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ClientCommandId string                 `protobuf:"bytes,1,opt,name=client_command_id,json=clientCommandId,proto3" json:"client_command_id,omitempty"`
 	Code            CommandResultCode      `protobuf:"varint,2,opt,name=code,proto3,enum=imperyalismo.v1.CommandResultCode" json:"code,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The tick at which the command ran, whatever became of it. It is 0 for a command that was refused before
+	// it could run, and for the repeat of one that had already run.
+	Tick          uint32 `protobuf:"varint,3,opt,name=tick,proto3" json:"tick,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CommandResult) Reset() {
@@ -1051,6 +1054,13 @@ func (x *CommandResult) GetCode() CommandResultCode {
 		return x.Code
 	}
 	return CommandResultCode_COMMAND_RESULT_CODE_UNSPECIFIED
+}
+
+func (x *CommandResult) GetTick() uint32 {
+	if x != nil {
+		return x.Tick
+	}
+	return 0
 }
 
 // Notice tells the player about something that is not the result of a command.
@@ -1214,10 +1224,11 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\bUnitMove\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x03 \x01(\rR\x03row\"s\n" +
+	"\x03row\x18\x03 \x01(\rR\x03row\"\x87\x01\n" +
 	"\rCommandResult\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x126\n" +
-	"\x04code\x18\x02 \x01(\x0e2\".imperyalismo.v1.CommandResultCodeR\x04code\"9\n" +
+	"\x04code\x18\x02 \x01(\x0e2\".imperyalismo.v1.CommandResultCodeR\x04code\x12\x12\n" +
+	"\x04tick\x18\x03 \x01(\rR\x04tick\"9\n" +
 	"\x06Notice\x12/\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1b.imperyalismo.v1.NoticeCodeR\x04code\"0\n" +
 	"\x04Pong\x12\x14\n" +

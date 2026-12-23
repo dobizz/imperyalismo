@@ -1,0 +1,267 @@
+package gateway
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/dobizz/imperyalismo/server/internal/auth"
+	"github.com/dobizz/imperyalismo/server/internal/match"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+)
+
+const (
+	// ticketTime is how long a ticket can be used.
+	ticketTime = 30 * time.Second
+	// subprotocol is the WebSocket subprotocol that a client offers and the server chooses.
+	subprotocol = "imperyalismo.v1"
+	// ticketPrefix starts the second subprotocol that a client offers. The rest of it is the ticket.
+	ticketPrefix = "ticket."
+	// storeTimeout is the longest that a question to the database may take.
+	storeTimeout = 5 * time.Second
+)
+
+// Store is where tickets and sessions are kept. [store.Store] implements it.
+type Store interface {
+	IssueTicket(ctx context.Context, ticketHash, session []byte, match store.MatchID, lasts time.Duration) error
+	RedeemTicket(ctx context.Context, ticketHash []byte) (store.SocketTicket, error)
+	SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (store.User, error)
+}
+
+// Match is a match that runs on this server, such as [match.Running].
+type Match interface {
+	Attach(ctx context.Context, seat kernel.Seat, v match.Viewer) (detach func(), err error)
+	Submit(ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
+	Seats() []store.Seat
+	Tick() kernel.Tick
+	Done() <-chan struct{}
+}
+
+// Gate lets only signed-in players through.
+type Gate interface {
+	RequireSession(next auth.SessionHandler) http.HandlerFunc
+}
+
+// Lobby knows which matches a player may know about. It returns store.ErrNotFound for all others.
+type Lobby interface {
+	Match(ctx context.Context, user store.UserID, id string) (store.Match, error)
+}
+
+// Config describes a Gateway. Only Logger is optional.
+type Config struct {
+	// PublicURL is the origin of the pages that may open a socket.
+	PublicURL string
+	Store     Store
+	Gate      Gate
+	Lobby     Lobby
+	// Running returns a match that runs on this server, and whether there is one.
+	Running func(store.MatchID) (Match, bool)
+	Logger  *slog.Logger
+}
+
+// Gateway gives out tickets and serves game sockets. The protocol is described in
+// docs/design/architecture.md.
+type Gateway struct {
+	config Config
+
+	mu sync.Mutex
+	// ctx is nil before Run. All sockets end with it.
+	ctx context.Context //nolint:containedctx // Sockets outlive the requests that open them.
+	// closed means that no socket may be added to open, because Run waits for it.
+	closed bool
+	open   sync.WaitGroup
+	// newest holds the socket of each seat that has one.
+	newest map[seatKey]*socket
+}
+
+type seatKey struct {
+	match store.MatchID
+	seat  kernel.Seat
+}
+
+// New returns a Gateway. It refuses sockets until Run is called.
+func New(config Config) *Gateway {
+	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
+	return &Gateway{config: config, newest: map[seatKey]*socket{}}
+}
+
+// Run accepts sockets until ctx ends, then closes all and returns once they are gone. That takes little
+// more than closeTimeout. Matches should end with the same ctx, so that a client can tell a server that
+// restarts from a match that ends.
+func (g *Gateway) Run(ctx context.Context) {
+	g.mu.Lock()
+	g.ctx = ctx
+	g.mu.Unlock()
+	<-ctx.Done()
+	g.mu.Lock()
+	g.closed = true
+	g.mu.Unlock()
+	g.open.Wait()
+}
+
+// Register implements httpapi.Routes.
+func (g *Gateway) Register(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/matches/{id}/ticket", g.config.Gate.RequireSession(g.issue))
+	mux.HandleFunc("GET /ws/matches/{id}", g.accept)
+}
+
+// issue answers with a ticket. It needs no body and ignores one. Any server can do this, whichever runs the
+// match. A match in which the player controls no seat gives the same answer as one that does not exist.
+func (g *Gateway) issue(w http.ResponseWriter, r *http.Request, user store.User, session []byte) {
+	m, err := g.config.Lobby.Match(r.Context(), user.ID, r.PathValue("id"))
+	if err == nil {
+		if _, ok := seatOf(m.Seats, user.ID); !ok {
+			err = store.ErrNotFound
+		}
+	}
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		refuse(w, http.StatusNotFound, "not_found")
+		return
+	case err == nil && m.Status != store.StatusRunning:
+		refuse(w, http.StatusConflict, "match_not_running")
+		return
+	}
+	ticket := rand.Text()
+	if err == nil {
+		err = g.config.Store.IssueTicket(r.Context(), hash(ticket), session, m.ID, ticketTime)
+	}
+	if err != nil {
+		g.config.Logger.ErrorContext(r.Context(), "ticket not issued", "error", err)
+		refuse(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	answer(w, http.StatusCreated, map[string]string{"ticket": ticket})
+}
+
+// accept opens a socket. Everything that can be refused before the upgrade is, so a stranger never gets
+// a socket. A browser hides the reason from the page, which learns it when it asks for the next ticket.
+func (g *Gateway) accept(w http.ResponseWriter, r *http.Request) {
+	// Browsers always send Origin with a WebSocket, and a page cannot forge it. The library would also
+	// accept any origin that equals the Host header, which is not enough.
+	if sent := r.Header.Values("Origin"); len(sent) != 1 || sent[0] != g.config.PublicURL {
+		refuse(w, http.StatusForbidden, "foreign_origin")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), storeTimeout)
+	defer cancel()
+	ticket, err := g.config.Store.RedeemTicket(ctx, hash(offeredTicket(r)))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		g.config.Logger.ErrorContext(r.Context(), "ticket not redeemed", "error", err)
+		refuse(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	if err != nil || string(ticket.Match) != r.PathValue("id") {
+		refuse(w, http.StatusUnauthorized, "invalid_ticket")
+		return
+	}
+	running, ok := g.config.Running(ticket.Match)
+	if !ok {
+		refuse(w, http.StatusServiceUnavailable, "match_not_here")
+		return
+	}
+	seat, ok := seatOf(running.Seats(), ticket.User)
+	if !ok {
+		refuse(w, http.StatusUnauthorized, "invalid_ticket")
+		return
+	}
+	base, ok := g.enter()
+	if !ok {
+		refuse(w, http.StatusServiceUnavailable, "shutting_down")
+		return
+	}
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+		Subprotocols: []string{subprotocol}, InsecureSkipVerify: true, // The origin was checked above.
+	})
+	if err != nil { // Accept has answered.
+		g.open.Done()
+		return
+	}
+	s := newSocket(base, g, conn, running, ticket, seat)
+	// The request ends here, so that its line in the access log and its duration are about the handshake.
+	go func() {
+		defer g.open.Done()
+		s.run()
+	}()
+}
+
+// enter counts a new socket, unless the server is stopping or has not started.
+func (g *Gateway) enter() (base context.Context, ok bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.ctx == nil || g.closed {
+		return nil, false
+	}
+	g.open.Add(1)
+	return g.ctx, true
+}
+
+// replace makes a socket the only one of its seat. An older one closes.
+func (g *Gateway) replace(s *socket) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if older := g.newest[s.key()]; older != nil {
+		older.end(errReplaced)
+	}
+	g.newest[s.key()] = s
+}
+
+// forget removes a socket that has closed, unless a newer one took its place.
+func (g *Gateway) forget(s *socket) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.newest[s.key()] == s {
+		delete(g.newest, s.key())
+	}
+}
+
+// seatOf returns the seat that a player controls, and whether there is one. A seat that a bot has taken
+// over does not count.
+func seatOf(seats []store.Seat, user store.UserID) (kernel.Seat, bool) {
+	for _, s := range seats {
+		if user != "" && s.User == user && s.Controller == store.ControllerHuman {
+			return kernel.Seat(s.No), true //nolint:gosec // The database allows 1 to 16.
+		}
+	}
+	return 0, false
+}
+
+// offeredTicket returns the ticket in a handshake, or nothing. It is one of the subprotocols, because that
+// is the only header a page can set for a WebSocket. Unlike an address, headers are not in access logs.
+func offeredTicket(r *http.Request) string {
+	for _, line := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for offer := range strings.SplitSeq(line, ",") {
+			if ticket, ok := strings.CutPrefix(strings.TrimSpace(offer), ticketPrefix); ok {
+				return ticket
+			}
+		}
+	}
+	return ""
+}
+
+func hash(ticket string) []byte {
+	sum := sha256.Sum256([]byte(ticket))
+	return sum[:]
+}
+
+func refuse(w http.ResponseWriter, status int, code string) {
+	answer(w, status, map[string]string{"error": code})
+}
+
+func answer(w http.ResponseWriter, status int, value map[string]string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}

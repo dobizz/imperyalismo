@@ -156,3 +156,13 @@ func (m *Match) View(seat kernel.Seat) (*pb.ViewSnapshot, bool) {
 	}
 	return m.vision.Vision().Snapshot(nation)
 }
+
+// Feed returns the start of a feed with the view of the player in a seat, and whether the seat has a
+// nation. Use it only between steps, see [vision.Feed].
+func (m *Match) Feed(seat kernel.Seat) (*vision.Feed, bool) {
+	nation, ok := m.State().Nation(seat)
+	if !ok {
+		return nil, false
+	}
+	return m.vision.Vision().Feed(nation)
+}

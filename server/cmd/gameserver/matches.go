@@ -2,8 +2,10 @@ package main
 
 import (
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/gateway"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
+	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 // matchRules returns the rules that this program runs matches with.
@@ -14,5 +16,16 @@ func matchRules(set *content.Set) match.Rules {
 			return state.New(state.Config{Content: set, Seed: setup.Seed, Seats: setup.Seats, Days: setup.Days})
 		},
 		Restore: func(snapshot []byte) (match.Game, error) { return state.Restore(snapshot, set) },
+	}
+}
+
+// runningOn lets the gateway find the matches of a host.
+func runningOn(host *match.Host) func(store.MatchID) (gateway.Match, bool) {
+	return func(id store.MatchID) (gateway.Match, bool) {
+		running, ok := host.Match(id)
+		if !ok {
+			return nil, false // Not running, which would be a pointer to nothing.
+		}
+		return running, true
 	}
 }

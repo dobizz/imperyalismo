@@ -80,6 +80,8 @@ Take two worlds that are identical in everything nation A can know and different
 
 **The bytes must be identical.** This property test runs on random worlds in CI and covers views, command results and notices. It catches leaks nobody listed.
 
+The test is `TestNonInterference` in `server/internal/sim/state/noninterference_test.go`, with 500 pairs. A task that adds state also adds a change to `hiddenChanges` there, and one that adds a kind of message adds it to `deliver`. `TestPlantedLeaksAreFound` proves that the test notices mistakes. Nothing makes notices during a match yet, so they are not covered.
+
 ## Resource integrity
 
 - One ledger function changes stock and money. It takes a source, a destination, an amount and a reason.

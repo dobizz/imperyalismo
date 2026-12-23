@@ -13,10 +13,19 @@ import (
 // UserHandler answers a request from a signed-in player.
 type UserHandler func(w http.ResponseWriter, r *http.Request, user store.User)
 
+// SessionHandler answers a request from a signed-in player and also gets the hash of the session token,
+// which [store.Store.SessionUser] takes. Use it for something that must end with the session.
+type SessionHandler func(w http.ResponseWriter, r *http.Request, user store.User, session []byte)
+
 // RequireUser passes on only requests with a live session of an active account, and answers 401 to
 // the rest. It asks the database every time, so revoking a session or banning a player takes
 // effect at once.
 func (a *Auth) RequireUser(next UserHandler) http.HandlerFunc {
+	return a.RequireSession(func(w http.ResponseWriter, r *http.Request, user store.User, _ []byte) { next(w, r, user) })
+}
+
+// RequireSession works like [Auth.RequireUser] and also passes on which session it is.
+func (a *Auth) RequireSession(next SessionHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, err := a.user(r)
 		switch {
@@ -25,7 +34,8 @@ func (a *Auth) RequireUser(next UserHandler) http.HandlerFunc {
 		case err != nil:
 			a.internalError(w, r, err)
 		default:
-			next(w, r, user)
+			session, _ := a.sessionHash(r) // There is one, or there would be no user.
+			next(w, r, user, session)
 		}
 	}
 }

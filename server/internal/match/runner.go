@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -61,6 +62,9 @@ type Config struct {
 	Clock Clock
 	// Logger may be nil. It gets the errors of the simulation, which players must not see.
 	Logger *slog.Logger
+	// Feed may be nil, and then nobody can watch the match. It returns the start of a feed with what a
+	// seat may see, and whether the seat has a nation.
+	Feed func(seat kernel.Seat) (*vision.Feed, bool)
 	// OnTick may be nil. It is called after every tick with the results of the commands that ran. It
 	// runs in the goroutine of the match, so it must be quick and must not call methods of the Match.
 	// An error stops the match.
@@ -81,6 +85,8 @@ type Match struct {
 	due    time.Time        // When the next tick is due.
 	wake   <-chan time.Time // Receives a value at that time, or is nil.
 	log    commandLog
+	// viewers are in the order in which they came.
+	viewers []*viewer
 	// snapshots holds the result of a save. It has room for the only one, so that the saver never waits.
 	snapshots    chan error
 	snapshotting bool
@@ -268,6 +274,7 @@ func (m *Match) catchUp(ctx context.Context) error {
 		}
 		tick := m.config.Simulation.Tick()
 		m.tick.Store(int64(tick))
+		m.noteOutcomes(tick)
 		if m.config.OnTick != nil {
 			if err := m.config.OnTick(tick, m.config.Commands.Outcomes()); err != nil {
 				return fmt.Errorf("after tick %d: %w", tick, err)
@@ -278,6 +285,9 @@ func (m *Match) catchUp(ctx context.Context) error {
 				return err
 			}
 		}
+	}
+	if ticks > 0 {
+		m.show()
 	}
 	m.wake = m.config.Clock.After(m.due.Sub(m.config.Clock.Now()))
 	return nil
