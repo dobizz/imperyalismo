@@ -12,8 +12,9 @@ import (
 // ErrEncoding reports saved data that is not a ledger for the same goods.
 var ErrEncoding = errors.New("invalid ledger data")
 
-// AppendBinary appends the whole state of the ledger to b, for state hashes and snapshots. Two ledgers
-// with the same state give the same bytes. The error is always nil.
+// AppendBinary appends the state of the ledger to b, for state hashes and snapshots, all but its journal,
+// which [Ledger.StateFlows] codes. Two ledgers with the same balances and totals give the same bytes. The
+// error is always nil.
 //
 // Every number is 8 bytes, big endian:
 //

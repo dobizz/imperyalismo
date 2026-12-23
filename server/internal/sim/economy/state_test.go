@@ -1,8 +1,10 @@
 package economy
 
 import (
+	"bytes"
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
@@ -44,6 +46,31 @@ func TestSavedEconomyCarriesOn(t *testing.T) {
 	}
 	if string((&game{T: t, w: g.w, l: g.l, e: e}).save()) != string(data) {
 		t.Error("the loaded economy differs")
+	}
+}
+
+// Version 1 ended before what the buildings did, which is two empty values for each province at the start.
+func TestReadsVersion1(t *testing.T) {
+	g := newGame(t, someSeed)
+	data := g.save()
+	old := data[:len(data)-2*len(g.e.provinces)]
+	if slices.Max(data[len(old):]) != 0 {
+		t.Fatal("this test no longer knows where version 1 ends")
+	}
+	e, err := New(g.w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kernel.DecodeOldState(1, old, e); err != nil {
+		t.Fatal(err)
+	}
+	again := &game{T: t, w: g.w, l: g.l, e: e}
+	again.check()
+	if !bytes.Equal(again.save(), data) {
+		t.Error("the economy differs")
+	}
+	if _, err := kernel.DecodeState(old, e); !errors.Is(err, kernel.ErrEncoding) {
+		t.Errorf("read as the newest version: %v", err)
 	}
 }
 

@@ -22,11 +22,17 @@ type Economy struct {
 	lastEscrow uint32
 	// ticksPerYear is how long a game year lasts, which depends on the length of the match.
 	ticksPerYear int64
+	revision     uint64 // See Revision.
 }
 
 // province is compact, because a match has hundreds.
 type province struct {
 	buildings []building // In the order in which they were finished.
+	// runs says what each building did in the last economy tick, by position in buildings. A building that was
+	// finished since then has none. worker is the nation that they worked for, which may have lost the
+	// province since.
+	runs   []run
+	worker world.NationID
 
 	// The population is all workers.
 	laborers, artisans, masters kernel.Quantity
@@ -107,8 +113,9 @@ func (r *rules) describe(b building) Building {
 }
 
 // Run is the economy tick: production, food, construction, training, then taxes and upkeep. Hunger therefore
-// shows in the production of the next tick.
+// shows in the production of the next tick. It ends the minute of [Ledger.LastFlows].
 func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
+	e.revision++
 	if err := e.produce(w, l); err != nil {
 		return fmt.Errorf("production: %w", err)
 	}
@@ -124,8 +131,13 @@ func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	if err := e.settle(w, l, tick); err != nil {
 		return fmt.Errorf("treasury: %w", err)
 	}
+	l.closeMinute()
 	return nil
 }
+
+// Revision changes whenever anything in the economy does, so that a reader can tell that there is nothing
+// new without looking. Every method that changes the state must raise it. It is not part of the state.
+func (e *Economy) Revision() uint64 { return e.revision }
 
 // share returns how much of a need is met, from 0 to 1 and rounded down. Neither may be negative. No need
 // is always met.

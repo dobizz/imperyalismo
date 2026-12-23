@@ -38,12 +38,16 @@ func (e *Economy) Queue(id world.ProvinceID) []Work {
 	}
 	list := make([]Work, 0, len(p.queue))
 	for _, w := range p.queue {
-		list = append(list, Work{
-			ID: w.id, Building: e.rules.describe(w.building), Done: w.done,
-			Time: e.rules.buildings[w.building.kind].time, Paid: w.escrow != 0,
-		})
+		list = append(list, e.rules.describeWork(w))
 	}
 	return list
+}
+
+func (r *rules) describeWork(w work) Work {
+	return Work{
+		ID: w.id, Building: r.describe(w.building), Done: w.done,
+		Time: r.buildings[w.building.kind].time, Paid: w.escrow != 0,
+	}
 }
 
 // QueueBuilding adds a building to the end of the queue of a land province, for its owner. The good says
@@ -59,6 +63,7 @@ func (e *Economy) QueueBuilding(
 	if !ok {
 		return kernel.Malformed, nil
 	}
+	e.revision++
 	p := e.province(id)
 	if err := e.dropForeignOrders(l, p, owner); err != nil {
 		return 0, err
@@ -109,6 +114,7 @@ func (p *province) position(entry uint32) int {
 // MoveInQueue puts an entry that is [Economy.Queued] at a position, where 0 is the front. A position past
 // the end means the last. Work that has begun keeps its progress and its cost, and waits for its turn.
 func (e *Economy) MoveInQueue(id world.ProvinceID, entry uint32, position int) {
+	e.revision++
 	p := e.province(id)
 	i := p.position(entry)
 	moved := p.queue[i]
@@ -119,6 +125,7 @@ func (e *Economy) MoveInQueue(id world.ProvinceID, entry uint32, position int) {
 // CancelBuilding takes an entry that is [Economy.Queued] out of the queue. The nation gets back the part
 // of the cost for the work that is not done, each amount rounded down.
 func (e *Economy) CancelBuilding(l *Ledger, id world.ProvinceID, entry uint32) error {
+	e.revision++
 	p := e.province(id)
 	i := p.position(entry)
 	if err := e.refund(l, p.builder, p.queue[i]); err != nil {
@@ -148,7 +155,7 @@ func (e *Economy) refund(l *Ledger, to world.NationID, w work) error {
 }
 
 // dropForeignOrders cancels everything that another nation ordered in a province before it lost it. That
-// nation gets the refund.
+// nation gets the refund. The numbers start again, because they would tell the new owner how much was ordered.
 func (e *Economy) dropForeignOrders(l *Ledger, p *province, owner world.NationID) error {
 	if p.builder == owner {
 		return nil
@@ -158,7 +165,7 @@ func (e *Economy) dropForeignOrders(l *Ledger, p *province, owner world.NationID
 			return err
 		}
 	}
-	p.queue, p.newArtisans, p.newMasters, p.builder = nil, 0, 0, owner
+	p.queue, p.newArtisans, p.newMasters, p.lastWork, p.builder = nil, 0, 0, 0, owner
 	return nil
 }
 

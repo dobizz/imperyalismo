@@ -34,9 +34,14 @@ func (e *Economy) produce(w *world.World, l *Ledger) error {
 	owners := e.owners(w)
 	labour := make([]kernel.Quantity, len(e.provinces))
 	for i := range e.provinces {
+		p := &e.provinces[i]
 		var err error
-		if labour[i], err = e.labour(&e.provinces[i]); err != nil {
+		if labour[i], err = e.labour(p); err != nil {
 			return err
+		}
+		p.runs, p.worker = p.runs[:0], owners[i]
+		if p.worker != 0 {
+			p.runs = append(p.runs, make([]run, len(p.buildings))...)
 		}
 	}
 	var transfers []Transfer // Used again for each building.
@@ -45,21 +50,26 @@ func (e *Economy) produce(w *world.World, l *Ledger) error {
 			if owners[i] == 0 {
 				continue
 			}
-			for _, b := range e.provinces[i].buildings {
+			for at, b := range e.provinces[i].buildings {
 				rule := &e.rules.buildings[b.kind]
 				if len(rule.options) == 0 || rule.pass(b) != pass {
 					continue
 				}
 				account := NationAccount(owners[i])
-				o, level := choose(l, account, rule, b, labour[i])
-				transfers = o.transfers(transfers[:0], account, level, rule.extracts)
+				r := choose(l, account, rule, b, labour[i])
+				o := &rule.options[r.option]
+				transfers = o.transfers(transfers[:0], account, r.level, rule.extracts)
+				if len(transfers) == 0 {
+					r.level = 0
+				}
+				e.provinces[i].runs[at] = r
 				if len(transfers) == 0 {
 					continue
 				}
 				if err := l.Move(transfers...); err != nil {
 					return err
 				}
-				labour[i] -= partUp(o.labour, level)
+				labour[i] -= partUp(o.labour, r.level)
 			}
 		}
 	}
@@ -75,26 +85,54 @@ func (e *Economy) owners(w *world.World) []world.NationID {
 	return owners
 }
 
+// Limit is what kept a building from making more in the last economy tick.
+type Limit uint8
+
+// The limits. Saved matches hold these numbers, so add new ones at the end.
+const (
+	// NoProduct is for a building that has nothing to make, such as a road.
+	NoProduct Limit = iota
+	// NoLimit is for a building that made as much as it can.
+	NoLimit
+	// LackOfLabour is for a building that the labour of its province did not suffice for.
+	LackOfLabour
+	// LackOfInput is for a workshop that the nation had too little of an input for.
+	LackOfInput
+)
+
+// run is what a building did in an economy tick.
+type run struct {
+	option uint8           // The position in buildingRule.options.
+	level  kernel.Quantity // The share of its full output, from 0 to 1.
+	limit  Limit
+	input  uint8 // For LackOfInput, the position in option.inputs.
+}
+
 // choose returns what a building does this tick, and the share of its full output that labour and inputs
 // allow, in whole thousandths. A workshop with several recipes runs the one that it can run most of, or
 // the first of them if several are equal.
-func choose(l *Ledger, from Account, rule *buildingRule, b building, labour kernel.Quantity) (*option, kernel.Quantity) {
-	options := rule.options
+func choose(l *Ledger, from Account, rule *buildingRule, b building, labour kernel.Quantity) run {
+	first, last := 0, len(rule.options)
 	if rule.extracts {
-		options = options[b.option:][:1]
+		first, last = int(b.option), int(b.option)+1
 	}
-	best, level := &options[0], kernel.Quantity(-1)
-	for i := range options {
-		o := &options[i]
-		possible := share(labour, o.labour)
-		for _, in := range o.inputs {
-			possible = min(possible, share(l.Balance(from, in.asset), in.amount))
+	best := run{level: -1}
+	for i := first; i < last; i++ {
+		o := &rule.options[i]
+		possible := run{option: uint8(i), level: share(labour, o.labour), limit: LackOfLabour} //nolint:gosec // newRules checks it.
+		for at, in := range o.inputs {
+			if part := share(l.Balance(from, in.asset), in.amount); part < possible.level {
+				possible.level, possible.limit, possible.input = part, LackOfInput, uint8(at) //nolint:gosec // A few.
+			}
 		}
-		if possible > level {
-			best, level = o, possible
+		if possible.level == kernel.One {
+			possible.limit = NoLimit
+		}
+		if possible.level > best.level {
+			best = possible
 		}
 	}
-	return best, level
+	return best
 }
 
 // transfers appends the moves for a share of the full output. Inputs are rounded up and outputs down, so

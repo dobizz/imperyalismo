@@ -217,6 +217,7 @@ func (n *nation) rate(tick, bankruptcy kernel.Tick) {
 // Govern is the governance tick: births and deaths, then interest and the credit limits for the next hour.
 // The function returns the reputation of a nation.
 func (e *Economy) Govern(w *world.World, l *Ledger, reputation func(world.NationID) int64) error {
+	e.revision++
 	if err := e.grow(w, l); err != nil {
 		return fmt.Errorf("population: %w", err)
 	}
