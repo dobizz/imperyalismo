@@ -1,0 +1,62 @@
+package match
+
+import (
+	"context"
+	"time"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+)
+
+const (
+	// snapshotEvery is how many ticks usually lie between two snapshots: 5 minutes.
+	snapshotEvery kernel.Tick = 1500
+	// snapshotRetry is how many ticks after a failed snapshot the next one is due.
+	snapshotRetry kernel.Tick = 150
+	// snapshotTimeout is the longest that storing one may take.
+	snapshotTimeout = 10 * time.Second
+)
+
+// startSnapshot copies the state and saves it in the background.
+func (m *Match) startSnapshot(tick kernel.Tick) error {
+	if m.config.Capture == nil {
+		return nil
+	}
+	save, err := m.config.Capture()
+	if err != nil {
+		return err
+	}
+	m.snapshotting = true
+	m.nextSnapshot = tick + m.config.SnapshotEvery
+	go func() { m.snapshots <- saveSnapshot(save) }()
+	return nil
+}
+
+// finishSnapshot notes how a save went. A failure does not stop the match, because the snapshot before it
+// and the command log are enough to recover.
+func (m *Match) finishSnapshot(err error) error {
+	m.snapshotting = false
+	if err != nil {
+		m.config.Logger.Error("snapshot not saved", "error", err)
+		m.nextSnapshot = m.config.Simulation.Tick() + min(snapshotRetry, m.config.SnapshotEvery)
+	}
+	return nil
+}
+
+// lastSnapshot saves the state in which the match stops.
+func (m *Match) lastSnapshot() error {
+	if m.config.Capture == nil {
+		return nil
+	}
+	save, err := m.config.Capture()
+	if err != nil {
+		return err
+	}
+	return m.finishSnapshot(saveSnapshot(save))
+}
+
+// saveSnapshot must not end with the match, so it has a time limit of its own.
+func saveSnapshot(save func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), snapshotTimeout)
+	defer cancel()
+	return guard(func() error { return save(ctx) })
+}

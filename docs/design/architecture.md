@@ -113,9 +113,17 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Recovery loads the newest snapshot, replays later commands and resumes. Match length is counted in ticks, so downtime pauses a match and does not consume it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
-Rules can change between releases, so a replay never crosses versions: deploys drain matches, snapshot them, and start the new version from that snapshot. Each command records the `ruleset_version` that ran it.
+Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
+
+Recovery loads the newest snapshot, checks its state hash, and tries the one before it if it is damaged. It then runs the later commands at full speed, up to the last tick that the database knows of, and resumes. A stored command that never had its turn, because it was too late for its tick, moves to a later tick first. Match length is counted in ticks, so downtime pauses a match and does not consume it.
+
+A match that fails for any other reason than the database is left alone until the server restarts, because it would fail again in the same way.
+
+A server refuses a match that was started with another `content_hash` or `ruleset_version`, because it would go on differently. Rules can change between releases, and a replay never crosses versions: to carry a match over, a deploy must drain it, snapshot it, and start the new version from that snapshot. That last step does not exist yet. Each command records the `ruleset_version` that ran it.
+
+The simulation does not know who controls a seat: a seat keeps its nation for the whole match. If a player deletes the account or leaves, the lobby or `DeleteUser` turns the seat into a bot in `match_seats`. The server that runs the match reads the seats again every 5 seconds, and `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
 
 One process owns a match through a row in `match_leases`. Each takeover increases a fencing token, and every command or snapshot write checks it. A process that lost its lease therefore cannot write.
 

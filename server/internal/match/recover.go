@@ -1,0 +1,217 @@
+package match
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+)
+
+var (
+	// ErrOtherRules reports a match that was started with other rules or game data than this program has.
+	// To go on would give another result than the same match anywhere else.
+	ErrOtherRules = errors.New("the match belongs to other rules or game data")
+	// ErrNoSnapshot reports a running match without a snapshot that can be used.
+	ErrNoSnapshot = errors.New("no usable snapshot")
+	// errStorage marks errors of the database, which may be gone at the next attempt.
+	errStorage = errors.New("storage")
+)
+
+// Game is a whole match with its rules, such as state.Match.
+type Game interface {
+	Simulation
+	Commands
+	// Enqueue adds a command from the log.
+	Enqueue(command kernel.Command) error
+	// Last returns the newest command that the game has taken.
+	Last() kernel.Sequence
+	Hash() (kernel.Hash, error)
+	// Capture copies the game quickly. pack makes a snapshot of the copy, in any goroutine.
+	Capture() (pack func() ([]byte, error), err error)
+}
+
+// Rules builds games.
+type Rules struct {
+	// Version and ContentHash identify the rules and the game data.
+	Version     string
+	ContentHash []byte
+	// New returns a game at tick 0. Seats holds the key of the nation of each seat.
+	New func(seed []byte, seats map[kernel.Seat]string) (Game, error)
+	// Restore returns the game from a snapshot.
+	Restore func(snapshot []byte) (Game, error)
+}
+
+// Store is where matches are kept. [store.Store] implements it.
+type Store interface {
+	MatchesToRun(ctx context.Context) ([]store.MatchID, error)
+	Match(ctx context.Context, id store.MatchID) (store.Match, error)
+	MatchToRun(ctx context.Context, id store.MatchID) (store.MatchToRun, error)
+	SnapshotBefore(ctx context.Context, id store.MatchID, tick int64) (store.Snapshot, error)
+	CommandsAfter(ctx context.Context, id store.MatchID, sequence int64) ([]store.Command, error)
+	BeginMatch(ctx context.Context, id store.MatchID, first store.Snapshot) error
+	SaveSnapshot(ctx context.Context, id store.MatchID, snapshot store.Snapshot) error
+	SaveCommands(ctx context.Context, id store.MatchID, commands []store.Command) ([]int64, error)
+}
+
+// recovery brings one match back to where it was.
+type recovery struct {
+	store  Store
+	rules  Rules
+	logger *slog.Logger
+	id     store.MatchID
+}
+
+// game returns the match, ready to run. A match that has not run before is built and stored first.
+func (r recovery) game(ctx context.Context) (Game, error) {
+	m, err := r.store.MatchToRun(ctx, r.id)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errStorage, err)
+	}
+	if m.RulesetVersion != r.rules.Version || !bytes.Equal(m.ContentHash, r.rules.ContentHash) {
+		return nil, fmt.Errorf("%w: rules %s with content %x, this server has %s with %x",
+			ErrOtherRules, m.RulesetVersion, m.ContentHash, r.rules.Version, r.rules.ContentHash)
+	}
+	if m.Status == store.StatusStarting {
+		return r.begin(ctx, m)
+	}
+	game, err := r.restore(ctx)
+	if err != nil {
+		return nil, err
+	}
+	from := game.Tick()
+	if err := r.replay(ctx, game, kernel.Tick(m.CurrentTick)); err != nil {
+		return nil, err
+	}
+	r.logger.Info("match recovered", "snapshot_tick", from, "tick", game.Tick())
+	return game, nil
+}
+
+func (r recovery) begin(ctx context.Context, m store.MatchToRun) (Game, error) {
+	seats := map[kernel.Seat]string{}
+	for _, s := range m.Seats {
+		seats[kernel.Seat(s.No)] = s.Nation //nolint:gosec // The database allows 1 to 16.
+	}
+	game, err := r.rules.New(m.Seed, seats)
+	if err != nil {
+		return nil, err
+	}
+	first, err := r.capture(game)
+	if err != nil {
+		return nil, err
+	}
+	snapshot, err := first()
+	if err != nil {
+		return nil, err
+	}
+	if err := r.store.BeginMatch(ctx, r.id, snapshot); err != nil {
+		return nil, fmt.Errorf("%w: %w", errStorage, err)
+	}
+	return game, nil
+}
+
+// capture copies a game. The function that it returns makes the snapshot.
+func (r recovery) capture(game Game) (func() (store.Snapshot, error), error) {
+	hash, err := game.Hash()
+	if err != nil {
+		return nil, err
+	}
+	pack, err := game.Capture()
+	if err != nil {
+		return nil, err
+	}
+	snapshot := store.Snapshot{
+		Tick: int64(game.Tick()), LastSequence: int64(game.Last()), RulesetVersion: r.rules.Version, Hash: hash[:],
+	}
+	return func() (store.Snapshot, error) {
+		var err error
+		snapshot.State, err = pack()
+		return snapshot, err
+	}, nil
+}
+
+// restore returns the game from the newest snapshot that can be used.
+func (r recovery) restore(ctx context.Context) (Game, error) {
+	tick := int64(math.MaxInt64)
+	for {
+		snapshot, err := r.store.SnapshotBefore(ctx, r.id, tick)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, ErrNoSnapshot
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", errStorage, err)
+		}
+		game, err := r.open(snapshot)
+		if err == nil {
+			return game, nil
+		}
+		tick = snapshot.Tick
+		r.logger.Error("snapshot cannot be used", "snapshot_tick", tick, "error", err)
+	}
+}
+
+func (r recovery) open(snapshot store.Snapshot) (game Game, err error) {
+	if snapshot.RulesetVersion != r.rules.Version {
+		return nil, fmt.Errorf("%w: rules %s", ErrOtherRules, snapshot.RulesetVersion)
+	}
+	if err := guard(func() error { game, err = r.rules.Restore(snapshot.State); return err }); err != nil {
+		return nil, err
+	}
+	hash, err := game.Hash()
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(hash[:], snapshot.Hash) || int64(game.Tick()) != snapshot.Tick || int64(game.Last()) != snapshot.LastSequence {
+		return nil, fmt.Errorf("%w: it holds tick %d and command %d with hash %s, not what was recorded",
+			ErrNoSnapshot, game.Tick(), game.Last(), hash)
+	}
+	return game, nil
+}
+
+// replay gives the game the rest of the log and brings it to the last tick that is known to have run.
+func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) error {
+	commands, err := r.store.CommandsAfter(ctx, r.id, int64(game.Last()))
+	if err != nil {
+		return fmt.Errorf("%w: %w", errStorage, err)
+	}
+	// The snapshot ran past the tick of these without them, because they were stored too late and the
+	// server ended before it could move them.
+	var late []store.Command
+	for i := range commands {
+		if c := &commands[i]; c.Tick <= int64(game.Tick()) {
+			c.Tick = int64(game.Tick() + kernel.MinDelay)
+			late = append(late, *c)
+		}
+	}
+	if len(late) > 0 {
+		saved, err := r.store.SaveCommands(ctx, r.id, late)
+		if err != nil {
+			return fmt.Errorf("%w: %w", errStorage, err)
+		}
+		if len(saved) != len(late) {
+			return fmt.Errorf("%w: only %d of %d late commands were moved", errStorage, len(saved), len(late))
+		}
+	}
+	for _, c := range commands {
+		if err := game.Enqueue(kernel.Command{
+			Tick: kernel.Tick(c.Tick), Sequence: kernel.Sequence(c.Sequence),
+			Seat: kernel.Seat(c.Seat), ID: kernel.CommandID(c.ID), Payload: c.Payload, //nolint:gosec // The database allows 1 to 16.
+		}); err != nil {
+			return fmt.Errorf("replay: %w", err)
+		}
+		reached = max(reached, kernel.Tick(c.Tick))
+	}
+	for game.Tick() < reached {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err := game.Step(); err != nil {
+			return fmt.Errorf("replay: %w", err)
+		}
+	}
+	return nil
+}

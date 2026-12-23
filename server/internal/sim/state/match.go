@@ -142,6 +142,12 @@ func (m *Match) Hash() (kernel.Hash, error) { return kernel.HashState(m.loop) }
 // Snapshot returns the whole match after the last tick, for [Restore]. It is secret.
 func (m *Match) Snapshot() ([]byte, error) { return world.EncodeSnapshot(m.loop) }
 
+// Capture copies the whole match like [Match.Snapshot], but leaves the slow part to pack, which may run in
+// another goroutine while the match goes on.
+func (m *Match) Capture() (pack func() ([]byte, error), err error) {
+	return world.CaptureSnapshot(m.loop)
+}
+
 // View returns everything that the player in a seat may know, and whether the seat has a nation.
 func (m *Match) View(seat kernel.Seat) (*pb.ViewSnapshot, bool) {
 	nation, ok := m.State().Nation(seat)

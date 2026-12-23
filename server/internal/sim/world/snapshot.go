@@ -40,11 +40,21 @@ var (
 // Equal states can give different snapshots after an upgrade of Go, which may compress better.
 // Compare hashes from [kernel.HashState] instead.
 func EncodeSnapshot[W kernel.Stateful](loop *kernel.Loop[W]) ([]byte, error) {
+	pack, err := CaptureSnapshot(loop)
+	if err != nil {
+		return nil, err
+	}
+	return pack()
+}
+
+// CaptureSnapshot copies the state for a snapshot, which is quick, and leaves the slow compression to
+// pack. The match can go on in the meantime, because pack may run in any goroutine.
+func CaptureSnapshot[W kernel.Stateful](loop *kernel.Loop[W]) (pack func() ([]byte, error), err error) {
 	state, err := kernel.EncodeState(loop)
 	if err != nil {
 		return nil, fmt.Errorf("encode snapshot: %w", err)
 	}
-	return packState(state, maxState)
+	return func() ([]byte, error) { return packState(state, maxState) }, nil
 }
 
 // Blank returns a world that holds nothing yet, for [DecodeSnapshot] to fill. The content must be the

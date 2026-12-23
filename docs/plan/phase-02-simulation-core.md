@@ -86,7 +86,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-11: Snapshots and recovery
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-08, P2-10
 - **Files:** `server/internal/match`
 - **Do:** Snapshot every 5 minutes and at shutdown. Recover from the newest one and replay.

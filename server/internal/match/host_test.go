@@ -1,0 +1,590 @@
+package match
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+)
+
+const matchID = store.MatchID("match-1")
+
+// memory is a store that lives as long as the test. Unlike the real one it can fail.
+type memory struct {
+	mu sync.Mutex
+	fakeLog
+	match     store.MatchToRun
+	snapshots map[int64]store.Snapshot
+	// fail returns an error for an operation that must not work.
+	fail func(operation string) error
+}
+
+func newMemory() *memory {
+	return &memory{
+		match: store.MatchToRun{
+			Match: store.Match{ID: matchID, Status: store.StatusStarting, Seats: []store.Seat{
+				{No: 1, User: "alice", Controller: store.ControllerHuman, Nation: "nation_a"},
+				{No: 2, Controller: store.ControllerBot, BotLevel: "easy", Nation: "nation_b"},
+			}},
+			RulesetVersion: "1", ContentHash: []byte{1}, Seed: []byte("sixteen byte seed"),
+		},
+		snapshots: map[int64]store.Snapshot{},
+	}
+}
+
+// begin locks the store for an operation.
+func (s *memory) begin(operation string) (end func(), err error) {
+	s.mu.Lock()
+	if s.fail != nil {
+		err = s.fail(operation)
+	}
+	return s.mu.Unlock, err
+}
+
+// set changes the store while a host uses it.
+func (s *memory) set(change func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	change()
+}
+
+func (s *memory) MatchesToRun(context.Context) ([]store.MatchID, error) {
+	end, err := s.begin("scan")
+	defer end()
+	if err != nil {
+		return nil, err
+	}
+	return []store.MatchID{matchID}, nil
+}
+
+func (s *memory) Match(context.Context, store.MatchID) (store.Match, error) {
+	end, err := s.begin("seats")
+	defer end()
+	return s.match.Match, err
+}
+
+func (s *memory) MatchToRun(context.Context, store.MatchID) (store.MatchToRun, error) {
+	end, err := s.begin("setup")
+	defer end()
+	return s.match, err
+}
+
+func (s *memory) SnapshotBefore(_ context.Context, _ store.MatchID, tick int64) (store.Snapshot, error) {
+	end, err := s.begin("snapshot")
+	defer end()
+	for _, at := range slices.Backward(slices.Sorted(maps.Keys(s.snapshots))) {
+		if at < tick {
+			return s.snapshots[at], err
+		}
+	}
+	return store.Snapshot{}, errors.Join(err, store.ErrNotFound)
+}
+
+func (s *memory) CommandsAfter(_ context.Context, _ store.MatchID, sequence int64) (after []store.Command, err error) {
+	end, err := s.begin("commands")
+	defer end()
+	for _, c := range s.stored {
+		if c.Sequence > sequence {
+			after = append(after, c)
+		}
+	}
+	return after, err
+}
+
+func (s *memory) BeginMatch(_ context.Context, _ store.MatchID, first store.Snapshot) error {
+	end, err := s.begin("begin")
+	defer end()
+	if err == nil {
+		s.match.Status = store.StatusRunning
+		s.snapshots[first.Tick] = first
+	}
+	return err
+}
+
+func (s *memory) SaveSnapshot(_ context.Context, _ store.MatchID, snapshot store.Snapshot) error {
+	end, err := s.begin("save")
+	defer end()
+	if err == nil {
+		s.snapshots[snapshot.Tick] = snapshot
+		s.match.CurrentTick = max(s.match.CurrentTick, snapshot.Tick)
+	}
+	return err
+}
+
+func (s *memory) SaveCommands(ctx context.Context, _ store.MatchID, commands []store.Command) ([]int64, error) {
+	end, err := s.begin("log")
+	defer end()
+	if err != nil {
+		return nil, err
+	}
+	return s.fakeLog.SaveCommands(ctx, commands)
+}
+
+// testGame is a small match with a snapshot format.
+type testGame struct {
+	*kernel.Loop[testWorld]
+	*kernel.Queue[testWorld, string]
+}
+
+func (g testGame) Hash() (kernel.Hash, error) { return kernel.HashState(g.Loop) }
+
+func (g testGame) Capture() (func() ([]byte, error), error) { return world.CaptureSnapshot(g.Loop) }
+
+func testGames(t *testing.T) Rules {
+	return Rules{
+		Version: "1", ContentHash: []byte{1},
+		New: func(_ []byte, seats map[kernel.Seat]string) (Game, error) {
+			if want := map[kernel.Seat]string{1: "nation_a", 2: "nation_b"}; !maps.Equal(seats, want) {
+				t.Errorf("seats = %v, want %v", seats, want)
+			}
+			queue, loop := newLoop(t)
+			return testGame{loop, queue}, nil
+		},
+		Restore: func(snapshot []byte) (Game, error) {
+			queue, err := kernel.NewQueue(testRules())
+			if err != nil {
+				return nil, err
+			}
+			loop, err := world.DecodeSnapshot(snapshot, world.Blank(worldtest.Content()), queue.System())
+			return testGame{loop, queue}, err
+		},
+	}
+}
+
+// server is a host that runs until stop.
+type server struct {
+	*Host
+	clock *fakeClock
+	logs  bytes.Buffer
+	stop  func()
+}
+
+func startServer(t *testing.T, s *memory, change func(*HostConfig)) *server {
+	t.Helper()
+	v := &server{clock: newClock()}
+	config := HostConfig{Store: s, Rules: testGames(t), Clock: v.clock, Logger: slog.New(slog.NewTextHandler(&v.logs, nil))}
+	if change != nil {
+		change(&config)
+	}
+	v.Host = NewHost(config)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { v.Run(ctx); close(done) }()
+	v.stop = func() { cancel(); <-done }
+	synctest.Wait()
+	return v
+}
+
+// ticks lets some ticks pass, one by one.
+func (v *server) ticks(n int) {
+	for range n {
+		v.clock.advance(TickLength)
+	}
+	synctest.Wait()
+}
+
+func (v *server) running(t *testing.T) *Running {
+	t.Helper()
+	m, ok := v.Match(matchID)
+	if !ok {
+		t.Fatalf("the match does not run:\n%s", &v.logs)
+	}
+	return m
+}
+
+func (v *server) order(t *testing.T, id byte, payload string) kernel.Receipt {
+	t.Helper()
+	receipt, err := v.running(t).Submit(t.Context(), 1, store.SourceWeb, kernel.CommandID{id}, []byte(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return receipt
+}
+
+func (v *server) wantLog(t *testing.T, want string) {
+	t.Helper()
+	if !strings.Contains(v.logs.String(), want) {
+		t.Errorf("no %q in the log:\n%s", want, &v.logs)
+	}
+}
+
+// straightHash is the hash that the log gives after the given ticks without any interruption.
+func straightHash(t *testing.T, commands []store.Command, ticks int64) kernel.Hash {
+	t.Helper()
+	queue, loop := newLoop(t)
+	for _, c := range commands {
+		if err := queue.Enqueue(kernel.Command{
+			Tick: kernel.Tick(c.Tick), Sequence: kernel.Sequence(c.Sequence), Seat: kernel.Seat(c.Seat), //nolint:gosec // Small.
+			ID: kernel.CommandID(c.ID), Payload: c.Payload,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range ticks {
+		if err := loop.Step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hash, err := kernel.HashState(loop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hash
+}
+
+func (s *memory) newest() (tick int64) {
+	for at := range s.snapshots {
+		tick = max(tick, at)
+	}
+	return tick
+}
+
+func (s *memory) wantStraight(t *testing.T) {
+	t.Helper()
+	newest := s.snapshots[s.newest()]
+	if want := straightHash(t, s.stored, newest.Tick); !bytes.Equal(newest.Hash, want[:]) {
+		t.Errorf("the state at tick %d is not that of an uninterrupted match", newest.Tick)
+	}
+}
+
+func TestHostRunsAndResumesAMatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startServer(t, s, func(c *HostConfig) { c.SnapshotEvery = 40 })
+		if s.match.Status != store.StatusRunning || len(s.snapshots) != 1 {
+			t.Fatalf("status %s, %d snapshots", s.match.Status, len(s.snapshots))
+		}
+		v.ticks(50)
+		first := v.order(t, 1, "ok")
+		v.ticks(60)
+		if got := slices.Sorted(maps.Keys(s.snapshots)); !slices.Equal(got, []int64{0, 40, 80}) {
+			t.Errorf("snapshots at %v", got)
+		}
+		v.order(t, 2, "ok") // Still waits for its tick when the server stops.
+		v.stop()
+		if _, ok := v.Match(matchID); ok || s.newest() != 110 {
+			t.Errorf("still runs: %v; newest snapshot at %d", ok, s.newest())
+		}
+		s.wantStraight(t)
+
+		v = startServer(t, s, nil)
+		v.ticks(10)
+		if got := v.order(t, 1, "ok"); got.Result != kernel.Accepted || first.Tick != 52 {
+			t.Errorf("after the restart a repeat got %+v, the first %+v", got, first)
+		}
+		if got := v.order(t, 2, "ok"); got.Result != kernel.Accepted {
+			t.Errorf("the command that waited got %+v", got)
+		}
+		if got := v.order(t, 3, "ok"); got.Sequence != 3 || got.Tick != 122 {
+			t.Errorf("a new command got %+v", got)
+		}
+		v.stop()
+		s.wantStraight(t)
+	})
+}
+
+// crash returns what the store holds after a server died at tick 100, with snapshots at 0, 40 and 80
+// and commands at ticks 12, 52 and 92.
+func crash(t *testing.T) *memory {
+	t.Helper()
+	s := newMemory()
+	v := startServer(t, s, func(c *HostConfig) { c.SnapshotEvery = 40 })
+	for id := range byte(3) {
+		v.ticks(10 + 30*int(min(id, 1)))
+		v.order(t, id, "ok")
+	}
+	v.ticks(100 - 90)
+	s.set(func() { s.fail = func(string) error { return errDatabase } }) // The last snapshot does not get through.
+	v.stop()
+	v.wantLog(t, "snapshot not saved")
+	s.fail = nil
+	return s
+}
+
+func TestRecoveryAfterACrash(t *testing.T) {
+	for name, tt := range map[string]struct {
+		change   func(*memory)
+		wantTick int64
+		wantLog  string
+	}{
+		"newest snapshot": {func(*memory) {}, 92, "snapshot_tick=80 tick=92"},
+		"damaged state": {func(s *memory) {
+			snapshot := s.snapshots[80]
+			snapshot.State = snapshot.State[:100]
+			s.snapshots[80] = snapshot
+		}, 92, "snapshot_tick=40 tick=92"},
+		"wrong hash": {func(s *memory) {
+			snapshot := s.snapshots[80]
+			snapshot.Hash = []byte{1}
+			s.snapshots[80] = snapshot
+		}, 92, "snapshot_tick=40 tick=92"},
+		"snapshot of other rules": {func(s *memory) {
+			snapshot := s.snapshots[80]
+			snapshot.RulesetVersion = "0"
+			s.snapshots[80] = snapshot
+		}, 92, "snapshot_tick=40 tick=92"},
+		"no commands after the last tick": {func(s *memory) { s.match.CurrentTick = 97 }, 97, "tick=97"},
+		// The server had stored the command, but was too late and died before it could move it.
+		"late command": {func(s *memory) { s.stored[2].Tick = 79 }, 82, "tick=82"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			s := crash(t)
+			tt.change(s)
+			v := startServer(t, s, nil)
+			v.running(t)
+			v.stop()
+			if s.newest() != tt.wantTick {
+				t.Errorf("%s: resumed at tick %d, want %d", name, s.newest(), tt.wantTick)
+			}
+			v.wantLog(t, tt.wantLog)
+			s.wantStraight(t)
+		})
+	}
+}
+
+func TestMatchesThatCannotRun(t *testing.T) {
+	for name, tt := range map[string]struct {
+		change func(*memory, *HostConfig)
+		want   string
+	}{
+		"other rules":   {func(_ *memory, c *HostConfig) { c.Rules.Version = "2" }, ErrOtherRules.Error()},
+		"other content": {func(_ *memory, c *HostConfig) { c.Rules.ContentHash = []byte{2} }, ErrOtherRules.Error()},
+		"no snapshot":   {func(s *memory, _ *HostConfig) { clear(s.snapshots) }, ErrNoSnapshot.Error()},
+		"only damaged snapshots": {func(_ *memory, c *HostConfig) {
+			c.Rules.Restore = func([]byte) (Game, error) { panic("bug in a decoder") }
+		}, ErrNoSnapshot.Error()},
+		"commands out of order": {func(s *memory, _ *HostConfig) {
+			delete(s.snapshots, 80)
+			delete(s.snapshots, 40)
+			slices.Reverse(s.stored)
+		}, "replay"},
+		"failing simulation": {func(s *memory, _ *HostConfig) { s.stored[2].Payload = []byte("fail") }, errBroken.Error()},
+		"cannot be built": {func(s *memory, c *HostConfig) {
+			s.match.Status = store.StatusStarting
+			c.Rules.New = func([]byte, map[kernel.Seat]string) (Game, error) { return nil, errBroken }
+		}, errBroken.Error()},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			s := crash(t)
+			attempts := 0
+			s.fail = func(operation string) error {
+				if operation == "setup" {
+					attempts++
+				}
+				return nil
+			}
+			v := startServer(t, s, func(c *HostConfig) { tt.change(s, c) })
+			v.ticks(50)
+			if _, ok := v.Match(matchID); ok || attempts != 1 {
+				t.Errorf("%s: runs: %v, after %d attempts", name, ok, attempts)
+			}
+			v.wantLog(t, tt.want)
+			v.stop()
+			if s.newest() > 80 {
+				t.Errorf("%s: a snapshot was written at tick %d", name, s.newest())
+			}
+		})
+	}
+}
+
+func TestHostTriesAgainWhenTheDatabaseIsBack(t *testing.T) {
+	for _, operation := range []string{"scan", "setup", "snapshot", "commands", "seats", "log", "begin"} {
+		synctest.Test(t, func(t *testing.T) {
+			s := crash(t)
+			s.stored[2].Tick = 79 // Needs the log.
+			if operation == "begin" {
+				s.match.Status = store.StatusStarting
+			}
+			s.fail = func(o string) error {
+				if o == operation {
+					return errDatabase
+				}
+				return nil
+			}
+			v := startServer(t, s, nil)
+			v.ticks(20)
+			if _, ok := v.Match(matchID); ok {
+				t.Errorf("%s: runs without it", operation)
+			}
+			s.set(func() { s.fail = nil })
+			v.ticks(6)
+			v.running(t)
+			v.stop()
+		})
+	}
+	synctest.Test(t, func(t *testing.T) { // The log answers, but refuses the late command.
+		s := crash(t)
+		s.stored[2].Tick = 79
+		s.refuses = func(store.Command) bool { return true }
+		v := startServer(t, s, nil)
+		v.wantLog(t, "0 of 1 late commands")
+		v.stop()
+	})
+}
+
+func TestFailedMatchIsLeftAlone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startServer(t, s, nil)
+		v.ticks(5)
+		v.order(t, 1, "fail")
+		v.ticks(50)
+		if _, ok := v.Match(matchID); ok || s.newest() != 0 {
+			t.Errorf("runs: %v; a broken state was saved: %v", ok, s.newest() != 0)
+		}
+		v.wantLog(t, "match does not run")
+		v.stop()
+	})
+}
+
+func TestSeatsFollowTheDatabase(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startServer(t, s, nil)
+		if got := v.running(t).Seats(); len(got) != 2 || got[0].User != "alice" {
+			t.Errorf("seats = %+v", got)
+		}
+		s.set(func() { // As store.DeleteUser does it.
+			s.match.Seats = slices.Clone(s.match.Seats)
+			s.match.Seats[0].User, s.match.Seats[0].Controller, s.match.Seats[0].BotLevel = "", store.ControllerBot, "medium"
+		})
+		v.ticks(int(seatsEvery / TickLength))
+		if got := v.running(t).Seats(); got[0].Controller != store.ControllerBot || got[0].Nation != "nation_a" {
+			t.Errorf("seats = %+v", got)
+		}
+		s.set(func() { s.fail = func(string) error { return errDatabase } })
+		v.ticks(int(seatsEvery / TickLength))
+		v.wantLog(t, "seats not read")
+		v.running(t) // It goes on with what it knows.
+		s.set(func() { s.fail = nil })
+		v.stop()
+	})
+}
+
+func TestSnapshotFailures(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startServer(t, s, nil)
+		v.ticks(1450)
+		s.set(func() { s.fail = func(string) error { return errDatabase } })
+		v.ticks(100)
+		v.wantLog(t, "snapshot not saved")
+		s.set(func() { s.fail = nil })
+		v.ticks(110) // It does not wait for another 5 minutes.
+		if got := s.newest(); got != 1650 {
+			t.Errorf("newest snapshot at %d", got)
+		}
+		v.stop()
+	})
+}
+
+func TestSlowSnapshots(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		started := 0
+		release := make(chan struct{})
+		g := newGame(t, func(c *Config) {
+			c.SnapshotEvery = 2
+			c.Capture = func() (func(context.Context) error, error) {
+				started++
+				return func(context.Context) error { <-release; return nil }, nil
+			}
+		})
+		for range 7 {
+			g.clock.advance(TickLength)
+		}
+		g.wantTick(t, 7) // The match goes on, but takes no second snapshot in the meantime.
+		if started != 1 {
+			t.Errorf("%d snapshots at a time", started)
+		}
+		g.cancel()
+		synctest.Wait()
+		select {
+		case <-g.Done():
+			t.Error("the match ended during a snapshot")
+		default:
+		}
+		close(release)
+		g.stop(t)
+		if started != 2 {
+			t.Errorf("%d snapshots, want one more at the end", started)
+		}
+	})
+}
+
+func TestFailedCaptureStopsTheMatch(t *testing.T) {
+	for _, every := range []kernel.Tick{1, 100} { // During the match, and at its end.
+		synctest.Test(t, func(t *testing.T) {
+			g := newGame(t, func(c *Config) {
+				c.SnapshotEvery = every
+				c.Capture = func() (func(context.Context) error, error) { return nil, errBroken }
+			})
+			g.clock.advance(TickLength)
+			if err := g.Stop(); !errors.Is(err, errBroken) {
+				t.Errorf("Stop() = %v", err)
+			}
+		})
+	}
+}
+
+func TestRecoveryCanBeInterrupted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := crash(t)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		r := recovery{store: s, rules: testGames(t), logger: slog.New(slog.DiscardHandler), id: matchID}
+		if _, err := r.game(ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("game() = %v", err)
+		}
+	})
+}
+
+// halfGame fails in one step of a snapshot.
+type halfGame struct {
+	Game
+	hash, capture, pack error
+}
+
+func (g halfGame) Hash() (kernel.Hash, error) { return kernel.Hash{}, g.hash }
+
+func (g halfGame) Capture() (func() ([]byte, error), error) {
+	return func() ([]byte, error) { return nil, g.pack }, g.capture
+}
+
+func TestFirstSnapshotFails(t *testing.T) {
+	for _, broken := range []halfGame{{hash: errBroken}, {capture: errBroken}, {pack: errBroken}} {
+		rules := testGames(t)
+		build := rules.New
+		rules.New = func(seed []byte, seats map[kernel.Seat]string) (Game, error) {
+			game, err := build(seed, seats)
+			broken.Game = game
+			return broken, err
+		}
+		rules.Restore = func([]byte) (Game, error) { return broken, nil }
+		r := recovery{store: newMemory(), rules: rules, logger: slog.New(slog.DiscardHandler), id: matchID}
+		if _, err := r.game(t.Context()); !errors.Is(err, errBroken) {
+			t.Errorf("game() = %v", err)
+		}
+		if _, err := r.open(store.Snapshot{RulesetVersion: "1"}); err == nil {
+			t.Error("a snapshot without a hash was accepted")
+		}
+	}
+}
+
+func TestHostDefaults(t *testing.T) {
+	h := NewHost(HostConfig{})
+	if h.config.Clock == nil || h.config.Logger == nil || h.config.Clock.After(time.Hour) == nil {
+		t.Errorf("config = %+v", h.config)
+	}
+}

@@ -1,0 +1,94 @@
+package main
+
+import (
+	"context"
+	"log/slog"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dobizz/imperyalismo/server/internal/billing"
+	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/lobby"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+)
+
+// withDatabase serves an app on the database of a test, until the returned function is called.
+func withDatabase(t *testing.T, pool *pgxpool.Pool) (a *app, stop func()) {
+	t.Helper()
+	cfg := testConfig()
+	cfg.DatabaseURL = config.Secret(pool.Config().ConnString())
+	ctx, cancel := context.WithCancel(t.Context())
+	a, err := newApp(ctx, cfg, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- a.serve(ctx) }()
+	return a, func() {
+		cancel()
+		if err := waitFor(t, done); err != nil {
+			t.Errorf("serve() = %v", err)
+		}
+	}
+}
+
+func eventually(t *testing.T, what string, happened func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); !happened(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("still waiting for %s", what)
+		}
+	}
+}
+
+func TestMatchStartedInTheLobbyRunsAndSurvivesARestart(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	data := store.New(pool)
+	host, err := data.SignIn(t.Context(), store.Identity{Issuer: "test", Subject: "host"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := loadContent(testConfig().ContentDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, stop := withDatabase(t, pool)
+	rooms := lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set))
+	m, err := rooms.Create(t.Context(), host.ID, lobby.Settings{Name: "Test match", DurationDays: 7, Seats: 2, Bots: []string{"easy"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err = rooms.Start(t.Context(), host.ID, string(m.ID)); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the match to run", func() bool { _, ok := a.matches.Match(m.ID); return ok })
+	running, _ := a.matches.Match(m.ID)
+	if seats := running.Seats(); len(seats) != 2 || seats[0].User != host.ID || seats[0].Nation != m.Seats[0].Nation {
+		t.Errorf("seats = %+v", seats)
+	}
+	stop()
+	if got, err := data.Match(t.Context(), m.ID); err != nil || got.Status != store.StatusRunning {
+		t.Errorf("status %q after the stop, %v", got.Status, err)
+	}
+
+	a, stop = withDatabase(t, pool)
+	eventually(t, "the match to run again", func() bool { _, ok := a.matches.Match(m.ID); return ok })
+	running, _ = a.matches.Match(m.ID)
+	eventually(t, "a command to have its turn", func() bool {
+		receipt, err := running.Submit(t.Context(), 1, store.SourceWeb, kernel.CommandID{1}, []byte("noise"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return receipt.Result == kernel.Malformed
+	})
+	stop()
+	if snapshot, err := data.SnapshotBefore(t.Context(), m.ID, math.MaxInt64); err != nil || snapshot.Tick == 0 {
+		t.Errorf("newest snapshot at tick %d, %v", snapshot.Tick, err)
+	}
+}

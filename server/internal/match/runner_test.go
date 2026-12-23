@@ -150,7 +150,7 @@ func (g *game) submit(t *testing.T, id byte, payload string) kernel.Receipt {
 
 func TestSteadyTicking(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		g := newGame(t, nil)
+		g := newGame(t, func(c *Config) { c.SnapshotEvery = 5 }) // Without Capture there are none.
 		g.clock.advance(TickLength - 1)
 		g.wantTick(t, 0)
 		g.clock.advance(1)
