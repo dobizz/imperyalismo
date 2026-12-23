@@ -45,9 +45,9 @@ func marchRules(t *testing.T) match.Rules {
 	set := realContent()
 	return match.Rules{
 		Version: "1", ContentHash: set.Hash[:],
-		New: func(seed []byte, seats map[kernel.Seat]string) (match.Game, error) {
-			if want := fullMatch(); !bytes.Equal(seed, want.Seed) || !maps.Equal(seats, want.Seats) {
-				return nil, fmt.Errorf("the match has seats %v and seed %q", seats, seed)
+		New: func(setup match.Setup) (match.Game, error) {
+			if want := fullMatch(); !bytes.Equal(setup.Seed, want.Seed) || !maps.Equal(setup.Seats, want.Seats) {
+				return nil, fmt.Errorf("the match has seats %v and seed %q", setup.Seats, setup.Seed)
 			}
 			return newTestMatch(t), nil
 		},
@@ -68,7 +68,13 @@ func serve(ctx context.Context, t *testing.T, s *store.Store, id store.MatchID, 
 	go func() { host.Run(ctx); close(stopped) }()
 	config := fullMatch()
 	nations := slices.Sorted(maps.Values(config.Seats)) // Unit n belongs to nation n.
+	waiting := time.Now()                               //nolint:forbidigo // As above.
+	var err error
 	for n := 0; n < orders && ctx.Err() == nil; {
+		if time.Since(waiting) > 15*time.Second { //nolint:forbidigo // As above.
+			t.Errorf("the match takes no orders, the last error is %v", err)
+			break
+		}
 		running, ok := host.Match(id)
 		if !ok {
 			<-time.After(time.Millisecond) //nolint:forbidigo // As above.
@@ -78,9 +84,10 @@ func serve(ctx context.Context, t *testing.T, s *store.Store, id store.MatchID, 
 		unit := uint32(slices.Index(nations, config.Seats[seat]) + 1) //nolint:gosec // At most 16.
 		order := kernel.CommandID{}
 		_, _ = rand.Read(order[:])
-		_, err := running.Submit(ctx, seat, store.SourceBot, order, binary.BigEndian.AppendUint32(nil, unit))
+		_, err = running.Submit(ctx, seat, store.SourceBot, order, binary.BigEndian.AppendUint32(nil, unit))
 		if err == nil {
 			n++
+			waiting = time.Now() //nolint:forbidigo // As above.
 			_, _ = fmt.Fprintln(out, store.CommandID(order))
 		}
 	}

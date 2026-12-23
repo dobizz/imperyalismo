@@ -36,7 +36,7 @@ type memory struct {
 func newMemory() *memory {
 	return &memory{
 		match: store.MatchToRun{
-			Match: store.Match{ID: matchID, Status: store.StatusStarting, Seats: []store.Seat{
+			Match: store.Match{ID: matchID, Status: store.StatusStarting, DurationDays: 7, Seats: []store.Seat{
 				{No: 1, User: "alice", Controller: store.ControllerHuman, Nation: "nation_a"},
 				{No: 2, Controller: store.ControllerBot, BotLevel: "easy", Nation: "nation_b"},
 			}},
@@ -176,9 +176,12 @@ func (g testGame) Capture() (func() ([]byte, error), error) { return world.Captu
 func testGames(t *testing.T) Rules {
 	return Rules{
 		Version: "1", ContentHash: []byte{1},
-		New: func(_ []byte, seats map[kernel.Seat]string) (Game, error) {
-			if want := map[kernel.Seat]string{1: "nation_a", 2: "nation_b"}; !maps.Equal(seats, want) {
-				t.Errorf("seats = %v, want %v", seats, want)
+		New: func(setup Setup) (Game, error) {
+			if want := map[kernel.Seat]string{1: "nation_a", 2: "nation_b"}; !maps.Equal(setup.Seats, want) {
+				t.Errorf("seats = %v, want %v", setup.Seats, want)
+			}
+			if setup.Days != 7 || string(setup.Seed) != "sixteen byte seed" {
+				t.Errorf("%d days with seed %q, want those of the match", setup.Days, setup.Seed)
 			}
 			queue, loop := newLoop(t)
 			return testGame{loop, queue}, nil
@@ -405,7 +408,7 @@ func TestMatchesThatCannotRun(t *testing.T) {
 		"failing simulation": {func(s *memory, _ *HostConfig) { s.stored[2].Payload = []byte("fail") }, errBroken.Error()},
 		"cannot be built": {func(s *memory, c *HostConfig) {
 			s.match.Status = store.StatusStarting
-			c.Rules.New = func([]byte, map[kernel.Seat]string) (Game, error) { return nil, errBroken }
+			c.Rules.New = func(Setup) (Game, error) { return nil, errBroken }
 		}, errBroken.Error()},
 	} {
 		synctest.Test(t, func(t *testing.T) {
@@ -612,8 +615,8 @@ func TestFirstSnapshotFails(t *testing.T) {
 	for _, broken := range []halfGame{{hash: errBroken}, {capture: errBroken}, {pack: errBroken}} {
 		rules := testGames(t)
 		build := rules.New
-		rules.New = func(seed []byte, seats map[kernel.Seat]string) (Game, error) {
-			game, err := build(seed, seats)
+		rules.New = func(setup Setup) (Game, error) {
+			game, err := build(setup)
 			broken.Game = game
 			return broken, err
 		}

@@ -126,7 +126,26 @@ func newTestMatch(t testing.TB) *Match {
 			t.Fatal(err)
 		}
 	}
+	// The units came after the first look at the world, so look again, as a restored match does.
+	if err := m.vision.Attach(m.State().World); err != nil {
+		t.Fatal(err)
+	}
 	return m
+}
+
+func TestNewMatchCanBeRestoredAtOnce(t *testing.T) {
+	t.Parallel()
+	m, err := New(fullMatch())
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := Restore(snapshot(t, m), realContent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hash(t, m) != hash(t, restored) {
+		t.Error("the matches differ")
+	}
 }
 
 // play runs ticks up to and including the last one. Every third tick one seat orders its unit about.

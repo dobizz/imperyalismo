@@ -23,7 +23,7 @@ func storedMatch(t *testing.T) (*pgxpool.Pool, store.MatchID) {
 		t.Fatal(err)
 	}
 	id, err := s.CreateMatch(t.Context(), store.NewMatch{
-		Name: "Test match", Host: host.ID, MaxSeats: 2, RulesetVersion: "1", ContentHash: []byte{1},
+		Name: "Test match", Host: host.ID, DurationDays: 7, EndTick: 3_024_000, MaxSeats: 2, RulesetVersion: "1", ContentHash: []byte{1},
 		Seed: []byte("sixteen byte seed"), BotLevels: []string{"easy"},
 	}, func(int) error { return nil })
 	if err != nil {

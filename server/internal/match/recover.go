@@ -36,13 +36,23 @@ type Game interface {
 	Capture() (pack func() ([]byte, error), err error)
 }
 
+// Setup is what a new game depends on besides the rules and the game data.
+type Setup struct {
+	// Seed is secret.
+	Seed []byte
+	// Seats holds the key of the nation of each seat.
+	Seats map[kernel.Seat]string
+	// Days is how long the match lasts in days of real time, or 0 if it has no end.
+	Days int64
+}
+
 // Rules builds games.
 type Rules struct {
 	// Version and ContentHash identify the rules and the game data.
 	Version     string
 	ContentHash []byte
-	// New returns a game at tick 0. Seats holds the key of the nation of each seat.
-	New func(seed []byte, seats map[kernel.Seat]string) (Game, error)
+	// New returns a game at tick 0.
+	New func(setup Setup) (Game, error)
 	// Restore returns the game from a snapshot.
 	Restore func(snapshot []byte) (Game, error)
 }
@@ -99,7 +109,7 @@ func (r recovery) begin(ctx context.Context, m store.MatchToRun) (Game, error) {
 	for _, s := range m.Seats {
 		seats[kernel.Seat(s.No)] = s.Nation //nolint:gosec // The database allows 1 to 16.
 	}
-	game, err := r.rules.New(m.Seed, seats)
+	game, err := r.rules.New(Setup{Seed: m.Seed, Seats: seats, Days: int64(m.DurationDays)})
 	if err != nil {
 		return nil, err
 	}

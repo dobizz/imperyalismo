@@ -12,7 +12,9 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
+	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/state"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
 )
@@ -42,6 +44,25 @@ func eventually(t *testing.T, what string, happened func() bool) {
 	for deadline := time.Now().Add(30 * time.Second); !happened(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("still waiting for %s", what)
+		}
+	}
+}
+
+func TestMatchLengthSetsThePace(t *testing.T) {
+	t.Parallel()
+	set, err := loadContent(testConfig().ContentDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for days, want := range map[int64]kernel.Tick{7: 10_080, 14: 20_160, 30: 43_200, 0: 43_200} {
+		game, err := matchRules(set).New(match.Setup{
+			Seed: []byte("sixteen byte seed"), Seats: map[kernel.Seat]string{1: "venice"}, Days: days,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := game.(*state.Match).State().Calendar.YearLength(); got != want {
+			t.Errorf("a year of a %d-day match lasts %d ticks, want %d", days, got, want)
 		}
 	}
 }
