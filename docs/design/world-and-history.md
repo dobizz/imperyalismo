@@ -168,7 +168,9 @@ Each event has a date window, conditions, choices and effects. Task P9-04 writes
 | 1756–1763 | Seven Years' War | Alliance obligations tested worldwide |
 | 1776, 1789, 1791 | American, French and Haitian revolutions | Colonial unrest, reform choices |
 
-An event applies only if its actors still exist and its conditions hold. A well-run nation can avoid a historical disaster.
+An event happens at most once unless its data says otherwise. It may ask its first actor to choose, with a time limit in real hours, because a short match gives a year only half an hour. Without an answer the default applies. The conditions and effects that exist are in [content/README.md](../../content/README.md#events).
+
+An event applies only if its actors still exist and its conditions hold. A nation without land no longer exists. A well-run nation can avoid a historical disaster.
 
 ## Basic audio and visual assets
 

@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -34,7 +36,7 @@ func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" &
 // outside the world.
 var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
-	reflect.TypeFor[diplomacy.Treaties](),
+	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -87,6 +89,11 @@ var decisions = map[string]decision{
 	"diplomacy.Treaties.last":    withheld("tells how much all nations negotiate"),
 	"diplomacy.Treaties.list":    withheld("only for the two nations of each treaty, and the view has no place for it yet. Task P6-14 shows it"),
 	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
+
+	"calendar.Calendar.days": withheld("public, but the view has no place for it yet"),
+
+	"events.Events.content": withheld("the rules, which are in the content"),
+	"events.Events.history": withheld("no design says who learns of an event. The view has no place yet for those that ask the nation"),
 }
 
 // ownFields are the fields of the view that come from vision itself and not from a field of the

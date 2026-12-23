@@ -34,7 +34,7 @@
 // Rules about deposit regions, which also need the map and the balance numbers, are in deposits.go. Their
 // kind has a directory inside that of another kind, map/deposits.
 //
-// Rules about unit classes and their matchups are in units.go.
+// Rules about unit classes and their matchups are in units.go, and everything about events in events.go.
 //
 // What the design asks of the real data, but a small set may lack, is in repository_test.go: the
 // full list of goods, the example recipes, the documented balance numbers, and a use for each good.

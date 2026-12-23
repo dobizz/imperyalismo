@@ -28,13 +28,14 @@ message Command {
   // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
   string client_command_id = 1;
 
-  // Numbers 20 to 29 are for diplomacy.
+  // Numbers 20 to 29 are for diplomacy, and 30 to 39 for events.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
     AcceptTreaty accept_treaty = 22;
     CloseTreatyProposal close_treaty_proposal = 23;
     BreakTreaty break_treaty = 24;
+    ChooseEvent choose_event = 30;
   }
 }
 
@@ -69,6 +70,14 @@ message CloseTreatyProposal {
 message BreakTreaty {
   string nation = 1;
   uint32 number = 2;
+}
+
+// ChooseEvent answers a historical event that asks the sender's nation to choose.
+message ChooseEvent {
+  // The key of the event.
+  string event = 1;
+  // The key of one of its choices.
+  string choice = 2;
 }
 
 // TreatyTerm is one part of a treaty. Later tasks add kinds.

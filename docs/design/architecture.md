@@ -40,6 +40,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | --- | --- | --- |
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
+| `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |
@@ -69,6 +70,8 @@ A game year is a fixed number of ticks, so every timed match spans 1500 to 1800:
 | 14 days | 6,048,000 | 20,160 | 67.2 minutes |
 | 30 days | 12,960,000 | 43,200 | 2.4 hours |
 | Infinite | None | 43,200 | 2.4 hours |
+
+Only `sim/calendar` turns ticks into years. A match length outside the table follows the same rule: 300 years in all.
 
 Two scales apply:
 

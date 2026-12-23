@@ -240,7 +240,7 @@ type Command struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
 	ClientCommandId string `protobuf:"bytes,1,opt,name=client_command_id,json=clientCommandId,proto3" json:"client_command_id,omitempty"`
-	// Numbers 20 to 29 are for diplomacy.
+	// Numbers 20 to 29 are for diplomacy, and 30 to 39 for events.
 	//
 	// Types that are valid to be assigned to Intention:
 	//
@@ -249,6 +249,7 @@ type Command struct {
 	//	*Command_AcceptTreaty
 	//	*Command_CloseTreatyProposal
 	//	*Command_BreakTreaty
+	//	*Command_ChooseEvent
 	Intention     isCommand_Intention `protobuf_oneof:"intention"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -343,6 +344,15 @@ func (x *Command) GetBreakTreaty() *BreakTreaty {
 	return nil
 }
 
+func (x *Command) GetChooseEvent() *ChooseEvent {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_ChooseEvent); ok {
+			return x.ChooseEvent
+		}
+	}
+	return nil
+}
+
 type isCommand_Intention interface {
 	isCommand_Intention()
 }
@@ -367,6 +377,10 @@ type Command_BreakTreaty struct {
 	BreakTreaty *BreakTreaty `protobuf:"bytes,24,opt,name=break_treaty,json=breakTreaty,proto3,oneof"`
 }
 
+type Command_ChooseEvent struct {
+	ChooseEvent *ChooseEvent `protobuf:"bytes,30,opt,name=choose_event,json=chooseEvent,proto3,oneof"`
+}
+
 func (*Command_ProposeTreaty) isCommand_Intention() {}
 
 func (*Command_CounterTreaty) isCommand_Intention() {}
@@ -376,6 +390,8 @@ func (*Command_AcceptTreaty) isCommand_Intention() {}
 func (*Command_CloseTreatyProposal) isCommand_Intention() {}
 
 func (*Command_BreakTreaty) isCommand_Intention() {}
+
+func (*Command_ChooseEvent) isCommand_Intention() {}
 
 // ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
 type ProposeTreaty struct {
@@ -652,6 +668,61 @@ func (x *BreakTreaty) GetNumber() uint32 {
 	return 0
 }
 
+// ChooseEvent answers a historical event that asks the sender's nation to choose.
+type ChooseEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the event.
+	Event string `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	// The key of one of its choices.
+	Choice        string `protobuf:"bytes,2,opt,name=choice,proto3" json:"choice,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChooseEvent) Reset() {
+	*x = ChooseEvent{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChooseEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChooseEvent) ProtoMessage() {}
+
+func (x *ChooseEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChooseEvent.ProtoReflect.Descriptor instead.
+func (*ChooseEvent) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ChooseEvent) GetEvent() string {
+	if x != nil {
+		return x.Event
+	}
+	return ""
+}
+
+func (x *ChooseEvent) GetChoice() string {
+	if x != nil {
+		return x.Choice
+	}
+	return ""
+}
+
 // TreatyTerm is one part of a treaty. Later tasks add kinds.
 type TreatyTerm struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -665,7 +736,7 @@ type TreatyTerm struct {
 
 func (x *TreatyTerm) Reset() {
 	*x = TreatyTerm{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +748,7 @@ func (x *TreatyTerm) String() string {
 func (*TreatyTerm) ProtoMessage() {}
 
 func (x *TreatyTerm) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,7 +761,7 @@ func (x *TreatyTerm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyTerm.ProtoReflect.Descriptor instead.
 func (*TreatyTerm) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{8}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TreatyTerm) GetTerm() isTreatyTerm_Term {
@@ -736,7 +807,7 @@ type TreatyPayment struct {
 
 func (x *TreatyPayment) Reset() {
 	*x = TreatyPayment{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +819,7 @@ func (x *TreatyPayment) String() string {
 func (*TreatyPayment) ProtoMessage() {}
 
 func (x *TreatyPayment) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +832,7 @@ func (x *TreatyPayment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyPayment.ProtoReflect.Descriptor instead.
 func (*TreatyPayment) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{9}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TreatyPayment) GetPayer() TreatySide {
@@ -833,7 +904,7 @@ type GoodAmount struct {
 
 func (x *GoodAmount) Reset() {
 	*x = GoodAmount{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[10]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -845,7 +916,7 @@ func (x *GoodAmount) String() string {
 func (*GoodAmount) ProtoMessage() {}
 
 func (x *GoodAmount) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[10]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -858,7 +929,7 @@ func (x *GoodAmount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoodAmount.ProtoReflect.Descriptor instead.
 func (*GoodAmount) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{10}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GoodAmount) GetGood() string {
@@ -889,7 +960,7 @@ type SetViewport struct {
 
 func (x *SetViewport) Reset() {
 	*x = SetViewport{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[11]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -901,7 +972,7 @@ func (x *SetViewport) String() string {
 func (*SetViewport) ProtoMessage() {}
 
 func (x *SetViewport) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[11]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -914,7 +985,7 @@ func (x *SetViewport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetViewport.ProtoReflect.Descriptor instead.
 func (*SetViewport) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{11}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetViewport) GetWestColumn() uint32 {
@@ -955,7 +1026,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +1038,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +1051,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{12}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Ping) GetNonce() uint32 {
@@ -1002,14 +1073,15 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x04ping\x18\x04 \x01(\v2\x15.imperyalismo.v1.PingH\x00R\x04pingB\t\n" +
 	"\amessage\"2\n" +
 	"\x05Hello\x12)\n" +
-	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xb9\x03\n" +
+	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xfc\x03\n" +
 	"\aCommand\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x12G\n" +
 	"\x0epropose_treaty\x18\x14 \x01(\v2\x1e.imperyalismo.v1.ProposeTreatyH\x00R\rproposeTreaty\x12G\n" +
 	"\x0ecounter_treaty\x18\x15 \x01(\v2\x1e.imperyalismo.v1.CounterTreatyH\x00R\rcounterTreaty\x12D\n" +
 	"\raccept_treaty\x18\x16 \x01(\v2\x1d.imperyalismo.v1.AcceptTreatyH\x00R\facceptTreaty\x12Z\n" +
 	"\x15close_treaty_proposal\x18\x17 \x01(\v2$.imperyalismo.v1.CloseTreatyProposalH\x00R\x13closeTreatyProposal\x12A\n" +
-	"\fbreak_treaty\x18\x18 \x01(\v2\x1c.imperyalismo.v1.BreakTreatyH\x00R\vbreakTreatyB\v\n" +
+	"\fbreak_treaty\x18\x18 \x01(\v2\x1c.imperyalismo.v1.BreakTreatyH\x00R\vbreakTreaty\x12A\n" +
+	"\fchoose_event\x18\x1e \x01(\v2\x1c.imperyalismo.v1.ChooseEventH\x00R\vchooseEventB\v\n" +
 	"\tintention\"Z\n" +
 	"\rProposeTreaty\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x121\n" +
@@ -1026,7 +1098,10 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\rR\x06number\"=\n" +
 	"\vBreakTreaty\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x12\x16\n" +
-	"\x06number\x18\x02 \x01(\rR\x06number\"P\n" +
+	"\x06number\x18\x02 \x01(\rR\x06number\";\n" +
+	"\vChooseEvent\x12\x14\n" +
+	"\x05event\x18\x01 \x01(\tR\x05event\x12\x16\n" +
+	"\x06choice\x18\x02 \x01(\tR\x06choice\"P\n" +
 	"\n" +
 	"TreatyTerm\x12:\n" +
 	"\apayment\x18\x01 \x01(\v2\x1e.imperyalismo.v1.TreatyPaymentH\x00R\apaymentB\x06\n" +
@@ -1069,7 +1144,7 @@ func file_imperyalismo_v1_client_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(TreatySide)(0),             // 0: imperyalismo.v1.TreatySide
 	(*ClientMessage)(nil),       // 1: imperyalismo.v1.ClientMessage
@@ -1080,32 +1155,34 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(*AcceptTreaty)(nil),        // 6: imperyalismo.v1.AcceptTreaty
 	(*CloseTreatyProposal)(nil), // 7: imperyalismo.v1.CloseTreatyProposal
 	(*BreakTreaty)(nil),         // 8: imperyalismo.v1.BreakTreaty
-	(*TreatyTerm)(nil),          // 9: imperyalismo.v1.TreatyTerm
-	(*TreatyPayment)(nil),       // 10: imperyalismo.v1.TreatyPayment
-	(*GoodAmount)(nil),          // 11: imperyalismo.v1.GoodAmount
-	(*SetViewport)(nil),         // 12: imperyalismo.v1.SetViewport
-	(*Ping)(nil),                // 13: imperyalismo.v1.Ping
+	(*ChooseEvent)(nil),         // 9: imperyalismo.v1.ChooseEvent
+	(*TreatyTerm)(nil),          // 10: imperyalismo.v1.TreatyTerm
+	(*TreatyPayment)(nil),       // 11: imperyalismo.v1.TreatyPayment
+	(*GoodAmount)(nil),          // 12: imperyalismo.v1.GoodAmount
+	(*SetViewport)(nil),         // 13: imperyalismo.v1.SetViewport
+	(*Ping)(nil),                // 14: imperyalismo.v1.Ping
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	2,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
 	3,  // 1: imperyalismo.v1.ClientMessage.command:type_name -> imperyalismo.v1.Command
-	12, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
-	13, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
+	13, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
+	14, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
 	4,  // 4: imperyalismo.v1.Command.propose_treaty:type_name -> imperyalismo.v1.ProposeTreaty
 	5,  // 5: imperyalismo.v1.Command.counter_treaty:type_name -> imperyalismo.v1.CounterTreaty
 	6,  // 6: imperyalismo.v1.Command.accept_treaty:type_name -> imperyalismo.v1.AcceptTreaty
 	7,  // 7: imperyalismo.v1.Command.close_treaty_proposal:type_name -> imperyalismo.v1.CloseTreatyProposal
 	8,  // 8: imperyalismo.v1.Command.break_treaty:type_name -> imperyalismo.v1.BreakTreaty
-	9,  // 9: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	9,  // 10: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	10, // 11: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
-	0,  // 12: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
-	11, // 13: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	9,  // 9: imperyalismo.v1.Command.choose_event:type_name -> imperyalismo.v1.ChooseEvent
+	10, // 10: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	10, // 11: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	11, // 12: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
+	0,  // 13: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
+	12, // 14: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -1125,11 +1202,12 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*Command_AcceptTreaty)(nil),
 		(*Command_CloseTreatyProposal)(nil),
 		(*Command_BreakTreaty)(nil),
-	}
-	file_imperyalismo_v1_client_proto_msgTypes[8].OneofWrappers = []any{
-		(*TreatyTerm_Payment)(nil),
+		(*Command_ChooseEvent)(nil),
 	}
 	file_imperyalismo_v1_client_proto_msgTypes[9].OneofWrappers = []any{
+		(*TreatyTerm_Payment)(nil),
+	}
+	file_imperyalismo_v1_client_proto_msgTypes[10].OneofWrappers = []any{
 		(*TreatyPayment_Money)(nil),
 		(*TreatyPayment_Good)(nil),
 	}
@@ -1139,7 +1217,7 @@ func file_imperyalismo_v1_client_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_client_proto_rawDesc), len(file_imperyalismo_v1_client_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

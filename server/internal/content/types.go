@@ -38,6 +38,21 @@ type ProvinceRef string
 
 func (ProvinceRef) refersTo() Kind { return KindMap }
 
+// NationRef is the key of a [Nation]. Load rejects a key that does not exist.
+type NationRef string
+
+func (NationRef) refersTo() Kind { return KindNations }
+
+// UnitRef is the key of a [Unit]. Load rejects a key that does not exist.
+type UnitRef string
+
+func (UnitRef) refersTo() Kind { return KindUnits }
+
+// EventRef is the key of an [Event]. Load rejects a key that does not exist.
+type EventRef string
+
+func (EventRef) refersTo() Kind { return KindEvents }
+
 // reference is implemented by string types that hold the key of another entry.
 type reference interface{ refersTo() Kind }
 
@@ -582,12 +597,6 @@ type Tech struct {
 	// AvailableFrom is the historical year before which nothing can unlock the technology.
 	AvailableFrom int64     `content:"available_from"`
 	Prerequisites []TechRef `content:"prerequisites,optional"`
-}
-
-// Event is a historical event.
-type Event struct {
-	Header
-	Historical
 }
 
 // Parameter is one balance number.

@@ -21,7 +21,7 @@ Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `unit
 | Kind | Required | Optional |
 | --- | --- | --- |
 | `map` (provinces) | `key`, `name`, `sources`, `type`, `tiles`; on land also `culture`, `town` | history |
-| `events` | `key`, `name`, `sources` | history |
+| `events` | `key`, `name`, `sources`, `text`, `window`, `actors`, and at least one of `effects` and `choices` | history, `conditions`, `times`, `every_years`, `default`, `timeout_hours` |
 | `nations` | `key`, `name`, `sources`, `culture` | history, `rulers`, `head_start` (technology), `capital` and `provinces` (land provinces) |
 | `techs` | `key`, `name`, `sources`, `available_from` (year) | history, `prerequisites` (technologies) |
 | `map/deposits` (regions) | `key`, `name`, `sources`, `good`, `provinces`, `weight`, `min`, `max` | history |
@@ -150,6 +150,54 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
 - Every class in use needs a counter: another class in use, or a fort, with a matchup above 100 against it.
 - Until task P6-11 adds the technologies, `requires` is not checked against them.
 - Enslaved people are never a unit or a good.
+
+### Events
+
+```yaml
+- key: example_quarrel
+  name: Example quarrel
+  sources: ["Author, Title (Publisher, year), page"]
+  text: What the players read.
+  window: {from: 1510, to: 1520}  # game years, both included
+  actors: [example_nation, other_nation]
+  conditions:                  # all must hold
+    - {kind: owns_province, nation: example_nation, province: example_province}
+    - {kind: reputation_at_least, nation: other_nation, value: 50, not: true}
+  times: 2                     # how often it can happen; leave out for once
+  every_years: 5               # the shortest time between two; only with times
+  effects:                     # apply at once
+    - {kind: lose_good, nation: example_nation, good: grain, percent: 10}
+  choices:                     # none, or at least two
+    - {key: endure, name: Endure it}
+    - key: retaliate
+      name: Retaliate
+      effects: [{kind: relation, nation: example_nation, other: other_nation, cause: embargo}]
+  default: endure              # with choices: applies if there is no answer in time
+  timeout_hours: 12            # with choices: hours of real time, at most 168
+```
+
+- An event happens as soon as the year is in its window, every actor is in the match and owns land, and every condition holds. It is checked once a minute, so events with the same window start together.
+- The first actor makes the choice. Conditions and effects may name only actors.
+- `not: true` turns any condition round.
+
+| Condition | Fields | Holds if |
+| --- | --- | --- |
+| `owns_province` | `nation`, `province` | The nation owns the province |
+| `relation_at_least` | `nation`, `other`, `value` | Their relation is `value` or more |
+| `reputation_at_least` | `nation`, `value` | Its reputation is `value` or more |
+| `stock_at_least` | `nation`, `good`, `amount` | Its stockpile has the amount |
+| `treasury_at_least` | `nation`, `money` | Its treasury has the money |
+| `event_happened` | `event` | The other event has happened, whatever was chosen |
+
+| Effect | Fields | Does |
+| --- | --- | --- |
+| `relation` | `nation`, `other`, `cause` | Records a cause of `balance/diplomacy.yaml`, with `nation` as the one who acted |
+| `lose_good` | `nation`, `good`, `percent` | Destroys that share of the stockpile |
+| `transfer_good` | `nation`, `other`, `good`, `amount` | Moves the good from `nation` to `other`, or what there is of it |
+| `transfer_money` | `nation`, `other`, `money` | Moves the money from `nation` to `other`, or what there is of it |
+| `units` | `nation`, `unit`, `province`, `count` | Adds land units in the town of the province, if the nation owns it |
+
+Epidemics are events that harm. Never give a player a choice that spreads one to others.
 
 ### Balance
 

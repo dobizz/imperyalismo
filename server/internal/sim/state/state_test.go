@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/match"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
@@ -315,13 +316,14 @@ func TestNewRefuses(t *testing.T) {
 		change func(*Config)
 		want   error // Nil for an error of the world package, which has no value.
 	}{
-		"no seats":       {func(c *Config) { c.Seats = nil }, ErrSeats},
-		"seat 0":         {func(c *Config) { c.Seats[0] = "ming_china" }, ErrSeats},
-		"seat 17":        {func(c *Config) { c.Seats[17] = "ming_china" }, ErrSeats},
-		"nation twice":   {func(c *Config) { c.Seats[1] = c.Seats[2] }, nil},
-		"unknown nation": {func(c *Config) { c.Seats[1] = "atlantis" }, nil},
-		"short seed":     {func(c *Config) { c.Seed = []byte("short") }, kernel.ErrSeedTooShort},
-		"no balance":     {func(c *Config) { c.Content = worldtest.Content(); c.Seats = map[kernel.Seat]string{1: "nation_a"} }, diplomacy.ErrBalance},
+		"no seats":        {func(c *Config) { c.Seats = nil }, ErrSeats},
+		"seat 0":          {func(c *Config) { c.Seats[0] = "ming_china" }, ErrSeats},
+		"seat 17":         {func(c *Config) { c.Seats[17] = "ming_china" }, ErrSeats},
+		"nation twice":    {func(c *Config) { c.Seats[1] = c.Seats[2] }, nil},
+		"negative length": {func(c *Config) { c.Days = -1 }, calendar.ErrDays},
+		"unknown nation":  {func(c *Config) { c.Seats[1] = "atlantis" }, nil},
+		"short seed":      {func(c *Config) { c.Seed = []byte("short") }, kernel.ErrSeedTooShort},
+		"no balance":      {func(c *Config) { c.Content = worldtest.Content(); c.Seats = map[kernel.Seat]string{1: "nation_a"} }, diplomacy.ErrBalance},
 	} {
 		t.Run(name, func(t *testing.T) {
 			config := fullMatch()
@@ -400,7 +402,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	skip := []string{
 		"World.content", "Ledger.assets",
 		"Relations.relation", "Relations.reputation", "Relations.nations",
-		"Treaties.rules",
+		"Treaties.rules", "Events.content",
 		"Clause.Term", // An interface. The tests of sim/diplomacy check every kind of term.
 	}
 	for _, path := range kerneltest.Unencoded(m.State(), encode, skip...) {

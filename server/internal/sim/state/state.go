@@ -4,8 +4,10 @@ import (
 	"fmt"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -17,6 +19,9 @@ type State struct {
 	Ledger    *economy.Ledger
 	Relations *diplomacy.Relations
 	Treaties  *diplomacy.Treaties
+	// Calendar says which game year it is. It never changes.
+	Calendar calendar.Calendar
+	Events   *events.Events
 
 	// seats holds the nation of each seat, from seat 1. An empty seat has nation 0.
 	seats [kernel.MaxSeats]world.NationID
@@ -67,6 +72,16 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Err() == nil {
 		s.Treaties.State(c)
+	}
+	s.Calendar.State(c)
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Events, err = events.New(s.World.Content()); err != nil {
+			c.Fail("events: %v", err)
+		}
+	}
+	if c.Err() == nil {
+		s.Events.State(c)
 	}
 	if c.Reading() && c.Err() == nil {
 		s.check(c)

@@ -8,8 +8,10 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -26,6 +28,9 @@ type Config struct {
 	Seed []byte
 	// Seats holds the key of the nation of each seat. Only these nations take part.
 	Seats map[kernel.Seat]string
+	// Days is how long the match lasts in days of real time, or 0 if it has no end. It sets the pace of
+	// the calendar. The match itself does not stop.
+	Days int64
 }
 
 // Match is a match with all its rules. Create it with [New] or [Restore]. It is not safe for concurrent
@@ -88,7 +93,13 @@ func newState(config Config) (*State, error) {
 	if s.Relations, err = newRelations(s.World); err != nil {
 		return nil, err
 	}
-	s.Treaties, err = diplomacy.NewTreaties(config.Content)
+	if s.Treaties, err = diplomacy.NewTreaties(config.Content); err != nil {
+		return nil, err
+	}
+	if s.Calendar, err = calendar.New(config.Days); err != nil {
+		return nil, err
+	}
+	s.Events, err = events.New(config.Content)
 	return s, err
 }
 

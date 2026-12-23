@@ -96,7 +96,7 @@ func TestLoadValidSet(t *testing.T) {
 	if _, ok := set.Goods.Get("missing"); ok {
 		t.Error("Get() found a missing key")
 	}
-	if set.Map.Len() != 2 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 1 {
+	if set.Map.Len() != 2 || set.Nations.Len() != 2 || set.Units.Len() != 1 || set.Events.Len() != 2 {
 		t.Error("wrong number of entries")
 	}
 }
@@ -206,13 +206,13 @@ func TestInvalidEntries(t *testing.T) {
 		}},
 		{"invalid UTF-8", "units/a.yaml", "- {key: a, name: \xff}\n", []string{" file is not valid UTF-8"}},
 		{"UTF-16", "units/a.yaml", "\xff\xfe-\x00", []string{" file is not valid UTF-8"}},
-		{"no source", "events/a.yaml", "- key: a\n  name: A\n", []string{`1: missing field "sources"`}},
-		{"empty sources", "events/a.yaml", "- key: a\n  name: A\n  sources: []\n", []string{"3: sources: must have at least one item"}},
+		{"no source", "nations/a.yaml", "- key: a\n  name: A\n  culture: c\n", []string{`1: missing field "sources"`}},
+		{"empty sources", "nations/a.yaml", "- key: a\n  name: A\n  sources: []\n  culture: c\n", []string{"3: sources: must have at least one item"}},
 		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n  culture: c\n", []string{"3: sources[1]: must not be blank"}},
 		{"unexplained ahistorical", "units/a.yaml", "- key: a\n  name: A\n  ahistorical: true\n", []string{
 			"3: ahistorical: an ahistorical entry needs an explanation",
 		}},
-		{"explanation without flag", "events/a.yaml", "- key: a\n  name: A\n  explanation: B\n  " + source, []string{
+		{"explanation without flag", "nations/a.yaml", "- key: a\n  name: A\n  explanation: B\n  culture: c\n  " + source, []string{
 			"3: explanation: only allowed when ahistorical is true",
 		}},
 		{"missing references", "techs/a.yaml", "- key: a\n  name: A\n  available_from: 1\n  " + source +
@@ -485,6 +485,12 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		{"techs/techs.yaml", "only in tests", "in tests"},
 		{"techs/techs.yaml", "  prerequisites: [example_tech]\n", ""},
 		{"events/events.yaml", "Example event", "Example"},
+		{"events/events.yaml", "from: 1510", "from: 1511"},
+		{"events/events.yaml", "example_nation, example_minor]", "example_minor, example_nation]"},
+		{"events/events.yaml", ", not: true", ""},
+		{"events/events.yaml", "times: 3", "times: 4"},
+		{"events/events.yaml", "default: refuse", "default: pay"},
+		{"events/events.yaml", "percent: 25", "percent: 26"},
 		{"balance/balance.yaml", "-5", "5"},
 		{"balance/balance.yaml", "value: 0", "value: 1"},
 		{"balance/balance.yaml", "- key: example_zero\n  value: 0\n", ""},
@@ -498,8 +504,7 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		changed[c[0]] = &fstest.MapFile{Data: []byte(after)}
 		check(c[0]+": "+c[1]+" → "+c[2], changed)
 	}
-	// The kind, the order of a list and the limits between texts all count.
-	check("event", files("events/a.yaml", "- {key: a, name: A, sources: [x]}"))
+	// The order of a list and the limits between texts all count.
 	check("unit", files("units/a.yaml", "- {key: a, name: A, sources: [x]}"))
 	check("list order 1", files("units/a.yaml", "- {key: a, name: A, sources: [x, y]}"))
 	check("list order 2", files("units/a.yaml", "- {key: a, name: A, sources: [y, x]}"))
@@ -526,7 +531,7 @@ func TestHashEncoding(t *testing.T) {
 		t.Error("hash does not match the documented encoding")
 	}
 	// The hash of a running match is stored in the database, so it must not change by accident.
-	const golden = "fb7a6e498e6aa2670e42f1f889093e357ddafa4c64f7d26fd27739255ccff815"
+	const golden = "f65d2cff991c49c29ae1c9d89970b7b768393360a209c0ee8cbc1d6917083a82"
 	if got := mustLoad(t, os.DirFS("testdata/valid")).Hash.String(); got != golden {
 		t.Errorf("fixture hash = %s, want %s: change hashVersion if the encoding changed", got, golden)
 	}
