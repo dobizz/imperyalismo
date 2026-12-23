@@ -24,15 +24,22 @@ func TestNonInterference(t *testing.T) {
 		seed := seeds.Uint64()
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
-			a, err := build(fullMatch(), decode)
+			rng := rand.New(rand.NewPCG(seed, seed^0xa0761d6478bd642f)) //nolint:gosec // Fixed test-only pair seed.
+			config := fullMatch()
+			config.Seed = make([]byte, 16)
+			for i := range config.Seed {
+				config.Seed[i] = byte(rng.Uint64() & 0xff)
+			}
+			seatA := kernel.Seat(rng.IntN(kernel.MaxSeats) + 1) //nolint:gosec // Bounded by MaxSeats.
+			a, err := build(config, decode)
 			if err != nil {
 				t.Fatal(err)
 			}
-			b, err := build(fullMatch(), decode)
+			b, err := build(config, decode)
 			if err != nil {
 				t.Fatal(err)
 			}
-			nation, _ := a.State().Nation(1)
+			nation, _ := a.State().Nation(seatA)
 			// Choose a hex outside seat 1's initial view, maximizing distance from its visible units.
 			var hidden world.Hex
 			best := -1
@@ -62,12 +69,13 @@ func TestNonInterference(t *testing.T) {
 				}
 			}
 			var enemy world.NationID
+			var rivals []world.NationID
 			for n := range b.State().World.Nations() {
 				if n.ID != nation {
-					enemy = n.ID
-					break
+					rivals = append(rivals, n.ID)
 				}
 			}
+			enemy = rivals[rng.IntN(len(rivals))]
 			if _, err := b.State().World.AddUnit(enemy, kind, hidden); err != nil {
 				t.Fatal(err)
 			}
@@ -105,14 +113,14 @@ func TestNonInterference(t *testing.T) {
 				if !bytes.Equal(ba, bb) {
 					t.Fatalf("seed %d tick %d feed differs", seed, tick)
 				}
-				sa, _ := a.View(1)
-				sb, _ := b.View(1)
+				sa, _ := a.View(seatA)
+				sb, _ := b.View(seatA)
 				ba, _ = (proto.MarshalOptions{Deterministic: true}).Marshal(sa)
 				bb, _ = (proto.MarshalOptions{Deterministic: true}).Marshal(sb)
 				if !bytes.Equal(ba, bb) {
 					t.Fatalf("seed %d tick %d snapshot differs", seed, tick)
 				}
-				if !sameSeatOutcomes(a.Outcomes(), b.Outcomes(), 1) {
+				if !sameSeatOutcomes(a.Outcomes(), b.Outcomes(), seatA) {
 					t.Fatalf("seed %d tick %d outcomes differ", seed, tick)
 				}
 			}
