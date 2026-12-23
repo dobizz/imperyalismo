@@ -417,7 +417,13 @@ func TestSystemsRunOnTime(t *testing.T) {
 	if m.State().Ledger.Flow(economy.Extraction, "grain") == grain {
 		t.Error("nobody works")
 	}
+	if err := runGovernance(m.State(), 18_000, nil); err != nil {
+		t.Error(err)
+	}
 	nation := economy.NationAccount(1)
+	if credit := m.State().Economy.Finances(m.State().Ledger, 1).CreditLimit; credit <= 0 {
+		t.Errorf("credit limit = %d", credit)
+	}
 	full := economy.Transfer{From: economy.Outside, To: nation, Asset: "grain", Amount: math.MaxInt64, Reason: economy.Extraction}
 	full.Amount -= m.State().Ledger.Flow(economy.Extraction, "grain") + m.State().Ledger.Flow(economy.Endowment, "grain")
 	if err := m.State().Ledger.Move(full); err != nil {
@@ -425,6 +431,15 @@ func TestSystemsRunOnTime(t *testing.T) {
 	}
 	if err := runEconomy(m.State(), 600, nil); !errors.Is(err, kernel.ErrOverflow) {
 		t.Errorf("a full ledger: %v, want ErrOverflow", err)
+	}
+	m = newTestMatch(t)
+	if err := m.State().Ledger.Move(economy.Transfer{
+		From: economy.Outside, To: nation, Asset: economy.Money, Amount: 1, Reason: economy.Borrowing,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runGovernance(m.State(), 18_000, nil); !errors.Is(err, economy.ErrNotConserved) {
+		t.Errorf("a loan that nobody owes: %v, want ErrNotConserved", err)
 	}
 }
 

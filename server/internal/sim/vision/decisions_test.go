@@ -83,7 +83,16 @@ var decisions = map[string]decision{
 	"economy.Economy.rules":     withheld("the rules, which are in the content, and the map"),
 	"economy.Economy.provinces": decidedInside(),
 
+	"economy.Economy.nations":    decidedInside(),
 	"economy.Economy.lastEscrow": withheld("tells how much all nations have built"),
+
+	"economy.nation.id":             withheld("internal ID"),
+	"economy.nation.debt":           withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.earned":         withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.income":         withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.limit":          withheld("only for the nation itself. Task P4-12 sends it"),
+	"economy.nation.insolventSince": withheld("creditors are told that a nation is insolvent, but no notice exists yet"),
+	"economy.nation.bankrupt":       withheld("everybody learns it when task P7-08 eliminates the nation"),
 
 	"economy.province.buildings": withheld("no design says yet who sees a building. Task P4-12 shows a nation its own"),
 	"economy.province.laborers":  withheld("a nation may get only its own, and the view has no place for it yet"),

@@ -29,7 +29,9 @@ type rules struct {
 	food      []Asset        // In key order.
 	// stapleFood is the food that a nation starts with, and staples are the other goods.
 	stapleFood Asset
-	staples    []Asset // In key order.
+	staples    []Asset                    // In key order.
+	coins      []amount                   // The precious metals that become money, with the value of one unit.
+	unitUpkeep map[string]kernel.Quantity // By key of the unit type, for lookup only.
 	balance    balance
 	// terrain and shore hold the terrain of the hexes of each province, and of those next to the sea, by
 	// position in Economy.provinces.
@@ -41,6 +43,13 @@ type balance struct {
 	slots               int
 	labourPerLaborer    kernel.Quantity
 	foodPerPopulation   kernel.Quantity
+	taxPerPopulation    kernel.Quantity
+	incomeHours         int64
+	creditHours         int64
+	evenReputation      int64
+	creditPerReputation int64
+	interestPercent     int64
+	bankruptcy          kernel.Tick
 	startCapital        kernel.Quantity
 	startProvince       kernel.Quantity
 	startMoney          kernel.Quantity
@@ -61,6 +70,7 @@ type buildingRule struct {
 	shore   bool
 	cost    []amount
 	time    int64 // Economy ticks.
+	upkeep  kernel.Quantity
 	// extracts says that the options are goods to extract and not recipes.
 	extracts bool
 	options  []option
@@ -89,7 +99,7 @@ func amounts(list []content.Ingredient) []amount {
 
 func newRules(w *world.World, provinces int) (*rules, error) {
 	set := w.Content()
-	r := &rules{}
+	r := &rules{unitUpkeep: map[string]kernel.Quantity{}}
 	reader := balanceReader{set: set}
 	r.balance = reader.balance()
 	if len(reader.problems) > 0 {
@@ -98,6 +108,9 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 	for key, g := range set.Goods.All() {
 		if g.Tier == content.TierFood {
 			r.food = append(r.food, Asset(key))
+		}
+		if g.CoinValue > 0 {
+			r.coins = append(r.coins, amount{Asset(key), kernel.Quantity(g.CoinValue)})
 		}
 		if g.Start == content.StartStaple && g.Tier == content.TierFood {
 			r.stapleFood = Asset(key)
@@ -111,12 +124,15 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 			return nil, fmt.Errorf("%w: building %s has too much to do", ErrContent, key)
 		}
 	}
+	for key, u := range set.Units.All() {
+		r.unitUpkeep[key] = kernel.Quantity(u.Upkeep)
+	}
 	r.survey(w, provinces)
 	return r, nil
 }
 
 func newBuildingRule(set *content.Set, key string, b content.Building) buildingRule {
-	rule := buildingRule{key: key, shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime}
+	rule := buildingRule{key: key, shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime, upkeep: kernel.Quantity(b.Upkeep)}
 	rule.cost = append([]amount{{Money, kernel.Quantity(b.Cost.Money)}}, amounts(b.Cost.Goods)...)
 	for i := range len(b.Terrain) {
 		rule.terrain |= 1 << world.ParseTerrain(b.Terrain[i])
@@ -197,6 +213,13 @@ func (r *balanceReader) balance() balance {
 		slots:               int(r.number("province_building_slots", 1, 100)),
 		labourPerLaborer:    r.amount("labour_per_laborer"),
 		foodPerPopulation:   r.amount("food_per_population"),
+		taxPerPopulation:    r.amount("tax_per_population"),
+		incomeHours:         r.number("income_average_hours", 1, 1000),
+		creditHours:         r.number("credit_limit_hours", 0, 1000),
+		evenReputation:      r.number("credit_even_reputation", 0, 1000),
+		creditPerReputation: r.number("credit_percent_per_reputation", 0, 100),
+		interestPercent:     r.number("debt_interest_percent", 0, 100),
+		bankruptcy:          kernel.Tick(r.number("bankruptcy_hours", 1, 1000)) * kernel.Tick(kernel.Governance),
 		startCapital:        r.amount("start_population_capital"),
 		startProvince:       r.amount("start_population_province"),
 		startMoney:          r.amount("start_money"),

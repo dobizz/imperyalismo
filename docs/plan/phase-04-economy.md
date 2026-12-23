@@ -70,7 +70,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-09: Taxes, upkeep and solvency
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Income, upkeep, credit, interest and the four solvency stages.

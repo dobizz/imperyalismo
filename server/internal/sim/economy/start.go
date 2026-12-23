@@ -1,11 +1,15 @@
 package economy
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
+
+// ticksPerHour is the number of economy ticks between two governance ticks.
+const ticksPerHour = int64(kernel.Governance / kernel.Economy)
 
 // Start gives a new match its people, buildings and stockpiles. Call it once, after the deposits are
 // placed. The rules are in the Start section of docs/design/gameplay.md and the numbers in
@@ -35,15 +39,23 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 			own = append(own, p.ID)
 		}
 	}
-	var need kernel.Quantity // Food per economy tick.
+	var food, taxes sum // Per economy tick.
 	for _, id := range own {
-		eaten, err := e.provinces[id-1].population().Mul(balance.foodPerPopulation)
-		if err == nil {
-			need, err = need.Add(eaten)
-		}
-		if err != nil {
-			return err
-		}
+		food.add(e.provinces[id-1].population().Mul(balance.foodPerPopulation))
+		taxes.add(e.tax(&e.provinces[id-1]))
+	}
+	if err := cmp.Or(food.err, taxes.err); err != nil {
+		return err
+	}
+	need := food.total
+	// The first taxes stand in for an average of income until there is one.
+	state := e.nation(n.ID)
+	var err error
+	if state.income, err = taxes.total.Scale(ticksPerHour, 1); err != nil {
+		return err
+	}
+	if state.limit, err = state.income.Scale(balance.creditHours, 1); err != nil {
+		return err
 	}
 	for _, staple := range e.rules.staples {
 		for _, id := range own {
@@ -69,11 +81,11 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 		}
 	}
 
-	food, err := need.Scale(balance.startFoodTicks, 1)
+	stored, err := need.Scale(balance.startFoodTicks, 1)
 	if err != nil {
 		return err
 	}
-	stock := []amount{{Money, balance.startMoney}, {e.rules.stapleFood, food}}
+	stock := []amount{{Money, balance.startMoney}, {e.rules.stapleFood, stored}}
 	for _, staple := range e.rules.staples {
 		stock = append(stock, amount{staple, balance.startStaples})
 	}

@@ -18,7 +18,24 @@ func (e *Economy) State(c *kernel.Coder) {
 	for i := range e.provinces {
 		e.provinces[i].state(c)
 	}
+	for i := range e.nations {
+		e.nations[i].state(c)
+	}
 	kernel.CodeInt(c, &e.lastEscrow)
+}
+
+func (n *nation) state(c *kernel.Coder) {
+	id := n.id
+	kernel.CodeInt(c, &n.id)
+	if n.id != id {
+		c.Fail("the economy has nation %d in place of %d", n.id, id)
+	}
+	kernel.CodeInt(c, &n.debt)
+	kernel.CodeInt(c, &n.earned)
+	kernel.CodeInt(c, &n.income)
+	kernel.CodeInt(c, &n.limit)
+	kernel.CodeInt(c, &n.insolventSince)
+	c.Bool(&n.bankrupt)
 }
 
 func (p *province) state(c *kernel.Coder) {
@@ -48,6 +65,14 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 		if err := e.validateProvince(w, l, p, paid); err != nil {
 			return fmt.Errorf("%w: province %d: %w", ErrState, p.ID, err)
 		}
+	}
+	for _, n := range e.nations {
+		if min(n.debt, n.earned, n.income, n.limit, kernel.Quantity(n.insolventSince)) < 0 {
+			return fmt.Errorf("%w: nation %d has an amount below zero", ErrState, n.id)
+		}
+	}
+	if err := e.checkDebts(l); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	for _, a := range l.Accounts() {
 		if a.Kind() == KindConstruction && !paid[a.ID()] {

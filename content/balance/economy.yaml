@@ -62,6 +62,12 @@
   value: 50
 
 # Solvency
+- key: income_average_hours # hours over which income is averaged: each hour moves the average by one part of this
+  value: 24
+- key: credit_even_reputation # reputation at which the credit limit needs no adjustment
+  value: 70
+- key: credit_percent_per_reputation # percent of the credit limit added or lost per point of reputation above or below
+  value: 1
 - key: credit_limit_hours # hours of average income that a nation may owe, before the reputation adjustment
   value: 24
 - key: debt_interest_percent # percent of the debt per governance tick

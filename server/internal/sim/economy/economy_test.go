@@ -38,6 +38,8 @@ type game struct {
 	w *world.World
 	l *Ledger
 	e *Economy
+
+	tick kernel.Tick // The last economy tick.
 }
 
 // newGame returns the start of a match of all nations on the real map.
@@ -133,7 +135,8 @@ func (g *game) check() {
 // run is one economy tick.
 func (g *game) run() {
 	g.Helper()
-	if err := g.e.Run(g.w, g.l); err != nil {
+	g.tick += kernel.Tick(kernel.Economy)
+	if err := g.e.Run(g.w, g.l, g.tick); err != nil {
 		g.Fatal(err)
 	}
 	g.check()
@@ -324,6 +327,8 @@ func TestStartRefusesOverflow(t *testing.T) {
 	for name, change := range map[string]func(*rules){
 		"what one province eats": func(r *rules) { r.balance.startCapital = math.MaxInt64; r.balance.foodPerPopulation = 2000 },
 		"what the nation eats":   func(r *rules) { r.balance.startCapital = math.MaxInt64 },
+		"the taxes of an hour":   func(r *rules) { r.balance.taxPerPopulation = 10_000_000_000_000_000 },
+		"the credit limit":       func(r *rules) { r.balance.creditHours = 1_000_000_000_000_000 },
 		"the target":             func(r *rules) { r.balance.startFoodPercent = math.MaxInt64 },
 		"the stock of food":      func(r *rules) { r.balance.startFoodTicks = math.MaxInt64 },
 		"the money":              func(r *rules) { r.balance.startMoney = math.MaxInt64 },
@@ -355,11 +360,11 @@ func TestRunRefusesOverflow(t *testing.T) {
 	p := g.e.province(capital)
 	p.buildings, p.laborers = []building{{kind: g.kind("grain_farm")}}, 2000
 	g.give(nation, "grain", math.MaxInt64)
-	if err := g.e.Run(g.w, g.l); !errors.Is(err, kernel.ErrOverflow) {
+	if err := g.e.Run(g.w, g.l, 300); !errors.Is(err, kernel.ErrOverflow) {
 		t.Errorf("too much grain: %v", err)
 	}
 	p.laborers, g.e.rules.balance.labourPerLaborer = math.MaxInt64, 2000
-	if err := g.e.Run(g.w, g.l); !errors.Is(err, kernel.ErrOverflow) {
+	if err := g.e.Run(g.w, g.l, 300); !errors.Is(err, kernel.ErrOverflow) {
 		t.Errorf("too much labour: %v", err)
 	}
 }
@@ -445,7 +450,7 @@ func TestRandomEconomiesConserve(t *testing.T) {
 			}
 		}
 		for range 10 {
-			if err := errors.Join(g.e.Run(g.w, g.l), g.l.Check()); err != nil {
+			if err := errors.Join(g.e.Run(g.w, g.l, 300), g.l.Check()); err != nil {
 				t.Fatalf("round %d: %v", round, err)
 			}
 		}
@@ -463,6 +468,25 @@ func TestNoSuchProvince(t *testing.T) {
 		if g.e.Population(id) != 0 || g.e.Buildings(id) != nil {
 			t.Errorf("province %d has something", id)
 		}
+	}
+}
+
+func TestValidateNations(t *testing.T) {
+	for name, damage := range map[string]func(*nation){
+		"debt that nobody lent": func(n *nation) { n.debt = 1 },
+		"negative debt":         func(n *nation) { n.debt = -1 },
+		"negative time":         func(n *nation) { n.insolventSince = -1 },
+	} {
+		g := newLab(t)
+		damage(&g.e.nations[0])
+		if err := g.e.Validate(g.w, g.l); !errors.Is(err, ErrState) {
+			t.Errorf("%s: %v, want ErrState", name, err)
+		}
+	}
+	g := newLab(t)
+	g.e.nations[0].id = 99
+	if _, err := load(g.w, g.l, g.save()); !errors.Is(err, kernel.ErrEncoding) {
+		t.Errorf("another nation: %v, want ErrEncoding", err)
 	}
 }
 

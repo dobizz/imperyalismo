@@ -164,13 +164,14 @@ func (e *Economy) dropForeignQueue(l *Ledger, p *province, owner world.NationID)
 
 // construct does one economy tick of work on the first entry of every queue. It sets the whole cost aside
 // before the work starts, and waits until the nation has it. The provinces take turns by ID.
+// All work rests while the nation is insolvent.
 func (e *Economy) construct(w *world.World, l *Ledger) error {
 	for i, owner := range e.owners(w) {
 		p := &e.provinces[i]
 		if err := e.dropForeignQueue(l, p, owner); err != nil {
 			return err
 		}
-		if len(p.queue) == 0 {
+		if len(p.queue) == 0 || e.nation(owner).stage() >= Insolvent {
 			continue
 		}
 		first := &p.queue[0]

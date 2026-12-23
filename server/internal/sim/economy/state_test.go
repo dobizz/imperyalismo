@@ -73,7 +73,7 @@ func TestDamagedDataDoesNotPanic(t *testing.T) {
 		if saved, err := g.l.MarshalBinary(); err != nil || ledger.UnmarshalBinary(saved) != nil {
 			t.Fatal("cannot copy the ledger")
 		}
-		if err := e.Run(g.w, ledger); err != nil && !errors.Is(err, kernel.ErrOverflow) {
+		if err := e.Run(g.w, ledger, 600); err != nil && !errors.Is(err, kernel.ErrOverflow) {
 			t.Fatalf("a changed economy: %v", err)
 		}
 	}

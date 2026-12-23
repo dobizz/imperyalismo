@@ -7,7 +7,8 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
-// Economy holds the buildings, the construction queue and the people of every province. Goods and money are in the [Ledger].
+// Economy holds the buildings, the construction queue and the people of every province,
+// and the debt of every nation. Goods and money are in the [Ledger].
 // Create it with [New]. It is not safe for concurrent use.
 //
 // Methods take the world and the ledger that belong to it. An error from one that changes something means
@@ -16,6 +17,7 @@ type Economy struct {
 	rules *rules
 	// provinces holds every land province and sea zone at the position ID - 1. Those at sea stay empty.
 	provinces []province
+	nations   []nation // In ID order.
 	// lastEscrow is the newest ID of a construction account.
 	lastEscrow uint32
 }
@@ -56,7 +58,11 @@ func New(w *world.World) (*Economy, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Economy{rules: rules, provinces: make([]province, size)}, nil
+	e := &Economy{rules: rules, provinces: make([]province, size)}
+	for n := range w.Nations() {
+		e.nations = append(e.nations, nation{id: n.ID})
+	}
+	return e, nil
 }
 
 // province returns the state of a province, or nil if there is none with this ID.
@@ -99,13 +105,16 @@ func (e *Economy) Population(id world.ProvinceID) kernel.Quantity {
 
 func (p *province) population() kernel.Quantity { return p.laborers }
 
-// Run is the economy tick: production, then construction.
-func (e *Economy) Run(w *world.World, l *Ledger) error {
+// Run is the economy tick: production, construction, then taxes and upkeep.
+func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	if err := e.produce(w, l); err != nil {
 		return fmt.Errorf("production: %w", err)
 	}
 	if err := e.construct(w, l); err != nil {
 		return fmt.Errorf("construction: %w", err)
+	}
+	if err := e.settle(w, l, tick); err != nil {
+		return fmt.Errorf("treasury: %w", err)
 	}
 	return nil
 }

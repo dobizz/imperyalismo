@@ -101,6 +101,13 @@ A world market matches buy and sell offers once per economy tick. Offers carry g
 
 Credit limit is 24 hours of average income, adjusted by reputation. Exits from insolvency: sell provinces, take a bailout, cut the army, or become a vassal.
 
+- Taxes come in and upkeep goes out every economy tick. A nation borrows only for what it cannot avoid: upkeep and interest. Everything that a player orders waits until the money is there.
+- Money that a nation in debt has left pays back the debt first.
+- Average income moves by a 24th towards the income of each new hour. It counts taxes and coins, not loans and gifts.
+- The credit limit changes by 1% for each point of reputation above or below 70, where every nation starts.
+- Work on buildings rests while a nation is insolvent.
+- Interest is rounded up. A bankrupt nation neither earns nor pays until it is eliminated.
+
 ## Governance: the brake on fast expansion
 
 Each province adds **administrative load**. The nation has **administrative capacity**.

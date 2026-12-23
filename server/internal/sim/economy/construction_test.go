@@ -47,6 +47,7 @@ func (g *game) ids(id world.ProvinceID) []uint32 {
 // The first half of the check of task P4-08: a queue waits for resources and then continues.
 func TestQueueWaitsForResources(t *testing.T) {
 	g := newLab(t)
+	g.withoutUpkeep()
 	nation, capital := g.home("ming_china")
 	g.queue(nation, capital, "logging_camp", "") // 50 ducats, 15 ticks.
 	g.queue(nation, capital, "grain_farm", "")   // 80 ducats and 5 timber, 20 ticks.
@@ -278,12 +279,12 @@ func TestConstructionReportsABrokenLedger(t *testing.T) {
 	for name, act := range map[string]func(*game, world.NationID, world.ProvinceID) error{
 		"finish": func(g *game, _ world.NationID, id world.ProvinceID) error {
 			g.e.province(id).queue[0].done = 14
-			return g.e.Run(g.w, g.l)
+			return g.e.Run(g.w, g.l, 300)
 		},
 		"cancel": func(g *game, _ world.NationID, id world.ProvinceID) error { return g.e.CancelBuilding(g.l, id, 1) },
 		"lose": func(g *game, _ world.NationID, id world.ProvinceID) error {
 			g.e.province(id).builder++
-			return g.e.Run(g.w, g.l)
+			return g.e.Run(g.w, g.l, 300)
 		},
 		"take": func(g *game, nation world.NationID, id world.ProvinceID) error {
 			g.e.province(id).builder++
@@ -309,7 +310,7 @@ func TestConstructionReportsABrokenLedger(t *testing.T) {
 	g.give(nation, Money, 50_000)
 	g.queue(nation, capital, "logging_camp", "")
 	g.e.lastEscrow = math.MaxUint32
-	if err := g.e.Run(g.w, g.l); !errors.Is(err, ErrAccount) {
+	if err := g.e.Run(g.w, g.l, 300); !errors.Is(err, ErrAccount) {
 		t.Errorf("out of accounts: %v, want ErrAccount", err)
 	}
 }

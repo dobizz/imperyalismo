@@ -31,6 +31,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	return m, []kernel.System[*State]{
 		queue.System(),
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Economy, Run: runEconomy},
+		{Slot: kernel.SlotEconomy, Cadence: kernel.Governance, Run: runGovernance},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Governance, Run: runDiplomacy},
 		{Slot: kernel.SlotEvents, Cadence: kernel.Economy, Run: runEvents},
@@ -50,8 +51,19 @@ func onWorld(system kernel.System[*world.World]) kernel.System[*State] {
 
 // runEconomy ends with proof that nothing appeared from nowhere, so that a mistake stops the match before
 // it is saved.
-func runEconomy(s *State, _ kernel.Tick, _ *kernel.Stream) error {
-	if err := s.Economy.Run(s.World, s.Ledger); err != nil {
+func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	if err := s.Economy.Run(s.World, s.Ledger, tick); err != nil {
+		return err
+	}
+	return s.Ledger.Check()
+}
+
+func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {
+	err := s.Economy.Govern(s.Ledger, func(id world.NationID) int64 {
+		reputation, _ := s.Relations.Reputation(id)
+		return reputation
+	})
+	if err != nil {
 		return err
 	}
 	return s.Ledger.Check()

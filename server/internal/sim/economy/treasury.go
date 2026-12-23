@@ -1,0 +1,254 @@
+package economy
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// nation is what the economy knows of a nation besides its account in the ledger.
+//
+// The ledger holds no balance below zero, so a treasury below zero is an empty account and a debt. Lending
+// creates the money for the reason Borrowing, and paying back destroys it for the reason Repayment. The
+// debts of all nations are therefore always what was borrowed less what was paid back.
+type nation struct {
+	id   world.NationID // It never changes.
+	debt kernel.Quantity
+	// earned is the income since the last governance tick, and income the average per hour.
+	earned, income kernel.Quantity
+	limit          kernel.Quantity // The largest debt before the nation is insolvent.
+	// insolventSince is the economy tick at which the nation became insolvent, or 0 if it is not.
+	insolventSince kernel.Tick
+	bankrupt       bool // For good.
+}
+
+// Stage says how solvent a nation is.
+type Stage uint8
+
+// The stages, from best to worst. The effects are in the Solvency section of docs/design/gameplay.md.
+const (
+	Solvent Stage = iota
+	InDebt
+	// Insolvent nations cannot build, recruit or train.
+	Insolvent
+	// Bankrupt nations are out of the game. Task P7-08 removes them. Until then they neither earn nor pay.
+	Bankrupt
+)
+
+func (n *nation) stage() Stage {
+	switch {
+	case n.bankrupt:
+		return Bankrupt
+	case n.insolventSince != 0:
+		return Insolvent
+	case n.debt > 0:
+		return InDebt
+	}
+	return Solvent
+}
+
+// nation returns the state of a nation, or nil if there is none with this ID.
+func (e *Economy) nation(id world.NationID) *nation {
+	i, ok := slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
+	if !ok {
+		return nil
+	}
+	return &e.nations[i]
+}
+
+// Finances describes the money of a nation, in thousandths of a ducat.
+type Finances struct {
+	// Treasury is the money that the nation has, less its debt.
+	Treasury kernel.Quantity
+	// CreditLimit is how far the treasury can go below zero before the nation is insolvent.
+	CreditLimit kernel.Quantity
+	// Income is the average per hour.
+	Income kernel.Quantity
+	Stage  Stage
+	// InsolventSince is the tick at which the nation became insolvent, or 0 if it is not.
+	InsolventSince kernel.Tick
+}
+
+// Finances returns the finances of a nation. They are zero if there is no such nation.
+func (e *Economy) Finances(l *Ledger, id world.NationID) Finances {
+	n := e.nation(id)
+	if n == nil {
+		return Finances{}
+	}
+	return Finances{
+		Treasury: l.Balance(NationAccount(id), Money) - n.debt, CreditLimit: n.limit, Income: n.income,
+		Stage: n.stage(), InsolventSince: n.insolventSince,
+	}
+}
+
+// sum adds up amounts and keeps the first error.
+type sum struct {
+	total kernel.Quantity
+	err   error
+}
+
+func (s *sum) add(q kernel.Quantity, err error) {
+	if s.err == nil {
+		s.err = err
+	}
+	if s.err == nil {
+		s.total, s.err = s.total.Add(q)
+	}
+}
+
+// settle does the money of one economy tick: income, then upkeep, then debt. Income is taxes and coins,
+// and upkeep is for buildings and units. What a nation cannot pay it borrows, and money that it has left
+// goes to its debt first.
+func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
+	taxes, costs := make([]sum, len(e.nations)), make([]sum, len(e.nations))
+	position := func(id world.NationID) (int, bool) {
+		return slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
+	}
+	for i, owner := range e.owners(w) {
+		n, ok := position(owner)
+		if !ok {
+			continue
+		}
+		taxes[n].add(e.tax(&e.provinces[i]))
+		for _, b := range e.provinces[i].buildings {
+			costs[n].add(e.rules.buildings[b.kind].upkeep, nil)
+		}
+	}
+	for u := range w.Units() {
+		n, _ := position(u.Owner)
+		costs[n].add(e.rules.unitUpkeep[u.Type], nil)
+	}
+	for i := range e.nations {
+		n := &e.nations[i]
+		if n.bankrupt {
+			continue
+		}
+		if err := e.settleNation(l, n, taxes[i], costs[i]); err != nil {
+			return fmt.Errorf("nation %d: %w", n.id, err)
+		}
+		n.rate(tick, e.rules.balance.bankruptcy)
+	}
+	return e.checkDebts(l)
+}
+
+// tax returns what a province pays per economy tick, rounded down.
+func (e *Economy) tax(p *province) (kernel.Quantity, error) {
+	return p.population().Mul(e.rules.balance.taxPerPopulation)
+}
+
+func (e *Economy) settleNation(l *Ledger, n *nation, taxes, costs sum) error {
+	account := NationAccount(n.id)
+	var transfers []Transfer
+	earned := taxes
+	if taxes.total > 0 {
+		transfers = append(transfers, Transfer{Outside, account, Money, taxes.total, Taxation})
+	}
+	for _, metal := range e.rules.coins {
+		stock := l.Balance(account, metal.asset)
+		coins, err := stock.Mul(metal.amount)
+		earned.add(coins, err)
+		if coins > 0 {
+			transfers = append(transfers,
+				Transfer{account, Outside, metal.asset, stock, MintedMetal}, Transfer{Outside, account, Money, coins, Coinage})
+		}
+	}
+	earned.add(n.earned, nil)
+	for _, s := range []sum{earned, costs} {
+		if s.err != nil {
+			return s.err
+		}
+	}
+	n.earned = earned.total
+	if err := l.Move(transfers...); err != nil {
+		return err
+	}
+	if err := n.pay(l, costs.total, Upkeep); err != nil {
+		return err
+	}
+	if back := min(n.debt, l.Balance(account, Money)); back > 0 {
+		n.debt -= back
+		return l.Move(Transfer{account, Outside, Money, back, Repayment})
+	}
+	return nil
+}
+
+// pay destroys money for a reason that the nation cannot avoid, and borrows what is missing. There is no
+// limit, because the limit decides only what stage the nation is in.
+func (n *nation) pay(l *Ledger, cost kernel.Quantity, reason Reason) error {
+	if cost == 0 {
+		return nil
+	}
+	account := NationAccount(n.id)
+	transfers := []Transfer{{account, Outside, Money, cost, reason}}
+	if missing := cost - l.Balance(account, Money); missing > 0 {
+		debt, err := n.debt.Add(missing)
+		if err != nil {
+			return err
+		}
+		n.debt = debt
+		transfers = append([]Transfer{{Outside, account, Money, missing, Borrowing}}, transfers...)
+	}
+	return l.Move(transfers...)
+}
+
+// rate decides whether the nation is insolvent or bankrupt.
+func (n *nation) rate(tick, bankruptcy kernel.Tick) {
+	switch {
+	case n.debt <= n.limit:
+		n.insolventSince = 0
+	case n.insolventSince == 0:
+		n.insolventSince = tick
+	default:
+		n.bankrupt = tick-n.insolventSince >= bankruptcy
+	}
+}
+
+// Govern is the governance tick: it charges interest and sets the credit limits for the next hour. The
+// function returns the reputation of a nation.
+func (e *Economy) Govern(l *Ledger, reputation func(world.NationID) int64) error {
+	for i := range e.nations {
+		n := &e.nations[i]
+		if n.bankrupt {
+			continue
+		}
+		if err := e.governNation(l, n, reputation(n.id)); err != nil {
+			return fmt.Errorf("credit of nation %d: %w", n.id, err)
+		}
+	}
+	return e.checkDebts(l)
+}
+
+func (e *Economy) governNation(l *Ledger, n *nation, reputation int64) error {
+	balance := &e.rules.balance
+	// Each hour moves the average a little towards the newest income. Neither is negative, so the
+	// difference fits.
+	step, _ := (n.earned - n.income).Scale(1, balance.incomeHours)
+	n.income += step
+	n.earned = 0
+	interest, _ := (-n.debt).Scale(balance.interestPercent, 100) // At most the debt. Rounded against the debtor.
+	if err := n.pay(l, -interest, Interest); err != nil {
+		return err
+	}
+	percent := max(0, 100+(reputation-balance.evenReputation)*balance.creditPerReputation)
+	var err error
+	n.limit, err = n.income.Scale(balance.creditHours*percent, 100)
+	return err
+}
+
+// checkDebts proves that the debts are what was lent and not paid back.
+func (e *Economy) checkDebts(l *Ledger) error {
+	var debts sum
+	for _, n := range e.nations {
+		debts.add(n.debt, nil)
+	}
+	if debts.err != nil {
+		return debts.err
+	}
+	if debts.total != l.Flow(Borrowing, Money)-l.Flow(Repayment, Money) {
+		return fmt.Errorf("%w: debts", ErrNotConserved)
+	}
+	return nil
+}

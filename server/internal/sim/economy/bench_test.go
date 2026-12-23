@@ -27,7 +27,7 @@ func BenchmarkRun(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := e.Run(w, l); err != nil {
+				if err := e.Run(w, l, 300); err != nil {
 					b.Fatal(err)
 				}
 				if err := l.Check(); err != nil {

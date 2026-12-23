@@ -42,6 +42,11 @@ const (
 	Agreement  // A term of a treaty: a gift, subsidy, loan, tribute or payment for peace.
 	Annexation // Taken over with a nation that joined another.
 
+	// Debt. Both are only for the treasury of an [Economy], which keeps count of what each nation owes.
+
+	Borrowing // A source: money lent to a nation that cannot pay its upkeep or interest.
+	Repayment // A sink: money that pays back a debt.
+
 	// reasonCount is the number of values above, for tables indexed by Reason.
 	reasonCount = iota
 )
@@ -97,6 +102,9 @@ var reasonRules = [reasonCount]reasonRule{
 	Capture:    {"capture", transfers, anything},
 	Agreement:  {"agreement", transfers, anything},
 	Annexation: {"annexation", transfers, anything},
+
+	Borrowing: {"borrowing", creates, onlyMoney},
+	Repayment: {"repayment", destroys, onlyMoney},
 }
 
 func (r Reason) known() bool { return r > noReason && r < reasonCount }
