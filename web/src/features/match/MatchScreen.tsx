@@ -6,6 +6,7 @@ import { MatchMap } from "../../game/matchMap";
 import { SoundControls } from "../../game/SoundControls";
 import { sound } from "../../game/sound";
 import { MatchStore } from "../../net/matchStore";
+import { EconomyPanel } from "../economy/EconomyPanel";
 import { MatchBar } from "./MatchBar";
 
 /** The map of a match. Without an ID it is only the map of the world, in silence. */
@@ -26,6 +27,7 @@ export function MatchScreen({ id }: { id?: string }) {
       {id && (
         <header className="match-bar">
           <MatchBar id={id} store={store} map={map} />
+          <EconomyPanel store={store} bridge={bridge} />
           <SoundControls />
         </header>
       )}

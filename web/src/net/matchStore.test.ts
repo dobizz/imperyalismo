@@ -165,6 +165,18 @@ test("applies deltas and keeps what did not change", async () => {
   expect(listener).toHaveBeenCalledTimes(1);
 });
 
+test("shows a change of the economy alone, also within the same tick", async () => {
+  const store = await live();
+  const first = snapshot(2, 11);
+  Object.assign(first?.value ?? {}, { economy: { finances: { money: 5n } } });
+  last().receive(first);
+  const { view } = store.getState();
+  expect(view?.economy?.finances.money).toBe(5n);
+  last().receive(delta(3, 11, { economy: { finances: { money: 4n } } }));
+  expect(store.getState().view?.economy?.finances.money).toBe(4n);
+  expect(store.getState().view?.units).toBe(view?.units);
+});
+
 test("a snapshot in the middle replaces everything", async () => {
   const store = await live();
   last().receive(delta(2, 11, { removedUnits: [7n] }));

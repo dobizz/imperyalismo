@@ -1,0 +1,44 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Intention, MatchStore } from "../../net/matchStore";
+import { describeProblem } from "./words";
+
+/** The intentions of this feature. */
+type OrderCase = "queueBuilding" | "moveConstruction" | "cancelConstruction" | "trainWorkers";
+type Order<Case extends OrderCase> = Extract<Intention, { case: Case }>["value"];
+
+export interface Orders {
+  /** The orders of a kind that the server has not answered. */
+  readonly pending: <Case extends OrderCase>(kind: Case) => Order<Case>[];
+  /** Sends an order, and says whether the server accepted it. */
+  readonly send: (intention: Intention) => Promise<boolean>;
+  /** Why the last order did not work, or empty. */
+  readonly problem: string;
+}
+
+/** Gives orders to the server. What they change shows only once the server says so. */
+export function useOrders(store: MatchStore): Orders {
+  const commands = useSyncExternalStore(store.subscribe, () => store.getState().pending);
+  const [problem, setProblem] = useState("");
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return {
+    pending: <Case extends OrderCase>(kind: Case) =>
+      commands.flatMap(({ intention }) =>
+        intention.case === kind ? [intention.value as Order<Case>] : [],
+      ),
+    problem,
+    async send(intention) {
+      setProblem("");
+      const outcome = await store.send(intention);
+      if (mounted.current) {
+        setProblem(describeProblem(intention, outcome));
+      }
+      return outcome.status === "accepted";
+    },
+  };
+}

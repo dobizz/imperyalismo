@@ -5,8 +5,14 @@
  */
 import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
+  EconomyDelta,
+  Finances,
+  Flow,
   HexRun,
+  ProvinceEconomy,
+  Economy as SentEconomy,
   Unit as SentUnit,
+  Stock,
   Terrain,
   Town,
   ViewDelta,
@@ -42,6 +48,17 @@ export interface Unit extends Sighting {
 /** One row of the map by column. A hex that is missing is unexplored. */
 export type HexRow = readonly (Hex | undefined)[];
 
+/** What the player's own nation has and does. The server says all of it, also why something waits. */
+export interface Economy {
+  readonly finances: Readonly<Finances>;
+  /** In thousandths, by the key of the good. A good that is missing is not in stock. */
+  readonly stock: ReadonlyMap<string, bigint>;
+  /** What moved in the last minute, by good and reason, see {@link flowKey}. */
+  readonly flows: ReadonlyMap<string, Readonly<Flow>>;
+  /** By key. */
+  readonly provinces: ReadonlyMap<string, Readonly<ProvinceEconomy>>;
+}
+
 export interface View {
   readonly tick: number;
   /** The key of the player's nation. */
@@ -54,6 +71,8 @@ export interface View {
   readonly units: ReadonlyMap<bigint, Unit>;
   /** By the index of the hex. */
   readonly lastSeen: ReadonlyMap<number, readonly Sighting[]>;
+  /** Null if the server sends none. */
+  readonly economy: Economy | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -70,6 +89,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     towns: new Set(),
     units: new Map(),
     lastSeen: new Map(),
+    economy: snapshot.economy ? newEconomy(snapshot.economy) : null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -111,7 +131,70 @@ export function applyDelta(view: View, delta: ViewDelta): View {
     draft.moveUnit(move.id, move.column, move.row);
   }
   draft.addUnits(delta.units);
+  if (delta.economy) {
+    draft.view.economy = changeEconomy(view.economy, delta.economy);
+  }
   return draft.view;
+}
+
+/** Names a flow among those of a nation. */
+export function flowKey({ good, reason }: Pick<Flow, "good" | "reason">): string {
+  return `${reason} ${good}`;
+}
+
+function newEconomy({ finances, stock, flows, provinces }: SentEconomy): Economy {
+  if (!finances) {
+    throw new ViewError("an economy without finances");
+  }
+  return {
+    finances,
+    stock: new Map(stock.map(({ good, amount }) => [good, amount])),
+    flows: new Map(flows.map((flow) => [flowKey(flow), flow])),
+    provinces: new Map(provinces.map((province) => [province.province, province])),
+  };
+}
+
+function changeEconomy(old: Economy | null, delta: EconomyDelta): Economy {
+  if (!old) {
+    throw new ViewError("a change of an economy that is not there");
+  }
+  return {
+    finances: delta.finances ?? old.finances,
+    stock: changeMap(
+      old.stock,
+      delta.stock.map(({ good, amount }: Stock) => [good, amount || undefined]),
+    ),
+    flows: changeMap(
+      old.flows,
+      delta.flows.map((flow) => [flowKey(flow), flow.gained || flow.lost ? flow : undefined]),
+    ),
+    provinces: changeMap(old.provinces, [
+      ...delta.lostProvinces.map((key): [string, undefined] => [key, undefined]),
+      ...delta.provinces.map((province): [string, ProvinceEconomy] => [
+        province.province,
+        province,
+      ]),
+    ]),
+  };
+}
+
+/** Returns a map with some entries replaced or, if they have no value, taken out. */
+function changeMap<Value>(
+  old: ReadonlyMap<string, Value>,
+  changes: readonly (readonly [string, Value | undefined])[],
+): ReadonlyMap<string, Value> {
+  if (changes.length === 0) {
+    return old;
+  }
+  const next = new Map(old);
+  for (const [key, value] of changes) {
+    if (value !== undefined) {
+      next.set(key, value);
+    } else if (!next.delete(key)) {
+      throw new ViewError(`${key} is taken out of an economy that does not have it`);
+    }
+  }
+  return next;
 }
 
 /** A view being built. It copies each part before the first change to it. */
