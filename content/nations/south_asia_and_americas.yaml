@@ -3,11 +3,10 @@
   sources:
     - "Wikipedia, \"Vijayanagara Empire\", https://en.wikipedia.org/wiki/Vijayanagara_Empire (revision 1387767640)"
     - "Wikipedia, \"Narasimha Raya II\", https://en.wikipedia.org/wiki/Narasimha_Raya_II (revision 1341845344)"
-    - "Wikipedia, \"Tuluva Narasa Nayaka\", https://en.wikipedia.org/wiki/Tuluva_Narasa_Nayaka (revision 1366112820)"
+    - "Wikipedia, \"Tuluva Narasa Nayaka\", https://en.wikipedia.org/wiki/Tuluva_Narasa_Nayaka (revision 1366112820)" # brought Madurai and Srirangapatna back under the empire by 1497
     - "Wikipedia, \"Bhatkal\", https://en.wikipedia.org/wiki/Bhatkal (revision 1390435356)" # held by Gersoppa, a vassal
     - "Wikipedia, \"Chandragiri\", https://en.wikipedia.org/wiki/Chandragiri (revision 1377580533)"
     - "Wikipedia, \"Madurai\", https://en.wikipedia.org/wiki/Madurai (revision 1392493813)"
-    - "Wikipedia, \"Kingdom of Mysore\", https://en.wikipedia.org/wiki/Kingdom_of_Mysore (revision 1391865660)" # Srirangapatna had a governor from Vijayanagara
     - "Robert Sewell, A Forgotten Empire (Vijayanagar), Project Gutenberg no. 3310, chapter 9, https://www.gutenberg.org/ebooks/3310"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 28, \"Vijayanagar\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Vijayanagar (revision 12061329)"
   # The young emperor reigned, and the regent ruled.
@@ -69,6 +68,7 @@
     - "Wikipedia, \"Atacama people\", https://en.wikipedia.org/wiki/Atacama_people (revision 1392711321)"
     - "Wikipedia, \"Incas in Central Chile\", https://en.wikipedia.org/wiki/Incas_in_Central_Chile (revision 1388181145)"
     - "Brendan J. M. Weaver, \"Para beneficiar la plata\", Boletín de Arqueología PUCP 21 (2016), 99-121, https://revistas.pucp.edu.pe/index.php/boletindearqueologia/article/view/19340" # Porco, an Inca mine
+    - "Wikipedia, \"Chucuito\", https://en.wikipedia.org/wiki/Chucuito (revision 1335800576)"
     - "Wikipedia, \"Qullasuyu\", https://en.wikipedia.org/wiki/Qullasuyu (revision 1392438833)" # the Titicaca basin and the south
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Peru\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Peru (revision 14328419)"
   # The dates of the conquests far from Cusco come from later chronicles and are uncertain.
