@@ -346,9 +346,6 @@ func (t *Transport) carry(c Connection, q kernel.Quantity) {
 
 // transportState codes what version 3 of the state added.
 func (e *Economy) transportState(c *kernel.Coder) {
-	if !c.Since(3) {
-		return
-	}
 	for i := range e.provinces {
 		c.Bool(&e.provinces[i].blockaded)
 	}

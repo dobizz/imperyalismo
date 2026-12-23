@@ -63,9 +63,10 @@
 - key: indus
   name: Indus
   sources:
-    # Steam vessels later worked the Indus between Kotri and Multan, which shows the river can be navigated.
+    # Steam vessels worked the river between the sea and Multan after 1858. We found no source for boats in 1500,
+    # nor for the way on to Lahore, which is therefore left out.
     - "Wikipedia, \"History of rail transport in Pakistan\", https://en.wikipedia.org/wiki/History_of_rail_transport_in_Pakistan (revision 1383121473)"
-  provinces: [lahore, multan, thatta]
+  provinces: [multan, thatta]
 
 - key: irrawaddy
   name: Irrawaddy

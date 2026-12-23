@@ -23,8 +23,7 @@ func (e *Economy) State(c *kernel.Coder) {
 	}
 	kernel.CodeInt(c, &e.lastEscrow)
 	kernel.CodeInt(c, &e.ticksPerYear)
-	defer e.transportState(c) // Version 3.
-	if !c.Since(2) {          // Every building counts as new until it has run.
+	if !c.Since(2) { // Every building counts as new until it has run.
 		return
 	}
 	for i := range e.provinces {
@@ -39,6 +38,7 @@ func (e *Economy) State(c *kernel.Coder) {
 	}
 	if c.Since(3) {
 		e.surveyState(c)
+		e.transportState(c)
 	}
 }
 
