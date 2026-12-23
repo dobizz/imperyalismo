@@ -81,6 +81,14 @@ test: test-server test-web ## Run all unit tests
 test-server: ## Run Go tests with the race detector
 	cd server && go test -count=1 -race ./...
 
+# The two halves of test-server, which CI runs side by side.
+.PHONY: test-server-sim test-server-other
+test-server-sim:
+	cd server && go test -count=1 -race ./internal/sim/...
+
+test-server-other:
+	cd server && go test -count=1 -race $$(go list ./... | grep -v /internal/sim/)
+
 test-web: ## Run web client tests
 	$(WEB) run test
 

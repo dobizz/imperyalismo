@@ -51,6 +51,10 @@ jobs:
   test-server:
     runs-on: ubuntu-24.04
     timeout-minutes: 20 # the race detector makes the simulation tests several times slower
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [sim, other]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,7 +65,7 @@ jobs:
           cache-dependency-path: server/go.*
       # The tests sign in at the real login page, so they need the same stack as developers.
       - run: make up
-      - run: make test-server
+      - run: make test-server-${{ matrix.half }}
 
   # Beside test-server, not after it: each runs every test once.
   cover-server:
@@ -145,7 +149,7 @@ jobs:
 
   test-e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20 # two of the tests wait for minutes of a match to pass
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
