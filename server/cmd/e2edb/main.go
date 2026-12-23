@@ -1,4 +1,5 @@
-// Command e2edb creates and drops the databases of the browser tests. It is not part of the game.
+// Command e2edb creates and drops the databases of the browser tests, and gives a test player in one of
+// them what the game would sell. It is not part of the game.
 package main
 
 import (

@@ -29,8 +29,8 @@ export function MatchScreen({ id }: { id?: string }) {
         <header className="match-bar">
           <MatchBar id={id} store={store} map={map} />
           <EconomyPanel store={store} bridge={bridge} />
-          <UnitPanel store={store} bridge={bridge} />
           <SoundControls />
+          <UnitPanel store={store} bridge={bridge} />
         </header>
       )}
     </main>

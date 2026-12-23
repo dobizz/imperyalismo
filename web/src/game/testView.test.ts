@@ -2,7 +2,7 @@ import { fromBinary } from "@bufbuild/protobuf";
 import { expect, test } from "vitest";
 import { ServerMessageSchema } from "../net/gen/imperyalismo/v1/server_pb";
 import { hexCentre } from "./hex";
-import { encodeMessage, hexDistance } from "./testView";
+import { decodeMessage, encodeClientMessage, encodeMessage, hexDistance } from "./testView";
 import { MAP_COLUMNS } from "./worldMap";
 
 test("counts the steps between hexes, also over the seam", () => {
@@ -25,4 +25,12 @@ test("a message has the bytes that the client reads", () => {
   expect(fromBinary(ServerMessageSchema, bytes).message).toMatchObject({
     ...{ case: "pong", value: { nonce: 3, tick: 9 } },
   });
+});
+
+test("reads what it writes, and writes what a client sends", () => {
+  const sent = encodeMessage({ case: "viewSnapshot", value: { nation: "ming" } });
+  expect(decodeMessage(sent)).toMatchObject({ case: "viewSnapshot", value: { nation: "ming" } });
+  expect(
+    encodeClientMessage({ case: "hello", value: { protocolVersion: 1 } }).length,
+  ).toBeGreaterThan(0);
 });
