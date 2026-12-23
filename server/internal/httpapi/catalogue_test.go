@@ -11,6 +11,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -95,5 +96,12 @@ func TestCatalogue(t *testing.T) {
 	}
 	if len(got.Provinces) != land || len(got.Goods) != goods {
 		t.Errorf("%d provinces and %d goods, want %d and %d", len(got.Provinces), len(got.Goods), land, goods)
+	}
+	move := got.Movement
+	galleys := slices.Contains(move.Ships, "galleys")
+	if len(move.LandCosts) != world.TerrainCount || len(move.SeaCosts) != world.TerrainCount || !galleys ||
+		slices.Contains(move.Ships, "pikemen") || move.LandCosts[world.Plains] != 100 || move.LandCosts[world.Ocean] != 0 ||
+		move.SeaCosts[world.Ocean] != 100 || move.SeaCosts[world.UnknownTerrain] != 150 || move.UnitsPerOrder != 400 {
+		t.Errorf("movement = %+v", move)
 	}
 }

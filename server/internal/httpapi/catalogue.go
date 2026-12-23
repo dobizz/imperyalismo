@@ -6,6 +6,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -29,6 +30,18 @@ type (
 		// SurveyCost is what it takes to survey a province, and SurveyMinutes how long, in economy ticks.
 		SurveyCost    []amountView `json:"survey_cost"`
 		SurveyMinutes int64        `json:"survey_minutes"`
+		// Movement is what the client needs to show a way before it orders it.
+		Movement movementView `json:"movement"`
+	}
+	movementView struct {
+		// LandCosts and SeaCosts are what land units and ships pay to enter a hex, by the number of its
+		// terrain in the game protocol. 0 is for unexplored hexes, and a cost of 0 means that they cannot.
+		LandCosts []uint16 `json:"land_costs"`
+		SeaCosts  []uint16 `json:"sea_costs"`
+		// Ships are the keys of the units that move on water.
+		Ships []string `json:"ships"`
+		// UnitsPerOrder is the most units that one order may name.
+		UnitsPerOrder int `json:"units_per_order"`
 	}
 	namedView struct {
 		Key  string `json:"key"`
@@ -95,10 +108,23 @@ func newCatalogueView(set *content.Set) catalogueView {
 			view.Provinces = append(view.Provinces, namedView{key, p.Name})
 		}
 	}
+	view.Movement = newMovementView(set)
 	artisan, master := economy.TrainingCosts(set)
 	view.ArtisanCost, view.MasterCost = viewCost(artisan), viewCost(master)
 	survey, minutes := economy.SurveyCost(set)
 	view.SurveyCost, view.SurveyMinutes = viewCost(survey), minutes
+	return view
+}
+
+func newMovementView(set *content.Set) movementView {
+	// A match cannot start with costs that are wrong, so there is nothing to report here.
+	land, sea, _ := military.TerrainCosts(set)
+	view := movementView{LandCosts: land[:], SeaCosts: sea[:], Ships: []string{}, UnitsPerOrder: military.MaxUnitsPerOrder}
+	for key, u := range set.Units.All() {
+		if u.Naval() {
+			view.Ships = append(view.Ships, key)
+		}
+	}
 	return view
 }
 
