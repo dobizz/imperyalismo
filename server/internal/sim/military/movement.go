@@ -124,13 +124,18 @@ func (m *Military) Marches() iter.Seq[world.March] {
 // Advance runs one tick of movement: units that have finished a step enter their next hex, and ways are
 // planned for new orders. known gives what a nation knows of the map, which is all that a way depends on.
 func (m *Military) Advance(w *world.World, known func(world.NationID) world.Knowledge, tick kernel.Tick) error {
+	var halted []world.UnitID // Units that found their next hex closed.
 	for i := range m.marches {
-		if err := m.step(w, &m.marches[i], tick); err != nil {
+		closed, err := m.step(w, &m.marches[i], tick)
+		if err != nil {
 			return err
+		}
+		if closed {
+			halted = append(halted, m.marches[i].unit)
 		}
 	}
 	m.drop()
-	m.plan(w, known, tick)
+	m.plan(w, known, tick, halted)
 	m.drop()
 	return nil
 }
@@ -140,36 +145,37 @@ func (m *Military) drop() {
 	m.marches = slices.DeleteFunc(m.marches, func(x march) bool { return len(x.route) == 0 && x.asked == 0 })
 }
 
-// step moves a unit whose step is over, and begins the next one.
-func (m *Military) step(w *world.World, x *march, tick kernel.Tick) error {
+// step moves a unit whose step is over, and begins the next one. It reports whether the next hex is closed.
+func (m *Military) step(w *world.World, x *march, tick kernel.Tick) (closed bool, err error) {
 	u, ok := w.Unit(x.unit)
 	if !ok || u.Owner != x.owner { // It is gone or captured, so the order is too.
 		*x = march{unit: x.unit}
-		return nil
+		return false, nil
 	}
 	if len(x.route) == 0 || tick < x.to {
-		return nil
+		return false, nil
 	}
 	next := x.route[0]
 	if err := w.MoveUnit(x.unit, next); err != nil {
-		return err
+		return false, err
 	}
 	x.route, x.from, x.to = x.route[1:], 0, 0
 	if len(x.route) == 0 {
-		return nil
+		return false, nil
 	}
 	moves := m.rules.movers[u.Type]
 	if cost := m.rules.costs(moves)[w.Tile(x.route[0]).Terrain]; cost > 0 {
 		x.from, x.to = tick, tick+duration(moves, cost)
-		return nil
+		return false, nil
 	}
-	// The unit stands next to the hex, so its nation now knows that it is closed. Plan again with that.
+	// The unit stands next to the hex, so its nation is about to see that it is closed. Plan again with that in
+	// the next tick.
 	x.route = nil
 	if x.asked == 0 {
 		m.lastAsked++
 		x.asked = m.lastAsked
 	}
-	return nil
+	return true, nil
 }
 
 // duration returns how long a step takes, at least one tick.
@@ -177,11 +183,15 @@ func duration(moves mover, cost uint16) kernel.Tick {
 	return kernel.Tick(max(1, (speedScale*int64(cost)+moves.speed-1)/moves.speed))
 }
 
-// plan searches ways for the orders that wait, nation by nation and each as far as its budget goes.
-func (m *Military) plan(w *world.World, known func(world.NationID) world.Knowledge, tick kernel.Tick) {
+// plan searches ways for the orders that wait, nation by nation and each as far as its budget goes. Units
+// that were halted in this tick wait for the next one: their nation sees what is in the way only at the end
+// of this one, so a way planned now would lead there again.
+func (m *Military) plan(
+	w *world.World, known func(world.NationID) world.Knowledge, tick kernel.Tick, halted []world.UnitID,
+) {
 	waiting := make([][]int, len(m.ready)) // By nation ID less 1: positions in marches.
 	for i := range m.marches {
-		if x := &m.marches[i]; x.asked > 0 {
+		if x := &m.marches[i]; x.asked > 0 && !slices.Contains(halted, x.unit) {
 			waiting[x.owner-1] = append(waiting[x.owner-1], i)
 		}
 	}

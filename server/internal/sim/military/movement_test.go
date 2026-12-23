@@ -289,6 +289,70 @@ func TestClosedHexes(t *testing.T) {
 	}
 }
 
+// A nation learns what its units see at the end of a tick, after they have moved. A unit that sees no further
+// than the next hex still finds its way around water that it did not know of.
+func TestWayAroundWhatIsSeenLate(t *testing.T) {
+	t.Parallel()
+	g := newLab(t)
+	nation, _ := g.home("france")
+	var explored map[world.Hex]bool // For lookup only.
+	known := func(world.NationID) world.Knowledge {
+		return func(h world.Hex) (world.Terrain, bool) {
+			if explored[h] {
+				return g.w.Tile(h).Terrain, true
+			}
+			return world.UnknownTerrain, true
+		}
+	}
+	land := func(h world.Hex) bool { return !g.w.Tile(h).Terrain.IsSea() }
+	surprised := 0 // Units that came to water on their way.
+	for row := 30; row < 120 && surprised < 5; row += 2 {
+		for col := 0; col < world.Width && surprised < 5; col += 5 {
+			start, _ := world.HexAt(col, row)
+			goal, _ := world.HexAt(col+4, row)
+			if !land(start) || !land(goal) || land(start.Line(goal)[2]) {
+				continue
+			}
+			if way, err := g.m.finder.Find(start, goal, g.all(nation), &g.m.rules.land); err != nil || len(way.Hexes) > 8 {
+				continue
+			}
+			explored = map[world.Hex]bool{}
+			u := g.add(nation, "pikemen", start)
+			look := func() {
+				for _, h := range g.unit(u.ID).Hex.Range(1) {
+					explored[h] = true
+				}
+			}
+			look()
+			if result := g.m.Move(known(nation), []world.Unit{u}, goal); result != kernel.Accepted {
+				t.Fatalf("Move() = %d", result)
+			}
+			wet := false
+			for range 100 * kernel.Tick(kernel.Economy) {
+				g.advance(known)
+				look()
+				i, marching := g.m.march(u.ID)
+				if !marching {
+					break
+				}
+				wet = wet || len(g.m.marches[i].route) == 0
+			}
+			if at := g.unit(u.ID).Hex; at != goal {
+				t.Errorf("the unit from %v to %v stopped at %v", start, goal, at)
+			}
+			if wet {
+				surprised++
+			}
+			if err := g.w.RemoveUnit(u.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if surprised < 5 {
+		t.Errorf("only %d units came to water that they did not know of", surprised)
+	}
+}
+
 // Ships keep to the water.
 func TestShipsSail(t *testing.T) {
 	t.Parallel()
