@@ -5,6 +5,7 @@ import { MAP_COLUMNS, MAP_ROWS, TERRAINS } from "./worldMap";
 afterEach(() => vi.unstubAllGlobals());
 
 const { signal } = new AbortController();
+const drawing = { showUnits: vi.fn(), holdUnits: vi.fn() };
 
 test("shows the file that the manifest names", async () => {
   const files: Record<string, unknown> = {
@@ -18,7 +19,7 @@ test("shows the file that the manifest names", async () => {
   const fetch = vi.fn(async (url: string, _init: RequestInit) => Response.json(files[url]));
   vi.stubGlobal("fetch", fetch);
   const show = vi.fn();
-  await staticGeography(show, signal);
+  await staticGeography({ ...drawing, showMap: show }, signal);
   expect(show).toHaveBeenCalledOnce();
   expect(TERRAINS[show.mock.lastCall?.[0].terrain[0]]).toBe("ocean");
   expect(fetch.mock.lastCall?.[1].signal).toBe(signal);
@@ -27,6 +28,8 @@ test("shows the file that the manifest names", async () => {
 test("fails when a file is missing", async () => {
   vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
   const show = vi.fn();
-  await expect(staticGeography(show, signal)).rejects.toThrow("/assets/manifest.json answered 404");
+  await expect(staticGeography({ ...drawing, showMap: show }, signal)).rejects.toThrow(
+    "/assets/manifest.json answered 404",
+  );
   expect(show).not.toHaveBeenCalled();
 });

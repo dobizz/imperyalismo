@@ -55,6 +55,9 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if err := s.Economy.Run(s.World, s.Ledger, tick); err != nil {
 		return err
 	}
+	if err := s.Military.Run(s.World, s.Economy, s.Ledger); err != nil {
+		return err
+	}
 	return s.Ledger.Check()
 }
 

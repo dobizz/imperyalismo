@@ -33,14 +33,16 @@ func (s *System) Kernel() kernel.System[*world.World] {
 	return kernel.System[*world.World]{Slot: kernel.SlotVision, Cadence: kernel.Base, Run: s.run, Memory: s}
 }
 
-// Attach works out what the nations see in a new match, or restores what a snapshot says. It returns
-// [ErrNoSecret] if the loop of a new match does not exist yet, and an error that wraps [ErrMemory] if the memory in the snapshot does not fit the world.
-func (s *System) Attach(w *world.World) error {
+// Attach works out what the nations see in a new match, or restores what a snapshot says. The books may be
+// empty, see [Vision.Follow]. It returns [ErrNoSecret] if the loop of a new match does not exist yet, and
+// an error that wraps [ErrMemory] if the memory in the snapshot does not fit the world.
+func (s *System) Attach(w *world.World, books Books) error {
 	if s.saved == nil {
 		if s.secret == nil {
 			return ErrNoSecret
 		}
 		s.vision = New(w, s.params, *s.secret)
+		s.follow(books)
 		return nil
 	}
 	v, err := Restore(w, s.params, s.saved)
@@ -48,7 +50,14 @@ func (s *System) Attach(w *world.World) error {
 		return err
 	}
 	s.vision, s.saved = v, nil
+	s.follow(books)
 	return nil
+}
+
+func (s *System) follow(books Books) {
+	if books.Economy != nil {
+		s.vision.Follow(books)
+	}
 }
 
 // Vision returns what the nations see. It is nil before Attach.

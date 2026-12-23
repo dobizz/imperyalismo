@@ -22,6 +22,7 @@ func (e *Economy) Start(w *world.World, l *Ledger, ticksPerYear int64) error {
 	if ticksPerYear < 1 || ticksPerYear > largeNumber {
 		return fmt.Errorf("%w: a year of %d ticks", ErrYear, ticksPerYear)
 	}
+	e.revision++
 	e.ticksPerYear = ticksPerYear
 	for p := range w.Provinces() {
 		if !p.Sea {
@@ -36,6 +37,7 @@ func (e *Economy) Start(w *world.World, l *Ledger, ticksPerYear int64) error {
 			return fmt.Errorf("start of %s: %w", n.Key, err)
 		}
 	}
+	l.open = nil // What a nation starts with is no income of the first minute.
 	return nil
 }
 

@@ -116,10 +116,7 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 	r := &rules{unitUpkeep: map[string]kernel.Quantity{}}
 	reader := balanceReader{set: set}
 	r.balance = reader.balance()
-	cost := func(kind string) []amount {
-		return []amount{{Money, reader.amount("training_" + kind + "_money")}, {"paper", reader.amount("training_" + kind + "_paper")}}
-	}
-	r.artisanCost, r.masterCost = cost("artisan"), cost("master")
+	r.artisanCost, r.masterCost = reader.training("artisan"), reader.training("master")
 	if r.balance.riotTicks > r.balance.starveTicks {
 		reader.problems = append(reader.problems, fmt.Errorf("%w: people must riot before they starve", ErrBalance))
 	}
@@ -235,6 +232,23 @@ func (r *balanceReader) amount(key string) kernel.Quantity {
 // percent returns a percentage as a share from 0 to 1.
 func (r *balanceReader) percent(key string) kernel.Quantity {
 	return kernel.Quantity(r.number(key, 0, 100)) * kernel.One / 100
+}
+
+// training returns the cost of training one worker of a kind.
+func (r *balanceReader) training(kind string) []amount {
+	return []amount{{Money, r.amount("training_" + kind + "_money")}, {"paper", r.amount("training_" + kind + "_paper")}}
+}
+
+// TrainingCosts returns what it costs to train one artisan and one master. [New] checks the numbers.
+func TrainingCosts(set *content.Set) (artisan, master []Amount) {
+	reader := balanceReader{set: set}
+	for _, c := range reader.training("artisan") {
+		artisan = append(artisan, Amount{c.asset, c.amount})
+	}
+	for _, c := range reader.training("master") {
+		master = append(master, Amount{c.asset, c.amount})
+	}
+	return artisan, master
 }
 
 func (r *balanceReader) balance() balance {

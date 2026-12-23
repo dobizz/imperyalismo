@@ -1,0 +1,102 @@
+import type { Page, WebSocketRoute } from "@playwright/test";
+import type { Place } from "../../web/src/game/hex";
+import {
+  encodeMessage,
+  hexDistance,
+  type SentHex,
+  type SentSnapshot,
+  sentHexes,
+} from "../../web/src/game/testView";
+import { TERRAIN_LETTERS } from "../../web/src/game/worldMap";
+import { world } from "./pixels";
+
+// The game server cannot make units for a player yet. So a test can play the server instead: it
+// answers the socket of the real client, which needs no hook for that.
+
+export const ID = "01890a5d-ac96-774b-bcce-b302099a8057";
+/** Algiers, with land and sea around it. */
+export const HOME: Place = { column: 172, row: 46 };
+
+export type Level = "unexplored" | "explored" | "visible";
+export interface Sight {
+  /** How many steps from HOME the player has explored, and how many the player sees. */
+  explored: number;
+  visible: number;
+}
+export const SIGHT: Sight = { explored: 7, visible: 3 };
+
+export function levelOf(place: Place, { explored, visible }: Sight): Level {
+  const distance = hexDistance(place, HOME);
+  return distance > explored ? "unexplored" : distance > visible ? "explored" : "visible";
+}
+
+/** The index of the terrain of a hex in the public geography. */
+export const terrainAt = ({ column, row }: Place) =>
+  TERRAIN_LETTERS.indexOf(world.terrain[row]?.[column] ?? "");
+export const isLand = (place: Place) => terrainAt(place) < TERRAIN_LETTERS.indexOf("c");
+
+/** What the player's nation, `ming`, knows. Its land ends at the column east of HOME. */
+export function snapshot(
+  changes: SentSnapshot = {},
+  sight = SIGHT,
+  hex: (place: Place) => Partial<SentHex> = () => ({}),
+): SentSnapshot {
+  return {
+    sequence: 1,
+    tick: 100,
+    nation: "ming",
+    hexes: sentHexes((place) => {
+      const level = levelOf(place, sight);
+      const nation = place.column <= HOME.column + 1 ? "ming" : "mali";
+      return level === "unexplored"
+        ? undefined
+        : {
+            terrain: terrainAt(place),
+            province: isLand(place) ? `p${Math.floor(place.column / 4)}` : "sea",
+            visible: level === "visible",
+            owner: isLand(place) ? nation : "",
+            ...hex(place),
+          };
+    }),
+    towns: [HOME],
+    ...changes,
+  };
+}
+
+/** Answers everything that the page of a match asks for. Call it before the page opens. */
+export async function playServer(page: Page, first: () => SentSnapshot) {
+  const seat = (seat_no: number, nation: string) => ({ seat_no, nation, you: seat_no === 1 });
+  await page.route(`**/api/matches/${ID}`, (route) =>
+    route.fulfill({
+      json: {
+        id: ID,
+        name: "Test match",
+        status: "running",
+        seats: [seat(1, "ming"), seat(2, "mali")],
+      },
+    }),
+  );
+  await page.route("**/api/nations", (route) => route.fulfill({ json: { nations: [] } }));
+  await page.route("**/ticket", (route) => route.fulfill({ status: 201, json: { ticket: "t" } }));
+  const open = new Set<WebSocketRoute>();
+  let sockets = 0;
+  await page.routeWebSocket(/\/ws\/matches\//, (socket) => {
+    sockets++;
+    open.add(socket);
+    socket.onClose(() => open.delete(socket));
+    // The first message is the greeting. The client sends no other in these tests.
+    socket.onMessage(() => {
+      socket.send(Buffer.from(encodeMessage({ case: "viewSnapshot", value: first() })));
+    });
+  });
+  return {
+    send(message: Parameters<typeof encodeMessage>[0]) {
+      const bytes = Buffer.from(encodeMessage(message));
+      for (const socket of open) {
+        socket.send(bytes);
+      }
+    },
+    /** How many sockets were opened so far, and how many still are. */
+    sockets: () => ({ all: sockets, open: open.size }),
+  };
+}

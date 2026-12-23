@@ -8,6 +8,7 @@ import {
   neighbour,
   SOUTH_EAST,
   SOUTH_WEST,
+  shortWay,
   WORLD_BOTTOM,
   WORLD_TOP,
   WORLD_WIDTH,
@@ -71,4 +72,11 @@ test("finds hexes across the seam and at the edges", () => {
   expect(hexIndexAt(WORLD_WIDTH + 1, y)).toBe(hexIndex(MAP_COLUMNS - 1, 1));
   expect(hexIndexAt(HEX_WIDTH / 2, WORLD_TOP)).toBe(0);
   expect(hexIndexAt(HEX_WIDTH, WORLD_BOTTOM)).toBe(hexIndex(0, MAP_ROWS - 1));
+});
+
+test("the short way leads over the seam if that is nearer", () => {
+  expect(shortWay(10, 50)).toBe(40);
+  expect(shortWay(50, 10)).toBe(-40);
+  expect(shortWay(WORLD_WIDTH - 10, 30)).toBe(40);
+  expect(shortWay(30, WORLD_WIDTH - 10)).toBe(-40);
 });

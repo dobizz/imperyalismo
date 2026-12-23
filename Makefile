@@ -18,7 +18,7 @@ export
 
 .PHONY: help setup up down reset-data ps logs psql migrate migrate-down dev dev-server dev-web \
 	build build-server build-web test test-server test-web cover cover-server cover-web lint check clean \
-	generate proto-check proto-breaking map assets
+	generate proto-check proto-breaking map assets units
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z0-9-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -167,6 +167,9 @@ map: ## Generate content/map from the tables in server/cmd/mapgen, and the clien
 
 assets: ## Draw the placeholder visuals and sounds in web/public/assets
 	$(WEB) run assets
+
+units: ## Tell the client the class of each unit type in content/units
+	$(WEB) run units
 
 # Compares a fresh copy with the working tree, so uncommitted work is judged as it is and never changed.
 proto-check: $(BUF) ## Lint proto/ and fail if generated code is stale

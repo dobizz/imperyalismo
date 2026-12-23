@@ -140,7 +140,7 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
   name: Example guards
   class: infantry              # or ranged, cavalry, artillery, navy, transport; leave out for civilians
   cost: {money: 60000, goods: [{good: arms, amount: 1000}]}
-  population: 1000             # taken from the province, in thousandths
+  population: 1000             # laborers taken from the province, in thousandths
   recruit_time: 15             # economy ticks
   upkeep: 100                  # money per economy tick
   food: 1000                   # any food per economy tick

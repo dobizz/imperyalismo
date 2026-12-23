@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { EventBridge } from "./bridge";
 import { Minimap } from "./Minimap";
+import type { MapSource } from "./mapSource";
 
 type Status = "loading" | "ready" | "failed";
 
 /** Runs the Phaser game for as long as it is mounted, and fills its container. */
-export function GameView({ bridge }: { bridge: EventBridge }) {
+export function GameView({ bridge, source }: { bridge: EventBridge; source: MapSource }) {
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<Status>("loading");
 
@@ -22,7 +23,7 @@ export function GameView({ bridge }: { bridge: EventBridge }) {
     import("./startGame")
       .then(({ startGame }) => {
         if (!signal.aborted) {
-          startGame(parent, bridge, signal);
+          startGame(parent, bridge, source, signal);
         }
       })
       .catch((error: unknown) => {
@@ -36,7 +37,7 @@ export function GameView({ bridge }: { bridge: EventBridge }) {
       // Phaser removes its canvas a frame later, when a new mount may already have its own.
       parent.replaceChildren();
     };
-  }, [bridge]);
+  }, [bridge, source]);
 
   return (
     <>

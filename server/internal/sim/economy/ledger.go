@@ -34,6 +34,8 @@ const (
 	KindCargo
 	// KindConstruction holds the cost of one building under construction.
 	KindConstruction
+	// KindRecruitment holds the cost of one unit in training.
+	KindRecruitment
 	accountKindCount = iota
 )
 
@@ -59,10 +61,13 @@ func CargoAccount(id uint32) Account { return Account{KindCargo, id} }
 // out.
 func ConstructionAccount(id uint32) Account { return Account{KindConstruction, id} }
 
+// RecruitmentAccount returns the account for the cost of the unit with an ID that sim/military gives out.
+func RecruitmentAccount(id uint32) Account { return Account{KindRecruitment, id} }
+
 // Kind returns what the account stands for.
 func (a Account) Kind() AccountKind { return a.kind }
 
-// ID returns the ID of the nation, escrow, shipment or construction. It is 0 only for [Outside].
+// ID returns the ID of the nation, escrow, shipment, construction or recruitment. It is 0 only for [Outside].
 func (a Account) ID() uint32 { return a.id }
 
 func (a Account) valid() bool {
@@ -106,6 +111,9 @@ type Ledger struct {
 	accounts []row
 	// flows holds, by reason and position in assets, how much moved from or to Outside.
 	flows [reasonCount][]kernel.Quantity
+	// open is the journal of the minute that is under way, and closed that of the minute before it.
+	open, closed journal
+	revision     uint64 // See Revision.
 }
 
 type row struct {
@@ -167,8 +175,8 @@ func (l *Ledger) Balances(a Account) iter.Seq2[Asset, kernel.Quantity] {
 	}
 }
 
-// Accounts returns every account that is not empty: nations, then escrows, shipments and
-// constructions, each in ID order.
+// Accounts returns every account that is not empty: nations, then escrows, shipments,
+// constructions and recruitments, each in ID order.
 func (l *Ledger) Accounts() []Account {
 	list := make([]Account, 0, len(l.accounts))
 	for _, r := range l.accounts {
@@ -221,6 +229,9 @@ func (l *Ledger) move(t Transfer) error {
 	case t.From != Outside && l.Balance(t.From, t.Asset) < t.Amount:
 		return ErrInsufficient
 	}
+	if err := l.post(t, column, t.Amount); err != nil {
+		return err
+	}
 	if t.From == Outside || t.To == Outside {
 		// No balance can overflow if the total ever created does not, because it is never less than
 		// the sum of all balances. No more can be destroyed than was created.
@@ -230,6 +241,7 @@ func (l *Ledger) move(t Transfer) error {
 				_, err = created.Add(t.Amount)
 			}
 			if err != nil {
+				_ = l.post(t, column, -t.Amount) // It was just added, so it can be taken out.
 				return err
 			}
 		}
@@ -243,6 +255,7 @@ func (l *Ledger) move(t Transfer) error {
 // undo reverses a transfer that move carried out. Everything after it must have been reversed.
 func (l *Ledger) undo(t Transfer) {
 	column, _ := l.assetIndex(t.Asset)
+	_ = l.post(t, column, -t.Amount) // It was added, so it can be taken out.
 	if t.From == Outside || t.To == Outside {
 		l.flows[t.Reason][column] -= t.Amount
 	}
@@ -256,6 +269,7 @@ func (l *Ledger) add(a Account, column int, change kernel.Quantity) {
 	if a == Outside {
 		return
 	}
+	l.revision++
 	i, ok := l.find(a)
 	if !ok {
 		l.accounts = slices.Insert(l.accounts, i, row{a, make([]kernel.Quantity, len(l.assets))})

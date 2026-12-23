@@ -1,0 +1,464 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Profiler, StrictMode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { EventBridge } from "../../game/bridge";
+import { ApiError, request } from "../../net/api";
+import {
+  BuildingLimit,
+  CommandResultCode,
+  FlowReason,
+  HungerStage,
+  SolvencyStage,
+  WaitReason,
+} from "../../net/gen/imperyalismo/v1/server_pb";
+import type { CommandOutcome } from "../../net/matchStore";
+import type { Economy } from "../../net/view";
+import { EconomyPanel } from "./EconomyPanel";
+import { economy, FakeStore, province, sentCatalogue } from "./testEconomy";
+
+vi.mock("../../net/api", async (original) => ({
+  ...(await original<typeof import("../../net/api")>()),
+  request: vi.fn(),
+}));
+
+let fake: FakeStore;
+let bridge: EventBridge;
+let input: boolean[];
+
+beforeEach(() => {
+  vi.mocked(request).mockResolvedValue(sentCatalogue);
+  fake = new FakeStore();
+  bridge = new EventBridge();
+  input = [];
+  bridge.on("inputEnabled", (enabled) => input.push(enabled), new AbortController().signal);
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const click = async (name: string | RegExp) => act(async () => fireEvent.click(button(name)));
+const show = (next: Economy | null, tick?: number) => act(() => fake.show(next, tick));
+const answer = (outcome?: CommandOutcome) => act(async () => fake.answer(outcome));
+const change = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const refusal = (code: CommandResultCode): CommandOutcome => ({
+  status: "rejected",
+  code,
+  tick: 1,
+});
+const text = () => screen.getByRole("region", { name: "Economy" }).textContent;
+
+/** Opens the panel at a page. */
+async function open(first: Economy, page?: string) {
+  fake.show(first);
+  render(<EconomyPanel store={fake.store} bridge={bridge} />, { wrapper: StrictMode });
+  await click("Economy");
+  if (page) {
+    await click(page);
+  }
+}
+
+test("there is a button once the nation has an economy", async () => {
+  render(<EconomyPanel store={fake.store} bridge={bridge} />);
+  expect(screen.queryByRole("button")).toBeNull();
+  show(economy());
+  expect(button("Economy").getAttribute("aria-expanded")).toBe("false");
+  show(null);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("the panel takes the focus and the input of the map, and gives both back", async () => {
+  await open(economy());
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Economy" }));
+  expect(input.at(-1)).toBe(false);
+  input.length = 0;
+  bridge.emit("ready"); // The map had not loaded yet.
+  expect(input).toEqual([false]);
+  fireEvent.keyDown(window, { key: "a" });
+  expect(screen.queryByRole("region")).not.toBeNull();
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.queryByRole("region")).toBeNull();
+  expect(document.activeElement).toBe(button("Economy"));
+  expect(input).toEqual([false, true]);
+  bridge.emit("ready");
+  expect(input).toHaveLength(2);
+
+  await click("Economy");
+  await click("Close");
+  expect(screen.queryByRole("region")).toBeNull();
+  await click("Economy");
+  await click("Economy");
+  expect(screen.queryByRole("region")).toBeNull();
+});
+
+test("is drawn again only when the economy changes", async () => {
+  const drawn = vi.fn();
+  const same = economy();
+  fake.show(same);
+  render(
+    <Profiler id="panel" onRender={drawn}>
+      <EconomyPanel store={fake.store} bridge={bridge} />
+    </Profiler>,
+  );
+  await click("Economy");
+  await act(async () => {});
+  drawn.mockClear();
+  show(same, 11);
+  show(same, 12);
+  expect(drawn).not.toHaveBeenCalled();
+  show(economy(), 13);
+  expect(drawn).toHaveBeenCalledTimes(1);
+});
+
+test("shows the stock with its flows, and what waits for more", async () => {
+  await open(
+    economy({
+      flows: [
+        { good: "grain", reason: FlowReason.EXTRACTION, gained: 5_000n },
+        { good: "grain", reason: FlowReason.CONSUMPTION, lost: 8_000n },
+        { good: "timber", reason: FlowReason.TRADE, gained: 1_000n, lost: 3_000n },
+        { good: "tea", reason: 99 as FlowReason, gained: 70n },
+      ],
+      provinces: [
+        province({
+          buildings: [{ building: "sawmill", limit: BuildingLimit.INPUT, lacking: "timber" }],
+          queue: [
+            {
+              id: 1,
+              building: "grain_farm",
+              good: "grain",
+              needed: 20,
+              wait: WaitReason.RESOURCES,
+              missing: [
+                { good: "", amount: 1n },
+                { good: "timber", amount: 1n },
+              ],
+            },
+          ],
+          masterTraining: { workers: 1, wait: WaitReason.HUNGER, missing: [] },
+          artisanTraining: {
+            workers: 1,
+            wait: WaitReason.RESOURCES,
+            missing: [{ good: "paper", amount: 1_000n }],
+          },
+        }),
+      ],
+    }),
+  );
+  const rows = screen.getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "GrainTaken from the land +5Used by the people −812.5−3",
+    "PaperToo little for: training artisans in Vienna00",
+    "TeaOther +0.070+0.07",
+    "TimberTrade +1, −3Too little for: Sawmill in Vienna and building Grain farm in Vienna100−2",
+  ]);
+  await click("Budget");
+  expect(text()).toContain("Too little money for: building Grain farm in Vienna");
+});
+
+test("a nation without anything", async () => {
+  await open(economy({ stock: [], flows: [], provinces: [] }));
+  expect(text()).toContain("The nation has no goods.");
+  await click("Provinces");
+  expect(text()).toContain("The nation has no provinces.");
+});
+
+test("shows the budget, and counts down to bankruptcy in whole minutes", async () => {
+  await open(economy(), "Budget");
+  expect(text()).toContain("StateSolventMoney1,000 ducatsDebt0 ducats");
+  expect(text()).toContain("Last minute+3.5 ducatsTaxes +4Upkeep −0.5");
+  expect(document.querySelector(".blocked")).toBeNull();
+  const ruined = economy({
+    finances: { debt: 900_000n, stage: SolvencyStage.INSOLVENT, bankruptTick: 18_610 },
+  });
+  show(ruined, 10);
+  expect(text()).toContain("Bankrupt in 1 h 2 min");
+  expect(text()).toContain("construction and training stand still");
+  show(ruined, 20_000);
+  expect(text()).toContain("Bankrupt in 0 h 0 min");
+  act(() => fake.set({ view: null }));
+  expect(screen.queryByRole("region")).toBeNull();
+});
+
+test("shows what each building made and what holds it up", async () => {
+  await open(
+    economy({
+      provinces: [
+        province({
+          buildings: [
+            {
+              building: "grain_farm",
+              good: "grain",
+              share: 500,
+              limit: BuildingLimit.LABOUR,
+              made: [{ good: "grain", amount: 2_500n }],
+            },
+            { building: "sawmill", limit: BuildingLimit.INPUT, lacking: "timber" },
+            { building: "unheard_of", limit: BuildingLimit.NEW },
+          ],
+        }),
+      ],
+    }),
+    "Provinces",
+  );
+  const production = screen.getByRole("heading", { name: "Production" })
+    .parentElement as HTMLElement;
+  const [farm, mill, other] = within(production)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+  expect(farm).toContain("Grain farmMade 2.5 grain in the last minute (50% of full output).");
+  expect(farm).toContain("too little labour left");
+  expect(farm).toContain("At most 5 grain a minute from 2 labour. Upkeep: 0.05 ducats a minute.");
+  expect(mill).toContain("Held up: there is too little timber.");
+  expect(mill).not.toContain("Made");
+  expect(other).toBe("unheard ofNew. It starts work within a minute.");
+});
+
+test("the player chooses a province, and sees which have trouble", async () => {
+  const both = economy({
+    provinces: [
+      province(),
+      province({
+        province: "graz",
+        buildings: [],
+        queue: [{ id: 1, building: "sawmill", needed: 30, wait: WaitReason.INSOLVENT }],
+      }),
+    ],
+  });
+  await open(both, "Provinces");
+  const select = screen.getByLabelText("Province") as HTMLSelectElement;
+  expect([...select.options].map((option) => option.text)).toEqual(["Graz (1 held up)", "Vienna"]);
+  expect(select.value).toBe("graz");
+  expect(text()).toContain("There are no buildings yet.");
+  change("Province", "vienna");
+  expect(text()).toContain("Grain farm");
+  // The choice outlives a look at another page, and a lost province gives way to another.
+  await click("Stock");
+  await click("Provinces");
+  expect((screen.getByLabelText("Province") as HTMLSelectElement).value).toBe("vienna");
+  show(economy({ provinces: [province({ province: "graz" })] }));
+  expect((screen.getByLabelText("Province") as HTMLSelectElement).value).toBe("graz");
+});
+
+test("shows the workers and why they do less than they could", async () => {
+  await open(
+    economy({
+      provinces: [
+        province({
+          artisans: 1_000n,
+          hunger: HungerStage.HUNGRY,
+          unfed: 250,
+          wanting: 1000,
+          labourLostToHunger: 2_000n,
+          labourLostToWants: 500n,
+          artisanTraining: { workers: 3, wait: WaitReason.HUNGER },
+          masterTraining: { workers: 1 },
+        }),
+      ],
+    }),
+    "Provinces",
+  );
+  expect(text()).toContain(
+    "Laborers8Artisans1Masters0Labour8 a minute. 2 was used in the last one.",
+  );
+  expect(text()).toContain(
+    "hungry and work less. 25% of their food was missing. Without hunger they would do 2 more",
+  );
+  expect(text()).toContain(
+    "lacked 100% of their luxuries. With all of them they would do 0.5 more labour.",
+  );
+  expect(text()).toContain("Artisans still to train: 3. Waits: the people are hungry.");
+  expect(text()).toContain("Masters still to train: 1. Goes on.");
+  show(economy({ provinces: [province({ wanting: 500 })] }));
+  expect(text()).toContain("lacked 50% of their luxuries.");
+  expect(text()).not.toContain("With all of them");
+});
+
+test("trains workers", async () => {
+  const ordered = (workers: number) =>
+    economy({ provinces: [province({ artisanTraining: { workers } })] });
+  await open(ordered(3), "Provinces");
+  const artisans = screen.getByLabelText("Laborers to train as artisans") as HTMLInputElement;
+  const masters = screen.getByLabelText("Artisans to train as masters") as HTMLInputElement;
+  expect([artisans.value, masters.value]).toEqual(["3", "0"]);
+  expect(artisans.getAttribute("aria-describedby")).toBeTruthy();
+  expect(text()).toContain("20 ducats and 1 paper each");
+  show(ordered(2)); // One is trained.
+  expect(artisans.value).toBe("2");
+
+  change("Artisans to train as masters", "4");
+  await click("Set training");
+  expect(fake.sent).toEqual([
+    { case: "trainWorkers", value: { province: "vienna", artisans: 2, masters: 4 } },
+  ]);
+  expect(text()).toContain("Sent: 2 artisans and 4 masters.");
+  expect(screen.getByRole("status").textContent).toBe("Sent. Waiting for the server…");
+  await click("Set training"); // Once is enough.
+  expect(fake.sent).toHaveLength(1);
+  await answer(refusal(CommandResultCode.INVALID_TARGET));
+  expect(screen.getByRole("alert").textContent).toContain("The training was not changed.");
+  expect(masters.value).toBe("4"); // What was typed stays for another try.
+  expect(screen.getByRole("status").textContent).toBe("");
+
+  await click("Set training");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await answer();
+  expect(masters.value).toBe("0"); // Back to what the server says.
+});
+
+const withQueue = (...ids: number[]) =>
+  economy({
+    provinces: [
+      province({
+        freeSlots: 5,
+        queue: ids.map((id, i) => ({
+          id,
+          building: id === 2 ? "sawmill" : "grain_farm",
+          good: id === 2 ? "" : "grain",
+          done: i === 0 ? 3 : 0,
+          needed: 20,
+          paid: i === 0,
+          wait: i === 0 ? WaitReason.UNSPECIFIED : WaitReason.TURN,
+        })),
+      }),
+    ],
+  });
+
+test("shows the construction queue, and moves and cancels orders", async () => {
+  await open(withQueue(1, 2, 3), "Provinces");
+  expect(text()).toContain("5 of 8 places for buildings are free.");
+  expect(text()).toContain("Grain farm3 of 20 min done. Goes on.");
+  expect(text()).toContain("Sawmill0 of 20 min done. Waits for its turn.");
+  const bar = screen.getAllByRole("progressbar")[0] as HTMLProgressElement;
+  expect([bar.value, bar.max, bar.getAttribute("aria-label")]).toEqual([
+    3,
+    20,
+    "Progress of Grain farm",
+  ]);
+
+  await click("Build Sawmill earlier");
+  expect(text()).toContain("Moving…");
+  await click("Build Sawmill later"); // Not while another order for it is under way.
+  await click("Cancel Sawmill");
+  expect(fake.sent).toEqual([
+    { case: "moveConstruction", value: { province: "vienna", construction: 2, position: 0 } },
+  ]);
+  await answer();
+  show(withQueue(2, 1, 3));
+  await click("Build Sawmill later");
+  expect(fake.sent[1]).toEqual({
+    case: "moveConstruction",
+    value: { province: "vienna", construction: 2, position: 1 },
+  });
+  await answer(refusal(CommandResultCode.INVALID_TARGET));
+  expect(screen.getByRole("alert").textContent).toContain("The order was not moved.");
+
+  button("Cancel Sawmill").focus();
+  await click("Cancel Sawmill");
+  expect(fake.sent[2]).toEqual({
+    case: "cancelConstruction",
+    value: { province: "vienna", construction: 2 },
+  });
+  expect(text()).toContain("Cancelling…");
+  await answer();
+  // The button is gone with its entry, so the focus goes to the heading.
+  show(withQueue(1, 3));
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Construction" }));
+});
+
+test("the focus stays where the player put it when an entry goes away", async () => {
+  await open(withQueue(1, 2), "Provinces");
+  button("Cancel Sawmill").focus();
+  button("Close").focus();
+  show(withQueue(1));
+  expect(document.activeElement).toBe(button("Close"));
+});
+
+test("orders a building", async () => {
+  await open(economy(), "Provinces");
+  expect(text()).toContain("Nothing is being built.");
+  const select = screen.getByLabelText("New building") as HTMLSelectElement;
+  expect([...select.options].map((option) => option.text)).toEqual([
+    "Choose a building",
+    "Crop farm",
+    "Grain farm",
+    "Sawmill",
+  ]);
+  await act(async () => fireEvent.submit(select.form as HTMLFormElement)); // Nothing is chosen.
+  expect(fake.sent).toEqual([]);
+
+  change("New building", "grain_farm");
+  expect(screen.queryByLabelText("Good to extract")).toBeNull();
+  expect(text()).toContain(
+    "Costs 80 ducats and 5 timber and takes 20 minutes. At most 5 grain a minute from 2 labour. Upkeep: 0.05 ducats a minute.",
+  );
+  change("New building", "crop_farm");
+  expect(text()).toContain("Costs 100 ducats and takes 1 minute. At most 1 silk a minute");
+  change("Good to extract", "tea");
+  expect(text()).toContain("At most 2 tea a minute");
+  await click("Add to the queue");
+  expect(fake.sent).toEqual([
+    { case: "queueBuilding", value: { province: "vienna", building: "crop_farm", good: "tea" } },
+  ]);
+  // The order shows as sent, and not as part of the queue.
+  expect(text()).toContain("Crop farm (tea): sent, not yet in the queue.");
+  expect(text()).not.toContain("Nothing is being built.");
+  await answer(refusal(CommandResultCode.INVALID_TARGET));
+  expect(screen.getByRole("alert").textContent).toContain("has no place for it any more");
+  expect(select.value).toBe("crop_farm");
+
+  await click("Add to the queue");
+  await answer();
+  expect(select.value).toBe("");
+  change("New building", "sawmill");
+  await click("Add to the queue");
+  expect(fake.sent[2]).toEqual({
+    case: "queueBuilding",
+    value: { province: "vienna", building: "sawmill", good: "" },
+  });
+  // Closing the panel does not take the order back, and its answer harms nobody.
+  await click("Close");
+  await answer(refusal(CommandResultCode.NOT_ABLE));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a choice that goes away is no longer chosen", async () => {
+  await open(economy(), "Provinces");
+  change("New building", "sawmill");
+  show(economy({ provinces: [province({ canBuild: [{ building: "road" }] })] }));
+  expect((screen.getByLabelText("New building") as HTMLSelectElement).value).toBe("");
+});
+
+test("says why nothing can be built", async () => {
+  await open(economy({ provinces: [province({ freeSlots: 0 })] }), "Provinces");
+  expect(text()).toContain("Nothing can be added, because every place is taken.");
+  show(economy({ provinces: [province({ canBuild: [] })] }));
+  expect(text()).toContain("This province has no place for any building.");
+});
+
+test("says so when the view is old", async () => {
+  await open(economy());
+  expect(text()).not.toContain("There is no connection.");
+  act(() => fake.set({ stale: true }));
+  expect(text()).toContain("There is no connection.");
+});
+
+test("works by keys while the names are missing, and loads them again", async () => {
+  vi.mocked(request).mockRejectedValue(new ApiError("internal"));
+  await open(economy(), "Provinces");
+  expect(screen.getByRole("alert").textContent).toContain("could not be loaded");
+  expect((screen.getByLabelText("Province") as HTMLSelectElement).selectedOptions[0]?.text).toBe(
+    "vienna",
+  );
+  change("New building", "grain_farm");
+  expect(text()).not.toContain("Costs");
+  expect(
+    screen.getByLabelText("Laborers to train as artisans").getAttribute("aria-describedby"),
+  ).toBeNull();
+  vi.mocked(request).mockResolvedValue(sentCatalogue);
+  await click("Try again");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(text()).toContain("Costs 80 ducats");
+});

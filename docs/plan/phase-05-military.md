@@ -14,7 +14,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-02: Recruitment and upkeep
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-01, P4-08, P4-09
 - **Files:** `server/internal/sim/military`
 - **Do:** Recruit from population and stock; charge upkeep; disband.

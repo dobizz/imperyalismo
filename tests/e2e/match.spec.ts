@@ -84,14 +84,19 @@ test("leaving a match while it is still starting leaves nothing behind", async (
 });
 
 test("only a match downloads Phaser", async ({ page }) => {
-  const scripts: Promise<string>[] = [];
-  page.on("response", (response) => {
-    if (response.request().resourceType() === "script") {
-      scripts.push(response.text());
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") {
+      scripts.push(request.url());
     }
   });
-  const loadedPhaser = async () =>
-    (await Promise.all(scripts)).some((text) => text.includes("Phaser v"));
+  // The page itself reads the scripts again. Phaser's development build has 24 MB, which the browser
+  // does not always keep for a test that asks for it later.
+  const loadedPhaser = () =>
+    page.evaluate(async (urls) => {
+      const texts = await Promise.all(urls.map(async (url) => (await fetch(url)).text()));
+      return texts.some((text) => text.includes("Phaser v"));
+    }, scripts);
 
   await page.goto("/", { waitUntil: "networkidle" });
   expect(scripts.length).toBeGreaterThan(0);

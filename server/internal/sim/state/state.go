@@ -9,6 +9,8 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -18,6 +20,7 @@ type State struct {
 	World     *world.World
 	Ledger    *economy.Ledger
 	Economy   *economy.Economy
+	Military  *military.Military
 	Relations *diplomacy.Relations
 	Treaties  *diplomacy.Treaties
 	// Calendar says which game year it is. It never changes.
@@ -26,12 +29,27 @@ type State struct {
 
 	// seats holds the nation of each seat, from seat 1. An empty seat has nation 0.
 	seats [kernel.MaxSeats]world.NationID
+
+	// vision is that of the match, for commands that name a unit by the ID that the player sees. The system
+	// saves its own memory, so it is not coded here.
+	vision *vision.System
+}
+
+// ownUnit returns the unit that a nation means by an ID from its view, if the nation owns it. It does not
+// say whether a unit is foreign, out of sight, or missing.
+func (s *State) ownUnit(nation world.NationID, id uint64) (world.Unit, bool) {
+	server, _ := s.vision.Vision().Unit(nation, id) // 0 if there is none, which no unit has.
+	u, ok := s.World.Unit(server)
+	return u, ok && u.Owner == nation
 }
 
 // blank returns a state for a snapshot to be read into.
 func blank(set *content.Set) *State {
 	return &State{World: world.Blank(set), Ledger: economy.NewLedger(set)}
 }
+
+// books returns what vision shows each nation of its own economy.
+func (s *State) books() vision.Books { return vision.Books{Economy: s.Economy, Ledger: s.Ledger} }
 
 // newRelations returns relations without history between all nations in the world.
 func newRelations(w *world.World) (*diplomacy.Relations, error) {
@@ -71,6 +89,15 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil {
 		s.Economy.State(c)
 	}
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Military, err = military.New(s.World); err != nil {
+			c.Fail("military: %v", err)
+		}
+	}
+	if c.Err() == nil && c.Since(2) {
+		s.Military.State(c)
+	}
 	for i := range s.seats {
 		kernel.CodeInt(c, &s.seats[i])
 	}
@@ -92,6 +119,12 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Err() == nil {
 		s.Events.State(c)
+	}
+	if c.Since(2) {
+		s.Ledger.StateFlows(c, func(id world.NationID) bool {
+			_, ok := s.World.Nation(id)
+			return ok
+		})
 	}
 	if c.Reading() && c.Err() == nil {
 		s.check(c)
@@ -139,6 +172,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Military.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
 	}
 }

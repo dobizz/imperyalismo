@@ -62,6 +62,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Following one unit by ID through fog | It gets a new ID each time it re-enters vision |
 | Error text ("blocked by enemy fort") | Hidden and nonexistent targets give the identical `INVALID_TARGET` |
 | Paths bending around unseen objects | Paths are planned only with what the nation knows |
+| "Why can I not build here?" reveals a deposit | A deposit that the nation has not found is treated as missing |
+| Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
 | Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |

@@ -224,6 +224,131 @@ code {
   overflow-wrap: anywhere;
 }
 
+/* A panel over the map: beside it on a large screen, and all of a small one. */
+.panel {
+  position: fixed;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: min(32rem, 100%);
+  padding: 1rem;
+  overflow-y: auto;
+  align-content: start;
+  background: var(--page);
+  border-right: 1px solid var(--line);
+}
+
+/* Below the match bar, which is one line high there. */
+@media (min-width: 64rem) {
+  .panel {
+    top: 4.75rem;
+  }
+}
+
+.panel :where(h2, h3, p, dl) {
+  margin: 0;
+}
+
+.panel section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* The place stays free, so that nothing moves when a message comes or goes. */
+.message {
+  min-height: 1.5rem;
+}
+
+.grow {
+  flex: 1;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+}
+
+.facts dt {
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.entries,
+.flows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.flows {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.blocked {
+  color: var(--error);
+  font-weight: normal;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: 0.5rem;
+  color: var(--muted);
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+td,
+thead th:not(:first-child) {
+  padding-left: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+progress {
+  width: 100%;
+  max-width: 20rem;
+  accent-color: var(--accent);
+}
+
+.button[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+}
+
 input[aria-invalid="true"] {
   border-color: var(--error);
 }

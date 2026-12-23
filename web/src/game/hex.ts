@@ -28,6 +28,20 @@ export function hexCentre(col: number, row: number): Point {
   };
 }
 
+/** A hex by its place in the grid, as the server names it. */
+export interface Place {
+  readonly column: number;
+  readonly row: number;
+}
+
+export const placeCentre = ({ column, row }: Place): Point => hexCentre(column, row);
+
+/** How far it is from one x to another, the short way round the world. Negative is west. */
+export function shortWay(from: number, to: number): number {
+  const east = (((to - from) % WORLD_WIDTH) + WORLD_WIDTH) % WORLD_WIDTH;
+  return east > WORLD_WIDTH / 2 ? east - WORLD_WIDTH : east;
+}
+
 /** The index of the hex at a place in the world, which may be past the seam but not off the map. */
 export function hexIndexAt(x: number, y: number): number {
   const middle = Math.round((y - HEX_HEIGHT / 2) / ROW_STEP);

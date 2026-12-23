@@ -1,0 +1,210 @@
+package military
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// ErrState reports a military state that breaks its own rules, such as recruits without their cost.
+var ErrState = errors.New("invalid military state")
+
+// Military holds the recruitment queue of every province. Create it with [New]. It is not safe for
+// concurrent use.
+//
+// Methods take the world, the economy and the ledger that belong to it. An error from one that changes
+// something means that the state can no longer be trusted.
+type Military struct {
+	rules *rules
+	// provinces holds every land province and sea zone at the position ID - 1. Those at sea stay empty.
+	provinces []province
+	// lastEscrow is the newest ID of a recruitment account.
+	lastEscrow uint32
+}
+
+type province struct {
+	queue     []recruits
+	last      uint32         // The newest ID in the queue, even if it is gone.
+	recruiter world.NationID // The nation that gave the orders.
+}
+
+// New returns the military without recruits, with the rules in the content of the world.
+func New(w *world.World) (*Military, error) {
+	rules, err := newRules(w)
+	if err != nil {
+		return nil, err
+	}
+	return &Military{rules: rules, provinces: make([]province, len(rules.harbours))}, nil
+}
+
+// province returns the state of a province, or nil if there is none with this ID.
+func (m *Military) province(id world.ProvinceID) *province {
+	if id == 0 || int(id) > len(m.provinces) {
+		return nil
+	}
+	return &m.provinces[id-1]
+}
+
+// Run is the economy tick. It comes after that of the economy, so recruits get what production, buildings,
+// taxes and upkeep have left, and morale follows from whether the nation could pay just now. A new unit
+// costs upkeep from the next economy tick on.
+func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger) error {
+	insolvent := map[world.NationID]bool{} // For lookup only.
+	for n := range w.Nations() {
+		insolvent[n.ID] = e.Finances(l, n.ID).Stage >= economy.Insolvent
+	}
+	if err := m.train(w, e, l, insolvent); err != nil {
+		return fmt.Errorf("recruitment: %w", err)
+	}
+	return m.pay(w, insolvent)
+}
+
+// pay changes the morale of the military units: it falls while their nation cannot pay them, and rises
+// otherwise. At 0 it stops. Task P5-05 decides what a unit without morale does.
+func (m *Military) pay(w *world.World, insolvent map[world.NationID]bool) error {
+	for u := range w.Units() {
+		morale := min(u.Morale+m.rules.moraleGain, world.FullMorale)
+		if insolvent[u.Owner] {
+			morale = max(u.Morale-m.rules.moraleLoss, 0)
+		}
+		if morale == u.Morale || !m.rules.military(u.Type) {
+			continue
+		}
+		if err := w.SetMorale(u.ID, morale); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Disband removes a military unit for good. Its people become laborers of the province in which it stands,
+// if its nation owns that, and otherwise of the province of the nation whose town is nearest. The goods
+// that it was made of are lost.
+//
+// The result is NotAble for a civilian unit, and for a nation without a province, where nobody could
+// take the people in.
+func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (kernel.Result, error) {
+	kind, ok := m.rules.find(u.Type)
+	if !ok {
+		return kernel.NotAble, nil
+	}
+	home := homeOf(w, u)
+	if home == 0 {
+		return kernel.NotAble, nil
+	}
+	if err := e.Discharge(home, m.rules.units[kind].people); err != nil {
+		return 0, err
+	}
+	return kernel.Accepted, w.RemoveUnit(u.ID)
+}
+
+// homeOf returns the province in which the people of a unit settle, or 0 if its nation has none.
+func homeOf(w *world.World, u world.Unit) world.ProvinceID {
+	here := w.Tile(u.Hex).Province
+	var home world.ProvinceID
+	nearest := math.MaxInt
+	for p := range w.Provinces() {
+		if p.Owner != u.Owner {
+			continue
+		}
+		if p.ID == here {
+			return here
+		}
+		town, _ := w.Town(p.Town)
+		if d := town.Hex.Distance(u.Hex); d < nearest {
+			home, nearest = p.ID, d
+		}
+	}
+	return home
+}
+
+// State implements [kernel.Stateful]. Read into a value from [New] for the same world, and call
+// [Military.Validate] afterwards.
+func (m *Military) State(c *kernel.Coder) {
+	for i := range m.provinces {
+		p := &m.provinces[i]
+		kernel.CodeList(c, &p.queue, func(c *kernel.Coder, r *recruits) {
+			kernel.CodeInt(c, &r.kind)
+			kernel.CodeInt(c, &r.id)
+			kernel.CodeInt(c, &r.done)
+			kernel.CodeInt(c, &r.escrow)
+		})
+		kernel.CodeInt(c, &p.last)
+		kernel.CodeInt(c, &p.recruiter)
+	}
+	kernel.CodeInt(c, &m.lastEscrow)
+}
+
+// Validate checks everything that the rules rely on, for a military that was read. The error wraps
+// ErrState.
+func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
+	paid := map[uint32]bool{} // For lookup only.
+	for p := range w.Provinces() {
+		if err := m.validateProvince(w, l, p, paid); err != nil {
+			return fmt.Errorf("%w: province %d: %w", ErrState, p.ID, err)
+		}
+	}
+	for _, a := range l.Accounts() {
+		if a.Kind() == economy.KindRecruitment && !paid[a.ID()] {
+			return fmt.Errorf("%w: money for a unit that nobody recruits", ErrState)
+		}
+	}
+	return nil
+}
+
+func (m *Military) validateProvince(w *world.World, l *economy.Ledger, at world.Province, paid map[uint32]bool) error {
+	p := m.province(at.ID)
+	if len(p.queue) == 0 {
+		return nil
+	}
+	if _, ok := w.Nation(p.recruiter); !ok || at.Sea {
+		return errors.New("recruits of nobody")
+	}
+	if len(p.queue) > m.rules.queueLimit {
+		return errors.New("too many recruits")
+	}
+	for i, r := range p.queue {
+		if r.id == 0 || r.id > p.last || p.position(r.id) != i {
+			return errors.New("a queue has a wrong ID")
+		}
+		if r.kind < 0 || r.kind >= len(m.rules.units) || m.rules.units[r.kind].locked ||
+			m.rules.units[r.kind].naval && !m.rules.harbours[at.ID-1].exists {
+			return errors.New("recruits for a unit that is not possible there")
+		}
+		if err := m.validateRecruits(l, r, paid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateRecruits checks the progress of a training and that its account holds exactly its cost.
+func (m *Military) validateRecruits(l *economy.Ledger, r recruits, paid map[uint32]bool) error {
+	rule := &m.rules.units[r.kind]
+	if r.done < 0 || r.done >= rule.time || r.escrow == 0 && r.done != 0 {
+		return errors.New("a training with impossible progress")
+	}
+	if r.escrow == 0 {
+		return nil
+	}
+	if paid[r.escrow] || r.escrow > m.lastEscrow {
+		return errors.New("a training with a wrong account")
+	}
+	paid[r.escrow] = true
+	held := 0
+	for asset, q := range l.Balances(economy.RecruitmentAccount(r.escrow)) {
+		if !slices.Contains(rule.cost, amount{asset, q}) {
+			return errors.New("a training with the wrong amount set aside")
+		}
+		held++
+	}
+	if held != len(rule.cost) {
+		return errors.New("a training that is not paid in full")
+	}
+	return nil
+}

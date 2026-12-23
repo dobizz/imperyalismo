@@ -23,6 +23,7 @@ export const TERRAIN_LETTERS = "?pafjhmdtsco";
 
 export const UNKNOWN = 0;
 export const NO_PROVINCE = -1;
+export const NO_OWNER = 0;
 
 export interface Town {
   /** The period name, with the modern one in brackets if it differs. */
@@ -33,14 +34,25 @@ export interface Town {
 
 /**
  * What the player knows about the map. Hexes are in rows from the north, each from west to east.
- * An unknown hex has no province and no town.
+ * An unknown hex has no province, no owner and no town.
  */
 export interface KnownMap {
   /** An index of TERRAINS for each hex. */
   terrain: Uint8Array;
   /** A number for each land province, or NO_PROVINCE. */
   province: Int16Array;
+  /** The number of the nation that owns each hex, or NO_OWNER. The seat of a player is its number. */
+  owner: Uint8Array;
+  /** 1 for each hex that is visible now, and 0 for the others. */
+  visible: Uint8Array;
   towns: readonly Town[];
+  /** Where the player starts, if the map knows. */
+  home?: Pick<Town, "row" | "col">;
+}
+
+/** Whether the player has explored a hex and does not see it now. */
+export function isFogged(map: KnownMap, index: number): boolean {
+  return map.visible[index] === 0 && map.terrain[index] !== UNKNOWN;
 }
 
 /** The file format of the static geography, written by web/scripts/make-map.ts. */
@@ -77,6 +89,8 @@ export function decodeMap(file: ClientMap): KnownMap {
   return {
     terrain,
     province: province.map((id, index) => (known(index) ? id : NO_PROVINCE)),
+    owner: new Uint8Array(size).fill(NO_OWNER),
+    visible: terrain.map((_, index) => Number(known(index))),
     towns: file.towns.filter((town) => known(hexIndex(town.col, town.row))),
   };
 }

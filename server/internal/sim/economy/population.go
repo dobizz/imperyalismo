@@ -51,6 +51,10 @@ func (e *Economy) People(id world.ProvinceID) People {
 	if p == nil {
 		return People{}
 	}
+	return e.describe(p)
+}
+
+func (e *Economy) describe(p *province) People {
 	return People{
 		Laborers: p.laborers, Artisans: p.artisans, Masters: p.masters, Hunger: e.rules.hunger(p),
 		Unfed: p.unfed, Wanting: p.wanting, TrainArtisans: int(p.newArtisans), TrainMasters: int(p.newMasters),
@@ -150,6 +154,7 @@ const MaxTraining = 1000
 // Train sets how many laborers of a province are to become artisans, and how many artisans masters, for
 // its owner. It replaces what was ordered before, so 0 stops it. Neither may be more than MaxTraining.
 func (e *Economy) Train(l *Ledger, owner world.NationID, id world.ProvinceID, artisans, masters uint16) error {
+	e.revision++
 	p := e.province(id)
 	if err := e.dropForeignOrders(l, p, owner); err != nil {
 		return err

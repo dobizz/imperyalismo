@@ -1,4 +1,19 @@
 # Balance numbers of the Military section of docs/design/gameplay.md. The comment gives the unit.
+# An economy tick is 1 minute.
+
+# Recruitment. The cost, people and time of each unit are in content/units. The limit is that of the building
+# slots of a province, so that no player or mistake can fill the state with orders.
+- key: recruitment_queue_limit # units that can wait in a province
+  value: 8
+
+# Morale is in thousandths, and 1000 is full. These are game rules, not history, and first guesses for tuning.
+# An unpaid army loses all of it in 16 hours and 40 minutes. A player who sleeps for 8 hours therefore still
+# has an army, and it is gone before the nation is bankrupt after 24. Recovery is 4 times as fast, as with
+# hunger, so a paid army is whole again after 4 hours and 10 minutes at most.
+- key: morale_loss_unpaid # thousandths of morale per economy tick while the nation is insolvent
+  value: 1
+- key: morale_recovery # thousandths of morale per economy tick while the nation is not insolvent
+  value: 4
 
 # Matchups: matchup_<attacker>_<defender> is the strength of the attacker against the defender. The names
 # are the classes in content/units, and fort for a fortified town. A pair without a number is 100.

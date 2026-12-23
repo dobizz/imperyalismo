@@ -387,7 +387,8 @@ export class MatchStore {
       next.hexes === view.hexes &&
       next.towns === view.towns &&
       next.units === view.units &&
-      next.lastSeen === view.lastSeen;
+      next.lastSeen === view.lastSeen &&
+      next.economy === view.economy;
     return same ? undefined : next;
   }
 

@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "map": "node scripts/make-map.ts",
     "assets": "node scripts/make-assets.ts",
+    "units": "node scripts/make-units.ts",
     "test": "vitest run"
   },
   "dependencies": {

@@ -40,6 +40,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | --- | --- | --- |
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
+| `server/internal/sim/military` | Recruiting, disbanding and the morale of units, later movement, combat and sieges | Pay upkeep, which `sim/economy` does with that of buildings |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
@@ -57,7 +58,7 @@ The simulation runs at **5 ticks per second** (one tick is 200 ms). The client i
 | Cadence | Ticks | Runs |
 | --- | --- | --- |
 | Base | 1 | Commands, movement, combat, vision |
-| Economy | 300 (1 minute) | Production, transport, consumption, markets, construction |
+| Economy | 300 (1 minute) | Production, transport, consumption, markets, construction, upkeep, recruitment, morale |
 | Governance | 18,000 (1 hour) | Unrest, relations drift, credit rating, scores |
 
 Tick 0 is the initial state; the first step runs tick 1, and each cadence runs on the ticks it divides.
@@ -86,6 +87,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server; the IDs that players see are encrypted with AES. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
+- Within an economy tick, the armies come after everything else in the economy: recruits get what buildings and upkeep have left, and morale follows from whether the nation could pay just now.
 - A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
 ## Hex grid
@@ -98,7 +100,19 @@ The map has 360 columns and 150 rows and wraps east to west. Hexes have a point 
 - **Far zoom:** when a hex is narrower than 9 pixels, one image of the whole known map replaces the tiles.
 - **Wrap:** every object has one position in the world. Near the seam a second camera draws the world again, one map width away.
 - **Limits:** the screen never shows a place twice, nor anything beyond the northern and southern edges.
-- **Source:** the scene draws what a `MapSource` gives it, and an unknown hex is a terrain of its own. Until the socket exists (P3-08), the source is `web/public/assets/map/world.json`: terrain, provinces and towns from `content/map`, which are public. Deposits, owners and units must never be in that file.
+- **Source:** the scene draws what a `MapSource` gives it, and an unknown hex is a terrain of its own. In a match the source is `MatchMap`, which follows the client store and shows only what the player's view says. Before the first view there is no map, and then the camera starts at the player's towns. Without a match the source is `web/public/assets/map/world.json`: terrain, provinces and towns from `content/map`, which are public. A match takes only the names of towns from that file. Deposits, owners and units must never be in it.
+- **Fog:** an unexplored hex is plain and dark. An explored one that is not visible is darker and striped, so nobody has to tell the levels apart by colour. The minimap does the same. The client never works out what is visible.
+- **Owners:** a line in the colour of the nation runs inside the edge of its land, and its towns have that colour. The far zoom and the minimap colour the land itself. The colour is that of the seat, from `heraldry.colours`.
+- **Changes:** two maps are compared hex by hex, which takes about 0.3 ms. Only chunks on the screen are built again, and the overview at most once a second.
+
+### Drawing units
+
+- **Figures:** a unit is a shield in the colour of its owner with the shape of its class. The player's own have a light rim. Units of one owner and class on one hex are one figure with their number. A hex has room for four figures; what is beyond that shares the last one. When a hex is narrower than about 20 pixels, figures become dots.
+- **Class:** the server sends only the type of a unit. `web/src/game/unitClasses.json` says which class it has. `make units` makes that file from `content/units`, and a test fails if it is out of date.
+- **Last seen:** these units are faint, stand still and have no link to a unit in view.
+- **Interpolation:** `Motion` in `web/src/game` draws units 400 ms in the past, on the straight line between their hexes in two views that have both arrived. One tick of that is needed to know the next hex; the other 200 ms are for views that come late. The view with the least delay in the last five seconds sets the clock. If the delay is wrong, units go up to 10% faster or slower until it is right again.
+- **No guessing:** units never go beyond the newest view, and stand still if none comes or the view is stale. A new unit appears and a removed one disappears with the newest view, without a glide. A unit also does not glide after a new connection, a gap of more than a second between two views, or a way of more than three hexes.
+- **Cost:** with 3,000 units that all move in every tick, the scripts of a frame take 1.7 ms at p50 and 4.4 ms at p95, and the map keeps 60 fps at 1440 by 900 pixels. Taking in such a view takes about 3 ms more, five times a second. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fog.spec.ts` checks the scripts.
 
 ## Match lifecycle and persistence
 
@@ -113,7 +127,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -140,6 +154,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
 | `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
+| `GET /api/catalogue` | None | 200 [game data to display](#game-data-to-display) |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
 | `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat |
 | `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
@@ -155,6 +170,13 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
 - An invite link is `/lobby/{id}#<code>`. Browsers do not send the part after `#`, so the code stays out of access logs. The client keeps it in the tab's session storage during a sign-in, which would lose it.
 - `/lobby/{id}` shows a match before it starts and `/match/{id}` its map. There is no push to the lobby: its pages ask again every 3 seconds (one match) or 10 seconds (the list), and not while the tab is hidden.
+
+### Game data to display
+
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep and recipes from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 28 KB. The client shows it and decides nothing with it.
+
+- It holds `goods`, `buildings`, `provinces` (those on land), `artisan_cost` and `master_cost`.
+- Amounts are whole thousandths. In a list of costs, money has an empty `good`.
 
 An error is `{"error": "<code>"}`:
 
@@ -181,6 +203,19 @@ An error is `{"error": "<code>"}`:
 - `CommandResult` goes only to the connection that sent the command, and says at which tick it ran. It comes before the view of that tick. The tick is 0 if the command was refused before it could run, or if it is a repeat of one that had already run.
 - `RATE_LIMITED` means that the command was not taken. The client may send it again with the same ID, after a pause.
 - `SetViewport` is checked, but does not reduce anything yet.
+
+### A nation's own economy
+
+A view has an `Economy` part with only the nation's own data. Amounts are `int64` thousandths.
+
+- **Finances:** money, debt, credit limit, average income and the stage of solvency.
+- **Stock and flows:** what is in stock, and what came and went in the last minute, for each good and reason. The ledger adds these up and the match saves them. A reason that the client does not know is shown as "Other".
+- **Each own province:** buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, and what can be built.
+- **Reasons:** the server says why something is blocked, as an enum. The client only puts it into words.
+
+A deposit that the nation has not found is missing from what can be built, as if it did not exist. A province that is lost disappears from the part.
+
+A delta names only the goods, flows and provinces that changed and those that are gone. The economy and the ledger count their changes, so a tick without one costs a single comparison. The part has 1.5 to 8 KB in the first snapshot of a nation. A quiet delta has at most 10 bytes in all, and the delta of a minute about 70 bytes for a small nation.
 
 ### Game socket
 
@@ -241,7 +276,7 @@ A client that takes nothing gets no code either, and sees 1006.
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
 
-- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again.
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes.
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.

@@ -192,9 +192,25 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
 - **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.
 - **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general.
-- **Morale:** a unit at 0 routs to the nearest friendly town.
+- **Morale:** a unit at 0 routs to the nearest friendly town. See [Upkeep and morale](#upkeep-and-morale).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
 - **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
+
+### Recruitment
+
+- Each province has one queue, beside that for buildings, with at most 8 units. It is worked on from the front, one unit at a time. It can be reordered like the queue for buildings.
+- When a unit reaches the front, its whole cost is set aside and its people leave their work. If the nation lacks any of the goods or money, or the province the people, the queue waits and nothing is taken. Buildings, training of workers and upkeep come first in each economy tick.
+- Only laborers join, and at least 1 unit of population stays in the province. Recruits are not in the population: they do not work, eat or pay taxes.
+- Cancelling sends all the people home. It gives back the part of the cost for the training that is not done, rounded down.
+- If a province changes owner, its queue is cancelled. The nation that paid gets the refund, and the people stay in the province.
+- Work on recruitment rests while a nation is insolvent. A unit that needs a technology cannot be ordered without it.
+- A new unit appears in the town of its province. Ships can be recruited in every province on a coast, without a port, and appear on the sea hex at that coast that is nearest to the town.
+- A nation can **disband** a unit at any time. Its people become laborers of the province where it stands, if the nation owns that, and otherwise of its own province with the nearest town. The goods and money are lost. A nation without a province cannot disband.
+
+### Upkeep and morale
+
+- A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of supply.
+- Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent, and rises by 4 otherwise. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and a full recovery takes a little over 4 hours.
 
 ## Technology and espionage
 

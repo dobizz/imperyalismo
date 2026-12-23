@@ -1,0 +1,176 @@
+/** An economy and a store for tests. */
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import {
+  BuildingLimit,
+  EconomySchema,
+  FlowReason,
+  HungerStage,
+  type ProvinceEconomySchema,
+  SolvencyStage,
+  ViewSnapshotSchema,
+} from "../../net/gen/imperyalismo/v1/server_pb";
+import type { CommandOutcome, Intention, MatchState, MatchStore } from "../../net/matchStore";
+import { type Economy, fromSnapshot } from "../../net/view";
+import type { SentCatalogue } from "./catalogue";
+
+export const sentCatalogue: SentCatalogue = {
+  goods: [
+    { key: "grain", name: "Grain" },
+    { key: "lumber", name: "Lumber" },
+    { key: "paper", name: "Paper" },
+    { key: "tea", name: "Tea" },
+    { key: "silk", name: "Silk" },
+    { key: "timber", name: "Timber" },
+  ],
+  provinces: [
+    { key: "graz", name: "Graz" },
+    { key: "vienna", name: "Vienna" },
+  ],
+  buildings: [
+    {
+      key: "grain_farm",
+      name: "Grain farm",
+      cost: [
+        { good: "", amount: 80_000 },
+        { good: "timber", amount: 5_000 },
+      ],
+      minutes: 20,
+      upkeep: 50,
+      work: [{ inputs: [], outputs: [{ good: "grain", amount: 5_000 }], labour: 2_000 }],
+    },
+    {
+      key: "sawmill",
+      name: "Sawmill",
+      cost: [{ good: "", amount: 150_000 }],
+      minutes: 30,
+      upkeep: 100,
+      work: [
+        {
+          inputs: [{ good: "timber", amount: 2_000 }],
+          outputs: [{ good: "lumber", amount: 1_000 }],
+          labour: 1_000,
+        },
+      ],
+    },
+    {
+      key: "crop_farm",
+      name: "Crop farm",
+      cost: [{ good: "", amount: 100_000 }],
+      minutes: 1,
+      upkeep: 60,
+      work: [
+        { inputs: [], outputs: [{ good: "silk", amount: 1_000 }], labour: 2_000 },
+        { inputs: [], outputs: [{ good: "tea", amount: 2_000 }], labour: 2_000 },
+      ],
+    },
+  ],
+  artisan_cost: [
+    { good: "", amount: 20_000 },
+    { good: "paper", amount: 1_000 },
+  ],
+  master_cost: [{ good: "", amount: 60_000 }],
+};
+
+type SentProvince = MessageInitShape<typeof ProvinceEconomySchema>;
+
+export function province(changes: SentProvince = {}): SentProvince {
+  return {
+    province: "vienna",
+    slots: 8,
+    freeSlots: 7,
+    laborers: 8_000n,
+    hunger: HungerStage.FED,
+    labour: 8_000n,
+    labourUsed: 2_000n,
+    canBuild: [
+      { building: "sawmill" },
+      { building: "grain_farm", goods: ["grain"] },
+      { building: "crop_farm", goods: ["silk", "tea"] },
+    ],
+    buildings: [
+      {
+        building: "grain_farm",
+        good: "grain",
+        share: 1000,
+        limit: BuildingLimit.NONE,
+        made: [{ good: "grain", amount: 5_000n }],
+      },
+    ],
+    ...changes,
+  };
+}
+
+/** Makes the economy as it comes from the server. */
+export function economy(changes: MessageInitShape<typeof EconomySchema> = {}): Economy {
+  const normal: MessageInitShape<typeof EconomySchema> = {
+    finances: {
+      money: 1_000_000n,
+      income: 60_000n,
+      creditLimit: 500_000n,
+      stage: SolvencyStage.SOLVENT,
+    },
+    stock: [
+      { good: "grain", amount: 12_500n },
+      { good: "timber", amount: 100_000n },
+    ],
+    flows: [
+      { good: "", reason: FlowReason.TAXATION, gained: 4_000n },
+      { good: "", reason: FlowReason.UPKEEP, lost: 500n },
+      { good: "grain", reason: FlowReason.EXTRACTION, gained: 5_000n },
+      { good: "grain", reason: FlowReason.CONSUMPTION, lost: 8_000n },
+    ],
+    provinces: [province()],
+  };
+  const sent = create(EconomySchema, { ...normal, ...changes } as typeof normal);
+  return fromSnapshot(create(ViewSnapshotSchema, { economy: sent })).economy as Economy;
+}
+
+/** Stands in for the store: the test decides what the view is and what the server answers. */
+export class FakeStore {
+  sent: Intention[] = [];
+  #state: MatchState = {
+    connection: { phase: "live" },
+    view: null,
+    stale: false,
+    pending: [],
+  };
+  #listeners = new Set<() => void>();
+  #answers: ((outcome: CommandOutcome) => void)[] = [];
+
+  readonly subscribe = (listener: () => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+  readonly getState = () => this.#state;
+
+  set(changes: Partial<MatchState>) {
+    this.#state = { ...this.#state, ...changes };
+    for (const listener of this.#listeners) {
+      listener();
+    }
+  }
+
+  show(next: Economy | null, tick = 10) {
+    const empty = fromSnapshot(create(ViewSnapshotSchema, { tick }));
+    this.set({ view: { ...empty, economy: next } });
+  }
+
+  send(intention: Intention): Promise<CommandOutcome> {
+    this.sent.push(intention);
+    const { pending } = this.#state;
+    this.set({ pending: [...pending, { id: String(this.sent.length), intention }] });
+    return new Promise((resolve) => {
+      this.#answers.push(resolve);
+    });
+  }
+
+  /** Answers the oldest command. */
+  answer(outcome: CommandOutcome = { status: "accepted", tick: 11 }) {
+    this.set({ pending: this.#state.pending.slice(1) });
+    this.#answers.shift()?.(outcome);
+  }
+
+  get store(): MatchStore {
+    return this as unknown as MatchStore;
+  }
+}

@@ -82,7 +82,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 	sockets := gateway.New(gateway.Config{
 		PublicURL: cfg.PublicURL, Store: data, Gate: login, Lobby: rooms, Running: runningOn(host), Logger: logger,
 	})
-	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), sockets}
+	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), sockets}
 	payments, err := newPayments(cfg, data, logger)
 	if err != nil {
 		db.Close()

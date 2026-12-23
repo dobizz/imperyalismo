@@ -1,8 +1,14 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { expect, test } from "vitest";
-import { Terrain, ViewDeltaSchema, ViewSnapshotSchema } from "./gen/imperyalismo/v1/server_pb";
+import {
+  type EconomyDeltaSchema,
+  FlowReason,
+  Terrain,
+  ViewDeltaSchema,
+  ViewSnapshotSchema,
+} from "./gen/imperyalismo/v1/server_pb";
 import { snapshot } from "./testSocket";
-import { applyDelta, fromSnapshot, ViewError } from "./view";
+import { applyDelta, type Economy, flowKey, fromSnapshot, ViewError } from "./view";
 
 const start = () => {
   const message = snapshot();
@@ -129,9 +135,85 @@ test("an empty delta changes only the tick", () => {
   const before = start();
   const after = applyDelta(before, delta({ tick: 12 }));
   expect(after).toEqual({ ...before, tick: 12 });
-  for (const part of ["hexes", "towns", "units", "lastSeen"] as const) {
+  for (const part of ["hexes", "towns", "units", "lastSeen", "economy"] as const) {
     expect(after[part]).toBe(before[part]);
   }
+});
+
+const { EXTRACTION, TAXATION } = FlowReason;
+
+const rich = () =>
+  fromSnapshot(
+    create(ViewSnapshotSchema, {
+      economy: {
+        finances: { money: 5n },
+        stock: [
+          { good: "coal", amount: 1n },
+          { good: "wool", amount: 2n },
+        ],
+        flows: [
+          { good: "", reason: TAXATION, gained: 1n },
+          { good: "coal", reason: EXTRACTION, gained: 2n },
+        ],
+        provinces: [{ province: "a", slots: 8 }, { province: "b" }],
+      },
+    }),
+  );
+const economyDelta = (economy: MessageInitShape<typeof EconomyDeltaSchema>) => delta({ economy });
+
+test("a snapshot may have the economy of the nation", () => {
+  expect(start().economy).toBeNull();
+  const { economy } = rich();
+  expect(economy?.finances.money).toBe(5n);
+  expect(economy && [...economy.stock]).toEqual([
+    ["coal", 1n],
+    ["wool", 2n],
+  ]);
+  expect(economy?.flows.get(flowKey({ good: "", reason: TAXATION }))?.gained).toBe(1n);
+  expect(economy?.provinces.get("a")?.slots).toBe(8);
+  expect(() => fromSnapshot(create(ViewSnapshotSchema, { economy: {} }))).toThrow(ViewError);
+});
+
+test("a delta changes parts of the economy, and the others stay the same objects", () => {
+  const before = rich();
+  const old = before.economy as Economy;
+  const paid = applyDelta(before, economyDelta({ finances: { money: 4n } })).economy as Economy;
+  expect(paid.finances.money).toBe(4n);
+  expect([paid.stock, paid.flows, paid.provinces]).toEqual([old.stock, old.flows, old.provinces]);
+  expect(paid.stock === old.stock && paid.flows === old.flows).toBe(true);
+  expect(paid.provinces).toBe(old.provinces);
+
+  const after = applyDelta(
+    before,
+    economyDelta({
+      stock: [{ good: "coal" }, { good: "tea", amount: 3n }],
+      flows: [
+        { good: "", reason: TAXATION },
+        { good: "coal", reason: EXTRACTION, lost: 9n },
+      ],
+      provinces: [{ province: "c", slots: 7 }],
+      lostProvinces: ["b"],
+    }),
+  ).economy as Economy;
+  expect([...after.stock.keys()]).toEqual(["wool", "tea"]);
+  expect([...after.flows.values()].map(({ good, lost }) => [good, lost])).toEqual([["coal", 9n]]);
+  expect([...after.provinces.keys()]).toEqual(["a", "c"]);
+  expect(after.provinces.get("a")).toBe(old.provinces.get("a"));
+  expect(after.finances).toBe(old.finances);
+  expect([...old.stock.keys()]).toEqual(["coal", "wool"]);
+  expect(applyDelta(before, delta({})).economy).toBe(old);
+});
+
+test.each<[string, MessageInitShape<typeof EconomyDeltaSchema>]>([
+  ["a good", { stock: [{ good: "tea" }] }],
+  ["a flow", { flows: [{ good: "tea", reason: TAXATION }] }],
+  ["a province", { lostProvinces: ["c"] }],
+])("refuses to take %s out of an economy that does not have it", (_, changes) => {
+  expect(() => applyDelta(rich(), economyDelta(changes))).toThrow(ViewError);
+});
+
+test("refuses a change of an economy that is not there", () => {
+  expect(() => applyDelta(start(), economyDelta({}))).toThrow(ViewError);
 });
 
 const unit = { id: 9n, column: 0, row: 0, owner: "ming", type: "militia" };

@@ -23,16 +23,20 @@ func (e *Economy) findSite(w *world.World, id world.ProvinceID, kind uint16, cho
 		return 0, true
 	}
 	for d := range w.Deposits() {
-		if Asset(d.Good) != o.outputs[0].asset || w.Tile(d.Hex).Province != id || e.provinces[id-1].uses(d.ID) {
-			continue
-		}
-		// Nobody has prospected yet, so a hidden deposit is treated like none. Task P4-04 asks here whether
-		// the nation knows of it.
-		if !d.Hidden {
+		if w.Tile(d.Hex).Province == id && e.provinces[id-1].free(d, o) {
 			return d.ID, true
 		}
 	}
 	return 0, false
+}
+
+// free reports whether a deposit in the province has room for a building that extracts what the option says.
+// Players learn the answer, so it must not depend on anything that the owner does not know.
+//
+// Nobody has prospected yet, so a hidden deposit is treated like none. Task P4-04 asks here whether the
+// nation knows of it. It must raise [Economy.Revision] when a nation finds one.
+func (p *province) free(d world.Deposit, o *option) bool {
+	return !d.Hidden && Asset(d.Good) == o.outputs[0].asset && !p.uses(d.ID)
 }
 
 // uses reports whether a building stands on the deposit or is going to.

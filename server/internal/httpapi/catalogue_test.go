@@ -1,0 +1,94 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/dobizz/imperyalismo/server/internal/auth"
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+)
+
+// gateFor lets everybody or nobody in.
+type gateFor bool
+
+func (open gateFor) RequireUser(next auth.UserHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !open {
+			sendError(w, http.StatusUnauthorized, "not_signed_in")
+			return
+		}
+		next(w, r, store.User{})
+	}
+}
+
+func getCatalogue(t *testing.T, set *content.Set, open gateFor) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/catalogue", nil)
+	NewHandler(nil, testOrigin, NewCatalogue(set, open)).ServeHTTP(rec, r)
+	return rec
+}
+
+func TestCatalogue(t *testing.T) {
+	t.Parallel()
+	root, err := os.OpenRoot("../../../content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	set, err := content.Load(root.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := getCatalogue(t, set, false); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a session: %d", rec.Code)
+	}
+	rec := getCatalogue(t, set, true)
+	var got catalogueView
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("%d, %v", rec.Code, err)
+	}
+	t.Logf("%d bytes", rec.Body.Len())
+	building := func(key string) buildingView {
+		i := slices.IndexFunc(got.Buildings, func(b buildingView) bool { return b.Key == key })
+		if i < 0 {
+			t.Fatalf("no building %s", key)
+		}
+		return got.Buildings[i]
+	}
+	farm, _ := set.Buildings.Get("grain_farm")
+	if want := (buildingView{
+		namedView: namedView{"grain_farm", farm.Name}, Minutes: farm.BuildTime, Upkeep: farm.Upkeep,
+		Cost: []amountView{{"", farm.Cost.Money}, {"timber", farm.Cost.Goods[0].Amount}},
+		Work: []workView{{[]amountView{}, []amountView{{"grain", farm.Extracts[0].Amount}}, farm.Extracts[0].Labour}},
+	}); !reflect.DeepEqual(building("grain_farm"), want) {
+		t.Errorf("farm = %+v\nwant   %+v", building("grain_farm"), want)
+	}
+	mill, _ := set.Buildings.Get("sawmill")
+	if work := building("sawmill").Work; len(work) != 1 || work[0].Inputs[0] != (amountView{"timber", mill.Recipes[0].Inputs[0].Amount}) {
+		t.Errorf("sawmill works %+v", work)
+	}
+	paper, _ := set.Balance.Get("training_master_paper")
+	if len(got.MasterCost) != 2 || got.MasterCost[0].Good != "" || got.MasterCost[1] != (amountView{"paper", paper.Value}) || len(got.ArtisanCost) != 2 {
+		t.Errorf("training costs %+v and %+v", got.ArtisanCost, got.MasterCost)
+	}
+	land := 0
+	for _, p := range set.Map.All() {
+		if p.Type == content.ProvinceLand {
+			land++
+		}
+	}
+	goods := 0
+	for range set.Goods.All() {
+		goods++
+	}
+	if len(got.Provinces) != land || len(got.Goods) != goods {
+		t.Errorf("%d provinces and %d goods, want %d and %d", len(got.Provinces), len(got.Goods), land, goods)
+	}
+}

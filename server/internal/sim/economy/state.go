@@ -23,6 +23,19 @@ func (e *Economy) State(c *kernel.Coder) {
 	}
 	kernel.CodeInt(c, &e.lastEscrow)
 	kernel.CodeInt(c, &e.ticksPerYear)
+	if !c.Since(2) { // Every building counts as new until it has run.
+		return
+	}
+	for i := range e.provinces {
+		p := &e.provinces[i]
+		kernel.CodeInt(c, &p.worker)
+		kernel.CodeList(c, &p.runs, func(c *kernel.Coder, r *run) {
+			kernel.CodeInt(c, &r.option)
+			kernel.CodeInt(c, &r.level)
+			kernel.CodeInt(c, &r.limit)
+			kernel.CodeInt(c, &r.input)
+		})
+	}
 }
 
 func (n *nation) state(c *kernel.Coder) {
@@ -136,6 +149,14 @@ func (e *Economy) validateProvince(w *world.World, l *Ledger, at world.Province,
 			return err
 		}
 	}
+	if _, ok := w.Nation(p.worker); !ok && len(p.runs) > 0 || len(p.runs) > len(p.buildings) {
+		return errors.New("work of nobody")
+	}
+	for i, r := range p.runs {
+		if !e.possible(p.buildings[i], r) {
+			return errors.New("a building did what it cannot")
+		}
+	}
 	if _, ok := w.Nation(p.builder); !ok && len(p.queue)+int(p.newArtisans+p.newMasters) > 0 {
 		return errors.New("orders of nobody")
 	}
@@ -189,4 +210,25 @@ func (e *Economy) validateWork(l *Ledger, w work, paid map[uint32]bool) error {
 		return errors.New("a construction that is not paid in full")
 	}
 	return nil
+}
+
+// possible reports whether a building can have done what the run says.
+func (e *Economy) possible(b building, r run) bool {
+	rule := &e.rules.buildings[b.kind]
+	if len(rule.options) == 0 {
+		return r == run{}
+	}
+	if int(r.option) >= len(rule.options) || rule.extracts && r.option != b.option || r.level < 0 || r.level > kernel.One {
+		return false
+	}
+	switch r.limit {
+	case NoLimit:
+		return r.level == kernel.One && r.input == 0
+	case LackOfLabour:
+		return r.level < kernel.One && r.input == 0
+	case LackOfInput:
+		return r.level < kernel.One && int(r.input) < len(rule.options[r.option].inputs)
+	default:
+		return false
+	}
 }

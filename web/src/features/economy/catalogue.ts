@@ -1,0 +1,138 @@
+import { useEffect, useState } from "react";
+import { request } from "../../net/api";
+import { formatAmount, formatMoney } from "./amounts";
+
+/** An amount in thousandths, of money if the good is empty. */
+export interface Amount {
+  readonly good: string;
+  readonly amount: bigint;
+}
+
+interface Named {
+  key: string;
+  name: string;
+}
+
+interface SentAmount {
+  good: string;
+  amount: number;
+}
+
+/** The answer to `GET /api/catalogue`. */
+export interface SentCatalogue {
+  goods: Named[];
+  provinces: Named[];
+  buildings: (Named & {
+    cost: SentAmount[];
+    minutes: number;
+    upkeep: number;
+    work: { inputs: SentAmount[]; outputs: SentAmount[]; labour: number }[];
+  })[];
+  artisan_cost: SentAmount[];
+  master_cost: SentAmount[];
+}
+
+export interface Work {
+  readonly inputs: readonly Amount[];
+  readonly outputs: readonly Amount[];
+  readonly labour: bigint;
+}
+
+export interface BuildingInfo {
+  readonly cost: readonly Amount[];
+  /** How long it takes to build. */
+  readonly minutes: number;
+  /** Money per minute. */
+  readonly upkeep: bigint;
+  /** What it can do in a minute, one of them at a time. */
+  readonly work: readonly Work[];
+}
+
+/** Names and numbers of the game data, for display. Whoever needs a decision asks the server. */
+export interface Catalogue {
+  readonly good: (key: string) => string;
+  readonly building: (key: string) => string;
+  readonly province: (key: string) => string;
+  /** Undefined until the data has loaded. */
+  readonly info: (building: string) => BuildingInfo | undefined;
+  readonly artisanCost: readonly Amount[];
+  readonly masterCost: readonly Amount[];
+}
+
+const amounts = (list: readonly SentAmount[]): Amount[] =>
+  list.map(({ good, amount }) => ({ good, amount: BigInt(amount) }));
+
+/** Without data everything appears by its key, which is readable. */
+export function newCatalogue(sent?: SentCatalogue): Catalogue {
+  const names = (list: readonly Named[] = []) => {
+    const byKey = new Map(list.map(({ key, name }) => [key, name]));
+    return (key: string) => byKey.get(key) ?? key.replaceAll("_", " ");
+  };
+  const buildings = new Map(
+    sent?.buildings.map(({ key, cost, minutes, upkeep, work }) => [
+      key,
+      {
+        cost: amounts(cost),
+        minutes,
+        upkeep: BigInt(upkeep),
+        work: work.map(({ inputs, outputs, labour }) => ({
+          inputs: amounts(inputs),
+          outputs: amounts(outputs),
+          labour: BigInt(labour),
+        })),
+      },
+    ]),
+  );
+  return {
+    good: names(sent?.goods),
+    building: names(sent?.buildings),
+    province: names(sent?.provinces),
+    info: (key) => buildings.get(key),
+    artisanCost: amounts(sent?.artisan_cost ?? []),
+    masterCost: amounts(sent?.master_cost ?? []),
+  };
+}
+
+/** Writes amounts as "80 ducats and 5 timber". */
+export function listAmounts(list: readonly Amount[], catalogue: Catalogue): string {
+  return joined(
+    list.map(({ good, amount }) =>
+      good === ""
+        ? formatMoney(amount)
+        : `${formatAmount(amount)} ${catalogue.good(good).toLowerCase()}`,
+    ),
+  );
+}
+
+const list = new Intl.ListFormat("en");
+
+export function joined(parts: readonly string[]): string {
+  return list.format(parts);
+}
+
+const EMPTY = newCatalogue();
+
+/** Loads the catalogue once. It is the same in every match. */
+export function useCatalogue(): { catalogue: Catalogue; failed: boolean; retry: () => void } {
+  const [catalogue, setCatalogue] = useState(EMPTY);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another attempt loads again.
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    request<SentCatalogue>("GET", "/api/catalogue", undefined, signal).then(
+      (sent) => setCatalogue(newCatalogue(sent)),
+      () => !signal.aborted && setFailed(true),
+    );
+    return () => controller.abort();
+  }, [attempt]);
+  return {
+    catalogue,
+    failed,
+    retry: () => {
+      setFailed(false);
+      setAttempt(attempt + 1);
+    },
+  };
+}

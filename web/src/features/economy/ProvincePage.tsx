@@ -1,0 +1,106 @@
+import type { ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
+import type { Economy } from "../../net/view";
+import { formatMoney, formatShare } from "./amounts";
+import { ConstructionSection } from "./ConstructionSection";
+import { type Catalogue, listAmounts } from "./catalogue";
+import { countBlocked } from "./shortages";
+import type { Orders } from "./useOrders";
+import { WorkersSection } from "./WorkersSection";
+import { describeLimit, describeWork, isHeldUp, nameWithGood } from "./words";
+
+/** What one province makes, who works there and what it builds. */
+export function ProvincePage({
+  economy,
+  catalogue,
+  orders,
+  selected,
+  select,
+}: {
+  economy: Economy;
+  catalogue: Catalogue;
+  orders: Orders;
+  /** The key of a province. If the nation does not have it, the first one shows. */
+  selected: string;
+  select: (province: string) => void;
+}) {
+  const provinces = [...economy.provinces.values()]
+    .map((province) => ({ province, name: catalogue.province(province.province) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const shown = economy.provinces.get(selected) ?? provinces[0]?.province;
+  if (!shown) {
+    return <p>The nation has no provinces.</p>;
+  }
+  const key = shown.province;
+  return (
+    <>
+      <div>
+        <label htmlFor="economy-province">Province</label>
+        <select id="economy-province" value={key} onChange={(event) => select(event.target.value)}>
+          {provinces.map(({ province, name }) => {
+            const blocked = countBlocked(province);
+            return (
+              <option key={province.province} value={province.province}>
+                {blocked > 0 ? `${name} (${blocked} held up)` : name}
+              </option>
+            );
+          })}
+        </select>
+      </div>
+      <ProductionSection province={shown} catalogue={catalogue} />
+      {/* What was typed for one province must not go to another. */}
+      <ConstructionSection
+        key={`queue ${key}`}
+        province={shown}
+        catalogue={catalogue}
+        orders={orders}
+      />
+      <WorkersSection
+        key={`workers ${key}`}
+        province={shown}
+        catalogue={catalogue}
+        orders={orders}
+      />
+    </>
+  );
+}
+
+function ProductionSection({
+  province,
+  catalogue,
+}: {
+  province: ProvinceEconomy;
+  catalogue: Catalogue;
+}) {
+  return (
+    <section aria-label="Production">
+      <h3>Production</h3>
+      {province.buildings.length === 0 && <p>There are no buildings yet.</p>}
+      <ul className="entries">
+        {province.buildings.map((building, i) => {
+          const info = catalogue.info(building.building);
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: buildings have no other name than their place.
+            <li key={i}>
+              <strong>{nameWithGood(building, catalogue)}</strong>
+              {building.made.length > 0 && (
+                <p>
+                  Made {listAmounts(building.made, catalogue)} in the last minute (
+                  {formatShare(building.share)} of full output).
+                </p>
+              )}
+              <p className={isHeldUp(building) ? "blocked" : undefined}>
+                {describeLimit(building, catalogue)}
+              </p>
+              {info && (
+                <p className="hint">
+                  {describeWork(info.work, building.good, catalogue)} Upkeep:{" "}
+                  {formatMoney(info.upkeep)} a minute.
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

@@ -14,13 +14,14 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // decision says what players may learn from one field of the world. Exactly one part is set.
 type decision struct {
-	sentAs   []string // The fields of the view that show it, on visible hexes or as last seen.
+	sentAs   []string // The fields of the view that show it, on visible hexes or as last seen, or to its owner.
 	withheld string   // Why no player gets it.
 	inside   bool     // The field holds structs whose fields have decisions of their own.
 }
@@ -37,11 +38,12 @@ func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" &
 var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
-	reflect.TypeFor[economy.Economy](),
+	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
-// view.go copies it, whatever this table says, so the table must describe what view.go does.
+// view.go or economy.go copies it, whatever this table says, so the table must describe what they do. All of
+// package economy that is sent goes only to the nation that it belongs to.
 var decisions = map[string]decision{
 	"world.World.content":   withheld("the rules of the match. The view names what it shows by key"),
 	"world.World.tiles":     decidedInside(),
@@ -49,7 +51,7 @@ var decisions = map[string]decision{
 	"world.World.provinces": decidedInside(),
 	"world.World.towns":     decidedInside(),
 	"world.World.units":     decidedInside(),
-	"world.World.deposits":  withheld("a visible one is for its owner and a hidden one for its prospector. Task P4-04 sends them"),
+	"world.World.deposits":  decidedInside(),
 
 	"world.table.rows": decidedInside(),
 	"world.table.last": withheld("tells how many were ever created"),
@@ -62,7 +64,7 @@ var decisions = map[string]decision{
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
-	"world.Province.Key":   sentAs("HexRun.province"),
+	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces"),
 	"world.Province.Sea":   withheld("the terrain shows it"),
 	"world.Province.Owner": sentAs("HexRun.owner", "HexChange.owner"),
 	"world.Province.Town":  withheld("internal ID. The view has the hex of the town"),
@@ -75,10 +77,31 @@ var decisions = map[string]decision{
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
 	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row", "UnitMove.column", "UnitMove.row"),
+	"world.Unit.Morale": withheld("only for the owner for now: that of a foreign unit tells that its nation is insolvent. The military " +
+		"screen, task P5-11, sends it"),
+
+	"world.Deposit.ID":  withheld("internal ID"),
+	"world.Deposit.Hex": withheld("a province shows only that it has a deposit. Task P4-04 may send where"),
+	// Only of deposits that are not hidden and lie in a province of the nation.
+	"world.Deposit.Good":   sentAs("BuildingChoice.goods"),
+	"world.Deposit.Hidden": withheld("a hidden deposit looks like none, see economy.province.free"),
 
 	"economy.Ledger.assets":   withheld("the content has the goods"),
-	"economy.Ledger.accounts": withheld("a nation may get only its own, and the view has no place for it yet"),
+	"economy.Ledger.accounts": decidedInside(),
 	"economy.Ledger.flows":    withheld("the totals of all nations"),
+
+	"economy.Ledger.open":     withheld("each nation gets its part once the minute is over"),
+	"economy.Ledger.closed":   decidedInside(),
+	"economy.Ledger.revision": withheld("tells how much all nations trade"),
+
+	"economy.row.account":  withheld("internal ID. Each nation gets only its own account"),
+	"economy.row.balances": sentAs("Finances.money", "Stock.good", "Stock.amount"),
+
+	"economy.posting.nation": withheld("internal ID. Each nation gets only its own flows"),
+	"economy.posting.column": sentAs("Flow.good"),
+	"economy.posting.reason": sentAs("Flow.reason"),
+	"economy.posting.gained": sentAs("Flow.gained"),
+	"economy.posting.lost":   sentAs("Flow.lost"),
 
 	"economy.Economy.rules":     withheld("the rules, which are in the content, and the map"),
 	"economy.Economy.provinces": decidedInside(),
@@ -87,27 +110,54 @@ var decisions = map[string]decision{
 	"economy.Economy.ticksPerYear": withheld("the pace of the match, which the lobby shows"),
 	"economy.Economy.lastEscrow":   withheld("tells how much all nations have built"),
 
-	"economy.nation.id":             withheld("internal ID"),
-	"economy.nation.debt":           withheld("only for the nation itself. Task P4-12 sends it"),
-	"economy.nation.earned":         withheld("only for the nation itself. Task P4-12 sends it"),
-	"economy.nation.income":         withheld("only for the nation itself. Task P4-12 sends it"),
-	"economy.nation.limit":          withheld("only for the nation itself. Task P4-12 sends it"),
-	"economy.nation.insolventSince": withheld("creditors are told that a nation is insolvent, but no notice exists yet"),
-	"economy.nation.foodBefore":     withheld("only for the rules"),
-	"economy.nation.bankrupt":       withheld("everybody learns it when task P7-08 eliminates the nation"),
+	"economy.Economy.revision": withheld("tells how much all nations do"),
 
-	"economy.province.buildings":   withheld("no design says yet who sees a building. Task P4-12 shows a nation its own"),
-	"economy.province.laborers":    withheld("a nation may get only its own, and the view has no place for it yet"),
-	"economy.province.artisans":    withheld("a nation may get only its own, and the view has no place for it yet"),
-	"economy.province.masters":     withheld("a nation may get only its own, and the view has no place for it yet"),
-	"economy.province.unfed":       withheld("only for the owner. Task P4-12 sends it"),
-	"economy.province.wanting":     withheld("only for the owner. Task P4-12 sends it"),
-	"economy.province.hunger":      withheld("only for the owner. Task P4-12 sends it"),
-	"economy.province.newArtisans": withheld("only for the owner. Task P4-12 sends it"),
-	"economy.province.newMasters":  withheld("only for the owner. Task P4-12 sends it"),
-	"economy.province.queue":       withheld("only for the owner. Task P4-12 sends it"),
+	"economy.nation.id":             withheld("internal ID"),
+	"economy.nation.debt":           sentAs("Finances.debt", "Finances.stage"),
+	"economy.nation.earned":         withheld("the income shows it after the next hour"),
+	"economy.nation.income":         sentAs("Finances.income"),
+	"economy.nation.limit":          sentAs("Finances.credit_limit"),
+	"economy.nation.insolventSince": sentAs("Finances.bankrupt_tick"),
+	"economy.nation.foodBefore":     withheld("only for the rules"),
+	"economy.nation.bankrupt":       sentAs("Finances.stage"),
+
+	"economy.province.buildings":   decidedInside(),
+	"economy.province.laborers":    sentAs("ProvinceEconomy.laborers", "ProvinceEconomy.labour"),
+	"economy.province.artisans":    sentAs("ProvinceEconomy.artisans", "ProvinceEconomy.labour"),
+	"economy.province.masters":     sentAs("ProvinceEconomy.masters", "ProvinceEconomy.labour"),
+	"economy.province.unfed":       sentAs("ProvinceEconomy.unfed", "ProvinceEconomy.labour_lost_to_hunger"),
+	"economy.province.wanting":     sentAs("ProvinceEconomy.wanting", "ProvinceEconomy.labour_lost_to_wants"),
+	"economy.province.hunger":      sentAs("ProvinceEconomy.hunger"),
+	"economy.province.newArtisans": sentAs("Training.workers", "Training.wait"),
+	"economy.province.newMasters":  sentAs("Training.workers", "Training.wait"),
+	"economy.province.queue":       decidedInside(),
 	"economy.province.lastWork":    withheld("tells how much was ever ordered in the province"),
-	"economy.province.builder":     withheld("internal ID"),
+	"economy.province.builder":     withheld("internal ID. The orders are shown only to the nation that gave them"),
+
+	"economy.province.runs":   decidedInside(),
+	"economy.province.worker": withheld("internal ID. What the buildings did is shown only to the nation they worked for"),
+
+	"economy.building.kind":    sentAs("Building.building", "Construction.building", "ProvinceEconomy.free_slots"),
+	"economy.building.option":  sentAs("Building.good", "Construction.good"),
+	"economy.building.deposit": withheld("internal ID. A deposit that is taken leaves can_build"),
+
+	"economy.work.building": decidedInside(),
+	"economy.work.id":       sentAs("Construction.id"),
+	"economy.work.done":     sentAs("Construction.done"),
+	"economy.work.escrow":   sentAs("Construction.paid", "Construction.wait"),
+
+	"economy.run.option": withheld("what the building made shows it"),
+	"economy.run.level":  sentAs("Building.share", "ProvinceEconomy.labour_used"),
+	"economy.run.limit":  sentAs("Building.limit"),
+	"economy.run.input":  sentAs("Building.lacking"),
+
+	"military.Military.rules":      withheld("the rules, which are in the content, and the map"),
+	"military.Military.provinces":  decidedInside(),
+	"military.Military.lastEscrow": withheld("tells how much all nations have recruited"),
+
+	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
+	"military.province.last":      withheld("tells how much was ever ordered in the province"),
+	"military.province.recruiter": withheld("internal ID"),
 
 	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
 	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),
@@ -133,6 +183,8 @@ var ownFields = []string{
 	"HexRun.last_seen_tick", "Unit.id",
 	"ViewDelta.sequence", "ViewDelta.tick", "ViewDelta.removed_units", "HexChange.stretches",
 	"HexChange.visible", "HexChange.last_seen_tick", "UnitMove.id",
+	// From the content.
+	"Construction.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
 }
 
 // This is the check that task P3-02 asks for.
@@ -190,8 +242,8 @@ Add one line for it to decisions in server/internal/sim/vision/decisions_test.go
   - if it only holds structs whose fields should be decided one by one:
         %[1]q: decidedInside(),
   - to show it to players, read "Fog of war" in docs/design/anti-cheat.md, add a field to the view in
-    proto/imperyalismo/v1/server.proto, run make generate, fill it in in view.go only for those who
-    may know it, send its changes in feed.go, keep the old value in memory.go if it can change out of sight, and add:
+    proto/imperyalismo/v1/server.proto, run make generate, fill it in in view.go or economy.go only
+    for those who may know it, send its changes in feed.go, keep the old value in memory.go if it can change out of sight, and add:
         %[1]q: sentAs("Message.field"),`, key)
 }
 

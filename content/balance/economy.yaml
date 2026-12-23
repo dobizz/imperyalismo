@@ -59,7 +59,7 @@
   value: 50
 - key: hunger_starve_percent # percent of the population that dies per governance tick without any food
   value: 5
-- key: population_minimum # thousandths of population in a province that never starve
+- key: population_minimum # thousandths of population in a province that never starve and are never recruited
   value: 1000
 
 # Growth

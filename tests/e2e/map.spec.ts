@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import {
   centreOn,
@@ -10,17 +9,14 @@ import {
   zoomAt,
 } from "../../web/src/game/camera";
 import { HEX_WIDTH, hexCentre } from "../../web/src/game/hex";
-import { MAP_COLUMNS, MAP_ROWS, TERRAIN_LETTERS, TERRAINS } from "../../web/src/game/worldMap";
+import { MAP_COLUMNS, MAP_ROWS, TERRAIN_LETTERS } from "../../web/src/game/worldMap";
 import { expect, test } from "./fixtures";
+import { colours, readColours, world } from "./pixels";
 
 // These tests compare the pixels on the screen with the map file instead of with stored images.
 // Text and smooth edges differ between macOS and Linux, but the flat colour of a hex does not, and
 // a wrong hex is reported by name.
 
-const assets = new URL("../../web/public/assets/", import.meta.url);
-const world: { terrain: string[] } = JSON.parse(
-  readFileSync(new URL("map/world.json", assets), "utf8"),
-);
 // Without a graphics card each pixel costs time, so the screen is small. Playwright's own limit of
 // 30 s would be tight on a busy machine.
 const screen: Size = { width: 800, height: 450 };
@@ -33,13 +29,6 @@ test.beforeEach(() => {
 
 const START: View = { ...hexCentre(182, 46), zoom: 0.75 };
 const MINIMAP: Size = { width: 300, height: 108 };
-
-/** The flat colour of each terrain, from its tile. */
-const colours = TERRAINS.map((terrain) => {
-  const tile = readFileSync(new URL(`tiles/${terrain}.svg`, assets), "utf8");
-  const [, hex = ""] = /<rect [^>]*fill="#(\w{6})"/.exec(tile) ?? [];
-  return [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-});
 
 const minimap = (page: Page) => page.getByLabel("Minimap");
 
@@ -60,27 +49,6 @@ async function wheel(page: Page, deltaY: number, view: View): Promise<View> {
   await page.mouse.move(pointer.x, pointer.y);
   await page.mouse.wheel(0, deltaY);
   return zoomAt(view, wheelFactor(deltaY), pointer, screen);
-}
-
-/** Reads the colours at some points of a real screenshot. */
-async function readColours(page: Page, points: { x: number; y: number }[]): Promise<number[][]> {
-  const png = (await page.screenshot()).toString("base64");
-  return page.evaluate(
-    async ({ png, points }) => {
-      const blob = await (await fetch(`data:image/png;base64,${png}`)).blob();
-      const image = await createImageBitmap(blob);
-      // Not in the page, so it does not count as a second canvas of the game.
-      const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
-      context?.drawImage(image, 0, 0);
-      // All at once: reading single pixels takes seconds.
-      const data = context?.getImageData(0, 0, image.width, image.height).data;
-      return points.map(({ x, y }) => {
-        const at = 4 * (Math.floor(y) * image.width + Math.floor(x));
-        return [...(data?.slice(at, at + 3) ?? [])];
-      });
-    },
-    { png, points },
-  );
 }
 
 function nearestTerrain(colour: number[]): number {
