@@ -1,6 +1,6 @@
 # mapgen
 
-Makes `content/map` from public geographic data and tables of towns and seas. Run `make map` after changing anything in `data`.
+Makes `content/map` from public geographic data and tables of towns and seas. Run `make map` after changing anything in `data`. It also updates the client's copy, `web/public/assets/map/world.json`.
 
 | Command, in `server/` | Effect |
 | --- | --- |

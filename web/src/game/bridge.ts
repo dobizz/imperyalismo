@@ -1,7 +1,18 @@
+import type { Box } from "./camera";
+import type { Point } from "./hex";
+
 /** What React and Phaser tell each other. Each name maps to the data it carries. */
 export interface GameEvents {
-  /** Phaser to React: the scene is running and hears events. Earlier ones are lost. */
+  /** Phaser to React: the map is drawn and the scene hears events. Earlier ones are lost. */
   ready: undefined;
+  /** Phaser to React: the map cannot be shown. */
+  failed: undefined;
+  /** Phaser to React: a picture of the whole known map, as a data URL. */
+  overview: string;
+  /** Phaser to React: the parts of the map on the screen, in fractions of it. */
+  view: readonly Box[];
+  /** React to Phaser: look at this place, in fractions of the map. */
+  centreOn: Point;
   /** React to Phaser: false while a panel or dialog owns the mouse and keyboard. */
   inputEnabled: boolean;
 }

@@ -155,8 +155,9 @@ $(BUF):
 generate: $(BUF) ## Generate Go and TypeScript code from proto/
 	$(BUF) generate
 
-map: ## Generate content/map from the tables in server/cmd/mapgen
+map: ## Generate content/map from the tables in server/cmd/mapgen, and the client's copy
 	cd server && go run ./cmd/mapgen
+	$(WEB) run map
 
 assets: ## Draw the placeholder visuals and sounds in web/public/assets
 	$(WEB) run assets

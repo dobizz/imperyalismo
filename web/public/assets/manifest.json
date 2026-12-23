@@ -15,6 +15,7 @@
   "icon.sound-off": "icons/sound-off.svg",
   "icon.sound-on": "icons/sound-on.svg",
   "icon.trade": "icons/trade.svg",
+  "map.world": "map/world.json",
   "music.court": "audio/music-court.wav",
   "music.voyage": "audio/music-voyage.wav",
   "sound.alert.horn": "audio/alert-horn.wav",

@@ -86,7 +86,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-11: Hex map rendering
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-09, P3-10
 - **Files:** `web/src/game`
 - **Do:** Draw the wrapped map with pan, zoom, limits, a minimap and only visible tiles.

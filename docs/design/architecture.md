@@ -5,7 +5,7 @@
 | Concern | Choice | Reason |
 | --- | --- | --- |
 | UI | React 19, Vite, TypeScript | Menus, trade desks and treaty screens are ordinary UI work |
-| Map rendering | Phaser 4 | A full engine (camera, input, audio, loader, animation) with hexagonal tilemaps built in, MIT licensed |
+| Map rendering | Phaser 4 | A full engine (camera, input, audio, loader, animation), MIT licensed |
 | Server | Go, one binary | One goroutine per match suits a tick loop; one binary is simple to run |
 | Database | PostgreSQL 18 | Accounts, lobby, command log, snapshots, billing |
 | Identity | Keycloak | Brokers Google, Microsoft and Apple behind one OIDC issuer |
@@ -87,6 +87,14 @@ The same ruleset, content, seed and ordered command log must give the same state
 ## Hex grid
 
 The map has 360 columns and 150 rows and wraps east to west. Hexes have a point at the top, row 0 is the northern edge, and odd rows sit half a hex further east ("odd-r" layout). `sim/world` and the Phaser map must use the same layout.
+
+### Drawing the map
+
+- **Chunks:** tiles and borders are in chunks of 15 by 15 hexes, kept on the graphics card (`SpriteGPULayer`). Only chunks on the screen are drawn, and only changed ones are built again. Phaser's tilemaps are not used, because they process every visible tile in every frame.
+- **Far zoom:** when a hex is narrower than 9 pixels, one image of the whole known map replaces the tiles.
+- **Wrap:** every object has one position in the world. Near the seam a second camera draws the world again, one map width away.
+- **Limits:** the screen never shows a place twice, nor anything beyond the northern and southern edges.
+- **Source:** the scene draws what a `MapSource` gives it, and an unknown hex is a terrain of its own. Until the socket exists (P3-08), the source is `web/public/assets/map/world.json`: terrain, provinces and towns from `content/map`, which are public. Deposits, owners and units must never be in that file.
 
 ## Match lifecycle and persistence
 

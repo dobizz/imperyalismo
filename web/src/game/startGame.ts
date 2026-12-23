@@ -1,17 +1,24 @@
 // Only this file and the scenes may import Phaser. GameView loads them on demand,
 // so other pages do not download it.
-import { AUTO, Game, Scale } from "phaser";
+import { Game, Scale, WEBGL } from "phaser";
 import type { EventBridge } from "./bridge";
 import { MapScene } from "./MapScene";
+import { staticGeography } from "./mapSource";
 
 /** Runs the game inside parent until the signal aborts. */
 export function startGame(parent: HTMLElement, bridge: EventBridge, signal: AbortSignal): void {
   const game = new Game({
-    type: AUTO,
+    // The map needs it, and every browser has it. Without it the constructor throws.
+    type: WEBGL,
     parent,
     banner: false,
     scale: { mode: Scale.RESIZE },
-    scene: new MapScene(bridge, signal),
+    disableContextMenu: true,
+    backgroundColor: "#2b2a33",
+    // Smaller copies of the tiles, so that they do not flicker when zoomed out.
+    // The tiles have soft edges of their own, so antialiasGL would only cost time.
+    render: { mipmapFilter: "LINEAR_MIPMAP_LINEAR", antialiasGL: false },
+    scene: new MapScene(bridge, signal, staticGeography),
   });
   signal.addEventListener("abort", () => game.destroy(true), { once: true });
 }
