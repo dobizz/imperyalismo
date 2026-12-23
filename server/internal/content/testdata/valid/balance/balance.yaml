@@ -4,3 +4,13 @@
   value: 0
 - key: relation_example
   value: 3
+- key: capacity_base
+  value: 100
+- key: tech_value_example_tech
+  value: 50
+- key: tech_value_example_advance
+  value: 60
+- key: tech_value_example_basics
+  value: 70
+- key: tech_value_example_custom
+  value: 80

@@ -5,9 +5,29 @@
   explanation: |
     This technology exists only in tests.
     It never existed anywhere.
+  branch: industry
   available_from: 1500
+  effects:
+    - {kind: unlock_building, building: port}
+    - {kind: balance, number: capacity_base, percent: 10}
+    - {kind: output, good: lumber, percent: -5}
 - key: example_advance
   name: Example advance
   sources: ["Test fixture, not a real source"]
+  branch: warfare
   available_from: 1600
   prerequisites: [example_tech]
+  effects:
+    - {kind: unlock_unit, unit: example_unit}
+    - {kind: unit, class: cavalry, stat: speed, percent: 20}
+- key: example_basics
+  name: Example basics
+  sources: ["Test fixture, not a real source"]
+  branch: agriculture
+  available_from: -300
+  common: true
+- key: example_custom
+  name: Example custom
+  sources: ["Test fixture, not a real source"]
+  branch: statecraft
+  available_from: 1200

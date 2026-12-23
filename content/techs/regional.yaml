@@ -1,0 +1,68 @@
+# What neighbours shared by 1500. The `regional` lists in content/nations say who knows each at the
+# start. No nation's head start may be here.
+
+- key: printing_press
+  name: Printing press
+  branch: statecraft
+  sources:
+    - "National Diet Library (Japan), \"Chronological Table on the History of Incunabula\", https://www.ndl.go.jp/incunabula/e/chronology/index.html" # Mainz about 1455, Venice 1469, Paris 1470, Barcelona 1475, Westminster 1476, Lisbon 1489
+    - "E. Gordon Duff, Early Printed Books (1893), https://www.gutenberg.org/ebooks/63237" # Odense 1482, Faro 1487, Lisbon 1489
+    - "Ziereis Facsimiles, \"Cracovian Almanac for the Year 1474\", https://www.facsimiles.com/facsimiles/cracovian-almanac-for-the-year-1474" # printed in Kraków in 1473
+    - "Exeter Working Papers in Book History, \"Austria. Register\" (2015), citing Clair (1976), https://bookhistory.blogspot.com/2015/10/austria-register.html" # Vienna 1482
+  circa: true # of Gutenberg's Bible
+  available_from: 1455
+  prerequisites: [copper_working]
+  effects:
+    - {kind: balance, number: training_artisan_money, percent: -15}
+
+- key: porcelain
+  name: Porcelain
+  branch: industry
+  sources:
+    - "Museum of Oriental Ceramics, Osaka, \"A Brief History of Chinese Ceramics\", https://www.moco.or.jp/en/intro/history_c/china.php" # white porcelain at the Xing kilns since the Sui dynasty
+    - "Museum of Oriental Ceramics, Osaka, \"A Brief History of Korean Ceramics\", https://www.moco.or.jp/en/intro/history_c/korea.php" # first fired in Korea around the tenth century
+  circa: true
+  available_from: 600
+  prerequisites: [pottery]
+  effects:
+    - {kind: unlock_building, building: porcelain_kiln}
+
+- key: terrace_farming
+  name: Terrace farming
+  branch: agriculture
+  sources:
+    - "\"The impact of agriculture on tropical mountain soils in the western Peruvian Andes\", SOIL 10 (2024), 727, https://soil.copernicus.org/articles/10/727/2024/" # terraces from the period 800 BC to AD 200
+    - "FAO GIAHS, \"Hani Rice Terraces System\" (proposal), http://www.ideassonline.org/public/pdf/HaniTerracesChina-ENG.pdf" # Yunnan, for over 1,300 years
+    - "Hans Penth, \"On Rice and Rice Fields in Old Lān Nā\", Journal of the Siam Society 91 (2003), 90, https://thesiamsociety.org/wp-content/uploads/2003/03/JSS_091_0d_Penth_RiceAndRicefieldsInOldLanna.pdf" # rice fields on slopes as irregular terraces
+  # The evidence for Ayutthaya is weak: Penth describes the north, which was the separate kingdom of
+  # Lan Na, and gives no date for the terraces.
+  circa: true
+  available_from: -800
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 3}
+
+- key: qanat_irrigation
+  name: Qanat irrigation
+  branch: agriculture
+  sources:
+    - "FAO GIAHS, \"Qanat Irrigated Agricultural Heritage Systems, Kashan\", https://www.fao.org/giahs/around-the-world/detail/iran-kashan-system/en" # the full proposal says as early as 800 BC
+    - "\"The sustainability of ancient water control techniques in Iran: an overview\", Water History 10 (2018), 13-30, https://link.springer.com/article/10.1007/s12685-017-0200-7"
+    - "Yves Nicolas, \"The khettara: geology, workings and future of a man-made spring\", Med-O-Med (2026), https://medomed.org/2026/the-khettara-geology-workings-and-future-of-a-man-made-spring-part-1/" # Marrakesh, early twelfth century
+  # The age is disputed: estimates run from about 2000 BC to 300 BC.
+  circa: true
+  available_from: -800
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 2}
+    - {kind: output, good: cotton, percent: 2}
+
+- key: saharan_caravans
+  name: Saharan caravans
+  branch: statecraft
+  sources:
+    - "Encyclopedia.com, \"The Trans-Saharan Caravan Trade\", https://www.encyclopedia.com/history/news-wires-white-papers-and-books/trans-saharan-caravan-trade" # regular from the fourth century, after Adu Boahen
+  circa: true
+  available_from: 350
+  effects:
+    - {kind: balance, number: transport_per_wagon, percent: 5}

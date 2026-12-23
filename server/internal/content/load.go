@@ -54,6 +54,7 @@ func Load(fsys fs.FS) (*Set, error) {
 	l.checkDeposits(set)
 	l.checkUnits(set)
 	l.checkEvents(set)
+	l.checkTechs(set)
 	if len(l.problems) > 0 {
 		return nil, newError(l.problems)
 	}

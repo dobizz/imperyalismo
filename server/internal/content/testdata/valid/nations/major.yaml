@@ -8,5 +8,6 @@
     - {name: Example Ruler, title: Queen, from: 1490, circa: true}
     - {name: Second Ruler, title: King, from: 1495}
   head_start: example_tech
+  regional: [example_custom]
   capital: example_town
   provinces: [example_town]

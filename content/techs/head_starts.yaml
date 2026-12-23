@@ -1,0 +1,394 @@
+# One technology for each playable nation that no other nation knows at the start. All are older than
+# 1500. Most were known to several peoples, so to give one nation sole knowledge of it is a rule of the
+# game: such entries are marked ahistorical and tell the real story.
+
+# Europe
+
+- key: ocean_going_caravel
+  name: Ocean-going caravel
+  branch: seafaring
+  sources:
+    - "Encyclopedia.com, \"Dinís Dias and Cape Verde\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/dinis-dias-and-cape-verde" # caravels to West Africa in 1445; most voyages of the early 1440s were slave raids
+    - "Encyclopedia.com, \"Prince Henry the Navigator\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/prince-henry-navigator"
+  # The ship is a little older: one brought gold dust and enslaved people to Portugal in 1441.
+  circa: true
+  available_from: 1445
+  prerequisites: [boat_building]
+  effects:
+    - {kind: unit, class: transport, stat: speed, percent: 20}
+    - {kind: unit, class: navy, stat: speed, percent: 15}
+    - {kind: balance, number: transport_per_merchant_ship, percent: 25}
+
+- key: merino_wool
+  name: Merino wool husbandry
+  branch: agriculture
+  sources:
+    - "Julius Klein, The Mesta: A Study in Spanish Economic History (Harvard University Press, 1920), pp. 5-6, https://archive.org/details/mestastudyinspan00kleiuoft"
+    - "Encyclopedia.com, \"Mesta\", https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/mesta" # chartered in 1273
+  # Klein has the breed appear in Castile only "at the very close of the mediaeval period". The year is
+  # an estimate from that.
+  circa: true
+  available_from: 1450
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: wool, percent: 30}
+    - {kind: balance, number: tax_per_population, percent: 5}
+
+- key: broadcloth_finishing
+  name: Broadcloth finishing
+  branch: industry
+  sources:
+    - "Wendy R. Childs, \"England's Maritime and Commercial Networks in the Late Middle Ages\", https://brewminate.com/englands-maritime-and-commercial-networks-in-the-late-middle-ages/" # 10,000 to 21,000 broadcloths at Bergen-op-Zoom in 1495-9; much English cloth was dyed and finished
+    - "Encyclopedia.com, \"Textile Industry\", https://www.encyclopedia.com/history/modern-europe/ancient-history-middle-ages-and-feudalism/textile-industry" # the opposite view: most was finished in Holland
+    - "Encyclopedia.com, \"Woollen industry\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/woollen-industry" # exports rose from the late fifteenth century
+  ahistorical: true
+  explanation: >-
+    English cloth sold widely by the 1490s, but historians disagree on how much of it was dyed and
+    finished in England. One view is that most was finished in Holland before the seventeenth century.
+    The game takes the other view and makes the skill England's own.
+  circa: true
+  available_from: 1495
+  prerequisites: [weaving]
+  effects:
+    - {kind: output, good: fabric, percent: 35}
+    - {kind: output, good: clothing, percent: 15}
+
+- key: standing_cavalry_companies
+  name: Standing cavalry companies
+  branch: warfare
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1910), vol. 2, \"Army\", https://www.gutenberg.org/ebooks/34162" # the compagnies d'ordonnance of 1445
+    - "EBSCO Research Starters, \"Charles VII\", https://www.ebsco.com/research-starters/history/charles-vii/"
+  available_from: 1445
+  prerequisites: [tribute_taxation]
+  effects:
+    - {kind: unit, class: cavalry, stat: upkeep, percent: -20}
+    - {kind: unit, class: cavalry, stat: strength, percent: 5}
+    - {kind: unit, class: cavalry, stat: recruit_time, percent: -25}
+
+- key: double_entry_banking
+  name: Double-entry banking
+  branch: statecraft
+  sources:
+    - "ICAEW, \"The Earliest Books on Bookkeeping 1494 to 1683\", https://www.icaew.com/library/library-collection/historical-accounting-literature/earliest-books-on-bookkeeping"
+    - "Encyclopedia.com, \"Accounting and Bookkeeping\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/accounting-and-bookkeeping" # Genoa in 1340
+  ahistorical: true
+  explanation: >-
+    Venice did not invent double entry and was not alone in using it. The first undisputed accounts are
+    those of Genoa in 1340, and other Italian cities kept such books too. It became known as "the
+    method of Venice" through the textbook that Luca Pacioli printed there in 1494. The game makes it
+    Venice's own.
+  available_from: 1340
+  prerequisites: [tribute_taxation]
+  effects:
+    - {kind: balance, number: tax_per_population, percent: 5}
+    - {kind: balance, number: credit_limit_hours, percent: 50}
+    - {kind: balance, number: tariff_income_percent, percent: 5}
+
+- key: imperial_post
+  name: Imperial postal relay
+  branch: statecraft
+  sources:
+    - "Nikolaus Schobesberger et al., \"European Postal Networks\", in News Networks in Early Modern Europe (Brill, 2016), chapter 2, https://pdfs.semanticscholar.org/0b14/a52b6ad53182211898413c390b0ff555d26e.pdf"
+    - "The Low Countries, \"Special Delivery: How One Family Made Brussels Europe's Post Office\", https://www.the-low-countries.com/article/special-delivery-how-one-family-made-brussels-europes-post-office/"
+  ahistorical: true
+  explanation: >-
+    Maximilian I had the Tasso (Taxis) family set up a relay of riders from Innsbruck to Mechelen in
+    1490. Carrying messages in stages was not new: the Inca, for example, had relay runners. The game
+    treats the Habsburg system as a method of its own.
+  available_from: 1490
+  prerequisites: [tribute_taxation]
+  effects:
+    - {kind: balance, number: capacity_base, percent: 15}
+    - {kind: balance, number: tax_per_population, percent: 5}
+
+- key: river_grain_trade
+  name: River grain trade
+  branch: agriculture
+  sources:
+    - "New World Encyclopedia, \"Gdansk\", https://www.newworldencyclopedia.org/entry/Gdansk" # regained in 1466; more grain exported along the Vistula
+  available_from: 1466
+  prerequisites: [boat_building, crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 15}
+    - {kind: balance, number: transport_per_wagon, percent: 20}
+
+- key: service_estate_cavalry
+  name: Service-estate cavalry
+  branch: warfare
+  sources:
+    - "Encyclopedia.com, \"Pomestie\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/pomestie" # from the annexation of Novgorod in 1478; the word is first recorded in 1499
+    - "EBSCO Research Starters, \"Ivan the Great\", https://www.ebsco.com/research-starters/history/ivan-great/"
+  ahistorical: true
+  explanation: >-
+    Moscow gave horsemen land for as long as they served, at first on estates taken from the elite of
+    Novgorod after 1478. The system was young and small in 1500, and most of it was built up later. The
+    game gives its full use to Muscovy from the start. It does not show who paid for it: the peasants on
+    these estates, who later became serfs.
+  available_from: 1478
+  prerequisites: [tribute_taxation]
+  effects:
+    - {kind: unit, class: cavalry, stat: cost, percent: -25}
+    - {kind: unit, class: cavalry, stat: upkeep, percent: -15}
+    - {kind: unit, class: cavalry, stat: recruit_time, percent: -20}
+
+- key: sound_toll
+  name: Sound toll
+  branch: statecraft
+  sources:
+    - "The European Fiscal-Military System 1530-1870 (University of Oxford), \"Having Fun with a Unique Source: The Sound Toll Registers Online\" (2022), https://fiscalmilitary.history.ox.ac.uk/article/having-fun-unique-source-sound-toll-registers-online" # collected from 1429 to 1857
+  available_from: 1429
+  prerequisites: [boat_building, tribute_taxation]
+  effects:
+    - {kind: balance, number: tariff_income_percent, percent: 30}
+    - {kind: balance, number: tax_per_population, percent: 5}
+
+# Middle East and Africa
+
+- key: janissary_corps
+  name: Janissary corps
+  branch: warfare
+  sources:
+    - "Encyclopedia.com, \"Janissaries\", https://www.encyclopedia.com/history/modern-europe/turkish-and-ottoman-history/janissaries" # formed by Murad I around 1380
+  ahistorical: true
+  explanation: >-
+    The janissaries were legally slaves of the sultan. Officials took them as boys from Christian
+    peasant families, mostly in the Balkans, converted them to Islam against the rules of Islamic law,
+    and trained them as soldiers. The game has no enslaved units: this technology stands only for a
+    standing, paid and drilled infantry, and its soldiers are recruited like all others.
+  circa: true
+  available_from: 1380
+  prerequisites: [tribute_taxation]
+  effects:
+    - {kind: unit, class: infantry, stat: strength, percent: 15}
+    - {kind: unit, class: infantry, stat: upkeep, percent: -10}
+    - {kind: unit, class: infantry, stat: recruit_time, percent: -20}
+
+- key: furusiyya
+  name: Furusiyya (horsemanship)
+  branch: warfare
+  sources:
+    - "G. Rex Smith, Medieval Muslim Horsemanship: A Fourteenth-Century Arabic Cavalry Manual (British Library, 1979), https://archive.org/details/medievalmuslimho0000smit" # only the catalogue record was read
+    - "Sotheby's, Arts of the Islamic World (2017), lot 41, \"A two-volume manuscript on Furusiyya, Egypt, Mamluk, 14th century\", https://www.sothebys.com/en/auctions/ecatalogue/2017/arts-of-the-islamic-world-l17220/lot.41.html"
+    - "Encyclopedia.com, \"Mamluk\", https://www.encyclopedia.com/history/asia-and-africa/egyptian-history/mamluk" # years of training in military schools
+  # The art is older than these manuals.
+  circa: true
+  available_from: 1300
+  effects:
+    - {kind: unit, class: cavalry, stat: strength, percent: 15}
+    - {kind: unit, class: cavalry, stat: speed, percent: 20}
+    - {kind: unit, class: cavalry, stat: recruit_time, percent: -10}
+
+- key: carpet_workshops
+  name: Carpet workshops
+  branch: industry
+  sources:
+    - "Ladan Abouali, Jianlin Ni and Jake Kaner, \"The Evolution of Iranian Carpet Designs with the Influence of Islam and Chinese Art\", Journal of History Culture and Art Research 9(1) (2020), 494-506, https://doi.org/10.7596/taksad.v9i1.2560" # carpets at the Timurid court after 1405
+    - "Victoria and Albert Museum, \"The Ardabil Carpet\", https://collections.vam.ac.uk/item/O54307/the-ardabil-carpet-carpet-unknown/" # made in 1539-40
+  ahistorical: true
+  explanation: >-
+    Texts describe fine carpets at the Timurid court in the early fifteenth century, but no Persian
+    carpet of that age is known to survive. The famous carpets of the Safavid court came after 1500.
+    Older examples do survive from Anatolia, Egypt and Spain. The game gives the craft to Persia alone.
+  circa: true
+  available_from: 1405
+  prerequisites: [weaving]
+  effects:
+    - {kind: output, good: fabric, percent: 20}
+    - {kind: output, good: silk, percent: 20}
+    - {kind: balance, number: tariff_income_percent, percent: 15}
+
+- key: fine_leather
+  name: Fine leather tanning
+  branch: industry
+  sources:
+    - "212 Daily, \"Inside the Chouara Tannery: The Thousand-Year History of Fez's Leather Craft\", https://212daily.com/fez-tanneries-leather-history-chouara.html" # a tannery attested in the early twelfth century; about a hundred workshops under the Marinids
+    - "James Richardson, Travels in Morocco (1860), vol. 2, https://www.gutenberg.org/ebooks/10356" # goat skins, first named after Cordoba
+  ahistorical: true
+  explanation: >-
+    Fez had many tanneries long before 1500. Morocco did not work alone: the way of dressing goat skins
+    that Europe later named after Morocco was first known by the name of Cordoba, and Muslims from Spain
+    brought it with them. The game gives the craft to Morocco alone.
+  circa: true
+  available_from: 1100
+  effects:
+    - {kind: output, good: livestock, percent: 10}
+    - {kind: output, good: clothing, percent: 30}
+    - {kind: balance, number: tariff_income_percent, percent: 15}
+
+- key: niger_river_fleet
+  name: Niger river fleet
+  branch: seafaring
+  sources:
+    - "Encyclopedia.com, \"Sonni Ali\", https://www.encyclopedia.com/people/history/north-african-history-biographies/sonni-ali" # the river navy of the 1460s and 1470s
+    - "EBSCO Research Starters, \"Songhai Empire\", https://www.ebsco.com/research-starters/history/songhai-empire/"
+  circa: true
+  available_from: 1468
+  prerequisites: [boat_building]
+  effects:
+    - {kind: balance, number: transport_per_wagon, percent: 25}
+    - {kind: balance, number: transport_per_merchant_ship, percent: 10}
+    - {kind: unit, class: transport, stat: speed, percent: 20}
+
+- key: highland_plough_farming
+  name: Highland plough farming
+  branch: agriculture
+  sources:
+    - "\"The Agricultural Foundation of the Aksumite Empire, Ethiopia: An Interim Report\", in The Exploitation of Plant Resources in Ancient Africa (Springer, 1999), 137-147, https://doi.org/10.1007/978-1-4757-6730-8_12" # the ox plough by the middle of the first millennium BC at the latest
+    - "\"The use of the marasha ard plough for conservation agriculture in Northern Ethiopia\", Agronomy for Sustainable Development, https://doi.org/10.1051/agro/2010014"
+  ahistorical: true
+  explanation: >-
+    Farmers in many lands ploughed with oxen. What was special about the Ethiopian highlands was the
+    whole system: a light plough, and African crops such as teff grown next to wheat and barley. The
+    game gives it to Ethiopia alone.
+  circa: true
+  available_from: -500
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 25}
+    - {kind: balance, number: tax_per_population, percent: 5}
+
+- key: raffia_cloth
+  name: Raffia cloth weaving
+  branch: industry
+  sources:
+    - "Carlee S. Forbes, Woven History: Raffia Cloth in the Kongo (MA thesis, University of Florida, 2013), p. 9, https://ufdcimages.uflib.ufl.edu/UF/E0/04/55/59/00001/FORBES_C.pdf" # quotes Duarte Pacheco Pereira, 1505-8; plain cloths also served as currency
+  # The first description is from 1505-8. A visitor then found velvet-like cloth as good as any made in
+  # Italy, so the craft was already mature. Nothing that was read dates its beginning.
+  circa: true
+  available_from: 1500
+  prerequisites: [weaving]
+  effects:
+    - {kind: output, good: fabric, percent: 35}
+    - {kind: balance, number: tax_per_population, percent: 6}
+
+# Asia
+
+- key: gunpowder
+  name: Gunpowder
+  branch: warfare
+  sources:
+    - "Robert J. Paradowski, \"Invention of Gunpowder and Guns\", EBSCO Research Starters, https://www.ebsco.com/research-starters/history/invention-gunpowder-and-guns/" # explosive mixtures in the second half of the ninth century
+  ahistorical: true
+  explanation: >-
+    Gunpowder was invented in China in the ninth century. By 1500 it was no secret: armies across
+    Europe, the Ottoman Empire and much of Asia had guns. The game lets only Ming China begin with it,
+    so that every nation has one advantage. All others must research it, trade for it or steal it.
+  circa: true
+  available_from: 850
+  effects:
+    - {kind: unlock_unit, unit: arquebusiers}
+    - {kind: unlock_unit, unit: bombards}
+    - {kind: unlock_building, building: powder_mill}
+    - {kind: unlock_building, building: cannon_foundry}
+
+- key: metal_movable_type
+  name: Metal movable type
+  branch: statecraft
+  sources:
+    - "Korea.net, \"Joseon metal type revived in exhibit\" (2016), https://www.korea.net/NewsFocus/Culture/view?articleId=137882" # the gyemija type of 1403
+  ahistorical: true
+  explanation: >-
+    The year is that of the first metal type of the Joseon court. By 1500 printers in Europe also used
+    movable metal type, with a press. The game calls that the printing press and treats it as another
+    technology.
+  available_from: 1403
+  prerequisites: [copper_working]
+  effects:
+    - {kind: balance, number: research_cost_percent, percent: -15}
+    - {kind: output, good: paper, percent: 15}
+
+- key: tatara_steelmaking
+  name: Tatara steelmaking
+  branch: industry
+  sources:
+    - "Kazuhiro Nagata, \"Mass and heat balance of pig iron making by Tatara\" (2015), https://os.pennds.org/archaeobib_filestore/pdf_articles/bookchapters/2015_%20Nagata.pdf" # came from China through Korea in the late sixth century
+  circa: true
+  available_from: 575
+  prerequisites: [copper_working]
+  effects:
+    - {kind: output, good: steel, percent: 40}
+    - {kind: output, good: arms, percent: 20}
+
+- key: deep_water_rice
+  name: Deep-water rice
+  branch: agriculture
+  sources:
+    - "Country Studies (Library of Congress), Thailand, \"Economic Development\", https://country-studies.com/thailand/economic-development.html" # floating rice from Bengal, thirteenth to fifteenth century
+  ahistorical: true
+  explanation: >-
+    Farmers in the flood plain of the Chao Phraya grew a rice that rises with the water. It had come
+    from Bengal. The game gives it to Ayutthaya alone.
+  circa: true
+  available_from: 1350
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 30}
+
+- key: crucible_steel
+  name: Crucible steel (wootz)
+  branch: industry
+  sources:
+    - "Sharada Srinivasan, \"Wootz crucible steel: a newly discovered production site in South India\", Papers from the Institute of Archaeology 5 (1994), 49-59" # crucibles at Kodumanal, about the third century BC
+    - "Sharada Srinivasan et al., \"South Indian Iron Age iron and higher carbon steel\" (2009), http://paleoecology.uchicago.edu/storage/Srinivasan%20et%20al.%20-%202009%20-%20South%20Indian%20Iron%20Age%20iron%20and%20higher%20carbon%20steel%20with%20reference%20to%20Kadebakele%20and%20comparative%20insights%20from%20Mel-siruvalur.pdf" # the known production sites date from at least the sixteenth century
+  # The early date is disputed: the well dated workshops are far younger than Kodumanal.
+  ahistorical: true
+  explanation: >-
+    South India was famous for this steel, but it was made in other places too, such as Sri Lanka. The
+    game gives it to Vijayanagara alone.
+  circa: true
+  available_from: -300
+  prerequisites: [copper_working]
+  effects:
+    - {kind: output, good: steel, percent: 30}
+    - {kind: output, good: arms, percent: 10}
+    - {kind: balance, number: tariff_income_percent, percent: 15}
+
+- key: persian_wheel_irrigation
+  name: Persian wheel irrigation
+  branch: agriculture
+  sources:
+    - "Zaheer Baber, The Science of Empire: Scientific Knowledge, Civilization, and Colonial Rule in India (SUNY Press, 1996), excerpt, https://www.cse.iitk.ac.in/users/amit/books/baber-1996-science-of-empire.html" # in wide use in the thirteenth century; Babur describes it in 1525
+  ahistorical: true
+  explanation: >-
+    This geared wheel lifts water in a chain of pots. It probably came to India from the Near East, and
+    historians disagree on when. In 1525 Babur described it in the lands around Lahore. The game gives
+    it to the Delhi Sultanate alone.
+  circa: true
+  available_from: 1200
+  prerequisites: [crop_farming, pottery]
+  effects:
+    - {kind: output, good: grain, percent: 25}
+    - {kind: output, good: cotton, percent: 10}
+    - {kind: output, good: sugar, percent: 5}
+
+# Americas
+
+- key: chinampa_farming
+  name: Chinampa farming
+  branch: agriculture
+  sources:
+    - "Government of Mexico City, \"Chinampa Agricultural System of Mexico City\", FAO GIAHS proposal (2017), pp. 12-14" # the peak in the Aztec period, 1325-1521
+    - "Roland Ebel, \"Chinampas: An Urban Farming Model of the Aztecs and a Potential Solution for Modern Megalopolis\" (2019), abstract, https://agris.fao.org/search/en/providers/122436/records/675acddd0ce2cede71d1a475"
+  # Farming in the lakes is older than the Aztecs. How much older is disputed.
+  circa: true
+  available_from: 1325
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 25}
+    - {kind: balance, number: tax_per_population, percent: 5}
+
+- key: royal_road
+  name: Royal road and relay runners
+  branch: statecraft
+  sources:
+    - "Encyclopedia.com, \"Incas, The\", https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/incas" # Pachacuti and his successors; roads, way stations and runners
+    - "Encyclopedia.com, \"Incan Roads in South America\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/incan-roads-south-america"
+  # Parts of the network are older than the Inca. The year stands for the reign of Pachacuti.
+  circa: true
+  available_from: 1450
+  prerequisites: [tribute_taxation]
+  effects:
+    - {kind: balance, number: transport_per_wagon, percent: 20}
+    - {kind: balance, number: capacity_base, percent: 10}
+    - {kind: unit, class: infantry, stat: speed, percent: 10}

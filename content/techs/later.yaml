@@ -1,0 +1,333 @@
+# Technologies newer than 1500. The year is that of the first use that a source supports, so nobody can
+# have the technology before it existed anywhere.
+
+# Warfare
+
+- key: matchlock_musket
+  name: Matchlock musket
+  branch: warfare
+  sources:
+    - "National Park Service, \"History of Armour and Weapons Relevant to Jamestown\", https://www.nps.gov/jame/learn/historyculture/history-of-armour-and-weapons-relevant-to-jamestown.htm" # in Spanish service in the middle of the sixteenth century
+    - "Hubert Foster, Organization: How Armies Are Formed for War (1911), https://www.gutenberg.org/ebooks/54859" # spread from Spain into Flanders and through Europe
+  circa: true
+  available_from: 1550
+  prerequisites: [gunpowder]
+  effects:
+    - {kind: unlock_unit, unit: musketeers}
+
+- key: volley_fire
+  name: Volley fire
+  branch: warfare
+  sources:
+    - "University of Oregon, \"The Military Revolution\", https://pages.uoregon.edu/dluebke/WesternCiv102/102Week6MilitaryRevolution.htm" # the letter of William Louis of Nassau, 8 December 1594
+  # The date is that of the Dutch proposal. Use in battle came later.
+  available_from: 1594
+  prerequisites: [matchlock_musket]
+  effects:
+    - {kind: unit, class: ranged, stat: strength, percent: 10}
+
+- key: dragoon_tactics
+  name: Dragoon tactics
+  branch: warfare
+  sources:
+    - "\"Dragoons in Hungary\", https://www.hungarianottomanwars.com/essays/dragoons-in-hungary/" # units ordered in December 1602
+    - "National Army Museum, \"Cavalry roles\", https://www.nam.ac.uk/explore/cavalry-roles" # soldiers who rode but fought on foot, named after a firearm
+  # Infantry on horseback is older. Some authors date dragoons to the 1550s, but no source for that was
+  # found that could be read.
+  circa: true
+  available_from: 1602
+  prerequisites: [matchlock_musket]
+  effects:
+    - {kind: unlock_unit, unit: dragoons}
+
+- key: field_artillery
+  name: Mobile field artillery
+  branch: warfare
+  sources:
+    - "EBSCO Research Starters, \"Era of Gustavus Adolphus\", https://www.ebsco.com/research-starters/history/era-gustavus-adolphus/" # Breitenfeld, 1631
+  circa: true
+  available_from: 1631
+  prerequisites: [gunpowder]
+  effects:
+    - {kind: unlock_unit, unit: field_guns}
+
+- key: light_cavalry_regiments
+  name: Light cavalry regiments
+  branch: warfare
+  sources:
+    - "Richard Cannon, Historical Record of the Fourteenth, or the King's, Regiment of Light Dragoons (1847), introduction, https://www.gutenberg.org/ebooks/54939" # a French regiment of hussars in 1693
+  # The year is that of regular regiments. Hungarian hussars had fought as irregulars since the
+  # sixteenth century or earlier.
+  available_from: 1693
+  prerequisites: [standing_cavalry_companies]
+  effects:
+    - {kind: unlock_unit, unit: hussars}
+
+- key: flintlock_and_bayonet
+  name: Flintlock and socket bayonet
+  branch: warfare
+  sources:
+    - "Hubert Foster, Organization: How Armies Are Formed for War (1911), https://www.gutenberg.org/ebooks/54859" # both general in infantry about 1700
+    - "Walter Nelson, \"Modern armies and infantry\", EBSCO Research Starters, https://www.ebsco.com/research-starters/military-history-and-science/modern-armies-and-infantry/" # the socket bayonet at the end of the seventeenth century
+  circa: true
+  available_from: 1700
+  prerequisites: [volley_fire]
+  effects:
+    - {kind: unlock_unit, unit: line_infantry}
+
+- key: rifled_firearms
+  name: Rifled firearms
+  branch: warfare
+  sources:
+    - "Encyclopedia.com, \"Rifle\", https://www.encyclopedia.com/social-sciences-and-law/political-science-and-government/military-affairs-nonnaval/rifle" # first barrels in the sixteenth century; hunters in German service by the 1740s
+    - "Hubert Foster, Organization: How Armies Are Formed for War (1911), https://www.gutenberg.org/ebooks/54859"
+  # The year is that of the first units, not of the first rifles.
+  circa: true
+  available_from: 1740
+  prerequisites: [flintlock_and_bayonet]
+  effects:
+    - {kind: unlock_unit, unit: skirmishers}
+
+- key: iron_cased_rockets
+  name: Iron-cased rockets
+  branch: warfare
+  sources:
+    - "Tom Sharp, \"1780: Mysorean rockets\", The Book of Science, https://sharpgiving.com/Sharp/thebookofscience/items/p1780.html"
+    - "Aditi Shah, \"Mysore and the World's First Rockets\", Live History India (2017), https://www.livehistoryindia.com/story/snapshort-histories/mysore-the-worlds-first-rockets" # Pollilur, 10 September 1780
+  available_from: 1780
+  prerequisites: [field_artillery]
+  effects:
+    - {kind: unit, class: artillery, stat: strength, percent: 10}
+
+# Seafaring
+
+- key: galleon_construction
+  name: Galleon construction
+  branch: seafaring
+  sources:
+    - "Encyclopedia.com, \"Shipbuilding and Navigation\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/shipbuilding-and-navigation" # built in southern Europe from the 1530s
+    - "EBSCO Research Starters, \"Evolution of the Galleon\", https://www.ebsco.com/research-starters/history/evolution-galleon/"
+  circa: true
+  available_from: 1530
+  prerequisites: [gunpowder, ocean_going_caravel]
+  effects:
+    - {kind: unlock_unit, unit: galleons}
+
+- key: turtle_ships
+  name: Turtle ships
+  branch: seafaring
+  sources:
+    - "New World Encyclopedia, \"Turtle ship\", http://www.newworldencyclopedia.org/entry/Turtle_ship" # Admiral Yi's design, 1591-2
+    - "HaniSeoul, \"Was the Turtle Ship Really an Iron-Clad Ship?\", https://www.haniseoul.com/blogs/geobukseon-turtle-ship-was-it-ironclad" # no record of the time mentions iron plates
+  # A ship of this name is mentioned as early as 1413, but its form is not known.
+  available_from: 1592
+  prerequisites: [boat_building, gunpowder]
+  effects:
+    - {kind: unit, class: navy, stat: strength, percent: 10}
+
+- key: fluyt
+  name: Fluyt cargo ship
+  branch: seafaring
+  sources:
+    - "Westfries Genootschap, \"Liorne, Pieter Jansz. (1561-1620)\", https://westfriesgenootschap.nl/liorne-pieter-jansz-1561-1620" # Hoorn, 1595
+    - "Encyclopedia.com, \"Shipbuilding and Navigation\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/shipbuilding-and-navigation" # Dutch yards in the late sixteenth century
+  # Liorne probably improved a type that existed already.
+  circa: true
+  available_from: 1595
+  prerequisites: [ocean_going_caravel]
+  effects:
+    - {kind: unit, class: transport, stat: cost, percent: -15}
+    - {kind: unit, class: transport, stat: upkeep, percent: -10}
+
+- key: frigate_construction
+  name: Frigate construction
+  branch: seafaring
+  sources:
+    - "Frederick Leslie Robertson, The Evolution of Naval Armament (1921), https://www.gutenberg.org/ebooks/56777" # the Constant Warwick of 1646, after a Dunkirk privateer
+  # Other authors give 1645 for the Constant Warwick. The privateer that it copied is older.
+  circa: true
+  available_from: 1646
+  prerequisites: [galleon_construction]
+  effects:
+    - {kind: unlock_unit, unit: frigates}
+
+- key: line_of_battle
+  name: Line of battle
+  branch: seafaring
+  sources:
+    - "EBSCO Research Starters, \"Naval development from 1500 to 1850\", https://www.ebsco.com/research-starters/arts-and-entertainment/naval-development-1500-1850/" # the First Anglo-Dutch War; the Gabbard, June 1653
+  available_from: 1653
+  prerequisites: [galleon_construction]
+  effects:
+    - {kind: unlock_unit, unit: ships_of_the_line}
+
+- key: octant
+  name: Octant
+  branch: seafaring
+  sources:
+    - "Royal Museums Greenwich, \"John Hadley, 1682-1744\", https://www.rmg.co.uk/collections/objects/rmgc-object-14205" # shown to the Royal Society in 1731
+  available_from: 1731
+  prerequisites: [ocean_going_caravel]
+  effects:
+    - {kind: unit, class: navy, stat: speed, percent: 10}
+    - {kind: unit, class: transport, stat: speed, percent: 10}
+
+- key: marine_chronometer
+  name: Marine chronometer
+  branch: seafaring
+  sources:
+    - "Royal Museums Greenwich, \"Longitude found: the story of Harrison's timekeepers\", https://www.rmg.co.uk/stories/time/harrisons-clocks-longitude-problem" # the sea trial of H4 began in 1761
+  available_from: 1761
+  prerequisites: [octant]
+  effects:
+    - {kind: unit, class: navy, stat: speed, percent: 15}
+    - {kind: unit, class: transport, stat: speed, percent: 15}
+
+- key: copper_sheathing
+  name: Copper sheathing
+  branch: seafaring
+  sources:
+    - "GlobalSecurity.org, \"Copper Sheathing\", https://www.globalsecurity.org/military/systems/ship/copper-sheathing.htm" # HMS Alarm, 1761
+    - "ASM International, \"The Development and Use of Copper Sheathing and Fastenings by the Royal Navy from the 1760s Onwards\" (2022), https://connect.asminternational.org/discussion/history-is-written-by-the-winners-the-development-and-use-of-copper-sheathing-and-fastenings-by-the-royal-navy-from-the-1760s-onwards"
+  available_from: 1761
+  prerequisites: [copper_working, frigate_construction]
+  effects:
+    - {kind: unit, class: navy, stat: speed, percent: 10}
+    - {kind: unit, class: navy, stat: upkeep, percent: -10}
+
+# Agriculture
+
+- key: sweet_potato_cultivation
+  name: Sweet potato cultivation
+  branch: agriculture
+  sources:
+    - "\"Challenging National Narratives: On the Origins of Sweet Potato in China as Global Commodity During the Early Modern Period\", in Global History and New Polycentric Approaches (Palgrave Macmillan, 2018), 53-80, https://doi.org/10.1007/978-981-10-4053-5_4" # recognised in China in 1594
+  ahistorical: true
+  explanation: >-
+    The sweet potato is a crop of the Americas, where people grew it long before 1500. The year is that
+    of its accepted arrival in China, where it became important food. An earlier arrival is disputed.
+    The game uses one year for all, so nations of the Americas do not begin with it. Their grain stands
+    for all their crops.
+  available_from: 1594
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 15}
+
+- key: four_course_rotation
+  name: Four-course rotation
+  branch: agriculture
+  sources:
+    - "John Munro, \"English Agriculture: The New Husbandry, 1560-1740\", lecture, University of Toronto (2012), https://www.economics.utoronto.ca/munro5/L15EnglishAgrarianChangesto1740.pdf"
+    - "\"The Norfolk Four Course: Turnips and clovers in revolution\", Progressive Forage, https://www.agproud.com/articles/32060-the-norfolk-four-course-turnips-and-clovers-in-revolution"
+  # No source that was read dates the full rotation. Munro puts its spread in England between about 1660
+  # and 1740, and its parts in Flanders by the fourteenth century.
+  circa: true
+  available_from: 1700
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 10}
+    - {kind: output, good: livestock, percent: 10}
+
+- key: seed_drill
+  name: Seed drill
+  branch: agriculture
+  sources:
+    - "Encyclopedia.com, \"The Industrialization of Agriculture\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/industrialization-agriculture" # Jethro Tull, 1701
+  ahistorical: true
+  explanation: >-
+    The year is that of Jethro Tull's drill in England. Devices of this kind had been used since
+    Babylonian times, but the game does not give them to anyone at the start.
+  available_from: 1701
+  prerequisites: [crop_farming]
+  effects:
+    - {kind: output, good: grain, percent: 10}
+
+- key: selective_breeding
+  name: Selective breeding
+  branch: agriculture
+  sources:
+    - "Iowa State University, Department of Animal Science, \"Robert Bakewell\", https://www.ans.iastate.edu/about/history/people/robert-bakewell" # took over Dishley in 1760
+  # Herders have always chosen which animals to breed. The year stands for Bakewell's systematic method.
+  circa: true
+  available_from: 1760
+  prerequisites: [four_course_rotation]
+  effects:
+    - {kind: output, good: livestock, percent: 20}
+    - {kind: output, good: wool, percent: 10}
+
+# Industry
+
+- key: coke_smelting
+  name: Coke smelting
+  branch: industry
+  sources:
+    - "EBSCO Research Starters, \"Invention of Coke-Smelting\", https://www.ebsco.com/research-starters/history/invention-coke-smelting/" # Abraham Darby, 1709
+  # The recipe for iron in the game uses coal from the start, so this technology only raises its output.
+  available_from: 1709
+  prerequisites: [copper_working]
+  effects:
+    - {kind: output, good: iron, percent: 25}
+
+- key: atmospheric_engine
+  name: Atmospheric steam engine
+  branch: industry
+  sources:
+    - "EBSCO Research Starters, \"Steam Engine is Developed\", https://www.ebsco.com/research-starters/history/steam-engine-developed/" # Newcomen, 1712, to pump water from coal mines
+  available_from: 1712
+  prerequisites: [copper_working]
+  effects:
+    - {kind: output, good: coal, percent: 25}
+
+- key: flying_shuttle
+  name: Flying shuttle
+  branch: industry
+  sources:
+    - "EBSCO Research Starters, \"John Kay\", https://www.ebsco.com/research-starters/history/john-kay/" # 1733
+  available_from: 1733
+  prerequisites: [weaving]
+  effects:
+    - {kind: output, good: fabric, percent: 15}
+
+- key: spinning_jenny
+  name: Spinning jenny
+  branch: industry
+  sources:
+    - "EBSCO Research Starters, \"James Hargreaves\", https://www.ebsco.com/research-starters/biography/james-hargreaves/" # 1764
+  available_from: 1764
+  prerequisites: [flying_shuttle]
+  effects:
+    - {kind: output, good: fabric, percent: 20}
+
+# Statecraft
+
+- key: joint_stock_company
+  name: Chartered joint-stock company
+  branch: statecraft
+  sources:
+    - "EBSCO Research Starters, \"Dutch East India Company is Founded\", https://www.ebsco.com/research-starters/history/dutch-east-india-company-founded/" # 1602
+  # The year is that of the Dutch company. The English East India Company is a little older.
+  available_from: 1602
+  prerequisites: [double_entry_banking]
+  effects:
+    - {kind: balance, number: transport_per_merchant_ship, percent: 20}
+    - {kind: balance, number: tariff_income_percent, percent: 10}
+
+- key: scientific_society
+  name: Scientific society
+  branch: statecraft
+  sources:
+    - "EBSCO Research Starters, \"Royal Society\", https://www.ebsco.com/research-starters/history/royal-society/" # London, 1660
+  available_from: 1660
+  prerequisites: [printing_press]
+  effects:
+    - {kind: balance, number: research_cost_percent, percent: -15}
+
+- key: public_bank
+  name: Public bank
+  branch: statecraft
+  sources:
+    - "Sveriges Riksbank, \"1668: Sveriges Riksbank is founded\", https://www.riksbank.se/en-gb/about-the-riksbank/history/historical-timeline/1600-1699/sveriges-riksbank-is-founded/"
+  available_from: 1668
+  prerequisites: [double_entry_banking]
+  effects:
+    - {kind: balance, number: credit_limit_hours, percent: 50}

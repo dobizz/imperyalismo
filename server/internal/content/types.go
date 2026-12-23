@@ -53,6 +53,16 @@ type EventRef string
 
 func (EventRef) refersTo() Kind { return KindEvents }
 
+// BuildingRef is the key of a [Building]. Load rejects a key that does not exist.
+type BuildingRef string
+
+func (BuildingRef) refersTo() Kind { return KindBuildings }
+
+// BalanceRef is the key of a [Parameter]. Load rejects a key that does not exist.
+type BalanceRef string
+
+func (BalanceRef) refersTo() Kind { return KindBalance }
+
 // reference is implemented by string types that hold the key of another entry.
 type reference interface{ refersTo() Kind }
 
@@ -223,6 +233,8 @@ type Nation struct {
 	Rulers []Ruler `content:"rulers,optional"`
 	// HeadStart is the technology that only this nation has at the start, or empty for none.
 	HeadStart TechRef `content:"head_start,optional"`
+	// Regional lists what the nation also knows at the start because its neighbours shared it.
+	Regional []TechRef `content:"regional,optional"`
 	// Capital is the province with the seat of government. It is one of Provinces.
 	Capital ProvinceRef `content:"capital,optional"`
 	// Provinces are the land provinces that the nation owns at the start.
@@ -407,6 +419,9 @@ type Building struct {
 	Recipes []Recipe `content:"recipes,optional"`
 	// Role is one of the Role constants, or empty.
 	Role string `content:"role,optional"`
+	// Requires lists the technologies that a nation needs to construct the building. Each of them
+	// has an [EffectUnlockBuilding] for it.
+	Requires []TechRef `content:"requires,optional"`
 }
 
 func (b Building) validate() []violation {
@@ -545,9 +560,9 @@ type Unit struct {
 	Vision int64 `content:"vision,optional"`
 	// Strength is that of a full unit, in thousandths.
 	Strength int64 `content:"strength,optional"`
-	// Requires lists the keys of technologies that a nation needs to recruit the unit. They are plain
-	// text until task P6-11 adds the technologies and makes this a list of TechRef.
-	Requires []string `content:"requires,optional"`
+	// Requires lists the technologies that a nation needs to recruit the unit. Each of them has an
+	// [EffectUnlockUnit] for it. It leaves out what is only a prerequisite of these.
+	Requires []TechRef `content:"requires,optional"`
 }
 
 // Naval reports whether the unit is a ship.
@@ -579,24 +594,7 @@ func (u Unit) validate() []violation {
 			out = append(out, violation{n.field, "must be greater than 0 for a military unit"})
 		}
 	}
-	for i, key := range u.Requires {
-		if !keyPattern.MatchString(key) {
-			out = append(out, violation{"requires", fmt.Sprintf("%q is not the key of a technology", key)})
-		}
-		if slices.Contains(u.Requires[:i], key) {
-			out = append(out, violation{"requires", fmt.Sprintf("%q is listed more than once", key)})
-		}
-	}
 	return out
-}
-
-// Tech is a technology.
-type Tech struct {
-	Header
-	Historical
-	// AvailableFrom is the historical year before which nothing can unlock the technology.
-	AvailableFrom int64     `content:"available_from"`
-	Prerequisites []TechRef `content:"prerequisites,optional"`
 }
 
 // Parameter is one balance number.
