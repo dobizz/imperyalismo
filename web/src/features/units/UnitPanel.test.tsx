@@ -95,6 +95,17 @@ test("has no part before there is a view", () => {
   expect(screen.queryByRole("region")).toBeNull();
 });
 
+test("asks for the costs of movement only once a unit is selected, and only once", async () => {
+  await open(ONE);
+  expect(request).not.toHaveBeenCalled();
+  await click({ own: [1n] });
+  expect(request).toHaveBeenCalled();
+  vi.mocked(request).mockClear();
+  await click({});
+  await click({ own: [1n] });
+  expect(request).not.toHaveBeenCalled();
+});
+
 test("selects by clicks and boxes, and clears by a click on nothing", async () => {
   await open(ONE, TWO, THREE);
   expect(screen.queryByRole("status")).toBeNull();
@@ -254,8 +265,8 @@ test("works without the costs, only with no way shown before the order", async (
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.mocked(request).mockRejectedValue(new Error("down"));
   await open(ONE, TWO, THREE);
-  expect(logged).toHaveBeenCalled();
   await box([1n, 2n, 3n]);
+  expect(logged).toHaveBeenCalled();
   await hover(3, true);
   expect(ways.preview).toEqual([]);
   await click({ second: true, hex: 3 });
@@ -271,6 +282,8 @@ test("says nothing when a load is left, and takes an answer without movement", a
       ),
   );
   const view = render(<UnitPanel store={fake.store} bridge={bridge} />);
+  await show(ONE);
+  await click({ own: [1n] });
   await act(async () => view.unmount());
   expect(logged).not.toHaveBeenCalled();
   vi.mocked(request).mockResolvedValue({});

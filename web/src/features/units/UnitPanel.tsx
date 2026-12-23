@@ -22,7 +22,6 @@ const typing = (target: EventTarget | null) =>
  */
 export function UnitPanel({ store, bridge }: { store: MatchStore; bridge: EventBridge }) {
   const view = useSyncExternalStore(store.subscribe, () => store.getState().view);
-  const movement = useMovement();
   const [picked, setPicked] = useState(NONE);
   /** The next click orders a move. */
   const [moving, setMoving] = useState(false);
@@ -39,6 +38,7 @@ export function UnitPanel({ store, bridge }: { store: MatchStore; bridge: EventB
   if (view && selected !== picked) {
     setPicked(selected);
   }
+  const movement = useMovement(selected.size > 0);
   const target = chosen ?? hovered;
 
   const preview = useMemo(

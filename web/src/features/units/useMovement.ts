@@ -10,10 +10,17 @@ export interface SentMovement {
   units_per_order: number;
 }
 
-/** Loads the costs of movement. Undefined until then, and if that fails there is no preview. */
-export function useMovement(): Movement | undefined {
+/**
+ * Loads the costs of movement once they are `wanted`, which is when a unit is selected. Undefined until
+ * then, and if that fails there is no preview.
+ */
+export function useMovement(wanted: boolean): Movement | undefined {
   const [movement, setMovement] = useState<Movement>();
+  const load = wanted && !movement;
   useEffect(() => {
+    if (!load) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     request<{ movement?: SentMovement } | undefined>(
@@ -40,6 +47,6 @@ export function useMovement(): Movement | undefined {
       },
     );
     return () => controller.abort();
-  }, []);
+  }, [load]);
   return movement;
 }
