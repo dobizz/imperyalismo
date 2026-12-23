@@ -123,10 +123,13 @@ export class UnitLayer {
       return this.#own(picked);
     }
     const hex = hexIndexAt(wrap(place.x), place.y);
-    const units = [...(this.#seen?.units ?? [])];
-    return units.flatMap(([id, { column, row, owner }]) =>
-      owner === this.#seen?.nation && hexIndex(column, row) === hex ? [id] : [],
-    );
+    const there: Live[] = [];
+    this.#seen?.units.forEach((unit, id) => {
+      if (hexIndex(unit.column, unit.row) === hex) {
+        there.push({ id, ...unit });
+      }
+    });
+    return this.#own(there);
   }
 
   /** The player's own units whose figure has its middle in a box, which may reach over the seam. */
