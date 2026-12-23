@@ -67,6 +67,7 @@ var (
 	errTooSlow      = closing{4006, "too slow"}
 	errMatchStopped = closing{4007, "match stopped"}
 	errNoAnswer     = closing{4008, "no answer to a ping"}
+	errFlooding     = closing{4009, "too many messages"}
 	// errGone means that the connection has ended already, so nobody gets the code.
 	errGone = closing{websocket.StatusNormalClosure, "closed by the client"}
 )
@@ -127,6 +128,9 @@ func (s *socket) run() {
 		s.end(errMatchStopped)
 	}
 	reason := s.reason()
+	if reason == errMalformed || reason == errTooBig { // Before the client learns of it and comes back.
+		s.gateway.config.Limits.malformed(s.key())
+	}
 	hurry := time.AfterFunc(closeTimeout, s.cut)
 	_ = s.conn.Close(reason.code, reason.text) // Fails if the client is gone.
 	hurry.Stop()
@@ -177,7 +181,11 @@ func (s *socket) start(part func() error) {
 func (s *socket) read() error {
 	late := time.AfterFunc(helloTimeout, func() { s.end(errNoHello) })
 	defer late.Stop()
-	first, err := s.next()
+	kind, data, err := s.next()
+	if err != nil {
+		return err
+	}
+	first, err := parse(kind, data)
 	if err != nil {
 		return err
 	}
@@ -200,18 +208,34 @@ func (s *socket) read() error {
 	}
 	defer detach()
 	for {
-		message, err := s.next()
-		if err == nil {
-			err = s.receive(message)
-		}
-		if err != nil {
+		if err := s.handle(); err != nil {
 			return err
 		}
 	}
 }
 
-// next returns the next message of the client.
-func (s *socket) next() (*pb.ClientMessage, error) {
+// handle takes one message after Hello. Each costs the seat a token before anything else is done with it.
+func (s *socket) handle() error {
+	kind, data, err := s.next()
+	if err != nil {
+		return err
+	}
+	verdict := s.gateway.config.Limits.Message(s.ticket.Match, s.seat)
+	if verdict == Flooding {
+		return errFlooding
+	}
+	message, err := parse(kind, data)
+	switch {
+	case err != nil:
+		return err
+	case verdict == Limited:
+		return s.drop(message)
+	}
+	return s.receive(message)
+}
+
+// next returns the next message of the client, not yet parsed.
+func (s *socket) next() (websocket.MessageType, []byte, error) {
 	kind, reader, err := s.conn.Reader(s.wire)
 	var data []byte
 	if err == nil {
@@ -220,18 +244,59 @@ func (s *socket) next() (*pb.ClientMessage, error) {
 		late.Stop()
 	}
 	if errors.Is(err, websocket.ErrMessageTooBig) {
-		return nil, errTooBig
+		return 0, nil, errTooBig
 	}
 	if err != nil {
-		return nil, errGone // The library has sent a code if the client broke the WebSocket protocol.
+		return 0, nil, errGone // The library has sent a code if the client broke the WebSocket protocol.
 	}
-	// Task P3-07 puts the token bucket of the seat here, before anything else is done with the message.
+	return kind, data, nil
+}
+
+func parse(kind websocket.MessageType, data []byte) (*pb.ClientMessage, error) {
 	message := &pb.ClientMessage{}
 	// What this version does not know must not get into the command log, where a later one could read it.
 	if kind != websocket.MessageBinary || (proto.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, message) != nil {
 		return nil, errMalformed
 	}
 	return message, nil
+}
+
+// drop handles a message for which the seat had no token. Only a command is answered, so that the client
+// knows to send it again. What is malformed stays so.
+func (s *socket) drop(message *pb.ClientMessage) error {
+	switch m := message.GetMessage().(type) {
+	case *pb.ClientMessage_Command:
+		id, ok := parseID(m.Command.GetClientCommandId())
+		if !ok {
+			return errMalformed
+		}
+		s.mu.Lock()
+		waits := s.unanswered[id]
+		s.mu.Unlock()
+		// A command that waits was taken before, and its result is still to come.
+		if !waits && !s.out.reply(result(id, kernel.RateLimited, 0)) {
+			return errTooSlow
+		}
+		return nil
+	case *pb.ClientMessage_SetViewport:
+		if !validViewport(m.SetViewport) {
+			return errMalformed
+		}
+		return nil
+	case *pb.ClientMessage_Ping:
+		return nil
+	}
+	return errMalformed
+}
+
+// pinged takes a token for a ping of the WebSocket protocol, and reports whether to answer it. Browsers
+// send none, but every one costs an answer.
+func (s *socket) pinged() bool {
+	verdict := s.gateway.config.Limits.Message(s.ticket.Match, s.seat)
+	if verdict == Flooding {
+		s.end(errFlooding)
+	}
+	return verdict == Allowed
 }
 
 // join takes the seat, welcomes the client and begins to send views.

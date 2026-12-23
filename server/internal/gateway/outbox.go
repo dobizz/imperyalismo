@@ -12,8 +12,9 @@ const (
 	maxViews = 5
 	// maxBehind is how many views in a row a client may miss before the server gives up: ten seconds.
 	maxBehind = 50
-	// maxReplies is how many other messages can wait. It leaves room for pongs besides all results.
-	maxReplies = 2 * maxUnanswered
+	// maxReplies is how many other messages can wait. It leaves room for all results and for an answer to
+	// everything that the rate limits let through at once, so that a flood ends as one.
+	maxReplies = 2*maxUnanswered + messageBurst + excessBurst
 )
 
 // pace says how a client copes with the views.

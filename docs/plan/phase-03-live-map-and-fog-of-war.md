@@ -54,7 +54,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-07: Rate limits
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-06
 - **Files:** `server/internal/gateway`
 - **Do:** Token bucket per seat, maximum message size, and disconnect after repeated malformed input.

@@ -143,3 +143,33 @@ func TestIssueTicket(t *testing.T) {
 	s.exec(t, "DROP TABLE match_seats CASCADE")
 	want("more database trouble", "alice", id, http.StatusInternalServerError, "internal")
 }
+
+func TestTicketsAreLimitedForEachPlayer(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	alice := s.signIn(t, "alice")
+	s.signIn(t, "mallory")
+	m, err := s.rooms.Create(t.Context(), alice, lobby.Settings{Name: "Test match", DurationDays: 7, Seats: 2, Bots: []string{"easy"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.exec(t, "UPDATE matches SET status = 'running'")
+	id := string(m.ID)
+	// A stranger gets the same answer as before until the limit, and then one that says nothing of the match.
+	const missing = "00000000-0000-4000-8000-000000000000"
+	for _, asked := range []string{id, missing} {
+		for range 10 {
+			if status, body := s.ask(t, "mallory", asked, origin); status != http.StatusNotFound {
+				t.Fatalf("%d %s", status, body)
+			}
+		}
+	}
+	for _, asked := range []string{id, missing} {
+		if status, body := s.ask(t, "mallory", asked, origin); status != http.StatusTooManyRequests || body != `{"error":"rate_limited"}` {
+			t.Errorf("%d %s", status, body)
+		}
+	}
+	if status, body := s.ask(t, "alice", id, origin); status != http.StatusCreated {
+		t.Errorf("another player: %d %s", status, body)
+	}
+}
