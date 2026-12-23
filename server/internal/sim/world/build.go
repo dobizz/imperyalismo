@@ -99,7 +99,7 @@ func (w *World) addTiles(provinces []Province, run content.TileRun, problems *Er
 		}
 	}
 	for i := range len(run.Terrain) {
-		terrain := parseTerrain(run.Terrain[i])
+		terrain := ParseTerrain(run.Terrain[i])
 		if terrain == UnknownTerrain {
 			problems.report("row %d, column %d: unknown terrain letter %q", row, col+i, run.Terrain[i])
 		}

@@ -5,6 +5,22 @@
 - key: province_building_slots # buildings per province
   value: 8
 
+# Start. A nation starts with enough farms for itself and some growth, wood, and money for a few buildings.
+- key: start_population_capital # thousandths of population in the capital of a nation
+  value: 8000
+- key: start_population_province # thousandths of population in every other land province
+  value: 4000
+- key: start_food_output_percent # percent of what the nation eats that its first farms are built to produce
+  value: 125
+- key: start_buildings_limit # buildings in a province at the start, at most
+  value: 4
+- key: start_money # thousandths of a ducat per nation
+  value: 1000000
+- key: start_food_ticks # economy ticks that the first stock of food lasts
+  value: 120
+- key: start_staples # thousandths of each staple that is not food, per nation
+  value: 100000
+
 # Labour and population
 - key: food_per_population # thousandths of food per population unit per economy tick
   value: 1000

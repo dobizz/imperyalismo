@@ -171,7 +171,7 @@ func (w *World) siteOf(good string) func(Hex) bool {
 			s.terrain[t] = b.Terrain == ""
 		}
 		for i := range len(b.Terrain) {
-			s.terrain[parseTerrain(b.Terrain[i])] = true
+			s.terrain[ParseTerrain(b.Terrain[i])] = true
 		}
 		sites = append(sites, s)
 	}

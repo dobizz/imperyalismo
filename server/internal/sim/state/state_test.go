@@ -5,11 +5,14 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io/fs"
+	"math"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 
 	"google.golang.org/protobuf/proto"
 
@@ -338,6 +341,30 @@ func TestNewRefuses(t *testing.T) {
 	}
 }
 
+func TestNewNeedsTheEconomyBalance(t *testing.T) {
+	t.Parallel()
+	files := fstest.MapFS{}
+	root := os.DirFS("../../../../content")
+	err := fs.WalkDir(root, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || name == "balance/economy.yaml" {
+			return err
+		}
+		data, err := fs.ReadFile(root, name)
+		files[name] = &fstest.MapFile{Data: data}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := fullMatch()
+	if config.Content, err = content.Load(files); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config); !errors.Is(err, economy.ErrBalance) {
+		t.Errorf("New() = %v, want ErrBalance", err)
+	}
+}
+
 func TestVisionRanges(t *testing.T) {
 	t.Parallel()
 	set := realContent()
@@ -383,8 +410,21 @@ func TestSystemsRunOnTime(t *testing.T) {
 	if after, _ := m.State().Relations.Relation(1, 2); after == before {
 		t.Error("relations do not fade")
 	}
+	grain := m.State().Ledger.Flow(economy.Extraction, "grain")
 	if err := runEconomy(m.State(), 300, nil); err != nil {
 		t.Error(err)
+	}
+	if m.State().Ledger.Flow(economy.Extraction, "grain") == grain {
+		t.Error("nobody works")
+	}
+	nation := economy.NationAccount(1)
+	full := economy.Transfer{From: economy.Outside, To: nation, Asset: "grain", Amount: math.MaxInt64, Reason: economy.Extraction}
+	full.Amount -= m.State().Ledger.Flow(economy.Extraction, "grain") + m.State().Ledger.Flow(economy.Endowment, "grain")
+	if err := m.State().Ledger.Move(full); err != nil {
+		t.Fatal(err)
+	}
+	if err := runEconomy(m.State(), 600, nil); !errors.Is(err, kernel.ErrOverflow) {
+		t.Errorf("a full ledger: %v, want ErrOverflow", err)
 	}
 }
 
@@ -400,7 +440,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	}
 	// The hash of the content covers these.
 	skip := []string{
-		"World.content", "Ledger.assets",
+		"World.content", "Ledger.assets", "Economy.rules",
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content",
 		"Clause.Term", // An interface. The tests of sim/diplomacy check every kind of term.
@@ -432,6 +472,15 @@ func TestRestoreRefusesDamage(t *testing.T) {
 			}); err != nil {
 				t.Error(err)
 			}
+		},
+		"farms on deposits of another match": func(m *Match) {
+			config := fullMatch()
+			config.Seed = []byte("another seed, 16+")
+			other, err := New(config)
+			if err != nil {
+				t.Error(err)
+			}
+			m.State().Economy = other.State().Economy
 		},
 		"ledger of other goods": func(m *Match) { m.State().Ledger = economy.NewLedger(worldtest.Content()) },
 		"relations of fewer nations": func(m *Match) {

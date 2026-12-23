@@ -38,7 +38,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-05: Production
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P4-01, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Run extraction and workshops each economy tick, limited by inputs, labour and capacity.

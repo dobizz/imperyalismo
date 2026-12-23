@@ -61,6 +61,15 @@ func (q Quantity) Div(r Quantity) (Quantity, error) {
 	return mulDiv(int64(q), int64(One), int64(r))
 }
 
+// Scale returns q × n ÷ d rounded down, with an exact product. n and d are plain numbers, not thousandths.
+// It returns ErrDivideByZero if d is zero, or ErrOverflow.
+func (q Quantity) Scale(n, d int64) (Quantity, error) {
+	if d == 0 {
+		return 0, ErrDivideByZero
+	}
+	return mulDiv(int64(q), n, d)
+}
+
 // mulDiv returns a × b ÷ c rounded down, keeping the full 128-bit product. c must not be zero.
 func mulDiv(a, b, c int64) (Quantity, error) {
 	negative := (a < 0) != (b < 0) != (c < 0)

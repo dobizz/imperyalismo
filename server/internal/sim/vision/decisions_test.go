@@ -37,6 +37,7 @@ func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" &
 var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
+	reflect.TypeFor[economy.Economy](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -78,6 +79,12 @@ var decisions = map[string]decision{
 	"economy.Ledger.assets":   withheld("the content has the goods"),
 	"economy.Ledger.accounts": withheld("a nation may get only its own, and the view has no place for it yet"),
 	"economy.Ledger.flows":    withheld("the totals of all nations"),
+
+	"economy.Economy.rules":     withheld("the rules, which are in the content, and the map"),
+	"economy.Economy.provinces": decidedInside(),
+
+	"economy.province.buildings": withheld("no design says yet who sees a building. Task P4-12 shows a nation its own"),
+	"economy.province.laborers":  withheld("a nation may get only its own, and the view has no place for it yet"),
 
 	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
 	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),

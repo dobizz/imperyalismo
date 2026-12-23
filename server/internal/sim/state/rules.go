@@ -50,7 +50,12 @@ func onWorld(system kernel.System[*world.World]) kernel.System[*State] {
 
 // runEconomy ends with proof that nothing appeared from nowhere, so that a mistake stops the match before
 // it is saved.
-func runEconomy(s *State, _ kernel.Tick, _ *kernel.Stream) error { return s.Ledger.Check() }
+func runEconomy(s *State, _ kernel.Tick, _ *kernel.Stream) error {
+	if err := s.Economy.Run(s.World, s.Ledger); err != nil {
+		return err
+	}
+	return s.Ledger.Check()
+}
 
 func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	s.Relations.Drift(tick)

@@ -43,6 +43,22 @@ Example recipes, per workshop per economy tick: 2 timber → 1 lumber; 2 wool or
 - Gold and silver become money. Spices, tea, coffee, cacao, tobacco, silk, furs, gems, furniture, clothing, refined sugar and porcelain are luxuries.
 - A logging camp costs only money, and other extraction buildings cost only money and timber, so a nation without goods can always start again.
 
+### Start
+
+The match gives every nation the same rules, not the same amounts. The numbers are in `content/balance/economy.yaml`.
+
+- Every land province has people, also where no nation of the match rules: 8 units in a capital and 4 elsewhere. They start as laborers.
+- A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
+- It has 1,000 ducats, 100 timber, and grain for 2 hours.
+
+### Production
+
+- Labour stays in its province. Food gets it first, then other extraction, then workshops, each in the order in which the buildings were finished.
+- With too little labour or input a building makes a smaller share, in steps of a thousandth. Inputs are rounded up and outputs down.
+- A workshop with several recipes runs the one that it can run most of, or else the first in the content.
+- A building needs suitable land somewhere in its province, not a hex of its own. Each deposit has room for one building.
+- Nobody works in a province without an owner.
+
 ### Transport
 
 Goods count only when they reach the national stockpile. A province needs a road or river link to the capital, or a port. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.

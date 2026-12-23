@@ -99,8 +99,13 @@ func newState(config Config) (*State, error) {
 	if s.Calendar, err = calendar.New(config.Days); err != nil {
 		return nil, err
 	}
-	s.Events, err = events.New(config.Content)
-	return s, err
+	if s.Events, err = events.New(config.Content); err != nil {
+		return nil, err
+	}
+	if s.Economy, err = economy.New(s.World); err != nil {
+		return nil, err
+	}
+	return s, s.Economy.Start(s.World, s.Ledger)
 }
 
 // Restore returns the match that [Match.Snapshot] saved. The content must be the same. It returns an

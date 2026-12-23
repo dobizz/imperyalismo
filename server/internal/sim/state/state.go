@@ -17,6 +17,7 @@ import (
 type State struct {
 	World     *world.World
 	Ledger    *economy.Ledger
+	Economy   *economy.Economy
 	Relations *diplomacy.Relations
 	Treaties  *diplomacy.Treaties
 	// Calendar says which game year it is. It never changes.
@@ -61,6 +62,15 @@ func (s *State) State(c *kernel.Coder) {
 		}
 	}
 	codeBinary(c, "relations", s.Relations)
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Economy, err = economy.New(s.World); err != nil {
+			c.Fail("economy: %v", err)
+		}
+	}
+	if c.Err() == nil {
+		s.Economy.State(c)
+	}
 	for i := range s.seats {
 		kernel.CodeInt(c, &s.seats[i])
 	}
@@ -126,6 +136,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Treaties.Check(s.Ledger, s.Relations); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Economy.Validate(s.World); err != nil {
 		c.Fail("%v", err)
 	}
 }
