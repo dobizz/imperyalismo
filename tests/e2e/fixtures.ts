@@ -45,3 +45,20 @@ export async function chooseName(page: Page, name: string) {
     await expect(nav.getByText(name)).toBeVisible();
   }
 }
+
+/**
+ * Makes the button of a provider name one that Keycloak does not have. The local Keycloak may have the
+ * real one set up, and a test must not send anything to it.
+ */
+export async function withoutProvider(page: Page, provider: string) {
+  await page.route(
+    (url) => url.pathname === "/api/auth/login" && url.searchParams.get("provider") === provider,
+    async (route) => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      const target = new URL(response.headers().location ?? "");
+      expect(target.searchParams.get("kc_idp_hint")).toBe(provider);
+      target.searchParams.set("kc_idp_hint", "not-set-up");
+      await route.fulfill({ response, headers: { ...response.headers(), location: target.href } });
+    },
+  );
+}

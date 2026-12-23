@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { chooseName, expect, signIn, test } from "./fixtures";
+import { chooseName, expect, signIn, test, withoutProvider } from "./fixtures";
 
 test("alice signs in and out", async ({ page }) => {
   await page.goto("/");
@@ -21,6 +21,7 @@ test("alice signs in and out", async ({ page }) => {
 });
 
 test("a provider that is not set up leads to the ordinary login page", async ({ page }) => {
+  await withoutProvider(page, "google");
   await page.goto("/");
   await page.getByRole("link", { name: "Continue with Google" }).click();
   await expect(page.getByLabel("Username or email")).toBeVisible();
@@ -56,6 +57,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
+    await withoutProvider(page, "google");
     await page.goto("/");
     const google = page.getByRole("link", { name: "Continue with Google" });
     await expect(google).toBeVisible();
