@@ -23,17 +23,26 @@ func newRealMatch(t *testing.T) *Match {
 		t.Fatal(err)
 	}
 	for n := range m.State().World.Nations() {
-		give(t, m, n.ID, 1000)
+		setMoney(t, m, n.ID, 1000)
 	}
 	return m
 }
 
-func give(t *testing.T, m *Match, nation world.NationID, amount kernel.Quantity) {
+// setMoney replaces the treasury of a nation.
+func setMoney(t *testing.T, m *Match, nation world.NationID, amount kernel.Quantity) {
 	t.Helper()
-	if err := m.State().Ledger.Move(economy.Transfer{
-		From: economy.Outside, To: economy.NationAccount(nation), Asset: economy.Money, Amount: amount, Reason: economy.Endowment,
-	}); err != nil {
-		t.Fatal(err)
+	ledger, account := m.State().Ledger, economy.NationAccount(nation)
+	for _, move := range []economy.Transfer{
+		{From: account, To: economy.Outside, Amount: ledger.Balance(account, economy.Money), Reason: economy.Upkeep},
+		{From: economy.Outside, To: account, Amount: amount, Reason: economy.Endowment},
+	} {
+		if move.Amount == 0 {
+			continue
+		}
+		move.Asset = economy.Money
+		if err := ledger.Move(move); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

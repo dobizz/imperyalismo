@@ -59,7 +59,7 @@ func TestEventCommands(t *testing.T) {
 		t.Errorf("a 7-day match is in %d after 10,080 ticks", got)
 	}
 	venice, _ := m.State().Nation(1)
-	give(t, m, venice, 1000)
+	setMoney(t, m, venice, 1000)
 	choose := func(event, choice string) *pb.Command {
 		return &pb.Command{Intention: &pb.Command_ChooseEvent{ChooseEvent: &pb.ChooseEvent{Event: event, Choice: choice}}}
 	}
@@ -77,6 +77,7 @@ func TestEventCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	setMoney(t, m, venice, 1000) // without the taxes of these ticks
 	// The question outlives a restart.
 	if m, err = Restore(snapshot(t, m), set); err != nil {
 		t.Fatal(err)

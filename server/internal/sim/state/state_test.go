@@ -346,10 +346,12 @@ func TestNewNeedsTheEconomyBalance(t *testing.T) {
 	files := fstest.MapFS{}
 	root := os.DirFS("../../../../content")
 	err := fs.WalkDir(root, ".", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || name == "balance/economy.yaml" {
+		if err != nil || d.IsDir() {
 			return err
 		}
 		data, err := fs.ReadFile(root, name)
+		// No technology changes this number, so the content is still valid without it.
+		data = bytes.Replace(data, []byte("key: province_building_slots"), []byte("key: other"), 1)
 		files[name] = &fstest.MapFile{Data: data}
 		return err
 	})

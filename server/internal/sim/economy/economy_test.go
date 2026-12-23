@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -583,6 +584,10 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+// needsTech matches the technologies that a building requires. They name real nations, so they do not fit
+// the invented map.
+var needsTech = regexp.MustCompile(`(?m)^ *requires: .*$`)
+
 // testFiles returns the real files of some directories over the invented map.
 func testFiles(t *testing.T, dirs ...string) fstest.MapFS {
 	t.Helper()
@@ -594,11 +599,14 @@ func testFiles(t *testing.T, dirs ...string) fstest.MapFS {
 			t.Fatal(err)
 		}
 		for _, name := range names {
+			if name == "balance/technology.yaml" {
+				continue
+			}
 			data, err := fs.ReadFile(root, name)
 			if err != nil {
 				t.Fatal(err)
 			}
-			files[name] = &fstest.MapFile{Data: data}
+			files[name] = &fstest.MapFile{Data: needsTech.ReplaceAll(data, nil)}
 		}
 	}
 	return files
