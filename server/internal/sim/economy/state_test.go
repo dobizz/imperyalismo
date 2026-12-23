@@ -50,27 +50,30 @@ func TestSavedEconomyCarriesOn(t *testing.T) {
 }
 
 // Version 1 ended before what the buildings did, which is two empty values for each province at the start.
-func TestReadsVersion1(t *testing.T) {
+// Version 2 ended before the surveys, which are four.
+func TestReadsOlderVersions(t *testing.T) {
 	g := newGame(t, someSeed)
 	data := g.save()
-	old := data[:len(data)-2*len(g.e.provinces)]
-	if slices.Max(data[len(old):]) != 0 {
-		t.Fatal("this test no longer knows where version 1 ends")
-	}
-	e, err := New(g.w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := kernel.DecodeOldState(1, old, e); err != nil {
-		t.Fatal(err)
-	}
-	again := &game{T: t, w: g.w, l: g.l, e: e}
-	again.check()
-	if !bytes.Equal(again.save(), data) {
-		t.Error("the economy differs")
-	}
-	if _, err := kernel.DecodeState(old, e); !errors.Is(err, kernel.ErrEncoding) {
-		t.Errorf("read as the newest version: %v", err)
+	for version, added := range map[int]int{1: 6, 2: 4} {
+		old := data[:len(data)-added*len(g.e.provinces)]
+		if version == 2 && slices.Max(data[len(old):]) != 0 {
+			t.Fatal("this test no longer knows where version 2 ends")
+		}
+		e, err := New(g.w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := kernel.DecodeOldState(version, old, e); err != nil {
+			t.Fatal(err)
+		}
+		again := &game{T: t, w: g.w, l: g.l, e: e}
+		again.check()
+		if !bytes.Equal(again.save(), data) {
+			t.Errorf("version %d: the economy differs", version)
+		}
+		if _, err := kernel.DecodeState(old, e); !errors.Is(err, kernel.ErrEncoding) {
+			t.Errorf("version %d read as the newest version: %v", version, err)
+		}
 	}
 }
 
@@ -116,6 +119,7 @@ func newBusyGame(t *testing.T) *game {
 	nation, capital := g.home("ming_china")
 	g.queue(nation, capital, "logging_camp", "")
 	g.queue(nation, capital, "port", "")
+	g.prospect(nation, capital)
 	if err := g.e.Train(g.l, nation, capital, 3, 1); err != nil {
 		t.Fatal(err)
 	}

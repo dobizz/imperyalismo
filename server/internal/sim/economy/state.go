@@ -36,6 +36,9 @@ func (e *Economy) State(c *kernel.Coder) {
 			kernel.CodeInt(c, &r.input)
 		})
 	}
+	if c.Since(3) {
+		e.surveyState(c)
+	}
 }
 
 func (n *nation) state(c *kernel.Coder) {
@@ -88,6 +91,9 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 	paid := map[uint32]bool{} // For lookup only.
 	for p := range w.Provinces() {
 		if err := e.validateProvince(w, l, p, paid); err != nil {
+			return fmt.Errorf("%w: province %d: %w", ErrState, p.ID, err)
+		}
+		if err := e.validateSurvey(w, l, p, paid); err != nil {
 			return fmt.Errorf("%w: province %d: %w", ErrState, p.ID, err)
 		}
 	}
@@ -199,14 +205,19 @@ func (e *Economy) validateWork(l *Ledger, w work, paid map[uint32]bool) error {
 		return errors.New("a construction with a wrong account")
 	}
 	paid[w.escrow] = true
+	return checkHeld(l, w.escrow, rule.cost)
+}
+
+// checkHeld checks that a construction account holds exactly a cost.
+func checkHeld(l *Ledger, account uint32, cost []amount) error {
 	held := 0
-	for asset, q := range l.Balances(ConstructionAccount(w.escrow)) {
-		if !slices.Contains(rule.cost, amount{asset, q}) {
+	for asset, q := range l.Balances(ConstructionAccount(account)) {
+		if !slices.Contains(cost, amount{asset, q}) {
 			return errors.New("a construction with the wrong amount set aside")
 		}
 		held++
 	}
-	if held != len(rule.cost) {
+	if held != len(cost) {
 		return errors.New("a construction that is not paid in full")
 	}
 	return nil

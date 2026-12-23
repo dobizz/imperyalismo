@@ -71,6 +71,8 @@ type balance struct {
 	startFoodTicks      int64
 	startFoodPercent    int64
 	startBuildingsLimit int
+	surveyCost          amount
+	surveyTicks         int64
 }
 
 // terrainSet has one bit for each kind of terrain.
@@ -148,7 +150,7 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 	for key, u := range set.Units.All() {
 		r.unitUpkeep[key] = kernel.Quantity(u.Upkeep)
 	}
-	r.survey(w, provinces)
+	r.surveyLand(w, provinces)
 	return r, nil
 }
 
@@ -176,8 +178,8 @@ func newBuildingRule(set *content.Set, key string, b content.Building) buildingR
 	return rule
 }
 
-// survey records the terrain of every province.
-func (r *rules) survey(w *world.World, provinces int) {
+// surveyLand records the terrain of every province.
+func (r *rules) surveyLand(w *world.World, provinces int) {
 	r.terrain, r.shore = make([]terrainSet, provinces), make([]terrainSet, provinces)
 	for row := range world.Height {
 		for col := range world.Width {
@@ -252,7 +254,10 @@ func TrainingCosts(set *content.Set) (artisan, master []Amount) {
 }
 
 func (r *balanceReader) balance() balance {
+	surveyCost, surveyTicks := r.survey()
 	return balance{
+		surveyCost:          surveyCost,
+		surveyTicks:         surveyTicks,
 		slots:               int(r.number("province_building_slots", 1, 100)),
 		labourPerLaborer:    r.amount("labour_per_laborer"),
 		labourPerArtisan:    r.amount("labour_per_artisan"),

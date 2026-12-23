@@ -71,7 +71,7 @@ func (e *Economy) QueueBuilding(
 	if len(p.buildings)+len(p.queue) >= e.rules.balance.slots {
 		return kernel.InvalidTarget, nil
 	}
-	if b.deposit, ok = e.findSite(w, id, b.kind, b.option); !ok {
+	if b.deposit, ok = e.findSite(w, owner, id, b.kind, b.option); !ok {
 		return kernel.InvalidTarget, nil
 	}
 	p.builder = owner
@@ -140,10 +140,16 @@ func (e *Economy) refund(l *Ledger, to world.NationID, w work) error {
 		return nil
 	}
 	rule := &e.rules.buildings[w.building.kind]
-	escrow := ConstructionAccount(w.escrow)
+	return refundPart(l, to, w.escrow, rule.cost, w.done, rule.time)
+}
+
+// refundPart empties a construction account: the nation gets the part of the cost for the work that is not
+// done, each amount rounded down, and the rest is spent.
+func refundPart(l *Ledger, to world.NationID, account uint32, cost []amount, done, time int64) error {
+	escrow := ConstructionAccount(account)
 	var transfers []Transfer
-	for _, c := range rule.cost {
-		back, _ := c.amount.Scale(rule.time-w.done, rule.time) // At most the cost, so it cannot overflow.
+	for _, c := range cost {
+		back, _ := c.amount.Scale(time-done, time) // At most the cost, so it cannot overflow.
 		if back > 0 {
 			transfers = append(transfers, Transfer{escrow, NationAccount(to), c.asset, back, Release})
 		}
@@ -165,7 +171,11 @@ func (e *Economy) dropForeignOrders(l *Ledger, p *province, owner world.NationID
 			return err
 		}
 	}
+	if err := e.refundSurvey(l, p.builder, p.survey); err != nil {
+		return err
+	}
 	p.queue, p.newArtisans, p.newMasters, p.lastWork, p.builder = nil, 0, 0, 0, owner
+	p.survey = survey{}
 	return nil
 }
 

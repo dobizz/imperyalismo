@@ -134,6 +134,8 @@ func (v *Vision) viewProvince(r *economy.ProvinceReport) *pb.ProvinceEconomy {
 		LabourLostToHunger: int64(r.LostToHunger), LabourLostToWants: int64(r.LostToWants),
 		ArtisanTraining: viewTraining(r.People.TrainArtisans, r.Artisans),
 		MasterTraining:  viewTraining(r.People.TrainMasters, r.Masters),
+		Survey:          viewSurvey(r.Survey),
+		Deposits:        viewDeposits(r.Deposits),
 	}
 	for _, b := range r.Buildings {
 		building := &pb.Building{
@@ -223,7 +225,9 @@ func equalProvinces(a, b *pb.ProvinceEconomy) bool {
 		equalTraining(a.GetMasterTraining(), b.GetMasterTraining()) &&
 		slices.EqualFunc(a.GetBuildings(), b.GetBuildings(), equalBuildings) &&
 		slices.EqualFunc(a.GetQueue(), b.GetQueue(), equalConstructions) &&
-		slices.EqualFunc(a.GetCanBuild(), b.GetCanBuild(), equalChoices)
+		slices.EqualFunc(a.GetCanBuild(), b.GetCanBuild(), equalChoices) &&
+		equalSurvey(a.GetSurvey(), b.GetSurvey()) &&
+		slices.EqualFunc(a.GetDeposits(), b.GetDeposits(), equalDeposits)
 }
 
 func equalTraining(a, b *pb.Training) bool {

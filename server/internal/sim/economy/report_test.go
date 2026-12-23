@@ -246,7 +246,7 @@ func TestCanBuildIsWhatIsAccepted(t *testing.T) {
 					if choice > 0 && !rule.extracts {
 						break
 					}
-					site, ok := g.e.findSite(g.w, r.ID, small[uint16](kind), small[uint8](choice))
+					site, ok := g.e.findSite(g.w, n.ID, r.ID, small[uint16](kind), small[uint8](choice))
 					if !ok {
 						continue
 					}

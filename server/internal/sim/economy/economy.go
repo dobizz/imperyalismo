@@ -46,6 +46,9 @@ type province struct {
 	lastWork                uint32         // The newest ID in the queue, even if it is gone.
 	newArtisans, newMasters uint16         // Workers to train.
 	builder                 world.NationID // The nation that gave the orders.
+
+	survey     survey           // Also an order of the builder.
+	surveyedBy []world.NationID // Those that know all deposits, in ID order.
 }
 
 // building is one workshop, farm, mine or other structure.
@@ -112,7 +115,7 @@ func (r *rules) describe(b building) Building {
 	return d
 }
 
-// Run is the economy tick: production, food, construction, training, then taxes and upkeep. Hunger therefore
+// Run is the economy tick: production, food, construction, training, surveys, then taxes and upkeep. Hunger therefore
 // shows in the production of the next tick. It ends the minute of [Ledger.LastFlows].
 func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	e.revision++
@@ -127,6 +130,9 @@ func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	}
 	if err := e.train(w, l); err != nil {
 		return fmt.Errorf("training: %w", err)
+	}
+	if err := e.prospect(w, l); err != nil {
+		return fmt.Errorf("surveys: %w", err)
 	}
 	if err := e.settle(w, l, tick); err != nil {
 		return fmt.Errorf("treasury: %w", err)

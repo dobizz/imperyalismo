@@ -133,7 +133,8 @@ func (e *Economy) startExtraction(w *world.World, id world.ProvinceID, accept fu
 			}
 			b := building{kind: uint16(kind), option: uint8(choice)} //nolint:gosec // newRules checks both.
 			var ok bool
-			if b.deposit, ok = e.findSite(w, id, b.kind, b.option); ok {
+			// No nation has surveyed anything yet, so there is no need to say whose building it is.
+			if b.deposit, ok = e.findSite(w, 0, id, b.kind, b.option); ok {
 				best, output = b, o.outputs[0].amount
 			}
 		}

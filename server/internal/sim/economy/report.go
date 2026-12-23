@@ -39,6 +39,8 @@ type ProvinceReport struct {
 	Slots, FreeSlots          int
 	// CanBuild lists what the province has a place for, whether or not it has a free slot.
 	CanBuild []Building
+	Survey   SurveyReport
+	Deposits []DepositReport // Those that the owner knows, in map order.
 }
 
 // BuildingReport describes what a building did in the last economy tick.
@@ -115,7 +117,7 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.ProvinceID, deposits []world.Deposit) ProvinceReport {
 	p := *e.province(id) // A copy, whose lists stay as they are.
 	if p.builder != owner {
-		p.queue, p.newArtisans, p.newMasters = nil, 0, 0
+		p.queue, p.newArtisans, p.newMasters, p.survey = nil, 0, 0, survey{}
 	}
 	if p.worker != owner {
 		p.runs = nil
@@ -180,6 +182,8 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		}
 		return t
 	}
+	r.Survey = e.reportSurvey(l, owner, &p, insolvent)
+	r.Deposits = reportDeposits(owner, &p, deposits)
 	r.Artisans = training(p.newArtisans, p.laborers, e.rules.artisanCost)
 	r.Masters = training(p.newMasters, p.artisans, e.rules.masterCost)
 
@@ -194,7 +198,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		}
 		for choice := range rule.options {
 			o := &rule.options[choice]
-			if suits && !o.deposit || slices.ContainsFunc(deposits, func(d world.Deposit) bool { return p.free(d, o) }) {
+			if suits && !o.deposit || slices.ContainsFunc(deposits, func(d world.Deposit) bool { return p.free(owner, d, o) }) {
 				r.CanBuild = append(r.CanBuild, Building{Key: rule.key, Good: o.outputs[0].asset})
 			}
 		}

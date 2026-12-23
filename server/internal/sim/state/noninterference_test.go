@@ -7,9 +7,11 @@ import (
 	"maps"
 	"math/rand/v2"
 	"reflect"
+	"regexp"
 	"slices"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"unsafe"
 
 	"google.golang.org/protobuf/proto"
@@ -157,6 +159,9 @@ type pair struct {
 	sent                map[kernel.CommandID]planned
 	used                map[string]bool // The hidden changes that took effect.
 	own                 int             // Commands of the player that were accepted.
+	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
+	// one. Deposits differ everywhere in the second match but in the first of them.
+	surveyed, abandoned world.ProvinceID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -193,6 +198,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		}
 	}
 	p.target = pick(p.rng, p.rivals)
+	p.chooseSurveys()
 	p.planUnits()
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
@@ -367,6 +373,13 @@ var hiddenChanges = []hiddenChange{
 	}},
 	{"units that others disband", func(p *pair) { p.disband = true }}, // See changeUnits.
 	{"morale of others", func(p *pair) { p.demoralize = true }},       // The same.
+	{"surveys of others", func(p *pair) {
+		for range 3 {
+			rival := pick(p.rng, p.rivals)
+			p.command("surveys of others", p.seats[rival], p.pack(prospectCommand(p.province(rival))))
+		}
+	}},
+	{"findings of others", (*pair).findOthers},
 	{"deposits", (*pair).changeDeposits},
 	{"deposits of the player", (*pair).changeOwnDeposits},
 	{"events of others", func(p *pair) {
@@ -566,16 +579,117 @@ func (p *pair) deposits() []world.Deposit {
 	return unsafe.Slice((*world.Deposit)(field.UnsafePointer()), field.Len()) //nolint:gosec // See above.
 }
 
-// changeOwnDeposits gives other goods to deposits in the provinces of the player, who has not found them.
+// chooseSurveys chooses the provinces that the player surveys, first one with a hidden deposit.
+func (p *pair) chooseSurveys() {
+	w := p.plain.State().World
+	hidden := map[world.ProvinceID]bool{} // For lookup only.
+	for d := range w.Deposits() {
+		hidden[w.Tile(d.Hex).Province] = hidden[w.Tile(d.Hex).Province] || d.Hidden
+	}
+	var own, rich []world.ProvinceID
+	for x := range w.Provinces() {
+		if x.Owner != p.player {
+			continue
+		}
+		own = append(own, x.ID)
+		if hidden[x.ID] {
+			rich = append(rich, x.ID)
+		}
+	}
+	if len(rich) == 0 {
+		rich = own
+	}
+	p.surveyed = pick(p.rng, rich)
+	if own = slices.DeleteFunc(own, func(id world.ProvinceID) bool { return id == p.surveyed }); len(own) > 0 {
+		p.abandoned = pick(p.rng, own)
+	}
+}
+
+// freeHex returns a land hex without a deposit in one of the provinces of the second match that are chosen,
+// and whether it found one.
+func (p *pair) freeHex(chosen func(world.Province) bool) (world.Hex, bool) {
+	w := p.other.State().World
+	taken := map[world.Hex]bool{} // For lookup only.
+	for _, d := range p.deposits() {
+		taken[d.Hex] = true
+	}
+	var free []world.Hex
+	for row := range world.Height {
+		for col := range world.Width {
+			h, err := world.HexAt(col, row)
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			if x, ok := w.Province(w.Tile(h).Province); ok && !x.Sea && !taken[h] && chosen(x) {
+				free = append(free, h)
+			}
+		}
+	}
+	if len(free) == 0 {
+		return world.Hex{}, false
+	}
+	return pick(p.rng, free), true
+}
+
+// changeOwnDeposits changes what lies hidden in the provinces of the player that it does not survey: other
+// goods, deposits that are gone, and new ones.
 func (p *pair) changeOwnDeposits() {
 	w := p.other.State().World
 	rows := p.deposits()
+	unfound := func(x world.Province) bool { return x.Owner == p.player && x.ID != p.surveyed }
+	foreign := func(x world.Province) bool { return x.Owner != p.player }
+	at := func(d world.Deposit) world.Province {
+		x, _ := w.Province(w.Tile(d.Hex).Province)
+		return x
+	}
 	for i := range rows {
-		province, _ := w.Province(w.Tile(rows[i].Hex).Province)
-		if good := pick(p.rng, rows).Good; rows[i].Hidden && province.Owner == p.player && rows[i].Good != good {
-			rows[i].Good = good
-			p.used["deposits of the player"] = true
+		if !rows[i].Hidden {
+			continue
 		}
+		own := at(rows[i]).Owner == p.player
+		from, to, chance := unfound, foreign, 2 // Half of its own change or go.
+		if !own {
+			from, to, chance = foreign, unfound, 20 // And a few of others come.
+		}
+		switch {
+		case !from(at(rows[i])) || p.rng.IntN(chance) != 0:
+		case own && p.rng.IntN(2) == 0:
+			if good := pick(p.rng, rows).Good; good != rows[i].Good {
+				rows[i].Good = good
+				p.used["deposits of the player"] = true
+			}
+		default:
+			if h, ok := p.freeHex(to); ok {
+				rows[i].Hex = h
+				p.used["deposits of the player"] = true
+			}
+		}
+	}
+}
+
+// findOthers lets a rival survey a province in both matches, in which it finds something else.
+func (p *pair) findOthers() {
+	rival := pick(p.rng, p.rivals)
+	key := p.province(rival)
+	w := p.other.State().World
+	rows := p.deposits()
+	var id world.ProvinceID
+	for x := range w.Provinces() {
+		if x.Key == key {
+			id = x.ID
+		}
+	}
+	p.plan = append(p.plan, planned{tick: kernel.Tick(p.rng.IntN(100)), seat: p.seats[rival], payload: p.pack(prospectCommand(key))})
+	for i := range rows { // One more hidden deposit there, moved from elsewhere.
+		x, _ := w.Province(w.Tile(rows[i].Hex).Province)
+		if !rows[i].Hidden || x.Owner == p.player || x.ID == id {
+			continue
+		}
+		if h, ok := p.freeHex(func(x world.Province) bool { return x.ID == id }); ok {
+			rows[i].Hex = h
+			p.used["findings of others"] = true
+		}
+		return
 	}
 }
 
@@ -662,6 +776,37 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 		}
 	}
 	both(p.seats[rival], kernel.Waiting, p.pack(p.building(rival)))
+	p.planSurveys(both)
+}
+
+// planSurveys lets the player survey and cancel. Surveys end at the first economy tick here, which is tick
+// 300, so everything before it is in order.
+func (p *pair) planSurveys(both func(kernel.Seat, kernel.Result, []byte)) {
+	w := p.plain.State().World
+	key := func(id world.ProvinceID) string {
+		x, _ := w.Province(id)
+		return x.Key
+	}
+	at := func(tick kernel.Tick, want kernel.Result, command *pb.Command) {
+		p.plan = append(p.plan, planned{tick: tick, seat: p.seat, payload: p.pack(command), want: want})
+	}
+	const refused = kernel.InvalidTarget
+	rival := p.target
+	both(p.seat, refused, p.pack(prospectCommand(p.province(rival))))
+	both(p.seat, refused, p.pack(prospectCommand("atlantis")))
+	both(p.seat, refused, p.pack(cancelProspectCommand(p.province(rival))))
+	both(p.seat, refused, p.pack(cancelProspectCommand("atlantis")))
+	first := kernel.Tick(p.rng.IntN(200))
+	at(first, kernel.Accepted, prospectCommand(key(p.surveyed)))
+	at(first+1+kernel.Tick(p.rng.IntN(150)), refused, prospectCommand(key(p.surveyed)))
+	at(305, kernel.Waiting, queueCommand(key(p.surveyed), "mine", pick(p.rng, []string{"iron_ore", "coal", "gold"})))
+	if p.abandoned == 0 {
+		return
+	}
+	second := kernel.Tick(p.rng.IntN(150))
+	at(second, kernel.Accepted, prospectCommand(key(p.abandoned)))
+	at(second+1+kernel.Tick(p.rng.IntN(100)), kernel.Accepted, cancelProspectCommand(key(p.abandoned)))
+	at(310, refused, queueCommand(key(p.abandoned), "mine", pick(p.rng, []string{"iron_ore", "coal", "gold"})))
 }
 
 // hiddenUnit returns the ID that the owner uses for a unit that is only in the second match, or 0.
@@ -831,14 +976,38 @@ func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, plan
 
 const shortRun = kernel.Tick(kernel.Economy) + 20
 
+// quickSurveys makes a survey end at the first economy tick, which is within a short run.
+func quickSurveys(files fstest.MapFS) {
+	file := files["balance/economy.yaml"]
+	file.Data = regexp.MustCompile(`(key: survey_ticks.*\n\s*value: )\d+`).ReplaceAll(file.Data, []byte("${1}1"))
+}
+
+// findings counts the hidden deposits in the province that the player surveys, as it sees them.
+func (p *pair) findings() (count int) {
+	view, _ := p.plain.View(p.seat)
+	x, _ := p.plain.State().World.Province(p.surveyed)
+	for _, province := range view.GetEconomy().GetProvinces() {
+		if province.GetProvince() != x.Key || !province.GetSurvey().GetFinished() {
+			continue
+		}
+		for _, d := range province.GetDeposits() {
+			if d.GetUnderground() {
+				count++
+			}
+		}
+	}
+	return count
+}
+
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo")
+	set := eventContent(t, "embargo", quickSurveys)
 	var mu sync.Mutex
 	uses := map[string]int{}
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
+	found := 0                   // Pairs in which the survey of the player found something.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
 			t.Run(fmt.Sprint(n), func(t *testing.T) {
@@ -866,6 +1035,9 @@ func TestNonInterference(t *testing.T) {
 				if p.recruited(p.other, false) > 0 {
 					hiddenArmies++
 				}
+				if p.findings() > 0 {
+					found++
+				}
 			})
 		}
 	})
@@ -883,6 +1055,10 @@ func TestNonInterference(t *testing.T) {
 	}
 	if armies < longPairs/2 || hiddenArmies < 2 {
 		t.Errorf("new units of the player in %d pairs, and of others in %d", armies, hiddenArmies)
+	}
+	t.Logf("the player found something in %d pairs", found)
+	if found < pairCount/2 {
+		t.Errorf("the player found something in only %d pairs", found)
 	}
 }
 
@@ -942,26 +1118,38 @@ var leaks = map[string]leak{
 		return batch
 	},
 	"another answer for a unit out of sight": func(p *pair, s *side, batch []delivery) []delivery {
-		if s.Tick() == 0 {
-			return batch
-		}
-		results := 0
-		for _, o := range s.Outcomes() {
-			if o.Seat != p.seat {
-				continue
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			return len(payload) == walkLength && payload[0] == walkMark && p.existsForRival(s, payload)
+		})
+	},
+	"a refusal that knows of a hidden deposit": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			command := &pb.Command{}
+			if proto.Unmarshal(payload, command) != nil || command.GetProspectProvince() == nil {
+				return false
 			}
-			payload := p.sent[o.ID].payload
-			for i := results; i < len(batch); i++ {
-				if batch[i].what == "result" && batch[i].tick == s.Tick() {
-					if len(payload) == walkLength && payload[0] == walkMark && p.existsForRival(s, payload) {
-						batch[i] = p.result(o.ID, kernel.NotAble, s.Tick())
-					}
-					results = i + 1
-					break
+			w := s.State().World
+			for d := range w.Deposits() {
+				x, _ := w.Province(w.Tile(d.Hex).Province)
+				if d.Hidden && x.Key == command.GetProspectProvince().GetProvince() {
+					return true
 				}
 			}
-		}
-		return batch
+			return false
+		})
+	},
+	"a deposit that nobody has found, in the list": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeEconomy(batch, func(e *pb.Economy) {
+			w := s.State().World
+			for d := range w.Deposits() {
+				x, _ := w.Province(w.Tile(d.Hex).Province)
+				for _, province := range e.Provinces {
+					if d.Hidden && province.Province == x.Key {
+						province.Deposits = append(province.Deposits, &pb.ProvinceDeposit{Good: d.Good})
+					}
+				}
+			}
+		})
 	},
 	"the morale of others": func(p *pair, s *side, batch []delivery) []delivery {
 		var sum kernel.Quantity // Of the units that the player sees, which are the same in both matches.
@@ -983,6 +1171,30 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+}
+
+// otherAnswer answers those commands of the player differently that wrong picks.
+func (p *pair) otherAnswer(s *side, batch []delivery, wrong func(payload []byte) bool) []delivery {
+	if s.Tick() == 0 {
+		return batch
+	}
+	results := 0
+	for _, o := range s.Outcomes() {
+		if o.Seat != p.seat {
+			continue
+		}
+		payload := p.sent[o.ID].payload
+		for i := results; i < len(batch); i++ {
+			if batch[i].what == "result" && batch[i].tick == s.Tick() {
+				if wrong(payload) {
+					batch[i] = p.result(o.ID, kernel.NotAble, s.Tick())
+				}
+				results = i + 1
+				break
+			}
+		}
+	}
+	return batch
 }
 
 // changeEconomy changes the economy in every whole view of a batch.
@@ -1011,7 +1223,7 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo")
+	set := eventContent(t, "embargo", quickSurveys)
 	for name, planted := range leaks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

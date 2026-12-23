@@ -399,23 +399,23 @@ func TestSites(t *testing.T) {
 	}
 	site := g.w.Tile(wood.Hex).Province
 	camp := g.kind("logging_camp")
-	got, ok := g.e.findSite(g.w, site, camp, 0)
+	got, ok := g.e.findSite(g.w, 0, site, camp, 0)
 	if !ok || got != wood.ID || wood.ID == 0 {
 		t.Fatalf("a camp on guaranteed timber: %d, %v, want deposit %d", got, ok, wood.ID)
 	}
 	p := g.e.province(site)
 	p.buildings = []building{{kind: camp, deposit: got}}
 	g.check()
-	if _, ok := g.e.findSite(g.w, site, camp, 0); ok {
+	if _, ok := g.e.findSite(g.w, 0, site, camp, 0); ok {
 		t.Error("two camps on one deposit")
 	}
-	if _, ok := g.e.findSite(g.w, province("london"), g.kind("sawmill"), 0); !ok {
+	if _, ok := g.e.findSite(g.w, 0, province("london"), g.kind("sawmill"), 0); !ok {
 		t.Error("no place for a sawmill")
 	}
-	if _, ok := g.e.findSite(g.w, province("london"), g.kind("port"), 0); !ok {
+	if _, ok := g.e.findSite(g.w, 0, province("london"), g.kind("port"), 0); !ok {
 		t.Error("no place for a port in London")
 	}
-	if _, ok := g.e.findSite(g.w, province("acoma"), g.kind("port"), 0); ok {
+	if _, ok := g.e.findSite(g.w, 0, province("acoma"), g.kind("port"), 0); ok {
 		t.Error("a port in the desert")
 	}
 	// A mineral stays a secret until task P4-04 lets nations find it.
@@ -424,7 +424,7 @@ func TestSites(t *testing.T) {
 			continue
 		}
 		for choice, o := range g.e.rules.buildings[g.kind("mine")].options {
-			if _, ok := g.e.findSite(g.w, g.w.Tile(d.Hex).Province, g.kind("mine"), small[uint8](choice)); ok {
+			if _, ok := g.e.findSite(g.w, 0, g.w.Tile(d.Hex).Province, g.kind("mine"), small[uint8](choice)); ok {
 				t.Errorf("a mine for %s stands on a hidden deposit", o.outputs[0].asset)
 			}
 		}
