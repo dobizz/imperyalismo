@@ -2,11 +2,14 @@ import { test as base, expect, type Page } from "@playwright/test";
 
 export { expect };
 
+// A match counts as running a moment before the server takes sockets for it. The client tries again.
+const EARLY_SOCKET = /WebSocket connection to '.*\/ws\/matches\/.*Unexpected response code: 503/;
+
 /** Collects everything the page reports as an error, from now on. */
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error") {
+    if (message.type() === "error" && !EARLY_SOCKET.test(message.text())) {
       errors.push(`console: ${message.text()} (${message.location().url})`);
     }
   });

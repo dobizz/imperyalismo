@@ -1,4 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Page, WebSocketRoute } from "@playwright/test";
 import { chooseName, collectErrors, expect, signIn, test } from "./fixtures";
 
 const phone = { width: 390, height: 844 };
@@ -27,6 +27,54 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(extra).toBe(0);
 }
 
+/**
+ * Stands between a page and its game socket, so that a test can cut the connection. The socket goes
+ * to the real server. Call it before the page opens one.
+ */
+async function cuttableSocket(page: Page) {
+  const made: { page: WebSocketRoute; server: WebSocketRoute }[] = [];
+  let down = false;
+  const cut = (socket: WebSocketRoute) => socket.close({ code: 1001, reason: "cut by the test" });
+  await page.routeWebSocket(/\/ws\/matches\//, async (socket) => {
+    if (down) {
+      await cut(socket);
+    } else {
+      made.push({ page: socket, server: socket.connectToServer() });
+    }
+  });
+  return {
+    /** How often the page reached the server. */
+    count: () => made.length,
+    async cut() {
+      down = true;
+      for (const socket of made) {
+        await Promise.all([cut(socket.page), cut(socket.server)]);
+      }
+    },
+    restore() {
+      down = false;
+    },
+  };
+}
+
+const connection = (page: Page) => page.locator(".match-bar").getByRole("status");
+
+/** The tick in the match bar, live or last seen. */
+async function tick(page: Page): Promise<number> {
+  const text = await page
+    .locator(".match-bar")
+    .getByText(/tick \d+$/i)
+    .innerText();
+  return Number(/\d+$/.exec(text)?.[0]);
+}
+
+/** Waits for a live connection on which time passes. */
+async function expectLive(page: Page, after = 0) {
+  await expect(connection(page)).toHaveText("Live", { timeout: 20_000 });
+  const first = Math.max(after, await tick(page));
+  await expect.poll(() => tick(page), { timeout: 10_000 }).toBeGreaterThan(first);
+}
+
 /** Creates a match with the keyboard only, starting on the page with the form. */
 async function create(page: Page, name: string, isPrivate: boolean) {
   await page.getByLabel("Name of the match").focus();
@@ -47,12 +95,13 @@ async function create(page: Page, name: string, isPrivate: boolean) {
 
 // A started match counts towards the limit of its players for good. With the test below, alice and
 // bob reach the limit of 2, so another test that needs a match needs other players.
-test("two players in two browsers start a match with different nations", async ({
+test("two players in two browsers start a match with different nations and see it live", async ({
   page: alice,
   browser,
   baseURL,
 }, testInfo) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
+  const socket = await cuttableSocket(alice);
   await alice.goto("/lobby/new");
   await signIn(alice, "alice");
   await chooseName(alice, "Lapulapu");
@@ -87,6 +136,20 @@ test("two players in two browsers start a match with different nations", async (
   expect(nations[0]).not.toBe(nations[1]);
   await expect(bob.getByLabel("Minimap")).toBeVisible({ timeout: 15_000 });
   await bob.screenshot({ path: testInfo.outputPath("map-phone.png") });
+
+  // Both watch the match live. One loses the connection, and gets it back without a reload.
+  await expectLive(bob);
+  await expectLive(alice);
+  expect(socket.count()).toBe(1);
+  await alice.screenshot({ path: testInfo.outputPath("live-desktop.png") });
+  await socket.cut();
+  await expect(connection(alice)).toHaveText("Connection lost. Reconnecting…");
+  const lost = await tick(alice);
+  await expect(alice.locator(".match-bar")).toContainText(`Last seen at tick ${lost}`);
+  await alice.screenshot({ path: testInfo.outputPath("lost-desktop.png") });
+  socket.restore();
+  await expectLive(alice, lost);
+  expect(socket.count()).toBe(2);
 
   // Both also see the same result on the page of the match.
   await bob.getByRole("link", { name: "Players" }).click();

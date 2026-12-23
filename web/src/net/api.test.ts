@@ -33,3 +33,13 @@ test.each([
   answer(response);
   await expect(request("GET", "/api/x")).rejects.toEqual(new ApiError(code));
 });
+
+test.each([
+  ["7", 7],
+  ["Wed, 21 Oct 2015 07:28:00 GMT", undefined],
+])("reports how long the server asks to wait: %s", async (header, seconds) => {
+  answer(
+    Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": header } }),
+  );
+  await expect(request("GET", "/api/x")).rejects.toMatchObject({ retryAfter: seconds });
+});

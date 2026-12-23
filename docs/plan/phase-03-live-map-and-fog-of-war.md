@@ -62,7 +62,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-08: Client network store
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-04, P3-06
 - **Files:** `web/src/net`
 - **Do:** Connect, apply deltas, detect gaps, reconnect with backoff, and track pending commands.
