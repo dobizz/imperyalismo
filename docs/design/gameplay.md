@@ -67,6 +67,16 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - Cancelling gives back the part of the cost for the work that is not done, rounded down: everything before the work starts, half of it halfway.
 - If a province changes owner, its queue is cancelled and the nation that paid gets the refund.
 
+### Prospecting
+
+Minerals are hidden until a nation **surveys** the province. The numbers are in `content/balance/economy.yaml`: a survey costs 100 ducats and takes 30 minutes.
+
+- A nation orders a survey of a province that it owns, one at a time for each province. It costs only money, so a nation without goods can always prospect.
+- Like a building, it waits until the nation can pay, then its cost is set aside, and it rests while the nation is insolvent. Buildings and training are paid first in each economy tick. The money counts as construction in the flows.
+- Cancelling gives back the part of the cost for the work that is not done, rounded down. If the province changes owner, the survey is cancelled and the nation that paid gets the refund.
+- When it ends, the nation knows every deposit of the province for good, also after it loses the province. Nobody else learns anything: not a later owner of the province, and not an ally. A survey that finds nothing says so.
+- A nation cannot survey a province again. Its owner also knows the deposit under a building that stands there, such as a mine in a conquered province.
+
 ### Transport
 
 Goods count only when they reach the national stockpile. A province needs a road or river link to the capital, or a port. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.

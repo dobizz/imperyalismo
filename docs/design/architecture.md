@@ -210,10 +210,10 @@ A view has an `Economy` part with only the nation's own data. Amounts are `int64
 
 - **Finances:** money, debt, credit limit, average income and the stage of solvency.
 - **Stock and flows:** what is in stock, and what came and went in the last minute, for each good and reason. The ledger adds these up and the match saves them. A reason that the client does not know is shown as "Other".
-- **Each own province:** buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, and what can be built.
+- **Each own province:** buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, what can be built, the survey, and the deposits that the nation knows with their hexes.
 - **Reasons:** the server says why something is blocked, as an enum. The client only puts it into words.
 
-A deposit that the nation has not found is missing from what can be built, as if it did not exist. A province that is lost disappears from the part.
+A deposit that the nation has not found is missing from what can be built and from the known deposits, as if it did not exist. A province that is lost disappears from the part.
 
 A delta names only the goods, flows and provinces that changed and those that are gone. The economy and the ledger count their changes, so a tick without one costs a single comparison. The part has 1.5 to 8 KB in the first snapshot of a nation. A quiet delta has at most 10 bytes in all, and the delta of a minute about 70 bytes for a small nation.
 

@@ -63,6 +63,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Error text ("blocked by enemy fort") | Hidden and nonexistent targets give the identical `INVALID_TARGET` |
 | Paths bending around unseen objects | Paths are planned only with what the nation knows |
 | "Why can I not build here?" reveals a deposit | A deposit that the nation has not found is treated as missing |
+| A survey reveals a deposit before it ends | Its cost, time, progress, answers and refusals do not depend on the deposits |
+| Another nation's surveys reveal where the minerals are | Surveys and findings are sent only to the nation that made them |
 | Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
@@ -80,7 +82,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 
 Take two worlds that are identical in everything nation A can know and different elsewhere: extra enemy armies, other deposits, another treasury. Run both and compare what A receives.
 
-**The bytes must be identical.** This property test runs on random worlds in CI and covers views, command results and notices. It catches leaks nobody listed.
+**The bytes must be identical.** This property test runs on random worlds in CI and covers views, command results and notices. It catches leaks nobody listed. Hidden deposits differ everywhere but in the provinces that A surveys.
 
 The test is `TestNonInterference` in `server/internal/sim/state/noninterference_test.go`, with 500 pairs. A task that adds state also adds a change to `hiddenChanges` there, and one that adds a kind of message adds it to `deliver`. `TestPlantedLeaksAreFound` proves that the test notices mistakes. Nothing makes notices during a match yet, so they are not covered.
 
