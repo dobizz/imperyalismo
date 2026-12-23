@@ -59,6 +59,8 @@ type buildingRule struct {
 	key     string
 	terrain terrainSet
 	shore   bool
+	cost    []amount
+	time    int64 // Economy ticks.
 	// extracts says that the options are goods to extract and not recipes.
 	extracts bool
 	options  []option
@@ -114,7 +116,8 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 }
 
 func newBuildingRule(set *content.Set, key string, b content.Building) buildingRule {
-	rule := buildingRule{key: key, shore: b.Coast, extracts: len(b.Extracts) > 0}
+	rule := buildingRule{key: key, shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime}
+	rule.cost = append([]amount{{Money, kernel.Quantity(b.Cost.Money)}}, amounts(b.Cost.Goods)...)
 	for i := range len(b.Terrain) {
 		rule.terrain |= 1 << world.ParseTerrain(b.Terrain[i])
 	}

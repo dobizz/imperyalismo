@@ -35,6 +35,8 @@ func (e *Economy) findSite(w *world.World, id world.ProvinceID, kind uint16, cho
 	return 0, false
 }
 
+// uses reports whether a building stands on the deposit or is going to.
 func (p *province) uses(d world.DepositID) bool {
-	return slices.ContainsFunc(p.buildings, func(b building) bool { return b.deposit == d })
+	return slices.ContainsFunc(p.buildings, func(b building) bool { return b.deposit == d }) ||
+		slices.ContainsFunc(p.queue, func(w work) bool { return w.building.deposit == d })
 }

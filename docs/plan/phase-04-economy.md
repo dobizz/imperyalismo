@@ -62,7 +62,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-08: Construction queue
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P2-15
 - **Files:** `server/internal/sim/economy`
 - **Do:** Ordered queue per province with escrowed cost, time, cancel and refund.

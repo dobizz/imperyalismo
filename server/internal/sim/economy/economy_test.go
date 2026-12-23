@@ -125,9 +125,18 @@ func (g *game) has(id world.NationID, asset Asset) kernel.Quantity {
 // check fails if goods appeared from nowhere or the economy broke its rules.
 func (g *game) check() {
 	g.Helper()
-	if err := errors.Join(g.l.Check(), g.e.Validate(g.w)); err != nil {
+	if err := errors.Join(g.l.Check(), g.e.Validate(g.w, g.l)); err != nil {
 		g.Fatal(err)
 	}
+}
+
+// run is one economy tick.
+func (g *game) run() {
+	g.Helper()
+	if err := g.e.Run(g.w, g.l); err != nil {
+		g.Fatal(err)
+	}
+	g.check()
 }
 
 func (g *game) produce() {
@@ -490,11 +499,16 @@ func TestValidate(t *testing.T) {
 		"no deposit":        {p, func(p *province) { p.buildings = []building{{kind: crops}} }},
 		"missing deposit":   {p, func(p *province) { p.buildings = []building{{crops, teaChoice, 9999}} }},
 		"one deposit twice": {teaLand, func(p *province) { p.buildings = []building{teaFarm, teaFarm} }},
+		"queue at sea":      {sea, func(p *province) { p.queue = make([]work, 1) }},
+		"queue without IDs": {p, func(p *province) { p.queue, p.builder = make([]work, 1), 1 }},
+		"queue of nobody":   {p, func(p *province) { p.queue, p.lastWork = []work{{id: 1}}, 1 }},
+		"too much done":     {p, func(p *province) { p.queue, p.lastWork, p.builder = []work{{id: 1, done: 99}}, 1, 1 }},
+		"unknown account":   {p, func(p *province) { p.queue, p.lastWork, p.builder = []work{{id: 1, escrow: 1}}, 1, 1 }},
 		"port with a good":  {p, func(p *province) { p.buildings = []building{{kind: g.kind("port"), option: 1}} }},
 	} {
 		before := *tt.at
 		tt.damage(tt.at)
-		if err := g.e.Validate(g.w); !errors.Is(err, ErrState) {
+		if err := g.e.Validate(g.w, g.l); !errors.Is(err, ErrState) {
 			t.Errorf("%s: %v, want ErrState", name, err)
 		}
 		*tt.at = before

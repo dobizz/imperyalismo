@@ -28,10 +28,12 @@ const (
 	KindOutside AccountKind = iota
 	// KindNation is the national stockpile and treasury.
 	KindNation
-	// KindEscrow holds what is set aside for one offer, building or treaty.
+	// KindEscrow holds what is set aside for one offer or treaty.
 	KindEscrow
 	// KindCargo holds what is under way in one shipment.
 	KindCargo
+	// KindConstruction holds the cost of one building under construction.
+	KindConstruction
 	accountKindCount = iota
 )
 
@@ -53,10 +55,14 @@ func EscrowAccount(id uint32) Account { return Account{KindEscrow, id} }
 // CargoAccount returns the hold of the shipment with an ID that the transport rules give out.
 func CargoAccount(id uint32) Account { return Account{KindCargo, id} }
 
+// ConstructionAccount returns the account for the cost of the building with an ID that the [Economy] gives
+// out.
+func ConstructionAccount(id uint32) Account { return Account{KindConstruction, id} }
+
 // Kind returns what the account stands for.
 func (a Account) Kind() AccountKind { return a.kind }
 
-// ID returns the ID of the nation, escrow or shipment. It is 0 only for [Outside].
+// ID returns the ID of the nation, escrow, shipment or construction. It is 0 only for [Outside].
 func (a Account) ID() uint32 { return a.id }
 
 func (a Account) valid() bool {
@@ -161,8 +167,8 @@ func (l *Ledger) Balances(a Account) iter.Seq2[Asset, kernel.Quantity] {
 	}
 }
 
-// Accounts returns every account that is not empty: nations, then escrows, then shipments, each in ID
-// order.
+// Accounts returns every account that is not empty: nations, then escrows, shipments and
+// constructions, each in ID order.
 func (l *Ledger) Accounts() []Account {
 	list := make([]Account, 0, len(l.accounts))
 	for _, r := range l.accounts {

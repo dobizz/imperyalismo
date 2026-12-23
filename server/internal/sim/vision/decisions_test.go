@@ -83,8 +83,13 @@ var decisions = map[string]decision{
 	"economy.Economy.rules":     withheld("the rules, which are in the content, and the map"),
 	"economy.Economy.provinces": decidedInside(),
 
+	"economy.Economy.lastEscrow": withheld("tells how much all nations have built"),
+
 	"economy.province.buildings": withheld("no design says yet who sees a building. Task P4-12 shows a nation its own"),
 	"economy.province.laborers":  withheld("a nation may get only its own, and the view has no place for it yet"),
+	"economy.province.queue":     withheld("only for the owner. Task P4-12 sends it"),
+	"economy.province.lastWork":  withheld("tells how much was ever ordered in the province"),
+	"economy.province.builder":   withheld("internal ID"),
 
 	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
 	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),

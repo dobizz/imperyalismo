@@ -240,7 +240,8 @@ type Command struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
 	ClientCommandId string `protobuf:"bytes,1,opt,name=client_command_id,json=clientCommandId,proto3" json:"client_command_id,omitempty"`
-	// Numbers 20 to 29 are for diplomacy, and 30 to 39 for events.
+	// What to do. A target that is missing, hidden or not the player's own gives the same result.
+	// Numbers 20 to 29 are for diplomacy, 30 to 39 for events, and 40 to 49 for the economy.
 	//
 	// Types that are valid to be assigned to Intention:
 	//
@@ -250,6 +251,9 @@ type Command struct {
 	//	*Command_CloseTreatyProposal
 	//	*Command_BreakTreaty
 	//	*Command_ChooseEvent
+	//	*Command_QueueBuilding
+	//	*Command_MoveConstruction
+	//	*Command_CancelConstruction
 	Intention     isCommand_Intention `protobuf_oneof:"intention"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -353,6 +357,33 @@ func (x *Command) GetChooseEvent() *ChooseEvent {
 	return nil
 }
 
+func (x *Command) GetQueueBuilding() *QueueBuilding {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_QueueBuilding); ok {
+			return x.QueueBuilding
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetMoveConstruction() *MoveConstruction {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_MoveConstruction); ok {
+			return x.MoveConstruction
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetCancelConstruction() *CancelConstruction {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_CancelConstruction); ok {
+			return x.CancelConstruction
+		}
+	}
+	return nil
+}
+
 type isCommand_Intention interface {
 	isCommand_Intention()
 }
@@ -381,6 +412,18 @@ type Command_ChooseEvent struct {
 	ChooseEvent *ChooseEvent `protobuf:"bytes,30,opt,name=choose_event,json=chooseEvent,proto3,oneof"`
 }
 
+type Command_QueueBuilding struct {
+	QueueBuilding *QueueBuilding `protobuf:"bytes,40,opt,name=queue_building,json=queueBuilding,proto3,oneof"`
+}
+
+type Command_MoveConstruction struct {
+	MoveConstruction *MoveConstruction `protobuf:"bytes,41,opt,name=move_construction,json=moveConstruction,proto3,oneof"`
+}
+
+type Command_CancelConstruction struct {
+	CancelConstruction *CancelConstruction `protobuf:"bytes,42,opt,name=cancel_construction,json=cancelConstruction,proto3,oneof"`
+}
+
 func (*Command_ProposeTreaty) isCommand_Intention() {}
 
 func (*Command_CounterTreaty) isCommand_Intention() {}
@@ -392,6 +435,12 @@ func (*Command_CloseTreatyProposal) isCommand_Intention() {}
 func (*Command_BreakTreaty) isCommand_Intention() {}
 
 func (*Command_ChooseEvent) isCommand_Intention() {}
+
+func (*Command_QueueBuilding) isCommand_Intention() {}
+
+func (*Command_MoveConstruction) isCommand_Intention() {}
+
+func (*Command_CancelConstruction) isCommand_Intention() {}
 
 // ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
 type ProposeTreaty struct {
@@ -946,6 +995,187 @@ func (x *GoodAmount) GetAmount() int64 {
 	return 0
 }
 
+// QueueBuilding adds a building to the end of the construction queue of the player's own province. The
+// work starts when the nation has the cost, which the server knows.
+type QueueBuilding struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the province in the content.
+	Province string `protobuf:"bytes,1,opt,name=province,proto3" json:"province,omitempty"`
+	// The key of the building in the content.
+	Building string `protobuf:"bytes,2,opt,name=building,proto3" json:"building,omitempty"`
+	// The good to extract, for a building that can extract several. It may be empty for others.
+	Good          string `protobuf:"bytes,3,opt,name=good,proto3" json:"good,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueueBuilding) Reset() {
+	*x = QueueBuilding{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueueBuilding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueueBuilding) ProtoMessage() {}
+
+func (x *QueueBuilding) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueueBuilding.ProtoReflect.Descriptor instead.
+func (*QueueBuilding) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *QueueBuilding) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *QueueBuilding) GetBuilding() string {
+	if x != nil {
+		return x.Building
+	}
+	return ""
+}
+
+func (x *QueueBuilding) GetGood() string {
+	if x != nil {
+		return x.Good
+	}
+	return ""
+}
+
+// MoveConstruction changes the order of a construction queue.
+type MoveConstruction struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Province string                 `protobuf:"bytes,1,opt,name=province,proto3" json:"province,omitempty"`
+	// The number of the entry within its province.
+	Construction uint32 `protobuf:"varint,2,opt,name=construction,proto3" json:"construction,omitempty"`
+	// The new place, where 0 is the first. A place past the end means the last.
+	Position      uint32 `protobuf:"varint,3,opt,name=position,proto3" json:"position,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveConstruction) Reset() {
+	*x = MoveConstruction{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveConstruction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveConstruction) ProtoMessage() {}
+
+func (x *MoveConstruction) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveConstruction.ProtoReflect.Descriptor instead.
+func (*MoveConstruction) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *MoveConstruction) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *MoveConstruction) GetConstruction() uint32 {
+	if x != nil {
+		return x.Construction
+	}
+	return 0
+}
+
+func (x *MoveConstruction) GetPosition() uint32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+// CancelConstruction takes a building out of a construction queue. The server works out the refund.
+type CancelConstruction struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Province      string                 `protobuf:"bytes,1,opt,name=province,proto3" json:"province,omitempty"`
+	Construction  uint32                 `protobuf:"varint,2,opt,name=construction,proto3" json:"construction,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelConstruction) Reset() {
+	*x = CancelConstruction{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelConstruction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelConstruction) ProtoMessage() {}
+
+func (x *CancelConstruction) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelConstruction.ProtoReflect.Descriptor instead.
+func (*CancelConstruction) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *CancelConstruction) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *CancelConstruction) GetConstruction() uint32 {
+	if x != nil {
+		return x.Construction
+	}
+	return 0
+}
+
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
 // widens vision. The map wraps east to west, so the rectangle may cross the last column.
 type SetViewport struct {
@@ -960,7 +1190,7 @@ type SetViewport struct {
 
 func (x *SetViewport) Reset() {
 	*x = SetViewport{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -972,7 +1202,7 @@ func (x *SetViewport) String() string {
 func (*SetViewport) ProtoMessage() {}
 
 func (x *SetViewport) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -985,7 +1215,7 @@ func (x *SetViewport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetViewport.ProtoReflect.Descriptor instead.
 func (*SetViewport) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{12}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetViewport) GetWestColumn() uint32 {
@@ -1026,7 +1256,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[13]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1038,7 +1268,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[13]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1051,7 +1281,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{13}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Ping) GetNonce() uint32 {
@@ -1073,7 +1303,7 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x04ping\x18\x04 \x01(\v2\x15.imperyalismo.v1.PingH\x00R\x04pingB\t\n" +
 	"\amessage\"2\n" +
 	"\x05Hello\x12)\n" +
-	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xfc\x03\n" +
+	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xef\x05\n" +
 	"\aCommand\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x12G\n" +
 	"\x0epropose_treaty\x18\x14 \x01(\v2\x1e.imperyalismo.v1.ProposeTreatyH\x00R\rproposeTreaty\x12G\n" +
@@ -1081,7 +1311,10 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\raccept_treaty\x18\x16 \x01(\v2\x1d.imperyalismo.v1.AcceptTreatyH\x00R\facceptTreaty\x12Z\n" +
 	"\x15close_treaty_proposal\x18\x17 \x01(\v2$.imperyalismo.v1.CloseTreatyProposalH\x00R\x13closeTreatyProposal\x12A\n" +
 	"\fbreak_treaty\x18\x18 \x01(\v2\x1c.imperyalismo.v1.BreakTreatyH\x00R\vbreakTreaty\x12A\n" +
-	"\fchoose_event\x18\x1e \x01(\v2\x1c.imperyalismo.v1.ChooseEventH\x00R\vchooseEventB\v\n" +
+	"\fchoose_event\x18\x1e \x01(\v2\x1c.imperyalismo.v1.ChooseEventH\x00R\vchooseEvent\x12G\n" +
+	"\x0equeue_building\x18( \x01(\v2\x1e.imperyalismo.v1.QueueBuildingH\x00R\rqueueBuilding\x12P\n" +
+	"\x11move_construction\x18) \x01(\v2!.imperyalismo.v1.MoveConstructionH\x00R\x10moveConstruction\x12V\n" +
+	"\x13cancel_construction\x18* \x01(\v2#.imperyalismo.v1.CancelConstructionH\x00R\x12cancelConstructionB\v\n" +
 	"\tintention\"Z\n" +
 	"\rProposeTreaty\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x121\n" +
@@ -1116,7 +1349,18 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"GoodAmount\x12\x12\n" +
 	"\x04good\x18\x01 \x01(\tR\x04good\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\"y\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"[\n" +
+	"\rQueueBuilding\x12\x1a\n" +
+	"\bprovince\x18\x01 \x01(\tR\bprovince\x12\x1a\n" +
+	"\bbuilding\x18\x02 \x01(\tR\bbuilding\x12\x12\n" +
+	"\x04good\x18\x03 \x01(\tR\x04good\"n\n" +
+	"\x10MoveConstruction\x12\x1a\n" +
+	"\bprovince\x18\x01 \x01(\tR\bprovince\x12\"\n" +
+	"\fconstruction\x18\x02 \x01(\rR\fconstruction\x12\x1a\n" +
+	"\bposition\x18\x03 \x01(\rR\bposition\"T\n" +
+	"\x12CancelConstruction\x12\x1a\n" +
+	"\bprovince\x18\x01 \x01(\tR\bprovince\x12\"\n" +
+	"\fconstruction\x18\x02 \x01(\rR\fconstruction\"y\n" +
 	"\vSetViewport\x12\x1f\n" +
 	"\vwest_column\x18\x01 \x01(\rR\n" +
 	"westColumn\x12\x1b\n" +
@@ -1144,7 +1388,7 @@ func file_imperyalismo_v1_client_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(TreatySide)(0),             // 0: imperyalismo.v1.TreatySide
 	(*ClientMessage)(nil),       // 1: imperyalismo.v1.ClientMessage
@@ -1159,30 +1403,36 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(*TreatyTerm)(nil),          // 10: imperyalismo.v1.TreatyTerm
 	(*TreatyPayment)(nil),       // 11: imperyalismo.v1.TreatyPayment
 	(*GoodAmount)(nil),          // 12: imperyalismo.v1.GoodAmount
-	(*SetViewport)(nil),         // 13: imperyalismo.v1.SetViewport
-	(*Ping)(nil),                // 14: imperyalismo.v1.Ping
+	(*QueueBuilding)(nil),       // 13: imperyalismo.v1.QueueBuilding
+	(*MoveConstruction)(nil),    // 14: imperyalismo.v1.MoveConstruction
+	(*CancelConstruction)(nil),  // 15: imperyalismo.v1.CancelConstruction
+	(*SetViewport)(nil),         // 16: imperyalismo.v1.SetViewport
+	(*Ping)(nil),                // 17: imperyalismo.v1.Ping
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	2,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
 	3,  // 1: imperyalismo.v1.ClientMessage.command:type_name -> imperyalismo.v1.Command
-	13, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
-	14, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
+	16, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
+	17, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
 	4,  // 4: imperyalismo.v1.Command.propose_treaty:type_name -> imperyalismo.v1.ProposeTreaty
 	5,  // 5: imperyalismo.v1.Command.counter_treaty:type_name -> imperyalismo.v1.CounterTreaty
 	6,  // 6: imperyalismo.v1.Command.accept_treaty:type_name -> imperyalismo.v1.AcceptTreaty
 	7,  // 7: imperyalismo.v1.Command.close_treaty_proposal:type_name -> imperyalismo.v1.CloseTreatyProposal
 	8,  // 8: imperyalismo.v1.Command.break_treaty:type_name -> imperyalismo.v1.BreakTreaty
 	9,  // 9: imperyalismo.v1.Command.choose_event:type_name -> imperyalismo.v1.ChooseEvent
-	10, // 10: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	10, // 11: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	11, // 12: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
-	0,  // 13: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
-	12, // 14: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	13, // 10: imperyalismo.v1.Command.queue_building:type_name -> imperyalismo.v1.QueueBuilding
+	14, // 11: imperyalismo.v1.Command.move_construction:type_name -> imperyalismo.v1.MoveConstruction
+	15, // 12: imperyalismo.v1.Command.cancel_construction:type_name -> imperyalismo.v1.CancelConstruction
+	10, // 13: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	10, // 14: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	11, // 15: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
+	0,  // 16: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
+	12, // 17: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -1203,6 +1453,9 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*Command_CloseTreatyProposal)(nil),
 		(*Command_BreakTreaty)(nil),
 		(*Command_ChooseEvent)(nil),
+		(*Command_QueueBuilding)(nil),
+		(*Command_MoveConstruction)(nil),
+		(*Command_CancelConstruction)(nil),
 	}
 	file_imperyalismo_v1_client_proto_msgTypes[9].OneofWrappers = []any{
 		(*TreatyTerm_Payment)(nil),
@@ -1217,7 +1470,7 @@ func file_imperyalismo_v1_client_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_client_proto_rawDesc), len(file_imperyalismo_v1_client_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   14,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

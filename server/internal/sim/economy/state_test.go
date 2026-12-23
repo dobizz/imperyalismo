@@ -24,7 +24,7 @@ func (g *game) save() []byte {
 }
 
 // load returns the economy in the data.
-func load(w *world.World, data []byte) (*Economy, error) {
+func load(w *world.World, l *Ledger, data []byte) (*Economy, error) {
 	e, err := New(w)
 	if err != nil {
 		return nil, err
@@ -32,13 +32,13 @@ func load(w *world.World, data []byte) (*Economy, error) {
 	if _, err := kernel.DecodeState(data, e); err != nil {
 		return nil, err
 	}
-	return e, e.Validate(w)
+	return e, e.Validate(w, l)
 }
 
 func TestSavedEconomyCarriesOn(t *testing.T) {
 	g := newBusyGame(t)
 	data := g.save()
-	e, err := load(g.w, data)
+	e, err := load(g.w, g.l, data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestDamagedDataDoesNotPanic(t *testing.T) {
 		if random.IntN(4) == 0 {
 			damaged = damaged[:random.IntN(len(damaged))]
 		}
-		e, err := load(g.w, damaged)
+		e, err := load(g.w, g.l, damaged)
 		if err != nil {
 			if !errors.Is(err, kernel.ErrEncoding) && !errors.Is(err, ErrState) {
 				t.Fatalf("damage gave %v", err)
@@ -70,6 +70,9 @@ func TestDamagedDataDoesNotPanic(t *testing.T) {
 			continue
 		}
 		ledger := NewLedger(realContent())
+		if saved, err := g.l.MarshalBinary(); err != nil || ledger.UnmarshalBinary(saved) != nil {
+			t.Fatal("cannot copy the ledger")
+		}
 		if err := e.Run(g.w, ledger); err != nil && !errors.Is(err, kernel.ErrOverflow) {
 			t.Fatalf("a changed economy: %v", err)
 		}
@@ -83,8 +86,9 @@ func TestDamagedDataDoesNotPanic(t *testing.T) {
 func newBusyGame(t *testing.T) *game {
 	t.Helper()
 	g := newGame(t, someSeed)
-	if err := g.e.Run(g.w, g.l); err != nil {
-		t.Fatal(err)
-	}
+	nation, capital := g.home("ming_china")
+	g.queue(nation, capital, "logging_camp", "")
+	g.queue(nation, capital, "port", "")
+	g.run()
 	return g
 }

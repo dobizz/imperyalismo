@@ -44,6 +44,12 @@ func decode(payload []byte) (order, error) {
 		return decodeBreak(m.BreakTreaty)
 	case *pb.Command_ChooseEvent:
 		return decodeChooseEvent(m.ChooseEvent)
+	case *pb.Command_QueueBuilding:
+		return decodeQueueBuilding(m.QueueBuilding)
+	case *pb.Command_MoveConstruction:
+		return decodeMoveConstruction(m.MoveConstruction)
+	case *pb.Command_CancelConstruction:
+		return decodeCancelConstruction(m.CancelConstruction)
 	}
 	return nil, errNoKind
 }

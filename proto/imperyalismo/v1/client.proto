@@ -27,8 +27,8 @@ message Hello {
 message Command {
   // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
   string client_command_id = 1;
-
-  // Numbers 20 to 29 are for diplomacy, and 30 to 39 for events.
+  // What to do. A target that is missing, hidden or not the player's own gives the same result.
+  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, and 40 to 49 for the economy.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -36,6 +36,9 @@ message Command {
     CloseTreatyProposal close_treaty_proposal = 23;
     BreakTreaty break_treaty = 24;
     ChooseEvent choose_event = 30;
+    QueueBuilding queue_building = 40;
+    MoveConstruction move_construction = 41;
+    CancelConstruction cancel_construction = 42;
   }
 }
 
@@ -112,6 +115,32 @@ message GoodAmount {
   string good = 1;
   // In thousandths of a unit.
   int64 amount = 2;
+}
+
+// QueueBuilding adds a building to the end of the construction queue of the player's own province. The
+// work starts when the nation has the cost, which the server knows.
+message QueueBuilding {
+  // The key of the province in the content.
+  string province = 1;
+  // The key of the building in the content.
+  string building = 2;
+  // The good to extract, for a building that can extract several. It may be empty for others.
+  string good = 3;
+}
+
+// MoveConstruction changes the order of a construction queue.
+message MoveConstruction {
+  string province = 1;
+  // The number of the entry within its province.
+  uint32 construction = 2;
+  // The new place, where 0 is the first. A place past the end means the last.
+  uint32 position = 3;
+}
+
+// CancelConstruction takes a building out of a construction queue. The server works out the refund.
+message CancelConstruction {
+  string province = 1;
+  uint32 construction = 2;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never

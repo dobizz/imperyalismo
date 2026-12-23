@@ -7,7 +7,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
-// Economy holds the buildings and the people of every province. Goods and money are in the [Ledger].
+// Economy holds the buildings, the construction queue and the people of every province. Goods and money are in the [Ledger].
 // Create it with [New]. It is not safe for concurrent use.
 //
 // Methods take the world and the ledger that belong to it. An error from one that changes something means
@@ -16,12 +16,17 @@ type Economy struct {
 	rules *rules
 	// provinces holds every land province and sea zone at the position ID - 1. Those at sea stay empty.
 	provinces []province
+	// lastEscrow is the newest ID of a construction account.
+	lastEscrow uint32
 }
 
 // province is compact, because a match has hundreds.
 type province struct {
 	buildings []building // In the order in which they were finished.
 	laborers  kernel.Quantity
+	queue     []work
+	lastWork  uint32         // The newest ID in the queue, even if it is gone.
+	builder   world.NationID // The nation that ordered the queue.
 }
 
 // building is one workshop, farm, mine or other structure.
@@ -94,10 +99,13 @@ func (e *Economy) Population(id world.ProvinceID) kernel.Quantity {
 
 func (p *province) population() kernel.Quantity { return p.laborers }
 
-// Run is the economy tick: production.
+// Run is the economy tick: production, then construction.
 func (e *Economy) Run(w *world.World, l *Ledger) error {
 	if err := e.produce(w, l); err != nil {
 		return fmt.Errorf("production: %w", err)
+	}
+	if err := e.construct(w, l); err != nil {
+		return fmt.Errorf("construction: %w", err)
 	}
 	return nil
 }

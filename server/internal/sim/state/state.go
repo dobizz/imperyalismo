@@ -138,7 +138,7 @@ func (s *State) check(c *kernel.Coder) {
 	if err := s.Treaties.Check(s.Ledger, s.Relations); err != nil {
 		c.Fail("%v", err)
 	}
-	if err := s.Economy.Validate(s.World); err != nil {
+	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
 	}
 }

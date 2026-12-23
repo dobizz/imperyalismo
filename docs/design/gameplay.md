@@ -59,6 +59,14 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - A building needs suitable land somewhere in its province, not a hex of its own. Each deposit has room for one building.
 - Nobody works in a province without an owner.
 
+### Construction
+
+- Each province has one queue. It is worked on from the front, one building at a time. Buildings and queue together fill at most the 8 slots.
+- When a building reaches the front, its whole cost is set aside. If the nation lacks any part, the queue waits, and nothing is taken.
+- Queues can be reordered at any time. Work that has begun keeps its progress and waits for its next turn.
+- Cancelling gives back the part of the cost for the work that is not done, rounded down: everything before the work starts, half of it halfway.
+- If a province changes owner, its queue is cancelled and the nation that paid gets the refund.
+
 ### Transport
 
 Goods count only when they reach the national stockpile. A province needs a road or river link to the capital, or a port. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
