@@ -1,4 +1,5 @@
 {
+  "brand.logo": "branding/imperyalismo-logo.svg",
   "heraldry.colours": "sprites/heraldic-colours.json",
   "heraldry.shield": "sprites/shield.svg",
   "icon.alert": "icons/alert.svg",
