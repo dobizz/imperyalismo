@@ -94,7 +94,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-12: Fog and interpolation
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-11, P3-08
 - **Files:** `web/src/game`
 - **Do:** Draw three fog levels and faded last-seen objects, and interpolate units between ticks.

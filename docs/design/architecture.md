@@ -100,7 +100,19 @@ The map has 360 columns and 150 rows and wraps east to west. Hexes have a point 
 - **Far zoom:** when a hex is narrower than 9 pixels, one image of the whole known map replaces the tiles.
 - **Wrap:** every object has one position in the world. Near the seam a second camera draws the world again, one map width away.
 - **Limits:** the screen never shows a place twice, nor anything beyond the northern and southern edges.
-- **Source:** the scene draws what a `MapSource` gives it, and an unknown hex is a terrain of its own. Until the socket exists (P3-08), the source is `web/public/assets/map/world.json`: terrain, provinces and towns from `content/map`, which are public. Deposits, owners and units must never be in that file.
+- **Source:** the scene draws what a `MapSource` gives it, and an unknown hex is a terrain of its own. In a match the source is `MatchMap`, which follows the client store and shows only what the player's view says. Before the first view there is no map, and then the camera starts at the player's towns. Without a match the source is `web/public/assets/map/world.json`: terrain, provinces and towns from `content/map`, which are public. A match takes only the names of towns from that file. Deposits, owners and units must never be in it.
+- **Fog:** an unexplored hex is plain and dark. An explored one that is not visible is darker and striped, so nobody has to tell the levels apart by colour. The minimap does the same. The client never works out what is visible.
+- **Owners:** a line in the colour of the nation runs inside the edge of its land, and its towns have that colour. The far zoom and the minimap colour the land itself. The colour is that of the seat, from `heraldry.colours`.
+- **Changes:** two maps are compared hex by hex, which takes about 0.3 ms. Only chunks on the screen are built again, and the overview at most once a second.
+
+### Drawing units
+
+- **Figures:** a unit is a shield in the colour of its owner with the shape of its class. The player's own have a light rim. Units of one owner and class on one hex are one figure with their number. A hex has room for four figures; what is beyond that shares the last one. When a hex is narrower than about 20 pixels, figures become dots.
+- **Class:** the server sends only the type of a unit. `web/src/game/unitClasses.json` says which class it has. `make units` makes that file from `content/units`, and a test fails if it is out of date.
+- **Last seen:** these units are faint, stand still and have no link to a unit in view.
+- **Interpolation:** `Motion` in `web/src/game` draws units 400 ms in the past, on the straight line between their hexes in two views that have both arrived. One tick of that is needed to know the next hex; the other 200 ms are for views that come late. The view with the least delay in the last five seconds sets the clock. If the delay is wrong, units go up to 10% faster or slower until it is right again.
+- **No guessing:** units never go beyond the newest view, and stand still if none comes or the view is stale. A new unit appears and a removed one disappears with the newest view, without a glide. A unit also does not glide after a new connection, a gap of more than a second between two views, or a way of more than three hexes.
+- **Cost:** with 3,000 units that all move in every tick, the scripts of a frame take 1.7 ms at p50 and 4.4 ms at p95, and the map keeps 60 fps at 1440 by 900 pixels. Taking in such a view takes about 3 ms more, five times a second. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fog.spec.ts` checks the scripts.
 
 ## Match lifecycle and persistence
 
