@@ -1,6 +1,6 @@
 /**
  * Copies the game data into a directory, with a grain farm that is built in one minute instead of 20 and
- * needs little labour. The game has no way to go faster, so only the server that starts with this data
+ * needs little labour, and a survey that takes one minute instead of 30. The game has no way to go faster, so only the server that starts with this data
  * does. With so little labour, every nation can work one more farm, whichever the player gets.
  *
  * Usage: node quickContent.ts DIRECTORY
@@ -24,3 +24,11 @@ if (after === before) {
   throw new Error("the grain farm is not where it was");
 }
 writeFileSync(file, after);
+
+const balance = join(target, "balance/economy.yaml");
+const numbers = readFileSync(balance, "utf8");
+const quick = numbers.replace(/(- key: survey_ticks.*\n {2}value: )\d+/, "$11");
+if (quick === numbers) {
+  throw new Error("the time of a survey is not where it was");
+}
+writeFileSync(balance, quick);

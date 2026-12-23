@@ -73,6 +73,13 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await expect(queue.getByRole("listitem").filter({ hasText: "Road" })).toContainText(
     "Waits for its turn.",
   );
+  // The province is surveyed too, which is done within the same minute.
+  const prospecting = panel.getByRole("region", { name: "Prospecting" });
+  await expect(prospecting).toContainText("It costs 100 ducats and takes 1 minute.");
+  await button(page, "Survey the province").click();
+  await expect(button(page, "Cancel survey")).toBeVisible();
+  await expect(prospecting.getByRole("heading", { name: "Prospecting" })).toBeFocused();
+  await prospecting.screenshot({ path: testInfo.outputPath("survey-waiting.png") });
   await shot("provinces-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoSidewaysScroll(panel);
@@ -90,6 +97,8 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   const fresh = production.getByRole("listitem").filter({ hasText: "New. It starts work" });
   await expect(fresh).toHaveCount(1);
   await expect(fresh).toContainText("Grain farm");
+  await expect(prospecting).toContainText("The province has been surveyed.");
+  await prospecting.screenshot({ path: testInfo.outputPath("survey-done-phone.png") });
   await panel.evaluate((element) => element.scrollTo(0, 0));
   await shot("production-phone");
   await button(page, "Stock").click();
