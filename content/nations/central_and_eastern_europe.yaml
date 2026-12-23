@@ -1,0 +1,87 @@
+- key: venice
+  name: "Serenissima Repubblica di Venezia (Venice)"
+  sources:
+    - "Wikipedia, \"Republic of Venice\", https://en.wikipedia.org/wiki/Republic_of_Venice (revision 1392650879)"
+    - "Wikipedia, \"Agostino Barbarigo\", https://en.wikipedia.org/wiki/Agostino_Barbarigo (revision 1374412651)"
+    - "Wikipedia, \"Dalmatia under Venetian rule\", https://en.wikipedia.org/wiki/Dalmatia_under_Venetian_rule (revision 1377602500)"
+    - "Wikipedia, \"Heraklion\", https://en.wikipedia.org/wiki/Heraklion (revision 1392906221)" # Candia, seat of the Venetian rule of Crete
+    - "Wikipedia, \"Corfu (city)\", https://en.wikipedia.org/wiki/Corfu_(city) (revision 1391581059)" # Venetian from 1386 to 1797
+    - "Wikipedia, \"Nicosia\", https://en.wikipedia.org/wiki/Nicosia (revision 1392097265)" # Venetian from 1489
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Venice\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Venice (revision 11058361)"
+  culture: venetian
+  rulers:
+    - {name: Agostino Barbarigo, title: Doge of Venice, from: 1486}
+  capital: venice
+  provinces: [venice, zara, candia, corfu, nicosia]
+
+- key: austria
+  name: "Erzherzogtum Österreich (Austria)"
+  sources:
+    - "Wikipedia, \"Archduchy of Austria\", https://en.wikipedia.org/wiki/Archduchy_of_Austria (revision 1386774650)"
+    - "Wikipedia, \"Maximilian I, Holy Roman Emperor\", https://en.wikipedia.org/wiki/Maximilian_I,_Holy_Roman_Emperor (revision 1392355682)"
+    - "Wikipedia, \"County of Tyrol\", https://en.wikipedia.org/wiki/County_of_Tyrol (revision 1388127965)" # Maximilian ruled all Habsburg lands from 1490 to 1493 onwards
+    - "Wikipedia, \"Duchy of Styria\", https://en.wikipedia.org/wiki/Duchy_of_Styria (revision 1388122276)"
+    - "Wikipedia, \"Duchy of Carniola\", https://en.wikipedia.org/wiki/Duchy_of_Carniola (revision 1378221453)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Maximilian I. (emperor)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Maximilian_I._(emperor) (revision 9329494)"
+  # The hereditary lands of the Habsburgs around the archduchy. The Burgundian Netherlands had their
+  # own ruler, Maximilian's son Philip, and are left out.
+  culture: austrian
+  rulers:
+    - {name: Maximilian I, title: Archduke of Austria and King of the Romans, from: 1493}
+  capital: vienna
+  provinces: [vienna, graz, innsbruck, ljubljana]
+
+- key: poland_lithuania
+  name: "Korona Królestwa Polskiego i Wielkie Księstwo Litewskie (Poland-Lithuania)"
+  sources:
+    - "Wikipedia, \"Crown of the Kingdom of Poland\", https://en.wikipedia.org/wiki/Crown_of_the_Kingdom_of_Poland (revision 1392881896)"
+    - "Wikipedia, \"Grand Duchy of Lithuania\", https://en.wikipedia.org/wiki/Grand_Duchy_of_Lithuania (revision 1392395328)"
+    - "Wikipedia, \"John I Albert\", https://en.wikipedia.org/wiki/John_I_Albert (revision 1391948796)"
+    - "Wikipedia, \"Alexander Jagiellon\", https://en.wikipedia.org/wiki/Alexander_Jagiellon (revision 1384471261)"
+    - "Wikipedia, \"Union of Mielnik\", https://en.wikipedia.org/wiki/Union_of_Mielnik (revision 1390082409)"
+    - "Wikipedia, \"Royal Prussia\", https://en.wikipedia.org/wiki/Royal_Prussia (revision 1392907002)" # part of Poland from 1466
+    - "Wikipedia, \"Duchy of Masovia\", https://en.wikipedia.org/wiki/Duchy_of_Masovia (revision 1384837536)" # a fief of Poland under its own duke until 1526
+    - "Wikipedia, \"Smolensk Voivodeship\", https://en.wikipedia.org/wiki/Smolensk_Voivodeship (revision 1392438533)" # lost to Moscow only in 1514
+    - "Wikipedia, \"Lviv\", https://en.wikipedia.org/wiki/Lviv (revision 1392214858)" # Polish from the 14th century
+    - "Wikipedia, \"Kyiv\", https://en.wikipedia.org/wiki/Kyiv (revision 1392868809)"
+    - "Wikipedia, \"Polotsk\", https://en.wikipedia.org/wiki/Polotsk (revision 1392902688)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"John Albert\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/John_Albert (revision 6574071)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Alexander (king of Poland)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Alexander_(king_of_Poland) (revision 11504452)"
+  ahistorical: true
+  explanation: >-
+    In 1500 Poland and Lithuania were two states. The brothers John Albert and Alexander had divided
+    them in 1492, and Alexander ruled both only from 1501. The game joins them from the start as one
+    nation, with its capital in Kraków. Lithuania's own capital was Vilnius.
+  culture: polish
+  rulers:
+    - {name: John I Albert, title: King of Poland, from: 1492}
+    - {name: Alexander Jagiellon, title: Grand Duke of Lithuania, from: 1492}
+  capital: krakow
+  provinces: [krakow, warsaw, gdansk, lviv, vilnius, polotsk, kyiv, smolensk]
+
+- key: muscovy
+  name: "Velikoye Knyazhestvo Moskovskoye (Muscovy)"
+  sources:
+    - "Wikipedia, \"Grand Principality of Moscow\", https://en.wikipedia.org/wiki/Grand_Principality_of_Moscow (revision 1390433505)"
+    - "Wikipedia, \"Ivan III of Russia\", https://en.wikipedia.org/wiki/Ivan_III_of_Russia (revision 1365168901)"
+    - "Wikipedia, \"Veliky Novgorod\", https://en.wikipedia.org/wiki/Veliky_Novgorod (revision 1388676490)" # under Moscow from 1478
+    - "Wikipedia, \"Nizhny Novgorod\", https://en.wikipedia.org/wiki/Nizhny_Novgorod (revision 1391137948)" # from 1392
+    - "Wikipedia, \"Kholmogory, Arkhangelsk Oblast\", https://en.wikipedia.org/wiki/Kholmogory,_Arkhangelsk_Oblast (revision 1375037181)" # a trading post of Novgorod, and so Muscovite from 1478
+    - "Wikipedia, \"Kirov, Kirov Oblast\", https://en.wikipedia.org/wiki/Kirov,_Kirov_Oblast (revision 1385693709)" # Khlynov, annexed with Vyatka in 1489
+    - "Wikipedia, \"Veliky Ustyug\", https://en.wikipedia.org/wiki/Veliky_Ustyug (revision 1380391445)"
+    - "Wikipedia, \"Great Perm\", https://en.wikipedia.org/wiki/Great_Perm (revision 1392441278)" # Cherdyn: under Moscow, but with its own princes until 1505
+    - "Wikipedia, \"Pustozersk\", https://en.wikipedia.org/wiki/Pustozersk (revision 1344917057)" # founded in 1499
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Ivan\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ivan (revision 10261774)"
+  culture: russian
+  rulers:
+    - {name: Ivan III, title: Grand Prince of Moscow and all Russia, from: 1462}
+  capital: moscow
+  provinces:
+    - moscow
+    - novgorod
+    - nizhny_novgorod
+    - ustyug
+    - khlynov
+    - cherdyn
+    - kholmogory
+    - pustozersk
