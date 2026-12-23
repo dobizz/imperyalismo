@@ -78,6 +78,11 @@ func TestCatalogue(t *testing.T) {
 	if len(got.MasterCost) != 2 || got.MasterCost[0].Good != "" || got.MasterCost[1] != (amountView{"paper", paper.Value}) || len(got.ArtisanCost) != 2 {
 		t.Errorf("training costs %+v and %+v", got.ArtisanCost, got.MasterCost)
 	}
+	money, _ := set.Balance.Get("survey_money")
+	ticks, _ := set.Balance.Get("survey_ticks")
+	if !slices.Equal(got.SurveyCost, []amountView{{"", money.Value}}) || got.SurveyMinutes != ticks.Value {
+		t.Errorf("a survey costs %+v and takes %d minutes", got.SurveyCost, got.SurveyMinutes)
+	}
 	land := 0
 	for _, p := range set.Map.All() {
 		if p.Type == content.ProvinceLand {

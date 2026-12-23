@@ -26,6 +26,9 @@ type (
 		// ArtisanCost and MasterCost are what it takes to train one worker.
 		ArtisanCost []amountView `json:"artisan_cost"`
 		MasterCost  []amountView `json:"master_cost"`
+		// SurveyCost is what it takes to survey a province, and SurveyMinutes how long, in economy ticks.
+		SurveyCost    []amountView `json:"survey_cost"`
+		SurveyMinutes int64        `json:"survey_minutes"`
 	}
 	namedView struct {
 		Key  string `json:"key"`
@@ -94,6 +97,8 @@ func newCatalogueView(set *content.Set) catalogueView {
 	}
 	artisan, master := economy.TrainingCosts(set)
 	view.ArtisanCost, view.MasterCost = viewCost(artisan), viewCost(master)
+	survey, minutes := economy.SurveyCost(set)
+	view.SurveyCost, view.SurveyMinutes = viewCost(survey), minutes
 	return view
 }
 
