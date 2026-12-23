@@ -235,6 +235,17 @@ A client that takes nothing gets no code either, and sees 1006.
 
 **Cost:** making the views for 16 connections holds up the match for 0.7 ms at p50 and 2.2 ms at p99 if one unit in five moves in every tick, and for 1.2 and 2.5 ms if all 3,200 do. Turning them into bytes and sending them happens beside it. Measured by `BenchmarkSixteenSockets` in `gateway` on an Apple M1 Pro. A view then has about 0.9 or 4 KB, and 0.1 KB if one unit in fifty moves.
 
+#### Client store
+
+`MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
+
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again.
+- **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
+- **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
+- **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.
+- **Lasting ends:** the ticket answers `not_signed_in`, `not_found`, `match_not_running` and `foreign_origin`, and the close codes 1009, 4000, 4001, 4003, 4004 and 4005. After 4005 the player can ask to play here again.
+- **Commands:** at most 32 are sent without a result and at most 128 are pending. Those without a result go again, in order and with the same IDs, after a new connection. A rate limited one goes again after 1, 2, 4, 8 and 16 s, and the ones not yet sent wait for it. When the connection ends for good, or the store is closed, pending commands settle as unanswered: they may or may not have run.
+
 ## Authentication
 
 The Go server is a confidential OIDC client (authorization code with PKCE). The browser holds only a `HttpOnly`, `Secure`, `SameSite=Lax` session cookie and never sees a token.
