@@ -14,6 +14,7 @@ func (w *World) State(c *kernel.Coder) {
 	codeTable(c, &w.provinces, codeProvince)
 	codeTable(c, &w.towns, codeTown)
 	codeTable(c, &w.units, codeUnit)
+	codeTable(c, &w.deposits, codeDeposit)
 	if c.Reading() && c.Err() == nil {
 		w.check(c)
 	}
@@ -49,6 +50,13 @@ func codeUnit(c *kernel.Coder, u *Unit) {
 	kernel.CodeInt(c, &u.Owner)
 	c.Text(&u.Type)
 	codeHex(c, &u.Hex)
+}
+
+func codeDeposit(c *kernel.Coder, d *Deposit) {
+	kernel.CodeInt(c, &d.ID)
+	c.Text(&d.Good)
+	codeHex(c, &d.Hex)
+	c.Bool(&d.Hidden)
 }
 
 func codeHex(c *kernel.Coder, h *Hex) {
@@ -115,6 +123,11 @@ func (w *World) check(c *kernel.Coder) {
 		_, known := w.content.Units.Get(u.Type)
 		if _, ok := w.nations.get(u.Owner); !ok || !known {
 			c.Fail("unit %d is not valid", u.ID)
+		}
+	}
+	for _, d := range w.deposits.rows {
+		if _, known := w.content.Goods.Get(d.Good); !known {
+			c.Fail("deposit %d is not valid", d.ID)
 		}
 	}
 }

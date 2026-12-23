@@ -1,0 +1,192 @@
+# Where coal, sulfur, saltpeter and porcelain clay may lie. As with ores, a region says that the mineral is
+# in the ground, not that people already dug for it in 1500.
+# The fields are explained in content/README.md.
+
+- key: coal_england
+  name: Northern England
+  good: coal
+  sources:
+    - "Wikipedia, \"Newcastle upon Tyne\", https://en.wikipedia.org/wiki/Newcastle_upon_Tyne (revision 1391123733)"
+    - "Wikipedia, \"Coal mining in the United Kingdom\", https://en.wikipedia.org/wiki/Coal_mining_in_the_United_Kingdom (revision 1384095274)"
+    - "Wikipedia, \"History of coal mining\", https://en.wikipedia.org/wiki/History_of_coal_mining (revision 1391326724)"
+  provinces: [york]
+  weight: 5
+  min: 2
+  max: 3
+
+- key: coal_rhine
+  name: Ruhr and Liège
+  good: coal
+  sources:
+    - "Wikipedia, \"Ruhr\", https://en.wikipedia.org/wiki/Ruhr (revision 1389983152)"
+    - "Wikipedia, \"Liège\", https://en.wikipedia.org/wiki/Liège (revision 1386107077)"
+  provinces: [cologne]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: coal_silesia
+  name: Upper Silesia
+  good: coal
+  sources:
+    - "Wikipedia, \"Upper Silesia\", https://en.wikipedia.org/wiki/Upper_Silesia (revision 1391030289)"
+  provinces: [krakow, wroclaw]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: coal_china
+  name: Northern China
+  good: coal
+  sources:
+    - "Wikipedia, \"Economy of the Ming dynasty\", https://en.wikipedia.org/wiki/Economy_of_the_Ming_dynasty (revision 1392162939)"
+    - "Wikipedia, \"Shanxi\", https://en.wikipedia.org/wiki/Shanxi (revision 1387325802)"
+  provinces: [beijing, kaifeng, nanjing]
+  weight: 6
+  min: 2
+  max: 5
+
+- key: coal_bengal
+  name: Dhanbad
+  good: coal
+  sources:
+    - "Wikipedia, \"History of coal mining\", https://en.wikipedia.org/wiki/History_of_coal_mining (revision 1391326724)"
+  provinces: [bihar_sharif]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: coal_mexico
+  name: Mexico
+  good: coal
+  sources:
+    - "Wikipedia, \"History of coal mining\", https://en.wikipedia.org/wiki/History_of_coal_mining (revision 1391326724)"
+  circa: true
+  provinces: [tepecoacuilco, cempoala, tenochtitlan]
+  weight: 2
+  min: 1
+  max: 2
+
+- key: coal_andes
+  name: Eastern Andes of Colombia
+  good: coal
+  sources:
+    - "Wikipedia, \"Muisca economy\", https://en.wikipedia.org/wiki/Muisca_economy (revision 1372037401)"
+  provinces: [bacata]
+  weight: 2
+  min: 0
+  max: 2
+
+- key: coal_yunnan
+  name: Yunnan
+  good: coal
+  sources:
+    - "Wikipedia, \"Yunnan\", https://en.wikipedia.org/wiki/Yunnan (revision 1389227062)"
+  provinces: [kunming]
+  weight: 2
+  min: 0
+  max: 1
+
+- key: sulfur_sicily
+  name: Sicily
+  good: sulfur
+  sources:
+    - "Wikipedia, \"Sulfur mining in Sicily\", https://en.wikipedia.org/wiki/Sulfur_mining_in_Sicily (revision 1389613274)"
+    - "Wikipedia, \"Sulfur\", https://en.wikipedia.org/wiki/Sulfur (revision 1392911387)"
+  provinces: [palermo]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: sulfur_japan
+  name: Kyushu
+  good: sulfur
+  sources:
+    - "Wikipedia, \"Japanese missions to Ming China\", https://en.wikipedia.org/wiki/Japanese_missions_to_Ming_China (revision 1392772657)"
+  provinces: [kagoshima, hakata]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: sulfur_persia
+  name: Mount Damavand
+  good: sulfur
+  sources:
+    - "Wikipedia, \"Mount Damavand\", https://en.wikipedia.org/wiki/Mount_Damavand (revision 1391864879)"
+  provinces: [qazvin]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: sulfur_java
+  name: Eastern Java
+  good: sulfur
+  sources:
+    - "Wikipedia, \"Ijen\", https://en.wikipedia.org/wiki/Ijen (revision 1388349430)"
+  provinces: [gelgel, kediri]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: sulfur_mexico
+  name: Popocatépetl
+  good: sulfur
+  sources:
+    - "\"Sulphur Mining on Mexico's Popocatépetl Volcano (1820–1920): Origins, Development, and Human-Environmental Challenges\", https://muse.jhu.edu/article/470631"
+  provinces: [tenochtitlan]
+  weight: 3
+  min: 1
+  max: 1
+
+- key: sulfur_yunnan
+  name: Yunnan
+  good: sulfur
+  sources:
+    - "Wikipedia, \"Yunnan\", https://en.wikipedia.org/wiki/Yunnan (revision 1389227062)"
+  provinces: [kunming]
+  weight: 1
+  min: 0
+  max: 1
+
+- key: saltpeter_india
+  name: Northern India
+  good: saltpeter
+  sources:
+    - "Wikipedia, \"History of gunpowder\", https://en.wikipedia.org/wiki/History_of_gunpowder (revision 1386995094)"
+  provinces: [bihar_sharif, gaur, mandu, ahmedabad]
+  weight: 6
+  min: 2
+  max: 4
+
+- key: saltpeter_china
+  name: Northern China
+  good: saltpeter
+  sources:
+    - "Wikipedia, \"History of gunpowder\", https://en.wikipedia.org/wiki/History_of_gunpowder (revision 1386995094)"
+    - "Wikipedia, \"Potassium nitrate\", https://en.wikipedia.org/wiki/Potassium_nitrate (revision 1391060043)"
+  circa: true
+  provinces: [kaifeng, xian, jinan]
+  weight: 5
+  min: 2
+  max: 4
+
+- key: clay_china
+  name: Jingdezhen and Dehua
+  good: porcelain_clay
+  sources:
+    - "Wikipedia, \"Kaolinite\", https://en.wikipedia.org/wiki/Kaolinite (revision 1391108988)"
+    - "Wikipedia, \"Dehua porcelain\", https://en.wikipedia.org/wiki/Dehua_porcelain (revision 1366153343)"
+  provinces: [jingdezhen, fuzhou]
+  weight: 5
+  min: 2
+  max: 4
+
+- key: clay_korea
+  name: Gyeonggi
+  good: porcelain_clay
+  sources:
+    - "Wikipedia, \"Joseon white porcelain\", https://en.wikipedia.org/wiki/Joseon_white_porcelain (revision 1383591311)"
+  provinces: [hanseong]
+  weight: 3
+  min: 1
+  max: 2

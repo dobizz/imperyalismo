@@ -39,7 +39,7 @@ Explore and prospect → connect resources → feed workers → make goods → s
 Example recipes, per workshop per economy tick: 2 timber → 1 lumber; 2 wool or 2 cotton → 1 fabric; 1 iron ore + 1 coal → 1 iron; 1 copper + 1 tin → 2 bronze; 2 saltpeter + 1 sulfur + 1 coal → 3 gunpowder. The other recipes, and the cost of each building, are in `content/buildings/`.
 
 - Food, raw, regional and precious goods are extracted from the land or sea. Materials and finished goods are made in workshops. One building is one workshop.
-- Grain, fish, livestock, timber and wool come from any suitable terrain or coast. Every other extracted good needs a deposit.
+- Grain, fish, livestock, timber and wool come from any suitable terrain or coast. Every other extracted good needs a deposit. A start that lacks food or timber gets a deposit of it, where its building may stand on any terrain.
 - Gold and silver become money. Spices, tea, coffee, cacao, tobacco, silk, furs, gems, furniture, clothing, refined sugar and porcelain are luxuries.
 - A logging camp costs only money, and other extraction buildings cost only money and timber, so a nation without goods can always start again.
 

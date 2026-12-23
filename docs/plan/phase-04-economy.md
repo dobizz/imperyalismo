@@ -22,7 +22,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-03: Deposit generation
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-01, P2-02, P3-10
 - **Files:** `server/internal/sim/world`, `content/map`
 - **Do:** Place deposits by regional weight, minimum and maximum, plus the start guarantees.

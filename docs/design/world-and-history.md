@@ -64,19 +64,30 @@ Geography is fixed, and deposits are generated from a secret per-match seed:
 3. Each start position is guaranteed food, timber and one tradable speciality within reach.
 4. Minerals stay hidden until prospected.
 
+"Within reach" means a nation's own land, and land without an owner within 5 hexes of its capital. Where the terrain in reach gives no food or no timber, the start gets a deposit of grain or timber. Specialities are the regional and precious goods, cotton, copper and tin. The start guarantees are placed first, then the minimum of each region, then the rest by weight.
+
+The provinces, weights and sources of each region are in `content/map/deposits`. A mineral region says that the mineral is in the ground, even if it was found after 1500.
+
 | Good | Regions in 1500 |
 | --- | --- |
 | Spices | Maluku, Malabar, Sri Lanka, Sumatra |
-| Silk | China, Persia, Italy (smaller) |
+| Cotton | India, lower Yangtze, West Africa, Mesoamerica, Andes and Pacific coast; Egypt (smaller) |
+| Silk | China, Persia; Italy, Spain, Korea (smaller) |
 | Tea | China, Japan |
 | Coffee | Yemen, Ethiopia |
 | Cacao, tobacco | Mesoamerica; tobacco also in wider America |
-| Sugar | India, Mediterranean, Atlantic islands |
-| Silver | Andes, Mexico, Central Europe, Japan |
-| Gold | West Africa, Andes, Mexico |
-| Furs | Siberia, North America, Scandinavia |
+| Sugar | India, Mediterranean, Morocco, Atlantic islands |
+| Silver | Andes, Mexico, Central Europe, Balkans, Japan; Lyonnais (smaller) |
+| Gold | West Africa, Andes, Mexico, Hungary |
+| Gems | Golconda, Sri Lanka, Burma, Badakhshan, northern Andes |
+| Furs | Siberia, northern Russia, North America, Scandinavia |
 | Porcelain clay | China, Korea |
-| Tin | Malay Peninsula, Cornwall, Bohemia, Andes |
+| Tin | Malay Peninsula, Cornwall, Bohemia, Andes, Yunnan |
+| Copper | Sweden, Hungary, Anatolia, Kongo, Yunnan, Japan, Andes, Michoacán, Lake Superior |
+| Iron ore | Europe, China, India, Japan, West and Central Africa, Mexico, Lake Superior |
+| Coal | England, Rhine, Silesia, China, Bengal, Mexico, northern Andes |
+| Sulfur | Sicily, Japan, Persia, Java, Mexico, Yunnan |
+| Saltpeter | Northern India, northern China |
 | Horses | Eurasia and North Africa; none in the Americas until traded |
 
 Some crops can be transplanted to a similar climate after a technology and an event, as happened historically.

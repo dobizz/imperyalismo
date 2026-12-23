@@ -1,0 +1,467 @@
+# Where ores and precious things may lie. A region says that the mineral is in the ground, not that people
+# already mined it in 1500: the silver of Iwami, for example, was found in 1526.
+# The fields are explained in content/README.md.
+
+- key: iron_styria
+  name: Styrian Erzberg
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Erzberg mine\", https://en.wikipedia.org/wiki/Erzberg_mine (revision 1389827638)"
+  provinces: [graz]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: iron_sweden
+  name: Bergslagen
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Bergslagen\", https://en.wikipedia.org/wiki/Bergslagen (revision 1325752660)"
+    - "Wikipedia, \"Mining in Sweden\", https://en.wikipedia.org/wiki/Mining_in_Sweden (revision 1369641655)"
+  provinces: [stockholm]
+  weight: 5
+  min: 1
+  max: 3
+
+- key: iron_england
+  name: Weald
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Wealden iron industry\", https://en.wikipedia.org/wiki/Wealden_iron_industry (revision 1316516176)"
+  provinces: [london]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: iron_biscay
+  name: Biscay
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Bilbao\", https://en.wikipedia.org/wiki/Bilbao (revision 1392866290)"
+  provinces: [valladolid]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: iron_lorraine
+  name: Lorraine
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Lorraine\", https://en.wikipedia.org/wiki/Lorraine (revision 1392782913)"
+  provinces: [cologne, strasbourg]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: iron_rumelia
+  name: Rumelia
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Samokov\", https://en.wikipedia.org/wiki/Samokov (revision 1376763598)"
+  provinces: [sofia]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: iron_china
+  name: Northern China
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"History of metallurgy in China\", https://en.wikipedia.org/wiki/History_of_metallurgy_in_China (revision 1392203010)"
+    - "Wikipedia, \"Economy of the Ming dynasty\", https://en.wikipedia.org/wiki/Economy_of_the_Ming_dynasty (revision 1392162939)"
+  circa: true
+  provinces: [beijing, jinan, kaifeng, xian]
+  weight: 6
+  min: 2
+  max: 5
+
+- key: iron_india
+  name: Deccan
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Wootz steel\", https://en.wikipedia.org/wiki/Wootz_steel (revision 1387769733)"
+  provinces: [bidar, warangal, vijayanagara, madurai]
+  weight: 5
+  min: 1
+  max: 3
+
+- key: iron_japan
+  name: Western Honshu
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Tatara (furnace)\", https://en.wikipedia.org/wiki/Tatara_(furnace) (revision 1177654235)"
+  provinces: [yamaguchi]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: iron_west_africa
+  name: West Africa
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Iron metallurgy in Africa\", https://en.wikipedia.org/wiki/Iron_metallurgy_in_Africa (revision 1389251320)"
+    - "Wikipedia, \"Mali Empire\", https://en.wikipedia.org/wiki/Mali_Empire (revision 1391204714)"
+  provinces: [ouagadougou, nri, kangaba]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: iron_central_africa
+  name: Upemba
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Luba Empire\", https://en.wikipedia.org/wiki/Luba_Empire (revision 1376844816)"
+  provinces: [upemba]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: iron_great_lakes
+  name: Mesabi Range
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Mesabi Range\", https://en.wikipedia.org/wiki/Mesabi_Range (revision 1390348488)"
+  provinces: [kathio]
+  weight: 2
+  min: 0
+  max: 2
+
+- key: iron_mexico
+  name: Cerro de Mercado
+  good: iron_ore
+  sources:
+    - "Wikipedia, \"Durango (city)\", https://en.wikipedia.org/wiki/Durango_(city) (revision 1390413621)"
+  provinces: [culiacan]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: copper_sweden
+  name: Falun
+  good: copper
+  sources:
+    - "Wikipedia, \"Falun Mine\", https://en.wikipedia.org/wiki/Falun_Mine (revision 1392469514)"
+  provinces: [stockholm]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: copper_hungary
+  name: Upper Hungary
+  good: copper
+  sources:
+    - "Wikipedia, \"Banská Bystrica\", https://en.wikipedia.org/wiki/Banská_Bystrica (revision 1388945778)"
+  provinces: [buda]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: copper_anatolia
+  name: Küre
+  good: copper
+  sources:
+    - "Wikipedia, \"Küre, Kastamonu\", https://en.wikipedia.org/wiki/Küre,_Kastamonu (revision 1374457622)"
+  provinces: [amasya]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: copper_japan
+  name: Ashio
+  good: copper
+  sources:
+    - "Wikipedia, \"Ashio Copper Mine\", https://en.wikipedia.org/wiki/Ashio_Copper_Mine (revision 1381072445)"
+    - "Wikipedia, \"Japanese missions to Ming China\", https://en.wikipedia.org/wiki/Japanese_missions_to_Ming_China (revision 1392772657)"
+  provinces: [kasugayama]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: copper_yunnan
+  name: Yunnan
+  good: copper
+  sources:
+    - "Wikipedia, \"Yunnan\", https://en.wikipedia.org/wiki/Yunnan (revision 1389227062)"
+  provinces: [kunming, dali]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: copper_kongo
+  name: Kongo
+  good: copper
+  sources:
+    - "Wikipedia, \"Kingdom of Kongo\", https://en.wikipedia.org/wiki/Kingdom_of_Kongo (revision 1389343562)"
+  provinces: [mbanza_kongo, nsundi]
+  weight: 3
+  min: 1
+  max: 3
+
+- key: copper_michoacan
+  name: Michoacán
+  good: copper
+  sources:
+    - "Wikipedia, \"Purépecha Empire\", https://en.wikipedia.org/wiki/Purépecha_Empire (revision 1392861998)"
+  provinces: [tzintzuntzan]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: copper_andes
+  name: Andes
+  good: copper
+  sources:
+    - "Wikipedia, \"Metallurgy in pre-Columbian America\", https://en.wikipedia.org/wiki/Metallurgy_in_pre-Columbian_America (revision 1391409150)"
+  provinces: [cusco, chucuito, porco, san_pedro_atacama]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: copper_great_lakes
+  name: Lake Superior
+  good: copper
+  sources:
+    - "Wikipedia, \"Copper mining in Michigan\", https://en.wikipedia.org/wiki/Copper_mining_in_Michigan (revision 1377260573)"
+  provinces: [baawitigong]
+  weight: 2
+  min: 0
+  max: 2
+
+- key: tin_malaya
+  name: Malay Peninsula
+  good: tin
+  sources:
+    - "Wikipedia, \"Malacca Sultanate\", https://en.wikipedia.org/wiki/Malacca_Sultanate (revision 1383926482)"
+    - "Wikipedia, \"Phuket province\", https://en.wikipedia.org/wiki/Phuket_province (revision 1390895484)"
+  provinces: [malacca, nakhon_si_thammarat]
+  weight: 5
+  min: 2
+  max: 4
+
+- key: tin_cornwall
+  name: Cornwall and Devon
+  good: tin
+  sources:
+    - "Wikipedia, \"Mining in Cornwall and Devon\", https://en.wikipedia.org/wiki/Mining_in_Cornwall_and_Devon (revision 1391346350)"
+    - "Wikipedia, \"Stannary law\", https://en.wikipedia.org/wiki/Stannary_law (revision 1352183270)"
+  provinces: [exeter]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: tin_bohemia
+  name: Bohemian Ore Mountains
+  good: tin
+  sources:
+    - "Wikipedia, \"Tin sources and trade during antiquity\", https://en.wikipedia.org/wiki/Tin_sources_and_trade_during_antiquity (revision 1382829841)"
+  provinces: [prague]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: tin_andes
+  name: Bolivian tin belt
+  good: tin
+  sources:
+    - "Wikipedia, \"Bolivian tin belt\", https://en.wikipedia.org/wiki/Bolivian_tin_belt (revision 1336221617)"
+  provinces: [chucuito, porco]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: tin_yunnan
+  name: Yunnan
+  good: tin
+  sources:
+    - "Wikipedia, \"Yunnan\", https://en.wikipedia.org/wiki/Yunnan (revision 1389227062)"
+  provinces: [kunming]
+  weight: 2
+  min: 0
+  max: 1
+
+- key: silver_andes
+  name: Andes
+  good: silver
+  sources:
+    - "Wikipedia, \"Potosí\", https://en.wikipedia.org/wiki/Potosí (revision 1391418262)"
+  provinces: [porco]
+  weight: 6
+  min: 2
+  max: 4
+
+- key: silver_mexico
+  name: Mexico
+  good: silver
+  sources:
+    - "Wikipedia, \"Zacatecas (city)\", https://en.wikipedia.org/wiki/Zacatecas_(city) (revision 1392043258)"
+    - "Wikipedia, \"Taxco\", https://en.wikipedia.org/wiki/Taxco (revision 1385814249)"
+    - "Wikipedia, \"Pachuca\", https://en.wikipedia.org/wiki/Pachuca (revision 1392256545)"
+  provinces: [tepecoacuilco, metztitlan, tzintzuntzan]
+  weight: 5
+  min: 2
+  max: 4
+
+- key: silver_tyrol
+  name: Tyrol
+  good: silver
+  sources:
+    - "Wikipedia, \"Schwaz\", https://en.wikipedia.org/wiki/Schwaz (revision 1383492206)"
+  provinces: [innsbruck]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: silver_bohemia
+  name: Bohemia
+  good: silver
+  sources:
+    - "Wikipedia, \"Kutná Hora\", https://en.wikipedia.org/wiki/Kutná_Hora (revision 1389841263)"
+  provinces: [prague]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: silver_hungary
+  name: Upper Hungary
+  good: silver
+  sources:
+    - "Wikipedia, \"Banská Štiavnica\", https://en.wikipedia.org/wiki/Banská_Štiavnica (revision 1392341701)"
+  provinces: [buda]
+  weight: 3
+  min: 0
+  max: 2
+
+- key: silver_poland
+  name: Olkusz
+  good: silver
+  sources:
+    - "Wikipedia, \"Olkusz\", https://en.wikipedia.org/wiki/Olkusz (revision 1376955940)"
+  provinces: [krakow]
+  weight: 2
+  min: 0
+  max: 1
+
+- key: silver_lyonnais
+  name: Lyonnais
+  good: silver
+  sources:
+    - "Showcaves, \"Maison de la Mine d'Argent de Jacques Cœur Brussieu\", https://showcaves.com/english/fr/mines/Brussieu.html"
+  provinces: [lyon]
+  weight: 1
+  min: 0
+  max: 1
+
+- key: silver_balkans
+  name: Balkans
+  good: silver
+  sources:
+    - "Wikipedia, \"Novo Brdo\", https://en.wikipedia.org/wiki/Novo_Brdo (revision 1392299399)"
+    - "Wikipedia, \"Srebrenica\", https://en.wikipedia.org/wiki/Srebrenica (revision 1388099003)"
+  provinces: [sofia, sarajevo]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: silver_japan
+  name: Iwami
+  good: silver
+  sources:
+    - "Wikipedia, \"Iwami Ginzan Silver Mine\", https://en.wikipedia.org/wiki/Iwami_Ginzan_Silver_Mine (revision 1386968888)"
+  provinces: [yamaguchi]
+  weight: 4
+  min: 1
+  max: 2
+
+- key: gold_west_africa
+  name: West Africa
+  good: gold
+  sources:
+    - "Wikipedia, \"Bambouk\", https://en.wikipedia.org/wiki/Bambouk (revision 1381564685)"
+    - "Wikipedia, \"Gold Coast (region)\", https://en.wikipedia.org/wiki/Gold_Coast_(region) (revision 1381879392)"
+  provinces: [kangaba, kansala, elmina]
+  weight: 6
+  min: 2
+  max: 5
+
+- key: gold_andes
+  name: Northern Andes
+  good: gold
+  sources:
+    - "Wikipedia, \"Metallurgy in pre-Columbian America\", https://en.wikipedia.org/wiki/Metallurgy_in_pre-Columbian_America (revision 1391409150)"
+  provinces: [bacata]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: gold_mexico
+  name: Michoacán
+  good: gold
+  sources:
+    - "Wikipedia, \"Purépecha Empire\", https://en.wikipedia.org/wiki/Purépecha_Empire (revision 1392861998)"
+  provinces: [tzintzuntzan]
+  weight: 2
+  min: 1
+  max: 2
+
+- key: gold_hungary
+  name: Upper Hungary
+  good: gold
+  sources:
+    - "Wikipedia, \"Banská Štiavnica\", https://en.wikipedia.org/wiki/Banská_Štiavnica (revision 1392341701)"
+  provinces: [buda]
+  weight: 2
+  min: 0
+  max: 1
+
+- key: gems_golconda
+  name: Golconda
+  good: gems
+  sources:
+    - "Wikipedia, \"Golconda diamonds\", https://en.wikipedia.org/wiki/Golconda_diamonds (revision 1388106060)"
+  provinces: [bidar, warangal]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: gems_sri_lanka
+  name: Sri Lanka
+  good: gems
+  sources:
+    - "Wikipedia, \"Ratnapura\", https://en.wikipedia.org/wiki/Ratnapura (revision 1391131635)"
+    - "Wikipedia, \"Kingdom of Kotte\", https://en.wikipedia.org/wiki/Kingdom_of_Kotte (revision 1390327142)"
+  provinces: [kotte]
+  weight: 3
+  min: 1
+  max: 1
+
+- key: gems_mogok
+  name: Mogok
+  good: gems
+  sources:
+    - "Wikipedia, \"Mogok\", https://en.wikipedia.org/wiki/Mogok (revision 1389478348)"
+  provinces: [ava]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: gems_badakhshan
+  name: Badakhshan
+  good: gems
+  sources:
+    - "Wikipedia, \"Badakhshan\", https://en.wikipedia.org/wiki/Badakhshan (revision 1389139181)"
+    - "Wikipedia, \"Spinel\", https://en.wikipedia.org/wiki/Spinel (revision 1387563318)"
+  provinces: [balkh]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: gems_muzo
+  name: Muzo
+  good: gems
+  sources:
+    - "Wikipedia, \"Muzo\", https://en.wikipedia.org/wiki/Muzo (revision 1376874486)"
+    - "Wikipedia, \"Colombian emeralds\", https://en.wikipedia.org/wiki/Colombian_emeralds (revision 1359725962)"
+  provinces: [bacata]
+  weight: 3
+  min: 1
+  max: 2

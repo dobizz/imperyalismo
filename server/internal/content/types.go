@@ -19,6 +19,8 @@ const (
 	KindTechs     Kind = "techs"
 	KindEvents    Kind = "events"
 	KindBalance   Kind = "balance"
+	// KindDeposits is a directory inside that of KindMap.
+	KindDeposits Kind = "map/deposits"
 )
 
 // GoodRef is the key of a [Good]. Load rejects a key that does not exist.
@@ -257,6 +259,15 @@ const (
 	DepositHidden = "hidden"
 )
 
+// What a start position is guaranteed to have within reach.
+const (
+	// StartStaple is a good that every start can extract. If the land does not suit it, the match gets a
+	// deposit of it there. For food, any food will do.
+	StartStaple = "staple"
+	// StartSpeciality is one of the goods of which every start has at least one deposit.
+	StartSpeciality = "speciality"
+)
+
 // Good is something that can be stockpiled and traded.
 type Good struct {
 	Header
@@ -270,6 +281,8 @@ type Good struct {
 	Luxury bool `content:"luxury,optional"`
 	// CoinValue is the income from one unit of a precious metal, in thousandths of a ducat.
 	CoinValue int64 `content:"coin_value,optional"`
+	// Start is StartStaple, StartSpeciality or empty.
+	Start string `content:"start,optional"`
 }
 
 // Natural reports whether the good is extracted and not made by a recipe.
@@ -295,11 +308,56 @@ func (g Good) validate() []violation {
 	if g.Deposit != "" && g.Deposit != DepositVisible && g.Deposit != DepositHidden {
 		out = append(out, violation{"deposit", fmt.Sprintf("must be %s or %s", DepositVisible, DepositHidden)})
 	}
+	switch {
+	case g.Start != "" && g.Start != StartStaple && g.Start != StartSpeciality:
+		out = append(out, violation{"start", fmt.Sprintf("must be %s or %s", StartStaple, StartSpeciality)})
+	case g.Start == StartStaple && (g.Deposit != "" || !g.Natural()):
+		out = append(out, violation{"start", "a staple must be a natural good that needs no deposit"})
+	case g.Start == StartSpeciality && g.Deposit == "":
+		out = append(out, violation{"start", "a speciality needs a deposit"})
+	}
 	if g.CoinValue < 0 {
 		out = append(out, violation{"coin_value", "must not be negative"})
 	}
 	if g.CoinValue != 0 && g.Tier != TierPrecious {
 		out = append(out, violation{"coin_value", "only allowed on precious goods"})
+	}
+	return out
+}
+
+// MaxDepositWeight is the largest weight and number of deposits of a [DepositRegion].
+const MaxDepositWeight = 1000
+
+// DepositRegion is a group of provinces where a match may place deposits of one good. A province that
+// is in no region of a good never has a deposit of it.
+type DepositRegion struct {
+	Header
+	Historical
+	// Good must be one that needs a deposit.
+	Good GoodRef `content:"good"`
+	// Provinces are on land. A province is in at most one region of each good.
+	Provinces []ProvinceRef `content:"provinces"`
+	// Weight is the chance of each extra deposit, relative to the other regions of the good. With 0 the
+	// good never appears here, which is the same as leaving the region out but can cite a source.
+	Weight int64 `content:"weight"`
+	// Min and Max limit the number of deposits in the region.
+	Min int64 `content:"min"`
+	Max int64 `content:"max"`
+}
+
+func (r DepositRegion) validate() []violation {
+	out := r.Historical.validate()
+	if r.Weight < 0 || r.Weight > MaxDepositWeight {
+		out = append(out, violation{"weight", fmt.Sprintf("must be from 0 to %d", MaxDepositWeight)})
+	}
+	if r.Min < 0 {
+		out = append(out, violation{"min", "must not be negative"})
+	}
+	if r.Max < r.Min || r.Max > MaxDepositWeight {
+		out = append(out, violation{"max", fmt.Sprintf("must be from min to %d", MaxDepositWeight)})
+	}
+	if (r.Weight == 0) != (r.Max == 0) {
+		out = append(out, violation{"max", "must be 0 exactly when the weight is 0"})
 	}
 	return out
 }

@@ -10,7 +10,7 @@
 //
 // IDs are never reused and everything is stored and iterated in ID order. IDs of provinces, towns
 // and nations follow the order of their content keys, so the same content and the same nations
-// always give the same world.
+// always give the same world. IDs of deposits follow the map, row by row from the north-west.
 //
 // # State
 //

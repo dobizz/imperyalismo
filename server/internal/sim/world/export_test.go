@@ -26,5 +26,6 @@ var Damage = map[string]func(*World){
 	"unit of a missing type":        func(w *World) { w.units.rows[0].Type = "laser" },
 	"unit without an ID":            func(w *World) { w.units.rows[0].ID = 0 },
 	"units out of order":            func(w *World) { w.units.rows[1].ID = 1 },
+	"deposit of a missing good":     func(w *World) { w.deposits = newTable([]Deposit{{ID: 1, Good: "unobtainium"}}) },
 	"unit with an ID not given out": func(w *World) { w.units.last = 1 },
 }

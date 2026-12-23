@@ -1,0 +1,155 @@
+# Where furs and horses may appear. The Americas have a region of weight 0: no horses lived there until
+# they were brought across the Atlantic.
+# The fields are explained in content/README.md.
+
+- key: furs_siberia
+  name: Siberia
+  good: furs
+  sources:
+    - "Wikipedia, \"Siberian fur trade\", https://en.wikipedia.org/wiki/Siberian_fur_trade (revision 1350629858)"
+    - "Wikipedia, \"Fur trade\", https://en.wikipedia.org/wiki/Fur_trade (revision 1383776794)"
+  provinces: [qashliq, nadym, yakutsk, olkhon]
+  weight: 5
+  min: 2
+  max: 5
+
+- key: furs_northern_russia
+  name: Novgorod Land and the Dvina
+  good: furs
+  sources:
+    - "Wikipedia, \"Novgorod Republic\", https://en.wikipedia.org/wiki/Novgorod_Republic (revision 1387530849)"
+  provinces: [novgorod, kholmogory, ustyug]
+  weight: 4
+  min: 2
+  max: 4
+
+- key: furs_north_america
+  name: North America
+  good: furs
+  sources:
+    - "Wikipedia, \"North American fur trade\", https://en.wikipedia.org/wiki/North_American_fur_trade (revision 1391952795)"
+  provinces: [hochelaga, metepenagiag, norridgewock, mistissini, onondaga, baawitigong]
+  weight: 5
+  min: 2
+  max: 6
+
+- key: furs_scandinavia
+  name: Lapland
+  good: furs
+  sources:
+    - "Wikipedia, \"Birkarls\", https://en.wikipedia.org/wiki/Birkarls (revision 1373262636)"
+  provinces: [lulea, vardo]
+  weight: 3
+  min: 1
+  max: 3
+
+- key: horses_steppe
+  name: Mongolian steppe
+  good: horses
+  sources:
+    - "Wikipedia, \"Mongolian horse\", https://en.wikipedia.org/wiki/Mongolian_horse (revision 1384673144)"
+  provinces: [karakorum, burkhan_khaldun, hami]
+  weight: 6
+  min: 2
+  max: 5
+
+- key: horses_central_asia
+  name: Turkmen lands
+  good: horses
+  sources:
+    - "Wikipedia, \"Turkoman horse\", https://en.wikipedia.org/wiki/Turkoman_horse (revision 1316194289)"
+  provinces: [merv, urgench]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: horses_arabia
+  name: Arabia
+  good: horses
+  sources:
+    - "Wikipedia, \"Arabian horse\", https://en.wikipedia.org/wiki/Arabian_horse (revision 1376724822)"
+  provinces: [diriyah, hofuf, tayma]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: horses_north_africa
+  name: North Africa
+  good: horses
+  sources:
+    - "Wikipedia, \"Barb horse\", https://en.wikipedia.org/wiki/Barb_horse (revision 1377159632)"
+  provinces: [fez, marrakesh, tlemcen, algiers, tunis]
+  weight: 4
+  min: 1
+  max: 3
+
+- key: horses_iberia
+  name: Andalusia
+  good: horses
+  sources:
+    - "Wikipedia, \"Andalusian horse\", https://en.wikipedia.org/wiki/Andalusian_horse (revision 1391296676)"
+  provinces: [seville]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: horses_france
+  name: Perche
+  good: horses
+  sources:
+    - "Wikipedia, \"Percheron\", https://en.wikipedia.org/wiki/Percheron (revision 1352746953)"
+  circa: true
+  provinces: [rouen]
+  weight: 2
+  min: 1
+  max: 1
+
+- key: horses_india
+  name: Marwar
+  good: horses
+  sources:
+    - "Wikipedia, \"Marwari horse\", https://en.wikipedia.org/wiki/Marwari_horse (revision 1383239721)"
+  provinces: [chittor]
+  weight: 3
+  min: 1
+  max: 2
+
+- key: horses_korea
+  name: Korea
+  good: horses
+  sources:
+    - "Wikipedia, \"Horses in East Asian warfare\", https://en.wikipedia.org/wiki/Horses_in_East_Asian_warfare (revision 1385955888)"
+  provinces: [jeonju, hanseong, pyongyang]
+  weight: 2
+  min: 1
+  max: 2
+
+- key: horses_japan
+  name: Eastern Japan
+  good: horses
+  sources:
+    - "Wikipedia, \"Horses in East Asian warfare\", https://en.wikipedia.org/wiki/Horses_in_East_Asian_warfare (revision 1385955888)"
+  provinces: [edo, hiraizumi]
+  weight: 2
+  min: 1
+  max: 2
+
+- key: horses_americas
+  name: The Americas
+  good: horses
+  sources:
+    - "Wikipedia, \"Columbian exchange\", https://en.wikipedia.org/wiki/Columbian_exchange (revision 1392449293)"
+  provinces: [acoma, anhaica, baawitigong, bacata, blood_run, calos, celilo, cempoala, chan_chan,
+    chiloe, chucuito, comechingon_villages, coosa, coro, culiacan, cusco, cuzcatlan, dominica,
+    double_ditch, etzanoa, guanabara, guanahani, head_smashed_in, hochelaga, hopedale,
+    huanuco_pampa, igloolik, kathio, klukwan, kuhikugu, lambare, los_buchillones, mani, manta,
+    mapocho, metepenagiag, metztitlan, minisink, mistissini, moxos, nata, nojpeten, norridgewock,
+    nunalleq, onondaga, oraibi, ozette, pachacamac, parkin, porco, port_au_choix, porto_seguro,
+    potonchan, puren, quilmes, quito, qumarkaj, rapa_nui, rivas, samaipata, san_julian,
+    san_marcos_springs, san_pedro_atacama, santa_barbara, santarem, santo_domingo, sao_luis,
+    sermermiut, sgang_gwaay, tanana, taputapuatea, tehuantepec, tenochtitlan, tepecoacuilco,
+    teyuna, tierra_del_fuego, tilcara, tochpan, tomebamba, tulum, tzintzuntzan, unalaska,
+    utqiagvik, waipio, werowocomoco, xaragua, xoconochco, yuquot]
+  weight: 0
+  min: 0
+  max: 0
