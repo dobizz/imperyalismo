@@ -22,7 +22,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-03: Per-viewer entity IDs
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-02
 - **Files:** `server/internal/sim/vision`
 - **Do:** Give each viewer random IDs, renewed when a foreign unit re-enters vision, and translate incoming ones.

@@ -80,6 +80,13 @@ type System[W any] struct {
 	Memory Stateful
 }
 
+// Starter is implemented by the Memory of a system that needs random numbers before the first tick.
+type Starter interface {
+	// Start is called once for a new match, by NewLoop, with the stream of the system. A match that is
+	// read from a snapshot does not call it, because its memory is in the snapshot.
+	Start(random *Stream) error
+}
+
 // name identifies the system in errors. It also names its random stream, so changing the name of a
 // slot or cadence changes every match.
 func (s System[W]) name() string { return s.Slot.String() + "/" + s.Cadence.String() }
@@ -126,6 +133,11 @@ func NewLoop[W any](seed []byte, world W, systems ...System[W]) (*Loop[W], error
 		s := &loop.systems[i]
 		if s.random, err = NewStream(seed, s.name()); err != nil {
 			return nil, err
+		}
+		if memory, ok := s.Memory.(Starter); ok {
+			if err := memory.Start(s.random); err != nil {
+				return nil, fmt.Errorf("start system %s: %w", s.name(), err)
+			}
 		}
 	}
 	return loop, nil

@@ -67,7 +67,7 @@ var decisions = map[string]decision{
 	"world.Town.Province": withheld("internal ID. The hex of the town has the province"),
 	"world.Town.Hex":      sentAs("Town.column", "Town.row"),
 
-	"world.Unit.ID":    withheld("tells how many units exist. Task P3-03 adds an ID for each viewer"),
+	"world.Unit.ID":    withheld("tells how many units exist. Unit.id is another one, made in ids.go"),
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
 	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row"),
@@ -87,7 +87,7 @@ var decisions = map[string]decision{
 // world.
 var ownFields = []string{
 	"ViewSnapshot.sequence", "ViewSnapshot.tick", "HexRun.column", "HexRun.row", "HexRun.visible",
-	"HexRun.last_seen_tick",
+	"HexRun.last_seen_tick", "Unit.id",
 }
 
 // This is the check that task P3-02 asks for.

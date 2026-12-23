@@ -13,8 +13,9 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
-// seenUnit is a foreign unit as a nation last saw it. It deliberately has no unit ID: the nation
-// cannot know which unit it was, so nothing built from this may depend on it.
+// seenUnit is a foreign unit as a nation last saw it. It deliberately has no ID of any kind. Nothing
+// built from this may depend on which unit it was, and a player who could name it could ask the
+// server about it.
 type seenUnit struct {
 	owner world.NationID
 	kind  string
@@ -80,7 +81,7 @@ func (s *sight) darkWithUnits() []int32 { return slices.Sorted(maps.Keys(s.lastU
 var ErrMemory = errors.New("vision memory does not fit the world")
 
 // memoryVersion is the first byte of saved memory. Change it when the format changes.
-const memoryVersion = 1
+const memoryVersion = 2
 
 // How saved memory describes a stretch of hexes. Any higher number is an explored stretch, and is
 // markExplored more than the tick at which it was last visible.
@@ -90,22 +91,25 @@ const (
 	markExplored
 )
 
-// AppendMemory appends what the nations remember, which is the only part of vision that cannot be
-// worked out from the world. A state hash and a snapshot must both include it. Equal memory always
+// AppendMemory appends what the nations remember and the IDs of the units they see, which is the only
+// part of vision that cannot be worked out from the world. It is secret. A state hash and a snapshot must both include it. Equal memory always
 // gives equal bytes. Call it when the world has not changed since the last update, as is the case
 // between two ticks.
 //
-// The format is a version byte followed by unsigned varints: the tick and the number of nations, and
-// then for each nation, in ID order:
+// The format is a version byte and the secret of the IDs, followed by unsigned varints: the tick and
+// the number of nations, and then for each nation, in ID order:
 //
 //   - its ID;
 //   - stretches of equal hexes that together cover the map row by row, each as its length, a mark,
 //     and for an explored stretch the owner then;
 //   - the number of foreign units remembered, and for each, by hex, owner and type, the index of the
-//     hex, the owner, and the type as its length and bytes.
+//     hex, the owner, and the type as its length and bytes;
+//   - the last serial number given to a unit, the number of units that the nation sees, and for each,
+//     in ID order, its ID and serial number.
 func (v *Vision) AppendMemory(data []byte) []byte {
 	number := func(n uint64) { data = binary.AppendUvarint(data, n) }
 	data = append(data, memoryVersion)
+	data = append(data, v.secret[:]...)
 	number(uint64(v.tick)) //nolint:gosec // Never negative.
 	number(v.nationCount())
 	for id, s := range v.nations {
@@ -139,6 +143,20 @@ func (v *Vision) AppendMemory(data []byte) []byte {
 				data = append(data, u.kind...)
 			}
 		}
+		number(s.issued)
+		count = 0
+		for _, serial := range s.serials {
+			if serial != 0 {
+				count++
+			}
+		}
+		number(uint64(count)) //nolint:gosec // Positive.
+		for position, serial := range s.serials {
+			if serial != 0 {
+				number(uint64(v.state.units[position].ID))
+				number(serial)
+			}
+		}
 	}
 	return data
 }
@@ -165,15 +183,16 @@ func (v *Vision) nationCount() uint64 {
 
 // Restore returns the vision that [Vision.AppendMemory] was called on. The world must be as it was
 // then. The params may differ, because a new version can load an old match: hexes that are no longer
-// in range count as last visible at the tick of the snapshot.
+// in range count as last visible at the tick of the snapshot, and foreign units on them lose their IDs.
 //
 // It returns an error that wraps [ErrMemory] if the data does not fit.
 func Restore(w *world.World, params Params, data []byte) (*Vision, error) {
-	v := newVision(w, params)
 	r := &reader{data: data}
 	if version := r.number(math.MaxUint8); !r.failed && version != memoryVersion {
 		return nil, fmt.Errorf("%w: unknown version %d", ErrMemory, version)
 	}
+	v := newVision(w, params, r.secret())
+	current := observe(w, params, state{})
 	tick := r.number(math.MaxUint32 - markExplored)
 	if count := r.number(math.MaxUint32); !r.failed && count != v.nationCount() {
 		return nil, fmt.Errorf("%w: %d nations", ErrMemory, count)
@@ -188,12 +207,17 @@ func Restore(w *world.World, params Params, data []byte) (*Vision, error) {
 		}
 		visible[id] = r.hexes(s, tick, v.nations)
 		r.units(s, v.nations)
+		r.serials(s, current.units)
 	}
 	if r.failed || len(r.data) > 0 {
 		return nil, fmt.Errorf("%w: damaged data", ErrMemory)
 	}
 
-	v.advance(kernel.Tick(tick), observe(w, params, state{})) //nolint:gosec // At most 32 bits.
+	v.look(kernel.Tick(tick), current) //nolint:gosec // At most 32 bits.
+	for i := range v.state.units {
+		v.state.units[i].previous = int32(i) //nolint:gosec // Far fewer than 2^31 fit in memory.
+	}
+	v.number() // Only a nation that sees further than before needs new numbers.
 	for id, s := range v.nations {
 		for _, i := range visible[id] {
 			if s.sources[i] == 0 {
@@ -209,6 +233,16 @@ func Restore(w *world.World, params Params, data []byte) (*Vision, error) {
 type reader struct {
 	data   []byte
 	failed bool
+}
+
+func (r *reader) secret() (s Secret) {
+	if len(r.data) < len(s) {
+		r.failed = true
+		return s
+	}
+	copy(s[:], r.data)
+	r.data = r.data[len(s):]
+	return s
 }
 
 // number reads a number that is at most limit.
@@ -266,5 +300,27 @@ func (r *reader) units(s *sight, nations []*sight) {
 		}
 		s.lastUnits[i] = append(s.lastUnits[i], seenUnit{owner, string(r.data[:length])})
 		r.data = r.data[length:]
+	}
+}
+
+// serials reads the serial numbers of the units that a nation saw. The units are all those in the world.
+func (r *reader) serials(s *sight, units []source) {
+	s.serials = make([]uint64, len(units))
+	s.issued = r.number(maxSerial)
+	count := r.number(uint64(len(units)))
+	taken := make(map[uint64]bool, count) // For lookup only.
+	position := 0
+	for ; count > 0 && !r.failed; count-- {
+		id, serial := r.number(math.MaxUint32), r.number(s.issued)
+		for position < len(units) && uint64(units[position].ID) < id {
+			position++
+		}
+		if position == len(units) || uint64(units[position].ID) != id || serial == 0 || taken[serial] {
+			r.failed = true // Two units with one ID would confuse the player and the server.
+			return
+		}
+		s.serials[position] = serial
+		taken[serial] = true
+		position++
 	}
 }

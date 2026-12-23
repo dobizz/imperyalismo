@@ -41,6 +41,8 @@ type Vision struct {
 	params  Params
 	areas   [][]int32 // By province ID: the hexes that its owner sees. Empty at sea.
 	nations []*sight  // By nation ID. Nil where there is no nation, such as at 0.
+	secret  Secret
+	issuer  *issuer
 
 	// The state of the world at the last update.
 	tick  kernel.Tick
@@ -50,6 +52,7 @@ type Vision struct {
 	gone  []source
 	disc  []int32
 	stand standing
+	fresh []int32
 }
 
 // state is the part of a world that vision depends on.
@@ -66,7 +69,11 @@ type source struct {
 	// next is the index of its hex in the state after this one, or -1 if it is gone or there is no
 	// later state yet.
 	next int32
+	// previous is its position in the list of units in the state before this one, or -1.
+	previous int32
 }
+
+func (u *source) seen() seenUnit { return seenUnit{u.Owner, u.Type} }
 
 // sight is what one nation sees and has seen.
 type sight struct {
@@ -82,19 +89,24 @@ type sight struct {
 	lastUnits map[int32][]seenUnit
 	// dark lists the hexes that this update hides.
 	dark []int32
+	// serials has a number for each unit in the state, by its position there: see [issuer]. It is 0
+	// for a unit that the nation does not see.
+	serials      []uint64
+	spareSerials []uint64 // Only its memory is used again.
+	issued       uint64   // The last number given.
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
-// already visible.
-func New(w *world.World, params Params) *Vision {
-	v := newVision(w, params)
+// already visible. The secret must be random and the same whenever the match is played again.
+func New(w *world.World, params Params, secret Secret) *Vision {
+	v := newVision(w, params, secret)
 	v.Update(0)
 	return v
 }
 
 // newVision returns vision in which nobody has seen anything.
-func newVision(w *world.World, params Params) *Vision {
-	v := &Vision{world: w, params: params, areas: areas(w, params)}
+func newVision(w *world.World, params Params, secret Secret) *Vision {
+	v := &Vision{world: w, params: params, areas: areas(w, params), secret: secret, issuer: newIssuer(secret)}
 	v.state.owners = make([]world.NationID, len(v.areas))
 	for n := range w.Nations() {
 		for int(n.ID) >= len(v.nations) {
@@ -157,7 +169,7 @@ func (v *Vision) Update(tick kernel.Tick) {
 func observe(w *world.World, params Params, spare state) state {
 	s := state{units: spare.units[:0], owners: spare.owners[:0]}
 	for u := range w.Units() {
-		s.units = append(s.units, source{Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1})
+		s.units = append(s.units, source{Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1})
 	}
 	s.owners = append(s.owners, 0) // There is no province 0.
 	for p := range w.Provinces() {
@@ -166,18 +178,26 @@ func observe(w *world.World, params Params, spare state) state {
 	return s
 }
 
-// advance moves vision on to a new state. It first adds everything that sees from a new place and
-// then removes the old places. A hex that is seen before and after therefore never counts as hidden.
+// advance moves vision on to a new state.
 func (v *Vision) advance(tick kernel.Tick, next state) {
+	v.look(tick, next)
+	v.number()
+}
+
+// look works out what everybody sees in a new state. It first adds everything that sees from a new place and
+// then removes the old places. A hex that is seen before and after therefore never counts as hidden.
+func (v *Vision) look(tick kernel.Tick, next state) {
 	v.gone = v.gone[:0]
 	old := v.state.units
-	for _, u := range next.units {
+	for i := range next.units {
+		u := &next.units[i]
 		for len(old) > 0 && old[0].ID < u.ID {
 			v.gone = append(v.gone, old[0])
 			old = old[1:]
 		}
 		if len(old) > 0 && old[0].ID == u.ID {
 			old[0].next = u.index
+			u.previous = int32(len(v.state.units) - len(old)) //nolint:gosec // Far fewer than 2^31 fit in memory.
 			before := old[0]
 			old = old[1:]
 			if before.index == u.index && before.radius == u.radius && before.Owner == u.Owner {
@@ -194,7 +214,8 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 		}
 	}
 
-	for _, u := range v.gone {
+	for i := range v.gone {
+		u := &v.gone[i]
 		v.nations[u.Owner].unsee(v.around(u))
 	}
 	for p, owner := range v.state.owners {
@@ -208,7 +229,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 }
 
 // around returns the hexes that a unit sees. The result is valid until the next call.
-func (v *Vision) around(u source) []int32 {
+func (v *Vision) around(u *source) []int32 {
 	v.disc = appendDisc(v.disc[:0], u.Hex, u.radius)
 	return v.disc
 }

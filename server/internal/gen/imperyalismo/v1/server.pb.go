@@ -660,14 +660,18 @@ func (x *Town) GetRow() uint32 {
 	return 0
 }
 
-// Unit is a unit as the player sees it. It has no ID yet: one that is random for each viewer comes
-// with task P3-03. Units are sorted by row, column, owner and type, which reveals nothing.
+// Unit is a unit as the player sees it. Units are sorted by row, column, owner, type and ID, which
+// reveals nothing.
 type Unit struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Column        uint32                 `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"`
-	Row           uint32                 `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`
-	Owner         string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
-	Type          string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Column uint32                 `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"`
+	Row    uint32                 `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`
+	Owner  string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	Type   string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	// Names the unit in commands and in later views. It is random and different for each player. The
+	// player's own units keep it. A foreign one keeps it only while it stays visible, and gets another
+	// when it comes back. Last-seen units have none, because nothing can be asked about them.
+	Id            uint64 `protobuf:"fixed64,5,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -728,6 +732,13 @@ func (x *Unit) GetType() string {
 		return x.Type
 	}
 	return ""
+}
+
+func (x *Unit) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
 }
 
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
@@ -971,12 +982,13 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05owner\x18\a \x01(\tR\x05owner\"0\n" +
 	"\x04Town\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x02 \x01(\rR\x03row\"Z\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\"j\n" +
 	"\x04Unit\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\rR\x03row\x12\x14\n" +
 	"\x05owner\x18\x03 \x01(\tR\x05owner\x12\x12\n" +
-	"\x04type\x18\x04 \x01(\tR\x04type\";\n" +
+	"\x04type\x18\x04 \x01(\tR\x04type\x12\x0e\n" +
+	"\x02id\x18\x05 \x01(\x06R\x02id\";\n" +
 	"\tViewDelta\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\"s\n" +

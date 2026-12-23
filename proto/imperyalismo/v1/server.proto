@@ -85,13 +85,17 @@ message Town {
   uint32 row = 2;
 }
 
-// Unit is a unit as the player sees it. It has no ID yet: one that is random for each viewer comes
-// with task P3-03. Units are sorted by row, column, owner and type, which reveals nothing.
+// Unit is a unit as the player sees it. Units are sorted by row, column, owner, type and ID, which
+// reveals nothing.
 message Unit {
   uint32 column = 1;
   uint32 row = 2;
   string owner = 3;
   string type = 4;
+  // Names the unit in commands and in later views. It is random and different for each player. The
+  // player's own units keep it. A foreign one keeps it only while it stays visible, and gets another
+  // when it comes back. Last-seen units have none, because nothing can be asked about them.
+  fixed64 id = 5;
 }
 
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait

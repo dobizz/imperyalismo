@@ -42,6 +42,15 @@ Vision comes from units, towns, ships, spies and allies. `sim/vision` builds a *
 - A foreign unit that the nation watched move away is not remembered where it was. One that was lost from sight is, even if it is visible again elsewhere: that it is the same unit is not revealed.
 - Views use content keys, never the server's IDs, and list units in an order that does not depend on those IDs.
 
+### Entity IDs
+
+A player names a unit by an ID that belongs to that player alone.
+
+- An ID is a number that counts the units this player has seen, encrypted together with the player's nation. The key is drawn from the random stream of `vision` and saved with the match. So IDs look random, never repeat, never match between players, and do not depend on what a player cannot see.
+- A player's own units keep their IDs. A foreign unit keeps its ID only while it is visible at the end of every tick. Coming and going within one tick changes nothing, because nobody sees it.
+- Last-seen units have no ID. The player can see where they were, but cannot ask the server about them.
+- An ID that is invented, stale, another player's, or of a unit out of sight gives the same answer: `INVALID_TARGET`.
+
 ### Side channels
 
 Removing hidden units is not enough. Each leak below has a test in P3 or P10.

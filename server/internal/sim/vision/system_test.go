@@ -2,6 +2,7 @@ package vision
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -111,6 +112,42 @@ func TestHashCoversMemory(t *testing.T) {
 	s.vision.nations[1].lastSeen[indexOf(far)] = 1
 	if hash(t, loop) == before {
 		t.Error("the hash ignores what a nation remembers")
+	}
+}
+
+func TestSystemNeedsALoopFirst(t *testing.T) {
+	t.Parallel()
+	s := NewSystem(ranges(3))
+	if err := s.Attach(worldtest.New()); !errors.Is(err, ErrNoSecret) || s.Vision() != nil {
+		t.Errorf("Attach before the loop = %v, want ErrNoSecret", err)
+	}
+	if err := s.Start(new(kernel.Stream)); !errors.Is(err, kernel.ErrStreamState) || s.secret != nil {
+		t.Errorf("Start without random numbers = %v, want ErrStreamState", err)
+	}
+}
+
+// The IDs depend on the seed of the match and on nothing else.
+func TestSeedDecidesIDs(t *testing.T) {
+	t.Parallel()
+	ids := func(seed string) (ids []uint64) {
+		w := worldtest.New()
+		addUnit(t, w, 1, far)
+		s := NewSystem(ranges(3))
+		loop, err := kernel.NewLoop([]byte(seed), w, s.Kernel())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Attach(loop.World()); err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range snapshot(t, s.Vision(), 1).GetUnits() {
+			ids = append(ids, u.GetId())
+		}
+		return ids
+	}
+	a, again, b := ids("0123456789abcdef"), ids("0123456789abcdef"), ids("0123456789abcdeg")
+	if len(a) != 1 || !slices.Equal(a, again) || slices.Equal(a, b) {
+		t.Errorf("IDs %v and %v with one seed, %v with another", a, again, b)
 	}
 }
 

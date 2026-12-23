@@ -44,7 +44,7 @@ func BenchmarkUpdate(b *testing.B) {
 	} {
 		b.Run(bm.name, func(b *testing.B) {
 			w, ids := crowd(b)
-			v := New(w, ranges(bm.sight))
+			v := start(w, ranges(bm.sight))
 			var times []time.Duration
 			b.ReportAllocs()
 			for tick := 1; b.Loop(); tick++ {
@@ -94,7 +94,7 @@ func BenchmarkKnown(b *testing.B) {
 // explorers returns the vision of a crowd that has moved about for a while.
 func explorers(tb testing.TB) *Vision {
 	w, ids := crowd(tb)
-	v := New(w, ranges(3))
+	v := start(w, ranges(3))
 	for tick := 1; tick <= 100; tick++ {
 		step(tb, w, ids, tick, 1)
 		v.Update(kernel.Tick(tick))

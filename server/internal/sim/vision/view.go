@@ -101,21 +101,26 @@ func (v *Vision) viewUnits(nation world.NationID, s *sight) []*pb.Unit {
 	type placed struct {
 		seenUnit
 		index int32
+		id    uint64
 	}
 	var visible []placed
-	for _, u := range v.state.units {
-		// A nation always sees its own units, so the first condition is only a safeguard.
-		if u.Owner == nation || s.sources[u.index] > 0 {
-			visible = append(visible, placed{seenUnit{u.Owner, u.Type}, u.index})
+	for position, serial := range s.serials {
+		if serial != 0 {
+			u := &v.state.units[position]
+			visible = append(visible, placed{u.seen(), u.index, v.issuer.id(nation, serial)})
 		}
 	}
-	// The order of unit IDs would tell which unit is older.
+	// The order of server IDs or serial numbers would tell which of two equal units is older.
 	slices.SortFunc(visible, func(a, b placed) int {
-		return cmp.Or(cmp.Compare(a.index, b.index), compareSeen(a.seenUnit, b.seenUnit))
+		return cmp.Or(
+			cmp.Compare(a.index, b.index), compareSeen(a.seenUnit, b.seenUnit), cmp.Compare(a.id, b.id),
+		)
 	})
 	units := make([]*pb.Unit, 0, len(visible))
 	for _, u := range visible {
-		units = append(units, v.viewUnit(u.index, u.seenUnit))
+		unit := v.viewUnit(u.index, u.seenUnit)
+		unit.Id = u.id
+		units = append(units, unit)
 	}
 	return units
 }
@@ -130,11 +135,8 @@ func (v *Vision) viewLastSeenUnits(s *sight) []*pb.Unit {
 	return units
 }
 
-// viewUnit is the only place that turns a unit into something a player sees.
-//
-// Units have no ID here yet. Task P3-03 adds one that is random for each viewer: to seenUnit, so that
-// remembered units keep theirs, and to the message. It must never be the [world.UnitID] or anything
-// computed from it alone.
+// viewUnit is the only place that turns a unit into something a player sees. It sets no ID, because a
+// remembered unit has none. The ID of a visible one comes from [issuer], never from the [world.UnitID].
 func (v *Vision) viewUnit(i int32, u seenUnit) *pb.Unit {
 	col, row := position(i)
 	return &pb.Unit{Column: col, Row: row, Owner: v.nationKey(u.owner), Type: u.kind}

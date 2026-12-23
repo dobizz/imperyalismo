@@ -131,6 +131,50 @@ func TestNewLoopReportsEveryProblem(t *testing.T) {
 	}
 }
 
+// starter is a memory that draws one number at the start of a match.
+type starter struct {
+	number int64
+	err    error
+}
+
+func (s *starter) Start(random *Stream) error {
+	if s.err == nil {
+		s.number, s.err = random.Int64N(1 << 62)
+	}
+	return s.err
+}
+
+func (s *starter) State(c *Coder) { CodeInt(c, &s.number) }
+
+func TestMemoryStartsWithItsStream(t *testing.T) {
+	system := System[*register]{Slot: SlotVision, Cadence: Base, Run: func(*register, Tick, *Stream) error { return nil }}
+	memory := &starter{}
+	system.Memory = memory
+	loop := mustLoop(t, &register{}, system)
+	random, err := NewStream(testSeed(), "vision/base")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, _ := random.Int64N(1 << 62); memory.number != want {
+		t.Errorf("the memory drew %d, want %d", memory.number, want)
+	}
+
+	data, err := EncodeState(loop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := &starter{err: errors.New("started again")}
+	system.Memory = restored
+	if _, err := DecodeState(data, &register{}, system); err != nil || restored.number != memory.number {
+		t.Errorf("restored the number %d, want %d; error %v", restored.number, memory.number, err)
+	}
+
+	system.Memory = &starter{err: ErrBound}
+	if loop, err := NewLoop(testSeed(), &register{}, system); loop != nil || !errors.Is(err, ErrBound) {
+		t.Errorf("a memory that cannot start gives %v", err)
+	}
+}
+
 func TestNewLoopKeepsItsArguments(t *testing.T) {
 	systems := []System[*trace]{recorder(SlotVision, Base), recorder(SlotCommands, Base)}
 	world := &trace{}

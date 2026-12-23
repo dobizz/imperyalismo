@@ -26,6 +26,9 @@ func ranges(unit int) Params {
 	return Params{Unit: func(world.Unit) int { return unit }, Town: 4, Province: 1}
 }
 
+// start returns the vision of a new match with a fixed secret.
+func start(w *world.World, params Params) *Vision { return New(w, params, Secret{1, 2, 3}) }
+
 func addUnit(t testing.TB, w *world.World, owner world.NationID, h world.Hex) world.UnitID {
 	t.Helper()
 	id, err := w.AddUnit(owner, worldtest.UnitType, h)
@@ -81,7 +84,7 @@ func TestIndexes(t *testing.T) {
 func TestLevelsFollowAUnit(t *testing.T) {
 	w := worldtest.New()
 	id := addUnit(t, w, 1, far)
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	check := func(when string, nation world.NationID, h world.Hex, want Level) {
 		t.Helper()
 		if got := v.Level(nation, h); got != want {
@@ -117,7 +120,7 @@ func TestLevelsFollowAUnit(t *testing.T) {
 func TestHexSeenTwiceStaysVisible(t *testing.T) {
 	w := worldtest.New()
 	first, second := addUnit(t, w, 1, far), addUnit(t, w, 1, far)
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	removeUnit(t, w, first)
 	v.Update(1)
 	if got := v.Level(1, far); got != Visible {
@@ -133,7 +136,7 @@ func TestHexSeenTwiceStaysVisible(t *testing.T) {
 func TestNationsSeeAllTheyOwn(t *testing.T) {
 	w := worldtest.New()
 	addUnit(t, w, 1, far)
-	v := New(w, Params{Unit: func(world.Unit) int { return -1 }, Town: -1, Province: -1})
+	v := start(w, Params{Unit: func(world.Unit) int { return -1 }, Town: -1, Province: -1})
 	for i := range int32(hexCount) {
 		h := hexAt(i)
 		p, _ := w.Province(w.Tile(h).Province)
@@ -151,7 +154,7 @@ func TestNationsSeeAllTheyOwn(t *testing.T) {
 
 func TestTownAndProvinceRanges(t *testing.T) {
 	w := worldtest.New()
-	v := New(w, Params{Town: 12, Province: 2}) // Without units, Unit is not called.
+	v := start(w, Params{Town: 12, Province: 2}) // Without units, Unit is not called.
 	// The first province of nation 2 covers columns 350 to 9 and rows 15 to 29, with a town at (0, 22).
 	for _, tt := range []struct {
 		h    world.Hex
@@ -173,7 +176,7 @@ func TestRangeOfAUnitCanChange(t *testing.T) {
 	w := worldtest.New()
 	addUnit(t, w, 1, far)
 	radius := 1
-	v := New(w, Params{Unit: func(world.Unit) int { return radius }})
+	v := start(w, Params{Unit: func(world.Unit) int { return radius }})
 	h := at(103, 142)
 	for tick, tt := range []struct {
 		radius int
@@ -190,7 +193,7 @@ func TestRangeOfAUnitCanChange(t *testing.T) {
 func TestProvinceChangesHands(t *testing.T) {
 	w := worldtest.New()
 	params := ranges(2)
-	v := New(w, params)
+	v := start(w, params)
 	town := at(0, 22)
 	province := w.Tile(town).Province
 
@@ -265,7 +268,7 @@ func TestIncrementalEqualsRecomputed(t *testing.T) {
 		}
 	}
 	owners := observe(w, params, state{}).owners
-	v := New(w, params)
+	v := start(w, params)
 	explored := make([][]bool, nations+1)
 	for n := range explored {
 		explored[n] = make([]bool, hexCount)
@@ -331,7 +334,7 @@ func TestIncrementalEqualsRecomputed(t *testing.T) {
 func TestUpdateIsASystem(t *testing.T) {
 	w := worldtest.New()
 	id := addUnit(t, w, 1, far)
-	v := New(w, ranges(2))
+	v := start(w, ranges(2))
 	loop, err := kernel.NewLoop([]byte("sixteen byte seed"), w, kernel.System[*world.World]{
 		Slot: kernel.SlotVision, Cadence: kernel.Base,
 		Run: func(_ *world.World, tick kernel.Tick, _ *kernel.Stream) error { v.Update(tick); return nil },
