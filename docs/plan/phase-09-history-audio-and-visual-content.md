@@ -6,7 +6,7 @@ Replace test data with sourced history and improve the look and sound.
 
 ## P9-01: Nation data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P0-05, P3-10
 - **Files:** `content/nations`
 - **Do:** Write 24 nations with period name, ruler, capital, provinces, culture and sources. Work in batches of four.
