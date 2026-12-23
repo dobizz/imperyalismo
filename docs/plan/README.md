@@ -1,6 +1,6 @@
 # Development plan
 
-154 small tasks in 13 phases. Each task names its dependencies, files, work and check, so one agent can do it alone.
+155 small tasks in 13 phases. Each task names its dependencies, files, work and check, so one agent can do it alone.
 
 ## Phases
 
@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | 0 | [Foundations](phase-00-foundations.md) | 8 | A change is linted, tested and built by CI, and Go and TypeScript share generated message types. |
 | 1 | [Accounts and lobby](phase-01-accounts-and-lobby.md) | 15 | Two people sign in on two browsers, join one match, and each gets a different nation. |
-| 2 | [Simulation core](phase-02-simulation-core.md) | 14 | A match runs, the process is killed, and it resumes with the same state hash as an uninterrupted run. |
+| 2 | [Simulation core](phase-02-simulation-core.md) | 15 | A match runs, the process is killed, and it resumes with the same state hash as an uninterrupted run. |
 | 3 | [Live map and fog of war](phase-03-live-map-and-fog-of-war.md) | 15 | Two browsers move units on one map, and the non-interference test passes. |
 | 4 | [Economy](phase-04-economy.md) | 14 | A nation can grow, trade, overexpand and go bankrupt, and no goods appear from nowhere. |
 | 5 | [Military](phase-05-military.md) | 12 | Two players fight a land and sea war, take a town by siege, and retreat works. |

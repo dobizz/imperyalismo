@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -28,9 +30,11 @@ func decidedInside() decision          { return decision{inside: true} }
 // empty reports whether nothing is decided, as for a field that is not in the table.
 func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" && !d.inside }
 
-// roots are the types that hold the state of a match. If state is ever kept outside the world, add
-// its type.
-var roots = []reflect.Type{reflect.TypeFor[world.World]()}
+// roots are the types that hold the state of a match. Add the type of any other state that is kept
+// outside the world.
+var roots = []reflect.Type{
+	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
+}
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
 // view.go copies it, whatever this table says, so the table must describe what view.go does.
@@ -41,6 +45,7 @@ var decisions = map[string]decision{
 	"world.World.provinces": decidedInside(),
 	"world.World.towns":     decidedInside(),
 	"world.World.units":     decidedInside(),
+	"world.World.deposits":  withheld("a visible one is for its owner and a hidden one for its prospector. Task P4-04 sends them"),
 
 	"world.table.rows": decidedInside(),
 	"world.table.last": withheld("tells how many were ever created"),
@@ -66,6 +71,16 @@ var decisions = map[string]decision{
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
 	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row"),
+
+	"economy.Ledger.assets":   withheld("the content has the goods"),
+	"economy.Ledger.accounts": withheld("a nation may get only its own, and the view has no place for it yet"),
+	"economy.Ledger.flows":    withheld("the totals of all nations"),
+
+	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
+	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),
+	"diplomacy.Relations.nations":    withheld("internal IDs"),
+	"diplomacy.Relations.pairs":      withheld("no design says who may know the relation of two other nations"),
+	"diplomacy.Relations.trust":      withheld("public, but the view has no place for it yet"),
 }
 
 // ownFields are the fields of the view that come from vision itself and not from a field of the
