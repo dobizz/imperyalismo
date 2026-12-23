@@ -50,12 +50,14 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - Every land province has people, also where no nation of the match rules: 8 units in a capital and 4 elsewhere. They start as laborers.
 - A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
 - It has 1,000 ducats, 100 timber, and grain for 2 hours.
+- Its provinces have the [links](#transport) that they need: roads where own land leads to the capital, and ports where only the sea does. A province that a river links needs neither. A link takes a building slot and costs upkeep like any building.
 
 ### Production
 
 - Labour stays in its province. Food gets it first, then other extraction, then workshops, each in the order in which the buildings were finished.
 - With too little labour or input a building makes a smaller share, in steps of a thousandth. Inputs are rounded up and outputs down.
 - A workshop with several recipes runs the one that it can run most of, or else the first in the content.
+- Outside the capital, a building makes only what can be [carried](#transport), and uses labour and inputs only for that share.
 - A building needs suitable land somewhere in its province, not a hex of its own. Each deposit has room for one building.
 - Nobody works in a province without an owner.
 
@@ -79,7 +81,30 @@ Minerals are hidden until a nation **surveys** the province. The numbers are in 
 
 ### Transport
 
-Goods count only when they reach the national stockpile. A province needs a road or river link to the capital, or a port. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
+Goods count only when they reach the national stockpile, which is in the capital. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
+
+A nation uses only the provinces that it owns. Two of them are linked in one of three ways:
+
+- **Road:** they are neighbours and both have a road. The capital counts as having one.
+- **River:** they follow each other on a navigable river or canal. No building is needed. The rivers are in `content/map/rivers/`.
+- **Port:** both have a port that is not blockaded, on the same body of water. A lake is a body of its own.
+
+A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital has no connections.
+
+**Capacity** is one pool for land and one for sea, per nation and economy tick. The numbers are in `content/balance/economy.yaml`.
+
+| Pool | Holds | Each carries |
+| --- | --- | --- |
+| Land | 4 wagons for the nation, and 1 for each road | 10 goods |
+| Sea | 1 coaster for each port, and every merchant ship unit | 50 goods |
+
+Every road and port of the nation counts, also one that is cut off or blockaded.
+
+- What is carried is what extraction buildings and workshops make outside the capital province. A way by land uses land capacity, a way by sea uses sea capacity, and a way that needs both uses both.
+- The inputs of workshops, food for people, building materials and taxes are not carried.
+- Provinces have no stores. What cannot be carried is not made, so nothing is lost.
+- Capacity goes first to food, then to other extraction, then to workshops. Within one of these steps, if it is short, every building that needs a pool gets the same share of it.
+- A blockade stops everything through the port of a province. The rules of war set and lift it. No command of a player does.
 
 ### Labour and population
 

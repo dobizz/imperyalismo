@@ -46,7 +46,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-06: Transport
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-05
 - **Files:** `server/internal/sim/economy`
 - **Do:** Link provinces by road, river or port and share limited capacity by priority.

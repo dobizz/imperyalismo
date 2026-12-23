@@ -210,7 +210,8 @@ A view has an `Economy` part with only the nation's own data. Amounts are `int64
 
 - **Finances:** money, debt, credit limit, average income and the stage of solvency.
 - **Stock and flows:** what is in stock, and what came and went in the last minute, for each good and reason. The ledger adds these up and the match saves them. A reason that the client does not know is shown as "Other".
-- **Each own province:** buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, what can be built, the survey, and the deposits that the nation knows with their hexes.
+- **Each own province:** how its goods reach the capital or why they do not, buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, what can be built, the survey, and the deposits that the nation knows with their hexes.
+- **Transport:** the land and sea capacity, and how much of each the last economy tick used. The [connections](gameplay.md#transport) are worked out again only when an owner, road, port, blockade or capital changes.
 - **Reasons:** the server says why something is blocked, as an enum. The client only puts it into words.
 
 A deposit that the nation has not found is missing from what can be built and from the known deposits, as if it did not exist. A province that is lost disappears from the part.

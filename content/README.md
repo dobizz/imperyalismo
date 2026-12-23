@@ -26,6 +26,7 @@ Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `unit
 | `nations` | `key`, `name`, `sources`, `culture` | history, `rulers`, `head_start` (technology), `regional` (technologies), `capital` and `provinces` (land provinces) |
 | `techs` | `key`, `name`, `sources`, `branch`, `available_from` (year) | history, `common`, `prerequisites` (technologies), `effects` |
 | `map/deposits` (regions) | `key`, `name`, `sources`, `good`, `provinces`, `weight`, `min`, `max` | history |
+| `map/rivers` (rivers and canals) | `key`, `name`, `sources`, `provinces` | history |
 | `goods` | `key`, `name`, `tier` | `sources`, history, `deposit`, `luxury`, `coin_value`, `start` |
 | `buildings` | `key`, `name`, `cost`, `build_time`, and at least one of `extracts`, `recipes` and `role` | `sources`, history, `upkeep`, `terrain`, `coast`, `requires` |
 | `units` | `key`, `name`; with a `class` also `cost`, `population`, `recruit_time`, `upkeep`, `food`, `speed`, `vision`, `strength` | `sources`, history, `class`, `supplies`, `requires` |
@@ -92,6 +93,21 @@ The files in `map/deposits` are written by hand. They say where a match may plac
 
 After a change, or after adding a nation, check that every nation has a viable start: `cd server && go test -count=1 -run TestContentNationsAreViable ./internal/sim/world`.
 
+### Rivers
+
+A navigable river or canal of 1500 links the provinces along it for [transport](../docs/design/gameplay.md#transport).
+
+```yaml
+- key: example_river
+  name: Example river
+  sources:
+    - "A reference that says where boats could go"
+  provinces: [upper_town, middle_town, lower_town]   # in order along the river
+```
+
+- It has at least 2 land provinces, each only once, and each one next to the one before it.
+- Say in a comment why the river was navigable between these provinces.
+
 ### Goods
 
 ```yaml
@@ -129,6 +145,7 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
 ```
 
 - A building is one workshop. It runs one of its recipes at a time.
+- The roles `road` and `port` link provinces for [transport](../docs/design/gameplay.md#transport).
 - A building with several goods under `extracts` takes the one whose deposit it stands on, so all of them must need a deposit.
 - Recipes must not form a loop, even one that loses goods.
 - A nation that has money and land but no goods must be able to build every building, in some order, and obtain every good.
