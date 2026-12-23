@@ -1,0 +1,70 @@
+package vision
+
+import (
+	"errors"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// ErrNotAttached reports a [System] that was used before [System.Attach].
+var ErrNotAttached = errors.New("vision is not attached to a world")
+
+// System runs vision in the tick loop. What the nations remember is its memory, so the loop hashes
+// and saves it together with the world.
+//
+// A snapshot is read before its world is complete, so using it takes two steps. Give Kernel to
+// [kernel.NewLoop] or [world.DecodeSnapshot], and then call Attach with the world of the loop.
+type System struct {
+	params Params
+	vision *Vision
+	saved  []byte // Memory from a snapshot, until Attach. Nil in a new match.
+}
+
+// NewSystem returns a system that is not attached yet.
+func NewSystem(params Params) *System { return &System{params: params} }
+
+// Kernel returns the system for the loop.
+func (s *System) Kernel() kernel.System[*world.World] {
+	return kernel.System[*world.World]{Slot: kernel.SlotVision, Cadence: kernel.Base, Run: s.run, Memory: s}
+}
+
+// Attach works out what the nations see in a new match, or restores what a snapshot says. It returns
+// an error that wraps [ErrMemory] if the memory in the snapshot does not fit the world.
+func (s *System) Attach(w *world.World) error {
+	if s.saved == nil {
+		s.vision = New(w, s.params)
+		return nil
+	}
+	v, err := Restore(w, s.params, s.saved)
+	if err != nil {
+		return err
+	}
+	s.vision, s.saved = v, nil
+	return nil
+}
+
+// Vision returns what the nations see. It is nil before Attach.
+func (s *System) Vision() *Vision { return s.vision }
+
+// State implements [kernel.Stateful]. When reading it only keeps the data, which Attach checks.
+func (s *System) State(c *kernel.Coder) {
+	if c.Reading() {
+		c.Bytes(&s.saved)
+		return
+	}
+	if s.vision == nil {
+		c.Fail("%v", ErrNotAttached)
+		return
+	}
+	memory := s.vision.AppendMemory(nil)
+	c.Bytes(&memory)
+}
+
+func (s *System) run(_ *world.World, tick kernel.Tick, _ *kernel.Stream) error {
+	if s.vision == nil {
+		return ErrNotAttached
+	}
+	s.vision.Update(tick)
+	return nil
+}
