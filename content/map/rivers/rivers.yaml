@@ -1,0 +1,159 @@
+# The great navigable rivers and canals of 1500. Provinces that follow each other on one of them are linked for
+# transport without a building. The provinces are those that the waterway crosses on our map, whose shapes are
+# coarse, in order along the river. The fields are explained in content/README.md.
+
+- key: amazon
+  name: Amazon
+  sources:
+    # Orellana's descent of 1541 to 1542 showed that the river can be navigated to its mouth.
+    - "Wikipedia, \"Amazon River\", https://en.wikipedia.org/wiki/Amazon_River (revision 1391492321)"
+  provinces: [huanuco_pampa, moxos, santarem]
+
+- key: danube
+  name: Danube
+  sources:
+    # A traditional trade route since ancient times; small craft reach Ulm.
+    - "Wikipedia, \"Danube\", https://en.wikipedia.org/wiki/Danube (revision 1392725369)"
+  provinces: [nuremberg, innsbruck, prague, vienna, buda, belgrade, sofia, targoviste]
+
+- key: daugava
+  name: Daugava (Western Dvina)
+  sources:
+    # A medieval trade route that boats followed inland from the Baltic.
+    - "Wikipedia, \"Daugava\", https://en.wikipedia.org/wiki/Daugava (revision 1388875288)"
+  provinces: [polotsk, vilnius, riga]
+
+- key: dnieper
+  name: Dnieper
+  sources:
+    # Navigable far upstream. The rapids below Kyiv forced portages, so the river ends there.
+    - "Wikipedia, \"Dnieper\", https://en.wikipedia.org/wiki/Dnieper (revision 1391417128)"
+  provinces: [smolensk, polotsk, kyiv]
+
+- key: elbe
+  name: Elbe
+  sources:
+    # Its navigable stretches carried much of the trade of the Hanse in the late Middle Ages.
+    - "Wikipedia, \"Elbe\", https://en.wikipedia.org/wiki/Elbe (revision 1392120638)"
+  provinces: [prague, berlin, lubeck]
+
+- key: euphrates_tigris
+  name: Euphrates and Tigris
+  sources:
+    # Used by boats and rafts since antiquity, and by barges up to Baghdad.
+    - "Wikipedia, \"Euphrates\", https://en.wikipedia.org/wiki/Euphrates (revision 1389387952)"
+    # Shallow craft reach Baghdad, and rafts came down from Mosul.
+    - "Wikipedia, \"Tigris\", https://en.wikipedia.org/wiki/Tigris (revision 1381216874)"
+  provinces: [aleppo, diyarbakir, baghdad, basra]
+
+- key: ganges
+  name: Ganges and Yamuna
+  sources:
+    # A trade artery since antiquity, described as navigable by ancient writers.
+    - "Wikipedia, \"Ganges\", https://en.wikipedia.org/wiki/Ganges (revision 1392891885)"
+  provinces: [agra, jaunpur, bihar_sharif, gaur, chittagong]
+
+- key: grand_canal
+  name: Grand Canal
+  sources:
+    # Joined Hangzhou and Beijing; grain barges used it in the fifteenth century.
+    - "Wikipedia, \"Grand Canal (China)\", https://en.wikipedia.org/wiki/Grand_Canal_(China) (revision 1392398570)"
+  provinces: [beijing, jinan, nanjing, hangzhou]
+
+- key: indus
+  name: Indus
+  sources:
+    # Steam vessels later worked the Indus between Kotri and Multan, which shows the river can be navigated.
+    - "Wikipedia, \"History of rail transport in Pakistan\", https://en.wikipedia.org/wiki/History_of_rail_transport_in_Pakistan (revision 1383121473)"
+  provinces: [lahore, multan, thatta]
+
+- key: irrawaddy
+  name: Irrawaddy
+  sources:
+    # Used for trade and transport since at least the sixth century, and navigable to Bhamo all year.
+    - "Wikipedia, \"Irrawaddy River\", https://en.wikipedia.org/wiki/Irrawaddy_River (revision 1390561564)"
+  provinces: [mogaung, ava, pegu]
+
+- key: loire
+  name: Loire
+  sources:
+    # Boats used it for centuries, and Nantes was the busiest inland port of France.
+    - "Wikipedia, \"Loire\", https://en.wikipedia.org/wiki/Loire (revision 1391588108)"
+  provinces: [dijon, paris, bordeaux, rennes]
+
+- key: niger
+  name: Niger
+  sources:
+    # A trade and transport corridor of the empires of Mali and Songhai.
+    - "Wikipedia, \"Niger River\", https://en.wikipedia.org/wiki/Niger_River (revision 1390068579)"
+  provinces: [kangaba, djenne, timbuktu, gao]
+
+- key: nile
+  name: Nile
+  sources:
+    # The main road of Egypt since antiquity, below the first cataract.
+    - "Wikipedia, \"Nile\", https://en.wikipedia.org/wiki/Nile (revision 1392988532)"
+  provinces: [qus, cairo, alexandria]
+
+- key: oder
+  name: Oder
+  sources:
+    # Navigable over a large part of its length, past Wroclaw.
+    - "Wikipedia, \"Oder\", https://en.wikipedia.org/wiki/Oder (revision 1388587514)"
+  provinces: [wroclaw, berlin]
+
+- key: po
+  name: Po
+  sources:
+    # Navigable in Roman times as far as Turin, and today from Cremona to the delta.
+    - "Wikipedia, \"Po (river)\", https://en.wikipedia.org/wiki/Po_(river) (revision 1380321112)"
+  provinces: [como, venice]
+
+- key: rhine
+  name: Rhine
+  sources:
+    # A vital navigable waterway since Roman times.
+    - "Wikipedia, \"Rhine\", https://en.wikipedia.org/wiki/Rhine (revision 1392494147)"
+  provinces: [bern, strasbourg, cologne, amsterdam]
+
+- key: rhone
+  name: Rhône
+  sources:
+    # An important inland trade route between Lyon and the sea before railways.
+    - "Wikipedia, \"Rhône\", https://en.wikipedia.org/wiki/Rhône (revision 1388352850)"
+  provinces: [lyon, marseille]
+
+- key: seine
+  name: Seine
+  sources:
+    # Easily navigable between Paris and the sea.
+    - "Wikipedia, \"Seine\", https://en.wikipedia.org/wiki/Seine (revision 1392293545)"
+  provinces: [paris, rouen]
+
+- key: vistula
+  name: Vistula
+  sources:
+    # Grain went down the river to Gdansk, with figures from 1491 on.
+    - "Wikipedia, \"Vistula\", https://en.wikipedia.org/wiki/Vistula (revision 1391706681)"
+  provinces: [krakow, warsaw, gdansk]
+
+- key: volga
+  name: Moskva, Oka and Volga
+  sources:
+    # An important trade route since ancient times.
+    - "Wikipedia, \"Volga\", https://en.wikipedia.org/wiki/Volga (revision 1391323374)"
+  provinces: [moscow, ryazan, nizhny_novgorod, kazan, astrakhan]
+
+- key: xi
+  name: Xi River
+  sources:
+    # Navigable for its entire length.
+    - "Wikipedia, \"Xi River\", https://en.wikipedia.org/wiki/Xi_River (revision 1366280783)"
+  provinces: [guilin, guangzhou]
+
+- key: yangtze
+  name: Yangtze
+  sources:
+    # The backbone of China's inland water transport for almost two thousand years.
+    - "Wikipedia, \"Yangtze\", https://en.wikipedia.org/wiki/Yangtze (revision 1393013602)"
+  provinces: [chengdu, guiyang, wuchang, jingdezhen, nanjing, hangzhou]

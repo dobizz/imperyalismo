@@ -52,6 +52,7 @@ func Load(fsys fs.FS) (*Set, error) {
 	}
 	l.checkEconomy(set)
 	l.checkDeposits(set)
+	l.checkRivers(set)
 	l.checkUnits(set)
 	l.checkEvents(set)
 	l.checkTechs(set)
@@ -93,8 +94,10 @@ func (l *loader) visit(name string, d fs.DirEntry, err error) error {
 	at := position{file: name}
 	top, _, nested := strings.Cut(name, "/")
 	kind := Kind(top)
-	if name == string(KindDeposits) || strings.HasPrefix(name, string(KindDeposits)+"/") {
-		kind = KindDeposits
+	for _, inMap := range []Kind{KindDeposits, KindRivers} {
+		if name == string(inMap) || strings.HasPrefix(name, string(inMap)+"/") {
+			kind = inMap
+		}
 	}
 	if err != nil {
 		if name == "." {

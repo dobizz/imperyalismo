@@ -13,6 +13,7 @@ import (
 type Set struct {
 	Map       Table[Province]
 	Deposits  Table[DepositRegion]
+	Rivers    Table[River]
 	Nations   Table[Nation]
 	Goods     Table[Good]
 	Buildings Table[Building]
@@ -34,6 +35,7 @@ func (s *Set) kinds() []kindTable {
 		{KindGoods, &s.Goods},
 		{KindMap, &s.Map},
 		{KindDeposits, &s.Deposits},
+		{KindRivers, &s.Rivers},
 		{KindNations, &s.Nations},
 		{KindTechs, &s.Techs},
 		{KindUnits, &s.Units},
