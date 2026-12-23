@@ -1,6 +1,7 @@
 package content_test
 
 import (
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -60,6 +61,64 @@ func TestRepositoryNations(t *testing.T) {
 			return p.Culture == n.Culture
 		}) {
 			t.Errorf("%s has the culture %q, but none of its provinces do", key, n.Culture)
+		}
+	}
+}
+
+// TestRepositoryStartingTechs checks the starting technologies of the playable nations without relying on
+// the checks of Load. The table of head starts in docs/design/world-and-history.md must match this one.
+func TestRepositoryStartingTechs(t *testing.T) {
+	set := repositoryContent(t)
+	want := map[string]content.TechRef{
+		"austria": "imperial_post", "ayutthaya": "deep_water_rice", "aztec_triple_alliance": "chinampa_farming",
+		"castile_and_aragon": "merino_wool", "delhi_sultanate": "persian_wheel_irrigation", "denmark": "sound_toll",
+		"england": "broadcloth_finishing", "ethiopia": "highland_plough_farming", "france": "standing_cavalry_companies",
+		"inca_empire": "royal_road", "japan": "tatara_steelmaking", "joseon_korea": "metal_movable_type",
+		"kongo": "raffia_cloth", "mamluk_sultanate": "furusiyya", "ming_china": "gunpowder", "morocco": "fine_leather",
+		"muscovy": "service_estate_cavalry", "ottoman_empire": "janissary_corps", "poland_lithuania": "river_grain_trade",
+		"portugal": "ocean_going_caravel", "safavid_persia": "carpet_workshops", "songhai": "niger_river_fleet",
+		"venice": "double_entry_banking", "vijayanagara": "crucible_steel",
+	}
+	knownBy := map[content.TechRef][]string{}
+	least, most := int64(math.MaxInt64), int64(0)
+	for _, key := range playable {
+		n, _ := set.Nations.Get(key)
+		if n.HeadStart == "" || n.HeadStart != want[key] {
+			t.Errorf("the head start of %s is %q, want %q", key, n.HeadStart, want[key])
+		}
+		value := int64(0)
+		for _, ref := range set.StartingTechs(n) {
+			tech, _ := set.Techs.Get(string(ref))
+			if tech.AvailableFrom > 1500 {
+				t.Errorf("%s knows %s, which dates from %d", key, ref, tech.AvailableFrom)
+			}
+			knownBy[ref] = append(knownBy[ref], key)
+			if !tech.Common {
+				p, _ := set.Balance.Get(content.TechValuePrefix + string(ref))
+				value += p.Value
+			}
+		}
+		least, most = min(least, value), max(most, value)
+	}
+	if least <= 0 || most*100 > least*105 {
+		t.Errorf("the starting packages are worth from %d to %d, which is over 5%% apart", least, most)
+	}
+	// Each nation has exactly one technology that no other nation knows: its head start.
+	exclusive := map[string][]content.TechRef{}
+	for ref, nations := range knownBy {
+		if len(nations) == 1 {
+			exclusive[nations[0]] = append(exclusive[nations[0]], ref)
+		}
+	}
+	for _, key := range playable {
+		if got := exclusive[key]; !slices.Equal(got, []content.TechRef{want[key]}) {
+			t.Errorf("only %s knows %v, want just %s", key, got, want[key])
+		}
+	}
+	// Whatever is old enough is known to someone, so that no technology of the time is lost.
+	for key, tech := range set.Techs.All() {
+		if tech.AvailableFrom <= 1500 && len(knownBy[content.TechRef(key)]) == 0 {
+			t.Errorf("nobody knows %s, although it dates from %d", key, tech.AvailableFrom)
 		}
 	}
 }

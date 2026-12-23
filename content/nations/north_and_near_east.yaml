@@ -12,6 +12,8 @@
   culture: danish
   rulers:
     - {name: Hans (John), title: "King of Denmark, Norway and Sweden", from: 1482}
+  head_start: sound_toll
+  regional: [printing_press]
   capital: copenhagen
   provinces: [copenhagen, viborg, visby, oslo, bergen, trondheim, vardo, skalholt, torshavn]
 
@@ -33,6 +35,7 @@
   culture: turkish
   rulers:
     - {name: Bayezid II, title: Sultan, from: 1481}
+  head_start: janissary_corps
   capital: constantinople
   provinces:
     - constantinople
@@ -63,6 +66,8 @@
   culture: egyptian
   rulers:
     - {name: al-Zahir Abu Sa'id Qansuh, title: Sultan of Egypt and Syria, from: 1498}
+  head_start: furusiyya
+  regional: [saharan_caravans]
   capital: cairo
   provinces: [cairo, alexandria, qus, jerusalem, damascus, aleppo, mecca, medina]
 
@@ -87,5 +92,7 @@
   culture: persian
   rulers:
     - {name: Ismail I, title: Shah of Iran, from: 1501}
+  head_start: carpet_workshops
+  regional: [qanat_irrigation]
   capital: tabriz
   provinces: [tabriz, ardabil, qazvin, isfahan, shiraz, kerman, shushtar]

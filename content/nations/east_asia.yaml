@@ -13,6 +13,8 @@
   culture: han_chinese
   rulers:
     - {name: Hongzhi (Zhu Youcheng), title: Emperor, from: 1487}
+  head_start: gunpowder
+  regional: [porcelain, terrace_farming]
   capital: beijing
   provinces:
     - beijing
@@ -49,6 +51,8 @@
   culture: korean
   rulers:
     - {name: Yeonsangun, title: King of Joseon, from: 1495}
+  head_start: metal_movable_type
+  regional: [porcelain]
   capital: hanseong
   provinces: [hanseong, pyongyang, gyeongju, jeonju, hoeryong, jeju]
 
@@ -78,6 +82,7 @@
   rulers:
     - {name: Go-Tsuchimikado, title: Emperor, from: 1464}
     - {name: Ashikaga Yoshizumi, title: Shogun, from: 1494}
+  head_start: tatara_steelmaking
   capital: kyoto
   provinces: [kyoto, edo, kasugayama, yamaguchi, hakata, kagoshima, hiraizumi]
 
@@ -95,5 +100,7 @@
   culture: thai
   rulers:
     - {name: Ramathibodi II, title: King of Ayutthaya, from: 1491}
+  head_start: deep_water_rice
+  regional: [terrace_farming]
   capital: ayutthaya
   provinces: [ayutthaya, phitsanulok, phetchaburi, nakhon_si_thammarat, tenasserim]
