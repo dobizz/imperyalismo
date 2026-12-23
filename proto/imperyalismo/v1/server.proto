@@ -159,6 +159,16 @@ message Economy {
   repeated Flow flows = 3;
   // The provinces that the nation owns.
   repeated ProvinceEconomy provinces = 4;
+  Transport transport = 10;
+}
+
+// Transport is what the nation can carry to its capital in an economy tick, and what it carried in the last
+// one. Wagons carry over land and ships over sea.
+message Transport {
+  int64 land_used = 1;
+  int64 land = 2;
+  int64 sea_used = 3;
+  int64 sea = 4;
 }
 
 // EconomyDelta holds the parts of an Economy that changed. Each replaces the part that it names.
@@ -172,6 +182,8 @@ message EconomyDelta {
   repeated ProvinceEconomy provinces = 4;
   // The keys of provinces that the nation no longer owns.
   repeated string lost_provinces = 5;
+  // Not set if it is the same as before.
+  Transport transport = 10;
 }
 
 // Finances is the money of a nation. What it has less what it owes is its treasury.
@@ -278,6 +290,9 @@ message ProvinceEconomy {
   // The deposits that the nation knows of in the province: those that everyone can see, those under its
   // buildings, and all of them once it has surveyed the province.
   repeated ProvinceDeposit deposits = 20;
+
+  // How the goods of the province get to the capital now.
+  Connection connection = 25;
 }
 
 // Survey is the search for the hidden deposits of a province.
@@ -301,6 +316,21 @@ message ProvinceDeposit {
   bool underground = 4;
   // Whether a building stands on it or is going to.
   bool used = 5;
+}
+
+// Connection is how goods get from a province to the capital.
+enum Connection {
+  CONNECTION_UNSPECIFIED = 0;
+  // It is the capital.
+  CONNECTION_CAPITAL = 1;
+  // By roads and rivers, with wagons.
+  CONNECTION_LAND = 2;
+  // At least partly over sea, with ships.
+  CONNECTION_SEA = 3;
+  // No roads, rivers and ports lead to the capital.
+  CONNECTION_NO_LINK = 4;
+  // A port on the way is blockaded.
+  CONNECTION_BLOCKADED = 5;
 }
 
 // Building is a finished building and what it did in the last economy tick.
@@ -329,6 +359,8 @@ enum BuildingLimit {
   BUILDING_LIMIT_INPUT = 3;
   // It has not worked for the nation yet.
   BUILDING_LIMIT_NEW = 4;
+  // Not all of its goods could be carried to the capital.
+  BUILDING_LIMIT_TRANSPORT = 5;
 }
 
 // Construction is an entry of a construction queue.
