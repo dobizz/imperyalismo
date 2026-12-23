@@ -112,6 +112,17 @@ select {
   font: inherit;
 }
 
+summary {
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+  cursor: pointer;
+}
+
+.button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 input[type="radio"] {
   width: 1.25rem;
   min-height: 1.25rem;

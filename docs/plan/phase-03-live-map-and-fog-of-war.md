@@ -118,7 +118,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-15: Sound playback
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-13
 - **Files:** `web/src/game`
 - **Do:** Play music and effects by logical name with volume, mute and browser autoplay handling.
