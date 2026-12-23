@@ -39,6 +39,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | Path | Owns | Must not |
 | --- | --- | --- |
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
+| `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |

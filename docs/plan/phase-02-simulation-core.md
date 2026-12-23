@@ -118,7 +118,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-15: Match state
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-08, P3-01, P4-02, P4-03, P5-01, P6-01
 - **Files:** `server/internal/sim/state`, `content/balance`
 - **Do:** Hold the world, ledger, relations and vision of a match in one type. Build it from content, seats and seed, with deposits placed and vision ranges from content; all systems, hashes and snapshots use it.

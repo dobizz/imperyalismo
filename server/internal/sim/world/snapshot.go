@@ -34,12 +34,12 @@ var (
 	ErrSnapshotVersion = errors.New("unsupported snapshot version")
 )
 
-// EncodeSnapshot returns a snapshot of a match between two ticks: the world, the random streams, the
+// EncodeSnapshot returns a snapshot of a match between two ticks: its state, the random streams, the
 // memory of the systems and the commands that wait. It is secret, like the world.
 //
 // Equal states can give different snapshots after an upgrade of Go, which may compress better.
 // Compare hashes from [kernel.HashState] instead.
-func EncodeSnapshot(loop *kernel.Loop[*World]) ([]byte, error) {
+func EncodeSnapshot[W kernel.Stateful](loop *kernel.Loop[W]) ([]byte, error) {
 	state, err := kernel.EncodeState(loop)
 	if err != nil {
 		return nil, fmt.Errorf("encode snapshot: %w", err)
@@ -47,20 +47,22 @@ func EncodeSnapshot(loop *kernel.Loop[*World]) ([]byte, error) {
 	return packState(state, maxState)
 }
 
-// DecodeSnapshot returns a match that carries on from a snapshot. The content must be the one that the
-// world was built from, and the systems the same as before, with new memory. No seed is needed,
-// because the snapshot holds the position of every random stream.
+// Blank returns a world that holds nothing yet, for [DecodeSnapshot] to fill. The content must be the
+// one that the saved world was built from.
+func Blank(set *content.Set) *World { return &World{content: set} }
+
+// DecodeSnapshot returns a match that carries on from a snapshot, with its state in blank. The systems
+// must be the same as before, with new memory. No seed is needed, because the snapshot holds the
+// position of every random stream.
 //
 // It returns an error that wraps [ErrSnapshot], [ErrSnapshotVersion] or [kernel.ErrEncoding] if the
-// snapshot is damaged or does not fit. Discard the systems then.
-func DecodeSnapshot(
-	data []byte, set *content.Set, systems ...kernel.System[*World],
-) (*kernel.Loop[*World], error) {
+// snapshot is damaged or does not fit. Discard the state and the systems then.
+func DecodeSnapshot[W kernel.Stateful](data []byte, blank W, systems ...kernel.System[W]) (*kernel.Loop[W], error) {
 	state, err := unpackState(data, maxState)
 	if err != nil {
 		return nil, err
 	}
-	loop, err := kernel.DecodeState(state, &World{content: set}, systems...)
+	loop, err := kernel.DecodeState(state, blank, systems...)
 	if err != nil {
 		return nil, fmt.Errorf("decode snapshot: %w", err)
 	}

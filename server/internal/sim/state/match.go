@@ -1,0 +1,132 @@
+package state
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// ErrSeats reports seats that do not match the nations: a seat number out of range, a nation with two
+// seats or none, or no seats at all.
+var ErrSeats = errors.New("invalid seats")
+
+// Config is what a new match is built from. The same Config always gives the same match.
+type Config struct {
+	Content *content.Set
+	// Seed is secret until the match ends, because it reveals all deposits.
+	Seed []byte
+	// Seats holds the key of the nation of each seat. Only these nations take part.
+	Seats map[kernel.Seat]string
+}
+
+// Match is a match with all its rules. Create it with [New] or [Restore]. It is not safe for concurrent
+// use.
+//
+// It has the methods that package match needs to run it, both as the simulation and as the commands.
+type Match struct {
+	*queue
+	loop   *kernel.Loop[*State]
+	vision *vision.System
+}
+
+type queue = kernel.Queue[*State, order]
+
+// New returns a match at tick 0, with its deposits placed.
+func New(config Config) (*Match, error) { return build(config, decode) }
+
+func build(config Config, decode decoder) (*Match, error) {
+	s, err := newState(config)
+	if err != nil {
+		return nil, fmt.Errorf("new match: %w", err)
+	}
+	m, systems, err := assemble(config.Content, decode)
+	if err != nil {
+		return nil, fmt.Errorf("new match: %w", err)
+	}
+	if m.loop, err = kernel.NewLoop(config.Seed, s, systems...); err != nil {
+		return nil, fmt.Errorf("new match: %w", err)
+	}
+	if err := m.vision.Attach(s.World); err != nil {
+		return nil, fmt.Errorf("new match: %w", err)
+	}
+	return m, nil
+}
+
+func newState(config Config) (*State, error) {
+	s := &State{Ledger: economy.NewLedger(config.Content)}
+	seats := slices.Sorted(maps.Keys(config.Seats))
+	if len(seats) == 0 || seats[0] < 1 || seats[len(seats)-1] > kernel.MaxSeats {
+		return nil, fmt.Errorf("%w: numbers must be from 1 to %d", ErrSeats, kernel.MaxSeats)
+	}
+	var err error
+	if s.World, err = world.New(config.Content, slices.Sorted(maps.Values(config.Seats))); err != nil {
+		return nil, err
+	}
+	for _, seat := range seats {
+		for n := range s.World.Nations() {
+			if n.Key == config.Seats[seat] {
+				s.seats[seat-1] = n.ID
+			}
+		}
+	}
+	random, err := kernel.NewStream(config.Seed, world.DepositStream)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.World.PlaceDeposits(random); err != nil {
+		return nil, err
+	}
+	s.Relations, err = newRelations(s.World)
+	return s, err
+}
+
+// Restore returns the match that [Match.Snapshot] saved. The content must be the same. It returns an
+// error that wraps one of world.ErrSnapshot, world.ErrSnapshotVersion, kernel.ErrEncoding and
+// vision.ErrMemory if the data is damaged or does not fit.
+func Restore(data []byte, set *content.Set) (*Match, error) { return restore(data, set, decode) }
+
+func restore(data []byte, set *content.Set, decode decoder) (*Match, error) {
+	m, systems, err := assemble(set, decode)
+	if err != nil {
+		return nil, fmt.Errorf("restore match: %w", err)
+	}
+	if m.loop, err = world.DecodeSnapshot(data, blank(set), systems...); err != nil {
+		return nil, fmt.Errorf("restore match: %w", err)
+	}
+	if err := m.vision.Attach(m.loop.World().World); err != nil {
+		return nil, fmt.Errorf("restore match: %w", err)
+	}
+	return m, nil
+}
+
+// Step runs the next tick. An error means that the match cannot go on.
+func (m *Match) Step() error { return m.loop.Step() }
+
+// Tick returns the last tick that ran.
+func (m *Match) Tick() kernel.Tick { return m.loop.Tick() }
+
+// State returns the state that the rules work on. It is secret, and only for the server's own use.
+func (m *Match) State() *State { return m.loop.World() }
+
+// Hash returns the hash of the whole match after the last tick.
+func (m *Match) Hash() (kernel.Hash, error) { return kernel.HashState(m.loop) }
+
+// Snapshot returns the whole match after the last tick, for [Restore]. It is secret.
+func (m *Match) Snapshot() ([]byte, error) { return world.EncodeSnapshot(m.loop) }
+
+// View returns everything that the player in a seat may know, and whether the seat has a nation.
+func (m *Match) View(seat kernel.Seat) (*pb.ViewSnapshot, bool) {
+	nation, ok := m.State().Nation(seat)
+	if !ok {
+		return nil, false
+	}
+	return m.vision.Vision().Snapshot(nation)
+}

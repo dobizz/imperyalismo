@@ -77,7 +77,7 @@ func TestSnapshotKeepsWhatNationsRemember(t *testing.T) {
 	}
 
 	again := NewSystem(ranges(3))
-	restored, err := world.DecodeSnapshot(data, worldtest.Content(), wander, again.Kernel())
+	restored, err := world.DecodeSnapshot(data, world.Blank(worldtest.Content()), wander, again.Kernel())
 	if err != nil {
 		t.Fatal(err)
 	}

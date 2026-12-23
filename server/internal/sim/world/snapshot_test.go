@@ -96,7 +96,7 @@ func save(t testing.TB, loop *matchLoop) []byte {
 func load(t testing.TB, data []byte) (*matchQueue, *matchLoop) {
 	t.Helper()
 	queue, systems := matchSystems(t)
-	loop, err := world.DecodeSnapshot(data, worldtest.Content(), systems...)
+	loop, err := world.DecodeSnapshot(data, world.Blank(worldtest.Content()), systems...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestDecodeSnapshotRefusesDamage(t *testing.T) {
 	good := save(t, loop)
 	try := func(data []byte) error {
 		_, systems := matchSystems(t)
-		_, err := world.DecodeSnapshot(data, worldtest.Content(), systems...)
+		_, err := world.DecodeSnapshot(data, world.Blank(worldtest.Content()), systems...)
 		return err
 	}
 	for i := 0; i < len(good); i += 1 + i/40 {
@@ -172,7 +172,7 @@ func TestDecodeSnapshotChecksTheWorld(t *testing.T) {
 		_, loop := newMatch(t)
 		damage(loop.World())
 		_, systems := matchSystems(t)
-		if _, err := world.DecodeSnapshot(save(t, loop), worldtest.Content(), systems...); !errors.Is(err, kernel.ErrEncoding) {
+		if _, err := world.DecodeSnapshot(save(t, loop), world.Blank(worldtest.Content()), systems...); !errors.Is(err, kernel.ErrEncoding) {
 			t.Errorf("%s: error = %v", name, err)
 		}
 	}
@@ -180,7 +180,7 @@ func TestDecodeSnapshotChecksTheWorld(t *testing.T) {
 	other.Hash[0]++
 	_, loop := newMatch(t)
 	_, systems := matchSystems(t)
-	if _, err := world.DecodeSnapshot(save(t, loop), &other, systems...); !errors.Is(err, kernel.ErrEncoding) {
+	if _, err := world.DecodeSnapshot(save(t, loop), world.Blank(&other), systems...); !errors.Is(err, kernel.ErrEncoding) {
 		t.Errorf("other content: %v", err)
 	}
 }
@@ -255,7 +255,7 @@ func FuzzDecodeSnapshot(f *testing.F) {
 			}
 		}
 		_, systems := matchSystems(t)
-		loop, err := world.DecodeSnapshot(patched, worldtest.Content(), systems...)
+		loop, err := world.DecodeSnapshot(patched, world.Blank(worldtest.Content()), systems...)
 		if err != nil {
 			return
 		}
