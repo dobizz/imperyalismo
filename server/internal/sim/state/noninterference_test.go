@@ -2,166 +2,813 @@ package state
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
+	"maps"
 	"math/rand/v2"
+	"reflect"
+	"slices"
+	"sync"
 	"testing"
+	"unsafe"
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
-// P3-05 compares the actual player-facing vision stream from pairs that differ in state
-// unavailable to seat 1. It lives in state so setup can vary all state parts without
-// introducing production test hooks. Notice has no producer in the simulation yet; received
-// is deliberately an ordered byte stream so a Notice can be added to it when one exists.
+// This file is the key test of docs/design/anti-cheat.md. It builds pairs of matches that are the same in
+// everything that one player can know, and different elsewhere. That player must receive the same bytes
+// from both.
+//
+// For a new part of the state, add a change to hiddenChanges. If players get it in a new kind of message,
+// such as a notice, add that to deliver. Nothing in the simulation makes notices yet.
+
+const (
+	pairCount = 500
+	// longPairs of them run past the first governance tick.
+	longPairs = 10
+	// minUses is how many pairs must have each hidden change, so that none silently drops out.
+	minUses = 50
+	// farAway is the least distance of a hidden unit from what the player sees at the start. The player's
+	// units and the hidden ones walk maxSteps at most, and no unit sees further than a few hexes.
+	farAway  = 25
+	maxSteps = 6
+)
+
+// A walk is an order for tests, because units cannot move yet. The payload is walkMark, the kind of ID, the
+// ID and a direction.
+const (
+	walkMark   = 0xff // Never starts a Command.
+	byViewerID = 1    // As a player names a unit.
+	byServerID = 2    // For the other seats, whose IDs may differ between the worlds.
+	walkLength = 11
+)
+
+func walk(kind byte, id uint64, direction int) []byte {
+	payload := binary.BigEndian.AppendUint64([]byte{walkMark, kind}, id)
+	return append(payload, byte(direction)) //nolint:gosec // 0 to 5.
+}
+
+// side is one of the two matches.
+type side struct {
+	*Match
+	units []world.UnitID // Those that are in both matches, in the same order.
+	feed  *vision.Feed
+	got   []delivery
+}
+
+// delivery is one thing that the player receives.
+type delivery struct {
+	what string
+	tick kernel.Tick
+	data []byte
+}
+
+// unit resolves the unit of a walk.
+func (s *side) unit(nation world.NationID, payload []byte) (world.UnitID, bool) {
+	id := binary.BigEndian.Uint64(payload[2:])
+	if payload[1] == byViewerID {
+		return s.vision.Vision().Unit(nation, id)
+	}
+	return world.UnitID(id), true //nolint:gosec // It came from a UnitID.
+}
+
+type walkOrder struct {
+	side    *side
+	payload []byte
+}
+
+func (o walkOrder) owns(s *State, nation world.NationID) bool {
+	id, ok := o.side.unit(nation, o.payload)
+	u, exists := s.World.Unit(id)
+	return ok && exists && u.Owner == nation
+}
+
+func (o walkOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+	id, _ := o.side.unit(nation, o.payload)
+	u, _ := s.World.Unit(id)
+	next := u.Hex.Neighbours()
+	return kernel.Accepted, s.World.MoveUnit(id, next[int(o.payload[walkLength-1])%len(next)])
+}
+
+func newSide(t *testing.T, config Config) *side {
+	t.Helper()
+	s := &side{}
+	m, err := build(config, func(payload []byte) (order, error) {
+		if len(payload) == walkLength && payload[0] == walkMark {
+			return walkOrder{s, payload}, nil
+		}
+		return decode(payload)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Match = m
+	return s
+}
+
+// planned is a command that a seat sends once a tick has run.
+type planned struct {
+	tick    kernel.Tick
+	seat    kernel.Seat
+	payload []byte
+	// hidden commands are sent only in the second match, and counted as uses of the named change if accepted.
+	hidden bool
+	change string
+	want   kernel.Result // Waiting means any.
+}
+
+type unitPlan struct {
+	owner world.NationID
+	kind  string
+	hex   world.Hex
+}
+
+// pair is two matches that the player cannot tell apart.
+type pair struct {
+	t      *testing.T
+	rng    *rand.Rand
+	seat   kernel.Seat
+	player world.NationID
+	seats  map[world.NationID]kernel.Seat
+	keys   map[world.NationID]string
+	rivals []world.NationID
+	target world.NationID // The rival that the commands of the player are about.
+	kinds  []string
+	plain  *side // The first match.
+	other  *side // The second one, with the hidden changes.
+	units  []unitPlan
+	far    []world.Hex
+	isFar  map[world.Hex]bool // For lookup only.
+	early  []unitPlan         // Units only in the second match, with IDs before those of all others.
+	late   []unitPlan         // The same, after all others.
+	// scatter moves or removes the units of others that the player cannot see.
+	scatter bool
+	plan    []planned
+	sent    map[kernel.CommandID]planned
+	used    map[string]bool // The hidden changes that took effect.
+	own     int             // Commands of the player that were accepted.
+}
+
+func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
+
+// newPair makes both matches from one seed.
+func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
+	t.Helper()
+	p := &pair{
+		t: t, rng: rand.New(rand.NewPCG(seed, 5)), //nolint:gosec // A repeatable test.
+		seats: map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
+		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
+	}
+	config := Config{Content: set, Seed: make([]byte, 16), Seats: map[kernel.Seat]string{}, Days: pick(p.rng, []int64{0, 7, 14, 30})}
+	binary.BigEndian.PutUint64(config.Seed, p.rng.Uint64())
+	binary.BigEndian.PutUint64(config.Seed[8:], p.rng.Uint64())
+	nations := slices.Collect(maps.Keys(maps.Collect(set.Nations.All())))
+	slices.Sort(nations)
+	p.rng.Shuffle(len(nations), func(i, j int) { nations[i], nations[j] = nations[j], nations[i] })
+	for i, key := range nations[:kernel.MaxSeats] {
+		config.Seats[kernel.Seat(i+1)] = key //nolint:gosec // At most 16.
+	}
+	for key := range set.Units.All() {
+		p.kinds = append(p.kinds, key)
+	}
+	slices.Sort(p.kinds)
+	p.seat = kernel.Seat(p.rng.IntN(kernel.MaxSeats) + 1) //nolint:gosec // At most 16.
+	p.plain, p.other = newSide(t, config), newSide(t, config)
+	p.player, _ = p.plain.State().Nation(p.seat)
+	for seat := kernel.Seat(1); seat <= kernel.MaxSeats; seat++ {
+		id, _ := p.plain.State().Nation(seat)
+		p.seats[id], p.keys[id] = seat, config.Seats[seat]
+		if id != p.player {
+			p.rivals = append(p.rivals, id)
+		}
+	}
+	p.target = pick(p.rng, p.rivals)
+	p.planUnits()
+	p.placeUnits(p.plain, nil, nil)
+	p.findFar()
+	return p
+}
+
+// planUnits chooses units that are in both matches: some of the player, some of others where the player
+// sees them, and some anywhere.
+func (p *pair) planUnits() {
+	near := p.town(p.player).Range(4)
+	for range 3 {
+		p.units = append(p.units,
+			unitPlan{p.player, pick(p.rng, p.kinds), pick(p.rng, near)},
+			unitPlan{pick(p.rng, p.rivals), pick(p.rng, p.kinds), pick(p.rng, near)})
+	}
+	for range 8 {
+		p.units = append(p.units, unitPlan{pick(p.rng, p.rivals), pick(p.rng, p.kinds), p.anyHex()})
+	}
+	p.rng.Shuffle(len(p.units), func(i, j int) { p.units[i], p.units[j] = p.units[j], p.units[i] })
+}
+
+func (p *pair) town(nation world.NationID) world.Hex {
+	w := p.plain.State().World
+	n, _ := w.Nation(nation)
+	capital, _ := w.Province(n.Capital)
+	town, _ := w.Town(capital.Town)
+	return town.Hex
+}
+
+func (p *pair) anyHex() world.Hex {
+	h, err := world.HexAt(p.rng.IntN(world.Width), p.rng.IntN(world.Height))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return h
+}
+
+func (p *pair) placeUnits(s *side, early, late []unitPlan) {
+	p.t.Helper()
+	for i, u := range slices.Concat(early, p.units, late) {
+		id, err := s.State().World.AddUnit(u.owner, u.kind, u.hex)
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		if i >= len(early) && i < len(early)+len(p.units) {
+			s.units = append(s.units, id)
+		}
+	}
+	p.look(s)
+}
+
+// look works out the first view again, after a change to a match that has not run yet.
+func (p *pair) look(s *side) {
+	p.t.Helper()
+	if err := s.vision.Attach(s.State().World); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// findFar lists the hexes that are so far from what the player sees that nothing there can come into sight.
+func (p *pair) findFar() {
+	distance := make([]int, world.Width*world.Height)
+	index := func(h world.Hex) int { return h.Row()*world.Width + h.Col() }
+	var queue []world.Hex
+	all := make([]world.Hex, 0, len(distance))
+	for row := range world.Height {
+		for col := range world.Width {
+			h, err := world.HexAt(col, row)
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			all = append(all, h)
+			distance[index(h)] = farAway
+			if p.plain.vision.Vision().Level(p.player, h) != vision.Unexplored {
+				distance[index(h)] = 0
+				queue = append(queue, h)
+			}
+		}
+	}
+	for len(queue) > 0 {
+		h := queue[0]
+		queue = queue[1:]
+		for _, next := range h.Neighbours() {
+			if d := distance[index(h)] + 1; d < distance[index(next)] {
+				distance[index(next)] = d
+				queue = append(queue, next)
+			}
+		}
+	}
+	for _, h := range all {
+		if distance[index(h)] == farAway {
+			p.far = append(p.far, h)
+			p.isFar[h] = true
+		}
+	}
+	if len(p.far) == 0 {
+		p.t.Fatal("the player sees something near every hex")
+	}
+}
+
+// hiddenChange makes something different in the second match that the player cannot know. It runs before
+// the units are placed there. Those that plan commands take effect only if one is accepted.
+type hiddenChange struct {
+	name  string
+	apply func(p *pair)
+}
+
+var hiddenChanges = []hiddenChange{
+	{"more units", func(p *pair) {
+		for range 1 + p.rng.IntN(5) {
+			u := unitPlan{pick(p.rng, p.rivals), pick(p.rng, p.kinds), pick(p.rng, p.far)}
+			if p.rng.IntN(2) == 0 {
+				p.early = append(p.early, u)
+			} else {
+				p.late = append(p.late, u)
+			}
+		}
+		p.used["more units"] = true
+	}},
+	{"units elsewhere or gone", func(p *pair) { p.scatter = true }}, // See placeOther.
+	{"units that walk", func(p *pair) {
+		for i, u := range p.units {
+			if u.owner != p.player && p.isFar[u.hex] {
+				for range 1 + p.rng.IntN(maxSteps) {
+					// The unit is named by its place in the list until it has an ID.
+					p.command("units that walk", p.seats[u.owner], walk(byServerID, uint64(i), p.rng.IntN(6))) //nolint:gosec // Small.
+				}
+				return
+			}
+		}
+	}},
+	{"treasuries and stocks", (*pair).enrich},
+	{"relations of others", func(p *pair) {
+		for range 1 + p.rng.IntN(5) {
+			actor, other := p.twoRivals()
+			if err := p.other.State().Relations.Record(pick(p.rng, diplomacy.AllCauses()), actor, other); err != nil {
+				p.t.Fatal(err)
+			}
+		}
+		p.used["relations of others"] = true
+	}},
+	{"treaties of others", func(p *pair) {
+		a, b := p.twoRivals()
+		amount := 1 + p.rng.Int64N(500)
+		p.command("treaties of others", p.seats[a], p.pack(proposeTo(p.keys[b], pays(sender, amount, uint32(p.rng.IntN(2))))))
+		answer := pick(p.rng, []*pb.Command{acceptFrom(p.keys[a], 1), closeWith(p.keys[a], 1), counterTo(p.keys[a], 1, pays(other, amount, 0))})
+		p.commandAt(150, "treaties of others", p.seats[b], p.pack(answer))
+	}},
+	{"buildings of others", func(p *pair) {
+		for range 3 {
+			rival := pick(p.rng, p.rivals)
+			p.command("buildings of others", p.seats[rival], p.pack(p.building(rival)))
+		}
+	}},
+	{"training of others", func(p *pair) {
+		rival := pick(p.rng, p.rivals)
+		p.command("training of others", p.seats[rival], p.pack(trainCommand(p.province(rival), uint32(p.rng.IntN(9)), 1)))
+	}},
+	{"deposits", (*pair).changeDeposits},
+	{"events of others", func(p *pair) {
+		// The event of eventContent happens at tick 300 and asks Venice.
+		for id, key := range p.keys {
+			if key == "venice" && id != p.player && p.keys[p.player] != "ming_china" {
+				payload := p.pack(&pb.Command{Intention: &pb.Command_ChooseEvent{
+					ChooseEvent: &pb.ChooseEvent{Event: "test_event", Choice: "gift"},
+				}})
+				p.commandAt(303, "events of others", p.seats[id], payload)
+			}
+		}
+	}},
+}
+
+func (p *pair) twoRivals() (a, b world.NationID) {
+	order := p.rng.Perm(len(p.rivals))
+	return p.rivals[order[0]], p.rivals[order[1]]
+}
+
+// command plans a command that only the second match gets, in the first ticks.
+func (p *pair) command(change string, seat kernel.Seat, payload []byte) {
+	p.commandAt(kernel.Tick(p.rng.IntN(100)), change, seat, payload)
+}
+
+func (p *pair) commandAt(tick kernel.Tick, change string, seat kernel.Seat, payload []byte) {
+	p.plan = append(p.plan, planned{tick: tick, seat: seat, payload: payload, hidden: true, change: change})
+}
+
+func (p *pair) pack(command *pb.Command) []byte {
+	payload, err := proto.Marshal(command)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return payload
+}
+
+// province returns the key of a province of a nation.
+func (p *pair) province(owner world.NationID) string {
+	var keys []string
+	for x := range p.plain.State().World.Provinces() {
+		if x.Owner == owner {
+			keys = append(keys, x.Key)
+		}
+	}
+	return pick(p.rng, keys)
+}
+
+// building orders a building that often is possible.
+func (p *pair) building(owner world.NationID) *pb.Command {
+	kind := pick(p.rng, [][2]string{{"grain_farm", "grain"}, {"port", ""}, {"logging_camp", "timber"}, {"pasture", "livestock"}, {"grain_farm", "grain"}})
+	return queueCommand(p.province(owner), kind[0], kind[1])
+}
+
+// placeOther places the units of the second match, some of those that the player cannot see elsewhere.
+func (p *pair) placeOther() {
+	p.placeUnits(p.other, p.early, p.late)
+	if !p.scatter {
+		return
+	}
+	w := p.other.State().World
+	for i, u := range p.units {
+		if u.owner == p.player || !p.isFar[u.hex] {
+			continue
+		}
+		var err error
+		if p.rng.IntN(2) == 0 {
+			err = w.MoveUnit(p.other.units[i], pick(p.rng, p.far))
+		} else {
+			err = w.RemoveUnit(p.other.units[i])
+		}
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		p.used["units elsewhere or gone"] = true
+	}
+	p.look(p.other)
+}
+
+// enrich gives money and goods to others.
+func (p *pair) enrich() {
+	assets := p.other.State().Ledger.Assets()
+	owner, asset := p.target, economy.Money // The rival that the player asks for money always gets some.
+	for range 1 + p.rng.IntN(6) {
+		move := economy.Transfer{
+			From: economy.Outside, To: economy.NationAccount(owner), Asset: asset,
+			Amount: kernel.Quantity(1 + p.rng.Int64N(1e9)), Reason: economy.Endowment,
+		}
+		owner, asset = pick(p.rng, p.rivals), pick(p.rng, assets)
+		if err := p.other.State().Ledger.Move(move); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	p.used["treasuries and stocks"] = true
+}
+
+// changeDeposits gives other goods to deposits that nobody has prospected, outside the provinces of the
+// player. A match never does that, so the test reaches into the world.
+func (p *pair) changeDeposits() {
+	w := p.other.State().World
+	field := reflect.ValueOf(w).Elem().FieldByName("deposits").FieldByName("rows")
+	rows := unsafe.Slice((*world.Deposit)(field.UnsafePointer()), field.Len()) //nolint:gosec // See above.
+	goods := map[string]bool{}
+	for _, d := range rows {
+		goods[d.Good] = true
+	}
+	all := slices.Sorted(maps.Keys(goods))
+	for i := range rows {
+		province, _ := w.Province(w.Tile(rows[i].Hex).Province)
+		if rows[i].Hidden && province.Owner != p.player && p.rng.IntN(2) == 0 {
+			rows[i].Good, rows[i].Hidden = pick(p.rng, all), p.rng.IntN(2) == 0
+			p.used["deposits"] = true
+		}
+	}
+}
+
+// planPlayer plans what the player sends, and what others do in both matches.
+func (p *pair) planPlayer(hiddenUnit uint64) {
+	view, _ := p.plain.View(p.seat)
+	var own, foreign []uint64
+	for _, u := range view.GetUnits() {
+		if u.GetOwner() == p.keys[p.player] {
+			own = append(own, u.GetId())
+		} else {
+			foreign = append(foreign, u.GetId())
+		}
+	}
+	rival := p.target
+	theirs, _ := p.plain.View(p.seats[rival])
+	both := func(seat kernel.Seat, want kernel.Result, payload []byte) {
+		p.plan = append(p.plan, planned{tick: kernel.Tick(p.rng.IntN(310)), seat: seat, payload: payload, want: want})
+	}
+	const refused = kernel.InvalidTarget
+	step := func() int { return p.rng.IntN(6) }
+	both(p.seat, kernel.Waiting, p.pack(p.building(p.player)))
+	both(p.seat, kernel.Waiting, p.pack(trainCommand(p.province(p.player), 2, 0)))
+	both(p.seat, refused, p.pack(queueCommand(p.province(rival), "port", "")))
+	both(p.seat, refused, p.pack(queueCommand("atlantis", "port", "")))
+	both(p.seat, refused, p.pack(cancelCommand(p.province(rival), 1)))
+	both(p.seat, refused, p.pack(cancelCommand("atlantis", 1)))
+	both(p.seat, refused, p.pack(acceptFrom(p.keys[rival], 7)))
+	// The other side may or may not have the money, which the answer must not tell.
+	both(p.seat, kernel.Waiting, p.pack(proposeTo(p.keys[rival], pays(sender, 5, 0), pays(other, 500_000+p.rng.Int64N(5e6), 0))))
+	both(p.seat, refused, p.pack(proposeTo("atlantis", pays(sender, 5, 0))))
+	both(p.seat, refused, p.pack(&pb.Command{Intention: &pb.Command_ChooseEvent{
+		ChooseEvent: &pb.ChooseEvent{Event: "no_event", Choice: "gift"},
+	}}))
+	both(p.seat, kernel.Malformed, []byte{0x0a})
+	both(p.seat, refused, walk(byViewerID, p.rng.Uint64(), step()))
+	for range maxSteps / 2 {
+		both(p.seat, kernel.Accepted, walk(byViewerID, pick(p.rng, own), step()))
+	}
+	if len(theirs.GetUnits()) > 0 {
+		both(p.seat, refused, walk(byViewerID, pick(p.rng, theirs.GetUnits()).GetId(), step()))
+	}
+	if len(foreign) > 0 { // Seen at the start, and perhaps out of sight by then.
+		both(p.seat, refused, walk(byViewerID, pick(p.rng, foreign), step()))
+	}
+	if hiddenUnit != 0 { // The ID of a unit that is only in the second match, as its owner knows it.
+		both(p.seat, refused, walk(byViewerID, hiddenUnit, step()))
+	}
+	for i, u := range p.units {
+		if u.owner != p.player && !p.isFar[u.hex] { // Others come, go and pass by.
+			for range p.rng.IntN(maxSteps) {
+				both(p.seats[u.owner], kernel.Waiting, walk(byServerID, uint64(i), step())) //nolint:gosec // Small.
+			}
+		}
+	}
+	both(p.seats[rival], kernel.Waiting, p.pack(p.building(rival)))
+}
+
+// hiddenUnit returns the ID that the owner uses for a unit that is only in the second match, or 0.
+func (p *pair) hiddenUnit() uint64 {
+	for _, u := range slices.Concat(p.late, p.early) {
+		view, _ := p.other.View(p.seats[u.owner])
+		for _, seen := range view.GetUnits() {
+			if seen.GetOwner() == p.keys[u.owner] && int(seen.GetColumn()) == u.hex.Col() && int(seen.GetRow()) == u.hex.Row() {
+				return seen.GetId()
+			}
+		}
+	}
+	return 0
+}
+
+// change applies some hidden changes, at least one, and plans the commands.
+func (p *pair) change() {
+	order := p.rng.Perm(len(hiddenChanges))
+	for _, i := range order[:1+p.rng.IntN(len(order))] {
+		hiddenChanges[i].apply(p)
+	}
+	p.placeOther()
+	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.
+		p.enrich()
+	}
+	p.planPlayer(p.hiddenUnit())
+	slices.SortStableFunc(p.plan, func(a, b planned) int { return int(a.tick - b.tick) })
+}
+
+// leak changes what a player receives in one batch, as a mistake in the server would.
+type leak func(p *pair, s *side, batch []delivery) []delivery
+
+// play runs both matches up to a tick and collects what the player receives.
+func (p *pair) play(last kernel.Tick, planted leak) {
+	p.t.Helper()
+	for _, s := range []*side{p.plain, p.other} {
+		var ok bool
+		if s.feed, ok = s.Feed(p.seat); !ok {
+			p.t.Fatal("the player has no feed")
+		}
+		p.deliver(s, nil, planted)
+		todo := p.plan
+		for number := uint64(1); s.Tick() < last; {
+			var batch []delivery
+			for ; len(todo) > 0 && todo[0].tick <= s.Tick(); todo, number = todo[1:], number+1 {
+				if !todo[0].hidden || s == p.other {
+					batch = append(batch, p.submit(s, todo[0], number)...)
+				}
+			}
+			if err := s.Step(); err != nil {
+				p.t.Fatal(err)
+			}
+			p.deliver(s, batch, planted)
+		}
+	}
+}
+
+func (p *pair) submit(s *side, c planned, number uint64) []delivery {
+	p.t.Helper()
+	id := kernel.CommandID{15: 1}
+	binary.BigEndian.PutUint64(id[:], number)
+	p.sent[id] = c
+	payload := c.payload
+	if len(payload) == walkLength && payload[0] == walkMark && payload[1] == byServerID {
+		payload = walk(byServerID, uint64(s.units[binary.BigEndian.Uint64(payload[2:])]), int(payload[walkLength-1]))
+	}
+	receipt, err := s.Submit(c.seat, id, payload)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	if c.seat != p.seat || receipt.Result == kernel.Waiting {
+		return nil
+	}
+	return []delivery{p.result(id, receipt.Result, 0)} // Refused at once.
+}
+
+// result is what the gateway makes of an outcome.
+func (p *pair) result(id kernel.CommandID, result kernel.Result, tick kernel.Tick) delivery {
+	return delivery{"result", tick, p.encode(&pb.ServerMessage{Message: &pb.ServerMessage_CommandResult{CommandResult: &pb.CommandResult{
+		ClientCommandId: fmt.Sprintf("%x", id), Code: pb.CommandResultCode(result), Tick: uint32(tick), //nolint:gosec // Small.
+	}}})}
+}
+
+func (p *pair) encode(message proto.Message) []byte {
+	data, err := proto.MarshalOptions{Deterministic: true}.Marshal(message)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return data
+}
+
+// deliver collects everything that reaches the player after a tick: results, the next message of the feed,
+// and now and then the whole view.
+func (p *pair) deliver(s *side, batch []delivery, planted leak) {
+	tick := s.Tick()
+	if tick > 0 {
+		for _, o := range s.Outcomes() {
+			c := p.sent[o.ID]
+			if c.want != kernel.Waiting && o.Result != c.want {
+				p.t.Errorf("tick %d: result %d for payload %x, want %d", tick, o.Result, c.payload, c.want)
+			}
+			if o.Result == kernel.Accepted {
+				if c.hidden {
+					p.used[c.change] = true
+				} else if o.Seat == p.seat {
+					p.own++
+				}
+			}
+			if o.Seat == p.seat {
+				batch = append(batch, p.result(o.ID, o.Result, tick))
+			}
+		}
+	}
+	// Idle ticks look the same, so after a while only some of them are looked at.
+	if len(batch) > 0 || tick < 20 || tick%5 == 0 && tick < 400 || tick%300 == 0 {
+		batch = append(batch, delivery{"feed", tick, p.encode(s.feed.Next())})
+	}
+	if tick%100 == 0 && tick < 400 || tick%6000 == 0 {
+		view, _ := s.View(p.seat)
+		batch = append(batch, delivery{"view", tick, p.encode(view)})
+	}
+	if planted != nil {
+		batch = planted(p, s, batch)
+	}
+	s.got = append(s.got, batch...)
+}
+
+// firstDifference says how two streams differ, or returns nothing if a player cannot tell them apart.
+func firstDifference(a, b []delivery) string {
+	for i := range min(len(a), len(b)) {
+		if a[i].what != b[i].what || a[i].tick != b[i].tick || !bytes.Equal(a[i].data, b[i].data) {
+			return fmt.Sprintf("delivery %d: %s of tick %d with %d bytes, and %s of tick %d with %d bytes",
+				i, a[i].what, a[i].tick, len(a[i].data), b[i].what, b[i].tick, len(b[i].data))
+		}
+	}
+	if len(a) != len(b) {
+		return fmt.Sprintf("%d deliveries, and %d", len(a), len(b))
+	}
+	return ""
+}
+
+// runPair returns a pair that has been played, and how the player could tell the matches apart.
+func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, planted leak) (*pair, string) {
+	t.Helper()
+	p := newPair(t, set, seed)
+	p.change()
+	p.play(last, planted)
+	if hash(t, p.plain.Match) == hash(t, p.other.Match) {
+		t.Error("the matches are the same, so this proves nothing")
+	}
+	return p, firstDifference(p.plain.got, p.other.got)
+}
+
+const shortRun = kernel.Tick(kernel.Economy) + 20
+
+// This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
-	set := realContent()
-	seeds := rand.New(rand.NewPCG(0x503305, 0x9e3779b97f4a7c15)) //nolint:gosec // Fixed test-only property seeds.
-	for pair := 0; pair < 500; pair++ {
-		seed := seeds.Uint64()
-		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+	t.Parallel()
+	set := eventContent(t, "embargo")
+	var mu sync.Mutex
+	uses := map[string]int{}
+	ran, acted := 0, 0
+	t.Run("pairs", func(t *testing.T) {
+		for n := range pairCount {
+			t.Run(fmt.Sprint(n), func(t *testing.T) {
+				t.Parallel()
+				last := shortRun
+				if n < longPairs {
+					last = kernel.Tick(kernel.Governance) + 310
+				}
+				p, difference := runPair(t, set, uint64(n), last, nil) //nolint:gosec // Not negative.
+				if difference != "" {
+					t.Errorf("%s can tell what is hidden: %s. Changes: %v", p.keys[p.player], difference, slices.Sorted(maps.Keys(p.used)))
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				for name := range p.used {
+					uses[name]++
+				}
+				ran++
+				if p.own > 0 {
+					acted++
+				}
+			})
+		}
+	})
+	if ran < pairCount {
+		return // Only some were asked for.
+	}
+	for _, change := range hiddenChanges {
+		t.Logf("%-24s %d pairs", change.name, uses[change.name])
+		if uses[change.name] < minUses {
+			t.Errorf("only %d pairs had other %s, want %d", uses[change.name], change.name, minUses)
+		}
+	}
+	if acted < pairCount*9/10 {
+		t.Errorf("the player did something in only %d pairs", acted)
+	}
+}
+
+// leaks are mistakes that the test has to find.
+var leaks = map[string]leak{
+	"unit IDs that count all units": func(p *pair, s *side, batch []delivery) []delivery {
+		highest := uint64(0)
+		for u := range s.State().World.Units() {
+			highest = uint64(u.ID)
+		}
+		for i := range batch {
+			message := &pb.ServerMessage{}
+			if batch[i].what != "feed" {
+				continue
+			}
+			if err := proto.Unmarshal(batch[i].data, message); err != nil {
+				p.t.Fatal(err)
+			}
+			if units := message.GetViewSnapshot().GetUnits(); len(units) > 0 {
+				units[0].Id = highest
+				batch[i].data = p.encode(message)
+			}
+		}
+		return batch
+	},
+	"the treasury of a rival": func(p *pair, s *side, batch []delivery) []delivery {
+		for i := range batch {
+			balance := s.State().Ledger.Balance(economy.NationAccount(p.rivals[0]), economy.Money)
+			batch[i].data = binary.BigEndian.AppendUint64(batch[i].data, uint64(balance)) //nolint:gosec // Only compared.
+		}
+		return batch
+	},
+	"a message when others act": func(p *pair, s *side, batch []delivery) []delivery {
+		if s.Tick() > 0 && slices.ContainsFunc(s.Outcomes(), func(o kernel.Outcome) bool { return o.Seat != p.seat }) {
+			batch = append(batch, delivery{what: "notice", tick: s.Tick()})
+		}
+		return batch
+	},
+	"another answer for a unit out of sight": func(p *pair, s *side, batch []delivery) []delivery {
+		if s.Tick() == 0 {
+			return batch
+		}
+		results := 0
+		for _, o := range s.Outcomes() {
+			if o.Seat != p.seat {
+				continue
+			}
+			payload := p.sent[o.ID].payload
+			for i := results; i < len(batch); i++ {
+				if batch[i].what == "result" && batch[i].tick == s.Tick() {
+					if len(payload) == walkLength && payload[0] == walkMark && p.existsForRival(s, payload) {
+						batch[i] = p.result(o.ID, kernel.NotAble, s.Tick())
+					}
+					results = i + 1
+					break
+				}
+			}
+		}
+		return batch
+	},
+	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
+		for i := range batch {
+			if batch[i].what == "result" {
+				batch[i].data = binary.BigEndian.AppendUint64(batch[i].data, uint64(s.Last())) //nolint:gosec // Only compared.
+			}
+		}
+		return batch
+	},
+}
+
+// existsForRival reports whether the ID in a walk belongs to a unit of another player.
+func (p *pair) existsForRival(s *side, payload []byte) bool {
+	return slices.ContainsFunc(p.rivals, func(rival world.NationID) bool {
+		_, ok := s.unit(rival, payload)
+		return ok
+	})
+}
+
+func TestPlantedLeaksAreFound(t *testing.T) {
+	t.Parallel()
+	set := eventContent(t, "embargo")
+	for name, planted := range leaks {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			rng := rand.New(rand.NewPCG(seed, seed^0xa0761d6478bd642f)) //nolint:gosec // Fixed test-only pair seed.
-			config := fullMatch()
-			config.Seed = make([]byte, 16)
-			for i := range config.Seed {
-				config.Seed[i] = byte(rng.Uint64() & 0xff)
-			}
-			seatA := kernel.Seat(rng.IntN(kernel.MaxSeats) + 1) //nolint:gosec // Bounded by MaxSeats.
-			a, err := build(config, decode)
-			if err != nil {
-				t.Fatal(err)
-			}
-			b, err := build(config, decode)
-			if err != nil {
-				t.Fatal(err)
-			}
-			nation, _ := a.State().Nation(seatA)
-			// Choose a hex outside seat 1's initial view, maximizing distance from its visible units.
-			var hidden world.Hex
-			best := -1
-			for row := 0; row < world.Height; row += 3 {
-				for col := 0; col < world.Width; col += 3 {
-					h, _ := world.HexAt(col, row)
-					if a.vision.Vision().Level(nation, h) != 0 {
-						continue
-					}
-					d := world.Width + world.Height
-					for u := range a.State().World.Units() {
-						d = min(d, u.Hex.Distance(h))
-					}
-					if d > best {
-						best, hidden = d, h
-					}
+			const pairs = 20
+			found := 0
+			for seed := range uint64(pairs) {
+				if _, difference := runPair(t, set, seed, shortRun, planted); difference != "" {
+					found++
 				}
 			}
-			if best < 40 {
-				t.Fatalf("seed %d: no safe hidden hex (distance %d)", seed, best)
-			}
-			// IDs are stable and viewer-specific; use the same hidden enemy unit type in every pair.
-			var kind string
-			for key := range set.Units.All() {
-				if kind == "" || key < kind {
-					kind = key
-				}
-			}
-			var enemy world.NationID
-			var rivals []world.NationID
-			for n := range b.State().World.Nations() {
-				if n.ID != nation {
-					rivals = append(rivals, n.ID)
-				}
-			}
-			enemy = rivals[rng.IntN(len(rivals))]
-			if _, err := b.State().World.AddUnit(enemy, kind, hidden); err != nil {
-				t.Fatal(err)
-			}
-			acc := economy.NationAccount(enemy)
-			amount := kernel.Quantity(seed & 0x7fff_ffff_ffff_ffff)
-			if err := b.State().Ledger.Move(economy.Transfer{From: economy.Outside, To: acc, Asset: economy.Money, Amount: amount, Reason: economy.Endowment}); err != nil {
-				t.Fatal(err)
-			}
-			if err := b.vision.Attach(b.State().World); err != nil {
-				t.Fatal(err)
-			}
-			ha, err := a.Hash()
-			if err != nil {
-				t.Fatal(err)
-			}
-			hb, err := b.Hash()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if ha == hb {
-				t.Fatalf("seed %d: worlds unexpectedly equal", seed)
-			}
-			fa, _ := a.vision.Vision().Feed(nation)
-			fb, _ := b.vision.Vision().Feed(nation)
-			for tick := 1; tick <= 5; tick++ {
-				if err := a.Step(); err != nil {
-					t.Fatal(err)
-				}
-				if err := b.Step(); err != nil {
-					t.Fatal(err)
-				}
-				ma, mb := fa.Next(), fb.Next()
-				ba, _ := (proto.MarshalOptions{Deterministic: true}).Marshal(ma)
-				bb, _ := (proto.MarshalOptions{Deterministic: true}).Marshal(mb)
-				if !bytes.Equal(ba, bb) {
-					t.Fatalf("seed %d tick %d feed differs", seed, tick)
-				}
-				sa, _ := a.View(seatA)
-				sb, _ := b.View(seatA)
-				ba, _ = (proto.MarshalOptions{Deterministic: true}).Marshal(sa)
-				bb, _ = (proto.MarshalOptions{Deterministic: true}).Marshal(sb)
-				if !bytes.Equal(ba, bb) {
-					t.Fatalf("seed %d tick %d snapshot differs", seed, tick)
-				}
-				if !sameSeatOutcomes(a.Outcomes(), b.Outcomes(), seatA) {
-					t.Fatalf("seed %d tick %d outcomes differ", seed, tick)
-				}
+			t.Logf("found in %d of %d pairs", found, pairs)
+			if found == 0 {
+				t.Error("nobody noticed the leak")
 			}
 		})
 	}
-}
-
-func sameSeatOutcomes(a, b []kernel.Outcome, seat kernel.Seat) bool {
-	filter := func(in []kernel.Outcome) []kernel.Outcome {
-		out := []kernel.Outcome{}
-		for _, o := range in {
-			if o.Seat == seat {
-				o.Sequence = 0
-				out = append(out, o)
-			}
-		}
-		return out
-	}
-	return fmt.Sprint(filter(a)) == fmt.Sprint(filter(b))
-}
-
-func TestNonInterferenceCheckerDetectsPlantedLeaks(t *testing.T) {
-	// The byte-stream comparison above is intentionally simple: every leak must change a received byte.
-	base := [][]byte{{1, 2, 3}}
-	planted := [][]byte{{1, 2, 4}}
-	if streamsEqual(base, planted) {
-		t.Fatal("checker missed planted byte leak")
-	}
-	if !streamsEqual(base, [][]byte{{1, 2, 3}}) {
-		t.Fatal("checker rejected equal streams")
-	}
-}
-
-func streamsEqual(a, b [][]byte) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if !bytes.Equal(a[i], b[i]) {
-			return false
-		}
-	}
-	return true
 }
