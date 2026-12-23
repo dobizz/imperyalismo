@@ -50,6 +50,7 @@ func codeUnit(c *kernel.Coder, u *Unit) {
 	kernel.CodeInt(c, &u.Owner)
 	c.Text(&u.Type)
 	codeHex(c, &u.Hex)
+	kernel.CodeInt(c, &u.Morale)
 }
 
 func codeDeposit(c *kernel.Coder, d *Deposit) {
@@ -121,7 +122,7 @@ func (w *World) check(c *kernel.Coder) {
 	}
 	for _, u := range w.units.rows {
 		_, known := w.content.Units.Get(u.Type)
-		if _, ok := w.nations.get(u.Owner); !ok || !known {
+		if _, ok := w.nations.get(u.Owner); !ok || !known || u.Morale < 0 || u.Morale > FullMorale {
 			c.Fail("unit %d is not valid", u.ID)
 		}
 	}

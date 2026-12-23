@@ -14,6 +14,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -37,7 +38,7 @@ func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" &
 var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
-	reflect.TypeFor[economy.Economy](),
+	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -75,6 +76,8 @@ var decisions = map[string]decision{
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
 	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row", "UnitMove.column", "UnitMove.row"),
+	"world.Unit.Morale": withheld("only for the owner for now: that of a foreign unit tells that its nation is insolvent. The military " +
+		"screen, task P5-11, sends it"),
 
 	"economy.Ledger.assets":   withheld("the content has the goods"),
 	"economy.Ledger.accounts": withheld("a nation may get only its own, and the view has no place for it yet"),
@@ -108,6 +111,14 @@ var decisions = map[string]decision{
 	"economy.province.queue":       withheld("only for the owner. Task P4-12 sends it"),
 	"economy.province.lastWork":    withheld("tells how much was ever ordered in the province"),
 	"economy.province.builder":     withheld("internal ID"),
+
+	"military.Military.rules":      withheld("the rules, which are in the content, and the map"),
+	"military.Military.provinces":  decidedInside(),
+	"military.Military.lastEscrow": withheld("tells how much all nations have recruited"),
+
+	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
+	"military.province.last":      withheld("tells how much was ever ordered in the province"),
+	"military.province.recruiter": withheld("internal ID"),
 
 	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
 	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),

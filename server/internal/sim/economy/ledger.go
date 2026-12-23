@@ -34,6 +34,8 @@ const (
 	KindCargo
 	// KindConstruction holds the cost of one building under construction.
 	KindConstruction
+	// KindRecruitment holds the cost of one unit in training.
+	KindRecruitment
 	accountKindCount = iota
 )
 
@@ -59,10 +61,13 @@ func CargoAccount(id uint32) Account { return Account{KindCargo, id} }
 // out.
 func ConstructionAccount(id uint32) Account { return Account{KindConstruction, id} }
 
+// RecruitmentAccount returns the account for the cost of the unit with an ID that sim/military gives out.
+func RecruitmentAccount(id uint32) Account { return Account{KindRecruitment, id} }
+
 // Kind returns what the account stands for.
 func (a Account) Kind() AccountKind { return a.kind }
 
-// ID returns the ID of the nation, escrow, shipment or construction. It is 0 only for [Outside].
+// ID returns the ID of the nation, escrow, shipment, construction or recruitment. It is 0 only for [Outside].
 func (a Account) ID() uint32 { return a.id }
 
 func (a Account) valid() bool {
@@ -167,8 +172,8 @@ func (l *Ledger) Balances(a Account) iter.Seq2[Asset, kernel.Quantity] {
 	}
 }
 
-// Accounts returns every account that is not empty: nations, then escrows, shipments and
-// constructions, each in ID order.
+// Accounts returns every account that is not empty: nations, then escrows, shipments,
+// constructions and recruitments, each in ID order.
 func (l *Ledger) Accounts() []Account {
 	list := make([]Account, 0, len(l.accounts))
 	for _, r := range l.accounts {

@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 )
@@ -217,9 +218,20 @@ func TestUnits(t *testing.T) {
 	if err := w.MoveUnit(b, at(-1, 6)); err != nil {
 		t.Fatal(err)
 	}
-	want := world.Unit{ID: b, Owner: 2, Type: worldtest.UnitType, Hex: at(359, 6)}
+	want := world.Unit{ID: b, Owner: 2, Type: worldtest.UnitType, Hex: at(359, 6), Morale: world.FullMorale}
 	if got, ok := w.Unit(b); !ok || got != want {
 		t.Errorf("unit = %+v, %v; want %+v", got, ok, want)
+	}
+	for set, morale := range map[kernel.Quantity]kernel.Quantity{-1: 0, 0: 0, 1: 1, 1000: 1000, 1001: 1000} {
+		if err := w.SetMorale(b, set); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := w.Unit(b); got.Morale != morale {
+			t.Errorf("morale set to %d is %d, want %d", set, got.Morale, morale)
+		}
+	}
+	if err := w.SetMorale(b, world.FullMorale); err != nil {
+		t.Fatal(err)
 	}
 	if err := w.RemoveUnit(a); err != nil {
 		t.Fatal(err)
@@ -233,6 +245,9 @@ func TestUnits(t *testing.T) {
 	}
 	if err := w.MoveUnit(a, at(0, 0)); !errors.Is(err, world.ErrNoUnit) {
 		t.Errorf("moving a removed unit: %v", err)
+	}
+	if err := w.SetMorale(a, 1); !errors.Is(err, world.ErrNoUnit) {
+		t.Errorf("morale of a removed unit: %v", err)
 	}
 	for _, owner := range []world.NationID{0, 17} {
 		if _, err := w.AddUnit(owner, worldtest.UnitType, at(0, 0)); !errors.Is(err, world.ErrNoNation) {

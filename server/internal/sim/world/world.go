@@ -6,6 +6,7 @@ import (
 	"iter"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 )
 
 // Zero is never the ID of an entity and means none: a province with owner 0 belongs to nobody.
@@ -72,7 +73,12 @@ type Unit struct {
 	// Type is the key of its [content.Unit].
 	Type string
 	Hex  Hex
+	// Morale is from 0 to [FullMorale]. The rules for it are in sim/military.
+	Morale kernel.Quantity
 }
+
+// FullMorale is the morale of a new unit.
+const FullMorale = kernel.One
 
 // Deposit is a place where a good can be extracted that does not grow everywhere. A deposit of a staple
 // is a start guarantee: it lets the staple be extracted on terrain that does not suit it.
@@ -142,7 +148,7 @@ func (w *World) Deposit(id DepositID) (Deposit, bool) { return w.deposits.get(id
 // Deposits iterates over the deposits. The world has none before [World.PlaceDeposits].
 func (w *World) Deposits() iter.Seq[Deposit] { return w.deposits.all() }
 
-// AddUnit creates a unit and returns its new ID. It returns ErrNoNation or ErrNoUnitType if the
+// AddUnit creates a unit with full morale and returns its new ID. It returns ErrNoNation or ErrNoUnitType if the
 // owner or type does not exist. Whether the unit can stand on the hex is for the caller to check.
 func (w *World) AddUnit(owner NationID, unitType string, at Hex) (UnitID, error) {
 	if _, ok := w.nations.get(owner); !ok {
@@ -151,7 +157,9 @@ func (w *World) AddUnit(owner NationID, unitType string, at Hex) (UnitID, error)
 	if _, ok := w.content.Units.Get(unitType); !ok {
 		return 0, fmt.Errorf("add unit: %w: %q", ErrNoUnitType, unitType)
 	}
-	id, err := w.units.add(func(id UnitID) Unit { return Unit{ID: id, Owner: owner, Type: unitType, Hex: at} })
+	id, err := w.units.add(func(id UnitID) Unit {
+		return Unit{ID: id, Owner: owner, Type: unitType, Hex: at, Morale: FullMorale}
+	})
 	if err != nil {
 		return 0, fmt.Errorf("add unit: %w", err)
 	}
@@ -165,6 +173,17 @@ func (w *World) MoveUnit(id UnitID, to Hex) error {
 		return fmt.Errorf("move unit: %w: %d", ErrNoUnit, id)
 	}
 	w.units.rows[i].Hex = to
+	return nil
+}
+
+// SetMorale changes the morale of a unit, or returns ErrNoUnit. A value outside 0 to [FullMorale] counts as
+// the nearest of the two.
+func (w *World) SetMorale(id UnitID, morale kernel.Quantity) error {
+	i, ok := w.units.find(id)
+	if !ok {
+		return fmt.Errorf("set morale: %w: %d", ErrNoUnit, id)
+	}
+	w.units.rows[i].Morale = min(max(morale, 0), FullMorale)
 	return nil
 }
 

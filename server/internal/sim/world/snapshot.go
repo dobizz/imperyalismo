@@ -15,7 +15,10 @@ import (
 
 // SnapshotVersion is the version of the snapshot format. Raise it whenever the lines of a State method
 // change. Matches outlive a release, so that release must then still read the version before it.
-const SnapshotVersion = 1
+//
+// Version 2 added the morale of units and the recruitment queues. No match of version 1 can go on, because
+// its content lacks the balance numbers for them, so this release does not read that version.
+const SnapshotVersion = 2
 
 // A snapshot is snapshotMagic, the version in two bytes, the SHA-256 checksum of the state, and the
 // state compressed with DEFLATE. All numbers are big endian.
