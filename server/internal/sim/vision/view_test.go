@@ -307,7 +307,7 @@ func TestKnown(t *testing.T) {
 // Two worlds that differ only where nation 1 cannot see must give it the same bytes. Task P3-05 does
 // this at random and for everything else that a player receives.
 func TestHiddenThingsChangeNothing(t *testing.T) {
-	play := func(hidden bool) (message []byte, path world.Path) {
+	play := func(hidden bool) (messages []byte, path world.Path) {
 		w := worldtest.New()
 		var army []world.UnitID
 		if hidden { // First, so that it also shifts the IDs of all other units.
@@ -319,6 +319,14 @@ func TestHiddenThingsChangeNothing(t *testing.T) {
 		addUnit(t, w, 2, at(101, 142))
 		addUnit(t, w, 3, at(99, 142))
 		v := start(w, ranges(3))
+		feed := newFeed(t, v, 1)
+		send := func(message proto.Message) {
+			data, err := proto.MarshalOptions{Deterministic: true}.Marshal(message)
+			if err != nil {
+				t.Fatal(err)
+			}
+			messages = append(messages, data...)
+		}
 		for tick := 1; tick <= 20; tick++ {
 			moveUnit(t, w, scout, at(100+tick, 142))
 			for i, id := range army {
@@ -326,25 +334,23 @@ func TestHiddenThingsChangeNothing(t *testing.T) {
 				moveUnit(t, w, id, at(min(40+3*tick, 100)+i%5, 142))
 			}
 			v.Update(kernel.Tick(tick))
+			send(feed.Next())
 			for _, id := range army {
 				if u, _ := w.Unit(id); v.Level(1, u.Hex) == Visible {
 					t.Fatalf("the army is seen at %v in tick %d, so this tests nothing", u.Hex, tick)
 				}
 			}
 		}
-		message, err := proto.MarshalOptions{Deterministic: true}.Marshal(snapshot(t, v, 1))
-		if err != nil {
-			t.Fatal(err)
-		}
+		send(snapshot(t, v, 1))
 		costs := world.Costs{}
 		for i := range costs {
 			costs[i] = 1
 		}
-		path, err = new(world.Pathfinder).Find(at(120, 142), far, v.Known(1, func(world.NationID) bool { return true }), &costs)
+		path, err := new(world.Pathfinder).Find(at(120, 142), far, v.Known(1, func(world.NationID) bool { return true }), &costs)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return message, path
+		return messages, path
 	}
 	quiet, quietPath := play(false)
 	busy, busyPath := play(true)

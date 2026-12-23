@@ -30,7 +30,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-04: View deltas
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-02, P3-03
 - **Files:** `server/internal/sim/vision`
 - **Do:** Produce changes since the last view sent with sequence numbers.

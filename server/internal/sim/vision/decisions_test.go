@@ -54,13 +54,13 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "Unit.owner"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
 	"world.Province.Key":   sentAs("HexRun.province"),
 	"world.Province.Sea":   withheld("the terrain shows it"),
-	"world.Province.Owner": sentAs("HexRun.owner"),
+	"world.Province.Owner": sentAs("HexRun.owner", "HexChange.owner"),
 	"world.Province.Town":  withheld("internal ID. The view has the hex of the town"),
 
 	"world.Town.ID":       withheld("internal ID"),
@@ -70,7 +70,7 @@ var decisions = map[string]decision{
 	"world.Unit.ID":    withheld("tells how many units exist. Unit.id is another one, made in ids.go"),
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
-	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row"),
+	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row", "UnitMove.column", "UnitMove.row"),
 
 	"economy.Ledger.assets":   withheld("the content has the goods"),
 	"economy.Ledger.accounts": withheld("a nation may get only its own, and the view has no place for it yet"),
@@ -88,6 +88,8 @@ var decisions = map[string]decision{
 var ownFields = []string{
 	"ViewSnapshot.sequence", "ViewSnapshot.tick", "HexRun.column", "HexRun.row", "HexRun.visible",
 	"HexRun.last_seen_tick", "Unit.id",
+	"ViewDelta.sequence", "ViewDelta.tick", "ViewDelta.removed_units", "HexChange.stretches",
+	"HexChange.visible", "HexChange.last_seen_tick", "UnitMove.id",
 }
 
 // This is the check that task P3-02 asks for.
@@ -146,7 +148,7 @@ Add one line for it to decisions in server/internal/sim/vision/decisions_test.go
         %[1]q: decidedInside(),
   - to show it to players, read "Fog of war" in docs/design/anti-cheat.md, add a field to the view in
     proto/imperyalismo/v1/server.proto, run make generate, fill it in in view.go only for those who
-    may know it, keep the old value in memory.go if it can change out of sight, and add:
+    may know it, send its changes in feed.go, keep the old value in memory.go if it can change out of sight, and add:
         %[1]q: sentAs("Message.field"),`, key)
 }
 
@@ -165,7 +167,10 @@ func structsIn(typ reflect.Type) []reflect.Type {
 
 // The other direction: nothing is in the view that no decision mentions.
 func TestEveryViewFieldComesFromADecision(t *testing.T) {
-	inView := viewFields((*pb.ViewSnapshot)(nil).ProtoReflect().Descriptor())
+	inView := slices.Concat(
+		viewFields((*pb.ViewSnapshot)(nil).ProtoReflect().Descriptor()),
+		viewFields((*pb.ViewDelta)(nil).ProtoReflect().Descriptor()),
+	)
 	decided := slices.Clone(ownFields)
 	for _, d := range decisions {
 		decided = append(decided, d.sentAs...)

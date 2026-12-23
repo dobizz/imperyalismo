@@ -100,9 +100,45 @@ message Unit {
 
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
 // for a new ViewSnapshot. The rule for new fields in ViewSnapshot applies here too.
+//
+// The result of applying it is the ViewSnapshot of the same tick, apart from the order of the lists.
+// An empty one says that nothing changed.
 message ViewDelta {
   uint32 sequence = 1;
   uint32 tick = 2;
+  // Hexes that were unexplored in the previous view, and the towns on them.
+  repeated HexRun new_hexes = 3;
+  repeated Town new_towns = 4;
+  // Hexes that were known. Each of them first loses its last-seen units.
+  repeated HexChange changed_hexes = 5;
+  // Last-seen units to add, on new and changed hexes.
+  repeated Unit last_seen_units = 6;
+  // Units that came into view, and those with another owner or type, which replace the unit with the
+  // same ID.
+  repeated Unit units = 7;
+  repeated UnitMove moved_units = 8;
+  // The IDs of units that are no longer in view. Whether a foreign one died or went away is unknown.
+  repeated fixed64 removed_units = 9;
+}
+
+// HexChange gives several hexes the same new state. Their terrain and province never change.
+message HexChange {
+  // Pairs of numbers, one pair for each stretch of hexes: how many hexes to skip since the end of the
+  // stretch before it, and how many hexes it has. Hexes count from west to east, row by row from the
+  // north, and the first pair starts at the first hex of the map. A stretch may go on in the next row.
+  repeated uint32 stretches = 1;
+  bool visible = 2;
+  // As in HexRun.
+  uint32 last_seen_tick = 3;
+  // The new owner, which is empty for none. Not set if the owner is the same as before.
+  optional string owner = 4;
+}
+
+// UnitMove is a unit that is still in view, on another hex.
+message UnitMove {
+  fixed64 id = 1;
+  uint32 column = 2;
+  uint32 row = 3;
 }
 
 // CommandResult answers one Command.

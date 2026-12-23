@@ -160,7 +160,9 @@ An error is `{"error": "<code>"}`:
 - Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`.
 - `SetViewport` only reduces what is sent. It can never widen vision.
 - Each delta builds on the last view sent. The socket keeps messages in order, so views need no acknowledgement.
-- Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`.
+- Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`. It also does so when a delta would be larger, or when the client is so far behind that the server no longer knows what it has.
+- Each connection has its own last view and its own numbers, which start at 1. They are not part of the match state, so they are not hashed or saved.
+- A message is sent at every step of the cadence. If nothing changed for the player, it is an empty delta.
 - A slow client is moved to snapshots, then disconnected. It never slows the tick loop.
 - The socket opens with a single-use ticket that lasts 30 seconds, obtained over the authenticated REST API. The server also checks `Origin`.
 

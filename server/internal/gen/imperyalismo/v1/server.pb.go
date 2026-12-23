@@ -743,10 +743,26 @@ func (x *Unit) GetId() uint64 {
 
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
 // for a new ViewSnapshot. The rule for new fields in ViewSnapshot applies here too.
+//
+// The result of applying it is the ViewSnapshot of the same tick, apart from the order of the lists.
+// An empty one says that nothing changed.
 type ViewDelta struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sequence      uint32                 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Tick          uint32                 `protobuf:"varint,2,opt,name=tick,proto3" json:"tick,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Sequence uint32                 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	Tick     uint32                 `protobuf:"varint,2,opt,name=tick,proto3" json:"tick,omitempty"`
+	// Hexes that were unexplored in the previous view, and the towns on them.
+	NewHexes []*HexRun `protobuf:"bytes,3,rep,name=new_hexes,json=newHexes,proto3" json:"new_hexes,omitempty"`
+	NewTowns []*Town   `protobuf:"bytes,4,rep,name=new_towns,json=newTowns,proto3" json:"new_towns,omitempty"`
+	// Hexes that were known. Each of them first loses its last-seen units.
+	ChangedHexes []*HexChange `protobuf:"bytes,5,rep,name=changed_hexes,json=changedHexes,proto3" json:"changed_hexes,omitempty"`
+	// Last-seen units to add, on new and changed hexes.
+	LastSeenUnits []*Unit `protobuf:"bytes,6,rep,name=last_seen_units,json=lastSeenUnits,proto3" json:"last_seen_units,omitempty"`
+	// Units that came into view, and those with another owner or type, which replace the unit with the
+	// same ID.
+	Units      []*Unit     `protobuf:"bytes,7,rep,name=units,proto3" json:"units,omitempty"`
+	MovedUnits []*UnitMove `protobuf:"bytes,8,rep,name=moved_units,json=movedUnits,proto3" json:"moved_units,omitempty"`
+	// The IDs of units that are no longer in view. Whether a foreign one died or went away is unknown.
+	RemovedUnits  []uint64 `protobuf:"fixed64,9,rep,packed,name=removed_units,json=removedUnits,proto3" json:"removed_units,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -795,6 +811,190 @@ func (x *ViewDelta) GetTick() uint32 {
 	return 0
 }
 
+func (x *ViewDelta) GetNewHexes() []*HexRun {
+	if x != nil {
+		return x.NewHexes
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetNewTowns() []*Town {
+	if x != nil {
+		return x.NewTowns
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetChangedHexes() []*HexChange {
+	if x != nil {
+		return x.ChangedHexes
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetLastSeenUnits() []*Unit {
+	if x != nil {
+		return x.LastSeenUnits
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetUnits() []*Unit {
+	if x != nil {
+		return x.Units
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetMovedUnits() []*UnitMove {
+	if x != nil {
+		return x.MovedUnits
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetRemovedUnits() []uint64 {
+	if x != nil {
+		return x.RemovedUnits
+	}
+	return nil
+}
+
+// HexChange gives several hexes the same new state. Their terrain and province never change.
+type HexChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Pairs of numbers, one pair for each stretch of hexes: how many hexes to skip since the end of the
+	// stretch before it, and how many hexes it has. Hexes count from west to east, row by row from the
+	// north, and the first pair starts at the first hex of the map. A stretch may go on in the next row.
+	Stretches []uint32 `protobuf:"varint,1,rep,packed,name=stretches,proto3" json:"stretches,omitempty"`
+	Visible   bool     `protobuf:"varint,2,opt,name=visible,proto3" json:"visible,omitempty"`
+	// As in HexRun.
+	LastSeenTick uint32 `protobuf:"varint,3,opt,name=last_seen_tick,json=lastSeenTick,proto3" json:"last_seen_tick,omitempty"`
+	// The new owner, which is empty for none. Not set if the owner is the same as before.
+	Owner         *string `protobuf:"bytes,4,opt,name=owner,proto3,oneof" json:"owner,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HexChange) Reset() {
+	*x = HexChange{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HexChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HexChange) ProtoMessage() {}
+
+func (x *HexChange) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HexChange.ProtoReflect.Descriptor instead.
+func (*HexChange) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *HexChange) GetStretches() []uint32 {
+	if x != nil {
+		return x.Stretches
+	}
+	return nil
+}
+
+func (x *HexChange) GetVisible() bool {
+	if x != nil {
+		return x.Visible
+	}
+	return false
+}
+
+func (x *HexChange) GetLastSeenTick() uint32 {
+	if x != nil {
+		return x.LastSeenTick
+	}
+	return 0
+}
+
+func (x *HexChange) GetOwner() string {
+	if x != nil && x.Owner != nil {
+		return *x.Owner
+	}
+	return ""
+}
+
+// UnitMove is a unit that is still in view, on another hex.
+type UnitMove struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"fixed64,1,opt,name=id,proto3" json:"id,omitempty"`
+	Column        uint32                 `protobuf:"varint,2,opt,name=column,proto3" json:"column,omitempty"`
+	Row           uint32                 `protobuf:"varint,3,opt,name=row,proto3" json:"row,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnitMove) Reset() {
+	*x = UnitMove{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnitMove) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnitMove) ProtoMessage() {}
+
+func (x *UnitMove) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnitMove.ProtoReflect.Descriptor instead.
+func (*UnitMove) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UnitMove) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *UnitMove) GetColumn() uint32 {
+	if x != nil {
+		return x.Column
+	}
+	return 0
+}
+
+func (x *UnitMove) GetRow() uint32 {
+	if x != nil {
+		return x.Row
+	}
+	return 0
+}
+
 // CommandResult answers one Command.
 type CommandResult struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -806,7 +1006,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -818,7 +1018,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[7]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -831,7 +1031,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{7}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CommandResult) GetClientCommandId() string {
@@ -858,7 +1058,7 @@ type Notice struct {
 
 func (x *Notice) Reset() {
 	*x = Notice{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -870,7 +1070,7 @@ func (x *Notice) String() string {
 func (*Notice) ProtoMessage() {}
 
 func (x *Notice) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -883,7 +1083,7 @@ func (x *Notice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notice.ProtoReflect.Descriptor instead.
 func (*Notice) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{8}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Notice) GetCode() NoticeCode {
@@ -905,7 +1105,7 @@ type Pong struct {
 
 func (x *Pong) Reset() {
 	*x = Pong{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1117,7 @@ func (x *Pong) String() string {
 func (*Pong) ProtoMessage() {}
 
 func (x *Pong) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1130,7 @@ func (x *Pong) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pong.ProtoReflect.Descriptor instead.
 func (*Pong) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{9}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Pong) GetNonce() uint32 {
@@ -988,10 +1188,28 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x03row\x18\x02 \x01(\rR\x03row\x12\x14\n" +
 	"\x05owner\x18\x03 \x01(\tR\x05owner\x12\x12\n" +
 	"\x04type\x18\x04 \x01(\tR\x04type\x12\x0e\n" +
-	"\x02id\x18\x05 \x01(\x06R\x02id\";\n" +
+	"\x02id\x18\x05 \x01(\x06R\x02id\"\xb3\x03\n" +
 	"\tViewDelta\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
-	"\x04tick\x18\x02 \x01(\rR\x04tick\"s\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick\x124\n" +
+	"\tnew_hexes\x18\x03 \x03(\v2\x17.imperyalismo.v1.HexRunR\bnewHexes\x122\n" +
+	"\tnew_towns\x18\x04 \x03(\v2\x15.imperyalismo.v1.TownR\bnewTowns\x12?\n" +
+	"\rchanged_hexes\x18\x05 \x03(\v2\x1a.imperyalismo.v1.HexChangeR\fchangedHexes\x12=\n" +
+	"\x0flast_seen_units\x18\x06 \x03(\v2\x15.imperyalismo.v1.UnitR\rlastSeenUnits\x12+\n" +
+	"\x05units\x18\a \x03(\v2\x15.imperyalismo.v1.UnitR\x05units\x12:\n" +
+	"\vmoved_units\x18\b \x03(\v2\x19.imperyalismo.v1.UnitMoveR\n" +
+	"movedUnits\x12#\n" +
+	"\rremoved_units\x18\t \x03(\x06R\fremovedUnits\"\x8e\x01\n" +
+	"\tHexChange\x12\x1c\n" +
+	"\tstretches\x18\x01 \x03(\rR\tstretches\x12\x18\n" +
+	"\avisible\x18\x02 \x01(\bR\avisible\x12$\n" +
+	"\x0elast_seen_tick\x18\x03 \x01(\rR\flastSeenTick\x12\x19\n" +
+	"\x05owner\x18\x04 \x01(\tH\x00R\x05owner\x88\x01\x01B\b\n" +
+	"\x06_owner\"D\n" +
+	"\bUnitMove\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x16\n" +
+	"\x06column\x18\x02 \x01(\rR\x06column\x12\x10\n" +
+	"\x03row\x18\x03 \x01(\rR\x03row\"s\n" +
 	"\rCommandResult\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x126\n" +
 	"\x04code\x18\x02 \x01(\x0e2\".imperyalismo.v1.CommandResultCodeR\x04code\"9\n" +
@@ -1038,7 +1256,7 @@ func file_imperyalismo_v1_server_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(Terrain)(0),           // 0: imperyalismo.v1.Terrain
 	(CommandResultCode)(0), // 1: imperyalismo.v1.CommandResultCode
@@ -1050,29 +1268,37 @@ var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(*Town)(nil),           // 7: imperyalismo.v1.Town
 	(*Unit)(nil),           // 8: imperyalismo.v1.Unit
 	(*ViewDelta)(nil),      // 9: imperyalismo.v1.ViewDelta
-	(*CommandResult)(nil),  // 10: imperyalismo.v1.CommandResult
-	(*Notice)(nil),         // 11: imperyalismo.v1.Notice
-	(*Pong)(nil),           // 12: imperyalismo.v1.Pong
+	(*HexChange)(nil),      // 10: imperyalismo.v1.HexChange
+	(*UnitMove)(nil),       // 11: imperyalismo.v1.UnitMove
+	(*CommandResult)(nil),  // 12: imperyalismo.v1.CommandResult
+	(*Notice)(nil),         // 13: imperyalismo.v1.Notice
+	(*Pong)(nil),           // 14: imperyalismo.v1.Pong
 }
 var file_imperyalismo_v1_server_proto_depIdxs = []int32{
 	4,  // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
 	5,  // 1: imperyalismo.v1.ServerMessage.view_snapshot:type_name -> imperyalismo.v1.ViewSnapshot
 	9,  // 2: imperyalismo.v1.ServerMessage.view_delta:type_name -> imperyalismo.v1.ViewDelta
-	10, // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
-	11, // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
-	12, // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
+	12, // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
+	13, // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
+	14, // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
 	6,  // 6: imperyalismo.v1.ViewSnapshot.hexes:type_name -> imperyalismo.v1.HexRun
 	7,  // 7: imperyalismo.v1.ViewSnapshot.towns:type_name -> imperyalismo.v1.Town
 	8,  // 8: imperyalismo.v1.ViewSnapshot.units:type_name -> imperyalismo.v1.Unit
 	8,  // 9: imperyalismo.v1.ViewSnapshot.last_seen_units:type_name -> imperyalismo.v1.Unit
 	0,  // 10: imperyalismo.v1.HexRun.terrain:type_name -> imperyalismo.v1.Terrain
-	1,  // 11: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
-	2,  // 12: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	6,  // 11: imperyalismo.v1.ViewDelta.new_hexes:type_name -> imperyalismo.v1.HexRun
+	7,  // 12: imperyalismo.v1.ViewDelta.new_towns:type_name -> imperyalismo.v1.Town
+	10, // 13: imperyalismo.v1.ViewDelta.changed_hexes:type_name -> imperyalismo.v1.HexChange
+	8,  // 14: imperyalismo.v1.ViewDelta.last_seen_units:type_name -> imperyalismo.v1.Unit
+	8,  // 15: imperyalismo.v1.ViewDelta.units:type_name -> imperyalismo.v1.Unit
+	11, // 16: imperyalismo.v1.ViewDelta.moved_units:type_name -> imperyalismo.v1.UnitMove
+	1,  // 17: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
+	2,  // 18: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_server_proto_init() }
@@ -1088,13 +1314,14 @@ func file_imperyalismo_v1_server_proto_init() {
 		(*ServerMessage_Notice)(nil),
 		(*ServerMessage_Pong)(nil),
 	}
+	file_imperyalismo_v1_server_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_server_proto_rawDesc), len(file_imperyalismo_v1_server_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

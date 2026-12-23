@@ -49,8 +49,10 @@ func (v *Vision) remember() {
 			continue
 		}
 		for _, i := range s.dark {
+			owner := v.state.owners[v.world.Tile(hexAt(i)).Province]
+			s.log.add(i, hexState{markVisible, owner})
 			s.lastSeen[i] = uint32(v.tick) + 1 //nolint:gosec // 32 bits last 27 years.
-			s.lastOwner[i] = v.state.owners[v.world.Tile(hexAt(i)).Province]
+			s.lastOwner[i] = owner
 			var seen []seenUnit
 			for link := stand.first[i]; link != 0; link = stand.next[link-1] {
 				u := units[link-1]
@@ -124,7 +126,7 @@ func (v *Vision) AppendMemory(data []byte) []byte {
 				i++
 			}
 			number(uint64(i - start)) //nolint:gosec // Positive.
-			number(mark)
+			number(uint64(mark))
 			if mark >= markExplored {
 				number(uint64(owner))
 			}
@@ -161,12 +163,12 @@ func (v *Vision) AppendMemory(data []byte) []byte {
 	return data
 }
 
-func (s *sight) mark(i int32) uint64 {
+func (s *sight) mark(i int32) uint32 {
 	switch s.level(i) {
 	case Visible:
 		return markVisible
 	case Explored:
-		return uint64(s.lastSeen[i]) - 1 + markExplored
+		return s.lastSeen[i] - 1 + markExplored
 	}
 	return markUnexplored
 }
@@ -222,6 +224,7 @@ func Restore(w *world.World, params Params, data []byte) (*Vision, error) {
 		for _, i := range visible[id] {
 			if s.sources[i] == 0 {
 				s.dark = append(s.dark, i)
+				s.known++
 			}
 		}
 	}
@@ -281,6 +284,7 @@ func (r *reader) hexes(s *sight, tick uint64, nations []*sight) (visible []int32
 			default:
 				s.lastSeen[i] = uint32(mark - markExplored + 1) //nolint:gosec // Limited with the tick.
 				s.lastOwner[i] = owner
+				s.known++
 			}
 		}
 	}

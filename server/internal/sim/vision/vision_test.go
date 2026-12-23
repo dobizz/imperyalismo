@@ -61,15 +61,34 @@ func TestDiscIsRange(t *testing.T) {
 			for _, h := range centre.Range(radius) {
 				want = append(want, indexOf(h))
 			}
-			got := appendDisc(nil, centre, radius)
+			got := appendDisc(nil, disc{centre, radius}, nil)
 			slices.Sort(got)
 			if !slices.Equal(got, want) {
 				t.Errorf("%v, radius %d: %d hexes, want %d", centre, radius, len(got), len(want))
 			}
 		}
 	}
-	if got := appendDisc(nil, at(5, 5), -3); !slices.Equal(got, []int32{indexOf(at(5, 5))}) {
+	if got := appendDisc(nil, disc{at(5, 5), -3}, nil); !slices.Equal(got, []int32{indexOf(at(5, 5))}) {
 		t.Errorf("a negative radius gives %v, want the hex itself", got)
+	}
+}
+
+func TestDiscWithoutAnother(t *testing.T) {
+	random := rand.New(rand.NewPCG(3, 6)) //nolint:gosec // Any numbers will do.
+	radii := []int{-1, 0, 1, 2, 3, 6, 100, 170, 180, 400}
+	for range 1000 {
+		a := disc{at(random.IntN(world.Width), random.IntN(world.Height)), radii[random.IntN(len(radii))]}
+		near := at(a.centre.Col()+random.IntN(9)-4, min(max(a.centre.Row()+random.IntN(9)-4, 0), world.Height-1))
+		b := disc{near, radii[random.IntN(len(radii))]}
+		other := appendDisc(nil, b, nil)
+		slices.Sort(other)
+		want := slices.DeleteFunc(appendDisc(nil, a, nil), func(i int32) bool {
+			_, both := slices.BinarySearch(other, i)
+			return both
+		})
+		if got := appendDisc(nil, a, &b); !slices.Equal(got, want) {
+			t.Fatalf("%v without %v has %d hexes, want %d", a, b, len(got), len(want))
+		}
 	}
 }
 
