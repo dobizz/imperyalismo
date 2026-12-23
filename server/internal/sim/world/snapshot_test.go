@@ -159,10 +159,12 @@ func TestDecodeSnapshotRefusesDamage(t *testing.T) {
 	if err := try(append(bytes.Clone(good), 0)); !errors.Is(err, world.ErrSnapshot) {
 		t.Errorf("a byte too many: %v", err)
 	}
-	newer := bytes.Clone(good)
-	newer[5]++
-	if err := try(newer); !errors.Is(err, world.ErrSnapshotVersion) {
-		t.Errorf("newer version: %v", err)
+	for _, version := range []byte{0, world.SnapshotVersion + 1} {
+		other := bytes.Clone(good)
+		other[5] = version
+		if err := try(other); !errors.Is(err, world.ErrSnapshotVersion) {
+			t.Errorf("version %d: %v", version, err)
+		}
 	}
 }
 
@@ -195,10 +197,10 @@ func TestSnapshotSizeIsLimited(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := world.UnpackState(data, 999); !errors.Is(err, world.ErrSnapshot) {
+	if _, _, err := world.UnpackState(data, 999); !errors.Is(err, world.ErrSnapshot) {
 		t.Errorf("unpack: %v", err)
 	}
-	if got, err := world.UnpackState(data, 1000); err != nil || !bytes.Equal(got, state) {
+	if version, got, err := world.UnpackState(data, 1000); err != nil || version != world.SnapshotVersion || !bytes.Equal(got, state) {
 		t.Errorf("unpack at the limit: %v", err)
 	}
 }
@@ -228,7 +230,7 @@ func FuzzDecodeSnapshot(f *testing.F) {
 		f.Fatal(err)
 	}
 	snapshot := save(f, loop)
-	state, err := world.UnpackState(snapshot, 1<<20)
+	_, state, err := world.UnpackState(snapshot, 1<<20)
 	if err != nil {
 		f.Fatal(err)
 	}
@@ -259,7 +261,7 @@ func FuzzDecodeSnapshot(f *testing.F) {
 		if err != nil {
 			return
 		}
-		want, err := world.UnpackState(patched, 1<<20)
+		_, want, err := world.UnpackState(patched, 1<<20)
 		if err != nil {
 			t.Fatal(err)
 		}

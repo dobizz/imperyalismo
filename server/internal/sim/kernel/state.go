@@ -34,11 +34,17 @@ func EncodeState[W Stateful](l *Loop[W]) ([]byte, error) { return encode(l, writ
 // It returns an error that wraps ErrEncoding if the data is damaged or does not fit. Discard the world
 // and the systems then, because they may be half read.
 func DecodeState[W Stateful](data []byte, world W, systems ...System[W]) (*Loop[W], error) {
+	return DecodeOldState(0, data, world, systems...)
+}
+
+// DecodeOldState is DecodeState for state in a certain version of the format, which [Coder.Since] is about.
+// 0 is the newest.
+func DecodeOldState[W Stateful](version int, data []byte, world W, systems ...System[W]) (*Loop[W], error) {
 	loop, err := newLoop(world, systems)
 	if err != nil {
 		return nil, err
 	}
-	c := &Coder{mode: reading, data: data}
+	c := &Coder{mode: reading, data: data, version: version}
 	codeLoop(c, loop)
 	if len(c.data) > 0 {
 		c.Fail("%d bytes are left over", len(c.data))

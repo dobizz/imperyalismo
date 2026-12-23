@@ -29,6 +29,8 @@ type Coder struct {
 	mode coderMode
 	data []byte // Written so far, or left to read.
 	err  error
+	// version is the format of the state that is being read, see DecodeOldState. 0 is the newest.
+	version int
 }
 
 type coderMode uint8
@@ -45,6 +47,10 @@ func (c *Coder) Reading() bool { return c.mode == reading }
 // Hashing reports whether the bytes are for a hash and not for a snapshot. Use it to leave out what
 // has not taken effect yet, such as commands that wait for their tick.
 func (c *Coder) Hashing() bool { return c.mode == hashing }
+
+// Since reports whether the state has what version n of its format added. That is so unless it is read from
+// an older one. Leave the values alone if it is not, and make sure that what a new state has fits.
+func (c *Coder) Since(n int) bool { return c.version == 0 || c.version >= n }
 
 // Err returns the first error.
 func (c *Coder) Err() error { return c.err }

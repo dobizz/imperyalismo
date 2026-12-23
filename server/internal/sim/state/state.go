@@ -92,7 +92,7 @@ func (s *State) State(c *kernel.Coder) {
 			c.Fail("military: %v", err)
 		}
 	}
-	if c.Err() == nil {
+	if c.Err() == nil && c.Since(2) {
 		s.Military.State(c)
 	}
 	for i := range s.seats {

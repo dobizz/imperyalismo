@@ -50,7 +50,11 @@ func codeUnit(c *kernel.Coder, u *Unit) {
 	kernel.CodeInt(c, &u.Owner)
 	c.Text(&u.Type)
 	codeHex(c, &u.Hex)
-	kernel.CodeInt(c, &u.Morale)
+	if c.Since(2) {
+		kernel.CodeInt(c, &u.Morale)
+	} else {
+		u.Morale = FullMorale
+	}
 }
 
 func codeDeposit(c *kernel.Coder, d *Deposit) {

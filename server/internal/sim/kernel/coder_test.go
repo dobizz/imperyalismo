@@ -131,3 +131,44 @@ func FuzzCoder(f *testing.F) {
 		}
 	})
 }
+
+// grown is a state whose second version has one more value.
+type grown struct{ first, second int }
+
+func (g *grown) State(c *Coder) {
+	CodeInt(c, &g.first)
+	if c.Since(2) {
+		CodeInt(c, &g.second)
+	}
+	if !c.Since(1) {
+		c.Fail("version 1 is the first")
+	}
+}
+
+func TestOldState(t *testing.T) {
+	t.Parallel()
+	loop := mustLoop(t, &grown{first: 5, second: 6})
+	data, err := EncodeState(loop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		version int
+		data    []byte
+		want    grown
+		bad     bool
+	}{
+		{0, data, grown{5, 6}, false},
+		{2, data, grown{5, 6}, false},
+		{3, data, grown{5, 6}, false},
+		{1, data[:len(data)-1], grown{5, 0}, false},
+		{1, data, grown{}, true},
+		{2, data[:len(data)-1], grown{}, true},
+	} {
+		var got grown
+		_, err := DecodeOldState(tt.version, tt.data, &got)
+		if tt.bad != errors.Is(err, ErrEncoding) || !tt.bad && (err != nil || got != tt.want) {
+			t.Errorf("version %d: %+v, %v", tt.version, got, err)
+		}
+	}
+}

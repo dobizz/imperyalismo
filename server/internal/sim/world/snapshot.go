@@ -14,11 +14,15 @@ import (
 )
 
 // SnapshotVersion is the version of the snapshot format. Raise it whenever the lines of a State method
-// change. Matches outlive a release, so that release must then still read the version before it.
+// change. Matches outlive a release, so that release must then still read the version before it: put what is
+// new behind [kernel.Coder.Since].
 //
-// Version 2 added the morale of units and the recruitment queues. No match of version 1 can go on, because
-// its content lacks the balance numbers for them, so this release does not read that version.
+// Version 2 added what buildings did in the last economy tick, the flows of goods and money, the morale of
+// units and the recruitment queues.
 const SnapshotVersion = 2
+
+// oldestSnapshot is the oldest version that can be read.
+const oldestSnapshot = 1
 
 // A snapshot is snapshotMagic, the version in two bytes, the SHA-256 checksum of the state, and the
 // state compressed with DEFLATE. All numbers are big endian.
@@ -71,11 +75,11 @@ func Blank(set *content.Set) *World { return &World{content: set} }
 // It returns an error that wraps [ErrSnapshot], [ErrSnapshotVersion] or [kernel.ErrEncoding] if the
 // snapshot is damaged or does not fit. Discard the state and the systems then.
 func DecodeSnapshot[W kernel.Stateful](data []byte, blank W, systems ...kernel.System[W]) (*kernel.Loop[W], error) {
-	state, err := unpackState(data, maxState)
+	version, state, err := unpackState(data, maxState)
 	if err != nil {
 		return nil, err
 	}
-	loop, err := kernel.DecodeState(state, blank, systems...)
+	loop, err := kernel.DecodeOldState(version, state, blank, systems...)
 	if err != nil {
 		return nil, fmt.Errorf("decode snapshot: %w", err)
 	}
@@ -96,25 +100,25 @@ func packState(state []byte, limit int) ([]byte, error) {
 	return packed.Bytes(), nil
 }
 
-func unpackState(data []byte, limit int) ([]byte, error) {
+func unpackState(data []byte, limit int) (version int, state []byte, err error) {
 	if len(data) < snapshotHeader || string(data[:len(snapshotMagic)]) != snapshotMagic {
-		return nil, fmt.Errorf("%w: no header", ErrSnapshot)
+		return 0, nil, fmt.Errorf("%w: no header", ErrSnapshot)
 	}
-	version := binary.BigEndian.Uint16(data[len(snapshotMagic):])
-	if version != SnapshotVersion {
-		return nil, fmt.Errorf("%w: %d, want %d", ErrSnapshotVersion, version, SnapshotVersion)
+	version = int(binary.BigEndian.Uint16(data[len(snapshotMagic):]))
+	if version < oldestSnapshot || version > SnapshotVersion {
+		return 0, nil, fmt.Errorf("%w: %d, want %d to %d", ErrSnapshotVersion, version, oldestSnapshot, SnapshotVersion)
 	}
 	packed := bytes.NewReader(data[snapshotHeader:])
-	state, err := io.ReadAll(io.LimitReader(flate.NewReader(packed), int64(limit)+1))
+	state, err = io.ReadAll(io.LimitReader(flate.NewReader(packed), int64(limit)+1))
 	switch {
 	case err != nil:
-		return nil, fmt.Errorf("%w: %w", ErrSnapshot, err)
+		return 0, nil, fmt.Errorf("%w: %w", ErrSnapshot, err)
 	case len(state) > limit:
-		return nil, fmt.Errorf("%w: the state is larger than %d bytes", ErrSnapshot, limit)
+		return 0, nil, fmt.Errorf("%w: the state is larger than %d bytes", ErrSnapshot, limit)
 	case packed.Len() > 0:
-		return nil, fmt.Errorf("%w: %d bytes are left over", ErrSnapshot, packed.Len())
+		return 0, nil, fmt.Errorf("%w: %d bytes are left over", ErrSnapshot, packed.Len())
 	case sha256.Sum256(state) != [sha256.Size]byte(data[snapshotHeader-sha256.Size:snapshotHeader]):
-		return nil, fmt.Errorf("%w: the checksum does not match", ErrSnapshot)
+		return 0, nil, fmt.Errorf("%w: the checksum does not match", ErrSnapshot)
 	}
-	return state, nil
+	return version, state, nil
 }
