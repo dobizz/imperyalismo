@@ -123,9 +123,9 @@ A match that fails for any other reason than the database is left alone until th
 
 A server refuses a match that was started with another `content_hash` or `ruleset_version`, because it would go on differently. Rules can change between releases, and a replay never crosses versions: to carry a match over, a deploy must drain it, snapshot it, and start the new version from that snapshot. That last step does not exist yet. Each command records the `ruleset_version` that ran it.
 
-The simulation does not know who controls a seat: a seat keeps its nation for the whole match. If a player deletes the account or leaves, the lobby or `DeleteUser` turns the seat into a bot in `match_seats`. The server that runs the match reads the seats again every 5 seconds, and `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
+The simulation does not know who controls a seat: a seat keeps its nation for the whole match. If a player deletes the account or leaves, the lobby or `DeleteUser` turns the seat into a bot in `match_seats`. The server that runs the match reads the seats again with every renewal of its lease, and `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
 
-One process owns a match through a row in `match_leases`. Each takeover increases a fencing token, and every command or snapshot write checks it. A process that lost its lease therefore cannot write.
+One process owns a match through a row in `match_leases`. A lease lasts 15 seconds and is renewed every 5, which also records the tick that the match has reached. Each takeover increases a fencing token, and every command, snapshot and renewal checks it in its own SQL statement, while a lock on the row holds back a takeover. A process that lost its lease therefore cannot write. It stops the match without a snapshot as soon as a write is refused, or when it could not renew the lease in time. A server that shuts down gives its leases back at once; those of a server that died run out.
 
 ## Lobby API
 

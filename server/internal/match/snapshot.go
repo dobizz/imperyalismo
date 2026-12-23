@@ -2,9 +2,11 @@ package match
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 const (
@@ -31,10 +33,13 @@ func (m *Match) startSnapshot(tick kernel.Tick) error {
 	return nil
 }
 
-// finishSnapshot notes how a save went. A failure does not stop the match, because the snapshot before it
+// finishSnapshot notes how a save went. Any failure but the loss of the lease does not stop the match, because the snapshot before it
 // and the command log are enough to recover.
 func (m *Match) finishSnapshot(err error) error {
 	m.snapshotting = false
+	if errors.Is(err, store.ErrLeaseLost) {
+		return err
+	}
 	if err != nil {
 		m.config.Logger.Error("snapshot not saved", "error", err)
 		m.nextSnapshot = m.config.Simulation.Tick() + min(snapshotRetry, m.config.SnapshotEvery)

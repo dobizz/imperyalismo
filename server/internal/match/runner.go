@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 const (
@@ -72,6 +74,7 @@ type Match struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
 	err      error // Written before done is closed.
+	tick     atomic.Int64
 
 	// Only the goroutine of the match uses these.
 	paused bool
@@ -85,7 +88,8 @@ type Match struct {
 }
 
 // Start begins to run a match. The first tick is due after one TickLength. The match runs until Stop is
-// called, the context ends or the simulation fails.
+// called, the context ends or the simulation fails. If store.ErrLeaseLost is the cause of the end of the
+// context, the match belongs to somebody else and stops without a last snapshot.
 func Start(ctx context.Context, config Config) (*Match, error) {
 	if config.Simulation == nil || config.Commands == nil || config.Log == nil {
 		return nil, ErrConfig
@@ -104,6 +108,7 @@ func Start(ctx context.Context, config Config) (*Match, error) {
 		config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{}), log: newCommandLog(),
 		snapshots: make(chan error, 1), nextSnapshot: config.Simulation.Tick() + config.SnapshotEvery,
 	}
+	m.tick.Store(int64(config.Simulation.Tick()))
 	m.schedule()
 	go m.run(ctx)
 	return m, nil
@@ -116,6 +121,9 @@ func (m *Match) Stop() error {
 	<-m.done
 	return m.err
 }
+
+// Tick returns the last tick that ran completely.
+func (m *Match) Tick() kernel.Tick { return kernel.Tick(m.tick.Load()) }
 
 // Done returns a channel that is closed when the match has ended.
 func (m *Match) Done() <-chan struct{} { return m.done }
@@ -207,6 +215,9 @@ func (m *Match) loop(ctx context.Context) error {
 		var err error
 		select {
 		case <-ctx.Done():
+			if cause := context.Cause(ctx); errors.Is(cause, store.ErrLeaseLost) {
+				return cause
+			}
 			return nil
 		case request := <-m.requests:
 			request()
@@ -256,6 +267,7 @@ func (m *Match) catchUp(ctx context.Context) error {
 			return err
 		}
 		tick := m.config.Simulation.Tick()
+		m.tick.Store(int64(tick))
 		if m.config.OnTick != nil {
 			if err := m.config.OnTick(tick, m.config.Commands.Outcomes()); err != nil {
 				return fmt.Errorf("after tick %d: %w", tick, err)

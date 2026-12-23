@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -48,14 +49,16 @@ type Rules struct {
 
 // Store is where matches are kept. [store.Store] implements it.
 type Store interface {
-	MatchesToRun(ctx context.Context) ([]store.MatchID, error)
+	ClaimMatches(ctx context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error)
+	RenewLease(ctx context.Context, lease store.Lease, lasts time.Duration, tick int64) error
+	ReleaseLease(ctx context.Context, lease store.Lease) error
 	Match(ctx context.Context, id store.MatchID) (store.Match, error)
 	MatchToRun(ctx context.Context, id store.MatchID) (store.MatchToRun, error)
 	SnapshotBefore(ctx context.Context, id store.MatchID, tick int64) (store.Snapshot, error)
 	CommandsAfter(ctx context.Context, id store.MatchID, sequence int64) ([]store.Command, error)
-	BeginMatch(ctx context.Context, id store.MatchID, first store.Snapshot) error
-	SaveSnapshot(ctx context.Context, id store.MatchID, snapshot store.Snapshot) error
-	SaveCommands(ctx context.Context, id store.MatchID, commands []store.Command) ([]int64, error)
+	BeginMatch(ctx context.Context, lease store.Lease, first store.Snapshot) error
+	SaveSnapshot(ctx context.Context, lease store.Lease, snapshot store.Snapshot) error
+	SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error)
 }
 
 // recovery brings one match back to where it was.
@@ -63,12 +66,12 @@ type recovery struct {
 	store  Store
 	rules  Rules
 	logger *slog.Logger
-	id     store.MatchID
+	lease  store.Lease
 }
 
 // game returns the match, ready to run. A match that has not run before is built and stored first.
 func (r recovery) game(ctx context.Context) (Game, error) {
-	m, err := r.store.MatchToRun(ctx, r.id)
+	m, err := r.store.MatchToRun(ctx, r.lease.Match)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errStorage, err)
 	}
@@ -108,7 +111,7 @@ func (r recovery) begin(ctx context.Context, m store.MatchToRun) (Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := r.store.BeginMatch(ctx, r.id, snapshot); err != nil {
+	if err := r.store.BeginMatch(ctx, r.lease, snapshot); err != nil {
 		return nil, fmt.Errorf("%w: %w", errStorage, err)
 	}
 	return game, nil
@@ -138,7 +141,7 @@ func (r recovery) capture(game Game) (func() (store.Snapshot, error), error) {
 func (r recovery) restore(ctx context.Context) (Game, error) {
 	tick := int64(math.MaxInt64)
 	for {
-		snapshot, err := r.store.SnapshotBefore(ctx, r.id, tick)
+		snapshot, err := r.store.SnapshotBefore(ctx, r.lease.Match, tick)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, ErrNoSnapshot
 		}
@@ -174,7 +177,7 @@ func (r recovery) open(snapshot store.Snapshot) (game Game, err error) {
 
 // replay gives the game the rest of the log and brings it to the last tick that is known to have run.
 func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) error {
-	commands, err := r.store.CommandsAfter(ctx, r.id, int64(game.Last()))
+	commands, err := r.store.CommandsAfter(ctx, r.lease.Match, int64(game.Last()))
 	if err != nil {
 		return fmt.Errorf("%w: %w", errStorage, err)
 	}
@@ -188,7 +191,7 @@ func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) er
 		}
 	}
 	if len(late) > 0 {
-		saved, err := r.store.SaveCommands(ctx, r.id, late)
+		saved, err := r.store.SaveCommands(ctx, r.lease, late)
 		if err != nil {
 			return fmt.Errorf("%w: %w", errStorage, err)
 		}

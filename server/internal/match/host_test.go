@@ -27,6 +27,8 @@ type memory struct {
 	fakeLog
 	match     store.MatchToRun
 	snapshots map[int64]store.Snapshot
+	token     int64
+	held      bool
 	// fail returns an error for an operation that must not work.
 	fail func(operation string) error
 }
@@ -60,13 +62,42 @@ func (s *memory) set(change func()) {
 	change()
 }
 
-func (s *memory) MatchesToRun(context.Context) ([]store.MatchID, error) {
-	end, err := s.begin("scan")
+func (s *memory) ClaimMatches(_ context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error) {
+	end, err := s.begin("claim")
 	defer end()
-	if err != nil {
+	if err != nil || s.held || len(except) > 0 || owner == "" || lasts != leaseTime {
 		return nil, err
 	}
-	return []store.MatchID{matchID}, nil
+	s.held = true
+	s.token++
+	return []store.Lease{{Match: matchID, Token: s.token}}, nil
+}
+
+// write is begin for an operation that needs the lease.
+func (s *memory) write(operation string, lease store.Lease) (end func(), err error) {
+	end, err = s.begin(operation)
+	if err == nil && lease != (store.Lease{Match: matchID, Token: s.token}) {
+		err = store.ErrLeaseLost
+	}
+	return end, err
+}
+
+func (s *memory) RenewLease(_ context.Context, lease store.Lease, _ time.Duration, tick int64) error {
+	end, err := s.write("renew", lease)
+	defer end()
+	if err == nil {
+		s.match.CurrentTick = max(s.match.CurrentTick, tick)
+	}
+	return err
+}
+
+func (s *memory) ReleaseLease(_ context.Context, lease store.Lease) error {
+	end, err := s.write("release", lease)
+	defer end()
+	if err == nil {
+		s.held = false
+	}
+	return err
 }
 
 func (s *memory) Match(context.Context, store.MatchID) (store.Match, error) {
@@ -103,8 +134,8 @@ func (s *memory) CommandsAfter(_ context.Context, _ store.MatchID, sequence int6
 	return after, err
 }
 
-func (s *memory) BeginMatch(_ context.Context, _ store.MatchID, first store.Snapshot) error {
-	end, err := s.begin("begin")
+func (s *memory) BeginMatch(_ context.Context, lease store.Lease, first store.Snapshot) error {
+	end, err := s.write("begin", lease)
 	defer end()
 	if err == nil {
 		s.match.Status = store.StatusRunning
@@ -113,8 +144,8 @@ func (s *memory) BeginMatch(_ context.Context, _ store.MatchID, first store.Snap
 	return err
 }
 
-func (s *memory) SaveSnapshot(_ context.Context, _ store.MatchID, snapshot store.Snapshot) error {
-	end, err := s.begin("save")
+func (s *memory) SaveSnapshot(_ context.Context, lease store.Lease, snapshot store.Snapshot) error {
+	end, err := s.write("save", lease)
 	defer end()
 	if err == nil {
 		s.snapshots[snapshot.Tick] = snapshot
@@ -123,8 +154,8 @@ func (s *memory) SaveSnapshot(_ context.Context, _ store.MatchID, snapshot store
 	return err
 }
 
-func (s *memory) SaveCommands(ctx context.Context, _ store.MatchID, commands []store.Command) ([]int64, error) {
-	end, err := s.begin("log")
+func (s *memory) SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error) {
+	end, err := s.write("log", lease)
 	defer end()
 	if err != nil {
 		return nil, err
@@ -309,7 +340,8 @@ func crash(t *testing.T) *memory {
 	s.set(func() { s.fail = func(string) error { return errDatabase } }) // The last snapshot does not get through.
 	v.stop()
 	v.wantLog(t, "snapshot not saved")
-	s.fail = nil
+	s.fail, s.held = nil, false // The lease runs out.
+	s.match.CurrentTick = 80    // Whether the last renewal saw the last tick depends on the scheduler.
 	return s
 }
 
@@ -400,7 +432,7 @@ func TestMatchesThatCannotRun(t *testing.T) {
 }
 
 func TestHostTriesAgainWhenTheDatabaseIsBack(t *testing.T) {
-	for _, operation := range []string{"scan", "setup", "snapshot", "commands", "seats", "log", "begin"} {
+	for _, operation := range []string{"claim", "setup", "snapshot", "commands", "seats", "log", "begin"} {
 		synctest.Test(t, func(t *testing.T) {
 			s := crash(t)
 			s.stored[2].Tick = 79 // Needs the log.
@@ -460,12 +492,19 @@ func TestSeatsFollowTheDatabase(t *testing.T) {
 			s.match.Seats = slices.Clone(s.match.Seats)
 			s.match.Seats[0].User, s.match.Seats[0].Controller, s.match.Seats[0].BotLevel = "", store.ControllerBot, "medium"
 		})
-		v.ticks(int(seatsEvery / TickLength))
+		v.ticks(int(leaseTime / renewalsPerLease / TickLength))
 		if got := v.running(t).Seats(); got[0].Controller != store.ControllerBot || got[0].Nation != "nation_a" {
 			t.Errorf("seats = %+v", got)
 		}
-		s.set(func() { s.fail = func(string) error { return errDatabase } })
-		v.ticks(int(seatsEvery / TickLength))
+		s.set(func() {
+			s.fail = func(operation string) error {
+				if operation == "seats" {
+					return errDatabase
+				}
+				return nil
+			}
+		})
+		v.ticks(int(leaseTime / renewalsPerLease / TickLength))
 		v.wantLog(t, "seats not read")
 		v.running(t) // It goes on with what it knows.
 		s.set(func() { s.fail = nil })
@@ -478,7 +517,14 @@ func TestSnapshotFailures(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		v.ticks(1450)
-		s.set(func() { s.fail = func(string) error { return errDatabase } })
+		s.set(func() {
+			s.fail = func(operation string) error {
+				if operation == "save" {
+					return errDatabase
+				}
+				return nil
+			}
+		})
 		v.ticks(100)
 		v.wantLog(t, "snapshot not saved")
 		s.set(func() { s.fail = nil })
@@ -543,7 +589,7 @@ func TestRecoveryCanBeInterrupted(t *testing.T) {
 		s := crash(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		r := recovery{store: s, rules: testGames(t), logger: slog.New(slog.DiscardHandler), id: matchID}
+		r := recovery{store: s, rules: testGames(t), logger: slog.New(slog.DiscardHandler), lease: store.Lease{Match: matchID}}
 		if _, err := r.game(ctx); !errors.Is(err, context.Canceled) {
 			t.Errorf("game() = %v", err)
 		}
@@ -572,7 +618,7 @@ func TestFirstSnapshotFails(t *testing.T) {
 			return broken, err
 		}
 		rules.Restore = func([]byte) (Game, error) { return broken, nil }
-		r := recovery{store: newMemory(), rules: rules, logger: slog.New(slog.DiscardHandler), id: matchID}
+		r := recovery{store: newMemory(), rules: rules, logger: slog.New(slog.DiscardHandler), lease: store.Lease{Match: matchID}}
 		if _, err := r.game(t.Context()); !errors.Is(err, errBroken) {
 			t.Errorf("game() = %v", err)
 		}
@@ -587,4 +633,109 @@ func TestHostDefaults(t *testing.T) {
 	if h.config.Clock == nil || h.config.Logger == nil || h.config.Clock.After(time.Hour) == nil {
 		t.Errorf("config = %+v", h.config)
 	}
+}
+
+func (s *memory) takeAway() { s.set(func() { s.token++ }) }
+
+func (s *memory) giveBack() { s.set(func() { s.held = false }) }
+
+// This is a part of the check of task P2-12, which TestPausedOwnerCannotWrite finishes with a database.
+func TestLostLeaseStopsTheMatch(t *testing.T) {
+	for name, notice := range map[string]func(*testing.T, *server){
+		"renewal": func(_ *testing.T, v *server) { v.ticks(int(leaseTime / renewalsPerLease / TickLength)) },
+		"command": func(t *testing.T, v *server) {
+			_, err := v.running(t).Submit(t.Context(), 1, store.SourceWeb, kernel.CommandID{1}, []byte("ok"))
+			if !errors.Is(err, ErrStopped) {
+				t.Errorf("a command got %v", err)
+			}
+		},
+		"snapshot": func(_ *testing.T, v *server) { v.ticks(20) },
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			s := newMemory()
+			v := startServer(t, s, func(c *HostConfig) { c.SnapshotEvery = 20 })
+			v.ticks(10)
+			m := v.running(t)
+			s.takeAway()
+			notice(t, v)
+			synctest.Wait()
+			select {
+			case <-m.Done():
+			default:
+				t.Fatalf("%s: the match goes on", name)
+			}
+			if !errors.Is(m.Err(), store.ErrLeaseLost) || len(s.stored) != 0 || s.newest() != 0 || !s.held {
+				t.Errorf("%s: error %v, %d commands, newest snapshot at %d", name, m.Err(), len(s.stored), s.newest())
+			}
+			s.giveBack() // The other server is gone, so this one takes over again.
+			v.ticks(10)
+			if v.running(t) == m || s.token != 3 {
+				t.Errorf("%s: the match did not start again, token %d", name, s.token)
+			}
+			v.stop()
+			if s.held {
+				t.Errorf("%s: the lease was not released", name)
+			}
+		})
+	}
+}
+
+func TestLeaseRunsOutWithoutADatabase(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startServer(t, s, nil)
+		m := v.running(t)
+		v.ticks(int(leaseTime/TickLength) - 10)              // Renewed after 5 and 10 seconds.
+		if at := s.match.CurrentTick; at != 49 && at != 50 { // The renewal is due at the same time as tick 50.
+			t.Errorf("recorded tick %d", s.match.CurrentTick)
+		}
+		s.set(func() { s.fail = func(string) error { return errDatabase } })
+		v.ticks(int(leaseTime/TickLength) - 26)
+		select {
+		case <-m.Done():
+			t.Fatal("the match stopped while its lease was good")
+		default:
+		}
+		v.wantLog(t, "lease not renewed")
+		v.ticks(30)
+		if err := m.Stop(); !errors.Is(err, store.ErrLeaseLost) || !errors.Is(err, errDatabase) {
+			t.Errorf("Stop() = %v", err)
+		}
+		v.wantLog(t, "lease not released")
+		s.set(func() { s.fail, s.held = nil, false })
+		v.ticks(6)
+		v.running(t)
+		v.stop()
+	})
+}
+
+// A lease that is lost during a long recovery ends it.
+func TestLostLeaseStopsARecovery(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := crash(t)
+		slow := make(chan struct{})
+		once := false
+		v := startServer(t, s, func(c *HostConfig) {
+			restore := c.Rules.Restore
+			c.Rules.Restore = func(snapshot []byte) (Game, error) {
+				if !once {
+					once = true
+					<-slow
+				}
+				return restore(snapshot)
+			}
+		})
+		s.takeAway()
+		v.clock.advance(leaseTime)
+		close(slow)
+		synctest.Wait()
+		v.wantLog(t, "belongs to another server")
+		if _, ok := v.Match(matchID); ok {
+			t.Error("the match runs without a lease")
+		}
+		s.giveBack()
+		v.ticks(10)
+		v.running(t)
+		v.stop()
+	})
 }

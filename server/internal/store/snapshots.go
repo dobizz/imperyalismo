@@ -37,14 +37,6 @@ type Snapshot struct {
 	State          []byte
 }
 
-// MatchesToRun returns the matches that have started and not ended, oldest first.
-func (s *Store) MatchesToRun(ctx context.Context) ([]MatchID, error) {
-	rows, _ := s.pool.Query(ctx, `
-		SELECT id FROM matches WHERE status IN ('starting', 'running') ORDER BY created_at, id`)
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[MatchID])
-	return ids, wrap("list matches to run", err)
-}
-
 // MatchToRun returns a match, or ErrNotFound.
 func (s *Store) MatchToRun(ctx context.Context, id MatchID) (MatchToRun, error) {
 	m := MatchToRun{}
@@ -60,45 +52,45 @@ func (s *Store) MatchToRun(ctx context.Context, id MatchID) (MatchToRun, error) 
 	return m, wrap("get match to run", err)
 }
 
-// BeginMatch marks a starting match as running and stores its first snapshot, or returns ErrNotFound if
-// the match is not starting. A running match therefore always has a snapshot.
-func (s *Store) BeginMatch(ctx context.Context, id MatchID, first Snapshot) error {
-	tag, err := s.pool.Exec(ctx, `
-		WITH begun AS (
-			UPDATE matches SET status = 'running', started_at = now()
-			WHERE id = $1 AND status = 'starting' RETURNING id
+// BeginMatch marks a starting match as running and stores its first snapshot, so a running match always
+// has one. It returns ErrLeaseLost if the lease is, or if the match is not starting any more.
+func (s *Store) BeginMatch(ctx context.Context, lease Lease, first Snapshot) error {
+	return s.writeSnapshot(ctx, "begin match", lease, first, heldLease+`, begun AS (
+			UPDATE matches SET status = 'running', started_at = now() FROM lease
+			WHERE id = match_id AND status = 'starting' RETURNING id
 		)
 		INSERT INTO match_snapshots (match_id, tick, last_seq, ruleset_version, state_hash, state)
-		SELECT id, $2, $3, $4, $5, $6 FROM begun`,
-		id, first.Tick, first.LastSequence, first.RulesetVersion, first.Hash, first.State)
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return wrap("begin match", err)
+		SELECT id, $3, $4, $5, $6, $7 FROM begun`)
 }
 
 // SaveSnapshot stores a snapshot, in place of any from the same tick, and removes old ones that are not
-// needed any more.
-func (s *Store) SaveSnapshot(ctx context.Context, id MatchID, snapshot Snapshot) error {
-	_, err := s.pool.Exec(ctx, `
-		WITH advanced AS (
-			UPDATE matches SET current_tick = greatest(current_tick, $2) WHERE id = $1 RETURNING id
+// needed any more. It returns ErrLeaseLost if the lease is.
+func (s *Store) SaveSnapshot(ctx context.Context, lease Lease, snapshot Snapshot) error {
+	return s.writeSnapshot(ctx, "save snapshot", lease, snapshot, heldLease+`, advanced AS (
+			UPDATE matches SET current_tick = greatest(current_tick, $3) FROM lease WHERE id = match_id RETURNING id
 		), removed AS (
-			DELETE FROM match_snapshots WHERE match_id = $1 AND tick IN (
+			DELETE FROM match_snapshots s USING lease WHERE s.match_id = lease.match_id AND s.tick IN (
 				SELECT tick FROM (
 					SELECT tick, row_number() OVER (ORDER BY tick DESC) AS age,
 						row_number() OVER (PARTITION BY (created_at AT TIME ZONE 'UTC')::date ORDER BY tick) AS of_day
-					FROM match_snapshots WHERE match_id = $1 AND tick <> $2
+					FROM match_snapshots WHERE match_id = $1 AND tick <> $3
 				) AS others
-				WHERE age >= $7 AND of_day > 1)
+				WHERE age >= $8 AND of_day > 1)
 		)
 		INSERT INTO match_snapshots (match_id, tick, last_seq, ruleset_version, state_hash, state)
-		SELECT id, $2, $3, $4, $5, $6 FROM advanced
+		SELECT id, $3, $4, $5, $6, $7 FROM advanced
 		ON CONFLICT (match_id, tick) DO UPDATE SET last_seq = excluded.last_seq,
 			ruleset_version = excluded.ruleset_version, state_hash = excluded.state_hash,
-			state = excluded.state, created_at = excluded.created_at`,
-		id, snapshot.Tick, snapshot.LastSequence, snapshot.RulesetVersion, snapshot.Hash, snapshot.State, recentSnapshots)
-	return wrap("save snapshot", err)
+			state = excluded.state, created_at = excluded.created_at`, recentSnapshots)
+}
+
+func (s *Store) writeSnapshot(ctx context.Context, doing string, lease Lease, x Snapshot, sql string, more ...any) error {
+	args := []any{lease.Match, lease.Token, x.Tick, x.LastSequence, x.RulesetVersion, x.Hash, x.State}
+	tag, err := s.pool.Exec(ctx, sql, append(args, more...)...)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrLeaseLost
+	}
+	return wrap(doing, err)
 }
 
 // SnapshotBefore returns the newest snapshot from before a tick, or ErrNotFound.

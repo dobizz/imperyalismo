@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -11,12 +12,26 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
 )
 
-// started returns a match with seats 1 and 2 that has left the lobby.
-func started(t *testing.T) (*store.Store, *pgxpool.Pool, store.MatchID) {
+// started returns the lease of a match with seats 1 and 2 that has left the lobby.
+func started(t *testing.T) (*store.Store, *pgxpool.Pool, store.Lease) {
 	t.Helper()
 	pool := storetest.New(t)
 	s := store.New(pool)
-	return s, pool, startMatch(t, s, signIn(t, s, "alice").ID)
+	id := startMatch(t, s, signIn(t, s, "alice").ID)
+	leases := claim(t, s, "first")
+	if len(leases) != 1 || leases[0] != (store.Lease{Match: id, Token: 1}) {
+		t.Fatalf("leases = %+v", leases)
+	}
+	return s, pool, leases[0]
+}
+
+func claim(t *testing.T, s *store.Store, owner string, except ...store.MatchID) []store.Lease {
+	t.Helper()
+	leases, err := s.ClaimMatches(t.Context(), owner, time.Hour, except)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return leases
 }
 
 func startMatch(t *testing.T, s *store.Store, host store.UserID) store.MatchID {
@@ -47,10 +62,10 @@ func TestCommandIDText(t *testing.T) {
 
 func TestSaveCommands(t *testing.T) {
 	t.Parallel()
-	s, pool, id := started(t)
+	s, pool, lease := started(t)
 	save := func(name string, want []int64, commands ...store.Command) {
 		t.Helper()
-		saved, err := s.SaveCommands(t.Context(), id, commands)
+		saved, err := s.SaveCommands(t.Context(), lease, commands)
 		if err != nil || !slices.Equal(saved, want) {
 			t.Errorf("%s: saved %v, %v, want %v", name, saved, err, want)
 		}
@@ -85,12 +100,12 @@ func TestSaveCommands(t *testing.T) {
 
 	bad := command(7, 9, 1, 9)
 	bad.Source = "carrier pigeon"
-	if _, err := s.SaveCommands(t.Context(), id, []store.Command{command(8, 9, 1, 8), bad}); err == nil || count(t, pool, "match_commands") != 4 {
+	if _, err := s.SaveCommands(t.Context(), lease, []store.Command{command(8, 9, 1, 8), bad}); err == nil || count(t, pool, "match_commands") != 4 {
 		t.Errorf("a batch with a bad command: %v, and %d are stored", err, count(t, pool, "match_commands"))
 	}
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := s.SaveCommands(cancelled, id, nil); err == nil {
+	if _, err := s.SaveCommands(cancelled, lease, nil); err == nil {
 		t.Error("want an error without a database")
 	}
 }

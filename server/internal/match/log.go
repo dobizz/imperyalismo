@@ -28,7 +28,7 @@ var ErrRefused = errors.New("the command log refused the command")
 type Log interface {
 	// SaveCommands stores all commands or none, and returns the sequences of those that the log now
 	// holds. The rest it refuses for good. A command that it has already is moved to the new tick. After
-	// an error, nobody knows what was stored.
+	// an error, nobody knows what was stored, except that store.ErrLeaseLost means nothing.
 	SaveCommands(ctx context.Context, commands []store.Command) (saved []int64, err error)
 }
 
@@ -37,7 +37,7 @@ type Log interface {
 // One write runs at a time, in a goroutine of its own, and holds every command that is reserved. While it
 // runs the match goes on. If it takes so long that the tick of a command is over, the command and all
 // after it get a later tick and are written again, so the log always says when a command really runs and
-// sequences always rise. A failed write is repeated until it succeeds or the match stops, because the
+// sequences always rise. A failed write is repeated until it succeeds or the match stops, which it does when the lease ends, because the
 // database may have stored the commands all the same: to report a failure and then replay them after a
 // crash would be worse than to be late.
 type commandLog struct {
@@ -134,6 +134,9 @@ func (m *Match) save() {
 // finishSave hands the commands that a write has stored to the queue.
 func (m *Match) finishSave(result saveResult) error {
 	m.log.saving = false
+	if errors.Is(result.err, store.ErrLeaseLost) {
+		return result.err
+	}
 	if result.err != nil {
 		m.config.Logger.Warn("commands not stored yet", "commands", len(result.commands), "error", result.err)
 		m.log.retry = m.config.Clock.After(saveRetry)

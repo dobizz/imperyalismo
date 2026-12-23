@@ -61,7 +61,7 @@ func serve(ctx context.Context, t *testing.T, s *store.Store, id store.MatchID, 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	host := match.NewHost(match.HostConfig{
-		Store: s, Rules: marchRules(t), Clock: fastClock{time.Now()}, SnapshotEvery: 40, //nolint:forbidigo // As above.
+		Store: s, Rules: marchRules(t), Clock: fastClock{time.Now()}, SnapshotEvery: 40, LeaseTime: 10 * time.Minute, //nolint:forbidigo // As above.
 		Logger: slog.New(slog.NewTextHandler(os.Stderr, nil)),
 	})
 	stopped := make(chan struct{})
@@ -176,6 +176,10 @@ func TestKilledServerLosesNothing(t *testing.T) {
 	var confirmed []string
 	for range 10 {
 		confirmed = append(confirmed, runAndKill(t, pool.Config().ConnString(), id)...)
+		// Nobody waits here for the lease of the dead server to run out.
+		if _, err := pool.Exec(t.Context(), "UPDATE match_leases SET expires_at = now()"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var last bytes.Buffer
 	serve(t.Context(), t, s, id, 20, &last) // Stops in an orderly way.

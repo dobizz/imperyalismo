@@ -94,7 +94,7 @@ A deterministic world that ticks, saves and recovers. No graphics.
 
 ## P2-12: Leases and fencing
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-11
 - **Files:** `server/internal/match`, `server/internal/store`
 - **Do:** Take, renew and lose ownership of a match; check the token on every write.
