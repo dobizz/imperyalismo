@@ -47,11 +47,8 @@ func (e *Economy) produce(w *world.World, l *Ledger) error {
 			p.runs = append(p.runs, make([]run, len(p.buildings))...)
 		}
 	}
-	for i := range e.nations {
-		var err error
-		if e.nations[i].transport, err = e.capacity(w, e.nations[i].id); err != nil {
-			return err
-		}
+	if err := e.refill(w); err != nil {
+		return err
 	}
 	var transfers []Transfer // Used again for each building.
 	for pass := range passCount {

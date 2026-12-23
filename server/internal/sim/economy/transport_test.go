@@ -407,9 +407,16 @@ func TestCapacity(t *testing.T) {
 			}
 		}
 	}
-	got, err := g.e.capacity(g.w, nation)
-	if want := (Transport{Land: 6 * 10_000, Sea: 2 * 50_000}); err != nil || got != want {
-		t.Errorf("capacity %+v, %v, want %+v", got, err, want)
+	if err := g.e.refill(g.w); err != nil {
+		t.Fatal(err)
+	}
+	// The other nation has only its base and one ship.
+	for id, want := range map[world.NationID]Transport{
+		nation: {Land: 6 * 10_000, Sea: 2 * 50_000}, other: {Land: 4 * 10_000, Sea: 50_000},
+	} {
+		if got := g.e.nation(id).transport; got != want {
+			t.Errorf("capacity of nation %d: %+v, want %+v", id, got, want)
+		}
 	}
 	for name, damage := range map[string]func(*balance){
 		"wagons": func(b *balance) { b.perWagon = 1 << 62 },
@@ -422,6 +429,7 @@ func TestCapacity(t *testing.T) {
 		if err := broken.e.produce(broken.w, broken.l); !errors.Is(err, kernel.ErrOverflow) {
 			t.Errorf("%s: %v", name, err)
 		}
+		broken.e.province(home).buildings = nil // A start builds on empty land.
 		if err := broken.e.Start(broken.w, broken.l, weekYear); !errors.Is(err, kernel.ErrOverflow) {
 			t.Errorf("%s at the start: %v", name, err)
 		}

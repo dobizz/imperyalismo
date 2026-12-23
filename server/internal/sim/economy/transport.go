@@ -259,40 +259,47 @@ func (e *Economy) SetBlockade(w *world.World, id world.ProvinceID, blockaded boo
 	return true
 }
 
-// capacity returns what a nation can carry in an economy tick, with nothing carried yet.
-func (e *Economy) capacity(w *world.World, id world.NationID) (Transport, error) {
+// refill sets what every nation can carry in an economy tick, with nothing carried yet.
+func (e *Economy) refill(w *world.World) error {
 	balance := &e.rules.balance
-	var roads, ports, ships int64
+	type count struct{ roads, ports, ships int64 }
+	counts := make([]count, len(e.nations)) // By position in Economy.nations.
 	for p := range w.Provinces() {
-		if p.Owner != id {
+		at, ok := e.position(p.Owner)
+		if !ok {
 			continue
 		}
 		for _, b := range e.provinces[p.ID-1].buildings {
 			switch rule := &e.rules.buildings[b.kind]; {
 			case rule.road:
-				roads++
+				counts[at].roads++
 			case rule.port:
-				ports++
+				counts[at].ports++
 			}
 		}
 	}
 	for u := range w.Units() {
-		if u.Owner == id && e.rules.carriers[u.Type] {
-			ships++
+		if e.rules.carriers[u.Type] {
+			if at, ok := e.position(u.Owner); ok {
+				counts[at].ships++
+			}
 		}
 	}
-	// The balance numbers and the counts are far too small to overflow.
-	wagons := balance.wagonsBase + balance.wagonsPerRoad*roads
-	ships += balance.shipsPerPort * ports
-	var t Transport
-	var err error
-	if t.Land, err = balance.perWagon.Scale(wagons, 1); err != nil {
-		return t, fmt.Errorf("wagons: %w", err)
+	for i, c := range counts {
+		// The balance numbers and the counts are far too small to overflow.
+		wagons := balance.wagonsBase + balance.wagonsPerRoad*c.roads
+		ships := balance.shipsPerPort*c.ports + c.ships
+		var t Transport
+		var err error
+		if t.Land, err = balance.perWagon.Scale(wagons, 1); err != nil {
+			return fmt.Errorf("wagons: %w", err)
+		}
+		if t.Sea, err = balance.perShip.Scale(ships, 1); err != nil {
+			return fmt.Errorf("ships: %w", err)
+		}
+		e.nations[i].transport = t
 	}
-	if t.Sea, err = balance.perShip.Scale(ships, 1); err != nil {
-		return t, fmt.Errorf("ships: %w", err)
-	}
-	return t, nil
+	return nil
 }
 
 // demand is what the buildings of a pass would make, by the capacity that carries it.

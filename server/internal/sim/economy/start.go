@@ -38,7 +38,7 @@ func (e *Economy) Start(w *world.World, l *Ledger, ticksPerYear int64) error {
 		}
 	}
 	l.open = nil // What a nation starts with is no income of the first minute.
-	return nil
+	return e.refill(w)
 }
 
 func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
@@ -92,10 +92,6 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 	}
 
 	e.startLinks(n, own)
-	if state.transport, err = e.capacity(w, n.ID); err != nil {
-		return err
-	}
-
 	stored, err := need.Scale(balance.startFoodTicks, 1)
 	if err != nil {
 		return err
