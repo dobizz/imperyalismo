@@ -145,6 +145,9 @@ message UnitMove {
 message CommandResult {
   string client_command_id = 1;
   CommandResultCode code = 2;
+  // The tick at which the command ran, whatever became of it. It is 0 for a command that was refused before
+  // it could run, and for the repeat of one that had already run.
+  uint32 tick = 3;
 }
 
 enum CommandResultCode {
