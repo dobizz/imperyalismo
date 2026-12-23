@@ -27,12 +27,17 @@ type posting struct {
 }
 
 func (p posting) compare(q posting) int {
-	return cmp.Or(cmp.Compare(p.nation, q.nation), cmp.Compare(p.column, q.column), cmp.Compare(p.reason, q.reason))
+	return cmp.Compare(p.key(), q.key())
+}
+
+// key puts the nation, the column and the reason into one number, because every move looks for its posting.
+func (p posting) key() uint64 {
+	return uint64(p.nation)<<32 | uint64(p.column)<<8 | uint64(p.reason)
 }
 
 // add changes the posting of a nation. The amounts are below zero to undo a move.
 func (j *journal) add(change posting) error {
-	i, ok := slices.BinarySearchFunc(*j, change, posting.compare)
+	i, ok := slices.BinarySearchFunc(*j, change.key(), func(p posting, key uint64) int { return cmp.Compare(p.key(), key) })
 	if !ok {
 		*j = slices.Insert(*j, i, change)
 		return nil

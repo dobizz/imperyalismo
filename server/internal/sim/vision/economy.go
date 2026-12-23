@@ -54,13 +54,13 @@ func reuse(before, now *pb.Economy) *pb.Economy {
 	same := len(before.GetProvinces()) == len(now.GetProvinces())
 	for i, p := range now.GetProvinces() {
 		at, ok := slices.BinarySearchFunc(before.GetProvinces(), p, compareProvinces)
-		if ok && proto.Equal(before.GetProvinces()[at], p) {
+		if ok && equalProvinces(before.GetProvinces()[at], p) {
 			now.Provinces[i] = before.GetProvinces()[at]
 		} else {
 			same = false
 		}
 	}
-	if same && proto.Equal(before.GetFinances(), now.GetFinances()) &&
+	if same && equalFinances(before.GetFinances(), now.GetFinances()) &&
 		slices.EqualFunc(before.GetStock(), now.GetStock(), equalStock) &&
 		slices.EqualFunc(before.GetFlows(), now.GetFlows(), equalFlows) {
 		return before
@@ -204,13 +204,56 @@ func compareProvinces(a, b *pb.ProvinceEconomy) int {
 	return cmp.Compare(a.GetProvince(), b.GetProvince())
 }
 
+// These compare field by field, because proto.Equal is slow and this runs after every order that
+// a player gives. TestEqualLooksAtEveryField finds a field that is missing here.
+
+func equalFinances(a, b *pb.Finances) bool {
+	return a.GetMoney() == b.GetMoney() && a.GetDebt() == b.GetDebt() && a.GetIncome() == b.GetIncome() &&
+		a.GetCreditLimit() == b.GetCreditLimit() && a.GetStage() == b.GetStage() && a.GetBankruptTick() == b.GetBankruptTick()
+}
+
+func equalProvinces(a, b *pb.ProvinceEconomy) bool {
+	return a == b || a.GetProvince() == b.GetProvince() &&
+		a.GetSlots() == b.GetSlots() && a.GetFreeSlots() == b.GetFreeSlots() &&
+		a.GetLaborers() == b.GetLaborers() && a.GetArtisans() == b.GetArtisans() && a.GetMasters() == b.GetMasters() &&
+		a.GetHunger() == b.GetHunger() && a.GetUnfed() == b.GetUnfed() && a.GetWanting() == b.GetWanting() &&
+		a.GetLabour() == b.GetLabour() && a.GetLabourUsed() == b.GetLabourUsed() &&
+		a.GetLabourLostToHunger() == b.GetLabourLostToHunger() && a.GetLabourLostToWants() == b.GetLabourLostToWants() &&
+		equalTraining(a.GetArtisanTraining(), b.GetArtisanTraining()) &&
+		equalTraining(a.GetMasterTraining(), b.GetMasterTraining()) &&
+		slices.EqualFunc(a.GetBuildings(), b.GetBuildings(), equalBuildings) &&
+		slices.EqualFunc(a.GetQueue(), b.GetQueue(), equalConstructions) &&
+		slices.EqualFunc(a.GetCanBuild(), b.GetCanBuild(), equalChoices)
+}
+
+func equalTraining(a, b *pb.Training) bool {
+	return (a == nil) == (b == nil) && a.GetWorkers() == b.GetWorkers() && a.GetWait() == b.GetWait() &&
+		slices.EqualFunc(a.GetMissing(), b.GetMissing(), equalStock)
+}
+
+func equalBuildings(a, b *pb.Building) bool {
+	return a.GetBuilding() == b.GetBuilding() && a.GetGood() == b.GetGood() && a.GetShare() == b.GetShare() &&
+		a.GetLimit() == b.GetLimit() && a.GetLacking() == b.GetLacking() &&
+		slices.EqualFunc(a.GetMade(), b.GetMade(), equalStock)
+}
+
+func equalConstructions(a, b *pb.Construction) bool {
+	return a.GetId() == b.GetId() && a.GetBuilding() == b.GetBuilding() && a.GetGood() == b.GetGood() &&
+		a.GetDone() == b.GetDone() && a.GetNeeded() == b.GetNeeded() && a.GetPaid() == b.GetPaid() &&
+		a.GetWait() == b.GetWait() && slices.EqualFunc(a.GetMissing(), b.GetMissing(), equalStock)
+}
+
+func equalChoices(a, b *pb.BuildingChoice) bool {
+	return a.GetBuilding() == b.GetBuilding() && slices.Equal(a.GetGoods(), b.GetGoods())
+}
+
 // economyDelta returns what turns one economy of a nation into another, or nil if they are the same.
 func economyDelta(before, now *pb.Economy) *pb.EconomyDelta {
 	if before == now {
 		return nil
 	}
 	d := &pb.EconomyDelta{}
-	if !proto.Equal(before.GetFinances(), now.GetFinances()) {
+	if !equalFinances(before.GetFinances(), now.GetFinances()) {
 		d.Finances = now.GetFinances()
 	}
 	var goneStock []*pb.Stock
@@ -224,8 +267,7 @@ func economyDelta(before, now *pb.Economy) *pb.EconomyDelta {
 		d.Flows = append(d.Flows, &pb.Flow{Good: f.GetGood(), Reason: f.GetReason()})
 	}
 	var lost []*pb.ProvinceEconomy
-	d.Provinces, lost = changes(before.GetProvinces(), now.GetProvinces(), compareProvinces,
-		func(a, b *pb.ProvinceEconomy) bool { return a == b || proto.Equal(a, b) })
+	d.Provinces, lost = changes(before.GetProvinces(), now.GetProvinces(), compareProvinces, equalProvinces)
 	for _, p := range lost {
 		d.LostProvinces = append(d.LostProvinces, p.GetProvince())
 	}
