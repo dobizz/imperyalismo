@@ -1,0 +1,126 @@
+import type { Locator, Page } from "@playwright/test";
+import { chooseName, expect, signIn, test } from "./fixtures";
+
+// The economy moves once a minute, and the server of this test builds a farm in one of them.
+const MINUTE = 60_000;
+
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole("button", { name, exact: true });
+
+/** Starts a match against a bot. How players do that on the screen is what lobby.spec.ts tests. */
+async function startMatch(page: Page, origin: string): Promise<string> {
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post(path, { data, headers: { Origin: origin } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const { id } = await post("/api/matches", {
+    name: "Farming",
+    duration_days: 7,
+    max_seats: 2,
+    private: true,
+    bots: ["easy"],
+  });
+  await post(`/api/matches/${id}/start`, {});
+  return id;
+}
+
+/** What the land gave of grain in the last minute, or nothing before the first minute is over. */
+async function harvest(panel: Locator): Promise<number> {
+  const row = panel.getByRole("row", { name: /^Grain/ });
+  const text = await row.innerText();
+  return Number(/Taken from the land \+([\d,.]+)/.exec(text)?.[1]?.replaceAll(",", "") ?? 0);
+}
+
+async function expectNoSidewaysScroll(panel: Locator) {
+  expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+}
+
+test("a player builds a farm and sees its output rise", async ({ page, baseURL }, testInfo) => {
+  test.setTimeout(4.5 * MINUTE);
+  const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+  await page.goto("/");
+  await signIn(page, "alice");
+  await chooseName(page, "Lapulapu");
+  await page.goto(`/match/${await startMatch(page, baseURL ?? "")}`);
+
+  await button(page, "Economy").click({ timeout: 30_000 });
+  const panel = page.getByRole("region", { name: "Economy" });
+  await expect(panel.getByRole("heading", { name: "Economy" })).toBeFocused();
+  await expect(panel.getByRole("row", { name: /^Timber/ })).toContainText("100");
+  await shot("stock-start");
+
+  // The first province with land for a grain farm. Every nation has one.
+  await button(page, "Provinces").click();
+  const province = panel.getByLabel("Province");
+  const building = panel.getByLabel("New building");
+  for (const { value } of await options(province)) {
+    await province.selectOption(value);
+    if ((await options(building)).some(({ text }) => text === "Grain farm")) {
+      break;
+    }
+  }
+  await building.selectOption("Grain farm");
+  await expect(panel).toContainText("Costs 80 ducats and 5 timber and takes 1 minute.");
+  const queue = panel.getByRole("region", { name: "Construction" });
+  await button(page, "Add to the queue").click();
+  await expect(queue.getByRole("listitem")).toHaveCount(1);
+  await expect(button(page, "Cancel Grain farm")).toBeVisible();
+
+  // A second order waits for its turn, comes first, and is cancelled again.
+  await building.selectOption("Road");
+  await button(page, "Add to the queue").click();
+  await expect(queue.getByRole("listitem").filter({ hasText: "Road" })).toContainText(
+    "Waits for its turn.",
+  );
+  await shot("provinces-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoSidewaysScroll(panel);
+  await queue.scrollIntoViewIfNeeded();
+  await shot("queue-phone");
+  await button(page, "Build Road earlier").click();
+  await expect(queue.getByRole("listitem").first()).toContainText("Road");
+  await button(page, "Cancel Road").click();
+  await expect(queue.getByRole("listitem")).toHaveCount(1);
+  await expect(queue.getByRole("heading")).toBeFocused();
+
+  // Built within a minute, it is new for another one, while the harvest is still that of the old farms.
+  await expect(queue).toContainText("Nothing is being built.", { timeout: 1.5 * MINUTE });
+  const production = panel.getByRole("region", { name: "Production" });
+  const fresh = production.getByRole("listitem").filter({ hasText: "New. It starts work" });
+  await expect(fresh).toHaveCount(1);
+  await expect(fresh).toContainText("Grain farm");
+  await panel.evaluate((element) => element.scrollTo(0, 0));
+  await shot("production-phone");
+  await button(page, "Stock").click();
+  await expectNoSidewaysScroll(panel);
+  const before = await harvest(panel);
+  await shot("stock-phone");
+  await expect.poll(() => harvest(panel), { timeout: 1.5 * MINUTE }).toBe(before + 5);
+  await button(page, "Provinces").click();
+  await expect(fresh).toHaveCount(0);
+  await expect(production.getByRole("listitem").last()).toContainText(
+    "Made 5 grain in the last minute (100% of full output).",
+  );
+
+  await button(page, "Budget").click();
+  await expect(panel).toContainText("Solvent");
+  await expect(panel.getByRole("list")).toContainText("Taxes +");
+  await expectNoSidewaysScroll(panel);
+  await shot("budget-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await button(page, "Stock").click();
+  await shot("stock-desktop");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(button(page, "Economy")).toBeFocused();
+});
+
+async function options(select: Locator): Promise<{ value: string; text: string }[]> {
+  return select.locator("option").evaluateAll((all) =>
+    all.map((option) => ({
+      value: (option as HTMLOptionElement).value,
+      text: (option as HTMLOptionElement).text,
+    })),
+  );
+}
