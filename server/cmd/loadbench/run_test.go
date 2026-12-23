@@ -28,7 +28,7 @@ func TestRun(t *testing.T) {
 			t.Errorf("%q is there %d times, want %d:\n%s", want, got, len(scenarios), &out)
 		}
 	}
-	if strings.Contains(out.String(), "paths planned               0") {
+	if strings.Contains(out.String(), "  0\n") {
 		t.Errorf("nothing moved:\n%s", &out)
 	}
 }
