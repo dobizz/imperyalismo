@@ -1,0 +1,138 @@
+import type { ReactNode } from "react";
+import { Link } from "../../app/Link";
+import { navigate } from "../../app/usePath";
+import { join, useInvite } from "./invite";
+import { JoinForm } from "./JoinForm";
+import {
+  explain,
+  isRefusal,
+  isUnderWay,
+  lengthText,
+  lobbyPage,
+  MATCHES,
+  mapPage,
+  type Summary,
+} from "./lobby";
+import { PageHeading } from "./PageHeading";
+import { useAction } from "./useAction";
+import { usePolled } from "./usePolled";
+
+const PAUSE = 10_000;
+
+/** The player's matches, the ones they can join, and the ways to start or find another. */
+export function LobbyScreen() {
+  const { data, error } = usePolled<{ open: Summary[]; mine: Summary[] }>(MATCHES, PAUSE);
+  const { busy, problem, run } = useAction();
+  const invite = useInvite();
+
+  const enter = (id: string) =>
+    run(async () => {
+      await join(id);
+      navigate(lobbyPage(id));
+    });
+
+  return (
+    <>
+      <PageHeading>Matches</PageHeading>
+      {invite && (
+        <p className="notice">
+          You opened an invitation. <Link to={lobbyPage(invite.id)}>Go to that match</Link>
+        </p>
+      )}
+      <p>
+        <Link to="/lobby/new" className="button">
+          Create a match
+        </Link>
+      </p>
+      {!data && !error && <p role="status">Loading the matches…</p>}
+      {error !== undefined && (
+        <p role="alert">
+          {isRefusal(error) ? explain(error) : "The game server cannot be reached. Trying again."}
+        </p>
+      )}
+      <p role="alert">{problem}</p>
+      {data && (
+        <>
+          <section aria-labelledby="mine">
+            <h3 id="mine">Your matches</h3>
+            {data.mine.length === 0 && <p className="hint">You are not in a match.</p>}
+            <ul className="matches">
+              {data.mine.map((match) => (
+                <MatchItem key={match.id} match={match} title={<strong>{match.name}</strong>}>
+                  <OpenLink match={match} />
+                </MatchItem>
+              ))}
+            </ul>
+          </section>
+          <section aria-labelledby="open">
+            <h3 id="open">Open matches</h3>
+            {data.open.length === 0 && (
+              <p className="hint">There is no open match now. Create one and invite others.</p>
+            )}
+            <ul className="matches">
+              {data.open.map((match) => (
+                <MatchItem
+                  key={match.id}
+                  match={match}
+                  title={<Link to={lobbyPage(match.id)}>{match.name}</Link>}
+                >
+                  <button
+                    type="button"
+                    className="button quiet"
+                    aria-label={`Join ${match.name}`}
+                    disabled={busy}
+                    onClick={() => enter(match.id)}
+                  >
+                    Join
+                  </button>
+                </MatchItem>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+      <section aria-labelledby="invited">
+        <h3 id="invited">Join a private match</h3>
+        <JoinForm />
+      </section>
+    </>
+  );
+}
+
+function OpenLink({ match }: { match: Summary }) {
+  const [to, text] = isUnderWay(match.status)
+    ? [mapPage(match.id), "Open the map"]
+    : [lobbyPage(match.id), "Open"];
+  return (
+    <Link to={to} className="button quiet" label={`${text}: ${match.name}`}>
+      {text}
+    </Link>
+  );
+}
+
+function MatchItem(props: { match: Summary; title: ReactNode; children: ReactNode }) {
+  const { match, title, children } = props;
+  return (
+    <li>
+      <div>
+        {title}
+        <p className="hint">{summary(match)}</p>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/** One line about a match. */
+function summary(match: Summary): string {
+  const bots = `${match.bots} ${match.bots === 1 ? "bot" : "bots"}`;
+  return [
+    match.is_host ? "You host" : `Host: ${match.host ?? "none"}`,
+    lengthText(match.duration_days),
+    `${match.seats_taken} of ${match.max_seats} seats taken${match.bots ? `, ${bots}` : ""}`,
+    match.private && "Private",
+    isUnderWay(match.status) && "Started",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}

@@ -124,6 +124,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
 | `GET /api/matches/{id}` | None | 200 details |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
+| `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
 | `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
@@ -138,7 +139,8 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - Only players in a match can see it once it leaves the lobby, or if it is private. The seed is never sent.
 - Reserving again replaces the earlier reservation. Only the host may start, with at least 2 seats taken. Seats that nobody took stay empty.
 - Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
-- An invite link should carry the match ID in the path and the code after `#`, which browsers do not send, so the code stays out of access logs.
+- An invite link is `/lobby/{id}#<code>`. Browsers do not send the part after `#`, so the code stays out of access logs. The client keeps it in the tab's session storage during a sign-in, which would lose it.
+- `/lobby/{id}` shows a match before it starts and `/match/{id}` its map. There is no push to the lobby: its pages ask again every 3 seconds (one match) or 10 seconds (the list), and not while the tab is hidden.
 
 An error is `{"error": "<code>"}`:
 

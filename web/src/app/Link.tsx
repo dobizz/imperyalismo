@@ -1,8 +1,16 @@
 import type { MouseEvent, ReactNode } from "react";
 import { navigate } from "./usePath";
 
+interface Props {
+  to: string;
+  className?: string;
+  /** What screen readers say, if the text alone is not clear. It must contain the text. */
+  label?: string;
+  children: ReactNode;
+}
+
 /** A link to another page of the game. */
-export function Link({ to, children }: { to: string; children: ReactNode }) {
+export function Link({ to, className, label, children }: Props) {
   function open(event: MouseEvent) {
     // Leave "open in a new tab" and similar to the browser.
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
@@ -12,7 +20,7 @@ export function Link({ to, children }: { to: string; children: ReactNode }) {
     navigate(to);
   }
   return (
-    <a href={to} onClick={open}>
+    <a href={to} className={className} aria-label={label} onClick={open}>
       {children}
     </a>
   );

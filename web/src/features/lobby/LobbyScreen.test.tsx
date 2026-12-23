@@ -1,0 +1,115 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ApiError, request } from "../../net/api";
+import { LobbyScreen } from "./LobbyScreen";
+import type { Summary } from "./lobby";
+import { ID, match } from "./testMatch";
+
+vi.mock("../../net/api", async (original) => ({
+  ...(await original<typeof import("../../net/api")>()),
+  request: vi.fn(),
+}));
+
+let lists: { open: Summary[]; mine: Summary[] } | Error;
+let joining: Error | undefined;
+
+beforeEach(() => {
+  lists = { open: [], mine: [] };
+  joining = undefined;
+  vi.mocked(request).mockImplementation(async (method) => {
+    const answer = method === "GET" ? lists : (joining ?? match());
+    if (answer instanceof Error) {
+      throw answer;
+    }
+    return answer;
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
+});
+
+const part = (name: string) => within(screen.getByRole("region", { name }));
+const alerts = () => screen.queryAllByRole("alert").map((alert) => alert.textContent);
+const settle = () => act(async () => {});
+
+test("says so when there is nothing to show", async () => {
+  render(<LobbyScreen />);
+  expect(screen.getByRole("status").textContent).toMatch("Loading");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Matches" }));
+  expect(await screen.findByText("You are not in a match.")).toBeTruthy();
+  expect(screen.getByText(/no open match/)).toBeTruthy();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("lists matches with what a player wants to know", async () => {
+  lists = {
+    mine: [
+      match(),
+      match({ id: "2", name: "Long war", status: "running", is_host: false, private: true }),
+    ],
+    open: [
+      match({ id: "3", name: "Forever", is_host: false, host: null, duration_days: null, bots: 1 }),
+      match({ id: "4", name: "Bots", is_host: false, bots: 2 }),
+    ],
+  };
+  render(<LobbyScreen />);
+  await settle();
+  const mine = part("Your matches").getAllByRole("listitem");
+  expect(mine[0]?.textContent).toMatch("You host · 7 days · 2 of 4 seats taken");
+  expect(mine[1]?.textContent).toMatch("Host: Alice · 7 days · 2 of 4 seats taken · Private");
+  const link = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+  expect(link("Open: Friday game")).toBe(`/lobby/${ID}`);
+  expect(link("Open the map: Long war")).toBe("/match/2");
+  expect(link("Forever")).toBe("/lobby/3");
+  const open = part("Open matches").getAllByRole("listitem");
+  expect(open[0]?.textContent).toMatch("Host: none · No end · 2 of 4 seats taken, 1 bot");
+  expect(open[1]?.textContent).toMatch("2 bots");
+});
+
+test("joins an open match, or says why not", async () => {
+  lists = { mine: [], open: [match({ is_host: false })] };
+  joining = new ApiError("match_full");
+  render(<LobbyScreen />);
+  const join = await screen.findByRole<HTMLButtonElement>("button", { name: "Join Friday game" });
+  fireEvent.click(join);
+  expect(join.disabled).toBe(true);
+  await settle();
+  expect(alerts()).toContain("This match has no free seat left.");
+  joining = undefined;
+  fireEvent.click(join);
+  await settle();
+  expect(request).toHaveBeenLastCalledWith("POST", `/api/matches/${ID}/join`, {});
+  expect(window.location.pathname).toBe(`/lobby/${ID}`);
+});
+
+test("joins with a code, or says why not", async () => {
+  joining = new ApiError("not_found");
+  render(<LobbyScreen />);
+  await settle();
+  const field = screen.getByRole("textbox", { name: "Invite link or code" });
+  fireEvent.change(field, { target: { value: "CODE" } });
+  const button = screen.getByRole("button", { name: "Join with invite" });
+  fireEvent.click(button);
+  await settle();
+  expect(alerts().join()).toMatch("code may be wrong");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  joining = undefined;
+  fireEvent.click(button);
+  await settle();
+  expect(request).toHaveBeenLastCalledWith("POST", "/api/matches/join", { invite_code: "CODE" });
+  expect(window.location.pathname).toBe(`/lobby/${ID}`);
+});
+
+test.each([
+  [new TypeError("offline"), "cannot be reached"],
+  [new ApiError("not_signed_in"), "no longer signed in"],
+])("explains %s", async (error, text) => {
+  lists = error;
+  render(<LobbyScreen />);
+  await settle();
+  expect(alerts().join()).toMatch(text);
+  expect(screen.queryByRole("status")).toBeNull();
+});

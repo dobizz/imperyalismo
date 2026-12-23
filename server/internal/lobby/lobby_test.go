@@ -341,6 +341,28 @@ func TestPrivateMatchLooksUnknown(t *testing.T) {
 	}
 }
 
+func TestJoinByCode(t *testing.T) {
+	t.Parallel()
+	c := newClub(t)
+	host, guest, late := c.player("host"), c.player("guest"), c.player("late")
+	c.create(host, nil) // A public match has no code, so an empty one must not find it.
+	m := c.create(host, func(s *Settings) { s.Private, s.Seats = true, 2 })
+	for _, code := range []string{"", "wrong", m.InviteCode[1:], strings.ToLower(m.InviteCode), strings.Repeat("A", 26), m.InviteCode + "\x00"} {
+		_, err := c.JoinByCode(t.Context(), guest, code)
+		wantErr(t, fmt.Sprintf("code %q", code), err, store.ErrNotFound)
+	}
+	joined, err := c.JoinByCode(t.Context(), guest, m.InviteCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, member := joined.SeatOf(guest); !member || joined.ID != m.ID {
+		t.Errorf("joined = %+v", joined)
+	}
+	// The rules are those of Join.
+	_, err = c.JoinByCode(t.Context(), late, m.InviteCode)
+	wantErr(t, "full", err, ErrMatchFull)
+}
+
 func TestMatchAndList(t *testing.T) {
 	t.Parallel()
 	c := newClub(t)
@@ -490,6 +512,8 @@ func TestFailuresAreReported(t *testing.T) {
 	wantErr(t, "create", err, context.Canceled)
 	_, err = c.Join(ctx, host, string(m.ID), "")
 	wantErr(t, "join", err, context.Canceled)
+	_, err = c.JoinByCode(ctx, host, strings.Repeat("A", 26))
+	wantErr(t, "join by code", err, context.Canceled)
 	_, err = c.Match(ctx, host, string(m.ID))
 	wantErr(t, "match", err, context.Canceled)
 	_, _, err = c.List(ctx, host)

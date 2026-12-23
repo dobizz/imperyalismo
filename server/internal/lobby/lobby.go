@@ -210,6 +210,19 @@ func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode stri
 	return l.store.Match(ctx, store.MatchID(id))
 }
 
+// JoinByCode is Join for a player who knows only the invite code. The code is as hard to guess as a
+// session token, so finding the match by it gives nothing away.
+func (l *Lobby) JoinByCode(ctx context.Context, user store.UserID, inviteCode string) (store.Match, error) {
+	if !codePattern.MatchString(inviteCode) {
+		return store.Match{}, store.ErrNotFound
+	}
+	id, err := l.store.InvitedMatch(ctx, inviteCode)
+	if err != nil {
+		return store.Match{}, err
+	}
+	return l.Join(ctx, user, string(id), inviteCode)
+}
+
 // Leave gives up the player's seat, together with a nation they reserved. If the host leaves, the
 // match is cancelled for everyone. It works only in the lobby: a nation in a running match cannot
 // simply disappear. It returns store.ErrNotFound unless the player is in the match.
@@ -253,6 +266,9 @@ func (l *Lobby) matchLimit(ctx context.Context, user store.UserID) (int, error) 
 }
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+// codePattern fits what rand.Text returns, also if it grows.
+var codePattern = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
 
 // validID keeps text that PostgreSQL would refuse as a UUID away from it.
 func validID(id string) bool { return uuidPattern.MatchString(id) }

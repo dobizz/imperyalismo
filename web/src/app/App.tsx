@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AccountScreen } from "../features/account/AccountScreen";
 import { Farewell } from "../features/account/Farewell";
 import { LoginScreen } from "../features/account/LoginScreen";
 import { NameForm } from "../features/account/NameForm";
 import { type User, useSession } from "../features/account/useSession";
+import { CreateScreen } from "../features/lobby/CreateScreen";
+import { keepInvite } from "../features/lobby/invite";
+import { LobbyScreen } from "../features/lobby/LobbyScreen";
+import { MatchLobby } from "../features/lobby/MatchLobby";
 import { MatchScreen } from "../features/match/MatchScreen";
 import { request } from "../net/api";
 import { leave } from "../net/leave";
@@ -11,16 +15,24 @@ import "./app.css";
 import { Link } from "./Link";
 import { usePath } from "./usePath";
 
+const uuid = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+const MAP = new RegExp(`^/match(?:/(${uuid}))?$`);
+const LOBBY = new RegExp(`^/lobby/(${uuid})$`);
+
 export function App() {
   const path = usePath();
+  const map = MAP.exec(path);
   // The map fills the page, so a match has no shell.
-  return path === "/match" ? <MatchScreen /> : <Shell path={path} />;
+  return map ? <MatchScreen key={path} id={map[1]} /> : <Shell path={path} />;
 }
 
 /** The frame around every page except the match, and the choice of page. */
 function Shell({ path }: { path: string }) {
   const { session, reload } = useSession();
   const [farewell, setFarewell] = useState("");
+  // Before the player follows a link to sign in, and so leaves this address.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the path says when to look again.
+  useEffect(keepInvite, [path]);
   if (farewell) {
     return (
       <main className="shell">
@@ -76,10 +88,14 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
   if (!user.display_name) {
     return <NameForm onSaved={reload} />;
   }
-  if (path !== "/") {
-    return <h2>There is no such page</h2>;
+  if (path === "/") {
+    return <LobbyScreen />;
   }
-  return <h2>Welcome</h2>;
+  if (path === "/lobby/new") {
+    return <CreateScreen playerName={user.display_name} />;
+  }
+  const [, match] = LOBBY.exec(path) ?? [];
+  return match ? <MatchLobby key={match} id={match} /> : <h2>There is no such page</h2>;
 }
 
 function SignOut() {

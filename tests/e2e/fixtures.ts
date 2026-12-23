@@ -37,12 +37,11 @@ export async function signIn(page: Page, username: "alice" | "bob" | "carol") {
 
 /** Gives a player a name, unless an earlier test on the same database has done so. */
 export async function chooseName(page: Page, name: string) {
-  const welcome = page.getByRole("heading", { name: "Welcome" });
-  const field = page.getByLabel("Name");
-  await expect(welcome.or(field)).toBeVisible();
-  if (await field.isVisible()) {
-    await field.fill(name);
+  const nav = page.getByRole("navigation");
+  await expect(nav).toBeVisible();
+  if (await nav.getByText("New player").isVisible()) {
+    await page.getByLabel("Name", { exact: true }).fill(name);
     await page.getByRole("button", { name: "Save name" }).click();
-    await expect(welcome).toBeVisible();
+    await expect(nav.getByText(name)).toBeVisible();
   }
 }
