@@ -24,7 +24,7 @@
     - "Wikipedia, \"Athens\", https://en.wikipedia.org/wiki/Athens (revision 1392892822)" # taken in 1458
     - "Wikipedia, \"Sarajevo\", https://en.wikipedia.org/wiki/Sarajevo (revision 1392773116)"
     - "Wikipedia, \"Feodosia\", https://en.wikipedia.org/wiki/Feodosia (revision 1385145075)" # Kefe, taken in 1475
-    - "Wikipedia, \"Azov\", https://en.wikipedia.org/wiki/Azov (revision 1374957663)" # Azak, taken in 1471
+    - "TDV İslâm Ansiklopedisi, \"Azak\", https://islamansiklopedisi.org.tr/azak" # taken with Kefe in 1475
     - "Wikipedia, \"İzmir\", https://en.wikipedia.org/wiki/%C4%B0zmir (revision 1392894997)" # Ottoman from 1425
     - "Wikipedia, \"Karaman Eyalet\", https://en.wikipedia.org/wiki/Karaman_Eyalet (revision 1392439945)" # Konya
     - "Wikipedia, \"Rûm Eyalet\", https://en.wikipedia.org/wiki/R%C3%BBm_Eyalet (revision 1392437477)" # Amasya
@@ -57,8 +57,9 @@
     - "Wikipedia, \"Sharifate of Mecca\", https://en.wikipedia.org/wiki/Sharifate_of_Mecca (revision 1371860550)" # a Mamluk province ruled through the sharifs
     - "Wikipedia, \"Medina\", https://en.wikipedia.org/wiki/Medina (revision 1388812532)"
     - "Wikipedia, \"Qus\", https://en.wikipedia.org/wiki/Qus (revision 1386462044)" # the second city of medieval Egypt
+    - "Wikipedia, \"Suakin\", https://en.wikipedia.org/wiki/Suakin (revision 1391419516)" # submitted to the Mamluks in 1317, but under the Hedareb from the late 14th century
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 9, \"Egypt\", section 3 History, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Egypt/3_History (revision 16074065)"
-  # Suakin was Mamluk in the 13th century, but the Hedareb had taken it over by 1500.
+  # Suakin is left out, because the Hedareb had taken it over by 1500.
   culture: egyptian
   rulers:
     - {name: al-Zahir Abu Sa'id Qansuh, title: Sultan of Egypt and Syria, from: 1498}

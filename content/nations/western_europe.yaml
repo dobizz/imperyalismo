@@ -29,7 +29,7 @@
     - "Wikipedia, \"Santo Domingo\", https://en.wikipedia.org/wiki/Santo_Domingo (revision 1392818421)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 14, \"Isabella of Castile\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Isabella_of_Castile (revision 16092603)"
   # The two crowns shared their rulers but kept separate laws. The court travelled, so the capital is
-  # the city where the kings of Castile most often lived.
+  # a city where the kings of Castile resided.
   culture: castilian
   rulers:
     - {name: Isabella I, title: Queen of Castile and León, from: 1474}

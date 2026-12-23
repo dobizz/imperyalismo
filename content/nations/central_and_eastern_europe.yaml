@@ -19,7 +19,8 @@
   sources:
     - "Wikipedia, \"Archduchy of Austria\", https://en.wikipedia.org/wiki/Archduchy_of_Austria (revision 1386774650)"
     - "Wikipedia, \"Maximilian I, Holy Roman Emperor\", https://en.wikipedia.org/wiki/Maximilian_I,_Holy_Roman_Emperor (revision 1392355682)"
-    - "Wikipedia, \"County of Tyrol\", https://en.wikipedia.org/wiki/County_of_Tyrol (revision 1388127965)" # Maximilian ruled all Habsburg lands from 1490 to 1493 onwards
+    - "Wikipedia, \"Philip the Handsome\", https://en.wikipedia.org/wiki/Philip_the_Handsome (revision 1391921291)" # ruler of the Netherlands in his own right from 1494
+    - "Wikipedia, \"County of Tyrol\", https://en.wikipedia.org/wiki/County_of_Tyrol (revision 1388127965)" # Maximilian's from 1490, before he inherited the other lands in 1493
     - "Wikipedia, \"Duchy of Styria\", https://en.wikipedia.org/wiki/Duchy_of_Styria (revision 1388122276)"
     - "Wikipedia, \"Duchy of Carniola\", https://en.wikipedia.org/wiki/Duchy_of_Carniola (revision 1378221453)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Maximilian I. (emperor)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Maximilian_I._(emperor) (revision 9329494)"
@@ -49,9 +50,9 @@
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Alexander (king of Poland)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Alexander_(king_of_Poland) (revision 11504452)"
   ahistorical: true
   explanation: >-
-    In 1500 Poland and Lithuania were two states. The brothers John Albert and Alexander had divided
-    them in 1492, and Alexander ruled both only from 1501. The game joins them from the start as one
-    nation, with its capital in Kraków. Lithuania's own capital was Vilnius.
+    In 1500 Poland and Lithuania were two states. When their father died in 1492, Poland elected John
+    Albert and Lithuania elected his brother Alexander, who ruled both only from 1501. The game joins
+    them from the start as one nation, with its capital in Kraków. Lithuania's own capital was Vilnius.
   culture: polish
   rulers:
     - {name: John I Albert, title: King of Poland, from: 1492}
