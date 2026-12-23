@@ -20,7 +20,7 @@ Two rules follow:
 | Commanding others' units | Ownership is checked against the session, never a field in the message |
 | Negative or huge amounts | Range checks and overflow-checked arithmetic |
 | Speed hack | Only server ticks advance time |
-| Command flooding | Token bucket per seat, shared by its browser and MCP connections |
+| Command flooding | Token bucket per seat, shared by its browser and MCP connections, and limits on opening sockets; see [rate limits](architecture.md#rate-limits) |
 | Stolen session | HttpOnly cookie, single-use socket ticket, session list with revoke |
 | Multiple accounts, collusion | Detection and review; see below |
 | Unlicensed automation | Rate limits and signals; the MCP server is the permitted route |
@@ -102,6 +102,8 @@ Prevention is absolute where possible. The rest produces signals for review.
 | One-sided trades between related accounts | Feeding |
 | Shared device, network or payment method | Multiple accounts; weak alone, since families share networks |
 | Many malformed messages | Modified client |
+
+Malformed messages close the socket at once, and several in a short time keep the seat out for a while. Nothing records them as a signal yet.
 
 Signals never ban automatically. They build a case in `cheat_signals`. A person reviews it with the replay, acts, and the player can appeal. Actions: warning, removal from ranking, suspension, ban.
 

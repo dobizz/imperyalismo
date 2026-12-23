@@ -1,0 +1,235 @@
+/**
+ * What the player knows of a match, built from the views that the server sends. Every function here
+ * is pure: it returns a new View and leaves the old one as it was. Parts that did not change are the
+ * same objects as before, so whoever draws them can tell by identity what to draw again.
+ */
+import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
+import type {
+  HexRun,
+  Unit as SentUnit,
+  Terrain,
+  Town,
+  ViewDelta,
+  ViewSnapshot,
+} from "./gen/imperyalismo/v1/server_pb";
+
+export interface Hex {
+  readonly terrain: Terrain;
+  /** The key of the province in the content. */
+  readonly province: string;
+  /** Visible now. If not, the fields below say what was seen last. */
+  readonly visible: boolean;
+  /** The tick at which it was last visible, or 0 while it is. */
+  readonly lastSeenTick: number;
+  /** The key of the nation that owns the province, or empty for none. */
+  readonly owner: string;
+}
+
+/** A unit that was seen on a hex, which may be gone. Nothing can be asked about it. */
+export interface Sighting {
+  readonly column: number;
+  readonly row: number;
+  readonly owner: string;
+  readonly type: string;
+}
+
+/** A unit that is in view. */
+export interface Unit extends Sighting {
+  /** Names the unit in commands. */
+  readonly id: bigint;
+}
+
+/** One row of the map by column. A hex that is missing is unexplored. */
+export type HexRow = readonly (Hex | undefined)[];
+
+export interface View {
+  readonly tick: number;
+  /** The key of the player's nation. */
+  readonly nation: string;
+  /** All rows of the map, from north to south. */
+  readonly hexes: readonly HexRow[];
+  /** The hexes with a town, as indexes: row times the width of the map, plus column. */
+  readonly towns: ReadonlySet<number>;
+  /** By ID. */
+  readonly units: ReadonlyMap<bigint, Unit>;
+  /** By the index of the hex. */
+  readonly lastSeen: ReadonlyMap<number, readonly Sighting[]>;
+}
+
+/** A view that cannot be applied, so what the client has is not what the server thinks. */
+export class ViewError extends Error {}
+
+const HEXES = MAP_COLUMNS * MAP_ROWS;
+const EMPTY_ROW: HexRow = new Array<Hex | undefined>(MAP_COLUMNS).fill(undefined);
+
+export function fromSnapshot(snapshot: ViewSnapshot): View {
+  const draft = new Draft({
+    tick: snapshot.tick,
+    nation: snapshot.nation,
+    hexes: new Array<HexRow>(MAP_ROWS).fill(EMPTY_ROW),
+    towns: new Set(),
+    units: new Map(),
+    lastSeen: new Map(),
+  });
+  draft.addHexes(snapshot.hexes);
+  draft.addTowns(snapshot.towns);
+  draft.addUnits(snapshot.units);
+  draft.addSightings(snapshot.lastSeenUnits);
+  return draft.view;
+}
+
+/**
+ * Returns the view after a delta, which must follow the one that made `view`. The order is that of
+ * the server: changed hexes, new ones, removed units, moved ones, added ones.
+ */
+export function applyDelta(view: View, delta: ViewDelta): View {
+  const draft = new Draft({ ...view, tick: delta.tick });
+  for (const change of delta.changedHexes) {
+    const { stretches, visible, lastSeenTick, owner } = change;
+    if (stretches.length % 2 !== 0) {
+      throw new ViewError("a stretch without a length");
+    }
+    let index = 0;
+    for (let i = 0; i < stretches.length; i += 2) {
+      index += stretches[i] as number;
+      const end = index + (stretches[i + 1] as number);
+      if (end > HEXES) {
+        throw new ViewError("a stretch beyond the map");
+      }
+      for (; index < end; index++) {
+        draft.changeHex(index, { visible, lastSeenTick, ...(owner !== undefined && { owner }) });
+      }
+    }
+  }
+  draft.addHexes(delta.newHexes);
+  draft.addTowns(delta.newTowns);
+  draft.addSightings(delta.lastSeenUnits);
+  for (const id of delta.removedUnits) {
+    draft.removeUnit(id);
+  }
+  for (const move of delta.movedUnits) {
+    draft.moveUnit(move.id, move.column, move.row);
+  }
+  draft.addUnits(delta.units);
+  return draft.view;
+}
+
+/** A view being built. It copies each part before the first change to it. */
+class Draft {
+  readonly view: { -readonly [Key in keyof View]: View[Key] };
+  #rows?: HexRow[];
+  readonly #ownRows = new Set<number>();
+  #towns?: Set<number>;
+  #units?: Map<bigint, Unit>;
+  #lastSeen?: Map<number, readonly Sighting[]>;
+
+  constructor(view: View) {
+    this.view = { ...view };
+  }
+
+  #row(row: number): (Hex | undefined)[] {
+    if (!this.#rows) {
+      this.#rows = [...this.view.hexes];
+      this.view.hexes = this.#rows;
+    }
+    if (!this.#ownRows.has(row)) {
+      this.#ownRows.add(row);
+      this.#rows[row] = [...(this.#rows[row] as HexRow)];
+    }
+    return this.#rows[row] as (Hex | undefined)[];
+  }
+
+  #knownIndex(column: number, row: number): number {
+    if (column >= MAP_COLUMNS || !this.view.hexes[row]?.[column]) {
+      throw new ViewError(`column ${column}, row ${row} is not a known hex`);
+    }
+    return row * MAP_COLUMNS + column;
+  }
+
+  addHexes(runs: readonly HexRun[]) {
+    for (const run of runs) {
+      const { column, row, province, visible, lastSeenTick, owner } = run;
+      if (row >= MAP_ROWS || column + run.terrain.length > MAP_COLUMNS) {
+        throw new ViewError("a run of hexes beyond the map");
+      }
+      const hexes = this.#row(row);
+      run.terrain.forEach((terrain, i) => {
+        if (hexes[column + i]) {
+          throw new ViewError(`column ${column + i}, row ${row} is new twice`);
+        }
+        hexes[column + i] = { terrain, province, visible, lastSeenTick, owner };
+      });
+    }
+  }
+
+  /** Changes a known hex, which also takes away what was last seen on it. */
+  changeHex(index: number, change: Partial<Hex>) {
+    const row = Math.floor(index / MAP_COLUMNS);
+    const column = index % MAP_COLUMNS;
+    const old = this.view.hexes[row]?.[column];
+    if (!old) {
+      throw new ViewError(`column ${column}, row ${row} changes but is unexplored`);
+    }
+    this.#row(row)[column] = { ...old, ...change };
+    if (this.view.lastSeen.has(index)) {
+      this.#sightings().delete(index);
+    }
+  }
+
+  addTowns(towns: readonly Town[]) {
+    for (const { column, row } of towns) {
+      const index = this.#knownIndex(column, row);
+      if (!this.#towns) {
+        this.#towns = new Set(this.view.towns);
+        this.view.towns = this.#towns;
+      }
+      this.#towns.add(index);
+    }
+  }
+
+  #sightings() {
+    if (!this.#lastSeen) {
+      this.#lastSeen = new Map(this.view.lastSeen);
+      this.view.lastSeen = this.#lastSeen;
+    }
+    return this.#lastSeen;
+  }
+
+  addSightings(units: readonly SentUnit[]) {
+    for (const { column, row, owner, type } of units) {
+      const index = this.#knownIndex(column, row);
+      const there = this.view.lastSeen.get(index) ?? [];
+      this.#sightings().set(index, [...there, { column, row, owner, type }]);
+    }
+  }
+
+  #visible() {
+    if (!this.#units) {
+      this.#units = new Map(this.view.units);
+      this.view.units = this.#units;
+    }
+    return this.#units;
+  }
+
+  addUnits(units: readonly SentUnit[]) {
+    for (const { id, column, row, owner, type } of units) {
+      this.#knownIndex(column, row);
+      this.#visible().set(id, { id, column, row, owner, type });
+    }
+  }
+
+  removeUnit(id: bigint) {
+    if (!this.#visible().delete(id)) {
+      throw new ViewError("a unit that is not in view is removed");
+    }
+  }
+
+  moveUnit(id: bigint, column: number, row: number) {
+    const unit = this.view.units.get(id);
+    if (!unit) {
+      throw new ViewError("a unit that is not in view moves");
+    }
+    this.#knownIndex(column, row);
+    this.#visible().set(id, { ...unit, column, row });
+  }
+}

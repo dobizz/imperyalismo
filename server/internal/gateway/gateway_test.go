@@ -164,7 +164,7 @@ func inBubble(t *testing.T, test func(t *testing.T, s *site)) {
 		t.Fatal(err)
 	}
 	synctest.Test(t, func(t *testing.T) {
-		s := newSite(t, set)
+		s := newSite(t, set, synctest.Wait)
 		test(t, s)
 		s.stop()
 		if s.gateway.newest[seatKey{matchID, 1}] != nil || s.gateway.newest[seatKey{matchID, 2}] != nil {
@@ -173,7 +173,8 @@ func inBubble(t *testing.T, test func(t *testing.T, s *site)) {
 	})
 }
 
-func newSite(t *testing.T, set *content.Set) *site {
+// newSite starts a site. It calls settle, which in a bubble is synctest.Wait, to let the server start.
+func newSite(t *testing.T, set *content.Set, settle func()) *site {
 	s := &site{
 		t: t, store: &fakeStore{tickets: map[string]store.SocketTicket{}, ended: map[store.UserID]bool{}},
 		log: &fakeLog{}, dial: make(chan net.Conn),
@@ -207,7 +208,7 @@ func newSite(t *testing.T, set *content.Set) *site {
 	var work sync.WaitGroup
 	work.Go(func() { s.gateway.Run(ctx) })
 	work.Go(func() { _ = s.server.Serve(memoryListener{s.dial, ctx}) })
-	synctest.Wait()
+	settle()
 	s.stop = func() {
 		cancel()
 		_ = s.server.Close()
@@ -809,7 +810,7 @@ func TestSlowClientMovesToSnapshots(t *testing.T) {
 	})
 }
 
-// A client that does not take its pongs is dropped, however much it still sends.
+// A client that only sends is dropped, whether it takes its pongs or not.
 func TestFloodOfPings(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *site) {
 		p, _ := s.join("alice")
@@ -824,7 +825,7 @@ func TestFloodOfPings(t *testing.T) {
 		}
 		_ = p.conn.CloseNow()
 		synctest.Wait()
-		if !strings.Contains(s.logs.String(), "code=4006") {
+		if !strings.Contains(s.logs.String(), "code=4009") {
 			t.Errorf("not dropped: %q", s.logs.String())
 		}
 	})

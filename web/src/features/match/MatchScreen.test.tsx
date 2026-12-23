@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, request } from "../../net/api";
+import { MatchStore } from "../../net/matchStore";
 import { ID, match, seat } from "../lobby/testMatch";
 import { MatchScreen } from "./MatchScreen";
 
@@ -10,7 +11,11 @@ vi.mock("../../net/api", async (original) => ({
   request: vi.fn(),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 test("says which nation the player has", async () => {
   const seats = [seat(1, { you: true, nation: "ming" }), seat(2, { nation: "mali" })];
@@ -29,4 +34,28 @@ test("says so when the player is not in the match", async () => {
   render(<MatchScreen id={ID} />);
   expect((await screen.findByRole("alert")).textContent).toMatch("No such match");
   expect(screen.getByRole("link", { name: "All matches" }).getAttribute("href")).toBe("/");
+});
+
+test("connects once the match runs, and disconnects when the player leaves", async () => {
+  vi.useFakeTimers();
+  const open = vi.spyOn(MatchStore.prototype, "open").mockImplementation(() => {});
+  const close = vi.spyOn(MatchStore.prototype, "close");
+  let status: "starting" | "running" | "finished" = "starting";
+  vi.mocked(request).mockImplementation(async (_, path) =>
+    path === "/api/nations" ? { nations: [] } : match({ status }),
+  );
+  const view = render(<MatchScreen id={ID} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(open).not.toHaveBeenCalled();
+  // While the match is starting, it looks again soon.
+  status = "running";
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(document.querySelector(".match-bar [role=status]")).not.toBeNull();
+  // The socket says what happens to a match that has run, so it stays open.
+  status = "finished";
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(close).not.toHaveBeenCalled();
+  view.unmount();
+  expect(close).toHaveBeenCalledTimes(1);
 });

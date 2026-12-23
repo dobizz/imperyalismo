@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -58,7 +59,7 @@ type Lobby interface {
 	Match(ctx context.Context, user store.UserID, id string) (store.Match, error)
 }
 
-// Config describes a Gateway. Only Logger is optional.
+// Config describes a Gateway. Only Limits and Logger are optional.
 type Config struct {
 	// PublicURL is the origin of the pages that may open a socket.
 	PublicURL string
@@ -67,7 +68,9 @@ type Config struct {
 	Lobby     Lobby
 	// Running returns a match that runs on this server, and whether there is one.
 	Running func(store.MatchID) (Match, bool)
-	Logger  *slog.Logger
+	// Limits are the buckets of the seats and players, to share with another way into the matches.
+	Limits *Limits
+	Logger *slog.Logger
 }
 
 // Gateway gives out tickets and serves game sockets. The protocol is described in
@@ -93,6 +96,7 @@ type seatKey struct {
 // New returns a Gateway. It refuses sockets until Run is called.
 func New(config Config) *Gateway {
 	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
+	config.Limits = cmp.Or(config.Limits, NewLimits(nil))
 	return &Gateway{config: config, newest: map[seatKey]*socket{}}
 }
 
@@ -118,10 +122,18 @@ func (g *Gateway) Register(mux *http.ServeMux) {
 
 // issue answers with a ticket. It needs no body and ignores one. Any server can do this, whichever runs the
 // match. A match in which the player controls no seat gives the same answer as one that does not exist.
+//
+// A page cannot read why a handshake was refused, so this also tells it when its seat may open the next one.
 func (g *Gateway) issue(w http.ResponseWriter, r *http.Request, user store.User, session []byte) {
+	if wait := g.config.Limits.ticket(user.ID); wait > 0 {
+		refuseFor(w, wait)
+		return
+	}
 	m, err := g.config.Lobby.Match(r.Context(), user.ID, r.PathValue("id"))
+	var seat kernel.Seat
 	if err == nil {
-		if _, ok := seatOf(m.Seats, user.ID); !ok {
+		var ok bool
+		if seat, ok = seatOf(m.Seats, user.ID); !ok {
 			err = store.ErrNotFound
 		}
 	}
@@ -132,6 +144,11 @@ func (g *Gateway) issue(w http.ResponseWriter, r *http.Request, user store.User,
 	case err == nil && m.Status != store.StatusRunning:
 		refuse(w, http.StatusConflict, "match_not_running")
 		return
+	case err == nil:
+		if wait := g.config.Limits.openWait(seatKey{m.ID, seat}); wait > 0 {
+			refuseFor(w, wait)
+			return
+		}
 	}
 	ticket := rand.Text()
 	if err == nil {
@@ -176,19 +193,28 @@ func (g *Gateway) accept(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusUnauthorized, "invalid_ticket")
 		return
 	}
+	// Only after the ticket and the seat, so that a stranger learns nothing. Opening is what costs, because
+	// every socket gets a view of its own.
+	if wait := g.config.Limits.open(seatKey{ticket.Match, seat}); wait > 0 {
+		refuseFor(w, wait)
+		return
+	}
 	base, ok := g.enter()
 	if !ok {
 		refuse(w, http.StatusServiceUnavailable, "shutting_down")
 		return
 	}
+	var s *socket
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		Subprotocols: []string{subprotocol}, InsecureSkipVerify: true, // The origin was checked above.
+		// Only a read calls this, and run starts the reading.
+		OnPingReceived: func(context.Context, []byte) bool { return s.pinged() },
 	})
 	if err != nil { // Accept has answered.
 		g.open.Done()
 		return
 	}
-	s := newSocket(base, g, conn, running, ticket, seat)
+	s = newSocket(base, g, conn, running, ticket, seat)
 	// The request ends here, so that its line in the access log and its duration are about the handshake.
 	go func() {
 		defer g.open.Done()
@@ -257,6 +283,12 @@ func hash(ticket string) []byte {
 
 func refuse(w http.ResponseWriter, status int, code string) {
 	answer(w, status, map[string]string{"error": code})
+}
+
+// refuseFor answers that a limit is reached, and in how many whole seconds to try again.
+func refuseFor(w http.ResponseWriter, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.FormatInt(int64((wait+time.Second-1)/time.Second), 10))
+	refuse(w, http.StatusTooManyRequests, "rate_limited")
 }
 
 func answer(w http.ResponseWriter, status int, value map[string]string) {

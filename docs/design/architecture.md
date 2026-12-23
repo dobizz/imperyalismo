@@ -166,6 +166,7 @@ An error is `{"error": "<code>"}`:
 | 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. So does asking for a ticket without controlling a seat. |
 | 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match) |
 | 413 | `too_large` |
+| 429 | `rate_limited`: only for a ticket, see [rate limits](#rate-limits). The header `Retry-After` says in whole seconds, at least 1, when to ask again |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
 
 ## Network protocol
@@ -178,7 +179,7 @@ An error is `{"error": "<code>"}`:
 - Each connection has its own last view and its own numbers, which start at 1. They are not part of the match state, so they are not hashed or saved.
 - A message is sent after every tick, five times a second. If nothing changed for the player, it is an empty delta. A slower pace could not show the result of a command within 600 ms. Ticks that a late match catches up in one go are shown together.
 - `CommandResult` goes only to the connection that sent the command, and says at which tick it ran. It comes before the view of that tick. The tick is 0 if the command was refused before it could run, or if it is a repeat of one that had already run.
-- `RATE_LIMITED` means that the command was not taken. The client may send it again with the same ID.
+- `RATE_LIMITED` means that the command was not taken. The client may send it again with the same ID, after a pause.
 - `SetViewport` is checked, but does not reduce anything yet.
 
 ### Game socket
@@ -187,10 +188,10 @@ The socket is `GET /ws/matches/{id}`. Each message is one binary Protobuf messag
 
 1. The client asks for a ticket over the REST API. The ticket is random, works once and lasts 30 seconds. The database holds only its hash, the session and the match.
 2. It opens the socket with two subprotocols: `imperyalismo.v1`, which the server chooses, and `ticket.<ticket>`. A page can set no other header for a WebSocket, and an address ends up in access logs. The ticket never goes in the address, and our log has no headers. A proxy in front must not log `Sec-WebSocket-Protocol`.
-3. The server checks `Origin`, the ticket, the session, the account and the seat before the upgrade. The player and the seat come from the ticket and are never in a message.
+3. The server checks `Origin`, the ticket, the session, the account, the seat and how often the seat opens sockets before the upgrade. The player and the seat come from the ticket and are never in a message.
 4. The client sends `Hello` within 5 seconds. The server answers `Welcome` and a `ViewSnapshot`, then a view after every tick.
 
-The server refuses a handshake with a status that a page cannot read: 401 `invalid_ticket` (whatever is wrong with it), 403 `foreign_origin`, 500 `internal`, or 503 `match_not_here` or `shutting_down`. The client then asks for another ticket, which names the reason if it is a lasting one. It waits longer after each attempt.
+The server refuses a handshake with a status that a page cannot read: 401 `invalid_ticket` (whatever is wrong with it), 403 `foreign_origin`, 429 `rate_limited`, 500 `internal`, or 503 `match_not_here` or `shutting_down`. The client then asks for another ticket, which names the reason if it is a lasting one. It waits longer after each attempt.
 
 | Limit | Value |
 | --- | --- |
@@ -228,12 +229,43 @@ The server refuses a handshake with a status that a page cannot read: 401 `inval
 | 4006 | Too slow | Reconnect, waiting longer each time |
 | 4007 | The match has stopped here: it ended, failed or moved to another server | Ask for a ticket, which says whether it still runs |
 | 4008 | No answer to a ping | Reconnect |
+| 4009 | Too many messages | A bug or a flood. Reconnect, waiting longer each time |
 
 A client that takes nothing gets no code either, and sees 1006.
 
 **Several servers:** any of them issues tickets, because they share the database. The socket must reach the one that runs the match. Servers do not pass sockets on to each other and do not know each other's address. A proxy can route by the match ID in the address, which is why it is there. Any other server answers `match_not_here` and uses the ticket up, so the client tries again with a new one. One server is enough for launch.
 
 **Cost:** making the views for 16 connections holds up the match for 0.7 ms at p50 and 2.2 ms at p99 if one unit in five moves in every tick, and for 1.2 and 2.5 ms if all 3,200 do. Turning them into bytes and sending them happens beside it. Measured by `BenchmarkSixteenSockets` in `gateway` on an Apple M1 Pro. A view then has about 0.9 or 4 KB, and 0.1 KB if one unit in fifty moves.
+
+#### Client store
+
+`MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
+
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again.
+- **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
+- **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
+- **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.
+- **Lasting ends:** the ticket answers `not_signed_in`, `not_found`, `match_not_running` and `foreign_origin`, and the close codes 1009, 4000, 4001, 4003, 4004 and 4005. After 4005 the player can ask to play here again.
+- **Commands:** at most 32 are sent without a result and at most 128 are pending. Those without a result go again, in order and with the same IDs, after a new connection. A rate limited one goes again after 1, 2, 4, 8 and 16 s, and the ones not yet sent wait for it. When the connection ends for good, or the store is closed, pending commands settle as unanswered: they may or may not have run.
+
+### Rate limits
+
+Each limit is a token bucket: it holds a number of tokens and gains one at a steady pace. The buckets of messages and sockets belong to a **seat of a match**, not to a connection, so reconnecting does not fill them, and MCP connections (P12) will share them (`gateway.Limits`). The numbers are constants in `gateway/limits.go`.
+
+| Bucket | Holds | Gains one | When it is empty |
+| --- | --- | --- | --- |
+| Messages of a seat | 100 | every 50 ms (20 a second) | A command gets `RATE_LIMITED`; a `Ping` gets no `Pong`, and a `SetViewport` is dropped |
+| Messages beyond that | 200 | every 50 ms | The socket closes with 4009 |
+| Sockets a seat opens | 10 | every 3 seconds | 429 |
+| Sockets of a seat closed for 4000 or 1009 | 5 | every minute | 429: the seat opens no socket until one is forgotten, which is a minute at most |
+| Tickets a player asks for | 20 | every 2 seconds | 429 |
+
+- Every message after `Hello` costs a token before it is parsed, whatever it is. A ping of the WebSocket protocol costs one too, because it costs an answer; browsers send none.
+- **Why these numbers:** a player who clicks fast sends a few messages a second. After a reconnect a client sends up to 32 unanswered commands at once, which is a third of the bucket. A client is cut off only if it sends 300 messages beyond what has come back, for example at 60 a second for about 13 seconds, or all at once. Up to 40 a second it is only limited. A client should send `SetViewport` only a few times a second.
+- A command that already waits for its result on the socket gets no `RATE_LIMITED`, because it was taken. What is malformed closes the socket at once, with a token or without.
+- A socket is costly to open, because a full view is built for it. Ten at once let a client come back through a bad network. A page cannot read why a handshake was refused, so the request for a ticket also answers 429 when the seat could not open a socket now. The handshake checks this only after the ticket and the seat, so an invalid ticket is refused as ever.
+- The limit for tickets is checked before anything else about the match. All limits depend only on what that seat or player has sent, so they reveal nothing.
+- Only memory holds the buckets. Full ones are forgotten, and a restart forgets all. With several servers each counts for itself; only the one that runs a match knows the buckets of its seats.
 
 ## Authentication
 
