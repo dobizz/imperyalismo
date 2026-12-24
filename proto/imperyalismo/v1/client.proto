@@ -39,6 +39,7 @@ message Command {
     AcceptTreaty accept_treaty = 22;
     CloseTreatyProposal close_treaty_proposal = 23;
     BreakTreaty break_treaty = 24;
+    DeclareWar declare_war = 25;
     ChooseEvent choose_event = 30;
     QueueBuilding queue_building = 40;
     MoveConstruction move_construction = 41;
@@ -132,8 +133,20 @@ message TreatyTerm {
     TreatyEmbargo embargo = 5;
     TreatySubsidy subsidy = 6;
     TreatyLoan loan = 7;
+    TreatyPeace peace = 8;
   }
 }
+
+// DeclareWar starts a war with a nation, which is mutual. It ends all treaties between the two as broken by
+// the sender. It is refused during a war or a truce.
+message DeclareWar {
+  // The key of the other nation.
+  string nation = 1;
+}
+
+// TreatyPeace ends the war between the two nations with the signature. A treaty between two nations at war
+// must have it, and no other can.
+message TreatyPeace {}
 
 // TreatySubsidy gives an amount of money or of one good every so many hours. Each instalment is paid from what
 // the payer has when it is due, on a whole hour. A subsidy that is late for too long breaks the treaty in the

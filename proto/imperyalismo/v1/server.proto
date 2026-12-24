@@ -60,8 +60,61 @@ message ViewSnapshot {
   repeated Siege sieges = 24;
   // The subsidies and loans of the nation that are not paid, by the other nation, treaty and term.
   repeated Contract contracts = 25;
+  // All wars, and the truces and causes for war of the nation. Not set if there are none.
+  Warfare warfare = 26;
+  // The occupations in which the nation is the owner or the occupier, by province.
+  repeated Occupation occupations = 27;
   // The reserves and rules of the nation itself. There is never anything here about those of another.
   StandingOrders standing_orders = 28;
+}
+
+// Warfare says who is at war. Wars are public. Truces and causes are those of the nation that gets the view.
+message Warfare {
+  // By the lower and then the higher of the two nations in the order of the server.
+  repeated War wars = 1;
+  // By nation.
+  repeated Truce truces = 2;
+  // The keys of the nations against which the nation has a cause for war, sorted.
+  repeated string causes = 3;
+}
+
+// War is a war between two nations.
+message War {
+  // The key of the nation that declared it, and of the nation it was declared on.
+  string aggressor = 1;
+  string defender = 2;
+  // The tick from which the war counts.
+  uint32 since_tick = 3;
+  // Whether the aggressor had a cause.
+  bool with_cause = 4;
+}
+
+// Truce is the time in which neither the nation nor another can declare war on the other.
+message Truce {
+  // The key of the other nation.
+  string nation = 1;
+  // The first tick at which war can be declared again.
+  uint32 until_tick = 2;
+}
+
+// Occupation is a province that the nation occupies, or that another occupies and the nation owns.
+message Occupation {
+  // The key of the province.
+  string province = 1;
+  // The key of the other nation: the owner if the nation occupies it, and otherwise the occupier.
+  string nation = 2;
+  // Whether the nation is the occupier.
+  bool occupying = 3;
+  // The tick at which the province goes to the occupier, if the occupation lasts until then.
+  uint32 transfer_tick = 4;
+}
+
+// OccupationDelta turns the occupations of the previous view into those of this one.
+message OccupationDelta {
+  // New occupations, and those that changed, which replace the one of the same province.
+  repeated Occupation occupations = 1;
+  // The keys of the provinces whose occupation is over for the nation.
+  repeated string removed = 2;
 }
 
 // Siege is the siege of a town by one nation. Only the holder of the town and that nation are told of it.
@@ -324,6 +377,10 @@ message ViewDelta {
   SiegeDelta sieges = 24;
   // Not set if no subsidy or loan changed.
   ContractDelta contracts = 25;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Warfare warfare = 26;
+  // Not set if no occupation changed.
+  OccupationDelta occupations = 27;
   // Not set if nothing changed in the standing orders. Otherwise it replaces them.
   StandingOrders standing_orders = 28;
 }
