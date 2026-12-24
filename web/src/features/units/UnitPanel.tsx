@@ -190,6 +190,9 @@ export function UnitPanel({ store, bridge }: { store: MatchStore; bridge: EventB
           <button type="button" className="button quiet" title="Escape" onClick={clear}>
             Clear
           </button>
+          {[...selected].some((id) => view.units.get(id)?.routed) && (
+            <span role="status">A routed unit takes no orders until it has rallied.</span>
+          )}
           {moving && <span>Choose where to go.</span>}
           {chosen !== undefined && (
             <button type="button" className="button" onClick={() => move(chosen)}>

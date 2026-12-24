@@ -89,6 +89,8 @@ export interface Unit extends Sighting {
   readonly strength?: number;
   /** From 0 to 1000, of the player's own unit. Missing for those of others. */
   readonly morale?: number;
+  /** The player's own unit flees and takes no orders until it has rallied. Missing for all others. */
+  readonly routed?: boolean;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -502,12 +504,14 @@ class Draft {
   addUnits(units: readonly SentUnit[]) {
     for (const unit of units) {
       const { id, column, row, owner, type, step, route, order, stance, strength, morale } = unit;
+      const { routed } = unit;
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
         ...way(step, route?.hexes),
         ...task(order, stance),
         ...force(strength, morale),
+        ...(routed && { routed }),
       });
     }
   }
@@ -520,8 +524,8 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now. An order, stance, strength or morale
-   * that is not sent is the one before.
+   * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale or
+   * rout that is not sent is the one before.
    */
   moveUnit(move: UnitMove) {
     const { id, column, row, step, route, order, stance, strength, morale } = move;
@@ -540,6 +544,7 @@ class Draft {
       ...way(step, hexes),
       ...task(order ?? unit.order, stance || unit.stance),
       ...force(strength || unit.strength, morale ?? unit.morale),
+      ...((move.routed ?? unit.routed) && { routed: true }),
     });
   }
 }

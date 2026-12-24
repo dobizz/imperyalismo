@@ -125,6 +125,15 @@ test("selects by clicks and boxes, and clears by a click on nothing", async () =
   expect(selected).toEqual([]);
 });
 
+test("says that a routed unit takes no orders", async () => {
+  await open(ONE, unit(2n, 1, { routed: true }));
+  const words = "A routed unit takes no orders until it has rallied.";
+  await box([1n]);
+  expect(screen.queryByText(words)).toBeNull();
+  await box([2n], true);
+  expect(screen.getByText(words)).toBeTruthy();
+});
+
 test("box mode lasts for one box", async () => {
   await open(ONE);
   await press("Select area");

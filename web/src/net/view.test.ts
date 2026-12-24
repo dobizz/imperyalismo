@@ -439,6 +439,28 @@ test("keeps the strength and morale of a unit until they change", () => {
   expect(beaten.units.get(2n)).not.toHaveProperty("morale");
 });
 
+test("keeps that a unit is routed until the server says that it has rallied", () => {
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [
+        { id: 1n, owner: "ming", type: "pikemen", routed: true },
+        { id: 2n, owner: "ming", type: "pikemen" },
+      ],
+    }),
+  );
+  expect(whole.units.get(1n)?.routed).toBe(true);
+  expect(whole.units.get(2n)).not.toHaveProperty("routed");
+
+  const move = (view: typeof whole, change: MessageInitShape<typeof UnitMoveSchema>) =>
+    applyDelta(view, delta({ movedUnits: [{ column: 0, row: 0, ...change }] }));
+  const same = move(whole, { id: 1n });
+  expect(same.units.get(1n)?.routed).toBe(true);
+  expect(move(same, { id: 2n, routed: true }).units.get(2n)?.routed).toBe(true);
+  expect(move(same, { id: 1n, routed: false }).units.get(1n)).not.toHaveProperty("routed");
+});
+
 const learned = () =>
   fromSnapshot(
     create(ViewSnapshotSchema, {
