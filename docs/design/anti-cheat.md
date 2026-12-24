@@ -186,6 +186,15 @@ Take two worlds that are identical in everything nation A can know and different
 
 The test is `TestNonInterference` in `server/internal/sim/state/noninterference_test.go`, with 500 pairs. A task that adds state also adds a change to `hiddenChanges` there, and one that adds a kind of message adds it to `deliver`. `TestPlantedLeaksAreFound` proves that the test notices mistakes. Nothing makes notices during a match yet, so they are not covered.
 
+## Bots
+
+The server's own computer players are held to the rules of a player, see [Bots](architecture.md#bots).
+
+- A brain gets only what `sim/vision` built for its nation, the same messages as a client, and the public game data. Its imports are limited, so it cannot reach the world or the state.
+- It can only give the commands of the protocol. They are checked, limited, logged and run like a player's, with the same resources.
+- A bot opens no socket and changes nothing that other players receive, so during a match they learn no more about who is a bot than before.
+- Metrics about bots name neither match nor nation, and nothing logs what a bot sees.
+
 ## Resource integrity
 
 - One ledger function changes stock and money. It takes a source, a destination, an amount and a reason.

@@ -6,7 +6,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-01: Bot interface
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-04, P2-07
 - **Files:** `server/internal/bots`
 - **Do:** Give bots only views and commands, with a time budget, off the tick goroutine. Bot commands go in the log.

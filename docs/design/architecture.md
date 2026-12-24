@@ -49,6 +49,8 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |
+| `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
+| `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim` |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
@@ -148,6 +150,26 @@ A server refuses a match that was started with another `content_hash` or `rulese
 The simulation does not know who controls a seat: a seat keeps its nation for the whole match. If a player deletes the account or leaves, the lobby or `DeleteUser` turns the seat into a bot in `match_seats`. The server that runs the match reads the seats again with every renewal of its lease, and `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
 
 One process owns a match through a row in `match_leases`. A lease lasts 15 seconds and is renewed every 5, which also records the tick that the match has reached. Each takeover increases a fencing token, and every command, snapshot and renewal checks it in its own SQL statement, while a lock on the row holds back a takeover. A process that lost its lease therefore cannot write. It stops the match without a snapshot as soon as a write is refused, or when it could not renew the lease in time. A server that shuts down gives its leases back at once; those of a server that died run out.
+
+## Bots
+
+A bot plays through the same two interfaces as a person. It has two halves.
+
+- A **brain** in `internal/bots` decides. It gets the game data that the public catalogue is made from, its own nation, the current view and the results of its earlier commands, the last two as the protobuf messages that a client gets, and returns commands as messages. It never sees a type of the simulation: a lint rule allows it only a short list of imports, and a test in the package checks the same list. It is repeatable: its answer depends only on its seed, its memory and what it is given. It reads no clock and no other source of chance.
+- The **driver** in `internal/bots/driver` connects brains to matches. It may use the match, the store, the rate limits and the feed of `sim/vision`, but not the world, the state or the rules.
+
+For each seat of a running match that a bot controls, one bot runs, from when the match starts or is recovered, or the seat passes to a bot, until the seat passes to a person, the match ends or the server shuts down. Its memory and seed are lost in a restart. The seed is its own and never that of the match, which would tell where the deposits are.
+
+A bot decides every 300 (easy), 100 (medium), 25 (hard) or 5 (insane) ticks of the match, so a paused match has no decisions. The bots of a match are spread over the interval.
+
+A bot never holds up a tick. In the goroutine of the match it only keeps the results of its commands and, when a decision is due and the last one is done, takes from its feed the view with only the changed hexes. The bot's own goroutine folds those into its map. So a slow bot piles up nothing: what it has not taken stays in the feed, which falls back to the whole map if it is too far behind.
+
+- A decision has 1 second, or the interval if that is shorter. An answer that comes later is thrown away. A bot has one decision at a time.
+- At most half as many brains as there are processors think at once on a server, at least one. A brain that never returns keeps its place.
+- A brain that panics starts afresh at its next turn. The log says which match and seat and where, but nothing of what the brain saw.
+- At most 50 commands of one decision are taken. Each gets a new ID, is checked and encoded like a player's, costs a token of the seat, and goes into the command log with source `bot`. Nothing is sent for a seat that has just passed to a person.
+
+**Cost:** for 16 insane bots and 3,200 units spread over the map, the goroutine of the match spends on them per tick, at p99, about 4 ms if units see 3 hexes and one in ten moves in each tick, 7 ms if they see 6, and 15 ms if they see 6 and all move. Measured once on an Apple M1 Pro. Most of it is the list of all units in sight, which is built whole for each decision.
 
 ## Lobby API
 
