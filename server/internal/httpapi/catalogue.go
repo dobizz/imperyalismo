@@ -25,7 +25,11 @@ type (
 		Goods     []namedView    `json:"goods"`
 		Buildings []buildingView `json:"buildings"`
 		// Provinces are those on land.
-		Provinces []namedView `json:"provinces"`
+		Provinces []provinceView `json:"provinces"`
+		// Nations are all nations of the world.
+		Nations []cultureView `json:"nations"`
+		// Governance are the numbers of the administrative load, see the Governance section of gameplay.md.
+		Governance governanceView `json:"governance"`
 		// ArtisanCost and MasterCost are what it takes to train one worker.
 		ArtisanCost []amountView `json:"artisan_cost"`
 		MasterCost  []amountView `json:"master_cost"`
@@ -61,6 +65,31 @@ type (
 		Class    string `json:"class,omitempty"`
 		Stat     string `json:"stat,omitempty"`
 		Percent  int64  `json:"percent,omitempty"`
+	}
+	// provinceView is a land province. Its culture is its main one.
+	provinceView struct {
+		namedView
+		Culture string `json:"culture"`
+	}
+	// cultureView holds the main culture of a nation, the only one that it accepts.
+	cultureView struct {
+		Key     string `json:"key"`
+		Culture string `json:"culture"`
+	}
+	// governanceView has the numbers of content/balance/governance.yaml that the client needs to estimate
+	// what another province would add. Population is in thousandths.
+	governanceView struct {
+		LoadPerProvince            int64 `json:"load_per_province"`
+		LoadPerPopulation          int64 `json:"load_per_population"`
+		LoadDistanceHexes          int64 `json:"load_distance_hexes"`
+		LoadNewProvince            int64 `json:"load_new_province"`
+		LoadForeignCulture         int64 `json:"load_foreign_culture"`
+		CapacityPerSeat            int64 `json:"capacity_per_governor_seat"`
+		TaxEfficiencyMinimum       int64 `json:"tax_efficiency_minimum_percent"`
+		OverextensionPerUnrest     int64 `json:"overextension_per_unrest"`
+		OverextensionPerUpkeep     int64 `json:"overextension_per_upkeep_percent"`
+		UnrestRebellion            int64 `json:"unrest_rebellion"`
+		StartPopulationPerProvince int64 `json:"start_population_province"`
 	}
 	calendarView struct {
 		FirstYear int64 `json:"first_year"`
@@ -119,7 +148,13 @@ func (c *Catalogue) get(w http.ResponseWriter, _ *http.Request, _ store.User) {
 }
 
 func newCatalogueView(set *content.Set) catalogueView {
-	view := catalogueView{Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []namedView{}, Units: []namedView{}}
+	view := catalogueView{
+		Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []provinceView{}, Units: []namedView{},
+		Nations: []cultureView{}, Governance: newGovernanceView(set),
+	}
+	for key, n := range set.Nations.All() {
+		view.Nations = append(view.Nations, cultureView{key, n.Culture})
+	}
 	for key, g := range set.Goods.All() {
 		view.Goods = append(view.Goods, namedView{key, g.Name})
 	}
@@ -140,7 +175,7 @@ func newCatalogueView(set *content.Set) catalogueView {
 	}
 	for key, p := range set.Map.All() {
 		if p.Type == content.ProvinceLand {
-			view.Provinces = append(view.Provinces, namedView{key, p.Name})
+			view.Provinces = append(view.Provinces, provinceView{namedView{key, p.Name}, p.Culture})
 		}
 	}
 	view.Movement = newMovementView(set)
@@ -176,6 +211,26 @@ func newTechViews(set *content.Set) []techView {
 		views = append(views, tech)
 	}
 	return views
+}
+
+func newGovernanceView(set *content.Set) governanceView {
+	number := func(key string) int64 {
+		n, _ := set.Balance.Get(key) // A match cannot start without them.
+		return n.Value
+	}
+	return governanceView{
+		LoadPerProvince:            number("load_per_province"),
+		LoadPerPopulation:          number("load_per_population"),
+		LoadDistanceHexes:          number("load_distance_hexes"),
+		LoadNewProvince:            number("load_new_province"),
+		LoadForeignCulture:         number("load_foreign_culture"),
+		CapacityPerSeat:            number("capacity_per_governor_seat"),
+		TaxEfficiencyMinimum:       number("tax_efficiency_minimum_percent"),
+		OverextensionPerUnrest:     number("overextension_per_unrest"),
+		OverextensionPerUpkeep:     number("overextension_per_upkeep_percent"),
+		UnrestRebellion:            number("unrest_rebellion"),
+		StartPopulationPerProvince: number("start_population_province"),
+	}
 }
 
 // newCalendarView covers the lengths that the lobby offers.
