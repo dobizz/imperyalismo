@@ -97,7 +97,9 @@ func (m *Military) province(id world.ProvinceID) *province {
 // Run is the economy tick. It comes after that of the economy, so recruits get what production, buildings,
 // taxes and upkeep have left, and morale follows from whether the nation could pay just now. A new unit
 // costs upkeep from the next economy tick on.
-func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger) error {
+func (m *Military) Run(
+	w *world.World, e *economy.Economy, l *economy.Ledger, allied func(nation, other world.NationID) bool,
+) error {
 	insolvent := map[world.NationID]bool{} // For lookup only.
 	for n := range w.Nations() {
 		insolvent[n.ID] = e.Finances(l, n.ID).Stage >= economy.Insolvent
@@ -105,16 +107,30 @@ func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger) er
 	if err := m.train(w, e, l, insolvent); err != nil {
 		return fmt.Errorf("recruitment: %w", err)
 	}
-	return m.pay(w, insolvent)
+	return m.pay(w, insolvent, allied)
 }
 
 // pay changes the morale of the military units: it falls while their nation cannot pay them, and rises
-// otherwise. At 0 it stops. Task P5-05 decides what a unit without morale does.
-func (m *Military) pay(w *world.World, insolvent map[world.NationID]bool) error {
+// otherwise, unless they were hit a short while ago. It rises faster at home. A unit that has none left routs.
+func (m *Military) pay(w *world.World, insolvent map[world.NationID]bool, allied func(a, b world.NationID) bool) error {
 	for u := range w.Units() {
-		morale := min(u.Morale+m.rules.moraleGain, world.FullMorale)
-		if insolvent[u.Owner] {
+		rested := true
+		if x := m.find(u.ID); x != nil && x.unrest > 0 {
+			x.unrest--
+			rested = false
+		}
+		var morale kernel.Quantity
+		switch {
+		case insolvent[u.Owner]:
 			morale = max(u.Morale-m.rules.moraleLoss, 0)
+		case !rested || u.Morale == world.FullMorale:
+			continue
+		default:
+			gain := m.rules.moraleAway
+			if atHome(w, u, m.rules.movers[u.Type].naval, allied) {
+				gain = m.rules.moraleHome
+			}
+			morale = min(u.Morale+gain, world.FullMorale)
 		}
 		if morale == u.Morale || !m.rules.military(u.Type) {
 			continue
@@ -122,7 +138,10 @@ func (m *Military) pay(w *world.World, insolvent map[world.NationID]bool) error 
 		if err := w.SetMorale(u.ID, morale); err != nil {
 			return err
 		}
+		u.Morale = morale
+		m.rout(u)
 	}
+	m.drop()
 	return nil
 }
 

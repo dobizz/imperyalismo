@@ -171,6 +171,7 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 		unit.Id = u.id
 		unit.Step, unit.Route = viewStep(u.leg), viewRoute(u.route)
 		unit.Order, unit.Stance = v.viewOrder(nation, &u.task), pb.Stance(u.task.stance)
+		unit.Routed = u.task.routed
 		unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
 		list = append(list, unit)
 	}

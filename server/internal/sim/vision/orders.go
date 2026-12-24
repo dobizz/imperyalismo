@@ -5,6 +5,8 @@ import (
 	"iter"
 	"slices"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -42,6 +44,7 @@ type task struct {
 	placed bool  // Whether there is a goal.
 	target uint64
 	points []world.Hex
+	routed bool
 }
 
 func (a *task) equal(b *task) bool {
@@ -55,7 +58,7 @@ func (v *Vision) taskOf(u *source, s *sight, nation world.NationID) task {
 		return task{}
 	}
 	o := &u.order
-	t := task{stance: o.Stance, kind: o.Kind, points: o.Points}
+	t := task{stance: o.Stance, kind: o.Kind, points: o.Points, routed: o.Routed}
 	switch {
 	case o.Kind == world.OrderAttack:
 		t.target = o.Enemy
@@ -92,6 +95,9 @@ func (v *Vision) viewOrder(nation world.NationID, t *task) *pb.UnitOrder {
 func (v *Vision) changeTask(move *pb.UnitMove, nation world.NationID, old, now *task) {
 	if now.stance != old.stance {
 		move.Stance = pb.Stance(now.stance)
+	}
+	if now.routed != old.routed {
+		move.Routed = proto.Bool(now.routed)
 	}
 	if !now.equal(old) {
 		if move.Order = v.viewOrder(nation, now); move.Order == nil {

@@ -97,6 +97,16 @@ type march struct {
 	back   bool
 	// ward is the unit that it guards, or 0 if it guards a hex.
 	ward world.UnitID
+
+	// routed is true for a unit without morale that flees and takes no orders, see retreat.go. It has no order.
+	// sheltered is true if it has found a town to flee to, haven is that town, and dash is true if no way to it
+	// is safe. goal is where it stops by the town.
+	routed, sheltered, dash bool
+	haven                   world.Hex
+	// due is when it looks for a way again, or 0 if it has to now.
+	due kernel.Tick
+	// unrest is how many more economy ticks the morale of a unit that was hit does not come back.
+	unrest int64
 }
 
 // going reports whether the unit has or waits for a way.
@@ -104,7 +114,8 @@ func (x *march) going() bool { return x.asked > 0 || len(x.route) > 0 }
 
 // over reports whether nothing is left to remember about the unit.
 func (x *march) over() bool {
-	return !x.going() && x.kind == world.NoOrder && x.enemy == 0 && (x.stance == 0 || x.stance == world.DefensiveStance)
+	return !x.routed && x.unrest == 0 && !x.going() && x.kind == world.NoOrder && x.enemy == 0 &&
+		(x.stance == 0 || x.stance == world.DefensiveStance)
 }
 
 // halt takes away the way of the unit, but not its order.
@@ -114,6 +125,7 @@ func (x *march) halt() { x.asked, x.route, x.from, x.to = 0, nil, 0, 0 }
 func (x *march) clear() {
 	*x = march{
 		unit: x.unit, owner: x.owner, stance: x.stance, goal: x.goal, asked: x.asked, route: x.route, from: x.from, to: x.to,
+		unrest: x.unrest,
 	}
 }
 
@@ -175,7 +187,7 @@ func (m *Military) Advance(w *world.World, sight Sight, tick kernel.Tick) error 
 		if closed {
 			halted = append(halted, x.unit)
 		}
-		if !standing && !x.going() && x.stance != 0 { // Without a stance the unit is gone.
+		if !standing && !x.going() && x.stance != 0 && !x.routed { // Without a stance the unit is gone.
 			u, _ := w.Unit(x.unit) // It has just moved.
 			t.arrive(x, u)
 		}
@@ -183,6 +195,7 @@ func (m *Military) Advance(w *world.World, sight Sight, tick kernel.Tick) error 
 	m.drop()
 	t.track()
 	t.look()
+	t.retreat()
 	t.plan(halted)
 	m.drop()
 	return nil
@@ -219,7 +232,9 @@ func (m *Military) step(w *world.World, x *march, tick kernel.Tick) (closed bool
 	// The unit stands next to the hex, so its nation is about to see that it is closed. Plan again with that in
 	// the next tick.
 	x.route = nil
-	if x.asked == 0 {
+	if x.routed {
+		x.due = tick + 1
+	} else if x.asked == 0 {
 		m.lastAsked++
 		x.asked = m.lastAsked
 	}
@@ -310,6 +325,9 @@ func (m *Military) codeMarches(c *kernel.Coder) {
 		} else { // Every order was a simple move.
 			x.stance, x.kind, x.post = world.DefensiveStance, world.OrderMove, x.goal
 		}
+		if c.Since(6) {
+			codeRout(c, x)
+		}
 	})
 }
 
@@ -327,6 +345,15 @@ func codeOrder(c *kernel.Coder, x *march) {
 	kernel.CodeInt(c, &x.leg)
 	c.Bool(&x.back)
 	kernel.CodeInt(c, &x.ward)
+}
+
+func codeRout(c *kernel.Coder, x *march) {
+	c.Bool(&x.routed)
+	c.Bool(&x.sheltered)
+	c.Bool(&x.dash)
+	codeHex(c, &x.haven)
+	kernel.CodeInt(c, &x.due)
+	kernel.CodeInt(c, &x.unrest)
 }
 
 func codeHex(c *kernel.Coder, h *world.Hex) {
@@ -359,6 +386,9 @@ func (m *Military) validateMarches(w *world.World) error {
 		case x.asked == 0 && len(x.route) > 0 && x.route[len(x.route)-1] != x.goal:
 			return fmt.Errorf("the route of unit %d ends elsewhere", x.unit)
 		}
+		if err := m.validateRout(&x, u); err != nil {
+			return fmt.Errorf("unit %d %w", x.unit, err)
+		}
 		if err := m.validateOrder(&x); err != nil {
 			return fmt.Errorf("unit %d %w", x.unit, err)
 		}
@@ -373,8 +403,29 @@ func (m *Military) validateMarches(w *world.World) error {
 	return nil
 }
 
+func (m *Military) validateRout(x *march, u world.Unit) error {
+	switch {
+	case x.unrest < 0 || x.unrest > m.rules.unrest:
+		return errors.New("is restless for too long")
+	case x.routed && !m.rules.movers[u.Type].fights:
+		return errors.New("flees but never fights")
+	case !x.routed && (x.sheltered || x.dash || x.due != 0 || x.haven != world.Hex{}):
+		return errors.New("flees without a rout")
+	case x.due < 0 || !x.sheltered && (x.dash || x.haven != world.Hex{}):
+		return errors.New("flees to no town in a wrong way")
+	}
+	return nil
+}
+
 func (m *Military) validateOrder(x *march) error {
 	patrol, idle := x.kind == world.OrderPatrol, x.kind == world.NoOrder
+	if x.routed { // It goes without an order.
+		if !x.stance.Valid() || !idle || x.enemy != 0 || x.enemyOwner != 0 || x.asked != 0 || x.pace != 0 || x.away ||
+			x.ward != 0 || len(x.points) != 0 || x.leg != 0 || x.back {
+			return errors.New("has an order while it flees")
+		}
+		return nil
+	}
 	switch {
 	case !x.stance.Valid() || x.kind >= world.OrderKinds || x.pace < 0:
 		return errors.New("has an order that does not exist")

@@ -8,12 +8,27 @@
 
 # Morale is in thousandths, and 1000 is full. These are game rules, not history, and first guesses for tuning.
 # An unpaid army loses all of it in 16 hours and 40 minutes. A player who sleeps for 8 hours therefore still
-# has an army, and it is gone before the nation is bankrupt after 24. Recovery is 4 times as fast, as with
-# hunger, so a paid army is whole again after 4 hours and 10 minutes at most.
+# has an army, and it is gone before the nation is bankrupt after 24.
 - key: morale_loss_unpaid # thousandths of morale per economy tick while the nation is insolvent
   value: 1
-- key: morale_recovery # thousandths of morale per economy tick while the nation is not insolvent
-  value: 4
+# A paid army that is left in peace gets its morale back. In a province of its nation or of an ally, ships next to
+# its coast, it takes 10 minutes from none to all of it, which is time for a counterattack but not within the same
+# battle. Elsewhere it takes three times as long.
+- key: morale_recovery_home # thousandths of morale per economy tick at home
+  value: 100
+- key: morale_recovery_away # thousandths of morale per economy tick elsewhere
+  value: 34
+# A unit that was hit gets no morale back in this many economy ticks that follow, so for 1 to 2 minutes.
+- key: morale_rest # economy ticks
+  value: 1
+# A unit without morale routs: it flees to a safe town and takes no orders. It obeys again when it is there, or has
+# found no town, and has this much morale: 3 minutes of rest at home.
+- key: morale_rally # thousandths of morale
+  value: 300
+# A routed unit looks for another way at once when its town or its way is in danger, and else this often, in case a
+# better one has opened.
+- key: rout_look_ticks # ticks, which are 200 ms
+  value: 150
 
 # Matchups: matchup_<attacker>_<defender> is the strength of the attacker against the defender. The names
 # are the classes in content/units, and fort for a fortified town. A pair without a number is 100.
@@ -49,10 +64,10 @@
 # Combat, see "Combat" in docs/design/gameplay.md. A round is 5 ticks, which is 1 second. These are game rules, not
 # history, and first guesses for tuning.
 #
-# In a round a unit takes this many thousandths of the strength of a fresh enemy, and less from a worn one. Two equal
-# units on open land that strike each other are both close to the end after 190 rounds, which is a little over 3
-# minutes. That is long enough to notice a fight and send help, which has to come from nearby. With the advantage in
-# the matchup equal units take a little over 1 minute, and ten units that strike one finish it in 10 seconds.
+# In a round a unit takes this many thousandths of the strength of a fresh enemy, and less from a worn one. Of two
+# equal units on open land that strike each other one routs after about 85 rounds, which is a little under 1 and a
+# half minutes: see combat_morale_loss. With the advantage in the matchup it takes about 45 seconds, and ten units
+# that strike one rout it in about 6 seconds.
 - key: combat_damage # thousandths of the strength of the one that strikes, per round
   value: 12
 - key: combat_spread # percent that luck adds to or takes from each strike at most

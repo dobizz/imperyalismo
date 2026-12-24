@@ -206,6 +206,13 @@ var decisions = map[string]decision{
 	"military.march.leg":        withheld("the route shows it"),
 	"military.march.back":       withheld("the route shows it"),
 	"military.march.ward":       sentAs("UnitOrder.target"),
+	// Only to the owner, like the rest.
+	"military.march.routed":    sentAs("Unit.routed", "UnitMove.routed"),
+	"military.march.sheltered": withheld("the route shows it"),
+	"military.march.dash":      withheld("the route shows it"),
+	"military.march.haven":     withheld("the route shows where the unit goes"),
+	"military.march.due":       withheld("only for the rules"),
+	"military.march.unrest":    withheld("only for the rules. The morale of the unit shows that it was hit"),
 
 	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
 	"military.province.last":      withheld("tells how much was ever ordered in the province"),

@@ -14,8 +14,11 @@ import (
 // tick, with a new number for each unit that comes into sight.
 type field struct {
 	*game
-	radius  int
-	peace   bool
+	radius int
+	peace  bool
+	// allied is nil, as in a match, unless a test sets it.
+	allied  func(nation, other world.NationID) bool
+	unknown map[world.ProvinceID]bool // Those whose owner nobody has seen.
 	last    uint64
 	numbers map[world.NationID]map[world.UnitID]uint64
 	seen    map[world.NationID][]world.Contact
@@ -51,6 +54,11 @@ func (f *field) sight() Sight {
 		Known:    f.all,
 		Contacts: func(n world.NationID) iter.Seq[world.Contact] { return slices.Values(f.seen[n]) },
 		Hostile:  func(a, b world.NationID) bool { return !f.peace && a != b },
+		Allied:   f.allied,
+		Owner: func(_ world.NationID, id world.ProvinceID) (world.NationID, bool) {
+			p, _ := f.w.Province(id)
+			return p.Owner, !f.unknown[id]
+		},
 	}
 }
 
@@ -797,7 +805,7 @@ func TestReadsOrdersOfVersion3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The order is at the end: the stance, the kind, the pace, the post in two varints, and 11 more empty values.
+	// The order is at the end: the stance, the kind, the pace, the post in two varints, and 11 more empty values, and what version 6 added about a rout.
 	size := 0
 	sizer, err := kernel.NewLoop([]byte(someSeed), orderOnly{f.m.find(u.ID)})
 	if err != nil {
@@ -833,6 +841,7 @@ type orderOnly struct{ march *march }
 func (o orderOnly) State(c *kernel.Coder) {
 	if o.march != nil {
 		codeOrder(c, o.march)
+		codeRout(c, o.march)
 	}
 }
 

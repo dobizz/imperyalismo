@@ -135,7 +135,7 @@ func (g *game) check() {
 // train is one economy tick of the military alone.
 func (g *game) train() {
 	g.Helper()
-	if err := g.m.Run(g.w, g.e, g.l); err != nil {
+	if err := g.m.Run(g.w, g.e, g.l, nil); err != nil {
 		g.Fatal(err)
 	}
 	g.check()
@@ -469,12 +469,11 @@ func TestUnpaidUnitsLoseMorale(t *testing.T) {
 		t.Error("the nation is not insolvent, or recruits")
 	}
 	g.give(nation, economy.Money, 1_000_000_000)
-	for n := range kernel.Quantity(5) {
-		g.run()
-		morale(world.FullMorale - 20 + 4*(n+1))
-	}
 	g.run()
-	morale(world.FullMorale)
+	morale(world.FullMorale) // 20 thousandths come back within a minute of peace.
+	for range 5 {
+		g.run()
+	}
 	if g.m.Queue(capital)[0].Done != 6 {
 		t.Error("recruitment did not go on")
 	}
@@ -484,11 +483,17 @@ func TestUnpaidUnitsLoseMorale(t *testing.T) {
 		t.Errorf("an insolvent nation trains: %v", err)
 	}
 	for range 1100 {
-		if err := g.m.pay(g.w, insolvent); err != nil {
+		if err := g.m.pay(g.w, insolvent, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	morale(0)
+	// Ships without morale rout, and obey nobody until they are paid.
+	for _, u := range g.units() {
+		if u.Owner == nation && g.m.Obeys(u.ID) {
+			t.Fatalf("an unpaid unit does not rout: %+v", u)
+		}
+	}
 }
 
 func TestCiviliansHaveNoMorale(t *testing.T) {
@@ -499,7 +504,7 @@ func TestCiviliansHaveNoMorale(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.m.rules.units = nil // As if pikemen had no class.
-	if err := g.m.pay(g.w, map[world.NationID]bool{nation: true}); err != nil {
+	if err := g.m.pay(g.w, map[world.NationID]bool{nation: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	u, _ := g.w.Unit(id)
@@ -718,12 +723,12 @@ func TestRunReportsABrokenLedger(t *testing.T) {
 	for name, act := range map[string]func(*game, world.NationID, world.ProvinceID) error{
 		"finish": func(g *game, _ world.NationID, id world.ProvinceID) error {
 			g.m.province(id).queue[0].done = 14
-			return g.m.Run(g.w, g.e, g.l)
+			return g.m.Run(g.w, g.e, g.l, nil)
 		},
 		"cancel": func(g *game, _ world.NationID, id world.ProvinceID) error { return g.m.Cancel(g.e, g.l, id, 1) },
 		"lose": func(g *game, _ world.NationID, id world.ProvinceID) error {
 			g.conquer(id, 0)
-			return g.m.Run(g.w, g.e, g.l)
+			return g.m.Run(g.w, g.e, g.l, nil)
 		},
 		"take": func(g *game, nation world.NationID, id world.ProvinceID) error {
 			_, err := g.m.Recruit(g.e, g.l, nation+1, id, "archers")
@@ -751,7 +756,7 @@ func TestRunReportsABrokenLedger(t *testing.T) {
 	g.settle(capital, 5000)
 	g.recruit(nation, capital, "pikemen")
 	g.m.lastEscrow = math.MaxUint32
-	if err := g.m.Run(g.w, g.e, g.l); !errors.Is(err, economy.ErrAccount) {
+	if err := g.m.Run(g.w, g.e, g.l, nil); !errors.Is(err, economy.ErrAccount) {
 		t.Errorf("out of accounts: %v, want ErrAccount", err)
 	}
 }

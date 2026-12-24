@@ -500,6 +500,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
 		"State.vision", // Its system saves it.
 		"State.atWar",  // Only for tests, see its comment.
+		"State.allied", // The same.
 		"Espionage.revision",
 		"Ledger.revision", "Economy.revision", "Tech.revision", // They only tell vision to look again.
 		"Economy.network", // Follows from the owners, buildings, blockades and capitals.

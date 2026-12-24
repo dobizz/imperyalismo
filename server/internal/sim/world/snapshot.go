@@ -28,7 +28,9 @@ import (
 //
 // Version 5 added the strength of units, the spies of nations and the buildings that they stopped, and the secret
 // that the luck of combat comes from.
-const SnapshotVersion = 5
+//
+// Version 6 added the rout of units and how long ago they were hit.
+const SnapshotVersion = 6
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

@@ -93,6 +93,41 @@ func TestOrdersAreForTheOwner(t *testing.T) {
 	}
 }
 
+// Only the owner learns that a unit routs, and that it has rallied.
+func TestRoutIsForTheOwner(t *testing.T) {
+	t.Parallel()
+	w := worldtest.New()
+	addUnit(t, w, 1, at(100, 142))
+	unit := addUnit(t, w, 2, at(101, 142))
+	v := start(w, ranges(3))
+	orders := &fakeOrders{}
+	v.books.Orders = orders
+	v.Update(1)
+	owner, other := connect(t, v, 2), connect(t, v, 1)
+	owner.receive(t)
+	other.receive(t)
+	id := visibleIDs(t, v, 2)[unit]
+	for _, routed := range []bool{true, false} {
+		orders.set(world.Order{Unit: unit, Stance: world.DefensiveStance, Routed: routed})
+		v.Update(2)
+		want := &pb.UnitMove{Id: id, Column: 101, Row: 142, Routed: proto.Bool(routed)}
+		if got := owner.receive(t).GetMovedUnits(); len(got) != 1 || !proto.Equal(got[0], want) {
+			t.Errorf("the owner gets %v, want %v", got, want)
+		}
+		if got := other.receive(t).GetMovedUnits(); len(got) > 0 {
+			t.Errorf("the other gets %v", got)
+		}
+		for nation, sees := range map[world.NationID]bool{2: routed, 1: false} {
+			view, _ := v.Snapshot(nation)
+			for _, u := range view.GetUnits() {
+				if u.GetColumn() == 101 && u.GetRouted() != sees {
+					t.Errorf("nation %d sees %v", nation, u)
+				}
+			}
+		}
+	}
+}
+
 func TestContacts(t *testing.T) {
 	t.Parallel()
 	w := worldtest.New()

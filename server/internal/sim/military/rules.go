@@ -21,8 +21,14 @@ type rules struct {
 	units []unitRule // Every military unit in key order, so that a queue can hold its position.
 	// queueLimit is the most units that can wait in a province.
 	queueLimit int
-	// moraleLoss and moraleGain are per economy tick, for a nation that is insolvent and for any other.
-	moraleLoss, moraleGain kernel.Quantity
+	// moraleLoss is per economy tick for a nation that is insolvent. moraleHome and moraleAway are what comes back
+	// in one for any other, at home and elsewhere.
+	moraleLoss, moraleHome, moraleAway kernel.Quantity
+	// unrest is how many economy ticks morale does not come back after a unit was hit.
+	unrest int64
+	// rally is the morale from which a routed unit obeys again, and lookAgain how often it looks for a better way.
+	rally     kernel.Quantity
+	lookAgain kernel.Tick
 	// harbours holds the hex where the ships of each province appear, by province ID less 1.
 	harbours []harbour
 	// movers says how each type of unit moves. It is for lookup only.
@@ -106,7 +112,11 @@ func newRules(w *world.World) (*rules, error) {
 	}
 	r.queueLimit = int(number("recruitment_queue_limit", 1, 1000))
 	r.moraleLoss = kernel.Quantity(number("morale_loss_unpaid", 1, int64(world.FullMorale)))
-	r.moraleGain = kernel.Quantity(number("morale_recovery", 1, int64(world.FullMorale)))
+	r.moraleHome = kernel.Quantity(number("morale_recovery_home", 1, int64(world.FullMorale)))
+	r.moraleAway = kernel.Quantity(number("morale_recovery_away", 1, int64(r.moraleHome)))
+	r.unrest = number("morale_rest", 0, 1000)
+	r.rally = kernel.Quantity(number("morale_rally", 1, int64(world.FullMorale)))
+	r.lookAgain = kernel.Tick(number("rout_look_ticks", lookEvery, int64(kernel.Governance)))
 	r.stackLand = int(number("stack_limit_land", 1, 1000))
 	r.stackSea = int(number("stack_limit_sea", 1, 1000))
 	r.engageDistance = int(number("engage_distance", 1, 20))

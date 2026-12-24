@@ -44,6 +44,9 @@ type State struct {
 	// atWar says whether the second nation is hostile to the first. It is nil in a match, where nobody is
 	// until task P5-10 adds war. Only tests set it.
 	atWar func(nation, other world.NationID) bool
+	// allied says whether the second nation is an ally of the first. It is nil until task P6-04 adds alliances.
+	// Only tests set it.
+	allied func(nation, other world.NationID) bool
 }
 
 // ownUnit returns the unit that a nation means by an ID from its view, if the nation owns it. It does not
@@ -85,7 +88,7 @@ func (s *State) known(nation world.NationID) world.Knowledge {
 func (s *State) sight() military.Sight {
 	return military.Sight{
 		Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar,
-		Targets: s.vision.Vision().Targets,
+		Targets: s.vision.Vision().Targets, Allied: s.allied, Owner: s.vision.Vision().KnownOwner,
 	}
 }
 
@@ -206,6 +209,9 @@ func (s *State) State(c *kernel.Coder) {
 			if err := s.Military.Refresh(s.World); err != nil {
 				c.Fail("%v", err)
 			}
+		}
+		if !c.Since(6) {
+			s.Military.RoutBroken(s.World)
 		}
 		s.check(c)
 	}

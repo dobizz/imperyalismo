@@ -117,10 +117,13 @@ func (a *arena) set(u world.Unit, strength, morale kernel.Quantity) world.Unit {
 	return a.unit(u.ID)
 }
 
-// duel lets two units fight until one is gone, and returns how many rounds that took.
+// stands reports whether a unit is still there and has not routed.
+func (a *arena) stands(u world.Unit) bool { return a.left(u) > 0 && a.m.Obeys(u.ID) }
+
+// duel lets two units fight until one is gone or routs, and returns how many rounds that took.
 func (a *arena) duel(first, second world.Unit) (rounds int) {
 	a.Helper()
-	for a.left(first) > 0 && a.left(second) > 0 {
+	for a.stands(first) && a.stands(second) {
 		if rounds++; rounds > 2000 {
 			a.Fatalf("%s and %s fight for ever", first.Type, second.Type)
 		}
@@ -226,30 +229,30 @@ func TestGoldenFights(t *testing.T) {
 }
 
 var goldenFights = []string{
-	"pikemen pikemen: 188 s, 0 357",
-	"pikemen archers: 154 s, 320 0",
-	"pikemen lancers: 144 s, 0 3593",
-	"pikemen catapults: 53 s, 0 9605",
-	"archers archers: 188 s, 0 315",
-	"archers lancers: 31 s, 0 13830",
-	"archers catapults: 67 s, 0 8799",
-	"lancers lancers: 187 s, 0 543",
-	"lancers catapults: 54 s, 11981 0",
-	"catapults catapults: 187 s, 0 443",
-	"galleys galleys: 184 s, 692 0",
+	"pikemen pikemen: 86 s, 3605 3956",
+	"pikemen archers: 74 s, 3588 2796",
+	"pikemen lancers: 70 s, 3512 7426",
+	"pikemen catapults: 33 s, 3326 10094",
+	"archers archers: 86 s, 2881 3177",
+	"archers lancers: 20 s, 2620 14051",
+	"archers catapults: 41 s, 2784 9523",
+	"lancers lancers: 86 s, 5382 5921",
+	"lancers catapults: 33 s, 12642 4021",
+	"catapults catapults: 86 s, 4315 4740",
+	"galleys galleys: 87 s, 4004 3586",
 	"galleys merchant_ships: 17 s, 10000 0",
 
-	"pikemen pikemen: 188 s, 0 357",
-	"pikemen archers: 81 s, 0 5414",
-	"pikemen lancers: 74 s, 6644 0",
-	"pikemen catapults: 71 s, 0 6872",
-	"archers archers: 188 s, 0 357",
-	"archers lancers: 71 s, 0 6872",
-	"archers catapults: 188 s, 0 357",
-	"lancers lancers: 188 s, 0 357",
-	"lancers catapults: 74 s, 6644 0",
-	"catapults catapults: 188 s, 0 357",
-	"galleys galleys: 184 s, 692 0",
+	"pikemen pikemen: 86 s, 3605 3956",
+	"pikemen archers: 45 s, 3484 6670",
+	"pikemen lancers: 45 s, 7391 3462",
+	"pikemen catapults: 43 s, 3354 7610",
+	"archers archers: 86 s, 3605 3956",
+	"archers lancers: 43 s, 3354 7610",
+	"archers catapults: 86 s, 3605 3956",
+	"lancers lancers: 86 s, 3605 3956",
+	"lancers catapults: 45 s, 7391 3462",
+	"catapults catapults: 86 s, 3605 3956",
+	"galleys galleys: 87 s, 4004 3586",
 	"galleys merchant_ships: 42 s, 10000 0",
 }
 
@@ -285,19 +288,21 @@ func TestEvenFights(t *testing.T) {
 				took := a.duel(first, second)
 				rounds, shortest, longest = rounds+took, min(shortest, took), max(longest, took)
 				switch {
-				case a.left(first) > 0:
+				case a.stands(first):
 					wins++
-				case a.left(second) > 0:
+				case a.stands(second):
 					losses++
 				}
 			}
 			t.Logf("won %d, lost %d, both gone %d; %d s on average, from %d to %d",
 				wins, losses, fights-wins-losses, rounds/fights, shortest, longest)
-			if decided := wins + losses; decided < fights*95/100 || wins*100 < 47*decided || wins*100 > 53*decided {
-				t.Errorf("won %d of %d fights with a winner", wins, decided)
+			// A fight in which both are gone or rout in the same round counts as half a win for each.
+			share := 2*wins + fights - wins - losses
+			if wins+losses < fights*95/100 || share*100 < 47*2*fights || share*100 > 53*2*fights {
+				t.Errorf("won %d and lost %d of %d fights", wins, losses, fights)
 			}
-			if shortest < 120 || longest > 240 {
-				t.Errorf("they took %d to %d seconds, want 2 to 4 minutes", shortest, longest)
+			if shortest < 60 || longest > 120 {
+				t.Errorf("they took %d to %d seconds, want 1 to 2 minutes", shortest, longest)
 			}
 		})
 	}
