@@ -1,5 +1,5 @@
 /**
- * Copies the game data into a directory and makes three things quick, as the game has no way to go faster. So
+ * Copies the game data into a directory and makes some things quick, as the game has no way to go faster. So
  * only the server that starts with this data does.
  *
  * - A grain farm is built in one minute instead of 20 and needs little labour. With so little labour, every
@@ -7,6 +7,7 @@
  * - Archers cost only money, which every nation has at the start, are trained in one minute and march a hex
  *   in two seconds on open land.
  * - A survey takes one minute instead of 30.
+ * - Research costs no paper, which no nation has at the start and only a paper mill makes.
  *
  * Usage: node quickContent.ts DIRECTORY
  */
@@ -43,4 +44,5 @@ for (const [field, value] of [
 ] as const) {
   change("units/ranged.yaml", new RegExp(`${archers}${field}: ).*`), `$1${value}`);
 }
+change("balance/technology.yaml", /(- key: research_paper_per_value.*\n {2}value: )\d+/, "$10");
 change("balance/economy.yaml", /(- key: survey_ticks.*\n {2}value: )\d+/, "$11");
