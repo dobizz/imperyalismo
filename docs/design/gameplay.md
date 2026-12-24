@@ -244,14 +244,14 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 
 | Agreement | Effect |
 | --- | --- |
-| Embassy | Shows rough figures about the host; required for other treaties |
-| Trade agreement | Lower tariffs, better matching |
+| Embassy | Each side sees rough figures about the other; required for trade agreements and embargoes |
+| Trade agreement | Lower tariffs, and with them better matching |
 | Non-aggression pact | War requires 12 hours' notice |
 | Defensive pact | Partners are called when attacked |
 | Alliance | Shared vision and passage; joint war |
 | Vassalage | Tribute for protection; the vassal keeps its economy |
 | Royal marriage | Relation bonus and succession claims; only where historically practised |
-| Embargo | Closes trade with a target |
+| Embargo | Closes trade with a third nation |
 | Loan or subsidy | Money or goods on a schedule |
 
 - Proposals can combine terms: "alliance + 500 grain now, for an embargo on Venice". Accepting executes every term at once or none.
@@ -259,6 +259,11 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - A proposal can be answered with other terms, declined or withdrawn, and lapses after 24 hours. A nation has at most 10 open proposals, two nations at most 10 treaties in force, and a treaty at most 8 terms.
 - A payment is due at once or up to 7 days later. Breaking the treaty stops the payments that are not yet due and counts as a broken word. Meeting an obligation of 24 hours or more earns trust when the treaty ends.
 - A **technology** in a treaty is taught as soon as the treaty is signed, and the giver keeps it. Its year must have come, the giver must know it, and the receiver must know its prerequisites but not the technology itself. Each side is told only what it can see in its own nation: if the reason lies with the other nation, the proposer sees an open proposal, as with a payment that is not covered.
+- An **embassy**, a **trade agreement** and an **embargo** on a third nation each last the whole hours that the proposal names, from 24 to 720, and end by themselves. Until then a treaty with one can be broken like any other. Kept to the end, it earns trust, for the sides that it bound: both, or for an embargo those that promised it.
+- A trade agreement and an embargo need an embassy between the two, in force or in the same proposal. Payments and technologies do not. What was signed under an embassy stays when the embassy ends. Two nations can have one embassy and one trade agreement at a time: a second is refused until the first has ended.
+- An **embassy** works in both directions. Opening it helps the relation of the two. Each then sees of the other: provinces, population, money (0 for a nation in debt), income per hour, soldiers (units on land) and warships. Civilians and merchant ships do not count. Every number is rounded to one significant digit, and all are taken once an hour, so a new embassy shows nothing until the next hour.
+- A **trade agreement** limits the tariffs of both to 5% of what they buy from each other, whatever they have set; what they have set counts again afterwards. That is all of the better matching: a lower tariff makes more offers fit, and there is no rule besides.
+- An **embargo** on a third nation closes the trade of the side or sides that promise it with that nation, like their own embargo. Their own setting stays as it is and counts again afterwards, so the end of the term lifts no embargo that they set themselves. While bound, opening trade changes only the own setting. The relation of each promising side with the third nation falls once, at the signature. The third nation sees the closed trade, but not why. Against a trade agreement in another treaty, the embargo wins.
 - War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.

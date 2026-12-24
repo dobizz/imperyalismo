@@ -22,7 +22,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-03: Trade, embassy and embargo terms
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-02, P4-11
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Connect these agreements to market rules and to the information an embassy gives.
