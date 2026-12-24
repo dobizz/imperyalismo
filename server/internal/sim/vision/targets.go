@@ -7,7 +7,8 @@ import (
 )
 
 // Targets iterates over the same units as [Vision.Contacts], with the ID that each has on the server. Only the rules
-// of combat may use it, to harm the unit that a nation means. A unit may have died since the last update.
+// of combat may use it, to harm the unit that a nation means. They come in ID order. A unit may have
+// died since the last update.
 func (v *Vision) Targets(nation world.NationID) iter.Seq2[world.UnitID, world.Contact] {
 	return func(yield func(world.UnitID, world.Contact) bool) {
 		s := v.sightOf(nation)

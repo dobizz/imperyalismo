@@ -137,14 +137,15 @@ func (m *Military) Refresh(w *world.World) error {
 
 // foe is a hostile unit that a nation sees.
 type foe struct {
-	unit   world.Unit
-	number uint64 // As in [world.Contact].
+	unit   *world.Unit // As it was before the round.
+	at     int         // The index of its hex.
+	number uint64      // As in [world.Contact].
 	kind   int
 }
 
 // strike is one unit that strikes another in a round.
 type strike struct {
-	from, at world.Unit
+	from, at *world.Unit // As they were before the round.
 	matchup  int64
 	// supply is what the striker deals because of its supply, in percent.
 	supply int64
@@ -161,8 +162,9 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 		return nil
 	}
 	t := m.turn(w, sight, tick)
-	foes := t.foes()
-	strikes := append(t.strikes(foes), t.fortStrikes(foes)...)
+	fighters := t.fighters()
+	foes := t.foes(fighters)
+	strikes := append(t.strikes(fighters, foes), t.fortStrikes(foes)...)
 	lost, err := t.losses(strikes)
 	if err != nil {
 		return err
@@ -170,7 +172,7 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 	slices.SortFunc(strikes, func(a, b strike) int { return cmp.Compare(a.at.ID, b.at.ID) })
 	strikes = slices.CompactFunc(strikes, func(a, b strike) bool { return a.at.ID == b.at.ID })
 	for _, s := range strikes {
-		if err := m.harm(w, s.at, lost[s.at.ID]); err != nil {
+		if err := m.harm(w, *s.at, lost[s.at.ID]); err != nil {
 			return err
 		}
 	}
@@ -196,9 +198,40 @@ func (m *Military) harm(w *world.World, u world.Unit, lost kernel.Quantity) erro
 	return nil
 }
 
+// fighter is a military unit that can take part in a round.
+type fighter struct {
+	unit world.Unit
+	kind int
+}
+
+// fighters returns the military units that are not aboard a ship, in ID order. It is nil if no nation has an enemy,
+// and costs nearly nothing then. All nations share it, so that a round reads each unit only once.
+func (t *turn) fighters() []fighter {
+	enemies := false
+	for n := range t.ready {
+		enemies = enemies || t.hasEnemies(world.NationID(n+1)) //nolint:gosec // At most the number of nations.
+	}
+	if !enemies {
+		return nil
+	}
+	var list []fighter
+	for u := range t.w.Units() {
+		if u.Carrier != 0 { // One that has boarded in this tick is out of reach already.
+			continue
+		}
+		if kind, ok := t.rules.find(u.Type); ok {
+			list = append(list, fighter{u, kind})
+		}
+	}
+	return list
+}
+
 // foes returns the hostile units that each nation sees, by nation ID less 1, sorted by hex. It is nil if there are
-// none, and costs nearly nothing then.
-func (t *turn) foes() [][]foe {
+// none.
+func (t *turn) foes(fighters []fighter) [][]foe {
+	if len(fighters) == 0 {
+		return nil
+	}
 	var all [][]foe
 	for n := range t.ready {
 		id := world.NationID(n + 1) //nolint:gosec // At most the number of nations.
@@ -206,21 +239,25 @@ func (t *turn) foes() [][]foe {
 			continue
 		}
 		var foes []foe
-		for unit, c := range t.sight.Targets(id) {
-			if !t.sight.hostile(id, c.Owner) {
-				continue
+		i := 0
+		for unit, c := range t.sight.Targets(id) { // In ID order, like the fighters.
+			for i < len(fighters) && fighters[i].unit.ID < unit {
+				i++
 			}
-			u, ok := t.w.Unit(unit) // It may have been disbanded in this tick.
-			// One that has boarded in this tick is out of reach already.
-			if kind, military := t.rules.find(u.Type); ok && military && u.Carrier == 0 {
-				foes = append(foes, foe{u, c.Number, kind})
+			// It is not there if it was disbanded in this tick.
+			if i < len(fighters) && fighters[i].unit.ID == unit && t.sight.hostile(id, c.Owner) {
+				f := &fighters[i]
+				foes = append(foes, foe{&f.unit, index(f.unit.Hex), c.Number, f.kind})
 			}
 		}
 		if len(foes) == 0 {
 			continue
 		}
 		slices.SortFunc(foes, func(a, b foe) int {
-			return cmp.Or(cmp.Compare(index(a.unit.Hex), index(b.unit.Hex)), cmp.Compare(a.number, b.number))
+			if a.at != b.at {
+				return a.at - b.at
+			}
+			return cmp.Compare(a.number, b.number)
 		})
 		if all == nil {
 			all = make([][]foe, len(t.ready))
@@ -231,15 +268,16 @@ func (t *turn) foes() [][]foe {
 }
 
 // strikes returns who strikes whom, in the order of the IDs of those that strike.
-func (t *turn) strikes(foes [][]foe) []strike {
+func (t *turn) strikes(fighters []fighter, foes [][]foe) []strike {
 	if foes == nil {
 		return nil
 	}
 	var list []strike
+	var near []foe // Used again for each unit.
 	i := 0
-	for u := range t.w.Units() {
-		near := reachable(u.Hex, foes[u.Owner-1])
-		if len(near) == 0 || u.Carrier != 0 {
+	for f := range fighters {
+		u := &fighters[f].unit
+		if near = reachable(near[:0], u.Hex, foes[u.Owner-1]); len(near) == 0 {
 			continue
 		}
 		for i < len(t.marches) && t.marches[i].unit < u.ID {
@@ -252,37 +290,33 @@ func (t *turn) strikes(foes [][]foe) []strike {
 			}
 			enemy = t.marches[i].enemy
 		}
-		kind, ok := t.rules.find(u.Type)
-		if !ok {
-			continue
-		}
-		if best, matchup := choose(u, enemy, t.rules.units[kind].against, near); matchup > 0 {
+		if best, matchup := choose(u.Hex, enemy, t.rules.units[fighters[f].kind].against, near); matchup > 0 {
 			list = append(list, strike{from: u, at: best.unit, matchup: matchup, supply: t.fighting(u.ID)})
 		}
 	}
 	return list
 }
 
-// reachable returns the foes on a hex and next to it. They must be sorted by hex.
-func reachable(h world.Hex, foes []foe) []foe {
+// reachable appends the foes on a hex and next to it to near. They must be sorted by hex.
+func reachable(near []foe, h world.Hex, foes []foe) []foe {
 	if len(foes) == 0 {
-		return nil
+		return near
 	}
-	var near []foe
 	for _, n := range append(h.Neighbours(), h) {
-		at, _ := slices.BinarySearchFunc(foes, index(n), func(f foe, i int) int { return cmp.Compare(index(f.unit.Hex), i) })
-		for ; at < len(foes) && foes[at].unit.Hex == n; at++ {
+		place := index(n)
+		at, _ := slices.BinarySearchFunc(foes, place, func(f foe, i int) int { return cmp.Compare(f.at, i) })
+		for ; at < len(foes) && foes[at].at == place; at++ {
 			near = append(near, foes[at])
 		}
 	}
 	return near
 }
 
-// choose returns the foe that a unit strikes and the matchup, which is 0 if it can harm none. It is the one that
+// choose returns the foe that a unit on a hex strikes and the matchup, which is 0 if it can harm none. It is the one that
 // the unit goes after, if that is there. Otherwise it is the one that it is strongest against, then the one with
 // the fewest quarters of its strength left, the nearest, the one furthest north and then west, and the one that
 // its nation saw first. The nation sees all of that.
-func choose(u world.Unit, enemy uint64, against []int64, near []foe) (best foe, matchup int64) {
+func choose(from world.Hex, enemy uint64, against []int64, near []foe) (best foe, matchup int64) {
 	for _, f := range near {
 		against := against[f.kind]
 		if against == 0 {
@@ -294,8 +328,8 @@ func choose(u world.Unit, enemy uint64, against []int64, near []foe) (best foe, 
 		if matchup == 0 || cmp.Or(
 			cmp.Compare(matchup, against),
 			cmp.Compare(f.unit.Quarters(), best.unit.Quarters()),
-			cmp.Compare(u.Hex.Distance(f.unit.Hex), u.Hex.Distance(best.unit.Hex)),
-			cmp.Compare(index(f.unit.Hex), index(best.unit.Hex)),
+			cmp.Compare(from.Distance(f.unit.Hex), from.Distance(best.unit.Hex)),
+			cmp.Compare(f.at, best.at),
 			cmp.Compare(f.number, best.number),
 		) < 0 {
 			best, matchup = f, against
@@ -327,7 +361,7 @@ func (t *turn) losses(strikes []strike) (map[world.UnitID]kernel.Quantity, error
 		if err != nil {
 			return nil, err
 		}
-		lost[s.at.ID] += rules.hit(s.from, s.matchup, t.cover(s.at), s.supply, 100-rules.spread+drawn)
+		lost[s.at.ID] += rules.hit(*s.from, s.matchup, t.cover(s.at), s.supply, 100-rules.spread+drawn)
 	}
 	return lost, nil
 }
@@ -351,7 +385,7 @@ func compareBool(a, b bool) int {
 }
 
 // compareUnits compares all that counts in combat.
-func compareUnits(a, b world.Unit) int {
+func compareUnits(a, b *world.Unit) int {
 	return cmp.Or(
 		cmp.Compare(a.Type, b.Type), cmp.Compare(a.Strength, b.Strength),
 		cmp.Compare(a.FullStrength, b.FullStrength), cmp.Compare(a.Morale, b.Morale),
@@ -376,7 +410,7 @@ func (t *turn) luck(s strike) (*kernel.Stream, error) {
 
 // cover returns the percentage of the damage that the terrain lets through to a unit. It helps only one that
 // stands and goes after nobody.
-func (t *turn) cover(u world.Unit) int64 {
+func (t *turn) cover(u *world.Unit) int64 {
 	if x := t.find(u.ID); x != nil && (x.going() || x.enemy != 0) {
 		return 100
 	}

@@ -400,8 +400,8 @@ func (t *turn) fortStrikes(foes [][]foe) []strike {
 		fort := world.Unit{
 			Owner: holder, Hex: town.Hex, Strength: strength, FullStrength: strength, Morale: world.FullMorale,
 		}
-		if best, matchup := choose(fort, 0, t.rules.fort, reachable(town.Hex, foes[holder-1])); matchup > 0 {
-			list = append(list, strike{from: fort, at: best.unit, matchup: matchup, supply: 100, fort: true})
+		if best, matchup := choose(town.Hex, 0, t.rules.fort, reachable(nil, town.Hex, foes[holder-1])); matchup > 0 {
+			list = append(list, strike{from: &fort, at: best.unit, matchup: matchup, supply: 100, fort: true})
 		}
 	}
 	return list

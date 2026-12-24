@@ -160,7 +160,10 @@ func (t *turn) look() {
 			}
 		}
 		slices.SortFunc(hostile[n], func(a, b world.Contact) int {
-			return cmp.Or(cmp.Compare(index(a.Hex), index(b.Hex)), cmp.Compare(a.Number, b.Number))
+			if a.Hex != b.Hex {
+				return index(a.Hex) - index(b.Hex)
+			}
+			return cmp.Compare(a.Number, b.Number)
 		})
 		seen = seen || len(hostile[n]) > 0
 	}
