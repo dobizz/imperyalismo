@@ -195,6 +195,17 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 **Path preview:** while a goal is pointed at, the client plans the way itself in `web/src/game/path.ts`, a copy of the pathfinder of the server, over the hexes of its own view and with the costs from the catalogue. So it shows nothing that the player does not know. It does so for at most 12 starting places. Both pathfinders are tested on `web/src/game/pathCases.json`; `go test ./internal/sim/military -run PathCases -update-paths` writes that file. Once ordered, the map draws the route that the server reports.
 
+### Panels over the map
+
+`web/src/features/panel` has the frame that the economy and the market share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
+
+**The market panel** in `web/src/features/market` shows offers, prices and cargo from the store and sends `PostOffer` and `CancelOffer`. It explains the rules but decides nothing.
+
+- **Amounts** that a player types are read as whole thousandths, never as floats. A comma or a fourth decimal is refused.
+- **Price of an offer of another nation:** the panel shows the limit, the tariff, and the limit with the tariff worked in, by the formula of `sim/trade`. It sorts by the last. "Buy" and "Sell" fill the form with the price that is just enough.
+- **Changing an offer** has no command of its own. The panel cancels the offer and posts the new one once the server has accepted that, also if the panel has closed meanwhile. If part of the offer was traded after the player opened it, the panel asks them to check the quantity first, or that part would be offered again.
+- **Price chart:** drawn as SVG without a library. An hour without trades is a gap. A table beside it has the same numbers.
+
 ### Game data to display
 
 `GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep and recipes from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 28 KB. The client shows it and decides nothing with it.
@@ -332,7 +343,7 @@ A client that takes nothing gets no code either, and sees 1006.
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
 
-- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes. The market is another, for the market screen of P4-13.
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes. The market is another, for the market panel.
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.

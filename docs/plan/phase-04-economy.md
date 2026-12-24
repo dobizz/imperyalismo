@@ -102,7 +102,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-13: Market screen
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-11, P3-08
 - **Files:** `web/src/features/market`
 - **Do:** Post, edit and cancel offers, price history and partner filters.

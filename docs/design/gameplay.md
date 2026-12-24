@@ -164,6 +164,8 @@ The price is halfway between the buyer's limit and the least that gives the sell
 
 **What players see:** offers that they may take part in, with good, side, quantity, price and nation. Their own offers, cargo, tariffs and embargoes, and those of others against them. The average price and the volume of each good per hour for 48 hours, counting only trades between two offers that were open to everyone. An offer for certain partners is shown to them alone, and they do not learn who the others are.
 
+**Changing an offer** cancels it and posts a new one, so it loses its place among offers with the same price. If the new one is refused, the old one is gone all the same, and the screen says so.
+
 ### Solvency
 
 | Stage | Trigger | Effect |
