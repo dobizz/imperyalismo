@@ -178,6 +178,8 @@ The price is halfway between the buyer's limit and the least that gives the sell
 
 Credit limit is 24 hours of average income, adjusted by reputation. Exits from insolvency: sell provinces, take a bailout, cut the army, or become a vassal.
 
+A **bailout** is any payment, subsidy or [loan](#loans-and-subsidies) from another nation. An insolvent nation can propose and accept like any other. The money pays its debt first, at the next economy tick, and as soon as the debt is within the credit limit the nation builds and recruits again. If it falls back, the 24 hours to bankruptcy start anew. Loans and gifts are not income.
+
 - Taxes come in and upkeep goes out every economy tick. A nation borrows only for what it cannot avoid: upkeep and interest. Everything that a player orders waits until the money is there.
 - Money that a nation in debt has left pays back the debt first.
 - Average income moves by a 24th towards the income of each new hour. It counts taxes and coins, not loans and gifts.
@@ -258,6 +260,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - What a nation gives is set aside as soon as it agrees: the proposer's part with the proposal, the other part with the acceptance. A proposer is never told that the other side could not pay.
 - A proposal can be answered with other terms, declined or withdrawn, and lapses after 24 hours. A nation has at most 10 open proposals, two nations at most 10 treaties in force, and a treaty at most 8 terms.
 - A payment is due at once or up to 7 days later. Breaking the treaty stops the payments that are not yet due and counts as a broken word. Meeting an obligation of 24 hours or more earns trust when the treaty ends.
+- A **subsidy** or a **loan** is paid in instalments, see [Loans and subsidies](#loans-and-subsidies).
 - A **technology** in a treaty is taught as soon as the treaty is signed, and the giver keeps it. Its year must have come, the giver must know it, and the receiver must know its prerequisites but not the technology itself. Each side is told only what it can see in its own nation: if the reason lies with the other nation, the proposer sees an open proposal, as with a payment that is not covered.
 - An **embassy**, a **trade agreement** and an **embargo** on a third nation each last the whole hours that the proposal names, from 24 to 720, and end by themselves. Until then a treaty with one can be broken like any other. Kept to the end, it earns trust, for the sides that it bound: both, or for an embargo those that promised it.
 - A trade agreement and an embargo need an embassy between the two, in force or in the same proposal. Payments and technologies do not. What was signed under an embassy stays when the embassy ends. Two nations can have one embassy and one trade agreement at a time: a second is refused until the first has ended.
@@ -268,6 +271,22 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
 - **Congress:** every 25 game years, nations vote on a resolution such as an embargo, recognition of a claim or condemnation. Votes depend on reputation and relations.
+
+### Loans and subsidies
+
+- A **subsidy** gives an amount of money or of one good every N hours, K times.
+- A **loan** lends money, which is paid with the signature and set aside with the proposal or acceptance like any payment. The borrower pays back a named total in K equal instalments, one every N hours. The last takes what rounding leaves. There is no other interest: the total says it. It is at least the sum lent and at most 200% of it.
+- N is at most 168, K at most 48, and N times K at most 720 hours. A nation owes, or has asked to borrow, at most 5 loans. Only that nation is told when it is full.
+- **When:** instalments are due on whole hours, counted from the first whole hour from the signature on. They are paid at the governance tick.
+- **Nothing is set aside** for them, unlike for single payments. They are paid from what the payer has when they are due, and never on credit: an instalment that the free stock, or the treasury above 0, does not cover in full is late. It is tried again at each governance tick. A nation in debt has no money to give. Money that research, building or offers have taken before the hour is not there for an instalment.
+- **Order:** of all instalments that are due, the one that became due first is paid first. Those of the same hour go by the order in which their treaties were proposed, and then of their terms.
+- **A subsidy** that is late for 24 hours breaks the treaty, in the name of the payer, with all that a broken treaty means.
+- **A loan** that is late for 24 hours is in **default**, which happens once to a loan and costs the borrower relation and reputation. All that is left is due at once, and each governance tick takes what the treasury holds above 0 until it is paid. The other terms of the treaty end at once, as when it is broken, but other loans in it go on.
+- **Breaking** a treaty forgives what is left of the loans that the breaker lent. Those that the breaker borrowed are due at once: each governance tick takes what there is, and after 24 hours late they are in default too. An instalment that was late already keeps its time. A treaty of which only such a debt is left cannot be broken again, so no command frees a nation from a debt.
+- **Trust:** a subsidy or loan of 24 hours or more that is paid to its end earns its payer trust, at most once in 24 hours, and not if the two nations had one the other way round at the same time. So paying each other in circles, or many small coins that come back, does not build a reputation. A treaty in which a loan was due at once earns nobody trust.
+- **Bankruptcy:** the treaties of a bankrupt nation end without blame. What was set aside goes back, and its loans are forgiven, both those it owes and those it lent. Proposals to it lapse as usual.
+
+The limits are in `content/balance/diplomacy.yaml`.
 
 ## Military
 

@@ -76,6 +76,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
 | Load or unrest tells how another nation is doing | Only the owner gets them. Others learn at most that a province in sight has another owner |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
+| A loan or subsidy tells about the other nation's treasury | Only the facts of the contract, and to a lender whether its borrower is insolvent, see [below](#what-a-loan-or-subsidy-shows) |
+| A refused loan reveals the other side's debts | The limit is on what a nation borrows and only that nation is told. Its own open proposals count, so a lender's acceptance never fails for it |
 | An embassy tells too much about its host | Rounded figures, once an hour, see [below](#what-an-embassy-shows) |
 | A refused agreement reveals the other side's treaties | Refusals are only about the two nations' own embassy and trade agreement, which both know |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
@@ -132,6 +134,17 @@ From this a player can work out more than the figures:
 - With income, a player can estimate how long a host takes to afford something.
 
 It cannot be used to watch single trades or recruits, and several embassies with one host show the same. An embassy also makes the two treaty partners, so it counts for [discounts](#what-discounts-reveal).
+
+### What a loan or subsidy shows
+
+Both nations of a subsidy or loan see the same facts of it: what is paid, what is left, when the next instalment is due, since when it is late and whether it is in default. Nobody else learns that it exists. This discloses to the other side:
+
+- **A late instalment** tells that at that hour the free stock of the good, or the treasury less the debt, did not cover it. An instalment that is paid tells that it did. Neither tells the number.
+- **A debt that is due at once**, after a default or a broken treaty, is paid with whatever the treasury holds above 0 at each hour. So the lender sees exactly what was taken, which until the debt is paid is all that the borrower had then.
+- **Insolvency:** the lender of a loan is told while its borrower is insolvent, as creditors are. It learns nothing else of the treasury: not the debt, the income or the limit. The receiver of a subsidy is not told.
+- **Bankruptcy:** the contracts of a bankrupt nation disappear.
+
+A nation chooses to owe: it proposes or accepts each contract.
 
 ### What a fight shows
 
