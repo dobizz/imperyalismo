@@ -165,6 +165,15 @@ func TestTradeOutlivesARestart(t *testing.T) {
 	}
 }
 
+// chanceSize is the size of the secret of combat, which is at the end of the state since version 5.
+const chanceSize = 32
+
+func chanceOf(t *testing.T, state []byte) (chance kernel.Hash) {
+	t.Helper()
+	copy(chance[:], state[len(state)-chanceSize:])
+	return chance
+}
+
 type nothing struct{}
 
 func (nothing) State(*kernel.Coder) {}
@@ -188,12 +197,13 @@ func TestReadsVersion3(t *testing.T) {
 	t.Parallel()
 	m := newDuel(t)
 	data, rest := encoded(t, m.State()), encoded(t, nothing{})
-	added := len(encoded(t, m.State().Market)) + len(encoded(t, m.State().Tech)) - 2*len(rest)
+	added := len(encoded(t, m.State().Market)) + len(encoded(t, m.State().Tech)) - 2*len(rest) + chanceSize
 	old := data[:len(data)-added]
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(3, old, s); err != nil {
 		t.Fatal(err)
 	}
+	s.Military.SetChanceFrom(chanceOf(t, data))
 	if string(encoded(t, s)) != string(data) {
 		t.Error("the state differs")
 	}

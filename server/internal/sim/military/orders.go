@@ -20,6 +20,9 @@ type Sight struct {
 	Contacts func(world.NationID) iter.Seq[world.Contact]
 	// Hostile says whether the second nation is hostile to the first. Without it none is.
 	Hostile func(nation, other world.NationID) bool
+	// Targets gives the units behind the contacts of a nation, for combat alone. Whatever a unit decides must
+	// follow from the contact, and not from what else the server knows of the unit. Without it nobody fights.
+	Targets func(world.NationID) iter.Seq2[world.UnitID, world.Contact]
 }
 
 func (s *Sight) contacts(nation world.NationID) iter.Seq[world.Contact] {

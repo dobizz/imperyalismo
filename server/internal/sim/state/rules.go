@@ -31,6 +31,8 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	return m, []kernel.System[*State]{
 		queue.System(),
 		{Slot: kernel.SlotMovement, Cadence: kernel.Base, Run: runMovement, NoRandom: true},
+		// Its luck comes from a secret of the match and not from a stream, see military.SetChance.
+		{Slot: kernel.SlotCombat, Cadence: kernel.Base, Run: runCombat, NoRandom: true},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Economy, Run: runEconomy},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Governance, Run: runGovernance},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
@@ -69,6 +71,10 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 
 func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return s.Military.Advance(s.World, s.sight(), tick)
+}
+
+func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	return s.Military.Fight(s.World, s.sight(), tick)
 }
 
 func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {

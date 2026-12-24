@@ -33,6 +33,7 @@ type rules struct {
 	stackLand, stackSea int
 	// engageDistance, leashDistance and guardDistance are in hexes.
 	engageDistance, leashDistance, guardDistance int
+	combat                                       combatRules
 }
 
 type unitRule struct {
@@ -43,6 +44,10 @@ type unitRule struct {
 	people   kernel.Quantity
 	time     int64 // Economy ticks.
 	naval    bool
+	strength int64 // Of a new unit.
+	// against holds the matchup with each type of unit, by its position in rules.units, in percent. It is 0 if
+	// this one cannot harm it.
+	against  []int64
 	requires []content.TechRef
 	locked   bool // The nation lacks one of them.
 }
@@ -67,6 +72,7 @@ func (r *rules) with(fx *effects.Effects, set *content.Set) *rules {
 		u.locked = !fx.Allows(u.requires)
 		u.price = fx.Unit(u.class, content.StatCost, u.price)
 		u.time = max(1, fx.Unit(u.class, content.StatRecruitTime, u.time))
+		u.strength = max(1, fx.Unit(u.class, content.StatStrength, u.strength))
 	}
 	own.movers = map[string]mover{}
 	for key, u := range set.Units.All() {
@@ -106,6 +112,7 @@ func newRules(w *world.World) (*rules, error) {
 	r.engageDistance = int(number("engage_distance", 1, 20))
 	r.leashDistance = int(number("leash_distance", int64(r.engageDistance), 20))
 	r.guardDistance = int(number("guard_distance", 1, 20))
+	r.combat = newCombatRules(number)
 	var err error
 	if r.land, r.sea, err = TerrainCosts(set); err != nil {
 		problems = append(problems, err)
@@ -116,7 +123,7 @@ func newRules(w *world.World) (*rules, error) {
 	r.movers = map[string]mover{}
 	for key, u := range set.Units.All() {
 		r.movers[key] = mover{
-			speed: u.Speed, naval: u.Naval(), fights: u.Class != "" && u.Class != "transport", rank: rankOf(u.Class),
+			speed: u.Speed, naval: u.Naval(), fights: u.Class != "" && u.Class != content.ClassTransport, rank: rankOf(u.Class),
 		}
 	}
 	for key, u := range set.Units.All() {
@@ -124,6 +131,7 @@ func newRules(w *world.World) (*rules, error) {
 			r.units = append(r.units, newUnitRule(key, u))
 		}
 	}
+	r.match(set)
 	r.harbours = findHarbours(w)
 	return r, nil
 }
@@ -141,7 +149,7 @@ func rankOf(class string) int {
 func newUnitRule(key string, u content.Unit) unitRule {
 	rule := unitRule{
 		key: key, people: kernel.Quantity(u.Population), time: u.RecruitTime, naval: u.Naval(),
-		class: u.Class, price: 100, requires: u.Requires, locked: len(u.Requires) > 0,
+		class: u.Class, strength: u.Strength, price: 100, requires: u.Requires, locked: len(u.Requires) > 0,
 		cost: []amount{{economy.Money, kernel.Quantity(u.Cost.Money)}},
 	}
 	for _, g := range u.Cost.Goods {

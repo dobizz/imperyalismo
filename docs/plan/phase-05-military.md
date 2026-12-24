@@ -30,7 +30,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-04: Combat
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-03, P2-02
 - **Files:** `server/internal/sim/military`
 - **Do:** Resolve every 5 ticks using the factors in gameplay.md.

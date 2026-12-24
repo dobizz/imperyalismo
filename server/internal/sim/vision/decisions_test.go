@@ -175,6 +175,7 @@ var decisions = map[string]decision{
 	"military.Military.marches":   decidedInside(),
 	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
 	"military.Military.ready":     withheld("only for the rules"),
+	"military.Military.chance":    withheld("whoever knows it knows the luck of every strike"),
 	"military.Military.finder":    withheld("working memory of path searches"),
 
 	"military.march.unit":  withheld("internal ID. The view has the unit"),

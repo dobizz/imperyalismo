@@ -34,5 +34,10 @@ func (o eventOrder) apply(
 }
 
 func (s *State) eventMatch() events.Match {
-	return events.Match{World: s.World, Ledger: s.Ledger, Relations: s.Relations, Calendar: s.Calendar}
+	return events.Match{
+		World: s.World, Ledger: s.Ledger, Relations: s.Relations, Calendar: s.Calendar,
+		AddUnit: func(owner world.NationID, unitType string, at world.Hex) (world.UnitID, error) {
+			return s.Military.AddUnit(s.World, owner, unitType, at)
+		},
+	}
 }

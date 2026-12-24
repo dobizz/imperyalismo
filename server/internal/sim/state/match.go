@@ -112,6 +112,13 @@ func newState(config Config) (*State, error) {
 	if s.Military, err = military.New(s.World); err != nil {
 		return nil, err
 	}
+	luck, err := kernel.NewStream(config.Seed, military.ChanceStream)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Military.SetChance(luck); err != nil {
+		return nil, err
+	}
 	if s.Market, err = trade.New(s.World); err != nil {
 		return nil, err
 	}
@@ -143,6 +150,13 @@ func restore(data []byte, set *content.Set, decode decoder) (*Match, error) {
 	}
 	if err := m.vision.Attach(m.State().World, m.State().books()); err != nil {
 		return nil, fmt.Errorf("restore match: %w", err)
+	}
+	if !s.Military.HasChance() { // The snapshot is from before there was combat.
+		hash, err := m.Hash()
+		if err != nil {
+			return nil, fmt.Errorf("restore match: %w", err)
+		}
+		s.Military.SetChanceFrom(hash)
 	}
 	return m, nil
 }

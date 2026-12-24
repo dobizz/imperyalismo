@@ -81,7 +81,10 @@ func (s *State) known(nation world.NationID) world.Knowledge {
 
 // sight returns what the nations know and how they stand to each other, for the units that act on it.
 func (s *State) sight() military.Sight {
-	return military.Sight{Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar}
+	return military.Sight{
+		Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar,
+		Targets: s.vision.Vision().Targets,
+	}
 }
 
 // newRelations returns relations without history between all nations in the world.
@@ -177,6 +180,9 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(4) {
 		s.Tech.State(c)
 	}
+	if c.Err() == nil && c.Since(5) {
+		s.Military.CodeChance(c)
+	}
 	if c.Reading() && c.Err() == nil {
 		if err := s.Tech.Validate(s.World); err != nil { // The effects rely on it.
 			c.Fail("%v", err)
@@ -185,6 +191,11 @@ func (s *State) State(c *kernel.Coder) {
 		s.connect()
 		if !c.Since(4) {
 			s.Tech.Meet(s.World, s.Economy, s.Treaties)
+		}
+		if !c.Since(5) {
+			if err := s.Military.Refresh(s.World); err != nil {
+				c.Fail("%v", err)
+			}
 		}
 		s.check(c)
 	}

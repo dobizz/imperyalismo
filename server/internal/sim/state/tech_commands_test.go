@@ -193,7 +193,8 @@ func TestTechnologyTreaties(t *testing.T) {
 	}
 }
 
-// oldSnapshot returns a match as version 3 of the format had it: without technology, which is the last part.
+// oldSnapshot returns a match as version 3 of the format had it: without technology, which
+// came last then, and without the secret of combat.
 // Nobody may recruit, because version 4 also added something to recruits.
 func oldSnapshot(t *testing.T, m *Match) []byte {
 	t.Helper()
@@ -201,7 +202,7 @@ func oldSnapshot(t *testing.T, m *Match) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	added := len(encoded(t, m.State().Market)) + len(encoded(t, m.State().Tech)) - 2*len(encoded(t, nothing{}))
+	added := len(encoded(t, m.State().Market)) + len(encoded(t, m.State().Tech)) - 2*len(encoded(t, nothing{})) + chanceSize
 	state = state[:len(state)-added]
 	data := append([]byte("IMPY"), 0, 3)
 	checksum := sha256.Sum256(state)
@@ -240,6 +241,18 @@ func TestOldSnapshotGetsTechnology(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !restored.State().Military.HasChance() {
+		t.Error("the restored match has no luck")
+	}
+	again, err := Restore(oldSnapshot(t, m), realContent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hash(t, again) != hash(t, restored) {
+		t.Error("the same snapshot gives different matches")
+	}
+	restored.State().Military.SetChanceFrom(kernel.Hash{1}) // The only thing that nobody can know any more.
+	m.State().Military.SetChanceFrom(kernel.Hash{1})
 	if hash(t, m) != hash(t, restored) {
 		t.Error("the restored match differs from one that had technology all along")
 	}

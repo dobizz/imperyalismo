@@ -85,6 +85,7 @@ func newScene(t *testing.T, events string, nations ...string) *scene {
 	s.must(err)
 	s.match.World, err = world.New(set, nations)
 	s.must(err)
+	s.match.AddUnit = s.match.World.AddUnit
 	s.match.Calendar, err = calendar.New(1)
 	s.must(err)
 	s.match.Ledger = economy.NewLedger(set)

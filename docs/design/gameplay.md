@@ -255,7 +255,7 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
 - **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.
-- **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general.
+- **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general. See [Combat](#combat).
 - **Morale:** a unit at 0 routs to the nearest friendly town. See [Upkeep and morale](#upkeep-and-morale).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
 - **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
@@ -270,7 +270,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
 - **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
 - **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
-- Units pass through each other. Combat (P5-04) and borders (P5-10) do not stop them yet.
+- Units pass through each other. An enemy strikes them on the way but does not stop them, and borders (P5-10) do not either yet.
 - **Stacking:** at most 10 land units and 6 ships of one nation *stand* on a hex. Only the player's own units count, with those on their way to stand there, so the limit says nothing about others. Units pass through full hexes freely. A group that is ordered to one hex fills it and then the nearest free hexes, each next to one before it, over what the units can enter as far as the nation knows. A unit that arrives on a hex that has filled up goes on to the nearest free one. New recruits and units that are already there may exceed the limit and are not moved. A unit that is told to stop on a full hex stays.
 - **Formations:** in a *loose* group each unit has its own way and speed. In one that goes *together*, all have the speed of the slowest, so they arrive close together if they start together. If a group needs several hexes, those furthest from where it comes from are the front. Infantry stands there, then come cavalry, ranged units and artillery.
 
@@ -285,7 +285,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 | Guard | Stay within 2 hexes of another own unit, or on a hex. The stance says what they do about hostile units |
 | Stop | Stay, without an order |
 
-- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Nobody is harmed yet: combat is task P5-04.
+- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Without war it only follows: see [Combat](#combat).
 - **Lost targets:** if the target of an attack goes out of sight, dies or changes its owner, the units go to the hex where the nation last saw it, and the order ends there. The player is not told which of these it was. A unit that comes back into sight is a new unit to the player and to the order, so nobody goes after it again.
 - **Engaging:** a unit on an attack-move or a patrol goes after a hostile unit within 3 hexes, if it can go there in a straight line. That keeps units from walking round a bay to an enemy on the other bank. It gives up when the enemy is lost, or is more than 6 hexes away: from the unit on an attack-move, and from where it left its way on a patrol. A patrol goes back to that place first. Merchant ships and civilians never engage by themselves.
 - **Stances** belong to the unit and stay until they are changed. They count while a unit has no order or guards something:
@@ -300,6 +300,22 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Who is hostile** is one question that movement asks: is this nation hostile to that one? Until there is war (P5-10), the answer is always no. So units only go after others by an order to attack, which can name any foreign unit.
 - **Limits:** a nation looks for hostile units near its own once a second. All ways, also those after an enemy, share the planning of the nation, and its earlier orders come first.
 - The numbers are in `content/balance/movement.yaml`. Falling back at 40% strength is a [standing order](#offline-play-standing-orders), not a stance.
+
+### Combat
+
+- **Who fights:** units of hostile nations, on the same hex or next to each other, if the striker's nation sees the target. Hostility is the question in [Orders and stances](#orders-and-stances), so nobody is harmed in a match before there is war (P5-10), not even by an order to attack.
+- **Land and sea:** land units and ships harm each other only where there is a matchup for it. There is none yet, so they do not. Merchant ships and civilians never strike, and civilians are not harmed.
+- **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
+- **Target:** the unit that the striker goes after, by an order or by itself, if it is in reach. Otherwise the one with the best matchup, then with the fewest quarters of its strength left, then the nearest, the one furthest north and west, and the one seen first. The player can see all of that.
+- **Units on a simple move** do not strike, but can be hit. All others strike what is in reach. *Hold* does so without leaving the hex.
+- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the supply of the striker (always 100% until P5-06) and luck of up to 30% either way. A unit with nearly no strength left still deals half, and so does one without morale; one with neither deals a quarter.
+- **Terrain** covers a unit that stands and goes after nobody: hills, for example, take away a quarter of the damage. One on the way or after an enemy gets nothing.
+- **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength; what happens then is task P5-05. Strength does not come back yet. A unit without strength is gone, and its people with it.
+- **Strength** is that in `content/units`, with what the technologies of the nation add when the unit is made. A technology learned later does not change units that exist.
+- **Pace:** an even fight of two fresh units on open land lasts a little over 3 minutes. With a good matchup it is a little over 1 minute, and ten units bring down one in about 10 seconds.
+- There are no generals yet.
+
+The numbers are in `content/balance/military.yaml`.
 
 ### Recruitment
 
