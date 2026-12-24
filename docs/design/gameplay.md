@@ -97,7 +97,7 @@ A province is **connected** if a chain of links leads to the capital. The capita
 | Pool | Holds | Each carries |
 | --- | --- | --- |
 | Land | 4 wagons for the nation, and 1 for each road | 10 goods |
-| Sea | 1 coaster for each port, and every merchant ship unit | 50 goods |
+| Sea | 1 coaster for each port, and every merchant ship unit with nobody [aboard](#navy) | 50 goods |
 
 Every road and port of the nation counts, also one that is cut off or blockaded.
 
@@ -313,7 +313,7 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 A player orders one or more units to a hex, or gives them one of the other [orders](#orders-and-stances).
 
 - **Speed:** a unit with speed 1000 in `content/units` enters a hex of cost 100 in one minute. Costs per terrain are in `content/balance/movement.yaml`: plains are 100, forests 150, hills 200, mountains 300. A step takes the unit's speed and the cost of the hex it enters, rounded up to whole ticks.
-- **Land and sea:** land units move on land and ships on water. There is no embarking yet.
+- **Land and sea:** land units move on land and ships on water. A land unit crosses water [aboard a ship](#navy).
 - **The way** is the cheapest one over the map as the nation knows it. Unexplored hexes count as open, at a cost of their own. A unit that finds the next hex closed plans again with what it now sees, and stops if there is no way left.
 - **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
 - **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
@@ -332,6 +332,8 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 | Patrol | Go from where they are along up to 8 waypoints and back, again and again. Go after hostile units like on an attack-move, but not far |
 | Guard | Stay within 2 hexes of another own unit, or on a hex. The stance says what they do about hostile units |
 | Stop | Stay, without an order |
+| Embark | Land units walk to a ship of their nation and go aboard, see [Navy](#navy) |
+| Disembark | Ships sail to a hex of land and put who is aboard ashore there |
 
 - **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Without war it only follows: see [Combat](#combat).
 - **Lost targets:** if the target of an attack goes out of sight, dies or changes its owner, the units go to the hex where the nation last saw it, and the order ends there. The player is not told which of these it was. A unit that comes back into sight is a new unit to the player and to the order, so nobody goes after it again.
@@ -352,13 +354,13 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 ### Combat
 
 - **Who fights:** units of hostile nations, on the same hex or next to each other, if the striker's nation sees the target. Hostility is the question in [Orders and stances](#orders-and-stances), so nobody is harmed in a match before there is war (P5-10), not even by an order to attack.
-- **Land and sea:** land units and ships harm each other only where there is a matchup for it. There is none yet, so they do not. Merchant ships and civilians never strike, and civilians are not harmed.
+- **Land and sea:** land units and ships harm each other only where there is a matchup for it. There is none yet, so they do not. Fort fire on ships is a part of sieges. Merchant ships and civilians never strike, and civilians are not harmed.
 - **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
 - **Target:** the unit that the striker goes after, by an order or by itself, if it is in reach. Otherwise the one with the best matchup, then with the fewest quarters of its strength left, then the nearest, the one furthest north and west, and the one seen first. The player can see all of that.
 - **Units on a simple move** and [routed](#rout-and-rally) units do not strike, but can be hit. All others strike what is in reach. *Hold* does so without leaving the hex.
 - **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the [supply](#supply) of the striker and luck of up to 30% either way. A unit with nearly no strength left still deals half, and one with nearly no morale does too; one with neither deals a quarter.
 - **Terrain** covers a unit that stands and goes after nobody: hills, for example, take away a quarter of the damage. One on the way or after an enemy gets nothing.
-- **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength, and the unit [routs](#rout-and-rally). Strength does not come back yet. A unit without strength is gone, and its people with it.
+- **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength, and the unit [routs](#rout-and-rally). Only ships get strength back, [in port](#navy). A unit without strength is gone, and its people with it.
 - **Strength** is that in `content/units`, with what the technologies of the nation add when the unit is made. A technology learned later does not change units that exist.
 - **Pace:** of two fresh units in an even fight on open land, one routs after a little under 3 minutes. With a good matchup it takes about 1½ minutes, and ten units rout one in about 12 seconds.
 - There are no generals yet.
@@ -381,7 +383,7 @@ The numbers are in `content/balance/military.yaml`.
 
 - A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of [supply](#supply).
 - Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and then it routs.
-- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back.
+- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back with it: see [Navy](#navy) for ships.
 
 ### Supply
 
@@ -397,7 +399,7 @@ The numbers are in `content/balance/military.yaml`.
 | Short | 11 to 60 | Falls by 10 a tick | No change | 75% |
 | Starving | 61 or more | Falls by 10 a tick | Falls by 1% of full strength a tick | 50% |
 
-- **Losses** happen only in a tick in which the unit goes without. A unit that is fed again counts down, 5 ticks for each one with enough, from at most 61. So it is short for 10 minutes and on rations for 2 more, loses nothing in that time, and then its morale comes back. Strength does not come back.
+- **Losses** happen only in a tick in which the unit goes without. A unit that is fed again counts down, 5 ticks for each one with enough, from at most 61. So it is short for 10 minutes and on rations for 2 more, loses nothing in that time, and then its morale comes back. Lost strength does not.
 - **A unit without strength** is gone, and its people with it, like one that fell in battle.
 - **Gunpowder** and other supplies besides food do not starve a unit. While a unit is in range and the stock does not cover all units that use the good, it deals 50%. Out of range it stays as it was when it last drew. Of this and the stage, the lower number counts.
 - **Merchant ships** eat, but nothing happens to them if they get nothing. Civilians eat only if the content says what, and nothing happens to them either.
@@ -408,12 +410,30 @@ The numbers are in `content/balance/military.yaml`.
 
 ### Rout and rally
 
-- A military unit whose morale reaches 0 **routs**, whether from battle, from going unpaid or for want of supply. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout.
+- A military unit whose morale reaches 0 **routs**, whether from battle, from going unpaid or for want of supply. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout, and a unit aboard does only once it is on land. A routed ship flees with who is aboard.
 - **No orders:** an order to move, stop, attack, patrol or guard leaves routed units out. If it names no others, it is refused like an order that none of the units can carry out. The stance can still be set, and the unit can be disbanded.
 - **Which town:** one of its own nation or of an ally (alliances come with P6-04), nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw its province in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
 - **The way** avoids all hexes on or next to hostile units that the nation sees, except the one where the unit starts. If no safe town has such a way, the unit takes the nearest safe town that it can reach at all. If there is none, it stands where it is, still routed. A full town is treated as in [Movement](#movement): the unit stops on the nearest free hex, or in the town if that hex is in danger.
 - **Looking again:** it looks for another way when a hostile unit comes to its town or into its way, and else every 30 seconds while it is not there yet or has found no town. A hostile unit that its nation does not see changes nothing.
 - **Rallying:** a routed unit obeys again once it has 300 morale and is in the town that it fled to, or has found none. It never rallies on the way. At home that takes about 3 minutes.
+
+### Navy
+
+Ships move on water like land units on land, and never leave it. No order, chase, rout or new recruit puts a ship on land or a land unit on water. A land unit is on water only aboard a ship.
+
+**Fleets** fight by the rules of [combat](#combat), with the matchups of `content/balance/military.yaml`. Of two equal fleets of galleys or frigates, one routs after a little under 3 minutes. Galleons and ships of the line beat galleys several times as fast. Merchant ships do not strike.
+
+**Transport.** Each type of ship carries the number of land units that `carries` in `content/units` says: merchant ships 5, junks, carracks, galleons and ships of the line 2, galleys and frigates none. Any land unit can go aboard, civilians too.
+
+- **Embark** names land units and one ship, all of one nation. Each unit walks to a hex of land next to the ship, the one nearest to it that it can enter, and is aboard after 30 seconds there. It follows a ship that moves along the same coast. The order ends if the ship is gone or full, or has no land next to it that the unit can reach. It is refused if the ship carries nobody or is full, or if none of the units is next to it or could walk to the coast there when the order is given. Ships and units that are aboard are left out.
+- **Disembark** names ships and a hex of land. The ships with units aboard sail to the nearest water next to that hex, and 60 seconds after one has arrived, its units go ashore: on the hex, and if that has its limit of units, on the nearest free hexes of the same land. Those for whom there is no room stay aboard, and the order ends. It is refused if none of the ships has anybody aboard, or if the nation knows that the hex is water or that no ship can lie next to it. Units may land on any coast.
+- A new order replaces these like any other. An embarking unit takes no place in the [stacking](#movement) limit, and ships above the limit still go to the coast that they were sent to.
+
+**Aboard**, a unit is where its ship is, and not on the map for anybody else. It takes no place on a hex, sees nothing, does not strike, cannot be hit, chased or guarded, and takes no order. Move, stop, stance and the other orders leave it out; its ship is ordered to disembark it. It cannot be disbanded, and nor can a ship with units aboard. It costs upkeep and draws [supply](#supply) by sea where its ship is. Its morale changes as that of a ship, and if it is gone, it routs when it lands. A ship with units aboard carries no [goods](#transport).
+
+**Sinking:** a ship that is gone, in battle or by starving, takes all who are aboard with it, and their people.
+
+**Repair:** a ship that has no order, was not hit a short while ago and lies on water next to a province of its nation, or of an ally, with a [connected](#transport) port that is not blockaded, gets 1% of its full strength back every economy tick. All of its strength costs half the money price of the ship, in proportion to what comes back. Nothing is on credit: a nation that is insolvent repairs nothing, and one with too little money for all of its ships repairs each by the same share. Ships that are short of supply are repaired too. Land units do not get strength back.
 
 ## Technology and espionage
 

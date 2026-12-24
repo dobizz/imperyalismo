@@ -75,6 +75,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Another nation's surveys reveal where the minerals are | Surveys and findings are sent only to the nation that made them |
 | Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
 | Load or unrest tells how another nation is doing | Only the owner gets them. Others learn at most that a province in sight has another owner |
+| Units aboard reveal where an army is | Others are told nothing of them: no unit, place in a stack, sight, refusal or ID, see [below](#what-embarking-and-landing-show) |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
 | A loan or subsidy tells about the other nation's treasury | Only the facts of the contract, and to a lender whether its borrower is insolvent, see [below](#what-a-loan-or-subsidy-shows) |
 | A refused loan reveals the other side's debts | The limit is on what a nation borrows and only that nation is told. Its own open proposals count, so a lender's acceptance never fails for it |
@@ -157,6 +158,17 @@ A player sees how many quarters of its strength a foreign unit in sight has left
 - A foreign unit that falls looks like one that went out of view.
 - That a foreign unit is routed is not said. Others see only that it moves away, and do not learn whether it was told to. So they can guess that its morale is gone.
 - A routed unit flees by what its nation sees and knows, so a unit hidden from that nation cannot be found by the way that it takes. Another player who sees the flight may guess something about what the fleeing nation knows, as with any order that it gives. So the non-interference test keeps the units of others near the player from fleeing. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
+
+### What embarking and landing show
+
+Only its owner knows who is aboard a ship. To all others a ship with units aboard looks and acts like an empty one.
+
+- A unit that goes aboard disappears like one that goes out of sight. A player who sees it stand next to a ship and then sees it no more can guess where it is. It may also have fallen.
+- A unit that lands is a new unit to others, with a new ID. A player who sees units appear next to a ship can guess that it brought them, but not whether it has more aboard, or that they are units that were seen before.
+- A ship that sinks looks the same with and without units aboard.
+- The nation has less capacity to carry goods while its merchant ships are loaded. That is a part of its economy, which others learn of only through what it offers to them.
+
+The numbers of the ships that carry, and how many, are public content.
 
 ### The key test: non-interference
 

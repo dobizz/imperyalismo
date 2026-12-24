@@ -227,7 +227,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 `GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 54 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
+- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes. `carries` says how many land units each type of ship takes aboard, for those that take any.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
