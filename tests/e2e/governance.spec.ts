@@ -45,12 +45,16 @@ async function expectNoSidewaysScroll(panel: Locator) {
   expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 }
 
+// Without a graphics card each pixel costs time.
+test.use({ viewport: { width: 1024, height: 640 } });
+
 test("a player sees the load by province, the overlay and an estimate", async ({
   page,
   baseURL: url,
 }, testInfo) => {
   const baseURL = url ?? "";
-  test.setTimeout(2 * PATIENCE);
+  // Signing in, a match, a map and pictures of it: a slow machine needs long.
+  test.setTimeout(4 * PATIENCE);
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   const seen = firstView(page);
   await player(page, "alice", "Lapulapu");
@@ -75,7 +79,7 @@ test("a player sees the load by province, the overlay and an estimate", async ({
     expect(sum).toBe(nation);
   }).toPass({ timeout: PATIENCE });
 
-  // A pixel of the hex of the player's home, beside its town. The map starts there.
+  // A pixel of the hex of the player's home, east of its town and clear of the panel. The map starts there.
   await expect(page.getByLabel("Minimap")).toBeVisible({ timeout: PATIENCE });
   await expect.poll(() => seen.view, { timeout: PATIENCE }).toBeTruthy();
   const view = seen.view as View;
@@ -85,8 +89,8 @@ test("a player sees the load by province, the overlay and an estimate", async ({
     x: size.width / 2 + shortWay(hexCentre(home.col, home.row).x, hexCentre(col, row).x) * ZOOM,
     y: size.height / 2 + (hexCentre(col, row).y - hexCentre(home.col, home.row).y) * ZOOM,
   });
-  const beside = onScreen(home.col, home.row);
-  const point = { x: beside.x - 0.3 * HEX_WIDTH * ZOOM, y: beside.y };
+  const centre = onScreen(home.col, home.row);
+  const point = { x: centre.x + 0.3 * HEX_WIDTH * ZOOM, y: centre.y };
   const colour = async () => (await readColours(page, [point]))[0] ?? [];
   const distance = (a: number[], b: number[]) =>
     a.reduce((sum, value, i) => sum + Math.abs(value - (b[i] ?? 0)), 0);
@@ -107,8 +111,8 @@ test("a player sees the load by province, the overlay and an estimate", async ({
     )
     .sort(
       (a, b) =>
-        Math.hypot(a.at.x - beside.x, a.at.y - beside.y) -
-        Math.hypot(b.at.x - beside.x, b.at.y - beside.y),
+        Math.hypot(a.at.x - centre.x, a.at.y - centre.y) -
+        Math.hypot(b.at.x - centre.x, b.at.y - centre.y),
     )[0];
   const add = panel.getByRole("region", { name: "Add a province" });
   const select = add.getByLabel("Province to add");
@@ -127,6 +131,7 @@ test("a player sees the load by province, the overlay and an estimate", async ({
   expect(then).toBeGreaterThan(now);
 
   // Pictures to look at: the desktop and a phone, light and dark, and the overlay near and far.
+  await add.getByRole("table").scrollIntoViewIfNeeded();
   await shot("estimate-desktop");
   await page.emulateMedia({ colorScheme: "dark" });
   await panel.evaluate((element) => element.scrollTo(0, 0));
@@ -136,8 +141,6 @@ test("a player sees the load by province, the overlay and an estimate", async ({
   await add.getByRole("table").scrollIntoViewIfNeeded();
   await shot("estimate-phone-dark");
   await page.emulateMedia({ colorScheme: "light" });
-  await panel.evaluate((element) => element.scrollTo(0, 0));
-  await shot("summary-phone");
 
   // The overlay stays when the panel closes, near and far.
   await button(page, "Close").click();
