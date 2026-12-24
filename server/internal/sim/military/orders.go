@@ -72,7 +72,7 @@ func (t *turn) able(units []world.Unit, hexes ...world.Hex) bool {
 }
 
 func (t *turn) canEnter(u world.Unit, hexes ...world.Hex) bool {
-	moves := t.rules.movers[u.Type]
+	moves := t.rulesOf(u.Owner).movers[u.Type]
 	return moves.speed > 0 && !slices.ContainsFunc(hexes, func(h world.Hex) bool {
 		return !enterable(t.known(u.Owner), t.rules.costs(moves), h)
 	})
@@ -95,7 +95,7 @@ func (m *Military) Move(w *world.World, sight Sight, units []world.Unit, goal wo
 	}
 	pace := int64(0)
 	for _, u := range units {
-		if speed := m.rules.movers[u.Type].speed; how.Together && t.canEnter(u, goal) && (pace == 0 || speed < pace) {
+		if speed := m.rulesOf(u.Owner).movers[u.Type].speed; how.Together && t.canEnter(u, goal) && (pace == 0 || speed < pace) {
 			pace = speed
 		}
 	}
@@ -113,7 +113,7 @@ func (m *Military) Move(w *world.World, sight Sight, units []world.Unit, goal wo
 func (m *Military) Attack(w *world.World, sight Sight, units []world.Unit, target world.Contact) kernel.Result {
 	t := m.turn(w, sight, 0)
 	if !slices.ContainsFunc(units, func(u world.Unit) bool {
-		return m.rules.movers[u.Type].fights && t.canEnter(u, target.Hex)
+		return m.rulesOf(u.Owner).movers[u.Type].fights && t.canEnter(u, target.Hex)
 	}) {
 		return kernel.NotAble
 	}

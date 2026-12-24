@@ -172,7 +172,7 @@ func (t *turn) look() {
 	idle := march{stance: world.DefensiveStance}
 	i := 0
 	for u := range t.w.Units() {
-		moves := t.rules.movers[u.Type]
+		moves := t.rulesOf(u.Owner).movers[u.Type]
 		if len(hostile[u.Owner-1]) == 0 || !moves.fights || moves.speed <= 0 {
 			continue
 		}

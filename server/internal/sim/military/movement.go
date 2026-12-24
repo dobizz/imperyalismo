@@ -211,7 +211,7 @@ func (m *Military) step(w *world.World, x *march, tick kernel.Tick) (closed bool
 	if len(x.route) == 0 {
 		return false, nil
 	}
-	moves := m.rules.movers[u.Type]
+	moves := m.rulesOf(u.Owner).movers[u.Type]
 	if cost := m.rules.costs(moves)[w.Tile(x.route[0]).Terrain]; cost > 0 {
 		x.from, x.to = tick, tick+duration(x.speed(moves), cost)
 		return false, nil
@@ -260,7 +260,7 @@ func (t *turn) plan(halted []world.UnitID) {
 // search plans the way of one march and returns what that cost.
 func (t *turn) search(x *march) int {
 	u, _ := t.w.Unit(x.unit) // It exists, or step would have cleared the march.
-	moves := t.rules.movers[u.Type]
+	moves := t.rulesOf(u.Owner).movers[u.Type]
 	costs := t.rules.costs(moves)
 	path, err := t.finder.Find(u.Hex, x.goal, t.known(x.owner), costs)
 	spent := max(1, t.finder.Expanded())

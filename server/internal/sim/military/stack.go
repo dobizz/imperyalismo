@@ -52,7 +52,7 @@ func (t *turn) crowd(nation world.NationID) crowd {
 			x = &t.marches[i]
 		}
 		if at, ok := stand(x, u); ok {
-			c[place{at, t.rules.movers[u.Type].naval}]++
+			c[place{at, t.rulesOf(u.Owner).movers[u.Type].naval}]++
 		}
 	}
 	t.crowds[nation-1] = c
@@ -62,13 +62,13 @@ func (t *turn) crowd(nation world.NationID) crowd {
 // count adds a unit to its crowd, or takes it out with -1. A crowd that nobody has needed is counted later.
 func (t *turn) count(x *march, u world.Unit, by int) {
 	if at, ok := stand(x, u); ok && t.crowds[u.Owner-1] != nil {
-		t.crowds[u.Owner-1][place{at, t.rules.movers[u.Type].naval}] += by
+		t.crowds[u.Owner-1][place{at, t.rulesOf(u.Owner).movers[u.Type].naval}] += by
 	}
 }
 
 // full reports whether a unit is on a hex that has its limit of units without it.
 func (t *turn) full(x *march, u world.Unit) bool {
-	naval := t.rules.movers[u.Type].naval
+	naval := t.rulesOf(u.Owner).movers[u.Type].naval
 	others := t.crowd(u.Owner)[place{u.Hex, naval}]
 	if at, ok := stand(x, u); ok && at == u.Hex {
 		others--
@@ -90,9 +90,8 @@ type vacancy struct {
 }
 
 // vacancies returns the hexes nearest to a hex that together have room for some units, nearest first, and no
-// more room than that. It
-// goes from hex to hex over what the units can enter as far as their nation knows, so all of them are
-// connected. There are fewer if it finds no more.
+// more room than that. It goes from hex to hex over what the units can enter as far as their nation knows, so
+// all of them are connected. There are fewer if it finds no more.
 func (t *turn) vacancies(nation world.NationID, naval bool, around world.Hex, units int) []vacancy {
 	known, costs, taken := t.known(nation), t.rules.costs(mover{naval: naval}), t.crowd(nation)
 	if !enterable(known, costs, around) {
@@ -142,7 +141,7 @@ func (t *turn) deal(units []world.Unit, around world.Hex) []world.Hex {
 	for _, naval := range []bool{false, true} {
 		var group []int // Positions in units.
 		for i, u := range units {
-			if t.rules.movers[u.Type].naval == naval {
+			if t.rulesOf(u.Owner).movers[u.Type].naval == naval {
 				group = append(group, i)
 			}
 		}
@@ -162,7 +161,7 @@ func (t *turn) deal(units []world.Unit, around world.Hex) []world.Hex {
 		}
 		slices.SortStableFunc(free, func(a, b vacancy) int { return cmp.Compare(from.Distance(b.hex), from.Distance(a.hex)) })
 		slices.SortStableFunc(group, func(a, b int) int {
-			return cmp.Compare(t.rules.movers[units[a].Type].rank, t.rules.movers[units[b].Type].rank)
+			return cmp.Compare(t.rules.movers[units[a].Type].rank, t.rules.movers[units[b].Type].rank) // The same for all nations.
 		})
 		for _, i := range group {
 			if len(free) == 0 {

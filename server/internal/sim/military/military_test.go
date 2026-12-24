@@ -786,6 +786,11 @@ func TestValidate(t *testing.T) {
 		"account not given":    func(_ *game, p *province) { p.queue[0].escrow = 2 },
 		"money without queue":  func(_ *game, p *province) { p.queue = nil },
 		"cost of another unit": func(g *game, p *province) { p.queue[0].kind, _ = g.m.rules.find("archers") },
+		"price too high":       func(_ *game, p *province) { p.queue[0].price = highestPrice + 1 },
+		"negative price":       func(_ *game, p *province) { p.queue[0].price = -1 },
+		"price of nothing":     func(_ *game, p *province) { p.queue[1].price = 100 },
+		"time of nothing":      func(_ *game, p *province) { p.queue[1].time = 15 },
+		"another price":        func(_ *game, p *province) { p.queue[0].price = 50 },
 		"part of the cost": func(g *game, _ *province) {
 			g.move(economy.Transfer{From: economy.RecruitmentAccount(1), To: economy.Outside, Asset: "arms", Amount: 1000, Reason: economy.Recruitment})
 		},
