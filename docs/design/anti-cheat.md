@@ -51,6 +51,7 @@ A player names a unit by an ID that belongs to that player alone.
 - An ID is a number that counts the units this player has seen, encrypted together with the player's nation. The key is drawn from the random stream of `vision` and saved with the match. So IDs look random, never repeat, never match between players, and do not depend on what a player cannot see.
 - A player's own units keep their IDs. A foreign unit keeps its ID only while it is visible at the end of every tick. Coming and going within one tick changes nothing, because nobody sees it.
 - Last-seen units have no ID. The player can see where they were, but cannot ask the server about them.
+- Offers in the world market have IDs of the same kind. Each nation counts only the offers that it was ever allowed to see, so an offer for others leaves no gap.
 - An ID that is invented, stale, another player's, or of a unit out of sight gives the same answer: `INVALID_TARGET`.
 
 ### Side channels
@@ -74,7 +75,13 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
 | Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
-| Market offers reveal location or wealth | Show only good, price, quantity and nation |
+| Market offers reveal location or wealth | Show only good, side, price, quantity and nation |
+| An offer for certain partners reveals a secret deal | Only the partners see it, and not who else may take part. Nothing says that it exists |
+| Public prices reveal secret trades | Only trades between two offers that were open to everyone count |
+| Cargo reveals who trades with whom | Only the buyer sees it. The seller sees its offer shrink and the money come in |
+| Tariffs and embargoes between others reveal their relations | A nation sees only its own and those against it |
+| A refused offer reveals a stock | Only the nation itself learns that it lacks something |
+| Travel time reveals borders, units or blockades | It depends only on the terrain between two towns |
 | Scores reveal army size | Broad bands, 6 hours old |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
 | Online status | Never shown to rivals |
@@ -119,5 +126,12 @@ Signals never ban automatically. They build a case in `cheat_signals`. A person 
 One account may hold one seat per match. Trades far from the market price are flagged, and allied feeding is limited by a gift cap.
 
 ## Limits we accept
+
+Some of what is public in the market follows from hidden things, and a careful observer can draw conclusions:
+
+- When a public offer shrinks and the public volume does not grow, its owner traded with an offer that was not open to everyone.
+- A public offer to buy that vanishes was cancelled, filled, or its owner became insolvent. The game does not say which.
+- Which of two public offers with the same price was filled first can depend on the relation or the tariffs between two other nations.
+- The arrival tick of cargo tells roughly how far away the seller's capital is.
 
 A player can share a screen with an ally or run a second account on another network. Technology cannot fully stop this. We reduce its value and handle reports.

@@ -136,6 +136,34 @@ A world market matches buy and sell offers once per economy tick. Offers carry g
 - Goods then physically travel. An intercepted cargo is lost to the raider.
 - Embargoes and tariffs apply per partner.
 
+The numbers are in `content/balance/economy.yaml`.
+
+**Offers:**
+
+- An offer is for whole units of one good. Its limit price is in thousandths of a ducat per unit. A nation has at most 20 open offers. They do not expire.
+- Cancelling gives back what is left. What a buyer does not have to pay comes back with each trade.
+- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. A nation that is bankrupt or has no province does not trade: all its offers are cancelled.
+
+**Matching** comes after production, food and upkeep, and before recruiting. For each good:
+
+1. The highest buy limit goes first, then the seller that is cheapest for that buyer, tariff included.
+2. Then the better relation, then the older offer. Offers that arrived in the same economy tick are equally old.
+3. Offers that are still equal share in proportion to their quantities, rounded down. The units that are left go round one by one, larger offers first, then in an order of nations that changes every tick. So it never matters which of them arrived first.
+
+The price is halfway between the buyer's limit and the least that gives the seller its limit after the tariff, rounded down. Nobody ever trades on worse terms than its limit, and nobody trades with itself.
+
+**Tariffs:** the importing nation sets one for each partner, from 0% to 50%. Without a setting it is 10%, and a trade agreement caps it at 5%. It is taken out of what the seller receives, rounded down, and goes to the treasury of the importer. A seller's limit is what it receives after the tariff, and a buyer's limit is what it pays with it.
+
+**Embargoes:** a nation can close trade with another and open it again, with 12 hours between two changes for the same partner. While either side has closed it, their offers do not match and they do not see each other's. Cargo under way still arrives. Closing trade harms the relation; opening it does not mend it.
+
+**Cargo:** the seller is paid at the match, and the risk is the buyer's.
+
+- Goods go from capital to capital by the quickest way: 1 hex of land or 4 hexes of sea a minute, rounded up to whole minutes. Between capitals of 1500 that is 3 to 70 minutes. Only the terrain counts, not borders, units or roads, so the time tells nothing that is hidden. It uses no transport capacity.
+- A nation that has lost its capital trades from the first of its provinces.
+- If the buyer is out of the game when its cargo arrives, the goods are lost.
+
+**What players see:** offers that they may take part in, with good, side, quantity, price and nation. Their own offers, cargo, tariffs and embargoes, and those of others against them. The average price and the volume of each good per hour for 48 hours, counting only trades between two offers that were open to everyone. An offer for certain partners is shown to them alone, and they do not learn who the others are.
+
 ### Solvency
 
 | Stage | Trigger | Effect |
@@ -151,7 +179,7 @@ Credit limit is 24 hours of average income, adjusted by reputation. Exits from i
 - Money that a nation in debt has left pays back the debt first.
 - Average income moves by a 24th towards the income of each new hour. It counts taxes and coins, not loans and gifts.
 - The credit limit changes by 1% for each point of reputation above or below 70, where every nation starts.
-- Work on buildings rests while a nation is insolvent.
+- Work on buildings rests while a nation is insolvent, and its [offers to buy](#market) are cancelled.
 - Interest is rounded up. A bankrupt nation neither earns nor pays until it is eliminated.
 
 ## Governance: the brake on fast expansion

@@ -41,6 +41,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
 | `server/internal/sim/military` | Recruiting, disbanding, movement and the morale of units, later combat and sieges | Pay upkeep, which `sim/economy` does with that of buildings |
+| `server/internal/sim/trade` | The world market: offers, matching, tariffs, embargoes and cargo under way | Move goods or money except through the ledger of `sim/economy` |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
@@ -87,7 +88,8 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server; the IDs that players see are encrypted with AES. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
-- Within an economy tick, the armies come after everything else in the economy: recruits get what buildings and upkeep have left, and morale follows from whether the nation could pay just now.
+- Within an economy tick, the market comes after production, food, upkeep and building: cargo arrives, then offers are matched. So what an economy tick trades shows in the flows of the next minute.
+- The armies come last: recruits get what buildings, upkeep and trade have left, and morale follows from whether the nation could pay just now.
 - Movement runs in every tick, before vision, and needs no random numbers. A system says so with `NoRandom`, so it has no stream whose position would be saved.
 - A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
@@ -246,6 +248,17 @@ A deposit that the nation has not found is missing from what can be built and fr
 
 A delta names only the goods, flows and provinces that changed and those that are gone. The economy and the ledger count their changes, so a tick without one costs a single comparison. The part has 1.5 to 8 KB in the first snapshot of a nation. A quiet delta has at most 10 bytes in all, and the delta of a minute about 70 bytes for a small nation.
 
+### The world market
+
+A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [Market](gameplay.md#market) says what is in it.
+
+- `PostOffer`, `CancelOffer`, `SetTariff` and `SetEmbargo` take the nation from the seat. Another nation is given by its key, and one that is not in the match gives `INVALID_TARGET`. So does any offer that is not the player's own open one.
+- `PostOffer` takes whole units, in thousandths like all amounts. `SetTariff` without a percentage goes back to the default. An embargo that is already as asked is accepted and changes nothing.
+- The escrow accounts of offers have numbers below 2^31, and those of treaties from there on.
+- A saved match loads only if every offer and shipment is covered exactly by its account, and no such account belongs to nothing.
+- A delta names what changed. Offers that are gone are listed by ID. Cargo without an amount and prices without a quantity are gone.
+- `sim/trade` has hooks for what other tasks add: trade agreements and treaty embargoes (P6-03), wars (P5-10), technologies that raise tariff income (P6-12), and the place, capture and loss of cargo (P5-09).
+
 ### Game socket
 
 The socket is `GET /ws/matches/{id}`. Each message is one binary Protobuf message, without compression.
@@ -305,7 +318,7 @@ A client that takes nothing gets no code either, and sees 1006.
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
 
-- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes.
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes. The market is another, for the market screen of P4-13.
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.
