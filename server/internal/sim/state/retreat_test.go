@@ -78,16 +78,20 @@ func TestUnitsWithoutMoraleInVersion5(t *testing.T) {
 	if err := m.State().World.SetMorale(id, 0); err != nil {
 		t.Fatal(err)
 	}
-	// No unit has a march, so version 5 wrote the same.
+	// No unit has a march, so version 5 wrote the same except for the governance before the chance.
+	state := encoded(t, m.State())
+	chance := len(state) - chanceSize
+	added := len(encoded(t, governance{m.State().Economy})) - len(encoded(t, nothing{}))
+	old := slices.Concat(state[:chance-added], state[chance:])
 	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(5, encoded(t, m.State()), s); err != nil {
+	if _, err := kernel.DecodeOldState(5, old, s); err != nil {
 		t.Fatal(err)
 	}
 	if s.Military.Obeys(id) {
 		t.Error("it does not rout")
 	}
 	s = blank(realContent())
-	if _, err := kernel.DecodeState(encoded(t, m.State()), s); err != nil || !s.Military.Obeys(id) {
+	if _, err := kernel.DecodeState(state, s); err != nil || !s.Military.Obeys(id) {
 		t.Errorf("a state of now is changed: %v", err)
 	}
 }
