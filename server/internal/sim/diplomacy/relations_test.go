@@ -122,7 +122,7 @@ func TestRepositoryCauses(t *testing.T) {
 		{TreatyKept, 5, 2},
 		{CallHonoured, 30, 5},
 		{PeaceSigned, 20, 0},
-		{Embargo, -25, 0},
+		{CauseEmbargo, -25, 0},
 		{LoanDefault, -30, -10},
 		{SpyCaught, -30, 0},
 		{CallRefused, -50, -15},

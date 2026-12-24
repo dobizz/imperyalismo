@@ -49,7 +49,8 @@ type Partner struct {
 	// Tariff is what the nation takes of what it buys there, and TariffAbroad what the other takes of what it
 	// buys here, in percent.
 	Tariff, TariffAbroad int64
-	// Embargo is that of the nation, and EmbargoAbroad that of the other.
+	// Embargo says that the nation closes its trade with the other, by its own setting or by something else that
+	// binds it, and EmbargoAbroad the same of the other.
 	Embargo, EmbargoAbroad bool
 	// Free is the tick from which the nation can change its embargo, or 0 if it never has.
 	Free kernel.Tick
@@ -103,7 +104,7 @@ func (x *Market) Report(m Match, nation world.NationID) Report {
 		own, theirs := x.policy(at, i), x.policy(i, at)
 		r.Partners = append(r.Partners, Partner{
 			Nation: id, Tariff: x.tariff(m, at, i), TariffAbroad: x.tariff(m, i, at),
-			Embargo: own.closed, EmbargoAbroad: theirs.closed, Free: x.free(own),
+			Embargo: own.closed || m.closed(nation, id), EmbargoAbroad: theirs.closed || m.closed(id, nation), Free: x.free(own),
 		})
 	}
 	for _, p := range x.prices {

@@ -216,7 +216,7 @@ func TestBrokenStateStopsTreaties(t *testing.T) {
 	t.Parallel()
 	m := newRealMatch(t)
 	venice, _ := m.State().Nation(1)
-	broken := treatyOrder{"ming_china", 0, func(*State, kernel.Tick, world.NationID, world.NationID, uint32) error {
+	broken := treatyOrder{"ming_china", 0, nil, func(*State, kernel.Tick, world.NationID, world.NationID, uint32) error {
 		return errors.New("broken")
 	}}
 	if _, err := broken.apply(m.State(), 1, nil, venice); err == nil {

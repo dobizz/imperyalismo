@@ -31,7 +31,9 @@ import (
 //
 // Version 6 added the rout of units and how long ago they were hit, and the unrest of provinces and when their
 // owners got them.
-const SnapshotVersion = 6
+//
+// Version 7 added the agreements in treaties and the figures that embassies show.
+const SnapshotVersion = 7
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

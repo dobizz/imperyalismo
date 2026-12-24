@@ -28,6 +28,10 @@ var (
 	// ErrKnowledge reports a technology whose year has not come, that the nation would have to give but does
 	// not know, or that it would get but knows or cannot use yet. It never speaks of the other nation.
 	ErrKnowledge = errors.New("the nation cannot give or learn the technology")
+	// ErrEmbassy reports an agreement between two nations without the embassy that it needs.
+	ErrEmbassy = errors.New("the two nations have no embassy")
+	// ErrDuplicate reports an embassy or a trade agreement between two nations that have one.
+	ErrDuplicate = errors.New("the two nations have this agreement")
 )
 
 // ErrTreaties reports treaties that do not fit the rest of the state.
@@ -110,6 +114,8 @@ type treatyRules struct {
 	proposals    int               // The most open proposals of a nation.
 	perPair      int               // The most treaties in force between two nations.
 	terms        int               // The most terms in a treaty.
+	shortest     int64             // The fewest hours that an agreement lasts.
+	longest      int64             // And the most.
 }
 
 // Treaties holds the proposals and treaties of a match. Create it with [NewTreaties]. It is not safe for
@@ -128,6 +134,9 @@ type Treaties struct {
 	// numbers holds the last Number of each pair that ever had a proposal, by pair. It must outlive the
 	// treaties: if a number came back, an acceptance on its way could sign other terms.
 	numbers []pairNumber
+	// reports holds the figures that embassies show, by pair. See Observe.
+	reports  []embassyReport
+	revision uint64 // See Revision.
 }
 
 type pairNumber struct {
@@ -162,7 +171,12 @@ func NewTreaties(set *content.Set) (*Treaties, error) {
 		proposals:    int(positive("treaty_proposals_maximum", mostItems)),
 		perPair:      int(positive("treaty_pair_maximum", mostItems)),
 		terms:        int(positive("treaty_terms_maximum", mostItems)),
+		shortest:     positive("treaty_agreement_hours_minimum", mostHours),
+		longest:      positive("treaty_agreement_hours_maximum", mostHours),
 	}}
+	if len(r.problems) == 0 && t.rules.shortest > t.rules.longest {
+		r.problems = append(r.problems, fmt.Errorf("%w: treaty_agreement_hours_maximum is below the minimum", ErrBalance))
+	}
 	for key := range set.Techs.All() {
 		t.rules.techs = append(t.rules.techs, content.TechRef(key))
 	}
@@ -181,6 +195,66 @@ func (t *Treaties) InForce() iter.Seq2[world.NationID, world.NationID] {
 			}
 		}
 	}
+}
+
+// Revision changes whenever what the agreements in force mean for others does, or the figures of an embassy.
+// It is not part of the state.
+func (t *Treaties) Revision() uint64 { return t.revision }
+
+// inForce reports whether the treaty is signed and has a clause of a kind that is not done.
+func (t *Treaty) inForce(kind termKind) bool {
+	return t.Signed && slices.ContainsFunc(t.Clauses, func(c Clause) bool { return !c.Done && c.Term.kind() == kind })
+}
+
+// between reports whether two nations have a treaty in force with a term of a kind.
+func (t *Treaties) between(a, b world.NationID, kind termKind) bool {
+	return a != b && slices.ContainsFunc(t.list, func(treaty Treaty) bool {
+		return treaty.Side(a) != noSide && treaty.Side(b) != noSide && treaty.inForce(kind)
+	})
+}
+
+// Embassy reports whether two nations have an embassy. Both know it.
+func (t *Treaties) Embassy(a, b world.NationID) bool { return t.between(a, b, kindEmbassy) }
+
+// TradeAgreed reports whether two nations have a trade agreement.
+func (t *Treaties) TradeAgreed(a, b world.NationID) bool { return t.between(a, b, kindTrade) }
+
+// Bound reports whether a treaty makes a nation close its trade with a target.
+func (t *Treaties) Bound(nation, target world.NationID) bool {
+	return slices.ContainsFunc(t.list, func(treaty Treaty) bool {
+		side := treaty.Side(nation)
+		return side != noSide && treaty.Signed && slices.ContainsFunc(treaty.Clauses, func(c Clause) bool {
+			term, ok := c.Term.(*Embargo)
+			return ok && !c.Done && term.Target == target && term.binds(side)
+		})
+	})
+}
+
+// permitted checks what a treaty needs of the two together, which both know: no second embassy or trade
+// agreement, and an embassy for the agreements that need one.
+func (t *Treaties) permitted(treaty *Treaty) error {
+	embassy := t.Embassy(treaty.Proposer, treaty.Recipient)
+	offered, needed := false, false
+	for _, c := range treaty.Clauses {
+		switch c.Term.(type) {
+		case *Embassy:
+			if embassy {
+				return ErrDuplicate
+			}
+			offered = true
+		case *Trade:
+			if t.TradeAgreed(treaty.Proposer, treaty.Recipient) {
+				return ErrDuplicate
+			}
+			needed = true
+		case *Embargo:
+			needed = true
+		}
+	}
+	if needed && !embassy && !offered {
+		return ErrEmbassy
+	}
+	return nil
 }
 
 // Of returns the proposals and treaties of a nation, oldest first. The caller must not modify the clauses.
@@ -253,8 +327,11 @@ func (t *Treaties) propose(
 	if proposer == recipient || proposer == 0 || recipient == 0 {
 		return 0, fmt.Errorf("%w: %d and %d", ErrNation, proposer, recipient)
 	}
-	if !t.sensible(treaty.Clauses) {
+	if !t.sensible(&treaty) {
 		return 0, ErrTerms
+	}
+	if err := t.permitted(&treaty); err != nil {
+		return 0, err
 	}
 	if !t.consents(tick, &treaty, Proposer) {
 		return 0, ErrKnowledge
@@ -290,23 +367,35 @@ func (t *Treaties) propose(
 	return treaty.Number, nil
 }
 
-func (t *Treaties) sensible(clauses []Clause) bool {
-	if len(clauses) == 0 || len(clauses) > t.rules.terms {
+func (t *Treaties) sensible(treaty *Treaty) bool {
+	if len(treaty.Clauses) == 0 || len(treaty.Clauses) > t.rules.terms {
 		return false
 	}
 	var techs []content.TechRef // Nobody can learn one twice.
-	for _, c := range clauses {
+	var embassies, trades int
+	var targets []world.NationID // One term for each says who closes its trade.
+	for _, c := range treaty.Clauses {
 		if c.Term == nil || !c.Term.valid(&t.rules) {
 			return false
 		}
-		if term, ok := c.Term.(*Technology); ok {
+		switch term := c.Term.(type) {
+		case *Technology:
 			if slices.Contains(techs, term.Tech) {
 				return false
 			}
 			techs = append(techs, term.Tech)
+		case *Embassy:
+			embassies++
+		case *Trade:
+			trades++
+		case *Embargo:
+			if slices.Contains(targets, term.Target) || treaty.Side(term.Target) != noSide {
+				return false
+			}
+			targets = append(targets, term.Target)
 		}
 	}
-	return true
+	return embassies <= 1 && trades <= 1
 }
 
 // consents reports whether a side can do its part in every transfer of technology. It looks only at what
@@ -348,11 +437,11 @@ func pay(ledger *economy.Ledger, transfers []economy.Transfer) error {
 	return err
 }
 
-// Accept signs an open proposal to the nation. The terms that are due at once are fulfilled with it. If the
-// nation cannot pay everything that it would have to give, or cannot give or learn a technology, nothing
-// changes.
+// Accept signs an open proposal to the nation. The terms that are due at once are fulfilled with it, and the
+// agreements begin. If the nation cannot pay everything that it would have to give, or cannot give or learn a
+// technology, or the two lack an embassy that an agreement needs or have the agreement already, nothing changes.
 func (t *Treaties) Accept(
-	tick kernel.Tick, ledger *economy.Ledger, nation, other world.NationID, number uint32,
+	tick kernel.Tick, ledger *economy.Ledger, relations *Relations, nation, other world.NationID, number uint32,
 ) error {
 	i, err := t.proposal(tick, nation, other, number)
 	if err != nil || t.list[i].Side(nation) != Recipient {
@@ -369,6 +458,9 @@ func (t *Treaties) Accept(
 	if lasting && signed >= t.rules.perPair {
 		return ErrLimit
 	}
+	if err := t.permitted(treaty); err != nil {
+		return err
+	}
 	// The proposer consented with the proposal, and what it knew then it still knows.
 	if !t.consents(tick, treaty, Recipient) {
 		return ErrKnowledge
@@ -381,8 +473,35 @@ func (t *Treaties) Accept(
 	if err := t.fulfil(tick, ledger, treaty); err != nil {
 		return err
 	}
+	if err := open(relations, treaty); err != nil {
+		return err
+	}
+	t.revision++
 	if !lasting {
 		t.remove(treaty.id)
+	}
+	return nil
+}
+
+// open records what the signature of the agreements means for relations.
+func open(relations *Relations, treaty *Treaty) error {
+	for _, c := range treaty.Clauses {
+		var err error
+		switch term := c.Term.(type) {
+		case *Embassy:
+			err = relations.Record(EmbassyOpened, treaty.Proposer, treaty.Recipient)
+		case *Trade:
+			err = relations.Record(TradeAgreement, treaty.Proposer, treaty.Recipient)
+		case *Embargo:
+			for _, side := range []Side{Proposer, Recipient} {
+				if term.binds(side) && err == nil {
+					err = relations.Record(CauseEmbargo, treaty.nation(side), term.Target)
+				}
+			}
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -403,6 +522,7 @@ func (t *Treaties) fulfil(tick kernel.Tick, ledger *economy.Ledger, treaty *Trea
 			}
 		}
 		c.Done = true
+		t.revision++
 	}
 	return nil
 }
@@ -443,7 +563,12 @@ func (t *Treaties) drop(ledger *economy.Ledger, treaty *Treaty) error {
 	if err := ledger.Move(transfers...); err != nil {
 		return fmt.Errorf("%w: a promise is not covered: %w", ErrTreaties, err)
 	}
+	signed := treaty.Signed
 	t.remove(treaty.id)
+	if signed {
+		t.revision++
+		t.forget()
+	}
 	return nil
 }
 
@@ -476,6 +601,7 @@ func (t *Treaties) Run(tick kernel.Tick, ledger *economy.Ledger, relations *Rela
 		}
 		i++
 	}
+	t.forget()
 	return t.Check(ledger, relations)
 }
 
@@ -508,6 +634,13 @@ func (t *Treaties) Check(ledger *economy.Ledger, relations *Relations) error {
 		treaty := &t.list[i]
 		if _, ok := relations.Relation(treaty.Proposer, treaty.Recipient); !ok {
 			return fmt.Errorf("%w: a treaty with a missing nation", ErrTreaties)
+		}
+		for _, c := range treaty.Clauses {
+			if term, ok := c.Term.(*Embargo); ok {
+				if _, ok := relations.Relation(treaty.Proposer, term.Target); !ok {
+					return fmt.Errorf("%w: an embargo on a missing nation", ErrTreaties)
+				}
+			}
 		}
 		if !t.keepsConsent(treaty) {
 			return fmt.Errorf("%w: a proposal of a technology that its proposer cannot give or learn", ErrTreaties)
@@ -616,7 +749,7 @@ func (t *Treaties) checkRead(c *kernel.Coder) {
 		case treaty.Number == 0 || treaty.Number > pair.last ||
 			t.find(treaty.Proposer, treaty.Recipient, treaty.Number) != i:
 			c.Fail("the number of a treaty is not valid")
-		case treaty.Since < 0 || !t.sensible(treaty.Clauses) || done == len(treaty.Clauses) || done > 0 && !treaty.Signed:
+		case treaty.Since < 0 || !t.sensible(&treaty) || done == len(treaty.Clauses) || done > 0 && !treaty.Signed:
 			c.Fail("a treaty is not valid")
 		}
 		previous = treaty.id

@@ -66,7 +66,7 @@ func (x *Market) SetEmbargo(
 		return kernel.NotAble, nil
 	}
 	if closed {
-		if err := relations.Record(diplomacy.Embargo, nation, partner); err != nil {
+		if err := relations.Record(diplomacy.CauseEmbargo, nation, partner); err != nil {
 			return 0, err
 		}
 	}
@@ -86,7 +86,11 @@ func (x *Market) free(p *policy) kernel.Tick {
 // open reports whether the nations at two positions may trade.
 func (x *Market) open(m Match, a, b int) bool {
 	return a != b && !x.policy(a, b).closed && !x.policy(b, a).closed &&
-		(m.Closed == nil || !m.Closed(x.nations[a], x.nations[b]))
+		!m.closed(x.nations[a], x.nations[b]) && !m.closed(x.nations[b], x.nations[a])
+}
+
+func (m Match) closed(nation, partner world.NationID) bool {
+	return m.Closed != nil && m.Closed(nation, partner)
 }
 
 // tariff returns the percentage that the nation at one position takes of what it buys from that at another. A

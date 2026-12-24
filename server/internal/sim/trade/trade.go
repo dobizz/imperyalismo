@@ -32,12 +32,11 @@ type Match struct {
 	// The rest are rules of other parts, and nil means that there is none. If the answer of one changes, its
 	// part must call [Market.Touch], so that players see it.
 
-	// Agreement reports whether two nations have a trade agreement, which limits their tariffs. Task P6-03
-	// provides it.
+	// Agreement reports whether two nations have a trade agreement, which limits their tariffs.
 	Agreement func(a, b world.NationID) bool
-	// Closed reports whether something other than an embargo of theirs closes trade between two nations, such
-	// as a treaty (task P6-03) or a war (P5-10).
-	Closed func(a, b world.NationID) bool
+	// Closed reports whether something other than the embargo that a nation has set closes its trade with a
+	// partner, such as a treaty, or a war (task P5-10). If it does in either direction, the two do not trade.
+	Closed func(nation, partner world.NationID) bool
 	// TariffIncome returns what a nation gets for each 100 of its tariffs, from its technologies. What is above
 	// 100 is new money, which the income of the nation limits, and less than 100 counts as 100.
 	TariffIncome func(world.NationID) int64

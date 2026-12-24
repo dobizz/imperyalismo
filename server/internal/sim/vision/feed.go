@@ -85,6 +85,7 @@ type Feed struct {
 	// technology is that of the last message, like economy.
 	technology *pb.Technology
 	espionage  *pb.Espionage // The same.
+	embassies  []*pb.Embassy // And this.
 	spare      []visibleUnit // Only its memory is used again.
 }
 
@@ -104,7 +105,7 @@ func (f *Feed) Reset() { f.based = false }
 
 // Next returns the message that brings the client up to date with the last update of vision: a
 // ViewDelta, or a ViewSnapshot if it has no view, is too far behind or if that is smaller. The caller
-// owns the result, except for its economy, market, technology and espionage as in [Vision.Snapshot], and
+// owns the result, except for its economy, market, technology, espionage and embassies as in [Vision.Snapshot], and
 // must send it, or else call [Feed.Reset].
 //
 // Send one at a fixed pace even if it says that nothing changed. Whether there is a message, and of
@@ -119,6 +120,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.based, f.position = true, f.sight.log.end()
 	f.economy, f.market = f.sight.economy, f.sight.market
 	f.technology, f.espionage = f.sight.technology, f.sight.espionage
+	f.embassies = f.sight.embassies
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -138,7 +140,7 @@ func (f *Feed) surelySmaller(delta *pb.ViewDelta) bool {
 		NewHexes: delta.NewHexes, NewTowns: delta.NewTowns,
 		ChangedHexes: delta.ChangedHexes, RemovedUnits: delta.RemovedUnits,
 		Economy: onlyGone(delta.Economy), Market: onlyGoneMarket(delta.Market), Technology: onlyWrapped(delta.Technology),
-		Espionage: onlyGoneSpies(delta.Espionage),
+		Espionage: onlyGoneSpies(delta.Espionage), Embassies: onlyGoneEmbassies(delta.Embassies),
 	})
 }
 
@@ -153,6 +155,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.Market = marketDelta(f.market, f.sight.market)
 	delta.Technology = technologyDelta(f.technology, f.sight.technology)
 	delta.Espionage = espionageDelta(f.espionage, f.sight.espionage)
+	delta.Embassies = embassyDelta(f.embassies, f.sight.embassies)
 	return delta
 }
 

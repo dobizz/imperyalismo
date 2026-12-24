@@ -66,7 +66,7 @@ func blank(set *content.Set) *State {
 func (s *State) books() vision.Books {
 	return vision.Books{
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Market: marketBook{s},
-		Tech: s.Tech, Espionage: s.Espionage,
+		Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 	}
 }
 
@@ -197,6 +197,9 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Err() == nil && c.Since(6) {
 		s.Economy.StateGovernance(c)
+	}
+	if c.Err() == nil && c.Since(7) {
+		s.Treaties.StateEmbassies(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.

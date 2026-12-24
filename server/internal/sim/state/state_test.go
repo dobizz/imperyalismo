@@ -497,6 +497,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content", "Tech.rules", "Espionage.rules",
 		"Treaties.knowledge", "Tech.changed", // How the parts are connected.
+		"Treaties.revision",                             // Only tells vision to look again.
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
 		"State.vision", // Its system saves it.
 		"State.atWar",  // Only for tests, see its comment.

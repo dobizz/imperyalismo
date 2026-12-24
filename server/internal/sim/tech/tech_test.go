@@ -188,7 +188,7 @@ func (g *game) ally(from, to *nation) {
 		&diplomacy.Payment{Payer: diplomacy.Proposer, Asset: economy.Money, Amount: 1, Hours: 24},
 	})
 	g.must(err)
-	g.must(g.treaties.Accept(g.tick, g.l, to.id, from.id, number))
+	g.must(g.treaties.Accept(g.tick, g.l, g.relations, to.id, from.id, number))
 }
 
 // conquer gives a province another owner. No rule does that yet, so the test reaches into the world.
@@ -285,11 +285,11 @@ func TestNothingBeforeItsYear(t *testing.T) {
 			number, err := g.treaties.Propose(first, g.l, giver.id, receiver.id, terms)
 			g.must(err)
 			if first > 0 {
-				if err := g.treaties.Accept(first-1, g.l, receiver.id, giver.id, number); !errors.Is(err, diplomacy.ErrKnowledge) {
+				if err := g.treaties.Accept(first-1, g.l, g.relations, receiver.id, giver.id, number); !errors.Is(err, diplomacy.ErrKnowledge) {
 					t.Errorf("%s can be accepted early: %v", rule.key, err)
 				}
 			}
-			g.must(g.treaties.Accept(first, g.l, receiver.id, giver.id, number))
+			g.must(g.treaties.Accept(first, g.l, g.relations, receiver.id, giver.id, number))
 			if !receiver.knows(id) || !giver.knows(id) {
 				t.Errorf("%s is not transferred, or the giver lost it", rule.key)
 			}

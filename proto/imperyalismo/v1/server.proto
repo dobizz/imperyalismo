@@ -54,6 +54,34 @@ message ViewSnapshot {
   Technology technology = 21;
   // The spies of the nation itself. There is never anything here about those of another.
   Espionage espionage = 22;
+  // What the nation knows through its embassies, by the key of the host.
+  repeated Embassy embassies = 23;
+}
+
+// Embassy is what a nation knows of the host of one of its embassies. Each number is rounded to one
+// significant digit, and all are taken at the same time, once an hour.
+message Embassy {
+  // The key of the host.
+  string nation = 1;
+  // When the figures were taken.
+  uint32 tick = 2;
+  uint32 provinces = 3;
+  // In thousandths of a unit of population.
+  int64 population = 4;
+  // In thousandths of a ducat, and 0 for a nation in debt.
+  int64 money = 5;
+  // Per hour, in thousandths of a ducat.
+  int64 income = 6;
+  uint32 soldiers = 7;
+  uint32 warships = 8;
+}
+
+// EmbassyDelta turns the embassies of the previous view into those of this one.
+message EmbassyDelta {
+  // New entries, and those with other figures, which replace the one of the same nation.
+  repeated Embassy embassies = 1;
+  // The keys of nations whose entry is gone.
+  repeated string removed = 2;
 }
 
 // HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
@@ -196,6 +224,8 @@ message ViewDelta {
   TechnologyDelta technology = 21;
   // Not set if nothing changed in the espionage.
   EspionageDelta espionage = 22;
+  // Not set if nothing changed in what embassies show.
+  EmbassyDelta embassies = 23;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.

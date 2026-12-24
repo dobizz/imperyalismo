@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 )
@@ -201,12 +202,18 @@ type governance struct{ e *economy.Economy }
 
 func (g governance) State(c *kernel.Coder) { g.e.StateGovernance(c) }
 
+// embassies codes what version 7 added.
+type embassies struct{ t *diplomacy.Treaties }
+
+func (e embassies) State(c *kernel.Coder) { e.t.StateEmbassies(c) }
+
 // addedSince returns how many bytes at the end of the state came after version 3 or 4.
 func addedSince(t *testing.T, m *Match, version byte) int {
 	t.Helper()
 	s, rest := m.State(), len(encoded(t, nothing{}))
 	added := len(encoded(t, sabotage{s.Economy})) + len(encoded(t, s.Espionage)) +
-		len(encoded(t, governance{s.Economy})) - 3*rest + chanceSize
+		len(encoded(t, governance{s.Economy})) +
+		len(encoded(t, embassies{s.Treaties})) - 4*rest + chanceSize
 	if version == 3 {
 		added += len(encoded(t, s.Market)) + len(encoded(t, s.Tech)) - 2*rest
 	}

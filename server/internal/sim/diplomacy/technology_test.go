@@ -69,7 +69,7 @@ func TestTechnologyIsTaughtAtOnce(t *testing.T) {
 	if s.Knows(bruno, gunpowder) {
 		t.Fatal("a proposal teaches")
 	}
-	b.must(b.Accept(101, b.ledger, bruno, alice, number))
+	b.must(b.Accept(101, b.ledger, b.relations, bruno, alice, number))
 	if !s.Knows(bruno, gunpowder) || !s.Knows(alice, gunpowder) {
 		t.Error("the technology did not arrive, or the giver lost it")
 	}
@@ -79,7 +79,7 @@ func TestTechnologyIsTaughtAtOnce(t *testing.T) {
 	}
 	// The other way round, in a treaty that goes on.
 	number = b.propose(102, clara, alice, teach(Recipient, gunpowder), money(Proposer, 10, 5))
-	b.must(b.Accept(103, b.ledger, alice, clara, number))
+	b.must(b.Accept(103, b.ledger, b.relations, alice, clara, number))
 	b.run(300)
 	if !s.Knows(clara, gunpowder) {
 		t.Error("the proposer did not learn")
@@ -157,7 +157,7 @@ func TestProposerLearnsNothingAboutTechnology(t *testing.T) {
 			s.known[alice] = append(s.known[alice], volley)
 			s.known[bruno] = tt.known
 			number := b.propose(100, alice, bruno, money(Proposer, 5, 0), tt.term)
-			b.unchanged(ErrKnowledge, func() error { return b.Accept(101, b.ledger, bruno, alice, number) })
+			b.unchanged(ErrKnowledge, func() error { return b.Accept(101, b.ledger, b.relations, bruno, alice, number) })
 			b.must(b.Check(b.ledger, b.relations))
 			if _, open := b.Get(alice, bruno, number); !open {
 				t.Error("the proposal is gone, which tells the proposer something")
@@ -173,7 +173,7 @@ func TestTechnologyInTheMeantime(t *testing.T) {
 	number := b.propose(100, bruno, alice, teach(Recipient, gunpowder), money(Proposer, 5, 0))
 	s.known[bruno] = []content.TechRef{gunpowder}
 	b.must(b.Check(b.ledger, b.relations))
-	b.must(b.Accept(101, b.ledger, alice, bruno, number))
+	b.must(b.Accept(101, b.ledger, b.relations, alice, bruno, number))
 	b.wantHeld(alice, 1005, 500)
 	if len(s.known[bruno]) != 1 {
 		t.Errorf("bruno knows %v", s.known[bruno])
@@ -188,7 +188,7 @@ func TestTechnologyInTheMeantime(t *testing.T) {
 		t.Error(err)
 	}
 	// The clock does not run backwards, but a year that has not come is refused on acceptance as well.
-	b.unchanged(ErrKnowledge, func() error { return b.Accept(99, b.ledger, alice, clara, number+1) })
+	b.unchanged(ErrKnowledge, func() error { return b.Accept(99, b.ledger, b.relations, alice, clara, number+1) })
 }
 
 func TestTechnologyTermsAreSaved(t *testing.T) {
@@ -212,7 +212,7 @@ func TestTechnologyTermsAreSaved(t *testing.T) {
 		t.Errorf("a giver that knows nothing: %v, want ErrTreaties", err)
 	}
 	s.known[alice], s.lost = []content.TechRef{gunpowder}, true
-	if err := restored.Accept(101, b.ledger, bruno, alice, 1); !errors.Is(err, ErrTreaties) || !errors.Is(err, errLost) {
+	if err := restored.Accept(101, b.ledger, b.relations, bruno, alice, 1); !errors.Is(err, ErrTreaties) || !errors.Is(err, errLost) {
 		t.Errorf("a technology that cannot be learned: %v, want ErrTreaties", err)
 	}
 }

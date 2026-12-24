@@ -497,6 +497,7 @@ var hiddenChanges = []hiddenChange{
 		p.used["relations of others"] = true
 	}},
 	{"treaties of others", func(p *pair) {
+		p.secretAgreements()
 		a, b := p.twoRivals()
 		amount := 1 + p.rng.Int64N(500)
 		p.command("treaties of others", p.seats[a], p.pack(proposeTo(p.keys[b], pays(sender, amount, uint32(p.rng.IntN(2))))))
@@ -637,7 +638,7 @@ func (p *pair) signTreaties() {
 			if err != nil {
 				p.t.Fatal(err)
 			}
-			if err := s.Treaties.Accept(0, s.Ledger, p.player, partner, number); err != nil {
+			if err := s.Treaties.Accept(0, s.Ledger, s.Relations, p.player, partner, number); err != nil {
 				p.t.Fatal(err)
 			}
 		}
@@ -890,6 +891,28 @@ func (p *pair) twoStrangers() (a, b world.NationID) {
 		if a, b = p.twoRivals(); !slices.Contains(p.traders[:], a) || !slices.Contains(p.traders[:], b) {
 			return a, b
 		}
+	}
+}
+
+// secretAgreements gives two rivals an embassy, a trade agreement and an embargo on a third. None of them may
+// close trade between the traders. It draws from a source of its own, so that all else is chosen as before.
+func (p *pair) secretAgreements() {
+	rng := rand.New(rand.NewPCG(uint64(p.seats[p.target])<<32|uint64(p.seats[p.traders[0]]), 6)) //nolint:gosec // A repeatable test.
+	trader := func(n world.NationID) bool { return slices.Contains(p.traders[:], n) }
+	var a, b, target world.NationID
+	for a == 0 || trader(a) && trader(b) || trader(target) && (trader(a) || trader(b)) {
+		order := rng.Perm(len(p.rivals))
+		a, b, target = p.rivals[order[0]], p.rivals[order[1]], p.rivals[order[2]]
+	}
+	s := p.other.State()
+	number, err := s.Treaties.Propose(0, s.Ledger, a, b, []diplomacy.Term{
+		diplomacy.NewEmbassy(720), diplomacy.NewTrade(720), diplomacy.NewEmbargo(true, true, target, 720),
+	})
+	if err == nil {
+		err = s.Treaties.Accept(0, s.Ledger, s.Relations, b, a, number)
+	}
+	if err != nil {
+		p.t.Fatal(err)
 	}
 }
 

@@ -95,6 +95,7 @@ func runGovernance(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 
 func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	s.Relations.Drift(tick)
+	s.Treaties.Observe(tick, s.figures) // After the treaties of this tick have ended.
 	return nil
 }
 

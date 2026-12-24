@@ -9,11 +9,11 @@ import (
 )
 
 // Snapshot returns everything that a nation may know after the last update, and whether there is
-// such a nation. The caller owns the result, but must not change its economy, market, technology and
-// espionage, which other views share. It has no sequence number: use a [Feed] for a client.
+// such a nation. The caller owns the result, but must not change its economy, market, technology,
+// espionage and embassies, which other views share. It has no sequence number: use a [Feed] for a client.
 //
-// This is an allow-list: only what the code below, in economy.go, market.go, technology.go, espionage.go and
-// feed.go copies is sent.
+// This is an allow-list: only what the code below, in economy.go, market.go, technology.go, espionage.go,
+// embassy.go and feed.go copies is sent.
 // TestEveryFieldHasADecision records the decision for every field in the state, and fails for a field that
 // has none.
 //
@@ -35,6 +35,7 @@ func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
 		Market:        s.market,
 		Technology:    s.technology,
 		Espionage:     s.espionage,
+		Embassies:     s.embassies,
 	}, true
 }
 

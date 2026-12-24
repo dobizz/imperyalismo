@@ -82,6 +82,9 @@ const (
 	noTerm termKind = iota
 	kindPayment
 	kindTechnology
+	kindEmbassy
+	kindTrade
+	kindEmbargo
 )
 
 // blankTerm returns a term of a kind for its fields to be read into, or nil for an unknown kind.
@@ -91,6 +94,12 @@ func blankTerm(k termKind) Term {
 		return new(Payment)
 	case kindTechnology:
 		return new(Technology)
+	case kindEmbassy:
+		return new(Embassy)
+	case kindTrade:
+		return new(Trade)
+	case kindEmbargo:
+		return new(Embargo)
 	}
 	return nil
 }
