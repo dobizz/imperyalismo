@@ -503,6 +503,28 @@ test("keeps the supply stage until the server says that the unit is supplied", (
   expect(fed.units.get(1n)).not.toHaveProperty("supply");
 });
 
+test("keeps which ship a unit is aboard until it goes ashore", () => {
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [
+        { id: 1n, owner: "ming", type: "pikemen", aboard: 9n },
+        { id: 2n, owner: "ming", type: "pikemen" },
+      ],
+    }),
+  );
+  expect(whole.units.get(1n)?.aboard).toBe(9n);
+  expect(whole.units.get(2n)).not.toHaveProperty("aboard");
+
+  const move = (view: typeof whole, change: MessageInitShape<typeof UnitMoveSchema>) =>
+    applyDelta(view, delta({ movedUnits: [{ column: 0, row: 0, ...change }] }));
+  const same = move(whole, { id: 1n });
+  expect(same.units.get(1n)?.aboard).toBe(9n);
+  expect(move(same, { id: 2n, aboard: 9n }).units.get(2n)?.aboard).toBe(9n);
+  expect(move(same, { id: 1n, aboard: 0n }).units.get(1n)).not.toHaveProperty("aboard");
+});
+
 const learned = () =>
   fromSnapshot(
     create(ViewSnapshotSchema, {

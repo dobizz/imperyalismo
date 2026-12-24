@@ -100,6 +100,8 @@ export interface Unit extends Sighting {
   readonly routed?: boolean;
   /** How short of supply the player's own unit is. Missing for one that is supplied, and for those of others. */
   readonly supply?: SupplyStage;
+  /** The ID of the ship that the player's own unit is aboard. Missing on land, and for those of others. */
+  readonly aboard?: bigint;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -549,7 +551,7 @@ class Draft {
   addUnits(units: readonly SentUnit[]) {
     for (const unit of units) {
       const { id, column, row, owner, type, step, route, order, stance, strength, morale } = unit;
-      const { routed, supply } = unit;
+      const { routed, supply, aboard } = unit;
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
@@ -558,6 +560,7 @@ class Draft {
         ...force(strength, morale),
         ...(routed && { routed }),
         ...(supply && { supply }),
+        ...carried(aboard),
       });
     }
   }
@@ -570,8 +573,8 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale, rout
-   * or supply stage that is not sent is the one before.
+   * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale, rout,
+   * supply stage or ship that is not sent is the one before.
    */
   moveUnit(move: UnitMove) {
     const { id, column, row, step, route, order, stance, strength, morale } = move;
@@ -592,8 +595,14 @@ class Draft {
       ...force(strength || unit.strength, morale ?? unit.morale),
       ...((move.routed ?? unit.routed) && { routed: true }),
       ...supplied(move.supply ?? unit.supply),
+      ...carried(move.aboard ?? unit.aboard),
     });
   }
+}
+
+/** The ship that a unit is aboard, or nothing for one that is not: the server sends 0 when it lands. */
+function carried(aboard: bigint | undefined): Pick<Unit, "aboard"> {
+  return aboard ? { aboard } : {};
 }
 
 /** The supply stage of a unit, or nothing for one that is supplied. */

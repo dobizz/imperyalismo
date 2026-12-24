@@ -23,6 +23,8 @@ export function kindOf(type: string): number {
 export interface Drawable extends Place {
   readonly owner: string;
   readonly type: string;
+  /** The ship that the unit is aboard, if it is. Such a unit is not drawn. */
+  readonly aboard?: bigint;
 }
 
 /** A place on a hex, from its middle, in the world. */
