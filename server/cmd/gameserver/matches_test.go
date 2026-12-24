@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"math"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,6 +104,7 @@ func TestMatchStartedInTheLobbyRunsAndSurvivesARestart(t *testing.T) {
 	a, stop = withDatabase(t, pool, slog.New(slog.DiscardHandler))
 	eventually(t, "the match to run again", func() bool { _, ok := a.matches.Match(m.ID); return ok })
 	running, _ = a.matches.Match(m.ID)
+	eventually(t, "the bot to run", func() bool { return scrape(t, a, "bots_running 1") })
 	eventually(t, "a command to have its turn", func() bool {
 		receipt, err := running.Submit(t.Context(), 1, store.SourceWeb, kernel.CommandID{1}, []byte("noise"))
 		if err != nil {
@@ -112,4 +116,23 @@ func TestMatchStartedInTheLobbyRunsAndSurvivesARestart(t *testing.T) {
 	if snapshot, err := data.SnapshotBefore(t.Context(), m.ID, math.MaxInt64); err != nil || snapshot.Tick == 0 {
 		t.Errorf("newest snapshot at tick %d, %v", snapshot.Tick, err)
 	}
+}
+
+// scrape reports whether the metrics of a server have a line.
+func scrape(t *testing.T, a *app, line string) bool {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+a.metrics.listener.Addr().String()+"/metrics", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Contains(string(body), "\n"+line+"\n")
 }

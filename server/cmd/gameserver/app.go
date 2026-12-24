@@ -15,6 +15,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/billing"
+	"github.com/dobizz/imperyalismo/server/internal/bots/driver"
 	"github.com/dobizz/imperyalismo/server/internal/config"
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/gateway"
@@ -39,6 +40,7 @@ type app struct {
 	metrics *endpoint
 	matches *match.Host
 	sockets *gateway.Gateway
+	bots    *driver.Driver
 	// payments is nil while no payment provider is configured.
 	payments reconciler
 }
@@ -79,8 +81,13 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 	}, data, logger)
 	rooms := lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set))
 	host := match.NewHost(match.HostConfig{Store: data, Rules: matchRules(set), Logger: logger})
+	limits := gateway.NewLimits(nil) // Shared, because a bot has the limits of a player.
 	sockets := gateway.New(gateway.Config{
 		PublicURL: cfg.PublicURL, Store: data, Gate: login, Lobby: rooms, Running: runningOn(host), Logger: logger,
+		Limits: limits,
+	})
+	players := driver.New(driver.Config{
+		Matches: botMatches(host), Content: set, Limits: limits, Metrics: metrics.Bots(), Logger: logger,
 	})
 	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), sockets}
 	payments, err := newPayments(cfg, data, logger)
@@ -102,7 +109,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets}
+	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players}
 	if payments != nil {
 		a.payments = payments
 	}
@@ -154,6 +161,7 @@ func (a *app) serve(ctx context.Context) error {
 	defer stop()
 	wg.Go(func() { a.matches.Run(background) })
 	wg.Go(func() { a.sockets.Run(background) }) // Shutdown below does not know about sockets.
+	wg.Go(func() { a.bots.Run(background) })
 	if a.payments != nil {
 		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
 	}
