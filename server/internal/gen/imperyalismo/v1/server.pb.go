@@ -219,6 +219,10 @@ const (
 	OrderKind_ORDER_KIND_ATTACK      OrderKind = 3
 	OrderKind_ORDER_KIND_PATROL      OrderKind = 4
 	OrderKind_ORDER_KIND_GUARD       OrderKind = 5
+	// Of a land unit that goes aboard a ship. The target is the ship.
+	OrderKind_ORDER_KIND_EMBARK OrderKind = 6
+	// Of a ship that lands who is aboard. The hex is the one where they go ashore.
+	OrderKind_ORDER_KIND_DISEMBARK OrderKind = 7
 )
 
 // Enum value maps for OrderKind.
@@ -230,6 +234,8 @@ var (
 		3: "ORDER_KIND_ATTACK",
 		4: "ORDER_KIND_PATROL",
 		5: "ORDER_KIND_GUARD",
+		6: "ORDER_KIND_EMBARK",
+		7: "ORDER_KIND_DISEMBARK",
 	}
 	OrderKind_value = map[string]int32{
 		"ORDER_KIND_UNSPECIFIED": 0,
@@ -238,6 +244,8 @@ var (
 		"ORDER_KIND_ATTACK":      3,
 		"ORDER_KIND_PATROL":      4,
 		"ORDER_KIND_GUARD":       5,
+		"ORDER_KIND_EMBARK":      6,
+		"ORDER_KIND_DISEMBARK":   7,
 	}
 )
 
@@ -1947,7 +1955,10 @@ type Unit struct {
 	Routed bool `protobuf:"varint,12,opt,name=routed,proto3" json:"routed,omitempty"`
 	// How short of supply a unit of the player is. Unspecified for one that is supplied, for merchant ships and
 	// civilians, and always for others.
-	Supply        SupplyStage `protobuf:"varint,13,opt,name=supply,proto3,enum=imperyalismo.v1.SupplyStage" json:"supply,omitempty"`
+	Supply SupplyStage `protobuf:"varint,13,opt,name=supply,proto3,enum=imperyalismo.v1.SupplyStage" json:"supply,omitempty"`
+	// The ID of the ship that a unit of the player is aboard, or 0. Such a unit is on the hex of the ship and is not
+	// on the map for anyone else. How many a ship can carry is in the catalogue. Never set for others.
+	Aboard        uint64 `protobuf:"fixed64,14,opt,name=aboard,proto3" json:"aboard,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2073,6 +2084,13 @@ func (x *Unit) GetSupply() SupplyStage {
 	return SupplyStage_SUPPLY_STAGE_UNSPECIFIED
 }
 
+func (x *Unit) GetAboard() uint64 {
+	if x != nil {
+		return x.Aboard
+	}
+	return 0
+}
+
 // UnitOrder is what a unit of the player was told to do.
 type UnitOrder struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2080,7 +2098,7 @@ type UnitOrder struct {
 	// Hexes as in UnitRoute: where the unit will stand after a move, the hex that it guards, or the hexes of a
 	// patrol, from the one where it began. Empty for an attack and for guarding a unit.
 	Hexes []uint32 `protobuf:"varint,2,rep,packed,name=hexes,proto3" json:"hexes,omitempty"`
-	// The ID of the unit that it attacks or guards, or 0.
+	// The ID of the unit that it attacks or guards, or of the ship that it goes aboard, or 0.
 	Target        uint64 `protobuf:"fixed64,3,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2523,7 +2541,10 @@ type UnitMove struct {
 	Routed *bool `protobuf:"varint,10,opt,name=routed,proto3,oneof" json:"routed,omitempty"`
 	// The new supply stage, unspecified if the unit is supplied again. Not set if it is the same, and never for units of
 	// other nations.
-	Supply        *SupplyStage `protobuf:"varint,11,opt,name=supply,proto3,enum=imperyalismo.v1.SupplyStage,oneof" json:"supply,omitempty"`
+	Supply *SupplyStage `protobuf:"varint,11,opt,name=supply,proto3,enum=imperyalismo.v1.SupplyStage,oneof" json:"supply,omitempty"`
+	// The ship that the unit is aboard now, or 0 if it has gone ashore. Not set if it is the same, and never for
+	// units of other nations.
+	Aboard        *uint64 `protobuf:"fixed64,12,opt,name=aboard,proto3,oneof" json:"aboard,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2633,6 +2654,13 @@ func (x *UnitMove) GetSupply() SupplyStage {
 		return *x.Supply
 	}
 	return SupplyStage_SUPPLY_STAGE_UNSPECIFIED
+}
+
+func (x *UnitMove) GetAboard() uint64 {
+	if x != nil && x.Aboard != nil {
+		return *x.Aboard
+	}
+	return 0
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
@@ -5607,7 +5635,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05owner\x18\a \x01(\tR\x05owner\"0\n" +
 	"\x04Town\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x02 \x01(\rR\x03row\"\xc0\x03\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\"\xd8\x03\n" +
 	"\x04Unit\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\rR\x03row\x12\x14\n" +
@@ -5622,7 +5650,8 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	" \x01(\rR\bstrength\x12\x1b\n" +
 	"\x06morale\x18\v \x01(\rH\x00R\x06morale\x88\x01\x01\x12\x16\n" +
 	"\x06routed\x18\f \x01(\bR\x06routed\x124\n" +
-	"\x06supply\x18\r \x01(\x0e2\x1c.imperyalismo.v1.SupplyStageR\x06supplyB\t\n" +
+	"\x06supply\x18\r \x01(\x0e2\x1c.imperyalismo.v1.SupplyStageR\x06supply\x12\x16\n" +
+	"\x06aboard\x18\x0e \x01(\x06R\x06aboardB\t\n" +
 	"\a_morale\"i\n" +
 	"\tUnitOrder\x12.\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1a.imperyalismo.v1.OrderKindR\x04kind\x12\x14\n" +
@@ -5660,7 +5689,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\avisible\x18\x02 \x01(\bR\avisible\x12$\n" +
 	"\x0elast_seen_tick\x18\x03 \x01(\rR\flastSeenTick\x12\x19\n" +
 	"\x05owner\x18\x04 \x01(\tH\x00R\x05owner\x88\x01\x01B\b\n" +
-	"\x06_owner\"\xba\x03\n" +
+	"\x06_owner\"\xe2\x03\n" +
 	"\bUnitMove\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\rR\x06column\x12\x10\n" +
@@ -5673,10 +5702,12 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x06morale\x18\t \x01(\rH\x00R\x06morale\x88\x01\x01\x12\x1b\n" +
 	"\x06routed\x18\n" +
 	" \x01(\bH\x01R\x06routed\x88\x01\x01\x129\n" +
-	"\x06supply\x18\v \x01(\x0e2\x1c.imperyalismo.v1.SupplyStageH\x02R\x06supply\x88\x01\x01B\t\n" +
+	"\x06supply\x18\v \x01(\x0e2\x1c.imperyalismo.v1.SupplyStageH\x02R\x06supply\x88\x01\x01\x12\x1b\n" +
+	"\x06aboard\x18\f \x01(\x06H\x03R\x06aboard\x88\x01\x01B\t\n" +
 	"\a_moraleB\t\n" +
 	"\a_routedB\t\n" +
-	"\a_supply\"\x91\x02\n" +
+	"\a_supplyB\t\n" +
+	"\a_aboard\"\x91\x02\n" +
 	"\x06Market\x12.\n" +
 	"\x06offers\x18\x01 \x03(\v2\x16.imperyalismo.v1.OfferR\x06offers\x128\n" +
 	"\n" +
@@ -5948,14 +5979,16 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x12STANCE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vSTANCE_HOLD\x10\x01\x12\x14\n" +
 	"\x10STANCE_DEFENSIVE\x10\x02\x12\x15\n" +
-	"\x11STANCE_AGGRESSIVE\x10\x03*\x9c\x01\n" +
+	"\x11STANCE_AGGRESSIVE\x10\x03*\xcd\x01\n" +
 	"\tOrderKind\x12\x1a\n" +
 	"\x16ORDER_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fORDER_KIND_MOVE\x10\x01\x12\x1a\n" +
 	"\x16ORDER_KIND_ATTACK_MOVE\x10\x02\x12\x15\n" +
 	"\x11ORDER_KIND_ATTACK\x10\x03\x12\x15\n" +
 	"\x11ORDER_KIND_PATROL\x10\x04\x12\x14\n" +
-	"\x10ORDER_KIND_GUARD\x10\x05*P\n" +
+	"\x10ORDER_KIND_GUARD\x10\x05\x12\x15\n" +
+	"\x11ORDER_KIND_EMBARK\x10\x06\x12\x18\n" +
+	"\x14ORDER_KIND_DISEMBARK\x10\a*P\n" +
 	"\tOfferSide\x12\x1a\n" +
 	"\x16OFFER_SIDE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fOFFER_SIDE_SELL\x10\x01\x12\x12\n" +

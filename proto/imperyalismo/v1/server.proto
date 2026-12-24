@@ -195,6 +195,9 @@ message Unit {
   // How short of supply a unit of the player is. Unspecified for one that is supplied, for merchant ships and
   // civilians, and always for others.
   SupplyStage supply = 13;
+  // The ID of the ship that a unit of the player is aboard, or 0. Such a unit is on the hex of the ship and is not
+  // on the map for anyone else. How many a ship can carry is in the catalogue. Never set for others.
+  fixed64 aboard = 14;
 }
 
 // SupplyStage is how short of supply a unit is. See "Supply" in docs/design/gameplay.md.
@@ -215,7 +218,7 @@ message UnitOrder {
   // Hexes as in UnitRoute: where the unit will stand after a move, the hex that it guards, or the hexes of a
   // patrol, from the one where it began. Empty for an attack and for guarding a unit.
   repeated uint32 hexes = 2;
-  // The ID of the unit that it attacks or guards, or 0.
+  // The ID of the unit that it attacks or guards, or of the ship that it goes aboard, or 0.
   fixed64 target = 3;
 }
 
@@ -237,6 +240,10 @@ enum OrderKind {
   ORDER_KIND_ATTACK = 3;
   ORDER_KIND_PATROL = 4;
   ORDER_KIND_GUARD = 5;
+  // Of a land unit that goes aboard a ship. The target is the ship.
+  ORDER_KIND_EMBARK = 6;
+  // Of a ship that lands who is aboard. The hex is the one where they go ashore.
+  ORDER_KIND_DISEMBARK = 7;
 }
 
 // UnitStep is the way of a unit from the hex where it is to the next one. It arrives at to_tick.
@@ -325,6 +332,9 @@ message UnitMove {
   // The new supply stage, unspecified if the unit is supplied again. Not set if it is the same, and never for units of
   // other nations.
   optional SupplyStage supply = 11;
+  // The ship that the unit is aboard now, or 0 if it has gone ashore. Not set if it is the same, and never for
+  // units of other nations.
+  optional fixed64 aboard = 12;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
