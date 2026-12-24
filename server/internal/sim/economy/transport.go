@@ -132,8 +132,8 @@ func insert[T ~uint16](list []T, v T) []T {
 
 // node is what the connections depend on in a province.
 type node struct {
-	owner                 world.NationID
-	road, port, blockaded bool
+	owner                           world.NationID
+	road, port, blockaded, occupied bool
 }
 
 // network holds the connections of every province, and what they were worked out from. It is not part of the
@@ -162,8 +162,10 @@ func (e *Economy) node(id int, owner world.NationID) node {
 // road, a port, a blockade or a capital is not what it was.
 func (e *Economy) links(w *world.World) []Connection {
 	nodes := make([]node, len(e.provinces))
+	occupied := e.occupied(w)
 	for i, owner := range e.owners(w) {
 		nodes[i] = e.node(i, owner)
+		nodes[i].occupied = occupied[i]
 	}
 	var capitals []world.ProvinceID
 	for n := range w.Nations() {
@@ -183,16 +185,12 @@ func (e *Economy) links(w *world.World) []Connection {
 }
 
 // lengths writes how far each province of a nation is from its capital: along the way that its goods take, or in
-// a straight line if there is none. A nation without its capital measures from the first of its provinces, which
-// is where its trade goes from.
+// a straight line if there is none. A nation without its capital, or whose capital is occupied, measures from the
+// province that its trade goes from, see [homeOf].
 func (e *Economy) lengths(lengths []int64, nodes []node, links []Connection, n world.Nation) {
-	home := n.Capital
-	if nodes[home-1].owner != n.ID {
-		first := slices.IndexFunc(nodes, func(at node) bool { return at.owner == n.ID })
-		if first < 0 {
-			return
-		}
-		home = world.ProvinceID(first + 1) //nolint:gosec // At most the number of provinces.
+	home := homeOf(nodes, n)
+	if home == 0 {
+		return
 	}
 	for i, at := range nodes {
 		if at.owner == n.ID && (links[i] == NoLink || links[i] == Blockaded) {
@@ -217,8 +215,8 @@ type way struct {
 
 // connect writes the connections of one nation. A way without sea is preferred, then one without land.
 func (r *routes) connect(nodes []node, links []Connection, nation world.NationID, capital world.ProvinceID) {
-	if nodes[capital-1].owner != nation {
-		return // A nation without its capital has no connections.
+	if !nodes[capital-1].serves(nation) {
+		return // A nation without its capital, or whose capital is occupied, has no connections.
 	}
 	for _, step := range []struct {
 		way        way
@@ -243,7 +241,7 @@ func (r *routes) reach(nodes []node, nation world.NationID, capital world.Provin
 	reached := make([]bool, len(nodes))
 	var queue []world.ProvinceID
 	visit := func(id world.ProvinceID) {
-		if !reached[id-1] && nodes[id-1].owner == nation {
+		if !reached[id-1] && nodes[id-1].serves(nation) {
 			reached[id-1] = true
 			queue = append(queue, id)
 		}
@@ -257,7 +255,7 @@ func (r *routes) reach(nodes []node, nation world.NationID, capital world.Provin
 	if by.sea {
 		for i, n := range nodes {
 			id := world.ProvinceID(i + 1) //nolint:gosec // At most the number of provinces.
-			if n.owner == nation && open(id) {
+			if n.serves(nation) && open(id) {
 				for _, body := range r.waters[i] {
 					harbours[body] = append(harbours[body], id)
 				}
@@ -310,7 +308,7 @@ func (e *Economy) refill(w *world.World) error {
 	counts := make([]count, len(e.nations)) // By position in Economy.nations.
 	for p := range w.Provinces() {
 		at, ok := e.position(p.Owner)
-		if !ok {
+		if !ok || p.Occupier != 0 {
 			continue
 		}
 		for position, b := range e.provinces[p.ID-1].buildings {

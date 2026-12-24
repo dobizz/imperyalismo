@@ -32,7 +32,7 @@ func (m *Military) repair(
 		}
 		if !slices.ContainsFunc(u.Hex.Neighbours(), func(h world.Hex) bool {
 			p, _ := w.Province(w.Tile(h).Province) // Every hex has one.
-			return !p.Sea && bases[p.ID-1].Port && (p.Owner == u.Owner || sight.allyOwns(u.Owner, p.ID))
+			return !p.Sea && bases[p.ID-1].Port && (p.Owner == u.Owner || sight.allyHolds(u.Owner, p.ID))
 		}) {
 			continue
 		}

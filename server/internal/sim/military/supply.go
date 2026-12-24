@@ -266,8 +266,9 @@ func (s *supplier) inRange(u world.Unit, naval bool) bool {
 // unexplored is the map of a nation that has seen nothing.
 func unexplored(world.Hex) (world.Terrain, bool) { return world.UnknownTerrain, true }
 
-// sources returns where the supply of a nation starts: by land the towns of its connected provinces, and by sea
-// the water at those with an open port. The provinces that it last saw an ally own count too.
+// sources returns where the supply of a nation starts: by land the towns of its connected provinces and those
+// that it occupies, and by sea the water at the connected ones with an open port. The provinces that it last saw
+// an ally hold count too.
 func (s *supplier) sources(nation world.NationID, naval bool) []world.Hex {
 	var sources []world.Hex
 	for p := range s.w.Provinces() {
@@ -275,8 +276,11 @@ func (s *supplier) sources(nation world.NationID, naval bool) []world.Hex {
 			continue
 		}
 		base := s.bases[p.ID-1]
-		ally := p.Owner != nation && s.sight.allyOwns(nation, p.ID)
+		ally := p.Owner != nation && s.sight.allyHolds(nation, p.ID)
 		switch {
+		case !naval && p.Occupier == nation: // The town that the nation occupies.
+			town, _ := s.w.Town(p.Town)
+			sources = append(sources, town.Hex)
 		case !ally && (p.Owner != nation || !base.Connected):
 		case !naval:
 			town, _ := s.w.Town(p.Town) // Every land province has one.

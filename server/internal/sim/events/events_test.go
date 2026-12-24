@@ -497,3 +497,18 @@ func TestRepositoryEvents(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Nobody joins in an occupied province.
+func TestNoUnitsInAnOccupiedProvince(t *testing.T) {
+	text := "kind: units, nation: nation_a, unit: test_unit, province: province_1_17, count: 3"
+	s := newScene(t, strings.Replace(entry("e", ""), "kind: transfer_money, nation: nation_a, other: nation_b, money: 10", text, 1))
+	for p := range s.match.World.Provinces() {
+		if p.Key == "province_1_17" {
+			s.must(s.match.World.Occupy(p.ID, 2, 0))
+		}
+	}
+	s.until(1500)
+	for u := range s.match.World.Units() {
+		t.Errorf("unit %+v", u)
+	}
+}

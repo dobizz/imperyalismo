@@ -39,8 +39,15 @@ func newCombatRules(number func(key string, least, most int64) int64) combatRule
 }
 
 // match fills in the matchups. A pair without a number is 100, but land units and ships harm each other only
-// if there is a number for it. Merchant ships harm nobody.
+// if there is a number for it. Merchant ships harm nobody, and forts harm every unit.
 func (r *rules) match(set *content.Set) {
+	r.fort = make([]int64, len(r.units))
+	for i, b := range r.units {
+		r.fort[i] = 100
+		if p, ok := set.Balance.Get(content.MatchupPrefix + content.MatchupFort + "_" + b.class); ok {
+			r.fort[i] = min(p.Value, maxMatchup)
+		}
+	}
 	for i := range r.units {
 		a := &r.units[i]
 		a.against = make([]int64, len(r.units))
@@ -141,17 +148,21 @@ type strike struct {
 	matchup  int64
 	// supply is what the striker deals because of its supply, in percent.
 	supply int64
+	// fort is set if the striker is no unit but a fort.
+	fort bool
 }
 
 // Fight runs one tick of combat, which does something in every fifth. Each unit that fights strikes one hostile
-// unit on its own hex or next to it, if its nation has seen that one since the end of the tick before. What
+// unit on its own hex or next to it, if its nation has seen that one since the end of the tick before, and each
+// fort does the same from its town. What
 // everybody loses is worked out from the state before the round, so no order of units or nations matters.
 func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 	if tick%roundTicks != 0 || sight.Hostile == nil || sight.Targets == nil {
 		return nil
 	}
 	t := m.turn(w, sight, tick)
-	strikes := t.strikes(t.foes())
+	foes := t.foes()
+	strikes := append(t.strikes(foes), t.fortStrikes(foes)...)
 	lost, err := t.losses(strikes)
 	if err != nil {
 		return err
@@ -246,7 +257,7 @@ func (t *turn) strikes(foes [][]foe) []strike {
 			continue
 		}
 		if best, matchup := choose(u, enemy, t.rules.units[kind].against, near); matchup > 0 {
-			list = append(list, strike{u, best.unit, matchup, t.fighting(u.ID)})
+			list = append(list, strike{from: u, at: best.unit, matchup: matchup, supply: t.fighting(u.ID)})
 		}
 	}
 	return list
@@ -325,8 +336,18 @@ func (t *turn) losses(strikes []strike) (map[world.UnitID]kernel.Quantity, error
 func comparePlaces(a, b strike) int {
 	return cmp.Or(
 		cmp.Compare(index(a.from.Hex), index(b.from.Hex)), cmp.Compare(a.from.Owner, b.from.Owner),
-		cmp.Compare(index(a.at.Hex), index(b.at.Hex)), cmp.Compare(a.at.Owner, b.at.Owner),
+		cmp.Compare(index(a.at.Hex), index(b.at.Hex)), cmp.Compare(a.at.Owner, b.at.Owner), compareBool(a.fort, b.fort),
 	)
+}
+
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case b:
+		return -1
+	}
+	return 1
 }
 
 // compareUnits compares all that counts in combat.
@@ -346,6 +367,9 @@ func (t *turn) luck(s strike) (*kernel.Stream, error) {
 		uint64(index(s.from.Hex)), uint64(s.from.Owner), uint64(index(s.at.Hex)), uint64(s.at.Owner), //nolint:gosec // The same.
 	} {
 		name = binary.BigEndian.AppendUint64(name, part)
+	}
+	if s.fort { // A fort has luck of its own.
+		name = append(name, 1)
 	}
 	return kernel.NewStream(t.chance[:], string(name))
 }

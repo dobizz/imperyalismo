@@ -1,6 +1,7 @@
 package military
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -42,6 +43,8 @@ type Military struct {
 	ready []kernel.Tick
 	// finder is only the working memory of path searches. No result depends on earlier ones.
 	finder *world.Pathfinder
+	// sieges holds how far the sieges of towns have got, by province and then besieger.
+	sieges []siege
 	// shortages holds the units that are short of supply or still recover from it, in the order of their IDs.
 	shortages []shortage
 	// areas holds for each nation, at the position ID - 1, how far its supply reaches by land and by sea. It
@@ -187,13 +190,20 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 
-// homeOf returns the province in which the people of a unit settle, or 0 if its nation has none.
+// homeOf returns the province in which the people of a unit settle, or 0 if its nation has none. An occupied
+// province takes them only if the nation has no other.
 func homeOf(w *world.World, u world.Unit) world.ProvinceID {
 	here := w.Tile(u.Hex).Province
-	var home world.ProvinceID
+	var home, occupied world.ProvinceID
 	nearest := math.MaxInt
 	for p := range w.Provinces() {
 		if p.Owner != u.Owner {
+			continue
+		}
+		if p.Occupier != 0 {
+			if occupied == 0 {
+				occupied = p.ID
+			}
 			continue
 		}
 		if p.ID == here {
@@ -204,7 +214,7 @@ func homeOf(w *world.World, u world.Unit) world.ProvinceID {
 			home, nearest = p.ID, d
 		}
 	}
-	return home
+	return cmp.Or(home, occupied)
 }
 
 // HandOver ends the recruitment in a province that gets another owner, or none: the people go home, and the
@@ -281,6 +291,9 @@ func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
 		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	if err := m.validateMarches(w); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
+	}
+	if err := m.validateSieges(w); err != nil {
 		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	return nil

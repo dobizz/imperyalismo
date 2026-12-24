@@ -57,6 +57,10 @@ type Province struct {
 	Owner NationID
 	// Town is 0 at sea and set on land.
 	Town TownID
+	// Occupier holds the town in place of the owner since the tick Since, after a siege. Both are 0 for a
+	// province that is not occupied. See [World.Occupy].
+	Occupier NationID
+	Since    kernel.Tick
 }
 
 // Town is the settlement of a land province.

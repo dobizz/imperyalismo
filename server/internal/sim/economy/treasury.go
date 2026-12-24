@@ -124,12 +124,15 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 	taxes, costs := make([]sum, len(e.nations)), make([]sum, len(e.nations))
 	army := make([]sum, len(e.nations))
 	governance, _ := e.administration(w)
+	occupied := e.occupied(w)
 	for i, owner := range e.owners(w) {
 		n, ok := e.position(owner)
 		if !ok {
 			continue
 		}
-		taxes[n].add(e.nations[n].rules.tax(&e.provinces[i]))
+		if !occupied[i] {
+			taxes[n].add(e.nations[n].rules.tax(&e.provinces[i]))
+		}
 		for _, b := range e.provinces[i].buildings {
 			costs[n].add(e.rules.buildings[b.kind].upkeep, nil)
 		}

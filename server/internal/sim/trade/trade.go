@@ -154,18 +154,28 @@ func (x *Market) Revision() uint64 { return x.revision }
 func (x *Market) Touch() { x.revision++ }
 
 // homes returns for each nation, by position, the province that its cargo leaves from and goes to. That is its
-// capital or, if it has lost that, the first of its provinces. It is 0 for a nation that is out of the game,
+// capital or, if it has lost that or it is occupied, the first of its provinces that is not occupied, or else the
+// first of them. It is 0 for a nation that is out of the game,
 // because it has no province or is bankrupt. Such a nation does not trade.
 func (x *Market) homes(m Match) []world.ProvinceID {
 	homes := make([]world.ProvinceID, len(x.nations))
+	occupied := make([]world.ProvinceID, len(x.nations)) // The first that the nation owns, but does not hold.
 	for p := range m.World.Provinces() {
-		if i, ok := x.position(p.Owner); ok && homes[i] == 0 {
-			homes[i] = p.ID
+		if i, ok := x.position(p.Owner); ok {
+			switch {
+			case p.Occupier != 0 && occupied[i] == 0:
+				occupied[i] = p.ID
+			case p.Occupier == 0 && homes[i] == 0:
+				homes[i] = p.ID
+			}
 		}
 	}
 	for i, id := range x.nations {
 		nation, _ := m.World.Nation(id)
-		if capital, ok := m.World.Province(nation.Capital); ok && capital.Owner == id {
+		if homes[i] == 0 {
+			homes[i] = occupied[i]
+		}
+		if capital, ok := m.World.Province(nation.Capital); ok && capital.Holder() == id {
 			homes[i] = capital.ID
 		}
 		if m.Economy.Finances(m.Ledger, id).Stage == economy.Bankrupt {

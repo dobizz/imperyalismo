@@ -8,7 +8,8 @@ import (
 // SupplyBase says what the armies of its owner can draw from in a province.
 type SupplyBase struct {
 	// Connected is true for the capital and the provinces that its goods come to the capital from. A nation
-	// without its capital has one such province: that which its trade goes from.
+	// without its capital, or whose capital is occupied, has one such province: that which its trade goes from,
+	// if one is not occupied. An occupied province is never connected.
 	Connected bool
 	// Port is true if it is connected and has a port that is not blockaded.
 	Port bool
@@ -22,11 +23,11 @@ func (e *Economy) SupplyBases(w *world.World) []SupplyBase {
 	nodes := e.network.nodes
 	homeless := map[world.NationID]bool{} // For lookup only.
 	for n := range w.Nations() {
-		homeless[n.ID] = nodes[n.Capital-1].owner != n.ID
+		homeless[n.ID] = !nodes[n.Capital-1].serves(n.ID)
 	}
 	for i, at := range nodes {
 		connected := links[i] != NoLink && links[i] != Blockaded
-		if homeless[at.owner] {
+		if homeless[at.owner] && !at.occupied {
 			connected, homeless[at.owner] = true, false
 		}
 		bases[i] = SupplyBase{Connected: connected, Port: connected && at.port && !at.blockaded}

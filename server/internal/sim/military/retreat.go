@@ -48,11 +48,11 @@ func (x *march) rally() {
 }
 
 // atHome reports whether a unit is where its morale comes back fast: a land unit in a province of its nation or of
-// an ally, and a ship next to the coast of one.
+// an ally, and a ship next to the coast of one. An occupied province is home to nobody.
 func atHome(w *world.World, u world.Unit, naval bool, allied func(nation, other world.NationID) bool) bool {
 	friendly := func(h world.Hex) bool {
 		p, _ := w.Province(w.Tile(h).Province) // Every hex has one.
-		return p.Owner != 0 && (p.Owner == u.Owner || allied != nil && allied(u.Owner, p.Owner))
+		return p.Owner != 0 && p.Occupier == 0 && (p.Owner == u.Owner || allied != nil && allied(u.Owner, p.Owner))
 	}
 	if !naval {
 		return friendly(u.Hex)
@@ -184,11 +184,13 @@ func avoiding(known world.Knowledge, danger map[world.Hex]bool) world.Knowledge 
 }
 
 // havens returns the towns that the units of a nation can flee to, or for ships the hexes where new ones appear at
-// those towns: its own, and those of the provinces that it last saw an ally own.
+// those towns: its own that are not occupied, by land those that it occupies, and those of the provinces that it
+// last saw an ally hold.
 func (t *turn) havens(nation world.NationID, naval bool) []world.Hex {
 	var havens []world.Hex
 	for p := range t.w.Provinces() {
-		if p.Sea || p.Owner != nation && !t.sight.allyOwns(nation, p.ID) {
+		own := p.Owner == nation && p.Occupier == 0 || !naval && p.Occupier == nation
+		if p.Sea || !own && (p.Owner == nation || !t.sight.allyHolds(nation, p.ID)) {
 			continue
 		}
 		if !naval {

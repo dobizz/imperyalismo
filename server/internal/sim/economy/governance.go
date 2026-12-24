@@ -89,6 +89,7 @@ func (e *Economy) administration(w *world.World) ([]Governance, []Load) {
 	e.links(w) // For the ways to the capitals.
 	load, seats := make([]int64, len(e.nations)), make([]int64, len(e.nations))
 	provinces := make([]Load, len(e.provinces))
+	occupied := e.occupied(w)
 	for i, owner := range e.owners(w) {
 		n, ok := e.position(owner)
 		if !ok {
@@ -97,7 +98,8 @@ func (e *Economy) administration(w *world.World) ([]Governance, []Load) {
 		provinces[i] = e.load(owner, world.ProvinceID(i+1)) //nolint:gosec // At most the number of provinces.
 		load[n] += provinces[i].Total()
 		for _, b := range e.provinces[i].buildings {
-			if e.rules.buildings[b.kind].governor {
+			// The load of an occupied province stays, but its seats serve nobody.
+			if e.rules.buildings[b.kind].governor && !occupied[i] {
 				seats[n]++
 			}
 		}
@@ -144,14 +146,16 @@ func (e *Economy) SetUnrest(w *world.World, id world.ProvinceID, unrest int) boo
 //
 // A nation loses at most one province at a time, the one with the greatest load, and of equal ones that with the
 // lowest ID, because each loss lowers the load. The others wait just below a rebellion, and so does its
-// capital, which never rebels. A nation that is bankrupt is left alone.
+// capital, which never rebels. A nation that is bankrupt is left alone, and so is an occupied province, whose
+// unrest stands still.
 func (e *Economy) Agitate(w *world.World) []world.ProvinceID {
 	e.revision++
 	nations, loads := e.administration(w)
 	rebels := make([]world.ProvinceID, len(e.nations)) // By position in Economy.nations, 0 for none.
+	occupied := e.occupied(w)
 	for i, owner := range e.owners(w) {
 		n, ok := e.position(owner)
-		if !ok || e.nations[n].bankrupt {
+		if !ok || occupied[i] || e.nations[n].bankrupt {
 			continue
 		}
 		b := &e.nations[n].rules.balance

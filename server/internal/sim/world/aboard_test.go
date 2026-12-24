@@ -10,11 +10,13 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 )
 
-// whole codes all of a world, with who is aboard, which the whole state of a match codes apart from the rest.
+// whole codes all of a world, with the occupations and who is aboard, which the whole state of a match codes apart
+// from the rest.
 type whole struct{ *world.World }
 
 func (w whole) State(c *kernel.Coder) {
 	w.World.State(c)
+	w.StateOccupation(c)
 	w.StateAboard(c)
 }
 

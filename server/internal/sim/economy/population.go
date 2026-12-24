@@ -93,8 +93,12 @@ func (e *Economy) labour(p *province) (kernel.Quantity, error) {
 func (e *Economy) eat(w *world.World, l *Ledger) error {
 	b := &e.rules.balance
 	food, luxuries := make([]sum, len(e.nations)), make([]sum, len(e.nations))
-	owners := e.owners(w)
+	owners, occupied := e.owners(w), e.occupied(w)
 	for i := range e.provinces {
+		// The people of an occupied province get nothing from the stock of the owner, and stay as they are.
+		if occupied[i] {
+			owners[i] = 0
+		}
 		n, ok := e.position(owners[i])
 		if !ok {
 			continue
@@ -167,9 +171,10 @@ func (e *Economy) Train(l *Ledger, owner world.NationID, id world.ProvinceID, ar
 // waits while the nation cannot pay or is insolvent, while there is nobody to train, and while the people
 // are hungry.
 func (e *Economy) train(w *world.World, l *Ledger) error {
+	occupied := e.occupied(w)
 	for i, owner := range e.owners(w) {
 		p := &e.provinces[i]
-		if p.newArtisans+p.newMasters == 0 || p.hunger > 0 || e.nation(owner).stage() >= Insolvent {
+		if occupied[i] || p.newArtisans+p.newMasters == 0 || p.hunger > 0 || e.nation(owner).stage() >= Insolvent {
 			continue
 		}
 		rules := e.nation(owner).rules
@@ -208,7 +213,12 @@ func (e *Economy) train(w *world.World, l *Ledger) error {
 // the last hour. So a nation grows until its farms are used up, and not beyond.
 func (e *Economy) grow(w *world.World, l *Ledger) error {
 	b := &e.rules.balance
-	owners := e.owners(w)
+	owners, occupied := e.owners(w), e.occupied(w)
+	for i := range owners {
+		if occupied[i] { // Nobody is born or starves while a province is occupied.
+			owners[i] = 0
+		}
+	}
 	births := make([]kernel.Quantity, len(e.provinces))
 	wanted := make([]sum, len(e.nations))
 	for i := range e.provinces {

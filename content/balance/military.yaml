@@ -75,6 +75,41 @@
 - key: combat_supply_dry # percent of what a unit without its gunpowder deals in combat
   value: 50
 
+# Sieges, see "Sieges" in docs/design/gameplay.md. These are game rules, not history, and first guesses for tuning.
+# A siege rises by at most one tick in each tick, so the times are the least that a town can fall in.
+- key: siege_ticks_town # ticks, which are 200 ms: 2 hours
+  value: 36000
+- key: siege_ticks_fort # ticks: 6 hours, for a town with a fort
+  value: 108000
+- key: siege_ticks_capital # ticks: 12 hours, for the capital of the nation that owns and holds it
+  value: 216000
+- key: siege_decay # times as fast as it rose at the most that a siege without besiegers fades
+  value: 4
+# How strong a town is without a garrison, in quarters of the strength of a unit: a unit that has all of its strength
+# has 4. Artillery counts as matchup_artillery_fort says against a fort.
+- key: siege_walls_town # quarters of a unit
+  value: 2
+- key: siege_walls_fort # quarters of a unit
+  value: 8
+# The pace follows from the strength of the besiegers in percent of the walls and the garrison together. Below the
+# last number the siege stands still, and it does so whenever the garrison is at least as strong as the besiegers.
+# So one whole unit takes an empty town at the full pace, and one with a quarter of its strength at a quarter of it.
+# A fort that no unit defends needs 4 whole units for the full pace: one goes at a quarter of it, and less than one
+# does not move it.
+- key: siege_ratio_full_pace # percent
+  value: 200
+- key: siege_ratio_half_pace # percent
+  value: 100
+- key: siege_ratio_quarter_pace # percent
+  value: 50
+- key: siege_pace_half # percent of the full pace
+  value: 50
+- key: siege_pace_quarter # percent of the full pace
+  value: 25
+# A fort strikes in each round like a fresh unit of this strength, with the matchups of fort.
+- key: fort_strength # thousandths of strength
+  value: 16000
+
 # Matchups: matchup_<attacker>_<defender> is the strength of the attacker against the defender. The names
 # are the classes in content/units, and fort for a fortified town. A pair without a number is 100.
 - key: matchup_infantry_cavalry # percent of strength

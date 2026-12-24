@@ -54,6 +54,19 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	}
 }
 
+type occupations struct{ w *world.World }
+
+func (o occupations) State(c *kernel.Coder) { o.w.StateOccupation(c) }
+
+func newOccupationLoop(t testing.TB, w *world.World) *kernel.Loop[occupations] {
+	t.Helper()
+	loop, err := kernel.NewLoop([]byte("sixteen byte seed"), occupations{w})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loop
+}
+
 func TestHashCoversTheContent(t *testing.T) {
 	t.Parallel()
 	other := *worldtest.Content()
