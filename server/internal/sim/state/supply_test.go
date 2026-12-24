@@ -89,7 +89,7 @@ func TestReadsVersion6(t *testing.T) {
 	}
 }
 
-// A match from before there were subsidies, loans and transport has none, and nobody is aboard.
+// A match from before there were subsidies, loans, transport and sieges has none of them.
 func TestReadsVersion7(t *testing.T) {
 	t.Parallel()
 	m := duel(t)
@@ -99,7 +99,8 @@ func TestReadsVersion7(t *testing.T) {
 	if _, err := kernel.DecodeOldState(7, old, s); err != nil {
 		t.Fatal(err)
 	}
-	if string(encoded(t, s)) != string(data) || len(s.Treaties.Contracts(nationAt(t, m, 1))) != 0 {
+	if string(encoded(t, s)) != string(data) || len(s.Treaties.Contracts(nationAt(t, m, 1))) != 0 ||
+		len(slices.Collect(s.Military.Sieges())) != 0 {
 		t.Error("the state differs")
 	}
 }

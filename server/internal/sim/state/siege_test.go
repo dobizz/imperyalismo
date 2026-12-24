@@ -127,19 +127,3 @@ func TestCedeEndsSieges(t *testing.T) {
 		t.Errorf("sieges = %+v", got)
 	}
 }
-
-// Version 7 ended before sieges and occupations. A match from then has none.
-func TestReadsVersion7(t *testing.T) {
-	t.Parallel()
-	m := duel(t)
-	data := encoded(t, m.State())
-	added := len(encoded(t, sieges{m.State()})) - len(encoded(t, nothing{}))
-	old := slices.Concat(data[:len(data)-chanceSize-added], data[len(data)-chanceSize:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(7, old, s); err != nil {
-		t.Fatal(err)
-	}
-	if string(encoded(t, s)) != string(data) || len(slices.Collect(s.Military.Sieges())) != 0 {
-		t.Error("the state differs")
-	}
-}
