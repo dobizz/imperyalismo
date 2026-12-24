@@ -27,6 +27,7 @@ import type {
   Espionage as SentEspionage,
   Market as SentMarket,
   Siege as SentSiege,
+  StandingOrders as SentStandingOrders,
   Technology as SentTechnology,
   Unit as SentUnit,
   SiegeDelta,
@@ -190,6 +191,8 @@ export interface View {
   readonly contracts: ReadonlyMap<string, Readonly<SentContract>>;
   /** The sieges of towns that the player's nation holds, and its own of others, see {@link siegeKey}. */
   readonly sieges: ReadonlyMap<string, Readonly<SentSiege>>;
+  /** The reserves and rules of the player's own nation, as sent. Null if the server sends none. */
+  readonly standingOrders: Readonly<SentStandingOrders> | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -213,6 +216,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
     contracts: new Map(snapshot.contracts.map((contract) => [contractKey(contract), contract])),
     sieges: new Map(snapshot.sieges.map((siege) => [siegeKey(siege), siege])),
+    standingOrders: snapshot.standingOrders ?? null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -279,6 +283,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.sieges) {
     draft.view.sieges = changeSieges(view.sieges, delta.sieges);
+  }
+  if (delta.standingOrders) {
+    draft.view.standingOrders = delta.standingOrders; // It replaces the part.
   }
   return draft.view;
 }

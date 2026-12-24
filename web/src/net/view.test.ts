@@ -731,3 +731,16 @@ test("a snapshot may have sieges, and a delta changes and removes them", () => {
     applyDelta(after, delta({ sieges: { removed: [{ province: "paris", besieger: "mali" }] } })),
   ).toThrow(ViewError);
 });
+
+test("a snapshot may have standing orders, and a delta replaces them", () => {
+  expect(start().standingOrders).toBeNull();
+  const reserves = [{ good: "", amount: 5n }];
+  const rules = [{ rule: 1, on: true }];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { standingOrders: { reserves, rules } }));
+  expect(before.standingOrders?.rules).toHaveLength(1);
+  expect(applyDelta(before, delta({})).standingOrders).toBe(before.standingOrders);
+  const after = applyDelta(before, delta({ standingOrders: {} }));
+  expect(after.standingOrders?.rules).toHaveLength(0);
+  expect(after.standingOrders?.reserves).toHaveLength(0);
+  expect(before.standingOrders?.reserves[0]?.amount).toBe(5n);
+});
