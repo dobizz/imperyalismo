@@ -83,8 +83,14 @@ const (
 func newGame(tb testing.TB) *game {
 	tb.Helper()
 	w, e := board()
-	return newGameOn(tb, w, e)
+	g := newGameOn(tb, w, e)
+	g.x.ways = shared
+	return g
 }
+
+// shared holds the ways on the board that a test has asked for, because finding them takes most of the time.
+// They depend only on the terrain. No test here runs in parallel with another.
+var shared = ways{&world.Pathfinder{}, map[[2]world.ProvinceID]way{}}
 
 func newGameOn(tb testing.TB, w *world.World, e *economy.Economy) *game {
 	tb.Helper()
@@ -592,6 +598,7 @@ func TestCaptureAndLose(t *testing.T) {
 
 func TestWayBackTakesAsLong(t *testing.T) {
 	g := newGame(t)
+	g.x.ways = ways{} // None is known yet.
 	homes := g.x.homes(g.Match)
 	shortest, longest := kernel.Tick(1e9), kernel.Tick(0)
 	for i, a := range homes {
