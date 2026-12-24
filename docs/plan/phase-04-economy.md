@@ -78,7 +78,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-10: Governance and unrest
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-09, P4-07
 - **Files:** `server/internal/sim/economy`
 - **Do:** Implement the load, capacity and overextension formulas, unrest and rebellion.

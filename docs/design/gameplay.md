@@ -51,6 +51,7 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
 - It has 1,000 ducats, 100 timber, and grain for 2 hours.
 - Its provinces have the [links](#transport) that they need: roads where own land leads to the capital, and ports where only the sea does. A province that a river links needs neither. A link takes a building slot and costs upkeep like any building.
+- A nation that would be [overextended](#governance-the-brake-on-fast-expansion) has the governor's seats that bring it to 0%. They go one per province and round, the capital first and then by ID, at first only where another slot stays free. In 1500 that is 13 of the 24 nations, from 1 seat to 12 for Ming China. Their upkeep comes out of the same taxes, and no nation starts with a loss.
 
 ### Production
 
@@ -67,7 +68,7 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - When a building reaches the front, its whole cost is set aside. If the nation lacks any part, the queue waits, and nothing is taken.
 - Queues can be reordered at any time. Work that has begun keeps its progress and waits for its next turn.
 - Cancelling gives back the part of the cost for the work that is not done, rounded down: everything before the work starts, half of it halfway.
-- If a province changes owner, its queue is cancelled and the nation that paid gets the refund.
+- If a province changes owner, its queue is cancelled and the nation that paid gets the refund. See [Changing hands](#changing-hands).
 
 ### Prospecting
 
@@ -205,9 +206,30 @@ overextension  = max(0, load - capacity) * 100 / capacity        (percent)
 | 50% | 50% | +5 | 125% |
 | 80% or more | 20% | +8 or more | 140% or more |
 
-These follow `tax = max(20, 100 - o)`, `unrest = o / 10` rounded down, and `upkeep = 100 + o / 2` rounded down.
+These follow `tax = max(20, 100 - o)`, `unrest = o / 10` rounded down, and `upkeep = 100 + o / 2` rounded down. The numbers are in `content/balance/governance.yaml`.
 
-Border provinces also need a garrison in proportion to visible neighbouring forces. A shortfall adds unrest and invites raids by minor nations. At unrest 100 a province rebels.
+**Load** is counted in whole points, and each part is rounded down:
+
+- **Population:** whole units only.
+- **Distance:** in hexes along the way that the goods of the province [take](#transport) to the capital. Of several ways of that kind, the shortest counts. A step by road or river is as long as the distance between the two towns. A sea stretch is as long as the way of a ship from coast to coast, and counts half. A province that is cut off or blockaded is measured in a straight line from town to town, all of it as land. A nation that has lost its capital measures in a straight line from the first of its provinces, from which its [trade](#market) goes too.
+- **New:** a province that the nation got during the match, for 24 hours. What it held at the start is not new.
+- **Culture:** for now a nation accepts only its own main culture. Institutions may widen this.
+
+**Capacity** counts every governor's seat in a province of the nation, also one that is cut off.
+
+**Effects:** tax efficiency and army upkeep follow the current overextension in every economy tick. Taxes are first cut by [hunger](#labour-and-population), then by overextension, and rounded down. Army upkeep means soldiers and ships, not buildings or civilians, and is rounded up.
+
+**Unrest** is a number from 0 to 100 in each province with an owner. Once a governance tick it rises by the number in the table, and where nothing raises it, it falls by 5. Hunger does not raise it.
+
+**Rebellion:** a province whose unrest reaches 100 then belongs to nobody. A nation loses at most one province per governance tick, the one with the greatest load, and of equal ones the one with the lowest ID, because each loss lowers the load. The others wait at 99. The capital never rebels: its unrest stops at 99.
+
+Population adds load, so a nation that only grows slowly becomes overextended. A typical nation has room for about 30 game years of growth at the start and reaches 10%, where unrest begins, after about 60: about 18 and 36 hours of a 7-day match, if its food lasts.
+
+### Changing hands
+
+Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training and survey. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it.
+
+Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, and raids by minor nations on such provinces wait for war (P5-10) and minor nations (P6-09). Spies who incite unrest are a later addition.
 
 **Balance check:** a bot that expands as fast as possible must score worse at the end than one that keeps overextension under 25%. This is automated in task P8-08.
 
@@ -393,7 +415,7 @@ Spies are people of a nation, not units on the map. A nation has a list of up to
 - **Recalling** a spy ends its mission without a refund. A spy can be dismissed at any time.
 - **Reports:** a nation keeps the latest 20.
 
-The numbers are first estimates, in `content/balance/espionage.yaml`. Inciting unrest is a mission for later: it needs governance (P4-10).
+The numbers are first estimates, in `content/balance/espionage.yaml`. Inciting [unrest](#governance-the-brake-on-fast-expansion) is a mission for later.
 
 ## Offline play: standing orders
 

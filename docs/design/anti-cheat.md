@@ -74,6 +74,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | A survey reveals a deposit before it ends | Its cost, time, progress, answers and refusals do not depend on the deposits |
 | Another nation's surveys reveal where the minerals are | Surveys and findings are sent only to the nation that made them |
 | Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
+| Load or unrest tells how another nation is doing | Only the owner gets them. Others learn at most that a province in sight has another owner |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
 | Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
