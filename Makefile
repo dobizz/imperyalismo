@@ -85,10 +85,13 @@ test-server: ## Run Go tests with the race detector
 	cd server && $(RACE_TEST) ./...
 
 # The parts of test-server, which CI runs side by side. The tests of sim/state take the longest by far,
-# and half of that is the check that planted leaks are found.
-.PHONY: test-server-state test-server-leaks test-server-sim test-server-other
+# most of that for two tests: that views give nothing away, and that planted leaks are found.
+.PHONY: test-server-state test-server-secrecy test-server-leaks test-server-sim test-server-other
 test-server-state:
-	cd server && $(RACE_TEST) -skip '^TestPlantedLeaksAreFound$$' ./internal/sim/state
+	cd server && $(RACE_TEST) -skip '^(TestNonInterference|TestPlantedLeaksAreFound)$$' ./internal/sim/state
+
+test-server-secrecy:
+	cd server && $(RACE_TEST) -run '^TestNonInterference$$' ./internal/sim/state
 
 test-server-leaks:
 	cd server && $(RACE_TEST) -run '^TestPlantedLeaksAreFound$$' ./internal/sim/state
