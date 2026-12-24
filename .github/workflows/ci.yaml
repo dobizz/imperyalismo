@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        half: [sim, other]
+        part: [state, sim, other]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +65,7 @@ jobs:
           cache-dependency-path: server/go.*
       # The tests sign in at the real login page, so they need the same stack as developers.
       - run: make up
-      - run: make test-server-${{ matrix.half }}
+      - run: make test-server-${{ matrix.part }}
 
   # Beside test-server, not after it: each runs every test once.
   cover-server:

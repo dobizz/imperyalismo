@@ -77,17 +77,23 @@ build-web: ## Type-check and build the web client into web/dist
 test: test-server test-web ## Run all unit tests
 
 # Go does not notice changes in content/, which is outside its module, so -count=1 turns off cached
-# results.
-test-server: ## Run Go tests with the race detector
-	cd server && go test -count=1 -race ./...
+# results. With the race detector the simulation tests can take longer than the 10 minutes that Go gives a
+# package, where packages share few processors.
+RACE_TEST := go test -count=1 -race -timeout 18m
 
-# The two halves of test-server, which CI runs side by side.
-.PHONY: test-server-sim test-server-other
+test-server: ## Run Go tests with the race detector
+	cd server && $(RACE_TEST) ./...
+
+# The parts of test-server, which CI runs side by side. The tests of sim/state take the longest by far.
+.PHONY: test-server-state test-server-sim test-server-other
+test-server-state:
+	cd server && $(RACE_TEST) ./internal/sim/state
+
 test-server-sim:
-	cd server && go test -count=1 -race ./internal/sim/...
+	cd server && $(RACE_TEST) $$(go list ./internal/sim/... | grep -v '/internal/sim/state$$')
 
 test-server-other:
-	cd server && go test -count=1 -race $$(go list ./... | grep -v /internal/sim/)
+	cd server && $(RACE_TEST) $$(go list ./... | grep -v /internal/sim/)
 
 test-web: ## Run web client tests
 	$(WEB) run test
