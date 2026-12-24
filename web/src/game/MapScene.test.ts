@@ -709,4 +709,18 @@ describe("orders", () => {
     frame();
     expect(drawn.calls("strokeCircle")).toEqual([]);
   });
+
+  test("colours what it is asked to, between the tiles and the borders", async () => {
+    const { bridge, run, layers, frame } = start();
+    await run();
+    frame();
+    const before = layers.length;
+    bridge.emit("overlay", [{ look: 2, hexes: [hexIndex(5, 5), hexIndex(6, 5)] }]);
+    expect(layers).toHaveLength(before + 1);
+    expect(layers.at(-1)?.members).toHaveLength(2);
+    expect(layers.at(-1)?.visible).toBe(true);
+    bridge.emit("overlay", []);
+    expect(layers).toHaveLength(before + 1);
+    expect(layers.at(-1)?.visible).toBe(false);
+  });
 });
