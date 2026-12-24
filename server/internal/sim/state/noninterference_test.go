@@ -48,6 +48,9 @@ const (
 	// hexes until recallTick.
 	farAway  = 35
 	maxSteps = 6
+	// fleeing is how many hexes the fastest unit, a frigate, flees in a short run. So one that flees starts this
+	// much further away.
+	fleeing = 40
 	// recallTick is when all units of the player stop. One that was sent to the other side of a sea would look
 	// for a way round it, and meet in a long run what differs between the matches.
 	recallTick = 311
@@ -1096,7 +1099,7 @@ func (p *pair) changeUnits() {
 	}
 	if p.rout && !p.long { // Two are enough, because a way that does not exist is searched for again and again.
 		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
-			return u.Owner == p.player || !p.isFar[u.Hex]
+			return u.Owner == p.player || slices.ContainsFunc(u.Hex.Range(fleeing), func(h world.Hex) bool { return !p.isFar[h] })
 		})
 		for range min(2, len(hidden)) {
 			if err := w.SetMorale(pick(p.rng, hidden).ID, 0); err != nil {
