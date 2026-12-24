@@ -701,7 +701,7 @@ func TestNeighbours(t *testing.T) {
 	discount(10, "neighbour and partner")
 	g.ally(a, c)
 	discount(20, "and another partner")
-	g.must(g.treaties.Break(g.l, g.relations, a.id, c.id, 1))
+	g.must(g.treaties.Break(0, g.l, g.relations, a.id, c.id, 1))
 	discount(10, "after a broken treaty")
 	g.conquer(line[1], a.id)
 	g.conquer(line[2], 0)

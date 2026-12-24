@@ -213,13 +213,19 @@ type shortages struct{ m *military.Military }
 
 func (s shortages) State(c *kernel.Coder) { s.m.StateSupply(c) }
 
+// contracts codes what version 8 added.
+type contracts struct{ t *diplomacy.Treaties }
+
+func (x contracts) State(c *kernel.Coder) { x.t.StateContracts(c) }
+
 // addedSince returns how many bytes at the end of the state came after version 3 or 4.
 func addedSince(t *testing.T, m *Match, version byte) int {
 	t.Helper()
 	s, rest := m.State(), len(encoded(t, nothing{}))
 	added := len(encoded(t, sabotage{s.Economy})) + len(encoded(t, s.Espionage)) +
 		len(encoded(t, governance{s.Economy})) + len(encoded(t, embassies{s.Treaties})) +
-		len(encoded(t, shortages{s.Military})) - 5*rest + chanceSize
+		len(encoded(t, shortages{s.Military})) +
+		len(encoded(t, contracts{s.Treaties})) - 6*rest + chanceSize
 	if version == 3 {
 		added += len(encoded(t, s.Market)) + len(encoded(t, s.Tech)) - 2*rest
 	}

@@ -36,6 +36,7 @@ func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
 		Technology:    s.technology,
 		Espionage:     s.espionage,
 		Embassies:     s.embassies,
+		Contracts:     s.contracts,
 	}, true
 }
 

@@ -98,7 +98,7 @@ func TestTechnologyIsTaughtAtOnce(t *testing.T) {
 	if pairs != 1 {
 		t.Errorf("%d treaties are in force, want 1", pairs)
 	}
-	b.must(b.Break(b.ledger, b.relations, alice, clara, 1))
+	b.must(b.Break(0, b.ledger, b.relations, alice, clara, 1))
 	if !s.Knows(clara, gunpowder) {
 		t.Error("a broken treaty takes a technology away")
 	}

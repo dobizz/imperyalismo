@@ -70,6 +70,7 @@ type Vision struct {
 	technologySource                technologySource
 	espionageRevision               uint64
 	embassyRevision                 uint64
+	contractRevision                contractRevision
 }
 
 // state is the part of a world that vision depends on.
@@ -142,6 +143,7 @@ type sight struct {
 	technology *pb.Technology
 	espionage  *pb.Espionage // The same for its spies.
 	embassies  []*pb.Embassy // And for what its embassies show, by the key of the host.
+	contracts  []*pb.Contract
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -246,6 +248,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.updateMarket()
 	v.updateEspionage()
 	v.updateEmbassies()
+	v.updateContracts()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and

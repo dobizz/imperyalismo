@@ -64,7 +64,7 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Contract.nation", "ContractKey.nation"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
@@ -120,13 +120,14 @@ var decisions = map[string]decision{
 	"economy.Economy.revision": withheld("tells how much all nations do"),
 	"economy.Economy.network":  sentAs("ProvinceEconomy.connection", "ProvinceEconomy.load_distance"),
 
-	"economy.nation.id":             withheld("internal ID"),
-	"economy.nation.rules":          withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
-	"economy.nation.debt":           sentAs("Finances.debt", "Finances.stage"),
-	"economy.nation.earned":         withheld("the income shows it after the next hour"),
-	"economy.nation.income":         sentAs("Finances.income"),
-	"economy.nation.limit":          sentAs("Finances.credit_limit"),
-	"economy.nation.insolventSince": sentAs("Finances.bankrupt_tick"),
+	"economy.nation.id":     withheld("internal ID"),
+	"economy.nation.rules":  withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
+	"economy.nation.debt":   sentAs("Finances.debt", "Finances.stage"),
+	"economy.nation.earned": withheld("the income shows it after the next hour"),
+	"economy.nation.income": sentAs("Finances.income"),
+	"economy.nation.limit":  sentAs("Finances.credit_limit"),
+	// The lender of a loan is also told that the borrower is insolvent.
+	"economy.nation.insolventSince": sentAs("Finances.bankrupt_tick", "Contract.debtor_insolvent"),
 	"economy.nation.foodBefore":     withheld("only for the rules"),
 	"economy.nation.bankrupt":       sentAs("Finances.stage"),
 	"economy.nation.transport":      sentAs("Transport.land_used", "Transport.land", "Transport.sea_used", "Transport.sea"),
@@ -284,6 +285,18 @@ var decisions = map[string]decision{
 	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
 
 	"diplomacy.Treaties.revision": withheld("tells how much all nations negotiate"),
+	"diplomacy.Treaties.bank":     withheld("how the parts are connected"),
+	"diplomacy.Treaties.trusted":  withheld("no design says who may know when a nation last earned trust"),
+	// Only to the two nations of each subsidy and loan, see "What a loan or subsidy shows" in anti-cheat.md.
+	"diplomacy.Treaties.contracts": decidedInside(),
+	"diplomacy.contract.treaty":    withheld("tells how much all nations negotiate. The view has the number of the pair"),
+	"diplomacy.contract.clause":    sentAs("Contract.number", "ContractKey.number", "Contract.term", "ContractKey.term", "Contract.loan", "Contract.pays", "Contract.good"),
+	"diplomacy.contract.paid":      sentAs("Contract.left", "Contract.instalments"),
+	"diplomacy.contract.start":     sentAs("Contract.due_tick"),
+	"diplomacy.contract.called":    sentAs("Contract.due_tick"),
+	"diplomacy.contract.late":      sentAs("Contract.late_since_tick"),
+	"diplomacy.contract.defaulted": sentAs("Contract.defaulted"),
+	"diplomacy.contract.trustless": withheld("only for the rules"),
 	// Only to the two nations of an embassy, each of which gets the figures of the other.
 	"diplomacy.Treaties.reports":   decidedInside(),
 	"diplomacy.embassyReport.low":  withheld("internal ID. The view has the key of the host"),

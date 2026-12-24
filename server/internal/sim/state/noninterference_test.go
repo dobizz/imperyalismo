@@ -3,6 +3,7 @@ package state
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -241,8 +242,8 @@ type pair struct {
 	disband, demoralize, order, instruct, stances, weaken, starve bool
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
-	// supplyRNG is for the last of hiddenChanges alone, see change.
-	supplyRNG *rand.Rand
+	// supplyRNG and loanRNG are for the last two of hiddenChanges alone, see change.
+	supplyRNG, loanRNG *rand.Rand
 	// battle is where two rivals fight in the second match only, if they do.
 	battle  *world.Hex
 	plan    []planned
@@ -268,6 +269,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p := &pair{
 		t: t, rng: rand.New(rand.NewPCG(seed, 5)), //nolint:gosec // A repeatable test.
 		supplyRNG: rand.New(rand.NewPCG(seed, 6)), //nolint:gosec // The same.
+		loanRNG:   rand.New(rand.NewPCG(seed, 7)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -595,7 +597,31 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
-	{"supply of others", func(p *pair) { p.starve = true }}, // Keep it last, see change. In changeUnits.
+	{"supply of others", func(p *pair) { p.starve = true }}, // Keep these two last, see change. In changeUnits.
+	{"loans of others", (*pair).lendSecretly},
+}
+
+// lendSecretly gives two rivals a loan, which is repaid, and a subsidy that cannot be paid.
+func (p *pair) lendSecretly() {
+	i := p.loanRNG.IntN(len(p.rivals))
+	a, b := p.rivals[i], p.rivals[(i+1+p.loanRNG.IntN(len(p.rivals)-1))%len(p.rivals)]
+	s := p.other.State()
+	give(p.t, p.other.Match, a, economy.Money, 1000)
+	amount := kernel.Quantity(1 + p.loanRNG.IntN(1000))
+	number, err := s.Treaties.Propose(0, s.Ledger, a, b, []diplomacy.Term{
+		diplomacy.NewLoan(diplomacy.Proposer, amount, 2*amount, 1, 1+p.loanRNG.Int64N(2)),
+		diplomacy.NewSubsidy(diplomacy.Recipient, "grain", 1<<50, 1, 1),
+	})
+	if err == nil {
+		err = s.Treaties.Accept(0, s.Ledger, s.Relations, b, a, number)
+	}
+	switch {
+	case errors.Is(err, diplomacy.ErrLimit) || errors.Is(err, diplomacy.ErrCannotPay):
+		return
+	case err != nil:
+		p.t.Fatal(err)
+	}
+	p.used["loans of others"] = true
 }
 
 // stir gives provinces of others, far from all that the player sees, some unrest.
@@ -1612,14 +1638,18 @@ func (p *pair) hiddenUnit() uint64 {
 
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
-	// The last one, of supply, has a draw of its own, so that the pairs are otherwise what they were without it.
-	supply := len(hiddenChanges) - 1
+	// The last two, of supply and loans, have draws of their own, so that the pairs are otherwise what they were
+	// without them.
+	supply, loans := len(hiddenChanges)-2, len(hiddenChanges)-1
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
 		hiddenChanges[i].apply(p)
 	}
 	if p.supplyRNG.IntN(2) == 0 {
 		hiddenChanges[supply].apply(p)
+	}
+	if p.loanRNG.IntN(2) == 0 {
+		hiddenChanges[loans].apply(p)
 	}
 	p.placeOther()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.

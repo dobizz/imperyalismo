@@ -83,8 +83,8 @@ func TestUnitsWithoutMoraleInVersion5(t *testing.T) {
 	state := encoded(t, m.State())
 	chance := len(state) - chanceSize
 	added := len(encoded(t, governance{m.State().Economy})) + len(encoded(t, embassies{m.State().Treaties})) +
-		len(encoded(t, shortages{m.State().Military})) -
-		3*len(encoded(t, nothing{}))
+		len(encoded(t, shortages{m.State().Military})) +
+		len(encoded(t, contracts{m.State().Treaties})) - 4*len(encoded(t, nothing{}))
 	old := slices.Concat(state[:chance-added], state[chance:])
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(5, old, s); err != nil {

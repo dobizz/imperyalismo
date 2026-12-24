@@ -277,7 +277,7 @@ func TestBreak(t *testing.T) {
 	b := newTable(t)
 	number := b.propose(0, alice, bruno, money(Proposer, 100, 0), money(Proposer, 200, 48), grain(Recipient, 50, 48))
 	breakIt := func(nation, other world.NationID) error {
-		return b.Break(b.ledger, b.relations, nation, other, number)
+		return b.Break(0, b.ledger, b.relations, nation, other, number)
 	}
 	b.unchanged(ErrNoTreaty, func() error { return breakIt(alice, bruno) }) // Only a proposal.
 	b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, number))
@@ -376,6 +376,9 @@ func TestNewTreatiesErrors(t *testing.T) {
 		"treaty_proposal_hours": 1, "treaty_kept_hours": 1, "treaty_payment_hours_maximum": 1,
 		"treaty_proposals_maximum": 1, "treaty_pair_maximum": 1, "treaty_terms_maximum": 1,
 		"treaty_agreement_hours_minimum": 2, "treaty_agreement_hours_maximum": 2,
+		"treaty_schedule_interval_hours_maximum": 1, "treaty_schedule_instalments_maximum": 1,
+		"treaty_schedule_hours_maximum": 1, "treaty_loan_repayment_percent_maximum": 100, "treaty_loans_maximum": 1,
+		"treaty_late_hours": 1, "treaty_contract_trust_hours": 1,
 	}
 	if _, err := NewTreaties(testRules(t, numbers)); err != nil {
 		t.Error(err)
@@ -402,7 +405,8 @@ func TestNewTreatiesErrors(t *testing.T) {
 func TestTreatyFieldsAreEncoded(t *testing.T) {
 	b := newTable(t)
 	b.propose(3, alice, bruno, grain(Recipient, 1, 2))
-	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.reports", "Clause.Term") {
+	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.reports", "Treaties.contracts", "Treaties.trusted",
+		"Treaties.bank", "Clause.Term") {
 		t.Errorf("%s is not encoded", path)
 	}
 	term := b.list[0].Clauses[0].Term.(*Payment)
@@ -523,7 +527,7 @@ func TestLostEscrowIsAnError(t *testing.T) {
 	}
 	b = newTable(t)
 	b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, b.propose(0, alice, bruno, coin)))
-	b.unchanged(ErrNation, func() error { return b.Break(b.ledger, strangers, alice, bruno, 1) })
+	b.unchanged(ErrNation, func() error { return b.Break(0, b.ledger, strangers, alice, bruno, 1) })
 }
 
 // TestRandomTreaties makes random treaties, valid or not. Goods and money are never made or lost, every
@@ -577,7 +581,7 @@ func TestRandomTreaties(t *testing.T) {
 			err = b.Close(tick, b.ledger, nation, other, number)
 		case 6:
 			name = "break"
-			err = b.Break(b.ledger, b.relations, nation, other, number)
+			err = b.Break(0, b.ledger, b.relations, nation, other, number)
 		}
 		if err == nil {
 			counts[name]++

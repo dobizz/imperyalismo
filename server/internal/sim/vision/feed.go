@@ -86,6 +86,7 @@ type Feed struct {
 	technology *pb.Technology
 	espionage  *pb.Espionage // The same.
 	embassies  []*pb.Embassy // And this.
+	contracts  []*pb.Contract
 	spare      []visibleUnit // Only its memory is used again.
 }
 
@@ -121,6 +122,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.economy, f.market = f.sight.economy, f.sight.market
 	f.technology, f.espionage = f.sight.technology, f.sight.espionage
 	f.embassies = f.sight.embassies
+	f.contracts = f.sight.contracts
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -141,6 +143,7 @@ func (f *Feed) surelySmaller(delta *pb.ViewDelta) bool {
 		ChangedHexes: delta.ChangedHexes, RemovedUnits: delta.RemovedUnits,
 		Economy: onlyGone(delta.Economy), Market: onlyGoneMarket(delta.Market), Technology: onlyWrapped(delta.Technology),
 		Espionage: onlyGoneSpies(delta.Espionage), Embassies: onlyGoneEmbassies(delta.Embassies),
+		Contracts: onlyGoneContracts(delta.Contracts),
 	})
 }
 
@@ -156,6 +159,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.Technology = technologyDelta(f.technology, f.sight.technology)
 	delta.Espionage = espionageDelta(f.espionage, f.sight.espionage)
 	delta.Embassies = embassyDelta(f.embassies, f.sight.embassies)
+	delta.Contracts = contractDelta(f.contracts, f.sight.contracts)
 	return delta
 }
 

@@ -109,8 +109,8 @@ func decodeClose(m *pb.CloseTreatyProposal) (order, error) {
 }
 
 func decodeBreak(m *pb.BreakTreaty) (order, error) {
-	return orderOf(existingTreaty(m, func(s *State, _ kernel.Tick, nation, other world.NationID, number uint32) error {
-		return s.Treaties.Break(s.Ledger, s.Relations, nation, other, number)
+	return orderOf(existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
+		return s.Treaties.Break(tick, s.Ledger, s.Relations, nation, other, number)
 	}))
 }
 
@@ -180,6 +180,10 @@ func decodeTerms(list []*pb.TreatyTerm) (sentTerms, error) {
 				err = errTerm
 			}
 			terms.thirds = append(terms.thirds, e.GetNation())
+		case *pb.TreatyTerm_Subsidy:
+			term, err = decodeSubsidy(kind.Subsidy)
+		case *pb.TreatyTerm_Loan:
+			term, err = decodeLoan(kind.Loan)
 		default:
 			err = errTerm
 		}
@@ -233,4 +237,36 @@ func decodeTechnology(m *pb.TreatyTechnology) (diplomacy.Term, error) {
 		return nil, errTerm
 	}
 	return &diplomacy.Technology{Giver: giver, Tech: content.TechRef(m.GetTechnology())}, nil
+}
+
+func decodeSubsidy(m *pb.TreatySubsidy) (diplomacy.Term, error) {
+	payer, err := decodeSide(m.GetPayer())
+	if err != nil {
+		return nil, err
+	}
+	var asset economy.Asset
+	var amount kernel.Quantity
+	switch a := m.GetAsset().(type) {
+	case *pb.TreatySubsidy_Money:
+		asset, amount = economy.Money, kernel.Quantity(a.Money)
+	case *pb.TreatySubsidy_Good:
+		asset, amount = economy.Asset(a.Good.GetGood()), kernel.Quantity(a.Good.GetAmount())
+		if asset == economy.Money { // Money has one spelling.
+			return nil, errTerm
+		}
+	default:
+		return nil, errTerm
+	}
+	return diplomacy.NewSubsidy(payer, asset, amount, int64(m.GetEveryHours()), int64(m.GetTimes())), nil
+}
+
+func decodeLoan(m *pb.TreatyLoan) (diplomacy.Term, error) {
+	lender, err := decodeSide(m.GetLender())
+	if err != nil {
+		return nil, err
+	}
+	return diplomacy.NewLoan(
+		lender, kernel.Quantity(m.GetAmount()), kernel.Quantity(m.GetRepayment()),
+		int64(m.GetEveryHours()), int64(m.GetInstalments()),
+	), nil
 }

@@ -253,7 +253,8 @@ func TestReadsVersion5(t *testing.T) {
 	}
 	s := m.State()
 	added := len(encoded(t, governance{s.Economy})) + len(encoded(t, embassies{s.Treaties})) +
-		len(encoded(t, shortages{s.Military})) - 3*len(encoded(t, nothing{}))
+		len(encoded(t, shortages{s.Military})) +
+		len(encoded(t, contracts{s.Treaties})) - 4*len(encoded(t, nothing{}))
 	chance := len(state) - chanceSize
 	old := slices.Concat(state[:chance-added], state[chance:])
 	sum := sha256.Sum256(old)
