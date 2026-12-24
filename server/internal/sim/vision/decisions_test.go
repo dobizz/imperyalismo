@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -43,6 +44,8 @@ var roots = []reflect.Type{
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
 	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](),
+	// The kinds of rule are behind an interface, so each is a root of its own.
+	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -136,15 +139,38 @@ var decisions = map[string]decision{
 	"economy.nation.bankrupt":       sentAs("Finances.stage"),
 	"economy.nation.transport":      sentAs("Transport.land_used", "Transport.land", "Transport.sea_used", "Transport.sea"),
 
-	"economy.province.buildings":   decidedInside(),
-	"economy.province.unrest":      sentAs("ProvinceEconomy.unrest", "ProvinceEconomy.unrest_per_hour"),
-	"economy.province.acquired":    sentAs("ProvinceEconomy.load_new", "Governance.load"),
-	"economy.province.laborers":    sentAs("ProvinceEconomy.laborers", "ProvinceEconomy.labour"),
-	"economy.province.artisans":    sentAs("ProvinceEconomy.artisans", "ProvinceEconomy.labour"),
-	"economy.province.masters":     sentAs("ProvinceEconomy.masters", "ProvinceEconomy.labour"),
-	"economy.province.unfed":       sentAs("ProvinceEconomy.unfed", "ProvinceEconomy.labour_lost_to_hunger"),
-	"economy.province.wanting":     sentAs("ProvinceEconomy.wanting", "ProvinceEconomy.labour_lost_to_wants"),
-	"economy.province.hunger":      sentAs("ProvinceEconomy.hunger"),
+	"economy.province.buildings":     decidedInside(),
+	"economy.province.unrest":        sentAs("ProvinceEconomy.unrest", "ProvinceEconomy.unrest_per_hour"),
+	"economy.province.acquired":      sentAs("ProvinceEconomy.load_new", "Governance.load"),
+	"economy.province.laborers":      sentAs("ProvinceEconomy.laborers", "ProvinceEconomy.labour"),
+	"economy.province.artisans":      sentAs("ProvinceEconomy.artisans", "ProvinceEconomy.labour"),
+	"economy.province.masters":       sentAs("ProvinceEconomy.masters", "ProvinceEconomy.labour"),
+	"economy.province.unfed":         sentAs("ProvinceEconomy.unfed", "ProvinceEconomy.labour_lost_to_hunger"),
+	"economy.province.wanting":       sentAs("ProvinceEconomy.wanting", "ProvinceEconomy.labour_lost_to_wants"),
+	"economy.province.hunger":        sentAs("ProvinceEconomy.hunger"),
+	"economy.province.ruledArtisans": withheld("which workers a rule asked for. It shows only in why they wait, see Training.wait"),
+	"economy.province.ruledMasters":  withheld("the same"),
+	"economy.Economy.reserve":        withheld("how the reserves of the standing orders are asked"),
+	// The reserves and rules of a nation go to that nation alone.
+	"orders.Book.assets":   withheld("from the content"),
+	"orders.Book.most":     withheld("from the content"),
+	"orders.Book.nations":  decidedInside(),
+	"orders.Book.revision": withheld("only tells vision to look again"),
+	"orders.list.nation":   withheld("internal ID. The view is that of the nation"),
+	"orders.list.reserves": decidedInside(),
+	"orders.list.rules":    decidedInside(),
+	"orders.list.last":     withheld("tells how many rules there were, which the numbers of the rules hint at anyway"),
+	"orders.Entry.Number":  sentAs("StandingRule.rule"),
+	"orders.Entry.On":      sentAs("StandingRule.on"),
+	// The fields of a rule have their decisions below.
+	"orders.Entry.Rule":            sentAs("TrainWorkersRule.province", "TrainWorkersRule.level", "TrainWorkersRule.count"),
+	"orders.Entry.Outcome":         sentAs("StandingRule.outcome"),
+	"orders.Entry.Since":           sentAs("StandingRule.since_tick"),
+	"orders.TrainWorkers.Province": sentAs("TrainWorkersRule.province"),
+	"orders.TrainWorkers.Level":    sentAs("TrainWorkersRule.level"),
+	"orders.TrainWorkers.Count":    sentAs("TrainWorkersRule.count"),
+	"economy.Amount.Asset":         sentAs("Stock.good"),
+	"economy.Amount.Amount":        sentAs("Stock.amount"),
 	"economy.province.newArtisans": sentAs("Training.workers", "Training.wait"),
 	"economy.province.newMasters":  sentAs("Training.workers", "Training.wait"),
 	"economy.province.queue":       decidedInside(),

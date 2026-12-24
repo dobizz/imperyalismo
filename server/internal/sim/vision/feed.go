@@ -88,7 +88,8 @@ type Feed struct {
 	embassies  []*pb.Embassy  // And this.
 	contracts  []*pb.Contract // And this.
 	sieges     []*pb.Siege    // And this.
-	spare      []visibleUnit  // Only its memory is used again.
+	standing   *pb.StandingOrders
+	spare      []visibleUnit // Only its memory is used again.
 }
 
 // Feed returns the start of a feed for a nation, and whether there is such a nation. Take the nation
@@ -123,7 +124,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.economy, f.market = f.sight.economy, f.sight.market
 	f.technology, f.espionage = f.sight.technology, f.sight.espionage
 	f.embassies, f.sieges = f.sight.embassies, f.sight.sieges
-	f.contracts = f.sight.contracts
+	f.contracts, f.standing = f.sight.contracts, f.sight.standing
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -163,6 +164,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.Embassies = embassyDelta(f.embassies, f.sight.embassies)
 	delta.Contracts = contractDelta(f.contracts, f.sight.contracts)
 	delta.Sieges = siegeDelta(f.sieges, f.sight.sieges)
+	delta.StandingOrders = standingDelta(f.standing, f.sight.standing)
 	return delta
 }
 

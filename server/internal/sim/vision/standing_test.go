@@ -1,0 +1,105 @@
+package vision
+
+import (
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// rulebook is a Standing in which the test says what there is.
+type rulebook struct {
+	reserves map[world.NationID][]economy.Amount
+	rules    map[world.NationID][]orders.Entry
+	revision uint64
+}
+
+func (b *rulebook) Reserves(n world.NationID) []economy.Amount { return b.reserves[n] }
+func (b *rulebook) Rules(n world.NationID) []orders.Entry      { return b.rules[n] }
+func (b *rulebook) Revision() uint64                           { return b.revision }
+
+// The numbers of outcomes and levels are those of the protocol.
+func TestStandingNumbersMatchTheProtocol(t *testing.T) {
+	t.Parallel()
+	for outcome, sent := range map[orders.Outcome]pb.RuleOutcome{
+		orders.NotRun:       pb.RuleOutcome_RULE_OUTCOME_UNSPECIFIED,
+		orders.Done:         pb.RuleOutcome_RULE_OUTCOME_DONE,
+		orders.NothingToDo:  pb.RuleOutcome_RULE_OUTCOME_NOTHING_TO_DO,
+		orders.Reserved:     pb.RuleOutcome_RULE_OUTCOME_RESERVE,
+		orders.NoStock:      pb.RuleOutcome_RULE_OUTCOME_NO_STOCK,
+		orders.ProvinceLost: pb.RuleOutcome_RULE_OUTCOME_PROVINCE_LOST,
+		orders.Occupied:     pb.RuleOutcome_RULE_OUTCOME_OCCUPIED,
+		orders.NotPossible:  pb.RuleOutcome_RULE_OUTCOME_NOT_POSSIBLE,
+		orders.Hungry:       pb.RuleOutcome_RULE_OUTCOME_HUNGER,
+		orders.Insolvent:    pb.RuleOutcome_RULE_OUTCOME_INSOLVENT,
+		orders.NoWorkers:    pb.RuleOutcome_RULE_OUTCOME_NO_WORKERS,
+	} {
+		if pb.RuleOutcome(outcome) != sent {
+			t.Errorf("outcome %d is %v", outcome, sent)
+		}
+	}
+	if pb.WorkerLevel(economy.Artisans) != pb.WorkerLevel_WORKER_LEVEL_ARTISAN ||
+		pb.WorkerLevel(economy.Masters) != pb.WorkerLevel_WORKER_LEVEL_MASTER {
+		t.Error("the levels differ")
+	}
+}
+
+// Each nation gets its own reserves and rules, and they change only when the book says so.
+func TestStandingInViews(t *testing.T) {
+	t.Parallel()
+	m := newMarket(t)
+	var ids []world.NationID
+	for n := range m.w.Nations() {
+		ids = append(ids, n.ID)
+	}
+	a, b := ids[0], ids[1]
+	n, _ := m.w.Nation(a)
+	capital, _ := m.w.Province(n.Capital)
+	books := &rulebook{
+		reserves: map[world.NationID][]economy.Amount{a: {{Asset: economy.Money, Amount: 3}}},
+		rules: map[world.NationID][]orders.Entry{a: {{
+			Number: 4, On: true, Outcome: orders.Done, Since: 300,
+			Rule: &orders.TrainWorkers{Province: n.Capital, Level: economy.Masters, Count: 2},
+		}}},
+	}
+	m.books.Standing = books
+	m.v.Follow(m.books)
+	view, _ := m.v.Snapshot(a)
+	want := &pb.StandingOrders{
+		Reserves: []*pb.Stock{{Amount: 3}},
+		Rules: []*pb.StandingRule{{
+			Rule: 4, On: true, Outcome: pb.RuleOutcome_RULE_OUTCOME_DONE, SinceTick: 300,
+			Kind: &pb.StandingRule_TrainWorkers{TrainWorkers: &pb.TrainWorkersRule{
+				Province: capital.Key, Level: pb.WorkerLevel_WORKER_LEVEL_MASTER, Count: 2,
+			}},
+		}},
+	}
+	if !proto.Equal(view.GetStandingOrders(), want) {
+		t.Fatalf("standing orders = %v", view.GetStandingOrders())
+	}
+	if other, _ := m.v.Snapshot(b); proto.Size(other.GetStandingOrders()) != 0 {
+		t.Errorf("another nation has %v", other.GetStandingOrders())
+	}
+	before := view.GetStandingOrders()
+	books.reserves[a] = nil
+	m.v.updateStanding()
+	if again, _ := m.v.Snapshot(a); again.GetStandingOrders() != before {
+		t.Error("they were read again without a change")
+	}
+	books.revision++
+	m.v.updateStanding()
+	again, _ := m.v.Snapshot(a)
+	if len(again.GetStandingOrders().GetReserves()) != 0 || standingDelta(before, again.GetStandingOrders()) == nil {
+		t.Error("the change is not there")
+	}
+	// What did not change stays the same message.
+	books.revision++
+	m.v.updateStanding()
+	if same, _ := m.v.Snapshot(a); standingDelta(again.GetStandingOrders(), same.GetStandingOrders()) != nil {
+		t.Error("nothing changed, and yet there is a delta")
+	}
+}

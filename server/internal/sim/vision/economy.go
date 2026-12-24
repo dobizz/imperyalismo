@@ -34,6 +34,8 @@ type Books struct {
 	Contracts Contracts
 	// Sieges may be nil, and then no view has a siege.
 	Sieges Sieges
+	// Standing may be nil, and then no view has standing orders.
+	Standing Standing
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -47,6 +49,7 @@ func (v *Vision) Follow(books Books) {
 	v.readEmbassies()
 	v.readContracts()
 	v.readSieges()
+	v.readStanding()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }
