@@ -1553,6 +1553,22 @@ func (p *pair) change() {
 // leak changes what a player receives in one batch, as a mistake in the server would.
 type leak func(p *pair, s *side, batch []delivery) []delivery
 
+// encourage keeps the units of others near the player from fleeing. A unit that routs goes where its own nation
+// thinks that it is safe. That may follow from what is hidden from the player, who may see it: anti-cheat.md says so.
+// The units of the player still rout, and those of others far away. No round of combat takes this much morale.
+func (p *pair) encourage(s *side) {
+	const enough = world.FullMorale / 2
+	w := s.State().World
+	for u := range w.Units() {
+		if u.Morale >= enough || p.isFar[u.Hex] || u.Owner == p.player || slices.Contains(p.partners, u.Owner) {
+			continue
+		}
+		if err := w.SetMorale(u.ID, enough); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+}
+
 // play runs both matches up to a tick and collects what the player receives.
 func (p *pair) play(last kernel.Tick, planted leak) {
 	p.t.Helper()
@@ -1573,6 +1589,7 @@ func (p *pair) play(last kernel.Tick, planted leak) {
 			if err := s.Step(); err != nil {
 				p.t.Fatal(err)
 			}
+			p.encourage(s)
 			p.deliver(s, batch, planted)
 		}
 	}

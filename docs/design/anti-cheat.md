@@ -143,7 +143,7 @@ A player sees how many quarters of its strength a foreign unit in sight has left
 - Units choose their targets only by what their nation sees, also among the quarters.
 - A foreign unit that falls looks like one that went out of view.
 - That a foreign unit is routed is not said. Others see only that it moves away, and do not learn whether it was told to. So they can guess that its morale is gone.
-- A routed unit flees by what its nation sees and knows, so a hidden unit cannot be found by the way that it takes. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
+- A routed unit flees by what its nation sees and knows, so a unit hidden from that nation cannot be found by the way that it takes. Another player who sees the flight may guess something about what the fleeing nation knows, as with any order that it gives. So the non-interference test keeps the units of others near the player from fleeing. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
 
 ### The key test: non-interference
 
