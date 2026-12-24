@@ -100,16 +100,50 @@ func (t *Tech) research(l *economy.Ledger, n *nation, year int64) error {
 	if err := l.Move(cost.transfers(n.id)...); err != nil {
 		return err
 	}
+	return t.reach(n, id, next, year)
+}
+
+// reach sets the progress of a technology that [Tech.obstacle] says nothing against, and teaches it if the work
+// is done.
+func (t *Tech) reach(n *nation, id techID, done kernel.Tick, year int64) error {
 	t.revision++
+	at, begun := n.progress(id)
 	switch {
-	case next == t.rules.work:
+	case done == t.rules.work:
 		return t.learn(year, n, id)
 	case begun:
-		n.begun[at].done = next
+		n.begun[at].done = done
 	default:
-		n.begun = slices.Insert(n.begun, at, progress{id, next})
+		n.begun = slices.Insert(n.begun, at, progress{id, done})
 	}
 	return nil
+}
+
+// Advance adds a percentage of the whole work on a technology to what a nation has done, for nothing. The nation
+// learns it if that completes the work. The errors are those of [Tech.Learn], also for a part of the work, and it
+// is no error if the nation knows the technology.
+func (t *Tech) Advance(tick kernel.Tick, id world.NationID, key content.TechRef, percent int64) error {
+	n := t.nation(id)
+	tech, ok := t.rules.find(key)
+	if n == nil || !ok {
+		return ErrUnknown
+	}
+	if n.knows(tech) {
+		return nil
+	}
+	year := t.Year(tick)
+	switch t.obstacle(n, tech, year) {
+	case WaitForYear:
+		return ErrTooEarly
+	case WaitForPrerequisite:
+		return ErrPrerequisite
+	}
+	var done kernel.Tick
+	if at, begun := n.progress(tech); begun {
+		done = n.begun[at].done
+	}
+	added := max(1, t.rules.work*kernel.Tick(percent)/100)
+	return t.reach(n, tech, min(done+added, t.rules.work), year)
 }
 
 // next returns the progress after another economy tick of work.
