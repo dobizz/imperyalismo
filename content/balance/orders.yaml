@@ -1,0 +1,4 @@
+# Balance numbers of the Offline play section of docs/design/gameplay.md. The comment gives the unit.
+
+- key: standing_rules_max # standing order rules that a nation can have
+  value: 50
