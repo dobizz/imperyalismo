@@ -159,11 +159,11 @@ var classes = []string{"pikemen", "archers", "lancers", "catapults", "galleys", 
 func TestMatchups(t *testing.T) {
 	t.Parallel()
 	want := [][]kernel.Quantity{
-		{120, 120, 180, 90, 0, 0},
-		{180, 120, 90, 120, 0, 0},
-		{90, 180, 120, 180, 0, 0},
-		{180, 120, 90, 120, 0, 0},
-		{0, 0, 0, 0, 120, 240},
+		{60, 60, 90, 45, 0, 0},
+		{90, 60, 45, 60, 0, 0},
+		{45, 90, 60, 90, 0, 0},
+		{90, 60, 45, 60, 0, 0},
+		{0, 0, 0, 0, 60, 120},
 		{0, 0, 0, 0, 0, 0},
 	}
 	r, err := newRules(newLab(t).w)
@@ -229,31 +229,31 @@ func TestGoldenFights(t *testing.T) {
 }
 
 var goldenFights = []string{
-	"pikemen pikemen: 86 s, 3605 3956",
-	"pikemen archers: 74 s, 3588 2796",
-	"pikemen lancers: 70 s, 3512 7426",
-	"pikemen catapults: 33 s, 3326 10094",
-	"archers archers: 86 s, 2881 3177",
-	"archers lancers: 20 s, 2620 14051",
-	"archers catapults: 41 s, 2784 9523",
-	"lancers lancers: 86 s, 5382 5921",
-	"lancers catapults: 33 s, 12642 4021",
-	"catapults catapults: 86 s, 4315 4740",
-	"galleys galleys: 87 s, 4004 3586",
-	"galleys merchant_ships: 17 s, 10000 0",
+	"pikemen pikemen: 167 s, 3880 4092",
+	"pikemen archers: 143 s, 3867 2984",
+	"pikemen lancers: 139 s, 3768 7535",
+	"pikemen catapults: 65 s, 3531 10170",
+	"archers archers: 169 s, 3079 3251",
+	"archers lancers: 40 s, 2673 14095",
+	"archers catapults: 83 s, 2835 9555",
+	"lancers lancers: 168 s, 5760 6067",
+	"lancers catapults: 65 s, 12707 4240",
+	"catapults catapults: 169 s, 4601 4845",
+	"galleys galleys: 166 s, 4257 3895",
+	"galleys merchant_ships: 33 s, 10000 0",
 
-	"pikemen pikemen: 86 s, 3605 3956",
-	"pikemen archers: 45 s, 3484 6670",
-	"pikemen lancers: 45 s, 7391 3462",
-	"pikemen catapults: 43 s, 3354 7610",
-	"archers archers: 86 s, 3605 3956",
-	"archers lancers: 43 s, 3354 7610",
-	"archers catapults: 86 s, 3605 3956",
-	"lancers lancers: 86 s, 3605 3956",
-	"lancers catapults: 45 s, 7391 3462",
-	"catapults catapults: 86 s, 3605 3956",
-	"galleys galleys: 87 s, 4004 3586",
-	"galleys merchant_ships: 42 s, 10000 0",
+	"pikemen pikemen: 167 s, 3880 4092",
+	"pikemen archers: 92 s, 3594 6676",
+	"pikemen lancers: 89 s, 7495 3581",
+	"pikemen catapults: 85 s, 3567 7670",
+	"archers archers: 167 s, 3880 4092",
+	"archers lancers: 85 s, 3567 7670",
+	"archers catapults: 167 s, 3880 4092",
+	"lancers lancers: 167 s, 3880 4092",
+	"lancers catapults: 89 s, 7495 3581",
+	"catapults catapults: 167 s, 3880 4092",
+	"galleys galleys: 166 s, 4257 3895",
+	"galleys merchant_ships: 83 s, 10000 0",
 }
 
 // This is the check of task P5-04. It takes 1,000 fights in which nothing but luck differs, then with the units added
@@ -301,8 +301,8 @@ func TestEvenFights(t *testing.T) {
 			if wins+losses < fights*95/100 || share*100 < 47*2*fights || share*100 > 53*2*fights {
 				t.Errorf("won %d and lost %d of %d fights", wins, losses, fights)
 			}
-			if shortest < 60 || longest > 120 {
-				t.Errorf("they took %d to %d seconds, want 1 to 2 minutes", shortest, longest)
+			if shortest < 120 || longest > 240 {
+				t.Errorf("they took %d to %d seconds, want 2 to 4 minutes", shortest, longest)
 			}
 		})
 	}
@@ -489,7 +489,7 @@ func TestStrengthAndMoraleCount(t *testing.T) {
 		return r.hit(world.Unit{Strength: strength, FullStrength: 10_000, Morale: morale}, 100, 100, supplied, 100)
 	}
 	for _, tt := range []struct{ strength, morale, want kernel.Quantity }{
-		{10_000, 1000, 120}, {5000, 1000, 90}, {1, 1000, 60}, {10_000, 500, 90}, {10_000, 0, 60}, {1, 0, 30},
+		{10_000, 1000, 60}, {5000, 1000, 45}, {1, 1000, 30}, {10_000, 500, 45}, {10_000, 0, 30}, {1, 0, 15},
 	} {
 		if got := hit(tt.strength, tt.morale); got != tt.want {
 			t.Errorf("strength %d and morale %d deal %d, want %d", tt.strength, tt.morale, got, tt.want)

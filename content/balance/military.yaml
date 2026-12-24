@@ -65,11 +65,11 @@
 # history, and first guesses for tuning.
 #
 # In a round a unit takes this many thousandths of the strength of a fresh enemy, and less from a worn one. Of two
-# equal units on open land that strike each other one routs after about 85 rounds, which is a little under 1 and a
-# half minutes: see combat_morale_loss. With the advantage in the matchup it takes about 45 seconds, and ten units
-# that strike one rout it in about 6 seconds.
+# equal units on open land that strike each other one routs after about 170 rounds, which is a little under 3
+# minutes: see combat_morale_loss. With the advantage in the matchup it takes about 1 and a half minutes, and ten
+# units that strike one rout it in about 12 seconds.
 - key: combat_damage # thousandths of the strength of the one that strikes, per round
-  value: 12
+  value: 6
 - key: combat_spread # percent that luck adds to or takes from each strike at most
   value: 30
 # What a unit still deals when it has nearly no strength or no morale left. Without these a fight would get slower and

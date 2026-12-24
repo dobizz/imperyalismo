@@ -314,7 +314,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Terrain** covers a unit that stands and goes after nobody: hills, for example, take away a quarter of the damage. One on the way or after an enemy gets nothing.
 - **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength, and the unit [routs](#rout-and-rally). Strength does not come back yet. A unit without strength is gone, and its people with it.
 - **Strength** is that in `content/units`, with what the technologies of the nation add when the unit is made. A technology learned later does not change units that exist.
-- **Pace:** of two fresh units in an even fight on open land, one routs after a little under 1½ minutes. With a good matchup it takes about 45 seconds, and ten units rout one in about 6 seconds.
+- **Pace:** of two fresh units in an even fight on open land, one routs after a little under 3 minutes. With a good matchup it takes about 1½ minutes, and ten units rout one in about 12 seconds.
 - There are no generals yet.
 
 The numbers are in `content/balance/military.yaml`.
