@@ -17,6 +17,7 @@ import type {
   HexRun,
   MarketDelta,
   MarketPrice,
+  OccupationDelta,
   Offer,
   OwnOffer,
   ProvinceEconomy,
@@ -26,10 +27,12 @@ import type {
   Embassy as SentEmbassy,
   Espionage as SentEspionage,
   Market as SentMarket,
+  Occupation as SentOccupation,
   Siege as SentSiege,
   StandingOrders as SentStandingOrders,
   Technology as SentTechnology,
   Unit as SentUnit,
+  Warfare as SentWarfare,
   SiegeDelta,
   Spy,
   SpyMissionTerms,
@@ -191,6 +194,13 @@ export interface View {
   readonly contracts: ReadonlyMap<string, Readonly<SentContract>>;
   /** The sieges of towns that the player's nation holds, and its own of others, see {@link siegeKey}. */
   readonly sieges: ReadonlyMap<string, Readonly<SentSiege>>;
+  /**
+   * All wars, and the player's truces and the nations against which it has a cause for war. Null if
+   * there is none of these.
+   */
+  readonly warfare: Readonly<SentWarfare> | null;
+  /** The occupations that the player's nation takes part in, by province. */
+  readonly occupations: ReadonlyMap<string, Readonly<SentOccupation>>;
   /** The reserves and rules of the player's own nation, as sent. Null if the server sends none. */
   readonly standingOrders: Readonly<SentStandingOrders> | null;
 }
@@ -216,6 +226,8 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
     contracts: new Map(snapshot.contracts.map((contract) => [contractKey(contract), contract])),
     sieges: new Map(snapshot.sieges.map((siege) => [siegeKey(siege), siege])),
+    warfare: snapshot.warfare ?? null,
+    occupations: new Map(snapshot.occupations.map((entry) => [entry.province, entry])),
     standingOrders: snapshot.standingOrders ?? null,
   });
   draft.addHexes(snapshot.hexes);
@@ -283,6 +295,12 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.sieges) {
     draft.view.sieges = changeSieges(view.sieges, delta.sieges);
+  }
+  if (delta.warfare) {
+    draft.view.warfare = newWarfare(delta.warfare);
+  }
+  if (delta.occupations) {
+    draft.view.occupations = changeOccupations(view.occupations, delta.occupations);
   }
   if (delta.standingOrders) {
     draft.view.standingOrders = delta.standingOrders; // It replaces the part.
@@ -463,6 +481,18 @@ function changeSieges(old: View["sieges"], delta: SiegeDelta): View["sieges"] {
   return changeMap(old, [
     ...delta.removed.map((siege): [string, undefined] => [siegeKey(siege), undefined]),
     ...delta.sieges.map((siege): [string, SentSiege] => [siegeKey(siege), siege]),
+  ]);
+}
+
+/** A delta carries all of it, and an empty one says that nothing is left. */
+function newWarfare(sent: SentWarfare): View["warfare"] {
+  return sent.wars.length + sent.truces.length + sent.causes.length > 0 ? sent : null;
+}
+
+function changeOccupations(old: View["occupations"], delta: OccupationDelta): View["occupations"] {
+  return changeMap(old, [
+    ...delta.removed.map((province): [string, undefined] => [province, undefined]),
+    ...delta.occupations.map((entry): [string, SentOccupation] => [entry.province, entry]),
   ]);
 }
 

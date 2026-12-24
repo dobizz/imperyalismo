@@ -38,6 +38,8 @@ function view(...units: Unit[]): View {
     embassies: new Map(),
     contracts: new Map(),
     sieges: new Map(),
+    warfare: null,
+    occupations: new Map(),
     standingOrders: null,
   };
 }

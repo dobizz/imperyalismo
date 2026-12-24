@@ -14,6 +14,7 @@ import {
   type UnitMoveSchema,
   ViewDeltaSchema,
   ViewSnapshotSchema,
+  type WarfareSchema,
 } from "./gen/imperyalismo/v1/server_pb";
 import { snapshot } from "./testSocket";
 import {
@@ -164,6 +165,8 @@ test("an empty delta changes only the tick", () => {
     "espionage",
     "embassies",
     "contracts",
+    "warfare",
+    "occupations",
   ] as const) {
     expect(after[part]).toBe(before[part]);
   }
@@ -743,4 +746,39 @@ test("a snapshot may have standing orders, and a delta replaces them", () => {
   expect(after.standingOrders?.rules).toHaveLength(0);
   expect(after.standingOrders?.reserves).toHaveLength(0);
   expect(before.standingOrders?.reserves[0]?.amount).toBe(5n);
+});
+
+test("the wars come in a snapshot, and a delta replaces or clears them", () => {
+  const war = { aggressor: "england", defender: "mali", sinceTick: 7, withCause: true };
+  const before = fromSnapshot(create(ViewSnapshotSchema, { warfare: { wars: [war] } }));
+  expect(before.warfare?.wars[0]?.defender).toBe("mali");
+  expect(fromSnapshot(create(ViewSnapshotSchema)).warfare).toBeNull();
+  for (const [sent, field] of [
+    [{ truces: [{ nation: "mali", untilTick: 9 }] }, "truces"],
+    [{ causes: ["mali"] }, "causes"],
+    [{ wars: [war] }, "wars"],
+  ] satisfies [MessageInitShape<typeof WarfareSchema>, "truces" | "causes" | "wars"][]) {
+    expect(applyDelta(before, delta({ warfare: sent })).warfare?.[field]).toHaveLength(1);
+  }
+  expect(applyDelta(before, delta({ warfare: {} })).warfare).toBeNull();
+});
+
+test("a snapshot may have occupations, and a delta changes and removes them", () => {
+  const paris = { province: "paris", nation: "england", occupying: false, transferTick: 100 };
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { occupations: [paris, { ...paris, province: "timbuktu" }] }),
+  );
+  expect(before.occupations.get("paris")?.transferTick).toBe(100);
+  const after = applyDelta(
+    before,
+    delta({
+      occupations: { occupations: [{ ...paris, transferTick: 200 }], removed: ["timbuktu"] },
+    }),
+  );
+  expect([...after.occupations.keys()]).toEqual(["paris"]);
+  expect(after.occupations.get("paris")?.transferTick).toBe(200);
+  expect(before.occupations.size).toBe(2);
+  expect(() => applyDelta(after, delta({ occupations: { removed: ["timbuktu"] } }))).toThrow(
+    ViewError,
+  );
 });
