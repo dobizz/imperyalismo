@@ -253,13 +253,17 @@ code {
   }
 }
 
-.panel :where(h2, h3, p, dl) {
+.panel :where(h2, h3, h4, p, dl) {
   margin: 0;
 }
 
 .panel section {
   display: grid;
   gap: 0.75rem;
+}
+
+.panel :where(h4) {
+  font-size: 1rem;
 }
 
 /* The place stays free, so that nothing moves when a message comes or goes. */
