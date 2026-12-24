@@ -3,8 +3,10 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -32,6 +34,39 @@ type (
 		SurveyMinutes int64        `json:"survey_minutes"`
 		// Movement is what the client needs to show a way before it orders it.
 		Movement movementView `json:"movement"`
+		// Units are the names of the unit types.
+		Units []namedView `json:"units"`
+		// Techs are all technologies, by key. What a nation knows of them is in its view, not here.
+		Techs []techView `json:"techs"`
+		// Calendar says how fast the years of a match pass.
+		Calendar calendarView `json:"calendar"`
+	}
+	techView struct {
+		namedView
+		Branch string `json:"branch"`
+		// Year is the first year in which anyone can know it.
+		Year    int64        `json:"year"`
+		Needs   []string     `json:"needs"`
+		Effects []effectView `json:"effects"`
+		// Points compare technologies. The price of one is in proportion to them.
+		Points int64 `json:"points"`
+	}
+	// effectView is a [content.TechEffect]. The kind decides which of the other fields it has.
+	effectView struct {
+		Kind     string `json:"kind"`
+		Unit     string `json:"unit,omitempty"`
+		Building string `json:"building,omitempty"`
+		Number   string `json:"number,omitempty"`
+		Good     string `json:"good,omitempty"`
+		Class    string `json:"class,omitempty"`
+		Stat     string `json:"stat,omitempty"`
+		Percent  int64  `json:"percent,omitempty"`
+	}
+	calendarView struct {
+		FirstYear int64 `json:"first_year"`
+		// YearTicks is the length of a game year in ticks, by the days that a match lasts. 0 is for one
+		// without an end.
+		YearTicks map[string]int64 `json:"year_ticks"`
 	}
 	movementView struct {
 		// LandCosts and SeaCosts are what land units and ships pay to enter a hex, by the number of its
@@ -84,7 +119,7 @@ func (c *Catalogue) get(w http.ResponseWriter, _ *http.Request, _ store.User) {
 }
 
 func newCatalogueView(set *content.Set) catalogueView {
-	view := catalogueView{Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []namedView{}}
+	view := catalogueView{Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []namedView{}, Units: []namedView{}}
 	for key, g := range set.Goods.All() {
 		view.Goods = append(view.Goods, namedView{key, g.Name})
 	}
@@ -109,10 +144,47 @@ func newCatalogueView(set *content.Set) catalogueView {
 		}
 	}
 	view.Movement = newMovementView(set)
+	for key, u := range set.Units.All() {
+		view.Units = append(view.Units, namedView{key, u.Name})
+	}
+	view.Techs = newTechViews(set)
+	view.Calendar = newCalendarView()
 	artisan, master := economy.TrainingCosts(set)
 	view.ArtisanCost, view.MasterCost = viewCost(artisan), viewCost(master)
 	survey, minutes := economy.SurveyCost(set)
 	view.SurveyCost, view.SurveyMinutes = viewCost(survey), minutes
+	return view
+}
+
+func newTechViews(set *content.Set) []techView {
+	views := []techView{}
+	for key, t := range set.Techs.All() {
+		value, _ := set.Balance.Get(content.TechValuePrefix + key)
+		tech := techView{
+			namedView: namedView{key, t.Name}, Branch: t.Branch, Year: t.AvailableFrom, Points: value.Value,
+			Needs: []string{}, Effects: []effectView{},
+		}
+		for _, p := range t.Prerequisites {
+			tech.Needs = append(tech.Needs, string(p))
+		}
+		for _, e := range t.Effects {
+			tech.Effects = append(tech.Effects, effectView{
+				Kind: e.Kind, Unit: string(e.Unit), Building: string(e.Building), Number: string(e.Number),
+				Good: string(e.Good), Class: e.Class, Stat: e.Stat, Percent: e.Percent,
+			})
+		}
+		views = append(views, tech)
+	}
+	return views
+}
+
+// newCalendarView covers the lengths that the lobby offers.
+func newCalendarView() calendarView {
+	view := calendarView{FirstYear: content.FirstYear, YearTicks: map[string]int64{}}
+	for _, days := range []int64{0, 7, 14, 30} {
+		c, _ := calendar.New(days) // These are all possible.
+		view.YearTicks[strconv.FormatInt(days, 10)] = int64(c.YearLength())
+	}
 	return view
 }
 

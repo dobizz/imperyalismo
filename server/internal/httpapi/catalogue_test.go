@@ -104,4 +104,35 @@ func TestCatalogue(t *testing.T) {
 		move.SeaCosts[world.Ocean] != 100 || move.SeaCosts[world.UnknownTerrain] != 150 || move.UnitsPerOrder != 400 {
 		t.Errorf("movement = %+v", move)
 	}
+	checkTechs(t, set, got)
+}
+
+func checkTechs(t *testing.T, set *content.Set, got catalogueView) {
+	t.Helper()
+	count := 0
+	for range set.Techs.All() {
+		count++
+	}
+	if len(got.Techs) != count {
+		t.Fatalf("%d technologies, want %d", len(got.Techs), count)
+	}
+	i := slices.IndexFunc(got.Techs, func(v techView) bool { return v.Key == "ocean_going_caravel" })
+	if i < 0 {
+		t.Fatal("no caravel")
+	}
+	caravel, _ := set.Techs.Get("ocean_going_caravel")
+	points, _ := set.Balance.Get("tech_value_ocean_going_caravel")
+	v := got.Techs[i]
+	if v.Name != caravel.Name || v.Branch != "seafaring" || v.Year != caravel.AvailableFrom || v.Points != points.Value ||
+		!slices.Equal(v.Needs, []string{"boat_building"}) || len(v.Effects) != len(caravel.Effects) ||
+		v.Effects[0] != (effectView{Kind: "unit", Class: "transport", Stat: "speed", Percent: caravel.Effects[0].Percent}) {
+		t.Errorf("caravel = %+v", v)
+	}
+	if !slices.ContainsFunc(got.Units, func(u namedView) bool { return u.Key == "arquebusiers" && u.Name != "" }) {
+		t.Errorf("units = %+v", got.Units)
+	}
+	want := calendarView{FirstYear: 1500, YearTicks: map[string]int64{"0": 43200, "7": 10080, "14": 20160, "30": 43200}}
+	if !reflect.DeepEqual(got.Calendar, want) {
+		t.Errorf("calendar = %+v", got.Calendar)
+	}
 }
