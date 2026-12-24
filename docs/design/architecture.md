@@ -216,11 +216,18 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Stolen work:** shown from the reports of the spies, which keep the latest 20.
 - **Missions:** the form offers provinces of others with their owner as last seen, and technologies whose year has come and whose prerequisites the nation knows. The server may still refuse.
 
+**Governance** is a page of the economy panel, in `web/src/features/governance`. It shows the load and capacity that the view has, the load of each province by its parts, unrest with the hours to a rebellion, and what another province would add.
+
+- **Estimate:** the player chooses a province of others whose town they know, from a list or by clicking the map. `rules.ts` works out its load from the view and the catalogue only, in whole numbers and rounded down as the server does. It cannot know the people there, so it starts with what every province starts with, and the player can change that. It takes the distance in a straight line, as for a province that is not connected, and counts no governor's seat. A nation without its capital measures from the first of its provinces in the order of their keys, which may be the new one.
+- **Same numbers:** `rules.ts` and the rules are tested on `governanceCases.json`: what the server told before a province was ceded, and after. `go test ./internal/sim/state -run GovernanceCases -update-governance` writes that file.
+- **Overlay:** a switch colours the player's own provinces by load or by unrest in three steps, and the province chosen for adding. The steps differ in lightness and in pattern. It stays until switched off, also with the panel closed. React sends the hexes over the event bridge when they change, and `OverlayLayer` draws them as one layer between the tiles and the borders, so it costs nothing in other frames, is the same at every zoom and shows across the seam.
+- **Choosing on the map** closes the panel. The next left click chooses, and the unit panel gives no order for it.
+
 ### Game data to display
 
-`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 44 KB. The client shows it and decides nothing with it.
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 54 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land), `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
+- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
