@@ -293,6 +293,7 @@ func TestValidateRuns(t *testing.T) {
 		"full for nothing": func(p *province) { p.runs[0] = run{limit: NoLimit} },
 		"full and limited": func(p *province) { p.runs[0] = run{limit: LackOfLabour, level: kernel.One} },
 		"unknown input":    func(p *province) { p.runs[0] = run{limit: LackOfInput, input: 9} },
+		"sabotage at work": func(p *province) { p.runs[0] = run{limit: Sabotaged, level: 1} },
 		"unknown limit":    func(p *province) { p.runs[0] = run{limit: 9} },
 		"no limit":         func(p *province) { p.runs[0] = run{} },
 	} {

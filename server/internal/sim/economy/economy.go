@@ -34,6 +34,7 @@ type province struct {
 	// province since.
 	runs   []run
 	worker world.NationID
+	broken []broken // Buildings that were sabotaged, by position.
 
 	// The population is all workers.
 	laborers, artisans, masters kernel.Quantity
@@ -121,6 +122,7 @@ func (r *rules) describe(b building) Building {
 // shows in the production of the next tick. It ends the minute of [Ledger.LastFlows].
 func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	e.revision++
+	e.repair(tick)
 	if err := e.produce(w, l); err != nil {
 		return fmt.Errorf("production: %w", err)
 	}
