@@ -170,7 +170,7 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 // Whoever guards or attacks it notices in the next tick, as with any unit that goes.
 func (m *Military) harm(w *world.World, u world.Unit, lost kernel.Quantity) error {
 	if lost >= u.Strength {
-		m.forget(u.ID)
+		m.bury(u.ID)
 		return w.RemoveUnit(u.ID)
 	}
 	if err := w.SetStrength(u.ID, u.Strength-lost); err != nil {

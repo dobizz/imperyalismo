@@ -178,7 +178,7 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	if err := e.Discharge(home, m.rules.units[kind].people); err != nil {
 		return 0, err
 	}
-	m.forget(u.ID)
+	m.bury(u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 

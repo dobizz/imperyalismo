@@ -470,8 +470,29 @@ func TestValidateShortages(t *testing.T) {
 		t.Errorf("stages %v", stages)
 	}
 	// A unit that goes takes its shortage with it.
-	d.m.forget(pikes)
+	d.m.bury(pikes)
 	if len(d.m.shortages) != 1 {
 		t.Errorf("shortages %v", d.m.shortages)
+	}
+}
+
+// An order or a stance must not feed a unit: it starves on, whatever its owner tells it.
+func TestOrdersDoNotEndAShortage(t *testing.T) {
+	t.Parallel()
+	d := newDepot(t)
+	id := d.stored("arquebusiers", d.away(30))
+	starving := shortage{unit: id, ticks: 61, dry: true}
+	d.m.shortages = []shortage{starving}
+	for name, act := range map[string]func(){
+		"a stance":            func() { d.m.SetStance(d.unit(id), world.HoldStance) },
+		"the usual stance":    func() { d.m.SetStance(d.unit(id), world.DefensiveStance) },
+		"a stop":              func() { d.m.Halt(id) },
+		"a move and a stop":   func() { d.send(d.town, d.unit(id)); d.m.Halt(id) },
+		"a stance and a stop": func() { d.m.SetStance(d.unit(id), world.HoldStance); d.m.Halt(id) },
+	} {
+		act()
+		if !slices.Equal(d.m.shortages, []shortage{starving}) {
+			t.Fatalf("after %s: %+v", name, d.m.shortages)
+		}
 	}
 }
