@@ -196,6 +196,15 @@ test("a snapshot may have the economy of the nation", () => {
   ]);
   expect(economy?.flows.get(flowKey({ good: "", reason: TAXATION }))?.gained).toBe(1n);
   expect(economy?.provinces.get("a")?.slots).toBe(8);
+  const sent = create(ViewSnapshotSchema, {
+    economy: {
+      finances: {},
+      governance: { overextensionPercent: 7 },
+      provinces: [{ province: "a", unrest: 3 }],
+    },
+  });
+  expect(fromSnapshot(sent).economy?.governance?.overextensionPercent).toBe(7);
+  expect(fromSnapshot(sent).economy?.provinces.get("a")?.unrest).toBe(3);
   expect(() => fromSnapshot(create(ViewSnapshotSchema, { economy: {} }))).toThrow(ViewError);
 });
 
@@ -212,6 +221,12 @@ test("a delta changes parts of the economy, and the others stay the same objects
   const carried = applyDelta(before, economyDelta({ transport: { land: 40n, landUsed: 5n } }));
   expect(carried.economy?.transport?.landUsed).toBe(5n);
   expect(applyDelta(carried, economyDelta({})).economy?.transport).toBe(carried.economy?.transport);
+
+  expect(paid.governance).toBeUndefined();
+  const stretched = applyDelta(before, economyDelta({ governance: { load: 120, capacity: 100 } }));
+  expect(stretched.economy?.governance?.load).toBe(120);
+  const kept = applyDelta(stretched, economyDelta({}));
+  expect(kept.economy?.governance).toBe(stretched.economy?.governance);
 
   const after = applyDelta(
     before,
