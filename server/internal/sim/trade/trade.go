@@ -39,7 +39,7 @@ type Match struct {
 	// as a treaty (task P6-03) or a war (P5-10).
 	Closed func(a, b world.NationID) bool
 	// TariffIncome returns what a nation gets for each 100 of its tariffs, from its technologies. What is above
-	// 100 is new money, and less than 100 counts as 100. Task P6-12 provides it.
+	// 100 is new money, and less than 100 counts as 100.
 	TariffIncome func(world.NationID) int64
 }
 

@@ -107,6 +107,30 @@ func TestMarketCommands(t *testing.T) {
 	}, append(slices.Repeat([]kernel.Result{malformed}, 12), kernel.Accepted)...)
 }
 
+// The seller pays a tariff of 10%, and a technology of the buyer adds new money to that.
+func TestTechnologyAddsToTariffs(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	venice, _ := m.State().Nation(3)
+	if got := m.State().Economy.TariffIncomePercent(venice); got != 105 { // Double-entry banking.
+		t.Fatalf("Venice gets %d%% of its tariffs", got)
+	}
+	if got := sendAll(t, m, 1, postCommand(sells, "wool", 10, 900)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	if got := sendAll(t, m, 3, postCommand(buys, "wool", 10, 1000)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	s := m.State()
+	before := s.Ledger.Flow(economy.Taxation, economy.Money)
+	if err := s.Market.Run(s.tradeMatch(), 300); err != nil {
+		t.Fatal(err)
+	}
+	if extra := s.Ledger.Flow(economy.Taxation, economy.Money) - before; extra != 50 { // 5% of 10% of 10 ducats.
+		t.Errorf("the technology made %d, want 50", extra)
+	}
+}
+
 func TestTradeOutlivesARestart(t *testing.T) {
 	t.Parallel()
 	m := newDuel(t)

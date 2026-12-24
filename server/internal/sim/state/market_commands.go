@@ -13,9 +13,12 @@ import (
 
 var errOffer = errors.New("the offer makes no sense")
 
-// tradeMatch is what the market needs of the match. No agreement, war or technology has a say in trade yet.
+// tradeMatch is what the market needs of the match. No agreement or war has a say in trade yet.
 func (s *State) tradeMatch() trade.Match {
-	return trade.Match{World: s.World, Ledger: s.Ledger, Economy: s.Economy, Relations: s.Relations}
+	return trade.Match{
+		World: s.World, Ledger: s.Ledger, Economy: s.Economy, Relations: s.Relations,
+		TariffIncome: s.Economy.TariffIncomePercent,
+	}
 }
 
 // marketBook shows vision the market.
