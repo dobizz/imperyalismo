@@ -22,7 +22,9 @@ const (
 	unitsPerNation = 200
 	// journey is how many hexes away a unit goes at most before it plans the next way.
 	journey = 12
-	target  = 20 * time.Millisecond
+	// battleRadius is how far from the middle of a battle its units start, in hexes.
+	battleRadius = 10
+	target       = 20 * time.Millisecond
 )
 
 var errTicks = errors.New("at least one tick is needed")
@@ -38,11 +40,15 @@ type scenario struct {
 	// every is the ticks between two orders of a nation, and stagger those between the orders of one
 	// nation and the next.
 	every, stagger int
+	// battle puts all units in one place, with every nation at war with every other. Their losses are made
+	// good, so that the battle is as large at the end as at the start.
+	battle bool
 }
 
 var scenarios = []scenario{
 	{name: "every unit at rest is sent nearby", orders: (*crowd).nearby, every: 100, stagger: 6},
 	{name: "every nation sends all its units far away", orders: (*crowd).faraway, every: 600},
+	{name: "every nation fights every other in one place", orders: (*crowd).nearby, every: 100, stagger: 6, battle: true},
 	{name: "every unit enters a hex each second", pace: func(content.Unit) int { return 5 }},
 }
 
@@ -85,12 +91,17 @@ type crowd struct {
 	random   *kernel.Stream
 	walkers  []walker
 	plans    int
+	fallen   int // Units that were replaced.
 }
 
 type walker struct {
 	unit world.UnitID
-	pace int
-	way  []world.Hex // What is left of it.
+	// owner, kind and start are for a new unit in its place.
+	owner world.NationID
+	kind  string
+	start world.Hex
+	pace  int
+	way   []world.Hex // What is left of it.
 }
 
 func newCrowd(set *content.Set, s scenario) (*crowd, error) {
@@ -129,6 +140,11 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 			}
 		}
 	}
+	if s.battle {
+		if land, err = battlefield(m.State(), land); err != nil {
+			return nil, err
+		}
+	}
 	for n := range w.Nations() {
 		for i := range unitsPerNation {
 			kind := kinds[i%len(kinds)]
@@ -144,10 +160,71 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 			if s.pace != nil {
 				pace = s.pace(kind)
 			}
-			c.walkers = append(c.walkers, walker{unit: id, pace: pace})
+			c.walkers = append(c.walkers, walker{unit: id, owner: n.ID, kind: kind.Key, start: land[n.ID][at], pace: pace})
 		}
 	}
 	return c, nil
+}
+
+// battlefield declares war between all nations, and gives each of them the same land: what is near the first
+// capital.
+func battlefield(s *state.State, land map[world.NationID][]world.Hex) (map[world.NationID][]world.Hex, error) {
+	var nations []world.NationID
+	var middle world.Hex
+	for n := range s.World.Nations() {
+		if len(nations) == 0 {
+			capital, _ := s.World.Province(n.Capital)
+			town, _ := s.World.Town(capital.Town)
+			middle = town.Hex
+		}
+		for _, other := range nations {
+			if err := s.Wars.Declare(0, n.ID, other, true); err != nil {
+				return nil, err
+			}
+		}
+		nations = append(nations, n.ID)
+	}
+	var near []world.Hex
+	for _, n := range nations {
+		for _, h := range land[n] {
+			if h.Distance(middle) <= battleRadius {
+				near = append(near, h)
+			}
+		}
+	}
+	field := map[world.NationID][]world.Hex{}
+	for _, n := range nations {
+		field[n] = near
+	}
+	return field, nil
+}
+
+// heal makes good what the units lost in a battle. A new one takes the place of each that fell.
+func (c *crowd) heal() error {
+	if !c.scenario.battle {
+		return nil
+	}
+	w := c.State().World
+	for i := range c.walkers {
+		walker := &c.walkers[i]
+		u, ok := w.Unit(walker.unit)
+		if !ok {
+			id, err := w.AddUnit(walker.owner, walker.kind, walker.start)
+			if err != nil {
+				return err
+			}
+			walker.unit = id
+			c.fallen++
+			continue
+		}
+		if u.Strength == u.FullStrength && u.Morale == world.FullMorale {
+			continue
+		}
+		if err := errors.Join(w.SetStrength(u.ID, u.FullStrength), w.SetMorale(u.ID, world.FullMorale)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *crowd) draw(n int) (int, error) {
@@ -309,6 +386,9 @@ func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 		move = func() error { return nil }
 	}
 	for range ticks {
+		if err := c.heal(); err != nil {
+			return r, err
+		}
 		// What players send is no part of the tick. Carrying out their orders is.
 		if c.scenario.orders != nil {
 			if err := c.order(); err != nil {
