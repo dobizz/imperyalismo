@@ -1,13 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { hexCentre, type Place } from "../../web/src/game/hex";
 import { homeOf } from "../../web/src/game/home";
 import { decodeMessage, encodeClientMessage, hexDistance } from "../../web/src/game/testView";
 import { MAP_COLUMNS, TERRAINS } from "../../web/src/game/worldMap";
 import { CommandResultCode } from "../../web/src/net/gen/imperyalismo/v1/server_pb";
 import { applyDelta, fromSnapshot, type Unit, type View } from "../../web/src/net/view";
-import { chooseName, collectErrors, expect, signIn, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { another, call, player } from "./players";
 
 // Three players in one match: Portugal moves a unit, Castile and Aragon can see part of its way, and
 // Japan is on the other side of the world. The server of this test trains archers in a minute and marches
@@ -19,7 +18,6 @@ const PATIENCE = 30 * SECOND;
 const COAST = TERRAINS.indexOf("coast");
 /** The zoom at which a match starts. */
 const ZOOM = 0.75;
-const program = fileURLToPath(new URL("../../server/bin/e2edb", import.meta.url));
 
 /** What a player receives over the game socket, and the view that it adds up to. */
 function follow(page: Page) {
@@ -53,36 +51,6 @@ function follow(page: Page) {
     }),
   );
   return seen;
-}
-
-/** Signs a player in on a page and lets them pick a nation later. */
-async function player(page: Page, username: "alice" | "bob" | "carol", name: string) {
-  await page.goto("/");
-  await signIn(page, username);
-  await chooseName(page, name);
-  const { account } = await (await page.request.get("/api/account/export")).json();
-  // The game would sell this. The test writes it into its own database, which the server reads.
-  const database = (JSON.parse(process.env.E2E_DATABASE_URLS ?? "") as string[]).at(-1) ?? "";
-  execFileSync(program, ["premium", database, account.id]);
-}
-
-async function another(browser: Browser, baseURL: string) {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  const errors = collectErrors(page);
-  return {
-    page,
-    async close() {
-      await context.close();
-      expect(errors, "the page reported errors").toEqual([]);
-    },
-  };
-}
-
-async function call(page: Page, origin: string, method: "post" | "put", path: string, data = {}) {
-  const response = await page.request[method](path, { data, headers: { Origin: origin } });
-  expect(response.ok(), await response.text()).toBe(true);
-  return response.json();
 }
 
 /**

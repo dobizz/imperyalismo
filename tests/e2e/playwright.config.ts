@@ -42,7 +42,7 @@ const economyCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-economy" };
 
 const isCI = Boolean(process.env.CI);
 /** The tests that need the game data of quickContent.ts. */
-const QUICK = ["economy.spec.ts", "movement.spec.ts"];
+const QUICK = ["economy.spec.ts", "market.spec.ts", "movement.spec.ts"];
 
 export default defineConfig({
   testDir: ".",
