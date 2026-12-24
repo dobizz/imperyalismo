@@ -1,0 +1,73 @@
+import { useEffect, useId, useRef } from "react";
+import type { Market } from "../../net/view";
+import type { Catalogue } from "../economy/catalogue";
+import type { Trading } from "./useTrading";
+
+/** What every page of the market gets. */
+export interface PageProps {
+  market: Market;
+  catalogue: Catalogue;
+  nationName: (key: string) => string;
+  /** The keys of all goods, by name. */
+  goods: readonly string[];
+  trading: Trading;
+}
+
+/** A heading that gets the focus when the button that had it has gone. */
+export function useFallbackFocus() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const inside = useRef(false);
+  useEffect(() => {
+    // The button that led to this page may have gone with the page before.
+    if (document.activeElement === document.body) {
+      heading.current?.focus();
+    }
+  }, []);
+  useEffect(() => {
+    if (inside.current && document.activeElement === document.body) {
+      inside.current = false;
+      heading.current?.focus();
+    }
+  });
+  return {
+    heading,
+    around: {
+      onFocus: () => {
+        inside.current = true;
+      },
+      onBlur: () => {
+        inside.current = false;
+      },
+    },
+  };
+}
+
+export function GoodSelect({
+  goods,
+  catalogue,
+  good,
+  setGood,
+  none,
+}: {
+  goods: readonly string[];
+  catalogue: Catalogue;
+  good: string;
+  setGood: (good: string) => void;
+  /** What it says when no good is chosen. Missing if one always is. */
+  none?: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id}>Good</label>
+      <select id={id} required value={good} onChange={(event) => setGood(event.target.value)}>
+        {none && <option value="">{none}</option>}
+        {goods.map((key) => (
+          <option key={key} value={key}>
+            {catalogue.good(key)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

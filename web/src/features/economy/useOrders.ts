@@ -2,23 +2,27 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Intention, MatchStore } from "../../net/matchStore";
 import { describeProblem } from "./words";
 
-/** The intentions of this feature. */
+/** The intentions of the panels that use this. */
 type OrderCase =
   | "queueBuilding"
   | "moveConstruction"
   | "cancelConstruction"
   | "trainWorkers"
   | "prospectProvince"
-  | "cancelProspecting";
+  | "cancelProspecting"
+  | "postOffer"
+  | "cancelOffer";
 type Order<Case extends OrderCase> = Extract<Intention, { case: Case }>["value"];
 
 export interface Orders {
   /** The orders of a kind that the server has not answered. */
   readonly pending: <Case extends OrderCase>(kind: Case) => Order<Case>[];
-  /** Sends an order, and says whether the server accepted it. */
-  readonly send: (intention: Intention) => Promise<boolean>;
+  /** Sends an order, and says whether the server accepted it. `describe` puts a refusal into words. */
+  readonly send: (intention: Intention, describe?: typeof describeProblem) => Promise<boolean>;
   /** Why the last order did not work, or empty. */
   readonly problem: string;
+  /** Forgets the problem, once the player has seen it. */
+  readonly forget: () => void;
 }
 
 /** Gives orders to the server. What they change shows only once the server says so. */
@@ -38,11 +42,12 @@ export function useOrders(store: MatchStore): Orders {
         intention.case === kind ? [intention.value as Order<Case>] : [],
       ),
     problem,
-    async send(intention) {
+    forget: () => setProblem(""),
+    async send(intention, describe = describeProblem) {
       setProblem("");
       const outcome = await store.send(intention);
       if (mounted.current) {
-        setProblem(describeProblem(intention, outcome));
+        setProblem(describe(intention, outcome));
       }
       return outcome.status === "accepted";
     },

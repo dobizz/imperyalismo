@@ -52,6 +52,8 @@ export interface BuildingInfo {
 
 /** Names and numbers of the game data, for display. Whoever needs a decision asks the server. */
 export interface Catalogue {
+  /** The keys of all goods, or none until the data has loaded. */
+  readonly goods: readonly string[];
   readonly good: (key: string) => string;
   readonly building: (key: string) => string;
   readonly province: (key: string) => string;
@@ -89,6 +91,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     ]),
   );
   return {
+    goods: sent?.goods.map(({ key }) => key) ?? [],
     good: names(sent?.goods),
     building: names(sent?.buildings),
     province: names(sent?.provinces),
