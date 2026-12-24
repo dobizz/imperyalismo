@@ -24,6 +24,8 @@ type Economy struct {
 	ticksPerYear int64
 	revision     uint64 // See Revision.
 	network      network
+	// reserve is what [Economy.Keep] was told. It is not part of the state.
+	reserve func(world.NationID, Asset) kernel.Quantity
 }
 
 // province is compact, because a match has hundreds.
@@ -46,9 +48,11 @@ type province struct {
 	// What the owner ordered.
 	blockaded               bool // See SetBlockade.
 	queue                   []work
-	lastWork                uint32         // The newest ID in the queue, even if it is gone.
-	newArtisans, newMasters uint16         // Workers to train.
-	builder                 world.NationID // The nation that gave the orders.
+	lastWork                uint32 // The newest ID in the queue, even if it is gone.
+	newArtisans, newMasters uint16 // Workers to train.
+	// ruledArtisans and ruledMasters are how many of them a standing order asked for. See [Economy.Bind].
+	ruledArtisans, ruledMasters uint16
+	builder                     world.NationID // The nation that gave the orders.
 
 	// unrest is from 0 to the unrest of a rebellion, which it never holds. acquired is the economy tick at
 	// which the owner got the province while that still makes it harder to govern, and otherwise 0.

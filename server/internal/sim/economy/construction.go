@@ -188,6 +188,7 @@ func (e *Economy) cancelOrders(l *Ledger, p *province) error {
 		return err
 	}
 	p.queue, p.newArtisans, p.newMasters, p.lastWork = nil, 0, 0, 0
+	p.ruledArtisans, p.ruledMasters = 0, 0
 	p.survey = survey{}
 	return nil
 }

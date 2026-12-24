@@ -142,6 +142,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 	p := *e.province(id) // A copy, whose lists stay as they are.
 	if p.builder != owner {
 		p.queue, p.newArtisans, p.newMasters, p.survey = nil, 0, 0, survey{}
+		p.ruledArtisans, p.ruledMasters = 0, 0
 	}
 	if p.worker != owner {
 		p.runs = nil
@@ -195,7 +196,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		}
 		r.Queue = append(r.Queue, work)
 	}
-	training := func(ordered uint16, from kernel.Quantity, cost []amount) (t TrainingReport) {
+	training := func(ordered, ruled uint16, from kernel.Quantity, cost []amount) (t TrainingReport) {
 		switch {
 		case ordered == 0:
 		case insolvent:
@@ -206,14 +207,17 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 			t.Wait = WaitForWorkers
 		default:
 			t.Missing = missing(l, owner, cost)
+			if len(t.Missing) == 0 && ruled >= ordered { // Only the reserves stand in the way.
+				t.Missing = e.short(l, owner, cost)
+			}
 			t.Wait = waitFor(t.Missing)
 		}
 		return t
 	}
 	r.Survey = e.reportSurvey(l, owner, &p, insolvent)
 	r.Deposits = reportDeposits(owner, &p, deposits)
-	r.Artisans = training(p.newArtisans, p.laborers, rules.artisanCost)
-	r.Masters = training(p.newMasters, p.artisans, rules.masterCost)
+	r.Artisans = training(p.newArtisans, p.ruledArtisans, p.laborers, rules.artisanCost)
+	r.Masters = training(p.newMasters, p.ruledMasters, p.artisans, rules.masterCost)
 
 	for kind := range rules.buildings {
 		rule := &rules.buildings[kind]
