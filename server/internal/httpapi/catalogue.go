@@ -40,6 +40,8 @@ type (
 		Movement movementView `json:"movement"`
 		// Units are the names of the unit types.
 		Units []namedView `json:"units"`
+		// Carries is how many land units each type of ship takes aboard, for those that take any.
+		Carries map[string]int64 `json:"carries"`
 		// Techs are all technologies, by key. What a nation knows of them is in its view, not here.
 		Techs []techView `json:"techs"`
 		// Calendar says how fast the years of a match pass.
@@ -150,7 +152,7 @@ func (c *Catalogue) get(w http.ResponseWriter, _ *http.Request, _ store.User) {
 func newCatalogueView(set *content.Set) catalogueView {
 	view := catalogueView{
 		Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []provinceView{}, Units: []namedView{},
-		Nations: []cultureView{}, Governance: newGovernanceView(set),
+		Nations: []cultureView{}, Governance: newGovernanceView(set), Carries: map[string]int64{},
 	}
 	for key, n := range set.Nations.All() {
 		view.Nations = append(view.Nations, cultureView{key, n.Culture})
@@ -181,6 +183,9 @@ func newCatalogueView(set *content.Set) catalogueView {
 	view.Movement = newMovementView(set)
 	for key, u := range set.Units.All() {
 		view.Units = append(view.Units, namedView{key, u.Name})
+		if u.Carries > 0 {
+			view.Carries[key] = u.Carries
+		}
 	}
 	view.Techs = newTechViews(set)
 	view.Calendar = newCalendarView()

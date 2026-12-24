@@ -165,11 +165,13 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
   speed: 1000                  # thousandths of a hex per economy tick on the easiest terrain
   vision: 2                    # hexes on open terrain
   strength: 10000              # of a new unit, in thousandths, at most 1000000
+  carries: 0                   # ships only: how many land units can be aboard, at most 20
   requires: [example_tech]     # technologies needed to recruit it
 ```
 
 - The balance number `matchup_<attacker>_<defender>` is the strength of one class against another, in percent. `fort` stands for a fortified town. A pair without a number is 100.
 - Every class in use needs a counter: another class in use, or a fort, with a matchup above 100 against it.
+- `carries` is a game number, not history. A merchant ship takes 5 land units, half of what may stand on a hex, so an army needs a convoy. Large warships with room between decks take 2, and galleys, which were full of rowers, and frigates, which were built to be fast, take none.
 - List in `requires` only what unlocks the unit, not the prerequisites of that technology.
 - Enslaved people are never a unit or a good.
 

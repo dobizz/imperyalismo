@@ -40,11 +40,16 @@ func TestUnitRules(t *testing.T) {
 		{"unknown good in the supplies", "supplies: [{good: people, amount: 1}]", []string{`supplies[0].good: no entry "people" in goods`}},
 		{"repeated supplies", "supplies: [{good: x, amount: 1}, {good: x, amount: 1}]", []string{`supplies: good "x" is listed more than once`}},
 		{"bad requirement", "requires: [bows]", []string{`requires[0]: no entry "bows" in techs`}},
+		{"carrying ship", "class: transport, carries: 5, " + unitNumbers, nil},
+		{"soldier that carries", "class: infantry, carries: 1, " + unitNumbers, []string{"carries: only a ship can carry units"}},
+		{"carries too many", "class: transport, carries: 21, " + unitNumbers, []string{"carries: must be from 0 to 20"}},
+		{"carries less than nothing", "class: transport, carries: -1, " + unitNumbers, []string{"carries: must be from 0 to 20"}},
 		{"repeated requirement", "requires: [guns, guns]", []string{`requires[1]: "guns" is listed more than once`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fsys := files("goods/a.yaml", unitGoods, "buildings/a.yaml", unitCamp, "balance/a.yaml", selfCounter,
+			fsys := files("goods/a.yaml", unitGoods, "buildings/a.yaml", unitCamp, "balance/a.yaml",
+				selfCounter+"- {key: matchup_transport_transport, value: 101}\n",
 				"units/a.yaml", "- {key: a, name: A, "+tt.fields+"}")
 			if strings.Contains(tt.fields, "requires: [guns") {
 				maps.Copy(fsys, techFiles(

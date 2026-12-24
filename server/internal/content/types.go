@@ -3,6 +3,7 @@ package content
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -537,6 +538,9 @@ const (
 
 var unitClasses = []string{ClassInfantry, ClassRanged, ClassCavalry, ClassArtillery, ClassNavy, ClassTransport}
 
+// MaxCarries is the most land units that a ship can have aboard.
+const MaxCarries = 20
+
 // Unit is a military or civilian unit type. Enslaved people are never a unit: see "Difficult history" in
 // docs/design/world-and-history.md.
 type Unit struct {
@@ -562,6 +566,9 @@ type Unit struct {
 	Vision int64 `content:"vision,optional"`
 	// Strength is that of a full unit, in thousandths.
 	Strength int64 `content:"strength,optional"`
+	// Carries is how many land units a ship can have aboard. It is 0 for a ship that carries none, and for
+	// every other unit.
+	Carries int64 `content:"carries,optional"`
 	// Requires lists the technologies that a nation needs to recruit the unit. Each of them has an
 	// [EffectUnlockUnit] for it. It leaves out what is only a prerequisite of these.
 	Requires []TechRef `content:"requires,optional"`
@@ -595,6 +602,12 @@ func (u Unit) validate() []violation {
 		} else if n.value == 0 && u.Class != "" {
 			out = append(out, violation{n.field, "must be greater than 0 for a military unit"})
 		}
+	}
+	switch {
+	case u.Carries < 0 || u.Carries > MaxCarries:
+		out = append(out, violation{"carries", "must be from 0 to " + strconv.Itoa(MaxCarries)})
+	case u.Carries > 0 && !u.Naval():
+		out = append(out, violation{"carries", "only a ship can carry units"})
 	}
 	return out
 }
