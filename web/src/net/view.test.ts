@@ -46,6 +46,7 @@ test("a snapshot gives every part of the view", () => {
     visible: true,
     lastSeenTick: 0,
     owner: "ming",
+    occupier: "",
   });
   expect(view.hexes[0]?.[2]).toMatchObject({ terrain: Terrain.OCEAN, lastSeenTick: 5 });
   expect(view.hexes[0]?.[3]).toBeUndefined();
@@ -692,4 +693,41 @@ test("a snapshot may have contracts, and a delta changes and removes them", () =
   expect(before.contracts.size).toBe(2);
   const gone = delta({ contracts: { removed: [{ nation: "mali", number: 1, term: 1 }] } });
   expect(() => applyDelta(after, gone)).toThrow(ViewError);
+});
+
+test("a hex says who occupies its town, until a change says otherwise", () => {
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      hexes: [{ column: 0, row: 0, terrain: [Terrain.PLAINS], owner: "ming", occupier: "mali" }],
+    }),
+  );
+  expect(before.hexes[0]?.[0]?.occupier).toBe("mali");
+  const kept = applyDelta(before, delta({ changedHexes: [{ stretches: [0, 1] }] }));
+  expect(kept.hexes[0]?.[0]?.occupier).toBe("mali");
+  const freed = applyDelta(before, delta({ changedHexes: [{ stretches: [0, 1], occupier: "" }] }));
+  expect(freed.hexes[0]?.[0]).toMatchObject({ owner: "ming", occupier: "" });
+});
+
+test("a snapshot may have sieges, and a delta changes and removes them", () => {
+  const siege = { province: "paris", besieger: "england", progress: 5, needed: 600, pace: 100 };
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { sieges: [siege, { ...siege, besieger: "mali" }] }),
+  );
+  expect(before.sieges.get("paris england")?.progress).toBe(5);
+  expect(applyDelta(before, delta({})).sieges).toBe(before.sieges);
+  const after = applyDelta(
+    before,
+    delta({
+      sieges: {
+        sieges: [{ ...siege, progress: 6 }],
+        removed: [{ province: "paris", besieger: "mali" }],
+      },
+    }),
+  );
+  expect([...after.sieges.keys()]).toEqual(["paris england"]);
+  expect(after.sieges.get("paris england")?.progress).toBe(6);
+  expect(before.sieges.size).toBe(2);
+  expect(() =>
+    applyDelta(after, delta({ sieges: { removed: [{ province: "paris", besieger: "mali" }] } })),
+  ).toThrow(ViewError);
 });

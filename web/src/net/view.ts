@@ -26,8 +26,10 @@ import type {
   Embassy as SentEmbassy,
   Espionage as SentEspionage,
   Market as SentMarket,
+  Siege as SentSiege,
   Technology as SentTechnology,
   Unit as SentUnit,
+  SiegeDelta,
   Spy,
   SpyMissionTerms,
   SpyReport,
@@ -56,6 +58,8 @@ export interface Hex {
   readonly lastSeenTick: number;
   /** The key of the nation that owns the province, or empty for none. */
   readonly owner: string;
+  /** The key of the nation that occupies the town on this hex, or empty for none. */
+  readonly occupier: string;
 }
 
 /** A unit that was seen on a hex, which may be gone. Nothing can be asked about it. */
@@ -184,6 +188,8 @@ export interface View {
   readonly embassies: ReadonlyMap<string, Readonly<SentEmbassy>>;
   /** The subsidies and loans of the player that are not paid, by contractKey. */
   readonly contracts: ReadonlyMap<string, Readonly<SentContract>>;
+  /** The sieges of towns that the player's nation holds, and its own of others, see {@link siegeKey}. */
+  readonly sieges: ReadonlyMap<string, Readonly<SentSiege>>;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -206,6 +212,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     espionage: snapshot.espionage ? newEspionage(snapshot.espionage) : null,
     embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
     contracts: new Map(snapshot.contracts.map((contract) => [contractKey(contract), contract])),
+    sieges: new Map(snapshot.sieges.map((siege) => [siegeKey(siege), siege])),
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -221,7 +228,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
 export function applyDelta(view: View, delta: ViewDelta): View {
   const draft = new Draft({ ...view, tick: delta.tick });
   for (const change of delta.changedHexes) {
-    const { stretches, visible, lastSeenTick, owner } = change;
+    const { stretches, visible, lastSeenTick, owner, occupier } = change;
     if (stretches.length % 2 !== 0) {
       throw new ViewError("a stretch without a length");
     }
@@ -233,7 +240,12 @@ export function applyDelta(view: View, delta: ViewDelta): View {
         throw new ViewError("a stretch beyond the map");
       }
       for (; index < end; index++) {
-        draft.changeHex(index, { visible, lastSeenTick, ...(owner !== undefined && { owner }) });
+        draft.changeHex(index, {
+          visible,
+          lastSeenTick,
+          ...(owner !== undefined && { owner }),
+          ...(occupier !== undefined && { occupier }),
+        });
       }
     }
   }
@@ -265,12 +277,20 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   if (delta.contracts) {
     draft.view.contracts = changeContracts(view.contracts, delta.contracts);
   }
+  if (delta.sieges) {
+    draft.view.sieges = changeSieges(view.sieges, delta.sieges);
+  }
   return draft.view;
 }
 
 /** Names a flow among those of a nation. */
 export function flowKey({ good, reason }: Pick<Flow, "good" | "reason">): string {
   return `${reason} ${good}`;
+}
+
+/** Names a siege among those in a view. */
+export function siegeKey({ province, besieger }: Pick<SentSiege, "province" | "besieger">): string {
+  return `${province} ${besieger}`;
 }
 
 function newEconomy(sent: SentEconomy): Economy {
@@ -432,6 +452,13 @@ function changeContracts(old: View["contracts"], delta: ContractDelta): View["co
   ]);
 }
 
+function changeSieges(old: View["sieges"], delta: SiegeDelta): View["sieges"] {
+  return changeMap(old, [
+    ...delta.removed.map((siege): [string, undefined] => [siegeKey(siege), undefined]),
+    ...delta.sieges.map((siege): [string, SentSiege] => [siegeKey(siege), siege]),
+  ]);
+}
+
 /** Returns a map with some entries replaced or, if they have no value, taken out. */
 function changeMap<Key, Value>(
   old: ReadonlyMap<Key, Value>,
@@ -485,7 +512,7 @@ class Draft {
 
   addHexes(runs: readonly HexRun[]) {
     for (const run of runs) {
-      const { column, row, province, visible, lastSeenTick, owner } = run;
+      const { column, row, province, visible, lastSeenTick, owner, occupier } = run;
       if (row >= MAP_ROWS || column + run.terrain.length > MAP_COLUMNS) {
         throw new ViewError("a run of hexes beyond the map");
       }
@@ -494,7 +521,7 @@ class Draft {
         if (hexes[column + i]) {
           throw new ViewError(`column ${column + i}, row ${row} is new twice`);
         }
-        hexes[column + i] = { terrain, province, visible, lastSeenTick, owner };
+        hexes[column + i] = { terrain, province, visible, lastSeenTick, owner, occupier };
       });
     }
   }
