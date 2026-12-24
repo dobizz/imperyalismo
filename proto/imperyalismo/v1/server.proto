@@ -118,6 +118,9 @@ message Unit {
   uint32 strength = 10;
   // From 0 to 1000. Set for every unit of the player, and never for others.
   optional uint32 morale = 11;
+  // A unit of the player that has no morale left and flees to a town. It takes no orders until it has rallied. Never
+  // set for others.
+  bool routed = 12;
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -209,7 +212,7 @@ message HexChange {
 }
 
 // UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
-// stance, strength or morale.
+// stance, strength, morale or rout.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -227,6 +230,8 @@ message UnitMove {
   uint32 strength = 8;
   // The new morale. Not set if it is the same, and never for units of other nations.
   optional uint32 morale = 9;
+  // Whether the unit is routed now. Not set if it is the same, and never for units of other nations.
+  optional bool routed = 10;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in

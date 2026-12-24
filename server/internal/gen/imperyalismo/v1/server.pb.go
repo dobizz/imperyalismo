@@ -1445,7 +1445,10 @@ type Unit struct {
 	// how many quarters of its full strength are left, rounded up: 1 to 4. 0 for civilians and last-seen units.
 	Strength uint32 `protobuf:"varint,10,opt,name=strength,proto3" json:"strength,omitempty"`
 	// From 0 to 1000. Set for every unit of the player, and never for others.
-	Morale        *uint32 `protobuf:"varint,11,opt,name=morale,proto3,oneof" json:"morale,omitempty"`
+	Morale *uint32 `protobuf:"varint,11,opt,name=morale,proto3,oneof" json:"morale,omitempty"`
+	// A unit of the player that has no morale left and flees to a town. It takes no orders until it has rallied. Never
+	// set for others.
+	Routed        bool `protobuf:"varint,12,opt,name=routed,proto3" json:"routed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1555,6 +1558,13 @@ func (x *Unit) GetMorale() uint32 {
 		return *x.Morale
 	}
 	return 0
+}
+
+func (x *Unit) GetRouted() bool {
+	if x != nil {
+		return x.Routed
+	}
+	return false
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -1966,7 +1976,7 @@ func (x *HexChange) GetOwner() string {
 }
 
 // UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
-// stance, strength or morale.
+// stance, strength, morale or rout.
 type UnitMove struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Id     uint64                 `protobuf:"fixed64,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1984,7 +1994,9 @@ type UnitMove struct {
 	// The new strength, as in Unit. 0 if it is the same.
 	Strength uint32 `protobuf:"varint,8,opt,name=strength,proto3" json:"strength,omitempty"`
 	// The new morale. Not set if it is the same, and never for units of other nations.
-	Morale        *uint32 `protobuf:"varint,9,opt,name=morale,proto3,oneof" json:"morale,omitempty"`
+	Morale *uint32 `protobuf:"varint,9,opt,name=morale,proto3,oneof" json:"morale,omitempty"`
+	// Whether the unit is routed now. Not set if it is the same, and never for units of other nations.
+	Routed        *bool `protobuf:"varint,10,opt,name=routed,proto3,oneof" json:"routed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2080,6 +2092,13 @@ func (x *UnitMove) GetMorale() uint32 {
 		return *x.Morale
 	}
 	return 0
+}
+
+func (x *UnitMove) GetRouted() bool {
+	if x != nil && x.Routed != nil {
+		return *x.Routed
+	}
+	return false
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
@@ -4860,7 +4879,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05owner\x18\a \x01(\tR\x05owner\"0\n" +
 	"\x04Town\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x02 \x01(\rR\x03row\"\xf2\x02\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\"\x8a\x03\n" +
 	"\x04Unit\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\rR\x03row\x12\x14\n" +
@@ -4873,7 +4892,8 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x06stance\x18\t \x01(\x0e2\x17.imperyalismo.v1.StanceR\x06stance\x12\x1a\n" +
 	"\bstrength\x18\n" +
 	" \x01(\rR\bstrength\x12\x1b\n" +
-	"\x06morale\x18\v \x01(\rH\x00R\x06morale\x88\x01\x01B\t\n" +
+	"\x06morale\x18\v \x01(\rH\x00R\x06morale\x88\x01\x01\x12\x16\n" +
+	"\x06routed\x18\f \x01(\bR\x06routedB\t\n" +
 	"\a_morale\"i\n" +
 	"\tUnitOrder\x12.\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1a.imperyalismo.v1.OrderKindR\x04kind\x12\x14\n" +
@@ -4909,7 +4929,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\avisible\x18\x02 \x01(\bR\avisible\x12$\n" +
 	"\x0elast_seen_tick\x18\x03 \x01(\rR\flastSeenTick\x12\x19\n" +
 	"\x05owner\x18\x04 \x01(\tH\x00R\x05owner\x88\x01\x01B\b\n" +
-	"\x06_owner\"\xcc\x02\n" +
+	"\x06_owner\"\xf4\x02\n" +
 	"\bUnitMove\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\rR\x06column\x12\x10\n" +
@@ -4919,8 +4939,11 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05order\x18\x06 \x01(\v2\x1a.imperyalismo.v1.UnitOrderR\x05order\x12/\n" +
 	"\x06stance\x18\a \x01(\x0e2\x17.imperyalismo.v1.StanceR\x06stance\x12\x1a\n" +
 	"\bstrength\x18\b \x01(\rR\bstrength\x12\x1b\n" +
-	"\x06morale\x18\t \x01(\rH\x00R\x06morale\x88\x01\x01B\t\n" +
-	"\a_morale\"\x91\x02\n" +
+	"\x06morale\x18\t \x01(\rH\x00R\x06morale\x88\x01\x01\x12\x1b\n" +
+	"\x06routed\x18\n" +
+	" \x01(\bH\x01R\x06routed\x88\x01\x01B\t\n" +
+	"\a_moraleB\t\n" +
+	"\a_routed\"\x91\x02\n" +
 	"\x06Market\x12.\n" +
 	"\x06offers\x18\x01 \x03(\v2\x16.imperyalismo.v1.OfferR\x06offers\x128\n" +
 	"\n" +
