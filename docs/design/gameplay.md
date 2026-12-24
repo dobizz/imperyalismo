@@ -283,7 +283,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 The units and their numbers are in `content/units/`, and the matchups in `content/balance/military.yaml`.
 
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
-- **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.
+- **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength. See [Supply](#supply).
 - **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general. See [Combat](#combat).
 - **Morale:** a unit at 0 routs to the nearest safe town. See [Rout and rally](#rout-and-rally).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
@@ -337,7 +337,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
 - **Target:** the unit that the striker goes after, by an order or by itself, if it is in reach. Otherwise the one with the best matchup, then with the fewest quarters of its strength left, then the nearest, the one furthest north and west, and the one seen first. The player can see all of that.
 - **Units on a simple move** and [routed](#rout-and-rally) units do not strike, but can be hit. All others strike what is in reach. *Hold* does so without leaving the hex.
-- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the supply of the striker (always 100% until P5-06) and luck of up to 30% either way. A unit with nearly no strength left still deals half, and one with nearly no morale does too; one with neither deals a quarter.
+- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the [supply](#supply) of the striker and luck of up to 30% either way. A unit with nearly no strength left still deals half, and one with nearly no morale does too; one with neither deals a quarter.
 - **Terrain** covers a unit that stands and goes after nobody: hills, for example, take away a quarter of the damage. One on the way or after an enemy gets nothing.
 - **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength, and the unit [routs](#rout-and-rally). Strength does not come back yet. A unit without strength is gone, and its people with it.
 - **Strength** is that in `content/units`, with what the technologies of the nation add when the unit is made. A technology learned later does not change units that exist.
@@ -360,13 +360,36 @@ The numbers are in `content/balance/military.yaml`.
 
 ### Upkeep and morale
 
-- A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of supply.
+- A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of [supply](#supply).
 - Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and then it routs.
-- Otherwise morale comes back, but not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back.
+- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back.
+
+### Supply
+
+- **Sources:** the towns of the nation's own provinces that are [connected](#transport) to its capital, and the capital itself. A nation without its capital draws from the province that its trade goes from. Ships draw from the sea hexes next to each such province that has a port which is not blockaded. The provinces that the nation last saw an ally own count too, with all their coasts (alliances come with P6-04).
+- **Range:** the cost of the way from the nearest source, over the map as the nation knows it: 12 hexes of plains on land, fewer through hills or jungle, and about 40 hexes at sea. Unexplored hexes count at their guessed cost, as for [movement](#movement). In every own connected province a land unit is in range. Only what the nation has and knows decides this: no foreign unit cuts supply yet.
+- **Consumption:** every economy tick, each military unit and merchant ship that is in range draws its food and supplies from the national stockpile. The people eat first, and any food feeds soldiers as it feeds people. If the stock does not cover all that they need, every one of them gets the same share, so all of them have less than they need. Nothing is on credit.
+- **Stages:** a military unit counts the economy ticks in which it has had less food than it needs, whether it was out of range or the stock was empty.
+
+| Stage | Ticks of shortage | Morale | Strength | Deals in combat |
+| --- | --- | --- | --- | --- |
+| Supplied | 0 | Comes back | No change | 100% |
+| On rations | 1 to 10 | Does not come back | No change | 100% |
+| Short | 11 to 60 | Falls by 10 a tick | No change | 75% |
+| Starving | 61 or more | Falls by 10 a tick | Falls by 1% of full strength a tick | 50% |
+
+- **Losses** happen only in a tick in which the unit goes without. A unit that is fed again counts down, 5 ticks for each one with enough, from at most 61. So it is short for 10 minutes and on rations for 2 more, loses nothing in that time, and then its morale comes back. Strength does not come back.
+- **A unit without strength** is gone, and its people with it, like one that fell in battle.
+- **Gunpowder** and other supplies besides food do not starve a unit. While a unit is in range and the stock does not cover all units that use the good, it deals 50%. Out of range it stays as it was when it last drew. Of this and the stage, the lower number counts.
+- **Merchant ships** eat, but nothing happens to them if they get nothing. Civilians eat only if the content says what, and nothing happens to them either.
+- **A cut-off army** that never gets back: from full morale and strength it routs after 110 minutes with half its strength, flees to a town, and is gone after 160 minutes unless the way takes it into range in time. If it gets there, it is fed, rallies once its morale is back, and keeps the strength that it had left. A routed unit whose town is out of range, or whose nation has no food, cannot rally, and starves there.
+- **What others see:** only the owner learns the stage of a unit.
+
+The numbers are in `content/balance/military.yaml`.
 
 ### Rout and rally
 
-- A military unit whose morale reaches 0 **routs**, whether from battle or from going unpaid. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout.
+- A military unit whose morale reaches 0 **routs**, whether from battle, from going unpaid or for want of supply. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout.
 - **No orders:** an order to move, stop, attack, patrol or guard leaves routed units out. If it names no others, it is refused like an order that none of the units can carry out. The stance can still be set, and the unit can be disbanded.
 - **Which town:** one of its own nation or of an ally (alliances come with P6-04), nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw its province in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
 - **The way** avoids all hexes on or next to hostile units that the nation sees, except the one where the unit starts. If no safe town has such a way, the unit takes the nearest safe town that it can reach at all. If there is none, it stands where it is, still routed. A full town is treated as in [Movement](#movement): the unit stops on the nearest free hex, or in the town if that hex is in danger.
