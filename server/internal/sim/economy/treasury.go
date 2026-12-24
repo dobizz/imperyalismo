@@ -15,8 +15,11 @@ import (
 // creates the money for the reason Borrowing, and paying back destroys it for the reason Repayment. The
 // debts of all nations are therefore always what was borrowed less what was paid back.
 type nation struct {
-	id   world.NationID // It never changes.
-	debt kernel.Quantity
+	id world.NationID // It never changes.
+	// rules are those of the economy with what the technologies of the nation change. They are not part of
+	// the state, because they follow from what it knows. See [Economy.SetEffects].
+	rules *rules
+	debt  kernel.Quantity
 	// earned is the income since the last governance tick, and income the average per hour.
 	earned, income kernel.Quantity
 	limit          kernel.Quantity // The largest debt before the nation is insolvent.
@@ -124,14 +127,14 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 		if !ok {
 			continue
 		}
-		taxes[n].add(e.tax(&e.provinces[i]))
+		taxes[n].add(e.nations[n].rules.tax(&e.provinces[i]))
 		for _, b := range e.provinces[i].buildings {
 			costs[n].add(e.rules.buildings[b.kind].upkeep, nil)
 		}
 	}
 	for u := range w.Units() {
 		n, _ := e.position(u.Owner)
-		costs[n].add(e.rules.unitUpkeep[u.Type], nil)
+		costs[n].add(e.nations[n].rules.unitUpkeep[u.Type], nil)
 	}
 	for i := range e.nations {
 		n := &e.nations[i]
@@ -147,10 +150,10 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 }
 
 // tax returns what a province pays per economy tick, rounded down.
-func (e *Economy) tax(p *province) (kernel.Quantity, error) {
-	tax, err := p.population().Mul(e.rules.balance.taxPerPopulation)
-	if e.rules.hunger(p) >= Rioting {
-		tax = part(tax, e.rules.balance.riotTax)
+func (r *rules) tax(p *province) (kernel.Quantity, error) {
+	tax, err := p.population().Mul(r.balance.taxPerPopulation)
+	if r.hunger(p) >= Rioting {
+		tax = part(tax, r.balance.riotTax)
 	}
 	return tax, err
 }
@@ -242,7 +245,7 @@ func (e *Economy) Govern(w *world.World, l *Ledger, reputation func(world.Nation
 }
 
 func (e *Economy) governNation(l *Ledger, n *nation, reputation int64) error {
-	balance := &e.rules.balance
+	balance := &n.rules.balance
 	// Each hour moves the average a little towards the newest income. Neither is negative, so the
 	// difference fits.
 	step, _ := (n.earned - n.income).Scale(1, balance.incomeHours)

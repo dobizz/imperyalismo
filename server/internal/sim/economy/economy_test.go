@@ -617,6 +617,8 @@ func testFiles(t *testing.T, dirs ...string) fstest.MapFS {
 			files[name] = &fstest.MapFile{Data: needsTech.ReplaceAll(data, nil)}
 		}
 	}
+	// The real file names technologies that the invented map lacks.
+	files["balance/technology.yaml"] = &fstest.MapFile{Data: []byte("- {key: tariff_income_percent, value: 100}\n")}
 	return files
 }
 

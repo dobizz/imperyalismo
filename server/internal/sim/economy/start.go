@@ -49,22 +49,22 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 			own = append(own, p.ID)
 		}
 	}
+	state := e.nation(n.ID)
 	var food, taxes sum // Per economy tick.
 	for _, id := range own {
 		food.add(e.provinces[id-1].population().Mul(balance.foodPerPopulation))
-		taxes.add(e.tax(&e.provinces[id-1]))
+		taxes.add(state.rules.tax(&e.provinces[id-1]))
 	}
 	if err := cmp.Or(food.err, taxes.err); err != nil {
 		return err
 	}
 	need := food.total
 	// The first taxes stand in for an average of income until there is one.
-	state := e.nation(n.ID)
 	var err error
 	if state.income, err = taxes.total.Scale(ticksPerHour, 1); err != nil {
 		return err
 	}
-	if state.limit, err = state.income.Scale(balance.creditHours, 1); err != nil {
+	if state.limit, err = state.income.Scale(state.rules.balance.creditHours, 1); err != nil {
 		return err
 	}
 	for _, staple := range e.rules.staples {
@@ -113,7 +113,8 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 }
 
 // startExtraction adds the building with the largest output among the accepted ones that the province has
-// room and labour for, and returns its output, or 0 if there is none.
+// room and labour for, and returns its output, or 0 if there is none. It leaves out what technologies add to
+// outputs, so that a nation that farms better has more food and not fewer farms.
 func (e *Economy) startExtraction(w *world.World, id world.ProvinceID, accept func(*option) bool) kernel.Quantity {
 	p := &e.provinces[id-1]
 	if len(p.buildings) >= min(e.rules.balance.startBuildingsLimit, e.rules.balance.slots) {

@@ -23,8 +23,10 @@ const (
 	maxOptions = math.MaxUint8
 )
 
-// rules is what the content and the map say, in the form that the systems need. It never changes.
+// rules is what the content and the map say, in the form that the systems need. It never changes. A nation
+// with technologies has a copy of its own, see [rules.with].
 type rules struct {
+	set                     *content.Set
 	buildings               []buildingRule // In key order, so that a building can hold its position.
 	food, luxuries          []Asset        // In key order.
 	artisanCost, masterCost []amount       // Of training one worker.
@@ -68,6 +70,7 @@ type balance struct {
 	creditPerReputation int64
 	interestPercent     int64
 	bankruptcy          kernel.Tick
+	tariffIncome        int64
 	startCapital        kernel.Quantity
 	startProvince       kernel.Quantity
 	startMoney          kernel.Quantity
@@ -89,12 +92,14 @@ type terrainSet uint16
 const anyTerrain = math.MaxUint16
 
 type buildingRule struct {
-	key     string
-	terrain terrainSet
-	shore   bool
-	cost    []amount
-	time    int64 // Economy ticks.
-	upkeep  kernel.Quantity
+	key      string
+	requires []content.TechRef
+	locked   bool // The nation lacks one of them.
+	terrain  terrainSet
+	shore    bool
+	cost     []amount
+	time     int64 // Economy ticks.
+	upkeep   kernel.Quantity
 	// road and port say what the building does for transport.
 	road, port bool
 	// extracts says that the options are goods to extract and not recipes.
@@ -125,7 +130,7 @@ func amounts(list []content.Ingredient) []amount {
 
 func newRules(w *world.World, provinces int) (*rules, error) {
 	set := w.Content()
-	r := &rules{unitUpkeep: map[string]kernel.Quantity{}, carriers: map[string]bool{}}
+	r := &rules{set: set, unitUpkeep: map[string]kernel.Quantity{}, carriers: map[string]bool{}}
 	reader := balanceReader{set: set}
 	r.balance = reader.balance()
 	r.artisanCost, r.masterCost = reader.training("artisan"), reader.training("master")
@@ -169,7 +174,10 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 }
 
 func newBuildingRule(set *content.Set, key string, b content.Building) buildingRule {
-	rule := buildingRule{key: key, shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime, upkeep: kernel.Quantity(b.Upkeep)}
+	rule := buildingRule{
+		key: key, requires: b.Requires, locked: len(b.Requires) > 0,
+		shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime, upkeep: kernel.Quantity(b.Upkeep),
+	}
 	rule.road, rule.port = b.Role == content.RoleRoad, b.Role == content.RolePort
 	rule.cost = append([]amount{{Money, kernel.Quantity(b.Cost.Money)}}, amounts(b.Cost.Goods)...)
 	for i := range len(b.Terrain) {
@@ -296,6 +304,7 @@ func (r *balanceReader) balance() balance {
 		creditPerReputation: r.number("credit_percent_per_reputation", 0, 100),
 		interestPercent:     r.number("debt_interest_percent", 0, 100),
 		bankruptcy:          kernel.Tick(r.number("bankruptcy_hours", 1, 1000)) * kernel.Tick(kernel.Governance),
+		tariffIncome:        r.number("tariff_income_percent", 0, 1000),
 		startCapital:        r.amount("start_population_capital"),
 		startProvince:       r.amount("start_population_province"),
 		startMoney:          r.amount("start_money"),

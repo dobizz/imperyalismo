@@ -40,7 +40,8 @@ type ProvinceReport struct {
 	Queue                     []WorkReport
 	Artisans, Masters         TrainingReport
 	Slots, FreeSlots          int
-	// CanBuild lists what the province has a place for, whether or not it has a free slot.
+	// CanBuild lists what the province has a place for and the nation the technology, whether or not there is a
+	// free slot.
 	CanBuild []Building
 	Survey   SurveyReport
 	Deposits []DepositReport // Those that the owner knows, in map order.
@@ -56,7 +57,9 @@ type BuildingReport struct {
 	Limit Limit
 	// Lacking is the input that was short, if Limit is LackOfInput.
 	Lacking Asset
-	Made    []Amount
+	// Made follows from Level and what the building can make now, so for up to a minute after the nation has
+	// learned something it is what the building would have made with that.
+	Made []Amount
 }
 
 // Wait is why an order is not carried out yet.
@@ -128,6 +131,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 	if p.worker != owner {
 		p.runs = nil
 	}
+	rules := e.nation(owner).rules
 	r := ProvinceReport{ID: id, People: e.describe(&p), Slots: e.rules.balance.slots}
 	r.FreeSlots = max(0, r.Slots-len(p.buildings)-len(p.queue))
 
@@ -145,7 +149,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		building := BuildingReport{Building: e.rules.describe(b), New: i >= len(p.runs)}
 		if !building.New && p.runs[i].limit != NoProduct {
 			did := p.runs[i]
-			o := &e.rules.buildings[b.kind].options[did.option]
+			o := &rules.buildings[b.kind].options[did.option]
 			building.Level, building.Limit = did.level, did.limit
 			if did.limit == LackOfInput {
 				building.Lacking = o.inputs[did.input].asset
@@ -190,11 +194,14 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 	}
 	r.Survey = e.reportSurvey(l, owner, &p, insolvent)
 	r.Deposits = reportDeposits(owner, &p, deposits)
-	r.Artisans = training(p.newArtisans, p.laborers, e.rules.artisanCost)
-	r.Masters = training(p.newMasters, p.artisans, e.rules.masterCost)
+	r.Artisans = training(p.newArtisans, p.laborers, rules.artisanCost)
+	r.Masters = training(p.newMasters, p.artisans, rules.masterCost)
 
-	for kind := range e.rules.buildings {
-		rule := &e.rules.buildings[kind]
+	for kind := range rules.buildings {
+		rule := &rules.buildings[kind]
+		if rule.locked {
+			continue
+		}
 		suits := e.rules.suits(int(id)-1, rule)
 		if !rule.extracts {
 			if suits {

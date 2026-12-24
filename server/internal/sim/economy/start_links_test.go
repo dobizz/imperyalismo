@@ -33,7 +33,7 @@ func TestStartIsConnected(t *testing.T) {
 				}
 				state := g.e.province(p.ID)
 				need += int64(state.population())
-				tax, err := g.e.tax(state)
+				tax, err := g.e.rules.tax(state)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -261,7 +261,6 @@ func (e *Economy) SetBlockade(w *world.World, id world.ProvinceID, blockaded boo
 
 // refill sets what every nation can carry in an economy tick, with nothing carried yet.
 func (e *Economy) refill(w *world.World) error {
-	balance := &e.rules.balance
 	type count struct{ roads, ports, ships int64 }
 	counts := make([]count, len(e.nations)) // By position in Economy.nations.
 	for p := range w.Provinces() {
@@ -286,6 +285,7 @@ func (e *Economy) refill(w *world.World) error {
 		}
 	}
 	for i, c := range counts {
+		balance := &e.nations[i].rules.balance
 		// The balance numbers and the counts are far too small to overflow.
 		wagons := balance.wagonsBase + balance.wagonsPerRoad*c.roads
 		ships := balance.shipsPerPort*c.ports + c.ships
