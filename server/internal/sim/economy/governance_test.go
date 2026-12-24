@@ -223,7 +223,7 @@ func TestLoadOverSea(t *testing.T) {
 			continue
 		}
 		found++
-		sea := int64(g.e.rules.routes.overSea(capital)[id-1])
+		sea := int64(g.e.rules.routes.overSea(capital, []world.ProvinceID{id})[id-1])
 		if sea == 0 || g.e.network.lengths[id-1] > sea*50 {
 			t.Errorf("province %d: %d hundredths for %d hexes of sea", id, g.e.network.lengths[id-1], sea)
 		}
@@ -231,9 +231,47 @@ func TestLoadOverSea(t *testing.T) {
 	if found == 0 {
 		t.Fatal("no province by sea")
 	}
-	// The same again is not worked out anew.
-	if a, b := g.e.rules.routes.overSea(capital), g.e.rules.routes.overSea(capital); &a[0] != &b[0] {
-		t.Error("not kept")
+}
+
+// A search ends with the last province that it was asked for. What it says must not depend on what was asked before.
+func TestOverSeaStopsEarly(t *testing.T) {
+	t.Parallel()
+	g := newGame(t, someSeed)
+	_, capital := g.home("venice")
+	var all []world.ProvinceID
+	for p := range g.w.Provinces() {
+		if !p.Sea && p.ID != capital {
+			all = append(all, p.ID)
+		}
+	}
+	whole := newRoutes(g.w, len(g.e.provinces))
+	want := whole.overSea(capital, all)
+	step := newRoutes(g.w, len(g.e.provinces))
+	reached, inland := 0, 0
+	for i := 0; i < len(all); i += 9 {
+		id := all[i]
+		got := step.overSea(capital, []world.ProvinceID{id})[id-1]
+		if got != want[id-1] || (got > 0) != step.shareWater(capital, id) {
+			t.Errorf("province %d is %d hexes away, want %d", id, got, want[id-1])
+		}
+		if got > 0 {
+			reached++
+		} else {
+			inland++
+		}
+	}
+	if reached == 0 || inland == 0 {
+		t.Errorf("%d provinces by sea and %d without", reached, inland)
+	}
+	near := all[0]
+	for _, id := range all {
+		if want[id-1] > 0 && (want[near-1] == 0 || want[id-1] < want[near-1]) {
+			near = id
+		}
+	}
+	short := newRoutes(g.w, len(g.e.provinces))
+	if furthest := slices.Max(short.overSea(capital, []world.ProvinceID{near})); furthest != want[near-1] {
+		t.Errorf("it went on to a province %d hexes away for one at %d", furthest, want[near-1])
 	}
 }
 

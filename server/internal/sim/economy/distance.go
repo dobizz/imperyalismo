@@ -2,6 +2,7 @@ package economy
 
 import (
 	"math"
+	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -13,13 +14,24 @@ func (r *routes) hopOverLand(a, b world.ProvinceID) int64 {
 	return int64(r.towns[a-1].Distance(r.towns[b-1])) * 100
 }
 
-// overSea returns for every province, by position, how many hexes a ship goes from the coast of one province to
-// its coast, or 0 if it cannot. It is worked out once and then kept, because the sea never changes.
-func (r *routes) overSea(from world.ProvinceID) []uint16 {
-	if found, ok := r.seas[from]; ok {
-		return found
+// overSea returns by province position how many hexes a ship goes from the coast of one province to those of
+// others, or 0 if it cannot. It says so only for the provinces asked for. The search ends with the last of them,
+// and what it finds is kept, because the sea never changes.
+func (r *routes) overSea(from world.ProvinceID, to []world.ProvinceID) []uint16 {
+	length, ok := r.seas[from]
+	if !ok {
+		length = make([]uint16, len(r.shores))
+		r.seas[from] = length
 	}
-	length := make([]uint16, len(r.shores))
+	missing := map[world.ProvinceID]bool{} // For lookup only.
+	for _, id := range to {
+		if length[id-1] == 0 && r.shareWater(from, id) {
+			missing[id] = true
+		}
+	}
+	if len(missing) == 0 {
+		return length
+	}
 	seen := make([]bool, world.Width*world.Height)
 	var queue, next []world.Hex
 	add := func(list []world.Hex, h world.Hex) []world.Hex {
@@ -32,20 +44,25 @@ func (r *routes) overSea(from world.ProvinceID) []uint16 {
 	for _, h := range r.shores[from-1] {
 		queue = add(queue, h)
 	}
-	for steps := uint16(2); len(queue) > 0; steps++ { // One to leave land and one to reach it.
+	for steps := uint16(2); len(queue) > 0 && len(missing) > 0; steps++ { // One to leave land and one to reach it.
 		next = next[:0]
 		for _, h := range queue {
 			for _, n := range h.Neighbours() {
 				if t := r.tiles.Tile(n); !t.Terrain.IsSea() && length[t.Province-1] == 0 {
 					length[t.Province-1] = steps
+					delete(missing, t.Province)
 				}
 				next = add(next, n)
 			}
 		}
 		queue, next = next, queue
 	}
-	r.seas[from] = length
 	return length
+}
+
+// shareWater reports whether two provinces are on the same body of water, so that a ship can go between them.
+func (r *routes) shareWater(a, b world.ProvinceID) bool {
+	return slices.ContainsFunc(r.waters[a-1], func(body uint16) bool { return slices.Contains(r.waters[b-1], body) })
 }
 
 // measure writes the lengths of the shortest ways of one kind from the capital of a nation, for the provinces
@@ -103,7 +120,7 @@ func (e *Economy) measure(
 			}
 		}
 		if by.sea && open(at) {
-			sea := r.overSea(at)
+			sea := r.overSea(at, ports)
 			for _, next := range ports {
 				if sea[next-1] > 0 {
 					step(next, int64(sea[next-1])*e.rules.balance.seaDistance)
