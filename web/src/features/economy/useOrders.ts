@@ -11,7 +11,9 @@ type OrderCase =
   | "prospectProvince"
   | "cancelProspecting"
   | "postOffer"
-  | "cancelOffer";
+  | "cancelOffer"
+  | "setTariff"
+  | "setEmbargo";
 type Order<Case extends OrderCase> = Extract<Intention, { case: Case }>["value"];
 
 export interface Orders {

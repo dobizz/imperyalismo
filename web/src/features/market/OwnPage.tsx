@@ -4,10 +4,7 @@ import type { MatchStore } from "../../net/matchStore";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { joined } from "../economy/catalogue";
 import { toText } from "./offers";
-import { type PageProps, useFallbackFocus } from "./shared";
-
-/** The server runs 5 ticks a second. */
-const TICKS_PER_MINUTE = 300;
+import { describeTime, type PageProps, TICKS_PER_MINUTE, useFallbackFocus } from "./shared";
 
 /** The offers of the player's nation, and what it has bought and not received yet. */
 export function OwnPage(props: PageProps & { store: MatchStore }) {
@@ -122,12 +119,4 @@ function CargoSection({ market, catalogue, nationName, store }: PageProps & { st
       </ul>
     </section>
   );
-}
-
-function describeTime(minutes: number): string {
-  if (minutes <= 1) {
-    return "within a minute";
-  }
-  const hours = Math.floor(minutes / 60);
-  return `in ${hours > 0 ? `${hours} h ` : ""}${minutes % 60} min`;
 }

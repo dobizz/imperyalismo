@@ -16,6 +16,18 @@ const REFUSALS: Partial<Record<string, Partial<Record<CommandResultCode, string>
     [CommandResultCode.INVALID_TARGET]:
       "The offer is gone already. It was traded in full or cancelled.",
   },
+  setTariff: {
+    [CommandResultCode.MALFORMED]:
+      "The tariff was not changed. The market does not take such a percentage.",
+    [CommandResultCode.INVALID_TARGET]:
+      "The tariff was not changed. That nation is not a partner in this match.",
+  },
+  setEmbargo: {
+    [CommandResultCode.NOT_ABLE]:
+      "Trade was not changed. It is too soon after your last change for this nation.",
+    [CommandResultCode.INVALID_TARGET]:
+      "Trade was not changed. That nation is not a partner in this match.",
+  },
 };
 
 export function describeMarketProblem(intention: Intention, outcome: CommandOutcome): string {

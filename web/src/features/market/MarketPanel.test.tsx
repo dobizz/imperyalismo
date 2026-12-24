@@ -477,3 +477,159 @@ test("without the catalogue the goods of the nation and the market can be chosen
   show(bare, 10, economy({ stock: [] }));
   expect(text()).toMatch("was not traded");
 });
+
+const entry = (name: string) => screen.getByRole("listitem", { name });
+const inEntry = (name: string) => within(entry(name));
+const press = async (nation: string, name: string) =>
+  act(async () => {
+    const found = inEntry(nation).getByRole("button", { name });
+    found.focus();
+    fireEvent.click(found);
+  });
+const rate = (nation: string) =>
+  inEntry(nation).getByLabelText(`Your new tariff on ${nation}, in percent`) as HTMLInputElement;
+const setRate = (nation: string, percent: string) =>
+  fireEvent.change(rate(nation), { target: { value: percent } });
+const partner = { nation: "japan", tariff: 10, tariffAbroad: 10 };
+const off = (nation: string, name: string) =>
+  inEntry(nation).getByRole("button", { name }).getAttribute("aria-disabled");
+
+test("lists each nation with both tariffs and who has closed trade", async () => {
+  const partners = [
+    { nation: "ming", tariff: 0, tariffAbroad: 50, embargo: true, embargoAbroad: true },
+    { nation: "mali", tariff: 20, tariffAbroad: 25, embargoAbroad: true },
+    { nation: "japan", tariff: 5, tariffAbroad: 10 },
+    { nation: "inca", tariff: 10, tariffAbroad: 10, embargo: true },
+  ];
+  await open(market({ partners }), "Partners");
+  const facts = [...panel().querySelectorAll("li dl")].map((list) => list.textContent);
+  expect(
+    screen.getAllByRole("listitem").map((item) => item.querySelector("strong")?.textContent),
+  ).toEqual(["inca", "Japan", "Mali", "Ming"]);
+  expect(facts[1]).toBe(
+    "Your tariff5% on what you buy from themTheir tariff10% on what they buy from youTradeOpen",
+  );
+  expect(facts[0]).toMatch("TradeClosed by you");
+  expect(facts[2]).toMatch("TradeClosed by Mali");
+  expect(facts[3]).toMatch("TradeClosed by you and by Ming");
+  expect(entry("Ming").textContent).toMatch("trade stays closed while Ming keeps it closed");
+  expect(entry("inca").textContent).toMatch("Opening does not mend the relation.");
+  expect(screen.queryByLabelText("Find a nation")).toBeNull();
+});
+
+test("finds a nation by name once there are many", async () => {
+  const names = ["japan", "mali", "ming", "inca", "oyo", "siam", "venice"];
+  await open(market({ partners: names.map((nation) => ({ ...partner, nation })) }), "Partners");
+  type("Find a nation", " mA ");
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(entry("Mali")).toBeTruthy();
+  type("Find a nation", "atlantis");
+  expect(text()).toMatch("No nation has such a name.");
+});
+
+test("sets a tariff, and goes back to the usual one", async () => {
+  await open(market(), "Partners");
+  expect(entry("Japan").textContent).toMatch("from 0 to 50. The usual tariff is 10%.");
+  for (const wrong of ["", "1.5", "-1", "1000"]) {
+    setRate("Japan", wrong);
+    await act(async () => fireEvent.submit(rate("Japan").closest("form") as HTMLFormElement));
+  }
+  expect(rate("Japan").getAttribute("aria-invalid")).toBe("true");
+  expect(entry("Japan").textContent).toMatch("Write a whole number");
+  expect(fake.sent).toEqual([]);
+  setRate("Japan", "15");
+  await press("Japan", "Set tariff");
+  await press("Japan", "Set tariff"); // It is under way, so this does nothing.
+  await press("Japan", "Back to the usual tariff");
+  expect(fake.sent).toEqual([{ case: "setTariff", value: { nation: "japan", percent: 15 } }]);
+  expect(entry("Japan").textContent).toMatch("Sent…");
+  expect(off("Mali", "Set tariff")).toBe("false");
+  await answer();
+  expect(rate("Japan").value).toBe("");
+  await press("Japan", "Back to the usual tariff");
+  expect(fake.sent[1]).toEqual({ case: "setTariff", value: { nation: "japan" } });
+  setRate("Japan", "7"); // What is typed meanwhile is kept.
+  await answer();
+  expect(rate("Japan").value).toBe("7");
+});
+
+test.each([
+  [CommandResultCode.MALFORMED, "does not take such a percentage"],
+  [CommandResultCode.INVALID_TARGET, "not a partner in this match"],
+  [CommandResultCode.NOT_ABLE, "cannot do that now"],
+  [CommandResultCode.RATE_LIMITED, "too many came at once"],
+  [99, "The server refused the order."],
+])("says why a tariff was refused with code %i, and keeps it", async (code, words) => {
+  await open(market(), "Partners");
+  setRate("Mali", "60");
+  await press("Mali", "Set tariff");
+  await answer(refusal(code));
+  expect(screen.getByRole("alert").textContent).toMatch(words);
+  expect(rate("Mali").value).toBe("60");
+  await click("Close");
+  await click("Market");
+  expect(rate("Mali").value).toBe("60");
+});
+
+test("closes trade only after asking", async () => {
+  await open(market(), "Partners");
+  const close = () => inEntry("Japan").getByRole("button", { name: "Close trade" });
+  await press("Japan", "Close trade");
+  expect(close().getAttribute("aria-expanded")).toBe("true");
+  expect(entry("Japan").textContent).toMatch(
+    "no longer match, and you no longer see each other's. Goods under way still arrive. The relation suffers, and you cannot change this again for 12 hours.",
+  );
+  await press("Japan", "Keep trade open");
+  expect(document.activeElement).toBe(close());
+  await press("Japan", "Close trade");
+  await press("Japan", "Close trade");
+  expect(screen.queryByRole("button", { name: "Yes, close trade" })).toBeNull();
+  await press("Japan", "Close trade");
+  expect(fake.sent).toEqual([]);
+  await press("Japan", "Yes, close trade");
+  expect(fake.sent).toEqual([{ case: "setEmbargo", value: { nation: "japan", closed: true } }]);
+  expect(document.activeElement).toBe(close());
+  expect(off("Japan", "Close trade")).toBe("true");
+  await press("Japan", "Close trade");
+  expect(screen.queryByRole("button", { name: "Yes, close trade" })).toBeNull();
+  expect(entry("Japan").textContent).toMatch("Sent…");
+  await answer();
+  expect(off("Japan", "Close trade")).toBe("false");
+});
+
+test("opens trade, which needs no question", async () => {
+  await open(market(), "Partners");
+  await press("Ming", "Open trade");
+  expect(fake.sent).toEqual([{ case: "setEmbargo", value: { nation: "ming", closed: false } }]);
+});
+
+test.each([
+  [CommandResultCode.NOT_ABLE, "too soon after your last change"],
+  [CommandResultCode.INVALID_TARGET, "not a partner in this match"],
+  [99, "The server refused the order."],
+])("says why an embargo was refused with code %i", async (code, words) => {
+  await open(market(), "Partners");
+  await press("Ming", "Open trade");
+  await answer(refusal(code));
+  expect(screen.getByRole("alert").textContent).toMatch(words);
+  expect(off("Ming", "Open trade")).toBe("false");
+});
+
+test("counts down until the embargo can change again", async () => {
+  const at = 300 * 721;
+  const partners = [{ ...partner, embargoChangeTick: at }];
+  const same = market({ partners });
+  await open(same, "Partners", economy(), 300);
+  expect(entry("Japan").textContent).toMatch("You can change this again in 12 h 0 min.");
+  expect(off("Japan", "Close trade")).toBe("true");
+  await press("Japan", "Close trade");
+  expect(screen.queryByRole("button", { name: "Yes, close trade" })).toBeNull();
+  show(same, at - 1);
+  expect(entry("Japan").textContent).toMatch("again within a minute.");
+  expect(off("Japan", "Close trade")).toBe("true");
+  show(same, at);
+  expect(entry("Japan").textContent).not.toMatch("again");
+  expect(off("Japan", "Close trade")).toBe("false");
+  act(() => fake.set({ view: null }));
+  expect(screen.queryByRole("region")).toBeNull();
+});

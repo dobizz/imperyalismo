@@ -5,7 +5,7 @@ import { type Draft, EMPTY_DRAFT } from "./offers";
 import { describeLostOffer, describeMarketProblem } from "./words";
 
 type Post = Extract<Intention, { case: "postOffer" }>["value"];
-export type Page = "Offers" | "Your offers" | "New offer" | "Prices";
+export type Page = "Offers" | "Your offers" | "New offer" | "Prices" | "Partners";
 
 /**
  * What the player does on the market. It outlives the panel, so that closing that in the middle of a
@@ -15,6 +15,8 @@ export function useTrading(store: MatchStore) {
   const orders = useOrders(store);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [page, setPage] = useState<Page>("Offers");
+  /** What the player has typed as the new tariff for each partner. */
+  const [rates, setRates] = useState<Readonly<Record<string, string>>>({});
 
   /** Posts the draft. If it replaces an offer, that is cancelled first. */
   async function submit(terms: Post) {
@@ -40,6 +42,15 @@ export function useTrading(store: MatchStore) {
     return orders.send({ case: "cancelOffer", value: { offer } }, describeMarketProblem);
   }
 
+  /** Sets the tariff for a partner, or goes back to the usual one without a percentage. */
+  async function setTariff(nation: string, percent?: number) {
+    const sent = rates[nation];
+    const value = percent === undefined ? { nation } : { nation, percent };
+    if (await orders.send({ case: "setTariff", value }, describeMarketProblem)) {
+      setRates((now) => (now[nation] === sent ? { ...now, [nation]: "" } : now));
+    }
+  }
+
   return {
     draft,
     setDraft,
@@ -53,6 +64,13 @@ export function useTrading(store: MatchStore) {
     },
     submit,
     cancel,
+    rates,
+    setRate: (nation: string, text: string) => setRates((now) => ({ ...now, [nation]: text })),
+    setTariff,
+    setEmbargo: (nation: string, closed: boolean) =>
+      orders.send({ case: "setEmbargo", value: { nation, closed } }, describeMarketProblem),
+    settingTariff: orders.pending("setTariff").map(({ nation }) => nation),
+    settingEmbargo: orders.pending("setEmbargo").map(({ nation }) => nation),
     posting: orders.pending("postOffer"),
     cancelling: orders.pending("cancelOffer").map(({ offer }) => offer),
     problem: orders.problem,

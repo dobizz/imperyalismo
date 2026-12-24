@@ -200,11 +200,12 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 `web/src/features/panel` has the frame that the economy and the market share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
 
-**The market panel** in `web/src/features/market` shows offers, prices and cargo from the store and sends `PostOffer` and `CancelOffer`. It explains the rules but decides nothing.
+**The market panel** in `web/src/features/market` shows offers, prices, cargo and partners from the store and sends `PostOffer`, `CancelOffer`, `SetTariff` and `SetEmbargo`. It explains the rules but decides nothing.
 
 - **Amounts** that a player types are read as whole thousandths, never as floats. A comma or a fourth decimal is refused.
 - **Price of an offer of another nation:** the panel shows the limit, the tariff, and the limit with the tariff worked in, by the formula of `sim/trade`. It sorts by the last. "Buy" and "Sell" fill the form with the price that is just enough.
 - **Changing an offer** has no command of its own. The panel cancels the offer and posts the new one once the server has accepted that, also if the panel has closed meanwhile. If part of the offer was traded after the player opened it, the panel asks them to check the quantity first, or that part would be offered again.
+- **Tariffs and embargoes:** the Partners page has one entry for every other nation, with both tariffs and who has closed trade. The view shows the tariff that counts, not whether it was set, so the page does not say. Closing trade asks first. Until `embargo_change_tick` the button is off and counts down in minutes. The limits of a tariff, the usual one and the 12 hours of an embargo are not sent by the server: `RULES` in `offers.ts` repeats them, only to explain.
 - **Price chart:** drawn as SVG without a library. An hour without trades is a gap. A table beside it has the same numbers.
 
 ### Game data to display
