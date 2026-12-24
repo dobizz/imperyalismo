@@ -56,6 +56,10 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if err := s.Economy.Run(s.World, s.Ledger, tick); err != nil {
 		return err
 	}
+	// Before the armies, so that recruits get what trade has left, like buildings.
+	if err := s.Market.Run(s.tradeMatch(), tick); err != nil {
+		return fmt.Errorf("market: %w", err)
+	}
 	if err := s.Military.Run(s.World, s.Economy, s.Ledger); err != nil {
 		return err
 	}

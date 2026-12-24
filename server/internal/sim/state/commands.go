@@ -56,6 +56,14 @@ func decode(payload []byte) (order, error) {
 		return decodeProspect(m.ProspectProvince)
 	case *pb.Command_CancelProspecting:
 		return decodeCancelProspecting(m.CancelProspecting)
+	case *pb.Command_PostOffer:
+		return decodePostOffer(m.PostOffer)
+	case *pb.Command_CancelOffer:
+		return decodeCancelOffer(m.CancelOffer)
+	case *pb.Command_SetTariff:
+		return decodeSetTariff(m.SetTariff)
+	case *pb.Command_SetEmbargo:
+		return decodeSetEmbargo(m.SetEmbargo)
 	case *pb.Command_RecruitUnit:
 		return decodeRecruitUnit(m.RecruitUnit)
 	case *pb.Command_MoveRecruitment:

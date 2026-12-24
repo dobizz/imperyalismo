@@ -14,6 +14,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -108,6 +109,9 @@ func newState(config Config) (*State, error) {
 		return nil, err
 	}
 	if s.Military, err = military.New(s.World); err != nil {
+		return nil, err
+	}
+	if s.Market, err = trade.New(s.World); err != nil {
 		return nil, err
 	}
 	return s, s.Economy.Start(s.World, s.Ledger, int64(s.Calendar.YearLength()))

@@ -23,7 +23,7 @@ import (
 // Version 3 added the surveys of provinces, the nations that know their deposits, blockades, what nations
 // carried, and the orders to move and the marches of units.
 //
-// Version 4 added the kinds of orders and the stances of units.
+// Version 4 added the kinds of orders and the stances of units, and the world market.
 const SnapshotVersion = 4
 
 // oldestSnapshot is the oldest version that can be read.

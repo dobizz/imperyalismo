@@ -10,6 +10,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -21,6 +22,7 @@ type State struct {
 	Ledger    *economy.Ledger
 	Economy   *economy.Economy
 	Military  *military.Military
+	Market    *trade.Market
 	Relations *diplomacy.Relations
 	Treaties  *diplomacy.Treaties
 	// Calendar says which game year it is. It never changes.
@@ -54,7 +56,9 @@ func blank(set *content.Set) *State {
 
 // books returns what vision shows each nation of its own economy.
 func (s *State) books() vision.Books {
-	return vision.Books{Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military}
+	return vision.Books{
+		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Market: marketBook{s},
+	}
 }
 
 // known returns the map as a nation knows it, which is all that a way may depend on.
@@ -143,6 +147,15 @@ func (s *State) State(c *kernel.Coder) {
 		})
 	}
 	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Market, err = trade.New(s.World); err != nil {
+			c.Fail("market: %v", err)
+		}
+	}
+	if c.Err() == nil && c.Since(4) {
+		s.Market.State(c)
+	}
+	if c.Reading() && c.Err() == nil {
 		s.check(c)
 	}
 }
@@ -188,6 +201,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Market.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Military.Validate(s.World, s.Ledger); err != nil {

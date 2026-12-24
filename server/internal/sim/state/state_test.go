@@ -25,6 +25,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel/kerneltest"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
@@ -367,6 +368,7 @@ func TestNewNeedsTheBalance(t *testing.T) {
 	for number, want := range map[string]error{
 		"province_building_slots": economy.ErrBalance,
 		"recruitment_queue_limit": military.ErrBalance,
+		"market_history_hours":    trade.ErrBalance,
 	} {
 		files := fstest.MapFS{}
 		root := os.DirFS("../../../../content")
@@ -484,6 +486,9 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	skip := []string{
 		"World.content", "Ledger.assets", "Economy.rules", "Military.rules",
 		"Military.finder", // Only working memory.
+		"Market.rules", "Market.nations",
+		"Market.ways",     // Also working memory.
+		"Market.revision", // Only tells vision to look again.
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content",
 		"State.vision",                        // Its system saves it.
@@ -536,6 +541,13 @@ func TestRestoreRefusesDamage(t *testing.T) {
 				t.Error(err)
 			}
 		},
+		"escrow of no offer or treaty": func(m *Match) {
+			if err := m.State().Ledger.Move(economy.Transfer{
+				From: economy.Outside, To: economy.EscrowAccount(99), Asset: economy.Money, Amount: 1, Reason: money,
+			}); err != nil {
+				t.Error(err)
+			}
+		},
 		"ledger of other goods": func(m *Match) { m.State().Ledger = economy.NewLedger(worldtest.Content()) },
 		"relations of fewer nations": func(m *Match) {
 			r, err := diplomacy.NewRelations(realContent(), []world.NationID{1, 2})
@@ -548,16 +560,6 @@ func TestRestoreRefusesDamage(t *testing.T) {
 		if err := restoreDamaged(damage); !errors.Is(err, kernel.ErrEncoding) {
 			t.Errorf("%s: %v, want ErrEncoding", name, err)
 		}
-	}
-	// An escrow belongs to no nation.
-	if err := restoreDamaged(func(m *Match) {
-		if err := m.State().Ledger.Move(economy.Transfer{
-			From: economy.Outside, To: economy.EscrowAccount(99), Asset: economy.Money, Amount: 1, Reason: money,
-		}); err != nil {
-			t.Error(err)
-		}
-	}); err != nil {
-		t.Errorf("an escrow: %v", err)
 	}
 }
 

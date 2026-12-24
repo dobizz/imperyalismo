@@ -23,6 +23,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -198,14 +199,16 @@ type pair struct {
 	keys   map[world.NationID]string
 	rivals []world.NationID
 	target world.NationID // The rival that the commands of the player are about.
-	kinds  []string
-	plain  *side // The first match.
-	other  *side // The second one, with the hidden changes.
-	units  []unitPlan
-	far    []world.Hex
-	isFar  map[world.Hex]bool // For lookup only.
-	early  []unitPlan         // Units only in the second match, with IDs before those of all others.
-	late   []unitPlan         // The same, after all others.
+	// traders are two other rivals. The first sells to the second in the open market, in both matches.
+	traders [2]world.NationID
+	kinds   []string
+	plain   *side // The first match.
+	other   *side // The second one, with the hidden changes.
+	units   []unitPlan
+	far     []world.Hex
+	isFar   map[world.Hex]bool // For lookup only.
+	early   []unitPlan         // Units only in the second match, with IDs before those of all others.
+	late    []unitPlan         // The same, after all others.
 	// scatter moves or removes the units of others that the player cannot see.
 	scatter bool
 	// disband, demoralize, order, instruct and stances do something to the units of others in the second match, once they are
@@ -261,6 +264,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
 	p.arm(p.other, p.player)
+	p.openMarket()
 	p.placeUnits(p.plain, nil, nil)
 	p.findFar()
 	return p
@@ -442,6 +446,18 @@ var hiddenChanges = []hiddenChange{
 	{"orders of unseen units", func(p *pair) { p.order = true }},         // The same.
 	{"attacks, patrols and guards", func(p *pair) { p.instruct = true }}, // The same.
 	{"stances of others", func(p *pair) { p.stances = true }},            // The same.
+	{"offers of others", (*pair).secretOffers},
+	{"trades of others", (*pair).secretTrade},
+	{"tariffs of others", func(p *pair) {
+		for range 3 {
+			a, b := p.twoStrangers()
+			p.command("tariffs of others", p.seats[a], p.pack(tariffCommand(p.keys[b], uint32(p.rng.IntN(51))))) //nolint:gosec // Small.
+		}
+	}},
+	{"embargoes of others", func(p *pair) {
+		a, b := p.twoStrangers()
+		p.command("embargoes of others", p.seats[a], p.pack(embargoCommand(p.keys[b], true)))
+	}},
 	{"surveys of others", func(p *pair) {
 		for range 3 {
 			rival := pick(p.rng, p.rivals)
@@ -520,6 +536,78 @@ func (p *pair) arm(s *side, nation world.NationID) {
 			From: economy.Outside, To: economy.NationAccount(nation), Asset: asset, Amount: 300_000, Reason: economy.Endowment,
 		}); err != nil {
 			p.t.Fatal(err)
+		}
+	}
+}
+
+// openMarket posts the same offers in both matches: one of the player that nobody takes, one of the target for
+// the player, and two of the traders, who trade in the first economy tick. Hidden changes keep away from what
+// these offers depend on, because everyone sees what comes of them: see gameplay.md.
+func (p *pair) openMarket() {
+	others := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool { return id == p.target })
+	p.rng.Shuffle(len(others), func(i, j int) { others[i], others[j] = others[j], others[i] })
+	p.traders = [2]world.NationID(others[:2])
+	units, price := 1+p.rng.Int64N(9), 500+p.rng.Int64N(500)
+	for _, s := range []*side{p.plain, p.other} {
+		p.offer(s, p.player, trade.Sell, "timber", 1, 10_000_000)
+		p.offer(s, p.target, trade.Sell, "silk", 5, price)
+		p.offer(s, p.traders[0], trade.Sell, "wool", units, price)
+		p.offer(s, p.traders[1], trade.Buy, "wool", 1+units/2, 2*price)
+	}
+}
+
+// offer posts an offer before the first tick, and gives the nation what it needs for that.
+func (p *pair) offer(s *side, nation world.NationID, kind trade.Side, good economy.Asset, units, price int64, partners ...world.NationID) {
+	p.t.Helper()
+	endowment := economy.Transfer{
+		From: economy.Outside, To: economy.NationAccount(nation), Asset: good, Amount: kernel.Quantity(units) * kernel.One, Reason: economy.Endowment,
+	}
+	if kind == trade.Buy {
+		endowment.Asset, endowment.Amount = economy.Money, kernel.Quantity(units*price)
+	}
+	if err := s.State().Ledger.Move(endowment); err != nil {
+		p.t.Fatal(err)
+	}
+	result, err := s.State().Market.Post(s.State().tradeMatch(), 0, nation, trade.Terms{
+		Side: kind, Good: good, Quantity: kernel.Quantity(units) * kernel.One, Price: price, Partners: partners,
+	})
+	if result != kernel.Accepted || err != nil {
+		p.t.Fatalf("offer: %d, %v", result, err)
+	}
+}
+
+// secretOffers posts offers of others in the second match that the player may not take part in.
+func (p *pair) secretOffers() {
+	for range 1 + p.rng.IntN(4) {
+		a, b := p.twoRivals()
+		kind, price := trade.Sell, int64(9_000_000) // Nobody takes these.
+		if p.rng.IntN(2) == 0 {
+			kind, price = trade.Buy, 1
+		}
+		p.offer(p.other, a, kind, pick(p.rng, []economy.Asset{"timber", "silk", "wool", "grain"}), 1+p.rng.Int64N(9), price, b)
+	}
+	p.used["offers of others"] = true
+}
+
+// secretTrade lets two others trade. The player has no part in it.
+func (p *pair) secretTrade() {
+	seller, buyer := p.twoRivals()
+	for asset, nation := range map[economy.Asset]world.NationID{"grain": seller, economy.Money: buyer} {
+		if err := p.other.State().Ledger.Move(economy.Transfer{
+			From: economy.Outside, To: economy.NationAccount(nation), Asset: asset, Amount: 300_000, Reason: economy.Endowment,
+		}); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	p.command("trades of others", p.seats[seller], p.pack(postCommand(sells, "grain", 1+p.rng.Int64N(9), 100, p.keys[buyer])))
+	p.command("trades of others", p.seats[buyer], p.pack(postCommand(buys, "grain", 1+p.rng.Int64N(9), 1000, p.keys[seller])))
+}
+
+// twoStrangers returns two rivals that are not the traders, whose terms show in public prices.
+func (p *pair) twoStrangers() (a, b world.NationID) {
+	for {
+		if a, b = p.twoRivals(); !slices.Contains(p.traders[:], a) || !slices.Contains(p.traders[:], b) {
+			return a, b
 		}
 	}
 }
@@ -969,6 +1057,50 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	}
 	both(p.seats[rival], kernel.Waiting, p.pack(p.building(rival)))
 	p.planSurveys(both)
+	p.planTrade(both, view, theirs)
+}
+
+// planTrade lets the player use the market, and try what it may not.
+func (p *pair) planTrade(both func(kernel.Seat, kernel.Result, []byte), view, theirs *pb.ViewSnapshot) {
+	const refused = kernel.InvalidTarget
+	own := view.GetMarket().GetOwnOffers()[0].GetId()
+	partner := p.traders[p.rng.IntN(2)]
+	// Before the first economy tick, so that the target sells to the player in it.
+	p.plan = append(p.plan, planned{
+		tick: kernel.Tick(p.rng.IntN(250)), seat: p.seat, payload: p.pack(postCommand(buys, "silk", 1+p.rng.Int64N(6), 2000)), want: kernel.Accepted,
+	})
+	both(p.seat, kernel.Accepted, p.pack(postCommand(buys, "grain", 2, 100, p.keys[p.target], p.keys[partner])))
+	both(p.seat, kernel.NotAble, p.pack(postCommand(sells, "gold", 100_000, 100)))
+	both(p.seat, refused, p.pack(postCommand(buys, "grain", 1, 100, p.keys[partner], "atlantis")))
+	both(p.seat, kernel.Accepted, p.pack(cancelOfferCommand(own)))
+	both(p.seat, kernel.Accepted, p.pack(tariffCommand(p.keys[p.target], uint32(p.rng.IntN(51))))) //nolint:gosec // Small.
+	both(p.seat, refused, p.pack(tariffCommand("atlantis", 5)))
+	both(p.seat, kernel.Accepted, p.pack(embargoCommand(p.keys[partner], true)))
+	both(p.seat, refused, p.pack(embargoCommand("atlantis", true)))
+	// Offers that are not its own: one that never was, one as it sees it, and those of others as they see them.
+	both(p.seat, refused, p.pack(cancelOfferCommand(p.rng.Uint64()|1)))
+	both(p.seat, refused, p.pack(cancelOfferCommand(view.GetMarket().GetOffers()[0].GetId())))
+	both(p.seat, refused, p.pack(cancelOfferCommand(theirs.GetMarket().GetOwnOffers()[0].GetId())))
+	for _, rival := range p.rivals {
+		hidden, _ := p.other.View(p.seats[rival])
+		for _, o := range hidden.GetMarket().GetOwnOffers() {
+			if len(o.GetPartners()) > 0 {
+				both(p.seat, refused, p.pack(cancelOfferCommand(o.GetId())))
+				return
+			}
+		}
+	}
+}
+
+// cargo counts the nations other than the player for which goods are under way in a match, and says whether
+// some are for the player.
+func (p *pair) cargo(s *side) (others int, own bool) {
+	for _, rival := range p.rivals {
+		if len(s.State().Market.Report(s.State().tradeMatch(), rival).Arrivals) > 0 {
+			others++
+		}
+	}
+	return others, len(s.State().Market.Report(s.State().tradeMatch(), p.player).Arrivals) > 0
 }
 
 // planSurveys lets the player survey and cancel. Surveys end at the first economy tick here, which is tick
@@ -1218,6 +1350,7 @@ func TestNonInterference(t *testing.T) {
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
 	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
+	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	found := 0                   // Pairs in which the survey of the player found something.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
@@ -1252,6 +1385,13 @@ func TestNonInterference(t *testing.T) {
 				if p.findings() > 0 {
 					found++
 				}
+				open, own := p.cargo(p.plain)
+				if own {
+					traded++
+				}
+				if all, _ := p.cargo(p.other); all > open {
+					hiddenTrades++
+				}
 			})
 		}
 	})
@@ -1273,6 +1413,10 @@ func TestNonInterference(t *testing.T) {
 	t.Logf("units of the player went after others in %d pairs", reacted)
 	if reacted < minUses {
 		t.Errorf("units of the player went after others in only %d pairs", reacted)
+	}
+	t.Logf("the player traded in %d pairs, and others in secret in %d", traded, hiddenTrades)
+	if traded < pairCount/2 || hiddenTrades < minUses {
+		t.Errorf("the player traded in only %d pairs, or others in secret in only %d", traded, hiddenTrades)
 	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {
@@ -1416,6 +1560,53 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+	"an offer for others in the list": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, rival := range p.rivals {
+				for _, o := range s.State().Market.Report(s.State().tradeMatch(), rival).Offers {
+					if o.Nation == rival && len(o.Partners) > 0 {
+						view.Market.Offers = append(view.Market.Offers, &pb.Offer{Good: string(o.Good), Quantity: int64(o.Quantity)})
+					}
+				}
+			}
+		})
+	},
+	"the cargo of others": func(p *pair, s *side, batch []delivery) []delivery {
+		others, _ := p.cargo(s)
+		for i := range batch {
+			batch[i].data = append(batch[i].data, byte(others)) //nolint:gosec // At most 15.
+		}
+		return batch
+	},
+	"the tariffs and embargoes of others": func(p *pair, s *side, batch []delivery) []delivery {
+		var sum int64
+		for _, rival := range p.rivals {
+			for _, partner := range s.State().Market.Report(s.State().tradeMatch(), rival).Partners {
+				if partner.Nation != p.player {
+					sum += partner.Tariff
+				}
+				if partner.Nation != p.player && partner.Embargo {
+					sum += 1000
+				}
+			}
+		}
+		for i := range batch {
+			batch[i].data = binary.BigEndian.AppendUint64(batch[i].data, uint64(sum)) //nolint:gosec // Only compared.
+		}
+		return batch
+	},
+	"another answer for an offer of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			command := &pb.Command{}
+			if proto.Unmarshal(payload, command) != nil || command.GetCancelOffer() == nil {
+				return false
+			}
+			return slices.ContainsFunc(p.rivals, func(rival world.NationID) bool {
+				serial, ok := s.vision.Vision().Offer(rival, command.GetCancelOffer().GetOffer())
+				return ok && s.State().Market.Owns(rival, serial)
+			})
+		})
+	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
 			if batch[i].what == "result" {
@@ -1476,6 +1667,11 @@ func (p *pair) changeUnitsSeen(s *side, batch []delivery, change func(*pb.Unit, 
 
 // changeEconomy changes the economy in every whole view of a batch.
 func (p *pair) changeEconomy(batch []delivery, change func(*pb.Economy)) []delivery {
+	return p.changeView(batch, func(view *pb.ViewSnapshot) { change(view.GetEconomy()) })
+}
+
+// changeView changes every whole view of a batch.
+func (p *pair) changeView(batch []delivery, change func(*pb.ViewSnapshot)) []delivery {
 	for i := range batch {
 		if batch[i].what != "view" {
 			continue
@@ -1484,7 +1680,7 @@ func (p *pair) changeEconomy(batch []delivery, change func(*pb.Economy)) []deliv
 		if err := proto.Unmarshal(batch[i].data, view); err != nil {
 			p.t.Fatal(err)
 		}
-		change(view.GetEconomy())
+		change(view)
 		batch[i].data = p.encode(view)
 	}
 	return batch
