@@ -504,6 +504,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"State.allied", // The same.
 		"Espionage.revision",
 		"Ledger.revision", "Economy.revision", "Tech.revision", // They only tell vision to look again.
+		"Military.areas",  // Follows from what the nations have and know.
 		"Economy.network", // Follows from the owners, buildings, blockades and capitals.
 		"Clause.Term",     // An interface. The tests of sim/diplomacy check every kind of term.
 	}

@@ -174,6 +174,7 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 		unit.Order, unit.Stance = v.viewOrder(nation, &u.task), pb.Stance(u.task.stance)
 		unit.Routed = u.task.routed
 		unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
+		unit.Supply = pb.SupplyStage(u.force.supply)
 		list = append(list, unit)
 	}
 	return list

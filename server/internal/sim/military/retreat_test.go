@@ -428,7 +428,7 @@ func TestMoraleComesBack(t *testing.T) {
 	g.m.obtain(g.unit(hit)).unrest = 1
 	pay := func(allied func(a, b world.NationID) bool, want map[world.UnitID]kernel.Quantity) {
 		t.Helper()
-		if err := g.m.pay(g.w, map[world.NationID]bool{}, allied); err != nil {
+		if err := g.m.pay(g.w, map[world.NationID]bool{}, nil, allied); err != nil {
 			t.Fatal(err)
 		}
 		for id, morale := range want {

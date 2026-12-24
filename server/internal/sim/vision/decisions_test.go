@@ -182,6 +182,11 @@ var decisions = map[string]decision{
 
 	"military.Military.marches":   decidedInside(),
 	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
+	"military.Military.shortages": decidedInside(),
+	"military.Military.areas":     withheld("follows from what the nation has and knows. Only saves work"),
+	"military.shortage.unit":      withheld("internal ID. The view has the unit"),
+	"military.shortage.ticks":     sentAs("Unit.supply", "UnitMove.supply"), // Only as a stage, to the owner.
+	"military.shortage.dry":       withheld("the owner sees its stock of the goods that its units use"),
 	"military.Military.ready":     withheld("only for the rules"),
 	"military.Military.chance":    withheld("whoever knows it knows the luck of every strike"),
 	"military.Military.finder":    withheld("working memory of path searches"),

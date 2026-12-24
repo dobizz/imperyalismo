@@ -261,6 +261,9 @@ func (m *Military) obtain(u world.Unit) *march {
 }
 
 func (m *Military) forget(unit world.UnitID) {
+	if i, ok := m.shortage(unit); ok {
+		m.shortages = slices.Delete(m.shortages, i, i+1)
+	}
 	if i, ok := m.march(unit); ok {
 		m.marches = slices.Delete(m.marches, i, i+1)
 	}

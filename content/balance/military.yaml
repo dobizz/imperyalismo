@@ -30,6 +30,37 @@
 - key: rout_look_ticks # ticks, which are 200 ms
   value: 150
 
+# Supply, see "Supply" in docs/design/gameplay.md. Military units and merchant ships eat every economy tick, what
+# content/units says, if they are within reach of a source. These are game rules, not history, and first guesses for
+# tuning.
+#
+# How far supply reaches from a source, as a cost of travel over the map as the nation knows it, in the units of
+# movement.yaml: 100 is one hex of plains.
+- key: supply_range_land # cost of travel: about 12 hexes of plains, 6 of hills or 4 of mountains
+  value: 1200
+- key: supply_range_sea # cost of travel: about 40 hexes of sea
+  value: 4000
+# A military unit that gets less than it needs is on rations at first, which has no effect but that its morale does not
+# come back. Then it is short of supply, and after that it starves.
+- key: supply_short_ticks # economy ticks of shortage that a unit is on rations
+  value: 10
+- key: supply_starve_ticks # economy ticks of shortage until a unit starves
+  value: 60
+# With 5, a starving unit that is fed again is short for 10 minutes, on rations for 2 and then supplied.
+- key: supply_recovery # economy ticks of shortage that one tick with enough makes up for
+  value: 5
+# From full morale a unit that stays short routs after 110 minutes, and one that stays starving is gone after 160.
+- key: supply_morale_loss # thousandths of morale per economy tick while short or starving
+  value: 10
+- key: supply_starve_loss # thousandths of full strength per economy tick while starving
+  value: 10
+- key: combat_supply_short # percent of what a unit short of supply deals in combat
+  value: 75
+- key: combat_supply_starving # percent of what a starving unit deals in combat
+  value: 50
+- key: combat_supply_dry # percent of what a unit without its gunpowder deals in combat
+  value: 50
+
 # Matchups: matchup_<attacker>_<defender> is the strength of the attacker against the defender. The names
 # are the classes in content/units, and fort for a fortified town. A pair without a number is 100.
 - key: matchup_infantry_cavalry # percent of strength

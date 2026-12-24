@@ -20,6 +20,8 @@ type Books struct {
 	Marches Marches
 	// Orders may be nil, and then no unit has an order.
 	Orders Orders
+	// Supplies may be nil, and then every unit is supplied.
+	Supplies Supplies
 	// Market may be nil, and then no view has one.
 	Market Market
 	// Tech may be nil, and then no view has a technology part.

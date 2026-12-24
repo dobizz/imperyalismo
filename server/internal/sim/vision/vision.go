@@ -96,6 +96,8 @@ type source struct {
 	route []world.Hex
 	// order is what the unit was told to do. See [Vision.readOrders].
 	order world.Order
+	// supply is how short of supply the unit is. See [Vision.readSupply].
+	supply world.SupplyStage
 }
 
 func (u *source) disc() disc { return disc{u.Hex, u.radius} }
@@ -212,6 +214,7 @@ func (v *Vision) Update(tick kernel.Tick) {
 	next := observe(v.world, v.params, v.spare)
 	v.readMarches(next.units)
 	v.readOrders(next.units)
+	v.readSupply(next.units)
 	v.advance(tick, next)
 }
 

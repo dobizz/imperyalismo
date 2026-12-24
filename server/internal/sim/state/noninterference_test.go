@@ -238,9 +238,11 @@ type pair struct {
 	rout, long bool
 	// disband, demoralize, order, instruct and stances do something to the units of others in the second match, once they are
 	// there.
-	disband, demoralize, order, instruct, stances, weaken bool
+	disband, demoralize, order, instruct, stances, weaken, starve bool
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
+	// supplyRNG is for the last of hiddenChanges alone, see change.
+	supplyRNG *rand.Rand
 	// battle is where two rivals fight in the second match only, if they do.
 	battle  *world.Hex
 	plan    []planned
@@ -265,7 +267,8 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	t.Helper()
 	p := &pair{
 		t: t, rng: rand.New(rand.NewPCG(seed, 5)), //nolint:gosec // A repeatable test.
-		seats: map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
+		supplyRNG: rand.New(rand.NewPCG(seed, 6)), //nolint:gosec // The same.
+		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
 	config := Config{Content: set, Seed: make([]byte, 16), Seats: map[kernel.Seat]string{}, Days: pick(p.rng, []int64{0, 7, 14, 30})}
@@ -297,6 +300,11 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.signTreaties()
 	p.planUnits()
 	p.declareWar()
+	// How well the foe is supplied shows in how hard it strikes, so that is the same in both matches.
+	for _, s := range []*side{p.plain, p.other} {
+		give(t, s.Match, p.foe, "grain", 1_000_000_000)
+		give(t, s.Match, p.foe, "gunpowder", 1_000_000_000)
+	}
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
 	p.arm(p.other, p.player)
@@ -587,6 +595,7 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
+	{"supply of others", func(p *pair) { p.starve = true }}, // Keep it last, see change. In changeUnits.
 }
 
 // stir gives provinces of others, far from all that the player sees, some unrest.
@@ -1000,7 +1009,13 @@ func (p *pair) changeUnits() {
 			if u.Owner == p.player || !p.isFar[u.Hex] && !slices.Contains(p.partners, u.Owner) {
 				continue
 			}
-			if err := w.SetMorale(u.ID, kernel.Quantity(1+p.rng.Int64N(499))); err != nil {
+			// In a long run armies that are beyond supply lose up to 510, so there none may start so low that it flees
+			// sooner than in the other match.
+			least, spread := int64(1), int64(499)
+			if p.long {
+				least, spread = 600, 400
+			}
+			if err := w.SetMorale(u.ID, kernel.Quantity(least+p.rng.Int64N(spread))); err != nil {
 				p.t.Fatal(err)
 			}
 			p.used["morale of others"] = true
@@ -1020,6 +1035,9 @@ func (p *pair) changeUnits() {
 			p.used["routs of others"] = true
 		}
 	}
+	if p.starve {
+		p.cutSupply()
+	}
 	if p.weaken {
 		for u := range w.Units() {
 			// Units far away have any strength. Those of partners, which nobody strikes, have another one in the
@@ -1029,7 +1047,8 @@ func (p *pair) changeUnits() {
 				if !slices.Contains(p.partners, u.Owner) {
 					continue
 				}
-				left = int64(u.FullStrength) - p.rng.Int64N(int64(u.FullStrength)/4)
+				// Not so near the next quarter that starving, at the end of a long run, takes it there.
+				left = int64(u.FullStrength) - p.rng.Int64N(int64(u.FullStrength)/5)
 			}
 			if u.Owner == p.player {
 				continue
@@ -1040,6 +1059,58 @@ func (p *pair) changeUnits() {
 			p.used["strength of others"] = true
 		}
 	}
+}
+
+// cutSupply makes units of others short of supply, which only their owners are told. A shortage changes when a unit
+// flees or starves, which others see. So in a long run it only lacks gunpowder. In a short one, those far away, which
+// nobody sees, may have any shortage, and those of partners, which nobody strikes, are only just short.
+func (p *pair) cutSupply() {
+	s := p.other.State()
+	var planted plantedShortages
+	for u := range s.World.Units() {
+		kind, _ := s.World.Content().Units.Get(u.Type)
+		far := p.isFar[u.Hex]
+		if u.Owner == p.player || u.Owner == p.foe && !far || !far && !slices.Contains(p.partners, u.Owner) ||
+			kind.Class == "" || kind.Class == content.ClassTransport {
+			continue
+		}
+		x := plantedShortage{unit: u.ID, dry: len(kind.Supplies) > 0}
+		switch {
+		case p.long:
+		case far:
+			x.ticks, x.dry = 1+p.supplyRNG.Int64N(61), x.dry && p.supplyRNG.IntN(2) == 0
+		default:
+			x.ticks, x.dry = 1+p.supplyRNG.Int64N(3), x.dry && p.supplyRNG.IntN(2) == 0
+		}
+		if x.ticks > 0 || x.dry {
+			planted = append(planted, x)
+		}
+	}
+	if len(planted) == 0 {
+		return
+	}
+	// No unit is short yet, because no economy tick has passed.
+	if _, err := kernel.DecodeState(encoded(p.t, &planted), shortages{s.Military}); err != nil {
+		p.t.Fatal(err)
+	}
+	p.used["supply of others"] = true
+}
+
+// plantedShortages is coded as [military.Military.StateSupply] codes what it reads.
+type plantedShortages []plantedShortage
+
+type plantedShortage struct {
+	unit  world.UnitID
+	ticks int64
+	dry   bool
+}
+
+func (s *plantedShortages) State(c *kernel.Coder) {
+	kernel.CodeList(c, (*[]plantedShortage)(s), func(c *kernel.Coder, x *plantedShortage) {
+		kernel.CodeInt(c, &x.unit)
+		kernel.CodeInt(c, &x.ticks)
+		c.Bool(&x.dry)
+	})
 }
 
 // orderUnseen plans that a rival gives orders to units that the player cannot see.
@@ -1111,6 +1182,9 @@ func (p *pair) empty(rival world.NationID) {
 	ledger, account := p.other.State().Ledger, economy.NationAccount(rival)
 	var spent []economy.Transfer
 	for asset, amount := range ledger.Balances(account) {
+		if rival == p.foe && (asset == "grain" || asset == "gunpowder") {
+			continue // See newPair.
+		}
 		spent = append(spent, economy.Transfer{
 			From: account, To: economy.Outside, Asset: asset, Amount: amount, Reason: economy.Construction,
 		})
@@ -1538,9 +1612,14 @@ func (p *pair) hiddenUnit() uint64 {
 
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
-	order := p.rng.Perm(len(hiddenChanges))
+	// The last one, of supply, has a draw of its own, so that the pairs are otherwise what they were without it.
+	supply := len(hiddenChanges) - 1
+	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
 		hiddenChanges[i].apply(p)
+	}
+	if p.supplyRNG.IntN(2) == 0 {
+		hiddenChanges[supply].apply(p)
 	}
 	p.placeOther()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.

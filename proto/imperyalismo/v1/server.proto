@@ -149,6 +149,21 @@ message Unit {
   // A unit of the player that has no morale left and flees to a town. It takes no orders until it has rallied. Never
   // set for others.
   bool routed = 12;
+  // How short of supply a unit of the player is. Unspecified for one that is supplied, for merchant ships and
+  // civilians, and always for others.
+  SupplyStage supply = 13;
+}
+
+// SupplyStage is how short of supply a unit is. See "Supply" in docs/design/gameplay.md.
+enum SupplyStage {
+  // Supplied.
+  SUPPLY_STAGE_UNSPECIFIED = 0;
+  // Short for a while only: no effect, but morale does not come back.
+  SUPPLY_STAGE_RATIONS = 1;
+  // Morale falls, and the unit deals less in combat.
+  SUPPLY_STAGE_SHORT = 2;
+  // Morale and strength fall, and the unit deals half.
+  SUPPLY_STAGE_STARVING = 3;
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -242,7 +257,7 @@ message HexChange {
 }
 
 // UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
-// stance, strength, morale or rout.
+// stance, strength, morale, rout or supply.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -262,6 +277,9 @@ message UnitMove {
   optional uint32 morale = 9;
   // Whether the unit is routed now. Not set if it is the same, and never for units of other nations.
   optional bool routed = 10;
+  // The new supply stage, unspecified if the unit is supplied again. Not set if it is the same, and never for units of
+  // other nations.
+  optional SupplyStage supply = 11;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
