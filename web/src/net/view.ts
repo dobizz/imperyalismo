@@ -6,6 +6,8 @@
 import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
   Cargo,
+  ContractDelta,
+  ContractKey,
   EconomyDelta,
   EmbassyDelta,
   EspionageDelta,
@@ -19,6 +21,7 @@ import type {
   OwnOffer,
   ProvinceEconomy,
   Research,
+  Contract as SentContract,
   Economy as SentEconomy,
   Embassy as SentEmbassy,
   Espionage as SentEspionage,
@@ -177,6 +180,8 @@ export interface View {
   readonly espionage: Espionage | null;
   /** Rough figures about the hosts of the player's embassies, by the key of the nation. */
   readonly embassies: ReadonlyMap<string, Readonly<SentEmbassy>>;
+  /** The subsidies and loans of the player that are not paid, by contractKey. */
+  readonly contracts: ReadonlyMap<string, Readonly<SentContract>>;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -198,6 +203,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
     espionage: snapshot.espionage ? newEspionage(snapshot.espionage) : null,
     embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
+    contracts: new Map(snapshot.contracts.map((contract) => [contractKey(contract), contract])),
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -253,6 +259,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.embassies) {
     draft.view.embassies = changeEmbassies(view.embassies, delta.embassies);
+  }
+  if (delta.contracts) {
+    draft.view.contracts = changeContracts(view.contracts, delta.contracts);
   }
   return draft.view;
 }
@@ -406,6 +415,18 @@ function changeEmbassies(old: View["embassies"], delta: EmbassyDelta): View["emb
   return changeMap(old, [
     ...delta.removed.map((nation): [string, undefined] => [nation, undefined]),
     ...delta.embassies.map((embassy): [string, SentEmbassy] => [embassy.nation, embassy]),
+  ]);
+}
+
+/** Names a subsidy or loan among those of a nation. */
+export function contractKey({ nation, number, term }: Omit<ContractKey, "$typeName">): string {
+  return `${nation} ${number} ${term}`;
+}
+
+function changeContracts(old: View["contracts"], delta: ContractDelta): View["contracts"] {
+  return changeMap(old, [
+    ...delta.removed.map((key): [string, undefined] => [contractKey(key), undefined]),
+    ...delta.contracts.map((contract): [string, SentContract] => [contractKey(contract), contract]),
   ]);
 }
 
