@@ -430,3 +430,24 @@ caption h3 {
 [role="alert"] {
   color: var(--error);
 }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.swatch {
+  width: 1.75rem;
+  height: 2rem;
+  flex: none;
+}

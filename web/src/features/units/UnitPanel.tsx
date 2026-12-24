@@ -32,6 +32,8 @@ export function UnitPanel({ store, bridge }: { store: MatchStore; bridge: EventB
   const [problem, setProblem] = useState("");
   const groups = useRef(new Map<string, ReadonlySet<bigint>>());
   const enabled = useRef(true);
+  /** A click on the map chooses a province for the governance page, and gives no order. */
+  const picking = useRef(false);
 
   // Units that have gone drop out of the selection.
   const selected = useMemo(() => (view ? prune(picked, view) : NONE), [picked, view]);
@@ -81,6 +83,9 @@ export function UnitPanel({ store, bridge }: { store: MatchStore; bridge: EventB
   };
 
   const clicked = ({ hex, own, second, add, touch }: GameEvents["hexClicked"]) => {
+    if (picking.current && !second) {
+      return;
+    }
     if (selected.size > 0 && (second || moving)) {
       // A first tap only shows the way.
       if (touch && chosen !== hex) {
@@ -139,6 +144,7 @@ export function UnitPanel({ store, bridge }: { store: MatchStore; bridge: EventB
     bridge.on("unitsBoxed", (data) => latest.current.boxed(data), signal);
     bridge.on("hexHovered", (data) => latest.current.hover(data), signal);
     bridge.on("inputEnabled", (on) => (enabled.current = on), signal);
+    bridge.on("picking", (on) => (picking.current = on), signal);
     window.addEventListener("keydown", (event) => latest.current.key(event), { signal });
     return () => controller.abort();
   }, [bridge]);
