@@ -15,17 +15,21 @@ import type {
   Offer,
   OwnOffer,
   ProvinceEconomy,
+  Research,
   Economy as SentEconomy,
   Market as SentMarket,
+  Technology as SentTechnology,
   Unit as SentUnit,
   Stance,
   Stock,
+  TechnologyDelta,
   Terrain,
   Town,
   TradePartner,
   Transport,
   UnitMove,
   UnitOrder,
+  UnknownTechnology,
   ViewDelta,
   ViewSnapshot,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -105,6 +109,17 @@ export interface Market {
   readonly prices: ReadonlyMap<string, Readonly<MarketPrice>>;
 }
 
+/** What the player's own nation knows and researches. Technologies are named by their keys. */
+export interface Technology {
+  readonly known: ReadonlySet<string>;
+  /** The research queue, first things first. */
+  readonly queue: readonly Readonly<Research>[];
+  /** What each technology that the nation does not know would cost it now, also those in the queue. */
+  readonly unknown: ReadonlyMap<string, Readonly<UnknownTechnology>>;
+  /** How long any technology takes, in minutes of work. */
+  readonly needed: number;
+}
+
 export interface View {
   readonly tick: number;
   /** The key of the player's nation. */
@@ -121,6 +136,8 @@ export interface View {
   readonly economy: Economy | null;
   /** The same. */
   readonly market: Market | null;
+  /** The same. */
+  readonly technology: Technology | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -139,6 +156,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     lastSeen: new Map(),
     economy: snapshot.economy ? newEconomy(snapshot.economy) : null,
     market: snapshot.market ? newMarket(snapshot.market) : null,
+    technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -185,6 +203,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.market) {
     draft.view.market = changeMarket(view.market, delta.market);
+  }
+  if (delta.technology) {
+    draft.view.technology = changeTechnology(view.technology, delta.technology);
   }
   return draft.view;
 }
@@ -275,6 +296,34 @@ function changeMarket(old: Market | null, delta: MarketDelta): Market {
   };
 }
 
+function newTechnology({ known, queue, unknown, needed }: SentTechnology): Technology {
+  return {
+    known: new Set(known),
+    queue,
+    unknown: new Map(unknown.map((technology) => [technology.technology, technology])),
+    needed,
+  };
+}
+
+function changeTechnology(old: Technology | null, delta: TechnologyDelta): Technology {
+  if (!old) {
+    throw new ViewError("a change of technology that is not there");
+  }
+  const { learned, queue, unknown } = delta;
+  return {
+    ...old,
+    known: learned.length ? new Set([...old.known, ...learned]) : old.known,
+    queue: queue?.entries ?? old.queue,
+    unknown: changeMap(old.unknown, [
+      ...learned.map((key): [string, undefined] => [key, undefined]),
+      ...unknown.map((technology): [string, UnknownTechnology] => [
+        technology.technology,
+        technology,
+      ]),
+    ]),
+  };
+}
+
 /** Returns a map with some entries replaced or, if they have no value, taken out. */
 function changeMap<Key, Value>(
   old: ReadonlyMap<Key, Value>,
@@ -288,7 +337,7 @@ function changeMap<Key, Value>(
     if (value !== undefined) {
       next.set(key, value);
     } else if (!next.delete(key)) {
-      throw new ViewError(`${key} is taken out of a view that does not have it`);
+      throw new ViewError(`${key} is taken out of a list that does not have it`);
     }
   }
   return next;

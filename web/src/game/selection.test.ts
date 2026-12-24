@@ -26,6 +26,7 @@ function view(...units: Unit[]): View {
     units: new Map(units.map((one) => [one.id, one])),
     economy: null,
     market: null,
+    technology: null,
   };
 }
 

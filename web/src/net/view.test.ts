@@ -6,13 +6,22 @@ import {
   type MarketDeltaSchema,
   OrderKind,
   Stance,
+  type TechnologyDeltaSchema,
   Terrain,
   type UnitMoveSchema,
   ViewDeltaSchema,
   ViewSnapshotSchema,
 } from "./gen/imperyalismo/v1/server_pb";
 import { snapshot } from "./testSocket";
-import { applyDelta, type Economy, flowKey, fromSnapshot, type Market, ViewError } from "./view";
+import {
+  applyDelta,
+  type Economy,
+  flowKey,
+  fromSnapshot,
+  type Market,
+  type Technology,
+  ViewError,
+} from "./view";
 
 const start = () => {
   const message = snapshot();
@@ -139,7 +148,15 @@ test("an empty delta changes only the tick", () => {
   const before = start();
   const after = applyDelta(before, delta({ tick: 12 }));
   expect(after).toEqual({ ...before, tick: 12 });
-  for (const part of ["hexes", "towns", "units", "lastSeen", "economy", "market"] as const) {
+  for (const part of [
+    "hexes",
+    "towns",
+    "units",
+    "lastSeen",
+    "economy",
+    "market",
+    "technology",
+  ] as const) {
     expect(after[part]).toBe(before[part]);
   }
 });
@@ -391,4 +408,57 @@ test("keeps the order and stance of a unit until they change", () => {
     }),
   );
   expect(whole.units.get(1n)).toMatchObject({ order: attack, stance: Stance.AGGRESSIVE });
+});
+
+const learned = () =>
+  fromSnapshot(
+    create(ViewSnapshotSchema, {
+      technology: {
+        known: ["weaving"],
+        queue: [{ technology: "gunpowder", done: 3 }],
+        unknown: [{ technology: "gunpowder", money: 9n, done: 3 }, { technology: "porcelain" }],
+        needed: 202,
+      },
+    }),
+  );
+const technologyDelta = (technology: MessageInitShape<typeof TechnologyDeltaSchema>) =>
+  delta({ technology });
+
+test("a snapshot may have the technology of the nation", () => {
+  expect(start().technology).toBeNull();
+  const { technology } = learned();
+  expect(technology?.known).toEqual(new Set(["weaving"]));
+  expect(technology?.queue[0]?.done).toBe(3);
+  expect(technology?.unknown.get("gunpowder")?.money).toBe(9n);
+  expect(technology?.needed).toBe(202);
+});
+
+test("a delta changes parts of the technology, and the others stay the same objects", () => {
+  const before = learned();
+  const old = before.technology as Technology;
+  expect(applyDelta(before, delta({})).technology).toBe(old);
+
+  const cheaper = applyDelta(
+    before,
+    technologyDelta({ unknown: [{ technology: "porcelain", discountPercent: 10 }] }),
+  ).technology as Technology;
+  expect(cheaper.unknown.get("porcelain")?.discountPercent).toBe(10);
+  expect(cheaper.unknown.get("gunpowder")).toBe(old.unknown.get("gunpowder"));
+  expect(cheaper.known).toBe(old.known);
+  expect(cheaper.queue).toBe(old.queue);
+
+  const done = applyDelta(before, technologyDelta({ learned: ["gunpowder"], queue: {} }))
+    .technology as Technology;
+  expect([...done.known]).toEqual(["weaving", "gunpowder"]);
+  expect(done.queue).toEqual([]);
+  expect([...done.unknown.keys()]).toEqual(["porcelain"]);
+  expect(done.needed).toBe(202);
+  // The old view is as it was.
+  expect(old.known.size).toBe(1);
+  expect(old.unknown.size).toBe(2);
+});
+
+test("refuses a change of technology that does not fit", () => {
+  expect(() => applyDelta(start(), technologyDelta({}))).toThrow(ViewError);
+  expect(() => applyDelta(learned(), technologyDelta({ learned: ["weaving"] }))).toThrow(ViewError);
 });
