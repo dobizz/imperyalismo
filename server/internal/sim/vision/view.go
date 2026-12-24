@@ -127,6 +127,7 @@ type visibleUnit struct {
 	// step and route are what the viewer may know of the way of the unit, see [Vision.way].
 	leg   leg
 	route []world.Hex
+	task  task // See [Vision.taskOf].
 }
 
 // appendVisible appends the units that a nation sees, in the order of their server IDs.
@@ -136,6 +137,7 @@ func (v *Vision) appendVisible(list []visibleUnit, s *sight, nation world.Nation
 			u := &v.state.units[position]
 			unit := visibleUnit{seenUnit: u.seen(), index: u.index, serial: serial, unit: u.ID}
 			unit.leg, unit.route = way(u, s, nation)
+			unit.task = v.taskOf(u, s, nation)
 			list = append(list, unit)
 		}
 	}
@@ -162,6 +164,7 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 		unit := v.viewUnit(u.index, u.seenUnit)
 		unit.Id = u.id
 		unit.Step, unit.Route = viewStep(u.leg), viewRoute(u.route)
+		unit.Order, unit.Stance = v.viewOrder(nation, &u.task), pb.Stance(u.task.stance)
 		list = append(list, unit)
 	}
 	return list

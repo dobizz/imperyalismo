@@ -103,6 +103,40 @@ message Unit {
   UnitStep step = 6;
   // The rest of the way of a unit of the player that is on a step. Never set for others.
   UnitRoute route = 7;
+  // The order of a unit of the player. It is not set for a unit without one, and never for others.
+  UnitOrder order = 8;
+  // Set for every unit of the player, and never for others.
+  Stance stance = 9;
+}
+
+// UnitOrder is what a unit of the player was told to do.
+message UnitOrder {
+  OrderKind kind = 1;
+  // Hexes as in UnitRoute: where the unit will stand after a move, the hex that it guards, or the hexes of a
+  // patrol, from the one where it began. Empty for an attack and for guarding a unit.
+  repeated uint32 hexes = 2;
+  // The ID of the unit that it attacks or guards, or 0.
+  fixed64 target = 3;
+}
+
+// Stance is what a unit does by itself about hostile units while it has no order or guards something.
+enum Stance {
+  STANCE_UNSPECIFIED = 0;
+  // Stays on its hex, or on the way of its order.
+  STANCE_HOLD = 1;
+  // Engages only what is next to it, and comes back. This is the stance of a new unit.
+  STANCE_DEFENSIVE = 2;
+  // Goes after what comes near, but not far, and comes back.
+  STANCE_AGGRESSIVE = 3;
+}
+
+enum OrderKind {
+  ORDER_KIND_UNSPECIFIED = 0;
+  ORDER_KIND_MOVE = 1;
+  ORDER_KIND_ATTACK_MOVE = 2;
+  ORDER_KIND_ATTACK = 3;
+  ORDER_KIND_PATROL = 4;
+  ORDER_KIND_GUARD = 5;
 }
 
 // UnitStep is the way of a unit from the hex where it is to the next one. It arrives at to_tick.
@@ -157,7 +191,7 @@ message HexChange {
   optional string owner = 4;
 }
 
-// UnitMove is a unit that is still in view, on another hex, or with another step or route.
+// UnitMove is a unit that is still in view, on another hex, or with another step, route, order or stance.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -167,6 +201,10 @@ message UnitMove {
   // The route that replaces that of the unit. An empty one takes it away. If it is not set, the unit
   // keeps its route, except that the first hex is dropped if the unit is on it now.
   UnitRoute route = 5;
+  // The order that replaces that of the unit. An empty one takes it away. Not set if it is the same.
+  UnitOrder order = 6;
+  // The new stance. Unspecified if it is the same.
+  Stance stance = 7;
 }
 
 // Economy is what a nation has and does. All amounts are in thousandths of a unit or ducat, and shares in

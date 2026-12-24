@@ -176,6 +176,21 @@ var decisions = map[string]decision{
 	"military.march.route": sentAs("UnitStep.column", "UnitStep.row"),
 	"military.march.from":  sentAs("UnitStep.from_tick"),
 	"military.march.to":    sentAs("UnitStep.to_tick"),
+	// All of these only to the owner of the unit, and none of them for a foreign one.
+	"military.march.stance": sentAs("Unit.stance", "UnitMove.stance"),
+	"military.march.kind":   sentAs("UnitOrder.kind"),
+	"military.march.pace":   withheld("the ticks of the step show it"),
+	"military.march.post":   sentAs("UnitOrder.hexes"), // Not of a patrol that has left its way.
+	"military.march.away":   withheld("the route shows it"),
+	// Only that of an order to attack, as the ID that the player has for the unit.
+	"military.march.enemy":      sentAs("UnitOrder.target"),
+	"military.march.enemyOwner": withheld("internal ID. The view has the unit"),
+	"military.march.seen":       withheld("the view shows where the enemy is, and the way of the unit leads there"),
+	"military.march.aim":        withheld("only for the rules"),
+	"military.march.points":     sentAs("UnitOrder.hexes"),
+	"military.march.leg":        withheld("the route shows it"),
+	"military.march.back":       withheld("the route shows it"),
+	"military.march.ward":       sentAs("UnitOrder.target"),
 
 	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
 	"military.province.last":      withheld("tells how much was ever ordered in the province"),

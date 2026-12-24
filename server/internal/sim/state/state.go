@@ -33,6 +33,10 @@ type State struct {
 	// vision is that of the match, for commands that name a unit by the ID that the player sees. The system
 	// saves its own memory, so it is not coded here.
 	vision *vision.System
+
+	// atWar says whether the second nation is hostile to the first. It is nil in a match, where nobody is
+	// until task P5-10 adds war. Only tests set it.
+	atWar func(nation, other world.NationID) bool
 }
 
 // ownUnit returns the unit that a nation means by an ID from its view, if the nation owns it. It does not
@@ -50,12 +54,17 @@ func blank(set *content.Set) *State {
 
 // books returns what vision shows each nation of its own economy.
 func (s *State) books() vision.Books {
-	return vision.Books{Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military}
+	return vision.Books{Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military}
 }
 
 // known returns the map as a nation knows it, which is all that a way may depend on.
 func (s *State) known(nation world.NationID) world.Knowledge {
 	return s.vision.Vision().Known(nation, nil) // Nothing blocks yet: units pass through each other.
+}
+
+// sight returns what the nations know and how they stand to each other, for the units that act on it.
+func (s *State) sight() military.Sight {
+	return military.Sight{Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar}
 }
 
 // newRelations returns relations without history between all nations in the world.

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package imperyalismo.v1;
 
+import "imperyalismo/v1/server.proto";
+
 option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
 
 // ClientMessage is the envelope for everything a client sends over the game socket.
@@ -49,6 +51,10 @@ message Command {
     DisbandUnit disband_unit = 53;
     MoveUnits move_units = 54;
     StopUnits stop_units = 55;
+    AttackUnit attack_unit = 56;
+    PatrolUnits patrol_units = 57;
+    GuardUnits guard_units = 58;
+    SetStance set_stance = 59;
   }
 }
 
@@ -212,18 +218,76 @@ message DisbandUnit {
 // Either every unit is taken or none: if one is not a unit of the player in view, the result is
 // INVALID_TARGET. The result is NOT_ABLE if the player knows that none of the units can ever enter the
 // hex, such as a land unit and the open sea. A unit that finds no way stops.
+//
+// Units that would stand on a hex that is full of units of the player get one of the nearest free hexes.
 message MoveUnits {
   // The IDs of the units in the player's view, at most 400, which keeps the command below 4 KiB. A
   // repeated ID counts once.
   repeated fixed64 units = 1;
   uint32 column = 2;
   uint32 row = 3;
+  // Go after hostile units that come near on the way, and then go on to the hex.
+  bool attack = 4;
+  // Unspecified counts as loose.
+  Formation formation = 5;
+}
+
+// Formation is how the units of one order go.
+enum Formation {
+  FORMATION_UNSPECIFIED = 0;
+  // Each unit at its own speed.
+  FORMATION_LOOSE = 1;
+  // All at the speed of the slowest.
+  FORMATION_TOGETHER = 2;
 }
 
 // StopUnits ends the orders of units of the player, which stay on the hex where they are. The rules for
 // units are those of MoveUnits.
 message StopUnits {
   repeated fixed64 units = 1;
+}
+
+// AttackUnit sends units of the player after a unit of another nation, for as long as the player sees it.
+// Then they go to the hex where the player last saw it, and the order ends there. The rules for units are
+// those of MoveUnits. A target that is missing, out of sight or the player's own gives INVALID_TARGET.
+message AttackUnit {
+  repeated fixed64 units = 1;
+  // The ID of the target in the player's view.
+  fixed64 target = 2;
+}
+
+// PatrolUnits sends each unit from the hex where it is along the waypoints and back, until it gets another
+// order. It goes after hostile units near the way. The rules for units are those of MoveUnits.
+message PatrolUnits {
+  repeated fixed64 units = 1;
+  // From 1 to 8.
+  repeated Waypoint waypoints = 2;
+}
+
+// Waypoint is a hex on the way of a patrol.
+message Waypoint {
+  uint32 column = 1;
+  uint32 row = 2;
+}
+
+// GuardUnits makes units stay near another unit of the player, or near a hex, until they get another order.
+// Their stance says what they do about hostile units. The rules for units are those of MoveUnits.
+message GuardUnits {
+  repeated fixed64 units = 1;
+  // One of the two must be set.
+  oneof ward {
+    // The ID of a unit of the player that is not among the units.
+    fixed64 unit = 2;
+    Waypoint hex = 3;
+  }
+}
+
+// SetStance says what units of the player do by themselves. It does not end their orders. The rules for
+// units are those of MoveUnits.
+message SetStance {
+  repeated fixed64 units = 1;
+  // Must be set.
+  Stance stance = 2;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never

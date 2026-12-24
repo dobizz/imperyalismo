@@ -17,6 +17,8 @@ type Books struct {
 	Ledger  *economy.Ledger
 	// Marches may be nil, and then no unit is on its way.
 	Marches Marches
+	// Orders may be nil, and then no unit has an order.
+	Orders Orders
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -25,6 +27,7 @@ func (v *Vision) Follow(books Books) {
 	v.books = books
 	v.readBooks()
 	v.readMarches(v.state.units)
+	v.readOrders(v.state.units)
 }
 
 // updateEconomy looks at the economy again if anything in it, or the owner of a province, has changed.

@@ -132,6 +132,15 @@ func (v *Vision) number() {
 // it came back since. Send INVALID_TARGET for all of them, and also if the world has no such unit
 // any more, because it was lost since the last update.
 func (v *Vision) Unit(nation world.NationID, id uint64) (world.UnitID, bool) {
+	position, ok := v.position(nation, id)
+	if !ok {
+		return 0, false
+	}
+	return v.state.units[position].ID, true
+}
+
+// position returns the place in v.state of the unit that a nation means by an ID.
+func (v *Vision) position(nation world.NationID, id uint64) (int, bool) {
 	s := v.sightOf(nation)
 	if s == nil {
 		return 0, false
@@ -141,8 +150,5 @@ func (v *Vision) Unit(nation world.NationID, id uint64) (world.UnitID, bool) {
 		return 0, false
 	}
 	position := slices.Index(s.serials, serial)
-	if position < 0 {
-		return 0, false
-	}
-	return v.state.units[position].ID, true
+	return position, position >= 0
 }

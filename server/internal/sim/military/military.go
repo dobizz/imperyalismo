@@ -26,7 +26,8 @@ type Military struct {
 	// lastEscrow is the newest ID of a recruitment account.
 	lastEscrow uint32
 
-	// marches holds the units that have an order to move, in the order of their IDs.
+	// marches holds the units that have an order, are on a way or have another stance than the usual one, in
+	// the order of their IDs.
 	marches []march
 	// lastAsked counts the orders that needed a way.
 	lastAsked uint64
@@ -116,7 +117,7 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	if err := e.Discharge(home, m.rules.units[kind].people); err != nil {
 		return 0, err
 	}
-	m.Halt(u.ID)
+	m.forget(u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 

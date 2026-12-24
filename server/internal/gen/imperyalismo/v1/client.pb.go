@@ -71,6 +71,58 @@ func (TreatySide) EnumDescriptor() ([]byte, []int) {
 	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{0}
 }
 
+// Formation is how the units of one order go.
+type Formation int32
+
+const (
+	Formation_FORMATION_UNSPECIFIED Formation = 0
+	// Each unit at its own speed.
+	Formation_FORMATION_LOOSE Formation = 1
+	// All at the speed of the slowest.
+	Formation_FORMATION_TOGETHER Formation = 2
+)
+
+// Enum value maps for Formation.
+var (
+	Formation_name = map[int32]string{
+		0: "FORMATION_UNSPECIFIED",
+		1: "FORMATION_LOOSE",
+		2: "FORMATION_TOGETHER",
+	}
+	Formation_value = map[string]int32{
+		"FORMATION_UNSPECIFIED": 0,
+		"FORMATION_LOOSE":       1,
+		"FORMATION_TOGETHER":    2,
+	}
+)
+
+func (x Formation) Enum() *Formation {
+	p := new(Formation)
+	*p = x
+	return p
+}
+
+func (x Formation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Formation) Descriptor() protoreflect.EnumDescriptor {
+	return file_imperyalismo_v1_client_proto_enumTypes[1].Descriptor()
+}
+
+func (Formation) Type() protoreflect.EnumType {
+	return &file_imperyalismo_v1_client_proto_enumTypes[1]
+}
+
+func (x Formation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Formation.Descriptor instead.
+func (Formation) EnumDescriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{1}
+}
+
 // ClientMessage is the envelope for everything a client sends over the game socket.
 //
 // The client is untrusted. No message here may state a result, a balance, ownership, the current
@@ -264,6 +316,10 @@ type Command struct {
 	//	*Command_DisbandUnit
 	//	*Command_MoveUnits
 	//	*Command_StopUnits
+	//	*Command_AttackUnit
+	//	*Command_PatrolUnits
+	//	*Command_GuardUnits
+	//	*Command_SetStance
 	Intention     isCommand_Intention `protobuf_oneof:"intention"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -475,6 +531,42 @@ func (x *Command) GetStopUnits() *StopUnits {
 	return nil
 }
 
+func (x *Command) GetAttackUnit() *AttackUnit {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_AttackUnit); ok {
+			return x.AttackUnit
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetPatrolUnits() *PatrolUnits {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_PatrolUnits); ok {
+			return x.PatrolUnits
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetGuardUnits() *GuardUnits {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_GuardUnits); ok {
+			return x.GuardUnits
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetSetStance() *SetStance {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_SetStance); ok {
+			return x.SetStance
+		}
+	}
+	return nil
+}
+
 type isCommand_Intention interface {
 	isCommand_Intention()
 }
@@ -551,6 +643,22 @@ type Command_StopUnits struct {
 	StopUnits *StopUnits `protobuf:"bytes,55,opt,name=stop_units,json=stopUnits,proto3,oneof"`
 }
 
+type Command_AttackUnit struct {
+	AttackUnit *AttackUnit `protobuf:"bytes,56,opt,name=attack_unit,json=attackUnit,proto3,oneof"`
+}
+
+type Command_PatrolUnits struct {
+	PatrolUnits *PatrolUnits `protobuf:"bytes,57,opt,name=patrol_units,json=patrolUnits,proto3,oneof"`
+}
+
+type Command_GuardUnits struct {
+	GuardUnits *GuardUnits `protobuf:"bytes,58,opt,name=guard_units,json=guardUnits,proto3,oneof"`
+}
+
+type Command_SetStance struct {
+	SetStance *SetStance `protobuf:"bytes,59,opt,name=set_stance,json=setStance,proto3,oneof"`
+}
+
 func (*Command_ProposeTreaty) isCommand_Intention() {}
 
 func (*Command_CounterTreaty) isCommand_Intention() {}
@@ -586,6 +694,14 @@ func (*Command_DisbandUnit) isCommand_Intention() {}
 func (*Command_MoveUnits) isCommand_Intention() {}
 
 func (*Command_StopUnits) isCommand_Intention() {}
+
+func (*Command_AttackUnit) isCommand_Intention() {}
+
+func (*Command_PatrolUnits) isCommand_Intention() {}
+
+func (*Command_GuardUnits) isCommand_Intention() {}
+
+func (*Command_SetStance) isCommand_Intention() {}
 
 // ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
 type ProposeTreaty struct {
@@ -1702,13 +1818,19 @@ func (x *DisbandUnit) GetUnit() uint64 {
 // Either every unit is taken or none: if one is not a unit of the player in view, the result is
 // INVALID_TARGET. The result is NOT_ABLE if the player knows that none of the units can ever enter the
 // hex, such as a land unit and the open sea. A unit that finds no way stops.
+//
+// Units that would stand on a hex that is full of units of the player get one of the nearest free hexes.
 type MoveUnits struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The IDs of the units in the player's view, at most 400, which keeps the command below 4 KiB. A
 	// repeated ID counts once.
-	Units         []uint64 `protobuf:"fixed64,1,rep,packed,name=units,proto3" json:"units,omitempty"`
-	Column        uint32   `protobuf:"varint,2,opt,name=column,proto3" json:"column,omitempty"`
-	Row           uint32   `protobuf:"varint,3,opt,name=row,proto3" json:"row,omitempty"`
+	Units  []uint64 `protobuf:"fixed64,1,rep,packed,name=units,proto3" json:"units,omitempty"`
+	Column uint32   `protobuf:"varint,2,opt,name=column,proto3" json:"column,omitempty"`
+	Row    uint32   `protobuf:"varint,3,opt,name=row,proto3" json:"row,omitempty"`
+	// Go after hostile units that come near on the way, and then go on to the hex.
+	Attack bool `protobuf:"varint,4,opt,name=attack,proto3" json:"attack,omitempty"`
+	// Unspecified counts as loose.
+	Formation     Formation `protobuf:"varint,5,opt,name=formation,proto3,enum=imperyalismo.v1.Formation" json:"formation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1764,6 +1886,20 @@ func (x *MoveUnits) GetRow() uint32 {
 	return 0
 }
 
+func (x *MoveUnits) GetAttack() bool {
+	if x != nil {
+		return x.Attack
+	}
+	return false
+}
+
+func (x *MoveUnits) GetFormation() Formation {
+	if x != nil {
+		return x.Formation
+	}
+	return Formation_FORMATION_UNSPECIFIED
+}
+
 // StopUnits ends the orders of units of the player, which stay on the hex where they are. The rules for
 // units are those of MoveUnits.
 type StopUnits struct {
@@ -1810,6 +1946,320 @@ func (x *StopUnits) GetUnits() []uint64 {
 	return nil
 }
 
+// AttackUnit sends units of the player after a unit of another nation, for as long as the player sees it.
+// Then they go to the hex where the player last saw it, and the order ends there. The rules for units are
+// those of MoveUnits. A target that is missing, out of sight or the player's own gives INVALID_TARGET.
+type AttackUnit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Units []uint64               `protobuf:"fixed64,1,rep,packed,name=units,proto3" json:"units,omitempty"`
+	// The ID of the target in the player's view.
+	Target        uint64 `protobuf:"fixed64,2,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttackUnit) Reset() {
+	*x = AttackUnit{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttackUnit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttackUnit) ProtoMessage() {}
+
+func (x *AttackUnit) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttackUnit.ProtoReflect.Descriptor instead.
+func (*AttackUnit) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *AttackUnit) GetUnits() []uint64 {
+	if x != nil {
+		return x.Units
+	}
+	return nil
+}
+
+func (x *AttackUnit) GetTarget() uint64 {
+	if x != nil {
+		return x.Target
+	}
+	return 0
+}
+
+// PatrolUnits sends each unit from the hex where it is along the waypoints and back, until it gets another
+// order. It goes after hostile units near the way. The rules for units are those of MoveUnits.
+type PatrolUnits struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Units []uint64               `protobuf:"fixed64,1,rep,packed,name=units,proto3" json:"units,omitempty"`
+	// From 1 to 8.
+	Waypoints     []*Waypoint `protobuf:"bytes,2,rep,name=waypoints,proto3" json:"waypoints,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PatrolUnits) Reset() {
+	*x = PatrolUnits{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PatrolUnits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PatrolUnits) ProtoMessage() {}
+
+func (x *PatrolUnits) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PatrolUnits.ProtoReflect.Descriptor instead.
+func (*PatrolUnits) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *PatrolUnits) GetUnits() []uint64 {
+	if x != nil {
+		return x.Units
+	}
+	return nil
+}
+
+func (x *PatrolUnits) GetWaypoints() []*Waypoint {
+	if x != nil {
+		return x.Waypoints
+	}
+	return nil
+}
+
+// Waypoint is a hex on the way of a patrol.
+type Waypoint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Column        uint32                 `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"`
+	Row           uint32                 `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Waypoint) Reset() {
+	*x = Waypoint{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Waypoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Waypoint) ProtoMessage() {}
+
+func (x *Waypoint) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Waypoint.ProtoReflect.Descriptor instead.
+func (*Waypoint) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *Waypoint) GetColumn() uint32 {
+	if x != nil {
+		return x.Column
+	}
+	return 0
+}
+
+func (x *Waypoint) GetRow() uint32 {
+	if x != nil {
+		return x.Row
+	}
+	return 0
+}
+
+// GuardUnits makes units stay near another unit of the player, or near a hex, until they get another order.
+// Their stance says what they do about hostile units. The rules for units are those of MoveUnits.
+type GuardUnits struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Units []uint64               `protobuf:"fixed64,1,rep,packed,name=units,proto3" json:"units,omitempty"`
+	// One of the two must be set.
+	//
+	// Types that are valid to be assigned to Ward:
+	//
+	//	*GuardUnits_Unit
+	//	*GuardUnits_Hex
+	Ward          isGuardUnits_Ward `protobuf_oneof:"ward"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GuardUnits) Reset() {
+	*x = GuardUnits{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GuardUnits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GuardUnits) ProtoMessage() {}
+
+func (x *GuardUnits) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GuardUnits.ProtoReflect.Descriptor instead.
+func (*GuardUnits) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *GuardUnits) GetUnits() []uint64 {
+	if x != nil {
+		return x.Units
+	}
+	return nil
+}
+
+func (x *GuardUnits) GetWard() isGuardUnits_Ward {
+	if x != nil {
+		return x.Ward
+	}
+	return nil
+}
+
+func (x *GuardUnits) GetUnit() uint64 {
+	if x != nil {
+		if x, ok := x.Ward.(*GuardUnits_Unit); ok {
+			return x.Unit
+		}
+	}
+	return 0
+}
+
+func (x *GuardUnits) GetHex() *Waypoint {
+	if x != nil {
+		if x, ok := x.Ward.(*GuardUnits_Hex); ok {
+			return x.Hex
+		}
+	}
+	return nil
+}
+
+type isGuardUnits_Ward interface {
+	isGuardUnits_Ward()
+}
+
+type GuardUnits_Unit struct {
+	// The ID of a unit of the player that is not among the units.
+	Unit uint64 `protobuf:"fixed64,2,opt,name=unit,proto3,oneof"`
+}
+
+type GuardUnits_Hex struct {
+	Hex *Waypoint `protobuf:"bytes,3,opt,name=hex,proto3,oneof"`
+}
+
+func (*GuardUnits_Unit) isGuardUnits_Ward() {}
+
+func (*GuardUnits_Hex) isGuardUnits_Ward() {}
+
+// SetStance says what units of the player do by themselves. It does not end their orders. The rules for
+// units are those of MoveUnits.
+type SetStance struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Units []uint64               `protobuf:"fixed64,1,rep,packed,name=units,proto3" json:"units,omitempty"`
+	// Must be set.
+	Stance        Stance `protobuf:"varint,2,opt,name=stance,proto3,enum=imperyalismo.v1.Stance" json:"stance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetStance) Reset() {
+	*x = SetStance{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetStance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetStance) ProtoMessage() {}
+
+func (x *SetStance) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetStance.ProtoReflect.Descriptor instead.
+func (*SetStance) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *SetStance) GetUnits() []uint64 {
+	if x != nil {
+		return x.Units
+	}
+	return nil
+}
+
+func (x *SetStance) GetStance() Stance {
+	if x != nil {
+		return x.Stance
+	}
+	return Stance_STANCE_UNSPECIFIED
+}
+
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
 // widens vision. The map wraps east to west, so the rectangle may cross the last column.
 type SetViewport struct {
@@ -1824,7 +2274,7 @@ type SetViewport struct {
 
 func (x *SetViewport) Reset() {
 	*x = SetViewport{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[24]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1836,7 +2286,7 @@ func (x *SetViewport) String() string {
 func (*SetViewport) ProtoMessage() {}
 
 func (x *SetViewport) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[24]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1849,7 +2299,7 @@ func (x *SetViewport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetViewport.ProtoReflect.Descriptor instead.
 func (*SetViewport) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{24}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetViewport) GetWestColumn() uint32 {
@@ -1890,7 +2340,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[25]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1902,7 +2352,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[25]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1915,7 +2365,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{25}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *Ping) GetNonce() uint32 {
@@ -1929,7 +2379,7 @@ var File_imperyalismo_v1_client_proto protoreflect.FileDescriptor
 
 const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\n" +
-	"\x1cimperyalismo/v1/client.proto\x12\x0fimperyalismo.v1\"\xf0\x01\n" +
+	"\x1cimperyalismo/v1/client.proto\x12\x0fimperyalismo.v1\x1a\x1cimperyalismo/v1/server.proto\"\xf0\x01\n" +
 	"\rClientMessage\x12.\n" +
 	"\x05hello\x18\x01 \x01(\v2\x16.imperyalismo.v1.HelloH\x00R\x05hello\x124\n" +
 	"\acommand\x18\x02 \x01(\v2\x18.imperyalismo.v1.CommandH\x00R\acommand\x12A\n" +
@@ -1937,7 +2387,7 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x04ping\x18\x04 \x01(\v2\x15.imperyalismo.v1.PingH\x00R\x04pingB\t\n" +
 	"\amessage\"2\n" +
 	"\x05Hello\x12)\n" +
-	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\x80\v\n" +
+	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\x80\r\n" +
 	"\aCommand\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x12G\n" +
 	"\x0epropose_treaty\x18\x14 \x01(\v2\x1e.imperyalismo.v1.ProposeTreatyH\x00R\rproposeTreaty\x12G\n" +
@@ -1959,7 +2409,14 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"move_units\x186 \x01(\v2\x1a.imperyalismo.v1.MoveUnitsH\x00R\tmoveUnits\x12;\n" +
 	"\n" +
-	"stop_units\x187 \x01(\v2\x1a.imperyalismo.v1.StopUnitsH\x00R\tstopUnitsB\v\n" +
+	"stop_units\x187 \x01(\v2\x1a.imperyalismo.v1.StopUnitsH\x00R\tstopUnits\x12>\n" +
+	"\vattack_unit\x188 \x01(\v2\x1b.imperyalismo.v1.AttackUnitH\x00R\n" +
+	"attackUnit\x12A\n" +
+	"\fpatrol_units\x189 \x01(\v2\x1c.imperyalismo.v1.PatrolUnitsH\x00R\vpatrolUnits\x12>\n" +
+	"\vguard_units\x18: \x01(\v2\x1b.imperyalismo.v1.GuardUnitsH\x00R\n" +
+	"guardUnits\x12;\n" +
+	"\n" +
+	"set_stance\x18; \x01(\v2\x1a.imperyalismo.v1.SetStanceH\x00R\tsetStanceB\v\n" +
 	"\tintention\"Z\n" +
 	"\rProposeTreaty\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x121\n" +
@@ -2025,13 +2482,34 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\bprovince\x18\x01 \x01(\tR\bprovince\x12 \n" +
 	"\vrecruitment\x18\x02 \x01(\rR\vrecruitment\"!\n" +
 	"\vDisbandUnit\x12\x12\n" +
-	"\x04unit\x18\x01 \x01(\x06R\x04unit\"K\n" +
+	"\x04unit\x18\x01 \x01(\x06R\x04unit\"\x9d\x01\n" +
 	"\tMoveUnits\x12\x14\n" +
 	"\x05units\x18\x01 \x03(\x06R\x05units\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x03 \x01(\rR\x03row\"!\n" +
+	"\x03row\x18\x03 \x01(\rR\x03row\x12\x16\n" +
+	"\x06attack\x18\x04 \x01(\bR\x06attack\x128\n" +
+	"\tformation\x18\x05 \x01(\x0e2\x1a.imperyalismo.v1.FormationR\tformation\"!\n" +
 	"\tStopUnits\x12\x14\n" +
-	"\x05units\x18\x01 \x03(\x06R\x05units\"y\n" +
+	"\x05units\x18\x01 \x03(\x06R\x05units\":\n" +
+	"\n" +
+	"AttackUnit\x12\x14\n" +
+	"\x05units\x18\x01 \x03(\x06R\x05units\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\x06R\x06target\"\\\n" +
+	"\vPatrolUnits\x12\x14\n" +
+	"\x05units\x18\x01 \x03(\x06R\x05units\x127\n" +
+	"\twaypoints\x18\x02 \x03(\v2\x19.imperyalismo.v1.WaypointR\twaypoints\"4\n" +
+	"\bWaypoint\x12\x16\n" +
+	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\"o\n" +
+	"\n" +
+	"GuardUnits\x12\x14\n" +
+	"\x05units\x18\x01 \x03(\x06R\x05units\x12\x14\n" +
+	"\x04unit\x18\x02 \x01(\x06H\x00R\x04unit\x12-\n" +
+	"\x03hex\x18\x03 \x01(\v2\x19.imperyalismo.v1.WaypointH\x00R\x03hexB\x06\n" +
+	"\x04ward\"R\n" +
+	"\tSetStance\x12\x14\n" +
+	"\x05units\x18\x01 \x03(\x06R\x05units\x12/\n" +
+	"\x06stance\x18\x02 \x01(\x0e2\x17.imperyalismo.v1.StanceR\x06stance\"y\n" +
 	"\vSetViewport\x12\x1f\n" +
 	"\vwest_column\x18\x01 \x01(\rR\n" +
 	"westColumn\x12\x1b\n" +
@@ -2044,7 +2522,11 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"TreatySide\x12\x1b\n" +
 	"\x17TREATY_SIDE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12TREATY_SIDE_SENDER\x10\x01\x12\x15\n" +
-	"\x11TREATY_SIDE_OTHER\x10\x02BSZQgithub.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1b\x06proto3"
+	"\x11TREATY_SIDE_OTHER\x10\x02*S\n" +
+	"\tFormation\x12\x19\n" +
+	"\x15FORMATION_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fFORMATION_LOOSE\x10\x01\x12\x16\n" +
+	"\x12FORMATION_TOGETHER\x10\x02BSZQgithub.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1b\x06proto3"
 
 var (
 	file_imperyalismo_v1_client_proto_rawDescOnce sync.Once
@@ -2058,70 +2540,85 @@ func file_imperyalismo_v1_client_proto_rawDescGZIP() []byte {
 	return file_imperyalismo_v1_client_proto_rawDescData
 }
 
-var file_imperyalismo_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_imperyalismo_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(TreatySide)(0),             // 0: imperyalismo.v1.TreatySide
-	(*ClientMessage)(nil),       // 1: imperyalismo.v1.ClientMessage
-	(*Hello)(nil),               // 2: imperyalismo.v1.Hello
-	(*Command)(nil),             // 3: imperyalismo.v1.Command
-	(*ProposeTreaty)(nil),       // 4: imperyalismo.v1.ProposeTreaty
-	(*CounterTreaty)(nil),       // 5: imperyalismo.v1.CounterTreaty
-	(*AcceptTreaty)(nil),        // 6: imperyalismo.v1.AcceptTreaty
-	(*CloseTreatyProposal)(nil), // 7: imperyalismo.v1.CloseTreatyProposal
-	(*BreakTreaty)(nil),         // 8: imperyalismo.v1.BreakTreaty
-	(*ChooseEvent)(nil),         // 9: imperyalismo.v1.ChooseEvent
-	(*TreatyTerm)(nil),          // 10: imperyalismo.v1.TreatyTerm
-	(*TreatyPayment)(nil),       // 11: imperyalismo.v1.TreatyPayment
-	(*GoodAmount)(nil),          // 12: imperyalismo.v1.GoodAmount
-	(*QueueBuilding)(nil),       // 13: imperyalismo.v1.QueueBuilding
-	(*MoveConstruction)(nil),    // 14: imperyalismo.v1.MoveConstruction
-	(*CancelConstruction)(nil),  // 15: imperyalismo.v1.CancelConstruction
-	(*TrainWorkers)(nil),        // 16: imperyalismo.v1.TrainWorkers
-	(*ProspectProvince)(nil),    // 17: imperyalismo.v1.ProspectProvince
-	(*CancelProspecting)(nil),   // 18: imperyalismo.v1.CancelProspecting
-	(*RecruitUnit)(nil),         // 19: imperyalismo.v1.RecruitUnit
-	(*MoveRecruitment)(nil),     // 20: imperyalismo.v1.MoveRecruitment
-	(*CancelRecruitment)(nil),   // 21: imperyalismo.v1.CancelRecruitment
-	(*DisbandUnit)(nil),         // 22: imperyalismo.v1.DisbandUnit
-	(*MoveUnits)(nil),           // 23: imperyalismo.v1.MoveUnits
-	(*StopUnits)(nil),           // 24: imperyalismo.v1.StopUnits
-	(*SetViewport)(nil),         // 25: imperyalismo.v1.SetViewport
-	(*Ping)(nil),                // 26: imperyalismo.v1.Ping
+	(Formation)(0),              // 1: imperyalismo.v1.Formation
+	(*ClientMessage)(nil),       // 2: imperyalismo.v1.ClientMessage
+	(*Hello)(nil),               // 3: imperyalismo.v1.Hello
+	(*Command)(nil),             // 4: imperyalismo.v1.Command
+	(*ProposeTreaty)(nil),       // 5: imperyalismo.v1.ProposeTreaty
+	(*CounterTreaty)(nil),       // 6: imperyalismo.v1.CounterTreaty
+	(*AcceptTreaty)(nil),        // 7: imperyalismo.v1.AcceptTreaty
+	(*CloseTreatyProposal)(nil), // 8: imperyalismo.v1.CloseTreatyProposal
+	(*BreakTreaty)(nil),         // 9: imperyalismo.v1.BreakTreaty
+	(*ChooseEvent)(nil),         // 10: imperyalismo.v1.ChooseEvent
+	(*TreatyTerm)(nil),          // 11: imperyalismo.v1.TreatyTerm
+	(*TreatyPayment)(nil),       // 12: imperyalismo.v1.TreatyPayment
+	(*GoodAmount)(nil),          // 13: imperyalismo.v1.GoodAmount
+	(*QueueBuilding)(nil),       // 14: imperyalismo.v1.QueueBuilding
+	(*MoveConstruction)(nil),    // 15: imperyalismo.v1.MoveConstruction
+	(*CancelConstruction)(nil),  // 16: imperyalismo.v1.CancelConstruction
+	(*TrainWorkers)(nil),        // 17: imperyalismo.v1.TrainWorkers
+	(*ProspectProvince)(nil),    // 18: imperyalismo.v1.ProspectProvince
+	(*CancelProspecting)(nil),   // 19: imperyalismo.v1.CancelProspecting
+	(*RecruitUnit)(nil),         // 20: imperyalismo.v1.RecruitUnit
+	(*MoveRecruitment)(nil),     // 21: imperyalismo.v1.MoveRecruitment
+	(*CancelRecruitment)(nil),   // 22: imperyalismo.v1.CancelRecruitment
+	(*DisbandUnit)(nil),         // 23: imperyalismo.v1.DisbandUnit
+	(*MoveUnits)(nil),           // 24: imperyalismo.v1.MoveUnits
+	(*StopUnits)(nil),           // 25: imperyalismo.v1.StopUnits
+	(*AttackUnit)(nil),          // 26: imperyalismo.v1.AttackUnit
+	(*PatrolUnits)(nil),         // 27: imperyalismo.v1.PatrolUnits
+	(*Waypoint)(nil),            // 28: imperyalismo.v1.Waypoint
+	(*GuardUnits)(nil),          // 29: imperyalismo.v1.GuardUnits
+	(*SetStance)(nil),           // 30: imperyalismo.v1.SetStance
+	(*SetViewport)(nil),         // 31: imperyalismo.v1.SetViewport
+	(*Ping)(nil),                // 32: imperyalismo.v1.Ping
+	(Stance)(0),                 // 33: imperyalismo.v1.Stance
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
-	2,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
-	3,  // 1: imperyalismo.v1.ClientMessage.command:type_name -> imperyalismo.v1.Command
-	25, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
-	26, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
-	4,  // 4: imperyalismo.v1.Command.propose_treaty:type_name -> imperyalismo.v1.ProposeTreaty
-	5,  // 5: imperyalismo.v1.Command.counter_treaty:type_name -> imperyalismo.v1.CounterTreaty
-	6,  // 6: imperyalismo.v1.Command.accept_treaty:type_name -> imperyalismo.v1.AcceptTreaty
-	7,  // 7: imperyalismo.v1.Command.close_treaty_proposal:type_name -> imperyalismo.v1.CloseTreatyProposal
-	8,  // 8: imperyalismo.v1.Command.break_treaty:type_name -> imperyalismo.v1.BreakTreaty
-	9,  // 9: imperyalismo.v1.Command.choose_event:type_name -> imperyalismo.v1.ChooseEvent
-	13, // 10: imperyalismo.v1.Command.queue_building:type_name -> imperyalismo.v1.QueueBuilding
-	14, // 11: imperyalismo.v1.Command.move_construction:type_name -> imperyalismo.v1.MoveConstruction
-	15, // 12: imperyalismo.v1.Command.cancel_construction:type_name -> imperyalismo.v1.CancelConstruction
-	16, // 13: imperyalismo.v1.Command.train_workers:type_name -> imperyalismo.v1.TrainWorkers
-	17, // 14: imperyalismo.v1.Command.prospect_province:type_name -> imperyalismo.v1.ProspectProvince
-	18, // 15: imperyalismo.v1.Command.cancel_prospecting:type_name -> imperyalismo.v1.CancelProspecting
-	19, // 16: imperyalismo.v1.Command.recruit_unit:type_name -> imperyalismo.v1.RecruitUnit
-	20, // 17: imperyalismo.v1.Command.move_recruitment:type_name -> imperyalismo.v1.MoveRecruitment
-	21, // 18: imperyalismo.v1.Command.cancel_recruitment:type_name -> imperyalismo.v1.CancelRecruitment
-	22, // 19: imperyalismo.v1.Command.disband_unit:type_name -> imperyalismo.v1.DisbandUnit
-	23, // 20: imperyalismo.v1.Command.move_units:type_name -> imperyalismo.v1.MoveUnits
-	24, // 21: imperyalismo.v1.Command.stop_units:type_name -> imperyalismo.v1.StopUnits
-	10, // 22: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	10, // 23: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	11, // 24: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
-	0,  // 25: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
-	12, // 26: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	3,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
+	4,  // 1: imperyalismo.v1.ClientMessage.command:type_name -> imperyalismo.v1.Command
+	31, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
+	32, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
+	5,  // 4: imperyalismo.v1.Command.propose_treaty:type_name -> imperyalismo.v1.ProposeTreaty
+	6,  // 5: imperyalismo.v1.Command.counter_treaty:type_name -> imperyalismo.v1.CounterTreaty
+	7,  // 6: imperyalismo.v1.Command.accept_treaty:type_name -> imperyalismo.v1.AcceptTreaty
+	8,  // 7: imperyalismo.v1.Command.close_treaty_proposal:type_name -> imperyalismo.v1.CloseTreatyProposal
+	9,  // 8: imperyalismo.v1.Command.break_treaty:type_name -> imperyalismo.v1.BreakTreaty
+	10, // 9: imperyalismo.v1.Command.choose_event:type_name -> imperyalismo.v1.ChooseEvent
+	14, // 10: imperyalismo.v1.Command.queue_building:type_name -> imperyalismo.v1.QueueBuilding
+	15, // 11: imperyalismo.v1.Command.move_construction:type_name -> imperyalismo.v1.MoveConstruction
+	16, // 12: imperyalismo.v1.Command.cancel_construction:type_name -> imperyalismo.v1.CancelConstruction
+	17, // 13: imperyalismo.v1.Command.train_workers:type_name -> imperyalismo.v1.TrainWorkers
+	18, // 14: imperyalismo.v1.Command.prospect_province:type_name -> imperyalismo.v1.ProspectProvince
+	19, // 15: imperyalismo.v1.Command.cancel_prospecting:type_name -> imperyalismo.v1.CancelProspecting
+	20, // 16: imperyalismo.v1.Command.recruit_unit:type_name -> imperyalismo.v1.RecruitUnit
+	21, // 17: imperyalismo.v1.Command.move_recruitment:type_name -> imperyalismo.v1.MoveRecruitment
+	22, // 18: imperyalismo.v1.Command.cancel_recruitment:type_name -> imperyalismo.v1.CancelRecruitment
+	23, // 19: imperyalismo.v1.Command.disband_unit:type_name -> imperyalismo.v1.DisbandUnit
+	24, // 20: imperyalismo.v1.Command.move_units:type_name -> imperyalismo.v1.MoveUnits
+	25, // 21: imperyalismo.v1.Command.stop_units:type_name -> imperyalismo.v1.StopUnits
+	26, // 22: imperyalismo.v1.Command.attack_unit:type_name -> imperyalismo.v1.AttackUnit
+	27, // 23: imperyalismo.v1.Command.patrol_units:type_name -> imperyalismo.v1.PatrolUnits
+	29, // 24: imperyalismo.v1.Command.guard_units:type_name -> imperyalismo.v1.GuardUnits
+	30, // 25: imperyalismo.v1.Command.set_stance:type_name -> imperyalismo.v1.SetStance
+	11, // 26: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	11, // 27: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	12, // 28: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
+	0,  // 29: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
+	13, // 30: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
+	1,  // 31: imperyalismo.v1.MoveUnits.formation:type_name -> imperyalismo.v1.Formation
+	28, // 32: imperyalismo.v1.PatrolUnits.waypoints:type_name -> imperyalismo.v1.Waypoint
+	28, // 33: imperyalismo.v1.GuardUnits.hex:type_name -> imperyalismo.v1.Waypoint
+	33, // 34: imperyalismo.v1.SetStance.stance:type_name -> imperyalismo.v1.Stance
+	35, // [35:35] is the sub-list for method output_type
+	35, // [35:35] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -2129,6 +2626,7 @@ func file_imperyalismo_v1_client_proto_init() {
 	if File_imperyalismo_v1_client_proto != nil {
 		return
 	}
+	file_imperyalismo_v1_server_proto_init()
 	file_imperyalismo_v1_client_proto_msgTypes[0].OneofWrappers = []any{
 		(*ClientMessage_Hello)(nil),
 		(*ClientMessage_Command)(nil),
@@ -2154,6 +2652,10 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*Command_DisbandUnit)(nil),
 		(*Command_MoveUnits)(nil),
 		(*Command_StopUnits)(nil),
+		(*Command_AttackUnit)(nil),
+		(*Command_PatrolUnits)(nil),
+		(*Command_GuardUnits)(nil),
+		(*Command_SetStance)(nil),
 	}
 	file_imperyalismo_v1_client_proto_msgTypes[9].OneofWrappers = []any{
 		(*TreatyTerm_Payment)(nil),
@@ -2162,13 +2664,17 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*TreatyPayment_Money)(nil),
 		(*TreatyPayment_Good)(nil),
 	}
+	file_imperyalismo_v1_client_proto_msgTypes[27].OneofWrappers = []any{
+		(*GuardUnits_Unit)(nil),
+		(*GuardUnits_Hex)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_client_proto_rawDesc), len(file_imperyalismo_v1_client_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   26,
+			NumEnums:      2,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

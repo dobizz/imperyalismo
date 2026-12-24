@@ -487,6 +487,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content",
 		"State.vision",                        // Its system saves it.
+		"State.atWar",                         // Only for tests, see its comment.
 		"Ledger.revision", "Economy.revision", // They only tell vision to look again.
 		"Economy.network", // Follows from the owners, buildings, blockades and capitals.
 		"Clause.Term",     // An interface. The tests of sim/diplomacy check every kind of term.

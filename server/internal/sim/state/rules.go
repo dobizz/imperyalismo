@@ -63,7 +63,7 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 }
 
 func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
-	return s.Military.Advance(s.World, s.known, tick)
+	return s.Military.Advance(s.World, s.sight(), tick)
 }
 
 func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {

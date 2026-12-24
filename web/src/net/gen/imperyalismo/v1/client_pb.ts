@@ -4,13 +4,15 @@
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Stance } from "./server_pb";
+import { file_imperyalismo_v1_server } from "./server_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file imperyalismo/v1/client.proto.
  */
 export const file_imperyalismo_v1_client: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0i2AgKB0NvbW1hbmQSGQoRY2xpZW50X2NvbW1hbmRfaWQYASABKAkSOAoOcHJvcG9zZV90cmVhdHkYFCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUHJvcG9zZVRyZWF0eUgAEjgKDmNvdW50ZXJfdHJlYXR5GBUgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvdW50ZXJUcmVhdHlIABI2Cg1hY2NlcHRfdHJlYXR5GBYgASgLMh0uaW1wZXJ5YWxpc21vLnYxLkFjY2VwdFRyZWF0eUgAEkUKFWNsb3NlX3RyZWF0eV9wcm9wb3NhbBgXIAEoCzIkLmltcGVyeWFsaXNtby52MS5DbG9zZVRyZWF0eVByb3Bvc2FsSAASNAoMYnJlYWtfdHJlYXR5GBggASgLMhwuaW1wZXJ5YWxpc21vLnYxLkJyZWFrVHJlYXR5SAASNAoMY2hvb3NlX2V2ZW50GB4gASgLMhwuaW1wZXJ5YWxpc21vLnYxLkNob29zZUV2ZW50SAASOAoOcXVldWVfYnVpbGRpbmcYKCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUXVldWVCdWlsZGluZ0gAEj4KEW1vdmVfY29uc3RydWN0aW9uGCkgASgLMiEuaW1wZXJ5YWxpc21vLnYxLk1vdmVDb25zdHJ1Y3Rpb25IABJCChNjYW5jZWxfY29uc3RydWN0aW9uGCogASgLMiMuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbENvbnN0cnVjdGlvbkgAEjYKDXRyYWluX3dvcmtlcnMYKyABKAsyHS5pbXBlcnlhbGlzbW8udjEuVHJhaW5Xb3JrZXJzSAASPgoRcHJvc3BlY3RfcHJvdmluY2UYLCABKAsyIS5pbXBlcnlhbGlzbW8udjEuUHJvc3BlY3RQcm92aW5jZUgAEkAKEmNhbmNlbF9wcm9zcGVjdGluZxgtIAEoCzIiLmltcGVyeWFsaXNtby52MS5DYW5jZWxQcm9zcGVjdGluZ0gAEjQKDHJlY3J1aXRfdW5pdBgyIAEoCzIcLmltcGVyeWFsaXNtby52MS5SZWNydWl0VW5pdEgAEjwKEG1vdmVfcmVjcnVpdG1lbnQYMyABKAsyIC5pbXBlcnlhbGlzbW8udjEuTW92ZVJlY3J1aXRtZW50SAASQAoSY2FuY2VsX3JlY3J1aXRtZW50GDQgASgLMiIuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbFJlY3J1aXRtZW50SAASNAoMZGlzYmFuZF91bml0GDUgASgLMhwuaW1wZXJ5YWxpc21vLnYxLkRpc2JhbmRVbml0SAASMAoKbW92ZV91bml0cxg2IAEoCzIaLmltcGVyeWFsaXNtby52MS5Nb3ZlVW5pdHNIABIwCgpzdG9wX3VuaXRzGDcgASgLMhouaW1wZXJ5YWxpc21vLnYxLlN0b3BVbml0c0gAQgsKCWludGVudGlvbiJLCg1Qcm9wb3NlVHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIqCgV0ZXJtcxgCIAMoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZXJtIlsKDUNvdW50ZXJUcmVhdHkSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDRIqCgV0ZXJtcxgDIAMoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZXJtIi4KDEFjY2VwdFRyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIjUKE0Nsb3NlVHJlYXR5UHJvcG9zYWwSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDSItCgtCcmVha1RyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIiwKC0Nob29zZUV2ZW50Eg0KBWV2ZW50GAEgASgJEg4KBmNob2ljZRgCIAEoCSJHCgpUcmVhdHlUZXJtEjEKB3BheW1lbnQYASABKAsyHi5pbXBlcnlhbGlzbW8udjEuVHJlYXR5UGF5bWVudEgAQgYKBHRlcm0ilwEKDVRyZWF0eVBheW1lbnQSKgoFcGF5ZXIYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5U2lkZRIPCgVtb25leRgCIAEoA0gAEisKBGdvb2QYAyABKAsyGy5pbXBlcnlhbGlzbW8udjEuR29vZEFtb3VudEgAEhMKC2FmdGVyX2hvdXJzGAQgASgNQgcKBWFzc2V0IioKCkdvb2RBbW91bnQSDAoEZ29vZBgBIAEoCRIOCgZhbW91bnQYAiABKAMiQQoNUXVldWVCdWlsZGluZxIQCghwcm92aW5jZRgBIAEoCRIQCghidWlsZGluZxgCIAEoCRIMCgRnb29kGAMgASgJIkwKEE1vdmVDb25zdHJ1Y3Rpb24SEAoIcHJvdmluY2UYASABKAkSFAoMY29uc3RydWN0aW9uGAIgASgNEhAKCHBvc2l0aW9uGAMgASgNIjwKEkNhbmNlbENvbnN0cnVjdGlvbhIQCghwcm92aW5jZRgBIAEoCRIUCgxjb25zdHJ1Y3Rpb24YAiABKA0iQwoMVHJhaW5Xb3JrZXJzEhAKCHByb3ZpbmNlGAEgASgJEhAKCGFydGlzYW5zGAIgASgNEg8KB21hc3RlcnMYAyABKA0iJAoQUHJvc3BlY3RQcm92aW5jZRIQCghwcm92aW5jZRgBIAEoCSIlChFDYW5jZWxQcm9zcGVjdGluZxIQCghwcm92aW5jZRgBIAEoCSItCgtSZWNydWl0VW5pdBIQCghwcm92aW5jZRgBIAEoCRIMCgR1bml0GAIgASgJIkoKD01vdmVSZWNydWl0bWVudBIQCghwcm92aW5jZRgBIAEoCRITCgtyZWNydWl0bWVudBgCIAEoDRIQCghwb3NpdGlvbhgDIAEoDSI6ChFDYW5jZWxSZWNydWl0bWVudBIQCghwcm92aW5jZRgBIAEoCRITCgtyZWNydWl0bWVudBgCIAEoDSIbCgtEaXNiYW5kVW5pdBIMCgR1bml0GAEgASgGIjcKCU1vdmVVbml0cxINCgV1bml0cxgBIAMoBhIOCgZjb2x1bW4YAiABKA0SCwoDcm93GAMgASgNIhoKCVN0b3BVbml0cxINCgV1bml0cxgBIAMoBiJUCgtTZXRWaWV3cG9ydBITCgt3ZXN0X2NvbHVtbhgBIAEoDRIRCglub3J0aF9yb3cYAiABKA0SDwoHY29sdW1ucxgDIAEoDRIMCgRyb3dzGAQgASgNIhUKBFBpbmcSDQoFbm9uY2UYASABKA0qWAoKVHJlYXR5U2lkZRIbChdUUkVBVFlfU0lERV9VTlNQRUNJRklFRBAAEhYKElRSRUFUWV9TSURFX1NFTkRFUhABEhUKEVRSRUFUWV9TSURFX09USEVSEAJCU1pRZ2l0aHViLmNvbS9kb2JpenovaW1wZXJ5YWxpc21vL3NlcnZlci9pbnRlcm5hbC9nZW4vaW1wZXJ5YWxpc21vL3YxO2ltcGVyeWFsaXNtb3YxYgZwcm90bzM");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0iqAoKB0NvbW1hbmQSGQoRY2xpZW50X2NvbW1hbmRfaWQYASABKAkSOAoOcHJvcG9zZV90cmVhdHkYFCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUHJvcG9zZVRyZWF0eUgAEjgKDmNvdW50ZXJfdHJlYXR5GBUgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvdW50ZXJUcmVhdHlIABI2Cg1hY2NlcHRfdHJlYXR5GBYgASgLMh0uaW1wZXJ5YWxpc21vLnYxLkFjY2VwdFRyZWF0eUgAEkUKFWNsb3NlX3RyZWF0eV9wcm9wb3NhbBgXIAEoCzIkLmltcGVyeWFsaXNtby52MS5DbG9zZVRyZWF0eVByb3Bvc2FsSAASNAoMYnJlYWtfdHJlYXR5GBggASgLMhwuaW1wZXJ5YWxpc21vLnYxLkJyZWFrVHJlYXR5SAASNAoMY2hvb3NlX2V2ZW50GB4gASgLMhwuaW1wZXJ5YWxpc21vLnYxLkNob29zZUV2ZW50SAASOAoOcXVldWVfYnVpbGRpbmcYKCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUXVldWVCdWlsZGluZ0gAEj4KEW1vdmVfY29uc3RydWN0aW9uGCkgASgLMiEuaW1wZXJ5YWxpc21vLnYxLk1vdmVDb25zdHJ1Y3Rpb25IABJCChNjYW5jZWxfY29uc3RydWN0aW9uGCogASgLMiMuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbENvbnN0cnVjdGlvbkgAEjYKDXRyYWluX3dvcmtlcnMYKyABKAsyHS5pbXBlcnlhbGlzbW8udjEuVHJhaW5Xb3JrZXJzSAASPgoRcHJvc3BlY3RfcHJvdmluY2UYLCABKAsyIS5pbXBlcnlhbGlzbW8udjEuUHJvc3BlY3RQcm92aW5jZUgAEkAKEmNhbmNlbF9wcm9zcGVjdGluZxgtIAEoCzIiLmltcGVyeWFsaXNtby52MS5DYW5jZWxQcm9zcGVjdGluZ0gAEjQKDHJlY3J1aXRfdW5pdBgyIAEoCzIcLmltcGVyeWFsaXNtby52MS5SZWNydWl0VW5pdEgAEjwKEG1vdmVfcmVjcnVpdG1lbnQYMyABKAsyIC5pbXBlcnlhbGlzbW8udjEuTW92ZVJlY3J1aXRtZW50SAASQAoSY2FuY2VsX3JlY3J1aXRtZW50GDQgASgLMiIuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbFJlY3J1aXRtZW50SAASNAoMZGlzYmFuZF91bml0GDUgASgLMhwuaW1wZXJ5YWxpc21vLnYxLkRpc2JhbmRVbml0SAASMAoKbW92ZV91bml0cxg2IAEoCzIaLmltcGVyeWFsaXNtby52MS5Nb3ZlVW5pdHNIABIwCgpzdG9wX3VuaXRzGDcgASgLMhouaW1wZXJ5YWxpc21vLnYxLlN0b3BVbml0c0gAEjIKC2F0dGFja191bml0GDggASgLMhsuaW1wZXJ5YWxpc21vLnYxLkF0dGFja1VuaXRIABI0CgxwYXRyb2xfdW5pdHMYOSABKAsyHC5pbXBlcnlhbGlzbW8udjEuUGF0cm9sVW5pdHNIABIyCgtndWFyZF91bml0cxg6IAEoCzIbLmltcGVyeWFsaXNtby52MS5HdWFyZFVuaXRzSAASMAoKc2V0X3N0YW5jZRg7IAEoCzIaLmltcGVyeWFsaXNtby52MS5TZXRTdGFuY2VIAEILCglpbnRlbnRpb24iSwoNUHJvcG9zZVRyZWF0eRIOCgZuYXRpb24YASABKAkSKgoFdGVybXMYAiADKAsyGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5VGVybSJbCg1Db3VudGVyVHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIOCgZudW1iZXIYAiABKA0SKgoFdGVybXMYAyADKAsyGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5VGVybSIuCgxBY2NlcHRUcmVhdHkSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDSI1ChNDbG9zZVRyZWF0eVByb3Bvc2FsEg4KBm5hdGlvbhgBIAEoCRIOCgZudW1iZXIYAiABKA0iLQoLQnJlYWtUcmVhdHkSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDSIsCgtDaG9vc2VFdmVudBINCgVldmVudBgBIAEoCRIOCgZjaG9pY2UYAiABKAkiRwoKVHJlYXR5VGVybRIxCgdwYXltZW50GAEgASgLMh4uaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVBheW1lbnRIAEIGCgR0ZXJtIpcBCg1UcmVhdHlQYXltZW50EioKBXBheWVyGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVNpZGUSDwoFbW9uZXkYAiABKANIABIrCgRnb29kGAMgASgLMhsuaW1wZXJ5YWxpc21vLnYxLkdvb2RBbW91bnRIABITCgthZnRlcl9ob3VycxgEIAEoDUIHCgVhc3NldCIqCgpHb29kQW1vdW50EgwKBGdvb2QYASABKAkSDgoGYW1vdW50GAIgASgDIkEKDVF1ZXVlQnVpbGRpbmcSEAoIcHJvdmluY2UYASABKAkSEAoIYnVpbGRpbmcYAiABKAkSDAoEZ29vZBgDIAEoCSJMChBNb3ZlQ29uc3RydWN0aW9uEhAKCHByb3ZpbmNlGAEgASgJEhQKDGNvbnN0cnVjdGlvbhgCIAEoDRIQCghwb3NpdGlvbhgDIAEoDSI8ChJDYW5jZWxDb25zdHJ1Y3Rpb24SEAoIcHJvdmluY2UYASABKAkSFAoMY29uc3RydWN0aW9uGAIgASgNIkMKDFRyYWluV29ya2VycxIQCghwcm92aW5jZRgBIAEoCRIQCghhcnRpc2FucxgCIAEoDRIPCgdtYXN0ZXJzGAMgASgNIiQKEFByb3NwZWN0UHJvdmluY2USEAoIcHJvdmluY2UYASABKAkiJQoRQ2FuY2VsUHJvc3BlY3RpbmcSEAoIcHJvdmluY2UYASABKAkiLQoLUmVjcnVpdFVuaXQSEAoIcHJvdmluY2UYASABKAkSDAoEdW5pdBgCIAEoCSJKCg9Nb3ZlUmVjcnVpdG1lbnQSEAoIcHJvdmluY2UYASABKAkSEwoLcmVjcnVpdG1lbnQYAiABKA0SEAoIcG9zaXRpb24YAyABKA0iOgoRQ2FuY2VsUmVjcnVpdG1lbnQSEAoIcHJvdmluY2UYASABKAkSEwoLcmVjcnVpdG1lbnQYAiABKA0iGwoLRGlzYmFuZFVuaXQSDAoEdW5pdBgBIAEoBiJ2CglNb3ZlVW5pdHMSDQoFdW5pdHMYASADKAYSDgoGY29sdW1uGAIgASgNEgsKA3JvdxgDIAEoDRIOCgZhdHRhY2sYBCABKAgSLQoJZm9ybWF0aW9uGAUgASgOMhouaW1wZXJ5YWxpc21vLnYxLkZvcm1hdGlvbiIaCglTdG9wVW5pdHMSDQoFdW5pdHMYASADKAYiKwoKQXR0YWNrVW5pdBINCgV1bml0cxgBIAMoBhIOCgZ0YXJnZXQYAiABKAYiSgoLUGF0cm9sVW5pdHMSDQoFdW5pdHMYASADKAYSLAoJd2F5cG9pbnRzGAIgAygLMhkuaW1wZXJ5YWxpc21vLnYxLldheXBvaW50IicKCFdheXBvaW50Eg4KBmNvbHVtbhgBIAEoDRILCgNyb3cYAiABKA0iXQoKR3VhcmRVbml0cxINCgV1bml0cxgBIAMoBhIOCgR1bml0GAIgASgGSAASKAoDaGV4GAMgASgLMhkuaW1wZXJ5YWxpc21vLnYxLldheXBvaW50SABCBgoEd2FyZCJDCglTZXRTdGFuY2USDQoFdW5pdHMYASADKAYSJwoGc3RhbmNlGAIgASgOMhcuaW1wZXJ5YWxpc21vLnYxLlN0YW5jZSJUCgtTZXRWaWV3cG9ydBITCgt3ZXN0X2NvbHVtbhgBIAEoDRIRCglub3J0aF9yb3cYAiABKA0SDwoHY29sdW1ucxgDIAEoDRIMCgRyb3dzGAQgASgNIhUKBFBpbmcSDQoFbm9uY2UYASABKA0qWAoKVHJlYXR5U2lkZRIbChdUUkVBVFlfU0lERV9VTlNQRUNJRklFRBAAEhYKElRSRUFUWV9TSURFX1NFTkRFUhABEhUKEVRSRUFUWV9TSURFX09USEVSEAIqUwoJRm9ybWF0aW9uEhkKFUZPUk1BVElPTl9VTlNQRUNJRklFRBAAEhMKD0ZPUk1BVElPTl9MT09TRRABEhYKEkZPUk1BVElPTl9UT0dFVEhFUhACQlNaUWdpdGh1Yi5jb20vZG9iaXp6L2ltcGVyeWFsaXNtby9zZXJ2ZXIvaW50ZXJuYWwvZ2VuL2ltcGVyeWFsaXNtby92MTtpbXBlcnlhbGlzbW92MWIGcHJvdG8z", [file_imperyalismo_v1_server]);
 
 /**
  * ClientMessage is the envelope for everything a client sends over the game socket.
@@ -206,6 +208,30 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
      */
     value: StopUnits;
     case: "stopUnits";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.AttackUnit attack_unit = 56;
+     */
+    value: AttackUnit;
+    case: "attackUnit";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.PatrolUnits patrol_units = 57;
+     */
+    value: PatrolUnits;
+    case: "patrolUnits";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.GuardUnits guard_units = 58;
+     */
+    value: GuardUnits;
+    case: "guardUnits";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.SetStance set_stance = 59;
+     */
+    value: SetStance;
+    case: "setStance";
   } | { case: undefined; value?: undefined };
 };
 
@@ -756,6 +782,8 @@ export const DisbandUnitSchema: GenMessage<DisbandUnit> = /*@__PURE__*/
  * INVALID_TARGET. The result is NOT_ABLE if the player knows that none of the units can ever enter the
  * hex, such as a land unit and the open sea. A unit that finds no way stops.
  *
+ * Units that would stand on a hex that is full of units of the player get one of the nearest free hexes.
+ *
  * @generated from message imperyalismo.v1.MoveUnits
  */
 export type MoveUnits = Message<"imperyalismo.v1.MoveUnits"> & {
@@ -776,6 +804,20 @@ export type MoveUnits = Message<"imperyalismo.v1.MoveUnits"> & {
    * @generated from field: uint32 row = 3;
    */
   row: number;
+
+  /**
+   * Go after hostile units that come near on the way, and then go on to the hex.
+   *
+   * @generated from field: bool attack = 4;
+   */
+  attack: boolean;
+
+  /**
+   * Unspecified counts as loose.
+   *
+   * @generated from field: imperyalismo.v1.Formation formation = 5;
+   */
+  formation: Formation;
 };
 
 /**
@@ -804,6 +846,153 @@ export type StopUnits = Message<"imperyalismo.v1.StopUnits"> & {
  */
 export const StopUnitsSchema: GenMessage<StopUnits> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_client, 23);
+
+/**
+ * AttackUnit sends units of the player after a unit of another nation, for as long as the player sees it.
+ * Then they go to the hex where the player last saw it, and the order ends there. The rules for units are
+ * those of MoveUnits. A target that is missing, out of sight or the player's own gives INVALID_TARGET.
+ *
+ * @generated from message imperyalismo.v1.AttackUnit
+ */
+export type AttackUnit = Message<"imperyalismo.v1.AttackUnit"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * The ID of the target in the player's view.
+   *
+   * @generated from field: fixed64 target = 2;
+   */
+  target: bigint;
+};
+
+/**
+ * Describes the message imperyalismo.v1.AttackUnit.
+ * Use `create(AttackUnitSchema)` to create a new message.
+ */
+export const AttackUnitSchema: GenMessage<AttackUnit> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 24);
+
+/**
+ * PatrolUnits sends each unit from the hex where it is along the waypoints and back, until it gets another
+ * order. It goes after hostile units near the way. The rules for units are those of MoveUnits.
+ *
+ * @generated from message imperyalismo.v1.PatrolUnits
+ */
+export type PatrolUnits = Message<"imperyalismo.v1.PatrolUnits"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * From 1 to 8.
+   *
+   * @generated from field: repeated imperyalismo.v1.Waypoint waypoints = 2;
+   */
+  waypoints: Waypoint[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.PatrolUnits.
+ * Use `create(PatrolUnitsSchema)` to create a new message.
+ */
+export const PatrolUnitsSchema: GenMessage<PatrolUnits> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 25);
+
+/**
+ * Waypoint is a hex on the way of a patrol.
+ *
+ * @generated from message imperyalismo.v1.Waypoint
+ */
+export type Waypoint = Message<"imperyalismo.v1.Waypoint"> & {
+  /**
+   * @generated from field: uint32 column = 1;
+   */
+  column: number;
+
+  /**
+   * @generated from field: uint32 row = 2;
+   */
+  row: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.Waypoint.
+ * Use `create(WaypointSchema)` to create a new message.
+ */
+export const WaypointSchema: GenMessage<Waypoint> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 26);
+
+/**
+ * GuardUnits makes units stay near another unit of the player, or near a hex, until they get another order.
+ * Their stance says what they do about hostile units. The rules for units are those of MoveUnits.
+ *
+ * @generated from message imperyalismo.v1.GuardUnits
+ */
+export type GuardUnits = Message<"imperyalismo.v1.GuardUnits"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * One of the two must be set.
+   *
+   * @generated from oneof imperyalismo.v1.GuardUnits.ward
+   */
+  ward: {
+    /**
+     * The ID of a unit of the player that is not among the units.
+     *
+     * @generated from field: fixed64 unit = 2;
+     */
+    value: bigint;
+    case: "unit";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.Waypoint hex = 3;
+     */
+    value: Waypoint;
+    case: "hex";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message imperyalismo.v1.GuardUnits.
+ * Use `create(GuardUnitsSchema)` to create a new message.
+ */
+export const GuardUnitsSchema: GenMessage<GuardUnits> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 27);
+
+/**
+ * SetStance says what units of the player do by themselves. It does not end their orders. The rules for
+ * units are those of MoveUnits.
+ *
+ * @generated from message imperyalismo.v1.SetStance
+ */
+export type SetStance = Message<"imperyalismo.v1.SetStance"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * Must be set.
+   *
+   * @generated from field: imperyalismo.v1.Stance stance = 2;
+   */
+  stance: Stance;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SetStance.
+ * Use `create(SetStanceSchema)` to create a new message.
+ */
+export const SetStanceSchema: GenMessage<SetStance> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 28);
 
 /**
  * SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
@@ -838,7 +1027,7 @@ export type SetViewport = Message<"imperyalismo.v1.SetViewport"> & {
  * Use `create(SetViewportSchema)` to create a new message.
  */
 export const SetViewportSchema: GenMessage<SetViewport> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 24);
+  messageDesc(file_imperyalismo_v1_client, 29);
 
 /**
  * Ping checks that the connection is alive. The server repeats the nonce in Pong.
@@ -857,7 +1046,7 @@ export type Ping = Message<"imperyalismo.v1.Ping"> & {
  * Use `create(PingSchema)` to create a new message.
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 25);
+  messageDesc(file_imperyalismo_v1_client, 30);
 
 /**
  * TreatySide is a nation as seen by the sender of the command.
@@ -886,4 +1075,36 @@ export enum TreatySide {
  */
 export const TreatySideSchema: GenEnum<TreatySide> = /*@__PURE__*/
   enumDesc(file_imperyalismo_v1_client, 0);
+
+/**
+ * Formation is how the units of one order go.
+ *
+ * @generated from enum imperyalismo.v1.Formation
+ */
+export enum Formation {
+  /**
+   * @generated from enum value: FORMATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Each unit at its own speed.
+   *
+   * @generated from enum value: FORMATION_LOOSE = 1;
+   */
+  LOOSE = 1,
+
+  /**
+   * All at the speed of the slowest.
+   *
+   * @generated from enum value: FORMATION_TOGETHER = 2;
+   */
+  TOGETHER = 2,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.Formation.
+ */
+export const FormationSchema: GenEnum<Formation> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_client, 1);
 

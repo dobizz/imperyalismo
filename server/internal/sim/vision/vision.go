@@ -84,6 +84,8 @@ type source struct {
 	// with that of the step. Both are zero for a unit that stands. See [Vision.readMarches].
 	leg   leg
 	route []world.Hex
+	// order is what the unit was told to do. See [Vision.readOrders].
+	order world.Order
 }
 
 func (u *source) disc() disc { return disc{u.Hex, u.radius} }
@@ -194,6 +196,7 @@ func areas(w *world.World, params Params) (tiles, seen [][]int32) {
 func (v *Vision) Update(tick kernel.Tick) {
 	next := observe(v.world, v.params, v.spare)
 	v.readMarches(next.units)
+	v.readOrders(next.units)
 	v.advance(tick, next)
 }
 
@@ -201,7 +204,10 @@ func (v *Vision) Update(tick kernel.Tick) {
 func observe(w *world.World, params Params, spare state) state {
 	s := state{units: spare.units[:0], owners: spare.owners[:0]}
 	for u := range w.Units() {
-		s.units = append(s.units, source{Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1})
+		s.units = append(s.units, source{
+			Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1,
+			order: world.Order{Unit: u.ID, Stance: world.DefensiveStance},
+		})
 	}
 	s.owners = append(s.owners, 0) // There is no province 0.
 	for p := range w.Provinces() {

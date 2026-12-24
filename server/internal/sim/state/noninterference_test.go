@@ -22,6 +22,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -39,10 +40,14 @@ const (
 	longPairs = 10
 	// minUses is how many pairs must have each hidden change, so that none silently drops out.
 	minUses = 50
-	// farAway is the least distance of a hidden unit from what the player sees at the start. The player's
-	// units and the hidden ones walk maxSteps at most, and no unit sees further than a few hexes.
-	farAway  = 25
+	// farAway is the least distance of a hidden unit from what the player sees at the start. The hidden ones
+	// walk maxSteps at most, no unit sees further than a few hexes, and those of the player can march about 24
+	// hexes until recallTick.
+	farAway  = 35
 	maxSteps = 6
+	// recallTick is when all units of the player stop. One that was sent to the other side of a sea would look
+	// for a way round it, and meet in a long run what differs between the matches.
+	recallTick = 311
 )
 
 // A walk is an order for tests that moves a unit one hex at once, which changes what is seen far sooner than a
@@ -72,6 +77,8 @@ type side struct {
 	units []world.UnitID // Those that are in both matches, in the same order.
 	feed  *vision.Feed
 	got   []delivery
+	// fighter is the nation that takes all others for hostile.
+	fighter world.NationID
 }
 
 // delivery is one thing that the player receives.
@@ -111,7 +118,7 @@ func (o drillOrder) owns(s *State, nation world.NationID) bool {
 	return ok && u.Owner == nation
 }
 
-func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, _ world.NationID) (kernel.Result, error) {
 	u, _ := s.World.Unit(o.unit())
 	if o[drillLength-1] != 0 {
 		s.Military.Halt(u.ID)
@@ -121,7 +128,7 @@ func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation worl
 	if err != nil {
 		return 0, err
 	}
-	return s.Military.Move(s.known(nation), []world.Unit{u}, goal), nil
+	return s.Military.Move(s.World, s.sight(), []world.Unit{u}, goal, military.Manner{}), nil
 }
 
 type walkOrder struct {
@@ -158,6 +165,9 @@ func newSide(t *testing.T, config Config) *side {
 		t.Fatal(err)
 	}
 	s.Match = m
+	// Everybody is hostile to the player's nation in its own eyes only, so that its units react to all that it
+	// sees, and those of others do not. See newPair.
+	m.State().atWar = func(nation, _ world.NationID) bool { return nation == s.fighter }
 	return s
 }
 
@@ -198,13 +208,14 @@ type pair struct {
 	late   []unitPlan         // The same, after all others.
 	// scatter moves or removes the units of others that the player cannot see.
 	scatter bool
-	// disband, demoralize and order do something to the units of others in the second match, once they are
+	// disband, demoralize, order, instruct and stances do something to the units of others in the second match, once they are
 	// there.
-	disband, demoralize, order bool
-	plan                       []planned
-	sent                       map[kernel.CommandID]planned
-	used                       map[string]bool // The hidden changes that took effect.
-	own                        int             // Commands of the player that were accepted.
+	disband, demoralize, order, instruct, stances bool
+	plan                                          []planned
+	sent                                          map[kernel.CommandID]planned
+	used                                          map[string]bool // The hidden changes that took effect.
+	own                                           int             // Commands of the player that were accepted.
+	reacted                                       bool            // Whether a unit of the player went after another by itself.
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
@@ -236,6 +247,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.seat = kernel.Seat(p.rng.IntN(kernel.MaxSeats) + 1) //nolint:gosec // At most 16.
 	p.plain, p.other = newSide(t, config), newSide(t, config)
 	p.player, _ = p.plain.State().Nation(p.seat)
+	p.plain.fighter, p.other.fighter = p.player, p.player
 	for seat := kernel.Seat(1); seat <= kernel.MaxSeats; seat++ {
 		id, _ := p.plain.State().Nation(seat)
 		p.seats[id], p.keys[id] = seat, config.Seats[seat]
@@ -425,9 +437,11 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
-	{"units that others disband", func(p *pair) { p.disband = true }}, // See changeUnits.
-	{"morale of others", func(p *pair) { p.demoralize = true }},       // The same.
-	{"orders of unseen units", func(p *pair) { p.order = true }},      // The same.
+	{"units that others disband", func(p *pair) { p.disband = true }},    // See changeUnits.
+	{"morale of others", func(p *pair) { p.demoralize = true }},          // The same.
+	{"orders of unseen units", func(p *pair) { p.order = true }},         // The same.
+	{"attacks, patrols and guards", func(p *pair) { p.instruct = true }}, // The same.
+	{"stances of others", func(p *pair) { p.stances = true }},            // The same.
 	{"surveys of others", func(p *pair) {
 		for range 3 {
 			rival := pick(p.rng, p.rivals)
@@ -547,7 +561,29 @@ func (p *pair) placeOther() {
 func (p *pair) changeUnits() {
 	w := p.other.State().World
 	if p.order {
-		p.orderUnseen()
+		p.orderUnseen("orders of unseen units", func(id uint64, h world.Hex) []*pb.Command {
+			commands := []*pb.Command{marchCommand(pick(p.rng, h.Range(maxSteps)), id)}
+			if p.rng.IntN(3) == 0 {
+				commands = append(commands, stopCommand(id))
+			}
+			return commands
+		})
+	}
+	if p.instruct {
+		p.orderUnseen("attacks, patrols and guards", func(id uint64, h world.Hex) []*pb.Command {
+			return []*pb.Command{pick(p.rng, []*pb.Command{
+				chargeCommand(pick(p.rng, h.Range(maxSteps)), id), guardCommand(pick(p.rng, h.Range(maxSteps)), id),
+				patrolCommand([]world.Hex{pick(p.rng, h.Range(maxSteps))}, id), stanceCommand(pb.Stance_STANCE_AGGRESSIVE, id),
+			})}
+		})
+	}
+	if p.stances { // Also of those that the player sees.
+		for u := range w.Units() {
+			if u.Owner != p.player {
+				p.other.State().Military.SetStance(u, pick(p.rng, []world.Stance{world.HoldStance, world.AggressiveStance}))
+				p.used["stances of others"] = true
+			}
+		}
 	}
 	if p.disband {
 		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool { return !p.isFar[u.Hex] })
@@ -578,8 +614,8 @@ func (p *pair) changeUnits() {
 	}
 }
 
-// orderUnseen plans that others march and stop units that the player cannot see.
-func (p *pair) orderUnseen() {
+// orderUnseen plans that a rival gives orders to units that the player cannot see.
+func (p *pair) orderUnseen(change string, orders func(id uint64, at world.Hex) []*pb.Command) {
 	w := p.other.State().World
 	hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
 		return u.Owner == p.player || !p.isFar[u.Hex]
@@ -597,9 +633,8 @@ func (p *pair) orderUnseen() {
 		if u.GetOwner() != p.keys[rival] || !p.isFar[h] {
 			continue
 		}
-		p.command("orders of unseen units", p.seats[rival], p.pack(marchCommand(pick(p.rng, h.Range(maxSteps)), u.GetId())))
-		if p.rng.IntN(3) == 0 {
-			p.command("orders of unseen units", p.seats[rival], p.pack(stopCommand(u.GetId())))
+		for _, command := range orders(u.GetId(), h) {
+			p.command(change, p.seats[rival], p.pack(command))
 		}
 	}
 }
@@ -887,12 +922,24 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 		both(p.seat, kernel.Waiting, p.pack(marchCommand(goal(), pick(p.rng, own[1:]), pick(p.rng, own[1:]))))
 	}
 	both(p.seat, kernel.Accepted, p.pack(stopCommand(pick(p.rng, own[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(chargeCommand(goal(), own[1:]...)))
+	both(p.seat, kernel.Waiting, p.pack(patrolCommand([]world.Hex{goal(), goal()}, pick(p.rng, own[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(guardCommand(goal(), pick(p.rng, own[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(escortCommand(own[1], own[2])))
+	both(p.seat, kernel.Accepted, p.pack(stanceCommand(pb.Stance_STANCE_AGGRESSIVE, own[1:]...)))
+	p.plan = append(p.plan, planned{tick: recallTick, seat: p.seat, payload: p.pack(stopCommand(own[1:]...)), want: kernel.Accepted})
+	both(p.seat, refused, p.pack(attackCommand(p.rng.Uint64(), own[1])))
+	both(p.seat, refused, p.pack(attackCommand(own[2], own[1])))
+	both(p.seat, refused, p.pack(escortCommand(p.rng.Uint64(), own[1])))
 	both(p.seat, refused, p.pack(marchCommand(goal(), p.rng.Uint64())))
 	both(p.seat, refused, p.pack(stopCommand(own[1], p.rng.Uint64())))
 	if len(theirs.GetUnits()) > 0 {
 		id := pick(p.rng, theirs.GetUnits()).GetId()
 		both(p.seat, refused, p.pack(marchCommand(goal(), id)))
 		both(p.seat, refused, p.pack(stopCommand(id)))
+		both(p.seat, refused, p.pack(attackCommand(id, own[1])))
+		both(p.seat, refused, p.pack(escortCommand(id, own[1])))
+		both(p.seat, refused, p.pack(stanceCommand(pb.Stance_STANCE_HOLD, id)))
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, theirs.GetUnits()).GetId(), step()))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, theirs.GetUnits()).GetId())))
 	}
@@ -900,10 +947,15 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, foreign), step()))
 		both(p.seat, refused, p.pack(marchCommand(goal(), pick(p.rng, foreign))))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, foreign))))
+		for range 2 { // The target may go away before or after.
+			both(p.seat, kernel.Waiting, p.pack(attackCommand(pick(p.rng, foreign), own[1:]...)))
+		}
 	}
 	if hiddenUnit != 0 { // The ID of a unit that is only in the second match, as its owner knows it.
 		both(p.seat, refused, walk(byViewerID, hiddenUnit, step()))
 		both(p.seat, refused, p.pack(marchCommand(goal(), own[1], hiddenUnit)))
+		both(p.seat, refused, p.pack(attackCommand(hiddenUnit, own[1])))
+		both(p.seat, refused, p.pack(escortCommand(hiddenUnit, own[1])))
 		both(p.seat, refused, p.pack(disbandCommand(hiddenUnit)))
 	}
 	for i, u := range p.units {
@@ -1070,6 +1122,9 @@ func (p *pair) deliver(s *side, batch []delivery, planted leak) {
 	}
 	if tick%100 == 0 && tick < 400 || tick%6000 == 0 {
 		view, _ := s.View(p.seat)
+		p.reacted = p.reacted || slices.ContainsFunc(view.GetUnits(), func(u *pb.Unit) bool {
+			return u.GetRoute() != nil && u.GetOwner() == p.keys[p.player] && u.GetOrder() == nil
+		})
 		batch = append(batch, delivery{"view", tick, p.encode(view)})
 	}
 	if planted != nil {
@@ -1162,6 +1217,7 @@ func TestNonInterference(t *testing.T) {
 	uses := map[string]int{}
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
+	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
 	found := 0                   // Pairs in which the survey of the player found something.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
@@ -1190,6 +1246,9 @@ func TestNonInterference(t *testing.T) {
 				if p.recruited(p.other, false) > 0 {
 					hiddenArmies++
 				}
+				if p.reacted {
+					reacted++
+				}
 				if p.findings() > 0 {
 					found++
 				}
@@ -1210,6 +1269,10 @@ func TestNonInterference(t *testing.T) {
 	}
 	if armies < longPairs/2 || hiddenArmies < 2 {
 		t.Errorf("new units of the player in %d pairs, and of others in %d", armies, hiddenArmies)
+	}
+	t.Logf("units of the player went after others in %d pairs", reacted)
+	if reacted < minUses {
+		t.Errorf("units of the player went after others in only %d pairs", reacted)
 	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {
@@ -1336,6 +1399,23 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+	"the stances of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeUnitsSeen(s, batch, func(u *pb.Unit, o world.Order) { u.Stance = pb.Stance(o.Stance) })
+	},
+	"the orders of others": func(p *pair, s *side, batch []delivery) []delivery {
+		var orders []byte // Of all units, as if the server had sent them for those out of sight too.
+		for o := range s.State().Military.Orders() {
+			if u, _ := s.State().World.Unit(o.Unit); u.Owner != p.player {
+				orders = append(orders, byte(o.Kind))
+			}
+		}
+		for i := range batch {
+			if batch[i].what == "feed" {
+				batch[i].data = append(batch[i].data, orders...)
+			}
+		}
+		return batch
+	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
 			if batch[i].what == "result" {
@@ -1366,6 +1446,30 @@ func (p *pair) otherAnswer(s *side, batch []delivery, wrong func(payload []byte)
 				break
 			}
 		}
+	}
+	return batch
+}
+
+// changeUnitsSeen changes the foreign units in every whole view of a batch, given their orders.
+func (p *pair) changeUnitsSeen(s *side, batch []delivery, change func(*pb.Unit, world.Order)) []delivery {
+	orders := map[world.UnitID]world.Order{} // For lookup only.
+	for o := range s.State().Military.Orders() {
+		orders[o.Unit] = o
+	}
+	for i := range batch {
+		if batch[i].what != "view" {
+			continue
+		}
+		view := &pb.ViewSnapshot{}
+		if err := proto.Unmarshal(batch[i].data, view); err != nil {
+			p.t.Fatal(err)
+		}
+		for _, u := range view.GetUnits() {
+			if id, ok := s.vision.Vision().Unit(p.player, u.GetId()); ok && u.GetOwner() != p.keys[p.player] {
+				change(u, orders[id])
+			}
+		}
+		batch[i].data = p.encode(view)
 	}
 	return batch
 }

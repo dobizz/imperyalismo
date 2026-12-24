@@ -34,3 +34,16 @@
   value: 200
 - key: move_cost_unknown_sea # percent, for ships
   value: 150
+
+# Orders. An army of 10 units on a hex is a guess that keeps a front some hexes wide. A unit sees 1 to 5
+# hexes, so it can notice what is 3 hexes away from most of them, or with the help of others.
+- key: stack_limit_land # land units of one nation that stand on a hex
+  value: 10
+- key: stack_limit_sea # ships of one nation that stand on a hex
+  value: 6
+- key: engage_distance # hexes at which units go after a hostile unit by themselves
+  value: 3
+- key: leash_distance # hexes that such a unit goes away from its way or its place
+  value: 6
+- key: guard_distance # hexes that a unit may be away from the unit that it guards
+  value: 2

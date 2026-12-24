@@ -27,6 +27,10 @@ type rules struct {
 	movers map[string]mover
 	// land and sea are what land units and ships pay for each terrain.
 	land, sea world.Costs
+	// stackLand and stackSea are how many land units and ships of one nation may stand on a hex.
+	stackLand, stackSea int
+	// engageDistance, leashDistance and guardDistance are in hexes.
+	engageDistance, leashDistance, guardDistance int
 }
 
 type unitRule struct {
@@ -62,6 +66,11 @@ func newRules(w *world.World) (*rules, error) {
 	r.queueLimit = int(number("recruitment_queue_limit", 1, 1000))
 	r.moraleLoss = kernel.Quantity(number("morale_loss_unpaid", 1, int64(world.FullMorale)))
 	r.moraleGain = kernel.Quantity(number("morale_recovery", 1, int64(world.FullMorale)))
+	r.stackLand = int(number("stack_limit_land", 1, 1000))
+	r.stackSea = int(number("stack_limit_sea", 1, 1000))
+	r.engageDistance = int(number("engage_distance", 1, 20))
+	r.leashDistance = int(number("leash_distance", int64(r.engageDistance), 20))
+	r.guardDistance = int(number("guard_distance", 1, 20))
 	var err error
 	if r.land, r.sea, err = TerrainCosts(set); err != nil {
 		problems = append(problems, err)
@@ -71,7 +80,9 @@ func newRules(w *world.World) (*rules, error) {
 	}
 	r.movers = map[string]mover{}
 	for key, u := range set.Units.All() {
-		r.movers[key] = mover{speed: u.Speed, naval: u.Naval()}
+		r.movers[key] = mover{
+			speed: u.Speed, naval: u.Naval(), fights: u.Class != "" && u.Class != "transport", rank: rankOf(u.Class),
+		}
 	}
 	for key, u := range set.Units.All() {
 		if u.Class != "" {
@@ -80,6 +91,16 @@ func newRules(w *world.World) (*rules, error) {
 	}
 	r.harbours = findHarbours(w)
 	return r, nil
+}
+
+// rankOf returns the place of a class in a formation. Ships and civilians come after the armies, but never
+// share a hex with them.
+func rankOf(class string) int {
+	ranks := []string{"infantry", "cavalry", "ranged", "artillery"}
+	if i := slices.Index(ranks, class); i >= 0 {
+		return i
+	}
+	return len(ranks)
 }
 
 func newUnitRule(key string, u content.Unit) unitRule {

@@ -1,6 +1,7 @@
 package vision
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"iter"
@@ -55,6 +56,16 @@ type clientUnit struct {
 	owner, kind string
 	// step and route are as in the messages, written out. They are empty for a unit that stands.
 	step, route string
+	// order is written out like these, and empty for a unit without one. stance is 0 for foreign units.
+	order  string
+	stance pb.Stance
+}
+
+func orderText(o *pb.UnitOrder) string {
+	if o.GetKind() == pb.OrderKind_ORDER_KIND_UNSPECIFIED {
+		return ""
+	}
+	return fmt.Sprint(o.GetKind(), o.GetHexes(), o.GetTarget())
 }
 
 func stepText(s *pb.UnitStep) string {
@@ -128,6 +139,12 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			u.route = rest
 		}
 		u.hex = to
+		if move.Order != nil {
+			u.order = orderText(move.GetOrder())
+		}
+		if move.GetStance() != 0 {
+			u.stance = move.GetStance()
+		}
 		if u == before {
 			return fmt.Errorf("unit %x at %d does not change", move.GetId(), to)
 		}
@@ -227,7 +244,13 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		c.towns[at] = true
 	}
 	for _, u := range units {
-		now := clientUnit{u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute())}
+		now := clientUnit{
+			u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute()),
+			orderText(u.GetOrder()), u.GetStance(),
+		}
+		if own := now.owner == c.nation; own != (now.stance != 0) || !own && now.order != "" {
+			return fmt.Errorf("nation %s gets the order %q and stance %d of %v", c.nation, now.order, now.stance, u)
+		}
 		if old, ok := c.units[u.GetId()]; ok && old.owner == now.owner && old.kind == now.kind {
 			return fmt.Errorf("unit %x is new twice", u.GetId())
 		}
@@ -238,7 +261,7 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		if h, ok := c.hexes[at]; !ok || h.visible || u.GetId() != 0 {
 			return fmt.Errorf("unit %v is remembered on hex %v", u, h)
 		}
-		if u.GetStep() != nil || u.GetRoute() != nil {
+		if u.GetStep() != nil || u.GetRoute() != nil || u.GetOrder() != nil || u.GetStance() != 0 {
 			return fmt.Errorf("a remembered unit on its way: %v", u)
 		}
 		c.lastSeen[at] = append(c.lastSeen[at], clientUnit{hex: at, owner: u.GetOwner(), kind: u.GetType()})
@@ -309,6 +332,8 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	v := start(w, params)
 	marches := &fakeMarches{routes: map[world.UnitID]world.March{}}
 	v.books.Marches = marches
+	orders := &fakeOrders{}
+	v.books.Orders = orders
 	// The world has no way yet to give away provinces or units or to change their type, so the
 	// observation is changed.
 	owners := observe(w, params, state{}).owners
@@ -339,6 +364,8 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 			marches.change(t, w, random, units, kernel.Tick(tick))
 			next := observe(w, params, state{})
 			v.readMarches(next.units)
+			orders.change(random, units)
+			v.readOrders(next.units)
 			copy(next.owners, owners)
 			for i := range next.units {
 				if u, ok := changed[next.units[i].ID]; ok {
@@ -558,6 +585,44 @@ func TestKnownHexesAreCounted(t *testing.T) {
 				t.Fatalf("nation %d knows %d hexes, counted %d and %d", id, want, v.nations[id].known, s.known)
 			}
 		}
+	}
+}
+
+// fakeOrders holds made-up orders of units, by ID.
+type fakeOrders struct{ list []world.Order }
+
+func (f *fakeOrders) Orders() iter.Seq[world.Order] { return slices.Values(f.list) }
+
+func (f *fakeOrders) set(o world.Order) {
+	i, ok := slices.BinarySearchFunc(f.list, o.Unit, func(a world.Order, id world.UnitID) int { return cmp.Compare(a.Unit, id) })
+	if ok {
+		f.list[i] = o
+	} else {
+		f.list = slices.Insert(f.list, i, o)
+	}
+}
+
+// change gives some units another order, or none. Targets are any numbers and any units.
+func (f *fakeOrders) change(random *rand.Rand, units []world.UnitID) {
+	for _, id := range units {
+		if random.IntN(6) != 0 {
+			continue
+		}
+		o := world.Order{Unit: id, Stance: world.Stance(1 + random.UintN(3)), Kind: world.OrderKind(random.UintN(uint(world.OrderKinds)))} //nolint:gosec // Small.
+		switch o.Kind {
+		case world.OrderAttack:
+			o.Enemy = 1 + random.Uint64N(5)
+		case world.OrderPatrol:
+			o.Points = []world.Hex{at(random.IntN(5), 9), at(random.IntN(5), 9)}
+		case world.OrderGuard:
+			o.Goal = at(random.IntN(5), 9)
+			if random.IntN(2) == 0 {
+				o.Ward = units[random.IntN(len(units))]
+			}
+		default:
+			o.Goal = at(random.IntN(5), 9)
+		}
+		f.set(o)
 	}
 }
 
