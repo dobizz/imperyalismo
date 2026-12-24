@@ -25,6 +25,7 @@ function view(...units: Unit[]): View {
     ...{ tick: 1, nation: "ming", hexes: [row], towns: new Set(), lastSeen: new Map() },
     units: new Map(units.map((one) => [one.id, one])),
     economy: null,
+    market: null,
   };
 }
 

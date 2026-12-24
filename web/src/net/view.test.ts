@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   type EconomyDeltaSchema,
   FlowReason,
+  type MarketDeltaSchema,
   OrderKind,
   Stance,
   Terrain,
@@ -11,7 +12,7 @@ import {
   ViewSnapshotSchema,
 } from "./gen/imperyalismo/v1/server_pb";
 import { snapshot } from "./testSocket";
-import { applyDelta, type Economy, flowKey, fromSnapshot, ViewError } from "./view";
+import { applyDelta, type Economy, flowKey, fromSnapshot, type Market, ViewError } from "./view";
 
 const start = () => {
   const message = snapshot();
@@ -138,7 +139,7 @@ test("an empty delta changes only the tick", () => {
   const before = start();
   const after = applyDelta(before, delta({ tick: 12 }));
   expect(after).toEqual({ ...before, tick: 12 });
-  for (const part of ["hexes", "towns", "units", "lastSeen", "economy"] as const) {
+  for (const part of ["hexes", "towns", "units", "lastSeen", "economy", "market"] as const) {
     expect(after[part]).toBe(before[part]);
   }
 });
@@ -222,6 +223,78 @@ test.each<[string, MessageInitShape<typeof EconomyDeltaSchema>]>([
 
 test("refuses a change of an economy that is not there", () => {
   expect(() => applyDelta(start(), economyDelta({}))).toThrow(ViewError);
+});
+
+const trading = () =>
+  fromSnapshot(
+    create(ViewSnapshotSchema, {
+      market: {
+        offers: [{ id: 1n, nation: "ming", good: "silk", quantity: 5n }],
+        ownOffers: [
+          { id: 2n, good: "wool", quantity: 3n, partners: ["ming"] },
+          { id: 3n, good: "coal", quantity: 1n },
+        ],
+        cargo: [{ good: "silk", amount: 2n, partner: "ming", arrivalTick: 600 }],
+        partners: [{ nation: "ming", tariff: 10 }, { nation: "venice" }],
+        prices: [
+          { good: "silk", hourTick: 0, price: 7n, quantity: 1n },
+          { good: "silk", hourTick: 18_000, price: 8n, quantity: 1n },
+        ],
+      },
+    }),
+  );
+const marketDelta = (market: MessageInitShape<typeof MarketDeltaSchema>) => delta({ market });
+
+test("a delta changes parts of the market, and the others stay the same objects", () => {
+  expect(start().market).toBeNull();
+  const before = trading();
+  const old = before.market as Market;
+  expect(applyDelta(before, marketDelta({})).market).toEqual(old);
+  expect(applyDelta(before, delta({})).market).toBe(old);
+
+  const closed = applyDelta(before, marketDelta({ partners: [{ nation: "ming", embargo: true }] }));
+  expect(closed.market?.partners.get("ming")?.embargo).toBe(true);
+  expect(closed.market?.partners.get("venice")).toBe(old.partners.get("venice"));
+  expect(closed.market?.offers).toBe(old.offers);
+  expect(closed.market?.ownOffers).toBe(old.ownOffers);
+  expect(closed.market?.cargo).toBe(old.cargo);
+  expect(closed.market?.prices).toBe(old.prices);
+
+  const after = applyDelta(
+    before,
+    marketDelta({
+      removedOffers: [1n, 2n],
+      offers: [{ id: 4n, good: "tea", quantity: 6n }],
+      ownOffers: [{ id: 3n, good: "coal", quantity: 9n }],
+      cargo: [
+        { good: "silk", partner: "ming", arrivalTick: 600 },
+        { good: "silk", partner: "ming", arrivalTick: 900, amount: 4n },
+      ],
+      prices: [
+        { good: "silk", hourTick: 0 },
+        { good: "silk", hourTick: 18_000, price: 9n, quantity: 2n },
+      ],
+    }),
+  ).market as Market;
+  expect([...after.offers.keys()]).toEqual([4n]);
+  expect([...after.ownOffers.values()].map(({ id, quantity }) => [id, quantity])).toEqual([
+    [3n, 9n],
+  ]);
+  expect([...after.cargo.values()].map(({ arrivalTick }) => arrivalTick)).toEqual([900]);
+  expect([...after.prices.values()].map(({ price }) => price)).toEqual([9n]);
+  expect(old.offers.size + old.ownOffers.size).toBe(3);
+});
+
+test.each<[string, MessageInitShape<typeof MarketDeltaSchema>]>([
+  ["an offer", { removedOffers: [9n] }],
+  ["cargo", { cargo: [{ good: "tea", partner: "ming", arrivalTick: 600 }] }],
+  ["a price", { prices: [{ good: "tea" }] }],
+])("refuses to take %s out of a market that does not have it", (_, changes) => {
+  expect(() => applyDelta(trading(), marketDelta(changes))).toThrow(ViewError);
+});
+
+test("refuses a change of a market that is not there", () => {
+  expect(() => applyDelta(start(), marketDelta({}))).toThrow(ViewError);
 });
 
 const unit = { id: 9n, column: 0, row: 0, owner: "ming", type: "militia" };

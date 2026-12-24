@@ -5,17 +5,24 @@
  */
 import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
+  Cargo,
   EconomyDelta,
   Finances,
   Flow,
   HexRun,
+  MarketDelta,
+  MarketPrice,
+  Offer,
+  OwnOffer,
   ProvinceEconomy,
   Economy as SentEconomy,
+  Market as SentMarket,
   Unit as SentUnit,
   Stance,
   Stock,
   Terrain,
   Town,
+  TradePartner,
   Transport,
   UnitMove,
   UnitOrder,
@@ -84,6 +91,20 @@ export interface Economy {
   readonly transport?: Readonly<Transport> | undefined;
 }
 
+/** What the player may know of the world market. */
+export interface Market {
+  /** The offers of others that the player's nation may take part in, by ID. */
+  readonly offers: ReadonlyMap<bigint, Readonly<Offer>>;
+  /** Those of the player's nation, by ID. */
+  readonly ownOffers: ReadonlyMap<bigint, Readonly<OwnOffer>>;
+  /** What the nation has bought and not received yet, by good, partner and arrival. */
+  readonly cargo: ReadonlyMap<string, Readonly<Cargo>>;
+  /** How trade with every other nation stands, by its key. */
+  readonly partners: ReadonlyMap<string, Readonly<TradePartner>>;
+  /** By good and hour. */
+  readonly prices: ReadonlyMap<string, Readonly<MarketPrice>>;
+}
+
 export interface View {
   readonly tick: number;
   /** The key of the player's nation. */
@@ -98,6 +119,8 @@ export interface View {
   readonly lastSeen: ReadonlyMap<number, readonly Sighting[]>;
   /** Null if the server sends none. */
   readonly economy: Economy | null;
+  /** The same. */
+  readonly market: Market | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -115,6 +138,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     units: new Map(),
     lastSeen: new Map(),
     economy: snapshot.economy ? newEconomy(snapshot.economy) : null,
+    market: snapshot.market ? newMarket(snapshot.market) : null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -158,6 +182,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   draft.addUnits(delta.units);
   if (delta.economy) {
     draft.view.economy = changeEconomy(view.economy, delta.economy);
+  }
+  if (delta.market) {
+    draft.view.market = changeMarket(view.market, delta.market);
   }
   return draft.view;
 }
@@ -205,11 +232,54 @@ function changeEconomy(old: Economy | null, delta: EconomyDelta): Economy {
   };
 }
 
+const cargoKey = ({ good, partner, arrivalTick }: Cargo) => `${arrivalTick} ${good} ${partner}`;
+const priceKey = ({ good, hourTick }: MarketPrice) => `${hourTick} ${good}`;
+
+function newMarket({ offers, ownOffers, cargo, partners, prices }: SentMarket): Market {
+  return {
+    offers: new Map(offers.map((offer) => [offer.id, offer])),
+    ownOffers: new Map(ownOffers.map((offer) => [offer.id, offer])),
+    cargo: new Map(cargo.map((load) => [cargoKey(load), load])),
+    partners: new Map(partners.map((partner) => [partner.nation, partner])),
+    prices: new Map(prices.map((price) => [priceKey(price), price])),
+  };
+}
+
+function changeMarket(old: Market | null, delta: MarketDelta): Market {
+  if (!old) {
+    throw new ViewError("a change of a market that is not there");
+  }
+  const own = delta.removedOffers.filter((id) => old.ownOffers.has(id));
+  const others = delta.removedOffers.filter((id) => !old.ownOffers.has(id));
+  return {
+    offers: changeMap(old.offers, [
+      ...others.map((id): [bigint, undefined] => [id, undefined]),
+      ...delta.offers.map((offer): [bigint, Offer] => [offer.id, offer]),
+    ]),
+    ownOffers: changeMap(old.ownOffers, [
+      ...own.map((id): [bigint, undefined] => [id, undefined]),
+      ...delta.ownOffers.map((offer): [bigint, OwnOffer] => [offer.id, offer]),
+    ]),
+    cargo: changeMap(
+      old.cargo,
+      delta.cargo.map((load) => [cargoKey(load), load.amount ? load : undefined]),
+    ),
+    partners: changeMap(
+      old.partners,
+      delta.partners.map((partner) => [partner.nation, partner]),
+    ),
+    prices: changeMap(
+      old.prices,
+      delta.prices.map((price) => [priceKey(price), price.quantity ? price : undefined]),
+    ),
+  };
+}
+
 /** Returns a map with some entries replaced or, if they have no value, taken out. */
-function changeMap<Value>(
-  old: ReadonlyMap<string, Value>,
-  changes: readonly (readonly [string, Value | undefined])[],
-): ReadonlyMap<string, Value> {
+function changeMap<Key, Value>(
+  old: ReadonlyMap<Key, Value>,
+  changes: readonly (readonly [Key, Value | undefined])[],
+): ReadonlyMap<Key, Value> {
   if (changes.length === 0) {
     return old;
   }
@@ -218,7 +288,7 @@ function changeMap<Value>(
     if (value !== undefined) {
       next.set(key, value);
     } else if (!next.delete(key)) {
-      throw new ViewError(`${key} is taken out of an economy that does not have it`);
+      throw new ViewError(`${key} is taken out of a view that does not have it`);
     }
   }
   return next;
