@@ -198,7 +198,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 ### Panels over the map
 
-`web/src/features/panel` has the frame that the economy and the market share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
+`web/src/features/panel` has the frame that the economy, the market and knowledge share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
 
 **The market panel** in `web/src/features/market` shows offers, prices, cargo and partners from the store and sends `PostOffer`, `CancelOffer`, `SetTariff` and `SetEmbargo`. It explains the rules but decides nothing.
 
@@ -207,6 +207,14 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Changing an offer** has no command of its own. The panel cancels the offer and posts the new one once the server has accepted that, also if the panel has closed meanwhile. If part of the offer was traded after the player opened it, the panel asks them to check the quantity first, or that part would be offered again.
 - **Tariffs and embargoes:** the Partners page has one entry for every other nation, with both tariffs and who has closed trade. The view shows the tariff that counts, not whether it was set, so the page does not say. Closing trade asks first. Until `embargo_change_tick` the button is off and counts down in minutes. The limits of a tariff, the usual one and the 12 hours of an embargo are not sent by the server: `RULES` in `offers.ts` repeats them, only to explain.
 - **Price chart:** drawn as SVG without a library. An hour without trades is a gap. A table beside it has the same numbers.
+
+**The knowledge panel** in `web/src/features/technology` has the pages Technologies and Spies, whose parts for spies are in `web/src/features/espionage`. It sends the orders for research and spies.
+
+- **Tree:** one list for each branch, with every technology after its prerequisites. Each entry names what it needs and what it leads to, so the order does not have to be seen.
+- **Year:** the view has no year. The client works it out from the tick, the length of the match and the calendar in the catalogue, only to say what cannot be had yet. The server decides.
+- **Price:** the view has the price with the discount. So the full price is shown only without one, because it cannot be worked out exactly from a price that was rounded down. What is left to pay is shown for technologies in the queue, for which the server sends it.
+- **Stolen work:** shown from the reports of the spies, which keep the latest 20.
+- **Missions:** the form offers provinces of others with their owner as last seen, and technologies whose year has come and whose prerequisites the nation knows. The server may still refuse.
 
 ### Game data to display
 
@@ -286,7 +294,7 @@ A view has a `Technology` part with only the nation's own data, made by `sim/vis
 
 ### A nation's own spies
 
-A view has an `Espionage` part with only the nation's own data: its spies with skill, mission and chances, what each mission takes, and the latest reports. A delta has the spies and reports that are new or changed, and the numbers of those that are gone. The store of the client in `web/src/net` keeps this part. The screen is task P6-15.
+A view has an `Espionage` part with only the nation's own data: its spies with skill, mission and chances, what each mission takes, and the latest reports. A delta has the spies and reports that are new or changed, and the numbers of those that are gone. The store of the client in `web/src/net` keeps this part.
 
 `RecruitSpy`, `SendSpy`, `RecallSpy` and `DismissSpy` name a spy by its number within the nation. `SendSpy` names the province to scout or sabotage, or the nation and technology to steal from. The server takes the owner of the province from what the player knows, never from the world.
 

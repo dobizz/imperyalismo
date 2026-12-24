@@ -118,7 +118,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-15: Technology and spy screens
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-12, P6-13, P3-08
 - **Files:** `web/src/features/technology`
 - **Do:** Tree with known sources and cost breakdown, and mission planning.
