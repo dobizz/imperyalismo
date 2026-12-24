@@ -3,6 +3,7 @@ package state
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -47,6 +48,9 @@ const (
 	// hexes until recallTick.
 	farAway  = 35
 	maxSteps = 6
+	// fleeing is how many hexes the fastest unit, a frigate, flees in a short run. So one that flees starts this
+	// much further away.
+	fleeing = 40
 	// recallTick is when all units of the player stop. One that was sent to the other side of a sea would look
 	// for a way round it, and meet in a long run what differs between the matches.
 	recallTick = 311
@@ -84,6 +88,8 @@ type side struct {
 	player, foe world.NationID
 	partners    []world.NationID
 	feud        [2]world.NationID
+	// Those of the siege are hostile to each other too.
+	siege [2]world.NationID
 }
 
 // delivery is one thing that the player receives.
@@ -179,7 +185,8 @@ func newSide(t *testing.T, config Config) *side {
 		case s.foe:
 			return other == s.player
 		}
-		return s.feud == [2]world.NationID{nation, other} || s.feud == [2]world.NationID{other, nation}
+		both, back := [2]world.NationID{nation, other}, [2]world.NationID{other, nation}
+		return s.feud == both || s.feud == back || s.siege == both || s.siege == back
 	}
 	return s
 }
@@ -241,8 +248,12 @@ type pair struct {
 	disband, demoralize, order, instruct, stances, weaken, starve bool
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
-	// supplyRNG is for the last of hiddenChanges alone, see change.
-	supplyRNG *rand.Rand
+	// Each of these is for one of the last hiddenChanges alone, see change.
+	supplyRNG, loanRNG, aboardRNG, siegeRNG *rand.Rand
+	// board puts units of others aboard their ships, also aboard those that the player sees.
+	board bool
+	// besieged is the province that a rival besieges in the second match only, or 0.
+	besieged world.ProvinceID
 	// battle is where two rivals fight in the second match only, if they do.
 	battle  *world.Hex
 	plan    []planned
@@ -268,6 +279,9 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p := &pair{
 		t: t, rng: rand.New(rand.NewPCG(seed, 5)), //nolint:gosec // A repeatable test.
 		supplyRNG: rand.New(rand.NewPCG(seed, 6)), //nolint:gosec // The same.
+		loanRNG:   rand.New(rand.NewPCG(seed, 7)), //nolint:gosec // The same.
+		aboardRNG: rand.New(rand.NewPCG(seed, 8)), //nolint:gosec // The same.
+		siegeRNG:  rand.New(rand.NewPCG(seed, 9)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -595,7 +609,69 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
-	{"supply of others", func(p *pair) { p.starve = true }}, // Keep it last, see change. In changeUnits.
+	// Keep these last, see change. Supply and passengers are in changeUnits.
+	{"supply of others", func(p *pair) { p.starve = true }},
+	{"loans of others", (*pair).lendSecretly},
+	{"passengers of others", func(p *pair) { p.board = true }},
+	{"sieges and occupations of others", (*pair).secretSieges},
+}
+
+// lendSecretly gives two rivals a loan, which is repaid, and a subsidy that cannot be paid.
+func (p *pair) lendSecretly() {
+	i := p.loanRNG.IntN(len(p.rivals))
+	a, b := p.rivals[i], p.rivals[(i+1+p.loanRNG.IntN(len(p.rivals)-1))%len(p.rivals)]
+	s := p.other.State()
+	give(p.t, p.other.Match, a, economy.Money, 1000)
+	amount := kernel.Quantity(1 + p.loanRNG.IntN(1000))
+	number, err := s.Treaties.Propose(0, s.Ledger, a, b, []diplomacy.Term{
+		diplomacy.NewLoan(diplomacy.Proposer, amount, 2*amount, 1, 1+p.loanRNG.Int64N(2)),
+		diplomacy.NewSubsidy(diplomacy.Recipient, "grain", 1<<50, 1, 1),
+	})
+	if err == nil {
+		err = s.Treaties.Accept(0, s.Ledger, s.Relations, b, a, number)
+	}
+	switch {
+	case errors.Is(err, diplomacy.ErrLimit) || errors.Is(err, diplomacy.ErrCannotPay):
+		return
+	case err != nil:
+		p.t.Fatal(err)
+	}
+	p.used["loans of others"] = true
+}
+
+// secretSieges occupies towns of others far from all that the player sees, and lays a siege to one. The nations
+// have no unit near the player, and no part in what the player trades, so that nothing of theirs can show.
+func (p *pair) secretSieges() {
+	calm := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		return id == p.foe || id == p.target || slices.Contains(p.traders[:], id) || slices.Contains(p.partners, id) ||
+			slices.ContainsFunc(p.units, func(u unitPlan) bool { return u.owner == id && !p.isFar[u.hex] })
+	})
+	if len(calm) < 2 {
+		return
+	}
+	p.siegeRNG.Shuffle(len(calm), func(i, j int) { calm[i], calm[j] = calm[j], calm[i] })
+	besieger, victim := calm[0], calm[1]
+	w := p.other.State().World
+	var towns []world.ProvinceID // Those of the victim that are far away and not its capital.
+	n, _ := w.Nation(victim)
+	for x := range w.Provinces() {
+		if town, _ := w.Town(x.Town); x.Owner == victim && x.ID != n.Capital && p.isFar[town.Hex] {
+			towns = append(towns, x.ID)
+		}
+	}
+	if len(towns) == 0 {
+		return
+	}
+	p.siegeRNG.Shuffle(len(towns), func(i, j int) { towns[i], towns[j] = towns[j], towns[i] })
+	p.besieged, p.other.siege = towns[0], [2]world.NationID{besieger, victim}
+	x, _ := w.Province(p.besieged)
+	town, _ := w.Town(x.Town)
+	p.late = append(p.late, unitPlan{besieger, "pikemen", town.Hex})
+	for _, id := range towns[1:min(len(towns), 3)] {
+		if err := w.Occupy(id, besieger, 0); err != nil {
+			p.t.Fatal(err)
+		}
+	}
 }
 
 // stir gives provinces of others, far from all that the player sees, some unrest.
@@ -1023,7 +1099,7 @@ func (p *pair) changeUnits() {
 	}
 	if p.rout && !p.long { // Two are enough, because a way that does not exist is searched for again and again.
 		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
-			return u.Owner == p.player || !p.isFar[u.Hex]
+			return u.Owner == p.player || slices.ContainsFunc(u.Hex.Range(fleeing), func(h world.Hex) bool { return !p.isFar[h] })
 		})
 		for range min(2, len(hidden)) {
 			if err := w.SetMorale(pick(p.rng, hidden).ID, 0); err != nil {
@@ -1057,6 +1133,37 @@ func (p *pair) changeUnits() {
 				p.t.Fatal(err)
 			}
 			p.used["strength of others"] = true
+		}
+	}
+	if p.board { // Last, so that nothing above is different for the units that there are without it.
+		p.fillShips()
+	}
+}
+
+// fillShips puts land units aboard a few ships of others. The player may see such a ship, but never who is on it.
+func (p *pair) fillShips() {
+	w := p.other.State().World
+	var ships []world.Unit
+	for u := range w.Units() {
+		kind, _ := w.Content().Units.Get(u.Type)
+		if u.Owner != p.player && kind.Carries > 0 {
+			ships = append(ships, u)
+		}
+	}
+	for range min(3, len(ships)) {
+		i := p.aboardRNG.IntN(len(ships))
+		ship := ships[i]
+		ships = slices.Delete(ships, i, i+1)
+		kind, _ := w.Content().Units.Get(ship.Type)
+		for range 1 + p.aboardRNG.Int64N(kind.Carries) {
+			id, err := w.AddUnit(ship.Owner, "pikemen", ship.Hex)
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			if err := w.Board(id, ship.ID); err != nil {
+				p.t.Fatal(err)
+			}
+			p.used["passengers of others"] = true
 		}
 	}
 }
@@ -1612,14 +1719,17 @@ func (p *pair) hiddenUnit() uint64 {
 
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
-	// The last one, of supply, has a draw of its own, so that the pairs are otherwise what they were without it.
-	supply := len(hiddenChanges) - 1
+	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG}
+	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
 		hiddenChanges[i].apply(p)
 	}
-	if p.supplyRNG.IntN(2) == 0 {
-		hiddenChanges[supply].apply(p)
+	for i, rng := range own {
+		if rng.IntN(2) == 0 {
+			hiddenChanges[supply+i].apply(p)
+		}
 	}
 	p.placeOther()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.
@@ -1790,6 +1900,11 @@ func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, plan
 	p.play(last, planted)
 	if p.other.lost(atBattle) > before {
 		p.used["battles of others"] = true
+	}
+	for x := range p.other.State().Military.Sieges() {
+		if x.Province == p.besieged && x.Progress > 0 {
+			p.used["sieges and occupations of others"] = true
+		}
 	}
 	if hash(t, p.plain.Match) == hash(t, p.other.Match) {
 		t.Error("the matches are the same, so this proves nothing")

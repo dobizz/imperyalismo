@@ -418,6 +418,22 @@ func TestCapacity(t *testing.T) {
 			t.Errorf("capacity of nation %d: %+v, want %+v", id, got, want)
 		}
 	}
+	// A ship with units aboard carries no goods.
+	units := map[string]world.UnitID{}
+	for u := range g.w.Units() {
+		if u.Owner == nation {
+			units[u.Type] = u.ID
+		}
+	}
+	if err := g.w.Board(units["pikemen"], units["merchant_ships"]); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.e.refill(g.w); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.e.nation(nation).transport.Sea; got != 50_000 {
+		t.Errorf("with its ship loaded a nation carries %d by sea", got)
+	}
 	for name, damage := range map[string]func(*balance){
 		"wagons": func(b *balance) { b.perWagon = 1 << 62 },
 		"ships":  func(b *balance) { b.perShip = 1 << 62 },

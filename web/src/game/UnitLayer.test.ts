@@ -297,3 +297,24 @@ test("finds the own units under the pointer, in a box and by their IDs", () => {
     { x: hexCentre(21, 20).x },
   ]);
 });
+
+test("draws no unit that is aboard a ship, and does not pick it", () => {
+  const { units, show, plates } = start();
+  const ship = unit(20, 20, "ming", "galleons");
+  show(
+    {
+      units: new Map([
+        [1n, ship],
+        [2n, { ...unit(20), aboard: 1n }],
+      ]),
+    },
+    2000,
+  );
+  units.draw(camera, screen, 2000);
+  expect(plates()).toHaveLength(1);
+  const centre = hexCentre(20, 20);
+  expect(units.pick(centre, camera.zoom, 40)).toEqual([1n]);
+  expect(units.pick({ x: centre.x + HEX_WIDTH / 2 - 1, y: centre.y }, camera.zoom, 0)).toEqual([
+    1n,
+  ]);
+});

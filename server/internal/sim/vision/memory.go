@@ -50,13 +50,17 @@ func (v *Vision) remember() {
 		}
 		for _, i := range s.dark {
 			owner := v.state.owners[v.world.Tile(hexAt(i)).Province]
-			s.log.add(i, hexState{markVisible, owner})
+			occupier := v.state.occupiers[v.townAt[i]]
+			s.log.add(i, hexState{markVisible, owner, occupier})
 			s.lastSeen[i] = uint32(v.tick) + 1 //nolint:gosec // 32 bits last 27 years.
 			s.lastOwner[i] = owner
+			if occupier != 0 {
+				s.lastOccupier[i] = occupier
+			}
 			var seen []seenUnit
 			for link := stand.first[i]; link != 0; link = stand.next[link-1] {
 				u := units[link-1]
-				if int(u.Owner) != id && (u.next < 0 || s.sources[u.next] == 0) {
+				if int(u.Owner) != id && u.Carrier == 0 && (u.next < 0 || s.sources[u.next] == 0) {
 					seen = append(seen, seenUnit{u.Owner, u.Type})
 				}
 			}
@@ -82,8 +86,12 @@ func (s *sight) darkWithUnits() []int32 { return slices.Sorted(maps.Keys(s.lastU
 // ErrMemory reports saved memory that is damaged or belongs to another world.
 var ErrMemory = errors.New("vision memory does not fit the world")
 
-// memoryVersion is the first byte of saved memory. Change it when the format changes.
-const memoryVersion = 2
+// memoryVersion is the first byte of saved memory. Change it when the format changes, and keep reading the one
+// before. Version 3 added the occupiers of towns that nations remember.
+const (
+	memoryVersion = 3
+	oldestMemory  = 2
+)
 
 // How saved memory describes a stretch of hexes. Any higher number is an explored stretch, and is
 // markExplored more than the tick at which it was last visible.
@@ -107,7 +115,8 @@ const (
 //   - the number of foreign units remembered, and for each, by hex, owner and type, the index of the
 //     hex, the owner, and the type as its length and bytes;
 //   - the last serial number given to a unit, the number of units that the nation sees, and for each,
-//     in ID order, its ID and serial number.
+//     in ID order, its ID and serial number;
+//   - the number of occupied towns remembered, and for each, by hex, the index of the hex and the occupier.
 func (v *Vision) AppendMemory(data []byte) []byte {
 	number := func(n uint64) { data = binary.AppendUvarint(data, n) }
 	data = append(data, memoryVersion)
@@ -159,6 +168,11 @@ func (v *Vision) AppendMemory(data []byte) []byte {
 				number(serial)
 			}
 		}
+		number(uint64(len(s.lastOccupier)))
+		for _, i := range slices.Sorted(maps.Keys(s.lastOccupier)) {
+			number(uint64(i)) //nolint:gosec // An index.
+			number(uint64(s.lastOccupier[i]))
+		}
 	}
 	return data
 }
@@ -190,7 +204,8 @@ func (v *Vision) nationCount() uint64 {
 // It returns an error that wraps [ErrMemory] if the data does not fit.
 func Restore(w *world.World, params Params, data []byte) (*Vision, error) {
 	r := &reader{data: data}
-	if version := r.number(math.MaxUint8); !r.failed && version != memoryVersion {
+	version := r.number(math.MaxUint8)
+	if !r.failed && (version < oldestMemory || version > memoryVersion) {
 		return nil, fmt.Errorf("%w: unknown version %d", ErrMemory, version)
 	}
 	v := newVision(w, params, r.secret())
@@ -210,6 +225,9 @@ func Restore(w *world.World, params Params, data []byte) (*Vision, error) {
 		visible[id] = r.hexes(s, tick, v.nations)
 		r.units(s, v.nations)
 		r.serials(s, current.units)
+		if version >= 3 {
+			r.occupations(s, v.nations, v.townAt)
+		}
 	}
 	if r.failed || len(r.data) > 0 {
 		return nil, fmt.Errorf("%w: damaged data", ErrMemory)
@@ -289,6 +307,22 @@ func (r *reader) hexes(s *sight, tick uint64, nations []*sight) (visible []int32
 		}
 	}
 	return visible
+}
+
+// occupations reads the occupied towns that a nation remembers.
+func (r *reader) occupations(s *sight, nations []*sight, townAt []world.ProvinceID) {
+	count := r.number(hexCount)
+	last := int32(-1)
+	for ; count > 0 && !r.failed; count-- {
+		i := int32(r.number(hexCount - 1)) //nolint:gosec // Below 54,000.
+		occupier := r.nation(nations)
+		// An occupation on a hex that is not explored would leak, and only a town can be occupied.
+		if r.failed || i <= last || occupier == 0 || s.lastSeen[i] == 0 || townAt[i] == 0 {
+			r.failed = true
+			return
+		}
+		s.lastOccupier[i], last = occupier, i
+	}
 }
 
 // units reads the foreign units that a nation remembers.

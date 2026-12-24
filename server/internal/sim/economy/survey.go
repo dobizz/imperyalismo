@@ -90,12 +90,13 @@ func (p *province) surveyed(nation world.NationID) bool {
 // turns by ID.
 func (e *Economy) prospect(w *world.World, l *Ledger) error {
 	cost, ticks := e.rules.balance.surveyCost, e.rules.balance.surveyTicks
+	occupied := e.occupied(w)
 	for i, owner := range e.owners(w) {
 		p := &e.provinces[i]
 		if err := e.dropForeignOrders(l, p, owner); err != nil {
 			return err
 		}
-		if !p.survey.ordered || e.nation(owner).stage() >= Insolvent {
+		if occupied[i] || !p.survey.ordered || e.nation(owner).stage() >= Insolvent {
 			continue
 		}
 		s := &p.survey

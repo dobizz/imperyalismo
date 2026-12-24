@@ -30,6 +30,10 @@ type Books struct {
 	Espionage Espionage
 	// Embassies may be nil, and then no view says anything about another nation through one.
 	Embassies Embassies
+	// Contracts may be nil, and then no view has a subsidy or loan.
+	Contracts Contracts
+	// Sieges may be nil, and then no view has a siege.
+	Sieges Sieges
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -41,6 +45,8 @@ func (v *Vision) Follow(books Books) {
 	v.updateTechnology()
 	v.readEspionage()
 	v.readEmbassies()
+	v.readContracts()
+	v.readSieges()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }

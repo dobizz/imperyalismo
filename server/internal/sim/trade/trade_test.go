@@ -1025,3 +1025,33 @@ func TestBoundToClose(t *testing.T) {
 		t.Errorf("the other sees %+v", p)
 	}
 }
+
+// Trade leaves from the first province that is not occupied if the capital is, and from the first that the nation
+// owns if every one is. A nation never trades from a town that it occupies.
+func TestHomesUnderOccupation(t *testing.T) {
+	g := ruined(t)
+	n, _ := g.World.Nation(1)
+	var own []world.ProvinceID
+	for p := range g.World.Provinces() {
+		if p.Owner == 1 {
+			own = append(own, p.ID)
+		}
+	}
+	occupy := func(ids ...world.ProvinceID) {
+		t.Helper()
+		for _, id := range ids {
+			if err := g.World.Occupy(id, 2, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	others := slices.DeleteFunc(slices.Clone(own), func(id world.ProvinceID) bool { return id == n.Capital })
+	occupy(n.Capital, others[0])
+	if got := g.x.homes(g.Match)[0]; got != others[1] {
+		t.Errorf("home %d, want %d", got, others[1])
+	}
+	occupy(others...)
+	if got := g.x.homes(g.Match)[0]; got != own[0] {
+		t.Errorf("home %d, want %d", got, own[0])
+	}
+}

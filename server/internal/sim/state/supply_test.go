@@ -77,14 +77,30 @@ func TestReadsVersion6(t *testing.T) {
 	t.Parallel()
 	m := duel(t)
 	data := encoded(t, m.State())
-	added := len(encoded(t, embassies{m.State().Treaties})) + len(encoded(t, shortages{m.State().Military})) -
-		2*len(encoded(t, nothing{}))
+	added := len(encoded(t, embassies{m.State().Treaties})) + len(encoded(t, shortages{m.State().Military})) +
+		addedIn8(t, m.State()) - 2*len(encoded(t, nothing{}))
 	old := slices.Concat(data[:len(data)-chanceSize-added], data[len(data)-chanceSize:])
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(6, old, s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) || len(slices.Collect(s.Military.SupplyStages())) != 0 {
+		t.Error("the state differs")
+	}
+}
+
+// A match from before there were subsidies, loans, transport and sieges has none of them.
+func TestReadsVersion7(t *testing.T) {
+	t.Parallel()
+	m := duel(t)
+	data := encoded(t, m.State())
+	old := slices.Concat(data[:len(data)-chanceSize-addedIn8(t, m.State())], data[len(data)-chanceSize:])
+	s := blank(realContent())
+	if _, err := kernel.DecodeOldState(7, old, s); err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded(t, s)) != string(data) || len(s.Treaties.Contracts(nationAt(t, m, 1))) != 0 ||
+		len(slices.Collect(s.Military.Sieges())) != 0 {
 		t.Error("the state differs")
 	}
 }

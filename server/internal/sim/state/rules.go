@@ -73,8 +73,13 @@ func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return s.Military.Advance(s.World, s.sight(), tick)
 }
 
+// runCombat runs the sieges after the fighting, so that who falls no longer besieges.
 func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
-	return s.Military.Fight(s.World, s.sight(), tick)
+	sight := s.sight()
+	if err := s.Military.Fight(s.World, sight, tick); err != nil {
+		return err
+	}
+	return s.Military.Besiege(s.World, sight, tick)
 }
 
 func runGovernance(s *State, tick kernel.Tick, _ *kernel.Stream) error {

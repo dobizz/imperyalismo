@@ -54,7 +54,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-07: Loans and subsidies
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-02, P4-09
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Scheduled payments, default, and bailout from insolvency.

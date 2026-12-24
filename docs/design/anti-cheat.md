@@ -75,7 +75,10 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Another nation's surveys reveal where the minerals are | Surveys and findings are sent only to the nation that made them |
 | Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
 | Load or unrest tells how another nation is doing | Only the owner gets them. Others learn at most that a province in sight has another owner |
+| Units aboard reveal where an army is | Others are told nothing of them: no unit, place in a stack, sight, refusal or ID, see [below](#what-embarking-and-landing-show) |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
+| A loan or subsidy tells about the other nation's treasury | Only the facts of the contract, and to a lender whether its borrower is insolvent, see [below](#what-a-loan-or-subsidy-shows) |
+| A refused loan reveals the other side's debts | The limit is on what a nation borrows and only that nation is told. Its own open proposals count, so a lender's acceptance never fails for it |
 | An embassy tells too much about its host | Rounded figures, once an hour, see [below](#what-an-embassy-shows) |
 | A refused agreement reveals the other side's treaties | Refusals are only about the two nations' own embassy and trade agreement, which both know |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
@@ -133,6 +136,17 @@ From this a player can work out more than the figures:
 
 It cannot be used to watch single trades or recruits, and several embassies with one host show the same. An embassy also makes the two treaty partners, so it counts for [discounts](#what-discounts-reveal).
 
+### What a loan or subsidy shows
+
+Both nations of a subsidy or loan see the same facts of it: what is paid, what is left, when the next instalment is due, since when it is late and whether it is in default. Nobody else learns that it exists. This discloses to the other side:
+
+- **A late instalment** tells that at that hour the free stock of the good, or the treasury less the debt, did not cover it. An instalment that is paid tells that it did. Neither tells the number.
+- **A debt that is due at once**, after a default or a broken treaty, is paid with whatever the treasury holds above 0 at each hour. So the lender sees exactly what was taken, which until the debt is paid is all that the borrower had then.
+- **Insolvency:** the lender of a loan is told while its borrower is insolvent, as creditors are. It learns nothing else of the treasury: not the debt, the income or the limit. The receiver of a subsidy is not told.
+- **Bankruptcy:** the contracts of a bankrupt nation disappear.
+
+A nation chooses to owe: it proposes or accepts each contract.
+
 ### What a fight shows
 
 A player sees how many quarters of its strength a foreign unit in sight has left, rounded up. This is a small, intended disclosure, so that a player can tell a worn unit from a fresh one.
@@ -144,6 +158,25 @@ A player sees how many quarters of its strength a foreign unit in sight has left
 - A foreign unit that falls looks like one that went out of view.
 - That a foreign unit is routed is not said. Others see only that it moves away, and do not learn whether it was told to. So they can guess that its morale is gone.
 - A routed unit flees by what its nation sees and knows, so a unit hidden from that nation cannot be found by the way that it takes. Another player who sees the flight may guess something about what the fleeing nation knows, as with any order that it gives. So the non-interference test keeps the units of others near the player from fleeing. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
+
+### What embarking and landing show
+
+Only its owner knows who is aboard a ship. To all others a ship with units aboard looks and acts like an empty one.
+
+- A unit that goes aboard disappears like one that goes out of sight. A player who sees it stand next to a ship and then sees it no more can guess where it is. It may also have fallen.
+- A unit that lands is a new unit to others, with a new ID. A player who sees units appear next to a ship can guess that it brought them, but not whether it has more aboard, or that they are units that were seen before.
+- A ship that sinks looks the same with and without units aboard.
+- The nation has less capacity to carry goods while its merchant ships are loaded. That is a part of its economy, which others learn of only through what it offers to them.
+
+The numbers of the ships that carry, and how many, are public content.
+
+### What a siege shows
+
+- **Who occupies a town** is seen by everybody who sees the town, and remembered like its owner, right or wrong, until the town is visible again.
+- **The holder of a besieged town and each besieger** are told the progress, the time needed and the pace of that siege, each besieger only of its own. Nobody else is told anything.
+- The holder therefore learns which nation besieges it, also if it sees none of those units: some see further than the town or the garrison does.
+- The pace follows from the units on both sides of the town, of which a side may not see all. So it tells roughly how strong the other side is there, in the quarters of strength that [a fight shows](#what-a-fight-shows) anyway. A besieger may learn from it that a garrison or a fort that it does not see is there.
+- The time needed tells the besieger whether the town has a fort and whether it is a capital. Fort fire tells the same.
 
 ### The key test: non-interference
 

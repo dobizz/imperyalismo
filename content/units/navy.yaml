@@ -27,6 +27,7 @@
   speed: 2800
   vision: 3
   strength: 14000
+  carries: 2
 
 - key: carracks
   name: Carracks
@@ -41,6 +42,7 @@
   speed: 2800
   vision: 3
   strength: 16000
+  carries: 2
 
 - key: galleons
   name: Galleons
@@ -56,6 +58,7 @@
   speed: 3000
   vision: 3
   strength: 24000
+  carries: 2
   requires: [galleon_construction]
 
 - key: frigates
@@ -88,4 +91,5 @@
   speed: 3000
   vision: 3
   strength: 40000
+  carries: 2
   requires: [line_of_battle]

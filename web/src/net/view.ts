@@ -6,6 +6,8 @@
 import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
   Cargo,
+  ContractDelta,
+  ContractKey,
   EconomyDelta,
   EmbassyDelta,
   EspionageDelta,
@@ -19,12 +21,15 @@ import type {
   OwnOffer,
   ProvinceEconomy,
   Research,
+  Contract as SentContract,
   Economy as SentEconomy,
   Embassy as SentEmbassy,
   Espionage as SentEspionage,
   Market as SentMarket,
+  Siege as SentSiege,
   Technology as SentTechnology,
   Unit as SentUnit,
+  SiegeDelta,
   Spy,
   SpyMissionTerms,
   SpyReport,
@@ -53,6 +58,8 @@ export interface Hex {
   readonly lastSeenTick: number;
   /** The key of the nation that owns the province, or empty for none. */
   readonly owner: string;
+  /** The key of the nation that occupies the town on this hex, or empty for none. */
+  readonly occupier: string;
 }
 
 /** A unit that was seen on a hex, which may be gone. Nothing can be asked about it. */
@@ -97,6 +104,8 @@ export interface Unit extends Sighting {
   readonly routed?: boolean;
   /** How short of supply the player's own unit is. Missing for one that is supplied, and for those of others. */
   readonly supply?: SupplyStage;
+  /** The ID of the ship that the player's own unit is aboard. Missing on land, and for those of others. */
+  readonly aboard?: bigint;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -177,6 +186,10 @@ export interface View {
   readonly espionage: Espionage | null;
   /** Rough figures about the hosts of the player's embassies, by the key of the nation. */
   readonly embassies: ReadonlyMap<string, Readonly<SentEmbassy>>;
+  /** The subsidies and loans of the player that are not paid, by contractKey. */
+  readonly contracts: ReadonlyMap<string, Readonly<SentContract>>;
+  /** The sieges of towns that the player's nation holds, and its own of others, see {@link siegeKey}. */
+  readonly sieges: ReadonlyMap<string, Readonly<SentSiege>>;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -198,6 +211,8 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
     espionage: snapshot.espionage ? newEspionage(snapshot.espionage) : null,
     embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
+    contracts: new Map(snapshot.contracts.map((contract) => [contractKey(contract), contract])),
+    sieges: new Map(snapshot.sieges.map((siege) => [siegeKey(siege), siege])),
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -213,7 +228,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
 export function applyDelta(view: View, delta: ViewDelta): View {
   const draft = new Draft({ ...view, tick: delta.tick });
   for (const change of delta.changedHexes) {
-    const { stretches, visible, lastSeenTick, owner } = change;
+    const { stretches, visible, lastSeenTick, owner, occupier } = change;
     if (stretches.length % 2 !== 0) {
       throw new ViewError("a stretch without a length");
     }
@@ -225,7 +240,12 @@ export function applyDelta(view: View, delta: ViewDelta): View {
         throw new ViewError("a stretch beyond the map");
       }
       for (; index < end; index++) {
-        draft.changeHex(index, { visible, lastSeenTick, ...(owner !== undefined && { owner }) });
+        draft.changeHex(index, {
+          visible,
+          lastSeenTick,
+          ...(owner !== undefined && { owner }),
+          ...(occupier !== undefined && { occupier }),
+        });
       }
     }
   }
@@ -254,12 +274,23 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   if (delta.embassies) {
     draft.view.embassies = changeEmbassies(view.embassies, delta.embassies);
   }
+  if (delta.contracts) {
+    draft.view.contracts = changeContracts(view.contracts, delta.contracts);
+  }
+  if (delta.sieges) {
+    draft.view.sieges = changeSieges(view.sieges, delta.sieges);
+  }
   return draft.view;
 }
 
 /** Names a flow among those of a nation. */
 export function flowKey({ good, reason }: Pick<Flow, "good" | "reason">): string {
   return `${reason} ${good}`;
+}
+
+/** Names a siege among those in a view. */
+export function siegeKey({ province, besieger }: Pick<SentSiege, "province" | "besieger">): string {
+  return `${province} ${besieger}`;
 }
 
 function newEconomy(sent: SentEconomy): Economy {
@@ -409,6 +440,25 @@ function changeEmbassies(old: View["embassies"], delta: EmbassyDelta): View["emb
   ]);
 }
 
+/** Names a subsidy or loan among those of a nation. */
+export function contractKey({ nation, number, term }: Omit<ContractKey, "$typeName">): string {
+  return `${nation} ${number} ${term}`;
+}
+
+function changeContracts(old: View["contracts"], delta: ContractDelta): View["contracts"] {
+  return changeMap(old, [
+    ...delta.removed.map((key): [string, undefined] => [contractKey(key), undefined]),
+    ...delta.contracts.map((contract): [string, SentContract] => [contractKey(contract), contract]),
+  ]);
+}
+
+function changeSieges(old: View["sieges"], delta: SiegeDelta): View["sieges"] {
+  return changeMap(old, [
+    ...delta.removed.map((siege): [string, undefined] => [siegeKey(siege), undefined]),
+    ...delta.sieges.map((siege): [string, SentSiege] => [siegeKey(siege), siege]),
+  ]);
+}
+
 /** Returns a map with some entries replaced or, if they have no value, taken out. */
 function changeMap<Key, Value>(
   old: ReadonlyMap<Key, Value>,
@@ -462,7 +512,7 @@ class Draft {
 
   addHexes(runs: readonly HexRun[]) {
     for (const run of runs) {
-      const { column, row, province, visible, lastSeenTick, owner } = run;
+      const { column, row, province, visible, lastSeenTick, owner, occupier } = run;
       if (row >= MAP_ROWS || column + run.terrain.length > MAP_COLUMNS) {
         throw new ViewError("a run of hexes beyond the map");
       }
@@ -471,7 +521,7 @@ class Draft {
         if (hexes[column + i]) {
           throw new ViewError(`column ${column + i}, row ${row} is new twice`);
         }
-        hexes[column + i] = { terrain, province, visible, lastSeenTick, owner };
+        hexes[column + i] = { terrain, province, visible, lastSeenTick, owner, occupier };
       });
     }
   }
@@ -528,7 +578,7 @@ class Draft {
   addUnits(units: readonly SentUnit[]) {
     for (const unit of units) {
       const { id, column, row, owner, type, step, route, order, stance, strength, morale } = unit;
-      const { routed, supply } = unit;
+      const { routed, supply, aboard } = unit;
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
@@ -537,6 +587,7 @@ class Draft {
         ...force(strength, morale),
         ...(routed && { routed }),
         ...(supply && { supply }),
+        ...carried(aboard),
       });
     }
   }
@@ -549,8 +600,8 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale, rout
-   * or supply stage that is not sent is the one before.
+   * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale, rout,
+   * supply stage or ship that is not sent is the one before.
    */
   moveUnit(move: UnitMove) {
     const { id, column, row, step, route, order, stance, strength, morale } = move;
@@ -571,8 +622,14 @@ class Draft {
       ...force(strength || unit.strength, morale ?? unit.morale),
       ...((move.routed ?? unit.routed) && { routed: true }),
       ...supplied(move.supply ?? unit.supply),
+      ...carried(move.aboard ?? unit.aboard),
     });
   }
+}
+
+/** The ship that a unit is aboard, or nothing for one that is not: the server sends 0 when it lands. */
+function carried(aboard: bigint | undefined): Pick<Unit, "aboard"> {
+  return aboard ? { aboard } : {};
 }
 
 /** The supply stage of a unit, or nothing for one that is supplied. */

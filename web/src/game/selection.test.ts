@@ -19,7 +19,14 @@ const unit = (id: bigint, column: number, more: Partial<Unit> = {}): Unit => ({
 /** A view of one row of plains with water from column 30 on. */
 function view(...units: Unit[]): View {
   const row = Array.from({ length: 360 }, (_, column) => ({
-    ...{ terrain: column < 30 ? 1 : 11, province: "p", visible: true, lastSeenTick: 0, owner: "" },
+    ...{
+      terrain: column < 30 ? 1 : 11,
+      province: "p",
+      visible: true,
+      lastSeenTick: 0,
+      owner: "",
+      occupier: "",
+    },
   }));
   return {
     ...{ tick: 1, nation: "ming", hexes: [row], towns: new Set(), lastSeen: new Map() },
@@ -29,6 +36,8 @@ function view(...units: Unit[]): View {
     technology: null,
     espionage: null,
     embassies: new Map(),
+    contracts: new Map(),
+    sieges: new Map(),
   };
 }
 

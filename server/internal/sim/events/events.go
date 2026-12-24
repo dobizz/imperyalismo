@@ -297,7 +297,7 @@ func move(m Match, from, to economy.Account, asset economy.Asset, amount kernel.
 
 func addUnits(m Match, nation world.NationID, e content.Effect) error {
 	p := province(m, e.Province)
-	if p.Owner != nation {
+	if p.Holder() != nation { // Nobody joins in an occupied province.
 		return nil
 	}
 	town, _ := m.World.Town(p.Town)

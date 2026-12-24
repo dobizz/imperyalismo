@@ -10,10 +10,10 @@ import (
 
 // Snapshot returns everything that a nation may know after the last update, and whether there is
 // such a nation. The caller owns the result, but must not change its economy, market, technology,
-// espionage and embassies, which other views share. It has no sequence number: use a [Feed] for a client.
+// espionage, embassies and sieges, which other views share. It has no sequence number: use a [Feed] for a client.
 //
 // This is an allow-list: only what the code below, in economy.go, market.go, technology.go, espionage.go,
-// embassy.go and feed.go copies is sent.
+// embassy.go, siege.go and feed.go copies is sent.
 // TestEveryFieldHasADecision records the decision for every field in the state, and fails for a field that
 // has none.
 //
@@ -36,6 +36,8 @@ func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
 		Technology:    s.technology,
 		Espionage:     s.espionage,
 		Embassies:     s.embassies,
+		Contracts:     s.contracts,
+		Sieges:        s.sieges,
 	}, true
 }
 
@@ -46,11 +48,11 @@ func (v *Vision) nationKey(id world.NationID) string {
 }
 
 // hexState is what a nation knows of a hex and can change: how well it knows the hex, as one of the
-// marks of saved memory, and who owns the province as far as it knows. It is zero for a hex that is
-// unexplored.
+// marks of saved memory, who owns the province as far as it knows, and who occupies the town on the hex. It is zero
+// for a hex that is unexplored.
 type hexState struct {
-	mark  uint32
-	owner world.NationID
+	mark            uint32
+	owner, occupier world.NationID
 }
 
 func (h hexState) visible() bool { return h.mark == markVisible }
@@ -60,9 +62,10 @@ func (h hexState) lastSeenTick() uint32 { return max(h.mark, markExplored) - mar
 
 // known returns what a nation knows of a hex.
 func (v *Vision) known(s *sight, i int32) hexState {
-	h := hexState{s.mark(i), s.lastOwner[i]}
+	h := hexState{s.mark(i), s.lastOwner[i], s.lastOccupier[i]}
 	if h.visible() {
 		h.owner = v.state.owners[v.world.Tile(hexAt(i)).Province]
+		h.occupier = v.state.occupiers[v.townAt[i]] // 0 for a hex without a town.
 	}
 	return h
 }
@@ -97,6 +100,7 @@ func (v *Vision) viewHexes(s *sight, hexes []int32) []*pb.HexRun {
 				Visible:      here.visible(),
 				LastSeenTick: here.lastSeenTick(),
 				Owner:        v.nationKey(here.owner),
+				Occupier:     v.nationKey(here.occupier),
 			}
 			runs = append(runs, run)
 		}
@@ -134,6 +138,8 @@ type visibleUnit struct {
 	route []world.Hex
 	task  task // See [Vision.taskOf].
 	force force
+	// aboard is the serial number that the nation has for the ship that its unit is aboard, or 0.
+	aboard uint64
 }
 
 // appendVisible appends the units that a nation sees, in the order of their server IDs.
@@ -145,6 +151,9 @@ func (v *Vision) appendVisible(list []visibleUnit, s *sight, nation world.Nation
 			unit.leg, unit.route = way(u, s, nation)
 			unit.task = v.taskOf(u, s, nation)
 			unit.force = forceOf(u, nation)
+			if u.Owner == nation && u.Carrier != 0 {
+				unit.aboard = s.serials[v.unitAt(u.Carrier)] // A ship of the same nation, which sees it.
+			}
 			list = append(list, unit)
 		}
 	}
@@ -175,6 +184,9 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 		unit.Routed = u.task.routed
 		unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
 		unit.Supply = pb.SupplyStage(u.force.supply)
+		if u.aboard != 0 {
+			unit.Aboard = v.issuer.id(nation, u.aboard)
+		}
 		list = append(list, unit)
 	}
 	return list
@@ -194,6 +206,12 @@ func (v *Vision) appendLastSeen(units []*pb.Unit, s *sight, i int32) []*pb.Unit 
 		units = append(units, v.viewUnit(i, u))
 	}
 	return units
+}
+
+// unitAt returns the place of a unit in v.state, where it must be.
+func (v *Vision) unitAt(id world.UnitID) int {
+	at, _ := slices.BinarySearchFunc(v.state.units, id, func(u source, id world.UnitID) int { return cmp.Compare(u.ID, id) })
+	return at
 }
 
 // viewUnit is the only place that turns a unit into something a player sees. It sets no ID, because a
@@ -223,7 +241,7 @@ func (v *Vision) Known(nation world.NationID, blocks func(owner world.NationID) 
 	if blocks != nil {
 		blocked = make([]bool, hexCount)
 		for _, u := range v.state.units {
-			if u.Owner != nation && s.sources[u.index] > 0 && blocks(u.Owner) {
+			if u.Owner != nation && u.Carrier == 0 && s.sources[u.index] > 0 && blocks(u.Owner) {
 				blocked[u.index] = true
 			}
 		}

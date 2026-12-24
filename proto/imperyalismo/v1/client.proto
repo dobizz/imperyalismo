@@ -31,7 +31,8 @@ message Command {
   string client_command_id = 1;
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
   // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
-  // 50 to 59 for the military, and 60 to 69 for technology and espionage.
+  // 50 to 59 and 70 to 79 for the
+  // military, and 60 to 69 for technology and espionage.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -66,6 +67,8 @@ message Command {
     SendSpy send_spy = 64;
     RecallSpy recall_spy = 65;
     DismissSpy dismiss_spy = 66;
+    EmbarkUnits embark_units = 70;
+    DisembarkShips disembark_ships = 71;
   }
 }
 
@@ -123,7 +126,39 @@ message TreatyTerm {
     TreatyEmbassy embassy = 3;
     TreatyTradeAgreement trade_agreement = 4;
     TreatyEmbargo embargo = 5;
+    TreatySubsidy subsidy = 6;
+    TreatyLoan loan = 7;
   }
+}
+
+// TreatySubsidy gives an amount of money or of one good every so many hours. Each instalment is paid from what
+// the payer has when it is due, on a whole hour. A subsidy that is late for too long breaks the treaty in the
+// name of the payer.
+message TreatySubsidy {
+  TreatySide payer = 1;
+  // One instalment.
+  oneof asset {
+    // In thousandths of a ducat.
+    int64 money = 2;
+    GoodAmount good = 3;
+  }
+  uint32 every_hours = 4;
+  uint32 times = 5;
+}
+
+// TreatyLoan lends money with the signature. The other side pays back a total in equal instalments, on whole
+// hours, of which the last takes what rounding leaves. A loan that is late for too long is in default: all that
+// is left is due at once.
+//
+// A command is NOT_ABLE if the sender would borrow and owes, or has asked for, as many loans as a nation may.
+message TreatyLoan {
+  TreatySide lender = 1;
+  // In thousandths of a ducat.
+  int64 amount = 2;
+  // What is paid back in all, which is at least the amount. In thousandths of a ducat.
+  int64 repayment = 3;
+  uint32 every_hours = 4;
+  uint32 instalments = 5;
 }
 
 // TreatyEmbassy opens an embassy in both directions. Each nation then sees rough figures about the other.
@@ -375,6 +410,30 @@ message SetStance {
   repeated fixed64 units = 1;
   // Must be set.
   Stance stance = 2;
+}
+
+// EmbarkUnits orders land units of the player aboard one of its ships. They walk to a hex next to the ship and
+// board after a short while. It is an order like the others: a later one replaces it, and it ends if the ship is
+// gone or full, or has no land next to it any more. The units must all be the player's, as for MoveUnits, and so
+// must the ship. Ships among them, routed units and units already aboard are left out. The result is NOT_ABLE if
+// the ship carries no units or is full, or if none of the units is next to it or could walk there.
+message EmbarkUnits {
+  // The IDs of the units in the player's view, at most 400. A repeated ID counts once.
+  repeated fixed64 units = 1;
+  // The ID of the ship.
+  fixed64 ship = 2;
+}
+
+// DisembarkShips orders ships of the player to land who is aboard them. They sail to sea hexes next to the hex,
+// which must be land, and their passengers go ashore after a short while, on it and on free land near it. Any
+// coast will do. A unit aboard takes no other order. Ships without passengers are left out. The result is
+// NOT_ABLE if none of the ships has any, or if the player knows that the hex is water or that no ship can lie
+// next to it.
+message DisembarkShips {
+  // The IDs of the ships in the player's view, at most 400. A repeated ID counts once.
+  repeated fixed64 ships = 1;
+  uint32 column = 2;
+  uint32 row = 3;
 }
 
 // QueueResearch adds a technology to the end of the research queue of the nation. It may come before its

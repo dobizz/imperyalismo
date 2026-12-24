@@ -171,7 +171,8 @@ func (m *Military) train(w *world.World, e *economy.Economy, l *economy.Ledger, 
 			return err
 		}
 		p := m.province(at.ID)
-		if len(p.queue) == 0 || insolvent[at.Owner] {
+		// Training rests while the province is occupied, and nothing is lost.
+		if len(p.queue) == 0 || at.Occupier != 0 || insolvent[at.Owner] {
 			continue
 		}
 		first := &p.queue[0]

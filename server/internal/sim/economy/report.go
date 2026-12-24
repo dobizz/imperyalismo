@@ -125,7 +125,9 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 			province := e.reportProvince(l, id, p.ID, deposits[p.ID-1])
 			province.Connection, province.Load = links[p.ID-1], loads[p.ID-1]
 			province.Unrest = int(e.provinces[p.ID-1].unrest)
-			if rate := n.rules.balance.unrestRate(r.Governance); rate > 0 {
+			if rate := n.rules.balance.unrestRate(r.Governance); p.Occupier != 0 {
+				province.UnrestPerHour = 0
+			} else if rate > 0 {
 				province.UnrestPerHour = int(rate)
 			} else {
 				province.UnrestPerHour = -int(min(n.rules.balance.unrestDecay, int64(province.Unrest)))

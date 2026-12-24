@@ -1,6 +1,7 @@
 package military
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -42,6 +43,8 @@ type Military struct {
 	ready []kernel.Tick
 	// finder is only the working memory of path searches. No result depends on earlier ones.
 	finder *world.Pathfinder
+	// sieges holds how far the sieges of towns have got, by province and then besieger.
+	sieges []siege
 	// shortages holds the units that are short of supply or still recover from it, in the order of their IDs.
 	shortages []shortage
 	// areas holds for each nation, at the position ID - 1, how far its supply reaches by land and by sea. It
@@ -100,7 +103,8 @@ func (m *Military) province(id world.ProvinceID) *province {
 }
 
 // Run is the economy tick. It comes after that of the economy, so the people eat before the armies, recruits
-// get what production, buildings, taxes and upkeep have left, and morale follows from whether the nation could
+// get what production, buildings, taxes and upkeep have left, ships in port are repaired with what is left then,
+// and morale follows from whether the nation could
 // pay just now. A new unit costs upkeep and draws supplies from the next economy tick on.
 func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger, sight Sight) error {
 	insolvent := map[world.NationID]bool{} // For lookup only.
@@ -113,6 +117,10 @@ func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger, si
 	}
 	if err := m.train(w, e, l, insolvent); err != nil {
 		return fmt.Errorf("recruitment: %w", err)
+	}
+	// Before the morale, which ends the rest of units that were hit.
+	if err := m.repair(w, e, l, sight, insolvent); err != nil {
+		return fmt.Errorf("repair: %w", err)
 	}
 	return m.pay(w, insolvent, hungry, sight.Allied)
 }
@@ -142,7 +150,7 @@ func (m *Military) pay(
 			continue
 		default:
 			gain := m.rules.moraleAway
-			if atHome(w, u, m.rules.movers[u.Type].naval, allied) {
+			if atHome(w, u, m.rules.movers[u.Type].naval || u.Carrier != 0, allied) {
 				gain = m.rules.moraleHome
 			}
 			morale = min(u.Morale+gain, world.FullMorale)
@@ -164,11 +172,11 @@ func (m *Military) pay(
 // if its nation owns that, and otherwise of the province of the nation whose town is nearest. The goods
 // that it was made of are lost.
 //
-// The result is NotAble for a civilian unit, and for a nation without a province, where nobody could
-// take the people in.
+// The result is NotAble for a civilian unit, for a unit aboard, for a ship with units aboard, and for a nation
+// without a province, where nobody could take the people in.
 func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (kernel.Result, error) {
 	kind, ok := m.rules.find(u.Type)
-	if !ok {
+	if !ok || u.Carrier != 0 || load(w, u.ID) > 0 {
 		return kernel.NotAble, nil
 	}
 	home := homeOf(w, u)
@@ -182,13 +190,20 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 
-// homeOf returns the province in which the people of a unit settle, or 0 if its nation has none.
+// homeOf returns the province in which the people of a unit settle, or 0 if its nation has none. An occupied
+// province takes them only if the nation has no other.
 func homeOf(w *world.World, u world.Unit) world.ProvinceID {
 	here := w.Tile(u.Hex).Province
-	var home world.ProvinceID
+	var home, occupied world.ProvinceID
 	nearest := math.MaxInt
 	for p := range w.Provinces() {
 		if p.Owner != u.Owner {
+			continue
+		}
+		if p.Occupier != 0 {
+			if occupied == 0 {
+				occupied = p.ID
+			}
 			continue
 		}
 		if p.ID == here {
@@ -199,7 +214,7 @@ func homeOf(w *world.World, u world.Unit) world.ProvinceID {
 			home, nearest = p.ID, d
 		}
 	}
-	return home
+	return cmp.Or(home, occupied)
 }
 
 // HandOver ends the recruitment in a province that gets another owner, or none: the people go home, and the
@@ -269,10 +284,16 @@ func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
 			return fmt.Errorf("%w: money for a unit that nobody recruits", ErrState)
 		}
 	}
+	if err := m.validateAboard(w); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
+	}
 	if err := m.validateShortages(w); err != nil {
 		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	if err := m.validateMarches(w); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
+	}
+	if err := m.validateSieges(w); err != nil {
 		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	return nil

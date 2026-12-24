@@ -43,14 +43,14 @@ func (t *turn) track() {
 	}
 	for i := range t.marches {
 		x := &t.marches[i]
-		if x.enemy == 0 && x.ward == 0 {
+		if x.enemy == 0 && x.ward == 0 || x.kind == world.OrderEmbark {
 			continue
 		}
 		u, _ := t.w.Unit(x.unit) // It exists, or step would have cleared the march.
 		var ward world.Unit
 		if x.ward != 0 {
 			var ok bool
-			if ward, ok = t.w.Unit(x.ward); !ok || ward.Owner != x.owner {
+			if ward, ok = t.w.Unit(x.ward); !ok || ward.Owner != x.owner || ward.Carrier != 0 {
 				x.end()
 				continue
 			}
@@ -102,7 +102,7 @@ func (t *turn) giveUp(x *march, u world.Unit) {
 // it may be from the place or the way of the unit.
 func (t *turn) reach(x *march) (engage, leash int) {
 	switch x.kind {
-	case world.OrderMove, world.OrderAttack:
+	case world.OrderMove, world.OrderAttack, world.OrderEmbark, world.OrderDisembark:
 		return 0, 0
 	case world.OrderAttackMove, world.OrderPatrol:
 		return t.rules.engageDistance, t.rules.leashDistance
@@ -173,7 +173,7 @@ func (t *turn) look() {
 	i := 0
 	for u := range t.w.Units() {
 		moves := t.rulesOf(u.Owner).movers[u.Type]
-		if len(hostile[u.Owner-1]) == 0 || !moves.fights || moves.speed <= 0 {
+		if u.Carrier != 0 || len(hostile[u.Owner-1]) == 0 || !moves.fights || moves.speed <= 0 {
 			continue
 		}
 		for i < len(t.marches) && t.marches[i].unit < u.ID {
@@ -253,6 +253,7 @@ func index(h world.Hex) int { return h.Row()*world.Width + h.Col() }
 // on to the nearest free one.
 func (t *turn) arrive(x *march, u world.Unit) {
 	switch {
+	case ferrying(x.kind): // [turn.ferry] takes it from here.
 	case x.enemy != 0: // It stays with the enemy.
 	case x.kind == world.OrderPatrol:
 		if x.away {

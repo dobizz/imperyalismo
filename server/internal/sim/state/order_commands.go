@@ -129,7 +129,11 @@ func decodeSetStance(m *pb.SetStance) (order, error) {
 }
 
 func (o setStance) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	for _, u := range o.units(s, nation) {
+	units := slices.DeleteFunc(o.units(s, nation), func(u world.Unit) bool { return u.Carrier != 0 })
+	if len(units) == 0 {
+		return kernel.NotAble, nil
+	}
+	for _, u := range units {
 		s.Military.SetStance(u, o.stance)
 	}
 	return kernel.Accepted, nil

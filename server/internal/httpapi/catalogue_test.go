@@ -105,6 +105,10 @@ func TestCatalogue(t *testing.T) {
 		move.SeaCosts[world.Ocean] != 100 || move.SeaCosts[world.UnknownTerrain] != 150 || move.UnitsPerOrder != 400 {
 		t.Errorf("movement = %+v", move)
 	}
+	merchants, _ := set.Units.Get("merchant_ships")
+	if _, has := got.Carries["galleys"]; has || got.Carries["merchant_ships"] != merchants.Carries {
+		t.Errorf("ships carry %v", got.Carries)
+	}
 	checkTechs(t, set, got)
 }
 

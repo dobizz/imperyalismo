@@ -112,8 +112,9 @@ type buildingRule struct {
 	cost     []amount
 	time     int64 // Economy ticks.
 	upkeep   kernel.Quantity
-	// road and port say what the building does for transport, and governor that it is a governor's seat.
-	road, port, governor bool
+	// road and port say what the building does for transport, governor that it is a governor's seat, and fort
+	// that it fortifies its town.
+	road, port, governor, fort bool
 	// extracts says that the options are goods to extract and not recipes.
 	extracts bool
 	options  []option
@@ -195,7 +196,7 @@ func newBuildingRule(set *content.Set, key string, b content.Building) buildingR
 		shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime, upkeep: kernel.Quantity(b.Upkeep),
 	}
 	rule.road, rule.port = b.Role == content.RoleRoad, b.Role == content.RolePort
-	rule.governor = b.Role == content.RoleGovernor
+	rule.governor, rule.fort = b.Role == content.RoleGovernor, b.Role == content.RoleFort
 	rule.cost = append([]amount{{Money, kernel.Quantity(b.Cost.Money)}}, amounts(b.Cost.Goods)...)
 	for i := range len(b.Terrain) {
 		rule.terrain |= 1 << world.ParseTerrain(b.Terrain[i])

@@ -20,6 +20,43 @@ func (w *World) State(c *kernel.Coder) {
 	}
 }
 
+// StateAboard codes who is aboard which ship, which version 8 added. It is not a part of [World.State], so that
+// the parts after it keep their places.
+func (w *World) StateAboard(c *kernel.Coder) {
+	type berth struct{ unit, ship UnitID }
+	var aboard []berth
+	for _, u := range w.units.rows {
+		if u.Carrier != 0 {
+			aboard = append(aboard, berth{u.ID, u.Carrier})
+		}
+	}
+	kernel.CodeList(c, &aboard, func(c *kernel.Coder, b *berth) {
+		kernel.CodeInt(c, &b.unit)
+		kernel.CodeInt(c, &b.ship)
+	})
+	if !c.Reading() || c.Err() != nil {
+		return
+	}
+	var previous UnitID
+	for _, b := range aboard {
+		i, ok := w.units.find(b.unit)
+		ship, found := w.units.get(b.ship)
+		if !ok || !found || b.unit <= previous || b.unit == b.ship ||
+			w.units.rows[i].Owner != ship.Owner || w.units.rows[i].Hex != ship.Hex {
+			c.Fail("unit %d cannot be aboard unit %d", b.unit, b.ship)
+			return
+		}
+		previous = b.unit
+		w.units.rows[i].Carrier = b.ship
+	}
+	for _, b := range aboard { // Once all are aboard, so that the order does not matter.
+		if ship, _ := w.units.get(b.ship); ship.Carrier != 0 {
+			c.Fail("unit %d is aboard a ship that is aboard", b.unit)
+			return
+		}
+	}
+}
+
 func codeTile(c *kernel.Coder, t *Tile) {
 	kernel.CodeInt(c, &t.Terrain)
 	kernel.CodeInt(c, &t.Province)

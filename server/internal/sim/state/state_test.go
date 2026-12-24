@@ -496,7 +496,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Market.revision", // Only tells vision to look again.
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content", "Tech.rules", "Espionage.rules",
-		"Treaties.knowledge", "Tech.changed", // How the parts are connected.
+		"Treaties.knowledge", "Treaties.bank", "Tech.changed", // How the parts are connected.
 		"Treaties.revision",                             // Only tells vision to look again.
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
 		"State.vision", // Its system saves it.

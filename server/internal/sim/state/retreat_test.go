@@ -78,13 +78,12 @@ func TestUnitsWithoutMoraleInVersion5(t *testing.T) {
 	if err := m.State().World.SetMorale(id, 0); err != nil {
 		t.Fatal(err)
 	}
-	// No unit has a march, so version 5 wrote the same except for the governance, embassies and supply before
-	// the chance.
+	// No unit has a march, so version 5 wrote the same except for the governance, embassies, supply and sieges
+	// before the chance.
 	state := encoded(t, m.State())
 	chance := len(state) - chanceSize
 	added := len(encoded(t, governance{m.State().Economy})) + len(encoded(t, embassies{m.State().Treaties})) +
-		len(encoded(t, shortages{m.State().Military})) -
-		3*len(encoded(t, nothing{}))
+		len(encoded(t, shortages{m.State().Military})) - 3*len(encoded(t, nothing{})) + addedIn8(t, m.State())
 	old := slices.Concat(state[:chance-added], state[chance:])
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(5, old, s); err != nil {

@@ -196,12 +196,13 @@ func (e *Economy) cancelOrders(l *Ledger, p *province) error {
 // before the work starts, and waits until the nation has it. The provinces take turns by ID.
 // All work rests while the nation is insolvent.
 func (e *Economy) construct(w *world.World, l *Ledger) error {
+	occupied := e.occupied(w)
 	for i, owner := range e.owners(w) {
 		p := &e.provinces[i]
 		if err := e.dropForeignOrders(l, p, owner); err != nil {
 			return err
 		}
-		if len(p.queue) == 0 || e.nation(owner).stage() >= Insolvent {
+		if occupied[i] || len(p.queue) == 0 || e.nation(owner).stage() >= Insolvent {
 			continue
 		}
 		first := &p.queue[0]

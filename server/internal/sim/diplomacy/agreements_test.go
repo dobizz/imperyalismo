@@ -84,7 +84,7 @@ func TestEmbassyThatEndedBeforeTheSignature(t *testing.T) {
 	b := newTable(t)
 	number := b.signed(0, alice, bruno, NewEmbassy(longest))
 	trade := b.propose(1, alice, bruno, NewTrade(shortest))
-	b.must(b.Break(b.ledger, b.relations, bruno, alice, number))
+	b.must(b.Break(0, b.ledger, b.relations, bruno, alice, number))
 	b.unchanged(ErrEmbassy, func() error { return b.Accept(2, b.ledger, b.relations, bruno, alice, trade) })
 }
 
@@ -151,7 +151,7 @@ func TestBreakingAnAgreement(t *testing.T) {
 	b := newTable(t)
 	number := b.signed(0, alice, bruno, NewEmbassy(longest), NewTrade(longest), NewEmbargo(true, false, clara, longest))
 	before := b.Revision()
-	b.must(b.Break(b.ledger, b.relations, bruno, alice, number))
+	b.must(b.Break(0, b.ledger, b.relations, bruno, alice, number))
 	if b.Embassy(alice, bruno) || b.TradeAgreed(alice, bruno) || b.Bound(alice, clara) || b.Revision() == before {
 		t.Error("the agreements go on")
 	}
@@ -206,7 +206,7 @@ func TestEmbassyFigures(t *testing.T) {
 		t.Error("a stranger sees something")
 	}
 	// Breaking takes them away at once, and a new embassy starts without any.
-	b.must(b.Break(b.ledger, b.relations, alice, clara, number))
+	b.must(b.Break(0, b.ledger, b.relations, alice, clara, number))
 	b.signed(hour+1, clara, alice, NewEmbassy(shortest))
 	if got := b.Sightings(clara); len(got) != 0 {
 		t.Errorf("old figures: %v", got)
@@ -248,7 +248,10 @@ func observed(t *testing.T) *table {
 func TestAgreementsAreEncoded(t *testing.T) {
 	b := observed(t)
 	encode := func() []byte { return everything(t, b.Treaties) }
-	skip := []string{"Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Clause.Term"}
+	skip := []string{
+		"Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Clause.Term",
+		"Treaties.contracts", "Treaties.trusted", "Treaties.bank",
+	} // The first two: see TestContractsAreEncoded.
 	for _, path := range kerneltest.Unencoded(b.Treaties, encode, skip...) {
 		t.Errorf("%s is not encoded", path)
 	}

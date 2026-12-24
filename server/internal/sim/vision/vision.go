@@ -44,13 +44,17 @@ type Params struct {
 // Vision holds what every nation in a match sees and has seen. Create it with [New]. It is not safe
 // for concurrent use.
 type Vision struct {
-	world   *world.World
-	params  Params
-	tiles   [][]int32 // By province ID: its hexes.
-	areas   [][]int32 // By province ID: the hexes that its owner sees. Empty at sea.
-	nations []*sight  // By nation ID. Nil where there is no nation, such as at 0.
-	secret  Secret
-	issuer  *issuer
+	world  *world.World
+	params Params
+	tiles  [][]int32 // By province ID: its hexes.
+	// townHexes holds the hex of the town of each province, by ID, or -1. townAt holds for each hex the province
+	// whose town is on it, or 0.
+	townHexes []int32
+	townAt    []world.ProvinceID
+	areas     [][]int32 // By province ID: the hexes that its owner sees. Empty at sea.
+	nations   []*sight  // By nation ID. Nil where there is no nation, such as at 0.
+	secret    Secret
+	issuer    *issuer
 
 	// The state of the world at the last update.
 	tick  kernel.Tick
@@ -70,12 +74,15 @@ type Vision struct {
 	technologySource                technologySource
 	espionageRevision               uint64
 	embassyRevision                 uint64
+	contractRevision                contractRevision
 }
 
 // state is the part of a world that vision depends on.
 type state struct {
 	units  []source         // In ID order.
 	owners []world.NationID // By province ID.
+	// occupiers holds who occupies each town, by province ID.
+	occupiers []world.NationID
 	// watched holds the provinces that nations see only because of a spy, sorted.
 	watched []world.Watch
 }
@@ -121,6 +128,8 @@ type sight struct {
 	lastSeen []uint32
 	// lastOwner is who owned the province of an explored hex then. It is 0 wherever lastSeen is.
 	lastOwner []world.NationID
+	// lastOccupier holds who occupied the town on an explored hex then, if anybody did. It is for lookup only.
+	lastOccupier map[int32]world.NationID
 	// lastUnits holds the foreign units that stood on explored hexes then, by the index of the hex.
 	// Look things up in it, but never let its order matter: see darkWithUnits.
 	lastUnits map[int32][]seenUnit
@@ -140,8 +149,10 @@ type sight struct {
 	market  *pb.Market // The same.
 	// technology is the same for what the nation knows and researches.
 	technology *pb.Technology
-	espionage  *pb.Espionage // The same for its spies.
-	embassies  []*pb.Embassy // And for what its embassies show, by the key of the host.
+	espionage  *pb.Espionage  // The same for its spies.
+	embassies  []*pb.Embassy  // And for what its embassies show, by the key of the host.
+	contracts  []*pb.Contract // And for its subsidies and loans.
+	sieges     []*pb.Siege    // And for the sieges that it has a part in.
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -157,15 +168,25 @@ func newVision(w *world.World, params Params, secret Secret) *Vision {
 	v := &Vision{world: w, params: params, secret: secret, issuer: newIssuer(secret)}
 	v.tiles, v.areas = areas(w, params)
 	v.state.owners = make([]world.NationID, len(v.areas))
+	v.state.occupiers = make([]world.NationID, len(v.areas))
+	v.townHexes, v.townAt = make([]int32, len(v.areas)), make([]world.ProvinceID, hexCount)
+	for i := range v.townHexes {
+		v.townHexes[i] = -1
+	}
+	for town := range w.Towns() {
+		v.townHexes[town.Province] = indexOf(town.Hex)
+		v.townAt[indexOf(town.Hex)] = town.Province
+	}
 	for n := range w.Nations() {
 		for int(n.ID) >= len(v.nations) {
 			v.nations = append(v.nations, nil)
 		}
 		v.nations[n.ID] = &sight{
-			sources:   make([]uint32, hexCount),
-			lastSeen:  make([]uint32, hexCount),
-			lastOwner: make([]world.NationID, hexCount),
-			lastUnits: map[int32][]seenUnit{},
+			sources:      make([]uint32, hexCount),
+			lastSeen:     make([]uint32, hexCount),
+			lastOwner:    make([]world.NationID, hexCount),
+			lastOccupier: map[int32]world.NationID{},
+			lastUnits:    map[int32][]seenUnit{},
 		}
 	}
 	return v
@@ -220,16 +241,22 @@ func (v *Vision) Update(tick kernel.Tick) {
 
 // observe returns the state of the world. It uses the memory of a state that is no longer needed.
 func observe(w *world.World, params Params, spare state) state {
-	s := state{units: spare.units[:0], owners: spare.owners[:0], watched: spare.watched[:0]}
+	s := state{
+		units: spare.units[:0], owners: spare.owners[:0], occupiers: spare.occupiers[:0], watched: spare.watched[:0],
+	}
 	for u := range w.Units() {
+		radius := 0 // A unit aboard sees nothing that its ship does not.
+		if u.Carrier == 0 {
+			radius = params.Unit(u)
+		}
 		s.units = append(s.units, source{
-			Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1,
+			Unit: u, index: indexOf(u.Hex), radius: radius, next: -1, previous: -1,
 			order: world.Order{Unit: u.ID, Stance: world.DefensiveStance},
 		})
 	}
-	s.owners = append(s.owners, 0) // There is no province 0.
+	s.owners, s.occupiers = append(s.owners, 0), append(s.occupiers, 0) // There is no province 0.
 	for p := range w.Provinces() {
-		s.owners = append(s.owners, p.Owner)
+		s.owners, s.occupiers = append(s.owners, p.Owner), append(s.occupiers, p.Occupier)
 	}
 	if params.Watched != nil {
 		s.watched = slices.AppendSeq(s.watched, params.Watched)
@@ -239,13 +266,15 @@ func observe(w *world.World, params Params, spare state) state {
 
 // advance moves vision on to a new state.
 func (v *Vision) advance(tick kernel.Tick, next state) {
-	newOwners := !slices.Equal(v.state.owners, next.owners)
+	newOwners := !slices.Equal(v.state.owners, next.owners) || !slices.Equal(v.state.occupiers, next.occupiers)
 	v.look(tick, next)
 	v.number()
 	v.updateEconomy(newOwners)
 	v.updateMarket()
 	v.updateEspionage()
 	v.updateEmbassies()
+	v.updateContracts()
+	v.readSieges()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and
@@ -267,7 +296,9 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 			old = old[1:]
 		}
 		if len(old) > 0 && old[0].ID == u.ID {
-			old[0].next = u.index
+			if u.Carrier == 0 { // One that has gone aboard is gone from the map.
+				old[0].next = u.index
+			}
 			u.previous = int32(len(v.state.units) - len(old)) //nolint:gosec // Far fewer than 2^31 fit in memory.
 			before := old[0]
 			old = old[1:]
@@ -311,6 +342,8 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 	for p, owner := range v.state.owners {
 		if owner != next.owners[p] {
 			v.logOwner(v.tiles[p], owner)
+		} else if occupier := v.state.occupiers[p]; occupier != next.occupiers[p] {
+			v.logOwner([]int32{v.townHexes[p]}, owner) // It has a town, or nobody could occupy it.
 		}
 	}
 
@@ -340,8 +373,9 @@ func (s *sight) see(hexes []int32) {
 	for _, i := range hexes {
 		if s.sources[i] == 0 {
 			if s.lastSeen[i] != 0 {
-				s.log.add(i, hexState{s.lastSeen[i] - 1 + markExplored, s.lastOwner[i]})
+				s.log.add(i, hexState{s.lastSeen[i] - 1 + markExplored, s.lastOwner[i], s.lastOccupier[i]})
 				s.lastSeen[i], s.lastOwner[i] = 0, 0
+				delete(s.lastOccupier, i)
 				delete(s.lastUnits, i)
 			} else {
 				s.log.add(i, hexState{mark: markUnexplored})

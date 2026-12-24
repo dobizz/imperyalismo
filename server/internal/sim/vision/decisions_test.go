@@ -64,14 +64,17 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
-	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces"),
+	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces", "Siege.province"),
 	"world.Province.Sea":   withheld("the terrain shows it"),
 	"world.Province.Owner": sentAs("HexRun.owner", "HexChange.owner"),
-	"world.Province.Town":  withheld("internal ID. The view has the hex of the town"),
+	// Only on the hex of the town, to whoever sees it, and remembered like the owner.
+	"world.Province.Occupier": sentAs("HexRun.occupier", "HexChange.occupier"),
+	"world.Province.Since":    withheld("no design says who may know how long a town has been occupied"),
+	"world.Province.Town":     withheld("internal ID. The view has the hex of the town"),
 
 	"world.Town.ID":       withheld("internal ID"),
 	"world.Town.Province": withheld("internal ID. The hex of the town has the province"),
@@ -85,6 +88,7 @@ var decisions = map[string]decision{
 	"world.Unit.Morale": sentAs("Unit.morale", "UnitMove.morale"),
 	// Exactly to the owner. Others get how many quarters are left, see "What a fight shows" in anti-cheat.md.
 	"world.Unit.Strength":     sentAs("Unit.strength", "UnitMove.strength"),
+	"world.Unit.Carrier":      sentAs("Unit.aboard", "UnitMove.aboard"), // Only to the owner, as its ID for the ship.
 	"world.Unit.FullStrength": withheld("tells which technologies the nation has. The quarters are counted from it"),
 
 	"world.Deposit.ID": withheld("internal ID"),
@@ -120,13 +124,14 @@ var decisions = map[string]decision{
 	"economy.Economy.revision": withheld("tells how much all nations do"),
 	"economy.Economy.network":  sentAs("ProvinceEconomy.connection", "ProvinceEconomy.load_distance"),
 
-	"economy.nation.id":             withheld("internal ID"),
-	"economy.nation.rules":          withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
-	"economy.nation.debt":           sentAs("Finances.debt", "Finances.stage"),
-	"economy.nation.earned":         withheld("the income shows it after the next hour"),
-	"economy.nation.income":         sentAs("Finances.income"),
-	"economy.nation.limit":          sentAs("Finances.credit_limit"),
-	"economy.nation.insolventSince": sentAs("Finances.bankrupt_tick"),
+	"economy.nation.id":     withheld("internal ID"),
+	"economy.nation.rules":  withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
+	"economy.nation.debt":   sentAs("Finances.debt", "Finances.stage"),
+	"economy.nation.earned": withheld("the income shows it after the next hour"),
+	"economy.nation.income": sentAs("Finances.income"),
+	"economy.nation.limit":  sentAs("Finances.credit_limit"),
+	// The lender of a loan is also told that the borrower is insolvent.
+	"economy.nation.insolventSince": sentAs("Finances.bankrupt_tick", "Contract.debtor_insolvent"),
 	"economy.nation.foodBefore":     withheld("only for the rules"),
 	"economy.nation.bankrupt":       sentAs("Finances.stage"),
 	"economy.nation.transport":      sentAs("Transport.land_used", "Transport.land", "Transport.sea_used", "Transport.sea"),
@@ -183,13 +188,21 @@ var decisions = map[string]decision{
 	"military.Military.marches":   decidedInside(),
 	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
 	"military.Military.shortages": decidedInside(),
-	"military.Military.areas":     withheld("follows from what the nation has and knows. Only saves work"),
-	"military.shortage.unit":      withheld("internal ID. The view has the unit"),
-	"military.shortage.ticks":     sentAs("Unit.supply", "UnitMove.supply"), // Only as a stage, to the owner.
-	"military.shortage.dry":       withheld("the owner sees its stock of the goods that its units use"),
-	"military.Military.ready":     withheld("only for the rules"),
-	"military.Military.chance":    withheld("whoever knows it knows the luck of every strike"),
-	"military.Military.finder":    withheld("working memory of path searches"),
+	// All of a siege goes only to the holder of its town and to the besieger, see "What a siege shows" in
+	// anti-cheat.md.
+	"military.Military.sieges": decidedInside(),
+	"military.siege.province":  sentAs("Siege.province"),
+	"military.siege.besieger":  sentAs("Siege.besieger"),
+	"military.siege.progress":  sentAs("Siege.progress"),
+	"military.siege.needed":    sentAs("Siege.needed"),
+	"military.siege.pace":      sentAs("Siege.pace"),
+	"military.Military.areas":  withheld("follows from what the nation has and knows. Only saves work"),
+	"military.shortage.unit":   withheld("internal ID. The view has the unit"),
+	"military.shortage.ticks":  sentAs("Unit.supply", "UnitMove.supply"), // Only as a stage, to the owner.
+	"military.shortage.dry":    withheld("the owner sees its stock of the goods that its units use"),
+	"military.Military.ready":  withheld("only for the rules"),
+	"military.Military.chance": withheld("whoever knows it knows the luck of every strike"),
+	"military.Military.finder": withheld("working memory of path searches"),
 
 	"military.march.unit":  withheld("internal ID. The view has the unit"),
 	"military.march.owner": withheld("internal ID"),
@@ -284,6 +297,18 @@ var decisions = map[string]decision{
 	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
 
 	"diplomacy.Treaties.revision": withheld("tells how much all nations negotiate"),
+	"diplomacy.Treaties.bank":     withheld("how the parts are connected"),
+	"diplomacy.Treaties.trusted":  withheld("no design says who may know when a nation last earned trust"),
+	// Only to the two nations of each subsidy and loan, see "What a loan or subsidy shows" in anti-cheat.md.
+	"diplomacy.Treaties.contracts": decidedInside(),
+	"diplomacy.contract.treaty":    withheld("tells how much all nations negotiate. The view has the number of the pair"),
+	"diplomacy.contract.clause":    sentAs("Contract.number", "ContractKey.number", "Contract.term", "ContractKey.term", "Contract.loan", "Contract.pays", "Contract.good"),
+	"diplomacy.contract.paid":      sentAs("Contract.left", "Contract.instalments"),
+	"diplomacy.contract.start":     sentAs("Contract.due_tick"),
+	"diplomacy.contract.called":    sentAs("Contract.due_tick"),
+	"diplomacy.contract.late":      sentAs("Contract.late_since_tick"),
+	"diplomacy.contract.defaulted": sentAs("Contract.defaulted"),
+	"diplomacy.contract.trustless": withheld("only for the rules"),
 	// Only to the two nations of an embassy, each of which gets the figures of the other.
 	"diplomacy.Treaties.reports":   decidedInside(),
 	"diplomacy.embassyReport.low":  withheld("internal ID. The view has the key of the host"),

@@ -56,6 +56,74 @@ message ViewSnapshot {
   Espionage espionage = 22;
   // What the nation knows through its embassies, by the key of the host.
   repeated Embassy embassies = 23;
+  // The sieges of the towns that the nation holds, and its own sieges of others, by province and then besieger.
+  repeated Siege sieges = 24;
+  // The subsidies and loans of the nation that are not paid, by the other nation, treaty and term.
+  repeated Contract contracts = 25;
+}
+
+// Siege is the siege of a town by one nation. Only the holder of the town and that nation are told of it.
+message Siege {
+  // The key of the province of the town.
+  string province = 1;
+  // The key of the besieger.
+  string besieger = 2;
+  // Ticks of the needed time that are done.
+  uint32 progress = 3;
+  // How many ticks the town holds out at least. It falls when the progress reaches them.
+  uint32 needed = 4;
+  // By how much of a tick the progress rose in the last one, in percent: 100 at the most, and 0 while the siege
+  // stands still or fades.
+  uint32 pace = 5;
+}
+
+// SiegeDelta turns the sieges of the previous view into those of this one.
+message SiegeDelta {
+  // New sieges, and those that changed, which replace the one of the same province and besieger.
+  repeated Siege sieges = 1;
+  // Those that are over, with the province and the besieger only.
+  repeated Siege removed = 2;
+}
+
+// Contract is what a nation knows of one of its subsidies or loans. Both nations of it get the same facts, but
+// for debtor_insolvent. Nobody else learns that it exists.
+message Contract {
+  // The key of the other nation.
+  string nation = 1;
+  // The number of the treaty between the two, and the position of the term in it, from 0.
+  uint32 number = 2;
+  uint32 term = 3;
+  // A loan, and otherwise a subsidy.
+  bool loan = 4;
+  // Whether this nation pays, and otherwise it is paid.
+  bool pays = 5;
+  // The key of the good that is paid, or empty for money.
+  string good = 6;
+  // What is still to be paid, in thousandths, and in how many instalments. A debt that is due at once is one.
+  int64 left = 7;
+  uint32 instalments = 8;
+  // When the oldest instalment that is not paid is due.
+  uint32 due_tick = 9;
+  // The same tick if that instalment could not be paid, and 0 otherwise.
+  uint32 late_since_tick = 10;
+  bool defaulted = 11;
+  // Only for the lender of a loan: the borrower is insolvent.
+  bool debtor_insolvent = 12;
+}
+
+// ContractKey names a contract of the view.
+message ContractKey {
+  string nation = 1;
+  uint32 number = 2;
+  uint32 term = 3;
+}
+
+// ContractDelta turns the contracts of the previous view into those of this one.
+message ContractDelta {
+  // New entries, and changed ones, which replace the one with the same key.
+  repeated Contract contracts = 1;
+  // The keys of entries that are gone.
+  repeated ContractKey removed = 2;
 }
 
 // Embassy is what a nation knows of the host of one of its embassies. Each number is rounded to one
@@ -98,6 +166,8 @@ message HexRun {
   uint32 last_seen_tick = 6;
   // The nation that owns the province, or empty for none.
   string owner = 7;
+  // The nation that occupies the town on this hex, or empty for none. It is set only on the hex of a town.
+  string occupier = 8;
 }
 
 enum Terrain {
@@ -152,6 +222,9 @@ message Unit {
   // How short of supply a unit of the player is. Unspecified for one that is supplied, for merchant ships and
   // civilians, and always for others.
   SupplyStage supply = 13;
+  // The ID of the ship that a unit of the player is aboard, or 0. Such a unit is on the hex of the ship and is not
+  // on the map for anyone else. How many a ship can carry is in the catalogue. Never set for others.
+  fixed64 aboard = 14;
 }
 
 // SupplyStage is how short of supply a unit is. See "Supply" in docs/design/gameplay.md.
@@ -172,7 +245,7 @@ message UnitOrder {
   // Hexes as in UnitRoute: where the unit will stand after a move, the hex that it guards, or the hexes of a
   // patrol, from the one where it began. Empty for an attack and for guarding a unit.
   repeated uint32 hexes = 2;
-  // The ID of the unit that it attacks or guards, or 0.
+  // The ID of the unit that it attacks or guards, or of the ship that it goes aboard, or 0.
   fixed64 target = 3;
 }
 
@@ -194,6 +267,10 @@ enum OrderKind {
   ORDER_KIND_ATTACK = 3;
   ORDER_KIND_PATROL = 4;
   ORDER_KIND_GUARD = 5;
+  // Of a land unit that goes aboard a ship. The target is the ship.
+  ORDER_KIND_EMBARK = 6;
+  // Of a ship that lands who is aboard. The hex is the one where they go ashore.
+  ORDER_KIND_DISEMBARK = 7;
 }
 
 // UnitStep is the way of a unit from the hex where it is to the next one. It arrives at to_tick.
@@ -241,6 +318,10 @@ message ViewDelta {
   EspionageDelta espionage = 22;
   // Not set if nothing changed in what embassies show.
   EmbassyDelta embassies = 23;
+  // Not set if nothing changed in the sieges.
+  SiegeDelta sieges = 24;
+  // Not set if no subsidy or loan changed.
+  ContractDelta contracts = 25;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -254,6 +335,8 @@ message HexChange {
   uint32 last_seen_tick = 3;
   // The new owner, which is empty for none. Not set if the owner is the same as before.
   optional string owner = 4;
+  // The new occupier, which is empty for none, as in HexRun. Not set if it is the same as before.
+  optional string occupier = 5;
 }
 
 // UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
@@ -280,6 +363,9 @@ message UnitMove {
   // The new supply stage, unspecified if the unit is supplied again. Not set if it is the same, and never for units of
   // other nations.
   optional SupplyStage supply = 11;
+  // The ship that the unit is aboard now, or 0 if it has gone ashore. Not set if it is the same, and never for
+  // units of other nations.
+  optional fixed64 aboard = 12;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in

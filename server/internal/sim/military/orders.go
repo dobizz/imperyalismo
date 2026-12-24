@@ -25,6 +25,11 @@ type Sight struct {
 	// Owner gives who owned a province when a nation last saw any of it, and whether it has. It is asked only
 	// about allies, and without it none has a town.
 	Owner func(world.NationID, world.ProvinceID) (world.NationID, bool)
+	// Occupier gives who occupied the town of a province when a nation last saw it, or 0. It is asked like Owner,
+	// and without it no town is occupied.
+	Occupier func(world.NationID, world.ProvinceID) world.NationID
+	// Fortified says whether a fort stands in a province, for forts and sieges. Without it none does.
+	Fortified func(world.ProvinceID) bool
 	// Targets gives the units behind the contacts of a nation, for combat alone. Whatever a unit decides must
 	// follow from the contact, and not from what else the server knows of the unit. Without it nobody fights.
 	Targets func(world.NationID) iter.Seq2[world.UnitID, world.Contact]
@@ -41,13 +46,19 @@ func (s *Sight) hostile(nation, other world.NationID) bool {
 	return s.Hostile != nil && nation != other && s.Hostile(nation, other)
 }
 
-// allyOwns reports whether a nation knows a province to be that of an ally.
-func (s *Sight) allyOwns(nation world.NationID, id world.ProvinceID) bool {
+// allyHolds reports whether a nation knows an ally to hold the town of a province: as its owner, or as the
+// occupier.
+func (s *Sight) allyHolds(nation world.NationID, id world.ProvinceID) bool {
 	if s.Allied == nil || s.Owner == nil {
 		return false
 	}
-	owner, known := s.Owner(nation, id)
-	return known && owner != 0 && owner != nation && s.Allied(nation, owner)
+	holder, known := s.Owner(nation, id)
+	if s.Occupier != nil {
+		if occupier := s.Occupier(nation, id); occupier != 0 {
+			holder, known = occupier, true
+		}
+	}
+	return known && holder != 0 && holder != nation && s.Allied(nation, holder)
 }
 
 // turn is one tick of movement or one command. It keeps what is worked out only once in it.
@@ -187,7 +198,7 @@ func (m *Military) GuardHex(w *world.World, sight Sight, units []world.Unit, hex
 func (m *Military) GuardUnit(w *world.World, sight Sight, units []world.Unit, ward world.Unit) kernel.Result {
 	units = m.obedient(units)
 	t := m.turn(w, sight, 0)
-	if !t.able(units, ward.Hex) {
+	if ward.Carrier != 0 || !t.able(units, ward.Hex) {
 		return kernel.NotAble
 	}
 	goals := t.deal(units, ward.Hex)
@@ -233,7 +244,7 @@ func (m *Military) Orders() iter.Seq[world.Order] {
 			switch x.kind {
 			case world.OrderAttack:
 				o.Enemy = x.enemy
-			case world.OrderMove, world.OrderAttackMove, world.OrderGuard:
+			case world.OrderMove, world.OrderAttackMove, world.OrderGuard, world.OrderDisembark:
 				o.Goal = x.post // It means nothing if there is a ward.
 			}
 			if !yield(o) {

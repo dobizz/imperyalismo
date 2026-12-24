@@ -74,7 +74,7 @@ func (e *Economy) measure(
 	r := &e.rules.routes
 	var own, ports []world.ProvinceID
 	for i, n := range nodes {
-		if n.owner != nation {
+		if !n.serves(nation) {
 			continue
 		}
 		id := world.ProvinceID(i + 1) //nolint:gosec // At most the number of provinces.
@@ -103,7 +103,7 @@ func (e *Economy) measure(
 		}
 		done[at-1] = true
 		step := func(to world.ProvinceID, length int64) {
-			if nodes[to-1].owner == nation && !done[to-1] {
+			if nodes[to-1].serves(nation) && !done[to-1] {
 				best[to-1] = min(best[to-1], best[at-1]+length)
 			}
 		}

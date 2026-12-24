@@ -57,6 +57,10 @@ type Province struct {
 	Owner NationID
 	// Town is 0 at sea and set on land.
 	Town TownID
+	// Occupier holds the town in place of the owner since the tick Since, after a siege. Both are 0 for a
+	// province that is not occupied. See [World.Occupy].
+	Occupier NationID
+	Since    kernel.Tick
 }
 
 // Town is the settlement of a land province.
@@ -78,6 +82,9 @@ type Unit struct {
 	// Strength is what is left of FullStrength, the strength that the unit had when it was new. A military unit
 	// has at least 1 of it, because it is removed at 0. A civilian has none of either.
 	Strength, FullStrength kernel.Quantity
+	// Carrier is the ship that the unit is aboard, or 0. Such a unit is on the hex of the ship, see [World.Board].
+	// It is saved by [World.StateAboard] and not with the unit.
+	Carrier UnitID
 }
 
 // Quarters returns how many quarters of its full strength a unit has left, rounded up: 1 to 4, or 0 for a
@@ -187,13 +194,49 @@ func (w *World) AddUnit(owner NationID, unitType string, at Hex) (UnitID, error)
 	return id, nil
 }
 
-// MoveUnit puts a unit on a hex, or returns ErrNoUnit. The caller applies the rules of movement.
+// MoveUnit puts a unit on a hex, or returns ErrNoUnit. Who is aboard it comes along. The caller applies the
+// rules of movement.
 func (w *World) MoveUnit(id UnitID, to Hex) error {
 	i, ok := w.units.find(id)
 	if !ok {
 		return fmt.Errorf("move unit: %w: %d", ErrNoUnit, id)
 	}
 	w.units.rows[i].Hex = to
+	if w.carries(w.units.rows[i]) {
+		for j := range w.units.rows {
+			if w.units.rows[j].Carrier == id {
+				w.units.rows[j].Hex = to
+			}
+		}
+	}
+	return nil
+}
+
+// carries reports whether units can be aboard a unit.
+func (w *World) carries(u Unit) bool {
+	kind, ok := w.content.Units.Get(u.Type)
+	return ok && kind.Carries > 0
+}
+
+// Board puts a unit aboard a ship, or returns ErrNoUnit. It is then on the hex of the ship, and moves with it.
+// The caller applies the rules of who may board.
+func (w *World) Board(id, ship UnitID) error {
+	i, ok := w.units.find(id)
+	at, found := w.units.get(ship)
+	if !ok || !found {
+		return fmt.Errorf("board: %w: %d on %d", ErrNoUnit, id, ship)
+	}
+	w.units.rows[i].Carrier, w.units.rows[i].Hex = ship, at.Hex
+	return nil
+}
+
+// Land puts a unit that is aboard on a hex, or returns ErrNoUnit.
+func (w *World) Land(id UnitID, at Hex) error {
+	i, ok := w.units.find(id)
+	if !ok {
+		return fmt.Errorf("land: %w: %d", ErrNoUnit, id)
+	}
+	w.units.rows[i].Carrier, w.units.rows[i].Hex = 0, at
 	return nil
 }
 
@@ -241,10 +284,24 @@ func fullStrength(kind content.Unit) kernel.Quantity {
 	return min(kernel.Quantity(kind.Strength), MaxStrength)
 }
 
-// RemoveUnit deletes a unit for good, or returns ErrNoUnit. Its ID is not used again.
+// RemoveUnit deletes a unit for good, or returns ErrNoUnit. Its ID is not used again. A ship takes all who are
+// aboard it with it.
 func (w *World) RemoveUnit(id UnitID) error {
-	if !w.units.remove(id) {
+	u, ok := w.units.get(id)
+	if !ok {
 		return fmt.Errorf("remove unit: %w: %d", ErrNoUnit, id)
+	}
+	w.units.remove(id)
+	if w.carries(u) {
+		var aboard []UnitID
+		for _, x := range w.units.rows {
+			if x.Carrier == id {
+				aboard = append(aboard, x.ID)
+			}
+		}
+		for _, x := range aboard {
+			w.units.remove(x)
+		}
 	}
 	return nil
 }

@@ -33,7 +33,10 @@ import (
 // owners got them.
 //
 // Version 7 added the agreements in treaties, the figures that embassies show and how short of supply units are.
-const SnapshotVersion = 7
+//
+// Version 8 added how far subsidies and loans are, which units are aboard which ship, the occupation of provinces and
+// the sieges of towns.
+const SnapshotVersion = 8
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

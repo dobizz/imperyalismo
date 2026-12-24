@@ -125,7 +125,7 @@ export class UnitLayer {
     const hex = hexIndexAt(wrap(place.x), place.y);
     const there: Live[] = [];
     this.#seen?.units.forEach((unit, id) => {
-      if (hexIndex(unit.column, unit.row) === hex) {
+      if (!unit.aboard && hexIndex(unit.column, unit.row) === hex) {
         there.push({ id, ...unit });
       }
     });
@@ -168,8 +168,11 @@ export class UnitLayer {
     this.#changed = true;
     const seen = this.#seen as SeenUnits;
     const units: Live[] = [];
-    for (const [id, { column, row, owner, type }] of seen.units) {
-      units.push({ id, column, row, owner, type });
+    for (const [id, { column, row, owner, type, aboard }] of seen.units) {
+      if (!aboard) {
+        // A passenger is not on the map.
+        units.push({ id, column, row, owner, type });
+      }
     }
     this.#figures = arrange(units, seen, ({ id }) => this.#motion.way(id));
     const spots = new Map<bigint, Slot>();

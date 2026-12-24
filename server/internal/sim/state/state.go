@@ -67,12 +67,14 @@ func (s *State) books() vision.Books {
 	return vision.Books{
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
+		Contracts: s.Treaties, Sieges: s.Military,
 	}
 }
 
 // connect makes what the nations know count in the economy, the military and the treaties.
 func (s *State) connect() {
 	s.Treaties.Teach(s.Tech)
+	s.Treaties.UseBank(s.Economy)
 	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
 		s.Economy.SetEffects(nation, fx)
 		s.Military.SetEffects(s.World, nation, fx)
@@ -89,6 +91,7 @@ func (s *State) sight() military.Sight {
 	return military.Sight{
 		Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar,
 		Targets: s.vision.Vision().Targets, Allied: s.allied, Owner: s.vision.Vision().KnownOwner,
+		Occupier: s.vision.Vision().KnownOccupier, Fortified: s.Economy.Fortified,
 	}
 }
 
@@ -201,6 +204,12 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(7) {
 		s.Treaties.StateEmbassies(c)
 		s.Military.StateSupply(c)
+	}
+	if c.Err() == nil && c.Since(8) {
+		s.Treaties.StateContracts(c)
+		s.World.StateAboard(c)
+		s.World.StateOccupation(c)
+		s.Military.StateSieges(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.

@@ -702,3 +702,49 @@ func TestSecretOfLuck(t *testing.T) {
 		t.Error("no luck from a hash")
 	}
 }
+
+// Fleets fight by the numbers in content/balance/military.yaml, as "Navy" in docs/design/gameplay.md says: an even
+// duel of warships takes a few minutes, the better ship wins quickly, a merchant ship soon sinks and does not strike
+// back, and ships and armies cannot harm each other.
+func TestNavalPace(t *testing.T) {
+	t.Parallel()
+	a := newArena(t)
+	sea, next := a.pair(world.Ocean)
+	land, shore := a.pair(world.Plains)
+	a.seed(1)
+	for _, tt := range []struct {
+		first, second     string
+		least, most       int // Rounds, which are seconds.
+		firstWins, sunken bool
+	}{
+		{"galleys", "galleys", 150, 200, false, false},
+		{"frigates", "frigates", 150, 200, false, false},
+		{"galleons", "galleys", 25, 60, true, false},
+		{"ships_of_the_line", "galleys", 20, 40, true, false},
+		{"galleys", "merchant_ships", 25, 45, true, true},
+	} {
+		a.clear()
+		first, second := a.post(a.france, tt.first, sea), a.post(a.england, tt.second, next)
+		rounds := 0
+		for a.left(first) > 0 && a.left(second) > 0 && a.m.Obeys(first.ID) && a.m.Obeys(second.ID) && rounds < 1000 {
+			a.round()
+			rounds++
+		}
+		t.Logf("%s and %s: %d rounds", tt.first, tt.second, rounds)
+		if rounds < tt.least || rounds > tt.most {
+			t.Errorf("%s and %s fight %d rounds", tt.first, tt.second, rounds)
+		}
+		if tt.firstWins && a.left(first) == 0 || tt.sunken && a.left(second) > 0 {
+			t.Errorf("%s and %s: %d and %d left", tt.first, tt.second, a.left(first), a.left(second))
+		}
+		if tt.second == "merchant_ships" && a.left(first) != first.Strength {
+			t.Error("a merchant ship strikes")
+		}
+	}
+	a.clear()
+	army, ship := a.post(a.france, "catapults", land), a.post(a.england, "galleys", shore)
+	a.round()
+	if a.left(army) != army.Strength || a.left(ship) != ship.Strength {
+		t.Error("ships and armies harm each other")
+	}
+}

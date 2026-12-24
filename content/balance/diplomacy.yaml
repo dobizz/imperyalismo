@@ -91,3 +91,19 @@
   value: 24
 - key: treaty_agreement_hours_maximum # hours
   value: 720
+
+# Subsidies and loans are paid in instalments, from what the payer has when each is due.
+- key: treaty_schedule_interval_hours_maximum # hours, the longest time between two instalments
+  value: 168
+- key: treaty_schedule_instalments_maximum # instalments of one term
+  value: 48
+- key: treaty_schedule_hours_maximum # hours, the longest time over all instalments of a term
+  value: 720
+- key: treaty_loan_repayment_percent_maximum # percent of what a loan lends, the most that it can ask back
+  value: 200
+- key: treaty_loans_maximum # loans that a nation can owe or have asked for
+  value: 5
+- key: treaty_late_hours # hours for which an instalment can be late before a loan is in default or a subsidy is broken
+  value: 24
+- key: treaty_contract_trust_hours # hours between two times that a nation earns trust with a subsidy or loan
+  value: 24
