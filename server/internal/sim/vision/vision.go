@@ -155,6 +155,11 @@ type sight struct {
 	contracts  []*pb.Contract     // And for its subsidies and loans.
 	sieges     []*pb.Siege        // And for the sieges that it has a part in.
 	standing   *pb.StandingOrders // And for its standing orders.
+	// warfare is the same for wars, truces and causes, and was made from warStamp once warfareRead is set.
+	warfare     *pb.Warfare
+	warStamp    warStamp
+	warfareRead bool
+	occupations []*pb.Occupation // And for the occupations that it has a part in.
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -278,6 +283,8 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.updateContracts()
 	v.updateStanding()
 	v.readSieges()
+	v.readWarfare()
+	v.readOccupations()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and

@@ -36,6 +36,8 @@ type Books struct {
 	Sieges Sieges
 	// Standing may be nil, and then no view has standing orders.
 	Standing Standing
+	// Wars may be nil, and then no view says anything about wars or occupations.
+	Wars Wars
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -50,6 +52,8 @@ func (v *Vision) Follow(books Books) {
 	v.readContracts()
 	v.readSieges()
 	v.readStanding()
+	v.readWarfare()
+	v.readOccupations()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }

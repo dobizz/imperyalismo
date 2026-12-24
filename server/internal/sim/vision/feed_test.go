@@ -29,12 +29,15 @@ type client struct {
 	towns          map[uint32]bool
 	units          map[uint64]clientUnit
 	// sieges holds each siege as text, by province and besieger.
-	sieges     map[string]string
-	lastSeen   map[uint32][]clientUnit
-	economy    *clientEconomy // Nil until there is one.
-	market     *clientMarket  // The same.
-	technology *clientTechnology
-	espionage  *clientEspionage
+	sieges map[string]string
+	// warfare is what was last said about wars, and occupations are those of the nation, by province.
+	warfare     *pb.Warfare
+	occupations map[string]*pb.Occupation
+	lastSeen    map[uint32][]clientUnit
+	economy     *clientEconomy // Nil until there is one.
+	market      *clientMarket  // The same.
+	technology  *clientTechnology
+	espionage   *clientEspionage
 }
 
 type clientEspionage struct {
@@ -199,6 +202,10 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			sequence: view.GetSequence(), tick: view.GetTick(), nation: view.GetNation(),
 			hexes: map[uint32]clientHex{}, towns: map[uint32]bool{},
 			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{}, sieges: map[string]string{},
+			warfare: view.GetWarfare(), occupations: map[string]*pb.Occupation{},
+		}
+		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
+			return err
 		}
 		if err := c.applySieges(&pb.SiegeDelta{Sieges: view.GetSieges()}); err != nil {
 			return err
@@ -277,6 +284,24 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("an empty change of the sieges")
 		}
 		if err := c.applySieges(d); err != nil {
+			return err
+		}
+	}
+	if w := delta.GetWarfare(); w != nil {
+		// An empty message says that nothing is left.
+		if proto.Size(w) == 0 {
+			w = nil
+		}
+		if proto.Equal(c.warfare, w) {
+			return errors.New("the wars did not change")
+		}
+		c.warfare = w
+	}
+	if d := delta.GetOccupations(); d != nil {
+		if proto.Size(d) == 0 {
+			return errors.New("an empty change of the occupations")
+		}
+		if err := c.applyOccupations(d); err != nil {
 			return err
 		}
 	}
@@ -445,6 +470,22 @@ func (e *clientEconomy) same(f *clientEconomy) bool {
 		maps.EqualFunc(e.provinces, f.provinces, func(a, b *pb.ProvinceEconomy) bool { return proto.Equal(a, b) })
 }
 
+func (c *client) applyOccupations(d *pb.OccupationDelta) error {
+	for _, province := range d.GetRemoved() {
+		if c.occupations[province] == nil {
+			return fmt.Errorf("unknown occupation of %s ends", province)
+		}
+		delete(c.occupations, province)
+	}
+	for _, o := range d.GetOccupations() {
+		if proto.Equal(c.occupations[o.GetProvince()], o) {
+			return fmt.Errorf("the occupation of %s did not change", o.GetProvince())
+		}
+		c.occupations[o.GetProvince()] = o
+	}
+	return nil
+}
+
 func (c *client) applySieges(d *pb.SiegeDelta) error {
 	key := func(s *pb.Siege) string { return s.GetProvince() + " " + s.GetBesieger() }
 	for _, x := range d.GetRemoved() {
@@ -565,7 +606,9 @@ func (c *client) same(d *client) bool {
 	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) && maps.Equal(c.sieges, d.sieges) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
-		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage)
+		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage) &&
+		proto.Equal(c.warfare, d.warfare) &&
+		maps.EqualFunc(c.occupations, d.occupations, func(a, b *pb.Occupation) bool { return proto.Equal(a, b) })
 }
 
 func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {

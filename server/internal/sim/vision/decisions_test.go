@@ -43,7 +43,7 @@ var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
-	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](),
+	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](), reflect.TypeFor[diplomacy.Wars](),
 	// The kinds of rule are behind an interface, so each is a root of its own.
 	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
 }
@@ -59,6 +59,7 @@ var decisions = map[string]decision{
 	"world.World.towns":     decidedInside(),
 	"world.World.units":     decidedInside(),
 	"world.World.deposits":  decidedInside(),
+	"world.World.occupied":  withheld("follows from the provinces"),
 
 	"world.table.rows": decidedInside(),
 	"world.table.last": withheld("tells how many were ever created"),
@@ -67,17 +68,18 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
-	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces", "Siege.province"),
+	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces", "Siege.province", "Occupation.province", "OccupationDelta.removed"),
 	"world.Province.Sea":   withheld("the terrain shows it"),
 	"world.Province.Owner": sentAs("HexRun.owner", "HexChange.owner"),
 	// Only on the hex of the town, to whoever sees it, and remembered like the owner.
-	"world.Province.Occupier": sentAs("HexRun.occupier", "HexChange.occupier"),
-	"world.Province.Since":    withheld("no design says who may know how long a town has been occupied"),
-	"world.Province.Town":     withheld("internal ID. The view has the hex of the town"),
+	"world.Province.Occupier": sentAs("HexRun.occupier", "HexChange.occupier", "Occupation.occupying"),
+	// Only to the owner and the occupier, as the tick of the transfer.
+	"world.Province.Since": sentAs("Occupation.transfer_tick"),
+	"world.Province.Town":  withheld("internal ID. The view has the hex of the town"),
 
 	"world.Town.ID":       withheld("internal ID"),
 	"world.Town.Province": withheld("internal ID. The hex of the town has the province"),
@@ -348,6 +350,39 @@ var decisions = map[string]decision{
 	"diplomacy.Figures.Income":        sentAs("Embassy.income"),
 	"diplomacy.Figures.Soldiers":      sentAs("Embassy.soldiers"),
 	"diplomacy.Figures.Warships":      sentAs("Embassy.warships"),
+
+	"diplomacy.Treaties.wars": withheld("how the parts are connected"),
+
+	"diplomacy.Wars.truceTicks": withheld("the rules, which are in the content"),
+	"diplomacy.Wars.memory":     withheld("the rules, which are in the content"),
+	"diplomacy.Wars.transfer":   withheld("the rules, which are in the content"),
+	"diplomacy.Wars.unrest":     withheld("the rules, which are in the content"),
+	"diplomacy.Wars.revision":   withheld("only tells vision to look again"),
+	"diplomacy.Wars.foes":       withheld("follows from the wars"),
+	// Wars are public.
+	"diplomacy.Wars.wars":     decidedInside(),
+	"diplomacy.War.Aggressor": sentAs("War.aggressor"),
+	"diplomacy.War.Defender":  sentAs("War.defender"),
+	"diplomacy.War.Since":     sentAs("War.since_tick"),
+	"diplomacy.War.Caused":    sentAs("War.with_cause"),
+	// Only to the two nations of each truce.
+	"diplomacy.Wars.truces": decidedInside(),
+	"diplomacy.truce.low":   sentAs("Truce.nation"),
+	"diplomacy.truce.high":  sentAs("Truce.nation"),
+	"diplomacy.truce.until": sentAs("Truce.until_tick"),
+	// What gives a nation a cause is all about itself. Only that nation is told that it has one, by name of the
+	// other, and only from what it knows, see "What war shows" in anti-cheat.md.
+	"diplomacy.Wars.homelands":    decidedInside(),
+	"diplomacy.homeland.nation":   withheld("in the content"),
+	"diplomacy.homeland.province": withheld("in the content"),
+	"diplomacy.Wars.wrongs":       decidedInside(),
+	"diplomacy.wrong.victim":      withheld("internal ID. The view goes to that nation"),
+	"diplomacy.wrong.offender":    sentAs("Warfare.causes"),
+	"diplomacy.wrong.tick":        withheld("only whether the cause still holds is told"),
+	"diplomacy.Wars.claims":       decidedInside(),
+	"diplomacy.claim.claimant":    withheld("internal ID. The view goes to that nation"),
+	"diplomacy.claim.province":    withheld("only whether there is a cause is told"),
+	"diplomacy.claim.holder":      sentAs("Warfare.causes"),
 
 	"diplomacy.Treaties.knowledge": withheld("the technology of all nations, which package tech holds"),
 
