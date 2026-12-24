@@ -123,7 +123,39 @@ message TreatyTerm {
     TreatyEmbassy embassy = 3;
     TreatyTradeAgreement trade_agreement = 4;
     TreatyEmbargo embargo = 5;
+    TreatySubsidy subsidy = 6;
+    TreatyLoan loan = 7;
   }
+}
+
+// TreatySubsidy gives an amount of money or of one good every so many hours. Each instalment is paid from what
+// the payer has when it is due, on a whole hour. A subsidy that is late for too long breaks the treaty in the
+// name of the payer.
+message TreatySubsidy {
+  TreatySide payer = 1;
+  // One instalment.
+  oneof asset {
+    // In thousandths of a ducat.
+    int64 money = 2;
+    GoodAmount good = 3;
+  }
+  uint32 every_hours = 4;
+  uint32 times = 5;
+}
+
+// TreatyLoan lends money with the signature. The other side pays back a total in equal instalments, on whole
+// hours, of which the last takes what rounding leaves. A loan that is late for too long is in default: all that
+// is left is due at once.
+//
+// A command is NOT_ABLE if the sender would borrow and owes, or has asked for, as many loans as a nation may.
+message TreatyLoan {
+  TreatySide lender = 1;
+  // In thousandths of a ducat.
+  int64 amount = 2;
+  // What is paid back in all, which is at least the amount. In thousandths of a ducat.
+  int64 repayment = 3;
+  uint32 every_hours = 4;
+  uint32 instalments = 5;
 }
 
 // TreatyEmbassy opens an embassy in both directions. Each nation then sees rough figures about the other.

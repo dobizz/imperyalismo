@@ -56,6 +56,49 @@ message ViewSnapshot {
   Espionage espionage = 22;
   // What the nation knows through its embassies, by the key of the host.
   repeated Embassy embassies = 23;
+  // The subsidies and loans of the nation that are not paid, by the other nation, treaty and term.
+  repeated Contract contracts = 25;
+}
+
+// Contract is what a nation knows of one of its subsidies or loans. Both nations of it get the same facts, but
+// for debtor_insolvent. Nobody else learns that it exists.
+message Contract {
+  // The key of the other nation.
+  string nation = 1;
+  // The number of the treaty between the two, and the position of the term in it, from 0.
+  uint32 number = 2;
+  uint32 term = 3;
+  // A loan, and otherwise a subsidy.
+  bool loan = 4;
+  // Whether this nation pays, and otherwise it is paid.
+  bool pays = 5;
+  // The key of the good that is paid, or empty for money.
+  string good = 6;
+  // What is still to be paid, in thousandths, and in how many instalments. A debt that is due at once is one.
+  int64 left = 7;
+  uint32 instalments = 8;
+  // When the oldest instalment that is not paid is due.
+  uint32 due_tick = 9;
+  // The same tick if that instalment could not be paid, and 0 otherwise.
+  uint32 late_since_tick = 10;
+  bool defaulted = 11;
+  // Only for the lender of a loan: the borrower is insolvent.
+  bool debtor_insolvent = 12;
+}
+
+// ContractKey names a contract of the view.
+message ContractKey {
+  string nation = 1;
+  uint32 number = 2;
+  uint32 term = 3;
+}
+
+// ContractDelta turns the contracts of the previous view into those of this one.
+message ContractDelta {
+  // New entries, and changed ones, which replace the one with the same key.
+  repeated Contract contracts = 1;
+  // The keys of entries that are gone.
+  repeated ContractKey removed = 2;
 }
 
 // Embassy is what a nation knows of the host of one of its embassies. Each number is rounded to one
@@ -241,6 +284,8 @@ message ViewDelta {
   EspionageDelta espionage = 22;
   // Not set if nothing changed in what embassies show.
   EmbassyDelta embassies = 23;
+  // Not set if no subsidy or loan changed.
+  ContractDelta contracts = 25;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
