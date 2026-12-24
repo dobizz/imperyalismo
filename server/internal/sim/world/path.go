@@ -42,7 +42,13 @@ type Pathfinder struct {
 	nodes  [Width * Height]pathNode
 	search uint32 // The number of this search. Nodes of earlier ones are blank.
 	open   []openHex
+	// expanded counts the hexes that the last search expanded.
+	expanded int
 }
+
+// Expanded returns how many hexes the last search expanded, which is what it cost. Equal searches give
+// equal numbers, so a rule may use it to limit the work.
+func (f *Pathfinder) Expanded() int { return f.expanded }
 
 // pathNode is what a search knows about one hex.
 type pathNode struct {
@@ -77,6 +83,7 @@ type openHex uint64
 // any terrain. That is never too high and falls by at most the cost of each step, so the first
 // path to reach the goal is the cheapest and no hex is expanded twice.
 func (f *Pathfinder) Find(from, to Hex, known Knowledge, costs *Costs) (Path, error) {
+	f.expanded = 0
 	if from == to {
 		return Path{Hexes: []Hex{from}}, nil
 	}
@@ -100,6 +107,7 @@ func (f *Pathfinder) Find(from, to Hex, known Knowledge, costs *Costs) (Path, er
 		if uint32(next>>32) != node.estimate(cheapest) {
 			continue // A cheaper way here was found and expanded since this was added.
 		}
+		f.expanded++
 		for direction := range neighbourSteps {
 			hex, ok := here.neighbour(direction)
 			if !ok {

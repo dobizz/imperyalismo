@@ -80,6 +80,10 @@ type source struct {
 	next int32
 	// previous is its position in the list of units in the state before this one, or -1.
 	previous int32
+	// step is the step that the unit is on, and route the hexes that it still has to enter, which starts
+	// with that of the step. Both are zero for a unit that stands. See [Vision.readMarches].
+	leg   leg
+	route []world.Hex
 }
 
 func (u *source) disc() disc { return disc{u.Hex, u.radius} }
@@ -188,7 +192,9 @@ func areas(w *world.World, params Params) (tiles, seen [][]int32) {
 //
 // The work depends on how much changed, not on how much is visible.
 func (v *Vision) Update(tick kernel.Tick) {
-	v.advance(tick, observe(v.world, v.params, v.spare))
+	next := observe(v.world, v.params, v.spare)
+	v.readMarches(next.units)
+	v.advance(tick, next)
 }
 
 // observe returns the state of the world. It uses the memory of a state that is no longer needed.

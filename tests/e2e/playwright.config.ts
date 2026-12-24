@@ -30,7 +30,7 @@ const economyDatabase = databaseURL("economy");
 // Read by database.ts.
 process.env.E2E_DATABASE_URLS = JSON.stringify([devDatabase, previewDatabase, economyDatabase]);
 
-// Building takes long in the real game, so economy.spec.ts has a server with other game data. Read by
+// Building takes long in the real game, so some tests have a server with other game data. Read by
 // database.ts, which removes it.
 const quickContent = join(tmpdir(), `imperyalismo_e2e_${process.env.E2E_RUN}`);
 process.env.E2E_QUICK_CONTENT = quickContent;
@@ -41,6 +41,8 @@ const cache = { WEB_CACHE_DIR: "node_modules/.vite-e2e" };
 const economyCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-economy" };
 
 const isCI = Boolean(process.env.CI);
+/** The tests that need the game data of quickContent.ts. */
+const QUICK = ["economy.spec.ts", "movement.spec.ts"];
 
 export default defineConfig({
   testDir: ".",
@@ -53,19 +55,19 @@ export default defineConfig({
     // The development build is the only one where StrictMode mounts everything twice.
     {
       name: "development",
-      testIgnore: "economy.spec.ts",
+      testIgnore: QUICK,
       use: { ...devices["Desktop Chrome"], baseURL: devClient },
     },
     // The files that players download.
     {
       name: "production",
-      testIgnore: "economy.spec.ts",
+      testIgnore: QUICK,
       use: { ...devices["Desktop Chrome"], baseURL: previewClient },
     },
-    // The same files, with quicker construction and players who are in no other match.
+    // The same files, with quicker construction and marching, and few matches per player.
     {
       name: "economy",
-      testMatch: "economy.spec.ts",
+      testMatch: QUICK,
       use: { ...devices["Desktop Chrome"], baseURL: economyClient },
     },
   ],

@@ -6,6 +6,7 @@ import { ApiError, request } from "../../net/api";
 import {
   BuildingLimit,
   CommandResultCode,
+  Connection,
   FlowReason,
   HungerStage,
   SolvencyStage,
@@ -156,6 +157,23 @@ test("shows the stock with its flows, and what waits for more", async () => {
   ]);
   await click("Budget");
   expect(text()).toContain("Too little money for: building Grain farm in Vienna");
+});
+
+test("shows what the wagons and ships carried", async () => {
+  await open(economy({ transport: { landUsed: 12_500n, land: 70_000n, sea: 100_000n } }));
+  const section = screen.getByRole("region", { name: "Transport" });
+  expect(section.textContent).toContain("Over land: 12.5 of 70 carried in the last minute.");
+  expect(section.textContent).toContain("Over sea: 0 of 100 carried in the last minute.");
+  show(economy({ stock: [], flows: [], provinces: [], transport: { land: 40_000n } }), 11);
+  expect(text()).toContain("The nation has no goods.");
+  expect(text()).toContain("Over land: 0 of 40");
+});
+
+test("shows how a province is connected", async () => {
+  await open(economy({ provinces: [province({ connection: Connection.BLOCKADED })] }), "Provinces");
+  expect(screen.getByText("Cut off: a port on the way is blockaded.").className).toBe("blocked");
+  show(economy({ provinces: [province({ connection: Connection.LAND })] }), 11);
+  expect(screen.getByText("Connected to the capital by land.").className).toBe("");
 });
 
 test("a nation without anything", async () => {
@@ -461,4 +479,84 @@ test("works by keys while the names are missing, and loads them again", async ()
   await click("Try again");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(text()).toContain("Costs 80 ducats");
+});
+
+const surveyed = (changes: Parameters<typeof province>[0]) =>
+  economy({ provinces: [province(changes)] });
+
+test("orders a survey, follows it and cancels it", async () => {
+  await open(surveyed({}), "Provinces");
+  expect(text()).toContain("The province has not been surveyed.");
+  expect(text()).toContain("It costs 100 ducats and takes 30 minutes.");
+  expect(text()).not.toContain("Known deposits");
+
+  button("Survey the province").focus();
+  await click("Survey the province");
+  await click("Survey the province"); // Once is enough.
+  expect(fake.sent).toEqual([{ case: "prospectProvince", value: { province: "vienna" } }]);
+  expect(text()).toContain("Sent…");
+  await answer(refusal(CommandResultCode.INVALID_TARGET));
+  expect(screen.getByRole("alert").textContent).toContain("No survey was ordered.");
+
+  show(surveyed({ survey: { done: 3, needed: 30 } }));
+  // The button is gone, so the focus goes to the heading.
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Prospecting" }));
+  expect(text()).toContain("3 of 30 min done. Goes on.");
+  const bar = screen.getByRole("progressbar", {
+    name: "Progress of the survey",
+  }) as HTMLProgressElement;
+  expect([bar.value, bar.max]).toEqual([3, 30]);
+
+  button("Close").focus();
+  await click("Cancel survey");
+  await click("Cancel survey");
+  expect(fake.sent[1]).toEqual({ case: "cancelProspecting", value: { province: "vienna" } });
+  expect(fake.sent).toHaveLength(2);
+  expect(text()).toContain("Cancelling…");
+  await answer(refusal(CommandResultCode.INVALID_TARGET));
+  expect(screen.getByRole("alert").textContent).toContain("The survey is finished");
+  show(surveyed({}));
+  expect(document.activeElement).toBe(button("Close"));
+});
+
+test("says why a survey waits", async () => {
+  const waiting = surveyed({
+    survey: { needed: 30, wait: WaitReason.RESOURCES, missing: [{ good: "", amount: 40_000n }] },
+  });
+  await open(waiting, "Provinces");
+  expect(text()).toContain("0 of 30 min done. Waits: 40 ducats missing.");
+  expect((screen.getByLabelText("Province") as HTMLSelectElement).options[0]?.text).toBe(
+    "Vienna (1 held up)",
+  );
+  await click("Budget");
+  expect(text()).toContain("Too little money for: surveying Vienna");
+});
+
+test("shows what the nation knows of the ground", async () => {
+  await open(
+    surveyed({
+      survey: { finished: true },
+      deposits: [
+        { good: "silk", column: 3, row: 4, used: true },
+        { good: "tea", column: 5, row: 6, underground: true },
+      ],
+    }),
+    "Provinces",
+  );
+  expect(text()).toContain("The province has been surveyed.Known deposits");
+  expect(text()).toContain("Silk: in use. Column 3, row 4");
+  expect(text()).toContain("Tea: not in use. Column 5, row 6");
+  expect(screen.queryByRole("button", { name: "Survey the province" })).toBeNull();
+  show(surveyed({ survey: { finished: true }, deposits: [{ good: "silk" }] }));
+  expect(text()).toContain("The survey found no minerals.");
+});
+
+test("offers a survey while the costs are missing", async () => {
+  vi.mocked(request).mockRejectedValue(new ApiError("internal"));
+  await open(surveyed({}), "Provinces");
+  expect(button("Survey the province")).toBeTruthy();
+  expect(text()).not.toContain("It costs");
+  vi.mocked(request).mockResolvedValue({ ...sentCatalogue, survey_minutes: 1 });
+  await click("Try again");
+  expect(text()).toContain("takes 1 minute.");
 });

@@ -50,12 +50,14 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - Every land province has people, also where no nation of the match rules: 8 units in a capital and 4 elsewhere. They start as laborers.
 - A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
 - It has 1,000 ducats, 100 timber, and grain for 2 hours.
+- Its provinces have the [links](#transport) that they need: roads where own land leads to the capital, and ports where only the sea does. A province that a river links needs neither. A link takes a building slot and costs upkeep like any building.
 
 ### Production
 
 - Labour stays in its province. Food gets it first, then other extraction, then workshops, each in the order in which the buildings were finished.
 - With too little labour or input a building makes a smaller share, in steps of a thousandth. Inputs are rounded up and outputs down.
 - A workshop with several recipes runs the one that it can run most of, or else the first in the content.
+- Outside the capital, a building makes only what can be [carried](#transport), and uses labour and inputs only for that share.
 - A building needs suitable land somewhere in its province, not a hex of its own. Each deposit has room for one building.
 - Nobody works in a province without an owner.
 
@@ -67,9 +69,42 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - Cancelling gives back the part of the cost for the work that is not done, rounded down: everything before the work starts, half of it halfway.
 - If a province changes owner, its queue is cancelled and the nation that paid gets the refund.
 
+### Prospecting
+
+Minerals are hidden until a nation **surveys** the province. The numbers are in `content/balance/economy.yaml`: a survey costs 100 ducats and takes 30 minutes.
+
+- A nation orders a survey of a province that it owns, one at a time for each province. It costs only money, so a nation without goods can always prospect.
+- Like a building, it waits until the nation can pay, then its cost is set aside, and it rests while the nation is insolvent. Buildings and training are paid first in each economy tick. The money counts as construction in the flows.
+- Cancelling gives back the part of the cost for the work that is not done, rounded down. If the province changes owner, the survey is cancelled and the nation that paid gets the refund.
+- When it ends, the nation knows every deposit of the province for good, also after it loses the province. Nobody else learns anything: not a later owner of the province, and not an ally. A survey that finds nothing says so.
+- A nation cannot survey a province again. Its owner also knows the deposit under a building that stands there, such as a mine in a conquered province.
+
 ### Transport
 
-Goods count only when they reach the national stockpile. A province needs a road or river link to the capital, or a port. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
+Goods count only when they reach the national stockpile, which is in the capital. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
+
+A nation uses only the provinces that it owns. Two of them are linked in one of three ways:
+
+- **Road:** they are neighbours and both have a road. The capital counts as having one.
+- **River:** they follow each other on a navigable river or canal. No building is needed. The rivers are in `content/map/rivers/`.
+- **Port:** both have a port that is not blockaded, on the same body of water. A lake is a body of its own.
+
+A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital has no connections.
+
+**Capacity** is one pool for land and one for sea, per nation and economy tick. The numbers are in `content/balance/economy.yaml`.
+
+| Pool | Holds | Each carries |
+| --- | --- | --- |
+| Land | 4 wagons for the nation, and 1 for each road | 10 goods |
+| Sea | 1 coaster for each port, and every merchant ship unit | 50 goods |
+
+Every road and port of the nation counts, also one that is cut off or blockaded.
+
+- What is carried is what extraction buildings and workshops make outside the capital province. A way by land uses land capacity, a way by sea uses sea capacity, and a way that needs both uses both.
+- The inputs of workshops, food for people, building materials and taxes are not carried.
+- Provinces have no stores. What cannot be carried is not made, so nothing is lost.
+- Capacity goes first to food, then to other extraction, then to workshops. Within one of these steps, if it is short, every building that needs a pool gets the same share of it.
+- A blockade stops everything through the port of a province. The rules of war set and lift it. No command of a player does.
 
 ### Labour and population
 
@@ -195,6 +230,18 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 - **Morale:** a unit at 0 routs to the nearest friendly town. See [Upkeep and morale](#upkeep-and-morale).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
 - **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
+
+### Movement
+
+A player orders one or more units to a hex, or orders them to stop.
+
+- **Speed:** a unit with speed 1000 in `content/units` enters a hex of cost 100 in one minute. Costs per terrain are in `content/balance/movement.yaml`: plains are 100, forests 150, hills 200, mountains 300. A step takes the unit's speed and the cost of the hex it enters, rounded up to whole ticks.
+- **Land and sea:** land units move on land and ships on water. There is no embarking yet.
+- **The way** is the cheapest one over the map as the nation knows it. Unexplored hexes count as open, at a cost of their own. A unit that finds the next hex closed plans again with what it now sees, and stops if there is no way left.
+- **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
+- **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
+- **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
+- Units pass through each other. Combat (P5-03) and borders (P5-04) do not stop them yet.
 
 ### Recruitment
 

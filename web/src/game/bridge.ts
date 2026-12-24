@@ -15,6 +15,33 @@ export interface GameEvents {
   centreOn: Point;
   /** React to Phaser: false while a panel or dialog owns the mouse and keyboard. */
   inputEnabled: boolean;
+  /** Phaser to React: a click or tap on the map, without a drag. */
+  hexClicked: {
+    /** The index of the hex: row times the width of the map, plus column. */
+    readonly hex: number;
+    /** The player's own units of the figure under the pointer. */
+    readonly own: readonly bigint[];
+    /** The second mouse button, which is the right one. */
+    readonly second: boolean;
+    /** Shift was held. */
+    readonly add: boolean;
+    readonly touch: boolean;
+  };
+  /** Phaser to React: the hex under the mouse, or nothing. `second` while that button is held. */
+  hexHovered: { readonly hex: number | undefined; readonly second: boolean };
+  /** Phaser to React: the player's own units in the box that was drawn. */
+  unitsBoxed: { readonly ids: readonly bigint[]; readonly add: boolean };
+  /** React to Phaser: the next drag draws a box, also without Shift. */
+  boxMode: boolean;
+  /** React to Phaser: the units with a ring around them. */
+  selected: ReadonlySet<bigint>;
+  /** React to Phaser: ways to draw, each as the indexes of its hexes from start to end. */
+  ways: {
+    /** The ways that an order would take, as far as the client can tell. */
+    readonly preview: readonly (readonly number[])[];
+    /** The routes that the server reports. */
+    readonly routes: readonly (readonly number[])[];
+  };
 }
 
 type Listener<Data> = (data: Data) => void;

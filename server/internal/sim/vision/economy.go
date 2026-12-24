@@ -15,6 +15,8 @@ import (
 type Books struct {
 	Economy *economy.Economy
 	Ledger  *economy.Ledger
+	// Marches may be nil, and then no unit is on its way.
+	Marches Marches
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -22,6 +24,7 @@ type Books struct {
 func (v *Vision) Follow(books Books) {
 	v.books = books
 	v.readBooks()
+	v.readMarches(v.state.units)
 }
 
 // updateEconomy looks at the economy again if anything in it, or the owner of a province, has changed.
@@ -61,6 +64,7 @@ func reuse(before, now *pb.Economy) *pb.Economy {
 		}
 	}
 	if same && equalFinances(before.GetFinances(), now.GetFinances()) &&
+		equalTransport(before.GetTransport(), now.GetTransport()) &&
 		slices.EqualFunc(before.GetStock(), now.GetStock(), equalStock) &&
 		slices.EqualFunc(before.GetFlows(), now.GetFlows(), equalFlows) {
 		return before
@@ -87,6 +91,16 @@ var (
 		economy.NoLimit:      pb.BuildingLimit_BUILDING_LIMIT_NONE,
 		economy.LackOfLabour: pb.BuildingLimit_BUILDING_LIMIT_LABOUR,
 		economy.LackOfInput:  pb.BuildingLimit_BUILDING_LIMIT_INPUT,
+
+		economy.LackOfTransport: pb.BuildingLimit_BUILDING_LIMIT_TRANSPORT,
+	}
+	viewConnections = [...]pb.Connection{
+		economy.NoLink:       pb.Connection_CONNECTION_NO_LINK,
+		economy.Blockaded:    pb.Connection_CONNECTION_BLOCKADED,
+		economy.ByCapital:    pb.Connection_CONNECTION_CAPITAL,
+		economy.ByLand:       pb.Connection_CONNECTION_LAND,
+		economy.BySea:        pb.Connection_CONNECTION_SEA,
+		economy.ByLandAndSea: pb.Connection_CONNECTION_SEA,
 	}
 	viewWaits = [...]pb.WaitReason{
 		economy.NoWait:         pb.WaitReason_WAIT_REASON_UNSPECIFIED,
@@ -108,6 +122,10 @@ func (v *Vision) viewEconomy(r economy.Report) *pb.Economy {
 			BankruptTick: uint32(r.BankruptAt), //nolint:gosec // 32 bits last 27 years.
 		},
 		Stock: viewAmounts(r.Stock),
+		Transport: &pb.Transport{
+			LandUsed: int64(r.Transport.LandUsed), Land: int64(r.Transport.Land),
+			SeaUsed: int64(r.Transport.SeaUsed), Sea: int64(r.Transport.Sea),
+		},
 	}
 	for _, f := range r.Flows {
 		e.Flows = append(e.Flows, &pb.Flow{
@@ -126,14 +144,16 @@ func (v *Vision) viewEconomy(r economy.Report) *pb.Economy {
 func (v *Vision) viewProvince(r *economy.ProvinceReport) *pb.ProvinceEconomy {
 	at, _ := v.world.Province(r.ID)
 	p := &pb.ProvinceEconomy{
-		Province: at.Key,
-		Slots:    uint32(r.Slots), FreeSlots: uint32(r.FreeSlots),
+		Province: at.Key, Connection: viewConnections[r.Connection],
+		Slots: uint32(r.Slots), FreeSlots: uint32(r.FreeSlots),
 		Laborers: int64(r.People.Laborers), Artisans: int64(r.People.Artisans), Masters: int64(r.People.Masters),
 		Hunger: viewHunger[r.People.Hunger], Unfed: uint32(r.People.Unfed), Wanting: uint32(r.People.Wanting),
 		Labour: int64(r.Labour), LabourUsed: int64(r.LabourUsed),
 		LabourLostToHunger: int64(r.LostToHunger), LabourLostToWants: int64(r.LostToWants),
 		ArtisanTraining: viewTraining(r.People.TrainArtisans, r.Artisans),
 		MasterTraining:  viewTraining(r.People.TrainMasters, r.Masters),
+		Survey:          viewSurvey(r.Survey),
+		Deposits:        viewDeposits(r.Deposits),
 	}
 	for _, b := range r.Buildings {
 		building := &pb.Building{
@@ -212,8 +232,13 @@ func equalFinances(a, b *pb.Finances) bool {
 		a.GetCreditLimit() == b.GetCreditLimit() && a.GetStage() == b.GetStage() && a.GetBankruptTick() == b.GetBankruptTick()
 }
 
+func equalTransport(a, b *pb.Transport) bool {
+	return a.GetLandUsed() == b.GetLandUsed() && a.GetLand() == b.GetLand() &&
+		a.GetSeaUsed() == b.GetSeaUsed() && a.GetSea() == b.GetSea()
+}
+
 func equalProvinces(a, b *pb.ProvinceEconomy) bool {
-	return a == b || a.GetProvince() == b.GetProvince() &&
+	return a == b || a.GetProvince() == b.GetProvince() && a.GetConnection() == b.GetConnection() &&
 		a.GetSlots() == b.GetSlots() && a.GetFreeSlots() == b.GetFreeSlots() &&
 		a.GetLaborers() == b.GetLaborers() && a.GetArtisans() == b.GetArtisans() && a.GetMasters() == b.GetMasters() &&
 		a.GetHunger() == b.GetHunger() && a.GetUnfed() == b.GetUnfed() && a.GetWanting() == b.GetWanting() &&
@@ -223,7 +248,9 @@ func equalProvinces(a, b *pb.ProvinceEconomy) bool {
 		equalTraining(a.GetMasterTraining(), b.GetMasterTraining()) &&
 		slices.EqualFunc(a.GetBuildings(), b.GetBuildings(), equalBuildings) &&
 		slices.EqualFunc(a.GetQueue(), b.GetQueue(), equalConstructions) &&
-		slices.EqualFunc(a.GetCanBuild(), b.GetCanBuild(), equalChoices)
+		slices.EqualFunc(a.GetCanBuild(), b.GetCanBuild(), equalChoices) &&
+		equalSurvey(a.GetSurvey(), b.GetSurvey()) &&
+		slices.EqualFunc(a.GetDeposits(), b.GetDeposits(), equalDeposits)
 }
 
 func equalTraining(a, b *pb.Training) bool {
@@ -255,6 +282,9 @@ func economyDelta(before, now *pb.Economy) *pb.EconomyDelta {
 	d := &pb.EconomyDelta{}
 	if !equalFinances(before.GetFinances(), now.GetFinances()) {
 		d.Finances = now.GetFinances()
+	}
+	if !equalTransport(before.GetTransport(), now.GetTransport()) {
+		d.Transport = now.GetTransport()
 	}
 	var goneStock []*pb.Stock
 	d.Stock, goneStock = changes(before.GetStock(), now.GetStock(), compareStock, equalStock)

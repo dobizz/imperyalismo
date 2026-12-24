@@ -36,6 +36,10 @@ func (e *Economy) State(c *kernel.Coder) {
 			kernel.CodeInt(c, &r.input)
 		})
 	}
+	if c.Since(3) {
+		e.surveyState(c)
+		e.transportState(c)
+	}
 }
 
 func (n *nation) state(c *kernel.Coder) {
@@ -90,8 +94,14 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 		if err := e.validateProvince(w, l, p, paid); err != nil {
 			return fmt.Errorf("%w: province %d: %w", ErrState, p.ID, err)
 		}
+		if err := e.validateSurvey(w, l, p, paid); err != nil {
+			return fmt.Errorf("%w: province %d: %w", ErrState, p.ID, err)
+		}
 	}
 	for _, n := range e.nations {
+		if !n.transport.valid() {
+			return fmt.Errorf("%w: nation %d carried what it cannot", ErrState, n.id)
+		}
 		if min(n.debt, n.earned, n.income, n.limit, n.foodBefore, kernel.Quantity(n.insolventSince)) < 0 {
 			return fmt.Errorf("%w: nation %d has an amount below zero", ErrState, n.id)
 		}
@@ -114,6 +124,9 @@ func (e *Economy) validateProvince(w *world.World, l *Ledger, at world.Province,
 		if people.add(kind, nil); kind < 0 || people.err != nil {
 			return errors.New("an impossible number of people")
 		}
+	}
+	if at.Sea && p.blockaded {
+		return errors.New("a sea zone is blockaded")
 	}
 	if at.Sea && (people.total != 0 || len(p.buildings)+len(p.queue) != 0 || p.newArtisans+p.newMasters != 0) {
 		return errors.New("a sea zone has people or buildings")
@@ -199,14 +212,19 @@ func (e *Economy) validateWork(l *Ledger, w work, paid map[uint32]bool) error {
 		return errors.New("a construction with a wrong account")
 	}
 	paid[w.escrow] = true
+	return checkHeld(l, w.escrow, rule.cost)
+}
+
+// checkHeld checks that a construction account holds exactly a cost.
+func checkHeld(l *Ledger, account uint32, cost []amount) error {
 	held := 0
-	for asset, q := range l.Balances(ConstructionAccount(w.escrow)) {
-		if !slices.Contains(rule.cost, amount{asset, q}) {
+	for asset, q := range l.Balances(ConstructionAccount(account)) {
+		if !slices.Contains(cost, amount{asset, q}) {
 			return errors.New("a construction with the wrong amount set aside")
 		}
 		held++
 	}
-	if held != len(rule.cost) {
+	if held != len(cost) {
 		return errors.New("a construction that is not paid in full")
 	}
 	return nil
@@ -224,7 +242,7 @@ func (e *Economy) possible(b building, r run) bool {
 	switch r.limit {
 	case NoLimit:
 		return r.level == kernel.One && r.input == 0
-	case LackOfLabour:
+	case LackOfLabour, LackOfTransport:
 		return r.level < kernel.One && r.input == 0
 	case LackOfInput:
 		return r.level < kernel.One && int(r.input) < len(rule.options[r.option].inputs)

@@ -231,6 +231,43 @@ func TestUnchangedEconomyIsNotSent(t *testing.T) {
 	}
 }
 
+// A nation sees how each of its provinces is connected and what it can carry, and hears of every change.
+func TestTransportInTheView(t *testing.T) {
+	m := newMarket(t)
+	one := connect(t, m.v, 1)
+	one.receive(t)
+	home := m.own(1)[0]
+	nation, _ := m.w.Nation(1)
+	capital, _ := m.w.Province(nation.Capital)
+	for _, p := range m.v.nations[1].economy.GetProvinces() {
+		want := pb.Connection_CONNECTION_LAND
+		if p.GetProvince() == capital.Key {
+			want = pb.Connection_CONNECTION_CAPITAL
+		}
+		if p.GetConnection() != want { // The first nation has no coasts apart from its land.
+			t.Errorf("%s: %v, want %v", p.GetProvince(), p.GetConnection(), want)
+		}
+	}
+	if got := m.v.nations[1].economy.GetTransport(); got.GetLand() == 0 || got.GetLandUsed() != 0 {
+		t.Errorf("before the first economy tick: %v", got)
+	}
+	var delta *pb.EconomyDelta
+	m.step(func() {
+		if err := m.books.Economy.Run(m.w, m.books.Ledger, 300); err != nil {
+			t.Fatal(err)
+		}
+	})
+	delta = one.receive(t).GetEconomy()
+	if got := delta.GetTransport(); got.GetLandUsed() == 0 {
+		t.Errorf("after the tick: %v", delta)
+	}
+	// A blockade is a change too.
+	before := m.books.Economy.Revision()
+	if !m.books.Economy.SetBlockade(m.w, home.ID, true) || m.books.Economy.Revision() == before {
+		t.Fatal("no blockade")
+	}
+}
+
 func TestLostProvinceLeavesTheEconomy(t *testing.T) {
 	m := newMarket(t)
 	old, winner := connect(t, m.v, 1), connect(t, m.v, 2)
@@ -244,8 +281,13 @@ func TestLostProvinceLeavesTheEconomy(t *testing.T) {
 	winner.receive(t)
 	m.step(func() { m.conquer(home.ID, 2) })
 	delta := old.receive(t).GetEconomy()
-	if !slices.Equal(delta.GetLostProvinces(), []string{home.Key}) || delta.GetProvinces() != nil {
+	if !slices.Equal(delta.GetLostProvinces(), []string{home.Key}) || len(delta.GetProvinces()) == 0 {
 		t.Errorf("the loser gets %v", delta)
+	}
+	for _, p := range delta.GetProvinces() { // The road that led to the capital is gone.
+		if p.GetConnection() != pb.Connection_CONNECTION_NO_LINK {
+			t.Errorf("the loser still has a link from %s: %v", p.GetProvince(), p.GetConnection())
+		}
 	}
 	got := winner.receive(t).GetEconomy().GetProvinces()
 	if len(got) != 1 || got[0].GetProvince() != home.Key || got[0].GetQueue() != nil {

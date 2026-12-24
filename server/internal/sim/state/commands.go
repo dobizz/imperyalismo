@@ -52,6 +52,10 @@ func decode(payload []byte) (order, error) {
 		return decodeCancelConstruction(m.CancelConstruction)
 	case *pb.Command_TrainWorkers:
 		return decodeTrainWorkers(m.TrainWorkers)
+	case *pb.Command_ProspectProvince:
+		return decodeProspect(m.ProspectProvince)
+	case *pb.Command_CancelProspecting:
+		return decodeCancelProspecting(m.CancelProspecting)
 	case *pb.Command_RecruitUnit:
 		return decodeRecruitUnit(m.RecruitUnit)
 	case *pb.Command_MoveRecruitment:
@@ -60,6 +64,10 @@ func decode(payload []byte) (order, error) {
 		return decodeCancelRecruitment(m.CancelRecruitment)
 	case *pb.Command_DisbandUnit:
 		return decodeDisbandUnit(m.DisbandUnit)
+	case *pb.Command_MoveUnits:
+		return decodeMoveUnits(m.MoveUnits)
+	case *pb.Command_StopUnits:
+		return decodeStopUnits(m.StopUnits)
 	}
 	return nil, errNoKind
 }

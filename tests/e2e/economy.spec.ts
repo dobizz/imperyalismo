@@ -49,6 +49,8 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await expect(panel.getByRole("heading", { name: "Economy" })).toBeFocused();
   await expect(panel.getByRole("row", { name: /^Timber/ })).toContainText("100");
   await shot("stock-start");
+  const transport = panel.getByRole("region", { name: "Transport" });
+  await expect(transport).toContainText("Over land: 0 of ");
 
   // The first province with land for a grain farm. Every nation has one.
   await button(page, "Provinces").click();
@@ -73,6 +75,13 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await expect(queue.getByRole("listitem").filter({ hasText: "Road" })).toContainText(
     "Waits for its turn.",
   );
+  // The province is surveyed too, which is done within the same minute.
+  const prospecting = panel.getByRole("region", { name: "Prospecting" });
+  await expect(prospecting).toContainText("It costs 100 ducats and takes 1 minute.");
+  await button(page, "Survey the province").click();
+  await expect(button(page, "Cancel survey")).toBeVisible();
+  await expect(prospecting.getByRole("heading", { name: "Prospecting" })).toBeFocused();
+  await prospecting.screenshot({ path: testInfo.outputPath("survey-waiting.png") });
   await shot("provinces-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoSidewaysScroll(panel);
@@ -90,6 +99,8 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   const fresh = production.getByRole("listitem").filter({ hasText: "New. It starts work" });
   await expect(fresh).toHaveCount(1);
   await expect(fresh).toContainText("Grain farm");
+  await expect(prospecting).toContainText("The province has been surveyed.");
+  await prospecting.screenshot({ path: testInfo.outputPath("survey-done-phone.png") });
   await panel.evaluate((element) => element.scrollTo(0, 0));
   await shot("production-phone");
   await button(page, "Stock").click();
@@ -109,7 +120,11 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await expectNoSidewaysScroll(panel);
   await shot("budget-phone");
   await page.setViewportSize({ width: 1280, height: 720 });
+  await button(page, "Provinces").click();
+  await expect(production).toContainText(/Connected to the capital|The capital:/);
+  await shot("connection-desktop");
   await button(page, "Stock").click();
+  await expect(transport).toContainText(/Over land: [\d,.]+ of [1-9]/);
   await shot("stock-desktop");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);

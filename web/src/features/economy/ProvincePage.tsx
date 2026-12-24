@@ -3,10 +3,18 @@ import type { Economy } from "../../net/view";
 import { formatMoney, formatShare } from "./amounts";
 import { ConstructionSection } from "./ConstructionSection";
 import { type Catalogue, listAmounts } from "./catalogue";
+import { ProspectingSection } from "./ProspectingSection";
 import { countBlocked } from "./shortages";
 import type { Orders } from "./useOrders";
 import { WorkersSection } from "./WorkersSection";
-import { describeLimit, describeWork, isHeldUp, nameWithGood } from "./words";
+import {
+  describeConnection,
+  describeLimit,
+  describeWork,
+  isCutOff,
+  isHeldUp,
+  nameWithGood,
+} from "./words";
 
 /** What one province makes, who works there and what it builds. */
 export function ProvincePage({
@@ -54,6 +62,12 @@ export function ProvincePage({
         catalogue={catalogue}
         orders={orders}
       />
+      <ProspectingSection
+        key={`survey ${key}`}
+        province={shown}
+        catalogue={catalogue}
+        orders={orders}
+      />
       <WorkersSection
         key={`workers ${key}`}
         province={shown}
@@ -74,6 +88,9 @@ function ProductionSection({
   return (
     <section aria-label="Production">
       <h3>Production</h3>
+      <p className={isCutOff(province.connection) ? "blocked" : undefined}>
+        {describeConnection(province.connection)}
+      </p>
       {province.buildings.length === 0 && <p>There are no buildings yet.</p>}
       <ul className="entries">
         {province.buildings.map((building, i) => {

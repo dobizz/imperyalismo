@@ -12,6 +12,7 @@ import {
   type View,
   visibleAreas,
   wheelFactor,
+  wrap,
   zoomAt,
 } from "./camera";
 import {
@@ -25,8 +26,18 @@ import {
 } from "./chunks";
 import { SPRITES } from "./figures";
 import { type Heraldry, nationColours, tint } from "./heraldry";
-import { HEX_HEIGHT, HEX_WIDTH, hexCentre, WORLD_HEIGHT, WORLD_TOP, WORLD_WIDTH } from "./hex";
+import {
+  HEX_HEIGHT,
+  HEX_WIDTH,
+  hexCentre,
+  hexIndexAt,
+  type Point,
+  WORLD_HEIGHT,
+  WORLD_TOP,
+  WORLD_WIDTH,
+} from "./hex";
 import type { MapDrawing, MapSource } from "./mapSource";
+import { OrderLayer } from "./OrderLayer";
 import {
   BORDER_FRAME,
   type Colour,
@@ -58,6 +69,7 @@ export const DEPTH = {
   towns: 30,
   lastSeen: 35,
   units: 40,
+  orders: 45,
 };
 
 /** The camera at the start, over the Mediterranean, if the map does not know the player's home. */
@@ -76,6 +88,10 @@ const NAMES_FROM = 0.7;
 const KEY_SPEED = 0.9;
 /** The overview costs several milliseconds, so what changes is painted at most this often. */
 const OVERVIEW_PAUSE = 1000;
+/** A pointer that moves no further than this, in screen pixels, clicks and does not drag. */
+const SLOP = 6;
+/** A figure that is drawn small can still be hit this far from its middle, in screen pixels. */
+const REACH = 10;
 /** How visible a town is that the player only remembers. */
 const FADED = 0.6;
 /** Drawing a name takes long, so only a few are made in each frame. */
@@ -91,6 +107,20 @@ interface Chunk {
 }
 
 type Member = Partial<Types.GameObjects.SpriteGPULayer.Member>;
+
+/** A pointer button that is down. */
+interface Press {
+  /** Where the pointer is, and where it went down, on the screen. */
+  x: number;
+  y: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly second: boolean;
+  readonly shift: boolean;
+  /** It draws a box instead of moving the camera. */
+  readonly boxing: boolean;
+  dragged: boolean;
+}
 
 interface TownObjects {
   marker: GameObjects.Image;
@@ -140,7 +170,12 @@ export class MapScene extends Scene {
   #overviewPainted = Number.NEGATIVE_INFINITY;
   #seamCamera!: Cameras.Scene2D.Camera;
   #keys: Record<"left" | "right" | "up" | "down", { isDown: boolean }[]> | undefined;
-  #drag: { x: number; y: number } | undefined;
+  #press: Press | undefined;
+  #orders!: OrderLayer;
+  #selected: ReadonlySet<bigint> = new Set();
+  #boxMode = false;
+  /** The hex that the last hover event named. */
+  #hovered: number | undefined;
 
   constructor(bridge: EventBridge, signal: AbortSignal, source: MapSource) {
     super("map");
@@ -197,6 +232,7 @@ export class MapScene extends Scene {
     this.#placeChunks(this.#map, view, screen);
     this.#placeTowns(this.#map, view, screen);
     this.#units.draw(view, screen, performance.now());
+    this.#orders.draw(this.#units.marks(this.#selected, zoom), zoom);
     this.#updateOverview(this.#map, performance.now());
 
     const state = [x, y, zoom, screen.width, screen.height].join();
@@ -251,6 +287,7 @@ export class MapScene extends Scene {
     }
     figures.refresh();
     this.#units = new UnitLayer(this, "units", DEPTH, (owner) => tint(this.#nationColour(owner)));
+    this.#orders = new OrderLayer(this, DEPTH.orders);
 
     // It stays under the tiles, so that their soft edges blend into the right colour.
     this.#overviewHexes = overviewHexes();
@@ -453,17 +490,73 @@ export class MapScene extends Scene {
     };
   }
 
+  /**
+   * The mouse and fingers: a drag moves the camera, or draws a box with Shift or in box mode. A click
+   * or tap without a drag says what is there.
+   */
   #listen(): void {
     const { input } = this;
-    input.on("pointerdown", ({ x, y }: Phaser.Input.Pointer) => {
-      this.#drag = { x, y };
-    });
-    input.on("pointermove", ({ x, y, isDown }: Phaser.Input.Pointer) => {
-      if (this.#drag && isDown) {
-        this.#view = panBy(this.#view, this.#drag.x - x, this.#drag.y - y, this.#screen());
-        this.#drag = { x, y };
+    input.mouse?.disableContextMenu(); // The right button gives orders.
+    input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      const { x, y } = pointer;
+      const second = pointer.button === 2;
+      const shift = Boolean(pointer.event?.shiftKey);
+      const boxing = !second && (shift || this.#boxMode);
+      this.#press = { x, y, startX: x, startY: y, second, shift, boxing, dragged: false };
+      if (second) {
+        this.#hover({ x, y }, true);
       }
     });
+    input.on("pointermove", ({ x, y, isDown }: Phaser.Input.Pointer) => {
+      const press = this.#press;
+      if (!press || !isDown) {
+        this.#hover({ x, y }, false);
+        return;
+      }
+      if (!press.dragged && Math.hypot(x - press.startX, y - press.startY) > SLOP) {
+        press.dragged = true;
+        if (!press.boxing) {
+          this.#hover(undefined, false);
+        }
+      }
+      if (press.boxing) {
+        this.#orders.showBox(this.#box(press, { x, y }));
+      } else {
+        this.#view = panBy(this.#view, press.x - x, press.y - y, this.#screen());
+      }
+      press.x = x;
+      press.y = y;
+    });
+    input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+      const press = this.#press;
+      if (!press) {
+        return;
+      }
+      this.#press = undefined;
+      const { x, y } = pointer;
+      const { second, shift: add, boxing, dragged } = press;
+      if (boxing && dragged) {
+        this.#orders.showBox(undefined);
+        const ids = this.#units.inBox(this.#box(press, { x, y }), this.#view.zoom);
+        this.#bridge.emit("unitsBoxed", { ids, add });
+      } else if (!dragged) {
+        const place = this.#place({ x, y });
+        const own = this.#units.pick(place, this.#view.zoom, REACH / this.#view.zoom);
+        const touch = Boolean(pointer.wasTouch);
+        const hex = hexIndexAt(wrap(place.x), place.y);
+        this.#bridge.emit("hexClicked", { hex, own, second, add, touch });
+      }
+    });
+    const leave = () => {
+      this.#press = undefined;
+      this.#orders.showBox(undefined);
+      this.#hover(undefined, false);
+    };
+    input.on("pointerupoutside", leave);
+    input.on("gameout", () => this.#hover(undefined, false));
+    this.#bridge.on("boxMode", (on) => (this.#boxMode = on), this.#signal);
+    this.#bridge.on("selected", (ids) => (this.#selected = ids), this.#signal);
+    this.#bridge.on("ways", (ways) => this.#orders.showWays(ways), this.#signal);
     input.on(
       "wheel",
       ({ x, y }: Phaser.Input.Pointer, _over: unknown, _dx: number, deltaY: number) => {
@@ -486,7 +579,8 @@ export class MapScene extends Scene {
       "inputEnabled",
       (enabled) => {
         input.enabled = enabled;
-        this.#drag = undefined;
+        this.#press = undefined;
+        this.#orders.showBox(undefined);
         if (keyboard) {
           keyboard.enabled = enabled;
           keyboard.resetKeys();
@@ -501,6 +595,33 @@ export class MapScene extends Scene {
       },
       this.#signal,
     );
+  }
+
+  /** Where a point of the screen is in the world. It may be past the seam. */
+  #place({ x, y }: Point): Point {
+    const view = this.#view;
+    const { width, height } = this.#screen();
+    return { x: view.x + (x - width / 2) / view.zoom, y: view.y + (y - height / 2) / view.zoom };
+  }
+
+  /** The box in the world between where a press began and a point of the screen. */
+  #box({ startX, startY }: Press, to: Point): Box {
+    const a = this.#place({ x: startX, y: startY });
+    const b = this.#place(to);
+    const left = Math.min(a.x, b.x);
+    const top = Math.min(a.y, b.y);
+    return { left, top, width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) };
+  }
+
+  /** Says which hex is under a point of the screen, when that changes. */
+  #hover(point: Point | undefined, second: boolean): void {
+    const place = point && this.#place(point);
+    const hex = place && hexIndexAt(wrap(place.x), place.y);
+    // The second button says it again, because it changes what the hex means.
+    if (hex !== this.#hovered || second) {
+      this.#hovered = hex;
+      this.#bridge.emit("hexHovered", { hex, second });
+    }
   }
 
   #moveByKeys(milliseconds: number): void {

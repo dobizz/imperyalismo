@@ -22,6 +22,7 @@ type Report struct {
 	BankruptAt kernel.Tick
 	Stock      []Amount // Goods in key order, leaving out those that the nation has none of.
 	Flows      []Flow   // Of the last minute.
+	Transport  Transport
 	Provinces  []ProvinceReport
 }
 
@@ -29,6 +30,8 @@ type Report struct {
 type ProvinceReport struct {
 	ID     world.ProvinceID
 	People People
+	// Connection is how its goods get to the capital now.
+	Connection Connection
 	// Labour is what the people can do in the next economy tick, and LabourUsed what they did in the last.
 	Labour, LabourUsed kernel.Quantity
 	// LostToHunger and LostToWants are the labour that they would do besides, if they had food and luxuries.
@@ -39,6 +42,8 @@ type ProvinceReport struct {
 	Slots, FreeSlots          int
 	// CanBuild lists what the province has a place for, whether or not it has a free slot.
 	CanBuild []Building
+	Survey   SurveyReport
+	Deposits []DepositReport // Those that the owner knows, in map order.
 }
 
 // BuildingReport describes what a building did in the last economy tick.
@@ -90,7 +95,8 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 		return Report{}
 	}
 	account := NationAccount(id)
-	r := Report{Money: l.Balance(account, Money), Debt: n.debt, Finances: e.Finances(l, id), Flows: l.LastFlows(id)}
+	r := Report{Money: l.Balance(account, Money), Debt: n.debt, Finances: e.Finances(l, id), Flows: l.LastFlows(id), Transport: n.transport}
+	links := e.links(w)
 	if n.stage() == Insolvent {
 		r.BankruptAt = n.insolventSince + e.rules.balance.bankruptcy
 	}
@@ -106,7 +112,9 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 	}
 	for p := range w.Provinces() {
 		if p.Owner == id {
-			r.Provinces = append(r.Provinces, e.reportProvince(l, id, p.ID, deposits[p.ID-1]))
+			province := e.reportProvince(l, id, p.ID, deposits[p.ID-1])
+			province.Connection = links[p.ID-1]
+			r.Provinces = append(r.Provinces, province)
 		}
 	}
 	return r
@@ -115,7 +123,7 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.ProvinceID, deposits []world.Deposit) ProvinceReport {
 	p := *e.province(id) // A copy, whose lists stay as they are.
 	if p.builder != owner {
-		p.queue, p.newArtisans, p.newMasters = nil, 0, 0
+		p.queue, p.newArtisans, p.newMasters, p.survey = nil, 0, 0, survey{}
 	}
 	if p.worker != owner {
 		p.runs = nil
@@ -180,6 +188,8 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		}
 		return t
 	}
+	r.Survey = e.reportSurvey(l, owner, &p, insolvent)
+	r.Deposits = reportDeposits(owner, &p, deposits)
 	r.Artisans = training(p.newArtisans, p.laborers, e.rules.artisanCost)
 	r.Masters = training(p.newMasters, p.artisans, e.rules.masterCost)
 
@@ -194,7 +204,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		}
 		for choice := range rule.options {
 			o := &rule.options[choice]
-			if suits && !o.deposit || slices.ContainsFunc(deposits, func(d world.Deposit) bool { return p.free(d, o) }) {
+			if suits && !o.deposit || slices.ContainsFunc(deposits, func(d world.Deposit) bool { return p.free(owner, d, o) }) {
 				r.CanBuild = append(r.CanBuild, Building{Key: rule.key, Good: o.outputs[0].asset})
 			}
 		}

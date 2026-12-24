@@ -1,5 +1,6 @@
 /** Views as the server sends them, for tests here and for the browser tests. */
-import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import { ClientMessageSchema } from "../net/gen/imperyalismo/v1/client_pb";
 import {
   type HexRunSchema,
   ServerMessageSchema,
@@ -15,6 +16,16 @@ export type SentUnit = MessageInitShape<typeof UnitSchema>;
 
 export function encodeMessage(message: MessageInitShape<typeof ServerMessageSchema>["message"]) {
   return toBinary(ServerMessageSchema, create(ServerMessageSchema, { message }));
+}
+
+export function decodeMessage(bytes: Uint8Array) {
+  return fromBinary(ServerMessageSchema, bytes).message;
+}
+
+export function encodeClientMessage(
+  message: MessageInitShape<typeof ClientMessageSchema>["message"],
+) {
+  return toBinary(ClientMessageSchema, create(ClientMessageSchema, { message }));
 }
 
 /** The number of steps between two hexes, the short way round the world. */

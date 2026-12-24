@@ -7,9 +7,12 @@ import (
 	"maps"
 	"math/rand/v2"
 	"reflect"
+	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"unsafe"
 
 	"google.golang.org/protobuf/proto"
@@ -42,13 +45,20 @@ const (
 	maxSteps = 6
 )
 
-// A walk is an order for tests, because units cannot move yet. The payload is walkMark, the kind of ID, the
-// ID and a direction.
+// A walk is an order for tests that moves a unit one hex at once, which changes what is seen far sooner than a
+// march. The payload is walkMark, the kind of ID, the ID and a direction.
+//
+// Rivals march with a drill, which names units by their server IDs, as their IDs may differ between the
+// worlds. The payload is drillMark, the place of the unit in the list, the column and row of the goal, and
+// whether it stops instead.
 const (
 	walkMark   = 0xff // Never starts a Command.
 	byViewerID = 1    // As a player names a unit.
 	byServerID = 2    // For the other seats, whose IDs may differ between the worlds.
 	walkLength = 11
+
+	drillMark   = 0xfe
+	drillLength = 14
 )
 
 func walk(kind byte, id uint64, direction int) []byte {
@@ -80,6 +90,40 @@ func (s *side) unit(nation world.NationID, payload []byte) (world.UnitID, bool) 
 	return world.UnitID(id), true //nolint:gosec // It came from a UnitID.
 }
 
+func drill(unit uint64, goal world.Hex, stop bool) []byte {
+	payload := binary.BigEndian.AppendUint64([]byte{drillMark}, unit)
+	payload = binary.BigEndian.AppendUint16(payload, uint16(goal.Col())) //nolint:gosec // On the map.
+	payload = binary.BigEndian.AppendUint16(payload, uint16(goal.Row())) //nolint:gosec // On the map.
+	if stop {
+		return append(payload, 1)
+	}
+	return append(payload, 0)
+}
+
+type drillOrder []byte
+
+func (o drillOrder) unit() world.UnitID {
+	return world.UnitID(binary.BigEndian.Uint64(o[1:])) //nolint:gosec // It came from a UnitID.
+}
+
+func (o drillOrder) owns(s *State, nation world.NationID) bool {
+	u, ok := s.World.Unit(o.unit())
+	return ok && u.Owner == nation
+}
+
+func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+	u, _ := s.World.Unit(o.unit())
+	if o[drillLength-1] != 0 {
+		s.Military.Halt(u.ID)
+		return kernel.Accepted, nil
+	}
+	goal, err := world.HexAt(int(binary.BigEndian.Uint16(o[9:])), int(binary.BigEndian.Uint16(o[11:])))
+	if err != nil {
+		return 0, err
+	}
+	return s.Military.Move(s.known(nation), []world.Unit{u}, goal), nil
+}
+
 type walkOrder struct {
 	side    *side
 	payload []byte
@@ -104,6 +148,9 @@ func newSide(t *testing.T, config Config) *side {
 	m, err := build(config, func(payload []byte) (order, error) {
 		if len(payload) == walkLength && payload[0] == walkMark {
 			return walkOrder{s, payload}, nil
+		}
+		if len(payload) == drillLength && payload[0] == drillMark {
+			return drillOrder(payload), nil
 		}
 		return decode(payload)
 	})
@@ -151,12 +198,16 @@ type pair struct {
 	late   []unitPlan         // The same, after all others.
 	// scatter moves or removes the units of others that the player cannot see.
 	scatter bool
-	// disband and demoralize do something to the units of others in the second match, once they are there.
-	disband, demoralize bool
-	plan                []planned
-	sent                map[kernel.CommandID]planned
-	used                map[string]bool // The hidden changes that took effect.
-	own                 int             // Commands of the player that were accepted.
+	// disband, demoralize and order do something to the units of others in the second match, once they are
+	// there.
+	disband, demoralize, order bool
+	plan                       []planned
+	sent                       map[kernel.CommandID]planned
+	used                       map[string]bool // The hidden changes that took effect.
+	own                        int             // Commands of the player that were accepted.
+	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
+	// one. Deposits differ everywhere in the second match but in the first of them.
+	surveyed, abandoned world.ProvinceID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -193,6 +244,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		}
 	}
 	p.target = pick(p.rng, p.rivals)
+	p.chooseSurveys()
 	p.planUnits()
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
@@ -330,6 +382,14 @@ var hiddenChanges = []hiddenChange{
 	{"treasuries and stocks", (*pair).enrich},
 	{"empty stores of others", (*pair).impoverish},
 	{"people and hunger of others", (*pair).crowd},
+	{"roads and ports of others", (*pair).relink},
+	{"ships of others", func(p *pair) {
+		for range 1 + p.rng.IntN(5) {
+			p.late = append(p.late, unitPlan{pick(p.rng, p.rivals), "merchant_ships", pick(p.rng, p.far)})
+		}
+		p.used["ships of others"] = true
+	}},
+	{"blockades of others", (*pair).blockade},
 	{"relations of others", func(p *pair) {
 		for range 1 + p.rng.IntN(5) {
 			actor, other := p.twoRivals()
@@ -367,6 +427,14 @@ var hiddenChanges = []hiddenChange{
 	}},
 	{"units that others disband", func(p *pair) { p.disband = true }}, // See changeUnits.
 	{"morale of others", func(p *pair) { p.demoralize = true }},       // The same.
+	{"orders of unseen units", func(p *pair) { p.order = true }},      // The same.
+	{"surveys of others", func(p *pair) {
+		for range 3 {
+			rival := pick(p.rng, p.rivals)
+			p.command("surveys of others", p.seats[rival], p.pack(prospectCommand(p.province(rival))))
+		}
+	}},
+	{"findings of others", (*pair).findOthers},
 	{"deposits", (*pair).changeDeposits},
 	{"deposits of the player", (*pair).changeOwnDeposits},
 	{"events of others", func(p *pair) {
@@ -478,6 +546,9 @@ func (p *pair) placeOther() {
 // units of others, also of those that the player sees.
 func (p *pair) changeUnits() {
 	w := p.other.State().World
+	if p.order {
+		p.orderUnseen()
+	}
 	if p.disband {
 		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool { return !p.isFar[u.Hex] })
 		if len(hidden) > 0 { // The view of one rival is enough, because views take long to make.
@@ -503,6 +574,32 @@ func (p *pair) changeUnits() {
 				p.t.Fatal(err)
 			}
 			p.used["morale of others"] = true
+		}
+	}
+}
+
+// orderUnseen plans that others march and stop units that the player cannot see.
+func (p *pair) orderUnseen() {
+	w := p.other.State().World
+	hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
+		return u.Owner == p.player || !p.isFar[u.Hex]
+	})
+	if len(hidden) == 0 {
+		return
+	}
+	rival := pick(p.rng, hidden).Owner
+	view, _ := p.other.View(p.seats[rival])
+	for _, u := range view.GetUnits() {
+		h, err := world.HexAt(int(u.GetColumn()), int(u.GetRow()))
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		if u.GetOwner() != p.keys[rival] || !p.isFar[h] {
+			continue
+		}
+		p.command("orders of unseen units", p.seats[rival], p.pack(marchCommand(pick(p.rng, h.Range(maxSteps)), u.GetId())))
+		if p.rng.IntN(3) == 0 {
+			p.command("orders of unseen units", p.seats[rival], p.pack(stopCommand(u.GetId())))
 		}
 	}
 }
@@ -560,22 +657,165 @@ func (p *pair) empty(rival world.NationID) {
 	}
 }
 
+// relink cuts some roads and ports of a rival, and gives it more of others. Nothing in a match can tear them
+// down, so the test reaches into the economy.
+func (p *pair) relink() {
+	s := p.other.State()
+	provinces := reflect.ValueOf(s.Economy).Elem().FieldByName("provinces")
+	rival := pick(p.rng, p.rivals)
+	var own []world.ProvinceID
+	for x := range s.World.Provinces() {
+		if x.Owner == rival {
+			own = append(own, x.ID)
+		}
+	}
+	for _, id := range own {
+		field := provinces.Index(int(id) - 1).FieldByName("buildings")
+		buildings := reflect.NewAt(field.Type(), field.Addr().UnsafePointer()).Elem()
+		kept := reflect.MakeSlice(buildings.Type(), 0, buildings.Len())
+		for i, b := range s.Economy.Buildings(id) {
+			link := b.Key == "road" || b.Key == "port"
+			if link && p.rng.IntN(2) == 0 {
+				p.used["roads and ports of others"] = true
+				continue
+			}
+			kept = reflect.Append(kept, buildings.Index(i))
+			if link && len(s.Economy.Buildings(id)) < 6 { // One more of it, which carries more.
+				kept = reflect.Append(kept, buildings.Index(i))
+				p.used["roads and ports of others"] = true
+			}
+		}
+		buildings.Set(kept)
+	}
+}
+
+func (p *pair) blockade() {
+	s := p.other.State()
+	rival := pick(p.rng, p.rivals)
+	for x := range s.World.Provinces() {
+		if x.Owner == rival && p.rng.IntN(2) == 0 && s.Economy.SetBlockade(s.World, x.ID, true) {
+			p.used["blockades of others"] = true
+		}
+	}
+}
+
 // deposits returns those of the second match. A match never changes them, so the tests reach into the world.
 func (p *pair) deposits() []world.Deposit {
 	field := reflect.ValueOf(p.other.State().World).Elem().FieldByName("deposits").FieldByName("rows")
 	return unsafe.Slice((*world.Deposit)(field.UnsafePointer()), field.Len()) //nolint:gosec // See above.
 }
 
-// changeOwnDeposits gives other goods to deposits in the provinces of the player, who has not found them.
+// chooseSurveys chooses the provinces that the player surveys, first one with a hidden deposit.
+func (p *pair) chooseSurveys() {
+	w := p.plain.State().World
+	hidden := map[world.ProvinceID]bool{} // For lookup only.
+	for d := range w.Deposits() {
+		hidden[w.Tile(d.Hex).Province] = hidden[w.Tile(d.Hex).Province] || d.Hidden
+	}
+	var own, rich []world.ProvinceID
+	for x := range w.Provinces() {
+		if x.Owner != p.player {
+			continue
+		}
+		own = append(own, x.ID)
+		if hidden[x.ID] {
+			rich = append(rich, x.ID)
+		}
+	}
+	if len(rich) == 0 {
+		rich = own
+	}
+	p.surveyed = pick(p.rng, rich)
+	if own = slices.DeleteFunc(own, func(id world.ProvinceID) bool { return id == p.surveyed }); len(own) > 0 {
+		p.abandoned = pick(p.rng, own)
+	}
+}
+
+// freeHex returns a land hex without a deposit in one of the provinces of the second match that are chosen,
+// and whether it found one.
+func (p *pair) freeHex(chosen func(world.Province) bool) (world.Hex, bool) {
+	w := p.other.State().World
+	taken := map[world.Hex]bool{} // For lookup only.
+	for _, d := range p.deposits() {
+		taken[d.Hex] = true
+	}
+	var free []world.Hex
+	for row := range world.Height {
+		for col := range world.Width {
+			h, err := world.HexAt(col, row)
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			if x, ok := w.Province(w.Tile(h).Province); ok && !x.Sea && !taken[h] && chosen(x) {
+				free = append(free, h)
+			}
+		}
+	}
+	if len(free) == 0 {
+		return world.Hex{}, false
+	}
+	return pick(p.rng, free), true
+}
+
+// changeOwnDeposits changes what lies hidden in the provinces of the player that it does not survey: other
+// goods, deposits that are gone, and new ones.
 func (p *pair) changeOwnDeposits() {
 	w := p.other.State().World
 	rows := p.deposits()
+	unfound := func(x world.Province) bool { return x.Owner == p.player && x.ID != p.surveyed }
+	foreign := func(x world.Province) bool { return x.Owner != p.player }
+	at := func(d world.Deposit) world.Province {
+		x, _ := w.Province(w.Tile(d.Hex).Province)
+		return x
+	}
 	for i := range rows {
-		province, _ := w.Province(w.Tile(rows[i].Hex).Province)
-		if good := pick(p.rng, rows).Good; rows[i].Hidden && province.Owner == p.player && rows[i].Good != good {
-			rows[i].Good = good
-			p.used["deposits of the player"] = true
+		if !rows[i].Hidden {
+			continue
 		}
+		own := at(rows[i]).Owner == p.player
+		from, to, chance := unfound, foreign, 2 // Half of its own change or go.
+		if !own {
+			from, to, chance = foreign, unfound, 20 // And a few of others come.
+		}
+		switch {
+		case !from(at(rows[i])) || p.rng.IntN(chance) != 0:
+		case own && p.rng.IntN(2) == 0:
+			if good := pick(p.rng, rows).Good; good != rows[i].Good {
+				rows[i].Good = good
+				p.used["deposits of the player"] = true
+			}
+		default:
+			if h, ok := p.freeHex(to); ok {
+				rows[i].Hex = h
+				p.used["deposits of the player"] = true
+			}
+		}
+	}
+}
+
+// findOthers lets a rival survey a province in both matches, in which it finds something else.
+func (p *pair) findOthers() {
+	rival := pick(p.rng, p.rivals)
+	key := p.province(rival)
+	w := p.other.State().World
+	rows := p.deposits()
+	var id world.ProvinceID
+	for x := range w.Provinces() {
+		if x.Key == key {
+			id = x.ID
+		}
+	}
+	p.plan = append(p.plan, planned{tick: kernel.Tick(p.rng.IntN(100)), seat: p.seats[rival], payload: p.pack(prospectCommand(key))})
+	for i := range rows { // One more hidden deposit there, moved from elsewhere.
+		x, _ := w.Province(w.Tile(rows[i].Hex).Province)
+		if !rows[i].Hidden || x.Owner == p.player || x.ID == id {
+			continue
+		}
+		if h, ok := p.freeHex(func(x world.Province) bool { return x.ID == id }); ok {
+			rows[i].Hex = h
+			p.used["findings of others"] = true
+		}
+		return
 	}
 }
 
@@ -642,16 +882,28 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	for range maxSteps / 2 {
 		both(p.seat, kernel.Accepted, walk(byViewerID, pick(p.rng, own[1:]), step()))
 	}
+	goal := func() world.Hex { return pick(p.rng, p.town(p.player).Range(maxSteps)) }
+	for range 3 {
+		both(p.seat, kernel.Waiting, p.pack(marchCommand(goal(), pick(p.rng, own[1:]), pick(p.rng, own[1:]))))
+	}
+	both(p.seat, kernel.Accepted, p.pack(stopCommand(pick(p.rng, own[1:]))))
+	both(p.seat, refused, p.pack(marchCommand(goal(), p.rng.Uint64())))
+	both(p.seat, refused, p.pack(stopCommand(own[1], p.rng.Uint64())))
 	if len(theirs.GetUnits()) > 0 {
+		id := pick(p.rng, theirs.GetUnits()).GetId()
+		both(p.seat, refused, p.pack(marchCommand(goal(), id)))
+		both(p.seat, refused, p.pack(stopCommand(id)))
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, theirs.GetUnits()).GetId(), step()))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, theirs.GetUnits()).GetId())))
 	}
 	if len(foreign) > 0 { // Seen at the start, and perhaps out of sight by then.
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, foreign), step()))
+		both(p.seat, refused, p.pack(marchCommand(goal(), pick(p.rng, foreign))))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, foreign))))
 	}
 	if hiddenUnit != 0 { // The ID of a unit that is only in the second match, as its owner knows it.
 		both(p.seat, refused, walk(byViewerID, hiddenUnit, step()))
+		both(p.seat, refused, p.pack(marchCommand(goal(), own[1], hiddenUnit)))
 		both(p.seat, refused, p.pack(disbandCommand(hiddenUnit)))
 	}
 	for i, u := range p.units {
@@ -659,9 +911,42 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 			for range p.rng.IntN(maxSteps) {
 				both(p.seats[u.owner], kernel.Waiting, walk(byServerID, uint64(i), step())) //nolint:gosec // Small.
 			}
+			both(p.seats[u.owner], kernel.Waiting, drill(uint64(i), goal(), false))              //nolint:gosec // Small.
+			both(p.seats[u.owner], kernel.Waiting, drill(uint64(i), goal(), p.rng.IntN(2) == 0)) //nolint:gosec // Small.
 		}
 	}
 	both(p.seats[rival], kernel.Waiting, p.pack(p.building(rival)))
+	p.planSurveys(both)
+}
+
+// planSurveys lets the player survey and cancel. Surveys end at the first economy tick here, which is tick
+// 300, so everything before it is in order.
+func (p *pair) planSurveys(both func(kernel.Seat, kernel.Result, []byte)) {
+	w := p.plain.State().World
+	key := func(id world.ProvinceID) string {
+		x, _ := w.Province(id)
+		return x.Key
+	}
+	at := func(tick kernel.Tick, want kernel.Result, command *pb.Command) {
+		p.plan = append(p.plan, planned{tick: tick, seat: p.seat, payload: p.pack(command), want: want})
+	}
+	const refused = kernel.InvalidTarget
+	rival := p.target
+	both(p.seat, refused, p.pack(prospectCommand(p.province(rival))))
+	both(p.seat, refused, p.pack(prospectCommand("atlantis")))
+	both(p.seat, refused, p.pack(cancelProspectCommand(p.province(rival))))
+	both(p.seat, refused, p.pack(cancelProspectCommand("atlantis")))
+	first := kernel.Tick(p.rng.IntN(200))
+	at(first, kernel.Accepted, prospectCommand(key(p.surveyed)))
+	at(first+1+kernel.Tick(p.rng.IntN(150)), refused, prospectCommand(key(p.surveyed)))
+	at(305, kernel.Waiting, queueCommand(key(p.surveyed), "mine", pick(p.rng, []string{"iron_ore", "coal", "gold"})))
+	if p.abandoned == 0 {
+		return
+	}
+	second := kernel.Tick(p.rng.IntN(150))
+	at(second, kernel.Accepted, prospectCommand(key(p.abandoned)))
+	at(second+1+kernel.Tick(p.rng.IntN(100)), kernel.Accepted, cancelProspectCommand(key(p.abandoned)))
+	at(310, refused, queueCommand(key(p.abandoned), "mine", pick(p.rng, []string{"iron_ore", "coal", "gold"})))
 }
 
 // hiddenUnit returns the ID that the owner uses for a unit that is only in the second match, or 0.
@@ -727,6 +1012,10 @@ func (p *pair) submit(s *side, c planned, number uint64) []delivery {
 	payload := c.payload
 	if len(payload) == walkLength && payload[0] == walkMark && payload[1] == byServerID {
 		payload = walk(byServerID, uint64(s.units[binary.BigEndian.Uint64(payload[2:])]), int(payload[walkLength-1]))
+	}
+	if len(payload) == drillLength && payload[0] == drillMark {
+		payload = slices.Clone(payload)
+		binary.BigEndian.PutUint64(payload[1:], uint64(s.units[binary.BigEndian.Uint64(payload[1:])]))
 	}
 	receipt, err := s.Submit(c.seat, id, payload)
 	if err != nil {
@@ -829,16 +1118,51 @@ func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, plan
 	return p, firstDifference(p.plain.got, p.other.got)
 }
 
+// quickMarches makes units ten times as fast, so that a short run sees them march some way.
+func quickMarches(files fstest.MapFS) {
+	for name, file := range files {
+		if strings.HasPrefix(name, "units/") {
+			file.Data = speedLine.ReplaceAll(file.Data, []byte("${0}0"))
+		}
+	}
+}
+
+var speedLine = regexp.MustCompile(`speed: \d+`)
+
 const shortRun = kernel.Tick(kernel.Economy) + 20
+
+// quickSurveys makes a survey end at the first economy tick, which is within a short run.
+func quickSurveys(files fstest.MapFS) {
+	file := files["balance/economy.yaml"]
+	file.Data = regexp.MustCompile(`(key: survey_ticks.*\n\s*value: )\d+`).ReplaceAll(file.Data, []byte("${1}1"))
+}
+
+// findings counts the hidden deposits in the province that the player surveys, as it sees them.
+func (p *pair) findings() (count int) {
+	view, _ := p.plain.View(p.seat)
+	x, _ := p.plain.State().World.Province(p.surveyed)
+	for _, province := range view.GetEconomy().GetProvinces() {
+		if province.GetProvince() != x.Key || !province.GetSurvey().GetFinished() {
+			continue
+		}
+		for _, d := range province.GetDeposits() {
+			if d.GetUnderground() {
+				count++
+			}
+		}
+	}
+	return count
+}
 
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo")
+	set := eventContent(t, "embargo", quickMarches, quickSurveys)
 	var mu sync.Mutex
 	uses := map[string]int{}
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
+	found := 0                   // Pairs in which the survey of the player found something.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
 			t.Run(fmt.Sprint(n), func(t *testing.T) {
@@ -866,6 +1190,9 @@ func TestNonInterference(t *testing.T) {
 				if p.recruited(p.other, false) > 0 {
 					hiddenArmies++
 				}
+				if p.findings() > 0 {
+					found++
+				}
 			})
 		}
 	})
@@ -883,6 +1210,10 @@ func TestNonInterference(t *testing.T) {
 	}
 	if armies < longPairs/2 || hiddenArmies < 2 {
 		t.Errorf("new units of the player in %d pairs, and of others in %d", armies, hiddenArmies)
+	}
+	t.Logf("the player found something in %d pairs", found)
+	if found < pairCount/2 {
+		t.Errorf("the player found something in only %d pairs", found)
 	}
 }
 
@@ -942,26 +1273,38 @@ var leaks = map[string]leak{
 		return batch
 	},
 	"another answer for a unit out of sight": func(p *pair, s *side, batch []delivery) []delivery {
-		if s.Tick() == 0 {
-			return batch
-		}
-		results := 0
-		for _, o := range s.Outcomes() {
-			if o.Seat != p.seat {
-				continue
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			return len(payload) == walkLength && payload[0] == walkMark && p.existsForRival(s, payload)
+		})
+	},
+	"a refusal that knows of a hidden deposit": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			command := &pb.Command{}
+			if proto.Unmarshal(payload, command) != nil || command.GetProspectProvince() == nil {
+				return false
 			}
-			payload := p.sent[o.ID].payload
-			for i := results; i < len(batch); i++ {
-				if batch[i].what == "result" && batch[i].tick == s.Tick() {
-					if len(payload) == walkLength && payload[0] == walkMark && p.existsForRival(s, payload) {
-						batch[i] = p.result(o.ID, kernel.NotAble, s.Tick())
-					}
-					results = i + 1
-					break
+			w := s.State().World
+			for d := range w.Deposits() {
+				x, _ := w.Province(w.Tile(d.Hex).Province)
+				if d.Hidden && x.Key == command.GetProspectProvince().GetProvince() {
+					return true
 				}
 			}
-		}
-		return batch
+			return false
+		})
+	},
+	"a deposit that nobody has found, in the list": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeEconomy(batch, func(e *pb.Economy) {
+			w := s.State().World
+			for d := range w.Deposits() {
+				x, _ := w.Province(w.Tile(d.Hex).Province)
+				for _, province := range e.Provinces {
+					if d.Hidden && province.Province == x.Key {
+						province.Deposits = append(province.Deposits, &pb.ProvinceDeposit{Good: d.Good})
+					}
+				}
+			}
+		})
 	},
 	"the morale of others": func(p *pair, s *side, batch []delivery) []delivery {
 		var sum kernel.Quantity // Of the units that the player sees, which are the same in both matches.
@@ -975,6 +1318,24 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+	"the way of units out of sight": func(p *pair, s *side, batch []delivery) []delivery {
+		var ways []byte
+		for m := range s.State().Military.Marches() {
+			u, _ := s.State().World.Unit(m.Unit)
+			if u.Owner != p.player && s.vision.Vision().Level(p.player, u.Hex) != vision.Visible {
+				ways = append(ways, p.encode(&pb.UnitMove{
+					Step:  &pb.UnitStep{Column: uint32(m.Route[0].Col()), Row: uint32(m.Route[0].Row()), FromTick: uint32(m.From), ToTick: uint32(m.To)}, //nolint:gosec // Small.
+					Route: &pb.UnitRoute{Hexes: []uint32{uint32(len(m.Route))}},                                                                          //nolint:gosec // Small.
+				})...)
+			}
+		}
+		for i := range batch {
+			if batch[i].what == "feed" {
+				batch[i].data = append(batch[i].data, ways...)
+			}
+		}
+		return batch
+	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
 			if batch[i].what == "result" {
@@ -983,6 +1344,30 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+}
+
+// otherAnswer answers those commands of the player differently that wrong picks.
+func (p *pair) otherAnswer(s *side, batch []delivery, wrong func(payload []byte) bool) []delivery {
+	if s.Tick() == 0 {
+		return batch
+	}
+	results := 0
+	for _, o := range s.Outcomes() {
+		if o.Seat != p.seat {
+			continue
+		}
+		payload := p.sent[o.ID].payload
+		for i := results; i < len(batch); i++ {
+			if batch[i].what == "result" && batch[i].tick == s.Tick() {
+				if wrong(payload) {
+					batch[i] = p.result(o.ID, kernel.NotAble, s.Tick())
+				}
+				results = i + 1
+				break
+			}
+		}
+	}
+	return batch
 }
 
 // changeEconomy changes the economy in every whole view of a batch.
@@ -1011,7 +1396,7 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo")
+	set := eventContent(t, "embargo", quickMarches, quickSurveys)
 	for name, planted := range leaks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -24,6 +24,17 @@ const VIEWS = 25;
 /** A unit has only a few glides ahead, unless nothing is drawn because the page is hidden. */
 const MOST_GLIDES = 10;
 
+/** The step that a unit is on, as the server says: where to, and from which tick to which. */
+export interface Step extends Place {
+  readonly fromTick: number;
+  readonly toTick: number;
+}
+
+/** A unit to draw. */
+export interface Marcher extends Place {
+  readonly step?: Step | undefined;
+}
+
 interface Glide {
   /** In the time of the match. */
   start: number;
@@ -34,7 +45,9 @@ interface Glide {
 }
 
 interface Track {
-  place: Place;
+  place: Marcher;
+  /** The step that the last glide goes along, if it is one. */
+  step?: Step | undefined;
   /** The middle of the hex of the newest view. */
   at: Point;
   /** What is still to be drawn before the unit gets there. */
@@ -42,8 +55,9 @@ interface Track {
 }
 
 /**
- * Draws units a little in the past, on their way between the hexes of two views that have both
- * arrived. So it never guesses, and a late view does not stop them.
+ * Draws units a little in the past. A unit on a step glides along it, as the server says when it left
+ * and when it gets there. Others glide between the hexes of two views that have both arrived. So it
+ * never guesses or draws beyond the newest view, and a late view does not stop them.
  *
  * The time of the match runs in ticks of 200 ms. The view with the least delay so far tells how it
  * relates to the caller's clock.
@@ -59,7 +73,7 @@ export class Motion<Id> {
   #drawn = 0;
   #now = 0;
   #held = false;
-  #units: ReadonlyMap<Id, Place> | undefined;
+  #units: ReadonlyMap<Id, Marcher> | undefined;
 
   /** Whether a unit is on its way. */
   get moving(): boolean {
@@ -67,7 +81,7 @@ export class Motion<Id> {
   }
 
   /** Takes the units of a new view. If it is `fresh`, they do not glide from where they were. */
-  receive(units: ReadonlyMap<Id, Place>, tick: number, now: number, fresh = false): void {
+  receive(units: ReadonlyMap<Id, Marcher>, tick: number, now: number, fresh = false): void {
     const time = tick * TICK;
     const before = this.#newest;
     const jump = fresh || !this.#units || time <= before || time - before > LONGEST_GAP;
@@ -93,11 +107,15 @@ export class Motion<Id> {
     this.#units = units;
   }
 
-  #update(units: ReadonlyMap<Id, Place>, start: number, end: number): void {
+  #update(units: ReadonlyMap<Id, Marcher>, start: number, end: number): void {
     for (const [id, place] of units) {
       const track = this.#tracks.get(id);
       if (!track) {
-        this.#tracks.set(id, { place, at: placeCentre(place), glides: [] });
+        const added: Track = { place, at: placeCentre(place), glides: [] };
+        this.#tracks.set(id, added);
+        if (place.step) {
+          this.#walk(added, place.step, place.step.fromTick * TICK);
+        }
       } else if (track.place !== place) {
         this.#move(track, place, start, end);
       }
@@ -113,11 +131,57 @@ export class Motion<Id> {
     }
   }
 
-  #move(track: Track, place: Place, start: number, end: number): void {
-    const from = track.at;
+  /** Takes what a view says about a unit that is drawn already. `start` is the time of the one before. */
+  #move(track: Track, place: Marcher, start: number, end: number): void {
+    const moved = place.column !== track.place.column || place.row !== track.place.row;
+    const old = track.step;
+    const { step } = place;
     track.place = place;
-    track.at = placeCentre(place);
-    const to = { x: from.x + shortWay(from.x, track.at.x), y: track.at.y };
+    if (!moved && sameStep(old, step)) {
+      return;
+    }
+    track.step = undefined;
+    // The glide along a step that is over leads to the new hex by itself.
+    const arrived = moved && old && sameHex(old, place) && old.toTick * TICK <= end;
+    if (arrived) {
+      track.at = placeCentre(place);
+    } else if (moved || old) {
+      const from = old ? this.#cut(track, start) : track.at;
+      track.at = placeCentre(place);
+      this.#glide(track, start, end, from, track.at);
+    }
+    if (step) {
+      // Not before the last view, so that the unit does not jump ahead.
+      this.#walk(track, step, Math.max(step.fromTick * TICK, start));
+    }
+  }
+
+  /**
+   * Ends the last glide at a time, because the unit no longer goes that way after it. Returns where
+   * the unit is then.
+   */
+  #cut(track: Track, time: number): Point {
+    const last = track.glides.at(-1);
+    if (!last || last.end <= time) {
+      return last?.to ?? track.at;
+    }
+    if (last.start >= time) {
+      track.glides.pop();
+      return last.from;
+    }
+    const to = along(last, time);
+    last.to = to;
+    last.end = time;
+    return to;
+  }
+
+  #walk(track: Track, step: Step, start: number): void {
+    track.step = step;
+    this.#glide(track, start, step.toTick * TICK, track.at, placeCentre(step));
+  }
+
+  #glide(track: Track, start: number, end: number, from: Point, target: Point): void {
+    const to = { x: from.x + shortWay(from.x, target.x), y: target.y };
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
     if (distance > LONGEST_GLIDE) {
       track.glides = [];
@@ -168,15 +232,29 @@ export class Motion<Id> {
     if (!glide) {
       return track.at;
     }
-    const { start, end, from, to } = glide;
-    const part = Math.max(0, (this.#drawn - start) / (end - start));
-    const x = from.x + (to.x - from.x) * part;
-    return { x: (x + WORLD_WIDTH) % WORLD_WIDTH, y: from.y + (to.y - from.y) * part };
+    const { x, y } = along(glide, this.#drawn);
+    return { x: (x + WORLD_WIDTH) % WORLD_WIDTH, y };
   }
 
   /** Names the way that a unit has ahead. Units on one hex with the same way are drawn together. */
   way(id: Id): string {
     const { glides } = this.#tracks.get(id) as Track;
-    return glides.map(({ start, from }) => `${start}:${from.x}:${from.y}`).join();
+    return glides
+      .map(({ start, end, from, to }) => `${start}:${end}:${from.x}:${from.y}:${to.x}:${to.y}`)
+      .join();
   }
+}
+
+/** Where a glide is at a time, which may be before it starts. The x may be past the seam. */
+function along({ start, end, from, to }: Glide, time: number): Point {
+  const part = Math.max(0, (time - start) / (end - start));
+  return { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part };
+}
+
+const sameHex = (a: Place, b: Place) => a.column === b.column && a.row === b.row;
+
+function sameStep(a: Step | undefined, b: Step | undefined): boolean {
+  return (
+    a === b || (!!a && !!b && sameHex(a, b) && a.fromTick === b.fromTick && a.toTick === b.toTick)
+  );
 }

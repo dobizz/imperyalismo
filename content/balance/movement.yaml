@@ -1,0 +1,36 @@
+# Balance numbers of movement, see "Movement" in docs/design/gameplay.md. They are game rules, not history,
+# and first guesses for tuning.
+#
+# A cost is what a unit pays to enter a hex, in percent of the easiest terrain: a unit with speed 1000 in
+# content/units enters a hex of cost 100 in one economy tick, which is 1 minute, and one of cost 200 in two.
+# Land units cannot enter water, nor ships land.
+
+- key: move_cost_plains # percent
+  value: 100
+- key: move_cost_farmland # percent
+  value: 100
+- key: move_cost_forest # percent
+  value: 150
+- key: move_cost_jungle # percent
+  value: 250
+- key: move_cost_hills # percent
+  value: 200
+- key: move_cost_mountains # percent
+  value: 300
+- key: move_cost_desert # percent
+  value: 150
+- key: move_cost_tundra # percent
+  value: 150
+- key: move_cost_swamp # percent
+  value: 250
+- key: move_cost_coast # percent, for ships
+  value: 100
+- key: move_cost_ocean # percent, for ships
+  value: 100
+
+# What a way is planned with where the nation has not explored. The unit plans again if the hex turns out to
+# be closed to it.
+- key: move_cost_unknown_land # percent, for land units
+  value: 200
+- key: move_cost_unknown_sea # percent, for ships
+  value: 150

@@ -30,6 +30,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	m := &Match{queue: queue, vision: vision.NewSystem(params)}
 	return m, []kernel.System[*State]{
 		queue.System(),
+		{Slot: kernel.SlotMovement, Cadence: kernel.Base, Run: runMovement, NoRandom: true},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Economy, Run: runEconomy},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Governance, Run: runGovernance},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
@@ -59,6 +60,10 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 		return err
 	}
 	return s.Ledger.Check()
+}
+
+func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	return s.Military.Advance(s.World, s.known, tick)
 }
 
 func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {

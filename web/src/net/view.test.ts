@@ -182,6 +182,11 @@ test("a delta changes parts of the economy, and the others stay the same objects
   expect([paid.stock, paid.flows, paid.provinces]).toEqual([old.stock, old.flows, old.provinces]);
   expect(paid.stock === old.stock && paid.flows === old.flows).toBe(true);
   expect(paid.provinces).toBe(old.provinces);
+  expect(paid.transport).toBeUndefined();
+
+  const carried = applyDelta(before, economyDelta({ transport: { land: 40n, landUsed: 5n } }));
+  expect(carried.economy?.transport?.landUsed).toBe(5n);
+  expect(applyDelta(carried, economyDelta({})).economy?.transport).toBe(carried.economy?.transport);
 
   const after = applyDelta(
     before,
@@ -241,4 +246,48 @@ test.each<[string, MessageInitShape<typeof ViewDeltaSchema>]>([
   const mixed = { changedHexes: [{ stretches: [0, 1], lastSeenTick: 3 }], ...changes };
   expect(() => applyDelta(before, delta(mixed))).toThrow(ViewError);
   expect(before).toEqual(whole);
+});
+
+test("follows the step and route of a unit", () => {
+  const step = (column: number, fromTick: number) => ({
+    column,
+    row: 0,
+    fromTick,
+    toTick: fromTick + 5,
+  });
+  const marching = applyDelta(
+    start(),
+    delta({
+      movedUnits: [{ id: 7n, column: 0, row: 0, step: step(1, 11), route: { hexes: [1, 2] } }],
+    }),
+  );
+  expect(marching.units.get(7n)).toMatchObject({ step: step(1, 11), route: [1, 2] });
+
+  // The route that is not sent loses the hex that the unit has reached.
+  const next = applyDelta(
+    marching,
+    delta({ movedUnits: [{ id: 7n, column: 1, row: 0, step: step(2, 16) }] }),
+  );
+  expect(next.units.get(7n)).toMatchObject({ column: 1, step: step(2, 16), route: [2] });
+  // Or stays as it is while the unit has not moved.
+  const faster = applyDelta(
+    next,
+    delta({ movedUnits: [{ id: 7n, column: 1, row: 0, step: step(2, 17) }] }),
+  );
+  expect(faster.units.get(7n)?.route).toEqual([2]);
+  const stopped = applyDelta(
+    faster,
+    delta({ movedUnits: [{ id: 7n, column: 1, row: 0, route: {} }] }),
+  );
+  expect(stopped.units.get(7n)).not.toHaveProperty("route");
+  expect(stopped.units.get(7n)).not.toHaveProperty("step");
+
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [{ id: 1n, owner: "ming", type: "militia", step: step(1, 3), route: { hexes: [1] } }],
+    }),
+  );
+  expect(whole.units.get(1n)).toMatchObject({ step: step(1, 3), route: [1] });
 });

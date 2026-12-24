@@ -49,28 +49,39 @@ func TestSavedEconomyCarriesOn(t *testing.T) {
 	}
 }
 
-// Version 1 ended before what the buildings did, which is two empty values for each province at the start.
-func TestReadsVersion1(t *testing.T) {
-	g := newGame(t, someSeed)
-	data := g.save()
-	old := data[:len(data)-2*len(g.e.provinces)]
-	if slices.Max(data[len(old):]) != 0 {
-		t.Fatal("this test no longer knows where version 1 ends")
-	}
-	e, err := New(g.w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := kernel.DecodeOldState(1, old, e); err != nil {
-		t.Fatal(err)
-	}
-	again := &game{T: t, w: g.w, l: g.l, e: e}
-	again.check()
-	if !bytes.Equal(again.save(), data) {
-		t.Error("the economy differs")
-	}
-	if _, err := kernel.DecodeState(old, e); !errors.Is(err, kernel.ErrEncoding) {
-		t.Errorf("read as the newest version: %v", err)
+// Version 1 ended before what the buildings did, which is two empty values for each province at the start,
+// and version 2 before surveys, blockades and what nations carried: five values for each province and four for
+// each nation.
+func TestReadsOldVersions(t *testing.T) {
+	for version := 1; version <= 2; version++ {
+		g := newGame(t, someSeed)
+		for i := range g.e.nations {
+			g.e.nations[i].transport = Transport{} // What a state without it is read as.
+		}
+		data := g.save()
+		added := 5*len(g.e.provinces) + 4*len(g.e.nations)
+		if version == 1 {
+			added += 2 * len(g.e.provinces)
+		}
+		old := data[:len(data)-added]
+		if slices.Max(data[len(old):]) != 0 {
+			t.Fatalf("this test no longer knows where version %d ends", version)
+		}
+		e, err := New(g.w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := kernel.DecodeOldState(version, old, e); err != nil {
+			t.Fatal(err)
+		}
+		again := &game{T: t, w: g.w, l: g.l, e: e}
+		again.check()
+		if !bytes.Equal(again.save(), data) {
+			t.Errorf("the economy of version %d differs", version)
+		}
+		if _, err := kernel.DecodeState(old, e); !errors.Is(err, kernel.ErrEncoding) {
+			t.Errorf("version %d read as the newest one: %v", version, err)
+		}
 	}
 }
 
@@ -116,6 +127,7 @@ func newBusyGame(t *testing.T) *game {
 	nation, capital := g.home("ming_china")
 	g.queue(nation, capital, "logging_camp", "")
 	g.queue(nation, capital, "port", "")
+	g.prospect(nation, capital)
 	if err := g.e.Train(g.l, nation, capital, 3, 1); err != nil {
 		t.Fatal(err)
 	}

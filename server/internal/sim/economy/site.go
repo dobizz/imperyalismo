@@ -12,7 +12,9 @@ import (
 // A good without deposits, such as grain, can be extracted on any land that suits the building, and as
 // often as there are slots. Where no land suits it, a deposit from the start guarantee serves as a place on
 // any terrain. Each deposit has room for one building.
-func (e *Economy) findSite(w *world.World, id world.ProvinceID, kind uint16, choice uint8) (world.DepositID, bool) {
+func (e *Economy) findSite(
+	w *world.World, owner world.NationID, id world.ProvinceID, kind uint16, choice uint8,
+) (world.DepositID, bool) {
 	rule := &e.rules.buildings[kind]
 	suits := e.rules.suits(int(id)-1, rule)
 	if !rule.extracts {
@@ -23,7 +25,7 @@ func (e *Economy) findSite(w *world.World, id world.ProvinceID, kind uint16, cho
 		return 0, true
 	}
 	for d := range w.Deposits() {
-		if w.Tile(d.Hex).Province == id && e.provinces[id-1].free(d, o) {
+		if w.Tile(d.Hex).Province == id && e.provinces[id-1].free(owner, d, o) {
 			return d.ID, true
 		}
 	}
@@ -31,12 +33,10 @@ func (e *Economy) findSite(w *world.World, id world.ProvinceID, kind uint16, cho
 }
 
 // free reports whether a deposit in the province has room for a building that extracts what the option says.
-// Players learn the answer, so it must not depend on anything that the owner does not know.
-//
-// Nobody has prospected yet, so a hidden deposit is treated like none. Task P4-04 asks here whether the
-// nation knows of it. It must raise [Economy.Revision] when a nation finds one.
-func (p *province) free(d world.Deposit, o *option) bool {
-	return !d.Hidden && Asset(d.Good) == o.outputs[0].asset && !p.uses(d.ID)
+// Players learn the answer, so it must not depend on anything that the nation does not know: a hidden deposit
+// that it has not found is treated like none.
+func (p *province) free(nation world.NationID, d world.Deposit, o *option) bool {
+	return (!d.Hidden || p.surveyed(nation)) && Asset(d.Good) == o.outputs[0].asset && !p.uses(d.ID)
 }
 
 // uses reports whether a building stands on the deposit or is going to.

@@ -357,7 +357,8 @@ func TestStartWithNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, capital := g.home("venice")
-	if len(g.l.Accounts()) != 0 || len(g.e.Buildings(capital)) != 0 {
+	links := func(b Building) bool { return b.Key == "road" || b.Key == "port" }
+	if len(g.l.Accounts()) != 0 || slices.ContainsFunc(g.e.Buildings(capital), func(b Building) bool { return !links(b) }) {
 		t.Error("a nation starts with something")
 	}
 }
@@ -399,23 +400,23 @@ func TestSites(t *testing.T) {
 	}
 	site := g.w.Tile(wood.Hex).Province
 	camp := g.kind("logging_camp")
-	got, ok := g.e.findSite(g.w, site, camp, 0)
+	got, ok := g.e.findSite(g.w, 0, site, camp, 0)
 	if !ok || got != wood.ID || wood.ID == 0 {
 		t.Fatalf("a camp on guaranteed timber: %d, %v, want deposit %d", got, ok, wood.ID)
 	}
 	p := g.e.province(site)
 	p.buildings = []building{{kind: camp, deposit: got}}
 	g.check()
-	if _, ok := g.e.findSite(g.w, site, camp, 0); ok {
+	if _, ok := g.e.findSite(g.w, 0, site, camp, 0); ok {
 		t.Error("two camps on one deposit")
 	}
-	if _, ok := g.e.findSite(g.w, province("london"), g.kind("sawmill"), 0); !ok {
+	if _, ok := g.e.findSite(g.w, 0, province("london"), g.kind("sawmill"), 0); !ok {
 		t.Error("no place for a sawmill")
 	}
-	if _, ok := g.e.findSite(g.w, province("london"), g.kind("port"), 0); !ok {
+	if _, ok := g.e.findSite(g.w, 0, province("london"), g.kind("port"), 0); !ok {
 		t.Error("no place for a port in London")
 	}
-	if _, ok := g.e.findSite(g.w, province("acoma"), g.kind("port"), 0); ok {
+	if _, ok := g.e.findSite(g.w, 0, province("acoma"), g.kind("port"), 0); ok {
 		t.Error("a port in the desert")
 	}
 	// A mineral stays a secret until task P4-04 lets nations find it.
@@ -424,7 +425,7 @@ func TestSites(t *testing.T) {
 			continue
 		}
 		for choice, o := range g.e.rules.buildings[g.kind("mine")].options {
-			if _, ok := g.e.findSite(g.w, g.w.Tile(d.Hex).Province, g.kind("mine"), small[uint8](choice)); ok {
+			if _, ok := g.e.findSite(g.w, 0, g.w.Tile(d.Hex).Province, g.kind("mine"), small[uint8](choice)); ok {
 				t.Errorf("a mine for %s stands on a hidden deposit", o.outputs[0].asset)
 			}
 		}
@@ -453,7 +454,10 @@ func TestRandomEconomiesConserve(t *testing.T) {
 			if random.IntN(2) == 0 {
 				at.hunger = 0
 			}
-			for range random.IntN(g.e.rules.balance.slots + 1) {
+			if random.IntN(4) != 0 { // Most can send their goods to the capital.
+				at.buildings = append(at.buildings, building{kind: g.kind("road")}, building{kind: g.kind("port")})
+			}
+			for range random.IntN(g.e.rules.balance.slots - len(at.buildings) + 1) {
 				b := building{kind: small[uint16](random.IntN(len(g.e.rules.buildings)))}
 				if rule := g.e.rules.buildings[b.kind]; rule.extracts {
 					b.option = small[uint8](random.IntN(len(rule.options)))
@@ -466,6 +470,10 @@ func TestRandomEconomiesConserve(t *testing.T) {
 				if q := random.Int64N(9000) - 4000; q > 0 {
 					g.give(n.ID, a, kernel.Quantity(q))
 				}
+			}
+			if n.ID%2 == 0 { // Some can pay for training. The others run into debt.
+				g.give(n.ID, Money, 500_000)
+				g.give(n.ID, "grain", 500_000)
 			}
 		}
 		for range 10 {

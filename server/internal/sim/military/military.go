@@ -25,6 +25,15 @@ type Military struct {
 	provinces []province
 	// lastEscrow is the newest ID of a recruitment account.
 	lastEscrow uint32
+
+	// marches holds the units that have an order to move, in the order of their IDs.
+	marches []march
+	// lastAsked counts the orders that needed a way.
+	lastAsked uint64
+	// ready holds for each nation, at the position ID - 1, the tick from which it may search ways again.
+	ready []kernel.Tick
+	// finder is only the working memory of path searches. No result depends on earlier ones.
+	finder *world.Pathfinder
 }
 
 type province struct {
@@ -39,7 +48,14 @@ func New(w *world.World) (*Military, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Military{rules: rules, provinces: make([]province, len(rules.harbours))}, nil
+	var nations world.NationID
+	for n := range w.Nations() {
+		nations = max(nations, n.ID)
+	}
+	return &Military{
+		rules: rules, provinces: make([]province, len(rules.harbours)),
+		ready: make([]kernel.Tick, nations), finder: &world.Pathfinder{},
+	}, nil
 }
 
 // province returns the state of a province, or nil if there is none with this ID.
@@ -100,6 +116,7 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	if err := e.Discharge(home, m.rules.units[kind].people); err != nil {
 		return 0, err
 	}
+	m.Halt(u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 
@@ -138,6 +155,9 @@ func (m *Military) State(c *kernel.Coder) {
 		kernel.CodeInt(c, &p.recruiter)
 	}
 	kernel.CodeInt(c, &m.lastEscrow)
+	if c.Since(3) {
+		m.codeMarches(c)
+	}
 }
 
 // Validate checks everything that the rules rely on, for a military that was read. The error wraps
@@ -153,6 +173,9 @@ func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
 		if a.Kind() == economy.KindRecruitment && !paid[a.ID()] {
 			return fmt.Errorf("%w: money for a unit that nobody recruits", ErrState)
 		}
+	}
+	if err := m.validateMarches(w); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	return nil
 }

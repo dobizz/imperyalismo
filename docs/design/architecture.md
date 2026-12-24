@@ -40,7 +40,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | --- | --- | --- |
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
-| `server/internal/sim/military` | Recruiting, disbanding and the morale of units, later movement, combat and sieges | Pay upkeep, which `sim/economy` does with that of buildings |
+| `server/internal/sim/military` | Recruiting, disbanding, movement and the morale of units, later combat and sieges | Pay upkeep, which `sim/economy` does with that of buildings |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
@@ -88,6 +88,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
 - Within an economy tick, the armies come after everything else in the economy: recruits get what buildings and upkeep have left, and morale follows from whether the nation could pay just now.
+- Movement runs in every tick, before vision, and needs no random numbers. A system says so with `NoRandom`, so it has no stream whose position would be saved.
 - A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
 ## Hex grid
@@ -110,8 +111,8 @@ The map has 360 columns and 150 rows and wraps east to west. Hexes have a point 
 - **Figures:** a unit is a shield in the colour of its owner with the shape of its class. The player's own have a light rim. Units of one owner and class on one hex are one figure with their number. A hex has room for four figures; what is beyond that shares the last one. When a hex is narrower than about 20 pixels, figures become dots.
 - **Class:** the server sends only the type of a unit. `web/src/game/unitClasses.json` says which class it has. `make units` makes that file from `content/units`, and a test fails if it is out of date.
 - **Last seen:** these units are faint, stand still and have no link to a unit in view.
-- **Interpolation:** `Motion` in `web/src/game` draws units 400 ms in the past, on the straight line between their hexes in two views that have both arrived. One tick of that is needed to know the next hex; the other 200 ms are for views that come late. The view with the least delay in the last five seconds sets the clock. If the delay is wrong, units go up to 10% faster or slower until it is right again.
-- **No guessing:** units never go beyond the newest view, and stand still if none comes or the view is stale. A new unit appears and a removed one disappears with the newest view, without a glide. A unit also does not glide after a new connection, a gap of more than a second between two views, or a way of more than three hexes.
+- **Interpolation:** `Motion` in `web/src/game` draws units 400 ms in the past. A unit on a step glides along it, from the tick when it left to the tick when it arrives, as the view says. Other units glide between their hexes in two views that have both arrived. One tick of the delay is needed for that; the other 200 ms are for views that come late. The view with the least delay in the last five seconds sets the clock. If the delay is wrong, units go up to 10% faster or slower until it is right again. A step that was stopped or changed ends where the unit is drawn, and the unit glides back.
+- **No guessing:** units are never drawn further than the server has said for the time of the newest view, and stand still if none comes or the view is stale. A new unit appears and a removed one disappears with the newest view, without a glide. A unit also does not glide after a new connection, a gap of more than a second between two views, or a way of more than three hexes.
 - **Cost:** with 3,000 units that all move in every tick, the scripts of a frame take 1.7 ms at p50 and 4.4 ms at p95, and the map keeps 60 fps at 1440 by 900 pixels. Taking in such a view takes about 3 ms more, five times a second. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fog.spec.ts` checks the scripts.
 
 ## Match lifecycle and persistence
@@ -171,11 +172,28 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - An invite link is `/lobby/{id}#<code>`. Browsers do not send the part after `#`, so the code stays out of access logs. The client keeps it in the tab's session storage during a sign-in, which would lose it.
 - `/lobby/{id}` shows a match before it starts and `/match/{id}` its map. There is no push to the lobby: its pages ask again every 3 seconds (one match) or 10 seconds (the list), and not while the tab is hidden.
 
+### Selecting and ordering units
+
+Phaser owns the map and reports what was clicked. The React panel in `web/src/features/units` holds the selection and sends the orders through `MatchStore`; the two talk over the event bridge. Only the player's own units can be selected, and a unit that leaves the view leaves the selection.
+
+| Action | Mouse and keyboard | Touch and buttons |
+| --- | --- | --- |
+| Select | Click a unit; Shift adds | Tap a unit |
+| Box select | Shift and drag; Shift adds to the selection | "Select area", then drag |
+| Store and recall a group | Ctrl or Cmd with 1 to 9, then 1 to 9 | |
+| Move | Right click the goal | "Move", tap the goal, then tap it again or "Go" |
+| Stop | X | "Stop" |
+| Leave "Move", then clear | Escape | "Clear" |
+
+The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and pinching. That is why a box needs Shift or its button, and why stop is X and not S, which pans.
+
+**Path preview:** while a goal is pointed at, the client plans the way itself in `web/src/game/path.ts`, a copy of the pathfinder of the server, over the hexes of its own view and with the costs from the catalogue. So it shows nothing that the player does not know. It does so for at most 12 starting places. Both pathfinders are tested on `web/src/game/pathCases.json`; `go test ./internal/sim/military -run PathCases -update-paths` writes that file. Once ordered, the map draws the route that the server reports.
+
 ### Game data to display
 
 `GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep and recipes from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 28 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `provinces` (those on land), `artisan_cost` and `master_cost`.
+- It holds `goods`, `buildings`, `provinces` (those on land), `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
 
 An error is `{"error": "<code>"}`:
@@ -204,16 +222,23 @@ An error is `{"error": "<code>"}`:
 - `RATE_LIMITED` means that the command was not taken. The client may send it again with the same ID, after a pause.
 - `SetViewport` is checked, but does not reduce anything yet.
 
+### Orders to units
+
+`MoveUnits` names units by their IDs in the view, and a column and row. `StopUnits` names units. Both take 1 to 400 IDs, which fits well within the 4 KiB of a command; repeated IDs count once. The nation comes from the seat. A unit that is missing, out of sight or foreign gives `INVALID_TARGET` for the whole order, and an order that changes nothing for that reason changes nothing at all. See [Movement](gameplay.md#movement) for the rules.
+
+A view says where a unit is, as a whole hex. A unit on the way also has its `step`: the next hex, and the ticks when it left and when it arrives. A player's own unit also has its `route`, the hexes still to enter. Both are sent when they change, not every tick: a delta replaces the step of a unit that moved or got a new order, and drops the first hex of a route by itself.
+
 ### A nation's own economy
 
 A view has an `Economy` part with only the nation's own data. Amounts are `int64` thousandths.
 
 - **Finances:** money, debt, credit limit, average income and the stage of solvency.
 - **Stock and flows:** what is in stock, and what came and went in the last minute, for each good and reason. The ledger adds these up and the match saves them. A reason that the client does not know is shown as "Other".
-- **Each own province:** buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, and what can be built.
+- **Each own province:** how its goods reach the capital or why they do not, buildings with their output and what limits them, people, hunger, labour, training, free slots, the queue, what can be built, the survey, and the deposits that the nation knows with their hexes.
+- **Transport:** the land and sea capacity, and how much of each the last economy tick used. The [connections](gameplay.md#transport) are worked out again only when an owner, road, port, blockade or capital changes.
 - **Reasons:** the server says why something is blocked, as an enum. The client only puts it into words.
 
-A deposit that the nation has not found is missing from what can be built, as if it did not exist. A province that is lost disappears from the part.
+A deposit that the nation has not found is missing from what can be built and from the known deposits, as if it did not exist. A province that is lost disappears from the part.
 
 A delta names only the goods, flows and provinces that changed and those that are gone. The economy and the ledger count their changes, so a tick without one costs a single comparison. The part has 1.5 to 8 KB in the first snapshot of a nation. A quiet delta has at most 10 bytes in all, and the delta of a minute about 70 bytes for a small nation.
 

@@ -110,7 +110,7 @@ A player sees and moves units on the real map in real time, and receives nothing
 
 ## P3-14: Selection and movement
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-12, P2-13, P3-13
 - **Files:** `web/src/game`, `server/internal/sim/military`
 - **Do:** Click, box select, control groups, and move and stop commands with path preview.

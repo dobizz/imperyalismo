@@ -6,7 +6,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/testdb"
 )
@@ -33,6 +35,21 @@ func TestCreateAndDrop(t *testing.T) {
 	if err := run(t.Context(), []string{"create", databaseURL}); err == nil {
 		t.Error("an existing database was created again")
 	}
+	user, err := store.New(pool).SignIn(t.Context(), store.Identity{Issuer: "i", Subject: "player"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := run(t.Context(), []string{"premium", databaseURL, string(user.ID)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ok, err := billing.NewEntitlements(store.New(pool)).Has(t.Context(), user.ID, billing.NationPick, time.Now()); err != nil || !ok {
+		t.Errorf("Has() = %v, %v", ok, err)
+	}
+	if err := run(t.Context(), []string{"premium", databaseURL, "nobody"}); err == nil {
+		t.Error("a player who is not there got something")
+	}
 	for _, when := range []string{"while it is in use", "when it is gone"} {
 		if err := run(t.Context(), []string{"drop", databaseURL}); err != nil {
 			t.Errorf("dropping %s: %v", when, err)
@@ -57,6 +74,11 @@ func TestRefusals(t *testing.T) {
 	}
 	if err := run(t.Context(), []string{"create", nowhere + "imperyalismo_e2e_a"}); err == nil {
 		t.Error("created a database without a server")
+	}
+	for _, url := range []string{nowhere + "imperyalismo", "postgres://host:bad/imperyalismo_e2e_a"} {
+		if err := run(t.Context(), []string{"premium", url, "someone"}); err == nil {
+			t.Errorf("premium in %q was accepted", url)
+		}
 	}
 	if err := migrate(t.Context(), "postgres://host:bad"); err == nil {
 		t.Error("a bad URL was accepted")

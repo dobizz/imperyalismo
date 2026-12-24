@@ -23,6 +23,10 @@ type rules struct {
 	moraleLoss, moraleGain kernel.Quantity
 	// harbours holds the hex where the ships of each province appear, by province ID less 1.
 	harbours []harbour
+	// movers says how each type of unit moves. It is for lookup only.
+	movers map[string]mover
+	// land and sea are what land units and ships pay for each terrain.
+	land, sea world.Costs
 }
 
 type unitRule struct {
@@ -58,8 +62,16 @@ func newRules(w *world.World) (*rules, error) {
 	r.queueLimit = int(number("recruitment_queue_limit", 1, 1000))
 	r.moraleLoss = kernel.Quantity(number("morale_loss_unpaid", 1, int64(world.FullMorale)))
 	r.moraleGain = kernel.Quantity(number("morale_recovery", 1, int64(world.FullMorale)))
+	var err error
+	if r.land, r.sea, err = TerrainCosts(set); err != nil {
+		problems = append(problems, err)
+	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)
+	}
+	r.movers = map[string]mover{}
+	for key, u := range set.Units.All() {
+		r.movers[key] = mover{speed: u.Speed, naval: u.Naval()}
 	}
 	for key, u := range set.Units.All() {
 		if u.Class != "" {

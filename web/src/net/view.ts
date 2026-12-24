@@ -15,6 +15,8 @@ import type {
   Stock,
   Terrain,
   Town,
+  Transport,
+  UnitMove,
   ViewDelta,
   ViewSnapshot,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -39,10 +41,22 @@ export interface Sighting {
   readonly type: string;
 }
 
+/** The step that a unit is on: the hex that it goes to, and when it left and gets there. */
+export interface Step {
+  readonly column: number;
+  readonly row: number;
+  readonly fromTick: number;
+  readonly toTick: number;
+}
+
 /** A unit that is in view. */
 export interface Unit extends Sighting {
   /** Names the unit in commands. */
   readonly id: bigint;
+  /** Missing for a unit that stands, or that goes where the player does not see. */
+  readonly step?: Step;
+  /** The hexes that the player's own unit has still to enter, as indexes. Missing if it has none. */
+  readonly route?: readonly number[];
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -57,6 +71,8 @@ export interface Economy {
   readonly flows: ReadonlyMap<string, Readonly<Flow>>;
   /** By key. */
   readonly provinces: ReadonlyMap<string, Readonly<ProvinceEconomy>>;
+  /** What the nation can carry to its capital, and what it carried in the last minute. */
+  readonly transport?: Readonly<Transport> | undefined;
 }
 
 export interface View {
@@ -128,7 +144,7 @@ export function applyDelta(view: View, delta: ViewDelta): View {
     draft.removeUnit(id);
   }
   for (const move of delta.movedUnits) {
-    draft.moveUnit(move.id, move.column, move.row);
+    draft.moveUnit(move);
   }
   draft.addUnits(delta.units);
   if (delta.economy) {
@@ -142,12 +158,13 @@ export function flowKey({ good, reason }: Pick<Flow, "good" | "reason">): string
   return `${reason} ${good}`;
 }
 
-function newEconomy({ finances, stock, flows, provinces }: SentEconomy): Economy {
+function newEconomy({ finances, stock, flows, provinces, transport }: SentEconomy): Economy {
   if (!finances) {
     throw new ViewError("an economy without finances");
   }
   return {
     finances,
+    transport,
     stock: new Map(stock.map(({ good, amount }) => [good, amount])),
     flows: new Map(flows.map((flow) => [flowKey(flow), flow])),
     provinces: new Map(provinces.map((province) => [province.province, province])),
@@ -160,6 +177,7 @@ function changeEconomy(old: Economy | null, delta: EconomyDelta): Economy {
   }
   return {
     finances: delta.finances ?? old.finances,
+    transport: delta.transport ?? old.transport,
     stock: changeMap(
       old.stock,
       delta.stock.map(({ good, amount }: Stock) => [good, amount || undefined]),
@@ -295,9 +313,12 @@ class Draft {
   }
 
   addUnits(units: readonly SentUnit[]) {
-    for (const { id, column, row, owner, type } of units) {
+    for (const { id, column, row, owner, type, step, route } of units) {
       this.#knownIndex(column, row);
-      this.#visible().set(id, { id, column, row, owner, type });
+      this.#visible().set(id, {
+        ...{ id, column, row, owner, type },
+        ...way(step, route?.hexes),
+      });
     }
   }
 
@@ -307,12 +328,39 @@ class Draft {
     }
   }
 
-  moveUnit(id: bigint, column: number, row: number) {
+  /**
+   * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
+   * sent is the one before, without the hex that the unit is on now.
+   */
+  moveUnit({ id, column, row, step, route }: UnitMove) {
     const unit = this.view.units.get(id);
     if (!unit) {
       throw new ViewError("a unit that is not in view moves");
     }
-    this.#knownIndex(column, row);
-    this.#visible().set(id, { ...unit, column, row });
+    const index = this.#knownIndex(column, row);
+    const { owner, type } = unit;
+    let hexes: readonly number[] | undefined = route?.hexes;
+    if (!hexes) {
+      hexes = unit.route?.[0] === index ? unit.route.slice(1) : unit.route;
+    }
+    this.#visible().set(id, { id, column, row, owner, type, ...way(step, hexes) });
   }
+}
+
+/** The parts of a unit that are about its way, without those that there is nothing of. */
+function way(
+  step: Step | undefined,
+  route: readonly number[] | undefined,
+): Pick<Unit, "step" | "route"> {
+  return {
+    ...(step && {
+      step: {
+        column: step.column,
+        row: step.row,
+        fromTick: step.fromTick,
+        toTick: step.toTick,
+      },
+    }),
+    ...(route?.length && { route }),
+  };
 }

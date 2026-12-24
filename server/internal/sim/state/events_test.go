@@ -13,7 +13,7 @@ import (
 )
 
 // eventContent is the real content with one invented event for Venice, which can have an invented cause.
-func eventContent(t *testing.T, cause string) *content.Set {
+func eventContent(t *testing.T, cause string, edits ...func(fstest.MapFS)) *content.Set {
 	t.Helper()
 	files := fstest.MapFS{}
 	root := os.DirFS("../../../../content")
@@ -40,6 +40,9 @@ func eventContent(t *testing.T, cause string) *content.Set {
   default: insult
   timeout_hours: 1
 `)}
+	for _, edit := range edits {
+		edit(files)
+	}
 	set, err := content.Load(files)
 	if err != nil {
 		t.Fatal(err)

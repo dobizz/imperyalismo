@@ -21,6 +21,8 @@ const (
 	KindBalance   Kind = "balance"
 	// KindDeposits is a directory inside that of KindMap.
 	KindDeposits Kind = "map/deposits"
+	// KindRivers is one too.
+	KindRivers Kind = "map/rivers"
 )
 
 // GoodRef is the key of a [Good]. Load rejects a key that does not exist.

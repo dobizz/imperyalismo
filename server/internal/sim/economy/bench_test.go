@@ -60,5 +60,9 @@ func fill(b *testing.B, w *world.World, l *Ledger, e *Economy) {
 			}
 			at.buildings = append(at.buildings, building{kind: small[uint16](kind)})
 		}
+		// A road and a port in each, so that the goods of every province can be carried.
+		for _, road := range []bool{true, false} {
+			at.buildings = append(at.buildings, building{kind: small[uint16](e.linkBuilding(road))})
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -8,7 +9,10 @@ import (
 	"slices"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -26,15 +30,20 @@ var errTicks = errors.New("at least one tick is needed")
 // scenario is a way to keep 3,200 units busy.
 type scenario struct {
 	name string
-	// pace is the ticks that a unit needs for a hex.
+	// pace is the ticks that a unit needs for a hex. It is for a scenario without orders, in which the
+	// benchmark moves the units itself.
 	pace func(content.Unit) int
+	// orders gives the orders that a nation sends at a tick, if the units move by the rules.
+	orders func(*crowd, *pb.ViewSnapshot) ([]*pb.MoveUnits, error)
+	// every is the ticks between two orders of a nation, and stagger those between the orders of one
+	// nation and the next.
+	every, stagger int
 }
 
 var scenarios = []scenario{
-	{"every unit marches at its speed", func(u content.Unit) int {
-		return max(1, int(int64(kernel.Economy)*1000/max(1, u.Speed)))
-	}},
-	{"every unit enters a hex each second", func(content.Unit) int { return 5 }},
+	{name: "every unit at rest is sent nearby", orders: (*crowd).nearby, every: 100, stagger: 6},
+	{name: "every nation sends all its units far away", orders: (*crowd).faraway, every: 600},
+	{name: "every unit enters a hex each second", pace: func(content.Unit) int { return 5 }},
 }
 
 func run(contentDir string, ticks, snapshotEvery int, out io.Writer) error {
@@ -66,14 +75,16 @@ func run(contentDir string, ticks, snapshotEvery int, out io.Writer) error {
 	return nil
 }
 
-// crowd is a match whose units never rest. The rules have no movement yet, so the crowd stands in for
-// it: it plans ways with the real pathfinder and moves the units before each step.
+// crowd is a match whose units are kept busy, with orders as players send them. One scenario moves far
+// more units than the rules would: there the crowd moves them itself before each step.
 type crowd struct {
 	*state.Match
-	finder  world.Pathfinder
-	random  *kernel.Stream
-	walkers []walker
-	plans   int
+	scenario scenario
+	sent     uint64 // Orders, for their IDs.
+	finder   world.Pathfinder
+	random   *kernel.Stream
+	walkers  []walker
+	plans    int
 }
 
 type walker struct {
@@ -98,7 +109,7 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &crowd{Match: m, random: random}
+	c := &crowd{Match: m, scenario: s, random: random}
 	var kinds []content.Unit
 	for _, u := range set.Units.All() {
 		if u.Class != "" && u.Class != content.ClassNavy && u.Class != content.ClassTransport {
@@ -129,7 +140,11 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 			if err != nil {
 				return nil, err
 			}
-			c.walkers = append(c.walkers, walker{unit: id, pace: s.pace(kind)})
+			pace := 0
+			if s.pace != nil {
+				pace = s.pace(kind)
+			}
+			c.walkers = append(c.walkers, walker{unit: id, pace: pace})
 		}
 	}
 	return c, nil
@@ -138,6 +153,85 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 func (c *crowd) draw(n int) (int, error) {
 	i, err := c.random.Int64N(int64(n))
 	return int(i), err
+}
+
+// order submits the orders of the nations whose turn it is. The first turn comes after the first tick,
+// because nobody has a unit in view before it.
+func (c *crowd) order() error {
+	for i := range kernel.MaxSeats {
+		if (int(c.Tick())+i*c.scenario.stagger)%c.scenario.every != 1 {
+			continue
+		}
+		seat := kernel.Seat(i + 1) //nolint:gosec // At most 16.
+		view, ok := c.View(seat)
+		if !ok {
+			return fmt.Errorf("seat %d has no nation", seat)
+		}
+		orders, err := c.scenario.orders(c, view)
+		if err != nil {
+			return err
+		}
+		for _, o := range orders {
+			payload, err := proto.Marshal(&pb.Command{Intention: &pb.Command_MoveUnits{MoveUnits: o}})
+			if err != nil {
+				return err
+			}
+			c.sent++
+			var id kernel.CommandID
+			binary.BigEndian.PutUint64(id[:], c.sent)
+			receipt, err := c.Submit(seat, id, payload)
+			if err != nil {
+				return err
+			}
+			if receipt.Result != kernel.Waiting {
+				return fmt.Errorf("an order was refused with result %d", receipt.Result)
+			}
+		}
+	}
+	return nil
+}
+
+// nearby sends the units that have no way to go to places near them, as many as can wait at a time.
+func (c *crowd) nearby(view *pb.ViewSnapshot) ([]*pb.MoveUnits, error) {
+	var orders []*pb.MoveUnits
+	for _, u := range view.Units {
+		if u.Owner != view.Nation || u.Route != nil || len(orders) == kernel.MaxWaiting {
+			continue
+		}
+		column, err := c.draw(2*journey + 1)
+		if err != nil {
+			return nil, err
+		}
+		row, err := c.draw(2*journey + 1)
+		if err != nil {
+			return nil, err
+		}
+		orders = append(orders, &pb.MoveUnits{
+			Units:  []uint64{u.Id},
+			Column: uint32((int(u.Column) + column - journey + world.Width) % world.Width), //nolint:gosec // On the map.
+			Row:    uint32(min(max(int(u.Row)+row-journey, 0), world.Height-1)),            //nolint:gosec // On the map.
+		})
+	}
+	return orders, nil
+}
+
+// faraway sends all units of a nation to one place anywhere on the map, which costs the longest searches.
+func (c *crowd) faraway(view *pb.ViewSnapshot) ([]*pb.MoveUnits, error) {
+	var units []uint64
+	for _, u := range view.Units {
+		if u.Owner == view.Nation {
+			units = append(units, u.Id)
+		}
+	}
+	column, err := c.draw(world.Width)
+	if err != nil {
+		return nil, err
+	}
+	row, err := c.draw(world.Height)
+	if err != nil {
+		return nil, err
+	}
+	return []*pb.MoveUnits{{Units: units, Column: uint32(column), Row: uint32(row)}}, nil //nolint:gosec // On the map.
 }
 
 // costs keeps units on land. The numbers only have to differ, so that the pathfinder has to choose.
@@ -202,15 +296,27 @@ func (c *crowd) plan(from world.Hex) ([]world.Hex, error) {
 type result struct {
 	ticks, copies []time.Duration
 	plans         int
+	// marching is how many units had a way to go by the rules when the scenario ended.
+	marching int
 }
 
 // measure runs ticks as a match does. The copy for a snapshot is a part of the tick that it follows,
 // because it holds up the match in the same way.
 func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 	r := result{ticks: make([]time.Duration, 0, ticks)}
+	move := c.move
+	if c.scenario.orders != nil {
+		move = func() error { return nil }
+	}
 	for range ticks {
+		// What players send is no part of the tick. Carrying out their orders is.
+		if c.scenario.orders != nil {
+			if err := c.order(); err != nil {
+				return r, err
+			}
+		}
 		start := time.Now()
-		if err := errors.Join(c.move(), c.Step()); err != nil {
+		if err := errors.Join(move(), c.Step()); err != nil {
 			return r, err
 		}
 		if int(c.Tick())%snapshotEvery == 0 {
@@ -225,6 +331,9 @@ func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 		r.ticks = append(r.ticks, time.Since(start))
 	}
 	r.plans = c.plans
+	for range c.State().Military.Marches() {
+		r.marching++
+	}
 	return r, nil
 }
 
@@ -242,7 +351,12 @@ func (r result) String() string {
 	if len(r.copies) > 0 {
 		text += line("copy for a snapshot", slices.Max(r.copies))
 	}
-	return text + fmt.Sprintf("  %-20s %8d\n  target: p99 under %v, %s\n", "paths planned", r.plans, target, verdict)
+	if r.plans > 0 {
+		text += fmt.Sprintf("  %-20s %8d\n", "paths planned", r.plans)
+	} else {
+		text += fmt.Sprintf("  %-20s %8d\n", "units on their way", r.marching)
+	}
+	return text + fmt.Sprintf("  target: p99 under %v, %s\n", target, verdict)
 }
 
 // percentile returns the smallest value that p percent of the sorted values do not exceed.

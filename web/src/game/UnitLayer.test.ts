@@ -261,3 +261,39 @@ test("a town that is found makes the units on its hex step aside", () => {
   units.draw(camera, screen, 5000);
   expect(plates()[0]?.x).not.toBe(hexCentre(20, 20).x);
 });
+
+test("finds the own units under the pointer, in a box and by their IDs", () => {
+  const { units, show } = start();
+  show(
+    {
+      units: new Map([
+        [1n, unit(20)],
+        [2n, unit(20)],
+        [3n, unit(21, 20, "mali")],
+        [4n, unit(25)],
+      ]),
+    },
+    2200,
+  );
+  units.draw(camera, screen, 2200);
+  const here = hexCentre(20, 20);
+  expect(units.pick(here, 1, 0)).toEqual([1n, 2n]);
+  expect(units.pick({ x: here.x + WORLD_WIDTH, y: here.y }, 1, 0)).toEqual([1n, 2n]);
+  expect(units.pick(hexCentre(21, 20), 1, 0)).toEqual([]); // Not the player's.
+  // Beside the figure but on its hex, and then off the hex.
+  expect(units.pick({ x: here.x, y: here.y + 30 }, 1, 0)).toEqual([1n, 2n]);
+  expect(units.pick({ x: here.x, y: here.y + 45 }, 1, 0)).toEqual([]);
+  expect(units.pick({ x: here.x, y: here.y + 45 }, 1, 50)).toEqual([1n, 2n]);
+  // As dots when zoomed far out.
+  expect(units.pick(here, 0.1, 0)).toEqual([1n, 2n]);
+
+  const box = { left: here.x - 10, top: here.y - 10, width: 7 * HEX_WIDTH, height: 20 };
+  expect(units.inBox(box, 1).sort()).toEqual([1n, 2n, 4n]);
+  expect(units.inBox({ ...box, left: box.left - WORLD_WIDTH, width: 20 }, 1)).toEqual([1n, 2n]);
+  expect(units.inBox({ ...box, top: here.y + 5 }, 1)).toEqual([]);
+
+  expect(units.marks(new Set([2n, 3n]), 1)).toMatchObject([
+    { x: here.x, y: here.y },
+    { x: hexCentre(21, 20).x },
+  ]);
+});

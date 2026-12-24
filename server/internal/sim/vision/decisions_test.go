@@ -80,11 +80,11 @@ var decisions = map[string]decision{
 	"world.Unit.Morale": withheld("only for the owner for now: that of a foreign unit tells that its nation is insolvent. The military " +
 		"screen, task P5-11, sends it"),
 
-	"world.Deposit.ID":  withheld("internal ID"),
-	"world.Deposit.Hex": withheld("a province shows only that it has a deposit. Task P4-04 may send where"),
-	// Only of deposits that are not hidden and lie in a province of the nation.
-	"world.Deposit.Good":   sentAs("BuildingChoice.goods"),
-	"world.Deposit.Hidden": withheld("a hidden deposit looks like none, see economy.province.free"),
+	"world.Deposit.ID": withheld("internal ID"),
+	// Only of deposits in a province of the nation, and of hidden ones only those that it knows.
+	"world.Deposit.Hex":    sentAs("ProvinceDeposit.column", "ProvinceDeposit.row"),
+	"world.Deposit.Good":   sentAs("BuildingChoice.goods", "ProvinceDeposit.good"),
+	"world.Deposit.Hidden": sentAs("ProvinceDeposit.underground"),
 
 	"economy.Ledger.assets":   withheld("the content has the goods"),
 	"economy.Ledger.accounts": decidedInside(),
@@ -111,6 +111,7 @@ var decisions = map[string]decision{
 	"economy.Economy.lastEscrow":   withheld("tells how much all nations have built"),
 
 	"economy.Economy.revision": withheld("tells how much all nations do"),
+	"economy.Economy.network":  sentAs("ProvinceEconomy.connection"),
 
 	"economy.nation.id":             withheld("internal ID"),
 	"economy.nation.debt":           sentAs("Finances.debt", "Finances.stage"),
@@ -120,6 +121,7 @@ var decisions = map[string]decision{
 	"economy.nation.insolventSince": sentAs("Finances.bankrupt_tick"),
 	"economy.nation.foodBefore":     withheld("only for the rules"),
 	"economy.nation.bankrupt":       sentAs("Finances.stage"),
+	"economy.nation.transport":      sentAs("Transport.land_used", "Transport.land", "Transport.sea_used", "Transport.sea"),
 
 	"economy.province.buildings":   decidedInside(),
 	"economy.province.laborers":    sentAs("ProvinceEconomy.laborers", "ProvinceEconomy.labour"),
@@ -131,6 +133,7 @@ var decisions = map[string]decision{
 	"economy.province.newArtisans": sentAs("Training.workers", "Training.wait"),
 	"economy.province.newMasters":  sentAs("Training.workers", "Training.wait"),
 	"economy.province.queue":       decidedInside(),
+	"economy.province.blockaded":   sentAs("ProvinceEconomy.connection"),
 	"economy.province.lastWork":    withheld("tells how much was ever ordered in the province"),
 	"economy.province.builder":     withheld("internal ID. The orders are shown only to the nation that gave them"),
 
@@ -139,7 +142,13 @@ var decisions = map[string]decision{
 
 	"economy.building.kind":    sentAs("Building.building", "Construction.building", "ProvinceEconomy.free_slots"),
 	"economy.building.option":  sentAs("Building.good", "Construction.good"),
-	"economy.building.deposit": withheld("internal ID. A deposit that is taken leaves can_build"),
+	"economy.building.deposit": sentAs("ProvinceDeposit.used"), // And it leaves can_build. The ID is not sent.
+
+	"economy.province.survey":     decidedInside(),
+	"economy.province.surveyedBy": sentAs("Survey.finished"),
+	"economy.survey.ordered":      sentAs("Survey.wait"), // And what is missing.
+	"economy.survey.done":         sentAs("Survey.done"),
+	"economy.survey.escrow":       sentAs("Survey.wait"),
 
 	"economy.work.building": decidedInside(),
 	"economy.work.id":       sentAs("Construction.id"),
@@ -154,6 +163,19 @@ var decisions = map[string]decision{
 	"military.Military.rules":      withheld("the rules, which are in the content, and the map"),
 	"military.Military.provinces":  decidedInside(),
 	"military.Military.lastEscrow": withheld("tells how much all nations have recruited"),
+
+	"military.Military.marches":   decidedInside(),
+	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
+	"military.Military.ready":     withheld("only for the rules"),
+	"military.Military.finder":    withheld("working memory of path searches"),
+
+	"military.march.unit":  withheld("internal ID. The view has the unit"),
+	"military.march.owner": withheld("internal ID"),
+	"military.march.goal":  sentAs("UnitRoute.hexes"),
+	"military.march.asked": withheld("tells how many orders all nations have given"),
+	"military.march.route": sentAs("UnitStep.column", "UnitStep.row"),
+	"military.march.from":  sentAs("UnitStep.from_tick"),
+	"military.march.to":    sentAs("UnitStep.to_tick"),
 
 	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
 	"military.province.last":      withheld("tells how much was ever ordered in the province"),
@@ -184,7 +206,7 @@ var ownFields = []string{
 	"ViewDelta.sequence", "ViewDelta.tick", "ViewDelta.removed_units", "HexChange.stretches",
 	"HexChange.visible", "HexChange.last_seen_tick", "UnitMove.id",
 	// From the content.
-	"Construction.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
+	"Construction.needed", "Survey.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
 }
 
 // This is the check that task P3-02 asks for.

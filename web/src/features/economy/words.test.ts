@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   BuildingLimit,
   CommandResultCode,
+  Connection,
   FlowReason,
   HungerStage,
   SolvencyStage,
@@ -11,6 +12,7 @@ import type { CommandOutcome, Intention } from "../../net/matchStore";
 import { newCatalogue } from "./catalogue";
 import { sentCatalogue } from "./testEconomy";
 import {
+  describeConnection,
   describeHunger,
   describeLimit,
   describeProblem,
@@ -18,6 +20,7 @@ import {
   describeStage,
   describeWait,
   describeWork,
+  isCutOff,
   isHeldUp,
   isStuck,
 } from "./words";
@@ -45,10 +48,19 @@ test("every limit of a building is explained", () => {
     "Held up: the province has too little labour left for it.",
     "Held up: there is too little timber.",
     "New. It starts work within a minute.",
+    "Held up: not all of its goods can be carried to the capital.",
   ]);
-  expect(values(BuildingLimit).filter((limit) => isHeldUp({ limit }))).toEqual([2, 3]);
+  expect(values(BuildingLimit).filter((limit) => isHeldUp({ limit }))).toEqual([2, 3, 5]);
   expect(describeLimit({ limit: NEWER as BuildingLimit, lacking: "" }, catalogue)).toBe("Held up.");
   expect(isHeldUp({ limit: NEWER as BuildingLimit })).toBe(true);
+});
+
+test("every connection of a province is explained, and a newer one says nothing", () => {
+  const texts = known(Connection).map((connection) => describeConnection(connection));
+  expect(new Set(texts).size).toBe(5);
+  expect(texts).not.toContain("");
+  expect(describeConnection(NEWER as Connection)).toBe("");
+  expect(known(Connection).filter(isCutOff)).toEqual([Connection.NO_LINK, Connection.BLOCKADED]);
 });
 
 test("every reason to wait is explained", () => {
