@@ -178,6 +178,14 @@ The numbers of the ships that carry, and how many, are public content.
 - The pace follows from the units on both sides of the town, of which a side may not see all. So it tells roughly how strong the other side is there, in the quarters of strength that [a fight shows](#what-a-fight-shows) anyway. A besieger may learn from it that a garrison or a fort that it does not see is there.
 - The time needed tells the besieger whether the town has a fort and whether it is a capital. Fort fire tells the same.
 
+### What standing orders show
+
+Reserves, rules and their outcomes are sent only to their nation. Nobody else learns that a rule exists. An outcome says nothing that the nation does not see in its own part of the view. A command about a rule or province that is not the player's own, or does not exist, gives `INVALID_TARGET`.
+
+Rules act on the minute, in the economy tick. The only kind so far trains workers, which nobody else sees: it shows to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows). A later kind that others can see, such as an offer on the market, will act on a whole minute. A careful observer may then guess that a rule did it, though a command can land there too. It does not tell whether the owner is connected, because rules run all the same.
+
+The non-interference test gives a rival a reserve and a rule that the player must not notice.
+
 ### The key test: non-interference
 
 Take two worlds that are identical in everything nation A can know and different elsewhere: extra enemy armies, other deposits, another treasury. Run both and compare what A receives.

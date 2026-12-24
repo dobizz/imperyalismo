@@ -494,6 +494,7 @@ Standing orders are part of the simulation and run identically whether or not th
 | Trade | Buy up to 200 grain at 5 ducats or less while stock is under 500 |
 | Build queue | Ordered list per province; waits for resources |
 | Reserves | Never let grain fall under 300 or treasury under 1,000 |
+| Train workers | Keep at least 5 artisans in a province |
 | Recruitment | Keep 6 infantry in each border town |
 | Military stance | Hold, defend, or fall back at 40% strength |
 | Fallback | Retreat to the nearest owned or allied town with a safe path; if none exists, hold |
@@ -501,6 +502,16 @@ Standing orders are part of the simulation and run identically whether or not th
 | Alerts | Email or browser notification for war, siege, insolvency or a proposal |
 
 Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the "while you were away" report with its reason.
+
+So far a nation can set reserves and train workers by rule. The other kinds of the table come with their own tasks.
+
+- **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
+- **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).
+- **When:** rules run directly after the commands of a tick, before movement. Those about the economy run once in each economy tick, nation by nation and by priority, and each sees what those before it did. They run the same whether or not anybody is connected.
+- **Cost:** a rule says what it would do and everything that it costs, and acts only if the whole cost is above the reserves. What was ordered and is not yet paid, such as workers who wait for their training, counts as spent. A rule can do no more than a command of the player.
+- **Paid later:** what a rule ordered is paid only while the reserves stay, also when they were set or raised afterwards. Until then it waits. What the player orders itself replaces the order of the rule and is not bound.
+- **Train workers:** "keep at least N artisans (or masters) in this province", with N from 1 to 1000. It orders what is missing, counts those who wait for their training, and orders fewer if the people or the stock above the reserves allow only some.
+- **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, or not possible now. A rule for a lost province stays and says so. It can still be turned off.
 
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
 
