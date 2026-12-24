@@ -43,6 +43,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/military` | Recruiting, disbanding, movement, combat and the morale of units, later sieges | Pay upkeep, which `sim/economy` does with that of buildings |
 | `server/internal/sim/trade` | The world market: offers, matching, tariffs, embargoes and cargo under way | Move goods or money except through the ledger of `sim/economy` |
 | `server/internal/sim/tech` | What nations know, research and diffusion | Teach anything before its year |
+| `server/internal/sim/espionage` | Spies, their missions, capture and counter-spying | Refuse a mission because of something hidden |
 | `server/internal/sim/effects` | What the technologies of a nation change, for the other systems to read | Change after it is made |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
@@ -134,7 +135,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -279,6 +280,14 @@ A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [
 A view has a `Technology` part with only the nation's own data, made by `sim/vision` like the economy: what the nation knows, its research queue, and the present price and discount of each technology that it does not know. A queue entry has its progress, what the rest costs, and the reason why it waits. A delta names the technologies that were learned and the prices that changed, and replaces the queue if it changed.
 
 `QueueResearch`, `MoveResearch` and `CancelResearch` name a technology by its key. All technologies are public, so an unknown key is `MALFORMED`. One that the nation knows or has in its queue is `NOT_ABLE`, and one to move or cancel that is not in the queue `INVALID_TARGET`.
+
+### A nation's own spies
+
+A view has an `Espionage` part with only the nation's own data: its spies with skill, mission and chances, what each mission takes, and the latest reports. A delta has the spies and reports that are new or changed, and the numbers of those that are gone. The store of the client in `web/src/net` keeps this part. The screen is task P6-15.
+
+`RecruitSpy`, `SendSpy`, `RecallSpy` and `DismissSpy` name a spy by its number within the nation. `SendSpy` names the province to scout or sabotage, or the nation and technology to steal from. The server takes the owner of the province from what the player knows, never from the world.
+
+`sim/espionage` runs in the diplomacy slot of each economy tick, after the treaties and before research. In every tick it takes the same amount from its random stream, whether or not a mission ends, and derives a separate stream from it for each draw, named by nation, spy and purpose. A stolen part of a technology goes through `sim/tech`, like research. Scouted provinces go to `sim/vision` as places that a nation sees, and a sabotaged building rests in `sim/economy`.
 
 ### Technology and the other systems
 

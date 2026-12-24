@@ -361,7 +361,29 @@ The numbers are in `content/balance/technology.yaml`.
 
 **Every nation has one head start** that no other nation knows at the beginning, and all starting packages have equal value. Ming China has gunpowder, Venice double-entry banking and Portugal the ocean-going caravel. Everyone else must research, trade for or steal these. The full list is in [world-and-history.md](world-and-history.md#starting-technology).
 
-Spies are units with a skill level. Missions: scout a province, steal technology, sabotage, incite unrest, counter-spy. The chance of success is shown to the owner. A caught spy costs relations and reveals who sent it.
+### Spies
+
+Spies are people of a nation, not units on the map. A nation has a list of up to 4. Each costs 200 ducats and starts with skill 1. A spy is idle, on a mission abroad, or on duty at home as a counter-spy. All spending is from what the nation has: nothing is on credit, and an insolvent nation can neither recruit nor send a spy abroad.
+
+| Mission | Price | Length | Success | Capture, at least | Effect of success |
+| --- | --- | --- | --- | --- | --- |
+| Scout | 50 ducats | 30 min | 60% | 10% | The nation sees one foreign land province, which it must have explored, for 60 minutes |
+| Steal technology | 150 ducats | 2 h | 35% | 25% | 30% of the work on one technology is done |
+| Sabotage | 100 ducats | 1 h | 45% | 20% | One building in a foreign province, which the nation must have explored, rests for 60 minutes |
+| Counter-spy | Free | No end | None | None | Spies of others are caught more often |
+
+- **Skill:** each success of a mission abroad adds one level, up to 5. Each level above the first adds 8 percentage points to the chance of success, which is at most 95%.
+- **Success and capture** are two separate draws at the end of the mission. A spy can do its work and be caught after that.
+- **Shown chance:** the player sees exactly the chance of success that is used, because it depends only on the mission and the skill. Counter-spies of the target never change it.
+- **Counter-spies** raise only the chance of capture, by 10 percentage points for each level of each counter-spy, up to 90%. The player sees the chance without them, as the least that it can be.
+- **Theft:** the player names the nation and the technology. The year of the technology must have come, and the thief must lack it and know its prerequisites. If the target does not know it, the spy finds nothing and says just that. The nation learns the technology once the work on it is complete, as with research.
+- **Sabotage:** the server chooses among the buildings that make something, roads and ports. The player learns only that it worked, or that there was nothing to sabotage. The owner sees which building rests, but not who did it or for how long.
+- **Target of scouting and sabotage:** the nation that owned the province when the player last saw it. If it has changed hands since, sabotage finds nothing.
+- **Capture:** the spy is lost, and the relation of the two nations falls. The victim learns who sent the spy and on which mission, but not its aim. If a spy is not caught, the victim is told nothing.
+- **Recalling** a spy ends its mission without a refund. A spy can be dismissed at any time.
+- **Reports:** a nation keeps the latest 20.
+
+The numbers are first estimates, in `content/balance/espionage.yaml`. Inciting unrest is a mission for later: it needs governance (P4-10).
 
 ## Offline play: standing orders
 
