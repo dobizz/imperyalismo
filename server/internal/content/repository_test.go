@@ -154,6 +154,7 @@ func TestRepositoryBalance(t *testing.T) {
 		"load_new_province_hours":          24,
 		"load_foreign_culture":             5,
 		"capacity_base":                    100,
+		"unrest_decay_per_hour":            5,
 		"capacity_per_governor_seat":       25,
 		"tax_efficiency_minimum_percent":   20,
 		"overextension_per_unrest":         10,
