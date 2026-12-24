@@ -38,7 +38,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-05: Morale and retreat
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-04
 - **Files:** `server/internal/sim/military`
 - **Do:** Rout at zero morale and fall back to the nearest safe owned or allied town.
