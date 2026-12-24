@@ -1,0 +1,59 @@
+# Balance numbers of the spies in the Technology and espionage section of docs/design/gameplay.md. The comment
+# gives the unit. A minute is an economy tick.
+#
+# All of them are first estimates, for bot matches to correct (P8-08). A small nation earns about 3.5 ducats a
+# minute after upkeep. A technology of 100 points costs 336 ducats in a match of 7 days and 1440 in one of 30, so
+# theft pays more the longer the match is.
+
+- key: spy_maximum # spies per nation
+  value: 4
+- key: spy_recruit_money # thousandths of a ducat per spy
+  value: 200000
+- key: spy_reports_maximum # reports that a nation keeps
+  value: 20
+
+# Skill. A new spy has skill 1 and gains one level with each success.
+- key: spy_skill_maximum # levels
+  value: 5
+- key: spy_skill_success_percent # percentage points of success for each level above the first
+  value: 8
+- key: spy_success_maximum_percent # percent, the most that a mission can have
+  value: 95
+
+# Counter-spies raise the chance that a spy of others is caught.
+- key: spy_counter_capture_percent # percentage points for each level of skill of each counter-spy
+  value: 10
+- key: spy_capture_maximum_percent # percent, the most that it can be
+  value: 90
+
+# Missions: the price, the length, and the chances of a spy with skill 1 against a nation without counter-spies
+- key: spy_scout_money # thousandths of a ducat
+  value: 50000
+- key: spy_scout_minutes # minutes
+  value: 30
+- key: spy_scout_success_percent # percent
+  value: 60
+- key: spy_scout_capture_percent # percent
+  value: 10
+- key: spy_scout_sight_minutes # minutes for which the province stays visible
+  value: 60
+- key: spy_steal_money # thousandths of a ducat
+  value: 150000
+- key: spy_steal_minutes # minutes
+  value: 120
+- key: spy_steal_success_percent # percent
+  value: 35
+- key: spy_steal_capture_percent # percent
+  value: 25
+- key: spy_steal_progress_percent # percent of the whole work on the technology
+  value: 30
+- key: spy_sabotage_money # thousandths of a ducat
+  value: 100000
+- key: spy_sabotage_minutes # minutes
+  value: 60
+- key: spy_sabotage_success_percent # percent
+  value: 45
+- key: spy_sabotage_capture_percent # percent
+  value: 20
+- key: spy_sabotage_stop_minutes # minutes for which the building does not work
+  value: 60
