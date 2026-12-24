@@ -7,6 +7,7 @@ import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
   Cargo,
   EconomyDelta,
+  EmbassyDelta,
   EspionageDelta,
   Finances,
   Flow,
@@ -19,6 +20,7 @@ import type {
   ProvinceEconomy,
   Research,
   Economy as SentEconomy,
+  Embassy as SentEmbassy,
   Espionage as SentEspionage,
   Market as SentMarket,
   Technology as SentTechnology,
@@ -170,6 +172,8 @@ export interface View {
   readonly technology: Technology | null;
   /** The same. */
   readonly espionage: Espionage | null;
+  /** Rough figures about the hosts of the player's embassies, by the key of the nation. */
+  readonly embassies: ReadonlyMap<string, Readonly<SentEmbassy>>;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -190,6 +194,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     market: snapshot.market ? newMarket(snapshot.market) : null,
     technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
     espionage: snapshot.espionage ? newEspionage(snapshot.espionage) : null,
+    embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -242,6 +247,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.espionage) {
     draft.view.espionage = changeEspionage(view.espionage, delta.espionage);
+  }
+  if (delta.embassies) {
+    draft.view.embassies = changeEmbassies(view.embassies, delta.embassies);
   }
   return draft.view;
 }
@@ -389,6 +397,13 @@ function changeEspionage(old: Espionage | null, delta: EspionageDelta): Espionag
       ...delta.reports.map((report): [number, SpyReport] => [report.number, report]),
     ]),
   };
+}
+
+function changeEmbassies(old: View["embassies"], delta: EmbassyDelta): View["embassies"] {
+  return changeMap(old, [
+    ...delta.removed.map((nation): [string, undefined] => [nation, undefined]),
+    ...delta.embassies.map((embassy): [string, SentEmbassy] => [embassy.nation, embassy]),
+  ]);
 }
 
 /** Returns a map with some entries replaced or, if they have no value, taken out. */

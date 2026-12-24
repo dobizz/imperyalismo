@@ -160,6 +160,7 @@ test("an empty delta changes only the tick", () => {
     "market",
     "technology",
     "espionage",
+    "embassies",
   ] as const) {
     expect(after[part]).toBe(before[part]);
   }
@@ -586,4 +587,32 @@ test("a delta changes parts of the espionage, and the others stay the same objec
 test("refuses a change of espionage that does not fit", () => {
   expect(() => applyDelta(start(), espionageDelta({}))).toThrow(ViewError);
   expect(() => applyDelta(spying(), espionageDelta({ removedSpies: [2] }))).toThrow(ViewError);
+});
+
+test("a snapshot may have embassies, and a delta changes and removes them", () => {
+  expect(start().embassies.size).toBe(0);
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      embassies: [
+        { nation: "mali", tick: 5, money: 100_000n },
+        { nation: "venice", tick: 5 },
+      ],
+    }),
+  );
+  expect(before.embassies.get("mali")?.money).toBe(100_000n);
+  expect(applyDelta(before, delta({})).embassies).toBe(before.embassies);
+
+  const after = applyDelta(
+    before,
+    delta({
+      embassies: {
+        embassies: [{ nation: "mali", tick: 6, money: 200_000n }],
+        removed: ["venice"],
+      },
+    }),
+  );
+  expect([...after.embassies.keys()]).toEqual(["mali"]);
+  expect(after.embassies.get("mali")?.tick).toBe(6);
+  expect(before.embassies.size).toBe(2);
+  expect(() => applyDelta(after, delta({ embassies: { removed: ["venice"] } }))).toThrow(ViewError);
 });
