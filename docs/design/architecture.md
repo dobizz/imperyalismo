@@ -42,6 +42,8 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
 | `server/internal/sim/military` | Recruiting, disbanding, movement and the morale of units, later combat and sieges | Pay upkeep, which `sim/economy` does with that of buildings |
 | `server/internal/sim/trade` | The world market: offers, matching, tariffs, embargoes and cargo under way | Move goods or money except through the ledger of `sim/economy` |
+| `server/internal/sim/tech` | What nations know, research and diffusion | Teach anything before its year |
+| `server/internal/sim/effects` | What the technologies of a nation change, for the other systems to read | Change after it is made |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
@@ -89,7 +91,8 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
 - Within an economy tick, the market comes after production, food, upkeep and building: cargo arrives, then offers are matched. So what an economy tick trades shows in the flows of the next minute.
-- The armies come last: recruits get what buildings, upkeep and trade have left, and morale follows from whether the nation could pay just now.
+- The armies come after that: recruits get what buildings, upkeep and trade have left, and morale follows from whether the nation could pay just now.
+- Research comes after the economy, the armies and the treaties, so it gets what they have left. It counts the contacts of all nations before it does the work of any, so the order of the nations does not matter.
 - Movement runs in every tick, before vision, and needs no random numbers. A system says so with `NoRandom`, so it has no stream whose position would be saved.
 - A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
@@ -130,7 +133,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -257,7 +260,17 @@ A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [
 - The escrow accounts of offers have numbers below 2^31, and those of treaties from there on.
 - A saved match loads only if every offer and shipment is covered exactly by its account, and no such account belongs to nothing.
 - A delta names what changed. Offers that are gone are listed by ID. Cargo without an amount and prices without a quantity are gone.
-- `sim/trade` has hooks for what other tasks add: trade agreements and treaty embargoes (P6-03), wars (P5-10), technologies that raise tariff income (P6-12), and the place, capture and loss of cargo (P5-09).
+- `sim/trade` has hooks for what other tasks add: trade agreements and treaty embargoes (P6-03), wars (P5-10), and the place, capture and loss of cargo (P5-09).
+
+### A nation's own technology
+
+A view has a `Technology` part with only the nation's own data, made by `sim/vision` like the economy: what the nation knows, its research queue, and the present price and discount of each technology that it does not know. A queue entry has its progress, what the rest costs, and the reason why it waits. A delta names the technologies that were learned and the prices that changed, and replaces the queue if it changed.
+
+`QueueResearch`, `MoveResearch` and `CancelResearch` name a technology by its key. All technologies are public, so an unknown key is `MALFORMED`. One that the nation knows or has in its queue is `NOT_ABLE`, and one to move or cancel that is not in the queue `INVALID_TARGET`.
+
+### Technology and the other systems
+
+`sim/tech` holds what every nation knows. One function there teaches a nation something, whatever the route, and it refuses a technology before its year. When a nation learns something, `sim/effects` works out all its effects once. `sim/economy` and `sim/military` get them and keep a copy of their rules for each nation, so a tick costs no more than before. They import `sim/effects` and not `sim/tech`. The strength of units and the administrative capacity can be read from `Effects` too, for the tasks that will need them.
 
 ### Game socket
 

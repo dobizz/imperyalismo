@@ -234,6 +234,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - What a nation gives is set aside as soon as it agrees: the proposer's part with the proposal, the other part with the acceptance. A proposer is never told that the other side could not pay.
 - A proposal can be answered with other terms, declined or withdrawn, and lapses after 24 hours. A nation has at most 10 open proposals, two nations at most 10 treaties in force, and a treaty at most 8 terms.
 - A payment is due at once or up to 7 days later. Breaking the treaty stops the payments that are not yet due and counts as a broken word. Meeting an obligation of 24 hours or more earns trust when the treaty ends.
+- A **technology** in a treaty is taught as soon as the treaty is signed, and the giver keeps it. Its year must have come, the giver must know it, and the receiver must know its prerequisites but not the technology itself. Each side is told only what it can see in its own nation: if the reason lies with the other nation, the proposer sees an open proposal, as with a payment that is not covered.
 - War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
@@ -308,6 +309,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - Cancelling sends all the people home. It gives back the part of the cost for the training that is not done, rounded down.
 - If a province changes owner, its queue is cancelled. The nation that paid gets the refund, and the people stay in the province.
 - Work on recruitment rests while a nation is insolvent. A unit that needs a technology cannot be ordered without it.
+- A technology changes the cost and time of units whose training starts after it is learned. Recruits in training keep the cost and time that they began with.
 - A new unit appears in the town of its province. Ships can be recruited in every province on a coast, without a port, and appear on the sea hex at that coast that is nearest to the town.
 - A nation can **disband** a unit at any time. Its people become laborers of the province where it stands, if the nation owns that, and otherwise of its own province with the nearest town. The goods and money are lost. A nation without a province cannot disband.
 
@@ -328,6 +330,16 @@ A technology unlocks a unit or a building, or changes one number of the nation b
 | Diffusion | Each partner or neighbour who knows it lowers the cost by 10%, up to 50% |
 | Treaty | Trade it as a treaty term |
 | Espionage | A spy steals progress, at risk of capture |
+
+- **Knowledge:** a nation starts with its common, regional and head start technologies, and never loses one. Nobody learns a technology before its year, by any route.
+- **Effects** count at once, for the whole nation. If several technologies change the same number, their percentages are added. The result is rounded down. A building or unit that already exists or is ordered stays, even if its nation lacks the technology for it.
+- **Queue:** a nation queues up to 8 technologies and can reorder and cancel them. Work goes to the first one that can proceed: its year has come and the nation knows its prerequisites. The others wait, and the player sees why. A technology can be queued long before its year, but work on it does not begin earlier. The work that is done stays with a technology that is moved, or cancelled and queued again.
+- **Time:** 6 game years of work for any technology, so 3.4, 6.7 or 14.4 hours in a match of 7, 14 or 30 days.
+- **Price:** in proportion to the value of the technology and the length of a game year, so that it is the same share of what a nation earns in every match. It is paid bit by bit, every minute of work, and the parts add up to exactly the price. A technology of 100 points costs 336, 672 or 1,440 ducats and 56, 112 or 240 paper; one of 30 points 100.8, 201.6 or 432 ducats and 16.8, 33.6 or 72 paper.
+- **No credit:** research comes after upkeep, all orders of the player and treaties, and spends only what the nation has. If it lacks money or paper for the next minute of work, or is insolvent, research waits and takes nothing. It does not go on to the next technology instead.
+- **Discount:** a neighbour owns a land province next to one of the nation, and a partner has a treaty in force with it. A nation that is both counts once. The discount applies to the work done while it holds. The player sees the percentage, but not who causes it.
+
+The numbers are in `content/balance/technology.yaml`.
 
 **Every nation has one head start** that no other nation knows at the beginning, and all starting packages have equal value. Ming China has gunpowder, Venice double-entry banking and Portugal the ocean-going caravel. Everyone else must research, trade for or steal these. The full list is in [world-and-history.md](world-and-history.md#starting-technology).
 

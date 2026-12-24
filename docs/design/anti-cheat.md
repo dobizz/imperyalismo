@@ -75,6 +75,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
 | Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
+| A refused technology treaty reveals what the other nation knows | Only the side that already knows the reason from its own nation is told; the other sees an open proposal |
+| Research, queue and knowledge of others | Sent only to the nation itself. The discount is the one exception, see [below](#what-discounts-reveal) |
 | Market offers reveal location or wealth | Show only good, side, price, quantity and nation |
 | An offer for certain partners reveals a secret deal | Only the partners see it, and not who else may take part. Nothing says that it exists |
 | Public prices reveal secret trades | Only trades between two offers that were open to everyone count |
@@ -89,6 +91,17 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Replays | Available only after the match ends |
 | Logs, metrics and debug endpoints | Not reachable by players; admins in a match cannot inspect it |
 | Message size or timing | Fixed send cadence; nothing is sent about changes in hidden places |
+
+### What discounts reveal
+
+A technology costs 10% less for each neighbour and treaty partner that knows it, up to 50%, and the player sees the percentage. This is a small, intended disclosure: a nation learns how many of its contacts know a technology, up to five.
+
+- It is not told which of them do. A nation with a single contact can tell, and so can one that watches the number while a treaty begins or ends.
+- The numbers are counted once in an economy tick, for all nations at the same time, so they do not tell the moment at which somebody learned something.
+- Nothing is said about nations that are no contacts, nor about anyone's queue or progress.
+- A treaty with a technology tells the other side something on purpose: whoever offers it knows it, and whoever asks for it does not.
+
+The non-interference test changes what others know and research, but only in ways that leave these numbers the same.
 
 ### The key test: non-interference
 
