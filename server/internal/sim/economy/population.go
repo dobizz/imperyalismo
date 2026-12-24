@@ -108,10 +108,10 @@ func (e *Economy) eat(w *world.World, l *Ledger) error {
 	for i := range e.nations {
 		account := NationAccount(e.nations[i].id)
 		var err error
-		if unfed[i], err = consume(l, account, e.rules.food, food[i]); err != nil {
+		if unfed[i], err = consume(l, account, e.rules.food, food[i], Consumption); err != nil {
 			return fmt.Errorf("nation %d: %w", e.nations[i].id, err)
 		}
-		if wanting[i], err = consume(l, account, e.rules.luxuries, luxuries[i]); err != nil {
+		if wanting[i], err = consume(l, account, e.rules.luxuries, luxuries[i], Consumption); err != nil {
 			return fmt.Errorf("nation %d: %w", e.nations[i].id, err)
 		}
 	}
@@ -130,8 +130,8 @@ func (e *Economy) eat(w *world.World, l *Ledger) error {
 }
 
 // consume destroys goods, taking them in the order given until the need is met, and returns the share of
-// the need that is not met, rounded up.
-func consume(l *Ledger, account Account, goods []Asset, need sum) (kernel.Quantity, error) {
+// the need that is not met, rounded up. The reason says who used them up.
+func consume(l *Ledger, account Account, goods []Asset, need sum, reason Reason) (kernel.Quantity, error) {
 	if need.err != nil {
 		return 0, need.err
 	}
@@ -142,7 +142,7 @@ func consume(l *Ledger, account Account, goods []Asset, need sum) (kernel.Quanti
 		if eaten == 0 {
 			continue
 		}
-		transfers = append(transfers, Transfer{account, Outside, good, eaten, Consumption})
+		transfers = append(transfers, Transfer{account, Outside, good, eaten, reason})
 		missing -= eaten
 	}
 	return kernel.One - share(need.total-missing, need.total), l.Move(transfers...)
