@@ -30,6 +30,20 @@
 - key: rout_look_ticks # ticks, which are 200 ms
   value: 150
 
+# The navy, see "Navy" in docs/design/gameplay.md. These are game rules, not history, and first guesses for tuning.
+#
+# How long a unit next to its ship takes to board, and a ship next to the coast to land its passengers.
+- key: embark_ticks # ticks, which are 200 ms: 30 seconds
+  value: 150
+- key: disembark_ticks # ticks, which are 200 ms: 60 seconds
+  value: 300
+# A ship that rests next to an own port gets this much of its full strength back in an economy tick: 100 minutes from
+# nothing to all of it. All of its strength costs this share of the money price of the ship.
+- key: repair_rate # thousandths of full strength per economy tick
+  value: 10
+- key: repair_price # percent of the money cost of the ship, for all of its strength
+  value: 50
+
 # Supply, see "Supply" in docs/design/gameplay.md. Military units and merchant ships eat every economy tick, what
 # content/units says, if they are within reach of a source. These are game rules, not history, and first guesses for
 # tuning.

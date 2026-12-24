@@ -323,8 +323,15 @@ func (e *Economy) refill(w *world.World) error {
 			}
 		}
 	}
+	loaded := map[world.UnitID]bool{} // For lookup only.
 	for u := range w.Units() {
-		if e.rules.carriers[u.Type] {
+		if u.Carrier != 0 {
+			loaded[u.Carrier] = true
+		}
+	}
+	for u := range w.Units() {
+		// A ship with units aboard carries no goods.
+		if e.rules.carriers[u.Type] && !loaded[u.ID] {
 			if at, ok := e.position(u.Owner); ok {
 				counts[at].ships++
 			}

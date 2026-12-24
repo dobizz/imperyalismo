@@ -170,8 +170,7 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 // Whoever guards or attacks it notices in the next tick, as with any unit that goes.
 func (m *Military) harm(w *world.World, u world.Unit, lost kernel.Quantity) error {
 	if lost >= u.Strength {
-		m.bury(u.ID)
-		return w.RemoveUnit(u.ID)
+		return m.remove(w, u.ID)
 	}
 	if err := w.SetStrength(u.ID, u.Strength-lost); err != nil {
 		return err
@@ -201,7 +200,8 @@ func (t *turn) foes() [][]foe {
 				continue
 			}
 			u, ok := t.w.Unit(unit) // It may have been disbanded in this tick.
-			if kind, military := t.rules.find(u.Type); ok && military {
+			// One that has boarded in this tick is out of reach already.
+			if kind, military := t.rules.find(u.Type); ok && military && u.Carrier == 0 {
 				foes = append(foes, foe{u, c.Number, kind})
 			}
 		}
@@ -228,7 +228,7 @@ func (t *turn) strikes(foes [][]foe) []strike {
 	i := 0
 	for u := range t.w.Units() {
 		near := reachable(u.Hex, foes[u.Owner-1])
-		if len(near) == 0 {
+		if len(near) == 0 || u.Carrier != 0 {
 			continue
 		}
 		for i < len(t.marches) && t.marches[i].unit < u.ID {

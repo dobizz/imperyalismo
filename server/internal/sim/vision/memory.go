@@ -56,7 +56,7 @@ func (v *Vision) remember() {
 			var seen []seenUnit
 			for link := stand.first[i]; link != 0; link = stand.next[link-1] {
 				u := units[link-1]
-				if int(u.Owner) != id && (u.next < 0 || s.sources[u.next] == 0) {
+				if int(u.Owner) != id && u.Carrier == 0 && (u.next < 0 || s.sources[u.next] == 0) {
 					seen = append(seen, seenUnit{u.Owner, u.Type})
 				}
 			}

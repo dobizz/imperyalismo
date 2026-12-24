@@ -85,6 +85,7 @@ func decodeStopUnits(m *pb.StopUnits) (order, error) {
 
 func (o stopUnits) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	units := o.units(s, nation)
+	units = slices.DeleteFunc(units, func(u world.Unit) bool { return u.Carrier != 0 })
 	if !slices.ContainsFunc(units, func(u world.Unit) bool { return s.Military.Obeys(u.ID) }) {
 		return kernel.NotAble, nil
 	}

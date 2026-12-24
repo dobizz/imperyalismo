@@ -11,9 +11,10 @@ import (
 // until it has rallied. See "Rout and rally" in docs/design/gameplay.md. All that it decides follows from what its
 // nation sees and knows.
 
-// rout makes a unit without morale break off. Merchant ships and civilians never do.
+// rout makes a unit without morale break off. Merchant ships and civilians never do, and a unit aboard does only
+// once it is on land.
 func (m *Military) rout(u world.Unit) {
-	if u.Morale > 0 || !m.rules.movers[u.Type].fights {
+	if u.Morale > 0 || u.Carrier != 0 || !m.rules.movers[u.Type].fights {
 		return
 	}
 	if x := m.obtain(u); !x.routed {
@@ -29,7 +30,8 @@ func (m *Military) RoutBroken(w *world.World) {
 	}
 }
 
-// Obeys reports whether a unit takes orders, which a routed one does not.
+// Obeys reports whether a unit takes orders, which a routed one does not. One that is aboard takes none either,
+// which the caller sees from [world.Unit.Carrier].
 func (m *Military) Obeys(unit world.UnitID) bool {
 	x := m.find(unit)
 	return x == nil || !x.routed
@@ -37,7 +39,7 @@ func (m *Military) Obeys(unit world.UnitID) bool {
 
 // obedient returns the units that take orders.
 func (m *Military) obedient(units []world.Unit) []world.Unit {
-	return slices.DeleteFunc(slices.Clone(units), func(u world.Unit) bool { return !m.Obeys(u.ID) })
+	return slices.DeleteFunc(slices.Clone(units), func(u world.Unit) bool { return u.Carrier != 0 || !m.Obeys(u.ID) })
 }
 
 // rally ends a rout.

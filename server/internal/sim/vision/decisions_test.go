@@ -85,6 +85,7 @@ var decisions = map[string]decision{
 	"world.Unit.Morale": sentAs("Unit.morale", "UnitMove.morale"),
 	// Exactly to the owner. Others get how many quarters are left, see "What a fight shows" in anti-cheat.md.
 	"world.Unit.Strength":     sentAs("Unit.strength", "UnitMove.strength"),
+	"world.Unit.Carrier":      sentAs("Unit.aboard", "UnitMove.aboard"), // Only to the owner, as its ID for the ship.
 	"world.Unit.FullStrength": withheld("tells which technologies the nation has. The quarters are counted from it"),
 
 	"world.Deposit.ID": withheld("internal ID"),

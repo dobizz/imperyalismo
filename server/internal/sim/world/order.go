@@ -12,6 +12,10 @@ const (
 	OrderAttack
 	OrderPatrol
 	OrderGuard
+	// OrderEmbark is that of a land unit that goes aboard a ship, and OrderDisembark that of a ship that lands
+	// who is aboard.
+	OrderEmbark
+	OrderDisembark
 	// OrderKinds is how many there are.
 	OrderKinds
 )
@@ -34,13 +38,14 @@ type Order struct {
 	Unit   UnitID
 	Stance Stance
 	Kind   OrderKind
-	// Goal is where the unit will stand after a move, or the hex that it guards.
+	// Goal is where the unit will stand after a move, the hex that it guards, or the one where it lands its
+	// passengers.
 	Goal Hex
 	// Points holds the hexes of a patrol, from the one where it began. Nobody may change it.
 	Points []Hex
 	// Enemy is the number of the [Contact] that the unit was told to attack.
 	Enemy uint64
-	// Ward is the unit that it guards, or 0.
+	// Ward is the unit that it guards, or the ship that it goes aboard, or 0.
 	Ward UnitID
 	// Routed is true for a unit that flees and takes no orders.
 	Routed bool

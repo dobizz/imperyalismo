@@ -29,6 +29,11 @@ type rules struct {
 	// rally is the morale from which a routed unit obeys again, and lookAgain how often it looks for a better way.
 	rally     kernel.Quantity
 	lookAgain kernel.Tick
+	// embark and disembark are how long it takes to board a ship and to land from it.
+	embark, disembark kernel.Tick
+	// repairRate is the thousandths of its full strength that a ship in port gets back in an economy tick, and
+	// repairPrice the percent of its money cost that all of its strength costs.
+	repairRate, repairPrice int64
 	// harbours holds the hex where the ships of each province appear, by province ID less 1.
 	harbours []harbour
 	// movers says how each type of unit moves. It is for lookup only.
@@ -123,6 +128,10 @@ func newRules(w *world.World) (*rules, error) {
 	r.engageDistance = int(number("engage_distance", 1, 20))
 	r.leashDistance = int(number("leash_distance", int64(r.engageDistance), 20))
 	r.guardDistance = int(number("guard_distance", 1, 20))
+	r.embark = kernel.Tick(number("embark_ticks", 1, int64(kernel.Governance)))
+	r.disembark = kernel.Tick(number("disembark_ticks", 1, int64(kernel.Governance)))
+	r.repairRate = number("repair_rate", 0, 1000)
+	r.repairPrice = number("repair_price", 0, 1000)
 	r.combat = newCombatRules(number)
 	r.supply = newSupplyRules(number)
 	var err error
@@ -136,6 +145,7 @@ func newRules(w *world.World) (*rules, error) {
 	for key, u := range set.Units.All() {
 		r.movers[key] = mover{
 			speed: u.Speed, naval: u.Naval(), fights: u.Class != "" && u.Class != content.ClassTransport, rank: rankOf(u.Class),
+			carries: int(u.Carries),
 		}
 	}
 	for key, u := range set.Units.All() {

@@ -314,7 +314,8 @@ func (m *Military) supply(
 	var drawing []world.UnitID // The units within reach, in the order of their IDs.
 	for u := range w.Units() {
 		x, ok := rules.rations[u.Type]
-		if !ok || !s.inRange(u, m.rules.movers[u.Type].naval) {
+		// A unit aboard draws where its ship does, by sea.
+		if !ok || !s.inRange(u, m.rules.movers[u.Type].naval || u.Carrier != 0) {
 			continue
 		}
 		drawing = append(drawing, u.ID)
@@ -373,8 +374,7 @@ func (m *Military) supply(
 	m.shortages = next
 	// A unit without strength is gone, and its people with it, like one that fell in battle.
 	for _, id := range starved {
-		m.bury(id)
-		if err := w.RemoveUnit(id); err != nil {
+		if err := m.remove(w, id); err != nil {
 			return nil, err
 		}
 	}

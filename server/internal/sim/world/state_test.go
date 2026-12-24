@@ -37,9 +37,15 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	t.Parallel()
 	w := worldtest.New()
 	addUnit(t, w, 1, at(0, 20))
-	loop := newLoop(t, w)
+	loop, err := kernel.NewLoop([]byte("sixteen byte seed"), whole{w})
+	if err != nil {
+		t.Fatal(err)
+	}
 	encode := func() []byte {
-		h := hash(t, loop)
+		h, err := kernel.HashState(loop)
+		if err != nil {
+			t.Fatal(err)
+		}
 		return h[:]
 	}
 	// The content is covered by its hash, which TestHashCoversTheContent checks.

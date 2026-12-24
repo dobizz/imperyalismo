@@ -100,7 +100,8 @@ func (m *Military) province(id world.ProvinceID) *province {
 }
 
 // Run is the economy tick. It comes after that of the economy, so the people eat before the armies, recruits
-// get what production, buildings, taxes and upkeep have left, and morale follows from whether the nation could
+// get what production, buildings, taxes and upkeep have left, ships in port are repaired with what is left then,
+// and morale follows from whether the nation could
 // pay just now. A new unit costs upkeep and draws supplies from the next economy tick on.
 func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger, sight Sight) error {
 	insolvent := map[world.NationID]bool{} // For lookup only.
@@ -113,6 +114,10 @@ func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger, si
 	}
 	if err := m.train(w, e, l, insolvent); err != nil {
 		return fmt.Errorf("recruitment: %w", err)
+	}
+	// Before the morale, which ends the rest of units that were hit.
+	if err := m.repair(w, e, l, sight, insolvent); err != nil {
+		return fmt.Errorf("repair: %w", err)
 	}
 	return m.pay(w, insolvent, hungry, sight.Allied)
 }
@@ -142,7 +147,7 @@ func (m *Military) pay(
 			continue
 		default:
 			gain := m.rules.moraleAway
-			if atHome(w, u, m.rules.movers[u.Type].naval, allied) {
+			if atHome(w, u, m.rules.movers[u.Type].naval || u.Carrier != 0, allied) {
 				gain = m.rules.moraleHome
 			}
 			morale = min(u.Morale+gain, world.FullMorale)
@@ -164,11 +169,11 @@ func (m *Military) pay(
 // if its nation owns that, and otherwise of the province of the nation whose town is nearest. The goods
 // that it was made of are lost.
 //
-// The result is NotAble for a civilian unit, and for a nation without a province, where nobody could
-// take the people in.
+// The result is NotAble for a civilian unit, for a unit aboard, for a ship with units aboard, and for a nation
+// without a province, where nobody could take the people in.
 func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (kernel.Result, error) {
 	kind, ok := m.rules.find(u.Type)
-	if !ok {
+	if !ok || u.Carrier != 0 || load(w, u.ID) > 0 {
 		return kernel.NotAble, nil
 	}
 	home := homeOf(w, u)
@@ -268,6 +273,9 @@ func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
 		if a.Kind() == economy.KindRecruitment && !paid[a.ID()] {
 			return fmt.Errorf("%w: money for a unit that nobody recruits", ErrState)
 		}
+	}
+	if err := m.validateAboard(w); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	if err := m.validateShortages(w); err != nil {
 		return fmt.Errorf("%w: %w", ErrState, err)

@@ -187,7 +187,7 @@ func (m *Military) GuardHex(w *world.World, sight Sight, units []world.Unit, hex
 func (m *Military) GuardUnit(w *world.World, sight Sight, units []world.Unit, ward world.Unit) kernel.Result {
 	units = m.obedient(units)
 	t := m.turn(w, sight, 0)
-	if !t.able(units, ward.Hex) {
+	if ward.Carrier != 0 || !t.able(units, ward.Hex) {
 		return kernel.NotAble
 	}
 	goals := t.deal(units, ward.Hex)
@@ -233,7 +233,7 @@ func (m *Military) Orders() iter.Seq[world.Order] {
 			switch x.kind {
 			case world.OrderAttack:
 				o.Enemy = x.enemy
-			case world.OrderMove, world.OrderAttackMove, world.OrderGuard:
+			case world.OrderMove, world.OrderAttackMove, world.OrderGuard, world.OrderDisembark:
 				o.Goal = x.post // It means nothing if there is a ward.
 			}
 			if !yield(o) {

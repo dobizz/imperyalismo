@@ -84,6 +84,10 @@ func decode(payload []byte) (order, error) {
 		return decodeGuardUnits(m.GuardUnits)
 	case *pb.Command_SetStance:
 		return decodeSetStance(m.SetStance)
+	case *pb.Command_EmbarkUnits:
+		return decodeEmbarkUnits(m.EmbarkUnits)
+	case *pb.Command_DisembarkShips:
+		return decodeDisembarkShips(m.DisembarkShips)
 	case *pb.Command_QueueResearch:
 		return decodeQueueResearch(m.QueueResearch)
 	case *pb.Command_MoveResearch:

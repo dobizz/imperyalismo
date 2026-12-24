@@ -34,6 +34,8 @@ type mover struct {
 	fights bool
 	// rank is its place in a formation, from 0 at the front.
 	rank int
+	// carries is how many land units a ship can have aboard.
+	carries int
 }
 
 // TerrainCosts returns what land units and ships pay to enter each terrain, in percent of the easiest one.
@@ -194,6 +196,9 @@ func (m *Military) Advance(w *world.World, sight Sight, tick kernel.Tick) error 
 	}
 	m.drop()
 	t.track()
+	if err := t.ferry(); err != nil {
+		return err
+	}
 	t.look()
 	t.retreat()
 	t.plan(halted)
@@ -374,6 +379,9 @@ func codeHex(c *kernel.Coder, h *world.Hex) {
 func (m *Military) validateMarches(w *world.World) error {
 	for i, x := range m.marches {
 		u, ok := w.Unit(x.unit)
+		if ok && u.Carrier != 0 && (x.going() || x.kind != world.NoOrder || x.enemy != 0 || x.routed) {
+			return fmt.Errorf("unit %d has an order while it is aboard", x.unit)
+		}
 		switch {
 		case i > 0 && x.unit <= m.marches[i-1].unit:
 			return errors.New("marches out of order")
@@ -409,7 +417,7 @@ func (m *Military) validateRout(x *march, u world.Unit) error {
 		return errors.New("is restless for too long")
 	case x.routed && !m.rules.movers[u.Type].fights:
 		return errors.New("flees but never fights")
-	case !x.routed && (x.sheltered || x.dash || x.due != 0 || x.haven != world.Hex{}):
+	case !x.routed && (x.sheltered || x.dash || x.haven != world.Hex{} || x.due != 0 && !ferrying(x.kind)):
 		return errors.New("flees without a rout")
 	case x.due < 0 || !x.sheltered && (x.dash || x.haven != world.Hex{}):
 		return errors.New("flees to no town in a wrong way")
@@ -443,8 +451,10 @@ func (m *Military) validateOrder(x *march) error {
 		return errors.New("has a patrol with the wrong number of points")
 	case patrol && (x.leg < 0 || x.leg >= len(x.points)):
 		return errors.New("is on a leg that its patrol does not have")
-	case x.ward != 0 && x.kind != world.OrderGuard || x.ward == x.unit:
+	case x.ward != 0 && x.kind != world.OrderGuard && x.kind != world.OrderEmbark || x.ward == x.unit:
 		return errors.New("guards a unit by another order, or itself")
+	case x.kind == world.OrderEmbark && x.ward == 0 || ferrying(x.kind) && (x.enemy != 0 || x.pace != 0):
+		return errors.New("boards nothing, or goes after a unit on the way to a ship")
 	}
 	return nil
 }

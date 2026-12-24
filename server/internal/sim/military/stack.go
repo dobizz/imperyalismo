@@ -26,7 +26,7 @@ func stand(x *march, u world.Unit) (at world.Hex, ok bool) {
 	switch {
 	case x == nil || !x.going():
 		return u.Hex, true
-	case x.kind == world.OrderPatrol && x.enemy == 0:
+	case x.kind == world.OrderPatrol && x.enemy == 0 || x.kind == world.OrderEmbark:
 		return world.Hex{}, false
 	}
 	return x.goal, true
@@ -41,7 +41,7 @@ func (t *turn) crowd(nation world.NationID) crowd {
 	c = crowd{}
 	i := 0
 	for u := range t.w.Units() {
-		if u.Owner != nation {
+		if u.Owner != nation || u.Carrier != 0 {
 			continue
 		}
 		for i < len(t.marches) && t.marches[i].unit < u.ID {

@@ -206,6 +206,7 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Err() == nil && c.Since(8) {
 		s.Treaties.StateContracts(c)
+		s.World.StateAboard(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.

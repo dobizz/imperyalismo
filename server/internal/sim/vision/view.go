@@ -135,6 +135,8 @@ type visibleUnit struct {
 	route []world.Hex
 	task  task // See [Vision.taskOf].
 	force force
+	// aboard is the serial number that the nation has for the ship that its unit is aboard, or 0.
+	aboard uint64
 }
 
 // appendVisible appends the units that a nation sees, in the order of their server IDs.
@@ -146,6 +148,9 @@ func (v *Vision) appendVisible(list []visibleUnit, s *sight, nation world.Nation
 			unit.leg, unit.route = way(u, s, nation)
 			unit.task = v.taskOf(u, s, nation)
 			unit.force = forceOf(u, nation)
+			if u.Owner == nation && u.Carrier != 0 {
+				unit.aboard = s.serials[v.unitAt(u.Carrier)] // A ship of the same nation, which sees it.
+			}
 			list = append(list, unit)
 		}
 	}
@@ -176,6 +181,9 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 		unit.Routed = u.task.routed
 		unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
 		unit.Supply = pb.SupplyStage(u.force.supply)
+		if u.aboard != 0 {
+			unit.Aboard = v.issuer.id(nation, u.aboard)
+		}
 		list = append(list, unit)
 	}
 	return list
@@ -195,6 +203,12 @@ func (v *Vision) appendLastSeen(units []*pb.Unit, s *sight, i int32) []*pb.Unit 
 		units = append(units, v.viewUnit(i, u))
 	}
 	return units
+}
+
+// unitAt returns the place of a unit in v.state, where it must be.
+func (v *Vision) unitAt(id world.UnitID) int {
+	at, _ := slices.BinarySearchFunc(v.state.units, id, func(u source, id world.UnitID) int { return cmp.Compare(u.ID, id) })
+	return at
 }
 
 // viewUnit is the only place that turns a unit into something a player sees. It sets no ID, because a
@@ -224,7 +238,7 @@ func (v *Vision) Known(nation world.NationID, blocks func(owner world.NationID) 
 	if blocks != nil {
 		blocked = make([]bool, hexCount)
 		for _, u := range v.state.units {
-			if u.Owner != nation && s.sources[u.index] > 0 && blocks(u.Owner) {
+			if u.Owner != nation && u.Carrier == 0 && s.sources[u.index] > 0 && blocks(u.Owner) {
 				blocked[u.index] = true
 			}
 		}

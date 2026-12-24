@@ -224,8 +224,12 @@ func (v *Vision) Update(tick kernel.Tick) {
 func observe(w *world.World, params Params, spare state) state {
 	s := state{units: spare.units[:0], owners: spare.owners[:0], watched: spare.watched[:0]}
 	for u := range w.Units() {
+		radius := 0 // A unit aboard sees nothing that its ship does not.
+		if u.Carrier == 0 {
+			radius = params.Unit(u)
+		}
 		s.units = append(s.units, source{
-			Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1,
+			Unit: u, index: indexOf(u.Hex), radius: radius, next: -1, previous: -1,
 			order: world.Order{Unit: u.ID, Stance: world.DefensiveStance},
 		})
 	}
@@ -270,7 +274,9 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 			old = old[1:]
 		}
 		if len(old) > 0 && old[0].ID == u.ID {
-			old[0].next = u.index
+			if u.Carrier == 0 { // One that has gone aboard is gone from the map.
+				old[0].next = u.index
+			}
 			u.previous = int32(len(v.state.units) - len(old)) //nolint:gosec // Far fewer than 2^31 fit in memory.
 			before := old[0]
 			old = old[1:]

@@ -11,6 +11,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
 const (
@@ -213,10 +214,25 @@ type shortages struct{ m *military.Military }
 
 func (s shortages) State(c *kernel.Coder) { s.m.StateSupply(c) }
 
-// contracts codes what version 8 added.
+// contracts codes how far subsidies and loans are, which version 8 added.
 type contracts struct{ t *diplomacy.Treaties }
 
 func (x contracts) State(c *kernel.Coder) { x.t.StateContracts(c) }
+
+// aboard codes who is aboard which ship, which version 8 added.
+type aboard struct{ w *world.World }
+
+func (a aboard) State(c *kernel.Coder) { a.w.StateAboard(c) }
+
+// addedIn8 returns how many bytes of the state came with version 8.
+func addedIn8(t *testing.T, s *State) int {
+	t.Helper()
+	n := 0
+	for _, part := range []interface{ State(c *kernel.Coder) }{contracts{s.Treaties}, aboard{s.World}} {
+		n += len(encoded(t, part)) - len(encoded(t, nothing{}))
+	}
+	return n
+}
 
 // addedSince returns how many bytes at the end of the state came after version 3 or 4.
 func addedSince(t *testing.T, m *Match, version byte) int {
@@ -224,8 +240,7 @@ func addedSince(t *testing.T, m *Match, version byte) int {
 	s, rest := m.State(), len(encoded(t, nothing{}))
 	added := len(encoded(t, sabotage{s.Economy})) + len(encoded(t, s.Espionage)) +
 		len(encoded(t, governance{s.Economy})) + len(encoded(t, embassies{s.Treaties})) +
-		len(encoded(t, shortages{s.Military})) +
-		len(encoded(t, contracts{s.Treaties})) - 6*rest + chanceSize
+		len(encoded(t, shortages{s.Military})) + addedIn8(t, s) - 5*rest + chanceSize
 	if version == 3 {
 		added += len(encoded(t, s.Market)) + len(encoded(t, s.Tech)) - 2*rest
 	}

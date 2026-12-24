@@ -242,8 +242,10 @@ type pair struct {
 	disband, demoralize, order, instruct, stances, weaken, starve bool
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
-	// supplyRNG and loanRNG are for the last two of hiddenChanges alone, see change.
-	supplyRNG, loanRNG *rand.Rand
+	// Each of these is for one of the last hiddenChanges alone, see change.
+	supplyRNG, loanRNG, aboardRNG *rand.Rand
+	// board puts units of others aboard their ships, also aboard those that the player sees.
+	board bool
 	// battle is where two rivals fight in the second match only, if they do.
 	battle  *world.Hex
 	plan    []planned
@@ -270,6 +272,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		t: t, rng: rand.New(rand.NewPCG(seed, 5)), //nolint:gosec // A repeatable test.
 		supplyRNG: rand.New(rand.NewPCG(seed, 6)), //nolint:gosec // The same.
 		loanRNG:   rand.New(rand.NewPCG(seed, 7)), //nolint:gosec // The same.
+		aboardRNG: rand.New(rand.NewPCG(seed, 8)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -597,8 +600,10 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
-	{"supply of others", func(p *pair) { p.starve = true }}, // Keep these two last, see change. In changeUnits.
+	// Keep these last, see change. Supply and passengers are in changeUnits.
+	{"supply of others", func(p *pair) { p.starve = true }},
 	{"loans of others", (*pair).lendSecretly},
+	{"passengers of others", func(p *pair) { p.board = true }},
 }
 
 // lendSecretly gives two rivals a loan, which is repaid, and a subsidy that cannot be paid.
@@ -1083,6 +1088,37 @@ func (p *pair) changeUnits() {
 				p.t.Fatal(err)
 			}
 			p.used["strength of others"] = true
+		}
+	}
+	if p.board { // Last, so that nothing above is different for the units that there are without it.
+		p.fillShips()
+	}
+}
+
+// fillShips puts land units aboard a few ships of others. The player may see such a ship, but never who is on it.
+func (p *pair) fillShips() {
+	w := p.other.State().World
+	var ships []world.Unit
+	for u := range w.Units() {
+		kind, _ := w.Content().Units.Get(u.Type)
+		if u.Owner != p.player && kind.Carries > 0 {
+			ships = append(ships, u)
+		}
+	}
+	for range min(3, len(ships)) {
+		i := p.aboardRNG.IntN(len(ships))
+		ship := ships[i]
+		ships = slices.Delete(ships, i, i+1)
+		kind, _ := w.Content().Units.Get(ship.Type)
+		for range 1 + p.aboardRNG.Int64N(kind.Carries) {
+			id, err := w.AddUnit(ship.Owner, "pikemen", ship.Hex)
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			if err := w.Board(id, ship.ID); err != nil {
+				p.t.Fatal(err)
+			}
+			p.used["passengers of others"] = true
 		}
 	}
 }
@@ -1638,18 +1674,17 @@ func (p *pair) hiddenUnit() uint64 {
 
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
-	// The last two, of supply and loans, have draws of their own, so that the pairs are otherwise what they were
-	// without them.
-	supply, loans := len(hiddenChanges)-2, len(hiddenChanges)-1
+	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG}
+	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
 		hiddenChanges[i].apply(p)
 	}
-	if p.supplyRNG.IntN(2) == 0 {
-		hiddenChanges[supply].apply(p)
-	}
-	if p.loanRNG.IntN(2) == 0 {
-		hiddenChanges[loans].apply(p)
+	for i, rng := range own {
+		if rng.IntN(2) == 0 {
+			hiddenChanges[supply+i].apply(p)
+		}
 	}
 	p.placeOther()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.

@@ -95,8 +95,9 @@ func (v *Vision) number() {
 		for position := range units {
 			u := &units[position]
 			var serial uint64
-			// A nation always sees its own units, so the first condition is only a safeguard.
-			if int(u.Owner) == id || s.sources[u.index] > 0 {
+			// A nation always sees its own units, so the first condition is only a safeguard. Who is aboard a ship
+			// of another nation is not seen.
+			if int(u.Owner) == id || u.Carrier == 0 && s.sources[u.index] > 0 {
 				if u.previous >= 0 {
 					serial = s.serials[u.previous]
 				}

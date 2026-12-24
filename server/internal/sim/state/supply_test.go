@@ -78,7 +78,7 @@ func TestReadsVersion6(t *testing.T) {
 	m := duel(t)
 	data := encoded(t, m.State())
 	added := len(encoded(t, embassies{m.State().Treaties})) + len(encoded(t, shortages{m.State().Military})) +
-		len(encoded(t, contracts{m.State().Treaties})) - 3*len(encoded(t, nothing{}))
+		addedIn8(t, m.State()) - 2*len(encoded(t, nothing{}))
 	old := slices.Concat(data[:len(data)-chanceSize-added], data[len(data)-chanceSize:])
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(6, old, s); err != nil {
@@ -89,13 +89,12 @@ func TestReadsVersion6(t *testing.T) {
 	}
 }
 
-// A match from before there were subsidies and loans has none.
+// A match from before there were subsidies, loans and transport has none, and nobody is aboard.
 func TestReadsVersion7(t *testing.T) {
 	t.Parallel()
 	m := duel(t)
 	data := encoded(t, m.State())
-	added := len(encoded(t, contracts{m.State().Treaties})) - len(encoded(t, nothing{}))
-	old := slices.Concat(data[:len(data)-chanceSize-added], data[len(data)-chanceSize:])
+	old := slices.Concat(data[:len(data)-chanceSize-addedIn8(t, m.State())], data[len(data)-chanceSize:])
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(7, old, s); err != nil {
 		t.Fatal(err)
