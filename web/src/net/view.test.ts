@@ -3,7 +3,10 @@ import { expect, test } from "vitest";
 import {
   type EconomyDeltaSchema,
   FlowReason,
+  OrderKind,
+  Stance,
   Terrain,
+  type UnitMoveSchema,
   ViewDeltaSchema,
   ViewSnapshotSchema,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -290,4 +293,29 @@ test("follows the step and route of a unit", () => {
     }),
   );
   expect(whole.units.get(1n)).toMatchObject({ step: step(1, 3), route: [1] });
+});
+
+test("keeps the order and stance of a unit until they change", () => {
+  const move = (change: MessageInitShape<typeof UnitMoveSchema>) =>
+    delta({ movedUnits: [{ id: 7n, column: 0, row: 0, ...change }] });
+  const patrol = { kind: OrderKind.PATROL, hexes: [0, 2], target: 0n };
+  const patrolling = applyDelta(start(), move({ order: patrol, stance: Stance.HOLD }));
+  expect(patrolling.units.get(7n)).toMatchObject({ order: patrol, stance: Stance.HOLD });
+  // What is not sent stays.
+  const later = applyDelta(patrolling, move({}));
+  expect(later.units.get(7n)).toMatchObject({ order: patrol, stance: Stance.HOLD });
+  // An empty order takes the order away, but not the stance.
+  const idle = applyDelta(later, move({ order: {} }));
+  expect(idle.units.get(7n)).not.toHaveProperty("order");
+  expect(idle.units.get(7n)?.stance).toBe(Stance.HOLD);
+
+  const attack = { kind: OrderKind.ATTACK, hexes: [], target: 9n };
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [{ id: 1n, owner: "ming", type: "militia", order: attack, stance: Stance.AGGRESSIVE }],
+    }),
+  );
+  expect(whole.units.get(1n)).toMatchObject({ order: attack, stance: Stance.AGGRESSIVE });
 });

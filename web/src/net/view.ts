@@ -12,11 +12,13 @@ import type {
   ProvinceEconomy,
   Economy as SentEconomy,
   Unit as SentUnit,
+  Stance,
   Stock,
   Terrain,
   Town,
   Transport,
   UnitMove,
+  UnitOrder,
   ViewDelta,
   ViewSnapshot,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -49,6 +51,9 @@ export interface Step {
   readonly toTick: number;
 }
 
+/** What the player's own unit was told to do. */
+export type Order = Readonly<Pick<UnitOrder, "kind" | "hexes" | "target">>;
+
 /** A unit that is in view. */
 export interface Unit extends Sighting {
   /** Names the unit in commands. */
@@ -57,6 +62,10 @@ export interface Unit extends Sighting {
   readonly step?: Step;
   /** The hexes that the player's own unit has still to enter, as indexes. Missing if it has none. */
   readonly route?: readonly number[];
+  /** Missing for a unit without an order, and for those of others. */
+  readonly order?: Order;
+  /** What the player's own unit does by itself. Missing for those of others. */
+  readonly stance?: Stance;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -313,11 +322,12 @@ class Draft {
   }
 
   addUnits(units: readonly SentUnit[]) {
-    for (const { id, column, row, owner, type, step, route } of units) {
+    for (const { id, column, row, owner, type, step, route, order, stance } of units) {
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
         ...way(step, route?.hexes),
+        ...task(order, stance),
       });
     }
   }
@@ -330,9 +340,10 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now.
+   * sent is the one before, without the hex that the unit is on now. An order or stance that is not sent
+   * is the one before.
    */
-  moveUnit({ id, column, row, step, route }: UnitMove) {
+  moveUnit({ id, column, row, step, route, order, stance }: UnitMove) {
     const unit = this.view.units.get(id);
     if (!unit) {
       throw new ViewError("a unit that is not in view moves");
@@ -343,7 +354,11 @@ class Draft {
     if (!hexes) {
       hexes = unit.route?.[0] === index ? unit.route.slice(1) : unit.route;
     }
-    this.#visible().set(id, { id, column, row, owner, type, ...way(step, hexes) });
+    this.#visible().set(id, {
+      ...{ id, column, row, owner, type },
+      ...way(step, hexes),
+      ...task(order ?? unit.order, stance || unit.stance),
+    });
   }
 }
 
@@ -362,5 +377,18 @@ function way(
       },
     }),
     ...(route?.length && { route }),
+  };
+}
+
+/** The order and the stance of a unit, without those that there is nothing of. */
+function task(
+  order: Order | undefined,
+  stance: Stance | undefined,
+): Pick<Unit, "order" | "stance"> {
+  return {
+    ...(order?.kind && {
+      order: { kind: order.kind, hexes: order.hexes, target: order.target },
+    }),
+    ...(stance && { stance }),
   };
 }
