@@ -38,7 +38,7 @@ test("two players trade, and both see what became of it", async ({
   browser,
   baseURL: url,
 }, testInfo) => {
-  test.setTimeout(4 * MINUTE);
+  test.setTimeout(5 * MINUTE);
   const baseURL = url ?? "";
   const other = await another(browser, baseURL);
   const buyer = other.page;
@@ -168,9 +168,55 @@ test("two players trade, and both see what became of it", async ({
   await expect(market(seller)).toContainText("Your nation has no open offers.");
   await expect(own.getByRole("heading", { name: "Your offers" })).toBeFocused();
 
+  // The seller offers timber once more, and then turns against the buyer.
+  const patiently = expect.configure({ timeout: PATIENCE });
+  await has(seller, "Sell");
+  await market(seller).getByLabel("Quantity").fill("1");
+  await market(seller)
+    .getByLabel(/^Price/)
+    .fill("9000");
+  await button(seller, "Post offer").click();
+  await patiently(own.getByRole("listitem")).toHaveCount(1);
+  await button(buyer, "Offers").click();
+  await market(buyer).getByLabel("Partner").selectOption("");
+  const dear = market(buyer).getByRole("row", { name: /Portugal.*9,000/ });
+  await patiently(dear).toBeVisible();
+
+  const entry = (page: Page, nation: RegExp) =>
+    market(page).getByRole("listitem", { name: nation });
+  await button(seller, "Partners").click();
+  await button(buyer, "Partners").click();
+  const japan = entry(seller, /Japan/);
+  await japan.getByText(/^Tariff and trade/).click();
+  await japan.getByLabel(/^Your new tariff on/).fill("25");
+  await japan.getByRole("button", { name: "Set tariff" }).click();
+  await patiently(japan).toContainText("25% on what you buy from them");
+  await japan.getByRole("button", { name: "Close trade" }).click();
+  await japan.getByRole("button", { name: "Yes, close trade" }).scrollIntoViewIfNeeded();
+  await shot(seller, "partners-confirm");
+  await japan.getByRole("button", { name: "Yes, close trade" }).click();
+  await patiently(japan).toContainText("Closed by you");
+  await patiently(japan).toContainText(/You can change this again in (12 h 0|11 h 5\d) min\./);
+  await patiently(japan.getByRole("button", { name: "Open trade" })).toBeDisabled();
+  await shot(seller, "partners-closed");
+
+  const portugal = entry(buyer, /Portugal/);
+  await patiently(portugal).toContainText("25% on what they buy from you");
+  await patiently(portugal).toContainText(/Closed by .*Portugal/);
+  await shot(buyer, "partners-against");
+  await button(buyer, "Offers").click();
+  await patiently(market(buyer).getByText(/^You cannot trade with/)).toContainText("Portugal");
+  await patiently(dear).toHaveCount(0);
+
   // On a large screen the panel is beside the map.
-  await seller.setViewportSize({ width: 1280, height: 720 });
-  await shot(seller, "desktop");
+  for (const [page, name] of [
+    [seller, "desktop-dark"],
+    [buyer, "desktop-light"],
+  ] as const) {
+    await button(page, "Partners").click();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await shot(page, name);
+  }
   await seller.keyboard.press("Escape");
   await expect(market(seller)).toHaveCount(0);
   await expect(button(seller, "Market")).toBeFocused();

@@ -135,7 +135,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -198,20 +198,31 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 ### Panels over the map
 
-`web/src/features/panel` has the frame that the economy and the market share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
+`web/src/features/panel` has the frame that the economy, the market and knowledge share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
 
-**The market panel** in `web/src/features/market` shows offers, prices and cargo from the store and sends `PostOffer` and `CancelOffer`. It explains the rules but decides nothing.
+**The market panel** in `web/src/features/market` shows offers, prices, cargo and partners from the store and sends `PostOffer`, `CancelOffer`, `SetTariff` and `SetEmbargo`. It explains the rules but decides nothing.
 
 - **Amounts** that a player types are read as whole thousandths, never as floats. A comma or a fourth decimal is refused.
 - **Price of an offer of another nation:** the panel shows the limit, the tariff, and the limit with the tariff worked in, by the formula of `sim/trade`. It sorts by the last. "Buy" and "Sell" fill the form with the price that is just enough.
 - **Changing an offer** has no command of its own. The panel cancels the offer and posts the new one once the server has accepted that, also if the panel has closed meanwhile. If part of the offer was traded after the player opened it, the panel asks them to check the quantity first, or that part would be offered again.
+- **Tariffs and embargoes:** the Partners page has one entry for every other nation, with both tariffs and who has closed trade. The view shows the tariff that counts, not whether it was set, so the page does not say. Closing trade asks first. Until `embargo_change_tick` the button is off and counts down in minutes. The limits of a tariff, the usual one and the 12 hours of an embargo are not sent by the server: `RULES` in `offers.ts` repeats them, only to explain.
 - **Price chart:** drawn as SVG without a library. An hour without trades is a gap. A table beside it has the same numbers.
+
+**The knowledge panel** in `web/src/features/technology` has the pages Technologies and Spies, whose parts for spies are in `web/src/features/espionage`. It sends the orders for research and spies.
+
+- **Tree:** one list for each branch, with every technology after its prerequisites. Each entry names what it needs and what it leads to, so the order does not have to be seen.
+- **Year:** the view has no year. The client works it out from the tick, the length of the match and the calendar in the catalogue, only to say what cannot be had yet. The server decides.
+- **Price:** the view has the price with the discount. So the full price is shown only without one, because it cannot be worked out exactly from a price that was rounded down. What is left to pay is shown for technologies in the queue, for which the server sends it.
+- **Stolen work:** shown from the reports of the spies, which keep the latest 20.
+- **Missions:** the form offers provinces of others with their owner as last seen, and technologies whose year has come and whose prerequisites the nation knows. The server may still refuse.
 
 ### Game data to display
 
-`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep and recipes from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 28 KB. The client shows it and decides nothing with it.
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 44 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `provinces` (those on land), `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
+- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land), `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
+- `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
+- `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
 
 An error is `{"error": "<code>"}`:
@@ -242,7 +253,7 @@ An error is `{"error": "<code>"}`:
 
 ### Orders to units
 
-Every order names units by their IDs in the view. `MoveUnits` adds a hex, whether to attack on the way, and a formation. `StopUnits` adds nothing, `AttackUnit` the ID of a foreign unit, `PatrolUnits` 1 to 8 waypoints, `GuardUnits` an own unit or a hex, and `SetStance` a stance. All take 1 to 400 IDs, which fits well within the 4 KiB of a command; repeated IDs count once. The nation comes from the seat. A unit that is missing, out of sight or foreign gives `INVALID_TARGET` for the whole order, and an order that changes nothing for that reason changes nothing at all. A target of `AttackUnit` that is missing, out of sight or the player's own gives `INVALID_TARGET` too. See [Movement](gameplay.md#movement) and [Orders and stances](gameplay.md#orders-and-stances) for the rules.
+Every order names units by their IDs in the view. `MoveUnits` adds a hex, whether to attack on the way, and a formation. `StopUnits` adds nothing, `AttackUnit` the ID of a foreign unit, `PatrolUnits` 1 to 8 waypoints, `GuardUnits` an own unit or a hex, and `SetStance` a stance. All take 1 to 400 IDs, which fits well within the 4 KiB of a command; repeated IDs count once. The nation comes from the seat. A unit that is missing, out of sight or foreign gives `INVALID_TARGET` for the whole order, and an order that changes nothing for that reason changes nothing at all. A target of `AttackUnit` that is missing, out of sight or the player's own gives `INVALID_TARGET` too. Orders to move, stop, attack, patrol and guard leave [routed](gameplay.md#rout-and-rally) units out, and give `NOT_ABLE` if they name no others. The view says of a player's own unit that it is routed, in `Unit.routed` and `UnitMove.routed`. See [Movement](gameplay.md#movement) and [Orders and stances](gameplay.md#orders-and-stances) for the rules.
 
 A view says where a unit is, as a whole hex. A unit on the way also has its `step`: the next hex, and the ticks when it left and when it arrives. A player's own unit also has its `route`, the hexes still to enter. Both are sent when they change, not every tick: a delta replaces the step of a unit that moved or got a new order, and drops the first hex of a route by itself.
 
@@ -283,7 +294,7 @@ A view has a `Technology` part with only the nation's own data, made by `sim/vis
 
 ### A nation's own spies
 
-A view has an `Espionage` part with only the nation's own data: its spies with skill, mission and chances, what each mission takes, and the latest reports. A delta has the spies and reports that are new or changed, and the numbers of those that are gone. The store of the client in `web/src/net` keeps this part. The screen is task P6-15.
+A view has an `Espionage` part with only the nation's own data: its spies with skill, mission and chances, what each mission takes, and the latest reports. A delta has the spies and reports that are new or changed, and the numbers of those that are gone. The store of the client in `web/src/net` keeps this part.
 
 `RecruitSpy`, `SendSpy`, `RecallSpy` and `DismissSpy` name a spy by its number within the nation. `SendSpy` names the province to scout or sabotage, or the nation and technology to steal from. The server takes the owner of the province from what the player knows, never from the world.
 
@@ -291,7 +302,7 @@ A view has an `Espionage` part with only the nation's own data: its spies with s
 
 ### Technology and the other systems
 
-`sim/tech` holds what every nation knows. One function there teaches a nation something, whatever the route, and it refuses a technology before its year. When a nation learns something, `sim/effects` works out all its effects once. `sim/economy` and `sim/military` get them and keep a copy of their rules for each nation, so a tick costs no more than before. They import `sim/effects` and not `sim/tech`. The administrative capacity can be read from `Effects` too, for the task that will need it.
+`sim/tech` holds what every nation knows. One function there teaches a nation something, whatever the route, and it refuses a technology before its year. When a nation learns something, `sim/effects` works out all its effects once. `sim/economy` and `sim/military` get them and keep a copy of their rules for each nation, so a tick costs no more than before. They import `sim/effects` and not `sim/tech`. The administrative capacity is one of the numbers that they change. [Governance](gameplay.md#governance-the-brake-on-fast-expansion) is in `sim/economy`, which finds the distances to the capital again only when the connections change. A province changes owner through one function, `State.Cede`, which ends what the old owner ordered there.
 
 ### Game socket
 

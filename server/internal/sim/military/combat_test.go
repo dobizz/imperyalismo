@@ -117,10 +117,13 @@ func (a *arena) set(u world.Unit, strength, morale kernel.Quantity) world.Unit {
 	return a.unit(u.ID)
 }
 
-// duel lets two units fight until one is gone, and returns how many rounds that took.
+// stands reports whether a unit is still there and has not routed.
+func (a *arena) stands(u world.Unit) bool { return a.left(u) > 0 && a.m.Obeys(u.ID) }
+
+// duel lets two units fight until one is gone or routs, and returns how many rounds that took.
 func (a *arena) duel(first, second world.Unit) (rounds int) {
 	a.Helper()
-	for a.left(first) > 0 && a.left(second) > 0 {
+	for a.stands(first) && a.stands(second) {
 		if rounds++; rounds > 2000 {
 			a.Fatalf("%s and %s fight for ever", first.Type, second.Type)
 		}
@@ -156,11 +159,11 @@ var classes = []string{"pikemen", "archers", "lancers", "catapults", "galleys", 
 func TestMatchups(t *testing.T) {
 	t.Parallel()
 	want := [][]kernel.Quantity{
-		{120, 120, 180, 90, 0, 0},
-		{180, 120, 90, 120, 0, 0},
-		{90, 180, 120, 180, 0, 0},
-		{180, 120, 90, 120, 0, 0},
-		{0, 0, 0, 0, 120, 240},
+		{60, 60, 90, 45, 0, 0},
+		{90, 60, 45, 60, 0, 0},
+		{45, 90, 60, 90, 0, 0},
+		{90, 60, 45, 60, 0, 0},
+		{0, 0, 0, 0, 60, 120},
 		{0, 0, 0, 0, 0, 0},
 	}
 	r, err := newRules(newLab(t).w)
@@ -226,31 +229,31 @@ func TestGoldenFights(t *testing.T) {
 }
 
 var goldenFights = []string{
-	"pikemen pikemen: 188 s, 0 357",
-	"pikemen archers: 154 s, 320 0",
-	"pikemen lancers: 144 s, 0 3593",
-	"pikemen catapults: 53 s, 0 9605",
-	"archers archers: 188 s, 0 315",
-	"archers lancers: 31 s, 0 13830",
-	"archers catapults: 67 s, 0 8799",
-	"lancers lancers: 187 s, 0 543",
-	"lancers catapults: 54 s, 11981 0",
-	"catapults catapults: 187 s, 0 443",
-	"galleys galleys: 184 s, 692 0",
-	"galleys merchant_ships: 17 s, 10000 0",
+	"pikemen pikemen: 167 s, 3880 4092",
+	"pikemen archers: 143 s, 3867 2984",
+	"pikemen lancers: 139 s, 3768 7535",
+	"pikemen catapults: 65 s, 3531 10170",
+	"archers archers: 169 s, 3079 3251",
+	"archers lancers: 40 s, 2673 14095",
+	"archers catapults: 83 s, 2835 9555",
+	"lancers lancers: 168 s, 5760 6067",
+	"lancers catapults: 65 s, 12707 4240",
+	"catapults catapults: 169 s, 4601 4845",
+	"galleys galleys: 166 s, 4257 3895",
+	"galleys merchant_ships: 33 s, 10000 0",
 
-	"pikemen pikemen: 188 s, 0 357",
-	"pikemen archers: 81 s, 0 5414",
-	"pikemen lancers: 74 s, 6644 0",
-	"pikemen catapults: 71 s, 0 6872",
-	"archers archers: 188 s, 0 357",
-	"archers lancers: 71 s, 0 6872",
-	"archers catapults: 188 s, 0 357",
-	"lancers lancers: 188 s, 0 357",
-	"lancers catapults: 74 s, 6644 0",
-	"catapults catapults: 188 s, 0 357",
-	"galleys galleys: 184 s, 692 0",
-	"galleys merchant_ships: 42 s, 10000 0",
+	"pikemen pikemen: 167 s, 3880 4092",
+	"pikemen archers: 92 s, 3594 6676",
+	"pikemen lancers: 89 s, 7495 3581",
+	"pikemen catapults: 85 s, 3567 7670",
+	"archers archers: 167 s, 3880 4092",
+	"archers lancers: 85 s, 3567 7670",
+	"archers catapults: 167 s, 3880 4092",
+	"lancers lancers: 167 s, 3880 4092",
+	"lancers catapults: 89 s, 7495 3581",
+	"catapults catapults: 167 s, 3880 4092",
+	"galleys galleys: 166 s, 4257 3895",
+	"galleys merchant_ships: 83 s, 10000 0",
 }
 
 // This is the check of task P5-04. It takes 1,000 fights in which nothing but luck differs, then with the units added
@@ -285,16 +288,18 @@ func TestEvenFights(t *testing.T) {
 				took := a.duel(first, second)
 				rounds, shortest, longest = rounds+took, min(shortest, took), max(longest, took)
 				switch {
-				case a.left(first) > 0:
+				case a.stands(first):
 					wins++
-				case a.left(second) > 0:
+				case a.stands(second):
 					losses++
 				}
 			}
 			t.Logf("won %d, lost %d, both gone %d; %d s on average, from %d to %d",
 				wins, losses, fights-wins-losses, rounds/fights, shortest, longest)
-			if decided := wins + losses; decided < fights*95/100 || wins*100 < 47*decided || wins*100 > 53*decided {
-				t.Errorf("won %d of %d fights with a winner", wins, decided)
+			// A fight in which both are gone or rout in the same round counts as half a win for each.
+			share := 2*wins + fights - wins - losses
+			if wins+losses < fights*95/100 || share*100 < 47*2*fights || share*100 > 53*2*fights {
+				t.Errorf("won %d and lost %d of %d fights", wins, losses, fights)
 			}
 			if shortest < 120 || longest > 240 {
 				t.Errorf("they took %d to %d seconds, want 2 to 4 minutes", shortest, longest)
@@ -484,7 +489,7 @@ func TestStrengthAndMoraleCount(t *testing.T) {
 		return r.hit(world.Unit{Strength: strength, FullStrength: 10_000, Morale: morale}, 100, 100, supplied, 100)
 	}
 	for _, tt := range []struct{ strength, morale, want kernel.Quantity }{
-		{10_000, 1000, 120}, {5000, 1000, 90}, {1, 1000, 60}, {10_000, 500, 90}, {10_000, 0, 60}, {1, 0, 30},
+		{10_000, 1000, 60}, {5000, 1000, 45}, {1, 1000, 30}, {10_000, 500, 45}, {10_000, 0, 30}, {1, 0, 15},
 	} {
 		if got := hit(tt.strength, tt.morale); got != tt.want {
 			t.Errorf("strength %d and morale %d deal %d, want %d", tt.strength, tt.morale, got, tt.want)

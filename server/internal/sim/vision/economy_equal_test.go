@@ -64,6 +64,8 @@ func other(field protoreflect.FieldDescriptor) protoreflect.Value {
 		return protoreflect.ValueOfString("x")
 	case protoreflect.Uint32Kind:
 		return protoreflect.ValueOfUint32(1)
+	case protoreflect.Sint32Kind:
+		return protoreflect.ValueOfInt32(1)
 	case protoreflect.Fixed64Kind:
 		return protoreflect.ValueOfUint64(1)
 	case protoreflect.Int64Kind:

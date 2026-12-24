@@ -183,7 +183,7 @@ func (t *turn) look() {
 		if i < len(t.marches) && t.marches[i].unit == u.ID {
 			x = &t.marches[i]
 		}
-		if x.enemy != 0 {
+		if x.enemy != 0 || x.routed {
 			continue
 		}
 		if c, ok := t.nearest(x, u, hostile[u.Owner-1]); ok {

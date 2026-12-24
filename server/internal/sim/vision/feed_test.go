@@ -155,6 +155,7 @@ type clientUnit struct {
 	// morale is -1 for foreign units.
 	strength uint32
 	morale   int
+	routed   bool
 }
 
 func moraleOf(m *uint32) int {
@@ -299,6 +300,9 @@ func (c *client) apply(message *pb.ServerMessage) error {
 		}
 		if move.Morale != nil {
 			u.morale = moraleOf(move.Morale)
+		}
+		if move.Routed != nil {
+			u.routed = move.GetRouted()
 		}
 		if u == before {
 			return fmt.Errorf("unit %x at %d does not change", move.GetId(), to)
@@ -463,9 +467,9 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 	for _, u := range units {
 		now := clientUnit{
 			u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute()),
-			orderText(u.GetOrder()), u.GetStance(), u.GetStrength(), moraleOf(u.Morale),
+			orderText(u.GetOrder()), u.GetStance(), u.GetStrength(), moraleOf(u.Morale), u.GetRouted(),
 		}
-		if own := now.owner == c.nation; own != (now.stance != 0) || own != (now.morale >= 0) || !own && (now.order != "" || now.strength > 4) {
+		if own := now.owner == c.nation; own != (now.stance != 0) || own != (now.morale >= 0) || !own && (now.order != "" || now.strength > 4 || now.routed) {
 			return fmt.Errorf("nation %s gets %+v of %v", c.nation, now, u)
 		}
 		if old, ok := c.units[u.GetId()]; ok && old.owner == now.owner && old.kind == now.kind {

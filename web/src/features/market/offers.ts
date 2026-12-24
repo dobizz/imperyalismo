@@ -7,6 +7,12 @@ import type { Market } from "../../net/view";
 import { formatAmount } from "../economy/amounts";
 import { type Amount, joined } from "../economy/catalogue";
 
+/**
+ * The numbers of "Tariffs" and "Embargoes" in docs/design/gameplay.md. The server does not send them, so
+ * they are here to explain the rules. The server alone decides what it takes.
+ */
+export const RULES = { leastTariff: 0, mostTariff: 50, usualTariff: 10, embargoHours: 12 } as const;
+
 /** The largest number that a message holds. */
 const LARGEST = 2n ** 63n - 1n;
 

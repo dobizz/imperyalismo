@@ -42,6 +42,8 @@ type Order struct {
 	Enemy uint64
 	// Ward is the unit that it guards, or 0.
 	Ward UnitID
+	// Routed is true for a unit that flees and takes no orders.
+	Routed bool
 }
 
 // Contact is a unit of another nation as one nation sees it.

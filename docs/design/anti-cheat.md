@@ -74,6 +74,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | A survey reveals a deposit before it ends | Its cost, time, progress, answers and refusals do not depend on the deposits |
 | Another nation's surveys reveal where the minerals are | Surveys and findings are sent only to the nation that made them |
 | Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
+| Load or unrest tells how another nation is doing | Only the owner gets them. Others learn at most that a province in sight has another owner |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
 | Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
@@ -126,6 +127,8 @@ A player sees how many quarters of its strength a foreign unit in sight has left
 - What the player's own units lose is exact. From that a player can work out roughly how strong and willing the ones that strike them are.
 - Units choose their targets only by what their nation sees, also among the quarters.
 - A foreign unit that falls looks like one that went out of view.
+- That a foreign unit is routed is not said. Others see only that it moves away, and do not learn whether it was told to. So they can guess that its morale is gone.
+- A routed unit flees by what its nation sees and knows, so a hidden unit cannot be found by the way that it takes. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
 
 ### The key test: non-interference
 

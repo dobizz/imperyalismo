@@ -1,0 +1,12 @@
+/** The server runs 5 ticks a second, and an economy tick is a minute. */
+export const TICKS_PER_MINUTE = 300;
+
+/** Writes a length of time in minutes: "2 h 5 min". */
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) {
+    return `${rest} min`;
+  }
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}

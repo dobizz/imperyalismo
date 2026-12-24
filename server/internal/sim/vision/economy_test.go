@@ -316,9 +316,15 @@ func TestLostProvinceLeavesTheEconomy(t *testing.T) {
 			t.Errorf("the loser still has a link from %s: %v", p.GetProvince(), p.GetConnection())
 		}
 	}
-	got := winner.receive(t).GetEconomy().GetProvinces()
-	if len(got) != 1 || got[0].GetProvince() != home.Key || got[0].GetQueue() != nil {
+	// One more province also changes how the winner copes with all the others.
+	gained := winner.receive(t).GetEconomy()
+	got := gained.GetProvinces()
+	at := slices.IndexFunc(got, func(p *pb.ProvinceEconomy) bool { return p.GetProvince() == home.Key })
+	if at < 0 || got[at].GetQueue() != nil {
 		t.Errorf("the winner gets %v", got)
+	}
+	if gained.GetGovernance().GetLoad() == 0 {
+		t.Errorf("the winner does not learn its load: %v", gained)
 	}
 }
 

@@ -79,6 +79,7 @@ func reuse(before, now *pb.Economy) *pb.Economy {
 	}
 	if same && equalFinances(before.GetFinances(), now.GetFinances()) &&
 		equalTransport(before.GetTransport(), now.GetTransport()) &&
+		equalGovernance(before.GetGovernance(), now.GetGovernance()) &&
 		slices.EqualFunc(before.GetStock(), now.GetStock(), equalStock) &&
 		slices.EqualFunc(before.GetFlows(), now.GetFlows(), equalFlows) {
 		return before
@@ -141,6 +142,7 @@ func (v *Vision) viewEconomy(r economy.Report) *pb.Economy {
 			LandUsed: int64(r.Transport.LandUsed), Land: int64(r.Transport.Land),
 			SeaUsed: int64(r.Transport.SeaUsed), Sea: int64(r.Transport.Sea),
 		},
+		Governance: viewGovernance(r.Governance),
 	}
 	for _, f := range r.Flows {
 		e.Flows = append(e.Flows, &pb.Flow{
@@ -169,6 +171,9 @@ func (v *Vision) viewProvince(r *economy.ProvinceReport) *pb.ProvinceEconomy {
 		MasterTraining:  viewTraining(r.People.TrainMasters, r.Masters),
 		Survey:          viewSurvey(r.Survey),
 		Deposits:        viewDeposits(r.Deposits),
+		Unrest:          uint32(r.Unrest), UnrestPerHour: int32(r.UnrestPerHour),
+		LoadBase: uint32(r.Load.Base), LoadPopulation: uint32(r.Load.Population),
+		LoadDistance: uint32(r.Load.Distance), LoadNew: uint32(r.Load.New), LoadCulture: uint32(r.Load.Culture),
 	}
 	for _, b := range r.Buildings {
 		building := &pb.Building{
@@ -197,6 +202,14 @@ func (v *Vision) viewProvince(r *economy.ProvinceReport) *pb.ProvinceEconomy {
 		}
 	}
 	return p
+}
+
+//nolint:gosec // Points and percentages are small and never negative.
+func viewGovernance(g economy.Governance) *pb.Governance {
+	return &pb.Governance{
+		Load: uint32(g.Load), Capacity: uint32(g.Capacity), OverextensionPercent: uint32(g.Overextension),
+		TaxEfficiencyPercent: uint32(g.TaxEfficiency), ArmyUpkeepPercent: uint32(g.ArmyUpkeep),
+	}
 }
 
 func viewTraining(workers int, r economy.TrainingReport) *pb.Training {
@@ -252,8 +265,19 @@ func equalTransport(a, b *pb.Transport) bool {
 		a.GetSeaUsed() == b.GetSeaUsed() && a.GetSea() == b.GetSea()
 }
 
+func equalGovernance(a, b *pb.Governance) bool {
+	return a.GetLoad() == b.GetLoad() && a.GetCapacity() == b.GetCapacity() &&
+		a.GetOverextensionPercent() == b.GetOverextensionPercent() &&
+		a.GetTaxEfficiencyPercent() == b.GetTaxEfficiencyPercent() &&
+		a.GetArmyUpkeepPercent() == b.GetArmyUpkeepPercent()
+}
+
 func equalProvinces(a, b *pb.ProvinceEconomy) bool {
 	return a == b || a.GetProvince() == b.GetProvince() && a.GetConnection() == b.GetConnection() &&
+		a.GetUnrest() == b.GetUnrest() && a.GetUnrestPerHour() == b.GetUnrestPerHour() &&
+		a.GetLoadBase() == b.GetLoadBase() && a.GetLoadPopulation() == b.GetLoadPopulation() &&
+		a.GetLoadDistance() == b.GetLoadDistance() && a.GetLoadNew() == b.GetLoadNew() &&
+		a.GetLoadCulture() == b.GetLoadCulture() &&
 		a.GetSlots() == b.GetSlots() && a.GetFreeSlots() == b.GetFreeSlots() &&
 		a.GetLaborers() == b.GetLaborers() && a.GetArtisans() == b.GetArtisans() && a.GetMasters() == b.GetMasters() &&
 		a.GetHunger() == b.GetHunger() && a.GetUnfed() == b.GetUnfed() && a.GetWanting() == b.GetWanting() &&
@@ -300,6 +324,9 @@ func economyDelta(before, now *pb.Economy) *pb.EconomyDelta {
 	}
 	if !equalTransport(before.GetTransport(), now.GetTransport()) {
 		d.Transport = now.GetTransport()
+	}
+	if !equalGovernance(before.GetGovernance(), now.GetGovernance()) {
+		d.Governance = now.GetGovernance()
 	}
 	var goneStock []*pb.Stock
 	d.Stock, goneStock = changes(before.GetStock(), now.GetStock(), compareStock, equalStock)

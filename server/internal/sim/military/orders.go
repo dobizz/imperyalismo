@@ -20,6 +20,11 @@ type Sight struct {
 	Contacts func(world.NationID) iter.Seq[world.Contact]
 	// Hostile says whether the second nation is hostile to the first. Without it none is.
 	Hostile func(nation, other world.NationID) bool
+	// Allied says whether the second nation is an ally of the first. Without it none is.
+	Allied func(nation, other world.NationID) bool
+	// Owner gives who owned a province when a nation last saw any of it, and whether it has. It is asked only
+	// about allies, and without it none has a town.
+	Owner func(world.NationID, world.ProvinceID) (world.NationID, bool)
 	// Targets gives the units behind the contacts of a nation, for combat alone. Whatever a unit decides must
 	// follow from the contact, and not from what else the server knows of the unit. Without it nobody fights.
 	Targets func(world.NationID) iter.Seq2[world.UnitID, world.Contact]
@@ -36,6 +41,15 @@ func (s *Sight) hostile(nation, other world.NationID) bool {
 	return s.Hostile != nil && nation != other && s.Hostile(nation, other)
 }
 
+// allyOwns reports whether a nation knows a province to be that of an ally.
+func (s *Sight) allyOwns(nation world.NationID, id world.ProvinceID) bool {
+	if s.Allied == nil || s.Owner == nil {
+		return false
+	}
+	owner, known := s.Owner(nation, id)
+	return known && owner != 0 && owner != nation && s.Allied(nation, owner)
+}
+
 // turn is one tick of movement or one command. It keeps what is worked out only once in it.
 type turn struct {
 	*Military
@@ -44,6 +58,7 @@ type turn struct {
 	tick      kernel.Tick
 	knowledge []world.Knowledge // By nation ID less 1. Nil until it is needed, like the crowds.
 	crowds    []crowd
+	perils    []map[world.Hex]bool // By nation ID less 1, see [turn.dangers].
 }
 
 func (m *Military) turn(w *world.World, sight Sight, tick kernel.Tick) *turn {
@@ -88,6 +103,7 @@ func (t *turn) canEnter(u world.Unit, hexes ...world.Hex) bool {
 // The result is NotAble if, as far as the nation knows, none of the units could ever enter the hex. This is
 // so for all orders to a place, and then nothing has changed.
 func (m *Military) Move(w *world.World, sight Sight, units []world.Unit, goal world.Hex, how Manner) kernel.Result {
+	units = m.obedient(units)
 	t := m.turn(w, sight, 0)
 	if !t.able(units, goal) {
 		return kernel.NotAble
@@ -114,6 +130,7 @@ func (m *Military) Move(w *world.World, sight Sight, units []world.Unit, goal wo
 // Attack sends units of one nation after a unit that the nation sees. The result is NotAble if none of them
 // fights and could enter the hex of the target.
 func (m *Military) Attack(w *world.World, sight Sight, units []world.Unit, target world.Contact) kernel.Result {
+	units = m.obedient(units)
 	t := m.turn(w, sight, 0)
 	if !slices.ContainsFunc(units, func(u world.Unit) bool {
 		return m.rulesOf(u.Owner).movers[u.Type].fights && t.canEnter(u, target.Hex)
@@ -132,6 +149,7 @@ func (m *Military) Attack(w *world.World, sight Sight, units []world.Unit, targe
 // Patrol sends units of one nation from where each of them is along some waypoints and back, again and again.
 // A unit that has no other hex to go to stops.
 func (m *Military) Patrol(w *world.World, sight Sight, units []world.Unit, waypoints []world.Hex) kernel.Result {
+	units = m.obedient(units)
 	t := m.turn(w, sight, 0)
 	if !t.able(units, waypoints...) {
 		return kernel.NotAble
@@ -151,6 +169,7 @@ func (m *Military) Patrol(w *world.World, sight Sight, units []world.Unit, waypo
 
 // GuardHex sends units of one nation to a hex, where they stay.
 func (m *Military) GuardHex(w *world.World, sight Sight, units []world.Unit, hex world.Hex) kernel.Result {
+	units = m.obedient(units)
 	t := m.turn(w, sight, 0)
 	if !t.able(units, hex) {
 		return kernel.NotAble
@@ -166,6 +185,7 @@ func (m *Military) GuardHex(w *world.World, sight Sight, units []world.Unit, hex
 
 // GuardUnit makes units of one nation follow another one of that nation, which must not be among them.
 func (m *Military) GuardUnit(w *world.World, sight Sight, units []world.Unit, ward world.Unit) kernel.Result {
+	units = m.obedient(units)
 	t := m.turn(w, sight, 0)
 	if !t.able(units, ward.Hex) {
 		return kernel.NotAble
@@ -192,9 +212,10 @@ func (m *Military) SetStance(u world.Unit, stance world.Stance) {
 	}
 }
 
-// Halt ends the order of a unit, which stays on its hex, also if that is full. It keeps its stance.
+// Halt ends the order of a unit, which stays on its hex, also if that is full. It keeps its stance. A routed unit
+// goes on.
 func (m *Military) Halt(unit world.UnitID) {
-	if x := m.find(unit); x != nil {
+	if x := m.find(unit); x != nil && !x.routed {
 		x.end()
 		if x.over() {
 			m.forget(unit)
@@ -208,7 +229,7 @@ func (m *Military) Orders() iter.Seq[world.Order] {
 	return func(yield func(world.Order) bool) {
 		for i := range m.marches {
 			x := &m.marches[i]
-			o := world.Order{Unit: x.unit, Stance: x.stance, Kind: x.kind, Points: x.points, Ward: x.ward}
+			o := world.Order{Unit: x.unit, Stance: x.stance, Kind: x.kind, Points: x.points, Ward: x.ward, Routed: x.routed}
 			switch x.kind {
 			case world.OrderAttack:
 				o.Enemy = x.enemy

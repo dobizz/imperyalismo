@@ -95,6 +95,8 @@ func newLab(t *testing.T) *game {
 		t.Fatal(err)
 	}
 	g.e.ticksPerYear = weekYear
+	// Nations hold many provinces, so that without this they would all be overextended. See governance_test.go.
+	g.e.rules.balance.capacityBase = largeNumber
 	return g
 }
 

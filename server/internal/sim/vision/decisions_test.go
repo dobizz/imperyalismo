@@ -118,7 +118,7 @@ var decisions = map[string]decision{
 	"economy.Economy.lastEscrow":   withheld("tells how much all nations have built"),
 
 	"economy.Economy.revision": withheld("tells how much all nations do"),
-	"economy.Economy.network":  sentAs("ProvinceEconomy.connection"),
+	"economy.Economy.network":  sentAs("ProvinceEconomy.connection", "ProvinceEconomy.load_distance"),
 
 	"economy.nation.id":             withheld("internal ID"),
 	"economy.nation.rules":          withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
@@ -132,6 +132,8 @@ var decisions = map[string]decision{
 	"economy.nation.transport":      sentAs("Transport.land_used", "Transport.land", "Transport.sea_used", "Transport.sea"),
 
 	"economy.province.buildings":   decidedInside(),
+	"economy.province.unrest":      sentAs("ProvinceEconomy.unrest", "ProvinceEconomy.unrest_per_hour"),
+	"economy.province.acquired":    sentAs("ProvinceEconomy.load_new", "Governance.load"),
 	"economy.province.laborers":    sentAs("ProvinceEconomy.laborers", "ProvinceEconomy.labour"),
 	"economy.province.artisans":    sentAs("ProvinceEconomy.artisans", "ProvinceEconomy.labour"),
 	"economy.province.masters":     sentAs("ProvinceEconomy.masters", "ProvinceEconomy.labour"),
@@ -206,6 +208,13 @@ var decisions = map[string]decision{
 	"military.march.leg":        withheld("the route shows it"),
 	"military.march.back":       withheld("the route shows it"),
 	"military.march.ward":       sentAs("UnitOrder.target"),
+	// Only to the owner, like the rest.
+	"military.march.routed":    sentAs("Unit.routed", "UnitMove.routed"),
+	"military.march.sheltered": withheld("the route shows it"),
+	"military.march.dash":      withheld("the route shows it"),
+	"military.march.haven":     withheld("the route shows where the unit goes"),
+	"military.march.due":       withheld("only for the rules"),
+	"military.march.unrest":    withheld("only for the rules. The morale of the unit shows that it was hit"),
 
 	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
 	"military.province.last":      withheld("tells how much was ever ordered in the province"),
@@ -338,6 +347,10 @@ var ownFields = []string{
 	// Without the counter-spies of anybody, so it is the least that it can be.
 	"SpyChance.least_capture_percent",
 	"Construction.needed", "Survey.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
+	// Worked out from the nation's own provinces, buildings and technologies, and from the content.
+	"ProvinceEconomy.load_base", "ProvinceEconomy.load_population", "ProvinceEconomy.load_culture",
+	"Governance.capacity", "Governance.overextension_percent", "Governance.tax_efficiency_percent",
+	"Governance.army_upkeep_percent",
 }
 
 // This is the check that task P3-02 asks for.

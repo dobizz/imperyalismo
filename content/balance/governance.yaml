@@ -32,3 +32,5 @@
   value: 2
 - key: unrest_rebellion # points of unrest at which a province rebels
   value: 100
+- key: unrest_decay_per_hour # points of unrest that a province loses in an hour in which nothing raises it
+  value: 5

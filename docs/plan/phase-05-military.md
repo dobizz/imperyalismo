@@ -38,7 +38,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-05: Morale and retreat
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-04
 - **Files:** `server/internal/sim/military`
 - **Do:** Rout at zero morale and fall back to the nearest safe owned or allied town.
@@ -99,3 +99,11 @@ Real-time armies and fleets that depend on supply and morale.
 - **Files:** `web/src/game`
 - **Do:** Simple attack, damage and rout effects using placeholder assets.
 - **Verify:** 200 units fighting on screen stay at 60 fps.
+
+## P5-13: Move the capital
+
+- [ ] Done
+- **Depends on:** P5-10, P4-10
+- **Files:** `server/internal/sim/economy`, `server/internal/sim/state`, `proto`, `web/src/features/economy`
+- **Do:** A command that moves the capital to another own province for ducats and time, also after the old one was lost, and a button for it in the province panel. Transport, distance to the capital and trade routes follow the new one.
+- **Verify:** The cost is charged once through the ledger; a province that is foreign, occupied or lost before the move ends is refused or cancels it; connections and administrative load are those of the new capital.

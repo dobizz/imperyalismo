@@ -93,9 +93,9 @@ func TestCombatInAMatch(t *testing.T) {
 	if hash(t, m) != hash(t, restored) {
 		t.Error("the restored match went differently")
 	}
-	left := 0
+	left := 0 // Those that still stand and fight.
 	for _, id := range units {
-		if _, ok := m.State().World.Unit(id); ok {
+		if _, ok := m.State().World.Unit(id); ok && m.State().Military.Obeys(id) {
 			left++
 		}
 	}

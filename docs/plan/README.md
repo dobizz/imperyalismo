@@ -1,6 +1,6 @@
 # Development plan
 
-155 small tasks in 13 phases. Each task names its dependencies, files, work and check, so one agent can do it alone.
+157 small tasks in 13 phases. Each task names its dependencies, files, work and check, so one agent can do it alone.
 
 ## Phases
 
@@ -10,8 +10,8 @@
 | 1 | [Accounts and lobby](phase-01-accounts-and-lobby.md) | 15 | Two people sign in on two browsers, join one match, and each gets a different nation. |
 | 2 | [Simulation core](phase-02-simulation-core.md) | 15 | A match runs, the process is killed, and it resumes with the same state hash as an uninterrupted run. |
 | 3 | [Live map and fog of war](phase-03-live-map-and-fog-of-war.md) | 15 | Two browsers move units on one map, and the non-interference test passes. |
-| 4 | [Economy](phase-04-economy.md) | 14 | A nation can grow, trade, overexpand and go bankrupt, and no goods appear from nowhere. |
-| 5 | [Military](phase-05-military.md) | 12 | Two players fight a land and sea war, take a town by siege, and retreat works. |
+| 4 | [Economy](phase-04-economy.md) | 15 | A nation can grow, trade, overexpand and go bankrupt, and no goods appear from nowhere. |
+| 5 | [Military](phase-05-military.md) | 13 | Two players fight a land and sea war, take a town by siege, and retreat works. |
 | 6 | [Diplomacy, technology and espionage](phase-06-diplomacy-technology-and-espionage.md) | 15 | A player gains a minor nation and gunpowder without fighting. |
 | 7 | [Offline play and victory](phase-07-offline-play-and-victory.md) | 12 | A 7-day match, run at high speed, finishes with ranked results while every player is offline. |
 | 8 | [Bots](phase-08-bots.md) | 10 | A match with one person and 15 bots is playable, and levels rank in the right order. |
@@ -92,6 +92,8 @@ Decided by the owner:
 | Repository | `github.com/dobizz/imperyalismo` |
 | Payment provider | PayPal first, replaceable: [decision 0001](../decisions/0001-payment-provider.md) |
 | Safavid Persia, which held little in 1500 | Starts with its conquests of the next ten years, marked `ahistorical` |
+| Moving the capital | Allowed, at a cost: task P5-13 |
+| Technologies that make units stronger | Only units made afterwards benefit. Existing units keep the strength they were made with |
 
 Still open. The plan uses the default until you say otherwise.
 

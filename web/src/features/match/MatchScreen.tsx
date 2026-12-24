@@ -9,6 +9,7 @@ import { MatchStore } from "../../net/matchStore";
 import { EconomyPanel } from "../economy/EconomyPanel";
 import { MarketPanel } from "../market/MarketPanel";
 import { usePanels } from "../panel/usePanels";
+import { KnowledgePanel } from "../technology/KnowledgePanel";
 import { UnitPanel } from "../units/UnitPanel";
 import { MatchBar } from "./MatchBar";
 
@@ -33,6 +34,7 @@ export function MatchScreen({ id }: { id?: string }) {
           <MatchBar id={id} store={store} map={map} />
           <EconomyPanel store={store} bridge={bridge} panels={panels} />
           <MarketPanel store={store} bridge={bridge} panels={panels} />
+          <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
           <SoundControls />
           <UnitPanel store={store} bridge={bridge} />
         </header>

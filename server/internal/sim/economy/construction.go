@@ -170,6 +170,15 @@ func (e *Economy) dropForeignOrders(l *Ledger, p *province, owner world.NationID
 	if p.builder == owner {
 		return nil
 	}
+	if err := e.cancelOrders(l, p); err != nil {
+		return err
+	}
+	p.builder = owner
+	return nil
+}
+
+// cancelOrders cancels everything that is ordered in a province, and gives the nation that ordered it the refund.
+func (e *Economy) cancelOrders(l *Ledger, p *province) error {
 	for _, w := range p.queue {
 		if err := e.refund(l, p.builder, w); err != nil {
 			return err
@@ -178,7 +187,7 @@ func (e *Economy) dropForeignOrders(l *Ledger, p *province, owner world.NationID
 	if err := e.refundSurvey(l, p.builder, p.survey); err != nil {
 		return err
 	}
-	p.queue, p.newArtisans, p.newMasters, p.lastWork, p.builder = nil, 0, 0, 0, owner
+	p.queue, p.newArtisans, p.newMasters, p.lastWork = nil, 0, 0, 0
 	p.survey = survey{}
 	return nil
 }

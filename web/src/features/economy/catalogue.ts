@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "../../net/api";
+import { type Knowledge, newKnowledge, type SentKnowledge } from "../technology/catalogue";
 import { formatAmount, formatMoney } from "./amounts";
 
 /** An amount in thousandths, of money if the good is empty. */
@@ -19,7 +20,7 @@ interface SentAmount {
 }
 
 /** The answer to `GET /api/catalogue`. */
-export interface SentCatalogue {
+export interface SentCatalogue extends SentKnowledge {
   goods: Named[];
   provinces: Named[];
   buildings: (Named & {
@@ -64,6 +65,8 @@ export interface Catalogue {
   /** What a survey of a province costs, and how long it takes. */
   readonly surveyCost: readonly Amount[];
   readonly surveyMinutes: number;
+  /** Technologies, unit names and the calendar. */
+  readonly knowledge: Knowledge;
 }
 
 const amounts = (list: readonly SentAmount[]): Amount[] =>
@@ -100,6 +103,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     masterCost: amounts(sent?.master_cost ?? []),
     surveyCost: amounts(sent?.survey_cost ?? []),
     surveyMinutes: sent?.survey_minutes ?? 0,
+    knowledge: newKnowledge(sent),
   };
 }
 

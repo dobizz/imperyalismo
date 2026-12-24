@@ -234,6 +234,8 @@ type pair struct {
 	late    []unitPlan         // The same, after all others.
 	// scatter moves or removes the units of others that the player cannot see.
 	scatter bool
+	// rout breaks a few of them, so that they flee. Not in a long run, in which they could flee into sight.
+	rout, long bool
 	// disband, demoralize, order, instruct and stances do something to the units of others in the second match, once they are
 	// there.
 	disband, demoralize, order, instruct, stances, weaken bool
@@ -462,6 +464,7 @@ var hiddenChanges = []hiddenChange{
 		p.used["more units"] = true
 	}},
 	{"units elsewhere or gone", func(p *pair) { p.scatter = true }}, // See placeOther.
+	{"routs of others", func(p *pair) { p.rout = true }},            // See changeUnits.
 	{"units that walk", func(p *pair) {
 		for i, u := range p.units {
 			if u.owner != p.player && p.isFar[u.hex] {
@@ -545,6 +548,8 @@ var hiddenChanges = []hiddenChange{
 		}
 	}},
 	{"findings of others", (*pair).findOthers},
+	{"unrest of others", (*pair).stir},
+	{"new provinces of others", (*pair).reshuffle},
 	{"deposits", (*pair).changeDeposits},
 	{"deposits of the player", (*pair).changeOwnDeposits},
 	{"technologies of others", (*pair).learnedByOthers},
@@ -581,6 +586,43 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
+}
+
+// stir gives provinces of others, far from all that the player sees, some unrest.
+func (p *pair) stir() {
+	for range 3 {
+		if id, ok := p.farID(pick(p.rng, p.rivals)); ok {
+			s := p.other.State()
+			p.used["unrest of others"] = s.Economy.SetUnrest(s.World, id, 1+p.rng.IntN(99)) || p.used["unrest of others"]
+		}
+	}
+}
+
+// reshuffle passes a far province from one rival to another, which also changes the load of both.
+func (p *pair) reshuffle() {
+	a, b := p.twoRivals()
+	id, ok := p.farID(a)
+	if !ok {
+		return
+	}
+	if n, _ := p.other.State().World.Nation(a); n.Capital == id {
+		return
+	}
+	if err := p.other.State().Cede(id, b, 1); err != nil {
+		p.t.Fatal(err)
+	}
+	p.used["new provinces of others"] = true
+}
+
+// farID is farProvince by its ID.
+func (p *pair) farID(owner world.NationID) (world.ProvinceID, bool) {
+	key, ok := p.farProvince(owner)
+	for x := range p.plain.State().World.Provinces() {
+		if ok && x.Key == key {
+			return x.ID, true
+		}
+	}
+	return 0, false
 }
 
 // signTreaties gives the player two partners in both matches, for longer than any of them runs.
@@ -883,8 +925,8 @@ func (p *pair) placeOther() {
 	p.look(p.other)
 }
 
-// changeUnits plans that others disband some units that the player cannot see, and changes the morale of all
-// units of others, also of those that the player sees, unless they strike its own.
+// changeUnits plans that others disband some units that the player cannot see, and changes the morale of the
+// units of others that the player cannot see, and of those of its partners.
 func (p *pair) changeUnits() {
 	w := p.other.State().World
 	if p.order {
@@ -930,13 +972,29 @@ func (p *pair) changeUnits() {
 	}
 	if p.demoralize {
 		for u := range w.Units() {
-			if u.Owner == p.player || u.Owner == p.foe && !p.isFar[u.Hex] {
+			// Morale says when a unit flees, which others see. So of those that the player sees it changes only for
+			// partners, which nobody strikes.
+			if u.Owner == p.player || !p.isFar[u.Hex] && !slices.Contains(p.partners, u.Owner) {
 				continue
 			}
-			if err := w.SetMorale(u.ID, kernel.Quantity(p.rng.Int64N(500))); err != nil {
+			if err := w.SetMorale(u.ID, kernel.Quantity(1+p.rng.Int64N(499))); err != nil {
 				p.t.Fatal(err)
 			}
 			p.used["morale of others"] = true
+		}
+	}
+	if p.rout && !p.long { // Two are enough, because a way that does not exist is searched for again and again.
+		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
+			return u.Owner == p.player || !p.isFar[u.Hex]
+		})
+		for range min(2, len(hidden)) {
+			if err := w.SetMorale(pick(p.rng, hidden).ID, 0); err != nil {
+				p.t.Fatal(err)
+			}
+		}
+		p.other.State().Military.RoutBroken(w)
+		if slices.ContainsFunc(hidden, func(u world.Unit) bool { return !p.other.State().Military.Obeys(u.ID) }) {
+			p.used["routs of others"] = true
 		}
 	}
 	if p.weaken {
@@ -1302,8 +1360,9 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	both(p.seat, kernel.Waiting, p.pack(patrolCommand([]world.Hex{goal(), goal()}, pick(p.rng, own[1:]))))
 	both(p.seat, kernel.Waiting, p.pack(guardCommand(goal(), pick(p.rng, own[1:]))))
 	both(p.seat, kernel.Waiting, p.pack(escortCommand(own[1], own[2])))
-	both(p.seat, kernel.Accepted, p.pack(stanceCommand(pb.Stance_STANCE_AGGRESSIVE, own[1:]...)))
-	p.plan = append(p.plan, planned{tick: recallTick, seat: p.seat, payload: p.pack(stopCommand(own[1:]...)), want: kernel.Accepted})
+	// These two name all units, and one that was sunk by then refuses the whole order, in both matches.
+	both(p.seat, kernel.Waiting, p.pack(stanceCommand(pb.Stance_STANCE_AGGRESSIVE, own[1:]...)))
+	p.plan = append(p.plan, planned{tick: recallTick, seat: p.seat, payload: p.pack(stopCommand(own[1:]...)), want: kernel.Waiting})
 	both(p.seat, refused, p.pack(attackCommand(p.rng.Uint64(), own[1])))
 	both(p.seat, refused, p.pack(attackCommand(own[2], own[1])))
 	both(p.seat, refused, p.pack(escortCommand(p.rng.Uint64(), own[1])))
@@ -1605,6 +1664,7 @@ func (p *pair) recruited(s *side, byPlayer bool) int {
 func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, planted leak) (*pair, string) {
 	t.Helper()
 	p := newPair(t, set, seed)
+	p.long = last > shortRun
 	p.change()
 	atBattle := func(u world.Unit) bool { return p.battle != nil && u.Hex == *p.battle }
 	before := p.other.lost(atBattle)

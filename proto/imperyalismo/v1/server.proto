@@ -118,6 +118,9 @@ message Unit {
   uint32 strength = 10;
   // From 0 to 1000. Set for every unit of the player, and never for others.
   optional uint32 morale = 11;
+  // A unit of the player that has no morale left and flees to a town. It takes no orders until it has rallied. Never
+  // set for others.
+  bool routed = 12;
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -209,7 +212,7 @@ message HexChange {
 }
 
 // UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
-// stance, strength or morale.
+// stance, strength, morale or rout.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -227,6 +230,8 @@ message UnitMove {
   uint32 strength = 8;
   // The new morale. Not set if it is the same, and never for units of other nations.
   optional uint32 morale = 9;
+  // Whether the unit is routed now. Not set if it is the same, and never for units of other nations.
+  optional bool routed = 10;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
@@ -335,6 +340,20 @@ message Economy {
   // The provinces that the nation owns.
   repeated ProvinceEconomy provinces = 4;
   Transport transport = 10;
+  Governance governance = 11;
+}
+
+// Governance is how the nation copes with its provinces. Each province adds administrative load, and load beyond
+// the capacity of the nation costs it taxes, army upkeep and the calm of its people.
+message Governance {
+  // The load of all provinces together, and the capacity, in points.
+  uint32 load = 1;
+  uint32 capacity = 2;
+  // By how much the load exceeds the capacity, in percent of it.
+  uint32 overextension_percent = 3;
+  // The percentages of the taxes that come in, and of the upkeep of soldiers and ships that goes out.
+  uint32 tax_efficiency_percent = 4;
+  uint32 army_upkeep_percent = 5;
 }
 
 // Transport is what the nation can carry to its capital in an economy tick, and what it carried in the last
@@ -359,6 +378,8 @@ message EconomyDelta {
   repeated string lost_provinces = 5;
   // Not set if it is the same as before.
   Transport transport = 10;
+  // Not set if it is the same as before.
+  Governance governance = 11;
 }
 
 // Finances is the money of a nation. What it has less what it owes is its treasury.
@@ -468,6 +489,17 @@ message ProvinceEconomy {
 
   // How the goods of the province get to the capital now.
   Connection connection = 25;
+
+  // The unrest of the province, from 0 to 100. At 100 it rebels, except the capital, which stops short of it.
+  uint32 unrest = 26;
+  // How it moves in an hour, as things stand, before the limits of 0 and 100.
+  sint32 unrest_per_hour = 27;
+  // The parts of the administrative load of the province, in points. Together they are its load.
+  uint32 load_base = 28;
+  uint32 load_population = 29;
+  uint32 load_distance = 30;
+  uint32 load_new = 31;
+  uint32 load_culture = 32;
 }
 
 // Survey is the search for the hidden deposits of a province.

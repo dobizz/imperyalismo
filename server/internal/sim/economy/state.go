@@ -165,6 +165,9 @@ func (e *Economy) validateProvince(w *world.World, l *Ledger, at world.Province,
 	if _, ok := w.Nation(p.worker); !ok && len(p.runs) > 0 || len(p.runs) > len(p.buildings) {
 		return errors.New("work of nobody")
 	}
+	if err := e.validateGovernance(at, p); err != nil {
+		return err
+	}
 	if err := e.validateSabotage(p); err != nil {
 		return err
 	}
@@ -254,4 +257,11 @@ func (e *Economy) possible(b building, r run) bool {
 	default:
 		return false
 	}
+}
+
+func (e *Economy) validateGovernance(at world.Province, p *province) error {
+	if int64(p.unrest) >= e.rules.balance.rebellion || p.acquired < 0 || at.Owner == 0 && (p.unrest != 0 || p.acquired != 0) {
+		return errors.New("impossible unrest")
+	}
+	return nil
 }

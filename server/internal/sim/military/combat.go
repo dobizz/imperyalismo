@@ -177,7 +177,14 @@ func (m *Military) harm(w *world.World, u world.Unit, lost kernel.Quantity) erro
 	if err := w.SetStrength(u.ID, u.Strength-lost); err != nil {
 		return err
 	}
-	return w.SetMorale(u.ID, m.rules.combat.demoralized(u, lost))
+	morale := m.rules.combat.demoralized(u, lost)
+	if err := w.SetMorale(u.ID, morale); err != nil {
+		return err
+	}
+	m.obtain(u).unrest = m.rules.unrest
+	u.Morale = morale
+	m.rout(u)
+	return nil
 }
 
 // foes returns the hostile units that each nation sees, by nation ID less 1, sorted by hex. It is nil if there are
@@ -230,7 +237,7 @@ func (t *turn) strikes(foes [][]foe) []strike {
 		}
 		enemy := uint64(0)
 		if i < len(t.marches) && t.marches[i].unit == u.ID {
-			if t.marches[i].kind == world.OrderMove {
+			if t.marches[i].kind == world.OrderMove || t.marches[i].routed {
 				continue // It ignores everybody.
 			}
 			enemy = t.marches[i].enemy

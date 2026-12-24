@@ -3,6 +3,17 @@ import type { Market } from "../../net/view";
 import type { Catalogue } from "../economy/catalogue";
 import type { Trading } from "./useTrading";
 
+/** The server runs 5 ticks a second. */
+export const TICKS_PER_MINUTE = 300;
+
+export function describeTime(minutes: number): string {
+  if (minutes <= 1) {
+    return "within a minute";
+  }
+  const hours = Math.floor(minutes / 60);
+  return `in ${hours > 0 ? `${hours} h ` : ""}${minutes % 60} min`;
+}
+
 /** What every page of the market gets. */
 export interface PageProps {
   market: Market;

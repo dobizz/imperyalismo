@@ -163,3 +163,34 @@ func TestStrengthOfOlderVersions(t *testing.T) {
 		t.Errorf("read a unit with too much strength: %v", err)
 	}
 }
+
+func TestSetOwner(t *testing.T) {
+	w, err := world.New(worldtest.Content(), []string{worldtest.Nations()[0]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var land, sea world.ProvinceID
+	for p := range w.Provinces() {
+		if p.Sea {
+			sea = p.ID
+		} else {
+			land = p.ID
+		}
+	}
+	for _, owner := range []world.NationID{1, 0} {
+		if err := w.SetOwner(land, owner); err != nil {
+			t.Fatal(err)
+		}
+		if p, _ := w.Province(land); p.Owner != owner {
+			t.Errorf("owner %d, want %d", p.Owner, owner)
+		}
+	}
+	for name, got := range map[string]error{"a sea zone": w.SetOwner(sea, 1), "nothing": w.SetOwner(0, 1)} {
+		if !errors.Is(got, world.ErrNoLand) {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if err := w.SetOwner(land, 99); !errors.Is(err, world.ErrNoNation) {
+		t.Errorf("an unknown nation: %v", err)
+	}
+}

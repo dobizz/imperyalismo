@@ -51,6 +51,7 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
 - It has 1,000 ducats, 100 timber, and grain for 2 hours.
 - Its provinces have the [links](#transport) that they need: roads where own land leads to the capital, and ports where only the sea does. A province that a river links needs neither. A link takes a building slot and costs upkeep like any building.
+- A nation that would be [overextended](#governance-the-brake-on-fast-expansion) has the governor's seats that bring it to 0%. They go one per province and round, the capital first and then by ID, at first only where another slot stays free. In 1500 that is 13 of the 24 nations, from 1 seat to 12 for Ming China. Their upkeep comes out of the same taxes, and no nation starts with a loss.
 
 ### Production
 
@@ -67,7 +68,7 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 - When a building reaches the front, its whole cost is set aside. If the nation lacks any part, the queue waits, and nothing is taken.
 - Queues can be reordered at any time. Work that has begun keeps its progress and waits for its next turn.
 - Cancelling gives back the part of the cost for the work that is not done, rounded down: everything before the work starts, half of it halfway.
-- If a province changes owner, its queue is cancelled and the nation that paid gets the refund.
+- If a province changes owner, its queue is cancelled and the nation that paid gets the refund. See [Changing hands](#changing-hands).
 
 ### Prospecting
 
@@ -89,7 +90,7 @@ A nation uses only the provinces that it owns. Two of them are linked in one of 
 - **River:** they follow each other on a navigable river or canal. No building is needed. The rivers are in `content/map/rivers/`.
 - **Port:** both have a port that is not blockaded, on the same body of water. A lake is a body of its own.
 
-A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital has no connections.
+A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital has no connections. A nation may move its capital to another of its provinces, at a cost in ducats and time (P5-13).
 
 **Capacity** is one pool for land and one for sea, per nation and economy tick. The numbers are in `content/balance/economy.yaml`.
 
@@ -205,9 +206,30 @@ overextension  = max(0, load - capacity) * 100 / capacity        (percent)
 | 50% | 50% | +5 | 125% |
 | 80% or more | 20% | +8 or more | 140% or more |
 
-These follow `tax = max(20, 100 - o)`, `unrest = o / 10` rounded down, and `upkeep = 100 + o / 2` rounded down.
+These follow `tax = max(20, 100 - o)`, `unrest = o / 10` rounded down, and `upkeep = 100 + o / 2` rounded down. The numbers are in `content/balance/governance.yaml`.
 
-Border provinces also need a garrison in proportion to visible neighbouring forces. A shortfall adds unrest and invites raids by minor nations. At unrest 100 a province rebels.
+**Load** is counted in whole points, and each part is rounded down:
+
+- **Population:** whole units only.
+- **Distance:** in hexes along the way that the goods of the province [take](#transport) to the capital. Of several ways of that kind, the shortest counts. A step by road or river is as long as the distance between the two towns. A sea stretch is as long as the way of a ship from coast to coast, and counts half. A province that is cut off or blockaded is measured in a straight line from town to town, all of it as land. A nation that has lost its capital measures in a straight line from the first of its provinces, from which its [trade](#market) goes too.
+- **New:** a province that the nation got during the match, for 24 hours. What it held at the start is not new.
+- **Culture:** for now a nation accepts only its own main culture. Institutions may widen this.
+
+**Capacity** counts every governor's seat in a province of the nation, also one that is cut off.
+
+**Effects:** tax efficiency and army upkeep follow the current overextension in every economy tick. Taxes are first cut by [hunger](#labour-and-population), then by overextension, and rounded down. Army upkeep means soldiers and ships, not buildings or civilians, and is rounded up.
+
+**Unrest** is a number from 0 to 100 in each province with an owner. Once a governance tick it rises by the number in the table, and where nothing raises it, it falls by 5. Hunger does not raise it.
+
+**Rebellion:** a province whose unrest reaches 100 then belongs to nobody. A nation loses at most one province per governance tick, the one with the greatest load, and of equal ones the one with the lowest ID, because each loss lowers the load. The others wait at 99. The capital never rebels: its unrest stops at 99.
+
+Population adds load, so a nation that only grows slowly becomes overextended. A typical nation has room for about 30 game years of growth at the start and reaches 10%, where unrest begins, after about 60: about 18 and 36 hours of a 7-day match, if its food lasts.
+
+### Changing hands
+
+Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training and survey. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it.
+
+Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, and raids by minor nations on such provinces wait for war (P5-10) and minor nations (P6-09). Spies who incite unrest are a later addition.
 
 **Balance check:** a bot that expands as fast as possible must score worse at the end than one that keeps overextension under 25%. This is automated in task P8-08.
 
@@ -258,7 +280,7 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
 - **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.
 - **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general. See [Combat](#combat).
-- **Morale:** a unit at 0 routs to the nearest friendly town. See [Upkeep and morale](#upkeep-and-morale).
+- **Morale:** a unit at 0 routs to the nearest safe town. See [Rout and rally](#rout-and-rally).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
 - **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
 
@@ -309,12 +331,12 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Land and sea:** land units and ships harm each other only where there is a matchup for it. There is none yet, so they do not. Merchant ships and civilians never strike, and civilians are not harmed.
 - **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
 - **Target:** the unit that the striker goes after, by an order or by itself, if it is in reach. Otherwise the one with the best matchup, then with the fewest quarters of its strength left, then the nearest, the one furthest north and west, and the one seen first. The player can see all of that.
-- **Units on a simple move** do not strike, but can be hit. All others strike what is in reach. *Hold* does so without leaving the hex.
-- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the supply of the striker (always 100% until P5-06) and luck of up to 30% either way. A unit with nearly no strength left still deals half, and so does one without morale; one with neither deals a quarter.
+- **Units on a simple move** and [routed](#rout-and-rally) units do not strike, but can be hit. All others strike what is in reach. *Hold* does so without leaving the hex.
+- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the supply of the striker (always 100% until P5-06) and luck of up to 30% either way. A unit with nearly no strength left still deals half, and one with nearly no morale does too; one with neither deals a quarter.
 - **Terrain** covers a unit that stands and goes after nobody: hills, for example, take away a quarter of the damage. One on the way or after an enemy gets nothing.
-- **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength; what happens then is task P5-05. Strength does not come back yet. A unit without strength is gone, and its people with it.
+- **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength, and the unit [routs](#rout-and-rally). Strength does not come back yet. A unit without strength is gone, and its people with it.
 - **Strength** is that in `content/units`, with what the technologies of the nation add when the unit is made. A technology learned later does not change units that exist.
-- **Pace:** an even fight of two fresh units on open land lasts a little over 3 minutes. With a good matchup it is a little over 1 minute, and ten units bring down one in about 10 seconds.
+- **Pace:** of two fresh units in an even fight on open land, one routs after a little under 3 minutes. With a good matchup it takes about 1½ minutes, and ten units rout one in about 12 seconds.
 - There are no generals yet.
 
 The numbers are in `content/balance/military.yaml`.
@@ -334,7 +356,17 @@ The numbers are in `content/balance/military.yaml`.
 ### Upkeep and morale
 
 - A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of supply.
-- Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent, and rises by 4 otherwise. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and a full recovery takes a little over 4 hours.
+- Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and then it routs.
+- Otherwise morale comes back, but not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back.
+
+### Rout and rally
+
+- A military unit whose morale reaches 0 **routs**, whether from battle or from going unpaid. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout.
+- **No orders:** an order to move, stop, attack, patrol or guard leaves routed units out. If it names no others, it is refused like an order that none of the units can carry out. The stance can still be set, and the unit can be disbanded.
+- **Which town:** one of its own nation or of an ally (alliances come with P6-04), nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw its province in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
+- **The way** avoids all hexes on or next to hostile units that the nation sees, except the one where the unit starts. If no safe town has such a way, the unit takes the nearest safe town that it can reach at all. If there is none, it stands where it is, still routed. A full town is treated as in [Movement](#movement): the unit stops on the nearest free hex, or in the town if that hex is in danger.
+- **Looking again:** it looks for another way when a hostile unit comes to its town or into its way, and else every 30 seconds while it is not there yet or has found no town. A hostile unit that its nation does not see changes nothing.
+- **Rallying:** a routed unit obeys again once it has 300 morale and is in the town that it fled to, or has found none. It never rallies on the way. At home that takes about 3 minutes.
 
 ## Technology and espionage
 
@@ -383,7 +415,7 @@ Spies are people of a nation, not units on the map. A nation has a list of up to
 - **Recalling** a spy ends its mission without a refund. A spy can be dismissed at any time.
 - **Reports:** a nation keeps the latest 20.
 
-The numbers are first estimates, in `content/balance/espionage.yaml`. Inciting unrest is a mission for later: it needs governance (P4-10).
+The numbers are first estimates, in `content/balance/espionage.yaml`. Inciting [unrest](#governance-the-brake-on-fast-expansion) is a mission for later.
 
 ## Offline play: standing orders
 

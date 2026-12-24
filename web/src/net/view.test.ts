@@ -196,6 +196,15 @@ test("a snapshot may have the economy of the nation", () => {
   ]);
   expect(economy?.flows.get(flowKey({ good: "", reason: TAXATION }))?.gained).toBe(1n);
   expect(economy?.provinces.get("a")?.slots).toBe(8);
+  const sent = create(ViewSnapshotSchema, {
+    economy: {
+      finances: {},
+      governance: { overextensionPercent: 7 },
+      provinces: [{ province: "a", unrest: 3 }],
+    },
+  });
+  expect(fromSnapshot(sent).economy?.governance?.overextensionPercent).toBe(7);
+  expect(fromSnapshot(sent).economy?.provinces.get("a")?.unrest).toBe(3);
   expect(() => fromSnapshot(create(ViewSnapshotSchema, { economy: {} }))).toThrow(ViewError);
 });
 
@@ -212,6 +221,12 @@ test("a delta changes parts of the economy, and the others stay the same objects
   const carried = applyDelta(before, economyDelta({ transport: { land: 40n, landUsed: 5n } }));
   expect(carried.economy?.transport?.landUsed).toBe(5n);
   expect(applyDelta(carried, economyDelta({})).economy?.transport).toBe(carried.economy?.transport);
+
+  expect(paid.governance).toBeUndefined();
+  const stretched = applyDelta(before, economyDelta({ governance: { load: 120, capacity: 100 } }));
+  expect(stretched.economy?.governance?.load).toBe(120);
+  const kept = applyDelta(stretched, economyDelta({}));
+  expect(kept.economy?.governance).toBe(stretched.economy?.governance);
 
   const after = applyDelta(
     before,
@@ -437,6 +452,28 @@ test("keeps the strength and morale of a unit until they change", () => {
   expect(beaten.units.get(1n)).toMatchObject({ strength: 12, morale: 0 });
   expect(beaten.units.get(2n)).toMatchObject({ strength: 3 });
   expect(beaten.units.get(2n)).not.toHaveProperty("morale");
+});
+
+test("keeps that a unit is routed until the server says that it has rallied", () => {
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [
+        { id: 1n, owner: "ming", type: "pikemen", routed: true },
+        { id: 2n, owner: "ming", type: "pikemen" },
+      ],
+    }),
+  );
+  expect(whole.units.get(1n)?.routed).toBe(true);
+  expect(whole.units.get(2n)).not.toHaveProperty("routed");
+
+  const move = (view: typeof whole, change: MessageInitShape<typeof UnitMoveSchema>) =>
+    applyDelta(view, delta({ movedUnits: [{ column: 0, row: 0, ...change }] }));
+  const same = move(whole, { id: 1n });
+  expect(same.units.get(1n)?.routed).toBe(true);
+  expect(move(same, { id: 2n, routed: true }).units.get(2n)?.routed).toBe(true);
+  expect(move(same, { id: 1n, routed: false }).units.get(1n)).not.toHaveProperty("routed");
 });
 
 const learned = () =>

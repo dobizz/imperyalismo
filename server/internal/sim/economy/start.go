@@ -1,7 +1,6 @@
 package economy
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 
@@ -37,36 +36,31 @@ func (e *Economy) Start(w *world.World, l *Ledger, ticksPerYear int64) error {
 			return fmt.Errorf("start of %s: %w", n.Key, err)
 		}
 	}
+	// The seats need the links of every nation, and the first income what the seats leave of the taxes.
+	for n := range w.Nations() {
+		e.startSeats(w, n)
+	}
+	for n := range w.Nations() {
+		if err := e.startIncome(w, n); err != nil {
+			return fmt.Errorf("start of %s: %w", n.Key, err)
+		}
+	}
 	l.open = nil // What a nation starts with is no income of the first minute.
 	return e.refill(w)
 }
 
 func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 	balance := &e.rules.balance
-	own := []world.ProvinceID{n.Capital}
-	for p := range w.Provinces() {
-		if p.Owner == n.ID && p.ID != n.Capital {
-			own = append(own, p.ID)
-		}
-	}
+	own := ownedBy(w, n)
 	state := e.nation(n.ID)
-	var food, taxes sum // Per economy tick.
+	var food sum // Per economy tick.
 	for _, id := range own {
 		food.add(e.provinces[id-1].population().Mul(balance.foodPerPopulation))
-		taxes.add(state.rules.tax(&e.provinces[id-1]))
 	}
-	if err := cmp.Or(food.err, taxes.err); err != nil {
-		return err
+	if food.err != nil {
+		return food.err
 	}
 	need := food.total
-	// The first taxes stand in for an average of income until there is one.
-	var err error
-	if state.income, err = taxes.total.Scale(ticksPerHour, 1); err != nil {
-		return err
-	}
-	if state.limit, err = state.income.Scale(state.rules.balance.creditHours, 1); err != nil {
-		return err
-	}
 	for _, staple := range e.rules.staples {
 		for _, id := range own {
 			if e.startExtraction(w, id, func(o *option) bool { return o.outputs[0].asset == staple }) != 0 {
@@ -145,4 +139,24 @@ func (e *Economy) startExtraction(w *world.World, id world.ProvinceID, accept fu
 		p.buildings = append(p.buildings, best)
 	}
 	return output
+}
+
+// startIncome lets the first taxes of a nation stand in for an average of income until there is one, and sets
+// its credit limit by it.
+func (e *Economy) startIncome(w *world.World, n world.Nation) error {
+	state := e.nation(n.ID)
+	var taxes sum // Per economy tick.
+	for _, id := range ownedBy(w, n) {
+		taxes.add(state.rules.tax(&e.provinces[id-1]))
+	}
+	if taxes.err != nil {
+		return taxes.err
+	}
+	collected := part(taxes.total, kernel.Quantity(e.Governance(w, n.ID).TaxEfficiency)*kernel.One/100)
+	var err error
+	if state.income, err = collected.Scale(ticksPerHour, 1); err != nil {
+		return err
+	}
+	state.limit, err = state.income.Scale(state.rules.balance.creditHours, 1)
+	return err
 }

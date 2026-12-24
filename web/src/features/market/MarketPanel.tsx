@@ -9,11 +9,12 @@ import type { Panels } from "../panel/usePanels";
 import { OfferForm } from "./OfferForm";
 import { OffersPage } from "./OffersPage";
 import { OwnPage } from "./OwnPage";
+import { PartnersPage } from "./PartnersPage";
 import { PricesPage } from "./PricesPage";
 import { type Page, type Trading, useTrading } from "./useTrading";
 
 const NAME = "Market";
-const PAGES: readonly Page[] = ["Offers", "Your offers", "New offer", "Prices"];
+const PAGES: readonly Page[] = ["Offers", "Your offers", "New offer", "Prices", "Partners"];
 
 /** A button that opens the world market over the map. It shows once there is one. */
 export function MarketPanel({
@@ -85,6 +86,7 @@ function Pages({
       {page === "Your offers" && <OwnPage {...shared} store={store} />}
       {page === "New offer" && <OfferForm {...shared} economy={economy} />}
       {page === "Prices" && <PricesPage {...shared} good={good} setGood={setGood} store={store} />}
+      {page === "Partners" && <PartnersPage {...shared} store={store} />}
     </Panel>
   );
 }
