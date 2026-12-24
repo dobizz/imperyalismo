@@ -7,6 +7,7 @@ import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
   Cargo,
   EconomyDelta,
+  EspionageDelta,
   Finances,
   Flow,
   HexRun,
@@ -17,9 +18,13 @@ import type {
   ProvinceEconomy,
   Research,
   Economy as SentEconomy,
+  Espionage as SentEspionage,
   Market as SentMarket,
   Technology as SentTechnology,
   Unit as SentUnit,
+  Spy,
+  SpyMissionTerms,
+  SpyReport,
   Stance,
   Stock,
   TechnologyDelta,
@@ -127,6 +132,19 @@ export interface Technology {
   readonly needed: number;
 }
 
+/** The spies of the player's own nation. Nothing here is about those of others. */
+export interface Espionage {
+  /** By ID. */
+  readonly spies: ReadonlyMap<number, Readonly<Spy>>;
+  /** The latest reports by number, oldest first. */
+  readonly reports: ReadonlyMap<number, Readonly<SpyReport>>;
+  /** What each mission abroad takes. */
+  readonly missions: readonly Readonly<SpyMissionTerms>[];
+  /** What a new spy costs, in thousandths of a ducat. */
+  readonly recruitPrice: bigint;
+  readonly mostSpies: number;
+}
+
 export interface View {
   readonly tick: number;
   /** The key of the player's nation. */
@@ -145,6 +163,8 @@ export interface View {
   readonly market: Market | null;
   /** The same. */
   readonly technology: Technology | null;
+  /** The same. */
+  readonly espionage: Espionage | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -164,6 +184,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     economy: snapshot.economy ? newEconomy(snapshot.economy) : null,
     market: snapshot.market ? newMarket(snapshot.market) : null,
     technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
+    espionage: snapshot.espionage ? newEspionage(snapshot.espionage) : null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -213,6 +234,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.technology) {
     draft.view.technology = changeTechnology(view.technology, delta.technology);
+  }
+  if (delta.espionage) {
+    draft.view.espionage = changeEspionage(view.espionage, delta.espionage);
   }
   return draft.view;
 }
@@ -327,6 +351,34 @@ function changeTechnology(old: Technology | null, delta: TechnologyDelta): Techn
         technology.technology,
         technology,
       ]),
+    ]),
+  };
+}
+
+function newEspionage(sent: SentEspionage): Espionage {
+  const { spies, reports, missions, recruitPrice, mostSpies } = sent;
+  return {
+    spies: new Map(spies.map((spy) => [spy.id, spy])),
+    reports: new Map(reports.map((report) => [report.number, report])),
+    missions,
+    recruitPrice,
+    mostSpies,
+  };
+}
+
+function changeEspionage(old: Espionage | null, delta: EspionageDelta): Espionage {
+  if (!old) {
+    throw new ViewError("a change of espionage that is not there");
+  }
+  return {
+    ...old,
+    spies: changeMap(old.spies, [
+      ...delta.removedSpies.map((id): [number, undefined] => [id, undefined]),
+      ...delta.spies.map((spy): [number, Spy] => [spy.id, spy]),
+    ]),
+    reports: changeMap(old.reports, [
+      ...delta.removedReports.map((number): [number, undefined] => [number, undefined]),
+      ...delta.reports.map((report): [number, SpyReport] => [report.number, report]),
     ]),
   };
 }

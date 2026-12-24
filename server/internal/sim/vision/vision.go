@@ -1,6 +1,7 @@
 package vision
 
 import (
+	"iter"
 	"slices"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
@@ -35,6 +36,9 @@ type Params struct {
 	Town int
 	// Province is how far a nation sees past the edge of an owned province.
 	Province int
+	// Watched gives the provinces that nations see besides, sorted by nation and then province, each once. It may
+	// be nil. It is called in every update.
+	Watched iter.Seq[world.Watch]
 }
 
 // Vision holds what every nation in a match sees and has seen. Create it with [New]. It is not safe
@@ -64,12 +68,15 @@ type Vision struct {
 	economyRevision, ledgerRevision uint64
 	marketRevision                  uint64
 	technologySource                technologySource
+	espionageRevision               uint64
 }
 
 // state is the part of a world that vision depends on.
 type state struct {
 	units  []source         // In ID order.
 	owners []world.NationID // By province ID.
+	// watched holds the provinces that nations see only because of a spy, sorted.
+	watched []world.Watch
 }
 
 // source is a unit as something that sees.
@@ -130,6 +137,7 @@ type sight struct {
 	market  *pb.Market // The same.
 	// technology is the same for what the nation knows and researches.
 	technology *pb.Technology
+	espionage  *pb.Espionage // The same for its spies.
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -207,7 +215,7 @@ func (v *Vision) Update(tick kernel.Tick) {
 
 // observe returns the state of the world. It uses the memory of a state that is no longer needed.
 func observe(w *world.World, params Params, spare state) state {
-	s := state{units: spare.units[:0], owners: spare.owners[:0]}
+	s := state{units: spare.units[:0], owners: spare.owners[:0], watched: spare.watched[:0]}
 	for u := range w.Units() {
 		s.units = append(s.units, source{
 			Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1,
@@ -217,6 +225,9 @@ func observe(w *world.World, params Params, spare state) state {
 	s.owners = append(s.owners, 0) // There is no province 0.
 	for p := range w.Provinces() {
 		s.owners = append(s.owners, p.Owner)
+	}
+	if params.Watched != nil {
+		s.watched = slices.AppendSeq(s.watched, params.Watched)
 	}
 	return s
 }
@@ -228,6 +239,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.number()
 	v.updateEconomy(newOwners)
 	v.updateMarket()
+	v.updateEspionage()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and
@@ -274,6 +286,7 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 			v.nations[owner].see(v.areas[p])
 		}
 	}
+	v.lookAt(next.watched, v.state.watched, (*sight).see)
 
 	for i := range v.gone {
 		u := &v.gone[i]
@@ -288,6 +301,7 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 			v.nations[owner].unsee(v.areas[p])
 		}
 	}
+	v.lookAt(v.state.watched, next.watched, (*sight).unsee)
 	for p, owner := range v.state.owners {
 		if owner != next.owners[p] {
 			v.logOwner(v.tiles[p], owner)
@@ -296,6 +310,16 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 
 	v.remember()
 	v.spare, v.state, v.tick = v.state, next, tick
+}
+
+// lookAt calls see or unsee for the provinces that are in the first list and not in the second. A spy shows
+// exactly the hexes of the province, and none around it.
+func (v *Vision) lookAt(list, except []world.Watch, look func(*sight, []int32)) {
+	for _, w := range list {
+		if !slices.Contains(except, w) { // There are few.
+			look(v.nations[w.Nation], v.tiles[w.Province])
+		}
+	}
 }
 
 // around returns the hexes that a unit sees, except those in another disc. The result is valid until
@@ -348,6 +372,25 @@ func (v *Vision) sightOf(id world.NationID) *sight {
 		return nil
 	}
 	return v.nations[id]
+}
+
+// KnownOwner returns who owned a province when the nation last saw any of it, or 0 for nobody, and whether it has
+// ever seen some of it. It says nothing that is not in the view.
+func (v *Vision) KnownOwner(nation world.NationID, province world.ProvinceID) (owner world.NationID, known bool) {
+	s := v.sightOf(nation)
+	if s == nil || int(province) >= len(v.tiles) {
+		return 0, false
+	}
+	last := uint32(0)
+	for _, i := range v.tiles[province] {
+		switch h := v.known(s, i); {
+		case h.visible():
+			return h.owner, true
+		case h.mark > last:
+			owner, last = h.owner, h.mark
+		}
+	}
+	return owner, last > 0
 }
 
 // Level returns how well a nation knows a hex. A nation that does not exist knows nothing.

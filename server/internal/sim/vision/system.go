@@ -37,6 +37,9 @@ func (s *System) Kernel() kernel.System[*world.World] {
 // empty, see [Vision.Follow]. It returns [ErrNoSecret] if the loop of a new match does not exist yet, and
 // an error that wraps [ErrMemory] if the memory in the snapshot does not fit the world.
 func (s *System) Attach(w *world.World, books Books) error {
+	if books.Espionage != nil {
+		s.params.Watched = books.Espionage.Watches()
+	}
 	if s.saved == nil {
 		if s.secret == nil {
 			return ErrNoSecret

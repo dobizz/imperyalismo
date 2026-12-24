@@ -2,9 +2,11 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { expect, test } from "vitest";
 import {
   type EconomyDeltaSchema,
+  type EspionageDeltaSchema,
   FlowReason,
   type MarketDeltaSchema,
   OrderKind,
+  SpyMission,
   Stance,
   type TechnologyDeltaSchema,
   Terrain,
@@ -16,6 +18,7 @@ import { snapshot } from "./testSocket";
 import {
   applyDelta,
   type Economy,
+  type Espionage,
   flowKey,
   fromSnapshot,
   type Market,
@@ -156,6 +159,7 @@ test("an empty delta changes only the tick", () => {
     "economy",
     "market",
     "technology",
+    "espionage",
   ] as const) {
     expect(after[part]).toBe(before[part]);
   }
@@ -486,4 +490,63 @@ test("a delta changes parts of the technology, and the others stay the same obje
 test("refuses a change of technology that does not fit", () => {
   expect(() => applyDelta(start(), technologyDelta({}))).toThrow(ViewError);
   expect(() => applyDelta(learned(), technologyDelta({ learned: ["weaving"] }))).toThrow(ViewError);
+});
+
+const spying = () =>
+  fromSnapshot(
+    create(ViewSnapshotSchema, {
+      espionage: {
+        spies: [
+          { id: 1, skill: 1 },
+          { id: 3, skill: 2, mission: SpyMission.COUNTER_SPY },
+        ],
+        missions: [{ mission: SpyMission.SCOUT, price: 50_000n, minutes: 30 }],
+        recruitPrice: 200_000n,
+        mostSpies: 4,
+        reports: [{ number: 7 }, { number: 8 }],
+      },
+    }),
+  );
+const espionageDelta = (espionage: MessageInitShape<typeof EspionageDeltaSchema>) =>
+  delta({ espionage });
+
+test("a snapshot may have the spies of the nation", () => {
+  expect(start().espionage).toBeNull();
+  const { espionage } = spying();
+  expect(espionage?.spies.get(3)?.mission).toBe(SpyMission.COUNTER_SPY);
+  expect([...(espionage?.reports.keys() ?? [])]).toEqual([7, 8]);
+  expect(espionage?.missions[0]?.minutes).toBe(30);
+  expect(espionage?.recruitPrice).toBe(200_000n);
+  expect(espionage?.mostSpies).toBe(4);
+});
+
+test("a delta changes parts of the espionage, and the others stay the same objects", () => {
+  const before = spying();
+  const old = before.espionage as Espionage;
+  expect(applyDelta(before, delta({})).espionage).toBe(old);
+
+  const sent = applyDelta(
+    before,
+    espionageDelta({ spies: [{ id: 1, mission: SpyMission.SCOUT, province: "a" }] }),
+  ).espionage as Espionage;
+  expect(sent.spies.get(1)?.province).toBe("a");
+  expect(sent.spies.get(3)).toBe(old.spies.get(3));
+  expect(sent.reports).toBe(old.reports);
+  expect(sent.missions).toBe(old.missions);
+
+  const caught = applyDelta(
+    before,
+    espionageDelta({ removedSpies: [1], reports: [{ number: 9 }], removedReports: [7] }),
+  ).espionage as Espionage;
+  expect([...caught.spies.keys()]).toEqual([3]);
+  expect([...caught.reports.keys()]).toEqual([8, 9]);
+  expect(caught.mostSpies).toBe(4);
+  // The old view is as it was.
+  expect(old.spies.size).toBe(2);
+  expect(old.reports.size).toBe(2);
+});
+
+test("refuses a change of espionage that does not fit", () => {
+  expect(() => applyDelta(start(), espionageDelta({}))).toThrow(ViewError);
+  expect(() => applyDelta(spying(), espionageDelta({ removedSpies: [2] }))).toThrow(ViewError);
 });

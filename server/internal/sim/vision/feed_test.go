@@ -32,6 +32,50 @@ type client struct {
 	economy        *clientEconomy // Nil until there is one.
 	market         *clientMarket  // The same.
 	technology     *clientTechnology
+	espionage      *clientEspionage
+}
+
+type clientEspionage struct {
+	fixed   *pb.Espionage // What never changes.
+	spies   map[uint32]*pb.Spy
+	reports map[uint32]*pb.SpyReport
+}
+
+func (c *clientEspionage) apply(delta *pb.EspionageDelta) error {
+	for _, id := range delta.GetRemovedSpies() {
+		if c.spies[id] == nil {
+			return fmt.Errorf("unknown spy %d is gone", id)
+		}
+		delete(c.spies, id)
+	}
+	for _, s := range delta.GetSpies() {
+		if proto.Equal(c.spies[s.GetId()], s) {
+			return fmt.Errorf("spy %d did not change", s.GetId())
+		}
+		c.spies[s.GetId()] = s
+	}
+	for _, number := range delta.GetRemovedReports() {
+		if c.reports[number] == nil {
+			return fmt.Errorf("unknown report %d is gone", number)
+		}
+		delete(c.reports, number)
+	}
+	for _, r := range delta.GetReports() {
+		if c.reports[r.GetNumber()] != nil {
+			return fmt.Errorf("report %d comes twice", r.GetNumber())
+		}
+		c.reports[r.GetNumber()] = r
+	}
+	return nil
+}
+
+func (c *clientEspionage) same(d *clientEspionage) bool {
+	if c == nil || d == nil {
+		return c == d
+	}
+	return proto.Equal(c.fixed, d.fixed) &&
+		maps.EqualFunc(c.spies, d.spies, func(a, b *pb.Spy) bool { return proto.Equal(a, b) }) &&
+		maps.EqualFunc(c.reports, d.reports, func(a, b *pb.SpyReport) bool { return proto.Equal(a, b) })
 }
 
 type clientTechnology struct {
@@ -173,6 +217,13 @@ func (c *client) apply(message *pb.ServerMessage) error {
 				return err
 			}
 		}
+		if e := view.GetEspionage(); e != nil {
+			c.espionage = &clientEspionage{proto.CloneOf(e), map[uint32]*pb.Spy{}, map[uint32]*pb.SpyReport{}}
+			c.espionage.fixed.Spies, c.espionage.fixed.Reports = nil, nil
+			if err := c.espionage.apply(&pb.EspionageDelta{Spies: e.GetSpies(), Reports: e.GetReports()}); err != nil {
+				return err
+			}
+		}
 		return c.add(view.GetHexes(), view.GetTowns(), view.GetUnits(), view.GetLastSeenUnits())
 	}
 	delta := message.GetViewDelta()
@@ -201,6 +252,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("an empty change of the technology")
 		}
 		if err := c.technology.apply(t); err != nil {
+			return err
+		}
+	}
+	if e := delta.GetEspionage(); e != nil {
+		if proto.Size(e) == 0 {
+			return errors.New("an empty change of the espionage")
+		}
+		if err := c.espionage.apply(e); err != nil {
 			return err
 		}
 	}
@@ -433,7 +492,7 @@ func (c *client) same(d *client) bool {
 	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
-		c.market.same(d.market) && c.technology.same(d.technology)
+		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage)
 }
 
 func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {

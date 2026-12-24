@@ -31,7 +31,7 @@ message Command {
   string client_command_id = 1;
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
   // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
-  // 50 to 59 for the military, and 60 to 69 for technology.
+  // 50 to 59 for the military, and 60 to 69 for technology and espionage.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -62,6 +62,10 @@ message Command {
     QueueResearch queue_research = 60;
     MoveResearch move_research = 61;
     CancelResearch cancel_research = 62;
+    RecruitSpy recruit_spy = 63;
+    SendSpy send_spy = 64;
+    RecallSpy recall_spy = 65;
+    DismissSpy dismiss_spy = 66;
   }
 }
 
@@ -366,6 +370,40 @@ message MoveResearch {
 message CancelResearch {
   // The key of a technology in the queue.
   string technology = 1;
+}
+
+// RecruitSpy hires a spy. The result is NOT_ABLE if the nation has as many as it can, lacks the money or is
+// insolvent.
+message RecruitSpy {}
+
+// SendSpy gives a spy of the player a mission, which is paid at once.
+//
+// The result is INVALID_TARGET for another nation that is not in the match, and for a province that the player
+// has not explored or that belonged to nobody or to the player when last seen. It is NOT_ABLE if the spy is on a
+// mission abroad, if the nation lacks the money, is insolvent or cannot learn the technology now, or if the
+// year of the technology has not come. Anything else that stands in the way is told only by the report at the
+// end.
+message SendSpy {
+  // The ID of the spy in the player's view.
+  uint32 spy = 1;
+  SpyMission mission = 2;
+  // The key of the nation to steal from. Only for STEAL_TECHNOLOGY.
+  string nation = 3;
+  // The key of the province. Only for SCOUT and SABOTAGE, which are against the nation that owned it when the
+  // player last saw it.
+  string province = 4;
+  // The key of the technology. Only for STEAL_TECHNOLOGY.
+  string technology = 5;
+}
+
+// RecallSpy ends the mission or duty of a spy of the player. Nothing is paid back.
+message RecallSpy {
+  uint32 spy = 1;
+}
+
+// DismissSpy lets a spy of the player go for good, whatever it does.
+message DismissSpy {
+  uint32 spy = 1;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
