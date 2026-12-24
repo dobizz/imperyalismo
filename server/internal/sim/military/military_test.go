@@ -848,3 +848,23 @@ func TestSavedMilitaryCarriesOn(t *testing.T) {
 		t.Errorf("the restored queues differ: %v", err)
 	}
 }
+
+// A province that changes hands trains no units any more: the recruits go home, and the nation gets back
+// the part of the cost for the training that is not done.
+func TestHandOverSendsTheRecruitsHome(t *testing.T) {
+	g := newLab(t)
+	nation, capital := g.home("ming_china")
+	g.settle(capital, 2000)
+	g.give(nation, economy.Money, 60_000)
+	g.give(nation, "arms", 1000)
+	g.recruit(nation, capital, "pikemen")
+	g.train()
+	if err := g.m.HandOver(g.e, g.l, capital); err != nil {
+		t.Fatal(err)
+	}
+	// One of 15 ticks was done.
+	if got := g.has(nation, economy.Money); got != 56_000 || len(g.m.Queue(capital)) != 0 || g.e.Population(capital) != 2000 {
+		t.Errorf("money %d, queue %v, people %d", got, g.m.Queue(capital), g.e.Population(capital))
+	}
+	g.check()
+}

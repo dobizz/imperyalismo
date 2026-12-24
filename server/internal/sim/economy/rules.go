@@ -41,8 +41,12 @@ type rules struct {
 	terrain, shore []terrainSet
 	// routes is what the map and the rivers say about transport.
 	routes routes
-	// carriers are the types of unit that carry goods over sea, for lookup only.
-	carriers map[string]bool
+	// carriers are the types of unit that carry goods over sea, and soldiers those that are no civilians, both
+	// for lookup only.
+	carriers, soldiers map[string]bool
+	// cultures holds the culture of each province by position, and nationCultures that of each nation.
+	cultures       []string
+	nationCultures map[world.NationID]string // For lookup only.
 }
 
 // balance holds the numbers from content/balance.
@@ -84,6 +88,13 @@ type balance struct {
 	wagonsPerRoad       int64
 	shipsPerPort        int64
 	perWagon, perShip   kernel.Quantity
+
+	loadProvince, loadPopulation, loadDistanceHexes, loadNew, loadCulture int64
+	seaDistance                                                           int64 // In percent.
+	newFor                                                                kernel.Tick
+	capacityBase, capacityPerSeat                                         int64
+	leastTaxEfficiency, overextensionPerUnrest, overextensionPerUpkeep    int64
+	rebellion, unrestDecay                                                int64
 }
 
 // terrainSet has one bit for each kind of terrain.
@@ -100,8 +111,8 @@ type buildingRule struct {
 	cost     []amount
 	time     int64 // Economy ticks.
 	upkeep   kernel.Quantity
-	// road and port say what the building does for transport.
-	road, port bool
+	// road and port say what the building does for transport, and governor that it is a governor's seat.
+	road, port, governor bool
 	// extracts says that the options are goods to extract and not recipes.
 	extracts bool
 	options  []option
@@ -130,7 +141,7 @@ func amounts(list []content.Ingredient) []amount {
 
 func newRules(w *world.World, provinces int) (*rules, error) {
 	set := w.Content()
-	r := &rules{set: set, unitUpkeep: map[string]kernel.Quantity{}, carriers: map[string]bool{}}
+	r := &rules{set: set, unitUpkeep: map[string]kernel.Quantity{}, carriers: map[string]bool{}, soldiers: map[string]bool{}}
 	reader := balanceReader{set: set}
 	r.balance = reader.balance()
 	r.artisanCost, r.masterCost = reader.training("artisan"), reader.training("master")
@@ -167,9 +178,13 @@ func newRules(w *world.World, provinces int) (*rules, error) {
 		if u.Class == content.ClassTransport {
 			r.carriers[key] = true
 		}
+		if u.Class != "" {
+			r.soldiers[key] = true
+		}
 	}
 	r.surveyLand(w, provinces)
 	r.routes = newRoutes(w, provinces)
+	r.surveyCultures(w, provinces)
 	return r, nil
 }
 
@@ -179,6 +194,7 @@ func newBuildingRule(set *content.Set, key string, b content.Building) buildingR
 		shore: b.Coast, extracts: len(b.Extracts) > 0, time: b.BuildTime, upkeep: kernel.Quantity(b.Upkeep),
 	}
 	rule.road, rule.port = b.Role == content.RoleRoad, b.Role == content.RolePort
+	rule.governor = b.Role == content.RoleGovernor
 	rule.cost = append([]amount{{Money, kernel.Quantity(b.Cost.Money)}}, amounts(b.Cost.Goods)...)
 	for i := range len(b.Terrain) {
 		rule.terrain |= 1 << world.ParseTerrain(b.Terrain[i])
@@ -220,6 +236,19 @@ func (r *rules) surveyLand(w *world.World, provinces int) {
 				}
 			}
 		}
+	}
+}
+
+// surveyCultures records the culture of every province and nation.
+func (r *rules) surveyCultures(w *world.World, provinces int) {
+	r.cultures, r.nationCultures = make([]string, provinces), map[world.NationID]string{}
+	for p := range w.Provinces() {
+		at, _ := r.set.Map.Get(p.Key)
+		r.cultures[p.ID-1] = at.Culture
+	}
+	for n := range w.Nations() {
+		nation, _ := r.set.Nations.Get(n.Key)
+		r.nationCultures[n.ID] = nation.Culture
 	}
 }
 
@@ -317,5 +346,20 @@ func (r *balanceReader) balance() balance {
 		shipsPerPort:        r.number("transport_ships_per_port", 0, largeNumber),
 		perWagon:            r.amount("transport_per_wagon"),
 		perShip:             r.amount("transport_per_merchant_ship"),
+
+		loadProvince:           r.number("load_per_province", 0, largeNumber),
+		loadPopulation:         r.number("load_per_population", 0, 1000),
+		loadDistanceHexes:      r.number("load_distance_hexes", 1, largeNumber),
+		seaDistance:            r.number("load_sea_distance_percent", 0, 100),
+		loadNew:                r.number("load_new_province", 0, largeNumber),
+		newFor:                 kernel.Tick(r.number("load_new_province_hours", 0, 100_000)) * kernel.Tick(kernel.Governance),
+		loadCulture:            r.number("load_foreign_culture", 0, largeNumber),
+		capacityBase:           r.number("capacity_base", 1, largeNumber),
+		capacityPerSeat:        r.number("capacity_per_governor_seat", 0, largeNumber),
+		leastTaxEfficiency:     r.number("tax_efficiency_minimum_percent", 0, 100),
+		overextensionPerUnrest: r.number("overextension_per_unrest", 1, largeNumber),
+		overextensionPerUpkeep: r.number("overextension_per_upkeep_percent", 1, largeNumber),
+		rebellion:              r.number("unrest_rebellion", 1, 100),
+		unrestDecay:            r.number("unrest_decay_per_hour", 0, 100),
 	}
 }

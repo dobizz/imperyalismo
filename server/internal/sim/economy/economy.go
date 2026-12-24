@@ -50,6 +50,11 @@ type province struct {
 	newArtisans, newMasters uint16         // Workers to train.
 	builder                 world.NationID // The nation that gave the orders.
 
+	// unrest is from 0 to the unrest of a rebellion, which it never holds. acquired is the economy tick at
+	// which the owner got the province while that still makes it harder to govern, and otherwise 0.
+	unrest   uint8
+	acquired kernel.Tick
+
 	survey     survey           // Also an order of the builder.
 	surveyedBy []world.NationID // Those that know all deposits, in ID order.
 }
@@ -123,6 +128,7 @@ func (r *rules) describe(b building) Building {
 func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	e.revision++
 	e.repair(tick)
+	e.settleIn(tick)
 	if err := e.produce(w, l); err != nil {
 		return fmt.Errorf("production: %w", err)
 	}

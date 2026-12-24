@@ -187,6 +187,12 @@ func homeOf(w *world.World, u world.Unit) world.ProvinceID {
 	return home
 }
 
+// HandOver ends the recruitment in a province that gets another owner, or none: the people go home, and the
+// nation that ordered the units gets the refund, as when it cancels them. Units stay.
+func (m *Military) HandOver(e *economy.Economy, l *economy.Ledger, id world.ProvinceID) error {
+	return m.dropForeignOrders(e, l, id, 0)
+}
+
 // State implements [kernel.Stateful]. Read into a value from [New] for the same world, and call
 // [Military.Validate] afterwards.
 func (m *Military) State(c *kernel.Coder) {

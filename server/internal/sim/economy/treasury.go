@@ -119,9 +119,11 @@ func (s *sum) add(q kernel.Quantity, err error) {
 
 // settle does the money of one economy tick: income, then upkeep, then debt. Income is taxes and coins,
 // and upkeep is for buildings and units. What a nation cannot pay it borrows, and money that it has left
-// goes to its debt first.
+// goes to its debt first. An overextended nation collects less of its taxes and pays more for its army.
 func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 	taxes, costs := make([]sum, len(e.nations)), make([]sum, len(e.nations))
+	army := make([]sum, len(e.nations))
+	governance, _ := e.administration(w)
 	for i, owner := range e.owners(w) {
 		n, ok := e.position(owner)
 		if !ok {
@@ -134,13 +136,22 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 	}
 	for u := range w.Units() {
 		n, _ := e.position(u.Owner)
-		costs[n].add(e.nations[n].rules.unitUpkeep[u.Type], nil)
+		to := &costs[n]
+		if e.rules.soldiers[u.Type] {
+			to = &army[n]
+		}
+		to.add(e.nations[n].rules.unitUpkeep[u.Type], nil)
 	}
 	for i := range e.nations {
 		n := &e.nations[i]
 		if n.bankrupt {
 			continue
 		}
+		if err := cmp.Or(army[i].err, taxes[i].err); err != nil {
+			return fmt.Errorf("nation %d: %w", n.id, err)
+		}
+		taxes[i].total = part(taxes[i].total, kernel.Quantity(governance[i].TaxEfficiency)*kernel.One/100)
+		costs[i].add(scaleUp(army[i].total, governance[i].ArmyUpkeep))
 		if err := e.settleNation(l, n, taxes[i], costs[i]); err != nil {
 			return fmt.Errorf("nation %d: %w", n.id, err)
 		}

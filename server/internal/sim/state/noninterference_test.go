@@ -548,6 +548,8 @@ var hiddenChanges = []hiddenChange{
 		}
 	}},
 	{"findings of others", (*pair).findOthers},
+	{"unrest of others", (*pair).stir},
+	{"new provinces of others", (*pair).reshuffle},
 	{"deposits", (*pair).changeDeposits},
 	{"deposits of the player", (*pair).changeOwnDeposits},
 	{"technologies of others", (*pair).learnedByOthers},
@@ -584,6 +586,43 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
+}
+
+// stir gives provinces of others, far from all that the player sees, some unrest.
+func (p *pair) stir() {
+	for range 3 {
+		if id, ok := p.farID(pick(p.rng, p.rivals)); ok {
+			s := p.other.State()
+			p.used["unrest of others"] = s.Economy.SetUnrest(s.World, id, 1+p.rng.IntN(99)) || p.used["unrest of others"]
+		}
+	}
+}
+
+// reshuffle passes a far province from one rival to another, which also changes the load of both.
+func (p *pair) reshuffle() {
+	a, b := p.twoRivals()
+	id, ok := p.farID(a)
+	if !ok {
+		return
+	}
+	if n, _ := p.other.State().World.Nation(a); n.Capital == id {
+		return
+	}
+	if err := p.other.State().Cede(id, b, 1); err != nil {
+		p.t.Fatal(err)
+	}
+	p.used["new provinces of others"] = true
+}
+
+// farID is farProvince by its ID.
+func (p *pair) farID(owner world.NationID) (world.ProvinceID, bool) {
+	key, ok := p.farProvince(owner)
+	for x := range p.plain.State().World.Provinces() {
+		if ok && x.Key == key {
+			return x.ID, true
+		}
+	}
+	return 0, false
 }
 
 // signTreaties gives the player two partners in both matches, for longer than any of them runs.
@@ -1321,8 +1360,9 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	both(p.seat, kernel.Waiting, p.pack(patrolCommand([]world.Hex{goal(), goal()}, pick(p.rng, own[1:]))))
 	both(p.seat, kernel.Waiting, p.pack(guardCommand(goal(), pick(p.rng, own[1:]))))
 	both(p.seat, kernel.Waiting, p.pack(escortCommand(own[1], own[2])))
-	both(p.seat, kernel.Accepted, p.pack(stanceCommand(pb.Stance_STANCE_AGGRESSIVE, own[1:]...)))
-	p.plan = append(p.plan, planned{tick: recallTick, seat: p.seat, payload: p.pack(stopCommand(own[1:]...)), want: kernel.Accepted})
+	// These two name all units, and one that was sunk by then refuses the whole order, in both matches.
+	both(p.seat, kernel.Waiting, p.pack(stanceCommand(pb.Stance_STANCE_AGGRESSIVE, own[1:]...)))
+	p.plan = append(p.plan, planned{tick: recallTick, seat: p.seat, payload: p.pack(stopCommand(own[1:]...)), want: kernel.Waiting})
 	both(p.seat, refused, p.pack(attackCommand(p.rng.Uint64(), own[1])))
 	both(p.seat, refused, p.pack(attackCommand(own[2], own[1])))
 	both(p.seat, refused, p.pack(escortCommand(p.rng.Uint64(), own[1])))

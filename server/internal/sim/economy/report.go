@@ -23,6 +23,7 @@ type Report struct {
 	Stock      []Amount // Goods in key order, leaving out those that the nation has none of.
 	Flows      []Flow   // Of the last minute.
 	Transport  Transport
+	Governance Governance
 	Provinces  []ProvinceReport
 }
 
@@ -32,6 +33,10 @@ type ProvinceReport struct {
 	People People
 	// Connection is how its goods get to the capital now.
 	Connection Connection
+	// Load is what the province adds to the administrative load of its owner.
+	Load Load
+	// Unrest is from 0 to 100, and UnrestPerHour how it moves as things stand, before those limits.
+	Unrest, UnrestPerHour int
 	// Labour is what the people can do in the next economy tick, and LabourUsed what they did in the last.
 	Labour, LabourUsed kernel.Quantity
 	// LostToHunger and LostToWants are the labour that they would do besides, if they had food and luxuries.
@@ -99,7 +104,9 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 	}
 	account := NationAccount(id)
 	r := Report{Money: l.Balance(account, Money), Debt: n.debt, Finances: e.Finances(l, id), Flows: l.LastFlows(id), Transport: n.transport}
-	links := e.links(w)
+	governance, loads := e.administration(w) // It works out the links too.
+	links := e.network.links
+	r.Governance = governance[e.nationAt(id)]
 	if n.stage() == Insolvent {
 		r.BankruptAt = n.insolventSince + e.rules.balance.bankruptcy
 	}
@@ -116,7 +123,13 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 	for p := range w.Provinces() {
 		if p.Owner == id {
 			province := e.reportProvince(l, id, p.ID, deposits[p.ID-1])
-			province.Connection = links[p.ID-1]
+			province.Connection, province.Load = links[p.ID-1], loads[p.ID-1]
+			province.Unrest = int(e.provinces[p.ID-1].unrest)
+			if rate := n.rules.balance.unrestRate(r.Governance); rate > 0 {
+				province.UnrestPerHour = int(rate)
+			} else {
+				province.UnrestPerHour = -int(min(n.rules.balance.unrestDecay, int64(province.Unrest)))
+			}
 			r.Provinces = append(r.Provinces, province)
 		}
 	}

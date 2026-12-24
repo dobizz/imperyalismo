@@ -77,13 +77,18 @@ func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return s.Military.Fight(s.World, s.sight(), tick)
 }
 
-func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {
+func runGovernance(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	err := s.Economy.Govern(s.World, s.Ledger, func(id world.NationID) int64 {
 		reputation, _ := s.Relations.Reputation(id)
 		return reputation
 	})
 	if err != nil {
 		return err
+	}
+	for _, id := range s.Economy.Agitate(s.World) {
+		if err := s.Cede(id, 0, tick); err != nil {
+			return fmt.Errorf("rebellion: %w", err)
+		}
 	}
 	return s.Ledger.Check()
 }

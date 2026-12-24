@@ -12,7 +12,7 @@ func TestStartIsConnected(t *testing.T) {
 		g := newGame(t, seed)
 		links := g.e.links(g.w)
 		for n := range g.w.Nations() {
-			var provinces, roads, ports, need, farmed, upkeep, taxes int64
+			var provinces, roads, ports, need, farmed, upkeep, seats, taxes int64
 			count := map[Connection]int{}
 			for p := range g.w.Provinces() {
 				if p.Owner != n.ID {
@@ -40,7 +40,11 @@ func TestStartIsConnected(t *testing.T) {
 				taxes += int64(tax)
 				for _, b := range state.buildings {
 					rule := &g.e.rules.buildings[b.kind]
-					upkeep += int64(rule.upkeep)
+					if rule.governor {
+						seats += int64(rule.upkeep)
+					} else {
+						upkeep += int64(rule.upkeep)
+					}
 					if len(rule.options) > 0 && rule.options[b.option].food {
 						farmed += int64(rule.options[b.option].outputs[0].amount)
 					}
@@ -62,8 +66,8 @@ func TestStartIsConnected(t *testing.T) {
 			if farmed < need*110/100 {
 				t.Errorf("%s, %s: farms for %d, %d eaten", seed, n.Key, farmed, need)
 			}
-			if upkeep*2 > taxes {
-				t.Errorf("%s, %s: upkeep %d takes too much of the taxes %d", seed, n.Key, upkeep, taxes)
+			if upkeep*2 > taxes || upkeep+seats >= taxes {
+				t.Errorf("%s, %s: upkeep %d and seats %d take too much of the taxes %d", seed, n.Key, upkeep, seats, taxes)
 			}
 			if seed == someSeed {
 				t.Logf("%-22s provinces %2d roads %2d ports %2d | capital %d land %2d sea %2d both %d | land %3d/%3d sea %3d/%4d | upkeep %5d taxes %5d",

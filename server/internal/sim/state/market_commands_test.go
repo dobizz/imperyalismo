@@ -196,11 +196,17 @@ type sabotage struct{ e *economy.Economy }
 
 func (s sabotage) State(c *kernel.Coder) { s.e.StateSabotage(c) }
 
+// governance codes what version 6 added.
+type governance struct{ e *economy.Economy }
+
+func (g governance) State(c *kernel.Coder) { g.e.StateGovernance(c) }
+
 // addedSince returns how many bytes at the end of the state came after version 3 or 4.
 func addedSince(t *testing.T, m *Match, version byte) int {
 	t.Helper()
 	s, rest := m.State(), len(encoded(t, nothing{}))
-	added := len(encoded(t, sabotage{s.Economy})) + len(encoded(t, s.Espionage)) - 2*rest + chanceSize
+	added := len(encoded(t, sabotage{s.Economy})) + len(encoded(t, s.Espionage)) +
+		len(encoded(t, governance{s.Economy})) - 3*rest + chanceSize
 	if version == 3 {
 		added += len(encoded(t, s.Market)) + len(encoded(t, s.Tech)) - 2*rest
 	}

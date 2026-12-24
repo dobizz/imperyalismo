@@ -44,12 +44,22 @@ type routes struct {
 	river  [][]world.ProvinceID // The ones next to it on a river.
 	waters [][]uint16           // The bodies of water that its land touches, in ascending order.
 	bodies int
+	// towns holds the hex of the town of each province, and shores the sea hexes next to its land.
+	towns  []world.Hex
+	shores [][]world.Hex
+	// tiles is the map, and seas what overSea has worked out, by the province that the ships leave from.
+	tiles *world.World
+	seas  map[world.ProvinceID][]uint16 // For lookup only.
 }
 
 func newRoutes(w *world.World, provinces int) routes {
 	r := routes{
 		land: make([][]world.ProvinceID, provinces), river: make([][]world.ProvinceID, provinces),
-		waters: make([][]uint16, provinces),
+		waters: make([][]uint16, provinces), towns: make([]world.Hex, provinces), shores: make([][]world.Hex, provinces),
+		tiles: w, seas: map[world.ProvinceID][]uint16{},
+	}
+	for town := range w.Towns() {
+		r.towns[town.Province-1] = town.Hex
 	}
 	// Sea hexes that touch form one body of water, so a lake is one of its own.
 	body := make([]uint16, world.Width*world.Height) // 0 for land and water not reached yet.
@@ -86,6 +96,7 @@ func newRoutes(w *world.World, provinces int) routes {
 				switch next := w.Tile(n); {
 				case next.Terrain.IsSea():
 					r.waters[at] = insert(r.waters[at], body[index(n)])
+					r.shores[at] = append(r.shores[at], n)
 				case next.Province != tile.Province:
 					r.land[at] = insert(r.land[at], next.Province)
 				}
@@ -131,6 +142,8 @@ type network struct {
 	nodes    []node
 	capitals []world.ProvinceID // Of the nations, in ID order.
 	links    []Connection       // By position in Economy.provinces.
+	// lengths is how far each province with an owner is from the capital, see distance.go.
+	lengths []int64
 }
 
 func (e *Economy) node(id int, owner world.NationID) node {
@@ -160,11 +173,40 @@ func (e *Economy) links(w *world.World) []Connection {
 		return e.network.links
 	}
 	links := make([]Connection, len(nodes))
+	lengths := make([]int64, len(nodes))
 	for n := range w.Nations() {
 		e.rules.routes.connect(nodes, links, n.ID, n.Capital)
+		e.lengths(lengths, nodes, links, n)
 	}
-	e.network = network{nodes, capitals, links}
+	e.network = network{nodes, capitals, links, lengths}
 	return links
+}
+
+// lengths writes how far each province of a nation is from its capital: along the way that its goods take, or in
+// a straight line if there is none. A nation without its capital measures from the first of its provinces, which
+// is where its trade goes from.
+func (e *Economy) lengths(lengths []int64, nodes []node, links []Connection, n world.Nation) {
+	home := n.Capital
+	if nodes[home-1].owner != n.ID {
+		first := slices.IndexFunc(nodes, func(at node) bool { return at.owner == n.ID })
+		if first < 0 {
+			return
+		}
+		home = world.ProvinceID(first + 1) //nolint:gosec // At most the number of provinces.
+	}
+	for i, at := range nodes {
+		if at.owner == n.ID && (links[i] == NoLink || links[i] == Blockaded) {
+			lengths[i] = e.rules.routes.hopOverLand(home, world.ProvinceID(i+1)) //nolint:gosec // The same.
+		}
+	}
+	for _, step := range []struct {
+		way        way
+		connection Connection
+	}{{way{land: true}, ByLand}, {way{sea: true}, BySea}, {way{land: true, sea: true}, ByLandAndSea}} {
+		if slices.ContainsFunc(links, func(c Connection) bool { return c == step.connection }) {
+			e.measure(lengths, nodes, links, n.ID, home, step.way, step.connection)
+		}
+	}
 }
 
 // way says which links a search may take.

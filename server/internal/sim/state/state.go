@@ -194,7 +194,12 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(5) {
 		s.Economy.StateSabotage(c)
 		s.Espionage.State(c)
-		s.Military.CodeChance(c)
+	}
+	if c.Err() == nil && c.Since(6) {
+		s.Economy.StateGovernance(c)
+	}
+	if c.Err() == nil && c.Since(5) {
+		s.Military.CodeChance(c) // It stays the last thing.
 	}
 	if c.Reading() && c.Err() == nil {
 		if err := s.Tech.Validate(s.World); err != nil { // The effects rely on it.

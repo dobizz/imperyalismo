@@ -61,6 +61,7 @@ func (r *rules) with(fx *effects.Effects) *rules {
 	change("tax_per_population", &b.taxPerPopulation)
 	change("transport_per_wagon", &b.perWagon)
 	change("transport_per_merchant_ship", &b.perShip)
+	b.capacityBase = max(1, fx.Number("capacity_base", b.capacityBase))
 	b.creditHours = fx.Number("credit_limit_hours", b.creditHours)
 	b.tariffIncome = fx.Number("tariff_income_percent", b.tariffIncome)
 	own.artisanCost, own.masterCost = slices.Clone(r.artisanCost), slices.Clone(r.masterCost)
