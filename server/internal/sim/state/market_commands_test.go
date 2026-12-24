@@ -224,7 +224,13 @@ type aboard struct{ w *world.World }
 
 func (a aboard) State(c *kernel.Coder) { a.w.StateAboard(c) }
 
-// addedIn8 returns how many bytes of the state came with version 8.
+// addedIn9 returns how many bytes of the state came with version 9.
+func addedIn9(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, s.Wars)) + len(encoded(t, standing{s})) - 2*len(encoded(t, nothing{}))
+}
+
+// addedIn8 returns how many bytes of the state came with version 8 and after it.
 func addedIn8(t *testing.T, s *State) int {
 	t.Helper()
 	n := addedIn9(t, s) // It comes after what version 8 added, and every older version lacks it too.

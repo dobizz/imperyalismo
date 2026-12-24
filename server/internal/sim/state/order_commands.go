@@ -36,8 +36,12 @@ func (o attackUnit) owns(s *State, nation world.NationID) bool {
 	return ok && o.unitList.owns(s, nation)
 }
 
+// apply refuses a target of a nation at peace. Its owner can be seen, so the answer tells nothing.
 func (o attackUnit) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	target, _ := s.vision.Vision().Contact(nation, o.target)
+	if !s.hostile(nation, target.Owner) {
+		return kernel.NotAble, nil
+	}
 	return s.Military.Attack(s.World, s.sight(), o.units(s, nation), target), nil
 }
 

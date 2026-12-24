@@ -31,6 +31,8 @@ type State struct {
 	Treaties  *diplomacy.Treaties
 	Tech      *tech.Tech
 	Espionage *espionage.Espionage
+	// Wars says who is at war, and since when.
+	Wars *diplomacy.Wars
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -44,8 +46,8 @@ type State struct {
 	// saves its own memory, so it is not coded here.
 	vision *vision.System
 
-	// atWar says whether the second nation is hostile to the first. It is nil in a match, where nobody is
-	// until task P5-10 adds war. Only tests set it.
+	// atWar says whether the second nation is hostile to the first, in place of the wars. It is nil in a match,
+	// where Wars answers. Only tests set it.
 	atWar func(nation, other world.NationID) bool
 	// allied says whether the second nation is an ally of the first. It is nil until task P6-04 adds alliances.
 	// Only tests set it.
@@ -70,7 +72,7 @@ func (s *State) books() vision.Books {
 	return vision.Books{
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
-		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing,
+		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
 	}
 }
 
@@ -79,6 +81,7 @@ func (s *State) connect() {
 	s.Treaties.Teach(s.Tech)
 	s.Treaties.UseBank(s.Economy)
 	s.Economy.Keep(s.Standing.Reserve)
+	s.Treaties.UseWars(s.Wars)
 	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
 		s.Economy.SetEffects(nation, fx)
 		s.Military.SetEffects(s.World, nation, fx)
@@ -92,8 +95,12 @@ func (s *State) known(nation world.NationID) world.Knowledge {
 
 // sight returns what the nations know and how they stand to each other, for the units that act on it.
 func (s *State) sight() military.Sight {
+	hostile, peaceful := s.atWar, false
+	if hostile == nil {
+		hostile, peaceful = s.Wars.AtWar, !s.Wars.Any()
+	}
 	return military.Sight{
-		Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar,
+		Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: hostile, Peaceful: peaceful,
 		Targets: s.vision.Vision().Targets, Allied: s.allied, Owner: s.vision.Vision().KnownOwner,
 		Occupier: s.vision.Vision().KnownOccupier, Fortified: s.Economy.Fortified,
 	}
@@ -217,11 +224,15 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Reading() && c.Err() == nil {
 		var err error
+		if s.Wars, err = diplomacy.NewWars(s.World); err != nil {
+			c.Fail("wars: %v", err)
+		}
 		if s.Standing, err = orders.New(s.World); err != nil {
 			c.Fail("standing orders: %v", err)
 		}
 	}
 	if c.Err() == nil && c.Since(9) {
+		s.Wars.State(c)
 		s.Standing.State(c, s.World)
 		s.Economy.StateRuled(c)
 	}

@@ -24,12 +24,6 @@ func (x standing) State(c *kernel.Coder) {
 	x.s.Economy.StateRuled(c)
 }
 
-// addedIn9 returns how many bytes of the state came with version 9.
-func addedIn9(t *testing.T, s *State) int {
-	t.Helper()
-	return len(encoded(t, standing{s})) - len(encoded(t, nothing{}))
-}
-
 const (
 	artisanLevel = pb.WorkerLevel_WORKER_LEVEL_ARTISAN
 	masterLevel  = pb.WorkerLevel_WORKER_LEVEL_MASTER

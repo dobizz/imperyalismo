@@ -249,7 +249,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -283,6 +283,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		aboardRNG: rand.New(rand.NewPCG(seed, 8)),  //nolint:gosec // The same.
 		siegeRNG:  rand.New(rand.NewPCG(seed, 9)),  //nolint:gosec // The same.
 		ordersRNG: rand.New(rand.NewPCG(seed, 10)), //nolint:gosec // The same.
+		warRNG:    rand.New(rand.NewPCG(seed, 11)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -345,9 +346,12 @@ func (p *pair) planUnits() {
 	p.rng.Shuffle(len(p.units), func(i, j int) { p.units[i], p.units[j] = p.units[j], p.units[i] })
 }
 
-// declareWar chooses the foe, one with a unit near those of the player if possible.
+// declareWar chooses the foe, one with a unit near those of the player if possible. It is not the nation that the
+// player proposes treaties to, which it could not do at war.
 func (p *pair) declareWar() {
-	stranger := func(id world.NationID) bool { return id != p.player && !slices.Contains(p.partners, id) }
+	stranger := func(id world.NationID) bool {
+		return id != p.player && id != p.target && !slices.Contains(p.partners, id)
+	}
 	p.foe = p.rivals[slices.IndexFunc(p.rivals, stranger)]
 	for _, u := range p.units {
 		if stranger(u.owner) && u.hex.Distance(p.town(p.player)) <= 4 {
@@ -616,6 +620,7 @@ var hiddenChanges = []hiddenChange{
 	{"passengers of others", func(p *pair) { p.board = true }},
 	{"sieges and occupations of others", (*pair).secretSieges},
 	{"standing orders of others", (*pair).secretRules},
+	{"grudges and truces of others", (*pair).secretGrudges},
 }
 
 // secretRules gives a rival a reserve and a standing order, which trains artisans in its capital. The rival
@@ -692,6 +697,52 @@ func (p *pair) secretSieges() {
 		if err := w.Occupy(id, besieger, 0); err != nil {
 			p.t.Fatal(err)
 		}
+	}
+}
+
+// sameWars declares the wars of both matches. Wars are public, so both have the same ones, and only the battles,
+// sieges and occupations out of sight differ.
+func (p *pair) sameWars() {
+	p.plain.feud, p.plain.siege = p.other.feud, p.other.siege
+	for _, s := range []*side{p.plain, p.other} {
+		for _, both := range [][2]world.NationID{{p.player, p.foe}, s.feud, s.siege} {
+			if both[0] == 0 {
+				continue
+			}
+			if err := s.State().Wars.Declare(0, both[0], both[1], true); err != nil && !errors.Is(err, diplomacy.ErrAtWar) {
+				p.t.Fatal(err)
+			}
+		}
+		s.State().Market.Touch() // As a declaration does: war closes trade.
+	}
+}
+
+// secretGrudges gives rivals truces and causes for war of their own, which nobody else is told.
+func (p *pair) secretGrudges() {
+	s := p.other.State()
+	provinces := slices.Collect(s.World.Provinces())
+	for range 1 + p.warRNG.IntN(6) {
+		i := p.warRNG.IntN(len(p.rivals))
+		a, b := p.rivals[i], p.rivals[(i+1+p.warRNG.IntN(len(p.rivals)-1))%len(p.rivals)]
+		switch p.warRNG.IntN(3) {
+		case 0:
+			s.Wars.Wronged(0, a, b)
+		case 1:
+			s.Wars.Conquered(a, b, pick(p.warRNG, provinces).ID)
+		default: // A war that is over leaves only its truce. The wars of both matches must not have one.
+			pairs := [][2]world.NationID{p.other.feud, p.other.siege}
+			if slices.Contains(pairs, [2]world.NationID{a, b}) || slices.Contains(pairs, [2]world.NationID{b, a}) ||
+				s.Wars.MayDeclare(0, a, b) != nil {
+				continue
+			}
+			if err := s.Wars.Declare(0, a, b, false); err != nil {
+				p.t.Fatal(err)
+			}
+			if err := s.Wars.End(0, a, b); err != nil {
+				p.t.Fatal(err)
+			}
+		}
+		p.used["grudges and truces of others"] = true
 	}
 }
 
@@ -1741,7 +1792,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -1753,6 +1804,7 @@ func (p *pair) change() {
 		}
 	}
 	p.placeOther()
+	p.sameWars()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.
 		p.enrich()
 	}
