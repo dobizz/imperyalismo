@@ -157,7 +157,7 @@ type strike struct {
 // fort does the same from its town. What
 // everybody loses is worked out from the state before the round, so no order of units or nations matters.
 func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
-	if tick%roundTicks != 0 || sight.Hostile == nil || sight.Targets == nil {
+	if tick%roundTicks != 0 || sight.Hostile == nil || sight.Peaceful || sight.Targets == nil {
 		return nil
 	}
 	t := m.turn(w, sight, tick)

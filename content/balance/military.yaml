@@ -110,6 +110,10 @@
 - key: fort_strength # thousandths of strength
   value: 16000
 
+# Occupation, see "Occupation" in docs/design/gameplay.md.
+- key: occupation_transfer_hours # hours of occupation without a break until the province goes to the occupier
+  value: 48
+
 # Matchups: matchup_<attacker>_<defender> is the strength of the attacker against the defender. The names
 # are the classes in content/units, and fort for a fortified town. A pair without a number is 100.
 - key: matchup_infantry_cavalry # percent of strength

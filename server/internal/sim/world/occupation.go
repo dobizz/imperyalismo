@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 )
@@ -26,16 +27,26 @@ func (w *World) Occupy(id ProvinceID, occupier NationID, since kernel.Tick) erro
 		return fmt.Errorf("occupy: %w: %d", ErrNoLand, id)
 	}
 	p := &w.provinces.rows[i]
+	at, listed := slices.BinarySearch(w.occupied, id)
 	if occupier == 0 {
 		p.Occupier, p.Since = 0, 0
+		if listed {
+			w.occupied = slices.Delete(w.occupied, at, at+1)
+		}
 		return nil
 	}
 	if _, known := w.nations.get(occupier); !known || p.Owner == 0 || p.Owner == occupier {
 		return fmt.Errorf("occupy province %d: %w: %d", id, ErrNoNation, occupier)
 	}
 	p.Occupier, p.Since = occupier, since
+	if !listed {
+		w.occupied = slices.Insert(w.occupied, at, id)
+	}
 	return nil
 }
+
+// Occupied returns the occupied provinces in the order of their IDs. The caller may change the slice.
+func (w *World) Occupied() []ProvinceID { return slices.Clone(w.occupied) }
 
 // occupation is how one occupied province is saved.
 type occupation struct {

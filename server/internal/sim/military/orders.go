@@ -20,6 +20,8 @@ type Sight struct {
 	Contacts func(world.NationID) iter.Seq[world.Contact]
 	// Hostile says whether the second nation is hostile to the first. Without it none is.
 	Hostile func(nation, other world.NationID) bool
+	// Peaceful says that no nation is hostile to another, so that nothing needs to be looked for.
+	Peaceful bool
 	// Allied says whether the second nation is an ally of the first. Without it none is.
 	Allied func(nation, other world.NationID) bool
 	// Owner gives who owned a province when a nation last saw any of it, and whether it has. It is asked only
@@ -43,7 +45,7 @@ func (s *Sight) contacts(nation world.NationID) iter.Seq[world.Contact] {
 }
 
 func (s *Sight) hostile(nation, other world.NationID) bool {
-	return s.Hostile != nil && nation != other && s.Hostile(nation, other)
+	return !s.Peaceful && s.Hostile != nil && nation != other && s.Hostile(nation, other)
 }
 
 // allyHolds reports whether a nation knows an ally to hold the town of a province: as its owner, or as the

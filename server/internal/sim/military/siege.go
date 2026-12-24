@@ -113,6 +113,26 @@ func (m *Military) EndSieges(id world.ProvinceID) {
 	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool { return s.province == id })
 }
 
+// EndHostilities ends what two nations that make peace do against each other: the sieges of the towns that
+// one of them holds by the other, and the orders to attack a unit of the other. Call it while the occupations of
+// the war still are.
+func (m *Military) EndHostilities(w *world.World, a, b world.NationID) {
+	between := func(x, y world.NationID) bool { return x == a && y == b || x == b && y == a }
+	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool {
+		p, _ := w.Province(s.province)
+		return between(s.besieger, p.Holder())
+	})
+	var units []world.UnitID
+	for i := range m.marches {
+		if x := &m.marches[i]; x.kind == world.OrderAttack && between(x.owner, x.enemyOwner) {
+			units = append(units, x.unit)
+		}
+	}
+	for _, u := range units {
+		m.Halt(u)
+	}
+}
+
 // townsAt returns for each hex the towns on it and next to it, for lookup only. Geography never changes, so this
 // is done once.
 func townsAt(w *world.World) map[world.Hex][]world.ProvinceID {
@@ -183,7 +203,7 @@ type fall struct {
 // whose time is up in the same tick, the town goes to the one with the most power at it, and of equal ones to the
 // nation with the lowest ID.
 func (m *Military) Besiege(w *world.World, sight Sight, tick kernel.Tick) error {
-	if len(m.sieges) == 0 && sight.Hostile == nil { // No war, so nothing to do.
+	if len(m.sieges) == 0 && (sight.Hostile == nil || sight.Peaceful) { // No war, so nothing to do.
 		return nil
 	}
 	present, old := m.presences(w), m.sieges
@@ -216,7 +236,7 @@ func (m *Military) Besiege(w *world.World, sight Sight, tick kernel.Tick) error 
 		present, old = present[here:], old[known:]
 	}
 	m.sieges = next
-	return m.surrender(w, falls, tick)
+	return m.surrender(w, sight, falls, tick)
 }
 
 // besiegeTown returns the sieges of one town after a tick, and the nation that it falls to, or 0.
@@ -304,7 +324,7 @@ func (m *Military) needed(w *world.World, p world.Province, besieger world.Natio
 }
 
 // surrender hands fallen towns to those that took them.
-func (m *Military) surrender(w *world.World, falls []fall, tick kernel.Tick) error {
+func (m *Military) surrender(w *world.World, sight Sight, falls []fall, tick kernel.Tick) error {
 	if len(falls) == 0 {
 		return nil
 	}
@@ -313,8 +333,9 @@ func (m *Military) surrender(w *world.World, falls []fall, tick kernel.Tick) err
 		p, _ := w.Province(f.province)
 		town, _ := w.Town(p.Town)
 		routing[town.Hex] = p.Holder()
+		// Whoever takes a town from its occupier without being at war with the owner gives it back.
 		occupier := f.winner
-		if occupier == p.Owner {
+		if occupier == p.Owner || p.Occupier != 0 && !sight.hostile(occupier, p.Owner) {
 			occupier = 0
 		}
 		if err := w.Occupy(f.province, occupier, tick); err != nil {

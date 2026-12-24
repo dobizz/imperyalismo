@@ -409,11 +409,13 @@ func (t *Treaties) fail(tick kernel.Tick, ledger *economy.Ledger, relations *Rel
 		if err := relations.Record(TreatyBroken, payer, payee); err != nil {
 			return err
 		}
+		t.wars.Wronged(tick, payer, payee)
 		return t.end(tick, ledger, treaty, term.debtor())
 	}
 	if err := relations.Record(LoanDefault, payer, payee); err != nil {
 		return err
 	}
+	t.wars.Wronged(tick, payer, payee)
 	t.contracts[i].called = t.contracts[i].due(term)
 	t.contracts[i].defaulted = true
 	return t.end(tick, ledger, treaty, noSide)

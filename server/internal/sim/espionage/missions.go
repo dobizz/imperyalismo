@@ -101,6 +101,9 @@ func (e *Espionage) finish(m Match, tick kernel.Tick, seed []byte, n *nation, s 
 		if err := m.Relations.Record(diplomacy.SpyCaught, n.id, victim.id); err != nil {
 			return err
 		}
+		if m.Wars != nil {
+			m.Wars.Wronged(tick, n.id, victim.id)
+		}
 		e.tell(victim, Entry{Tick: tick, Outcome: Caught, Mission: s.duty, Nation: n.id})
 	}
 	e.tell(n, entry)

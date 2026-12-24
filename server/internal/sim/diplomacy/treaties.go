@@ -146,9 +146,10 @@ type Treaties struct {
 	reports []embassyReport
 	// contracts are the subsidies and loans of signed treaties, by treaty id and term. See loan.go.
 	contracts []contract
-	trusted   []trusted // By nation.
-	bank      Bank      // See UseBank.
-	revision  uint64    // See Revision.
+	trusted   []trusted    // By nation.
+	bank      Bank         // See UseBank.
+	wars      Belligerents // See UseWars.
+	revision  uint64       // See Revision.
 }
 
 type pairNumber struct {
@@ -175,7 +176,7 @@ func NewTreaties(set *content.Set) (*Treaties, error) {
 		mostHours = 100_000 // Far longer than a match.
 		mostItems = 100     // Keeps the state small.
 	)
-	t := &Treaties{knowledge: noKnowledge{}, bank: noBank{}, rules: treatyRules{
+	t := &Treaties{knowledge: noKnowledge{}, bank: noBank{}, wars: noWar{}, rules: treatyRules{
 		assets:       economy.NewLedger(set).Assets(),
 		proposal:     hours(positive("treaty_proposal_hours", mostHours)),
 		kept:         hours(positive("treaty_kept_hours", mostHours)),
@@ -254,6 +255,13 @@ func (t *Treaties) Bound(nation, target world.NationID) bool {
 // permitted checks what a treaty needs of the two together, which both know: no second embassy or trade
 // agreement, and an embassy for the agreements that need one.
 func (t *Treaties) permitted(treaty *Treaty) error {
+	// Between two nations at war only a treaty with peace in it makes sense, and only between them does peace.
+	switch war := t.wars.AtWar(treaty.Proposer, treaty.Recipient); {
+	case war && !treaty.makesPeace():
+		return ErrAtWar
+	case !war && treaty.makesPeace():
+		return ErrAtPeace
+	}
 	embassy := t.Embassy(treaty.Proposer, treaty.Recipient)
 	offered, needed := false, false
 	for _, c := range treaty.Clauses {
@@ -399,7 +407,7 @@ func (t *Treaties) sensible(treaty *Treaty) bool {
 		return false
 	}
 	var techs []content.TechRef // Nobody can learn one twice.
-	var embassies, trades int
+	var embassies, trades, peaces int
 	var targets []world.NationID // One term for each says who closes its trade.
 	for _, c := range treaty.Clauses {
 		if c.Term == nil || !c.Term.valid(&t.rules) {
@@ -415,6 +423,8 @@ func (t *Treaties) sensible(treaty *Treaty) bool {
 			embassies++
 		case *Trade:
 			trades++
+		case *Peace:
+			peaces++
 		case *Embargo:
 			if slices.Contains(targets, term.Target) || treaty.Side(term.Target) != noSide {
 				return false
@@ -422,7 +432,7 @@ func (t *Treaties) sensible(treaty *Treaty) bool {
 			targets = append(targets, term.Target)
 		}
 	}
-	return embassies <= 1 && trades <= 1
+	return embassies <= 1 && trades <= 1 && peaces <= 1
 }
 
 // consents reports whether a side can do its part in every transfer of technology. It looks only at what
@@ -513,10 +523,17 @@ func (t *Treaties) Accept(
 		return err
 	}
 	t.revision++
+	peace := treaty.makesPeace()
 	if !lasting {
 		t.remove(treaty.id)
 	}
-	return nil
+	if !peace {
+		return nil
+	}
+	if err := t.wars.End(tick, nation, other); err != nil {
+		return err
+	}
+	return t.dropPeace(ledger, nation, other)
 }
 
 // open records what the signature of the agreements means for relations.
@@ -528,6 +545,8 @@ func open(relations *Relations, treaty *Treaty) error {
 			err = relations.Record(EmbassyOpened, treaty.Proposer, treaty.Recipient)
 		case *Trade:
 			err = relations.Record(TradeAgreement, treaty.Proposer, treaty.Recipient)
+		case *Peace:
+			err = relations.Record(PeaceSigned, treaty.Proposer, treaty.Recipient)
 		case *Embargo:
 			for _, side := range []Side{Proposer, Recipient} {
 				if term.binds(side) && err == nil {
@@ -589,6 +608,7 @@ func (t *Treaties) Break(
 	if err := relations.Record(TreatyBroken, nation, other); err != nil {
 		return err
 	}
+	t.wars.Wronged(tick, nation, other)
 	return t.end(tick, ledger, &t.list[i], t.list[i].Side(nation))
 }
 
