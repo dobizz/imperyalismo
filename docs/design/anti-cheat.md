@@ -178,6 +178,16 @@ The numbers of the ships that carry, and how many, are public content.
 - The pace follows from the units on both sides of the town, of which a side may not see all. So it tells roughly how strong the other side is there, in the quarters of strength that [a fight shows](#what-a-fight-shows) anyway. A besieger may learn from it that a garrison or a fort that it does not see is there.
 - The time needed tells the besieger whether the town has a fort and whether it is a capital. Fort fire tells the same.
 
+### What war, peace and a transfer show
+
+- **Wars are public,** like reputation: every nation is told the two nations, who declared, since which tick and whether there was a cause. So a declaration tells its target that it is one, and everybody else too.
+- A declaration tells the two that their treaties and proposals are gone, and closes their trade. Others learn only what they see of the reputation and relations.
+- **Peace** shows that the war is over. Nobody outside the treaty learns its other terms.
+- **Truces and causes** are told only to the nation itself. Its causes follow only from what it knows: what was done to it, and the owners of provinces as it last saw them. So the list tells nothing new about the map, and a refused declaration only says what the player knows already.
+- **Occupations** are listed for the owner and the occupier alone, each with the tick of the transfer. So an owner learns who holds its town and since when, also if it does not see the town, and an occupier learns that its occupation has ended.
+- **A transfer** changes the owner of a province. Others learn that as they learn any new owner: when they see the province.
+- An attack on a unit of a nation at peace is refused as not possible, because the player sees whose it is. A unit out of sight, a missing one and one's own give the same answer as before.
+
 ### What standing orders show
 
 Reserves, rules and their outcomes are sent only to their nation. Nobody else learns that a rule exists. An outcome says nothing that the nation does not see in its own part of the view. A command about a rule or province that is not the player's own, or does not exist, gives `INVALID_TARGET`.
