@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"iter"
 	"math"
 	"slices"
 
@@ -24,6 +25,9 @@ var (
 	ErrLimit = errors.New("too many treaties")
 	// ErrCannotPay reports a nation that lacks what it would have to give itself.
 	ErrCannotPay = errors.New("the nation cannot pay")
+	// ErrKnowledge reports a technology whose year has not come, that the nation would have to give but does
+	// not know, or that it would get but knows or cannot use yet. It never speaks of the other nation.
+	ErrKnowledge = errors.New("the nation cannot give or learn the technology")
 )
 
 // ErrTreaties reports treaties that do not fit the rest of the state.
@@ -65,6 +69,14 @@ func (t *Treaty) Side(n world.NationID) Side {
 	return noSide
 }
 
+// nation returns the nation on a side, which must be valid.
+func (t *Treaty) nation(side Side) world.NationID {
+	if side == Proposer {
+		return t.Proposer
+	}
+	return t.Recipient
+}
+
 func (t *Treaty) parties() *parties {
 	return &parties{t.Proposer, t.Recipient, economy.EscrowAccount(firstEscrow + t.id)}
 }
@@ -91,12 +103,13 @@ func (t *Treaty) giveBack(side Side) []economy.Transfer {
 // treatyRules is what the content says about treaties. It never changes.
 type treatyRules struct {
 	assets       []economy.Asset
-	proposal     kernel.Tick // How long a proposal stays open.
-	kept         kernel.Tick // How long an obligation must last to earn trust.
-	paymentHours int64       // The longest delay of a payment.
-	proposals    int         // The most open proposals of a nation.
-	perPair      int         // The most treaties in force between two nations.
-	terms        int         // The most terms in a treaty.
+	techs        []content.TechRef // In ascending order.
+	proposal     kernel.Tick       // How long a proposal stays open.
+	kept         kernel.Tick       // How long an obligation must last to earn trust.
+	paymentHours int64             // The longest delay of a payment.
+	proposals    int               // The most open proposals of a nation.
+	perPair      int               // The most treaties in force between two nations.
+	terms        int               // The most terms in a treaty.
 }
 
 // Treaties holds the proposals and treaties of a match. Create it with [NewTreaties]. It is not safe for
@@ -105,11 +118,13 @@ type treatyRules struct {
 // Whatever a nation gives is set aside as soon as it agrees: the proposer pays into escrow with the
 // proposal, and the recipient with the acceptance. An acceptance can therefore fail only because the
 // recipient cannot pay, and only the recipient learns of it. The proposer cannot tell it from silence, so
-// asking for goods does not reveal whether the other nation has them.
+// asking for goods does not reveal whether the other nation has them. In the same way only the recipient
+// learns that it cannot give or learn a technology.
 type Treaties struct {
-	rules treatyRules
-	last  uint32   // The newest id.
-	list  []Treaty // By id.
+	rules     treatyRules
+	knowledge Knowledge // See Teach.
+	last      uint32    // The newest id.
+	list      []Treaty  // By id.
 	// numbers holds the last Number of each pair that ever had a proposal, by pair. It must outlive the
 	// treaties: if a number came back, an acceptance on its way could sign other terms.
 	numbers []pairNumber
@@ -139,7 +154,7 @@ func NewTreaties(set *content.Set) (*Treaties, error) {
 		mostHours = 100_000 // Far longer than a match.
 		mostItems = 100     // Keeps the state small.
 	)
-	t := &Treaties{rules: treatyRules{
+	t := &Treaties{knowledge: noKnowledge{}, rules: treatyRules{
 		assets:       economy.NewLedger(set).Assets(),
 		proposal:     hours(positive("treaty_proposal_hours", mostHours)),
 		kept:         hours(positive("treaty_kept_hours", mostHours)),
@@ -148,7 +163,24 @@ func NewTreaties(set *content.Set) (*Treaties, error) {
 		perPair:      int(positive("treaty_pair_maximum", mostItems)),
 		terms:        int(positive("treaty_terms_maximum", mostItems)),
 	}}
+	for key := range set.Techs.All() {
+		t.rules.techs = append(t.rules.techs, content.TechRef(key))
+	}
 	return t, errors.Join(r.problems...)
+}
+
+// Teach sets what the nations know. Until then no treaty can hold a technology.
+func (t *Treaties) Teach(k Knowledge) { t.knowledge = k }
+
+// InForce returns the two nations of each treaty that is signed and not yet fulfilled.
+func (t *Treaties) InForce() iter.Seq2[world.NationID, world.NationID] {
+	return func(yield func(a, b world.NationID) bool) {
+		for _, treaty := range t.list {
+			if treaty.Signed && !yield(treaty.Proposer, treaty.Recipient) {
+				return
+			}
+		}
+	}
 }
 
 // Of returns the proposals and treaties of a nation, oldest first. The caller must not modify the clauses.
@@ -224,6 +256,9 @@ func (t *Treaties) propose(
 	if !t.sensible(treaty.Clauses) {
 		return 0, ErrTerms
 	}
+	if !t.consents(tick, &treaty, Proposer) {
+		return 0, ErrKnowledge
+	}
 	proposals := 0
 	for _, other := range t.list {
 		if other.Proposer == proposer && !other.Signed {
@@ -256,8 +291,42 @@ func (t *Treaties) propose(
 }
 
 func (t *Treaties) sensible(clauses []Clause) bool {
-	return len(clauses) > 0 && len(clauses) <= t.rules.terms &&
-		!slices.ContainsFunc(clauses, func(c Clause) bool { return c.Term == nil || !c.Term.valid(&t.rules) })
+	if len(clauses) == 0 || len(clauses) > t.rules.terms {
+		return false
+	}
+	var techs []content.TechRef // Nobody can learn one twice.
+	for _, c := range clauses {
+		if c.Term == nil || !c.Term.valid(&t.rules) {
+			return false
+		}
+		if term, ok := c.Term.(*Technology); ok {
+			if slices.Contains(techs, term.Tech) {
+				return false
+			}
+			techs = append(techs, term.Tech)
+		}
+	}
+	return true
+}
+
+// consents reports whether a side can do its part in every transfer of technology. It looks only at what
+// that side knows and at the year, so the answer may go to that side, and to nobody else.
+func (t *Treaties) consents(tick kernel.Tick, treaty *Treaty, side Side) bool {
+	nation := treaty.nation(side)
+	for _, c := range treaty.Clauses {
+		term, ok := c.Term.(*Technology)
+		if !ok {
+			continue
+		}
+		able := t.knowledge.CanLearn
+		if term.Giver == side {
+			able = t.knowledge.Knows
+		}
+		if !t.knowledge.Available(tick, term.Tech) || !able(nation, term.Tech) {
+			return false
+		}
+	}
+	return true
 }
 
 // lastNumber returns the last number of a pair, which is 0 for a new pair, and its place in numbers.
@@ -280,7 +349,8 @@ func pay(ledger *economy.Ledger, transfers []economy.Transfer) error {
 }
 
 // Accept signs an open proposal to the nation. The terms that are due at once are fulfilled with it. If the
-// nation cannot pay everything that it would have to give, nothing changes.
+// nation cannot pay everything that it would have to give, or cannot give or learn a technology, nothing
+// changes.
 func (t *Treaties) Accept(
 	tick kernel.Tick, ledger *economy.Ledger, nation, other world.NationID, number uint32,
 ) error {
@@ -298,6 +368,10 @@ func (t *Treaties) Accept(
 	lasting := slices.ContainsFunc(treaty.Clauses, func(c Clause) bool { return c.Term.length() > 0 })
 	if lasting && signed >= t.rules.perPair {
 		return ErrLimit
+	}
+	// The proposer consented with the proposal, and what it knew then it still knows.
+	if !t.consents(tick, treaty, Recipient) {
+		return ErrKnowledge
 	}
 	// The recipient must have everything by itself, before it gets anything.
 	if err := pay(ledger, treaty.hold(Recipient)); err != nil {
@@ -322,6 +396,11 @@ func (t *Treaties) fulfil(tick kernel.Tick, ledger *economy.Ledger, treaty *Trea
 		}
 		if err := ledger.Move(c.Term.fulfil(treaty.parties())...); err != nil {
 			return fmt.Errorf("%w: a promise is not covered: %w", ErrTreaties, err)
+		}
+		if term, ok := c.Term.(*Technology); ok {
+			if err := t.knowledge.Learn(tick, treaty.nation(term.Giver.Opposite()), term.Tech); err != nil {
+				return fmt.Errorf("%w: a technology cannot be taught: %w", ErrTreaties, err)
+			}
 		}
 		c.Done = true
 	}
@@ -430,6 +509,9 @@ func (t *Treaties) Check(ledger *economy.Ledger, relations *Relations) error {
 		if _, ok := relations.Relation(treaty.Proposer, treaty.Recipient); !ok {
 			return fmt.Errorf("%w: a treaty with a missing nation", ErrTreaties)
 		}
+		if !t.keepsConsent(treaty) {
+			return fmt.Errorf("%w: a proposal of a technology that its proposer cannot give or learn", ErrTreaties)
+		}
 		promised := map[economy.Asset]kernel.Quantity{} // For lookup only.
 		transfers := treaty.giveBack(Proposer)
 		if treaty.Signed {
@@ -458,8 +540,18 @@ func (t *Treaties) Check(ledger *economy.Ledger, relations *Relations) error {
 	return nil
 }
 
-// State implements [kernel.Stateful]. When reading, use a value from [NewTreaties], and then
-// [Treaties.Check] once the ledger and the relations are there too.
+// keepsConsent reports whether the proposer can still do its part in every transfer of technology. It may have
+// learned what it wanted in another way.
+func (t *Treaties) keepsConsent(treaty *Treaty) bool {
+	return !slices.ContainsFunc(treaty.Clauses, func(c Clause) bool {
+		term, ok := c.Term.(*Technology)
+		return ok && !t.knowledge.Knows(treaty.Proposer, term.Tech) &&
+			(term.Giver == Proposer || !c.Done && !t.knowledge.CanLearn(treaty.Proposer, term.Tech))
+	})
+}
+
+// State implements [kernel.Stateful]. When reading, use a value from [NewTreaties], and then [Treaties.Teach]
+// and [Treaties.Check] once the ledger, the relations and the knowledge are there too.
 func (t *Treaties) State(c *kernel.Coder) {
 	kernel.CodeInt(c, &t.last)
 	kernel.CodeList(c, &t.list, func(c *kernel.Coder, treaty *Treaty) {

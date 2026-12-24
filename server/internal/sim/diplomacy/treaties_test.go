@@ -397,7 +397,7 @@ func TestNewTreatiesErrors(t *testing.T) {
 func TestTreatyFieldsAreEncoded(t *testing.T) {
 	b := newTable(t)
 	b.propose(3, alice, bruno, grain(Recipient, 1, 2))
-	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Clause.Term") {
+	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Clause.Term") {
 		t.Errorf("%s is not encoded", path)
 	}
 	term := b.list[0].Clauses[0].Term.(*Payment)
