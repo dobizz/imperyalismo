@@ -90,6 +90,20 @@
   value: 200
 
 # Market
+- key: market_offers_maximum # open offers per nation
+  value: 20
+- key: market_quantity_maximum # thousandths of a good in one offer. Offers are for whole units
+  value: 100000000
+- key: market_price_maximum # thousandths of a ducat per unit of a good
+  value: 10000000
+- key: market_history_hours # hours for which prices are remembered
+  value: 48
+- key: embargo_change_hours # hours between two changes of an embargo on the same partner
+  value: 12
+- key: cargo_speed_land # thousandths of a hex per economy tick, on any land
+  value: 1000
+- key: cargo_speed_sea # thousandths of a hex per economy tick
+  value: 4000
 - key: tariff_default_percent # percent of the price of imported goods, for a partner without an agreement
   value: 10
 - key: tariff_agreement_percent # percent of the price of imported goods, for a partner with a trade agreement
