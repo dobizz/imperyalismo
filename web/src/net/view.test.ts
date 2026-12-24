@@ -8,6 +8,7 @@ import {
   OrderKind,
   SpyMission,
   Stance,
+  SupplyStage,
   type TechnologyDeltaSchema,
   Terrain,
   type UnitMoveSchema,
@@ -475,6 +476,30 @@ test("keeps that a unit is routed until the server says that it has rallied", ()
   expect(same.units.get(1n)?.routed).toBe(true);
   expect(move(same, { id: 2n, routed: true }).units.get(2n)?.routed).toBe(true);
   expect(move(same, { id: 1n, routed: false }).units.get(1n)).not.toHaveProperty("routed");
+});
+
+test("keeps the supply stage until the server says that the unit is supplied", () => {
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [
+        { id: 1n, owner: "ming", type: "pikemen", supply: SupplyStage.RATIONS },
+        { id: 2n, owner: "ming", type: "pikemen" },
+      ],
+    }),
+  );
+  expect(whole.units.get(1n)?.supply).toBe(SupplyStage.RATIONS);
+  expect(whole.units.get(2n)).not.toHaveProperty("supply");
+
+  const move = (view: typeof whole, change: MessageInitShape<typeof UnitMoveSchema>) =>
+    applyDelta(view, delta({ movedUnits: [{ column: 0, row: 0, ...change }] }));
+  const same = move(whole, { id: 1n });
+  expect(same.units.get(1n)?.supply).toBe(SupplyStage.RATIONS);
+  const worse = move(same, { id: 1n, supply: SupplyStage.STARVING });
+  expect(worse.units.get(1n)?.supply).toBe(SupplyStage.STARVING);
+  const fed = move(worse, { id: 1n, supply: SupplyStage.UNSPECIFIED });
+  expect(fed.units.get(1n)).not.toHaveProperty("supply");
 });
 
 const learned = () =>
