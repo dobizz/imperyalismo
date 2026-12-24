@@ -81,6 +81,7 @@ type Feed struct {
 	position uint64 // Up to where in the log the client is.
 	units    []visibleUnit
 	economy  *pb.Economy
+	market   *pb.Market
 	spare    []visibleUnit // Only its memory is used again.
 }
 
@@ -100,7 +101,7 @@ func (f *Feed) Reset() { f.based = false }
 
 // Next returns the message that brings the client up to date with the last update of vision: a
 // ViewDelta, or a ViewSnapshot if it has no view, is too far behind or if that is smaller. The caller
-// owns the result, except for its economy as in [Vision.Snapshot], and must send it, or else call
+// owns the result, except for its economy and market as in [Vision.Snapshot], and must send it, or else call
 // [Feed.Reset].
 //
 // Send one at a fixed pace even if it says that nothing changed. Whether there is a message, and of
@@ -112,7 +113,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	if f.based && f.position >= f.sight.log.dropped {
 		delta = f.delta(f.spare, f.units)
 	}
-	f.based, f.position, f.economy = true, f.sight.log.end(), f.sight.economy
+	f.based, f.position, f.economy, f.market = true, f.sight.log.end(), f.sight.economy, f.sight.market
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -125,13 +126,13 @@ func (f *Feed) Next() *pb.ServerMessage {
 }
 
 // surelySmaller reports whether a delta is smaller than a snapshot without building one, which is slow.
-// Everything in the delta about units and parts of the economy that are there is in a snapshot too, in as
+// Everything in the delta about units and parts of the economy and the market that are there is in a snapshot too, in as
 // many bytes or more. Besides that, a snapshot has at least one byte for each known hex.
 func (f *Feed) surelySmaller(delta *pb.ViewDelta) bool {
 	return f.sight.known >= proto.Size(&pb.ViewDelta{
 		NewHexes: delta.NewHexes, NewTowns: delta.NewTowns,
 		ChangedHexes: delta.ChangedHexes, RemovedUnits: delta.RemovedUnits,
-		Economy: onlyGone(delta.Economy),
+		Economy: onlyGone(delta.Economy), Market: onlyGoneMarket(delta.Market),
 	})
 }
 
@@ -143,6 +144,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	f.addHexes(delta)
 	f.addUnits(delta, before, now)
 	delta.Economy = economyDelta(f.economy, f.sight.economy)
+	delta.Market = marketDelta(f.market, f.sight.market)
 	return delta
 }
 

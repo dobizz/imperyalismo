@@ -19,6 +19,8 @@ type Books struct {
 	Marches Marches
 	// Orders may be nil, and then no unit has an order.
 	Orders Orders
+	// Market may be nil, and then no view has one.
+	Market Market
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -26,6 +28,7 @@ type Books struct {
 func (v *Vision) Follow(books Books) {
 	v.books = books
 	v.readBooks()
+	v.readMarket()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }

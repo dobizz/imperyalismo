@@ -62,6 +62,7 @@ type Vision struct {
 	// books is empty until Follow. The revisions are those that the views were made from.
 	books                           Books
 	economyRevision, ledgerRevision uint64
+	marketRevision                  uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -125,6 +126,7 @@ type sight struct {
 	log   changeLog
 	// economy is the nation's own, or nil before Follow. Feeds and views share it, so it never changes.
 	economy *pb.Economy
+	market  *pb.Market // The same.
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -222,6 +224,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.look(tick, next)
 	v.number()
 	v.updateEconomy(newOwners)
+	v.updateMarket()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and

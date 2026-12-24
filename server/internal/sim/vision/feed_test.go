@@ -15,6 +15,7 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 )
@@ -29,6 +30,7 @@ type client struct {
 	units          map[uint64]clientUnit
 	lastSeen       map[uint32][]clientUnit
 	economy        *clientEconomy // Nil until there is one.
+	market         *clientMarket  // The same.
 }
 
 type clientEconomy struct {
@@ -36,6 +38,13 @@ type clientEconomy struct {
 	stock     map[string]int64
 	flows     map[flowKey][2]int64
 	provinces map[string]*pb.ProvinceEconomy
+}
+
+type clientMarket struct {
+	offers   map[uint64]string // Offers of all kinds, written out.
+	cargo    map[string]int64
+	partners map[string]string
+	prices   map[string][2]int64
 }
 
 type flowKey struct {
@@ -99,6 +108,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 				return err
 			}
 		}
+		if m := view.GetMarket(); m != nil {
+			c.market = &clientMarket{map[uint64]string{}, map[string]int64{}, map[string]string{}, map[string][2]int64{}}
+			if err := c.market.apply(&pb.MarketDelta{
+				Offers: m.GetOffers(), OwnOffers: m.GetOwnOffers(), Cargo: m.GetCargo(), Partners: m.GetPartners(), Prices: m.GetPrices(),
+			}); err != nil {
+				return err
+			}
+		}
 		return c.add(view.GetHexes(), view.GetTowns(), view.GetUnits(), view.GetLastSeenUnits())
 	}
 	delta := message.GetViewDelta()
@@ -111,6 +128,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("an empty change of the economy")
 		}
 		if err := c.economy.apply(e); err != nil {
+			return err
+		}
+	}
+	if m := delta.GetMarket(); m != nil {
+		if proto.Size(m) == 0 {
+			return errors.New("an empty change of the market")
+		}
+		if err := c.market.apply(m); err != nil {
 			return err
 		}
 	}
@@ -194,6 +219,68 @@ func (e *clientEconomy) apply(delta *pb.EconomyDelta) error {
 	return nil
 }
 
+func (m *clientMarket) apply(delta *pb.MarketDelta) error {
+	for _, id := range delta.GetRemovedOffers() {
+		if m.offers[id] == "" {
+			return fmt.Errorf("unknown offer %x is removed", id)
+		}
+		delete(m.offers, id)
+	}
+	offer := func(id uint64, text string) error {
+		if m.offers[id] == text {
+			return fmt.Errorf("offer %x did not change", id)
+		}
+		m.offers[id] = text
+		return nil
+	}
+	for _, o := range delta.GetOffers() {
+		text := fmt.Sprint(o.GetNation(), o.GetSide(), o.GetGood(), o.GetQuantity(), o.GetPrice())
+		if err := offer(o.GetId(), text); err != nil {
+			return err
+		}
+	}
+	for _, o := range delta.GetOwnOffers() {
+		text := fmt.Sprint("own", o.GetSide(), o.GetGood(), o.GetQuantity(), o.GetPrice(), o.GetPartners())
+		if err := offer(o.GetId(), text); err != nil {
+			return err
+		}
+	}
+	for _, c := range delta.GetCargo() {
+		key := fmt.Sprint(c.GetGood(), c.GetPartner(), c.GetArrivalTick())
+		if m.cargo[key] == c.GetAmount() {
+			return fmt.Errorf("the cargo %s did not change", key)
+		}
+		if m.cargo[key] = c.GetAmount(); c.GetAmount() == 0 {
+			delete(m.cargo, key)
+		}
+	}
+	for _, p := range delta.GetPartners() {
+		text := fmt.Sprint(p.GetTariff(), p.GetTariffAbroad(), p.GetEmbargo(), p.GetEmbargoAbroad(), p.GetEmbargoChangeTick())
+		if m.partners[p.GetNation()] == text {
+			return fmt.Errorf("trade with %s did not change", p.GetNation())
+		}
+		m.partners[p.GetNation()] = text
+	}
+	for _, p := range delta.GetPrices() {
+		key, price := fmt.Sprint(p.GetGood(), p.GetHourTick()), [2]int64{p.GetPrice(), p.GetQuantity()}
+		if m.prices[key] == price {
+			return fmt.Errorf("the price %s did not change", key)
+		}
+		if m.prices[key] = price; p.GetQuantity() == 0 {
+			delete(m.prices, key)
+		}
+	}
+	return nil
+}
+
+func (m *clientMarket) same(n *clientMarket) bool {
+	if m == nil || n == nil {
+		return m == n
+	}
+	return maps.Equal(m.offers, n.offers) && maps.Equal(m.cargo, n.cargo) && maps.Equal(m.partners, n.partners) &&
+		maps.Equal(m.prices, n.prices)
+}
+
 func (e *clientEconomy) same(f *clientEconomy) bool {
 	if e == nil || f == nil {
 		return e == f
@@ -273,7 +360,8 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 func (c *client) same(d *client) bool {
 	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
-		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy)
+		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
+		c.market.same(d.market)
 }
 
 func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {
@@ -334,6 +422,9 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	v.books.Marches = marches
 	orders := &fakeOrders{}
 	v.books.Orders = orders
+	trades := &fakeMarket{random: random, reports: map[world.NationID]trade.Report{}}
+	v.books.Market = trades
+	v.readMarket()
 	// The world has no way yet to give away provinces or units or to change their type, so the
 	// observation is changed.
 	owners := observe(w, params, state{}).owners
@@ -362,6 +453,9 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 				changed[units[random.IntN(len(units))]] = seenUnit{1 + world.NationID(random.Uint32N(nations)), kind}
 			}
 			marches.change(t, w, random, units, kernel.Tick(tick))
+			if random.IntN(3) > 0 {
+				trades.change()
+			}
 			next := observe(w, params, state{})
 			v.readMarches(next.units)
 			orders.change(random, units)

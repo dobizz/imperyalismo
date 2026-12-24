@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -38,7 +39,7 @@ func (d decision) empty() bool { return len(d.sentAs) == 0 && d.withheld == "" &
 var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
-	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](),
+	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -196,6 +197,53 @@ var decisions = map[string]decision{
 	"military.province.last":      withheld("tells how much was ever ordered in the province"),
 	"military.province.recruiter": withheld("internal ID"),
 
+	"trade.Market.rules":        withheld("the rules, which are in the content, and the map"),
+	"trade.Market.nations":      withheld("internal IDs"),
+	"trade.Market.offers":       decidedInside(),
+	"trade.Market.lastOffer":    withheld("tells how much all nations offer"),
+	"trade.Market.issued":       withheld("only for the rules"),
+	"trade.Market.policies":     decidedInside(),
+	"trade.Market.shipments":    decidedInside(),
+	"trade.Market.lastShipment": withheld("tells how much all nations trade"),
+	"trade.Market.prices":       decidedInside(),
+	"trade.Market.revision":     withheld("tells how much all nations trade"),
+	"trade.Market.ways":         withheld("working memory. The arrival tick says how long the way is"),
+
+	// Only offers that the nation may take part in, and its own.
+	"trade.offer.id":      withheld("tells how many offers were ever made. Offer.id is another one, made in ids.go"),
+	"trade.offer.nation":  sentAs("Offer.nation"),
+	"trade.offer.side":    sentAs("Offer.side", "OwnOffer.side"),
+	"trade.offer.good":    sentAs("Offer.good", "OwnOffer.good"),
+	"trade.offer.units":   sentAs("Offer.quantity", "OwnOffer.quantity"),
+	"trade.offer.price":   sentAs("Offer.price", "OwnOffer.price"),
+	"trade.offer.period":  withheld("no design says who may know how old an offer is"),
+	"trade.offer.serials": sentAs("Offer.id", "OwnOffer.id", "MarketDelta.removed_offers"), // Encrypted, and only that of the nation.
+	// Only of the nation's own offers. The partners do not learn who else may take part.
+	"trade.offer.partners": sentAs("OwnOffer.partners"),
+
+	// Only what the nation decided about others, and what others decided about it.
+	"trade.policy.set":     withheld("the percentage is enough"),
+	"trade.policy.tariff":  sentAs("TradePartner.tariff", "TradePartner.tariff_abroad"),
+	"trade.policy.closed":  sentAs("TradePartner.embargo", "TradePartner.embargo_abroad"),
+	"trade.policy.changed": sentAs("TradePartner.embargo_change_tick"), // Only of the nation's own.
+
+	// Only to the buyer, who knows what it has bought.
+	"trade.shipment.id":       withheld("tells how much all nations trade"),
+	"trade.shipment.seller":   sentAs("Cargo.partner"),
+	"trade.shipment.buyer":    withheld("internal ID. Each nation gets only its own cargo"),
+	"trade.shipment.good":     sentAs("Cargo.good"),
+	"trade.shipment.units":    sentAs("Cargo.amount"),
+	"trade.shipment.from":     withheld("the way is for raiders, task P5-09"),
+	"trade.shipment.to":       withheld("the same"),
+	"trade.shipment.departed": withheld("the same"),
+	"trade.shipment.due":      sentAs("Cargo.arrival_tick"),
+
+	// Public, because only trades between offers that are open to everyone count.
+	"trade.record.good":  sentAs("MarketPrice.good"),
+	"trade.record.hour":  sentAs("MarketPrice.hour_tick"),
+	"trade.record.units": sentAs("MarketPrice.quantity", "MarketPrice.price"),
+	"trade.record.value": sentAs("MarketPrice.price"),
+
 	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
 	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),
 	"diplomacy.Relations.nations":    withheld("internal IDs"),
@@ -220,6 +268,7 @@ var ownFields = []string{
 	"HexRun.last_seen_tick", "Unit.id",
 	"ViewDelta.sequence", "ViewDelta.tick", "ViewDelta.removed_units", "HexChange.stretches",
 	"HexChange.visible", "HexChange.last_seen_tick", "UnitMove.id",
+	"TradePartner.nation",
 	// From the content.
 	"Construction.needed", "Survey.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
 }
