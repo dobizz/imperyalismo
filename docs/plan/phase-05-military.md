@@ -54,7 +54,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-07: Forts and sieges
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-04, P5-06
 - **Files:** `server/internal/sim/military`
 - **Do:** Siege progress, minimum times, relief, surrender and occupation.

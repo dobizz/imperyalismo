@@ -653,3 +653,47 @@ func TestOccupationAndTheArmies(t *testing.T) {
 		}
 	}
 }
+
+// A unit aboard is on the hex of its ship, which can be next to a town. It does not besiege the
+// town until it has landed.
+func TestNobodyBesiegesFromAShip(t *testing.T) {
+	t.Parallel()
+	g := newWar(t)
+	army := g.armies[0]
+	var target world.ProvinceID
+	var water world.Hex
+	for p := range g.w.Provinces() {
+		if p.Sea || p.Owner == 0 || p.Owner == army || target != 0 {
+			continue
+		}
+		sides := g.town(p.ID).Neighbours()
+		if i := slices.IndexFunc(sides, func(h world.Hex) bool { return g.w.Tile(h).Terrain.IsSea() }); i >= 0 {
+			target, water = p.ID, sides[i]
+		}
+	}
+	if target == 0 {
+		t.Fatal("no town at the sea")
+	}
+	add := func(kind string, at world.Hex) world.UnitID {
+		id, err := g.w.AddUnit(army, kind, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	ship, soldiers := add("galleons", water), add("pikemen", g.town(target))
+	if err := g.w.Board(soldiers, ship); err != nil {
+		t.Fatal(err)
+	}
+	g.tickSieges(5)
+	if got := slices.Collect(g.m.Sieges()); len(got) != 0 {
+		t.Fatalf("sieges from a ship = %+v", got)
+	}
+	if err := g.w.Land(soldiers, g.town(target)); err != nil {
+		t.Fatal(err)
+	}
+	g.tickSieges(5)
+	if _, ok := g.siege(target, army); !ok {
+		t.Error("no siege after landing")
+	}
+}

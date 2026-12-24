@@ -170,6 +170,14 @@ Only its owner knows who is aboard a ship. To all others a ship with units aboar
 
 The numbers of the ships that carry, and how many, are public content.
 
+### What a siege shows
+
+- **Who occupies a town** is seen by everybody who sees the town, and remembered like its owner, right or wrong, until the town is visible again.
+- **The holder of a besieged town and each besieger** are told the progress, the time needed and the pace of that siege, each besieger only of its own. Nobody else is told anything.
+- The holder therefore learns which nation besieges it, also if it sees none of those units: some see further than the town or the garrison does.
+- The pace follows from the units on both sides of the town, of which a side may not see all. So it tells roughly how strong the other side is there, in the quarters of strength that [a fight shows](#what-a-fight-shows) anyway. A besieger may learn from it that a garrison or a fort that it does not see is there.
+- The time needed tells the besieger whether the town has a fort and whether it is a capital. Fort fire tells the same.
+
 ### The key test: non-interference
 
 Take two worlds that are identical in everything nation A can know and different elsewhere: extra enemy armies, other deposits, another treasury. Run both and compare what A receives.

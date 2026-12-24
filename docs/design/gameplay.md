@@ -84,13 +84,13 @@ Minerals are hidden until a nation **surveys** the province. The numbers are in 
 
 Goods count only when they reach the national stockpile, which is in the capital. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
 
-A nation uses only the provinces that it owns. Two of them are linked in one of three ways:
+A nation uses only the provinces that it owns and that are not [occupied](#occupation). Two of them are linked in one of three ways:
 
 - **Road:** they are neighbours and both have a road. The capital counts as having one.
 - **River:** they follow each other on a navigable river or canal. No building is needed. The rivers are in `content/map/rivers/`.
 - **Port:** both have a port that is not blockaded, on the same body of water. A lake is a body of its own.
 
-A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital has no connections. A nation may move its capital to another of its provinces, at a cost in ducats and time (P5-13).
+A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital, or whose capital is occupied, has no connections. A nation may move its capital to another of its provinces, at a cost in ducats and time (P5-13).
 
 **Capacity** is one pool for land and one for sea, per nation and economy tick. The numbers are in `content/balance/economy.yaml`.
 
@@ -99,7 +99,7 @@ A province is **connected** if a chain of links leads to the capital. The capita
 | Land | 4 wagons for the nation, and 1 for each road | 10 goods |
 | Sea | 1 coaster for each port, and every merchant ship unit with nobody [aboard](#navy) | 50 goods |
 
-Every road and port of the nation counts, also one that is cut off or blockaded.
+Every road and port of the nation counts, also one that is cut off or blockaded, but not one in an occupied province.
 
 - What is carried is what extraction buildings and workshops make outside the capital province. A way by land uses land capacity, a way by sea uses sea capacity, and a way that needs both uses both.
 - The inputs of workshops, food for people, building materials and taxes are not carried.
@@ -217,19 +217,19 @@ These follow `tax = max(20, 100 - o)`, `unrest = o / 10` rounded down, and `upke
 - **New:** a province that the nation got during the match, for 24 hours. What it held at the start is not new.
 - **Culture:** for now a nation accepts only its own main culture. Institutions may widen this.
 
-**Capacity** counts every governor's seat in a province of the nation, also one that is cut off.
+**Capacity** counts every governor's seat in a province of the nation, also one that is cut off, but not one that is [occupied](#occupation). The load of an occupied province stays.
 
 **Effects:** tax efficiency and army upkeep follow the current overextension in every economy tick. Taxes are first cut by [hunger](#labour-and-population), then by overextension, and rounded down. Army upkeep means soldiers and ships, not buildings or civilians, and is rounded up.
 
 **Unrest** is a number from 0 to 100 in each province with an owner. Once a governance tick it rises by the number in the table, and where nothing raises it, it falls by 5. Hunger does not raise it.
 
-**Rebellion:** a province whose unrest reaches 100 then belongs to nobody. A nation loses at most one province per governance tick, the one with the greatest load, and of equal ones the one with the lowest ID, because each loss lowers the load. The others wait at 99. The capital never rebels: its unrest stops at 99.
+**Rebellion:** a province whose unrest reaches 100 then belongs to nobody. A nation loses at most one province per governance tick, the one with the greatest load, and of equal ones the one with the lowest ID, because each loss lowers the load. The others wait at 99. The capital never rebels: its unrest stops at 99. An occupied province does not rebel either: its unrest stands still until the occupation ends.
 
 Population adds load, so a nation that only grows slowly becomes overextended. A typical nation has room for about 30 game years of growth at the start and reaches 10%, where unrest begins, after about 60: about 18 and 36 hours of a 7-day match, if its food lasts.
 
 ### Changing hands
 
-Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training and survey. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it.
+Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training and survey. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it. A new owner ends the [occupation](#occupation) of a province and every [siege](#sieges) of its town.
 
 Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, and raids by minor nations on such provinces wait for war (P5-10) and minor nations (P6-09). Spies who incite unrest are a later addition.
 
@@ -305,8 +305,8 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 - **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength. See [Supply](#supply).
 - **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general. See [Combat](#combat).
 - **Morale:** a unit at 0 routs to the nearest safe town. See [Rout and rally](#rout-and-rally).
-- **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
-- **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
+- **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation. See [Sieges](#sieges).
+- **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation. See [Occupation](#occupation).
 
 ### Movement
 
@@ -353,6 +353,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 
 ### Combat
 
+- **Forts** strike too, see [Sieges](#sieges).
 - **Who fights:** units of hostile nations, on the same hex or next to each other, if the striker's nation sees the target. Hostility is the question in [Orders and stances](#orders-and-stances), so nobody is harmed in a match before there is war (P5-10), not even by an order to attack.
 - **Land and sea:** land units and ships harm each other only where there is a matchup for it. There is none yet, so they do not. Fort fire on ships is a part of sieges. Merchant ships and civilians never strike, and civilians are not harmed.
 - **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
@@ -377,17 +378,17 @@ The numbers are in `content/balance/military.yaml`.
 - Work on recruitment rests while a nation is insolvent. A unit that needs a technology cannot be ordered without it.
 - A technology changes the cost and time of units whose training starts after it is learned. Recruits in training keep the cost and time that they began with.
 - A new unit appears in the town of its province. Ships can be recruited in every province on a coast, without a port, and appear on the sea hex at that coast that is nearest to the town.
-- A nation can **disband** a unit at any time. Its people become laborers of the province where it stands, if the nation owns that, and otherwise of its own province with the nearest town. The goods and money are lost. A nation without a province cannot disband.
+- A nation can **disband** a unit at any time. Its people become laborers of the province where it stands, if the nation owns that, and otherwise of its own province with the nearest town. Occupied provinces take them only if the nation has no other. The goods and money are lost. A nation without a province cannot disband.
 
 ### Upkeep and morale
 
 - A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of [supply](#supply).
 - Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and then it routs.
-- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back with it: see [Navy](#navy) for ships.
+- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally that is not [occupied](#occupation), and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back with it: see [Navy](#navy) for ships.
 
 ### Supply
 
-- **Sources:** the towns of the nation's own provinces that are [connected](#transport) to its capital, and the capital itself. A nation without its capital draws from the province that its trade goes from. Ships draw from the sea hexes next to each such province that has a port which is not blockaded. The provinces that the nation last saw an ally own count too, with all their coasts (alliances come with P6-04).
+- **Sources:** the towns of the nation's own provinces that are [connected](#transport) to its capital, and the capital itself. A nation without its capital draws from the province that its trade goes from. Ships draw from the sea hexes next to each such province that has a port which is not blockaded. An [occupied](#occupation) province is no source for its owner. Land units also draw from the town that their nation occupies. The provinces that the nation last saw an ally hold count too, with all their coasts (alliances come with P6-04).
 - **Range:** the cost of the way from the nearest source, over the map as the nation knows it: 12 hexes of plains on land, fewer through hills or jungle, and about 40 hexes at sea. Unexplored hexes count at their guessed cost, as for [movement](#movement). In every own connected province a land unit is in range. Only what the nation has and knows decides this: no foreign unit cuts supply yet.
 - **Consumption:** every economy tick, each military unit and merchant ship that is in range draws its food and supplies from the national stockpile. The people eat first, and any food feeds soldiers as it feeds people. If the stock does not cover all that they need, every one of them gets the same share, so all of them have less than they need. Nothing is on credit.
 - **Stages:** a military unit counts the economy ticks in which it has had less food than it needs, whether it was out of range or the stock was empty.
@@ -412,7 +413,7 @@ The numbers are in `content/balance/military.yaml`.
 
 - A military unit whose morale reaches 0 **routs**, whether from battle, from going unpaid or for want of supply. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout, and a unit aboard does only once it is on land. A routed ship flees with who is aboard.
 - **No orders:** an order to move, stop, attack, patrol or guard leaves routed units out. If it names no others, it is refused like an order that none of the units can carry out. The stance can still be set, and the unit can be disbanded.
-- **Which town:** one of its own nation or of an ally (alliances come with P6-04), nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw its province in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
+- **Which town:** one of its own nation that is not [occupied](#occupation), one that its nation occupies (by land only), or one of an ally (alliances come with P6-04), nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw it in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
 - **The way** avoids all hexes on or next to hostile units that the nation sees, except the one where the unit starts. If no safe town has such a way, the unit takes the nearest safe town that it can reach at all. If there is none, it stands where it is, still routed. A full town is treated as in [Movement](#movement): the unit stops on the nearest free hex, or in the town if that hex is in danger.
 - **Looking again:** it looks for another way when a hostile unit comes to its town or into its way, and else every 30 seconds while it is not there yet or has found no town. A hostile unit that its nation does not see changes nothing.
 - **Rallying:** a routed unit obeys again once it has 300 morale and is in the town that it fled to, or has found none. It never rallies on the way. At home that takes about 3 minutes.
@@ -502,6 +503,38 @@ Standing orders are part of the simulation and run identically whether or not th
 Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the "while you were away" report with its reason.
 
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
+
+### Sieges
+
+No command starts a siege. A nation besieges a town by presence: at least one of its land units that is not routed stands on the hex of the town or next to it, and it is hostile to whoever holds the town. The **holder** is the occupier if there is one, and otherwise the owner of the province. Ships, units [aboard](#navy) them, and civilians do not besiege. Nobody is hostile before there is war (P5-10), so no town is besieged in a match yet.
+
+| Town | Takes at least |
+| --- | --- |
+| Plain town | 2 hours |
+| Town with a fort | 6 hours |
+| Capital of the nation that owns and holds it, with or without a fort | 12 hours |
+| Own occupied town, taken back | 2 hours |
+
+- **Progress** is counted for each town and besieging nation. It rises by at most one tick in each tick, so nothing is faster than the table. The time that counts is what holds now: a fort that is finished during a siege makes it longer.
+- **Pace:** weak besiegers are slower. Their power is the quarters of strength of their units at the town, and artillery counts double against a fort. It is compared with the walls, 2 quarters for a town and 8 for a fort, together with the garrison: the units of the holder and its allies on or next to the town that are not routed. From 200% of that the siege has the full pace, from 100% half, from 50% a quarter, and below that it stands still. Only quarters of strength are counted, never exact strength or morale. See [what a siege shows](anti-cheat.md#what-a-siege-shows). Several besiegers each count alone, against the same garrison.
+- **Relief:** while the garrison and relievers are at least as strong as the besiegers, progress stands still. Without a besieger it falls 4 times as fast as it rose at the most, and at 0 the siege is forgotten.
+- **Surrender:** when the time is full, the besieger occupies the town, and units of the former holder on the town's hex [rout](#rout-and-rally). If several finish in the same tick, the town goes to the one with the most power at it, and of equal ones to the nation that comes first in the match. All sieges of the town end.
+- **Liberation:** an owner besieges its occupied town like anybody else, always in the time of a plain town. When it falls, the occupation ends. The walls of a fort still slow it.
+- **Fort fire:** in each combat [round](#combat) a fort strikes one hostile unit on or next to the hex of its town that its holder sees, on land or at sea, chosen like the target of a unit, also without a siege. It strikes like a fresh unit of strength 16, and ships suffer half as much again. Nothing harms a fort. When the town falls, the fort strikes for the new holder.
+
+The numbers are in `content/balance/military.yaml`.
+
+### Occupation
+
+An occupied province keeps its owner, people, buildings and queues, but gives its owner nothing:
+
+- No taxes, goods or labour for the national stock. No construction, recruitment, training of workers or survey: the queues rest, orders can still be given and cancelled, and nothing is lost.
+- It is cut off, and no way leads through it. Its roads and ports carry nothing.
+- Its people are not fed from the national stock, and neither grow nor starve.
+- It is no source of supply, no town to rout to and no home for [morale](#upkeep-and-morale).
+- Its governor's seats do not count, its load does, and the owner still pays for its buildings. It does not rebel.
+
+The occupier gets no goods and no sight. The town is a source of land supply for its units, which eat from its own stock, a town to rout to, and a place where morale comes back at the slow rate. A nation whose capital is occupied is not eliminated: it is treated like one that has lost its capital. Its trade goes from its first province that is not occupied.
 
 ## Winning
 
