@@ -350,12 +350,11 @@ func validViewport(v *pb.SetViewport) bool {
 // order puts a command in the line for the match. A command that is repeated while the first one waits is
 // not put there again: the result answers both.
 func (s *socket) order(c *pb.Command) error {
-	id, ok := parseID(c.GetClientCommandId())
-	if !ok {
+	id, payload, err := EncodeCommand(c)
+	switch {
+	case errors.Is(err, ErrCommandID):
 		return errMalformed // A result could not say which command it belongs to.
-	}
-	payload, err := proto.Marshal(c)
-	if err != nil {
+	case err != nil:
 		return err
 	}
 	s.mu.Lock()
