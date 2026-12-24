@@ -207,6 +207,7 @@ type pair struct {
 	units   []unitPlan
 	far     []world.Hex
 	isFar   map[world.Hex]bool // For lookup only.
+	land    []landHex          // See landOf. Nothing before the first use.
 	early   []unitPlan         // Units only in the second match, with IDs before those of all others.
 	late    []unitPlan         // The same, after all others.
 	// scatter moves or removes the units of others that the player cannot see.
@@ -1011,6 +1012,30 @@ func (p *pair) chooseSurveys() {
 	}
 }
 
+// landHex is a hex of land and the province that it is in, which never changes.
+type landHex struct {
+	hex      world.Hex
+	province world.ProvinceID
+}
+
+// landOf returns the land of the map from north to south. Looking at every hex takes long with the race
+// detector, so a pair does it once.
+func landOf(t *testing.T, w *world.World) (land []landHex) {
+	t.Helper()
+	for row := range world.Height {
+		for col := range world.Width {
+			h, err := world.HexAt(col, row)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if x, ok := w.Province(w.Tile(h).Province); ok && !x.Sea {
+				land = append(land, landHex{h, x.ID})
+			}
+		}
+	}
+	return land
+}
+
 // freeHex returns a land hex without a deposit in one of the provinces of the second match that are chosen,
 // and whether it found one.
 func (p *pair) freeHex(chosen func(world.Province) bool) (world.Hex, bool) {
@@ -1019,16 +1044,17 @@ func (p *pair) freeHex(chosen func(world.Province) bool) (world.Hex, bool) {
 	for _, d := range p.deposits() {
 		taken[d.Hex] = true
 	}
+	if p.land == nil {
+		p.land = landOf(p.t, w)
+	}
+	isChosen := map[world.ProvinceID]bool{} // For lookup only.
+	for x := range w.Provinces() {
+		isChosen[x.ID] = chosen(x)
+	}
 	var free []world.Hex
-	for row := range world.Height {
-		for col := range world.Width {
-			h, err := world.HexAt(col, row)
-			if err != nil {
-				p.t.Fatal(err)
-			}
-			if x, ok := w.Province(w.Tile(h).Province); ok && !x.Sea && !taken[h] && chosen(x) {
-				free = append(free, h)
-			}
+	for _, l := range p.land {
+		if isChosen[l.province] && !taken[l.hex] {
+			free = append(free, l.hex)
 		}
 	}
 	if len(free) == 0 {
