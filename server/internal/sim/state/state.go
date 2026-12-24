@@ -8,6 +8,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/effects"
+	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
@@ -28,6 +29,7 @@ type State struct {
 	Relations *diplomacy.Relations
 	Treaties  *diplomacy.Treaties
 	Tech      *tech.Tech
+	Espionage *espionage.Espionage
 	// Calendar says which game year it is. It never changes.
 	Calendar calendar.Calendar
 	Events   *events.Events
@@ -61,7 +63,7 @@ func blank(set *content.Set) *State {
 func (s *State) books() vision.Books {
 	return vision.Books{
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Market: marketBook{s},
-		Tech: s.Tech,
+		Tech: s.Tech, Espionage: s.Espionage,
 	}
 }
 
@@ -81,7 +83,10 @@ func (s *State) known(nation world.NationID) world.Knowledge {
 
 // sight returns what the nations know and how they stand to each other, for the units that act on it.
 func (s *State) sight() military.Sight {
-	return military.Sight{Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar}
+	return military.Sight{
+		Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar,
+		Targets: s.vision.Vision().Targets,
+	}
 }
 
 // newRelations returns relations without history between all nations in the world.
@@ -178,6 +183,17 @@ func (s *State) State(c *kernel.Coder) {
 		s.Tech.State(c)
 	}
 	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Espionage, err = espionage.New(s.World); err != nil {
+			c.Fail("espionage: %v", err)
+		}
+	}
+	if c.Err() == nil && c.Since(5) {
+		s.Economy.StateSabotage(c)
+		s.Espionage.State(c)
+		s.Military.CodeChance(c)
+	}
+	if c.Reading() && c.Err() == nil {
 		if err := s.Tech.Validate(s.World); err != nil { // The effects rely on it.
 			c.Fail("%v", err)
 			return
@@ -185,6 +201,11 @@ func (s *State) State(c *kernel.Coder) {
 		s.connect()
 		if !c.Since(4) {
 			s.Tech.Meet(s.World, s.Economy, s.Treaties)
+		}
+		if !c.Since(5) {
+			if err := s.Military.Refresh(s.World); err != nil {
+				c.Fail("%v", err)
+			}
 		}
 		s.check(c)
 	}
@@ -237,6 +258,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Military.Validate(s.World, s.Ledger); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Espionage.Validate(s.World); err != nil {
 		c.Fail("%v", err)
 	}
 }

@@ -253,7 +253,7 @@ func index(h world.Hex) int { return h.Row()*world.Width + h.Col() }
 // on to the nearest free one.
 func (t *turn) arrive(x *march, u world.Unit) {
 	switch {
-	case x.enemy != 0: // It stays with the enemy. Combat is task P5-04.
+	case x.enemy != 0: // It stays with the enemy.
 	case x.kind == world.OrderPatrol:
 		if x.away {
 			x.away = false

@@ -49,8 +49,9 @@ test("every limit of a building is explained", () => {
     "Held up: there is too little timber.",
     "New. It starts work within a minute.",
     "Held up: not all of its goods can be carried to the capital.",
+    "Stopped by sabotage. It works again after a while.",
   ]);
-  expect(values(BuildingLimit).filter((limit) => isHeldUp({ limit }))).toEqual([2, 3, 5]);
+  expect(values(BuildingLimit).filter((limit) => isHeldUp({ limit }))).toEqual([2, 3, 5, 6]);
   expect(describeLimit({ limit: NEWER as BuildingLimit, lacking: "" }, catalogue)).toBe("Held up.");
   expect(isHeldUp({ limit: NEWER as BuildingLimit })).toBe(true);
 });

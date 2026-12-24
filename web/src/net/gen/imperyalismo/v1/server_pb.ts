@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file imperyalismo/v1/server.proto.
  */
 export const file_imperyalismo_v1_server: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvc2VydmVyLnByb3RvEg9pbXBlcnlhbGlzbW8udjEivQIKDVNlcnZlck1lc3NhZ2USKwoHd2VsY29tZRgBIAEoCzIYLmltcGVyeWFsaXNtby52MS5XZWxjb21lSAASNgoNdmlld19zbmFwc2hvdBgCIAEoCzIdLmltcGVyeWFsaXNtby52MS5WaWV3U25hcHNob3RIABIwCgp2aWV3X2RlbHRhGAMgASgLMhouaW1wZXJ5YWxpc21vLnYxLlZpZXdEZWx0YUgAEjgKDmNvbW1hbmRfcmVzdWx0GAQgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRIABIpCgZub3RpY2UYBSABKAsyFy5pbXBlcnlhbGlzbW8udjEuTm90aWNlSAASJQoEcG9uZxgGIAEoCzIVLmltcGVyeWFsaXNtby52MS5Qb25nSABCCQoHbWVzc2FnZSIxCgdXZWxjb21lEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDAoEdGljaxgCIAEoDSLnAgoMVmlld1NuYXBzaG90EhAKCHNlcXVlbmNlGAEgASgNEgwKBHRpY2sYAiABKA0SDgoGbmF0aW9uGAMgASgJEiYKBWhleGVzGAQgAygLMhcuaW1wZXJ5YWxpc21vLnYxLkhleFJ1bhIkCgV0b3ducxgFIAMoCzIVLmltcGVyeWFsaXNtby52MS5Ub3duEiQKBXVuaXRzGAYgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSLgoPbGFzdF9zZWVuX3VuaXRzGAcgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSKQoHZWNvbm9teRgIIAEoCzIYLmltcGVyeWFsaXNtby52MS5FY29ub215EicKBm1hcmtldBgUIAEoCzIXLmltcGVyeWFsaXNtby52MS5NYXJrZXQSLwoKdGVjaG5vbG9neRgVIAEoCzIbLmltcGVyeWFsaXNtby52MS5UZWNobm9sb2d5IpoBCgZIZXhSdW4SDgoGY29sdW1uGAEgASgNEgsKA3JvdxgCIAEoDRIpCgd0ZXJyYWluGAMgAygOMhguaW1wZXJ5YWxpc21vLnYxLlRlcnJhaW4SEAoIcHJvdmluY2UYBCABKAkSDwoHdmlzaWJsZRgFIAEoCBIWCg5sYXN0X3NlZW5fdGljaxgGIAEoDRINCgVvd25lchgHIAEoCSIjCgRUb3duEg4KBmNvbHVtbhgBIAEoDRILCgNyb3cYAiABKA0i9AEKBFVuaXQSDgoGY29sdW1uGAEgASgNEgsKA3JvdxgCIAEoDRINCgVvd25lchgDIAEoCRIMCgR0eXBlGAQgASgJEgoKAmlkGAUgASgGEicKBHN0ZXAYBiABKAsyGS5pbXBlcnlhbGlzbW8udjEuVW5pdFN0ZXASKQoFcm91dGUYByABKAsyGi5pbXBlcnlhbGlzbW8udjEuVW5pdFJvdXRlEikKBW9yZGVyGAggASgLMhouaW1wZXJ5YWxpc21vLnYxLlVuaXRPcmRlchInCgZzdGFuY2UYCSABKA4yFy5pbXBlcnlhbGlzbW8udjEuU3RhbmNlIlQKCVVuaXRPcmRlchIoCgRraW5kGAEgASgOMhouaW1wZXJ5YWxpc21vLnYxLk9yZGVyS2luZBINCgVoZXhlcxgCIAMoDRIOCgZ0YXJnZXQYAyABKAYiSwoIVW5pdFN0ZXASDgoGY29sdW1uGAEgASgNEgsKA3JvdxgCIAEoDRIRCglmcm9tX3RpY2sYAyABKA0SDwoHdG9fdGljaxgEIAEoDSIaCglVbml0Um91dGUSDQoFaGV4ZXMYASADKA0i5QMKCVZpZXdEZWx0YRIQCghzZXF1ZW5jZRgBIAEoDRIMCgR0aWNrGAIgASgNEioKCW5ld19oZXhlcxgDIAMoCzIXLmltcGVyeWFsaXNtby52MS5IZXhSdW4SKAoJbmV3X3Rvd25zGAQgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlRvd24SMQoNY2hhbmdlZF9oZXhlcxgFIAMoCzIaLmltcGVyeWFsaXNtby52MS5IZXhDaGFuZ2USLgoPbGFzdF9zZWVuX3VuaXRzGAYgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSJAoFdW5pdHMYByADKAsyFS5pbXBlcnlhbGlzbW8udjEuVW5pdBIuCgttb3ZlZF91bml0cxgIIAMoCzIZLmltcGVyeWFsaXNtby52MS5Vbml0TW92ZRIVCg1yZW1vdmVkX3VuaXRzGAkgAygGEi4KB2Vjb25vbXkYCiABKAsyHS5pbXBlcnlhbGlzbW8udjEuRWNvbm9teURlbHRhEiwKBm1hcmtldBgUIAEoCzIcLmltcGVyeWFsaXNtby52MS5NYXJrZXREZWx0YRI0Cgp0ZWNobm9sb2d5GBUgASgLMiAuaW1wZXJ5YWxpc21vLnYxLlRlY2hub2xvZ3lEZWx0YSJlCglIZXhDaGFuZ2USEQoJc3RyZXRjaGVzGAEgAygNEg8KB3Zpc2libGUYAiABKAgSFgoObGFzdF9zZWVuX3RpY2sYAyABKA0SEgoFb3duZXIYBCABKAlIAIgBAUIICgZfb3duZXIi2wEKCFVuaXRNb3ZlEgoKAmlkGAEgASgGEg4KBmNvbHVtbhgCIAEoDRILCgNyb3cYAyABKA0SJwoEc3RlcBgEIAEoCzIZLmltcGVyeWFsaXNtby52MS5Vbml0U3RlcBIpCgVyb3V0ZRgFIAEoCzIaLmltcGVyeWFsaXNtby52MS5Vbml0Um91dGUSKQoFb3JkZXIYBiABKAsyGi5pbXBlcnlhbGlzbW8udjEuVW5pdE9yZGVyEicKBnN0YW5jZRgHIAEoDjIXLmltcGVyeWFsaXNtby52MS5TdGFuY2Ui5QEKBk1hcmtldBImCgZvZmZlcnMYASADKAsyFi5pbXBlcnlhbGlzbW8udjEuT2ZmZXISLQoKb3duX29mZmVycxgCIAMoCzIZLmltcGVyeWFsaXNtby52MS5Pd25PZmZlchIlCgVjYXJnbxgDIAMoCzIWLmltcGVyeWFsaXNtby52MS5DYXJnbxIvCghwYXJ0bmVycxgEIAMoCzIdLmltcGVyeWFsaXNtby52MS5UcmFkZVBhcnRuZXISLAoGcHJpY2VzGAUgAygLMhwuaW1wZXJ5YWxpc21vLnYxLk1hcmtldFByaWNlIoICCgtNYXJrZXREZWx0YRImCgZvZmZlcnMYASADKAsyFi5pbXBlcnlhbGlzbW8udjEuT2ZmZXISLQoKb3duX29mZmVycxgCIAMoCzIZLmltcGVyeWFsaXNtby52MS5Pd25PZmZlchIWCg5yZW1vdmVkX29mZmVycxgDIAMoBhIlCgVjYXJnbxgEIAMoCzIWLmltcGVyeWFsaXNtby52MS5DYXJnbxIvCghwYXJ0bmVycxgFIAMoCzIdLmltcGVyeWFsaXNtby52MS5UcmFkZVBhcnRuZXISLAoGcHJpY2VzGAYgAygLMhwuaW1wZXJ5YWxpc21vLnYxLk1hcmtldFByaWNlInwKBU9mZmVyEgoKAmlkGAEgASgGEg4KBm5hdGlvbhgCIAEoCRIoCgRzaWRlGAMgASgOMhouaW1wZXJ5YWxpc21vLnYxLk9mZmVyU2lkZRIMCgRnb29kGAQgASgJEhAKCHF1YW50aXR5GAUgASgDEg0KBXByaWNlGAYgASgDIoEBCghPd25PZmZlchIKCgJpZBgBIAEoBhIoCgRzaWRlGAIgASgOMhouaW1wZXJ5YWxpc21vLnYxLk9mZmVyU2lkZRIMCgRnb29kGAMgASgJEhAKCHF1YW50aXR5GAQgASgDEg0KBXByaWNlGAUgASgDEhAKCHBhcnRuZXJzGAYgAygJIkwKBUNhcmdvEgwKBGdvb2QYASABKAkSDgoGYW1vdW50GAIgASgDEg8KB3BhcnRuZXIYAyABKAkSFAoMYXJyaXZhbF90aWNrGAQgASgNIosBCgxUcmFkZVBhcnRuZXISDgoGbmF0aW9uGAEgASgJEg4KBnRhcmlmZhgCIAEoDRIVCg10YXJpZmZfYWJyb2FkGAMgASgNEg8KB2VtYmFyZ28YBCABKAgSFgoOZW1iYXJnb19hYnJvYWQYBSABKAgSGwoTZW1iYXJnb19jaGFuZ2VfdGljaxgGIAEoDSJPCgtNYXJrZXRQcmljZRIMCgRnb29kGAEgASgJEhEKCWhvdXJfdGljaxgCIAEoDRINCgVwcmljZRgDIAEoAxIQCghxdWFudGl0eRgEIAEoAyLnAQoHRWNvbm9teRIrCghmaW5hbmNlcxgBIAEoCzIZLmltcGVyeWFsaXNtby52MS5GaW5hbmNlcxIlCgVzdG9jaxgCIAMoCzIWLmltcGVyeWFsaXNtby52MS5TdG9jaxIkCgVmbG93cxgDIAMoCzIVLmltcGVyeWFsaXNtby52MS5GbG93EjMKCXByb3ZpbmNlcxgEIAMoCzIgLmltcGVyeWFsaXNtby52MS5Qcm92aW5jZUVjb25vbXkSLQoJdHJhbnNwb3J0GAogASgLMhouaW1wZXJ5YWxpc21vLnYxLlRyYW5zcG9ydCJLCglUcmFuc3BvcnQSEQoJbGFuZF91c2VkGAEgASgDEgwKBGxhbmQYAiABKAMSEAoIc2VhX3VzZWQYAyABKAMSCwoDc2VhGAQgASgDIoQCCgxFY29ub215RGVsdGESKwoIZmluYW5jZXMYASABKAsyGS5pbXBlcnlhbGlzbW8udjEuRmluYW5jZXMSJQoFc3RvY2sYAiADKAsyFi5pbXBlcnlhbGlzbW8udjEuU3RvY2sSJAoFZmxvd3MYAyADKAsyFS5pbXBlcnlhbGlzbW8udjEuRmxvdxIzCglwcm92aW5jZXMYBCADKAsyIC5pbXBlcnlhbGlzbW8udjEuUHJvdmluY2VFY29ub215EhYKDmxvc3RfcHJvdmluY2VzGAUgAygJEi0KCXRyYW5zcG9ydBgKIAEoCzIaLmltcGVyeWFsaXNtby52MS5UcmFuc3BvcnQikwEKCEZpbmFuY2VzEg0KBW1vbmV5GAEgASgDEgwKBGRlYnQYAiABKAMSDgoGaW5jb21lGAMgASgDEhQKDGNyZWRpdF9saW1pdBgEIAEoAxItCgVzdGFnZRgFIAEoDjIeLmltcGVyeWFsaXNtby52MS5Tb2x2ZW5jeVN0YWdlEhUKDWJhbmtydXB0X3RpY2sYBiABKA0iJQoFU3RvY2sSDAoEZ29vZBgBIAEoCRIOCgZhbW91bnQYAiABKAMiXwoERmxvdxIMCgRnb29kGAEgASgJEisKBnJlYXNvbhgCIAEoDjIbLmltcGVyeWFsaXNtby52MS5GbG93UmVhc29uEg4KBmdhaW5lZBgDIAEoAxIMCgRsb3N0GAQgASgDIrIFCg9Qcm92aW5jZUVjb25vbXkSEAoIcHJvdmluY2UYASABKAkSLAoJYnVpbGRpbmdzGAIgAygLMhkuaW1wZXJ5YWxpc21vLnYxLkJ1aWxkaW5nEiwKBXF1ZXVlGAMgAygLMh0uaW1wZXJ5YWxpc21vLnYxLkNvbnN0cnVjdGlvbhINCgVzbG90cxgEIAEoDRISCgpmcmVlX3Nsb3RzGAUgASgNEjIKCWNhbl9idWlsZBgGIAMoCzIfLmltcGVyeWFsaXNtby52MS5CdWlsZGluZ0Nob2ljZRIQCghsYWJvcmVycxgHIAEoAxIQCghhcnRpc2FucxgIIAEoAxIPCgdtYXN0ZXJzGAkgASgDEiwKBmh1bmdlchgKIAEoDjIcLmltcGVyeWFsaXNtby52MS5IdW5nZXJTdGFnZRINCgV1bmZlZBgLIAEoDRIPCgd3YW50aW5nGAwgASgNEg4KBmxhYm91chgNIAEoAxITCgtsYWJvdXJfdXNlZBgOIAEoAxIdChVsYWJvdXJfbG9zdF90b19odW5nZXIYDyABKAMSHAoUbGFib3VyX2xvc3RfdG9fd2FudHMYECABKAMSMwoQYXJ0aXNhbl90cmFpbmluZxgRIAEoCzIZLmltcGVyeWFsaXNtby52MS5UcmFpbmluZxIyCg9tYXN0ZXJfdHJhaW5pbmcYEiABKAsyGS5pbXBlcnlhbGlzbW8udjEuVHJhaW5pbmcSJwoGc3VydmV5GBMgASgLMhcuaW1wZXJ5YWxpc21vLnYxLlN1cnZleRIyCghkZXBvc2l0cxgUIAMoCzIgLmltcGVyeWFsaXNtby52MS5Qcm92aW5jZURlcG9zaXQSLwoKY29ubmVjdGlvbhgZIAEoDjIbLmltcGVyeWFsaXNtby52MS5Db25uZWN0aW9uIowBCgZTdXJ2ZXkSEAoIZmluaXNoZWQYASABKAgSDAoEZG9uZRgCIAEoDRIOCgZuZWVkZWQYAyABKA0SKQoEd2FpdBgEIAEoDjIbLmltcGVyeWFsaXNtby52MS5XYWl0UmVhc29uEicKB21pc3NpbmcYBSADKAsyFi5pbXBlcnlhbGlzbW8udjEuU3RvY2siXwoPUHJvdmluY2VEZXBvc2l0EgwKBGdvb2QYASABKAkSDgoGY29sdW1uGAIgASgNEgsKA3JvdxgDIAEoDRITCgt1bmRlcmdyb3VuZBgEIAEoCBIMCgR1c2VkGAUgASgIIp8BCghCdWlsZGluZxIQCghidWlsZGluZxgBIAEoCRIMCgRnb29kGAIgASgJEg0KBXNoYXJlGAMgASgNEi0KBWxpbWl0GAQgASgOMh4uaW1wZXJ5YWxpc21vLnYxLkJ1aWxkaW5nTGltaXQSDwoHbGFja2luZxgFIAEoCRIkCgRtYWRlGAYgAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrIroBCgxDb25zdHJ1Y3Rpb24SCgoCaWQYASABKA0SEAoIYnVpbGRpbmcYAiABKAkSDAoEZ29vZBgDIAEoCRIMCgRkb25lGAQgASgNEg4KBm5lZWRlZBgFIAEoDRIMCgRwYWlkGAYgASgIEikKBHdhaXQYByABKA4yGy5pbXBlcnlhbGlzbW8udjEuV2FpdFJlYXNvbhInCgdtaXNzaW5nGAggAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrIm8KCFRyYWluaW5nEg8KB3dvcmtlcnMYASABKA0SKQoEd2FpdBgCIAEoDjIbLmltcGVyeWFsaXNtby52MS5XYWl0UmVhc29uEicKB21pc3NpbmcYAyADKAsyFi5pbXBlcnlhbGlzbW8udjEuU3RvY2siMQoOQnVpbGRpbmdDaG9pY2USEAoIYnVpbGRpbmcYASABKAkSDQoFZ29vZHMYAiADKAkiigEKClRlY2hub2xvZ3kSDQoFa25vd24YASADKAkSKAoFcXVldWUYAiADKAsyGS5pbXBlcnlhbGlzbW8udjEuUmVzZWFyY2gSMwoHdW5rbm93bhgDIAMoCzIiLmltcGVyeWFsaXNtby52MS5Vbmtub3duVGVjaG5vbG9neRIOCgZuZWVkZWQYBCABKA0ifwoIUmVzZWFyY2gSEgoKdGVjaG5vbG9neRgBIAEoCRIMCgRkb25lGAIgASgNEhIKCm1vbmV5X2xlZnQYAyABKAMSEgoKcGFwZXJfbGVmdBgEIAEoAxIpCgR3YWl0GAUgASgOMhsuaW1wZXJ5YWxpc21vLnYxLldhaXRSZWFzb24ibQoRVW5rbm93blRlY2hub2xvZ3kSEgoKdGVjaG5vbG9neRgBIAEoCRIYChBkaXNjb3VudF9wZXJjZW50GAIgASgNEg0KBW1vbmV5GAMgASgDEg0KBXBhcGVyGAQgASgDEgwKBGRvbmUYBSABKA0ihgEKD1RlY2hub2xvZ3lEZWx0YRIPCgdsZWFybmVkGAEgAygJEi0KBXF1ZXVlGAIgASgLMh4uaW1wZXJ5YWxpc21vLnYxLlJlc2VhcmNoUXVldWUSMwoHdW5rbm93bhgDIAMoCzIiLmltcGVyeWFsaXNtby52MS5Vbmtub3duVGVjaG5vbG9neSI7Cg1SZXNlYXJjaFF1ZXVlEioKB2VudHJpZXMYASADKAsyGS5pbXBlcnlhbGlzbW8udjEuUmVzZWFyY2giagoNQ29tbWFuZFJlc3VsdBIZChFjbGllbnRfY29tbWFuZF9pZBgBIAEoCRIwCgRjb2RlGAIgASgOMiIuaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRDb2RlEgwKBHRpY2sYAyABKA0iMwoGTm90aWNlEikKBGNvZGUYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuTm90aWNlQ29kZSIjCgRQb25nEg0KBW5vbmNlGAEgASgNEgwKBHRpY2sYAiABKA0q/wEKB1RlcnJhaW4SFwoTVEVSUkFJTl9VTlNQRUNJRklFRBAAEhIKDlRFUlJBSU5fUExBSU5TEAESFAoQVEVSUkFJTl9GQVJNTEFORBACEhIKDlRFUlJBSU5fRk9SRVNUEAMSEgoOVEVSUkFJTl9KVU5HTEUQBBIRCg1URVJSQUlOX0hJTExTEAUSFQoRVEVSUkFJTl9NT1VOVEFJTlMQBhISCg5URVJSQUlOX0RFU0VSVBAHEhIKDlRFUlJBSU5fVFVORFJBEAgSEQoNVEVSUkFJTl9TV0FNUBAJEhEKDVRFUlJBSU5fQ09BU1QQChIRCg1URVJSQUlOX09DRUFOEAsqXgoGU3RhbmNlEhYKElNUQU5DRV9VTlNQRUNJRklFRBAAEg8KC1NUQU5DRV9IT0xEEAESFAoQU1RBTkNFX0RFRkVOU0lWRRACEhUKEVNUQU5DRV9BR0dSRVNTSVZFEAMqnAEKCU9yZGVyS2luZBIaChZPUkRFUl9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPT1JERVJfS0lORF9NT1ZFEAESGgoWT1JERVJfS0lORF9BVFRBQ0tfTU9WRRACEhUKEU9SREVSX0tJTkRfQVRUQUNLEAMSFQoRT1JERVJfS0lORF9QQVRST0wQBBIUChBPUkRFUl9LSU5EX0dVQVJEEAUqUAoJT2ZmZXJTaWRlEhoKFk9GRkVSX1NJREVfVU5TUEVDSUZJRUQQABITCg9PRkZFUl9TSURFX1NFTEwQARISCg5PRkZFUl9TSURFX0JVWRACKqIBCg1Tb2x2ZW5jeVN0YWdlEh4KGlNPTFZFTkNZX1NUQUdFX1VOU1BFQ0lGSUVEEAASGgoWU09MVkVOQ1lfU1RBR0VfU09MVkVOVBABEhoKFlNPTFZFTkNZX1NUQUdFX0lOX0RFQlQQAhIcChhTT0xWRU5DWV9TVEFHRV9JTlNPTFZFTlQQAxIbChdTT0xWRU5DWV9TVEFHRV9CQU5LUlVQVBAEKt8FCgpGbG93UmVhc29uEhsKF0ZMT1dfUkVBU09OX1VOU1BFQ0lGSUVEEAASGQoVRkxPV19SRUFTT05fRU5ET1dNRU5UEAESGgoWRkxPV19SRUFTT05fRVhUUkFDVElPThACEhoKFkZMT1dfUkVBU09OX1BST0RVQ1RJT04QAxIXChNGTE9XX1JFQVNPTl9DT0lOQUdFEAQSGAoURkxPV19SRUFTT05fVEFYQVRJT04QBRIbChdGTE9XX1JFQVNPTl9DT05TVU1QVElPThAGEhwKGEZMT1dfUkVBU09OX1JFQ0lQRV9JTlBVVBAHEhwKGEZMT1dfUkVBU09OX01JTlRFRF9NRVRBTBAIEhwKGEZMT1dfUkVBU09OX0NPTlNUUlVDVElPThAJEhsKF0ZMT1dfUkVBU09OX1JFQ1JVSVRNRU5UEAoSGAoURkxPV19SRUFTT05fVFJBSU5JTkcQCxIYChRGTE9XX1JFQVNPTl9SRVNFQVJDSBAMEhYKEkZMT1dfUkVBU09OX1VQS0VFUBANEhgKFEZMT1dfUkVBU09OX0lOVEVSRVNUEA4SHgoaRkxPV19SRUFTT05fTUlMSVRBUllfU1RPQ0sQDxIUChBGTE9XX1JFQVNPTl9MT1NTEBASFgoSRkxPV19SRUFTT05fRVNDUk9XEBESFwoTRkxPV19SRUFTT05fUkVMRUFTRRASEhUKEUZMT1dfUkVBU09OX1RSQURFEBMSFgoSRkxPV19SRUFTT05fVEFSSUZGEBQSGAoURkxPV19SRUFTT05fU0hJUE1FTlQQFRIXChNGTE9XX1JFQVNPTl9DQVBUVVJFEBYSGQoVRkxPV19SRUFTT05fQUdSRUVNRU5UEBcSGgoWRkxPV19SRUFTT05fQU5ORVhBVElPThAYEhkKFUZMT1dfUkVBU09OX0JPUlJPV0lORxAZEhkKFUZMT1dfUkVBU09OX1JFUEFZTUVOVBAaKpsBCgpDb25uZWN0aW9uEhoKFkNPTk5FQ1RJT05fVU5TUEVDSUZJRUQQABIWChJDT05ORUNUSU9OX0NBUElUQUwQARITCg9DT05ORUNUSU9OX0xBTkQQAhISCg5DT05ORUNUSU9OX1NFQRADEhYKEkNPTk5FQ1RJT05fTk9fTElOSxAEEhgKFENPTk5FQ1RJT05fQkxPQ0tBREVEEAUqswEKDUJ1aWxkaW5nTGltaXQSHgoaQlVJTERJTkdfTElNSVRfVU5TUEVDSUZJRUQQABIXChNCVUlMRElOR19MSU1JVF9OT05FEAESGQoVQlVJTERJTkdfTElNSVRfTEFCT1VSEAISGAoUQlVJTERJTkdfTElNSVRfSU5QVVQQAxIWChJCVUlMRElOR19MSU1JVF9ORVcQBBIcChhCVUlMRElOR19MSU1JVF9UUkFOU1BPUlQQBSraAQoKV2FpdFJlYXNvbhIbChdXQUlUX1JFQVNPTl9VTlNQRUNJRklFRBAAEhQKEFdBSVRfUkVBU09OX1RVUk4QARIZChVXQUlUX1JFQVNPTl9SRVNPVVJDRVMQAhIZChVXQUlUX1JFQVNPTl9JTlNPTFZFTlQQAxIWChJXQUlUX1JFQVNPTl9IVU5HRVIQBBIXChNXQUlUX1JFQVNPTl9XT1JLRVJTEAUSFAoQV0FJVF9SRUFTT05fWUVBUhAGEhwKGFdBSVRfUkVBU09OX1BSRVJFUVVJU0lURRAHKo8BCgtIdW5nZXJTdGFnZRIcChhIVU5HRVJfU1RBR0VfVU5TUEVDSUZJRUQQABIUChBIVU5HRVJfU1RBR0VfRkVEEAESFwoTSFVOR0VSX1NUQUdFX0hVTkdSWRACEhgKFEhVTkdFUl9TVEFHRV9SSU9USU5HEAMSGQoVSFVOR0VSX1NUQUdFX1NUQVJWSU5HEAQq7QEKEUNvbW1hbmRSZXN1bHRDb2RlEiMKH0NPTU1BTkRfUkVTVUxUX0NPREVfVU5TUEVDSUZJRUQQABIgChxDT01NQU5EX1JFU1VMVF9DT0RFX0FDQ0VQVEVEEAESIQodQ09NTUFORF9SRVNVTFRfQ09ERV9NQUxGT1JNRUQQAhIkCiBDT01NQU5EX1JFU1VMVF9DT0RFX1JBVEVfTElNSVRFRBADEiYKIkNPTU1BTkRfUkVTVUxUX0NPREVfSU5WQUxJRF9UQVJHRVQQBBIgChxDT01NQU5EX1JFU1VMVF9DT0RFX05PVF9BQkxFEAUqVwoKTm90aWNlQ29kZRIbChdOT1RJQ0VfQ09ERV9VTlNQRUNJRklFRBAAEiwKKE5PVElDRV9DT0RFX1VOU1VQUE9SVEVEX1BST1RPQ09MX1ZFUlNJT04QAUJTWlFnaXRodWIuY29tL2RvYml6ei9pbXBlcnlhbGlzbW8vc2VydmVyL2ludGVybmFsL2dlbi9pbXBlcnlhbGlzbW8vdjE7aW1wZXJ5YWxpc21vdjFiBnByb3RvMw");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvc2VydmVyLnByb3RvEg9pbXBlcnlhbGlzbW8udjEivQIKDVNlcnZlck1lc3NhZ2USKwoHd2VsY29tZRgBIAEoCzIYLmltcGVyeWFsaXNtby52MS5XZWxjb21lSAASNgoNdmlld19zbmFwc2hvdBgCIAEoCzIdLmltcGVyeWFsaXNtby52MS5WaWV3U25hcHNob3RIABIwCgp2aWV3X2RlbHRhGAMgASgLMhouaW1wZXJ5YWxpc21vLnYxLlZpZXdEZWx0YUgAEjgKDmNvbW1hbmRfcmVzdWx0GAQgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRSZXN1bHRIABIpCgZub3RpY2UYBSABKAsyFy5pbXBlcnlhbGlzbW8udjEuTm90aWNlSAASJQoEcG9uZxgGIAEoCzIVLmltcGVyeWFsaXNtby52MS5Qb25nSABCCQoHbWVzc2FnZSIxCgdXZWxjb21lEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDAoEdGljaxgCIAEoDSKWAwoMVmlld1NuYXBzaG90EhAKCHNlcXVlbmNlGAEgASgNEgwKBHRpY2sYAiABKA0SDgoGbmF0aW9uGAMgASgJEiYKBWhleGVzGAQgAygLMhcuaW1wZXJ5YWxpc21vLnYxLkhleFJ1bhIkCgV0b3ducxgFIAMoCzIVLmltcGVyeWFsaXNtby52MS5Ub3duEiQKBXVuaXRzGAYgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSLgoPbGFzdF9zZWVuX3VuaXRzGAcgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSKQoHZWNvbm9teRgIIAEoCzIYLmltcGVyeWFsaXNtby52MS5FY29ub215EicKBm1hcmtldBgUIAEoCzIXLmltcGVyeWFsaXNtby52MS5NYXJrZXQSLwoKdGVjaG5vbG9neRgVIAEoCzIbLmltcGVyeWFsaXNtby52MS5UZWNobm9sb2d5Ei0KCWVzcGlvbmFnZRgWIAEoCzIaLmltcGVyeWFsaXNtby52MS5Fc3Bpb25hZ2UimgEKBkhleFJ1bhIOCgZjb2x1bW4YASABKA0SCwoDcm93GAIgASgNEikKB3RlcnJhaW4YAyADKA4yGC5pbXBlcnlhbGlzbW8udjEuVGVycmFpbhIQCghwcm92aW5jZRgEIAEoCRIPCgd2aXNpYmxlGAUgASgIEhYKDmxhc3Rfc2Vlbl90aWNrGAYgASgNEg0KBW93bmVyGAcgASgJIiMKBFRvd24SDgoGY29sdW1uGAEgASgNEgsKA3JvdxgCIAEoDSKmAgoEVW5pdBIOCgZjb2x1bW4YASABKA0SCwoDcm93GAIgASgNEg0KBW93bmVyGAMgASgJEgwKBHR5cGUYBCABKAkSCgoCaWQYBSABKAYSJwoEc3RlcBgGIAEoCzIZLmltcGVyeWFsaXNtby52MS5Vbml0U3RlcBIpCgVyb3V0ZRgHIAEoCzIaLmltcGVyeWFsaXNtby52MS5Vbml0Um91dGUSKQoFb3JkZXIYCCABKAsyGi5pbXBlcnlhbGlzbW8udjEuVW5pdE9yZGVyEicKBnN0YW5jZRgJIAEoDjIXLmltcGVyeWFsaXNtby52MS5TdGFuY2USEAoIc3RyZW5ndGgYCiABKA0SEwoGbW9yYWxlGAsgASgNSACIAQFCCQoHX21vcmFsZSJUCglVbml0T3JkZXISKAoEa2luZBgBIAEoDjIaLmltcGVyeWFsaXNtby52MS5PcmRlcktpbmQSDQoFaGV4ZXMYAiADKA0SDgoGdGFyZ2V0GAMgASgGIksKCFVuaXRTdGVwEg4KBmNvbHVtbhgBIAEoDRILCgNyb3cYAiABKA0SEQoJZnJvbV90aWNrGAMgASgNEg8KB3RvX3RpY2sYBCABKA0iGgoJVW5pdFJvdXRlEg0KBWhleGVzGAEgAygNIpkECglWaWV3RGVsdGESEAoIc2VxdWVuY2UYASABKA0SDAoEdGljaxgCIAEoDRIqCgluZXdfaGV4ZXMYAyADKAsyFy5pbXBlcnlhbGlzbW8udjEuSGV4UnVuEigKCW5ld190b3ducxgEIAMoCzIVLmltcGVyeWFsaXNtby52MS5Ub3duEjEKDWNoYW5nZWRfaGV4ZXMYBSADKAsyGi5pbXBlcnlhbGlzbW8udjEuSGV4Q2hhbmdlEi4KD2xhc3Rfc2Vlbl91bml0cxgGIAMoCzIVLmltcGVyeWFsaXNtby52MS5Vbml0EiQKBXVuaXRzGAcgAygLMhUuaW1wZXJ5YWxpc21vLnYxLlVuaXQSLgoLbW92ZWRfdW5pdHMYCCADKAsyGS5pbXBlcnlhbGlzbW8udjEuVW5pdE1vdmUSFQoNcmVtb3ZlZF91bml0cxgJIAMoBhIuCgdlY29ub215GAogASgLMh0uaW1wZXJ5YWxpc21vLnYxLkVjb25vbXlEZWx0YRIsCgZtYXJrZXQYFCABKAsyHC5pbXBlcnlhbGlzbW8udjEuTWFya2V0RGVsdGESNAoKdGVjaG5vbG9neRgVIAEoCzIgLmltcGVyeWFsaXNtby52MS5UZWNobm9sb2d5RGVsdGESMgoJZXNwaW9uYWdlGBYgASgLMh8uaW1wZXJ5YWxpc21vLnYxLkVzcGlvbmFnZURlbHRhImUKCUhleENoYW5nZRIRCglzdHJldGNoZXMYASADKA0SDwoHdmlzaWJsZRgCIAEoCBIWCg5sYXN0X3NlZW5fdGljaxgDIAEoDRISCgVvd25lchgEIAEoCUgAiAEBQggKBl9vd25lciKNAgoIVW5pdE1vdmUSCgoCaWQYASABKAYSDgoGY29sdW1uGAIgASgNEgsKA3JvdxgDIAEoDRInCgRzdGVwGAQgASgLMhkuaW1wZXJ5YWxpc21vLnYxLlVuaXRTdGVwEikKBXJvdXRlGAUgASgLMhouaW1wZXJ5YWxpc21vLnYxLlVuaXRSb3V0ZRIpCgVvcmRlchgGIAEoCzIaLmltcGVyeWFsaXNtby52MS5Vbml0T3JkZXISJwoGc3RhbmNlGAcgASgOMhcuaW1wZXJ5YWxpc21vLnYxLlN0YW5jZRIQCghzdHJlbmd0aBgIIAEoDRITCgZtb3JhbGUYCSABKA1IAIgBAUIJCgdfbW9yYWxlIuUBCgZNYXJrZXQSJgoGb2ZmZXJzGAEgAygLMhYuaW1wZXJ5YWxpc21vLnYxLk9mZmVyEi0KCm93bl9vZmZlcnMYAiADKAsyGS5pbXBlcnlhbGlzbW8udjEuT3duT2ZmZXISJQoFY2FyZ28YAyADKAsyFi5pbXBlcnlhbGlzbW8udjEuQ2FyZ28SLwoIcGFydG5lcnMYBCADKAsyHS5pbXBlcnlhbGlzbW8udjEuVHJhZGVQYXJ0bmVyEiwKBnByaWNlcxgFIAMoCzIcLmltcGVyeWFsaXNtby52MS5NYXJrZXRQcmljZSKCAgoLTWFya2V0RGVsdGESJgoGb2ZmZXJzGAEgAygLMhYuaW1wZXJ5YWxpc21vLnYxLk9mZmVyEi0KCm93bl9vZmZlcnMYAiADKAsyGS5pbXBlcnlhbGlzbW8udjEuT3duT2ZmZXISFgoOcmVtb3ZlZF9vZmZlcnMYAyADKAYSJQoFY2FyZ28YBCADKAsyFi5pbXBlcnlhbGlzbW8udjEuQ2FyZ28SLwoIcGFydG5lcnMYBSADKAsyHS5pbXBlcnlhbGlzbW8udjEuVHJhZGVQYXJ0bmVyEiwKBnByaWNlcxgGIAMoCzIcLmltcGVyeWFsaXNtby52MS5NYXJrZXRQcmljZSJ8CgVPZmZlchIKCgJpZBgBIAEoBhIOCgZuYXRpb24YAiABKAkSKAoEc2lkZRgDIAEoDjIaLmltcGVyeWFsaXNtby52MS5PZmZlclNpZGUSDAoEZ29vZBgEIAEoCRIQCghxdWFudGl0eRgFIAEoAxINCgVwcmljZRgGIAEoAyKBAQoIT3duT2ZmZXISCgoCaWQYASABKAYSKAoEc2lkZRgCIAEoDjIaLmltcGVyeWFsaXNtby52MS5PZmZlclNpZGUSDAoEZ29vZBgDIAEoCRIQCghxdWFudGl0eRgEIAEoAxINCgVwcmljZRgFIAEoAxIQCghwYXJ0bmVycxgGIAMoCSJMCgVDYXJnbxIMCgRnb29kGAEgASgJEg4KBmFtb3VudBgCIAEoAxIPCgdwYXJ0bmVyGAMgASgJEhQKDGFycml2YWxfdGljaxgEIAEoDSKLAQoMVHJhZGVQYXJ0bmVyEg4KBm5hdGlvbhgBIAEoCRIOCgZ0YXJpZmYYAiABKA0SFQoNdGFyaWZmX2Ficm9hZBgDIAEoDRIPCgdlbWJhcmdvGAQgASgIEhYKDmVtYmFyZ29fYWJyb2FkGAUgASgIEhsKE2VtYmFyZ29fY2hhbmdlX3RpY2sYBiABKA0iTwoLTWFya2V0UHJpY2USDAoEZ29vZBgBIAEoCRIRCglob3VyX3RpY2sYAiABKA0SDQoFcHJpY2UYAyABKAMSEAoIcXVhbnRpdHkYBCABKAMi5wEKB0Vjb25vbXkSKwoIZmluYW5jZXMYASABKAsyGS5pbXBlcnlhbGlzbW8udjEuRmluYW5jZXMSJQoFc3RvY2sYAiADKAsyFi5pbXBlcnlhbGlzbW8udjEuU3RvY2sSJAoFZmxvd3MYAyADKAsyFS5pbXBlcnlhbGlzbW8udjEuRmxvdxIzCglwcm92aW5jZXMYBCADKAsyIC5pbXBlcnlhbGlzbW8udjEuUHJvdmluY2VFY29ub215Ei0KCXRyYW5zcG9ydBgKIAEoCzIaLmltcGVyeWFsaXNtby52MS5UcmFuc3BvcnQiSwoJVHJhbnNwb3J0EhEKCWxhbmRfdXNlZBgBIAEoAxIMCgRsYW5kGAIgASgDEhAKCHNlYV91c2VkGAMgASgDEgsKA3NlYRgEIAEoAyKEAgoMRWNvbm9teURlbHRhEisKCGZpbmFuY2VzGAEgASgLMhkuaW1wZXJ5YWxpc21vLnYxLkZpbmFuY2VzEiUKBXN0b2NrGAIgAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrEiQKBWZsb3dzGAMgAygLMhUuaW1wZXJ5YWxpc21vLnYxLkZsb3cSMwoJcHJvdmluY2VzGAQgAygLMiAuaW1wZXJ5YWxpc21vLnYxLlByb3ZpbmNlRWNvbm9teRIWCg5sb3N0X3Byb3ZpbmNlcxgFIAMoCRItCgl0cmFuc3BvcnQYCiABKAsyGi5pbXBlcnlhbGlzbW8udjEuVHJhbnNwb3J0IpMBCghGaW5hbmNlcxINCgVtb25leRgBIAEoAxIMCgRkZWJ0GAIgASgDEg4KBmluY29tZRgDIAEoAxIUCgxjcmVkaXRfbGltaXQYBCABKAMSLQoFc3RhZ2UYBSABKA4yHi5pbXBlcnlhbGlzbW8udjEuU29sdmVuY3lTdGFnZRIVCg1iYW5rcnVwdF90aWNrGAYgASgNIiUKBVN0b2NrEgwKBGdvb2QYASABKAkSDgoGYW1vdW50GAIgASgDIl8KBEZsb3cSDAoEZ29vZBgBIAEoCRIrCgZyZWFzb24YAiABKA4yGy5pbXBlcnlhbGlzbW8udjEuRmxvd1JlYXNvbhIOCgZnYWluZWQYAyABKAMSDAoEbG9zdBgEIAEoAyKyBQoPUHJvdmluY2VFY29ub215EhAKCHByb3ZpbmNlGAEgASgJEiwKCWJ1aWxkaW5ncxgCIAMoCzIZLmltcGVyeWFsaXNtby52MS5CdWlsZGluZxIsCgVxdWV1ZRgDIAMoCzIdLmltcGVyeWFsaXNtby52MS5Db25zdHJ1Y3Rpb24SDQoFc2xvdHMYBCABKA0SEgoKZnJlZV9zbG90cxgFIAEoDRIyCgljYW5fYnVpbGQYBiADKAsyHy5pbXBlcnlhbGlzbW8udjEuQnVpbGRpbmdDaG9pY2USEAoIbGFib3JlcnMYByABKAMSEAoIYXJ0aXNhbnMYCCABKAMSDwoHbWFzdGVycxgJIAEoAxIsCgZodW5nZXIYCiABKA4yHC5pbXBlcnlhbGlzbW8udjEuSHVuZ2VyU3RhZ2USDQoFdW5mZWQYCyABKA0SDwoHd2FudGluZxgMIAEoDRIOCgZsYWJvdXIYDSABKAMSEwoLbGFib3VyX3VzZWQYDiABKAMSHQoVbGFib3VyX2xvc3RfdG9faHVuZ2VyGA8gASgDEhwKFGxhYm91cl9sb3N0X3RvX3dhbnRzGBAgASgDEjMKEGFydGlzYW5fdHJhaW5pbmcYESABKAsyGS5pbXBlcnlhbGlzbW8udjEuVHJhaW5pbmcSMgoPbWFzdGVyX3RyYWluaW5nGBIgASgLMhkuaW1wZXJ5YWxpc21vLnYxLlRyYWluaW5nEicKBnN1cnZleRgTIAEoCzIXLmltcGVyeWFsaXNtby52MS5TdXJ2ZXkSMgoIZGVwb3NpdHMYFCADKAsyIC5pbXBlcnlhbGlzbW8udjEuUHJvdmluY2VEZXBvc2l0Ei8KCmNvbm5lY3Rpb24YGSABKA4yGy5pbXBlcnlhbGlzbW8udjEuQ29ubmVjdGlvbiKMAQoGU3VydmV5EhAKCGZpbmlzaGVkGAEgASgIEgwKBGRvbmUYAiABKA0SDgoGbmVlZGVkGAMgASgNEikKBHdhaXQYBCABKA4yGy5pbXBlcnlhbGlzbW8udjEuV2FpdFJlYXNvbhInCgdtaXNzaW5nGAUgAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrIl8KD1Byb3ZpbmNlRGVwb3NpdBIMCgRnb29kGAEgASgJEg4KBmNvbHVtbhgCIAEoDRILCgNyb3cYAyABKA0SEwoLdW5kZXJncm91bmQYBCABKAgSDAoEdXNlZBgFIAEoCCKfAQoIQnVpbGRpbmcSEAoIYnVpbGRpbmcYASABKAkSDAoEZ29vZBgCIAEoCRINCgVzaGFyZRgDIAEoDRItCgVsaW1pdBgEIAEoDjIeLmltcGVyeWFsaXNtby52MS5CdWlsZGluZ0xpbWl0Eg8KB2xhY2tpbmcYBSABKAkSJAoEbWFkZRgGIAMoCzIWLmltcGVyeWFsaXNtby52MS5TdG9jayK6AQoMQ29uc3RydWN0aW9uEgoKAmlkGAEgASgNEhAKCGJ1aWxkaW5nGAIgASgJEgwKBGdvb2QYAyABKAkSDAoEZG9uZRgEIAEoDRIOCgZuZWVkZWQYBSABKA0SDAoEcGFpZBgGIAEoCBIpCgR3YWl0GAcgASgOMhsuaW1wZXJ5YWxpc21vLnYxLldhaXRSZWFzb24SJwoHbWlzc2luZxgIIAMoCzIWLmltcGVyeWFsaXNtby52MS5TdG9jayJvCghUcmFpbmluZxIPCgd3b3JrZXJzGAEgASgNEikKBHdhaXQYAiABKA4yGy5pbXBlcnlhbGlzbW8udjEuV2FpdFJlYXNvbhInCgdtaXNzaW5nGAMgAygLMhYuaW1wZXJ5YWxpc21vLnYxLlN0b2NrIjEKDkJ1aWxkaW5nQ2hvaWNlEhAKCGJ1aWxkaW5nGAEgASgJEg0KBWdvb2RzGAIgAygJIooBCgpUZWNobm9sb2d5Eg0KBWtub3duGAEgAygJEigKBXF1ZXVlGAIgAygLMhkuaW1wZXJ5YWxpc21vLnYxLlJlc2VhcmNoEjMKB3Vua25vd24YAyADKAsyIi5pbXBlcnlhbGlzbW8udjEuVW5rbm93blRlY2hub2xvZ3kSDgoGbmVlZGVkGAQgASgNIn8KCFJlc2VhcmNoEhIKCnRlY2hub2xvZ3kYASABKAkSDAoEZG9uZRgCIAEoDRISCgptb25leV9sZWZ0GAMgASgDEhIKCnBhcGVyX2xlZnQYBCABKAMSKQoEd2FpdBgFIAEoDjIbLmltcGVyeWFsaXNtby52MS5XYWl0UmVhc29uIm0KEVVua25vd25UZWNobm9sb2d5EhIKCnRlY2hub2xvZ3kYASABKAkSGAoQZGlzY291bnRfcGVyY2VudBgCIAEoDRINCgVtb25leRgDIAEoAxINCgVwYXBlchgEIAEoAxIMCgRkb25lGAUgASgNIoYBCg9UZWNobm9sb2d5RGVsdGESDwoHbGVhcm5lZBgBIAMoCRItCgVxdWV1ZRgCIAEoCzIeLmltcGVyeWFsaXNtby52MS5SZXNlYXJjaFF1ZXVlEjMKB3Vua25vd24YAyADKAsyIi5pbXBlcnlhbGlzbW8udjEuVW5rbm93blRlY2hub2xvZ3kiOwoNUmVzZWFyY2hRdWV1ZRIqCgdlbnRyaWVzGAEgAygLMhkuaW1wZXJ5YWxpc21vLnYxLlJlc2VhcmNoIrwBCglFc3Bpb25hZ2USIwoFc3BpZXMYASADKAsyFC5pbXBlcnlhbGlzbW8udjEuU3B5EjIKCG1pc3Npb25zGAIgAygLMiAuaW1wZXJ5YWxpc21vLnYxLlNweU1pc3Npb25UZXJtcxIVCg1yZWNydWl0X3ByaWNlGAMgASgDEhIKCm1vc3Rfc3BpZXMYBCABKA0SKwoHcmVwb3J0cxgFIAMoCzIaLmltcGVyeWFsaXNtby52MS5TcHlSZXBvcnQiXwoPU3B5TWlzc2lvblRlcm1zEiwKB21pc3Npb24YASABKA4yGy5pbXBlcnlhbGlzbW8udjEuU3B5TWlzc2lvbhINCgVwcmljZRgCIAEoAxIPCgdtaW51dGVzGAMgASgNIsMBCgNTcHkSCgoCaWQYASABKA0SDQoFc2tpbGwYAiABKA0SLAoHbWlzc2lvbhgDIAEoDjIbLmltcGVyeWFsaXNtby52MS5TcHlNaXNzaW9uEg4KBm5hdGlvbhgEIAEoCRIQCghwcm92aW5jZRgFIAEoCRISCgp0ZWNobm9sb2d5GAYgASgJEhAKCGVuZF90aWNrGAcgASgNEisKB2NoYW5jZXMYCCADKAsyGi5pbXBlcnlhbGlzbW8udjEuU3B5Q2hhbmNlInEKCVNweUNoYW5jZRIsCgdtaXNzaW9uGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlNweU1pc3Npb24SFwoPc3VjY2Vzc19wZXJjZW50GAIgASgNEh0KFWxlYXN0X2NhcHR1cmVfcGVyY2VudBgDIAEoDSLuAQoJU3B5UmVwb3J0Eg4KBm51bWJlchgBIAEoDRIMCgR0aWNrGAIgASgNEiwKB291dGNvbWUYAyABKA4yGy5pbXBlcnlhbGlzbW8udjEuU3B5T3V0Y29tZRIsCgdtaXNzaW9uGAQgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlNweU1pc3Npb24SDgoGbmF0aW9uGAUgASgJEgsKA3NweRgGIAEoDRIQCghwcm92aW5jZRgHIAEoCRISCgp0ZWNobm9sb2d5GAggASgJEhAKCGNhcHR1cmVkGAkgASgIEhIKCnVudGlsX3RpY2sYCiABKA0ikgEKDkVzcGlvbmFnZURlbHRhEiMKBXNwaWVzGAEgAygLMhQuaW1wZXJ5YWxpc21vLnYxLlNweRIVCg1yZW1vdmVkX3NwaWVzGAIgAygNEisKB3JlcG9ydHMYAyADKAsyGi5pbXBlcnlhbGlzbW8udjEuU3B5UmVwb3J0EhcKD3JlbW92ZWRfcmVwb3J0cxgEIAMoDSJqCg1Db21tYW5kUmVzdWx0EhkKEWNsaWVudF9jb21tYW5kX2lkGAEgASgJEjAKBGNvZGUYAiABKA4yIi5pbXBlcnlhbGlzbW8udjEuQ29tbWFuZFJlc3VsdENvZGUSDAoEdGljaxgDIAEoDSIzCgZOb3RpY2USKQoEY29kZRgBIAEoDjIbLmltcGVyeWFsaXNtby52MS5Ob3RpY2VDb2RlIiMKBFBvbmcSDQoFbm9uY2UYASABKA0SDAoEdGljaxgCIAEoDSr/AQoHVGVycmFpbhIXChNURVJSQUlOX1VOU1BFQ0lGSUVEEAASEgoOVEVSUkFJTl9QTEFJTlMQARIUChBURVJSQUlOX0ZBUk1MQU5EEAISEgoOVEVSUkFJTl9GT1JFU1QQAxISCg5URVJSQUlOX0pVTkdMRRAEEhEKDVRFUlJBSU5fSElMTFMQBRIVChFURVJSQUlOX01PVU5UQUlOUxAGEhIKDlRFUlJBSU5fREVTRVJUEAcSEgoOVEVSUkFJTl9UVU5EUkEQCBIRCg1URVJSQUlOX1NXQU1QEAkSEQoNVEVSUkFJTl9DT0FTVBAKEhEKDVRFUlJBSU5fT0NFQU4QCypeCgZTdGFuY2USFgoSU1RBTkNFX1VOU1BFQ0lGSUVEEAASDwoLU1RBTkNFX0hPTEQQARIUChBTVEFOQ0VfREVGRU5TSVZFEAISFQoRU1RBTkNFX0FHR1JFU1NJVkUQAyqcAQoJT3JkZXJLaW5kEhoKFk9SREVSX0tJTkRfVU5TUEVDSUZJRUQQABITCg9PUkRFUl9LSU5EX01PVkUQARIaChZPUkRFUl9LSU5EX0FUVEFDS19NT1ZFEAISFQoRT1JERVJfS0lORF9BVFRBQ0sQAxIVChFPUkRFUl9LSU5EX1BBVFJPTBAEEhQKEE9SREVSX0tJTkRfR1VBUkQQBSpQCglPZmZlclNpZGUSGgoWT0ZGRVJfU0lERV9VTlNQRUNJRklFRBAAEhMKD09GRkVSX1NJREVfU0VMTBABEhIKDk9GRkVSX1NJREVfQlVZEAIqogEKDVNvbHZlbmN5U3RhZ2USHgoaU09MVkVOQ1lfU1RBR0VfVU5TUEVDSUZJRUQQABIaChZTT0xWRU5DWV9TVEFHRV9TT0xWRU5UEAESGgoWU09MVkVOQ1lfU1RBR0VfSU5fREVCVBACEhwKGFNPTFZFTkNZX1NUQUdFX0lOU09MVkVOVBADEhsKF1NPTFZFTkNZX1NUQUdFX0JBTktSVVBUEAQq3wUKCkZsb3dSZWFzb24SGwoXRkxPV19SRUFTT05fVU5TUEVDSUZJRUQQABIZChVGTE9XX1JFQVNPTl9FTkRPV01FTlQQARIaChZGTE9XX1JFQVNPTl9FWFRSQUNUSU9OEAISGgoWRkxPV19SRUFTT05fUFJPRFVDVElPThADEhcKE0ZMT1dfUkVBU09OX0NPSU5BR0UQBBIYChRGTE9XX1JFQVNPTl9UQVhBVElPThAFEhsKF0ZMT1dfUkVBU09OX0NPTlNVTVBUSU9OEAYSHAoYRkxPV19SRUFTT05fUkVDSVBFX0lOUFVUEAcSHAoYRkxPV19SRUFTT05fTUlOVEVEX01FVEFMEAgSHAoYRkxPV19SRUFTT05fQ09OU1RSVUNUSU9OEAkSGwoXRkxPV19SRUFTT05fUkVDUlVJVE1FTlQQChIYChRGTE9XX1JFQVNPTl9UUkFJTklORxALEhgKFEZMT1dfUkVBU09OX1JFU0VBUkNIEAwSFgoSRkxPV19SRUFTT05fVVBLRUVQEA0SGAoURkxPV19SRUFTT05fSU5URVJFU1QQDhIeChpGTE9XX1JFQVNPTl9NSUxJVEFSWV9TVE9DSxAPEhQKEEZMT1dfUkVBU09OX0xPU1MQEBIWChJGTE9XX1JFQVNPTl9FU0NST1cQERIXChNGTE9XX1JFQVNPTl9SRUxFQVNFEBISFQoRRkxPV19SRUFTT05fVFJBREUQExIWChJGTE9XX1JFQVNPTl9UQVJJRkYQFBIYChRGTE9XX1JFQVNPTl9TSElQTUVOVBAVEhcKE0ZMT1dfUkVBU09OX0NBUFRVUkUQFhIZChVGTE9XX1JFQVNPTl9BR1JFRU1FTlQQFxIaChZGTE9XX1JFQVNPTl9BTk5FWEFUSU9OEBgSGQoVRkxPV19SRUFTT05fQk9SUk9XSU5HEBkSGQoVRkxPV19SRUFTT05fUkVQQVlNRU5UEBoqmwEKCkNvbm5lY3Rpb24SGgoWQ09OTkVDVElPTl9VTlNQRUNJRklFRBAAEhYKEkNPTk5FQ1RJT05fQ0FQSVRBTBABEhMKD0NPTk5FQ1RJT05fTEFORBACEhIKDkNPTk5FQ1RJT05fU0VBEAMSFgoSQ09OTkVDVElPTl9OT19MSU5LEAQSGAoUQ09OTkVDVElPTl9CTE9DS0FERUQQBSrQAQoNQnVpbGRpbmdMaW1pdBIeChpCVUlMRElOR19MSU1JVF9VTlNQRUNJRklFRBAAEhcKE0JVSUxESU5HX0xJTUlUX05PTkUQARIZChVCVUlMRElOR19MSU1JVF9MQUJPVVIQAhIYChRCVUlMRElOR19MSU1JVF9JTlBVVBADEhYKEkJVSUxESU5HX0xJTUlUX05FVxAEEhwKGEJVSUxESU5HX0xJTUlUX1RSQU5TUE9SVBAFEhsKF0JVSUxESU5HX0xJTUlUX1NBQk9UQUdFEAYq2gEKCldhaXRSZWFzb24SGwoXV0FJVF9SRUFTT05fVU5TUEVDSUZJRUQQABIUChBXQUlUX1JFQVNPTl9UVVJOEAESGQoVV0FJVF9SRUFTT05fUkVTT1VSQ0VTEAISGQoVV0FJVF9SRUFTT05fSU5TT0xWRU5UEAMSFgoSV0FJVF9SRUFTT05fSFVOR0VSEAQSFwoTV0FJVF9SRUFTT05fV09SS0VSUxAFEhQKEFdBSVRfUkVBU09OX1lFQVIQBhIcChhXQUlUX1JFQVNPTl9QUkVSRVFVSVNJVEUQByqPAQoLSHVuZ2VyU3RhZ2USHAoYSFVOR0VSX1NUQUdFX1VOU1BFQ0lGSUVEEAASFAoQSFVOR0VSX1NUQUdFX0ZFRBABEhcKE0hVTkdFUl9TVEFHRV9IVU5HUlkQAhIYChRIVU5HRVJfU1RBR0VfUklPVElORxADEhkKFUhVTkdFUl9TVEFHRV9TVEFSVklORxAEKpkBCgpTcHlNaXNzaW9uEhsKF1NQWV9NSVNTSU9OX1VOU1BFQ0lGSUVEEAASFQoRU1BZX01JU1NJT05fU0NPVVQQARIgChxTUFlfTUlTU0lPTl9TVEVBTF9URUNITk9MT0dZEAISGAoUU1BZX01JU1NJT05fU0FCT1RBR0UQAxIbChdTUFlfTUlTU0lPTl9DT1VOVEVSX1NQWRAEKpIBCgpTcHlPdXRjb21lEhsKF1NQWV9PVVRDT01FX1VOU1BFQ0lGSUVEEAASFwoTU1BZX09VVENPTUVfU1VDQ0VTUxABEhcKE1NQWV9PVVRDT01FX0ZBSUxVUkUQAhIdChlTUFlfT1VUQ09NRV9GT1VORF9OT1RISU5HEAMSFgoSU1BZX09VVENPTUVfQ0FVR0hUEAQq7QEKEUNvbW1hbmRSZXN1bHRDb2RlEiMKH0NPTU1BTkRfUkVTVUxUX0NPREVfVU5TUEVDSUZJRUQQABIgChxDT01NQU5EX1JFU1VMVF9DT0RFX0FDQ0VQVEVEEAESIQodQ09NTUFORF9SRVNVTFRfQ09ERV9NQUxGT1JNRUQQAhIkCiBDT01NQU5EX1JFU1VMVF9DT0RFX1JBVEVfTElNSVRFRBADEiYKIkNPTU1BTkRfUkVTVUxUX0NPREVfSU5WQUxJRF9UQVJHRVQQBBIgChxDT01NQU5EX1JFU1VMVF9DT0RFX05PVF9BQkxFEAUqVwoKTm90aWNlQ29kZRIbChdOT1RJQ0VfQ09ERV9VTlNQRUNJRklFRBAAEiwKKE5PVElDRV9DT0RFX1VOU1VQUE9SVEVEX1BST1RPQ09MX1ZFUlNJT04QAUJTWlFnaXRodWIuY29tL2RvYml6ei9pbXBlcnlhbGlzbW8vc2VydmVyL2ludGVybmFsL2dlbi9pbXBlcnlhbGlzbW8vdjE7aW1wZXJ5YWxpc21vdjFiBnByb3RvMw");
 
 /**
  * ServerMessage is the envelope for everything the server sends over the game socket.
@@ -174,6 +174,13 @@ export type ViewSnapshot = Message<"imperyalismo.v1.ViewSnapshot"> & {
    * @generated from field: imperyalismo.v1.Technology technology = 21;
    */
   technology?: Technology | undefined;
+
+  /**
+   * The spies of the nation itself. There is never anything here about those of another.
+   *
+   * @generated from field: imperyalismo.v1.Espionage espionage = 22;
+   */
+  espionage?: Espionage | undefined;
 };
 
 /**
@@ -329,6 +336,21 @@ export type Unit = Message<"imperyalismo.v1.Unit"> & {
    * @generated from field: imperyalismo.v1.Stance stance = 9;
    */
   stance: Stance;
+
+  /**
+   * For a unit of the player the strength that it has left, in thousandths. For a unit of another nation only
+   * how many quarters of its full strength are left, rounded up: 1 to 4. 0 for civilians and last-seen units.
+   *
+   * @generated from field: uint32 strength = 10;
+   */
+  strength: number;
+
+  /**
+   * From 0 to 1000. Set for every unit of the player, and never for others.
+   *
+   * @generated from field: optional uint32 morale = 11;
+   */
+  morale?: number | undefined;
 };
 
 /**
@@ -512,6 +534,13 @@ export type ViewDelta = Message<"imperyalismo.v1.ViewDelta"> & {
    * @generated from field: imperyalismo.v1.TechnologyDelta technology = 21;
    */
   technology?: TechnologyDelta | undefined;
+
+  /**
+   * Not set if nothing changed in the espionage.
+   *
+   * @generated from field: imperyalismo.v1.EspionageDelta espionage = 22;
+   */
+  espionage?: EspionageDelta | undefined;
 };
 
 /**
@@ -564,7 +593,8 @@ export const HexChangeSchema: GenMessage<HexChange> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_server, 10);
 
 /**
- * UnitMove is a unit that is still in view, on another hex, or with another step, route, order or stance.
+ * UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
+ * stance, strength or morale.
  *
  * @generated from message imperyalismo.v1.UnitMove
  */
@@ -612,6 +642,20 @@ export type UnitMove = Message<"imperyalismo.v1.UnitMove"> & {
    * @generated from field: imperyalismo.v1.Stance stance = 7;
    */
   stance: Stance;
+
+  /**
+   * The new strength, as in Unit. 0 if it is the same.
+   *
+   * @generated from field: uint32 strength = 8;
+   */
+  strength: number;
+
+  /**
+   * The new morale. Not set if it is the same, and never for units of other nations.
+   *
+   * @generated from field: optional uint32 morale = 9;
+   */
+  morale?: number | undefined;
 };
 
 /**
@@ -1784,6 +1828,304 @@ export const ResearchQueueSchema: GenMessage<ResearchQueue> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_server, 36);
 
 /**
+ * Espionage is what a nation knows of its spies and their work.
+ *
+ * @generated from message imperyalismo.v1.Espionage
+ */
+export type Espionage = Message<"imperyalismo.v1.Espionage"> & {
+  /**
+   * By ID.
+   *
+   * @generated from field: repeated imperyalismo.v1.Spy spies = 1;
+   */
+  spies: Spy[];
+
+  /**
+   * What the missions abroad take, by mission. It never changes, like the next two.
+   *
+   * @generated from field: repeated imperyalismo.v1.SpyMissionTerms missions = 2;
+   */
+  missions: SpyMissionTerms[];
+
+  /**
+   * In thousandths of a ducat.
+   *
+   * @generated from field: int64 recruit_price = 3;
+   */
+  recruitPrice: bigint;
+
+  /**
+   * How many spies the nation can have.
+   *
+   * @generated from field: uint32 most_spies = 4;
+   */
+  mostSpies: number;
+
+  /**
+   * The latest reports, oldest first.
+   *
+   * @generated from field: repeated imperyalismo.v1.SpyReport reports = 5;
+   */
+  reports: SpyReport[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.Espionage.
+ * Use `create(EspionageSchema)` to create a new message.
+ */
+export const EspionageSchema: GenMessage<Espionage> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 37);
+
+/**
+ * SpyMissionTerms is what a mission takes.
+ *
+ * @generated from message imperyalismo.v1.SpyMissionTerms
+ */
+export type SpyMissionTerms = Message<"imperyalismo.v1.SpyMissionTerms"> & {
+  /**
+   * @generated from field: imperyalismo.v1.SpyMission mission = 1;
+   */
+  mission: SpyMission;
+
+  /**
+   * In thousandths of a ducat, paid at the start.
+   *
+   * @generated from field: int64 price = 2;
+   */
+  price: bigint;
+
+  /**
+   * Economy ticks, each of which is a minute.
+   *
+   * @generated from field: uint32 minutes = 3;
+   */
+  minutes: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SpyMissionTerms.
+ * Use `create(SpyMissionTermsSchema)` to create a new message.
+ */
+export const SpyMissionTermsSchema: GenMessage<SpyMissionTerms> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 38);
+
+/**
+ * Spy is a spy of the nation itself.
+ *
+ * @generated from message imperyalismo.v1.Spy
+ */
+export type Spy = Message<"imperyalismo.v1.Spy"> & {
+  /**
+   * Counts the spies of the nation, so it says nothing about others.
+   *
+   * @generated from field: uint32 id = 1;
+   */
+  id: number;
+
+  /**
+   * From 1.
+   *
+   * @generated from field: uint32 skill = 2;
+   */
+  skill: number;
+
+  /**
+   * @generated from field: imperyalismo.v1.SpyMission mission = 3;
+   */
+  mission: SpyMission;
+
+  /**
+   * The nation that the mission is against. This and what follows up to end_tick are set only on a mission abroad.
+   *
+   * @generated from field: string nation = 4;
+   */
+  nation: string;
+
+  /**
+   * For SCOUT and SABOTAGE.
+   *
+   * @generated from field: string province = 5;
+   */
+  province: string;
+
+  /**
+   * For STEAL_TECHNOLOGY.
+   *
+   * @generated from field: string technology = 6;
+   */
+  technology: string;
+
+  /**
+   * @generated from field: uint32 end_tick = 7;
+   */
+  endTick: number;
+
+  /**
+   * For every mission abroad, by mission.
+   *
+   * @generated from field: repeated imperyalismo.v1.SpyChance chances = 8;
+   */
+  chances: SpyChance[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.Spy.
+ * Use `create(SpySchema)` to create a new message.
+ */
+export const SpySchema: GenMessage<Spy> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 39);
+
+/**
+ * SpyChance says how a mission can end for a spy with its present skill. The two are drawn separately.
+ *
+ * @generated from message imperyalismo.v1.SpyChance
+ */
+export type SpyChance = Message<"imperyalismo.v1.SpyChance"> & {
+  /**
+   * @generated from field: imperyalismo.v1.SpyMission mission = 1;
+   */
+  mission: SpyMission;
+
+  /**
+   * The chance that the spy does its work, which is exactly the one that is used. Whether there is anything to
+   * steal or to sabotage is another matter, and unknown.
+   *
+   * @generated from field: uint32 success_percent = 2;
+   */
+  successPercent: number;
+
+  /**
+   * The least that the chance of capture can be. Counter-spies raise it, and the player is not told of them.
+   *
+   * @generated from field: uint32 least_capture_percent = 3;
+   */
+  leastCapturePercent: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SpyChance.
+ * Use `create(SpyChanceSchema)` to create a new message.
+ */
+export const SpyChanceSchema: GenMessage<SpyChance> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 40);
+
+/**
+ * SpyReport tells how a mission ended, or that the nation caught a spy.
+ *
+ * @generated from message imperyalismo.v1.SpyReport
+ */
+export type SpyReport = Message<"imperyalismo.v1.SpyReport"> & {
+  /**
+   * Counts the reports of the nation.
+   *
+   * @generated from field: uint32 number = 1;
+   */
+  number: number;
+
+  /**
+   * @generated from field: uint32 tick = 2;
+   */
+  tick: number;
+
+  /**
+   * @generated from field: imperyalismo.v1.SpyOutcome outcome = 3;
+   */
+  outcome: SpyOutcome;
+
+  /**
+   * @generated from field: imperyalismo.v1.SpyMission mission = 4;
+   */
+  mission: SpyMission;
+
+  /**
+   * The nation that the mission was against. For CAUGHT it is the one that sent the spy.
+   *
+   * @generated from field: string nation = 5;
+   */
+  nation: string;
+
+  /**
+   * Nothing from here on is set for CAUGHT.
+   *
+   * @generated from field: uint32 spy = 6;
+   */
+  spy: number;
+
+  /**
+   * @generated from field: string province = 7;
+   */
+  province: string;
+
+  /**
+   * @generated from field: string technology = 8;
+   */
+  technology: string;
+
+  /**
+   * Whether the nation lost the spy.
+   *
+   * @generated from field: bool captured = 9;
+   */
+  captured: boolean;
+
+  /**
+   * The tick at which a scouted province goes out of sight.
+   *
+   * @generated from field: uint32 until_tick = 10;
+   */
+  untilTick: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SpyReport.
+ * Use `create(SpyReportSchema)` to create a new message.
+ */
+export const SpyReportSchema: GenMessage<SpyReport> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 41);
+
+/**
+ * EspionageDelta holds the parts of an Espionage that changed.
+ *
+ * @generated from message imperyalismo.v1.EspionageDelta
+ */
+export type EspionageDelta = Message<"imperyalismo.v1.EspionageDelta"> & {
+  /**
+   * Each is new or replaces the one with the same ID.
+   *
+   * @generated from field: repeated imperyalismo.v1.Spy spies = 1;
+   */
+  spies: Spy[];
+
+  /**
+   * The IDs of spies that are gone.
+   *
+   * @generated from field: repeated uint32 removed_spies = 2;
+   */
+  removedSpies: number[];
+
+  /**
+   * New reports.
+   *
+   * @generated from field: repeated imperyalismo.v1.SpyReport reports = 3;
+   */
+  reports: SpyReport[];
+
+  /**
+   * The numbers of reports that are no longer kept.
+   *
+   * @generated from field: repeated uint32 removed_reports = 4;
+   */
+  removedReports: number[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.EspionageDelta.
+ * Use `create(EspionageDeltaSchema)` to create a new message.
+ */
+export const EspionageDeltaSchema: GenMessage<EspionageDelta> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_server, 42);
+
+/**
  * CommandResult answers one Command.
  *
  * @generated from message imperyalismo.v1.CommandResult
@@ -1813,7 +2155,7 @@ export type CommandResult = Message<"imperyalismo.v1.CommandResult"> & {
  * Use `create(CommandResultSchema)` to create a new message.
  */
 export const CommandResultSchema: GenMessage<CommandResult> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 37);
+  messageDesc(file_imperyalismo_v1_server, 43);
 
 /**
  * Notice tells the player about something that is not the result of a command.
@@ -1832,7 +2174,7 @@ export type Notice = Message<"imperyalismo.v1.Notice"> & {
  * Use `create(NoticeSchema)` to create a new message.
  */
 export const NoticeSchema: GenMessage<Notice> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 38);
+  messageDesc(file_imperyalismo_v1_server, 44);
 
 /**
  * Pong answers a Ping.
@@ -1858,7 +2200,7 @@ export type Pong = Message<"imperyalismo.v1.Pong"> & {
  * Use `create(PongSchema)` to create a new message.
  */
 export const PongSchema: GenMessage<Pong> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_server, 39);
+  messageDesc(file_imperyalismo_v1_server, 45);
 
 /**
  * @generated from enum imperyalismo.v1.Terrain
@@ -2320,6 +2662,13 @@ export enum BuildingLimit {
    * @generated from enum value: BUILDING_LIMIT_TRANSPORT = 5;
    */
   TRANSPORT = 5,
+
+  /**
+   * A spy has stopped it for a while. Whose spy that was is unknown.
+   *
+   * @generated from enum value: BUILDING_LIMIT_SABOTAGE = 6;
+   */
+  SABOTAGE = 6,
 }
 
 /**
@@ -2434,6 +2783,94 @@ export const HungerStageSchema: GenEnum<HungerStage> = /*@__PURE__*/
   enumDesc(file_imperyalismo_v1_server, 9);
 
 /**
+ * SpyMission is what a spy does.
+ *
+ * @generated from enum imperyalismo.v1.SpyMission
+ */
+export enum SpyMission {
+  /**
+   * Nothing.
+   *
+   * @generated from enum value: SPY_MISSION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * See a province for a while.
+   *
+   * @generated from enum value: SPY_MISSION_SCOUT = 1;
+   */
+  SCOUT = 1,
+
+  /**
+   * Add to the progress of a technology that the other nation knows.
+   *
+   * @generated from enum value: SPY_MISSION_STEAL_TECHNOLOGY = 2;
+   */
+  STEAL_TECHNOLOGY = 2,
+
+  /**
+   * Stop a building in a province for a while.
+   *
+   * @generated from enum value: SPY_MISSION_SABOTAGE = 3;
+   */
+  SABOTAGE = 3,
+
+  /**
+   * Stay at home and make it more likely that spies of others are caught. It has no end.
+   *
+   * @generated from enum value: SPY_MISSION_COUNTER_SPY = 4;
+   */
+  COUNTER_SPY = 4,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.SpyMission.
+ */
+export const SpyMissionSchema: GenEnum<SpyMission> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 10);
+
+/**
+ * @generated from enum imperyalismo.v1.SpyOutcome
+ */
+export enum SpyOutcome {
+  /**
+   * @generated from enum value: SPY_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SPY_OUTCOME_SUCCESS = 1;
+   */
+  SUCCESS = 1,
+
+  /**
+   * @generated from enum value: SPY_OUTCOME_FAILURE = 2;
+   */
+  FAILURE = 2,
+
+  /**
+   * The spy did its work, but there was nothing to steal or to sabotage.
+   *
+   * @generated from enum value: SPY_OUTCOME_FOUND_NOTHING = 3;
+   */
+  FOUND_NOTHING = 3,
+
+  /**
+   * The nation caught the spy of another.
+   *
+   * @generated from enum value: SPY_OUTCOME_CAUGHT = 4;
+   */
+  CAUGHT = 4,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.SpyOutcome.
+ */
+export const SpyOutcomeSchema: GenEnum<SpyOutcome> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_server, 11);
+
+/**
  * @generated from enum imperyalismo.v1.CommandResultCode
  */
 export enum CommandResultCode {
@@ -2478,7 +2915,7 @@ export enum CommandResultCode {
  * Describes the enum imperyalismo.v1.CommandResultCode.
  */
 export const CommandResultCodeSchema: GenEnum<CommandResultCode> = /*@__PURE__*/
-  enumDesc(file_imperyalismo_v1_server, 10);
+  enumDesc(file_imperyalismo_v1_server, 12);
 
 /**
  * @generated from enum imperyalismo.v1.NoticeCode
@@ -2501,5 +2938,5 @@ export enum NoticeCode {
  * Describes the enum imperyalismo.v1.NoticeCode.
  */
 export const NoticeCodeSchema: GenEnum<NoticeCode> = /*@__PURE__*/
-  enumDesc(file_imperyalismo_v1_server, 11);
+  enumDesc(file_imperyalismo_v1_server, 13);
 

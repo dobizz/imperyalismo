@@ -27,6 +27,7 @@ function view(...units: Unit[]): View {
     economy: null,
     market: null,
     technology: null,
+    espionage: null,
   };
 }
 

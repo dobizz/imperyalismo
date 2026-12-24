@@ -233,8 +233,39 @@ func TestUnits(t *testing.T) {
 	if err := w.SetMorale(b, world.FullMorale); err != nil {
 		t.Fatal(err)
 	}
+	// Strength stays within what the unit had when it was new.
+	if want.Quarters() != 0 {
+		t.Error("a civilian has some strength")
+	}
+	if err := w.SetFullStrength(a, 1000); err != nil {
+		t.Fatal(err)
+	}
+	for set, want := range map[kernel.Quantity][2]kernel.Quantity{
+		-1: {0, 0}, 1: {1, 1}, 250: {250, 1}, 251: {251, 2}, 750: {750, 3}, 751: {751, 4}, 1000: {1000, 4}, 1001: {1000, 4},
+	} {
+		if err := w.SetStrength(a, set); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := w.Unit(a); got.Strength != want[0] || got.Quarters() != uint32(want[1]) || got.FullStrength != 1000 { //nolint:gosec // At most 4.
+			t.Errorf("strength set to %d is %d of %d in quarters %d, want %v", set, got.Strength, got.FullStrength, got.Quarters(), want)
+		}
+	}
+	for set, want := range map[kernel.Quantity]kernel.Quantity{-1: 0, 5: 5, world.MaxStrength + 1: world.MaxStrength} {
+		if err := w.SetFullStrength(a, set); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := w.Unit(a); got.FullStrength != want || got.Strength != want {
+			t.Errorf("full strength set to %d: %+v", set, got)
+		}
+	}
 	if err := w.RemoveUnit(a); err != nil {
 		t.Fatal(err)
+	}
+	if err := w.SetStrength(a, 1); !errors.Is(err, world.ErrNoUnit) {
+		t.Errorf("strength of a removed unit: %v", err)
+	}
+	if err := w.SetFullStrength(a, 1); !errors.Is(err, world.ErrNoUnit) {
+		t.Errorf("full strength of a removed unit: %v", err)
 	}
 	if got := slices.Collect(w.Units()); !slices.Equal(got, []world.Unit{want}) {
 		t.Errorf("units = %+v, want only %+v", got, want)

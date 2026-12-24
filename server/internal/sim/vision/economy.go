@@ -24,6 +24,8 @@ type Books struct {
 	Market Market
 	// Tech may be nil, and then no view has a technology part.
 	Tech *tech.Tech
+	// Espionage may be nil, and then no view has such a part and nobody sees through spies.
+	Espionage Espionage
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -33,6 +35,7 @@ func (v *Vision) Follow(books Books) {
 	v.readBooks()
 	v.readMarket()
 	v.updateTechnology()
+	v.readEspionage()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }
@@ -103,6 +106,7 @@ var (
 		economy.LackOfLabour: pb.BuildingLimit_BUILDING_LIMIT_LABOUR,
 		economy.LackOfInput:  pb.BuildingLimit_BUILDING_LIMIT_INPUT,
 
+		economy.Sabotaged:       pb.BuildingLimit_BUILDING_LIMIT_SABOTAGE,
 		economy.LackOfTransport: pb.BuildingLimit_BUILDING_LIMIT_TRANSPORT,
 	}
 	viewConnections = [...]pb.Connection{

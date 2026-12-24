@@ -10,7 +10,7 @@ import {
   ViewSnapshotSchema,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { CommandOutcome, Intention, MatchState, MatchStore } from "../../net/matchStore";
-import { type Economy, fromSnapshot } from "../../net/view";
+import { type Economy, fromSnapshot, type Market } from "../../net/view";
 import type { SentCatalogue } from "./catalogue";
 
 export const sentCatalogue: SentCatalogue = {
@@ -152,9 +152,9 @@ export class FakeStore {
     }
   }
 
-  show(next: Economy | null, tick = 10) {
+  show(next: Economy | null, tick = 10, market: Market | null = null) {
     const empty = fromSnapshot(create(ViewSnapshotSchema, { tick }));
-    this.set({ view: { ...empty, economy: next } });
+    this.set({ view: { ...empty, economy: next, market } });
   }
 
   send(intention: Intention): Promise<CommandOutcome> {

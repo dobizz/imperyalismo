@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel/kerneltest"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
@@ -371,6 +373,7 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		"recruitment_queue_limit": military.ErrBalance,
 		"market_history_hours":    trade.ErrBalance,
 		"research_queue_limit":    tech.ErrBalance,
+		"spy_maximum":             espionage.ErrBalance,
 	} {
 		files := fstest.MapFS{}
 		root := os.DirFS("../../../../content")
@@ -492,11 +495,12 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Market.ways",     // Also working memory.
 		"Market.revision", // Only tells vision to look again.
 		"Relations.relation", "Relations.reputation", "Relations.nations",
-		"Treaties.rules", "Events.content", "Tech.rules",
+		"Treaties.rules", "Events.content", "Tech.rules", "Espionage.rules",
 		"Treaties.knowledge", "Tech.changed", // How the parts are connected.
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
-		"State.vision",                                         // Its system saves it.
-		"State.atWar",                                          // Only for tests, see its comment.
+		"State.vision", // Its system saves it.
+		"State.atWar",  // Only for tests, see its comment.
+		"Espionage.revision",
 		"Ledger.revision", "Economy.revision", "Tech.revision", // They only tell vision to look again.
 		"Economy.network", // Follows from the owners, buildings, blockades and capitals.
 		"Clause.Term",     // An interface. The tests of sim/diplomacy check every kind of term.
@@ -551,6 +555,26 @@ func TestRestoreRefusesDamage(t *testing.T) {
 			}); err != nil {
 				t.Error(err)
 			}
+		},
+		"spies of other nations": func(m *Match) {
+			config := fullMatch()
+			config.Seats = map[kernel.Seat]string{1: "venice"}
+			other, err := New(config)
+			if err != nil {
+				t.Error(err)
+			}
+			m.State().Espionage = other.State().Espionage
+		},
+		"too many spies": func(m *Match) {
+			give(t, m, 1, economy.Money, 1_000_000)
+			for range 4 {
+				if r, err := m.State().Espionage.Recruit(m.State().spyMatch(), 1); err != nil || r != kernel.Accepted {
+					t.Error(r, err)
+				}
+			}
+			spies := reflect.ValueOf(m.State().Espionage).Elem().FieldByName("nations").Index(0).FieldByName("spies")
+			list := reflect.NewAt(spies.Type(), spies.Addr().UnsafePointer()).Elem()
+			list.Set(reflect.AppendSlice(list, list))
 		},
 		"ledger of other goods": func(m *Match) { m.State().Ledger = economy.NewLedger(worldtest.Content()) },
 		"relations of fewer nations": func(m *Match) {

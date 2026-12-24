@@ -77,6 +77,8 @@ export function describeLimit(
       return "New. It starts work within a minute.";
     case BuildingLimit.TRANSPORT:
       return "Held up: not all of its goods can be carried to the capital.";
+    case BuildingLimit.SABOTAGE:
+      return "Stopped by sabotage. It works again after a while.";
     default:
       return "Held up.";
   }

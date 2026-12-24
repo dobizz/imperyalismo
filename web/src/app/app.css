@@ -123,7 +123,8 @@ summary {
   color: var(--on-accent);
 }
 
-input[type="radio"] {
+input[type="radio"],
+input[type="checkbox"] {
   width: 1.25rem;
   min-height: 1.25rem;
   margin: 0;
@@ -358,6 +359,54 @@ progress {
 
 input[aria-invalid="true"] {
   border-color: var(--error);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+th :is(.hint, .button) {
+  font-weight: normal;
+}
+
+caption h3 {
+  color: var(--text);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart text {
+  fill: var(--muted);
+  font-size: 0.75rem;
+}
+
+.chart .axis {
+  stroke: var(--line);
+}
+
+.chart .price {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.chart :is(.dot, .volume) {
+  fill: var(--accent);
+}
+
+.chart .hour {
+  fill: transparent;
+}
+
+.chart .hour:hover {
+  fill: var(--muted);
+  opacity: 0.25;
 }
 
 .hint {

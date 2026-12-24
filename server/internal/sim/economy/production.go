@@ -66,7 +66,7 @@ func (e *Economy) produce(w *world.World, l *Ledger) error {
 			have := func(a Asset) kernel.Quantity { return l.Balance(account, a) }
 			for at, b := range e.provinces[i].buildings {
 				rule := &e.nations[nation].rules.buildings[b.kind]
-				if len(rule.options) == 0 || rule.pass(b) != pass {
+				if len(rule.options) == 0 || rule.pass(b) != pass || e.provinces[i].isBroken(at) {
 					continue
 				}
 				r := e.provinces[i].runs[at] // As planned.
@@ -121,6 +121,10 @@ func (e *Economy) plan(l *Ledger, pass int, owners []world.NationID, links []Con
 		for at, b := range e.provinces[i].buildings {
 			rule := &e.nations[nation].rules.buildings[b.kind]
 			if len(rule.options) == 0 || rule.pass(b) != pass {
+				continue
+			}
+			if e.provinces[i].isBroken(at) { // It takes no labour, so others can have it.
+				e.provinces[i].runs[at] = run{option: b.option, limit: Sabotaged}
 				continue
 			}
 			r := choose(have, rule, b, labour[i])
@@ -184,6 +188,8 @@ const (
 	LackOfInput
 	// LackOfTransport is for a building whose goods could not all be carried to the capital.
 	LackOfTransport
+	// Sabotaged is for a building that somebody sabotaged. The owner is not told who.
+	Sabotaged
 )
 
 // run is what a building did in an economy tick.

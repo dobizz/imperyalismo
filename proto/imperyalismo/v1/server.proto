@@ -52,6 +52,8 @@ message ViewSnapshot {
   Market market = 20;
   // The technology of the nation itself.
   Technology technology = 21;
+  // The spies of the nation itself. There is never anything here about those of another.
+  Espionage espionage = 22;
 }
 
 // HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
@@ -111,6 +113,11 @@ message Unit {
   UnitOrder order = 8;
   // Set for every unit of the player, and never for others.
   Stance stance = 9;
+  // For a unit of the player the strength that it has left, in thousandths. For a unit of another nation only
+  // how many quarters of its full strength are left, rounded up: 1 to 4. 0 for civilians and last-seen units.
+  uint32 strength = 10;
+  // From 0 to 1000. Set for every unit of the player, and never for others.
+  optional uint32 morale = 11;
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -184,6 +191,8 @@ message ViewDelta {
   MarketDelta market = 20;
   // Not set if nothing changed in the technology.
   TechnologyDelta technology = 21;
+  // Not set if nothing changed in the espionage.
+  EspionageDelta espionage = 22;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -199,7 +208,8 @@ message HexChange {
   optional string owner = 4;
 }
 
-// UnitMove is a unit that is still in view, on another hex, or with another step, route, order or stance.
+// UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
+// stance, strength or morale.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -213,6 +223,10 @@ message UnitMove {
   UnitOrder order = 6;
   // The new stance. Unspecified if it is the same.
   Stance stance = 7;
+  // The new strength, as in Unit. 0 if it is the same.
+  uint32 strength = 8;
+  // The new morale. Not set if it is the same, and never for units of other nations.
+  optional uint32 morale = 9;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
@@ -522,6 +536,8 @@ enum BuildingLimit {
   BUILDING_LIMIT_NEW = 4;
   // Not all of its goods could be carried to the capital.
   BUILDING_LIMIT_TRANSPORT = 5;
+  // A spy has stopped it for a while. Whose spy that was is unknown.
+  BUILDING_LIMIT_SABOTAGE = 6;
 }
 
 // Construction is an entry of a construction queue.
@@ -634,6 +650,112 @@ message TechnologyDelta {
 // ResearchQueue is a research queue, which may be empty.
 message ResearchQueue {
   repeated Research entries = 1;
+}
+
+// SpyMission is what a spy does.
+enum SpyMission {
+  // Nothing.
+  SPY_MISSION_UNSPECIFIED = 0;
+  // See a province for a while.
+  SPY_MISSION_SCOUT = 1;
+  // Add to the progress of a technology that the other nation knows.
+  SPY_MISSION_STEAL_TECHNOLOGY = 2;
+  // Stop a building in a province for a while.
+  SPY_MISSION_SABOTAGE = 3;
+  // Stay at home and make it more likely that spies of others are caught. It has no end.
+  SPY_MISSION_COUNTER_SPY = 4;
+}
+
+// Espionage is what a nation knows of its spies and their work.
+message Espionage {
+  // By ID.
+  repeated Spy spies = 1;
+  // What the missions abroad take, by mission. It never changes, like the next two.
+  repeated SpyMissionTerms missions = 2;
+  // In thousandths of a ducat.
+  int64 recruit_price = 3;
+  // How many spies the nation can have.
+  uint32 most_spies = 4;
+  // The latest reports, oldest first.
+  repeated SpyReport reports = 5;
+}
+
+// SpyMissionTerms is what a mission takes.
+message SpyMissionTerms {
+  SpyMission mission = 1;
+  // In thousandths of a ducat, paid at the start.
+  int64 price = 2;
+  // Economy ticks, each of which is a minute.
+  uint32 minutes = 3;
+}
+
+// Spy is a spy of the nation itself.
+message Spy {
+  // Counts the spies of the nation, so it says nothing about others.
+  uint32 id = 1;
+  // From 1.
+  uint32 skill = 2;
+  SpyMission mission = 3;
+  // The nation that the mission is against. This and what follows up to end_tick are set only on a mission abroad.
+  string nation = 4;
+  // For SCOUT and SABOTAGE.
+  string province = 5;
+  // For STEAL_TECHNOLOGY.
+  string technology = 6;
+  uint32 end_tick = 7;
+  // For every mission abroad, by mission.
+  repeated SpyChance chances = 8;
+}
+
+// SpyChance says how a mission can end for a spy with its present skill. The two are drawn separately.
+message SpyChance {
+  SpyMission mission = 1;
+  // The chance that the spy does its work, which is exactly the one that is used. Whether there is anything to
+  // steal or to sabotage is another matter, and unknown.
+  uint32 success_percent = 2;
+  // The least that the chance of capture can be. Counter-spies raise it, and the player is not told of them.
+  uint32 least_capture_percent = 3;
+}
+
+// SpyReport tells how a mission ended, or that the nation caught a spy.
+message SpyReport {
+  // Counts the reports of the nation.
+  uint32 number = 1;
+  uint32 tick = 2;
+  SpyOutcome outcome = 3;
+  SpyMission mission = 4;
+  // The nation that the mission was against. For CAUGHT it is the one that sent the spy.
+  string nation = 5;
+  // Nothing from here on is set for CAUGHT.
+  uint32 spy = 6;
+  string province = 7;
+  string technology = 8;
+  // Whether the nation lost the spy.
+  bool captured = 9;
+  // The tick at which a scouted province goes out of sight.
+  uint32 until_tick = 10;
+}
+
+enum SpyOutcome {
+  SPY_OUTCOME_UNSPECIFIED = 0;
+  SPY_OUTCOME_SUCCESS = 1;
+  SPY_OUTCOME_FAILURE = 2;
+  // The spy did its work, but there was nothing to steal or to sabotage.
+  SPY_OUTCOME_FOUND_NOTHING = 3;
+  // The nation caught the spy of another.
+  SPY_OUTCOME_CAUGHT = 4;
+}
+
+// EspionageDelta holds the parts of an Espionage that changed.
+message EspionageDelta {
+  // Each is new or replaces the one with the same ID.
+  repeated Spy spies = 1;
+  // The IDs of spies that are gone.
+  repeated uint32 removed_spies = 2;
+  // New reports.
+  repeated SpyReport reports = 3;
+  // The numbers of reports that are no longer kept.
+  repeated uint32 removed_reports = 4;
 }
 
 // CommandResult answers one Command.

@@ -13,6 +13,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
@@ -41,7 +42,7 @@ var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
-	reflect.TypeFor[tech.Tech](),
+	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -80,8 +81,11 @@ var decisions = map[string]decision{
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
 	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row", "UnitMove.column", "UnitMove.row"),
-	"world.Unit.Morale": withheld("only for the owner for now: that of a foreign unit tells that its nation is insolvent. The military " +
-		"screen, task P5-11, sends it"),
+	// Only to the owner: that of a foreign unit tells that its nation is insolvent.
+	"world.Unit.Morale": sentAs("Unit.morale", "UnitMove.morale"),
+	// Exactly to the owner. Others get how many quarters are left, see "What a fight shows" in anti-cheat.md.
+	"world.Unit.Strength":     sentAs("Unit.strength", "UnitMove.strength"),
+	"world.Unit.FullStrength": withheld("tells which technologies the nation has. The quarters are counted from it"),
 
 	"world.Deposit.ID": withheld("internal ID"),
 	// Only of deposits in a province of the nation, and of hidden ones only those that it knows.
@@ -154,6 +158,11 @@ var decisions = map[string]decision{
 	"economy.survey.done":         sentAs("Survey.done"),
 	"economy.survey.escrow":       sentAs("Survey.wait"),
 
+	// Only to the owner, who is not told who did it, or how long it lasts.
+	"economy.province.broken": decidedInside(),
+	"economy.broken.at":       sentAs("Building.limit"),
+	"economy.broken.last":     withheld("the owner sees when the building works again"),
+
 	"economy.work.building": decidedInside(),
 	"economy.work.id":       sentAs("Construction.id"),
 	"economy.work.done":     sentAs("Construction.done"),
@@ -172,6 +181,7 @@ var decisions = map[string]decision{
 	"military.Military.marches":   decidedInside(),
 	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
 	"military.Military.ready":     withheld("only for the rules"),
+	"military.Military.chance":    withheld("whoever knows it knows the luck of every strike"),
 	"military.Military.finder":    withheld("working memory of path searches"),
 
 	"military.march.unit":  withheld("internal ID. The view has the unit"),
@@ -275,6 +285,38 @@ var decisions = map[string]decision{
 	// It depends on what the contacts of the nation know. See "What discounts reveal" in anti-cheat.md.
 	"tech.nation.discounts": sentAs("UnknownTechnology.discount_percent"),
 
+	"espionage.Espionage.rules":    withheld("the rules, which are in the content"),
+	"espionage.Espionage.nations":  decidedInside(),
+	"espionage.Espionage.revision": withheld("tells how much all nations spy"),
+
+	// All of this goes only to the nation itself. Nobody is ever told of the spies of another, but for the report of
+	// one that was caught.
+	"espionage.nation.id":      withheld("internal ID"),
+	"espionage.nation.spies":   decidedInside(),
+	"espionage.nation.last":    withheld("the numbers of the spies show it"),
+	"espionage.nation.sights":  sentAs("HexRun.visible"),
+	"espionage.nation.entries": decidedInside(),
+	"espionage.nation.told":    withheld("the number of the last report shows it"),
+
+	"espionage.spy.number":     sentAs("Spy.id", "EspionageDelta.removed_spies"),
+	"espionage.spy.skill":      sentAs("Spy.skill", "SpyChance.success_percent"),
+	"espionage.spy.duty":       sentAs("Spy.mission"),
+	"espionage.spy.target":     sentAs("Spy.nation"),
+	"espionage.spy.province":   sentAs("Spy.province"),
+	"espionage.spy.technology": sentAs("Spy.technology"),
+	"espionage.spy.until":      sentAs("Spy.end_tick"),
+
+	"espionage.Entry.Number":     sentAs("SpyReport.number", "EspionageDelta.removed_reports"),
+	"espionage.Entry.Tick":       sentAs("SpyReport.tick"),
+	"espionage.Entry.Outcome":    sentAs("SpyReport.outcome"),
+	"espionage.Entry.Mission":    sentAs("SpyReport.mission"),
+	"espionage.Entry.Nation":     sentAs("SpyReport.nation"),
+	"espionage.Entry.Spy":        sentAs("SpyReport.spy"),
+	"espionage.Entry.Province":   sentAs("SpyReport.province"),
+	"espionage.Entry.Technology": sentAs("SpyReport.technology"),
+	"espionage.Entry.Captured":   sentAs("SpyReport.captured"),
+	"espionage.Entry.Until":      sentAs("SpyReport.until_tick"),
+
 	"calendar.Calendar.days": withheld("public, but the view has no place for it yet"),
 
 	"events.Events.content": withheld("the rules, which are in the content"),
@@ -291,6 +333,10 @@ var ownFields = []string{
 	"TradePartner.nation",
 	// From the content.
 	"Technology.needed", "UnknownTechnology.technology", "UnknownTechnology.money", "UnknownTechnology.paper",
+	"Espionage.recruit_price", "Espionage.most_spies", "SpyMissionTerms.mission", "SpyMissionTerms.price",
+	"SpyMissionTerms.minutes", "SpyChance.mission",
+	// Without the counter-spies of anybody, so it is the least that it can be.
+	"SpyChance.least_capture_percent",
 	"Construction.needed", "Survey.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
 }
 

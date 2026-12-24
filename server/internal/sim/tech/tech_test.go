@@ -269,6 +269,9 @@ func TestNothingBeforeItsYear(t *testing.T) {
 				if _, err := g.treaties.Propose(early, g.l, giver.id, receiver.id, terms); !errors.Is(err, diplomacy.ErrKnowledge) {
 					t.Errorf("%s can be promised early: %v", rule.key, err)
 				}
+				if err := g.tech.Advance(early, receiver.id, rule.key, 100); !errors.Is(err, ErrTooEarly) || len(receiver.begun) != 0 {
+					t.Errorf("%s can be stolen early: %v", rule.key, err)
+				}
 				before := g.has(scholar)
 				g.run(early)
 				if len(scholar.begun) != 0 || g.has(scholar) != before {

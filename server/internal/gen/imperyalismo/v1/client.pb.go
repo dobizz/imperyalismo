@@ -294,7 +294,7 @@ type Command struct {
 	ClientCommandId string `protobuf:"bytes,1,opt,name=client_command_id,json=clientCommandId,proto3" json:"client_command_id,omitempty"`
 	// What to do. A target that is missing, hidden or not the player's own gives the same result.
 	// Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
-	// 50 to 59 for the military, and 60 to 69 for technology.
+	// 50 to 59 for the military, and 60 to 69 for technology and espionage.
 	//
 	// Types that are valid to be assigned to Intention:
 	//
@@ -327,6 +327,10 @@ type Command struct {
 	//	*Command_QueueResearch
 	//	*Command_MoveResearch
 	//	*Command_CancelResearch
+	//	*Command_RecruitSpy
+	//	*Command_SendSpy
+	//	*Command_RecallSpy
+	//	*Command_DismissSpy
 	Intention     isCommand_Intention `protobuf_oneof:"intention"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -637,6 +641,42 @@ func (x *Command) GetCancelResearch() *CancelResearch {
 	return nil
 }
 
+func (x *Command) GetRecruitSpy() *RecruitSpy {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_RecruitSpy); ok {
+			return x.RecruitSpy
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetSendSpy() *SendSpy {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_SendSpy); ok {
+			return x.SendSpy
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetRecallSpy() *RecallSpy {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_RecallSpy); ok {
+			return x.RecallSpy
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetDismissSpy() *DismissSpy {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_DismissSpy); ok {
+			return x.DismissSpy
+		}
+	}
+	return nil
+}
+
 type isCommand_Intention interface {
 	isCommand_Intention()
 }
@@ -757,6 +797,22 @@ type Command_CancelResearch struct {
 	CancelResearch *CancelResearch `protobuf:"bytes,62,opt,name=cancel_research,json=cancelResearch,proto3,oneof"`
 }
 
+type Command_RecruitSpy struct {
+	RecruitSpy *RecruitSpy `protobuf:"bytes,63,opt,name=recruit_spy,json=recruitSpy,proto3,oneof"`
+}
+
+type Command_SendSpy struct {
+	SendSpy *SendSpy `protobuf:"bytes,64,opt,name=send_spy,json=sendSpy,proto3,oneof"`
+}
+
+type Command_RecallSpy struct {
+	RecallSpy *RecallSpy `protobuf:"bytes,65,opt,name=recall_spy,json=recallSpy,proto3,oneof"`
+}
+
+type Command_DismissSpy struct {
+	DismissSpy *DismissSpy `protobuf:"bytes,66,opt,name=dismiss_spy,json=dismissSpy,proto3,oneof"`
+}
+
 func (*Command_ProposeTreaty) isCommand_Intention() {}
 
 func (*Command_CounterTreaty) isCommand_Intention() {}
@@ -814,6 +870,14 @@ func (*Command_QueueResearch) isCommand_Intention() {}
 func (*Command_MoveResearch) isCommand_Intention() {}
 
 func (*Command_CancelResearch) isCommand_Intention() {}
+
+func (*Command_RecruitSpy) isCommand_Intention() {}
+
+func (*Command_SendSpy) isCommand_Intention() {}
+
+func (*Command_RecallSpy) isCommand_Intention() {}
+
+func (*Command_DismissSpy) isCommand_Intention() {}
 
 // ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
 type ProposeTreaty struct {
@@ -2834,6 +2898,222 @@ func (x *CancelResearch) GetTechnology() string {
 	return ""
 }
 
+// RecruitSpy hires a spy. The result is NOT_ABLE if the nation has as many as it can, lacks the money or is
+// insolvent.
+type RecruitSpy struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecruitSpy) Reset() {
+	*x = RecruitSpy{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecruitSpy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecruitSpy) ProtoMessage() {}
+
+func (x *RecruitSpy) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecruitSpy.ProtoReflect.Descriptor instead.
+func (*RecruitSpy) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{37}
+}
+
+// SendSpy gives a spy of the player a mission, which is paid at once.
+//
+// The result is INVALID_TARGET for another nation that is not in the match, and for a province that the player
+// has not explored or that belonged to nobody or to the player when last seen. It is NOT_ABLE if the spy is on a
+// mission abroad, if the nation lacks the money, is insolvent or cannot learn the technology now, or if the
+// year of the technology has not come. Anything else that stands in the way is told only by the report at the
+// end.
+type SendSpy struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the spy in the player's view.
+	Spy     uint32     `protobuf:"varint,1,opt,name=spy,proto3" json:"spy,omitempty"`
+	Mission SpyMission `protobuf:"varint,2,opt,name=mission,proto3,enum=imperyalismo.v1.SpyMission" json:"mission,omitempty"`
+	// The key of the nation to steal from. Only for STEAL_TECHNOLOGY.
+	Nation string `protobuf:"bytes,3,opt,name=nation,proto3" json:"nation,omitempty"`
+	// The key of the province. Only for SCOUT and SABOTAGE, which are against the nation that owned it when the
+	// player last saw it.
+	Province string `protobuf:"bytes,4,opt,name=province,proto3" json:"province,omitempty"`
+	// The key of the technology. Only for STEAL_TECHNOLOGY.
+	Technology    string `protobuf:"bytes,5,opt,name=technology,proto3" json:"technology,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendSpy) Reset() {
+	*x = SendSpy{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendSpy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendSpy) ProtoMessage() {}
+
+func (x *SendSpy) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendSpy.ProtoReflect.Descriptor instead.
+func (*SendSpy) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *SendSpy) GetSpy() uint32 {
+	if x != nil {
+		return x.Spy
+	}
+	return 0
+}
+
+func (x *SendSpy) GetMission() SpyMission {
+	if x != nil {
+		return x.Mission
+	}
+	return SpyMission_SPY_MISSION_UNSPECIFIED
+}
+
+func (x *SendSpy) GetNation() string {
+	if x != nil {
+		return x.Nation
+	}
+	return ""
+}
+
+func (x *SendSpy) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *SendSpy) GetTechnology() string {
+	if x != nil {
+		return x.Technology
+	}
+	return ""
+}
+
+// RecallSpy ends the mission or duty of a spy of the player. Nothing is paid back.
+type RecallSpy struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spy           uint32                 `protobuf:"varint,1,opt,name=spy,proto3" json:"spy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecallSpy) Reset() {
+	*x = RecallSpy{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecallSpy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecallSpy) ProtoMessage() {}
+
+func (x *RecallSpy) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecallSpy.ProtoReflect.Descriptor instead.
+func (*RecallSpy) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *RecallSpy) GetSpy() uint32 {
+	if x != nil {
+		return x.Spy
+	}
+	return 0
+}
+
+// DismissSpy lets a spy of the player go for good, whatever it does.
+type DismissSpy struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spy           uint32                 `protobuf:"varint,1,opt,name=spy,proto3" json:"spy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DismissSpy) Reset() {
+	*x = DismissSpy{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DismissSpy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DismissSpy) ProtoMessage() {}
+
+func (x *DismissSpy) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DismissSpy.ProtoReflect.Descriptor instead.
+func (*DismissSpy) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *DismissSpy) GetSpy() uint32 {
+	if x != nil {
+		return x.Spy
+	}
+	return 0
+}
+
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
 // widens vision. The map wraps east to west, so the rectangle may cross the last column.
 type SetViewport struct {
@@ -2848,7 +3128,7 @@ type SetViewport struct {
 
 func (x *SetViewport) Reset() {
 	*x = SetViewport{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[37]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2860,7 +3140,7 @@ func (x *SetViewport) String() string {
 func (*SetViewport) ProtoMessage() {}
 
 func (x *SetViewport) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[37]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2873,7 +3153,7 @@ func (x *SetViewport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetViewport.ProtoReflect.Descriptor instead.
 func (*SetViewport) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{37}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SetViewport) GetWestColumn() uint32 {
@@ -2914,7 +3194,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[38]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2926,7 +3206,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[38]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2939,7 +3219,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{38}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *Ping) GetNonce() uint32 {
@@ -2961,7 +3241,7 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x04ping\x18\x04 \x01(\v2\x15.imperyalismo.v1.PingH\x00R\x04pingB\t\n" +
 	"\amessage\"2\n" +
 	"\x05Hello\x12)\n" +
-	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xd8\x10\n" +
+	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xcc\x12\n" +
 	"\aCommand\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x12G\n" +
 	"\x0epropose_treaty\x18\x14 \x01(\v2\x1e.imperyalismo.v1.ProposeTreatyH\x00R\rproposeTreaty\x12G\n" +
@@ -3000,7 +3280,14 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"set_stance\x18; \x01(\v2\x1a.imperyalismo.v1.SetStanceH\x00R\tsetStance\x12G\n" +
 	"\x0equeue_research\x18< \x01(\v2\x1e.imperyalismo.v1.QueueResearchH\x00R\rqueueResearch\x12D\n" +
 	"\rmove_research\x18= \x01(\v2\x1d.imperyalismo.v1.MoveResearchH\x00R\fmoveResearch\x12J\n" +
-	"\x0fcancel_research\x18> \x01(\v2\x1f.imperyalismo.v1.CancelResearchH\x00R\x0ecancelResearchB\v\n" +
+	"\x0fcancel_research\x18> \x01(\v2\x1f.imperyalismo.v1.CancelResearchH\x00R\x0ecancelResearch\x12>\n" +
+	"\vrecruit_spy\x18? \x01(\v2\x1b.imperyalismo.v1.RecruitSpyH\x00R\n" +
+	"recruitSpy\x125\n" +
+	"\bsend_spy\x18@ \x01(\v2\x18.imperyalismo.v1.SendSpyH\x00R\asendSpy\x12;\n" +
+	"\n" +
+	"recall_spy\x18A \x01(\v2\x1a.imperyalismo.v1.RecallSpyH\x00R\trecallSpy\x12>\n" +
+	"\vdismiss_spy\x18B \x01(\v2\x1b.imperyalismo.v1.DismissSpyH\x00R\n" +
+	"dismissSpyB\v\n" +
 	"\tintention\"Z\n" +
 	"\rProposeTreaty\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x121\n" +
@@ -3131,7 +3418,22 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x0eCancelResearch\x12\x1e\n" +
 	"\n" +
 	"technology\x18\x01 \x01(\tR\n" +
-	"technology\"y\n" +
+	"technology\"\f\n" +
+	"\n" +
+	"RecruitSpy\"\xa6\x01\n" +
+	"\aSendSpy\x12\x10\n" +
+	"\x03spy\x18\x01 \x01(\rR\x03spy\x125\n" +
+	"\amission\x18\x02 \x01(\x0e2\x1b.imperyalismo.v1.SpyMissionR\amission\x12\x16\n" +
+	"\x06nation\x18\x03 \x01(\tR\x06nation\x12\x1a\n" +
+	"\bprovince\x18\x04 \x01(\tR\bprovince\x12\x1e\n" +
+	"\n" +
+	"technology\x18\x05 \x01(\tR\n" +
+	"technology\"\x1d\n" +
+	"\tRecallSpy\x12\x10\n" +
+	"\x03spy\x18\x01 \x01(\rR\x03spy\"\x1e\n" +
+	"\n" +
+	"DismissSpy\x12\x10\n" +
+	"\x03spy\x18\x01 \x01(\rR\x03spy\"y\n" +
 	"\vSetViewport\x12\x1f\n" +
 	"\vwest_column\x18\x01 \x01(\rR\n" +
 	"westColumn\x12\x1b\n" +
@@ -3163,7 +3465,7 @@ func file_imperyalismo_v1_client_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(TreatySide)(0),             // 0: imperyalismo.v1.TreatySide
 	(Formation)(0),              // 1: imperyalismo.v1.Formation
@@ -3204,16 +3506,21 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(*QueueResearch)(nil),       // 36: imperyalismo.v1.QueueResearch
 	(*MoveResearch)(nil),        // 37: imperyalismo.v1.MoveResearch
 	(*CancelResearch)(nil),      // 38: imperyalismo.v1.CancelResearch
-	(*SetViewport)(nil),         // 39: imperyalismo.v1.SetViewport
-	(*Ping)(nil),                // 40: imperyalismo.v1.Ping
-	(OfferSide)(0),              // 41: imperyalismo.v1.OfferSide
-	(Stance)(0),                 // 42: imperyalismo.v1.Stance
+	(*RecruitSpy)(nil),          // 39: imperyalismo.v1.RecruitSpy
+	(*SendSpy)(nil),             // 40: imperyalismo.v1.SendSpy
+	(*RecallSpy)(nil),           // 41: imperyalismo.v1.RecallSpy
+	(*DismissSpy)(nil),          // 42: imperyalismo.v1.DismissSpy
+	(*SetViewport)(nil),         // 43: imperyalismo.v1.SetViewport
+	(*Ping)(nil),                // 44: imperyalismo.v1.Ping
+	(OfferSide)(0),              // 45: imperyalismo.v1.OfferSide
+	(Stance)(0),                 // 46: imperyalismo.v1.Stance
+	(SpyMission)(0),             // 47: imperyalismo.v1.SpyMission
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	3,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
 	4,  // 1: imperyalismo.v1.ClientMessage.command:type_name -> imperyalismo.v1.Command
-	39, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
-	40, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
+	43, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
+	44, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
 	5,  // 4: imperyalismo.v1.Command.propose_treaty:type_name -> imperyalismo.v1.ProposeTreaty
 	6,  // 5: imperyalismo.v1.Command.counter_treaty:type_name -> imperyalismo.v1.CounterTreaty
 	7,  // 6: imperyalismo.v1.Command.accept_treaty:type_name -> imperyalismo.v1.AcceptTreaty
@@ -3243,23 +3550,28 @@ var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	36, // 30: imperyalismo.v1.Command.queue_research:type_name -> imperyalismo.v1.QueueResearch
 	37, // 31: imperyalismo.v1.Command.move_research:type_name -> imperyalismo.v1.MoveResearch
 	38, // 32: imperyalismo.v1.Command.cancel_research:type_name -> imperyalismo.v1.CancelResearch
-	11, // 33: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	11, // 34: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	13, // 35: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
-	12, // 36: imperyalismo.v1.TreatyTerm.technology:type_name -> imperyalismo.v1.TreatyTechnology
-	0,  // 37: imperyalismo.v1.TreatyTechnology.giver:type_name -> imperyalismo.v1.TreatySide
-	0,  // 38: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
-	14, // 39: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
-	41, // 40: imperyalismo.v1.PostOffer.side:type_name -> imperyalismo.v1.OfferSide
-	1,  // 41: imperyalismo.v1.MoveUnits.formation:type_name -> imperyalismo.v1.Formation
-	33, // 42: imperyalismo.v1.PatrolUnits.waypoints:type_name -> imperyalismo.v1.Waypoint
-	33, // 43: imperyalismo.v1.GuardUnits.hex:type_name -> imperyalismo.v1.Waypoint
-	42, // 44: imperyalismo.v1.SetStance.stance:type_name -> imperyalismo.v1.Stance
-	45, // [45:45] is the sub-list for method output_type
-	45, // [45:45] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	39, // 33: imperyalismo.v1.Command.recruit_spy:type_name -> imperyalismo.v1.RecruitSpy
+	40, // 34: imperyalismo.v1.Command.send_spy:type_name -> imperyalismo.v1.SendSpy
+	41, // 35: imperyalismo.v1.Command.recall_spy:type_name -> imperyalismo.v1.RecallSpy
+	42, // 36: imperyalismo.v1.Command.dismiss_spy:type_name -> imperyalismo.v1.DismissSpy
+	11, // 37: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	11, // 38: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	13, // 39: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
+	12, // 40: imperyalismo.v1.TreatyTerm.technology:type_name -> imperyalismo.v1.TreatyTechnology
+	0,  // 41: imperyalismo.v1.TreatyTechnology.giver:type_name -> imperyalismo.v1.TreatySide
+	0,  // 42: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
+	14, // 43: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
+	45, // 44: imperyalismo.v1.PostOffer.side:type_name -> imperyalismo.v1.OfferSide
+	1,  // 45: imperyalismo.v1.MoveUnits.formation:type_name -> imperyalismo.v1.Formation
+	33, // 46: imperyalismo.v1.PatrolUnits.waypoints:type_name -> imperyalismo.v1.Waypoint
+	33, // 47: imperyalismo.v1.GuardUnits.hex:type_name -> imperyalismo.v1.Waypoint
+	46, // 48: imperyalismo.v1.SetStance.stance:type_name -> imperyalismo.v1.Stance
+	47, // 49: imperyalismo.v1.SendSpy.mission:type_name -> imperyalismo.v1.SpyMission
+	50, // [50:50] is the sub-list for method output_type
+	50, // [50:50] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -3304,6 +3616,10 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*Command_QueueResearch)(nil),
 		(*Command_MoveResearch)(nil),
 		(*Command_CancelResearch)(nil),
+		(*Command_RecruitSpy)(nil),
+		(*Command_SendSpy)(nil),
+		(*Command_RecallSpy)(nil),
+		(*Command_DismissSpy)(nil),
 	}
 	file_imperyalismo_v1_client_proto_msgTypes[9].OneofWrappers = []any{
 		(*TreatyTerm_Payment)(nil),
@@ -3324,7 +3640,7 @@ func file_imperyalismo_v1_client_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_client_proto_rawDesc), len(file_imperyalismo_v1_client_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   39,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

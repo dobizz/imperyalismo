@@ -7,6 +7,8 @@ import { SoundControls } from "../../game/SoundControls";
 import { sound } from "../../game/sound";
 import { MatchStore } from "../../net/matchStore";
 import { EconomyPanel } from "../economy/EconomyPanel";
+import { MarketPanel } from "../market/MarketPanel";
+import { usePanels } from "../panel/usePanels";
 import { UnitPanel } from "../units/UnitPanel";
 import { MatchBar } from "./MatchBar";
 
@@ -16,6 +18,7 @@ export function MatchScreen({ id }: { id?: string }) {
   // The app gives each match a screen of its own. MatchBar opens the store once the match runs.
   const [store] = useState(() => new MatchStore(id ?? ""));
   const [map] = useState(() => new MatchMap(store));
+  const panels = usePanels();
   useEffect(() => {
     if (id) {
       sound.playMusic("music.voyage");
@@ -28,7 +31,8 @@ export function MatchScreen({ id }: { id?: string }) {
       {id && (
         <header className="match-bar">
           <MatchBar id={id} store={store} map={map} />
-          <EconomyPanel store={store} bridge={bridge} />
+          <EconomyPanel store={store} bridge={bridge} panels={panels} />
+          <MarketPanel store={store} bridge={bridge} panels={panels} />
           <SoundControls />
           <UnitPanel store={store} bridge={bridge} />
         </header>

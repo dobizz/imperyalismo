@@ -164,6 +164,8 @@ The price is halfway between the buyer's limit and the least that gives the sell
 
 **What players see:** offers that they may take part in, with good, side, quantity, price and nation. Their own offers, cargo, tariffs and embargoes, and those of others against them. The average price and the volume of each good per hour for 48 hours, counting only trades between two offers that were open to everyone. An offer for certain partners is shown to them alone, and they do not learn who the others are.
 
+**Changing an offer** cancels it and posts a new one, so it loses its place among offers with the same price. If the new one is refused, the old one is gone all the same, and the screen says so.
+
 ### Solvency
 
 | Stage | Trigger | Effect |
@@ -255,7 +257,7 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
 - **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.
-- **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general.
+- **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general. See [Combat](#combat).
 - **Morale:** a unit at 0 routs to the nearest friendly town. See [Upkeep and morale](#upkeep-and-morale).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
 - **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation.
@@ -270,7 +272,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
 - **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
 - **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
-- Units pass through each other. Combat (P5-04) and borders (P5-10) do not stop them yet.
+- Units pass through each other. An enemy strikes them on the way but does not stop them, and borders (P5-10) do not either yet.
 - **Stacking:** at most 10 land units and 6 ships of one nation *stand* on a hex. Only the player's own units count, with those on their way to stand there, so the limit says nothing about others. Units pass through full hexes freely. A group that is ordered to one hex fills it and then the nearest free hexes, each next to one before it, over what the units can enter as far as the nation knows. A unit that arrives on a hex that has filled up goes on to the nearest free one. New recruits and units that are already there may exceed the limit and are not moved. A unit that is told to stop on a full hex stays.
 - **Formations:** in a *loose* group each unit has its own way and speed. In one that goes *together*, all have the speed of the slowest, so they arrive close together if they start together. If a group needs several hexes, those furthest from where it comes from are the front. Infantry stands there, then come cavalry, ranged units and artillery.
 
@@ -285,7 +287,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 | Guard | Stay within 2 hexes of another own unit, or on a hex. The stance says what they do about hostile units |
 | Stop | Stay, without an order |
 
-- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Nobody is harmed yet: combat is task P5-04.
+- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Without war it only follows: see [Combat](#combat).
 - **Lost targets:** if the target of an attack goes out of sight, dies or changes its owner, the units go to the hex where the nation last saw it, and the order ends there. The player is not told which of these it was. A unit that comes back into sight is a new unit to the player and to the order, so nobody goes after it again.
 - **Engaging:** a unit on an attack-move or a patrol goes after a hostile unit within 3 hexes, if it can go there in a straight line. That keeps units from walking round a bay to an enemy on the other bank. It gives up when the enemy is lost, or is more than 6 hexes away: from the unit on an attack-move, and from where it left its way on a patrol. A patrol goes back to that place first. Merchant ships and civilians never engage by themselves.
 - **Stances** belong to the unit and stay until they are changed. They count while a unit has no order or guards something:
@@ -300,6 +302,22 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Who is hostile** is one question that movement asks: is this nation hostile to that one? Until there is war (P5-10), the answer is always no. So units only go after others by an order to attack, which can name any foreign unit.
 - **Limits:** a nation looks for hostile units near its own once a second. All ways, also those after an enemy, share the planning of the nation, and its earlier orders come first.
 - The numbers are in `content/balance/movement.yaml`. Falling back at 40% strength is a [standing order](#offline-play-standing-orders), not a stance.
+
+### Combat
+
+- **Who fights:** units of hostile nations, on the same hex or next to each other, if the striker's nation sees the target. Hostility is the question in [Orders and stances](#orders-and-stances), so nobody is harmed in a match before there is war (P5-10), not even by an order to attack.
+- **Land and sea:** land units and ships harm each other only where there is a matchup for it. There is none yet, so they do not. Merchant ships and civilians never strike, and civilians are not harmed.
+- **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
+- **Target:** the unit that the striker goes after, by an order or by itself, if it is in reach. Otherwise the one with the best matchup, then with the fewest quarters of its strength left, then the nearest, the one furthest north and west, and the one seen first. The player can see all of that.
+- **Units on a simple move** do not strike, but can be hit. All others strike what is in reach. *Hold* does so without leaving the hex.
+- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the supply of the striker (always 100% until P5-06) and luck of up to 30% either way. A unit with nearly no strength left still deals half, and so does one without morale; one with neither deals a quarter.
+- **Terrain** covers a unit that stands and goes after nobody: hills, for example, take away a quarter of the damage. One on the way or after an enemy gets nothing.
+- **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength; what happens then is task P5-05. Strength does not come back yet. A unit without strength is gone, and its people with it.
+- **Strength** is that in `content/units`, with what the technologies of the nation add when the unit is made. A technology learned later does not change units that exist.
+- **Pace:** an even fight of two fresh units on open land lasts a little over 3 minutes. With a good matchup it is a little over 1 minute, and ten units bring down one in about 10 seconds.
+- There are no generals yet.
+
+The numbers are in `content/balance/military.yaml`.
 
 ### Recruitment
 
@@ -343,7 +361,29 @@ The numbers are in `content/balance/technology.yaml`.
 
 **Every nation has one head start** that no other nation knows at the beginning, and all starting packages have equal value. Ming China has gunpowder, Venice double-entry banking and Portugal the ocean-going caravel. Everyone else must research, trade for or steal these. The full list is in [world-and-history.md](world-and-history.md#starting-technology).
 
-Spies are units with a skill level. Missions: scout a province, steal technology, sabotage, incite unrest, counter-spy. The chance of success is shown to the owner. A caught spy costs relations and reveals who sent it.
+### Spies
+
+Spies are people of a nation, not units on the map. A nation has a list of up to 4. Each costs 200 ducats and starts with skill 1. A spy is idle, on a mission abroad, or on duty at home as a counter-spy. All spending is from what the nation has: nothing is on credit, and an insolvent nation can neither recruit nor send a spy abroad.
+
+| Mission | Price | Length | Success | Capture, at least | Effect of success |
+| --- | --- | --- | --- | --- | --- |
+| Scout | 50 ducats | 30 min | 60% | 10% | The nation sees one foreign land province, which it must have explored, for 60 minutes |
+| Steal technology | 150 ducats | 2 h | 35% | 25% | 30% of the work on one technology is done |
+| Sabotage | 100 ducats | 1 h | 45% | 20% | One building in a foreign province, which the nation must have explored, rests for 60 minutes |
+| Counter-spy | Free | No end | None | None | Spies of others are caught more often |
+
+- **Skill:** each success of a mission abroad adds one level, up to 5. Each level above the first adds 8 percentage points to the chance of success, which is at most 95%.
+- **Success and capture** are two separate draws at the end of the mission. A spy can do its work and be caught after that.
+- **Shown chance:** the player sees exactly the chance of success that is used, because it depends only on the mission and the skill. Counter-spies of the target never change it.
+- **Counter-spies** raise only the chance of capture, by 10 percentage points for each level of each counter-spy, up to 90%. The player sees the chance without them, as the least that it can be.
+- **Theft:** the player names the nation and the technology. The year of the technology must have come, and the thief must lack it and know its prerequisites. If the target does not know it, the spy finds nothing and says just that. The nation learns the technology once the work on it is complete, as with research.
+- **Sabotage:** the server chooses among the buildings that make something, roads and ports. The player learns only that it worked, or that there was nothing to sabotage. The owner sees which building rests, but not who did it or for how long.
+- **Target of scouting and sabotage:** the nation that owned the province when the player last saw it. If it has changed hands since, sabotage finds nothing.
+- **Capture:** the spy is lost, and the relation of the two nations falls. The victim learns who sent the spy and on which mission, but not its aim. If a spy is not caught, the victim is told nothing.
+- **Recalling** a spy ends its mission without a refund. A spy can be dismissed at any time.
+- **Reports:** a nation keeps the latest 20.
+
+The numbers are first estimates, in `content/balance/espionage.yaml`. Inciting unrest is a mission for later: it needs governance (P4-10).
 
 ## Offline play: standing orders
 

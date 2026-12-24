@@ -14,6 +14,7 @@ import {
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { CommandOutcome } from "../../net/matchStore";
 import type { Economy } from "../../net/view";
+import { usePanels } from "../panel/usePanels";
 import { EconomyPanel } from "./EconomyPanel";
 import { economy, FakeStore, province, sentCatalogue } from "./testEconomy";
 
@@ -51,10 +52,12 @@ const refusal = (code: CommandResultCode): CommandOutcome => ({
 });
 const text = () => screen.getByRole("region", { name: "Economy" }).textContent;
 
+const Screen = () => <EconomyPanel store={fake.store} bridge={bridge} panels={usePanels()} />;
+
 /** Opens the panel at a page. */
 async function open(first: Economy, page?: string) {
   fake.show(first);
-  render(<EconomyPanel store={fake.store} bridge={bridge} />, { wrapper: StrictMode });
+  render(<Screen />, { wrapper: StrictMode });
   await click("Economy");
   if (page) {
     await click(page);
@@ -62,7 +65,7 @@ async function open(first: Economy, page?: string) {
 }
 
 test("there is a button once the nation has an economy", async () => {
-  render(<EconomyPanel store={fake.store} bridge={bridge} />);
+  render(<Screen />);
   expect(screen.queryByRole("button")).toBeNull();
   show(economy());
   expect(button("Economy").getAttribute("aria-expanded")).toBe("false");
@@ -100,7 +103,7 @@ test("is drawn again only when the economy changes", async () => {
   fake.show(same);
   render(
     <Profiler id="panel" onRender={drawn}>
-      <EconomyPanel store={fake.store} bridge={bridge} />
+      <Screen />
     </Profiler>,
   );
   await click("Economy");

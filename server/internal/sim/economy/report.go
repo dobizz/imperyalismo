@@ -161,6 +161,9 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 			}
 			r.LabourUsed += partUp(o.labour, did.level)
 		}
+		if p.isBroken(i) { // Also before the next economy tick, and for a road.
+			building = BuildingReport{Building: building.Building, Limit: Sabotaged}
+		}
 		r.Buildings = append(r.Buildings, building)
 	}
 	insolvent := e.nation(owner).stage() >= Insolvent

@@ -9,10 +9,11 @@ import (
 )
 
 // Snapshot returns everything that a nation may know after the last update, and whether there is
-// such a nation. The caller owns the result, but must not change its economy, market and technology, which other
-// views share. It has no sequence number: use a [Feed] for a client.
+// such a nation. The caller owns the result, but must not change its economy, market, technology and
+// espionage, which other views share. It has no sequence number: use a [Feed] for a client.
 //
-// This is an allow-list: only what the code below, in economy.go, market.go, technology.go and feed.go copies is sent.
+// This is an allow-list: only what the code below, in economy.go, market.go, technology.go, espionage.go and
+// feed.go copies is sent.
 // TestEveryFieldHasADecision records the decision for every field in the state, and fails for a field that
 // has none.
 //
@@ -33,6 +34,7 @@ func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
 		Economy:       s.economy,
 		Market:        s.market,
 		Technology:    s.technology,
+		Espionage:     s.espionage,
 	}, true
 }
 
@@ -130,6 +132,7 @@ type visibleUnit struct {
 	leg   leg
 	route []world.Hex
 	task  task // See [Vision.taskOf].
+	force force
 }
 
 // appendVisible appends the units that a nation sees, in the order of their server IDs.
@@ -140,6 +143,7 @@ func (v *Vision) appendVisible(list []visibleUnit, s *sight, nation world.Nation
 			unit := visibleUnit{seenUnit: u.seen(), index: u.index, serial: serial, unit: u.ID}
 			unit.leg, unit.route = way(u, s, nation)
 			unit.task = v.taskOf(u, s, nation)
+			unit.force = forceOf(u, nation)
 			list = append(list, unit)
 		}
 	}
@@ -167,6 +171,7 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 		unit.Id = u.id
 		unit.Step, unit.Route = viewStep(u.leg), viewRoute(u.route)
 		unit.Order, unit.Stance = v.viewOrder(nation, &u.task), pb.Stance(u.task.stance)
+		unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
 		list = append(list, unit)
 	}
 	return list

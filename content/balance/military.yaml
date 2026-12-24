@@ -45,3 +45,49 @@
   value: 150
 - key: matchup_transport_navy # percent of strength
   value: 50
+
+# Combat, see "Combat" in docs/design/gameplay.md. A round is 5 ticks, which is 1 second. These are game rules, not
+# history, and first guesses for tuning.
+#
+# In a round a unit takes this many thousandths of the strength of a fresh enemy, and less from a worn one. Two equal
+# units on open land that strike each other are both close to the end after 190 rounds, which is a little over 3
+# minutes. That is long enough to notice a fight and send help, which has to come from nearby. With the advantage in
+# the matchup equal units take a little over 1 minute, and ten units that strike one finish it in 10 seconds.
+- key: combat_damage # thousandths of the strength of the one that strikes, per round
+  value: 12
+- key: combat_spread # percent that luck adds to or takes from each strike at most
+  value: 30
+# What a unit still deals when it has nearly no strength or no morale left. Without these a fight would get slower and
+# slower and never end.
+- key: combat_least_strength # percent
+  value: 50
+- key: combat_least_morale # percent
+  value: 50
+# A unit that has lost two thirds of its strength in battle has no morale left.
+- key: combat_morale_loss # percent of the share of its full strength that a unit loses
+  value: 150
+
+# What a unit that stands takes of the damage. One that is on its way or goes after an enemy takes all of it. The
+# rougher the ground, the better it covers: at most as much as a good matchup, so that no place is safe.
+- key: combat_cover_plains # percent
+  value: 100
+- key: combat_cover_farmland # percent
+  value: 100
+- key: combat_cover_forest # percent
+  value: 80
+- key: combat_cover_jungle # percent
+  value: 75
+- key: combat_cover_hills # percent
+  value: 75
+- key: combat_cover_mountains # percent
+  value: 60
+- key: combat_cover_desert # percent
+  value: 100
+- key: combat_cover_tundra # percent
+  value: 100
+- key: combat_cover_swamp # percent
+  value: 85
+- key: combat_cover_coast # percent
+  value: 100
+- key: combat_cover_ocean # percent
+  value: 100

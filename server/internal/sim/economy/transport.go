@@ -135,7 +135,10 @@ type network struct {
 
 func (e *Economy) node(id int, owner world.NationID) node {
 	n := node{owner: owner, blockaded: e.provinces[id].blockaded}
-	for _, b := range e.provinces[id].buildings {
+	for at, b := range e.provinces[id].buildings {
+		if e.provinces[id].isBroken(at) {
+			continue
+		}
 		rule := &e.rules.buildings[b.kind]
 		n.road, n.port = n.road || rule.road, n.port || rule.port
 	}
@@ -268,8 +271,9 @@ func (e *Economy) refill(w *world.World) error {
 		if !ok {
 			continue
 		}
-		for _, b := range e.provinces[p.ID-1].buildings {
+		for position, b := range e.provinces[p.ID-1].buildings {
 			switch rule := &e.rules.buildings[b.kind]; {
+			case e.provinces[p.ID-1].isBroken(position):
 			case rule.road:
 				counts[at].roads++
 			case rule.port:

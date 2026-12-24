@@ -37,6 +37,8 @@ type Match struct {
 	Ledger    *economy.Ledger
 	Relations *diplomacy.Relations
 	Calendar  calendar.Calendar
+	// AddUnit puts a new unit on a hex, as strong as the technologies of its nation make it.
+	AddUnit func(owner world.NationID, unitType string, at world.Hex) (world.UnitID, error)
 }
 
 // Events remembers what has happened in a match. Create it with [New]. It is not safe for concurrent use.
@@ -300,7 +302,7 @@ func addUnits(m Match, nation world.NationID, e content.Effect) error {
 	}
 	town, _ := m.World.Town(p.Town)
 	for range e.Count {
-		if _, err := m.World.AddUnit(nation, string(e.Unit), town.Hex); err != nil {
+		if _, err := m.AddUnit(nation, string(e.Unit), town.Hex); err != nil {
 			return err
 		}
 	}

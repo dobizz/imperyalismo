@@ -31,6 +31,8 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	return m, []kernel.System[*State]{
 		queue.System(),
 		{Slot: kernel.SlotMovement, Cadence: kernel.Base, Run: runMovement, NoRandom: true},
+		// Its luck comes from a secret of the match and not from a stream, see military.SetChance.
+		{Slot: kernel.SlotCombat, Cadence: kernel.Base, Run: runCombat, NoRandom: true},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Economy, Run: runEconomy},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Governance, Run: runGovernance},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
@@ -71,6 +73,10 @@ func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return s.Military.Advance(s.World, s.sight(), tick)
 }
 
+func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	return s.Military.Fight(s.World, s.sight(), tick)
+}
+
 func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {
 	err := s.Economy.Govern(s.World, s.Ledger, func(id world.NationID) int64 {
 		reputation, _ := s.Relations.Reputation(id)
@@ -87,9 +93,16 @@ func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return nil
 }
 
-// runTreaties also proves that every promise is covered by escrow.
-func runTreaties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
-	return s.Treaties.Run(tick, s.Ledger, s.Relations)
+// runTreaties also proves that every promise is covered by escrow. The spies come after the treaties, so that a
+// technology from a partner counts before one that is stolen.
+func runTreaties(s *State, tick kernel.Tick, random *kernel.Stream) error {
+	if err := s.Treaties.Run(tick, s.Ledger, s.Relations); err != nil {
+		return err
+	}
+	if err := s.Espionage.Run(s.spyMatch(), tick, random); err != nil {
+		return fmt.Errorf("espionage: %w", err)
+	}
+	return nil
 }
 
 // runTech comes after everything else that takes money, so research gets only what is left.

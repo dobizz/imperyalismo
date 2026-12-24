@@ -233,6 +233,6 @@ func (m *Military) finish(w *world.World, l *economy.Ledger, at world.Province, 
 	if rule.naval {
 		hex = m.rules.harbours[at.ID-1].hex
 	}
-	_, err := w.AddUnit(at.Owner, rule.key, hex)
+	_, err := m.AddUnit(w, at.Owner, rule.key, hex)
 	return err
 }

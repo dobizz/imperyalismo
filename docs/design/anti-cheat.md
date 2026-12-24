@@ -35,7 +35,7 @@ Each nation has a visibility level for every hex:
 | Explored | Terrain and the last-seen state with its age |
 | Visible | Current units and buildings |
 
-Vision comes from units, towns, ships, spies and allies. `sim/vision` builds a **separate message per nation from an allow-list**: a new field in world state is not sent until someone adds it deliberately. A test fails for a field in world state without a recorded decision to send or withhold it.
+Vision comes from units, towns, ships, spies and allies. A spy that has scouted a province shows exactly its hexes for a limited time. `sim/vision` builds a **separate message per nation from an allow-list**: a new field in world state is not sent until someone adds it deliberately. A test fails for a field in world state without a recorded decision to send or withhold it.
 
 - A nation always sees its own units, towns and provinces, and some way around them. Terrain does not block sight. The ranges are in `content/units` and `content/balance/vision.yaml`.
 - The last-seen state is what was true when the hex was last visible: its owner and the foreign units on it. It stays, right or wrong, until the hex is visible again.
@@ -67,6 +67,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | A unit follows its target through fog | Orders know a target by its number in the nation's own view, which ends when it goes out of sight. The units then go to where it was last seen |
 | A full hex or a unit that reacts reveals others | Only own units count for the stacking limit, and units react only to what their nation sees |
 | Orders and stances of a unit in sight | Sent only to its owner |
+| Morale and strength of a unit in sight | Morale is sent only to its owner. Of the strength others get the quarters that are left, see [below](#what-a-fight-shows) |
+| Luck in a fight tells that others fight elsewhere | Strikes draw from no shared sequence. Their luck follows from a secret of the match, the tick, the hexes and the nations |
 | How soon a unit starts tells how busy others are | Each nation has its own budget for planning ways. A nation's own long searches delay its own later units, which an observer of those could notice; it says nothing about the map or about anyone's units |
 | "Why can I not build here?" reveals a deposit | A deposit that the nation has not found is treated as missing |
 | A survey reveals a deposit before it ends | Its cost, time, progress, answers and refusals do not depend on the deposits |
@@ -76,6 +78,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
 | Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
 | A refused technology treaty reveals what the other nation knows | Only the side that already knows the reason from its own nation is told; the other sees an open proposal |
+| Spies, missions and counter-spies of others | Never sent. The victim is told of a caught spy only, see [below](#what-spies-reveal) |
+| A refused mission reveals what is hidden | The mission starts and finds nothing, or the answer is that for a missing target |
 | Research, queue and knowledge of others | Sent only to the nation itself. The discount is the one exception, see [below](#what-discounts-reveal) |
 | Market offers reveal location or wealth | Show only good, side, price, quantity and nation |
 | An offer for certain partners reveals a secret deal | Only the partners see it, and not who else may take part. Nothing says that it exists |
@@ -92,6 +96,16 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Logs, metrics and debug endpoints | Not reachable by players; admins in a match cannot inspect it |
 | Message size or timing | Fixed send cadence; nothing is sent about changes in hidden places |
 
+### What spies reveal
+
+A mission tells its owner something on purpose: the report says whether it worked, failed or found nothing. Everything around it must stay silent.
+
+- **Before the mission:** a hidden and a missing province get the same refusal. A nation that does not know the technology is no reason to refuse a theft. That comes out only in the report, and only if the spy does its work.
+- **Chances:** the shown chance of success is the one used and has no hidden part. The chance of capture is shown without counter-spies and is labelled as the least it can be.
+- **After the mission:** the victim is told only of a spy that it caught. A sabotaged building shows that it was sabotaged, without a culprit.
+- **What remains:** a nation that loses many more spies than the shown chance can conclude that the target has counter-spies. This is intended, and costs spies to find out.
+- **Draws:** each mission has its own random numbers, made from the tick, the nation and the number of the spy within its nation. What others do never shifts them.
+
 ### What discounts reveal
 
 A technology costs 10% less for each neighbour and treaty partner that knows it, up to 50%, and the player sees the percentage. This is a small, intended disclosure: a nation learns how many of its contacts know a technology, up to five.
@@ -102,6 +116,16 @@ A technology costs 10% less for each neighbour and treaty partner that knows it,
 - A treaty with a technology tells the other side something on purpose: whoever offers it knows it, and whoever asks for it does not.
 
 The non-interference test changes what others know and research, but only in ways that leave these numbers the same.
+
+### What a fight shows
+
+A player sees how many quarters of its strength a foreign unit in sight has left, rounded up. This is a small, intended disclosure, so that a player can tell a worn unit from a fresh one.
+
+- The quarters are counted from what the unit had when it was new. They do not tell the number itself, nor what technologies have added to it.
+- Morale is not shown, because it would tell that a nation cannot pay its army. Last-seen units show neither.
+- What the player's own units lose is exact. From that a player can work out roughly how strong and willing the ones that strike them are.
+- Units choose their targets only by what their nation sees, also among the quarters.
+- A foreign unit that falls looks like one that went out of view.
 
 ### The key test: non-interference
 

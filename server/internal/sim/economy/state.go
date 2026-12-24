@@ -165,6 +165,9 @@ func (e *Economy) validateProvince(w *world.World, l *Ledger, at world.Province,
 	if _, ok := w.Nation(p.worker); !ok && len(p.runs) > 0 || len(p.runs) > len(p.buildings) {
 		return errors.New("work of nobody")
 	}
+	if err := e.validateSabotage(p); err != nil {
+		return err
+	}
 	for i, r := range p.runs {
 		if !e.possible(p.buildings[i], r) {
 			return errors.New("a building did what it cannot")
@@ -246,6 +249,8 @@ func (e *Economy) possible(b building, r run) bool {
 		return r.level < kernel.One && r.input == 0
 	case LackOfInput:
 		return r.level < kernel.One && int(r.input) < len(rule.options[r.option].inputs)
+	case Sabotaged:
+		return r.level == 0 && r.input == 0
 	default:
 		return false
 	}

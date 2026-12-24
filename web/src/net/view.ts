@@ -7,6 +7,7 @@ import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
   Cargo,
   EconomyDelta,
+  EspionageDelta,
   Finances,
   Flow,
   HexRun,
@@ -17,9 +18,13 @@ import type {
   ProvinceEconomy,
   Research,
   Economy as SentEconomy,
+  Espionage as SentEspionage,
   Market as SentMarket,
   Technology as SentTechnology,
   Unit as SentUnit,
+  Spy,
+  SpyMissionTerms,
+  SpyReport,
   Stance,
   Stock,
   TechnologyDelta,
@@ -77,6 +82,13 @@ export interface Unit extends Sighting {
   readonly order?: Order;
   /** What the player's own unit does by itself. Missing for those of others. */
   readonly stance?: Stance;
+  /**
+   * What is left of the strength of the player's own unit, in thousandths. Of another unit only how many
+   * quarters of its full strength are left, from 1 to 4. Missing for civilians.
+   */
+  readonly strength?: number;
+  /** From 0 to 1000, of the player's own unit. Missing for those of others. */
+  readonly morale?: number;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -120,6 +132,19 @@ export interface Technology {
   readonly needed: number;
 }
 
+/** The spies of the player's own nation. Nothing here is about those of others. */
+export interface Espionage {
+  /** By ID. */
+  readonly spies: ReadonlyMap<number, Readonly<Spy>>;
+  /** The latest reports by number, oldest first. */
+  readonly reports: ReadonlyMap<number, Readonly<SpyReport>>;
+  /** What each mission abroad takes. */
+  readonly missions: readonly Readonly<SpyMissionTerms>[];
+  /** What a new spy costs, in thousandths of a ducat. */
+  readonly recruitPrice: bigint;
+  readonly mostSpies: number;
+}
+
 export interface View {
   readonly tick: number;
   /** The key of the player's nation. */
@@ -138,6 +163,8 @@ export interface View {
   readonly market: Market | null;
   /** The same. */
   readonly technology: Technology | null;
+  /** The same. */
+  readonly espionage: Espionage | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -157,6 +184,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     economy: snapshot.economy ? newEconomy(snapshot.economy) : null,
     market: snapshot.market ? newMarket(snapshot.market) : null,
     technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
+    espionage: snapshot.espionage ? newEspionage(snapshot.espionage) : null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -206,6 +234,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.technology) {
     draft.view.technology = changeTechnology(view.technology, delta.technology);
+  }
+  if (delta.espionage) {
+    draft.view.espionage = changeEspionage(view.espionage, delta.espionage);
   }
   return draft.view;
 }
@@ -320,6 +351,34 @@ function changeTechnology(old: Technology | null, delta: TechnologyDelta): Techn
         technology.technology,
         technology,
       ]),
+    ]),
+  };
+}
+
+function newEspionage(sent: SentEspionage): Espionage {
+  const { spies, reports, missions, recruitPrice, mostSpies } = sent;
+  return {
+    spies: new Map(spies.map((spy) => [spy.id, spy])),
+    reports: new Map(reports.map((report) => [report.number, report])),
+    missions,
+    recruitPrice,
+    mostSpies,
+  };
+}
+
+function changeEspionage(old: Espionage | null, delta: EspionageDelta): Espionage {
+  if (!old) {
+    throw new ViewError("a change of espionage that is not there");
+  }
+  return {
+    ...old,
+    spies: changeMap(old.spies, [
+      ...delta.removedSpies.map((id): [number, undefined] => [id, undefined]),
+      ...delta.spies.map((spy): [number, Spy] => [spy.id, spy]),
+    ]),
+    reports: changeMap(old.reports, [
+      ...delta.removedReports.map((number): [number, undefined] => [number, undefined]),
+      ...delta.reports.map((report): [number, SpyReport] => [report.number, report]),
     ]),
   };
 }
@@ -441,12 +500,14 @@ class Draft {
   }
 
   addUnits(units: readonly SentUnit[]) {
-    for (const { id, column, row, owner, type, step, route, order, stance } of units) {
+    for (const unit of units) {
+      const { id, column, row, owner, type, step, route, order, stance, strength, morale } = unit;
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
         ...way(step, route?.hexes),
         ...task(order, stance),
+        ...force(strength, morale),
       });
     }
   }
@@ -459,10 +520,11 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now. An order or stance that is not sent
-   * is the one before.
+   * sent is the one before, without the hex that the unit is on now. An order, stance, strength or morale
+   * that is not sent is the one before.
    */
-  moveUnit({ id, column, row, step, route, order, stance }: UnitMove) {
+  moveUnit(move: UnitMove) {
+    const { id, column, row, step, route, order, stance, strength, morale } = move;
     const unit = this.view.units.get(id);
     if (!unit) {
       throw new ViewError("a unit that is not in view moves");
@@ -477,6 +539,7 @@ class Draft {
       ...{ id, column, row, owner, type },
       ...way(step, hexes),
       ...task(order ?? unit.order, stance || unit.stance),
+      ...force(strength || unit.strength, morale ?? unit.morale),
     });
   }
 }
@@ -510,4 +573,12 @@ function task(
     }),
     ...(stance && { stance }),
   };
+}
+
+/** The strength and morale of a unit, without those that the player does not know. */
+function force(
+  strength: number | undefined,
+  morale: number | undefined,
+): Pick<Unit, "strength" | "morale"> {
+  return { ...(strength && { strength }), ...(morale !== undefined && { morale }) };
 }

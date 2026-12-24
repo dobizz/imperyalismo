@@ -42,6 +42,9 @@ type Military struct {
 	ready []kernel.Tick
 	// finder is only the working memory of path searches. No result depends on earlier ones.
 	finder *world.Pathfinder
+
+	// chance is the secret that the luck of every strike comes from. See [Military.SetChance].
+	chance [chanceSize]byte
 }
 
 type province struct {

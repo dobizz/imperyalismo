@@ -40,9 +40,10 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | --- | --- | --- |
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
-| `server/internal/sim/military` | Recruiting, disbanding, movement and the morale of units, later combat and sieges | Pay upkeep, which `sim/economy` does with that of buildings |
+| `server/internal/sim/military` | Recruiting, disbanding, movement, combat and the morale of units, later sieges | Pay upkeep, which `sim/economy` does with that of buildings |
 | `server/internal/sim/trade` | The world market: offers, matching, tariffs, embargoes and cargo under way | Move goods or money except through the ledger of `sim/economy` |
 | `server/internal/sim/tech` | What nations know, research and diffusion | Teach anything before its year |
+| `server/internal/sim/espionage` | Spies, their missions, capture and counter-spying | Refuse a mission because of something hidden |
 | `server/internal/sim/effects` | What the technologies of a nation change, for the other systems to read | Change after it is made |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
@@ -94,6 +95,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - The armies come after that: recruits get what buildings, upkeep and trade have left, and morale follows from whether the nation could pay just now.
 - Research comes after the economy, the armies and the treaties, so it gets what they have left. It counts the contacts of all nations before it does the work of any, so the order of the nations does not matter.
 - Movement runs in every tick, before vision, and needs no random numbers. A system says so with `NoRandom`, so it has no stream whose position would be saved.
+- Combat runs every fifth tick. Its luck does not come from a stream of its system either, because the draws of hidden fights would shift those that a player can notice. Each match has a secret, drawn from its seed. The strikes from one hex and nation to another in a tick get a new stream, seeded with that secret, the tick, the hexes and the nations.
 - A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
 ## Hex grid
@@ -133,7 +135,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -193,6 +195,17 @@ Phaser owns the map and reports what was clicked. The React panel in `web/src/fe
 The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and pinching. That is why a box needs Shift or its button, and why stop is X and not S, which pans.
 
 **Path preview:** while a goal is pointed at, the client plans the way itself in `web/src/game/path.ts`, a copy of the pathfinder of the server, over the hexes of its own view and with the costs from the catalogue. So it shows nothing that the player does not know. It does so for at most 12 starting places. Both pathfinders are tested on `web/src/game/pathCases.json`; `go test ./internal/sim/military -run PathCases -update-paths` writes that file. Once ordered, the map draws the route that the server reports.
+
+### Panels over the map
+
+`web/src/features/panel` has the frame that the economy and the market share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
+
+**The market panel** in `web/src/features/market` shows offers, prices and cargo from the store and sends `PostOffer` and `CancelOffer`. It explains the rules but decides nothing.
+
+- **Amounts** that a player types are read as whole thousandths, never as floats. A comma or a fourth decimal is refused.
+- **Price of an offer of another nation:** the panel shows the limit, the tariff, and the limit with the tariff worked in, by the formula of `sim/trade`. It sorts by the last. "Buy" and "Sell" fill the form with the price that is just enough.
+- **Changing an offer** has no command of its own. The panel cancels the offer and posts the new one once the server has accepted that, also if the panel has closed meanwhile. If part of the offer was traded after the player opened it, the panel asks them to check the quantity first, or that part would be offered again.
+- **Price chart:** drawn as SVG without a library. An hour without trades is a gap. A table beside it has the same numbers.
 
 ### Game data to display
 
@@ -268,9 +281,17 @@ A view has a `Technology` part with only the nation's own data, made by `sim/vis
 
 `QueueResearch`, `MoveResearch` and `CancelResearch` name a technology by its key. All technologies are public, so an unknown key is `MALFORMED`. One that the nation knows or has in its queue is `NOT_ABLE`, and one to move or cancel that is not in the queue `INVALID_TARGET`.
 
+### A nation's own spies
+
+A view has an `Espionage` part with only the nation's own data: its spies with skill, mission and chances, what each mission takes, and the latest reports. A delta has the spies and reports that are new or changed, and the numbers of those that are gone. The store of the client in `web/src/net` keeps this part. The screen is task P6-15.
+
+`RecruitSpy`, `SendSpy`, `RecallSpy` and `DismissSpy` name a spy by its number within the nation. `SendSpy` names the province to scout or sabotage, or the nation and technology to steal from. The server takes the owner of the province from what the player knows, never from the world.
+
+`sim/espionage` runs in the diplomacy slot of each economy tick, after the treaties and before research. In every tick it takes the same amount from its random stream, whether or not a mission ends, and derives a separate stream from it for each draw, named by nation, spy and purpose. A stolen part of a technology goes through `sim/tech`, like research. Scouted provinces go to `sim/vision` as places that a nation sees, and a sabotaged building rests in `sim/economy`.
+
 ### Technology and the other systems
 
-`sim/tech` holds what every nation knows. One function there teaches a nation something, whatever the route, and it refuses a technology before its year. When a nation learns something, `sim/effects` works out all its effects once. `sim/economy` and `sim/military` get them and keep a copy of their rules for each nation, so a tick costs no more than before. They import `sim/effects` and not `sim/tech`. The strength of units and the administrative capacity can be read from `Effects` too, for the tasks that will need them.
+`sim/tech` holds what every nation knows. One function there teaches a nation something, whatever the route, and it refuses a technology before its year. When a nation learns something, `sim/effects` works out all its effects once. `sim/economy` and `sim/military` get them and keep a copy of their rules for each nation, so a tick costs no more than before. They import `sim/effects` and not `sim/tech`. The administrative capacity can be read from `Effects` too, for the task that will need it.
 
 ### Game socket
 
@@ -331,7 +352,7 @@ A client that takes nothing gets no code either, and sees 1006.
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
 
-- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes. The market is another, for the market screen of P4-13.
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes. The market is another, for the market panel.
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.

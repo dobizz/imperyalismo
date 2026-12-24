@@ -208,7 +208,7 @@ func TestRecruitment(t *testing.T) {
 		t.Error("the cost and the people were not set aside")
 	}
 	g.train()
-	want := world.Unit{ID: 1, Owner: nation, Type: "pikemen", Hex: g.town(capital), Morale: world.FullMorale}
+	want := world.Unit{ID: 1, Owner: nation, Type: "pikemen", Hex: g.town(capital), Morale: world.FullMorale, Strength: 10_000, FullStrength: 10_000}
 	if u := g.units(); len(u) != 1 || u[0] != want || len(g.m.Queue(capital)) != 0 {
 		t.Fatalf("units = %+v, want %+v", u, want)
 	}

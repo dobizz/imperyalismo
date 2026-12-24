@@ -32,6 +32,50 @@ type client struct {
 	economy        *clientEconomy // Nil until there is one.
 	market         *clientMarket  // The same.
 	technology     *clientTechnology
+	espionage      *clientEspionage
+}
+
+type clientEspionage struct {
+	fixed   *pb.Espionage // What never changes.
+	spies   map[uint32]*pb.Spy
+	reports map[uint32]*pb.SpyReport
+}
+
+func (c *clientEspionage) apply(delta *pb.EspionageDelta) error {
+	for _, id := range delta.GetRemovedSpies() {
+		if c.spies[id] == nil {
+			return fmt.Errorf("unknown spy %d is gone", id)
+		}
+		delete(c.spies, id)
+	}
+	for _, s := range delta.GetSpies() {
+		if proto.Equal(c.spies[s.GetId()], s) {
+			return fmt.Errorf("spy %d did not change", s.GetId())
+		}
+		c.spies[s.GetId()] = s
+	}
+	for _, number := range delta.GetRemovedReports() {
+		if c.reports[number] == nil {
+			return fmt.Errorf("unknown report %d is gone", number)
+		}
+		delete(c.reports, number)
+	}
+	for _, r := range delta.GetReports() {
+		if c.reports[r.GetNumber()] != nil {
+			return fmt.Errorf("report %d comes twice", r.GetNumber())
+		}
+		c.reports[r.GetNumber()] = r
+	}
+	return nil
+}
+
+func (c *clientEspionage) same(d *clientEspionage) bool {
+	if c == nil || d == nil {
+		return c == d
+	}
+	return proto.Equal(c.fixed, d.fixed) &&
+		maps.EqualFunc(c.spies, d.spies, func(a, b *pb.Spy) bool { return proto.Equal(a, b) }) &&
+		maps.EqualFunc(c.reports, d.reports, func(a, b *pb.SpyReport) bool { return proto.Equal(a, b) })
 }
 
 type clientTechnology struct {
@@ -108,6 +152,16 @@ type clientUnit struct {
 	// order is written out like these, and empty for a unit without one. stance is 0 for foreign units.
 	order  string
 	stance pb.Stance
+	// morale is -1 for foreign units.
+	strength uint32
+	morale   int
+}
+
+func moraleOf(m *uint32) int {
+	if m == nil {
+		return -1
+	}
+	return int(*m)
 }
 
 func orderText(o *pb.UnitOrder) string {
@@ -163,6 +217,13 @@ func (c *client) apply(message *pb.ServerMessage) error {
 				return err
 			}
 		}
+		if e := view.GetEspionage(); e != nil {
+			c.espionage = &clientEspionage{proto.CloneOf(e), map[uint32]*pb.Spy{}, map[uint32]*pb.SpyReport{}}
+			c.espionage.fixed.Spies, c.espionage.fixed.Reports = nil, nil
+			if err := c.espionage.apply(&pb.EspionageDelta{Spies: e.GetSpies(), Reports: e.GetReports()}); err != nil {
+				return err
+			}
+		}
 		return c.add(view.GetHexes(), view.GetTowns(), view.GetUnits(), view.GetLastSeenUnits())
 	}
 	delta := message.GetViewDelta()
@@ -191,6 +252,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("an empty change of the technology")
 		}
 		if err := c.technology.apply(t); err != nil {
+			return err
+		}
+	}
+	if e := delta.GetEspionage(); e != nil {
+		if proto.Size(e) == 0 {
+			return errors.New("an empty change of the espionage")
+		}
+		if err := c.espionage.apply(e); err != nil {
 			return err
 		}
 	}
@@ -224,6 +293,12 @@ func (c *client) apply(message *pb.ServerMessage) error {
 		}
 		if move.GetStance() != 0 {
 			u.stance = move.GetStance()
+		}
+		if move.GetStrength() != 0 {
+			u.strength = move.GetStrength()
+		}
+		if move.Morale != nil {
+			u.morale = moraleOf(move.Morale)
 		}
 		if u == before {
 			return fmt.Errorf("unit %x at %d does not change", move.GetId(), to)
@@ -388,10 +463,10 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 	for _, u := range units {
 		now := clientUnit{
 			u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute()),
-			orderText(u.GetOrder()), u.GetStance(),
+			orderText(u.GetOrder()), u.GetStance(), u.GetStrength(), moraleOf(u.Morale),
 		}
-		if own := now.owner == c.nation; own != (now.stance != 0) || !own && now.order != "" {
-			return fmt.Errorf("nation %s gets the order %q and stance %d of %v", c.nation, now.order, now.stance, u)
+		if own := now.owner == c.nation; own != (now.stance != 0) || own != (now.morale >= 0) || !own && (now.order != "" || now.strength > 4) {
+			return fmt.Errorf("nation %s gets %+v of %v", c.nation, now, u)
 		}
 		if old, ok := c.units[u.GetId()]; ok && old.owner == now.owner && old.kind == now.kind {
 			return fmt.Errorf("unit %x is new twice", u.GetId())
@@ -403,7 +478,8 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		if h, ok := c.hexes[at]; !ok || h.visible || u.GetId() != 0 {
 			return fmt.Errorf("unit %v is remembered on hex %v", u, h)
 		}
-		if u.GetStep() != nil || u.GetRoute() != nil || u.GetOrder() != nil || u.GetStance() != 0 {
+		if u.GetStep() != nil || u.GetRoute() != nil || u.GetOrder() != nil || u.GetStance() != 0 ||
+			u.GetStrength() != 0 || u.Morale != nil {
 			return fmt.Errorf("a remembered unit on its way: %v", u)
 		}
 		c.lastSeen[at] = append(c.lastSeen[at], clientUnit{hex: at, owner: u.GetOwner(), kind: u.GetType()})
@@ -416,7 +492,7 @@ func (c *client) same(d *client) bool {
 	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
-		c.market.same(d.market) && c.technology.same(d.technology)
+		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage)
 }
 
 func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {
@@ -484,6 +560,7 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	// observation is changed.
 	owners := observe(w, params, state{}).owners
 	changed := map[world.UnitID]seenUnit{}
+	fought := map[world.UnitID][2]kernel.Quantity{} // Strength and morale.
 
 	// Two connections for each nation, which receive at different times.
 	var connections []*connection
@@ -516,7 +593,14 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 			orders.change(random, units)
 			v.readOrders(next.units)
 			copy(next.owners, owners)
+			for range 5 {
+				fought[units[random.IntN(len(units))]] = [2]kernel.Quantity{1 + kernel.Quantity(random.Int64N(9)), kernel.Quantity(random.Int64N(5))}
+			}
 			for i := range next.units {
+				next.units[i].Strength, next.units[i].FullStrength = 9, 9
+				if f, ok := fought[next.units[i].ID]; ok {
+					next.units[i].Strength, next.units[i].Morale = f[0], f[1]
+				}
 				if u, ok := changed[next.units[i].ID]; ok {
 					next.units[i].Owner, next.units[i].Type = u.owner, u.kind
 				}

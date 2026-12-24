@@ -102,9 +102,9 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-13: Espionage
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-12, P3-04
-- **Files:** `server/internal/sim/tech`
+- **Files:** `server/internal/sim/espionage`
 - **Do:** Spy missions, success chance, capture and counter-spying.
 - **Verify:** Measured rates match shown chances over 10,000 trials; results reveal nothing beyond the mission.
 
