@@ -246,8 +246,14 @@ code {
   border-right: 1px solid var(--line);
 }
 
-/* Below the match bar, which is one line high there. */
+/* Below the match bar, which is at most two lines high there, and one on the widest screens. */
 @media (min-width: 64rem) {
+  .panel {
+    top: 8rem;
+  }
+}
+
+@media (min-width: 90rem) {
   .panel {
     top: 4.75rem;
   }
@@ -309,6 +315,10 @@ code {
   gap: 0.25rem;
   padding: 0.75rem 0;
   border-top: 1px solid var(--line);
+}
+
+.facts + .row {
+  margin-top: 0.5rem;
 }
 
 .flows {
