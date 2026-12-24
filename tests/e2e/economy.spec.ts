@@ -107,12 +107,18 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await expectNoSidewaysScroll(panel);
   const before = await harvest(panel);
   await shot("stock-phone");
-  await expect.poll(() => harvest(panel), { timeout: 1.5 * MINUTE }).toBe(before + 5);
+  await expect.poll(() => harvest(panel), { timeout: 1.5 * MINUTE }).toBeGreaterThan(before);
+  const gain = (await harvest(panel)) - before;
   await button(page, "Provinces").click();
   await expect(fresh).toHaveCount(0);
-  await expect(production.getByRole("listitem").last()).toContainText(
-    "Made 5 grain in the last minute (100% of full output).",
+  const farm = production.getByRole("listitem").last();
+  await expect(farm).toContainText(
+    /Made [\d.]+ grain in the last minute \(100% of full output\)\./,
   );
+  // A farm makes 5, and more for a nation whose technologies help it. The player gets any nation.
+  const made = Number(/Made ([\d.]+) grain/.exec(await farm.innerText())?.[1]);
+  expect(made).toBeGreaterThanOrEqual(5);
+  expect(gain).toBeCloseTo(made, 2);
 
   await button(page, "Budget").click();
   await expect(panel).toContainText("Solvent");
