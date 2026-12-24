@@ -86,3 +86,8 @@
   value: 10
 - key: treaty_terms_maximum # terms in a treaty
   value: 8
+# An embassy, a trade agreement or an embargo on a third nation lasts the hours that the proposal names.
+- key: treaty_agreement_hours_minimum # hours
+  value: 24
+- key: treaty_agreement_hours_maximum # hours
+  value: 720

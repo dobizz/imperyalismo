@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 )
 
 const (
@@ -201,12 +203,23 @@ type governance struct{ e *economy.Economy }
 
 func (g governance) State(c *kernel.Coder) { g.e.StateGovernance(c) }
 
+// embassies codes the part of the treaties that version 7 added.
+type embassies struct{ t *diplomacy.Treaties }
+
+func (e embassies) State(c *kernel.Coder) { e.t.StateEmbassies(c) }
+
+// shortages codes the supply of units, which version 7 added too.
+type shortages struct{ m *military.Military }
+
+func (s shortages) State(c *kernel.Coder) { s.m.StateSupply(c) }
+
 // addedSince returns how many bytes at the end of the state came after version 3 or 4.
 func addedSince(t *testing.T, m *Match, version byte) int {
 	t.Helper()
 	s, rest := m.State(), len(encoded(t, nothing{}))
 	added := len(encoded(t, sabotage{s.Economy})) + len(encoded(t, s.Espionage)) +
-		len(encoded(t, governance{s.Economy})) - 3*rest + chanceSize
+		len(encoded(t, governance{s.Economy})) + len(encoded(t, embassies{s.Treaties})) +
+		len(encoded(t, shortages{s.Military})) - 5*rest + chanceSize
 	if version == 3 {
 		added += len(encoded(t, s.Market)) + len(encoded(t, s.Tech)) - 2*rest
 	}

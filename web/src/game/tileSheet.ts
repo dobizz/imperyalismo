@@ -8,6 +8,7 @@ import {
   WORLD_TOP,
   WORLD_WIDTH,
 } from "./hex";
+import { type Look, OVERLAY_ALPHA, OVERLAY_LOOKS } from "./overlayLooks";
 import { isFogged, type KnownMap, MAP_COLUMNS, MAP_ROWS, NO_OWNER, TERRAINS } from "./worldMap";
 
 /** A power of two, or the graphics card cannot make the smaller copies that zooming out needs. */
@@ -29,6 +30,9 @@ export const BORDER_FRAME = TERRAINS.length;
 const BORDER_WIDTH = 6;
 /** The place of the fog over a hex, after the border. */
 export const FOG_FRAME = BORDER_FRAME + 1;
+/** The place of the first look of an overlay, after the fog. The others follow it. */
+export const OVERLAY_FRAME = FOG_FRAME + 1;
+export const LAST_FRAME = OVERLAY_FRAME + OVERLAY_LOOKS.length - 1;
 /** The stripes in the fog. They meet those of the next hex, because a hex is a multiple as wide. */
 const STRIPE_STEP = TILE_WIDTH / 4;
 
@@ -90,7 +94,37 @@ export function drawSheet(
   const length = TILE_HEIGHT / 2 + BORDER_WIDTH / 2;
   ctx.fillRect(x - BORDER_WIDTH / 2, y - length / 2, BORDER_WIDTH, length);
   drawFog(ctx);
+  for (const [i, look] of OVERLAY_LOOKS.entries()) {
+    drawOverlay(ctx, OVERLAY_FRAME + i, look);
+  }
   return colours;
+}
+
+/** A hex of an overlay: flat, so that the map shows through it, with the marks of its look. */
+function drawOverlay(ctx: CanvasRenderingContext2D, frame: number, { fill, ink, marks }: Look) {
+  const { x, y } = cellCentre(frame);
+  ctx.save();
+  hexPath(ctx, x, y, 0);
+  ctx.clip();
+  ctx.globalAlpha = OVERLAY_ALPHA;
+  ctx.fillStyle = fill;
+  ctx.fillRect(x - TILE_WIDTH / 2, y - TILE_HEIGHT / 2, TILE_WIDTH, TILE_HEIGHT);
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
+  const at = (dx: number, dy: number) => [x + dx * SHEET_SCALE, y + dy * SHEET_SCALE] as const;
+  for (const mark of marks) {
+    ctx.beginPath();
+    if ("radius" in mark) {
+      ctx.arc(...at(mark.x, mark.y), mark.radius * SHEET_SCALE, 0, 2 * Math.PI);
+      ctx.fill();
+    } else {
+      ctx.lineWidth = mark.width * SHEET_SCALE;
+      ctx.moveTo(...at(...mark.from));
+      ctx.lineTo(...at(...mark.to));
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 /** Fog is dark and striped, so that it can be told from dark terrain without seeing colours. */

@@ -176,7 +176,7 @@ func TestTreatyPartnerGivesADiscount(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m.treaties.Accept(1, m.books.Ledger, nation, giver, number); err != nil {
+		if err := m.treaties.Accept(1, m.books.Ledger, m.relations, nation, giver, number); err != nil {
 			t.Fatal(err)
 		}
 	})

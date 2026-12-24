@@ -8,6 +8,7 @@ import {
   OrderKind,
   SpyMission,
   Stance,
+  SupplyStage,
   type TechnologyDeltaSchema,
   Terrain,
   type UnitMoveSchema,
@@ -160,6 +161,7 @@ test("an empty delta changes only the tick", () => {
     "market",
     "technology",
     "espionage",
+    "embassies",
   ] as const) {
     expect(after[part]).toBe(before[part]);
   }
@@ -476,6 +478,30 @@ test("keeps that a unit is routed until the server says that it has rallied", ()
   expect(move(same, { id: 1n, routed: false }).units.get(1n)).not.toHaveProperty("routed");
 });
 
+test("keeps the supply stage until the server says that the unit is supplied", () => {
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [
+        { id: 1n, owner: "ming", type: "pikemen", supply: SupplyStage.RATIONS },
+        { id: 2n, owner: "ming", type: "pikemen" },
+      ],
+    }),
+  );
+  expect(whole.units.get(1n)?.supply).toBe(SupplyStage.RATIONS);
+  expect(whole.units.get(2n)).not.toHaveProperty("supply");
+
+  const move = (view: typeof whole, change: MessageInitShape<typeof UnitMoveSchema>) =>
+    applyDelta(view, delta({ movedUnits: [{ column: 0, row: 0, ...change }] }));
+  const same = move(whole, { id: 1n });
+  expect(same.units.get(1n)?.supply).toBe(SupplyStage.RATIONS);
+  const worse = move(same, { id: 1n, supply: SupplyStage.STARVING });
+  expect(worse.units.get(1n)?.supply).toBe(SupplyStage.STARVING);
+  const fed = move(worse, { id: 1n, supply: SupplyStage.UNSPECIFIED });
+  expect(fed.units.get(1n)).not.toHaveProperty("supply");
+});
+
 const learned = () =>
   fromSnapshot(
     create(ViewSnapshotSchema, {
@@ -586,4 +612,32 @@ test("a delta changes parts of the espionage, and the others stay the same objec
 test("refuses a change of espionage that does not fit", () => {
   expect(() => applyDelta(start(), espionageDelta({}))).toThrow(ViewError);
   expect(() => applyDelta(spying(), espionageDelta({ removedSpies: [2] }))).toThrow(ViewError);
+});
+
+test("a snapshot may have embassies, and a delta changes and removes them", () => {
+  expect(start().embassies.size).toBe(0);
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      embassies: [
+        { nation: "mali", tick: 5, money: 100_000n },
+        { nation: "venice", tick: 5 },
+      ],
+    }),
+  );
+  expect(before.embassies.get("mali")?.money).toBe(100_000n);
+  expect(applyDelta(before, delta({})).embassies).toBe(before.embassies);
+
+  const after = applyDelta(
+    before,
+    delta({
+      embassies: {
+        embassies: [{ nation: "mali", tick: 6, money: 200_000n }],
+        removed: ["venice"],
+      },
+    }),
+  );
+  expect([...after.embassies.keys()]).toEqual(["mali"]);
+  expect(after.embassies.get("mali")?.tick).toBe(6);
+  expect(before.embassies.size).toBe(2);
+  expect(() => applyDelta(after, delta({ embassies: { removed: ["venice"] } }))).toThrow(ViewError);
 });

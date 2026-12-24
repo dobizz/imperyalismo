@@ -342,6 +342,7 @@ func TestStartRefusesOverflow(t *testing.T) {
 		"the target":             func(r *rules) { r.balance.startFoodPercent = math.MaxInt64 },
 		"the stock of food":      func(r *rules) { r.balance.startFoodTicks = math.MaxInt64 },
 		"the money":              func(r *rules) { r.balance.startMoney = math.MaxInt64 },
+		"the paper":              func(r *rules) { r.balance.startPaper = math.MaxInt64 },
 	} {
 		g := newLab(t)
 		change(g.e.rules)
@@ -354,7 +355,7 @@ func TestStartRefusesOverflow(t *testing.T) {
 func TestStartWithNothing(t *testing.T) {
 	g := newLab(t)
 	b := &g.e.rules.balance
-	b.startMoney, b.startStaples, b.startFoodTicks, b.startBuildingsLimit = 0, 0, 0, 0
+	b.startMoney, b.startStaples, b.startPaper, b.startFoodTicks, b.startBuildingsLimit = 0, 0, 0, 0, 0
 	if err := g.e.Start(g.w, g.l, weekYear); err != nil {
 		t.Fatal(err)
 	}
@@ -620,7 +621,7 @@ func testFiles(t *testing.T, dirs ...string) fstest.MapFS {
 		}
 	}
 	// The real file names technologies that the invented map lacks.
-	files["balance/technology.yaml"] = &fstest.MapFile{Data: []byte("- {key: tariff_income_percent, value: 100}\n")}
+	files["balance/technology.yaml"] = &fstest.MapFile{Data: []byte("- {key: tariff_income_percent, value: 100}\n- {key: research_paper_per_value, value: 1000}\n")}
 	return files
 }
 

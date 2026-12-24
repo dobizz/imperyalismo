@@ -54,6 +54,34 @@ message ViewSnapshot {
   Technology technology = 21;
   // The spies of the nation itself. There is never anything here about those of another.
   Espionage espionage = 22;
+  // What the nation knows through its embassies, by the key of the host.
+  repeated Embassy embassies = 23;
+}
+
+// Embassy is what a nation knows of the host of one of its embassies. Each number is rounded to one
+// significant digit, and all are taken at the same time, once an hour.
+message Embassy {
+  // The key of the host.
+  string nation = 1;
+  // When the figures were taken.
+  uint32 tick = 2;
+  uint32 provinces = 3;
+  // In thousandths of a unit of population.
+  int64 population = 4;
+  // In thousandths of a ducat, and 0 for a nation in debt.
+  int64 money = 5;
+  // Per hour, in thousandths of a ducat.
+  int64 income = 6;
+  uint32 soldiers = 7;
+  uint32 warships = 8;
+}
+
+// EmbassyDelta turns the embassies of the previous view into those of this one.
+message EmbassyDelta {
+  // New entries, and those with other figures, which replace the one of the same nation.
+  repeated Embassy embassies = 1;
+  // The keys of nations whose entry is gone.
+  repeated string removed = 2;
 }
 
 // HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
@@ -121,6 +149,21 @@ message Unit {
   // A unit of the player that has no morale left and flees to a town. It takes no orders until it has rallied. Never
   // set for others.
   bool routed = 12;
+  // How short of supply a unit of the player is. Unspecified for one that is supplied, for merchant ships and
+  // civilians, and always for others.
+  SupplyStage supply = 13;
+}
+
+// SupplyStage is how short of supply a unit is. See "Supply" in docs/design/gameplay.md.
+enum SupplyStage {
+  // Supplied.
+  SUPPLY_STAGE_UNSPECIFIED = 0;
+  // Short for a while only: no effect, but morale does not come back.
+  SUPPLY_STAGE_RATIONS = 1;
+  // Morale falls, and the unit deals less in combat.
+  SUPPLY_STAGE_SHORT = 2;
+  // Morale and strength fall, and the unit deals half.
+  SUPPLY_STAGE_STARVING = 3;
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -196,6 +239,8 @@ message ViewDelta {
   TechnologyDelta technology = 21;
   // Not set if nothing changed in the espionage.
   EspionageDelta espionage = 22;
+  // Not set if nothing changed in what embassies show.
+  EmbassyDelta embassies = 23;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -212,7 +257,7 @@ message HexChange {
 }
 
 // UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
-// stance, strength, morale or rout.
+// stance, strength, morale, rout or supply.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -232,6 +277,9 @@ message UnitMove {
   optional uint32 morale = 9;
   // Whether the unit is routed now. Not set if it is the same, and never for units of other nations.
   optional bool routed = 10;
+  // The new supply stage, unspecified if the unit is supplied again. Not set if it is the same, and never for units of
+  // other nations.
+  optional SupplyStage supply = 11;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in

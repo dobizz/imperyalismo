@@ -177,7 +177,7 @@ func TestMatchups(t *testing.T) {
 			got := kernel.Quantity(0)
 			if matchup := r.units[from].against[at]; matchup > 0 {
 				fresh := world.Unit{Strength: 10_000, FullStrength: 10_000, Morale: world.FullMorale}
-				got = r.combat.hit(fresh, matchup, 100, supplied, 100)
+				got = r.combat.hit(fresh, matchup, 100, 100, 100)
 			}
 			if got != want[i][j] {
 				t.Errorf("%s hit %s for %d, want %d", striker, target, got, want[i][j])
@@ -486,7 +486,7 @@ func TestStrengthAndMoraleCount(t *testing.T) {
 	t.Parallel()
 	r := &newLab(t).m.rules.combat
 	hit := func(strength, morale kernel.Quantity) kernel.Quantity {
-		return r.hit(world.Unit{Strength: strength, FullStrength: 10_000, Morale: morale}, 100, 100, supplied, 100)
+		return r.hit(world.Unit{Strength: strength, FullStrength: 10_000, Morale: morale}, 100, 100, 100, 100)
 	}
 	for _, tt := range []struct{ strength, morale, want kernel.Quantity }{
 		{10_000, 1000, 60}, {5000, 1000, 45}, {1, 1000, 30}, {10_000, 500, 45}, {10_000, 0, 30}, {1, 0, 15},
@@ -495,13 +495,13 @@ func TestStrengthAndMoraleCount(t *testing.T) {
 			t.Errorf("strength %d and morale %d deal %d, want %d", tt.strength, tt.morale, got, tt.want)
 		}
 	}
-	if got := r.hit(world.Unit{Strength: 1, FullStrength: 1}, 1, 1, supplied, 1); got != 1 {
+	if got := r.hit(world.Unit{Strength: 1, FullStrength: 1}, 1, 1, 100, 1); got != 1 {
 		t.Errorf("the weakest strike deals %d, want 1", got)
 	}
 	strongest := world.Unit{Strength: world.MaxStrength, FullStrength: world.MaxStrength, Morale: world.FullMorale}
 	wild := *r
 	wild.rate = maxDamage
-	if got := wild.hit(strongest, maxMatchup, 100, supplied, 199); got != 19_900_000 {
+	if got := wild.hit(strongest, maxMatchup, 100, 100, 199); got != 19_900_000 {
 		t.Errorf("the strongest strike deals %d", got)
 	}
 	u := world.Unit{Strength: 10_000, FullStrength: 10_000, Morale: 1000}

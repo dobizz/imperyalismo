@@ -31,8 +31,8 @@ const (
 	CallHonoured Cause = "call_honoured"
 	// PeaceSigned means that two nations ended their war.
 	PeaceSigned Cause = "peace_signed"
-	// Embargo means that the actor closed trade with the other nation.
-	Embargo Cause = "embargo"
+	// CauseEmbargo means that the actor closed trade with the other nation.
+	CauseEmbargo Cause = "embargo"
 	// LoanDefault means that the actor did not repay the other nation.
 	LoanDefault Cause = "loan_default"
 	// SpyCaught means that a spy of the actor was caught by the other nation.
@@ -62,7 +62,7 @@ var causes = []Cause{
 	TreatyKept,
 	CallHonoured,
 	PeaceSigned,
-	Embargo,
+	CauseEmbargo,
 	LoanDefault,
 	SpyCaught,
 	CallRefused,

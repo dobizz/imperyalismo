@@ -1,10 +1,11 @@
 import { expect, test, vi } from "vitest";
+import { OVERLAY_LOOKS } from "./overlayLooks";
 import { plainMap } from "./testMap";
 import {
   averageColour,
   type Colour,
   drawSheet,
-  FOG_FRAME,
+  LAST_FRAME,
   OVERVIEW_HEIGHT,
   OVERVIEW_WIDTH,
   overviewHexes,
@@ -16,7 +17,7 @@ import {
 import { MAP_COLUMNS, MAP_ROWS, TERRAINS } from "./worldMap";
 
 test("the frames are whole, on the sheet and well apart", () => {
-  const frames = Array.from({ length: FOG_FRAME + 1 }, (_, index) => sheetFrame(index));
+  const frames = Array.from({ length: LAST_FRAME + 1 }, (_, index) => sheetFrame(index));
   for (const [i, a] of frames.entries()) {
     expect(Object.values(a).every(Number.isInteger)).toBe(true);
     expect(a.x).toBeGreaterThanOrEqual(0);
@@ -37,10 +38,17 @@ test("averages red, green and blue", () => {
 test("draws each image cut to a hex, and returns its colour", () => {
   const ctx = {
     ...Object.fromEntries(
-      ["save", "restore", "beginPath", "moveTo", "lineTo", "closePath", "stroke"].map((name) => [
-        name,
-        vi.fn(),
-      ]),
+      [
+        "save",
+        "restore",
+        "beginPath",
+        "moveTo",
+        "lineTo",
+        "closePath",
+        "stroke",
+        "arc",
+        "fill",
+      ].map((name) => [name, vi.fn()]),
     ),
     clip: vi.fn(),
     drawImage: vi.fn(),
@@ -51,9 +59,9 @@ test("draws each image cut to a hex, and returns its colour", () => {
   const colours = drawSheet(ctx as unknown as CanvasRenderingContext2D, images);
   expect(colours).toEqual(TERRAINS.map(() => [1, 2, 3]));
   expect(ctx.drawImage.mock.calls.map(([image]) => image)).toEqual(images);
-  // The fog is cut to a hex too, and the border is a rectangle.
-  expect(ctx.clip).toHaveBeenCalledTimes(images.length + 1);
-  expect(ctx.fillRect).toHaveBeenCalledTimes(2);
+  // The fog and the looks of overlays are cut to a hex too, and the border is a rectangle.
+  expect(ctx.clip).toHaveBeenCalledTimes(images.length + 1 + OVERLAY_LOOKS.length);
+  expect(ctx.fillRect).toHaveBeenCalledTimes(2 + OVERLAY_LOOKS.length);
 });
 
 test("the overview shows each hex in its colour", () => {

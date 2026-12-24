@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
@@ -18,6 +19,8 @@ type treatyOrder struct {
 	other string // The key of the other nation.
 	// number is that of an existing treaty, or 0 for a new one.
 	number uint32
+	// thirds are the keys of the other nations that the terms name.
+	thirds []string
 	run    func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error
 }
 
@@ -26,6 +29,9 @@ type treatyOrder struct {
 func (o treatyOrder) owns(s *State, nation world.NationID) bool {
 	other, ok := s.nationByKey(o.other)
 	if !ok || other == nation {
+		return false
+	}
+	if slices.ContainsFunc(o.thirds, func(key string) bool { _, ok := s.nationByKey(key); return !ok }) {
 		return false
 	}
 	_, exists := s.Treaties.Get(nation, other, o.number)
@@ -45,7 +51,8 @@ func (o treatyOrder) apply(
 	case errors.Is(err, diplomacy.ErrNoTreaty):
 		return kernel.InvalidTarget, nil
 	case errors.Is(err, diplomacy.ErrLimit), errors.Is(err, diplomacy.ErrCannotPay),
-		errors.Is(err, diplomacy.ErrKnowledge):
+		errors.Is(err, diplomacy.ErrKnowledge), errors.Is(err, diplomacy.ErrEmbassy),
+		errors.Is(err, diplomacy.ErrDuplicate):
 		return kernel.NotAble, nil
 	}
 	return 0, err
@@ -65,8 +72,10 @@ func decodePropose(m *pb.ProposeTreaty) (order, error) {
 	if err != nil {
 		return nil, err
 	}
-	return treatyOrder{m.GetNation(), 0, func(s *State, tick kernel.Tick, nation, other world.NationID, _ uint32) error {
-		_, err := s.Treaties.Propose(tick, s.Ledger, nation, other, terms)
+	return treatyOrder{m.GetNation(), 0, terms.thirds, func(
+		s *State, tick kernel.Tick, nation, other world.NationID, _ uint32,
+	) error {
+		_, err := s.Treaties.Propose(tick, s.Ledger, nation, other, terms.in(s))
 		return err
 	}}, nil
 }
@@ -76,28 +85,41 @@ func decodeCounter(m *pb.CounterTreaty) (order, error) {
 	if err != nil {
 		return nil, err
 	}
-	return existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
-		_, err := s.Treaties.Counter(tick, s.Ledger, nation, other, number, terms)
+	o, err := existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
+		_, err := s.Treaties.Counter(tick, s.Ledger, nation, other, number, terms.in(s))
 		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	o.thirds = terms.thirds
+	return o, nil
 }
 
 func decodeAccept(m *pb.AcceptTreaty) (order, error) {
-	return existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
-		return s.Treaties.Accept(tick, s.Ledger, nation, other, number)
-	})
+	return orderOf(existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
+		return s.Treaties.Accept(tick, s.Ledger, s.Relations, nation, other, number)
+	}))
 }
 
 func decodeClose(m *pb.CloseTreatyProposal) (order, error) {
-	return existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
+	return orderOf(existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
 		return s.Treaties.Close(tick, s.Ledger, nation, other, number)
-	})
+	}))
 }
 
 func decodeBreak(m *pb.BreakTreaty) (order, error) {
-	return existingTreaty(m, func(s *State, _ kernel.Tick, nation, other world.NationID, number uint32) error {
+	return orderOf(existingTreaty(m, func(s *State, _ kernel.Tick, nation, other world.NationID, number uint32) error {
 		return s.Treaties.Break(s.Ledger, s.Relations, nation, other, number)
-	})
+	}))
+}
+
+// orderOf keeps a failure from being an order that is not nil.
+func orderOf(o treatyOrder, err error) (order, error) {
+	if err != nil {
+		return nil, err
+	}
+	return o, nil
 }
 
 func existingTreaty(
@@ -106,17 +128,39 @@ func existingTreaty(
 		GetNumber() uint32
 	},
 	run func(*State, kernel.Tick, world.NationID, world.NationID, uint32) error,
-) (order, error) {
+) (treatyOrder, error) {
 	if m.GetNumber() == 0 {
-		return nil, errors.New("the command names no treaty")
+		return treatyOrder{}, errors.New("the command names no treaty")
 	}
-	return treatyOrder{m.GetNation(), m.GetNumber(), run}, nil
+	return treatyOrder{other: m.GetNation(), number: m.GetNumber(), run: run}, nil
+}
+
+// sentTerms are the terms of a proposal as far as they can be read without a match.
+type sentTerms struct {
+	list []diplomacy.Term
+	// thirds are the keys of the nations that the embargoes in the list are on, in their order.
+	thirds []string
+}
+
+// in returns the terms for the treaty engine, with the IDs of the third nations. All keys must be of the match.
+func (t sentTerms) in(s *State) []diplomacy.Term {
+	list := slices.Clone(t.list)
+	next := 0
+	for i, term := range list {
+		if embargo, ok := term.(*diplomacy.Embargo); ok {
+			resolved := *embargo
+			resolved.Target, _ = s.nationByKey(t.thirds[next])
+			list[i] = &resolved
+			next++
+		}
+	}
+	return list
 }
 
 // decodeTerms reads the terms of a proposal, whose sender is the proposer. The treaty engine checks them
 // against the content.
-func decodeTerms(list []*pb.TreatyTerm) ([]diplomacy.Term, error) {
-	var terms []diplomacy.Term
+func decodeTerms(list []*pb.TreatyTerm) (sentTerms, error) {
+	var terms sentTerms
 	for _, m := range list {
 		var term diplomacy.Term
 		var err error
@@ -125,16 +169,30 @@ func decodeTerms(list []*pb.TreatyTerm) ([]diplomacy.Term, error) {
 			term, err = decodePayment(kind.Payment)
 		case *pb.TreatyTerm_Technology:
 			term, err = decodeTechnology(kind.Technology)
+		case *pb.TreatyTerm_Embassy:
+			term = diplomacy.NewEmbassy(int64(kind.Embassy.GetHours()))
+		case *pb.TreatyTerm_TradeAgreement:
+			term = diplomacy.NewTrade(int64(kind.TradeAgreement.GetHours()))
+		case *pb.TreatyTerm_Embargo:
+			e := kind.Embargo
+			term = diplomacy.NewEmbargo(e.GetSender(), e.GetOther(), 0, int64(e.GetHours()))
+			if e.GetNation() == "" {
+				err = errTerm
+			}
+			terms.thirds = append(terms.thirds, e.GetNation())
 		default:
 			err = errTerm
 		}
 		if err != nil {
-			return nil, err
+			return sentTerms{}, err
 		}
-		terms = append(terms, term)
+		terms.list = append(terms.list, term)
 	}
-	if len(terms) == 0 {
-		return nil, errTerm
+	if len(terms.list) == 0 {
+		return sentTerms{}, errTerm
+	}
+	if len(terms.thirds) > kernel.MaxSeats { // A treaty names each third nation once.
+		return sentTerms{}, errTooMany
 	}
 	return terms, nil
 }

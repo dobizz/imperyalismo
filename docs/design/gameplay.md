@@ -49,7 +49,7 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 
 - Every land province has people, also where no nation of the match rules: 8 units in a capital and 4 elsewhere. They start as laborers.
 - A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
-- It has 1,000 ducats, 100 timber, and grain for 2 hours.
+- It has 1,000 ducats, 100 timber, grain for 2 hours, and paper for the research of one technology, even the dearest: 56, 112 or 240 in a match of 7, 14 or 30 days. After that it needs a paper mill or trade.
 - Its provinces have the [links](#transport) that they need: roads where own land leads to the capital, and ports where only the sea does. A province that a river links needs neither. A link takes a building slot and costs upkeep like any building.
 - A nation that would be [overextended](#governance-the-brake-on-fast-expansion) has the governor's seats that bring it to 0%. They go one per province and round, the capital first and then by ID, at first only where another slot stays free. In 1500 that is 13 of the 24 nations, from 1 seat to 12 for Ming China. Their upkeep comes out of the same taxes, and no nation starts with a loss.
 
@@ -244,14 +244,14 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 
 | Agreement | Effect |
 | --- | --- |
-| Embassy | Shows rough figures about the host; required for other treaties |
-| Trade agreement | Lower tariffs, better matching |
+| Embassy | Each side sees rough figures about the other; required for trade agreements and embargoes |
+| Trade agreement | Lower tariffs, and with them better matching |
 | Non-aggression pact | War requires 12 hours' notice |
 | Defensive pact | Partners are called when attacked |
 | Alliance | Shared vision and passage; joint war |
 | Vassalage | Tribute for protection; the vassal keeps its economy |
 | Royal marriage | Relation bonus and succession claims; only where historically practised |
-| Embargo | Closes trade with a target |
+| Embargo | Closes trade with a third nation |
 | Loan or subsidy | Money or goods on a schedule |
 
 - Proposals can combine terms: "alliance + 500 grain now, for an embargo on Venice". Accepting executes every term at once or none.
@@ -259,6 +259,11 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - A proposal can be answered with other terms, declined or withdrawn, and lapses after 24 hours. A nation has at most 10 open proposals, two nations at most 10 treaties in force, and a treaty at most 8 terms.
 - A payment is due at once or up to 7 days later. Breaking the treaty stops the payments that are not yet due and counts as a broken word. Meeting an obligation of 24 hours or more earns trust when the treaty ends.
 - A **technology** in a treaty is taught as soon as the treaty is signed, and the giver keeps it. Its year must have come, the giver must know it, and the receiver must know its prerequisites but not the technology itself. Each side is told only what it can see in its own nation: if the reason lies with the other nation, the proposer sees an open proposal, as with a payment that is not covered.
+- An **embassy**, a **trade agreement** and an **embargo** on a third nation each last the whole hours that the proposal names, from 24 to 720, and end by themselves. Until then a treaty with one can be broken like any other. Kept to the end, it earns trust, for the sides that it bound: both, or for an embargo those that promised it.
+- A trade agreement and an embargo need an embassy between the two, in force or in the same proposal. Payments and technologies do not. What was signed under an embassy stays when the embassy ends. Two nations can have one embassy and one trade agreement at a time: a second is refused until the first has ended.
+- An **embassy** works in both directions. Opening it helps the relation of the two. Each then sees of the other: provinces, population, money (0 for a nation in debt), income per hour, soldiers (units on land) and warships. Civilians and merchant ships do not count. Every number is rounded to one significant digit, and all are taken once an hour, so a new embassy shows nothing until the next hour.
+- A **trade agreement** limits the tariffs of both to 5% of what they buy from each other, whatever they have set; what they have set counts again afterwards. That is all of the better matching: a lower tariff makes more offers fit, and there is no rule besides.
+- An **embargo** on a third nation closes the trade of the side or sides that promise it with that nation, like their own embargo. Their own setting stays as it is and counts again afterwards, so the end of the term lifts no embargo that they set themselves. While bound, opening trade changes only the own setting. The relation of each promising side with the third nation falls once, at the signature. The third nation sees the closed trade, but not why. Against a trade agreement in another treaty, the embargo wins.
 - War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
@@ -278,7 +283,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 The units and their numbers are in `content/units/`, and the matchups in `content/balance/military.yaml`.
 
 - **Real-time control** as in classic RTS games: box select, move, attack, patrol, guard, stances, control groups.
-- **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength.
+- **Supply:** units draw food and gunpowder within supply range. Beyond it they lose morale, then strength. See [Supply](#supply).
 - **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general. See [Combat](#combat).
 - **Morale:** a unit at 0 routs to the nearest safe town. See [Rout and rally](#rout-and-rally).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation.
@@ -332,7 +337,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
 - **Target:** the unit that the striker goes after, by an order or by itself, if it is in reach. Otherwise the one with the best matchup, then with the fewest quarters of its strength left, then the nearest, the one furthest north and west, and the one seen first. The player can see all of that.
 - **Units on a simple move** and [routed](#rout-and-rally) units do not strike, but can be hit. All others strike what is in reach. *Hold* does so without leaving the hex.
-- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the supply of the striker (always 100% until P5-06) and luck of up to 30% either way. A unit with nearly no strength left still deals half, and one with nearly no morale does too; one with neither deals a quarter.
+- **Damage** is a share of the striker's full strength, times the matchup, the cover of the target, the [supply](#supply) of the striker and luck of up to 30% either way. A unit with nearly no strength left still deals half, and one with nearly no morale does too; one with neither deals a quarter.
 - **Terrain** covers a unit that stands and goes after nobody: hills, for example, take away a quarter of the damage. One on the way or after an enemy gets nothing.
 - **Losses:** a unit that is hit loses strength, and morale at one and a half times that share. So morale is gone after two thirds of the strength, and the unit [routs](#rout-and-rally). Strength does not come back yet. A unit without strength is gone, and its people with it.
 - **Strength** is that in `content/units`, with what the technologies of the nation add when the unit is made. A technology learned later does not change units that exist.
@@ -355,13 +360,36 @@ The numbers are in `content/balance/military.yaml`.
 
 ### Upkeep and morale
 
-- A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of supply.
+- A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of [supply](#supply).
 - Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and then it routs.
-- Otherwise morale comes back, but not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back.
+- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back.
+
+### Supply
+
+- **Sources:** the towns of the nation's own provinces that are [connected](#transport) to its capital, and the capital itself. A nation without its capital draws from the province that its trade goes from. Ships draw from the sea hexes next to each such province that has a port which is not blockaded. The provinces that the nation last saw an ally own count too, with all their coasts (alliances come with P6-04).
+- **Range:** the cost of the way from the nearest source, over the map as the nation knows it: 12 hexes of plains on land, fewer through hills or jungle, and about 40 hexes at sea. Unexplored hexes count at their guessed cost, as for [movement](#movement). In every own connected province a land unit is in range. Only what the nation has and knows decides this: no foreign unit cuts supply yet.
+- **Consumption:** every economy tick, each military unit and merchant ship that is in range draws its food and supplies from the national stockpile. The people eat first, and any food feeds soldiers as it feeds people. If the stock does not cover all that they need, every one of them gets the same share, so all of them have less than they need. Nothing is on credit.
+- **Stages:** a military unit counts the economy ticks in which it has had less food than it needs, whether it was out of range or the stock was empty.
+
+| Stage | Ticks of shortage | Morale | Strength | Deals in combat |
+| --- | --- | --- | --- | --- |
+| Supplied | 0 | Comes back | No change | 100% |
+| On rations | 1 to 10 | Does not come back | No change | 100% |
+| Short | 11 to 60 | Falls by 10 a tick | No change | 75% |
+| Starving | 61 or more | Falls by 10 a tick | Falls by 1% of full strength a tick | 50% |
+
+- **Losses** happen only in a tick in which the unit goes without. A unit that is fed again counts down, 5 ticks for each one with enough, from at most 61. So it is short for 10 minutes and on rations for 2 more, loses nothing in that time, and then its morale comes back. Strength does not come back.
+- **A unit without strength** is gone, and its people with it, like one that fell in battle.
+- **Gunpowder** and other supplies besides food do not starve a unit. While a unit is in range and the stock does not cover all units that use the good, it deals 50%. Out of range it stays as it was when it last drew. Of this and the stage, the lower number counts.
+- **Merchant ships** eat, but nothing happens to them if they get nothing. Civilians eat only if the content says what, and nothing happens to them either.
+- **A cut-off army** that never gets back: from full morale and strength it routs after 110 minutes with half its strength, flees to a town, and is gone after 160 minutes unless the way takes it into range in time. If it gets there, it is fed, rallies once its morale is back, and keeps the strength that it had left. A routed unit whose town is out of range, or whose nation has no food, cannot rally, and starves there.
+- **What others see:** only the owner learns the stage of a unit.
+
+The numbers are in `content/balance/military.yaml`.
 
 ### Rout and rally
 
-- A military unit whose morale reaches 0 **routs**, whether from battle or from going unpaid. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout.
+- A military unit whose morale reaches 0 **routs**, whether from battle, from going unpaid or for want of supply. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout.
 - **No orders:** an order to move, stop, attack, patrol or guard leaves routed units out. If it names no others, it is refused like an order that none of the units can carry out. The stance can still be set, and the unit can be disbanded.
 - **Which town:** one of its own nation or of an ally (alliances come with P6-04), nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw its province in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
 - **The way** avoids all hexes on or next to hostile units that the nation sees, except the one where the unit starts. If no safe town has such a way, the unit takes the nearest safe town that it can reach at all. If there is none, it stands where it is, still routed. A full town is treated as in [Movement](#movement): the unit stops on the nearest free hex, or in the town if that hex is in danger.

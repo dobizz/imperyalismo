@@ -38,11 +38,13 @@ import {
 } from "./hex";
 import type { MapDrawing, MapSource } from "./mapSource";
 import { OrderLayer } from "./OrderLayer";
+import { OverlayLayer } from "./OverlayLayer";
 import {
   BORDER_FRAME,
   type Colour,
   drawSheet,
   FOG_FRAME,
+  LAST_FRAME,
   OVERVIEW_HEIGHT,
   OVERVIEW_WIDTH,
   overviewHexes,
@@ -64,6 +66,8 @@ import { hexIndex, type KnownMap, MAP_ROWS, NO_OWNER, TERRAINS, type Town } from
 export const DEPTH = {
   overview: 0,
   terrain: 10,
+  /** Over the tiles or the overview, under borders and fog. */
+  overlay: 15,
   borders: 20,
   fog: 25,
   towns: 30,
@@ -172,6 +176,7 @@ export class MapScene extends Scene {
   #keys: Record<"left" | "right" | "up" | "down", { isDown: boolean }[]> | undefined;
   #press: Press | undefined;
   #orders!: OrderLayer;
+  #overlay!: OverlayLayer;
   #selected: ReadonlySet<bigint> = new Set();
   #boxMode = false;
   /** The hex that the last hover event named. */
@@ -268,7 +273,7 @@ export class MapScene extends Scene {
       sheet.context,
       TERRAINS.map((terrain) => image(tileName(terrain))),
     );
-    for (let frame = 0; frame <= FOG_FRAME; frame++) {
+    for (let frame = 0; frame <= LAST_FRAME; frame++) {
       const { x, y, width, height } = sheetFrame(frame);
       sheet.add(frame, 0, x, y, width, height);
     }
@@ -288,6 +293,7 @@ export class MapScene extends Scene {
     figures.refresh();
     this.#units = new UnitLayer(this, "units", DEPTH, (owner) => tint(this.#nationColour(owner)));
     this.#orders = new OrderLayer(this, DEPTH.orders);
+    this.#overlay = new OverlayLayer(this, "sheet", DEPTH.overlay);
 
     // It stays under the tiles, so that their soft edges blend into the right colour.
     this.#overviewHexes = overviewHexes();
@@ -556,6 +562,7 @@ export class MapScene extends Scene {
     input.on("gameout", () => this.#hover(undefined, false));
     this.#bridge.on("boxMode", (on) => (this.#boxMode = on), this.#signal);
     this.#bridge.on("selected", (ids) => (this.#selected = ids), this.#signal);
+    this.#bridge.on("overlay", (areas) => this.#overlay.show(areas), this.#signal);
     this.#bridge.on("ways", (ways) => this.#orders.showWays(ways), this.#signal);
     input.on(
       "wheel",

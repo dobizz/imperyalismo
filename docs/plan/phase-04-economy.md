@@ -110,7 +110,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-14: Governance overlay
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-10, P3-11
 - **Files:** `web/src/features/governance`, `web/src/game`
 - **Do:** Map overlay and a panel showing load by province and the effect of adding one.

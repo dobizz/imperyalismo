@@ -135,7 +135,7 @@ func (g *game) check() {
 // train is one economy tick of the military alone.
 func (g *game) train() {
 	g.Helper()
-	if err := g.m.Run(g.w, g.e, g.l, nil); err != nil {
+	if err := g.m.Run(g.w, g.e, g.l, Sight{}); err != nil {
 		g.Fatal(err)
 	}
 	g.check()
@@ -446,12 +446,14 @@ func TestUnpaidUnitsLoseMorale(t *testing.T) {
 		at    world.ProvinceID
 	}{{nation, capital}, {nation, capital}, {venice, lagoon}} {
 		for range 10 {
-			if _, err := g.w.AddUnit(u.owner, "ships_of_the_line", g.town(u.at)); err != nil {
+			if _, err := g.w.AddUnit(u.owner, "swordsmen", g.town(u.at)); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	g.give(nation, "lumber", 2000)
+	g.give(nation, "grain", 1_000_000_000) // Hunger is another matter, see supply_test.go.
+	g.give(venice, "grain", 1_000_000_000)
 	g.give(venice, economy.Money, 1_000_000_000)
 	morale := func(want kernel.Quantity) {
 		t.Helper()
@@ -483,12 +485,12 @@ func TestUnpaidUnitsLoseMorale(t *testing.T) {
 		t.Errorf("an insolvent nation trains: %v", err)
 	}
 	for range 1100 {
-		if err := g.m.pay(g.w, insolvent, nil); err != nil {
+		if err := g.m.pay(g.w, insolvent, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	morale(0)
-	// Ships without morale rout, and obey nobody until they are paid.
+	// Units without morale rout, and obey nobody until they are paid.
 	for _, u := range g.units() {
 		if u.Owner == nation && g.m.Obeys(u.ID) {
 			t.Fatalf("an unpaid unit does not rout: %+v", u)
@@ -504,7 +506,7 @@ func TestCiviliansHaveNoMorale(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.m.rules.units = nil // As if pikemen had no class.
-	if err := g.m.pay(g.w, map[world.NationID]bool{nation: true}, nil); err != nil {
+	if err := g.m.pay(g.w, map[world.NationID]bool{nation: true}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	u, _ := g.w.Unit(id)
@@ -622,6 +624,7 @@ func TestRandomRecruitmentConserves(t *testing.T) {
 	for key := range realContent().Units.All() {
 		kinds = append(kinds, key)
 	}
+	g.m.rules.supply.starveLoss = 0 // Units that starve take their people with them.
 	people := g.people()
 	spent := map[economy.Asset]kernel.Quantity{}
 	spend := func(r Recruits) {
@@ -723,12 +726,12 @@ func TestRunReportsABrokenLedger(t *testing.T) {
 	for name, act := range map[string]func(*game, world.NationID, world.ProvinceID) error{
 		"finish": func(g *game, _ world.NationID, id world.ProvinceID) error {
 			g.m.province(id).queue[0].done = 14
-			return g.m.Run(g.w, g.e, g.l, nil)
+			return g.m.Run(g.w, g.e, g.l, Sight{})
 		},
 		"cancel": func(g *game, _ world.NationID, id world.ProvinceID) error { return g.m.Cancel(g.e, g.l, id, 1) },
 		"lose": func(g *game, _ world.NationID, id world.ProvinceID) error {
 			g.conquer(id, 0)
-			return g.m.Run(g.w, g.e, g.l, nil)
+			return g.m.Run(g.w, g.e, g.l, Sight{})
 		},
 		"take": func(g *game, nation world.NationID, id world.ProvinceID) error {
 			_, err := g.m.Recruit(g.e, g.l, nation+1, id, "archers")
@@ -756,7 +759,7 @@ func TestRunReportsABrokenLedger(t *testing.T) {
 	g.settle(capital, 5000)
 	g.recruit(nation, capital, "pikemen")
 	g.m.lastEscrow = math.MaxUint32
-	if err := g.m.Run(g.w, g.e, g.l, nil); !errors.Is(err, economy.ErrAccount) {
+	if err := g.m.Run(g.w, g.e, g.l, Sight{}); !errors.Is(err, economy.ErrAccount) {
 		t.Errorf("out of accounts: %v, want ErrAccount", err)
 	}
 }

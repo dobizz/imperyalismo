@@ -998,3 +998,30 @@ func TestNewChecksTheBalance(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// What binds one nation to close its trade counts like its embargo, in both reports.
+func TestBoundToClose(t *testing.T) {
+	g := newGame(t)
+	g.Closed = func(nation, partner world.NationID) bool { return nation == 1 && partner == 2 }
+	g.post(1, 1, Sell, 2, 1)
+	g.post(1, 2, Buy, 1, 1000)
+	g.run(minute)
+	if len(g.x.shipments) != 0 {
+		t.Error("the two trade")
+	}
+	partner := func(nation, other world.NationID) Partner {
+		for _, p := range g.x.Report(g.Match, nation).Partners {
+			if p.Nation == other {
+				return p
+			}
+		}
+		t.Fatal("no such partner")
+		return Partner{}
+	}
+	if p := partner(1, 2); !p.Embargo || p.EmbargoAbroad || p.Free != 0 {
+		t.Errorf("the bound nation sees %+v", p)
+	}
+	if p := partner(2, 1); p.Embargo || !p.EmbargoAbroad {
+		t.Errorf("the other sees %+v", p)
+	}
+}

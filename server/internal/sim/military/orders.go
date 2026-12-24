@@ -260,9 +260,18 @@ func (m *Military) obtain(u world.Unit) *march {
 	return &m.marches[i]
 }
 
+// forget drops the march of a unit: its order, stance and way. The unit may live on, so what else is known of it stays.
 func (m *Military) forget(unit world.UnitID) {
 	if i, ok := m.march(unit); ok {
 		m.marches = slices.Delete(m.marches, i, i+1)
+	}
+}
+
+// bury forgets all about a unit that is gone for good.
+func (m *Military) bury(unit world.UnitID) {
+	m.forget(unit)
+	if i, ok := m.shortage(unit); ok {
+		m.shortages = slices.Delete(m.shortages, i, i+1)
 	}
 }
 

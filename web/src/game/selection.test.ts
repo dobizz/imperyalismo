@@ -28,6 +28,7 @@ function view(...units: Unit[]): View {
     market: null,
     technology: null,
     espionage: null,
+    embassies: new Map(),
   };
 }
 

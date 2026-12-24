@@ -40,6 +40,7 @@ type rules struct {
 	// engageDistance, leashDistance and guardDistance are in hexes.
 	engageDistance, leashDistance, guardDistance int
 	combat                                       combatRules
+	supply                                       supplyRules
 }
 
 type unitRule struct {
@@ -123,6 +124,7 @@ func newRules(w *world.World) (*rules, error) {
 	r.leashDistance = int(number("leash_distance", int64(r.engageDistance), 20))
 	r.guardDistance = int(number("guard_distance", 1, 20))
 	r.combat = newCombatRules(number)
+	r.supply = newSupplyRules(number)
 	var err error
 	if r.land, r.sea, err = TerrainCosts(set); err != nil {
 		problems = append(problems, err)
@@ -142,7 +144,9 @@ func newRules(w *world.World) (*rules, error) {
 		}
 	}
 	r.match(set)
+	r.supply.ration(set)
 	r.harbours = findHarbours(w)
+	r.supply.shores = findShores(w)
 	return r, nil
 }
 

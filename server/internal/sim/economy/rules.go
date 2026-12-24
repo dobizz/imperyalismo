@@ -79,6 +79,7 @@ type balance struct {
 	startProvince       kernel.Quantity
 	startMoney          kernel.Quantity
 	startStaples        kernel.Quantity
+	startPaper          kernel.Quantity // For each hour that a game year lasts.
 	startFoodTicks      int64
 	startFoodPercent    int64
 	startBuildingsLimit int
@@ -338,6 +339,8 @@ func (r *balanceReader) balance() balance {
 		startProvince:       r.amount("start_population_province"),
 		startMoney:          r.amount("start_money"),
 		startStaples:        r.amount("start_staples"),
+		startPaper: kernel.Quantity(r.number("start_paper_value", 0, 1_000_000) *
+			r.number("research_paper_per_value", 0, 1_000_000)),
 		startFoodTicks:      r.number("start_food_ticks", 0, largeNumber),
 		startFoodPercent:    r.number("start_food_output_percent", 0, 1000),
 		startBuildingsLimit: int(r.number("start_buildings_limit", 0, 100)),

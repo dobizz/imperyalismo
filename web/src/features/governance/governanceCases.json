@@ -1,0 +1,920 @@
+{
+  "rules": {
+    "capacity_per_governor_seat": 25,
+    "load_distance_hexes": 5,
+    "load_foreign_culture": 5,
+    "load_new_province": 10,
+    "load_per_population": 1,
+    "load_per_province": 10,
+    "overextension_per_unrest": 10,
+    "overextension_per_upkeep_percent": 2,
+    "start_population_province": 4000,
+    "tax_efficiency_minimum_percent": 20,
+    "unrest_rebellion": 100
+  },
+  "cases": [
+    {
+      "name": "a province of the own culture",
+      "nation_culture": "castilian",
+      "own": [
+        {
+          "province": "barcelona",
+          "town": 14571,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "cagliari",
+          "town": 15298,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "granada",
+          "town": 16364,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "las_palmas",
+          "town": 19952,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 5,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "palermo",
+          "town": 16022,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 2,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "palma",
+          "town": 15292,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "santiago_de_compostela",
+          "town": 13840,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 2,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "santo_domingo",
+          "town": 23498,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 17,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "seville",
+          "town": 16362,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 2,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "valencia",
+          "town": 15288,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "zaragoza",
+          "town": 14568,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        }
+      ],
+      "before": {
+        "load": 229,
+        "capacity": 250,
+        "overextension": 0,
+        "tax_efficiency": 100,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "candidate": {
+        "province": "toledo",
+        "town": 15284,
+        "culture": "castilian"
+      },
+      "population": 4,
+      "added": {
+        "base": 10,
+        "population": 4,
+        "distance": 1,
+        "new": 10,
+        "culture": 0
+      },
+      "after": {
+        "load": 254,
+        "capacity": 250,
+        "overextension": 1,
+        "tax_efficiency": 99,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "loads_after": {
+        "barcelona": 19,
+        "cagliari": 20,
+        "granada": 20,
+        "las_palmas": 19,
+        "palermo": 21,
+        "palma": 19,
+        "santiago_de_compostela": 21,
+        "santo_domingo": 36,
+        "seville": 16,
+        "toledo": 25,
+        "valencia": 19,
+        "zaragoza": 19
+      }
+    },
+    {
+      "name": "a foreign culture, and people in part",
+      "nation_culture": "english",
+      "own": [
+        {
+          "province": "dublin",
+          "town": 9881,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "exeter",
+          "town": 10965,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "london",
+          "town": 10608,
+          "capital": true,
+          "load": {
+            "base": 10,
+            "population": 8,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "norwich",
+          "town": 10250,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "york",
+          "town": 9527,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        }
+      ],
+      "before": {
+        "load": 79,
+        "capacity": 100,
+        "overextension": 0,
+        "tax_efficiency": 100,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "candidate": {
+        "province": "graz",
+        "town": 12424,
+        "culture": "austrian"
+      },
+      "population": 6,
+      "added": {
+        "base": 10,
+        "population": 6,
+        "distance": 3,
+        "new": 10,
+        "culture": 5
+      },
+      "after": {
+        "load": 113,
+        "capacity": 100,
+        "overextension": 13,
+        "tax_efficiency": 87,
+        "army_upkeep": 106,
+        "unrest_per_hour": 1
+      },
+      "loads_after": {
+        "dublin": 19,
+        "exeter": 14,
+        "graz": 34,
+        "london": 18,
+        "norwich": 14,
+        "york": 14
+      }
+    },
+    {
+      "name": "a nation that becomes overextended",
+      "nation_culture": "english",
+      "own": [
+        {
+          "province": "dublin",
+          "town": 9881,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "exeter",
+          "town": 10965,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "london",
+          "town": 10608,
+          "capital": true,
+          "load": {
+            "base": 10,
+            "population": 29,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "norwich",
+          "town": 10250,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "york",
+          "town": 9527,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        }
+      ],
+      "before": {
+        "load": 100,
+        "capacity": 100,
+        "overextension": 0,
+        "tax_efficiency": 100,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "candidate": {
+        "province": "graz",
+        "town": 12424,
+        "culture": "austrian"
+      },
+      "population": 4,
+      "added": {
+        "base": 10,
+        "population": 4,
+        "distance": 3,
+        "new": 10,
+        "culture": 5
+      },
+      "after": {
+        "load": 132,
+        "capacity": 100,
+        "overextension": 32,
+        "tax_efficiency": 68,
+        "army_upkeep": 116,
+        "unrest_per_hour": 3
+      },
+      "loads_after": {
+        "dublin": 19,
+        "exeter": 14,
+        "graz": 32,
+        "london": 39,
+        "norwich": 14,
+        "york": 14
+      }
+    },
+    {
+      "name": "far beyond the least tax efficiency",
+      "nation_culture": "castilian",
+      "own": [
+        {
+          "province": "barcelona",
+          "town": 14571,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "cagliari",
+          "town": 15298,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 3,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "granada",
+          "town": 16364,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "las_palmas",
+          "town": 19952,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 2,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "palermo",
+          "town": 16022,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 3,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "palma",
+          "town": 15292,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 2,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "santiago_de_compostela",
+          "town": 13840,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "santo_domingo",
+          "town": 23498,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 7,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "seville",
+          "town": 16362,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "toledo",
+          "town": 15284,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "valencia",
+          "town": 15288,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "valladolid",
+          "town": 14564,
+          "capital": true,
+          "load": {
+            "base": 10,
+            "population": 280,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "zaragoza",
+          "town": 14568,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        }
+      ],
+      "before": {
+        "load": 525,
+        "capacity": 275,
+        "overextension": 90,
+        "tax_efficiency": 20,
+        "army_upkeep": 145,
+        "unrest_per_hour": 9
+      },
+      "candidate": {
+        "province": "graz",
+        "town": 12424,
+        "culture": "austrian"
+      },
+      "population": 4,
+      "added": {
+        "base": 10,
+        "population": 4,
+        "distance": 4,
+        "new": 10,
+        "culture": 5
+      },
+      "after": {
+        "load": 558,
+        "capacity": 275,
+        "overextension": 102,
+        "tax_efficiency": 20,
+        "army_upkeep": 151,
+        "unrest_per_hour": 10
+      },
+      "loads_after": {
+        "barcelona": 20,
+        "cagliari": 22,
+        "granada": 20,
+        "graz": 33,
+        "las_palmas": 16,
+        "palermo": 22,
+        "palma": 21,
+        "santiago_de_compostela": 20,
+        "santo_domingo": 26,
+        "seville": 15,
+        "toledo": 14,
+        "valencia": 20,
+        "valladolid": 290,
+        "zaragoza": 19
+      }
+    },
+    {
+      "name": "across the wrap edge",
+      "nation_culture": "japanese",
+      "own": [
+        {
+          "province": "edo",
+          "town": 17228,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "hakata",
+          "town": 17939,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "hiraizumi",
+          "town": 15789,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "kagoshima",
+          "town": 18659,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "kasugayama",
+          "town": 16506,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "kyoto",
+          "town": 17224,
+          "capital": true,
+          "load": {
+            "base": 10,
+            "population": 8,
+            "distance": 0,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "yamaguchi",
+          "town": 17580,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        }
+      ],
+      "before": {
+        "load": 106,
+        "capacity": 125,
+        "overextension": 0,
+        "tax_efficiency": 100,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "candidate": {
+        "province": "acoma",
+        "town": 16980,
+        "culture": "keres"
+      },
+      "population": 4,
+      "added": {
+        "base": 10,
+        "population": 4,
+        "distance": 23,
+        "new": 10,
+        "culture": 5
+      },
+      "after": {
+        "load": 158,
+        "capacity": 125,
+        "overextension": 26,
+        "tax_efficiency": 74,
+        "army_upkeep": 113,
+        "unrest_per_hour": 2
+      },
+      "loads_after": {
+        "acoma": 52,
+        "edo": 14,
+        "hakata": 15,
+        "hiraizumi": 15,
+        "kagoshima": 15,
+        "kasugayama": 14,
+        "kyoto": 18,
+        "yamaguchi": 15
+      }
+    },
+    {
+      "name": "a lost capital, and a province that comes first",
+      "nation_culture": "english",
+      "own": [
+        {
+          "province": "dublin",
+          "town": 9881,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "exeter",
+          "town": 10965,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "norwich",
+          "town": 10250,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "york",
+          "town": 9527,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        }
+      ],
+      "before": {
+        "load": 64,
+        "capacity": 100,
+        "overextension": 0,
+        "tax_efficiency": 100,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "candidate": {
+        "province": "aceh",
+        "town": 29424,
+        "culture": "acehnese"
+      },
+      "population": 4,
+      "added": {
+        "base": 10,
+        "population": 4,
+        "distance": 0,
+        "new": 10,
+        "culture": 5
+      },
+      "after": {
+        "load": 190,
+        "capacity": 100,
+        "overextension": 90,
+        "tax_efficiency": 20,
+        "army_upkeep": 145,
+        "unrest_per_hour": 9
+      },
+      "loads_after": {
+        "aceh": 29,
+        "dublin": 45,
+        "exeter": 39,
+        "norwich": 38,
+        "york": 39
+      }
+    },
+    {
+      "name": "a lost capital, and a province that comes later",
+      "nation_culture": "english",
+      "own": [
+        {
+          "province": "dublin",
+          "town": 9881,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 0,
+            "new": 0,
+            "culture": 5
+          }
+        },
+        {
+          "province": "exeter",
+          "town": 10965,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "norwich",
+          "town": 10250,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        },
+        {
+          "province": "york",
+          "town": 9527,
+          "capital": false,
+          "load": {
+            "base": 10,
+            "population": 4,
+            "distance": 1,
+            "new": 0,
+            "culture": 0
+          }
+        }
+      ],
+      "before": {
+        "load": 64,
+        "capacity": 100,
+        "overextension": 0,
+        "tax_efficiency": 100,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "candidate": {
+        "province": "toledo",
+        "town": 15284,
+        "culture": "castilian"
+      },
+      "population": 4,
+      "added": {
+        "base": 10,
+        "population": 4,
+        "distance": 3,
+        "new": 10,
+        "culture": 5
+      },
+      "after": {
+        "load": 96,
+        "capacity": 100,
+        "overextension": 0,
+        "tax_efficiency": 100,
+        "army_upkeep": 100,
+        "unrest_per_hour": 0
+      },
+      "loads_after": {
+        "dublin": 19,
+        "exeter": 15,
+        "norwich": 15,
+        "toledo": 32,
+        "york": 15
+      }
+    }
+  ]
+}

@@ -69,6 +69,7 @@ type Vision struct {
 	marketRevision                  uint64
 	technologySource                technologySource
 	espionageRevision               uint64
+	embassyRevision                 uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -95,6 +96,8 @@ type source struct {
 	route []world.Hex
 	// order is what the unit was told to do. See [Vision.readOrders].
 	order world.Order
+	// supply is how short of supply the unit is. See [Vision.readSupply].
+	supply world.SupplyStage
 }
 
 func (u *source) disc() disc { return disc{u.Hex, u.radius} }
@@ -138,6 +141,7 @@ type sight struct {
 	// technology is the same for what the nation knows and researches.
 	technology *pb.Technology
 	espionage  *pb.Espionage // The same for its spies.
+	embassies  []*pb.Embassy // And for what its embassies show, by the key of the host.
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -210,6 +214,7 @@ func (v *Vision) Update(tick kernel.Tick) {
 	next := observe(v.world, v.params, v.spare)
 	v.readMarches(next.units)
 	v.readOrders(next.units)
+	v.readSupply(next.units)
 	v.advance(tick, next)
 }
 
@@ -240,6 +245,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.updateEconomy(newOwners)
 	v.updateMarket()
 	v.updateEspionage()
+	v.updateEmbassies()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and

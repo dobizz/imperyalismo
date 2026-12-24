@@ -268,7 +268,8 @@ func TestInsolventArmy(t *testing.T) {
 	start := func() *Match {
 		m := duel(t)
 		england, _ = m.State().Nation(1)
-		addUnits(t, m, england, "ships_of_the_line", townOf(t, m, england), 1000) // 1,500 ducats a minute.
+		addUnits(t, m, england, "field_guns", townOf(t, m, england), 3400) // 1,530 ducats a minute.
+		give(t, m, england, "grain", 1_000_000_000)                        // They are fed, so only the pay counts.
 		if err := m.vision.Attach(m.State().World, m.State().books()); err != nil {
 			t.Fatal(err)
 		}

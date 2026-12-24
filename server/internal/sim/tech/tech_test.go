@@ -188,7 +188,7 @@ func (g *game) ally(from, to *nation) {
 		&diplomacy.Payment{Payer: diplomacy.Proposer, Asset: economy.Money, Amount: 1, Hours: 24},
 	})
 	g.must(err)
-	g.must(g.treaties.Accept(g.tick, g.l, to.id, from.id, number))
+	g.must(g.treaties.Accept(g.tick, g.l, g.relations, to.id, from.id, number))
 }
 
 // conquer gives a province another owner. No rule does that yet, so the test reaches into the world.
@@ -285,11 +285,11 @@ func TestNothingBeforeItsYear(t *testing.T) {
 			number, err := g.treaties.Propose(first, g.l, giver.id, receiver.id, terms)
 			g.must(err)
 			if first > 0 {
-				if err := g.treaties.Accept(first-1, g.l, receiver.id, giver.id, number); !errors.Is(err, diplomacy.ErrKnowledge) {
+				if err := g.treaties.Accept(first-1, g.l, g.relations, receiver.id, giver.id, number); !errors.Is(err, diplomacy.ErrKnowledge) {
 					t.Errorf("%s can be accepted early: %v", rule.key, err)
 				}
 			}
-			g.must(g.treaties.Accept(first, g.l, receiver.id, giver.id, number))
+			g.must(g.treaties.Accept(first, g.l, g.relations, receiver.id, giver.id, number))
 			if !receiver.knows(id) || !giver.knows(id) {
 				t.Errorf("%s is not transferred, or the giver lost it", rule.key)
 			}
@@ -853,5 +853,23 @@ func TestNewRefuses(t *testing.T) {
 	}
 	if _, err := New(w, c); !errors.Is(err, ErrBalance) || !strings.Contains(err.Error(), "research_queue_limit") {
 		t.Errorf("a queue of 0: %v", err)
+	}
+}
+
+// The first paper pays for any one technology, however long the match lasts, and not for two of the dearest.
+func TestFirstPaperPaysForATechnology(t *testing.T) {
+	t.Parallel()
+	for _, days := range append(slices.Clone(lengths), 0) {
+		g := newGame(t, days)
+		g.must(g.e.Start(g.w, g.l, int64(g.calendar.YearLength())))
+		var dearest kernel.Quantity
+		for _, rule := range g.tech.rules.techs {
+			dearest = max(dearest, rule.price.Paper)
+		}
+		for i := range g.tech.nations {
+			if got := g.has(&g.tech.nations[i]).Paper; got != dearest || got == 0 {
+				t.Errorf("%d days: nation %d starts with %d paper, want %d", days, i+1, got, dearest)
+			}
+		}
 	}
 }

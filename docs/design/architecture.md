@@ -135,7 +135,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -216,11 +216,18 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Stolen work:** shown from the reports of the spies, which keep the latest 20.
 - **Missions:** the form offers provinces of others with their owner as last seen, and technologies whose year has come and whose prerequisites the nation knows. The server may still refuse.
 
+**Governance** is a page of the economy panel, in `web/src/features/governance`. It shows the load and capacity that the view has, the load of each province by its parts, unrest with the hours to a rebellion, and what another province would add.
+
+- **Estimate:** the player chooses a province of others whose town they know, from a list or by clicking the map. `rules.ts` works out its load from the view and the catalogue only, in whole numbers and rounded down as the server does. It cannot know the people there, so it starts with what every province starts with, and the player can change that. It takes the distance in a straight line, as for a province that is not connected, and counts no governor's seat. A nation without its capital measures from the first of its provinces in the order of their keys, which may be the new one.
+- **Same numbers:** `rules.ts` and the rules are tested on `governanceCases.json`: what the server told before a province was ceded, and after. `go test ./internal/sim/state -run GovernanceCases -update-governance` writes that file.
+- **Overlay:** a switch colours the player's own provinces by load or by unrest in three steps, and the province chosen for adding. The steps differ in lightness and in pattern. It stays until switched off, also with the panel closed. React sends the hexes over the event bridge when they change, and `OverlayLayer` draws them as one layer between the tiles and the borders, so it costs nothing in other frames, is the same at every zoom and shows across the seam.
+- **Choosing on the map** closes the panel. The next left click chooses, and the unit panel gives no order for it.
+
 ### Game data to display
 
-`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 44 KB. The client shows it and decides nothing with it.
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 54 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land), `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
+- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
@@ -284,7 +291,12 @@ A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [
 - The escrow accounts of offers have numbers below 2^31, and those of treaties from there on.
 - A saved match loads only if every offer and shipment is covered exactly by its account, and no such account belongs to nothing.
 - A delta names what changed. Offers that are gone are listed by ID. Cargo without an amount and prices without a quantity are gone.
-- `sim/trade` has hooks for what other tasks add: trade agreements and treaty embargoes (P6-03), wars (P5-10), and the place, capture and loss of cargo (P5-09).
+- Treaties have their say through two hooks of `sim/trade`: `Agreement` limits tariffs, and `Closed` says that something binds a nation to close its trade with a partner. The treaties count a revision of their own, which the view adds to that of the market.
+- `sim/trade` has hooks for what other tasks add: wars (P5-10), and the place, capture and loss of cargo (P5-09).
+
+### Embassies
+
+`sim/diplomacy` takes the figures of all embassies at the governance tick, after the treaties of that tick have ended, rounds them and keeps only the rounded ones, until the embassy ends. A view has them in `embassies`, one entry for each host, and a delta names the entries that changed and the hosts whose entry is gone.
 
 ### A nation's own technology
 

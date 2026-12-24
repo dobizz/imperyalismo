@@ -64,7 +64,7 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
@@ -182,6 +182,11 @@ var decisions = map[string]decision{
 
 	"military.Military.marches":   decidedInside(),
 	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
+	"military.Military.shortages": decidedInside(),
+	"military.Military.areas":     withheld("follows from what the nation has and knows. Only saves work"),
+	"military.shortage.unit":      withheld("internal ID. The view has the unit"),
+	"military.shortage.ticks":     sentAs("Unit.supply", "UnitMove.supply"), // Only as a stage, to the owner.
+	"military.shortage.dry":       withheld("the owner sees its stock of the goods that its units use"),
 	"military.Military.ready":     withheld("only for the rules"),
 	"military.Military.chance":    withheld("whoever knows it knows the luck of every strike"),
 	"military.Military.finder":    withheld("working memory of path searches"),
@@ -277,6 +282,21 @@ var decisions = map[string]decision{
 	"diplomacy.Treaties.last":    withheld("tells how much all nations negotiate"),
 	"diplomacy.Treaties.list":    withheld("only for the two nations of each treaty, and the view has no place for it yet. Task P6-14 shows it"),
 	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
+
+	"diplomacy.Treaties.revision": withheld("tells how much all nations negotiate"),
+	// Only to the two nations of an embassy, each of which gets the figures of the other.
+	"diplomacy.Treaties.reports":   decidedInside(),
+	"diplomacy.embassyReport.low":  withheld("internal ID. The view has the key of the host"),
+	"diplomacy.embassyReport.high": withheld("internal ID. The same"),
+	"diplomacy.embassyReport.tick": sentAs("Embassy.tick"),
+	// Rounded to one significant digit, see "What an embassy shows" in anti-cheat.md.
+	"diplomacy.embassyReport.figures": decidedInside(),
+	"diplomacy.Figures.Provinces":     sentAs("Embassy.provinces"),
+	"diplomacy.Figures.Population":    sentAs("Embassy.population"),
+	"diplomacy.Figures.Money":         sentAs("Embassy.money"),
+	"diplomacy.Figures.Income":        sentAs("Embassy.income"),
+	"diplomacy.Figures.Soldiers":      sentAs("Embassy.soldiers"),
+	"diplomacy.Figures.Warships":      sentAs("Embassy.warships"),
 
 	"diplomacy.Treaties.knowledge": withheld("the technology of all nations, which package tech holds"),
 

@@ -497,12 +497,14 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content", "Tech.rules", "Espionage.rules",
 		"Treaties.knowledge", "Tech.changed", // How the parts are connected.
+		"Treaties.revision",                             // Only tells vision to look again.
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
 		"State.vision", // Its system saves it.
 		"State.atWar",  // Only for tests, see its comment.
 		"State.allied", // The same.
 		"Espionage.revision",
 		"Ledger.revision", "Economy.revision", "Tech.revision", // They only tell vision to look again.
+		"Military.areas",  // Follows from what the nations have and know.
 		"Economy.network", // Follows from the owners, buildings, blockades and capitals.
 		"Clause.Term",     // An interface. The tests of sim/diplomacy check every kind of term.
 	}

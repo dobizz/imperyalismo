@@ -13,11 +13,12 @@ import (
 
 var errOffer = errors.New("the offer makes no sense")
 
-// tradeMatch is what the market needs of the match. No agreement or war has a say in trade yet.
+// tradeMatch is what the market needs of the match. No war has a say in trade yet.
 func (s *State) tradeMatch() trade.Match {
 	return trade.Match{
 		World: s.World, Ledger: s.Ledger, Economy: s.Economy, Relations: s.Relations,
 		TariffIncome: s.Economy.TariffIncomePercent,
+		Agreement:    s.Treaties.TradeAgreed, Closed: s.Treaties.Bound,
 	}
 }
 
@@ -28,7 +29,8 @@ func (b marketBook) Report(nation world.NationID) trade.Report {
 	return b.state.Market.Report(b.state.tradeMatch(), nation)
 }
 
-func (b marketBook) Revision() uint64 { return b.state.Market.Revision() }
+// Revision changes with the treaties too, because they have a say in trade. Both only ever go up.
+func (b marketBook) Revision() uint64 { return b.state.Market.Revision() + b.state.Treaties.Revision() }
 
 type postOffer struct {
 	terms    trade.Terms

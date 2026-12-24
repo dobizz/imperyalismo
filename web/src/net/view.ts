@@ -7,6 +7,7 @@ import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
   Cargo,
   EconomyDelta,
+  EmbassyDelta,
   EspionageDelta,
   Finances,
   Flow,
@@ -19,6 +20,7 @@ import type {
   ProvinceEconomy,
   Research,
   Economy as SentEconomy,
+  Embassy as SentEmbassy,
   Espionage as SentEspionage,
   Market as SentMarket,
   Technology as SentTechnology,
@@ -28,6 +30,7 @@ import type {
   SpyReport,
   Stance,
   Stock,
+  SupplyStage,
   TechnologyDelta,
   Terrain,
   Town,
@@ -92,6 +95,8 @@ export interface Unit extends Sighting {
   readonly morale?: number;
   /** The player's own unit flees and takes no orders until it has rallied. Missing for all others. */
   readonly routed?: boolean;
+  /** How short of supply the player's own unit is. Missing for one that is supplied, and for those of others. */
+  readonly supply?: SupplyStage;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -170,6 +175,8 @@ export interface View {
   readonly technology: Technology | null;
   /** The same. */
   readonly espionage: Espionage | null;
+  /** Rough figures about the hosts of the player's embassies, by the key of the nation. */
+  readonly embassies: ReadonlyMap<string, Readonly<SentEmbassy>>;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -190,6 +197,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     market: snapshot.market ? newMarket(snapshot.market) : null,
     technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
     espionage: snapshot.espionage ? newEspionage(snapshot.espionage) : null,
+    embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -242,6 +250,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.espionage) {
     draft.view.espionage = changeEspionage(view.espionage, delta.espionage);
+  }
+  if (delta.embassies) {
+    draft.view.embassies = changeEmbassies(view.embassies, delta.embassies);
   }
   return draft.view;
 }
@@ -391,6 +402,13 @@ function changeEspionage(old: Espionage | null, delta: EspionageDelta): Espionag
   };
 }
 
+function changeEmbassies(old: View["embassies"], delta: EmbassyDelta): View["embassies"] {
+  return changeMap(old, [
+    ...delta.removed.map((nation): [string, undefined] => [nation, undefined]),
+    ...delta.embassies.map((embassy): [string, SentEmbassy] => [embassy.nation, embassy]),
+  ]);
+}
+
 /** Returns a map with some entries replaced or, if they have no value, taken out. */
 function changeMap<Key, Value>(
   old: ReadonlyMap<Key, Value>,
@@ -510,7 +528,7 @@ class Draft {
   addUnits(units: readonly SentUnit[]) {
     for (const unit of units) {
       const { id, column, row, owner, type, step, route, order, stance, strength, morale } = unit;
-      const { routed } = unit;
+      const { routed, supply } = unit;
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
@@ -518,6 +536,7 @@ class Draft {
         ...task(order, stance),
         ...force(strength, morale),
         ...(routed && { routed }),
+        ...(supply && { supply }),
       });
     }
   }
@@ -530,8 +549,8 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale or
-   * rout that is not sent is the one before.
+   * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale, rout
+   * or supply stage that is not sent is the one before.
    */
   moveUnit(move: UnitMove) {
     const { id, column, row, step, route, order, stance, strength, morale } = move;
@@ -551,8 +570,14 @@ class Draft {
       ...task(order ?? unit.order, stance || unit.stance),
       ...force(strength || unit.strength, morale ?? unit.morale),
       ...((move.routed ?? unit.routed) && { routed: true }),
+      ...supplied(move.supply ?? unit.supply),
     });
   }
+}
+
+/** The supply stage of a unit, or nothing for one that is supplied. */
+function supplied(supply: SupplyStage | undefined): Pick<Unit, "supply"> {
+  return supply ? { supply } : {};
 }
 
 /** The parts of a unit that are about its way, without those that there is nothing of. */

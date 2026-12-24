@@ -76,6 +76,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Numbers of building orders reveal what the last owner ordered | They start again when a province changes owner |
 | Load or unrest tells how another nation is doing | Only the owner gets them. Others learn at most that a province in sight has another owner |
 | Build refused because of an unseen unit | Accept, then resolve on arrival |
+| An embassy tells too much about its host | Rounded figures, once an hour, see [below](#what-an-embassy-shows) |
+| A refused agreement reveals the other side's treaties | Refusals are only about the two nations' own embassy and trade agreement, which both know |
 | A failed treaty reveals an empty treasury | Only the side that cannot pay gets an answer; the other sees an open proposal |
 | Treaty numbers reveal how much others negotiate | Each pair of nations counts its own |
 | A refused technology treaty reveals what the other nation knows | Only the side that already knows the reason from its own nation is told; the other sees an open proposal |
@@ -118,6 +120,19 @@ A technology costs 10% less for each neighbour and treaty partner that knows it,
 
 The non-interference test changes what others know and research, but only in ways that leave these numbers the same.
 
+### What an embassy shows
+
+An embassy discloses, to each of its two nations, six figures about the other: the number of its provinces, its population, its money, its income per hour, its soldiers and its warships. Money is 0 for a nation in debt, and nothing says which. Each figure is rounded to one significant digit, and all are taken at the same time, once an hour. Nothing else about the host is sent: not where anything is, not its stock, debt, research, spies, offers or treaties. Nations without the embassy get nothing.
+
+From this a player can work out more than the figures:
+
+- Counts below 10 are exact, such as a navy of 3 ships or a nation of 7 provinces.
+- A figure that changes from one hour to the next shows that the number has crossed the middle between two rounded ones, so at that moment it is known almost exactly. Watched over many hours, this gives the direction and rough size of what comes in and goes out.
+- A player can probe a treasury that is near such a middle, by paying the host, and see at the next hour whether the figure moved.
+- With income, a player can estimate how long a host takes to afford something.
+
+It cannot be used to watch single trades or recruits, and several embassies with one host show the same. An embassy also makes the two treaty partners, so it counts for [discounts](#what-discounts-reveal).
+
 ### What a fight shows
 
 A player sees how many quarters of its strength a foreign unit in sight has left, rounded up. This is a small, intended disclosure, so that a player can tell a worn unit from a fresh one.
@@ -128,7 +143,7 @@ A player sees how many quarters of its strength a foreign unit in sight has left
 - Units choose their targets only by what their nation sees, also among the quarters.
 - A foreign unit that falls looks like one that went out of view.
 - That a foreign unit is routed is not said. Others see only that it moves away, and do not learn whether it was told to. So they can guess that its morale is gone.
-- A routed unit flees by what its nation sees and knows, so a hidden unit cannot be found by the way that it takes. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
+- A routed unit flees by what its nation sees and knows, so a unit hidden from that nation cannot be found by the way that it takes. Another player who sees the flight may guess something about what the fleeing nation knows, as with any order that it gives. So the non-interference test keeps the units of others near the player from fleeing. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
 
 ### The key test: non-interference
 

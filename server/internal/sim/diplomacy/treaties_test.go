@@ -140,14 +140,14 @@ func TestExchange(t *testing.T) {
 	number := b.propose(10, alice, bruno, money(Proposer, 300, 0), grain(Recipient, 200, 0))
 	b.wantHeld(alice, 700, 500) // Set aside at once.
 	b.wantHeld(bruno, 1000, 500)
-	b.must(b.Accept(20, b.ledger, bruno, alice, number))
+	b.must(b.Accept(20, b.ledger, b.relations, bruno, alice, number))
 	b.wantHeld(alice, 700, 700)
 	b.wantHeld(bruno, 1300, 300)
 	b.run(300)
 	if len(b.list) != 0 {
 		t.Errorf("a treaty that is fulfilled is still there: %+v", b.list)
 	}
-	b.unchanged(ErrNoTreaty, func() error { return b.Accept(20, b.ledger, bruno, alice, number) })
+	b.unchanged(ErrNoTreaty, func() error { return b.Accept(20, b.ledger, b.relations, bruno, alice, number) })
 }
 
 // This is the check of task P6-02: if one term cannot be met, nothing changes.
@@ -155,7 +155,7 @@ func TestAllTermsOrNone(t *testing.T) {
 	b := newTable(t)
 	number := b.propose(0, alice, bruno,
 		money(Proposer, 300, 0), grain(Recipient, 100, 0), money(Recipient, 1000, 0), grain(Recipient, 401, 5))
-	b.unchanged(ErrCannotPay, func() error { return b.Accept(1, b.ledger, bruno, alice, number) })
+	b.unchanged(ErrCannotPay, func() error { return b.Accept(1, b.ledger, b.relations, bruno, alice, number) })
 
 	b.unchanged(ErrCannotPay, func() error {
 		_, err := b.Propose(1, b.ledger, clara, alice, []Term{grain(Proposer, 1, 0), money(Proposer, 1001, 0)})
@@ -163,7 +163,7 @@ func TestAllTermsOrNone(t *testing.T) {
 	})
 	// What the other side gives cannot pay for what it gets.
 	number = b.propose(0, clara, bruno, money(Proposer, 1000, 0), money(Recipient, 1001, 0))
-	b.unchanged(ErrCannotPay, func() error { return b.Accept(1, b.ledger, bruno, clara, number) })
+	b.unchanged(ErrCannotPay, func() error { return b.Accept(1, b.ledger, b.relations, bruno, clara, number) })
 }
 
 func TestPromisesCannotBeSpentTwice(t *testing.T) {
@@ -175,7 +175,7 @@ func TestPromisesCannotBeSpentTwice(t *testing.T) {
 	})
 	// The same holds for a payment that is due later.
 	number := b.propose(0, clara, bruno, grain(Recipient, 300, 9))
-	b.must(b.Accept(0, b.ledger, bruno, clara, number))
+	b.must(b.Accept(0, b.ledger, b.relations, bruno, clara, number))
 	b.wantHeld(bruno, 1000, 200)
 }
 
@@ -188,11 +188,11 @@ func TestProposerLearnsNothing(t *testing.T) {
 	for _, b := range []*table{rich, poor} {
 		b.propose(0, alice, bruno, money(Proposer, 1, 0), grain(Recipient, 500, 0))
 	}
-	poor.unchanged(ErrCannotPay, func() error { return poor.Accept(1, poor.ledger, bruno, alice, 1) })
+	poor.unchanged(ErrCannotPay, func() error { return poor.Accept(1, poor.ledger, poor.relations, bruno, alice, 1) })
 	if !reflect.DeepEqual(rich.Of(alice), poor.Of(alice)) {
 		t.Error("the proposer sees what the other nation has")
 	}
-	err := poor.Accept(1, poor.ledger, bruno, alice, 1)
+	err := poor.Accept(1, poor.ledger, poor.relations, bruno, alice, 1)
 	if err == nil || strings.Contains(err.Error(), "grain") {
 		t.Errorf("err = %v", err)
 	}
@@ -216,8 +216,8 @@ func TestCounter(t *testing.T) {
 	}
 	b.wantHeld(alice, 1000, 500)
 	b.wantHeld(bruno, 1000, 0)
-	b.unchanged(ErrNoTreaty, func() error { return b.Accept(2, b.ledger, bruno, alice, first) })
-	b.must(b.Accept(2, b.ledger, alice, bruno, second))
+	b.unchanged(ErrNoTreaty, func() error { return b.Accept(2, b.ledger, b.relations, bruno, alice, first) })
+	b.must(b.Accept(2, b.ledger, b.relations, alice, bruno, second))
 	b.wantHeld(alice, 0, 1000)
 	b.wantHeld(bruno, 2000, 0)
 }
@@ -236,7 +236,7 @@ func TestCloseAndExpire(t *testing.T) {
 	b.run(end - 100)
 	b.wantHeld(alice, 700, 500)
 	// It is over on time, even before the next run.
-	b.unchanged(ErrNoTreaty, func() error { return b.Accept(end, b.ledger, bruno, alice, last) })
+	b.unchanged(ErrNoTreaty, func() error { return b.Accept(end, b.ledger, b.relations, bruno, alice, last) })
 	b.run(end + 200)
 	b.wantHeld(alice, 1000, 500)
 	if len(b.list) != 0 || last != 3 {
@@ -248,7 +248,7 @@ func TestCloseAndExpire(t *testing.T) {
 func TestDelayedPayments(t *testing.T) {
 	b := newTable(t)
 	number := b.propose(0, alice, bruno, money(Proposer, 100, 0), money(Proposer, 200, 30), grain(Recipient, 50, 2))
-	b.must(b.Accept(0, b.ledger, bruno, alice, number))
+	b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, number))
 	b.wantHeld(alice, 700, 500)
 	b.wantHeld(bruno, 1100, 450)
 	b.run(2*hour - 300)
@@ -268,7 +268,7 @@ func TestDelayedPayments(t *testing.T) {
 	}
 	// A recipient can earn it too.
 	number = b.propose(0, clara, bruno, money(Recipient, 1, 24))
-	b.must(b.Accept(0, b.ledger, bruno, clara, number))
+	b.must(b.Accept(0, b.ledger, b.relations, bruno, clara, number))
 	b.run(24 * hour)
 	wantValues(t, b.relations, bruno, clara, 5, 72)
 }
@@ -280,7 +280,7 @@ func TestBreak(t *testing.T) {
 		return b.Break(b.ledger, b.relations, nation, other, number)
 	}
 	b.unchanged(ErrNoTreaty, func() error { return breakIt(alice, bruno) }) // Only a proposal.
-	b.must(b.Accept(0, b.ledger, bruno, alice, number))
+	b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, number))
 	b.unchanged(ErrNoTreaty, func() error { return breakIt(clara, bruno) })
 	b.must(breakIt(bruno, alice))
 	b.wantHeld(alice, 900, 500) // What was paid stays paid.
@@ -335,11 +335,11 @@ func TestTreatyLimits(t *testing.T) {
 	})
 	b.propose(0, bruno, alice, coin) // The limit is that of the proposer.
 	for number := range uint32(10) {
-		b.must(b.Accept(0, b.ledger, bruno, alice, number+1))
+		b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, number+1))
 	}
-	b.unchanged(ErrLimit, func() error { return b.Accept(0, b.ledger, alice, bruno, 11) })
+	b.unchanged(ErrLimit, func() error { return b.Accept(0, b.ledger, b.relations, alice, bruno, 11) })
 	quick := b.propose(0, alice, bruno, money(Proposer, 1, 0))
-	b.must(b.Accept(0, b.ledger, bruno, alice, quick)) // It leaves no treaty behind.
+	b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, quick)) // It leaves no treaty behind.
 
 	b.list[len(b.list)-1].id = firstEscrow - 1
 	b.last = firstEscrow - 1
@@ -375,6 +375,7 @@ func TestNewTreatiesErrors(t *testing.T) {
 	numbers := map[string]int64{
 		"treaty_proposal_hours": 1, "treaty_kept_hours": 1, "treaty_payment_hours_maximum": 1,
 		"treaty_proposals_maximum": 1, "treaty_pair_maximum": 1, "treaty_terms_maximum": 1,
+		"treaty_agreement_hours_minimum": 2, "treaty_agreement_hours_maximum": 2,
 	}
 	if _, err := NewTreaties(testRules(t, numbers)); err != nil {
 		t.Error(err)
@@ -391,13 +392,17 @@ func TestNewTreatiesErrors(t *testing.T) {
 			}
 		}
 	}
+	numbers["treaty_agreement_hours_minimum"] = 3
+	if _, err := NewTreaties(testRules(t, numbers)); !errors.Is(err, ErrBalance) {
+		t.Errorf("a minimum above the maximum: %v", err)
+	}
 }
 
 // If this fails, a field of a treaty or of a term is not saved.
 func TestTreatyFieldsAreEncoded(t *testing.T) {
 	b := newTable(t)
 	b.propose(3, alice, bruno, grain(Recipient, 1, 2))
-	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Clause.Term") {
+	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.reports", "Clause.Term") {
 		t.Errorf("%s is not encoded", path)
 	}
 	term := b.list[0].Clauses[0].Term.(*Payment)
@@ -408,13 +413,14 @@ func TestTreatyFieldsAreEncoded(t *testing.T) {
 
 func TestRestoreTreaties(t *testing.T) {
 	b := newTable(t)
-	b.must(b.Accept(4, b.ledger, bruno, alice, b.propose(3, alice, bruno, grain(Recipient, 1, 2), money(Proposer, 5, 0))))
+	b.must(b.Accept(4, b.ledger, b.relations, bruno, alice, b.propose(3, alice, bruno, grain(Recipient, 1, 2), money(Proposer, 5, 0))))
 	b.propose(3, clara, bruno, money(Proposer, 5, 0))
 	data := save(t, b.Treaties)
 	restored, err := restore(t, data)
 	if err != nil {
 		t.Fatal(err)
 	}
+	restored.revision = b.revision // Not part of the state.
 	if !reflect.DeepEqual(restored, b.Treaties) {
 		t.Errorf("restored %+v\nwant %+v", restored, b.Treaties)
 	}
@@ -472,7 +478,7 @@ func TestCheckFindsMistakes(t *testing.T) {
 		"missing nation":          func(b *table) { b.list[0].Proposer = 77 },
 	} {
 		b := newTable(t)
-		b.must(b.Accept(0, b.ledger, bruno, alice, b.propose(0, alice, bruno, money(Proposer, 100, 30))))
+		b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, b.propose(0, alice, bruno, money(Proposer, 100, 30))))
 		b.must(b.Check(b.ledger, b.relations))
 		damage(b)
 		if err := b.Treaties.Run(300, b.ledger, b.relations); !errors.Is(err, ErrTreaties) {
@@ -488,7 +494,7 @@ func TestLostEscrowIsAnError(t *testing.T) {
 		b := newTable(t)
 		number := b.propose(0, alice, bruno, coin)
 		if signed {
-			b.must(b.Accept(0, b.ledger, bruno, alice, number))
+			b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, number))
 		}
 		b.must(b.ledger.Move(economy.Transfer{
 			From: economy.EscrowAccount(firstEscrow + 1), To: economy.NationAccount(clara), Asset: economy.Money, Amount: 1, Reason: economy.Release,
@@ -505,18 +511,18 @@ func TestLostEscrowIsAnError(t *testing.T) {
 	}
 	b = lost(false)
 	b.list[0].Clauses[0].Term = money(Proposer, 1, 0)
-	if err := b.Accept(1, b.ledger, bruno, alice, 1); !errors.Is(err, ErrTreaties) {
+	if err := b.Accept(1, b.ledger, b.relations, bruno, alice, 1); !errors.Is(err, ErrTreaties) {
 		t.Errorf("acceptance: %v", err)
 	}
 	// Nor can one between nations that have no relation.
 	b = newTable(t)
-	b.must(b.Accept(0, b.ledger, bruno, alice, b.propose(0, alice, bruno, coin)))
+	b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, b.propose(0, alice, bruno, coin)))
 	strangers := newRelations(t, testRules(t, nil), clara)
 	if err := b.Treaties.Run(30*hour, b.ledger, strangers); !errors.Is(err, ErrNation) {
 		t.Errorf("reward: %v", err)
 	}
 	b = newTable(t)
-	b.must(b.Accept(0, b.ledger, bruno, alice, b.propose(0, alice, bruno, coin)))
+	b.must(b.Accept(0, b.ledger, b.relations, bruno, alice, b.propose(0, alice, bruno, coin)))
 	b.unchanged(ErrNation, func() error { return b.Break(b.ledger, strangers, alice, bruno, 1) })
 }
 
@@ -565,7 +571,7 @@ func TestRandomTreaties(t *testing.T) {
 			_, err = b.Counter(tick, b.ledger, nation, other, number, terms())
 		case 3, 4:
 			name = "accept"
-			err = b.Accept(tick, b.ledger, nation, other, number)
+			err = b.Accept(tick, b.ledger, b.relations, nation, other, number)
 		case 5:
 			name = "close"
 			err = b.Close(tick, b.ledger, nation, other, number)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "../../net/api";
+import { type GovernanceData, newGovernanceData, type SentRules } from "../governance/rules";
 import { type Knowledge, newKnowledge, type SentKnowledge } from "../technology/catalogue";
 import { formatAmount, formatMoney } from "./amounts";
 
@@ -22,7 +23,9 @@ interface SentAmount {
 /** The answer to `GET /api/catalogue`. */
 export interface SentCatalogue extends SentKnowledge {
   goods: Named[];
-  provinces: Named[];
+  provinces: (Named & { culture?: string })[];
+  nations?: { key: string; culture: string }[];
+  governance?: SentRules;
   buildings: (Named & {
     cost: SentAmount[];
     minutes: number;
@@ -67,6 +70,8 @@ export interface Catalogue {
   readonly surveyMinutes: number;
   /** Technologies, unit names and the calendar. */
   readonly knowledge: Knowledge;
+  /** Cultures and the numbers of governance. Undefined until the data has loaded. */
+  readonly governance: GovernanceData | undefined;
 }
 
 const amounts = (list: readonly SentAmount[]): Amount[] =>
@@ -104,6 +109,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     surveyCost: amounts(sent?.survey_cost ?? []),
     surveyMinutes: sent?.survey_minutes ?? 0,
     knowledge: newKnowledge(sent),
+    governance: newGovernanceData(sent),
   };
 }
 

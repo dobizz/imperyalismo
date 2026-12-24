@@ -16,9 +16,6 @@ const (
 	// ChanceStream is the name of the random stream for [Military.SetChance].
 	ChanceStream = "military/chance"
 	chanceSize   = 32
-	// supplied is what a unit deals because of its supply, in percent. Task P5-06 replaces it by the supply of
-	// the unit.
-	supplied = 100
 	// maxMatchup and maxDamage keep the product in [combatRules.hit] well within 64 bits.
 	maxMatchup, maxDamage = 1000, 1000
 )
@@ -142,6 +139,8 @@ type foe struct {
 type strike struct {
 	from, at world.Unit
 	matchup  int64
+	// supply is what the striker deals because of its supply, in percent.
+	supply int64
 }
 
 // Fight runs one tick of combat, which does something in every fifth. Each unit that fights strikes one hostile
@@ -171,7 +170,7 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 // Whoever guards or attacks it notices in the next tick, as with any unit that goes.
 func (m *Military) harm(w *world.World, u world.Unit, lost kernel.Quantity) error {
 	if lost >= u.Strength {
-		m.forget(u.ID)
+		m.bury(u.ID)
 		return w.RemoveUnit(u.ID)
 	}
 	if err := w.SetStrength(u.ID, u.Strength-lost); err != nil {
@@ -247,7 +246,7 @@ func (t *turn) strikes(foes [][]foe) []strike {
 			continue
 		}
 		if best, matchup := choose(u, enemy, t.rules.units[kind].against, near); matchup > 0 {
-			list = append(list, strike{u, best.unit, matchup})
+			list = append(list, strike{u, best.unit, matchup, t.fighting(u.ID)})
 		}
 	}
 	return list
@@ -300,8 +299,8 @@ func choose(u world.Unit, enemy uint64, against []int64, near []foe) (best foe, 
 // all that counts, and those from one hex and nation to another share a stream of random numbers.
 func (t *turn) losses(strikes []strike) (map[world.UnitID]kernel.Quantity, error) {
 	slices.SortFunc(strikes, func(a, b strike) int {
-		return cmp.Or(comparePlaces(a, b), compareUnits(a.from, b.from), compareUnits(a.at, b.at),
-			cmp.Compare(a.from.ID, b.from.ID))
+		return cmp.Or(comparePlaces(a, b), compareUnits(a.from, b.from), cmp.Compare(a.supply, b.supply),
+			compareUnits(a.at, b.at), cmp.Compare(a.from.ID, b.from.ID))
 	})
 	lost := map[world.UnitID]kernel.Quantity{}
 	rules := &t.rules.combat
@@ -317,7 +316,7 @@ func (t *turn) losses(strikes []strike) (map[world.UnitID]kernel.Quantity, error
 		if err != nil {
 			return nil, err
 		}
-		lost[s.at.ID] += rules.hit(s.from, s.matchup, t.cover(s.at), supplied, 100-rules.spread+drawn)
+		lost[s.at.ID] += rules.hit(s.from, s.matchup, t.cover(s.at), s.supply, 100-rules.spread+drawn)
 	}
 	return lost, nil
 }

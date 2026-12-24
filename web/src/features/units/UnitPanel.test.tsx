@@ -301,3 +301,19 @@ test("says nothing when a load is left, and takes an answer without movement", a
   await hover(3, true);
   expect(ways.preview).toEqual([]);
 });
+
+test("leaves a click alone while a province is chosen on the map", async () => {
+  await open(ONE);
+  await click({ own: [1n] });
+  await press("Move");
+  act(() => bridge.emit("picking", true));
+  await click({ hex: 3 });
+  expect(fake.sent).toEqual([]);
+  expect(selected).toEqual([1n]);
+  // The right button still gives orders.
+  await click({ hex: 3, second: true });
+  expect(fake.sent).toHaveLength(1);
+  act(() => bridge.emit("picking", false));
+  await click({ own: [] });
+  expect(selected).toEqual([]);
+});

@@ -97,6 +97,7 @@ func TestCatalogue(t *testing.T) {
 	if len(got.Provinces) != land || len(got.Goods) != goods {
 		t.Errorf("%d provinces and %d goods, want %d and %d", len(got.Provinces), len(got.Goods), land, goods)
 	}
+	checkGovernance(t, set, got)
 	move := got.Movement
 	galleys := slices.Contains(move.Ships, "galleys")
 	if len(move.LandCosts) != world.TerrainCount || len(move.SeaCosts) != world.TerrainCount || !galleys ||
@@ -105,6 +106,27 @@ func TestCatalogue(t *testing.T) {
 		t.Errorf("movement = %+v", move)
 	}
 	checkTechs(t, set, got)
+}
+
+func checkGovernance(t *testing.T, set *content.Set, got catalogueView) {
+	t.Helper()
+	want := governanceView{
+		LoadPerProvince: 10, LoadPerPopulation: 1, LoadDistanceHexes: 5, LoadNewProvince: 10, LoadForeignCulture: 5,
+		CapacityPerSeat: 25, TaxEfficiencyMinimum: 20, OverextensionPerUnrest: 10, OverextensionPerUpkeep: 2,
+		UnrestRebellion: 100, StartPopulationPerProvince: 4000,
+	}
+	if got.Governance != want {
+		t.Errorf("governance = %+v", got.Governance)
+	}
+	graz, _ := set.Map.Get("graz")
+	if i := slices.IndexFunc(got.Provinces, func(p provinceView) bool { return p.Key == "graz" }); i < 0 ||
+		got.Provinces[i].Culture == "" || got.Provinces[i].Culture != graz.Culture {
+		t.Errorf("no culture of graz")
+	}
+	england, _ := set.Nations.Get("england")
+	if !slices.Contains(got.Nations, cultureView{"england", england.Culture}) || england.Culture == "" {
+		t.Errorf("nations = %+v", got.Nations)
+	}
 }
 
 func checkTechs(t *testing.T, set *content.Set, got catalogueView) {

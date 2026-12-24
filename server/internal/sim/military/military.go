@@ -42,6 +42,11 @@ type Military struct {
 	ready []kernel.Tick
 	// finder is only the working memory of path searches. No result depends on earlier ones.
 	finder *world.Pathfinder
+	// shortages holds the units that are short of supply or still recover from it, in the order of their IDs.
+	shortages []shortage
+	// areas holds for each nation, at the position ID - 1, how far its supply reaches by land and by sea. It
+	// follows from what the nation has and knows, and is kept only to save work. See [Military.area].
+	areas [][2]supplyArea
 
 	// chance is the secret that the luck of every strike comes from. See [Military.SetChance].
 	chance [chanceSize]byte
@@ -65,7 +70,7 @@ func New(w *world.World) (*Military, error) {
 	}
 	return &Military{
 		rules: r, nations: slices.Repeat([]*rules{r}, int(nations)), provinces: make([]province, len(r.harbours)),
-		ready: make([]kernel.Tick, nations), finder: &world.Pathfinder{},
+		ready: make([]kernel.Tick, nations), finder: &world.Pathfinder{}, areas: make([][2]supplyArea, nations),
 	}, nil
 }
 
@@ -94,25 +99,31 @@ func (m *Military) province(id world.ProvinceID) *province {
 	return &m.provinces[id-1]
 }
 
-// Run is the economy tick. It comes after that of the economy, so recruits get what production, buildings,
-// taxes and upkeep have left, and morale follows from whether the nation could pay just now. A new unit
-// costs upkeep from the next economy tick on.
-func (m *Military) Run(
-	w *world.World, e *economy.Economy, l *economy.Ledger, allied func(nation, other world.NationID) bool,
-) error {
+// Run is the economy tick. It comes after that of the economy, so the people eat before the armies, recruits
+// get what production, buildings, taxes and upkeep have left, and morale follows from whether the nation could
+// pay just now. A new unit costs upkeep and draws supplies from the next economy tick on.
+func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger, sight Sight) error {
 	insolvent := map[world.NationID]bool{} // For lookup only.
 	for n := range w.Nations() {
 		insolvent[n.ID] = e.Finances(l, n.ID).Stage >= economy.Insolvent
 	}
+	hungry, err := m.supply(w, e, l, sight)
+	if err != nil {
+		return fmt.Errorf("supply: %w", err)
+	}
 	if err := m.train(w, e, l, insolvent); err != nil {
 		return fmt.Errorf("recruitment: %w", err)
 	}
-	return m.pay(w, insolvent, allied)
+	return m.pay(w, insolvent, hungry, sight.Allied)
 }
 
-// pay changes the morale of the military units: it falls while their nation cannot pay them, and rises
-// otherwise, unless they were hit a short while ago. It rises faster at home. A unit that has none left routs.
-func (m *Military) pay(w *world.World, insolvent map[world.NationID]bool, allied func(a, b world.NationID) bool) error {
+// pay changes the morale of the military units: it falls while their nation cannot pay them, and while they are
+// short of supply, by what hungry says. Otherwise it rises, unless they were hit a short while ago or have not
+// recovered from a shortage. It rises faster at home. A unit that has none left routs.
+func (m *Military) pay(
+	w *world.World, insolvent map[world.NationID]bool, hungry map[world.UnitID]kernel.Quantity,
+	allied func(a, b world.NationID) bool,
+) error {
 	for u := range w.Units() {
 		rested := true
 		if x := m.find(u.ID); x != nil && x.unrest > 0 {
@@ -120,10 +131,14 @@ func (m *Military) pay(w *world.World, insolvent map[world.NationID]bool, allied
 			rested = false
 		}
 		var morale kernel.Quantity
+		loss := hungry[u.ID]
+		if insolvent[u.Owner] {
+			loss += m.rules.moraleLoss
+		}
 		switch {
-		case insolvent[u.Owner]:
-			morale = max(u.Morale-m.rules.moraleLoss, 0)
-		case !rested || u.Morale == world.FullMorale:
+		case loss > 0:
+			morale = max(u.Morale-loss, 0)
+		case !rested || u.Morale == world.FullMorale || m.stage(u.ID) != world.Supplied:
 			continue
 		default:
 			gain := m.rules.moraleAway
@@ -163,7 +178,7 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	if err := e.Discharge(home, m.rules.units[kind].people); err != nil {
 		return 0, err
 	}
-	m.forget(u.ID)
+	m.bury(u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 
@@ -230,6 +245,16 @@ func (m *Military) codePrices(c *kernel.Coder) {
 	}
 }
 
+// StateSupply codes what version 7 added to the military. It is not a part of [Military.State], so that the
+// parts before it keep their places.
+func (m *Military) StateSupply(c *kernel.Coder) {
+	kernel.CodeList(c, &m.shortages, func(c *kernel.Coder, x *shortage) {
+		kernel.CodeInt(c, &x.unit)
+		kernel.CodeInt(c, &x.ticks)
+		c.Bool(&x.dry)
+	})
+}
+
 // Validate checks everything that the rules rely on, for a military that was read. The error wraps
 // ErrState.
 func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
@@ -243,6 +268,9 @@ func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
 		if a.Kind() == economy.KindRecruitment && !paid[a.ID()] {
 			return fmt.Errorf("%w: money for a unit that nobody recruits", ErrState)
 		}
+	}
+	if err := m.validateShortages(w); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	if err := m.validateMarches(w); err != nil {
 		return fmt.Errorf("%w: %w", ErrState, err)
