@@ -72,12 +72,13 @@ func TestSupplyInAMatch(t *testing.T) {
 	}
 }
 
-// Units of a match from before there was supply are supplied when it is read.
+// In a match from before there were embassies and supply, there are no embassies and all units are supplied.
 func TestReadsVersion6(t *testing.T) {
 	t.Parallel()
 	m := duel(t)
 	data := encoded(t, m.State())
-	added := len(encoded(t, shortages{m.State().Military})) - len(encoded(t, nothing{}))
+	added := len(encoded(t, embassies{m.State().Treaties})) + len(encoded(t, shortages{m.State().Military})) -
+		2*len(encoded(t, nothing{}))
 	old := slices.Concat(data[:len(data)-chanceSize-added], data[len(data)-chanceSize:])
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(6, old, s); err != nil {
