@@ -46,7 +46,7 @@ const lines = (across: (at: number) => [[number, number], [number, number]], wid
   });
 
 export const OVERLAY_LOOKS: readonly Look[] = [
-  { fill: "#fff3b0", ink: "#000000", marks: [] },
+  { fill: "#f4ffe9", ink: "#000000", marks: [] },
   { fill: "#ee8a2c", ink: "#3b1d00", marks: dots },
   {
     fill: "#5c1650",
@@ -69,8 +69,8 @@ export const OVERLAY_LOOKS: readonly Look[] = [
     ],
   },
   {
-    fill: "#ffffff",
-    ink: "#0a4a86",
+    fill: "#35c6e0",
+    ink: "#08264a",
     marks: lines(
       (at) => [
         [-R, at * 0.75],

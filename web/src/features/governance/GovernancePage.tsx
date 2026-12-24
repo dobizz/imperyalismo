@@ -311,9 +311,9 @@ function Estimated({
             </tbody>
           </table>
           <p className="hint">
-            This is an estimate. Distance is a straight line to where your trade starts, and may get
-            shorter once the province is connected. The load for being new ends after a while. A
-            governor's seat already there would add capacity; none is counted.
+            This is an estimate. Distance is a straight line to your capital, and may get shorter
+            once the province is connected. The load for being new ends after a while. A governor's
+            seat already there would add capacity; none is counted.
           </p>
         </>
       )}
