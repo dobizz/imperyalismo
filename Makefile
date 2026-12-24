@@ -84,10 +84,14 @@ RACE_TEST := go test -count=1 -race -timeout 18m
 test-server: ## Run Go tests with the race detector
 	cd server && $(RACE_TEST) ./...
 
-# The parts of test-server, which CI runs side by side. The tests of sim/state take the longest by far.
-.PHONY: test-server-state test-server-sim test-server-other
+# The parts of test-server, which CI runs side by side. The tests of sim/state take the longest by far,
+# and half of that is the check that planted leaks are found.
+.PHONY: test-server-state test-server-leaks test-server-sim test-server-other
 test-server-state:
-	cd server && $(RACE_TEST) ./internal/sim/state
+	cd server && $(RACE_TEST) -skip '^TestPlantedLeaksAreFound$$' ./internal/sim/state
+
+test-server-leaks:
+	cd server && $(RACE_TEST) -run '^TestPlantedLeaksAreFound$$' ./internal/sim/state
 
 test-server-sim:
 	cd server && $(RACE_TEST) $$(go list ./internal/sim/... | grep -v '/internal/sim/state$$')
