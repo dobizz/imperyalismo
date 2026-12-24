@@ -295,7 +295,7 @@ type Command struct {
 	// What to do. A target that is missing, hidden or not the player's own gives the same result.
 	// Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
 	// 50 to 59 and 70 to 79 for the
-	// military, and 60 to 69 for technology and espionage.
+	// military, 60 to 69 for technology and espionage, and 80 to 89 for standing orders.
 	//
 	// Types that are valid to be assigned to Intention:
 	//
@@ -334,6 +334,10 @@ type Command struct {
 	//	*Command_DismissSpy
 	//	*Command_EmbarkUnits
 	//	*Command_DisembarkShips
+	//	*Command_SetReserve
+	//	*Command_PutRule
+	//	*Command_MoveRule
+	//	*Command_RemoveRule
 	Intention     isCommand_Intention `protobuf_oneof:"intention"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -698,6 +702,42 @@ func (x *Command) GetDisembarkShips() *DisembarkShips {
 	return nil
 }
 
+func (x *Command) GetSetReserve() *SetReserve {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_SetReserve); ok {
+			return x.SetReserve
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetPutRule() *PutRule {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_PutRule); ok {
+			return x.PutRule
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetMoveRule() *MoveRule {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_MoveRule); ok {
+			return x.MoveRule
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetRemoveRule() *RemoveRule {
+	if x != nil {
+		if x, ok := x.Intention.(*Command_RemoveRule); ok {
+			return x.RemoveRule
+		}
+	}
+	return nil
+}
+
 type isCommand_Intention interface {
 	isCommand_Intention()
 }
@@ -842,6 +882,22 @@ type Command_DisembarkShips struct {
 	DisembarkShips *DisembarkShips `protobuf:"bytes,71,opt,name=disembark_ships,json=disembarkShips,proto3,oneof"`
 }
 
+type Command_SetReserve struct {
+	SetReserve *SetReserve `protobuf:"bytes,80,opt,name=set_reserve,json=setReserve,proto3,oneof"`
+}
+
+type Command_PutRule struct {
+	PutRule *PutRule `protobuf:"bytes,81,opt,name=put_rule,json=putRule,proto3,oneof"`
+}
+
+type Command_MoveRule struct {
+	MoveRule *MoveRule `protobuf:"bytes,82,opt,name=move_rule,json=moveRule,proto3,oneof"`
+}
+
+type Command_RemoveRule struct {
+	RemoveRule *RemoveRule `protobuf:"bytes,83,opt,name=remove_rule,json=removeRule,proto3,oneof"`
+}
+
 func (*Command_ProposeTreaty) isCommand_Intention() {}
 
 func (*Command_CounterTreaty) isCommand_Intention() {}
@@ -911,6 +967,14 @@ func (*Command_DismissSpy) isCommand_Intention() {}
 func (*Command_EmbarkUnits) isCommand_Intention() {}
 
 func (*Command_DisembarkShips) isCommand_Intention() {}
+
+func (*Command_SetReserve) isCommand_Intention() {}
+
+func (*Command_PutRule) isCommand_Intention() {}
+
+func (*Command_MoveRule) isCommand_Intention() {}
+
+func (*Command_RemoveRule) isCommand_Intention() {}
 
 // ProposeTreaty offers a bundle of terms to a nation. Whatever the sender would give is set aside at once.
 type ProposeTreaty struct {
@@ -3713,6 +3777,252 @@ func (x *DismissSpy) GetSpy() uint32 {
 	return 0
 }
 
+// SetReserve sets an amount of money or of one good that the standing orders of the player must leave in the
+// national stock. It does not bind what the player orders itself. The result is MALFORMED for a good that does
+// not exist, or an amount below 0 or above 10^15.
+type SetReserve struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the good, or empty for money.
+	Good string `protobuf:"bytes,1,opt,name=good,proto3" json:"good,omitempty"`
+	// In thousandths. 0 removes the reserve.
+	Amount        int64 `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetReserve) Reset() {
+	*x = SetReserve{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetReserve) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetReserve) ProtoMessage() {}
+
+func (x *SetReserve) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetReserve.ProtoReflect.Descriptor instead.
+func (*SetReserve) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SetReserve) GetGood() string {
+	if x != nil {
+		return x.Good
+	}
+	return ""
+}
+
+func (x *SetReserve) GetAmount() int64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+// PutRule adds a rule to the end of the standing orders of the player, or replaces one. The result is NOT_ABLE
+// if the list is full. It is INVALID_TARGET for a number that no rule of the player has, and for something in
+// the rule that is missing or not the player's own. A rule that names what it named before may be put also if
+// that is lost, so that it can be turned off.
+type PutRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The number of the rule to replace, or 0 for a new one.
+	Rule uint32 `protobuf:"varint,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	// Whether the rule is evaluated.
+	On bool `protobuf:"varint,2,opt,name=on,proto3" json:"on,omitempty"`
+	// What the rule wants. Later tasks add kinds.
+	//
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*PutRule_TrainWorkers
+	Kind          isPutRule_Kind `protobuf_oneof:"kind"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutRule) Reset() {
+	*x = PutRule{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutRule) ProtoMessage() {}
+
+func (x *PutRule) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutRule.ProtoReflect.Descriptor instead.
+func (*PutRule) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *PutRule) GetRule() uint32 {
+	if x != nil {
+		return x.Rule
+	}
+	return 0
+}
+
+func (x *PutRule) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+func (x *PutRule) GetKind() isPutRule_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *PutRule) GetTrainWorkers() *TrainWorkersRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_TrainWorkers); ok {
+			return x.TrainWorkers
+		}
+	}
+	return nil
+}
+
+type isPutRule_Kind interface {
+	isPutRule_Kind()
+}
+
+type PutRule_TrainWorkers struct {
+	TrainWorkers *TrainWorkersRule `protobuf:"bytes,10,opt,name=train_workers,json=trainWorkers,proto3,oneof"`
+}
+
+func (*PutRule_TrainWorkers) isPutRule_Kind() {}
+
+// MoveRule changes the priority of a rule.
+type MoveRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Rule  uint32                 `protobuf:"varint,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	// The new place, where 0 is the first. A place past the end means the last.
+	Position      uint32 `protobuf:"varint,2,opt,name=position,proto3" json:"position,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveRule) Reset() {
+	*x = MoveRule{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveRule) ProtoMessage() {}
+
+func (x *MoveRule) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveRule.ProtoReflect.Descriptor instead.
+func (*MoveRule) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *MoveRule) GetRule() uint32 {
+	if x != nil {
+		return x.Rule
+	}
+	return 0
+}
+
+func (x *MoveRule) GetPosition() uint32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+// RemoveRule takes a rule out of the list.
+type RemoveRule struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rule          uint32                 `protobuf:"varint,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveRule) Reset() {
+	*x = RemoveRule{}
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveRule) ProtoMessage() {}
+
+func (x *RemoveRule) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveRule.ProtoReflect.Descriptor instead.
+func (*RemoveRule) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *RemoveRule) GetRule() uint32 {
+	if x != nil {
+		return x.Rule
+	}
+	return 0
+}
+
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
 // widens vision. The map wraps east to west, so the rectangle may cross the last column.
 type SetViewport struct {
@@ -3727,7 +4037,7 @@ type SetViewport struct {
 
 func (x *SetViewport) Reset() {
 	*x = SetViewport{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[48]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3739,7 +4049,7 @@ func (x *SetViewport) String() string {
 func (*SetViewport) ProtoMessage() {}
 
 func (x *SetViewport) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[48]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3752,7 +4062,7 @@ func (x *SetViewport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetViewport.ProtoReflect.Descriptor instead.
 func (*SetViewport) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{48}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SetViewport) GetWestColumn() uint32 {
@@ -3793,7 +4103,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[49]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3805,7 +4115,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_client_proto_msgTypes[49]
+	mi := &file_imperyalismo_v1_client_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3818,7 +4128,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{49}
+	return file_imperyalismo_v1_client_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *Ping) GetNonce() uint32 {
@@ -3840,7 +4150,7 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x04ping\x18\x04 \x01(\v2\x15.imperyalismo.v1.PingH\x00R\x04pingB\t\n" +
 	"\amessage\"2\n" +
 	"\x05Hello\x12)\n" +
-	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xdb\x13\n" +
+	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\xcc\x15\n" +
 	"\aCommand\x12*\n" +
 	"\x11client_command_id\x18\x01 \x01(\tR\x0fclientCommandId\x12G\n" +
 	"\x0epropose_treaty\x18\x14 \x01(\v2\x1e.imperyalismo.v1.ProposeTreatyH\x00R\rproposeTreaty\x12G\n" +
@@ -3888,7 +4198,13 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\vdismiss_spy\x18B \x01(\v2\x1b.imperyalismo.v1.DismissSpyH\x00R\n" +
 	"dismissSpy\x12A\n" +
 	"\fembark_units\x18F \x01(\v2\x1c.imperyalismo.v1.EmbarkUnitsH\x00R\vembarkUnits\x12J\n" +
-	"\x0fdisembark_ships\x18G \x01(\v2\x1f.imperyalismo.v1.DisembarkShipsH\x00R\x0edisembarkShipsB\v\n" +
+	"\x0fdisembark_ships\x18G \x01(\v2\x1f.imperyalismo.v1.DisembarkShipsH\x00R\x0edisembarkShips\x12>\n" +
+	"\vset_reserve\x18P \x01(\v2\x1b.imperyalismo.v1.SetReserveH\x00R\n" +
+	"setReserve\x125\n" +
+	"\bput_rule\x18Q \x01(\v2\x18.imperyalismo.v1.PutRuleH\x00R\aputRule\x128\n" +
+	"\tmove_rule\x18R \x01(\v2\x19.imperyalismo.v1.MoveRuleH\x00R\bmoveRule\x12>\n" +
+	"\vremove_rule\x18S \x01(\v2\x1b.imperyalismo.v1.RemoveRuleH\x00R\n" +
+	"removeRuleB\v\n" +
 	"\tintention\"Z\n" +
 	"\rProposeTreaty\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x121\n" +
@@ -4071,7 +4387,23 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x03spy\x18\x01 \x01(\rR\x03spy\"\x1e\n" +
 	"\n" +
 	"DismissSpy\x12\x10\n" +
-	"\x03spy\x18\x01 \x01(\rR\x03spy\"y\n" +
+	"\x03spy\x18\x01 \x01(\rR\x03spy\"8\n" +
+	"\n" +
+	"SetReserve\x12\x12\n" +
+	"\x04good\x18\x01 \x01(\tR\x04good\x12\x16\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\x7f\n" +
+	"\aPutRule\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x0e\n" +
+	"\x02on\x18\x02 \x01(\bR\x02on\x12H\n" +
+	"\rtrain_workers\x18\n" +
+	" \x01(\v2!.imperyalismo.v1.TrainWorkersRuleH\x00R\ftrainWorkersB\x06\n" +
+	"\x04kind\":\n" +
+	"\bMoveRule\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x1a\n" +
+	"\bposition\x18\x02 \x01(\rR\bposition\" \n" +
+	"\n" +
+	"RemoveRule\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\rR\x04rule\"y\n" +
 	"\vSetViewport\x12\x1f\n" +
 	"\vwest_column\x18\x01 \x01(\rR\n" +
 	"westColumn\x12\x1b\n" +
@@ -4103,7 +4435,7 @@ func file_imperyalismo_v1_client_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_imperyalismo_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(TreatySide)(0),              // 0: imperyalismo.v1.TreatySide
 	(Formation)(0),               // 1: imperyalismo.v1.Formation
@@ -4155,17 +4487,22 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(*SendSpy)(nil),              // 47: imperyalismo.v1.SendSpy
 	(*RecallSpy)(nil),            // 48: imperyalismo.v1.RecallSpy
 	(*DismissSpy)(nil),           // 49: imperyalismo.v1.DismissSpy
-	(*SetViewport)(nil),          // 50: imperyalismo.v1.SetViewport
-	(*Ping)(nil),                 // 51: imperyalismo.v1.Ping
-	(OfferSide)(0),               // 52: imperyalismo.v1.OfferSide
-	(Stance)(0),                  // 53: imperyalismo.v1.Stance
-	(SpyMission)(0),              // 54: imperyalismo.v1.SpyMission
+	(*SetReserve)(nil),           // 50: imperyalismo.v1.SetReserve
+	(*PutRule)(nil),              // 51: imperyalismo.v1.PutRule
+	(*MoveRule)(nil),             // 52: imperyalismo.v1.MoveRule
+	(*RemoveRule)(nil),           // 53: imperyalismo.v1.RemoveRule
+	(*SetViewport)(nil),          // 54: imperyalismo.v1.SetViewport
+	(*Ping)(nil),                 // 55: imperyalismo.v1.Ping
+	(OfferSide)(0),               // 56: imperyalismo.v1.OfferSide
+	(Stance)(0),                  // 57: imperyalismo.v1.Stance
+	(SpyMission)(0),              // 58: imperyalismo.v1.SpyMission
+	(*TrainWorkersRule)(nil),     // 59: imperyalismo.v1.TrainWorkersRule
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	3,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
 	4,  // 1: imperyalismo.v1.ClientMessage.command:type_name -> imperyalismo.v1.Command
-	50, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
-	51, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
+	54, // 2: imperyalismo.v1.ClientMessage.set_viewport:type_name -> imperyalismo.v1.SetViewport
+	55, // 3: imperyalismo.v1.ClientMessage.ping:type_name -> imperyalismo.v1.Ping
 	5,  // 4: imperyalismo.v1.Command.propose_treaty:type_name -> imperyalismo.v1.ProposeTreaty
 	6,  // 5: imperyalismo.v1.Command.counter_treaty:type_name -> imperyalismo.v1.CounterTreaty
 	7,  // 6: imperyalismo.v1.Command.accept_treaty:type_name -> imperyalismo.v1.AcceptTreaty
@@ -4201,32 +4538,37 @@ var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	49, // 36: imperyalismo.v1.Command.dismiss_spy:type_name -> imperyalismo.v1.DismissSpy
 	41, // 37: imperyalismo.v1.Command.embark_units:type_name -> imperyalismo.v1.EmbarkUnits
 	42, // 38: imperyalismo.v1.Command.disembark_ships:type_name -> imperyalismo.v1.DisembarkShips
-	11, // 39: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	11, // 40: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
-	18, // 41: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
-	17, // 42: imperyalismo.v1.TreatyTerm.technology:type_name -> imperyalismo.v1.TreatyTechnology
-	14, // 43: imperyalismo.v1.TreatyTerm.embassy:type_name -> imperyalismo.v1.TreatyEmbassy
-	15, // 44: imperyalismo.v1.TreatyTerm.trade_agreement:type_name -> imperyalismo.v1.TreatyTradeAgreement
-	16, // 45: imperyalismo.v1.TreatyTerm.embargo:type_name -> imperyalismo.v1.TreatyEmbargo
-	12, // 46: imperyalismo.v1.TreatyTerm.subsidy:type_name -> imperyalismo.v1.TreatySubsidy
-	13, // 47: imperyalismo.v1.TreatyTerm.loan:type_name -> imperyalismo.v1.TreatyLoan
-	0,  // 48: imperyalismo.v1.TreatySubsidy.payer:type_name -> imperyalismo.v1.TreatySide
-	19, // 49: imperyalismo.v1.TreatySubsidy.good:type_name -> imperyalismo.v1.GoodAmount
-	0,  // 50: imperyalismo.v1.TreatyLoan.lender:type_name -> imperyalismo.v1.TreatySide
-	0,  // 51: imperyalismo.v1.TreatyTechnology.giver:type_name -> imperyalismo.v1.TreatySide
-	0,  // 52: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
-	19, // 53: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
-	52, // 54: imperyalismo.v1.PostOffer.side:type_name -> imperyalismo.v1.OfferSide
-	1,  // 55: imperyalismo.v1.MoveUnits.formation:type_name -> imperyalismo.v1.Formation
-	38, // 56: imperyalismo.v1.PatrolUnits.waypoints:type_name -> imperyalismo.v1.Waypoint
-	38, // 57: imperyalismo.v1.GuardUnits.hex:type_name -> imperyalismo.v1.Waypoint
-	53, // 58: imperyalismo.v1.SetStance.stance:type_name -> imperyalismo.v1.Stance
-	54, // 59: imperyalismo.v1.SendSpy.mission:type_name -> imperyalismo.v1.SpyMission
-	60, // [60:60] is the sub-list for method output_type
-	60, // [60:60] is the sub-list for method input_type
-	60, // [60:60] is the sub-list for extension type_name
-	60, // [60:60] is the sub-list for extension extendee
-	0,  // [0:60] is the sub-list for field type_name
+	50, // 39: imperyalismo.v1.Command.set_reserve:type_name -> imperyalismo.v1.SetReserve
+	51, // 40: imperyalismo.v1.Command.put_rule:type_name -> imperyalismo.v1.PutRule
+	52, // 41: imperyalismo.v1.Command.move_rule:type_name -> imperyalismo.v1.MoveRule
+	53, // 42: imperyalismo.v1.Command.remove_rule:type_name -> imperyalismo.v1.RemoveRule
+	11, // 43: imperyalismo.v1.ProposeTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	11, // 44: imperyalismo.v1.CounterTreaty.terms:type_name -> imperyalismo.v1.TreatyTerm
+	18, // 45: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
+	17, // 46: imperyalismo.v1.TreatyTerm.technology:type_name -> imperyalismo.v1.TreatyTechnology
+	14, // 47: imperyalismo.v1.TreatyTerm.embassy:type_name -> imperyalismo.v1.TreatyEmbassy
+	15, // 48: imperyalismo.v1.TreatyTerm.trade_agreement:type_name -> imperyalismo.v1.TreatyTradeAgreement
+	16, // 49: imperyalismo.v1.TreatyTerm.embargo:type_name -> imperyalismo.v1.TreatyEmbargo
+	12, // 50: imperyalismo.v1.TreatyTerm.subsidy:type_name -> imperyalismo.v1.TreatySubsidy
+	13, // 51: imperyalismo.v1.TreatyTerm.loan:type_name -> imperyalismo.v1.TreatyLoan
+	0,  // 52: imperyalismo.v1.TreatySubsidy.payer:type_name -> imperyalismo.v1.TreatySide
+	19, // 53: imperyalismo.v1.TreatySubsidy.good:type_name -> imperyalismo.v1.GoodAmount
+	0,  // 54: imperyalismo.v1.TreatyLoan.lender:type_name -> imperyalismo.v1.TreatySide
+	0,  // 55: imperyalismo.v1.TreatyTechnology.giver:type_name -> imperyalismo.v1.TreatySide
+	0,  // 56: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
+	19, // 57: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
+	56, // 58: imperyalismo.v1.PostOffer.side:type_name -> imperyalismo.v1.OfferSide
+	1,  // 59: imperyalismo.v1.MoveUnits.formation:type_name -> imperyalismo.v1.Formation
+	38, // 60: imperyalismo.v1.PatrolUnits.waypoints:type_name -> imperyalismo.v1.Waypoint
+	38, // 61: imperyalismo.v1.GuardUnits.hex:type_name -> imperyalismo.v1.Waypoint
+	57, // 62: imperyalismo.v1.SetStance.stance:type_name -> imperyalismo.v1.Stance
+	58, // 63: imperyalismo.v1.SendSpy.mission:type_name -> imperyalismo.v1.SpyMission
+	59, // 64: imperyalismo.v1.PutRule.train_workers:type_name -> imperyalismo.v1.TrainWorkersRule
+	65, // [65:65] is the sub-list for method output_type
+	65, // [65:65] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -4277,6 +4619,10 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*Command_DismissSpy)(nil),
 		(*Command_EmbarkUnits)(nil),
 		(*Command_DisembarkShips)(nil),
+		(*Command_SetReserve)(nil),
+		(*Command_PutRule)(nil),
+		(*Command_MoveRule)(nil),
+		(*Command_RemoveRule)(nil),
 	}
 	file_imperyalismo_v1_client_proto_msgTypes[9].OneofWrappers = []any{
 		(*TreatyTerm_Payment)(nil),
@@ -4300,13 +4646,16 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*GuardUnits_Unit)(nil),
 		(*GuardUnits_Hex)(nil),
 	}
+	file_imperyalismo_v1_client_proto_msgTypes[49].OneofWrappers = []any{
+		(*PutRule_TrainWorkers)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_client_proto_rawDesc), len(file_imperyalismo_v1_client_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   50,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

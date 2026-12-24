@@ -990,6 +990,133 @@ func (NoticeCode) EnumDescriptor() ([]byte, []int) {
 	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{14}
 }
 
+type WorkerLevel int32
+
+const (
+	WorkerLevel_WORKER_LEVEL_UNSPECIFIED WorkerLevel = 0
+	WorkerLevel_WORKER_LEVEL_ARTISAN     WorkerLevel = 1
+	WorkerLevel_WORKER_LEVEL_MASTER      WorkerLevel = 2
+)
+
+// Enum value maps for WorkerLevel.
+var (
+	WorkerLevel_name = map[int32]string{
+		0: "WORKER_LEVEL_UNSPECIFIED",
+		1: "WORKER_LEVEL_ARTISAN",
+		2: "WORKER_LEVEL_MASTER",
+	}
+	WorkerLevel_value = map[string]int32{
+		"WORKER_LEVEL_UNSPECIFIED": 0,
+		"WORKER_LEVEL_ARTISAN":     1,
+		"WORKER_LEVEL_MASTER":      2,
+	}
+)
+
+func (x WorkerLevel) Enum() *WorkerLevel {
+	p := new(WorkerLevel)
+	*p = x
+	return p
+}
+
+func (x WorkerLevel) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkerLevel) Descriptor() protoreflect.EnumDescriptor {
+	return file_imperyalismo_v1_server_proto_enumTypes[15].Descriptor()
+}
+
+func (WorkerLevel) Type() protoreflect.EnumType {
+	return &file_imperyalismo_v1_server_proto_enumTypes[15]
+}
+
+func (x WorkerLevel) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkerLevel.Descriptor instead.
+func (WorkerLevel) EnumDescriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{15}
+}
+
+// RuleOutcome is what came of the last evaluation of a rule.
+type RuleOutcome int32
+
+const (
+	RuleOutcome_RULE_OUTCOME_UNSPECIFIED RuleOutcome = 0
+	// It gave an order.
+	RuleOutcome_RULE_OUTCOME_DONE RuleOutcome = 1
+	// What it wants is there, or on its way.
+	RuleOutcome_RULE_OUTCOME_NOTHING_TO_DO RuleOutcome = 2
+	// A reserve stops it.
+	RuleOutcome_RULE_OUTCOME_RESERVE RuleOutcome = 3
+	// The nation lacks goods or money.
+	RuleOutcome_RULE_OUTCOME_NO_STOCK      RuleOutcome = 4
+	RuleOutcome_RULE_OUTCOME_PROVINCE_LOST RuleOutcome = 5
+	RuleOutcome_RULE_OUTCOME_OCCUPIED      RuleOutcome = 6
+	RuleOutcome_RULE_OUTCOME_NOT_POSSIBLE  RuleOutcome = 7
+	RuleOutcome_RULE_OUTCOME_HUNGER        RuleOutcome = 8
+	RuleOutcome_RULE_OUTCOME_INSOLVENT     RuleOutcome = 9
+	RuleOutcome_RULE_OUTCOME_NO_WORKERS    RuleOutcome = 10
+)
+
+// Enum value maps for RuleOutcome.
+var (
+	RuleOutcome_name = map[int32]string{
+		0:  "RULE_OUTCOME_UNSPECIFIED",
+		1:  "RULE_OUTCOME_DONE",
+		2:  "RULE_OUTCOME_NOTHING_TO_DO",
+		3:  "RULE_OUTCOME_RESERVE",
+		4:  "RULE_OUTCOME_NO_STOCK",
+		5:  "RULE_OUTCOME_PROVINCE_LOST",
+		6:  "RULE_OUTCOME_OCCUPIED",
+		7:  "RULE_OUTCOME_NOT_POSSIBLE",
+		8:  "RULE_OUTCOME_HUNGER",
+		9:  "RULE_OUTCOME_INSOLVENT",
+		10: "RULE_OUTCOME_NO_WORKERS",
+	}
+	RuleOutcome_value = map[string]int32{
+		"RULE_OUTCOME_UNSPECIFIED":   0,
+		"RULE_OUTCOME_DONE":          1,
+		"RULE_OUTCOME_NOTHING_TO_DO": 2,
+		"RULE_OUTCOME_RESERVE":       3,
+		"RULE_OUTCOME_NO_STOCK":      4,
+		"RULE_OUTCOME_PROVINCE_LOST": 5,
+		"RULE_OUTCOME_OCCUPIED":      6,
+		"RULE_OUTCOME_NOT_POSSIBLE":  7,
+		"RULE_OUTCOME_HUNGER":        8,
+		"RULE_OUTCOME_INSOLVENT":     9,
+		"RULE_OUTCOME_NO_WORKERS":    10,
+	}
+)
+
+func (x RuleOutcome) Enum() *RuleOutcome {
+	p := new(RuleOutcome)
+	*p = x
+	return p
+}
+
+func (x RuleOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RuleOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_imperyalismo_v1_server_proto_enumTypes[16].Descriptor()
+}
+
+func (RuleOutcome) Type() protoreflect.EnumType {
+	return &file_imperyalismo_v1_server_proto_enumTypes[16]
+}
+
+func (x RuleOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RuleOutcome.Descriptor instead.
+func (RuleOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{16}
+}
+
 // ServerMessage is the envelope for everything the server sends over the game socket.
 //
 // Ticks and view sequence numbers are uint32, which TypeScript reads as number. At 5 ticks per
@@ -1228,9 +1355,11 @@ type ViewSnapshot struct {
 	// The sieges of the towns that the nation holds, and its own sieges of others, by province and then besieger.
 	Sieges []*Siege `protobuf:"bytes,24,rep,name=sieges,proto3" json:"sieges,omitempty"`
 	// The subsidies and loans of the nation that are not paid, by the other nation, treaty and term.
-	Contracts     []*Contract `protobuf:"bytes,25,rep,name=contracts,proto3" json:"contracts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Contracts []*Contract `protobuf:"bytes,25,rep,name=contracts,proto3" json:"contracts,omitempty"`
+	// The reserves and rules of the nation itself. There is never anything here about those of another.
+	StandingOrders *StandingOrders `protobuf:"bytes,28,opt,name=standing_orders,json=standingOrders,proto3" json:"standing_orders,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ViewSnapshot) Reset() {
@@ -1357,6 +1486,13 @@ func (x *ViewSnapshot) GetSieges() []*Siege {
 func (x *ViewSnapshot) GetContracts() []*Contract {
 	if x != nil {
 		return x.Contracts
+	}
+	return nil
+}
+
+func (x *ViewSnapshot) GetStandingOrders() *StandingOrders {
+	if x != nil {
+		return x.StandingOrders
 	}
 	return nil
 }
@@ -2461,9 +2597,11 @@ type ViewDelta struct {
 	// Not set if nothing changed in the sieges.
 	Sieges *SiegeDelta `protobuf:"bytes,24,opt,name=sieges,proto3" json:"sieges,omitempty"`
 	// Not set if no subsidy or loan changed.
-	Contracts     *ContractDelta `protobuf:"bytes,25,opt,name=contracts,proto3" json:"contracts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Contracts *ContractDelta `protobuf:"bytes,25,opt,name=contracts,proto3" json:"contracts,omitempty"`
+	// Not set if nothing changed in the standing orders. Otherwise it replaces them.
+	StandingOrders *StandingOrders `protobuf:"bytes,28,opt,name=standing_orders,json=standingOrders,proto3" json:"standing_orders,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ViewDelta) Reset() {
@@ -2604,6 +2742,13 @@ func (x *ViewDelta) GetSieges() *SiegeDelta {
 func (x *ViewDelta) GetContracts() *ContractDelta {
 	if x != nil {
 		return x.Contracts
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetStandingOrders() *StandingOrders {
+	if x != nil {
+		return x.StandingOrders
 	}
 	return nil
 }
@@ -5731,6 +5876,227 @@ func (x *Pong) GetTick() uint32 {
 	return 0
 }
 
+// StandingOrders are the reserves and rules of a nation.
+type StandingOrders struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the rules leave in the national stock, by good. Money has no good.
+	Reserves []*Stock `protobuf:"bytes,1,rep,name=reserves,proto3" json:"reserves,omitempty"`
+	// The rules, the one with the highest priority first.
+	Rules         []*StandingRule `protobuf:"bytes,2,rep,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StandingOrders) Reset() {
+	*x = StandingOrders{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StandingOrders) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StandingOrders) ProtoMessage() {}
+
+func (x *StandingOrders) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StandingOrders.ProtoReflect.Descriptor instead.
+func (*StandingOrders) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *StandingOrders) GetReserves() []*Stock {
+	if x != nil {
+		return x.Reserves
+	}
+	return nil
+}
+
+func (x *StandingOrders) GetRules() []*StandingRule {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+// StandingRule is one rule and what came of it.
+type StandingRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the rule in commands. No other rule of the nation ever has the same number.
+	Rule uint32 `protobuf:"varint,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	On   bool   `protobuf:"varint,2,opt,name=on,proto3" json:"on,omitempty"`
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*StandingRule_TrainWorkers
+	Kind isStandingRule_Kind `protobuf_oneof:"kind"`
+	// Unspecified until the rule is evaluated, after it is put.
+	Outcome RuleOutcome `protobuf:"varint,3,opt,name=outcome,proto3,enum=imperyalismo.v1.RuleOutcome" json:"outcome,omitempty"`
+	// The tick from which the rule has had this outcome.
+	SinceTick     uint32 `protobuf:"varint,4,opt,name=since_tick,json=sinceTick,proto3" json:"since_tick,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StandingRule) Reset() {
+	*x = StandingRule{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StandingRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StandingRule) ProtoMessage() {}
+
+func (x *StandingRule) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StandingRule.ProtoReflect.Descriptor instead.
+func (*StandingRule) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *StandingRule) GetRule() uint32 {
+	if x != nil {
+		return x.Rule
+	}
+	return 0
+}
+
+func (x *StandingRule) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+func (x *StandingRule) GetKind() isStandingRule_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *StandingRule) GetTrainWorkers() *TrainWorkersRule {
+	if x != nil {
+		if x, ok := x.Kind.(*StandingRule_TrainWorkers); ok {
+			return x.TrainWorkers
+		}
+	}
+	return nil
+}
+
+func (x *StandingRule) GetOutcome() RuleOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return RuleOutcome_RULE_OUTCOME_UNSPECIFIED
+}
+
+func (x *StandingRule) GetSinceTick() uint32 {
+	if x != nil {
+		return x.SinceTick
+	}
+	return 0
+}
+
+type isStandingRule_Kind interface {
+	isStandingRule_Kind()
+}
+
+type StandingRule_TrainWorkers struct {
+	TrainWorkers *TrainWorkersRule `protobuf:"bytes,10,opt,name=train_workers,json=trainWorkers,proto3,oneof"`
+}
+
+func (*StandingRule_TrainWorkers) isStandingRule_Kind() {}
+
+// TrainWorkersRule keeps at least this many workers of a level in a province of the nation. It orders the
+// training of those that are missing, and counts those that wait for it already.
+type TrainWorkersRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the province.
+	Province string      `protobuf:"bytes,1,opt,name=province,proto3" json:"province,omitempty"`
+	Level    WorkerLevel `protobuf:"varint,2,opt,name=level,proto3,enum=imperyalismo.v1.WorkerLevel" json:"level,omitempty"`
+	// From 1 to 1000.
+	Count         uint32 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrainWorkersRule) Reset() {
+	*x = TrainWorkersRule{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrainWorkersRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrainWorkersRule) ProtoMessage() {}
+
+func (x *TrainWorkersRule) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrainWorkersRule.ProtoReflect.Descriptor instead.
+func (*TrainWorkersRule) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *TrainWorkersRule) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *TrainWorkersRule) GetLevel() WorkerLevel {
+	if x != nil {
+		return x.Level
+	}
+	return WorkerLevel_WORKER_LEVEL_UNSPECIFIED
+}
+
+func (x *TrainWorkersRule) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
 var File_imperyalismo_v1_server_proto protoreflect.FileDescriptor
 
 const file_imperyalismo_v1_server_proto_rawDesc = "" +
@@ -5747,7 +6113,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\amessage\"H\n" +
 	"\aWelcome\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x12\n" +
-	"\x04tick\x18\x02 \x01(\rR\x04tick\"\x9b\x05\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick\"\xe5\x05\n" +
 	"\fViewSnapshot\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\x12\x16\n" +
@@ -5764,7 +6130,8 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\tespionage\x18\x16 \x01(\v2\x1a.imperyalismo.v1.EspionageR\tespionage\x126\n" +
 	"\tembassies\x18\x17 \x03(\v2\x18.imperyalismo.v1.EmbassyR\tembassies\x12.\n" +
 	"\x06sieges\x18\x18 \x03(\v2\x16.imperyalismo.v1.SiegeR\x06sieges\x127\n" +
-	"\tcontracts\x18\x19 \x03(\v2\x19.imperyalismo.v1.ContractR\tcontracts\"\x87\x01\n" +
+	"\tcontracts\x18\x19 \x03(\v2\x19.imperyalismo.v1.ContractR\tcontracts\x12H\n" +
+	"\x0fstanding_orders\x18\x1c \x01(\v2\x1f.imperyalismo.v1.StandingOrdersR\x0estandingOrders\"\x87\x01\n" +
 	"\x05Siege\x12\x1a\n" +
 	"\bprovince\x18\x01 \x01(\tR\bprovince\x12\x1a\n" +
 	"\bbesieger\x18\x02 \x01(\tR\bbesieger\x12\x1a\n" +
@@ -5849,7 +6216,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\tfrom_tick\x18\x03 \x01(\rR\bfromTick\x12\x17\n" +
 	"\ato_tick\x18\x04 \x01(\rR\x06toTick\"!\n" +
 	"\tUnitRoute\x12\x14\n" +
-	"\x05hexes\x18\x01 \x03(\rR\x05hexes\"\xd3\x06\n" +
+	"\x05hexes\x18\x01 \x03(\rR\x05hexes\"\x9d\a\n" +
 	"\tViewDelta\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\x124\n" +
@@ -5870,7 +6237,8 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\tespionage\x18\x16 \x01(\v2\x1f.imperyalismo.v1.EspionageDeltaR\tespionage\x12;\n" +
 	"\tembassies\x18\x17 \x01(\v2\x1d.imperyalismo.v1.EmbassyDeltaR\tembassies\x123\n" +
 	"\x06sieges\x18\x18 \x01(\v2\x1b.imperyalismo.v1.SiegeDeltaR\x06sieges\x12<\n" +
-	"\tcontracts\x18\x19 \x01(\v2\x1e.imperyalismo.v1.ContractDeltaR\tcontracts\"\xbc\x01\n" +
+	"\tcontracts\x18\x19 \x01(\v2\x1e.imperyalismo.v1.ContractDeltaR\tcontracts\x12H\n" +
+	"\x0fstanding_orders\x18\x1c \x01(\v2\x1f.imperyalismo.v1.StandingOrdersR\x0estandingOrders\"\xbc\x01\n" +
 	"\tHexChange\x12\x1c\n" +
 	"\tstretches\x18\x01 \x03(\rR\tstretches\x12\x18\n" +
 	"\avisible\x18\x02 \x01(\bR\avisible\x12$\n" +
@@ -6144,7 +6512,23 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x04code\x18\x01 \x01(\x0e2\x1b.imperyalismo.v1.NoticeCodeR\x04code\"0\n" +
 	"\x04Pong\x12\x14\n" +
 	"\x05nonce\x18\x01 \x01(\rR\x05nonce\x12\x12\n" +
-	"\x04tick\x18\x02 \x01(\rR\x04tick*\xff\x01\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick\"y\n" +
+	"\x0eStandingOrders\x122\n" +
+	"\breserves\x18\x01 \x03(\v2\x16.imperyalismo.v1.StockR\breserves\x123\n" +
+	"\x05rules\x18\x02 \x03(\v2\x1d.imperyalismo.v1.StandingRuleR\x05rules\"\xdb\x01\n" +
+	"\fStandingRule\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x0e\n" +
+	"\x02on\x18\x02 \x01(\bR\x02on\x12H\n" +
+	"\rtrain_workers\x18\n" +
+	" \x01(\v2!.imperyalismo.v1.TrainWorkersRuleH\x00R\ftrainWorkers\x126\n" +
+	"\aoutcome\x18\x03 \x01(\x0e2\x1c.imperyalismo.v1.RuleOutcomeR\aoutcome\x12\x1d\n" +
+	"\n" +
+	"since_tick\x18\x04 \x01(\rR\tsinceTickB\x06\n" +
+	"\x04kind\"x\n" +
+	"\x10TrainWorkersRule\x12\x1a\n" +
+	"\bprovince\x18\x01 \x01(\tR\bprovince\x122\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x1c.imperyalismo.v1.WorkerLevelR\x05level\x12\x14\n" +
+	"\x05count\x18\x03 \x01(\rR\x05count*\xff\x01\n" +
 	"\aTerrain\x12\x17\n" +
 	"\x13TERRAIN_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eTERRAIN_PLAINS\x10\x01\x12\x14\n" +
@@ -6274,7 +6658,24 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\n" +
 	"NoticeCode\x12\x1b\n" +
 	"\x17NOTICE_CODE_UNSPECIFIED\x10\x00\x12,\n" +
-	"(NOTICE_CODE_UNSUPPORTED_PROTOCOL_VERSION\x10\x01BSZQgithub.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1b\x06proto3"
+	"(NOTICE_CODE_UNSUPPORTED_PROTOCOL_VERSION\x10\x01*^\n" +
+	"\vWorkerLevel\x12\x1c\n" +
+	"\x18WORKER_LEVEL_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14WORKER_LEVEL_ARTISAN\x10\x01\x12\x17\n" +
+	"\x13WORKER_LEVEL_MASTER\x10\x02*\xc3\x02\n" +
+	"\vRuleOutcome\x12\x1c\n" +
+	"\x18RULE_OUTCOME_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11RULE_OUTCOME_DONE\x10\x01\x12\x1e\n" +
+	"\x1aRULE_OUTCOME_NOTHING_TO_DO\x10\x02\x12\x18\n" +
+	"\x14RULE_OUTCOME_RESERVE\x10\x03\x12\x19\n" +
+	"\x15RULE_OUTCOME_NO_STOCK\x10\x04\x12\x1e\n" +
+	"\x1aRULE_OUTCOME_PROVINCE_LOST\x10\x05\x12\x19\n" +
+	"\x15RULE_OUTCOME_OCCUPIED\x10\x06\x12\x1d\n" +
+	"\x19RULE_OUTCOME_NOT_POSSIBLE\x10\a\x12\x17\n" +
+	"\x13RULE_OUTCOME_HUNGER\x10\b\x12\x1a\n" +
+	"\x16RULE_OUTCOME_INSOLVENT\x10\t\x12\x1b\n" +
+	"\x17RULE_OUTCOME_NO_WORKERS\x10\n" +
+	"BSZQgithub.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1b\x06proto3"
 
 var (
 	file_imperyalismo_v1_server_proto_rawDescOnce sync.Once
@@ -6288,8 +6689,8 @@ func file_imperyalismo_v1_server_proto_rawDescGZIP() []byte {
 	return file_imperyalismo_v1_server_proto_rawDescData
 }
 
-var file_imperyalismo_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
-var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_imperyalismo_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 17)
+var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(Terrain)(0),              // 0: imperyalismo.v1.Terrain
 	(SupplyStage)(0),          // 1: imperyalismo.v1.SupplyStage
@@ -6306,176 +6707,188 @@ var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(SpyOutcome)(0),           // 12: imperyalismo.v1.SpyOutcome
 	(CommandResultCode)(0),    // 13: imperyalismo.v1.CommandResultCode
 	(NoticeCode)(0),           // 14: imperyalismo.v1.NoticeCode
-	(*ServerMessage)(nil),     // 15: imperyalismo.v1.ServerMessage
-	(*Welcome)(nil),           // 16: imperyalismo.v1.Welcome
-	(*ViewSnapshot)(nil),      // 17: imperyalismo.v1.ViewSnapshot
-	(*Siege)(nil),             // 18: imperyalismo.v1.Siege
-	(*SiegeDelta)(nil),        // 19: imperyalismo.v1.SiegeDelta
-	(*Contract)(nil),          // 20: imperyalismo.v1.Contract
-	(*ContractKey)(nil),       // 21: imperyalismo.v1.ContractKey
-	(*ContractDelta)(nil),     // 22: imperyalismo.v1.ContractDelta
-	(*Embassy)(nil),           // 23: imperyalismo.v1.Embassy
-	(*EmbassyDelta)(nil),      // 24: imperyalismo.v1.EmbassyDelta
-	(*HexRun)(nil),            // 25: imperyalismo.v1.HexRun
-	(*Town)(nil),              // 26: imperyalismo.v1.Town
-	(*Unit)(nil),              // 27: imperyalismo.v1.Unit
-	(*UnitOrder)(nil),         // 28: imperyalismo.v1.UnitOrder
-	(*UnitStep)(nil),          // 29: imperyalismo.v1.UnitStep
-	(*UnitRoute)(nil),         // 30: imperyalismo.v1.UnitRoute
-	(*ViewDelta)(nil),         // 31: imperyalismo.v1.ViewDelta
-	(*HexChange)(nil),         // 32: imperyalismo.v1.HexChange
-	(*UnitMove)(nil),          // 33: imperyalismo.v1.UnitMove
-	(*Market)(nil),            // 34: imperyalismo.v1.Market
-	(*MarketDelta)(nil),       // 35: imperyalismo.v1.MarketDelta
-	(*Offer)(nil),             // 36: imperyalismo.v1.Offer
-	(*OwnOffer)(nil),          // 37: imperyalismo.v1.OwnOffer
-	(*Cargo)(nil),             // 38: imperyalismo.v1.Cargo
-	(*TradePartner)(nil),      // 39: imperyalismo.v1.TradePartner
-	(*MarketPrice)(nil),       // 40: imperyalismo.v1.MarketPrice
-	(*Economy)(nil),           // 41: imperyalismo.v1.Economy
-	(*Governance)(nil),        // 42: imperyalismo.v1.Governance
-	(*Transport)(nil),         // 43: imperyalismo.v1.Transport
-	(*EconomyDelta)(nil),      // 44: imperyalismo.v1.EconomyDelta
-	(*Finances)(nil),          // 45: imperyalismo.v1.Finances
-	(*Stock)(nil),             // 46: imperyalismo.v1.Stock
-	(*Flow)(nil),              // 47: imperyalismo.v1.Flow
-	(*ProvinceEconomy)(nil),   // 48: imperyalismo.v1.ProvinceEconomy
-	(*Survey)(nil),            // 49: imperyalismo.v1.Survey
-	(*ProvinceDeposit)(nil),   // 50: imperyalismo.v1.ProvinceDeposit
-	(*Building)(nil),          // 51: imperyalismo.v1.Building
-	(*Construction)(nil),      // 52: imperyalismo.v1.Construction
-	(*Training)(nil),          // 53: imperyalismo.v1.Training
-	(*BuildingChoice)(nil),    // 54: imperyalismo.v1.BuildingChoice
-	(*Technology)(nil),        // 55: imperyalismo.v1.Technology
-	(*Research)(nil),          // 56: imperyalismo.v1.Research
-	(*UnknownTechnology)(nil), // 57: imperyalismo.v1.UnknownTechnology
-	(*TechnologyDelta)(nil),   // 58: imperyalismo.v1.TechnologyDelta
-	(*ResearchQueue)(nil),     // 59: imperyalismo.v1.ResearchQueue
-	(*Espionage)(nil),         // 60: imperyalismo.v1.Espionage
-	(*SpyMissionTerms)(nil),   // 61: imperyalismo.v1.SpyMissionTerms
-	(*Spy)(nil),               // 62: imperyalismo.v1.Spy
-	(*SpyChance)(nil),         // 63: imperyalismo.v1.SpyChance
-	(*SpyReport)(nil),         // 64: imperyalismo.v1.SpyReport
-	(*EspionageDelta)(nil),    // 65: imperyalismo.v1.EspionageDelta
-	(*CommandResult)(nil),     // 66: imperyalismo.v1.CommandResult
-	(*Notice)(nil),            // 67: imperyalismo.v1.Notice
-	(*Pong)(nil),              // 68: imperyalismo.v1.Pong
+	(WorkerLevel)(0),          // 15: imperyalismo.v1.WorkerLevel
+	(RuleOutcome)(0),          // 16: imperyalismo.v1.RuleOutcome
+	(*ServerMessage)(nil),     // 17: imperyalismo.v1.ServerMessage
+	(*Welcome)(nil),           // 18: imperyalismo.v1.Welcome
+	(*ViewSnapshot)(nil),      // 19: imperyalismo.v1.ViewSnapshot
+	(*Siege)(nil),             // 20: imperyalismo.v1.Siege
+	(*SiegeDelta)(nil),        // 21: imperyalismo.v1.SiegeDelta
+	(*Contract)(nil),          // 22: imperyalismo.v1.Contract
+	(*ContractKey)(nil),       // 23: imperyalismo.v1.ContractKey
+	(*ContractDelta)(nil),     // 24: imperyalismo.v1.ContractDelta
+	(*Embassy)(nil),           // 25: imperyalismo.v1.Embassy
+	(*EmbassyDelta)(nil),      // 26: imperyalismo.v1.EmbassyDelta
+	(*HexRun)(nil),            // 27: imperyalismo.v1.HexRun
+	(*Town)(nil),              // 28: imperyalismo.v1.Town
+	(*Unit)(nil),              // 29: imperyalismo.v1.Unit
+	(*UnitOrder)(nil),         // 30: imperyalismo.v1.UnitOrder
+	(*UnitStep)(nil),          // 31: imperyalismo.v1.UnitStep
+	(*UnitRoute)(nil),         // 32: imperyalismo.v1.UnitRoute
+	(*ViewDelta)(nil),         // 33: imperyalismo.v1.ViewDelta
+	(*HexChange)(nil),         // 34: imperyalismo.v1.HexChange
+	(*UnitMove)(nil),          // 35: imperyalismo.v1.UnitMove
+	(*Market)(nil),            // 36: imperyalismo.v1.Market
+	(*MarketDelta)(nil),       // 37: imperyalismo.v1.MarketDelta
+	(*Offer)(nil),             // 38: imperyalismo.v1.Offer
+	(*OwnOffer)(nil),          // 39: imperyalismo.v1.OwnOffer
+	(*Cargo)(nil),             // 40: imperyalismo.v1.Cargo
+	(*TradePartner)(nil),      // 41: imperyalismo.v1.TradePartner
+	(*MarketPrice)(nil),       // 42: imperyalismo.v1.MarketPrice
+	(*Economy)(nil),           // 43: imperyalismo.v1.Economy
+	(*Governance)(nil),        // 44: imperyalismo.v1.Governance
+	(*Transport)(nil),         // 45: imperyalismo.v1.Transport
+	(*EconomyDelta)(nil),      // 46: imperyalismo.v1.EconomyDelta
+	(*Finances)(nil),          // 47: imperyalismo.v1.Finances
+	(*Stock)(nil),             // 48: imperyalismo.v1.Stock
+	(*Flow)(nil),              // 49: imperyalismo.v1.Flow
+	(*ProvinceEconomy)(nil),   // 50: imperyalismo.v1.ProvinceEconomy
+	(*Survey)(nil),            // 51: imperyalismo.v1.Survey
+	(*ProvinceDeposit)(nil),   // 52: imperyalismo.v1.ProvinceDeposit
+	(*Building)(nil),          // 53: imperyalismo.v1.Building
+	(*Construction)(nil),      // 54: imperyalismo.v1.Construction
+	(*Training)(nil),          // 55: imperyalismo.v1.Training
+	(*BuildingChoice)(nil),    // 56: imperyalismo.v1.BuildingChoice
+	(*Technology)(nil),        // 57: imperyalismo.v1.Technology
+	(*Research)(nil),          // 58: imperyalismo.v1.Research
+	(*UnknownTechnology)(nil), // 59: imperyalismo.v1.UnknownTechnology
+	(*TechnologyDelta)(nil),   // 60: imperyalismo.v1.TechnologyDelta
+	(*ResearchQueue)(nil),     // 61: imperyalismo.v1.ResearchQueue
+	(*Espionage)(nil),         // 62: imperyalismo.v1.Espionage
+	(*SpyMissionTerms)(nil),   // 63: imperyalismo.v1.SpyMissionTerms
+	(*Spy)(nil),               // 64: imperyalismo.v1.Spy
+	(*SpyChance)(nil),         // 65: imperyalismo.v1.SpyChance
+	(*SpyReport)(nil),         // 66: imperyalismo.v1.SpyReport
+	(*EspionageDelta)(nil),    // 67: imperyalismo.v1.EspionageDelta
+	(*CommandResult)(nil),     // 68: imperyalismo.v1.CommandResult
+	(*Notice)(nil),            // 69: imperyalismo.v1.Notice
+	(*Pong)(nil),              // 70: imperyalismo.v1.Pong
+	(*StandingOrders)(nil),    // 71: imperyalismo.v1.StandingOrders
+	(*StandingRule)(nil),      // 72: imperyalismo.v1.StandingRule
+	(*TrainWorkersRule)(nil),  // 73: imperyalismo.v1.TrainWorkersRule
 }
 var file_imperyalismo_v1_server_proto_depIdxs = []int32{
-	16,  // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
-	17,  // 1: imperyalismo.v1.ServerMessage.view_snapshot:type_name -> imperyalismo.v1.ViewSnapshot
-	31,  // 2: imperyalismo.v1.ServerMessage.view_delta:type_name -> imperyalismo.v1.ViewDelta
-	66,  // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
-	67,  // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
-	68,  // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
-	25,  // 6: imperyalismo.v1.ViewSnapshot.hexes:type_name -> imperyalismo.v1.HexRun
-	26,  // 7: imperyalismo.v1.ViewSnapshot.towns:type_name -> imperyalismo.v1.Town
-	27,  // 8: imperyalismo.v1.ViewSnapshot.units:type_name -> imperyalismo.v1.Unit
-	27,  // 9: imperyalismo.v1.ViewSnapshot.last_seen_units:type_name -> imperyalismo.v1.Unit
-	41,  // 10: imperyalismo.v1.ViewSnapshot.economy:type_name -> imperyalismo.v1.Economy
-	34,  // 11: imperyalismo.v1.ViewSnapshot.market:type_name -> imperyalismo.v1.Market
-	55,  // 12: imperyalismo.v1.ViewSnapshot.technology:type_name -> imperyalismo.v1.Technology
-	60,  // 13: imperyalismo.v1.ViewSnapshot.espionage:type_name -> imperyalismo.v1.Espionage
-	23,  // 14: imperyalismo.v1.ViewSnapshot.embassies:type_name -> imperyalismo.v1.Embassy
-	18,  // 15: imperyalismo.v1.ViewSnapshot.sieges:type_name -> imperyalismo.v1.Siege
-	20,  // 16: imperyalismo.v1.ViewSnapshot.contracts:type_name -> imperyalismo.v1.Contract
-	18,  // 17: imperyalismo.v1.SiegeDelta.sieges:type_name -> imperyalismo.v1.Siege
-	18,  // 18: imperyalismo.v1.SiegeDelta.removed:type_name -> imperyalismo.v1.Siege
-	20,  // 19: imperyalismo.v1.ContractDelta.contracts:type_name -> imperyalismo.v1.Contract
-	21,  // 20: imperyalismo.v1.ContractDelta.removed:type_name -> imperyalismo.v1.ContractKey
-	23,  // 21: imperyalismo.v1.EmbassyDelta.embassies:type_name -> imperyalismo.v1.Embassy
-	0,   // 22: imperyalismo.v1.HexRun.terrain:type_name -> imperyalismo.v1.Terrain
-	29,  // 23: imperyalismo.v1.Unit.step:type_name -> imperyalismo.v1.UnitStep
-	30,  // 24: imperyalismo.v1.Unit.route:type_name -> imperyalismo.v1.UnitRoute
-	28,  // 25: imperyalismo.v1.Unit.order:type_name -> imperyalismo.v1.UnitOrder
-	2,   // 26: imperyalismo.v1.Unit.stance:type_name -> imperyalismo.v1.Stance
-	1,   // 27: imperyalismo.v1.Unit.supply:type_name -> imperyalismo.v1.SupplyStage
-	3,   // 28: imperyalismo.v1.UnitOrder.kind:type_name -> imperyalismo.v1.OrderKind
-	25,  // 29: imperyalismo.v1.ViewDelta.new_hexes:type_name -> imperyalismo.v1.HexRun
-	26,  // 30: imperyalismo.v1.ViewDelta.new_towns:type_name -> imperyalismo.v1.Town
-	32,  // 31: imperyalismo.v1.ViewDelta.changed_hexes:type_name -> imperyalismo.v1.HexChange
-	27,  // 32: imperyalismo.v1.ViewDelta.last_seen_units:type_name -> imperyalismo.v1.Unit
-	27,  // 33: imperyalismo.v1.ViewDelta.units:type_name -> imperyalismo.v1.Unit
-	33,  // 34: imperyalismo.v1.ViewDelta.moved_units:type_name -> imperyalismo.v1.UnitMove
-	44,  // 35: imperyalismo.v1.ViewDelta.economy:type_name -> imperyalismo.v1.EconomyDelta
-	35,  // 36: imperyalismo.v1.ViewDelta.market:type_name -> imperyalismo.v1.MarketDelta
-	58,  // 37: imperyalismo.v1.ViewDelta.technology:type_name -> imperyalismo.v1.TechnologyDelta
-	65,  // 38: imperyalismo.v1.ViewDelta.espionage:type_name -> imperyalismo.v1.EspionageDelta
-	24,  // 39: imperyalismo.v1.ViewDelta.embassies:type_name -> imperyalismo.v1.EmbassyDelta
-	19,  // 40: imperyalismo.v1.ViewDelta.sieges:type_name -> imperyalismo.v1.SiegeDelta
-	22,  // 41: imperyalismo.v1.ViewDelta.contracts:type_name -> imperyalismo.v1.ContractDelta
-	29,  // 42: imperyalismo.v1.UnitMove.step:type_name -> imperyalismo.v1.UnitStep
-	30,  // 43: imperyalismo.v1.UnitMove.route:type_name -> imperyalismo.v1.UnitRoute
-	28,  // 44: imperyalismo.v1.UnitMove.order:type_name -> imperyalismo.v1.UnitOrder
-	2,   // 45: imperyalismo.v1.UnitMove.stance:type_name -> imperyalismo.v1.Stance
-	1,   // 46: imperyalismo.v1.UnitMove.supply:type_name -> imperyalismo.v1.SupplyStage
-	36,  // 47: imperyalismo.v1.Market.offers:type_name -> imperyalismo.v1.Offer
-	37,  // 48: imperyalismo.v1.Market.own_offers:type_name -> imperyalismo.v1.OwnOffer
-	38,  // 49: imperyalismo.v1.Market.cargo:type_name -> imperyalismo.v1.Cargo
-	39,  // 50: imperyalismo.v1.Market.partners:type_name -> imperyalismo.v1.TradePartner
-	40,  // 51: imperyalismo.v1.Market.prices:type_name -> imperyalismo.v1.MarketPrice
-	36,  // 52: imperyalismo.v1.MarketDelta.offers:type_name -> imperyalismo.v1.Offer
-	37,  // 53: imperyalismo.v1.MarketDelta.own_offers:type_name -> imperyalismo.v1.OwnOffer
-	38,  // 54: imperyalismo.v1.MarketDelta.cargo:type_name -> imperyalismo.v1.Cargo
-	39,  // 55: imperyalismo.v1.MarketDelta.partners:type_name -> imperyalismo.v1.TradePartner
-	40,  // 56: imperyalismo.v1.MarketDelta.prices:type_name -> imperyalismo.v1.MarketPrice
-	4,   // 57: imperyalismo.v1.Offer.side:type_name -> imperyalismo.v1.OfferSide
-	4,   // 58: imperyalismo.v1.OwnOffer.side:type_name -> imperyalismo.v1.OfferSide
-	45,  // 59: imperyalismo.v1.Economy.finances:type_name -> imperyalismo.v1.Finances
-	46,  // 60: imperyalismo.v1.Economy.stock:type_name -> imperyalismo.v1.Stock
-	47,  // 61: imperyalismo.v1.Economy.flows:type_name -> imperyalismo.v1.Flow
-	48,  // 62: imperyalismo.v1.Economy.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
-	43,  // 63: imperyalismo.v1.Economy.transport:type_name -> imperyalismo.v1.Transport
-	42,  // 64: imperyalismo.v1.Economy.governance:type_name -> imperyalismo.v1.Governance
-	45,  // 65: imperyalismo.v1.EconomyDelta.finances:type_name -> imperyalismo.v1.Finances
-	46,  // 66: imperyalismo.v1.EconomyDelta.stock:type_name -> imperyalismo.v1.Stock
-	47,  // 67: imperyalismo.v1.EconomyDelta.flows:type_name -> imperyalismo.v1.Flow
-	48,  // 68: imperyalismo.v1.EconomyDelta.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
-	43,  // 69: imperyalismo.v1.EconomyDelta.transport:type_name -> imperyalismo.v1.Transport
-	42,  // 70: imperyalismo.v1.EconomyDelta.governance:type_name -> imperyalismo.v1.Governance
-	5,   // 71: imperyalismo.v1.Finances.stage:type_name -> imperyalismo.v1.SolvencyStage
-	6,   // 72: imperyalismo.v1.Flow.reason:type_name -> imperyalismo.v1.FlowReason
-	51,  // 73: imperyalismo.v1.ProvinceEconomy.buildings:type_name -> imperyalismo.v1.Building
-	52,  // 74: imperyalismo.v1.ProvinceEconomy.queue:type_name -> imperyalismo.v1.Construction
-	54,  // 75: imperyalismo.v1.ProvinceEconomy.can_build:type_name -> imperyalismo.v1.BuildingChoice
-	10,  // 76: imperyalismo.v1.ProvinceEconomy.hunger:type_name -> imperyalismo.v1.HungerStage
-	53,  // 77: imperyalismo.v1.ProvinceEconomy.artisan_training:type_name -> imperyalismo.v1.Training
-	53,  // 78: imperyalismo.v1.ProvinceEconomy.master_training:type_name -> imperyalismo.v1.Training
-	49,  // 79: imperyalismo.v1.ProvinceEconomy.survey:type_name -> imperyalismo.v1.Survey
-	50,  // 80: imperyalismo.v1.ProvinceEconomy.deposits:type_name -> imperyalismo.v1.ProvinceDeposit
-	7,   // 81: imperyalismo.v1.ProvinceEconomy.connection:type_name -> imperyalismo.v1.Connection
-	9,   // 82: imperyalismo.v1.Survey.wait:type_name -> imperyalismo.v1.WaitReason
-	46,  // 83: imperyalismo.v1.Survey.missing:type_name -> imperyalismo.v1.Stock
-	8,   // 84: imperyalismo.v1.Building.limit:type_name -> imperyalismo.v1.BuildingLimit
-	46,  // 85: imperyalismo.v1.Building.made:type_name -> imperyalismo.v1.Stock
-	9,   // 86: imperyalismo.v1.Construction.wait:type_name -> imperyalismo.v1.WaitReason
-	46,  // 87: imperyalismo.v1.Construction.missing:type_name -> imperyalismo.v1.Stock
-	9,   // 88: imperyalismo.v1.Training.wait:type_name -> imperyalismo.v1.WaitReason
-	46,  // 89: imperyalismo.v1.Training.missing:type_name -> imperyalismo.v1.Stock
-	56,  // 90: imperyalismo.v1.Technology.queue:type_name -> imperyalismo.v1.Research
-	57,  // 91: imperyalismo.v1.Technology.unknown:type_name -> imperyalismo.v1.UnknownTechnology
-	9,   // 92: imperyalismo.v1.Research.wait:type_name -> imperyalismo.v1.WaitReason
-	59,  // 93: imperyalismo.v1.TechnologyDelta.queue:type_name -> imperyalismo.v1.ResearchQueue
-	57,  // 94: imperyalismo.v1.TechnologyDelta.unknown:type_name -> imperyalismo.v1.UnknownTechnology
-	56,  // 95: imperyalismo.v1.ResearchQueue.entries:type_name -> imperyalismo.v1.Research
-	62,  // 96: imperyalismo.v1.Espionage.spies:type_name -> imperyalismo.v1.Spy
-	61,  // 97: imperyalismo.v1.Espionage.missions:type_name -> imperyalismo.v1.SpyMissionTerms
-	64,  // 98: imperyalismo.v1.Espionage.reports:type_name -> imperyalismo.v1.SpyReport
-	11,  // 99: imperyalismo.v1.SpyMissionTerms.mission:type_name -> imperyalismo.v1.SpyMission
-	11,  // 100: imperyalismo.v1.Spy.mission:type_name -> imperyalismo.v1.SpyMission
-	63,  // 101: imperyalismo.v1.Spy.chances:type_name -> imperyalismo.v1.SpyChance
-	11,  // 102: imperyalismo.v1.SpyChance.mission:type_name -> imperyalismo.v1.SpyMission
-	12,  // 103: imperyalismo.v1.SpyReport.outcome:type_name -> imperyalismo.v1.SpyOutcome
-	11,  // 104: imperyalismo.v1.SpyReport.mission:type_name -> imperyalismo.v1.SpyMission
-	62,  // 105: imperyalismo.v1.EspionageDelta.spies:type_name -> imperyalismo.v1.Spy
-	64,  // 106: imperyalismo.v1.EspionageDelta.reports:type_name -> imperyalismo.v1.SpyReport
-	13,  // 107: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
-	14,  // 108: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
-	109, // [109:109] is the sub-list for method output_type
-	109, // [109:109] is the sub-list for method input_type
-	109, // [109:109] is the sub-list for extension type_name
-	109, // [109:109] is the sub-list for extension extendee
-	0,   // [0:109] is the sub-list for field type_name
+	18,  // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
+	19,  // 1: imperyalismo.v1.ServerMessage.view_snapshot:type_name -> imperyalismo.v1.ViewSnapshot
+	33,  // 2: imperyalismo.v1.ServerMessage.view_delta:type_name -> imperyalismo.v1.ViewDelta
+	68,  // 3: imperyalismo.v1.ServerMessage.command_result:type_name -> imperyalismo.v1.CommandResult
+	69,  // 4: imperyalismo.v1.ServerMessage.notice:type_name -> imperyalismo.v1.Notice
+	70,  // 5: imperyalismo.v1.ServerMessage.pong:type_name -> imperyalismo.v1.Pong
+	27,  // 6: imperyalismo.v1.ViewSnapshot.hexes:type_name -> imperyalismo.v1.HexRun
+	28,  // 7: imperyalismo.v1.ViewSnapshot.towns:type_name -> imperyalismo.v1.Town
+	29,  // 8: imperyalismo.v1.ViewSnapshot.units:type_name -> imperyalismo.v1.Unit
+	29,  // 9: imperyalismo.v1.ViewSnapshot.last_seen_units:type_name -> imperyalismo.v1.Unit
+	43,  // 10: imperyalismo.v1.ViewSnapshot.economy:type_name -> imperyalismo.v1.Economy
+	36,  // 11: imperyalismo.v1.ViewSnapshot.market:type_name -> imperyalismo.v1.Market
+	57,  // 12: imperyalismo.v1.ViewSnapshot.technology:type_name -> imperyalismo.v1.Technology
+	62,  // 13: imperyalismo.v1.ViewSnapshot.espionage:type_name -> imperyalismo.v1.Espionage
+	25,  // 14: imperyalismo.v1.ViewSnapshot.embassies:type_name -> imperyalismo.v1.Embassy
+	20,  // 15: imperyalismo.v1.ViewSnapshot.sieges:type_name -> imperyalismo.v1.Siege
+	22,  // 16: imperyalismo.v1.ViewSnapshot.contracts:type_name -> imperyalismo.v1.Contract
+	71,  // 17: imperyalismo.v1.ViewSnapshot.standing_orders:type_name -> imperyalismo.v1.StandingOrders
+	20,  // 18: imperyalismo.v1.SiegeDelta.sieges:type_name -> imperyalismo.v1.Siege
+	20,  // 19: imperyalismo.v1.SiegeDelta.removed:type_name -> imperyalismo.v1.Siege
+	22,  // 20: imperyalismo.v1.ContractDelta.contracts:type_name -> imperyalismo.v1.Contract
+	23,  // 21: imperyalismo.v1.ContractDelta.removed:type_name -> imperyalismo.v1.ContractKey
+	25,  // 22: imperyalismo.v1.EmbassyDelta.embassies:type_name -> imperyalismo.v1.Embassy
+	0,   // 23: imperyalismo.v1.HexRun.terrain:type_name -> imperyalismo.v1.Terrain
+	31,  // 24: imperyalismo.v1.Unit.step:type_name -> imperyalismo.v1.UnitStep
+	32,  // 25: imperyalismo.v1.Unit.route:type_name -> imperyalismo.v1.UnitRoute
+	30,  // 26: imperyalismo.v1.Unit.order:type_name -> imperyalismo.v1.UnitOrder
+	2,   // 27: imperyalismo.v1.Unit.stance:type_name -> imperyalismo.v1.Stance
+	1,   // 28: imperyalismo.v1.Unit.supply:type_name -> imperyalismo.v1.SupplyStage
+	3,   // 29: imperyalismo.v1.UnitOrder.kind:type_name -> imperyalismo.v1.OrderKind
+	27,  // 30: imperyalismo.v1.ViewDelta.new_hexes:type_name -> imperyalismo.v1.HexRun
+	28,  // 31: imperyalismo.v1.ViewDelta.new_towns:type_name -> imperyalismo.v1.Town
+	34,  // 32: imperyalismo.v1.ViewDelta.changed_hexes:type_name -> imperyalismo.v1.HexChange
+	29,  // 33: imperyalismo.v1.ViewDelta.last_seen_units:type_name -> imperyalismo.v1.Unit
+	29,  // 34: imperyalismo.v1.ViewDelta.units:type_name -> imperyalismo.v1.Unit
+	35,  // 35: imperyalismo.v1.ViewDelta.moved_units:type_name -> imperyalismo.v1.UnitMove
+	46,  // 36: imperyalismo.v1.ViewDelta.economy:type_name -> imperyalismo.v1.EconomyDelta
+	37,  // 37: imperyalismo.v1.ViewDelta.market:type_name -> imperyalismo.v1.MarketDelta
+	60,  // 38: imperyalismo.v1.ViewDelta.technology:type_name -> imperyalismo.v1.TechnologyDelta
+	67,  // 39: imperyalismo.v1.ViewDelta.espionage:type_name -> imperyalismo.v1.EspionageDelta
+	26,  // 40: imperyalismo.v1.ViewDelta.embassies:type_name -> imperyalismo.v1.EmbassyDelta
+	21,  // 41: imperyalismo.v1.ViewDelta.sieges:type_name -> imperyalismo.v1.SiegeDelta
+	24,  // 42: imperyalismo.v1.ViewDelta.contracts:type_name -> imperyalismo.v1.ContractDelta
+	71,  // 43: imperyalismo.v1.ViewDelta.standing_orders:type_name -> imperyalismo.v1.StandingOrders
+	31,  // 44: imperyalismo.v1.UnitMove.step:type_name -> imperyalismo.v1.UnitStep
+	32,  // 45: imperyalismo.v1.UnitMove.route:type_name -> imperyalismo.v1.UnitRoute
+	30,  // 46: imperyalismo.v1.UnitMove.order:type_name -> imperyalismo.v1.UnitOrder
+	2,   // 47: imperyalismo.v1.UnitMove.stance:type_name -> imperyalismo.v1.Stance
+	1,   // 48: imperyalismo.v1.UnitMove.supply:type_name -> imperyalismo.v1.SupplyStage
+	38,  // 49: imperyalismo.v1.Market.offers:type_name -> imperyalismo.v1.Offer
+	39,  // 50: imperyalismo.v1.Market.own_offers:type_name -> imperyalismo.v1.OwnOffer
+	40,  // 51: imperyalismo.v1.Market.cargo:type_name -> imperyalismo.v1.Cargo
+	41,  // 52: imperyalismo.v1.Market.partners:type_name -> imperyalismo.v1.TradePartner
+	42,  // 53: imperyalismo.v1.Market.prices:type_name -> imperyalismo.v1.MarketPrice
+	38,  // 54: imperyalismo.v1.MarketDelta.offers:type_name -> imperyalismo.v1.Offer
+	39,  // 55: imperyalismo.v1.MarketDelta.own_offers:type_name -> imperyalismo.v1.OwnOffer
+	40,  // 56: imperyalismo.v1.MarketDelta.cargo:type_name -> imperyalismo.v1.Cargo
+	41,  // 57: imperyalismo.v1.MarketDelta.partners:type_name -> imperyalismo.v1.TradePartner
+	42,  // 58: imperyalismo.v1.MarketDelta.prices:type_name -> imperyalismo.v1.MarketPrice
+	4,   // 59: imperyalismo.v1.Offer.side:type_name -> imperyalismo.v1.OfferSide
+	4,   // 60: imperyalismo.v1.OwnOffer.side:type_name -> imperyalismo.v1.OfferSide
+	47,  // 61: imperyalismo.v1.Economy.finances:type_name -> imperyalismo.v1.Finances
+	48,  // 62: imperyalismo.v1.Economy.stock:type_name -> imperyalismo.v1.Stock
+	49,  // 63: imperyalismo.v1.Economy.flows:type_name -> imperyalismo.v1.Flow
+	50,  // 64: imperyalismo.v1.Economy.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
+	45,  // 65: imperyalismo.v1.Economy.transport:type_name -> imperyalismo.v1.Transport
+	44,  // 66: imperyalismo.v1.Economy.governance:type_name -> imperyalismo.v1.Governance
+	47,  // 67: imperyalismo.v1.EconomyDelta.finances:type_name -> imperyalismo.v1.Finances
+	48,  // 68: imperyalismo.v1.EconomyDelta.stock:type_name -> imperyalismo.v1.Stock
+	49,  // 69: imperyalismo.v1.EconomyDelta.flows:type_name -> imperyalismo.v1.Flow
+	50,  // 70: imperyalismo.v1.EconomyDelta.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
+	45,  // 71: imperyalismo.v1.EconomyDelta.transport:type_name -> imperyalismo.v1.Transport
+	44,  // 72: imperyalismo.v1.EconomyDelta.governance:type_name -> imperyalismo.v1.Governance
+	5,   // 73: imperyalismo.v1.Finances.stage:type_name -> imperyalismo.v1.SolvencyStage
+	6,   // 74: imperyalismo.v1.Flow.reason:type_name -> imperyalismo.v1.FlowReason
+	53,  // 75: imperyalismo.v1.ProvinceEconomy.buildings:type_name -> imperyalismo.v1.Building
+	54,  // 76: imperyalismo.v1.ProvinceEconomy.queue:type_name -> imperyalismo.v1.Construction
+	56,  // 77: imperyalismo.v1.ProvinceEconomy.can_build:type_name -> imperyalismo.v1.BuildingChoice
+	10,  // 78: imperyalismo.v1.ProvinceEconomy.hunger:type_name -> imperyalismo.v1.HungerStage
+	55,  // 79: imperyalismo.v1.ProvinceEconomy.artisan_training:type_name -> imperyalismo.v1.Training
+	55,  // 80: imperyalismo.v1.ProvinceEconomy.master_training:type_name -> imperyalismo.v1.Training
+	51,  // 81: imperyalismo.v1.ProvinceEconomy.survey:type_name -> imperyalismo.v1.Survey
+	52,  // 82: imperyalismo.v1.ProvinceEconomy.deposits:type_name -> imperyalismo.v1.ProvinceDeposit
+	7,   // 83: imperyalismo.v1.ProvinceEconomy.connection:type_name -> imperyalismo.v1.Connection
+	9,   // 84: imperyalismo.v1.Survey.wait:type_name -> imperyalismo.v1.WaitReason
+	48,  // 85: imperyalismo.v1.Survey.missing:type_name -> imperyalismo.v1.Stock
+	8,   // 86: imperyalismo.v1.Building.limit:type_name -> imperyalismo.v1.BuildingLimit
+	48,  // 87: imperyalismo.v1.Building.made:type_name -> imperyalismo.v1.Stock
+	9,   // 88: imperyalismo.v1.Construction.wait:type_name -> imperyalismo.v1.WaitReason
+	48,  // 89: imperyalismo.v1.Construction.missing:type_name -> imperyalismo.v1.Stock
+	9,   // 90: imperyalismo.v1.Training.wait:type_name -> imperyalismo.v1.WaitReason
+	48,  // 91: imperyalismo.v1.Training.missing:type_name -> imperyalismo.v1.Stock
+	58,  // 92: imperyalismo.v1.Technology.queue:type_name -> imperyalismo.v1.Research
+	59,  // 93: imperyalismo.v1.Technology.unknown:type_name -> imperyalismo.v1.UnknownTechnology
+	9,   // 94: imperyalismo.v1.Research.wait:type_name -> imperyalismo.v1.WaitReason
+	61,  // 95: imperyalismo.v1.TechnologyDelta.queue:type_name -> imperyalismo.v1.ResearchQueue
+	59,  // 96: imperyalismo.v1.TechnologyDelta.unknown:type_name -> imperyalismo.v1.UnknownTechnology
+	58,  // 97: imperyalismo.v1.ResearchQueue.entries:type_name -> imperyalismo.v1.Research
+	64,  // 98: imperyalismo.v1.Espionage.spies:type_name -> imperyalismo.v1.Spy
+	63,  // 99: imperyalismo.v1.Espionage.missions:type_name -> imperyalismo.v1.SpyMissionTerms
+	66,  // 100: imperyalismo.v1.Espionage.reports:type_name -> imperyalismo.v1.SpyReport
+	11,  // 101: imperyalismo.v1.SpyMissionTerms.mission:type_name -> imperyalismo.v1.SpyMission
+	11,  // 102: imperyalismo.v1.Spy.mission:type_name -> imperyalismo.v1.SpyMission
+	65,  // 103: imperyalismo.v1.Spy.chances:type_name -> imperyalismo.v1.SpyChance
+	11,  // 104: imperyalismo.v1.SpyChance.mission:type_name -> imperyalismo.v1.SpyMission
+	12,  // 105: imperyalismo.v1.SpyReport.outcome:type_name -> imperyalismo.v1.SpyOutcome
+	11,  // 106: imperyalismo.v1.SpyReport.mission:type_name -> imperyalismo.v1.SpyMission
+	64,  // 107: imperyalismo.v1.EspionageDelta.spies:type_name -> imperyalismo.v1.Spy
+	66,  // 108: imperyalismo.v1.EspionageDelta.reports:type_name -> imperyalismo.v1.SpyReport
+	13,  // 109: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
+	14,  // 110: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
+	48,  // 111: imperyalismo.v1.StandingOrders.reserves:type_name -> imperyalismo.v1.Stock
+	72,  // 112: imperyalismo.v1.StandingOrders.rules:type_name -> imperyalismo.v1.StandingRule
+	73,  // 113: imperyalismo.v1.StandingRule.train_workers:type_name -> imperyalismo.v1.TrainWorkersRule
+	16,  // 114: imperyalismo.v1.StandingRule.outcome:type_name -> imperyalismo.v1.RuleOutcome
+	15,  // 115: imperyalismo.v1.TrainWorkersRule.level:type_name -> imperyalismo.v1.WorkerLevel
+	116, // [116:116] is the sub-list for method output_type
+	116, // [116:116] is the sub-list for method input_type
+	116, // [116:116] is the sub-list for extension type_name
+	116, // [116:116] is the sub-list for extension extendee
+	0,   // [0:116] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_server_proto_init() }
@@ -6494,13 +6907,16 @@ func file_imperyalismo_v1_server_proto_init() {
 	file_imperyalismo_v1_server_proto_msgTypes[12].OneofWrappers = []any{}
 	file_imperyalismo_v1_server_proto_msgTypes[17].OneofWrappers = []any{}
 	file_imperyalismo_v1_server_proto_msgTypes[18].OneofWrappers = []any{}
+	file_imperyalismo_v1_server_proto_msgTypes[55].OneofWrappers = []any{
+		(*StandingRule_TrainWorkers)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_server_proto_rawDesc), len(file_imperyalismo_v1_server_proto_rawDesc)),
-			NumEnums:      15,
-			NumMessages:   54,
+			NumEnums:      17,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
