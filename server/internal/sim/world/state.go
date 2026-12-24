@@ -13,7 +13,7 @@ func (w *World) State(c *kernel.Coder) {
 	codeTable(c, &w.nations, codeNation)
 	codeTable(c, &w.provinces, codeProvince)
 	codeTable(c, &w.towns, codeTown)
-	codeTable(c, &w.units, codeUnit)
+	codeTable(c, &w.units, w.codeUnit)
 	codeTable(c, &w.deposits, codeDeposit)
 	if c.Reading() && c.Err() == nil {
 		w.check(c)
@@ -45,7 +45,7 @@ func codeTown(c *kernel.Coder, t *Town) {
 	codeHex(c, &t.Hex)
 }
 
-func codeUnit(c *kernel.Coder, u *Unit) {
+func (w *World) codeUnit(c *kernel.Coder, u *Unit) {
 	kernel.CodeInt(c, &u.ID)
 	kernel.CodeInt(c, &u.Owner)
 	c.Text(&u.Type)
@@ -54,6 +54,14 @@ func codeUnit(c *kernel.Coder, u *Unit) {
 		kernel.CodeInt(c, &u.Morale)
 	} else {
 		u.Morale = FullMorale
+	}
+	if c.Since(5) {
+		kernel.CodeInt(c, &u.Strength)
+		kernel.CodeInt(c, &u.FullStrength)
+	} else {
+		kind, _ := w.content.Units.Get(u.Type) // check refuses a unit of no type.
+		u.FullStrength = fullStrength(kind)
+		u.Strength = u.FullStrength
 	}
 }
 
@@ -125,8 +133,13 @@ func (w *World) check(c *kernel.Coder) {
 		}
 	}
 	for _, u := range w.units.rows {
-		_, known := w.content.Units.Get(u.Type)
-		if _, ok := w.nations.get(u.Owner); !ok || !known || u.Morale < 0 || u.Morale > FullMorale {
+		kind, known := w.content.Units.Get(u.Type)
+		least := kernel.Quantity(0)
+		if kind.Class != "" {
+			least = 1
+		}
+		if _, ok := w.nations.get(u.Owner); !ok || !known || u.Morale < 0 || u.Morale > FullMorale ||
+			u.Strength < least || u.Strength > u.FullStrength || u.FullStrength > least*MaxStrength {
 			c.Fail("unit %d is not valid", u.ID)
 		}
 	}

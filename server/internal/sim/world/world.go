@@ -75,10 +75,26 @@ type Unit struct {
 	Hex  Hex
 	// Morale is from 0 to [FullMorale]. The rules for it are in sim/military.
 	Morale kernel.Quantity
+	// Strength is what is left of FullStrength, the strength that the unit had when it was new. A military unit
+	// has at least 1 of it, because it is removed at 0. A civilian has none of either.
+	Strength, FullStrength kernel.Quantity
+}
+
+// Quarters returns how many quarters of its full strength a unit has left, rounded up: 1 to 4, or 0 for a
+// civilian. It is all that others learn about its strength.
+func (u Unit) Quarters() uint32 {
+	if u.FullStrength <= 0 {
+		return 0
+	}
+	return uint32((4*u.Strength + u.FullStrength - 1) / u.FullStrength) //nolint:gosec // At most 4.
 }
 
 // FullMorale is the morale of a new unit.
 const FullMorale = kernel.One
+
+// MaxStrength is the most strength that a unit can have. It leaves room for the arithmetic of combat, and is
+// far more than any unit has.
+const MaxStrength = 1000 * kernel.One
 
 // Deposit is a place where a good can be extracted that does not grow everywhere. A deposit of a staple
 // is a start guarantee: it lets the staple be extracted on terrain that does not suit it.
@@ -148,17 +164,22 @@ func (w *World) Deposit(id DepositID) (Deposit, bool) { return w.deposits.get(id
 // Deposits iterates over the deposits. The world has none before [World.PlaceDeposits].
 func (w *World) Deposits() iter.Seq[Deposit] { return w.deposits.all() }
 
-// AddUnit creates a unit with full morale and returns its new ID. It returns ErrNoNation or ErrNoUnitType if the
-// owner or type does not exist. Whether the unit can stand on the hex is for the caller to check.
+// AddUnit creates a unit with full morale and the strength in the content, and returns its new ID. Technologies
+// can make it stronger: see military.Military.AddUnit, which is what the rules use. It returns ErrNoNation or
+// ErrNoUnitType if the owner or type does not exist. Whether the unit can stand on the hex is for the caller to check.
 func (w *World) AddUnit(owner NationID, unitType string, at Hex) (UnitID, error) {
 	if _, ok := w.nations.get(owner); !ok {
 		return 0, fmt.Errorf("add unit: %w: %d", ErrNoNation, owner)
 	}
-	if _, ok := w.content.Units.Get(unitType); !ok {
+	kind, ok := w.content.Units.Get(unitType)
+	if !ok {
 		return 0, fmt.Errorf("add unit: %w: %q", ErrNoUnitType, unitType)
 	}
 	id, err := w.units.add(func(id UnitID) Unit {
-		return Unit{ID: id, Owner: owner, Type: unitType, Hex: at, Morale: FullMorale}
+		strength := fullStrength(kind)
+		return Unit{
+			ID: id, Owner: owner, Type: unitType, Hex: at, Morale: FullMorale, Strength: strength, FullStrength: strength,
+		}
 	})
 	if err != nil {
 		return 0, fmt.Errorf("add unit: %w", err)
@@ -185,6 +206,39 @@ func (w *World) SetMorale(id UnitID, morale kernel.Quantity) error {
 	}
 	w.units.rows[i].Morale = min(max(morale, 0), FullMorale)
 	return nil
+}
+
+// SetStrength changes the strength of a unit, or returns ErrNoUnit. A value outside 0 to its full strength counts
+// as the nearest of the two. The caller removes a unit that has none left.
+func (w *World) SetStrength(id UnitID, strength kernel.Quantity) error {
+	i, ok := w.units.find(id)
+	if !ok {
+		return fmt.Errorf("set strength: %w: %d", ErrNoUnit, id)
+	}
+	u := &w.units.rows[i]
+	u.Strength = min(max(strength, 0), u.FullStrength)
+	return nil
+}
+
+// SetFullStrength makes a unit as good as new with another full strength, or returns ErrNoUnit. More than
+// [MaxStrength] counts as that.
+func (w *World) SetFullStrength(id UnitID, strength kernel.Quantity) error {
+	i, ok := w.units.find(id)
+	if !ok {
+		return fmt.Errorf("set full strength: %w: %d", ErrNoUnit, id)
+	}
+	u := &w.units.rows[i]
+	u.FullStrength = min(max(strength, 0), MaxStrength)
+	u.Strength = u.FullStrength
+	return nil
+}
+
+// fullStrength returns the strength of a new unit without technologies.
+func fullStrength(kind content.Unit) kernel.Quantity {
+	if kind.Class == "" {
+		return 0
+	}
+	return min(kernel.Quantity(kind.Strength), MaxStrength)
 }
 
 // RemoveUnit deletes a unit for good, or returns ErrNoUnit. Its ID is not used again.

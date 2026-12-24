@@ -25,7 +25,9 @@ import (
 //
 // Version 4 added the kinds of orders and the stances of units, the world market, what nations know and research,
 // and the price and time of a recruit in training.
-const SnapshotVersion = 4
+//
+// Version 5 added the strength of units and the secret that the luck of combat comes from.
+const SnapshotVersion = 5
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

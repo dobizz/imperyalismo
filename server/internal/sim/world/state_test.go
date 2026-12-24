@@ -2,9 +2,12 @@ package world_test
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 	"testing"
+	"testing/fstest"
 
+	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel/kerneltest"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -85,7 +88,7 @@ func TestReadsUnitsOfVersion1(t *testing.T) {
 	for data[start] == other[start] {
 		start++
 	}
-	const length = 2 // Of both numbers. Only the first byte of them differs.
+	const length = 2 + 2 // Of both numbers, of which only the first byte differs, and of no strength, which came later.
 	if !bytes.Equal(data[start+1:], other[start+1:]) {
 		t.Fatal("this test no longer knows where the morale is")
 	}
@@ -96,5 +99,67 @@ func TestReadsUnitsOfVersion1(t *testing.T) {
 	}
 	if u, ok := loop.World().Unit(id); !ok || u.Morale != world.FullMorale {
 		t.Errorf("unit %+v, want full morale", u)
+	}
+}
+
+// Before version 5 units had no strength. Theirs is then that of a new unit.
+func TestStrengthOfOlderVersions(t *testing.T) {
+	t.Parallel()
+	files := worldtest.Files()
+	files["units/test.yaml"].Data = []byte("- {key: " + worldtest.UnitType + `, name: Test Unit, class: infantry, cost: {money: 1},
+  population: 1, recruit_time: 1, upkeep: 1, food: 1, speed: 1, vision: 1, strength: 5000}
+`)
+	files["balance/test.yaml"] = &fstest.MapFile{Data: []byte("- {key: matchup_infantry_infantry, value: 101}\n")}
+	set, err := content.Load(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := world.New(set, worldtest.Nations())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := addUnit(t, w, 1, at(0, 20))
+	if u, _ := w.Unit(id); u.Strength != 5000 || u.FullStrength != 5000 {
+		t.Fatalf("a new unit is %+v", u)
+	}
+	encode := func(strength kernel.Quantity) []byte {
+		if err := w.SetStrength(id, strength); err != nil {
+			t.Fatal(err)
+		}
+		data, err := kernel.EncodeState(newLoop(t, w))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	data, other := encode(4000), encode(4001)
+	start := 0
+	for data[start] == other[start] {
+		start++
+	}
+	const length = 2 + 2 // Of the strength and the full strength.
+	loop, err := kernel.DecodeOldState(4, slices.Delete(slices.Clone(data), start, start+length), world.Blank(set))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := loop.World().Unit(id); u.Strength != 5000 || u.FullStrength != 5000 {
+		t.Errorf("read %+v, want full strength", u)
+	}
+	// No military unit is without strength, and none has more than its full strength.
+	if loop, err = kernel.DecodeState(data, world.Blank(set)); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := loop.World().Unit(id); u.Strength != 4000 || u.FullStrength != 5000 {
+		t.Errorf("read %+v", u)
+	}
+	if _, err := kernel.DecodeState(encode(0), world.Blank(set)); !errors.Is(err, kernel.ErrEncoding) {
+		t.Errorf("read a unit without strength: %v", err)
+	}
+	full := encode(5000)
+	copy(full[start:], full[start+2:start+4])
+	full[start+2]-- // Now the full strength is a little less.
+	full[start+2]--
+	if _, err := kernel.DecodeState(full, world.Blank(set)); !errors.Is(err, kernel.ErrEncoding) {
+		t.Errorf("read a unit with too much strength: %v", err)
 	}
 }

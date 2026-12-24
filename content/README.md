@@ -164,7 +164,7 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
   supplies: [{good: gunpowder, amount: 50}] # other goods per economy tick
   speed: 1000                  # thousandths of a hex per economy tick on the easiest terrain
   vision: 2                    # hexes on open terrain
-  strength: 10000              # of a full unit, in thousandths
+  strength: 10000              # of a new unit, in thousandths, at most 1000000
   requires: [example_tech]     # technologies needed to recruit it
 ```
 
