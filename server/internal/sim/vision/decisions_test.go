@@ -80,8 +80,11 @@ var decisions = map[string]decision{
 	"world.Unit.Owner": sentAs("Unit.owner"),
 	"world.Unit.Type":  sentAs("Unit.type"),
 	"world.Unit.Hex":   sentAs("Unit.column", "Unit.row", "UnitMove.column", "UnitMove.row"),
-	"world.Unit.Morale": withheld("only for the owner for now: that of a foreign unit tells that its nation is insolvent. The military " +
-		"screen, task P5-11, sends it"),
+	// Only to the owner: that of a foreign unit tells that its nation is insolvent.
+	"world.Unit.Morale": sentAs("Unit.morale", "UnitMove.morale"),
+	// Exactly to the owner. Others get how many quarters are left, see "What a fight shows" in anti-cheat.md.
+	"world.Unit.Strength":     sentAs("Unit.strength", "UnitMove.strength"),
+	"world.Unit.FullStrength": withheld("tells which technologies the nation has. The quarters are counted from it"),
 
 	"world.Deposit.ID": withheld("internal ID"),
 	// Only of deposits in a province of the nation, and of hidden ones only those that it knows.

@@ -1309,7 +1309,12 @@ type Unit struct {
 	// The order of a unit of the player. It is not set for a unit without one, and never for others.
 	Order *UnitOrder `protobuf:"bytes,8,opt,name=order,proto3" json:"order,omitempty"`
 	// Set for every unit of the player, and never for others.
-	Stance        Stance `protobuf:"varint,9,opt,name=stance,proto3,enum=imperyalismo.v1.Stance" json:"stance,omitempty"`
+	Stance Stance `protobuf:"varint,9,opt,name=stance,proto3,enum=imperyalismo.v1.Stance" json:"stance,omitempty"`
+	// For a unit of the player the strength that it has left, in thousandths. For a unit of another nation only
+	// how many quarters of its full strength are left, rounded up: 1 to 4. 0 for civilians and last-seen units.
+	Strength uint32 `protobuf:"varint,10,opt,name=strength,proto3" json:"strength,omitempty"`
+	// From 0 to 1000. Set for every unit of the player, and never for others.
+	Morale        *uint32 `protobuf:"varint,11,opt,name=morale,proto3,oneof" json:"morale,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1405,6 +1410,20 @@ func (x *Unit) GetStance() Stance {
 		return x.Stance
 	}
 	return Stance_STANCE_UNSPECIFIED
+}
+
+func (x *Unit) GetStrength() uint32 {
+	if x != nil {
+		return x.Strength
+	}
+	return 0
+}
+
+func (x *Unit) GetMorale() uint32 {
+	if x != nil && x.Morale != nil {
+		return *x.Morale
+	}
+	return 0
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -1806,7 +1825,8 @@ func (x *HexChange) GetOwner() string {
 	return ""
 }
 
-// UnitMove is a unit that is still in view, on another hex, or with another step, route, order or stance.
+// UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
+// stance, strength or morale.
 type UnitMove struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Id     uint64                 `protobuf:"fixed64,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1820,7 +1840,11 @@ type UnitMove struct {
 	// The order that replaces that of the unit. An empty one takes it away. Not set if it is the same.
 	Order *UnitOrder `protobuf:"bytes,6,opt,name=order,proto3" json:"order,omitempty"`
 	// The new stance. Unspecified if it is the same.
-	Stance        Stance `protobuf:"varint,7,opt,name=stance,proto3,enum=imperyalismo.v1.Stance" json:"stance,omitempty"`
+	Stance Stance `protobuf:"varint,7,opt,name=stance,proto3,enum=imperyalismo.v1.Stance" json:"stance,omitempty"`
+	// The new strength, as in Unit. 0 if it is the same.
+	Strength uint32 `protobuf:"varint,8,opt,name=strength,proto3" json:"strength,omitempty"`
+	// The new morale. Not set if it is the same, and never for units of other nations.
+	Morale        *uint32 `protobuf:"varint,9,opt,name=morale,proto3,oneof" json:"morale,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1902,6 +1926,20 @@ func (x *UnitMove) GetStance() Stance {
 		return x.Stance
 	}
 	return Stance_STANCE_UNSPECIFIED
+}
+
+func (x *UnitMove) GetStrength() uint32 {
+	if x != nil {
+		return x.Strength
+	}
+	return 0
+}
+
+func (x *UnitMove) GetMorale() uint32 {
+	if x != nil && x.Morale != nil {
+		return *x.Morale
+	}
+	return 0
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
@@ -4170,7 +4208,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05owner\x18\a \x01(\tR\x05owner\"0\n" +
 	"\x04Town\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
-	"\x03row\x18\x02 \x01(\rR\x03row\"\xae\x02\n" +
+	"\x03row\x18\x02 \x01(\rR\x03row\"\xf2\x02\n" +
 	"\x04Unit\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\rR\x03row\x12\x14\n" +
@@ -4180,7 +4218,11 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x04step\x18\x06 \x01(\v2\x19.imperyalismo.v1.UnitStepR\x04step\x120\n" +
 	"\x05route\x18\a \x01(\v2\x1a.imperyalismo.v1.UnitRouteR\x05route\x120\n" +
 	"\x05order\x18\b \x01(\v2\x1a.imperyalismo.v1.UnitOrderR\x05order\x12/\n" +
-	"\x06stance\x18\t \x01(\x0e2\x17.imperyalismo.v1.StanceR\x06stance\"i\n" +
+	"\x06stance\x18\t \x01(\x0e2\x17.imperyalismo.v1.StanceR\x06stance\x12\x1a\n" +
+	"\bstrength\x18\n" +
+	" \x01(\rR\bstrength\x12\x1b\n" +
+	"\x06morale\x18\v \x01(\rH\x00R\x06morale\x88\x01\x01B\t\n" +
+	"\a_morale\"i\n" +
 	"\tUnitOrder\x12.\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1a.imperyalismo.v1.OrderKindR\x04kind\x12\x14\n" +
 	"\x05hexes\x18\x02 \x03(\rR\x05hexes\x12\x16\n" +
@@ -4214,7 +4256,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\avisible\x18\x02 \x01(\bR\avisible\x12$\n" +
 	"\x0elast_seen_tick\x18\x03 \x01(\rR\flastSeenTick\x12\x19\n" +
 	"\x05owner\x18\x04 \x01(\tH\x00R\x05owner\x88\x01\x01B\b\n" +
-	"\x06_owner\"\x88\x02\n" +
+	"\x06_owner\"\xcc\x02\n" +
 	"\bUnitMove\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\rR\x06column\x12\x10\n" +
@@ -4222,7 +4264,10 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x04step\x18\x04 \x01(\v2\x19.imperyalismo.v1.UnitStepR\x04step\x120\n" +
 	"\x05route\x18\x05 \x01(\v2\x1a.imperyalismo.v1.UnitRouteR\x05route\x120\n" +
 	"\x05order\x18\x06 \x01(\v2\x1a.imperyalismo.v1.UnitOrderR\x05order\x12/\n" +
-	"\x06stance\x18\a \x01(\x0e2\x17.imperyalismo.v1.StanceR\x06stance\"\x91\x02\n" +
+	"\x06stance\x18\a \x01(\x0e2\x17.imperyalismo.v1.StanceR\x06stance\x12\x1a\n" +
+	"\bstrength\x18\b \x01(\rR\bstrength\x12\x1b\n" +
+	"\x06morale\x18\t \x01(\rH\x00R\x06morale\x88\x01\x01B\t\n" +
+	"\a_morale\"\x91\x02\n" +
 	"\x06Market\x12.\n" +
 	"\x06offers\x18\x01 \x03(\v2\x16.imperyalismo.v1.OfferR\x06offers\x128\n" +
 	"\n" +
@@ -4684,7 +4729,9 @@ func file_imperyalismo_v1_server_proto_init() {
 		(*ServerMessage_Notice)(nil),
 		(*ServerMessage_Pong)(nil),
 	}
+	file_imperyalismo_v1_server_proto_msgTypes[5].OneofWrappers = []any{}
 	file_imperyalismo_v1_server_proto_msgTypes[10].OneofWrappers = []any{}
+	file_imperyalismo_v1_server_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

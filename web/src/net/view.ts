@@ -77,6 +77,13 @@ export interface Unit extends Sighting {
   readonly order?: Order;
   /** What the player's own unit does by itself. Missing for those of others. */
   readonly stance?: Stance;
+  /**
+   * What is left of the strength of the player's own unit, in thousandths. Of another unit only how many
+   * quarters of its full strength are left, from 1 to 4. Missing for civilians.
+   */
+  readonly strength?: number;
+  /** From 0 to 1000, of the player's own unit. Missing for those of others. */
+  readonly morale?: number;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -441,12 +448,14 @@ class Draft {
   }
 
   addUnits(units: readonly SentUnit[]) {
-    for (const { id, column, row, owner, type, step, route, order, stance } of units) {
+    for (const unit of units) {
+      const { id, column, row, owner, type, step, route, order, stance, strength, morale } = unit;
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
         ...way(step, route?.hexes),
         ...task(order, stance),
+        ...force(strength, morale),
       });
     }
   }
@@ -459,10 +468,11 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now. An order or stance that is not sent
-   * is the one before.
+   * sent is the one before, without the hex that the unit is on now. An order, stance, strength or morale
+   * that is not sent is the one before.
    */
-  moveUnit({ id, column, row, step, route, order, stance }: UnitMove) {
+  moveUnit(move: UnitMove) {
+    const { id, column, row, step, route, order, stance, strength, morale } = move;
     const unit = this.view.units.get(id);
     if (!unit) {
       throw new ViewError("a unit that is not in view moves");
@@ -477,6 +487,7 @@ class Draft {
       ...{ id, column, row, owner, type },
       ...way(step, hexes),
       ...task(order ?? unit.order, stance || unit.stance),
+      ...force(strength || unit.strength, morale ?? unit.morale),
     });
   }
 }
@@ -510,4 +521,12 @@ function task(
     }),
     ...(stance && { stance }),
   };
+}
+
+/** The strength and morale of a unit, without those that the player does not know. */
+function force(
+  strength: number | undefined,
+  morale: number | undefined,
+): Pick<Unit, "strength" | "morale"> {
+  return { ...(strength && { strength }), ...(morale !== undefined && { morale }) };
 }

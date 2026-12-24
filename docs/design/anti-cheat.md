@@ -67,6 +67,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | A unit follows its target through fog | Orders know a target by its number in the nation's own view, which ends when it goes out of sight. The units then go to where it was last seen |
 | A full hex or a unit that reacts reveals others | Only own units count for the stacking limit, and units react only to what their nation sees |
 | Orders and stances of a unit in sight | Sent only to its owner |
+| Morale and strength of a unit in sight | Morale is sent only to its owner. Of the strength others get the quarters that are left, see [below](#what-a-fight-shows) |
+| Luck in a fight tells that others fight elsewhere | Strikes draw from no shared sequence. Their luck follows from a secret of the match, the tick, the hexes and the nations |
 | How soon a unit starts tells how busy others are | Each nation has its own budget for planning ways. A nation's own long searches delay its own later units, which an observer of those could notice; it says nothing about the map or about anyone's units |
 | "Why can I not build here?" reveals a deposit | A deposit that the nation has not found is treated as missing |
 | A survey reveals a deposit before it ends | Its cost, time, progress, answers and refusals do not depend on the deposits |
@@ -102,6 +104,16 @@ A technology costs 10% less for each neighbour and treaty partner that knows it,
 - A treaty with a technology tells the other side something on purpose: whoever offers it knows it, and whoever asks for it does not.
 
 The non-interference test changes what others know and research, but only in ways that leave these numbers the same.
+
+### What a fight shows
+
+A player sees how many quarters of its strength a foreign unit in sight has left, rounded up. This is a small, intended disclosure, so that a player can tell a worn unit from a fresh one.
+
+- The quarters are counted from what the unit had when it was new. They do not tell the number itself, nor what technologies have added to it.
+- Morale is not shown, because it would tell that a nation cannot pay its army. Last-seen units show neither.
+- What the player's own units lose is exact. From that a player can work out roughly how strong and willing the ones that strike them are.
+- Units choose their targets only by what their nation sees, also among the quarters.
+- A foreign unit that falls looks like one that went out of view.
 
 ### The key test: non-interference
 

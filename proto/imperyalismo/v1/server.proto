@@ -111,6 +111,11 @@ message Unit {
   UnitOrder order = 8;
   // Set for every unit of the player, and never for others.
   Stance stance = 9;
+  // For a unit of the player the strength that it has left, in thousandths. For a unit of another nation only
+  // how many quarters of its full strength are left, rounded up: 1 to 4. 0 for civilians and last-seen units.
+  uint32 strength = 10;
+  // From 0 to 1000. Set for every unit of the player, and never for others.
+  optional uint32 morale = 11;
 }
 
 // UnitOrder is what a unit of the player was told to do.
@@ -199,7 +204,8 @@ message HexChange {
   optional string owner = 4;
 }
 
-// UnitMove is a unit that is still in view, on another hex, or with another step, route, order or stance.
+// UnitMove is a unit that is still in view, on another hex, or with another step, route, order,
+// stance, strength or morale.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -213,6 +219,10 @@ message UnitMove {
   UnitOrder order = 6;
   // The new stance. Unspecified if it is the same.
   Stance stance = 7;
+  // The new strength, as in Unit. 0 if it is the same.
+  uint32 strength = 8;
+  // The new morale. Not set if it is the same, and never for units of other nations.
+  optional uint32 morale = 9;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in

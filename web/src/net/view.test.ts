@@ -410,6 +410,31 @@ test("keeps the order and stance of a unit until they change", () => {
   expect(whole.units.get(1n)).toMatchObject({ order: attack, stance: Stance.AGGRESSIVE });
 });
 
+test("keeps the strength and morale of a unit until they change", () => {
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [
+        { id: 1n, owner: "ming", type: "pikemen", strength: 9500, morale: 940 },
+        { id: 2n, owner: "france", type: "pikemen", strength: 4 },
+      ],
+    }),
+  );
+  expect(whole.units.get(1n)).toMatchObject({ strength: 9500, morale: 940 });
+  expect(whole.units.get(2n)).toMatchObject({ strength: 4 });
+  expect(whole.units.get(2n)).not.toHaveProperty("morale");
+
+  const move = (view: typeof whole, change: MessageInitShape<typeof UnitMoveSchema>) =>
+    applyDelta(view, delta({ movedUnits: [{ column: 0, row: 0, ...change }] }));
+  const same = move(whole, { id: 1n });
+  expect(same.units.get(1n)).toMatchObject({ strength: 9500, morale: 940 });
+  const beaten = move(move(same, { id: 1n, strength: 12, morale: 0 }), { id: 2n, strength: 3 });
+  expect(beaten.units.get(1n)).toMatchObject({ strength: 12, morale: 0 });
+  expect(beaten.units.get(2n)).toMatchObject({ strength: 3 });
+  expect(beaten.units.get(2n)).not.toHaveProperty("morale");
+});
+
 const learned = () =>
   fromSnapshot(
     create(ViewSnapshotSchema, {

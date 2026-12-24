@@ -249,9 +249,10 @@ func (f *Feed) addUnits(delta *pb.ViewDelta, before, now []visibleUnit) {
 		case old.seenUnit != u.seenUnit:
 			fresh = append(fresh, u)
 		case old.index != u.index || old.leg != u.leg || !slices.Equal(old.route, u.route) ||
-			old.task.stance != u.task.stance || !old.task.equal(&u.task):
+			old.task.stance != u.task.stance || !old.task.equal(&u.task) || old.force != u.force:
 			move := unitMove(id(u), old, u)
 			f.vision.changeTask(move, f.nation, &old.task, &u.task)
+			changeForce(move, old.force, u.force)
 			delta.MovedUnits = append(delta.MovedUnits, move)
 		}
 	}
