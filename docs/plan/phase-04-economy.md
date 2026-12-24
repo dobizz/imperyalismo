@@ -118,7 +118,7 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-15: Tariff and embargo screen
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-11, P4-13
 - **Files:** `web/src/features/market`
 - **Do:** A page of the market panel that shows and sets the tariff for each partner, closes and opens trade, shows when an embargo may change again, and lists the tariffs and embargoes of others against the player.
