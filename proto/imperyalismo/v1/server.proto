@@ -50,6 +50,8 @@ message ViewSnapshot {
   Economy economy = 8;
   // The world market, as far as the nation has a part in it.
   Market market = 20;
+  // The technology of the nation itself.
+  Technology technology = 21;
 }
 
 // HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
@@ -180,6 +182,8 @@ message ViewDelta {
   EconomyDelta economy = 10;
   // Not set if nothing changed in the market.
   MarketDelta market = 20;
+  // Not set if nothing changed in the technology.
+  TechnologyDelta technology = 21;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -422,8 +426,8 @@ message ProvinceEconomy {
   // How many buildings and entries of the queue fit in the province, and how many more do now.
   uint32 slots = 4;
   uint32 free_slots = 5;
-  // What the province has a place for, whether or not there is a free slot. It says nothing about what the
-  // nation does not know, such as a deposit that nobody has found.
+  // What the province has a place for and the nation the technology for, whether or not there is a free slot. It
+  // says nothing about what the nation does not know, such as a deposit that nobody has found.
   repeated BuildingChoice can_build = 6;
 
   int64 laborers = 7;
@@ -559,6 +563,10 @@ enum WaitReason {
   WAIT_REASON_HUNGER = 4;
   // The province has nobody to train.
   WAIT_REASON_WORKERS = 5;
+  // The game year of the technology has not come.
+  WAIT_REASON_YEAR = 6;
+  // The nation lacks a technology that this one needs.
+  WAIT_REASON_PREREQUISITE = 7;
 }
 
 enum HungerStage {
@@ -569,11 +577,63 @@ enum HungerStage {
   HUNGER_STAGE_STARVING = 4;
 }
 
-// BuildingChoice is a building that a province has a place for.
+// BuildingChoice is a building that the nation can build in a province.
 message BuildingChoice {
   string building = 1;
   // The goods that it can extract there. Empty if it extracts none.
   repeated string goods = 2;
+}
+
+// Technology is what a nation knows and works on. Technologies are given by their keys, and money and paper in
+// thousandths.
+message Technology {
+  // In ascending order.
+  repeated string known = 1;
+  // Research. Work goes on only at the first entry that can proceed.
+  repeated Research queue = 2;
+  // All technologies that the nation does not know, by key, also those in the queue.
+  repeated UnknownTechnology unknown = 3;
+  // How long any technology takes, in economy ticks of work, each of which is a minute.
+  uint32 needed = 4;
+}
+
+// Research is an entry of the research queue.
+message Research {
+  string technology = 1;
+  // Economy ticks of work.
+  uint32 done = 2;
+  // What the rest of the work costs at the present price. It is paid bit by bit.
+  int64 money_left = 3;
+  int64 paper_left = 4;
+  WaitReason wait = 5;
+}
+
+// UnknownTechnology is what a technology would cost the nation now.
+message UnknownTechnology {
+  string technology = 1;
+  // How much less it costs because neighbours and treaty partners know it. The player is not told who they
+  // are.
+  uint32 discount_percent = 2;
+  // The price of all of the work, with the discount.
+  int64 money = 3;
+  int64 paper = 4;
+  // Economy ticks of work, which stay with a technology that is not in the queue.
+  uint32 done = 5;
+}
+
+// TechnologyDelta holds the parts of a Technology that changed.
+message TechnologyDelta {
+  // Technologies that are known now. Each of them leaves the unknown ones.
+  repeated string learned = 1;
+  // The whole queue. Not set if it is the same as before.
+  ResearchQueue queue = 2;
+  // Each replaces the one with the same key.
+  repeated UnknownTechnology unknown = 3;
+}
+
+// ResearchQueue is a research queue, which may be empty.
+message ResearchQueue {
+  repeated Research entries = 1;
 }
 
 // CommandResult answers one Command.

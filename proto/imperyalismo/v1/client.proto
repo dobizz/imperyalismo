@@ -30,8 +30,8 @@ message Command {
   // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
   string client_command_id = 1;
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
-  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy, and
-  // 50 to 59 for the military.
+  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
+  // 50 to 59 for the military, and 60 to 69 for technology.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -59,6 +59,9 @@ message Command {
     PatrolUnits patrol_units = 57;
     GuardUnits guard_units = 58;
     SetStance set_stance = 59;
+    QueueResearch queue_research = 60;
+    MoveResearch move_research = 61;
+    CancelResearch cancel_research = 62;
   }
 }
 
@@ -107,7 +110,19 @@ message ChooseEvent {
 message TreatyTerm {
   oneof term {
     TreatyPayment payment = 1;
+    TreatyTechnology technology = 2;
   }
+}
+
+// TreatyTechnology teaches the other nation a technology when the treaty is signed. The giver keeps it.
+//
+// A command is NOT_ABLE if the year of the technology has not come, or if the sender would have to give what
+// it does not know, or would get what it knows or lacks a prerequisite for. If that is so for the other
+// nation, only the other nation is told.
+message TreatyTechnology {
+  TreatySide giver = 1;
+  // The key of the technology.
+  string technology = 2;
 }
 
 // TreatyPayment hands over money or a good.
@@ -328,6 +343,29 @@ message SetStance {
   repeated fixed64 units = 1;
   // Must be set.
   Stance stance = 2;
+}
+
+// QueueResearch adds a technology to the end of the research queue of the nation. It may come before its
+// year or before its prerequisites, and then it waits. The result is NOT_ABLE if the nation knows it or has
+// it in the queue, or if the queue is full.
+message QueueResearch {
+  // The key of the technology in the content.
+  string technology = 1;
+}
+
+// MoveResearch changes the order of the research queue.
+message MoveResearch {
+  // The key of a technology in the queue.
+  string technology = 1;
+  // The new place, where 0 is the first. A place past the end means the last.
+  uint32 position = 2;
+}
+
+// CancelResearch takes a technology out of the research queue. The work that is done stays with it for when
+// it is queued again, and nothing is paid back.
+message CancelResearch {
+  // The key of a technology in the queue.
+  string technology = 1;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
