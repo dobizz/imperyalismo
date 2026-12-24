@@ -249,7 +249,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -278,10 +278,11 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	t.Helper()
 	p := &pair{
 		t: t, rng: rand.New(rand.NewPCG(seed, 5)), //nolint:gosec // A repeatable test.
-		supplyRNG: rand.New(rand.NewPCG(seed, 6)), //nolint:gosec // The same.
-		loanRNG:   rand.New(rand.NewPCG(seed, 7)), //nolint:gosec // The same.
-		aboardRNG: rand.New(rand.NewPCG(seed, 8)), //nolint:gosec // The same.
-		siegeRNG:  rand.New(rand.NewPCG(seed, 9)), //nolint:gosec // The same.
+		supplyRNG: rand.New(rand.NewPCG(seed, 6)),  //nolint:gosec // The same.
+		loanRNG:   rand.New(rand.NewPCG(seed, 7)),  //nolint:gosec // The same.
+		aboardRNG: rand.New(rand.NewPCG(seed, 8)),  //nolint:gosec // The same.
+		siegeRNG:  rand.New(rand.NewPCG(seed, 9)),  //nolint:gosec // The same.
+		ordersRNG: rand.New(rand.NewPCG(seed, 10)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -614,6 +615,26 @@ var hiddenChanges = []hiddenChange{
 	{"loans of others", (*pair).lendSecretly},
 	{"passengers of others", func(p *pair) { p.board = true }},
 	{"sieges and occupations of others", (*pair).secretSieges},
+	{"standing orders of others", (*pair).secretRules},
+}
+
+// secretRules gives a rival a reserve and a standing order, which trains artisans in its capital. The rival
+// is one whose money nothing shows the player.
+func (p *pair) secretRules() {
+	const change = "standing orders of others"
+	quiet := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		return id == p.foe || id == p.target || slices.Contains(p.traders[:], id) || slices.Contains(p.partners, id)
+	})
+	if len(quiet) == 0 {
+		return
+	}
+	nation := quiet[p.ordersRNG.IntN(len(quiet))]
+	w := p.other.State().World
+	n, _ := w.Nation(nation)
+	capital, _ := w.Province(n.Capital)
+	tick := kernel.Tick(p.ordersRNG.IntN(100))
+	p.commandAt(tick, change, p.seats[nation], p.pack(reserveCommand("", 1+p.ordersRNG.Int64N(1_000_000))))
+	p.commandAt(tick+1, change, p.seats[nation], p.pack(ruleCommand(0, trainRule(capital.Key, artisanLevel, 1000))))
 }
 
 // lendSecretly gives two rivals a loan, which is repaid, and a subsidy that cannot be paid.
@@ -1720,7 +1741,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {

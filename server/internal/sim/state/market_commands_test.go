@@ -227,7 +227,7 @@ func (a aboard) State(c *kernel.Coder) { a.w.StateAboard(c) }
 // addedIn8 returns how many bytes of the state came with version 8.
 func addedIn8(t *testing.T, s *State) int {
 	t.Helper()
-	n := 0
+	n := addedIn9(t, s) // It comes after what version 8 added, and every older version lacks it too.
 	for _, part := range []interface{ State(c *kernel.Coder) }{contracts{s.Treaties}, aboard{s.World}, sieges{s}} {
 		n += len(encoded(t, part)) - len(encoded(t, nothing{}))
 	}

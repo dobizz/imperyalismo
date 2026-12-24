@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
@@ -127,6 +128,9 @@ func newState(config Config) (*State, error) {
 		return nil, err
 	}
 	if s.Espionage, err = espionage.New(s.World); err != nil {
+		return nil, err
+	}
+	if s.Standing, err = orders.New(s.World); err != nil {
 		return nil, err
 	}
 	s.connect()

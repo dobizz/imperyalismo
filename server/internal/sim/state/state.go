@@ -12,6 +12,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
@@ -30,6 +31,8 @@ type State struct {
 	Treaties  *diplomacy.Treaties
 	Tech      *tech.Tech
 	Espionage *espionage.Espionage
+	// Standing holds the reserves and standing orders of the nations.
+	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
 	Calendar calendar.Calendar
 	Events   *events.Events
@@ -67,7 +70,7 @@ func (s *State) books() vision.Books {
 	return vision.Books{
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
-		Contracts: s.Treaties, Sieges: s.Military,
+		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing,
 	}
 }
 
@@ -75,6 +78,7 @@ func (s *State) books() vision.Books {
 func (s *State) connect() {
 	s.Treaties.Teach(s.Tech)
 	s.Treaties.UseBank(s.Economy)
+	s.Economy.Keep(s.Standing.Reserve)
 	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
 		s.Economy.SetEffects(nation, fx)
 		s.Military.SetEffects(s.World, nation, fx)
@@ -210,6 +214,16 @@ func (s *State) State(c *kernel.Coder) {
 		s.World.StateAboard(c)
 		s.World.StateOccupation(c)
 		s.Military.StateSieges(c)
+	}
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Standing, err = orders.New(s.World); err != nil {
+			c.Fail("standing orders: %v", err)
+		}
+	}
+	if c.Err() == nil && c.Since(9) {
+		s.Standing.State(c, s.World)
+		s.Economy.StateRuled(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.

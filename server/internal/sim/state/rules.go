@@ -30,6 +30,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	m := &Match{queue: queue, vision: vision.NewSystem(params)}
 	return m, []kernel.System[*State]{
 		queue.System(),
+		{Slot: kernel.SlotOrders, Cadence: kernel.Base, Run: runStanding, NoRandom: true},
 		{Slot: kernel.SlotMovement, Cadence: kernel.Base, Run: runMovement, NoRandom: true},
 		// Its luck comes from a secret of the match and not from a stream, see military.SetChance.
 		{Slot: kernel.SlotCombat, Cadence: kernel.Base, Run: runCombat, NoRandom: true},
