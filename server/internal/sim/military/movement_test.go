@@ -53,7 +53,7 @@ func (g *game) unit(id world.UnitID) world.Unit {
 
 func (g *game) send(goal world.Hex, units ...world.Unit) {
 	g.Helper()
-	if result := g.m.Move(g.all(units[0].Owner), units, goal); result != kernel.Accepted {
+	if result := g.m.Move(g.w, Sight{Known: g.all}, units, goal, Manner{}); result != kernel.Accepted {
 		g.Fatalf("Move() = %d", result)
 	}
 }
@@ -62,7 +62,7 @@ func (g *game) send(goal world.Hex, units ...world.Unit) {
 func (g *game) advance(known func(world.NationID) world.Knowledge) {
 	g.Helper()
 	g.tick++
-	if err := g.m.Advance(g.w, known, g.tick); err != nil {
+	if err := g.m.Advance(g.w, Sight{Known: known}, g.tick); err != nil {
 		g.Fatal(err)
 	}
 	g.check()
@@ -173,7 +173,7 @@ func TestMoveRefuses(t *testing.T) {
 		{"one of them can", []world.Unit{army, ship}, open, kernel.Accepted},
 	} {
 		name := tt.name
-		if got := g.m.Move(g.all(nation), tt.units, tt.goal); got != tt.want {
+		if got := g.m.Move(g.w, Sight{Known: g.all}, tt.units, tt.goal, Manner{}); got != tt.want {
 			t.Errorf("%s: Move() = %d, want %d", name, got, tt.want)
 		}
 		if tt.want == kernel.NotAble && len(g.m.marches) != 0 {
@@ -186,7 +186,7 @@ func TestMoveRefuses(t *testing.T) {
 		t.Errorf("marches = %+v", got)
 	}
 	// Beyond the explored map nothing is known to be closed.
-	if got := g.m.Move(nothing(nation), []world.Unit{army}, sea); got != kernel.Accepted {
+	if got := g.m.Move(g.w, Sight{Known: nothing}, []world.Unit{army}, sea, Manner{}); got != kernel.Accepted {
 		t.Errorf("Move() into the unknown = %d", got)
 	}
 }
@@ -270,7 +270,7 @@ func TestClosedHexes(t *testing.T) {
 	// Knowing nothing of the sea, the unit walks until it stands next to it.
 	for name, known := range map[string]func(world.NationID) world.Knowledge{"never learns": nothing, "learns": g.near} {
 		u := g.add(nation, "pikemen", start)
-		if result := g.m.Move(nothing(nation), []world.Unit{u}, sea); result != kernel.Accepted {
+		if result := g.m.Move(g.w, Sight{Known: nothing}, []world.Unit{u}, sea, Manner{}); result != kernel.Accepted {
 			t.Fatalf("%s: Move() = %d", name, result)
 		}
 		g.advance(known)
@@ -324,7 +324,7 @@ func TestWayAroundWhatIsSeenLate(t *testing.T) {
 				}
 			}
 			look()
-			if result := g.m.Move(known(nation), []world.Unit{u}, goal); result != kernel.Accepted {
+			if result := g.m.Move(g.w, Sight{Known: known}, []world.Unit{u}, goal, Manner{}); result != kernel.Accepted {
 				t.Fatalf("Move() = %d", result)
 			}
 			wet := false
@@ -445,7 +445,7 @@ func TestOrdersEndWithTheUnit(t *testing.T) {
 	i, _ := g.m.march(taken.ID)
 	g.m.marches[i].owner = other // As if the unit had changed hands.
 	g.tick++
-	if err := g.m.Advance(g.w, g.all, g.tick); err != nil {
+	if err := g.m.Advance(g.w, Sight{Known: g.all}, g.tick); err != nil {
 		t.Fatal(err)
 	}
 	if len(g.m.marches) != 1 {
@@ -531,12 +531,28 @@ func TestSavedMarchesCarryOn(t *testing.T) {
 func TestValidateMarches(t *testing.T) {
 	t.Parallel()
 	for name, damage := range map[string]func(g *game){
-		"out of order":       func(g *game) { slices.Reverse(g.m.marches) },
-		"twice":              func(g *game) { g.m.marches[1] = g.m.marches[0] },
-		"no unit":            func(g *game) { g.m.marches[1].unit = 999 },
-		"wrong owner":        func(g *game) { g.m.marches[0].owner++ },
-		"order not given":    func(g *game) { g.m.marches[1].asked = 9 },
-		"no order":           func(g *game) { g.m.marches[1].asked = 0 },
+		"out of order":      func(g *game) { slices.Reverse(g.m.marches) },
+		"twice":             func(g *game) { g.m.marches[1] = g.m.marches[0] },
+		"no unit":           func(g *game) { g.m.marches[1].unit = 999 },
+		"wrong owner":       func(g *game) { g.m.marches[0].owner++ },
+		"order not given":   func(g *game) { g.m.marches[1].asked = 9 },
+		"no order":          func(g *game) { g.m.marches[1].asked = 0 },
+		"nothing to do":     func(g *game) { g.m.marches[1].end() },
+		"no stance":         func(g *game) { g.m.marches[0].stance = 0 },
+		"no such order":     func(g *game) { g.m.marches[0].kind = world.OrderKinds },
+		"negative pace":     func(g *game) { g.m.marches[0].pace = -1 },
+		"way of no order":   func(g *game) { g.m.marches[0].kind = world.NoOrder },
+		"away on a move":    func(g *game) { g.m.marches[0].away = true },
+		"enemy of nobody":   func(g *game) { g.m.marches[0].kind, g.m.marches[0].enemy = world.OrderAttack, 1 },
+		"attack on nothing": func(g *game) { g.m.marches[0].kind = world.OrderAttack },
+		"move at an enemy":  func(g *game) { g.m.marches[0].enemy, g.m.marches[0].enemyOwner = 1, g.m.marches[0].owner+1 },
+		"patrol of nowhere": func(g *game) { g.m.marches[0].kind = world.OrderPatrol },
+		"points of a move":  func(g *game) { g.m.marches[0].points = make([]world.Hex, 2) },
+		"no such leg": func(g *game) {
+			g.m.marches[0].kind, g.m.marches[0].points, g.m.marches[0].leg = world.OrderPatrol, make([]world.Hex, 2), 2
+		},
+		"ward of a move":     func(g *game) { g.m.marches[0].ward = 99 },
+		"guard of itself":    func(g *game) { g.m.marches[0].kind, g.m.marches[0].ward = world.OrderGuard, g.m.marches[0].unit },
 		"ticks without step": func(g *game) { g.m.marches[1].to = 5 },
 		"step without ticks": func(g *game) { g.m.marches[0].to = g.m.marches[0].from },
 		"negative ticks":     func(g *game) { g.m.marches[0].from = -1 },

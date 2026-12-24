@@ -1,0 +1,223 @@
+package state
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+)
+
+const (
+	sells = pb.OfferSide_OFFER_SIDE_SELL
+	buys  = pb.OfferSide_OFFER_SIDE_BUY
+)
+
+// postCommand offers whole units.
+func postCommand(side pb.OfferSide, good string, units, price int64, partners ...string) *pb.Command {
+	return &pb.Command{Intention: &pb.Command_PostOffer{PostOffer: &pb.PostOffer{
+		Side: side, Good: good, Quantity: units * int64(kernel.One), Price: price, Partners: partners,
+	}}}
+}
+
+func cancelOfferCommand(id uint64) *pb.Command {
+	return &pb.Command{Intention: &pb.Command_CancelOffer{CancelOffer: &pb.CancelOffer{Offer: id}}}
+}
+
+func tariffCommand(nation string, percent uint32) *pb.Command {
+	return &pb.Command{Intention: &pb.Command_SetTariff{SetTariff: &pb.SetTariff{Nation: nation, Percent: &percent}}}
+}
+
+func embargoCommand(nation string, closed bool) *pb.Command {
+	return &pb.Command{Intention: &pb.Command_SetEmbargo{SetEmbargo: &pb.SetEmbargo{Nation: nation, Closed: closed}}}
+}
+
+// marketOf returns the market as a seat sees it.
+func marketOf(t *testing.T, m *Match, seat kernel.Seat) *pb.Market {
+	t.Helper()
+	view, ok := m.View(seat)
+	if !ok || view.GetMarket() == nil {
+		t.Fatalf("seat %d sees no market", seat)
+	}
+	return view.GetMarket()
+}
+
+func newDuel(t *testing.T) *Match {
+	t.Helper()
+	config := fullMatch()
+	config.Seats = map[kernel.Seat]string{1: "england", 2: "france", 3: "venice"}
+	m, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for seat := range kernel.Seat(3) {
+		nation, _ := m.State().Nation(seat + 1)
+		give(t, m, nation, economy.Money, 1_000_000)
+		give(t, m, nation, "wool", 100_000)
+	}
+	return m
+}
+
+func TestMarketCommands(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	expect := func(seat kernel.Seat, commands []*pb.Command, want ...kernel.Result) {
+		t.Helper()
+		if got := sendAll(t, m, seat, commands...); !slices.Equal(got, want) {
+			t.Fatalf("results = %v, want %v", got, want)
+		}
+	}
+	const refused, malformed = kernel.InvalidTarget, kernel.Malformed
+	expect(1, []*pb.Command{
+		postCommand(sells, "wool", 10, 500, "france"), postCommand(sells, "wool", 5, 500),
+		postCommand(sells, "wool", 1, 500, "atlantis"), postCommand(sells, "wool", 1, 500, "england"),
+		postCommand(sells, "wool", 1, 500, "france", "japan"), // Not in this match.
+		postCommand(sells, "wool", 90, 500), postCommand(sells, "sand", 1, 500),
+		tariffCommand("france", 0), tariffCommand("france", 51), tariffCommand("england", 1), tariffCommand("atlantis", 1),
+		embargoCommand("england", true), embargoCommand("atlantis", true), embargoCommand("venice", true),
+		embargoCommand("venice", false),
+	}, kernel.Accepted, kernel.Accepted, refused, refused, refused, kernel.NotAble, malformed,
+		kernel.Accepted, malformed, refused, refused, refused, refused, kernel.Accepted, kernel.NotAble)
+
+	england, france, venice := marketOf(t, m, 1), marketOf(t, m, 2), marketOf(t, m, 3)
+	if len(england.GetOwnOffers()) != 2 || len(france.GetOffers()) != 2 || len(venice.GetOffers()) != 0 {
+		t.Fatalf("England sees %v, France %v, Venice %v", england, france, venice)
+	}
+	if !venice.GetPartners()[0].GetEmbargoAbroad() || france.GetPartners()[0].GetTariffAbroad() != 0 {
+		t.Errorf("partners of Venice %v and of France %v", venice.GetPartners(), france.GetPartners())
+	}
+	// An offer of another nation, as either knows it, an offer that never was and a unit look the same.
+	own := england.GetOwnOffers()[0].GetId()
+	expect(2, []*pb.Command{
+		cancelOfferCommand(own), cancelOfferCommand(france.GetOffers()[0].GetId()), cancelOfferCommand(12345), cancelOfferCommand(0),
+	}, refused, refused, refused, malformed)
+	expect(1, []*pb.Command{cancelOfferCommand(own), cancelOfferCommand(own)}, kernel.Accepted, refused)
+	expect(1, []*pb.Command{
+		postCommand(0, "wool", 1, 1), postCommand(sells, "", 1, 1), postCommand(sells, "wool", 0, 1), postCommand(buys, "wool", 1, 0),
+		postCommand(sells, "wool", 1, 1, ""), postCommand(sells, "wool", 1, 1, strings.Split(strings.Repeat("france ", 17), " ")[:17]...),
+		tariffCommand("", 1), embargoCommand("", true),
+		{Intention: &pb.Command_PostOffer{}},
+		{Intention: &pb.Command_CancelOffer{}},
+		{Intention: &pb.Command_SetTariff{}},
+		{Intention: &pb.Command_SetEmbargo{}},
+		{Intention: &pb.Command_SetTariff{SetTariff: &pb.SetTariff{Nation: "france"}}}, // Back to the usual tariff.
+	}, append(slices.Repeat([]kernel.Result{malformed}, 12), kernel.Accepted)...)
+}
+
+// The seller pays a tariff of 10%, and a technology of the buyer adds new money to that.
+func TestTechnologyAddsToTariffs(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	venice, _ := m.State().Nation(3)
+	if got := m.State().Economy.TariffIncomePercent(venice); got != 105 { // Double-entry banking.
+		t.Fatalf("Venice gets %d%% of its tariffs", got)
+	}
+	if got := sendAll(t, m, 1, postCommand(sells, "wool", 10, 900)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	if got := sendAll(t, m, 3, postCommand(buys, "wool", 10, 1000)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	s := m.State()
+	before := s.Ledger.Flow(economy.Taxation, economy.Money)
+	if err := s.Market.Run(s.tradeMatch(), 300); err != nil {
+		t.Fatal(err)
+	}
+	if extra := s.Ledger.Flow(economy.Taxation, economy.Money) - before; extra != 50 { // 5% of 10% of 10 ducats.
+		t.Errorf("the technology made %d, want 50", extra)
+	}
+}
+
+func TestTradeOutlivesARestart(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	if got := sendAll(t, m, 1, postCommand(sells, "wool", 6, 500)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	if got := sendAll(t, m, 2, postCommand(buys, "wool", 4, 1000)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	steps(t, m, 300)
+	france := marketOf(t, m, 2)
+	if len(france.GetCargo()) != 1 || len(france.GetPrices()) != 1 || len(marketOf(t, m, 1).GetCargo()) != 0 {
+		t.Fatalf("France sees %v", france)
+	}
+	restored, err := Restore(snapshot(t, m), realContent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	nation, _ := m.State().Nation(2)
+	wool := func(m *Match) kernel.Quantity { return m.State().Ledger.Balance(economy.NationAccount(nation), "wool") }
+	before, due := wool(m), kernel.Tick(france.GetCargo()[0].GetArrivalTick())
+	for _, m := range []*Match{m, restored} {
+		steps(t, m, due-1)
+		early := wool(m)
+		steps(t, m, due)
+		if wool(m)-early < 4000 || early >= before+4000 {
+			t.Errorf("wool %d, then %d and %d", before, early, wool(m))
+		}
+	}
+	if hash(t, m) != hash(t, restored) {
+		t.Error("the matches differ")
+	}
+}
+
+type nothing struct{}
+
+func (nothing) State(*kernel.Coder) {}
+
+func encoded[W kernel.Stateful](t *testing.T, w W) []byte {
+	t.Helper()
+	loop, err := kernel.NewLoop([]byte("sixteen byte seed"), w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := kernel.EncodeState(loop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// Version 3 ended before the market and technology. A match from then gets an empty market, and the technologies
+// of the start.
+func TestReadsVersion3(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	data, rest := encoded(t, m.State()), encoded(t, nothing{})
+	added := len(encoded(t, m.State().Market)) + len(encoded(t, m.State().Tech)) - 2*len(rest)
+	old := data[:len(data)-added]
+	s := blank(realContent())
+	if _, err := kernel.DecodeOldState(3, old, s); err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded(t, s)) != string(data) {
+		t.Error("the state differs")
+	}
+	if _, err := kernel.DecodeState(old, blank(realContent())); !errors.Is(err, kernel.ErrEncoding) {
+		t.Errorf("read as the newest version: %v", err)
+	}
+}
+
+// What the market owes and does not have must stop the match.
+func TestBrokenMarketStopsTheMatch(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	if got := sendAll(t, m, 1, postCommand(sells, "wool", 6, 500)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	if err := m.State().Ledger.Move(economy.Transfer{
+		From: economy.EscrowAccount(1), To: economy.NationAccount(1), Asset: "wool", Amount: 1000, Reason: economy.Release,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Restore(snapshot(t, m), realContent()); !errors.Is(err, kernel.ErrEncoding) {
+		t.Errorf("Restore() = %v, want ErrEncoding", err)
+	}
+	if err := runEconomy(m.State(), 300, nil); err == nil || !strings.Contains(err.Error(), "market") {
+		t.Errorf("runEconomy() = %v", err)
+	}
+}

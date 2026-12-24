@@ -94,7 +94,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-12: Research and diffusion
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-11, P4-09
 - **Files:** `server/internal/sim/tech`
 - **Do:** Research queue, earliest year, calendar-scaled cost, contact discount and treaty transfer.

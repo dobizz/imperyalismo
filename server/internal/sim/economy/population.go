@@ -172,13 +172,14 @@ func (e *Economy) train(w *world.World, l *Ledger) error {
 		if p.newArtisans+p.newMasters == 0 || p.hunger > 0 || e.nation(owner).stage() >= Insolvent {
 			continue
 		}
+		rules := e.nation(owner).rules
 		for _, course := range []struct {
 			waiting  *uint16
 			from, to *kernel.Quantity
 			cost     []amount
 		}{
-			{&p.newArtisans, &p.laborers, &p.artisans, e.rules.artisanCost},
-			{&p.newMasters, &p.artisans, &p.masters, e.rules.masterCost},
+			{&p.newArtisans, &p.laborers, &p.artisans, rules.artisanCost},
+			{&p.newMasters, &p.artisans, &p.masters, rules.masterCost},
 		} {
 			if *course.waiting == 0 || *course.from < kernel.One || !affordable(l, owner, course.cost) {
 				continue

@@ -53,7 +53,8 @@ func (r *rules) describeWork(w work) Work {
 // QueueBuilding adds a building to the end of the queue of a land province, for its owner. The good says
 // what to extract, for a building that can extract several.
 //
-// The result is Malformed if there is no such building or it does not extract the good, and InvalidTarget
+// The result is Malformed if there is no such building or it does not extract the good, NotAble if the nation
+// lacks a technology for it, and InvalidTarget
 // if the province has no free slot or no place for it. A deposit that the nation does not know of gives
 // the same answer as none.
 func (e *Economy) QueueBuilding(
@@ -62,6 +63,9 @@ func (e *Economy) QueueBuilding(
 	b, ok := e.rules.find(key, good)
 	if !ok {
 		return kernel.Malformed, nil
+	}
+	if e.nation(owner).rules.buildings[b.kind].locked {
+		return kernel.NotAble, nil
 	}
 	e.revision++
 	p := e.province(id)

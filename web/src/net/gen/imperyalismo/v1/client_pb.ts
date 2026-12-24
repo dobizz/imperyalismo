@@ -4,13 +4,15 @@
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { OfferSide, Stance } from "./server_pb";
+import { file_imperyalismo_v1_server } from "./server_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file imperyalismo/v1/client.proto.
  */
 export const file_imperyalismo_v1_client: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0i2AgKB0NvbW1hbmQSGQoRY2xpZW50X2NvbW1hbmRfaWQYASABKAkSOAoOcHJvcG9zZV90cmVhdHkYFCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUHJvcG9zZVRyZWF0eUgAEjgKDmNvdW50ZXJfdHJlYXR5GBUgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvdW50ZXJUcmVhdHlIABI2Cg1hY2NlcHRfdHJlYXR5GBYgASgLMh0uaW1wZXJ5YWxpc21vLnYxLkFjY2VwdFRyZWF0eUgAEkUKFWNsb3NlX3RyZWF0eV9wcm9wb3NhbBgXIAEoCzIkLmltcGVyeWFsaXNtby52MS5DbG9zZVRyZWF0eVByb3Bvc2FsSAASNAoMYnJlYWtfdHJlYXR5GBggASgLMhwuaW1wZXJ5YWxpc21vLnYxLkJyZWFrVHJlYXR5SAASNAoMY2hvb3NlX2V2ZW50GB4gASgLMhwuaW1wZXJ5YWxpc21vLnYxLkNob29zZUV2ZW50SAASOAoOcXVldWVfYnVpbGRpbmcYKCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUXVldWVCdWlsZGluZ0gAEj4KEW1vdmVfY29uc3RydWN0aW9uGCkgASgLMiEuaW1wZXJ5YWxpc21vLnYxLk1vdmVDb25zdHJ1Y3Rpb25IABJCChNjYW5jZWxfY29uc3RydWN0aW9uGCogASgLMiMuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbENvbnN0cnVjdGlvbkgAEjYKDXRyYWluX3dvcmtlcnMYKyABKAsyHS5pbXBlcnlhbGlzbW8udjEuVHJhaW5Xb3JrZXJzSAASPgoRcHJvc3BlY3RfcHJvdmluY2UYLCABKAsyIS5pbXBlcnlhbGlzbW8udjEuUHJvc3BlY3RQcm92aW5jZUgAEkAKEmNhbmNlbF9wcm9zcGVjdGluZxgtIAEoCzIiLmltcGVyeWFsaXNtby52MS5DYW5jZWxQcm9zcGVjdGluZ0gAEjQKDHJlY3J1aXRfdW5pdBgyIAEoCzIcLmltcGVyeWFsaXNtby52MS5SZWNydWl0VW5pdEgAEjwKEG1vdmVfcmVjcnVpdG1lbnQYMyABKAsyIC5pbXBlcnlhbGlzbW8udjEuTW92ZVJlY3J1aXRtZW50SAASQAoSY2FuY2VsX3JlY3J1aXRtZW50GDQgASgLMiIuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbFJlY3J1aXRtZW50SAASNAoMZGlzYmFuZF91bml0GDUgASgLMhwuaW1wZXJ5YWxpc21vLnYxLkRpc2JhbmRVbml0SAASMAoKbW92ZV91bml0cxg2IAEoCzIaLmltcGVyeWFsaXNtby52MS5Nb3ZlVW5pdHNIABIwCgpzdG9wX3VuaXRzGDcgASgLMhouaW1wZXJ5YWxpc21vLnYxLlN0b3BVbml0c0gAQgsKCWludGVudGlvbiJLCg1Qcm9wb3NlVHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIqCgV0ZXJtcxgCIAMoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZXJtIlsKDUNvdW50ZXJUcmVhdHkSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDRIqCgV0ZXJtcxgDIAMoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZXJtIi4KDEFjY2VwdFRyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIjUKE0Nsb3NlVHJlYXR5UHJvcG9zYWwSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDSItCgtCcmVha1RyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIiwKC0Nob29zZUV2ZW50Eg0KBWV2ZW50GAEgASgJEg4KBmNob2ljZRgCIAEoCSJHCgpUcmVhdHlUZXJtEjEKB3BheW1lbnQYASABKAsyHi5pbXBlcnlhbGlzbW8udjEuVHJlYXR5UGF5bWVudEgAQgYKBHRlcm0ilwEKDVRyZWF0eVBheW1lbnQSKgoFcGF5ZXIYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5U2lkZRIPCgVtb25leRgCIAEoA0gAEisKBGdvb2QYAyABKAsyGy5pbXBlcnlhbGlzbW8udjEuR29vZEFtb3VudEgAEhMKC2FmdGVyX2hvdXJzGAQgASgNQgcKBWFzc2V0IioKCkdvb2RBbW91bnQSDAoEZ29vZBgBIAEoCRIOCgZhbW91bnQYAiABKAMiQQoNUXVldWVCdWlsZGluZxIQCghwcm92aW5jZRgBIAEoCRIQCghidWlsZGluZxgCIAEoCRIMCgRnb29kGAMgASgJIkwKEE1vdmVDb25zdHJ1Y3Rpb24SEAoIcHJvdmluY2UYASABKAkSFAoMY29uc3RydWN0aW9uGAIgASgNEhAKCHBvc2l0aW9uGAMgASgNIjwKEkNhbmNlbENvbnN0cnVjdGlvbhIQCghwcm92aW5jZRgBIAEoCRIUCgxjb25zdHJ1Y3Rpb24YAiABKA0iQwoMVHJhaW5Xb3JrZXJzEhAKCHByb3ZpbmNlGAEgASgJEhAKCGFydGlzYW5zGAIgASgNEg8KB21hc3RlcnMYAyABKA0iJAoQUHJvc3BlY3RQcm92aW5jZRIQCghwcm92aW5jZRgBIAEoCSIlChFDYW5jZWxQcm9zcGVjdGluZxIQCghwcm92aW5jZRgBIAEoCSItCgtSZWNydWl0VW5pdBIQCghwcm92aW5jZRgBIAEoCRIMCgR1bml0GAIgASgJIkoKD01vdmVSZWNydWl0bWVudBIQCghwcm92aW5jZRgBIAEoCRITCgtyZWNydWl0bWVudBgCIAEoDRIQCghwb3NpdGlvbhgDIAEoDSI6ChFDYW5jZWxSZWNydWl0bWVudBIQCghwcm92aW5jZRgBIAEoCRITCgtyZWNydWl0bWVudBgCIAEoDSIbCgtEaXNiYW5kVW5pdBIMCgR1bml0GAEgASgGIjcKCU1vdmVVbml0cxINCgV1bml0cxgBIAMoBhIOCgZjb2x1bW4YAiABKA0SCwoDcm93GAMgASgNIhoKCVN0b3BVbml0cxINCgV1bml0cxgBIAMoBiJUCgtTZXRWaWV3cG9ydBITCgt3ZXN0X2NvbHVtbhgBIAEoDRIRCglub3J0aF9yb3cYAiABKA0SDwoHY29sdW1ucxgDIAEoDRIMCgRyb3dzGAQgASgNIhUKBFBpbmcSDQoFbm9uY2UYASABKA0qWAoKVHJlYXR5U2lkZRIbChdUUkVBVFlfU0lERV9VTlNQRUNJRklFRBAAEhYKElRSRUFUWV9TSURFX1NFTkRFUhABEhUKEVRSRUFUWV9TSURFX09USEVSEAJCU1pRZ2l0aHViLmNvbS9kb2JpenovaW1wZXJ5YWxpc21vL3NlcnZlci9pbnRlcm5hbC9nZW4vaW1wZXJ5YWxpc21vL3YxO2ltcGVyeWFsaXNtb3YxYgZwcm90bzM");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvY2xpZW50LnByb3RvEg9pbXBlcnlhbGlzbW8udjEizQEKDUNsaWVudE1lc3NhZ2USJwoFaGVsbG8YASABKAsyFi5pbXBlcnlhbGlzbW8udjEuSGVsbG9IABIrCgdjb21tYW5kGAIgASgLMhguaW1wZXJ5YWxpc21vLnYxLkNvbW1hbmRIABI0CgxzZXRfdmlld3BvcnQYAyABKAsyHC5pbXBlcnlhbGlzbW8udjEuU2V0Vmlld3BvcnRIABIlCgRwaW5nGAQgASgLMhUuaW1wZXJ5YWxpc21vLnYxLlBpbmdIAEIJCgdtZXNzYWdlIiEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0ipA0KB0NvbW1hbmQSGQoRY2xpZW50X2NvbW1hbmRfaWQYASABKAkSOAoOcHJvcG9zZV90cmVhdHkYFCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUHJvcG9zZVRyZWF0eUgAEjgKDmNvdW50ZXJfdHJlYXR5GBUgASgLMh4uaW1wZXJ5YWxpc21vLnYxLkNvdW50ZXJUcmVhdHlIABI2Cg1hY2NlcHRfdHJlYXR5GBYgASgLMh0uaW1wZXJ5YWxpc21vLnYxLkFjY2VwdFRyZWF0eUgAEkUKFWNsb3NlX3RyZWF0eV9wcm9wb3NhbBgXIAEoCzIkLmltcGVyeWFsaXNtby52MS5DbG9zZVRyZWF0eVByb3Bvc2FsSAASNAoMYnJlYWtfdHJlYXR5GBggASgLMhwuaW1wZXJ5YWxpc21vLnYxLkJyZWFrVHJlYXR5SAASNAoMY2hvb3NlX2V2ZW50GB4gASgLMhwuaW1wZXJ5YWxpc21vLnYxLkNob29zZUV2ZW50SAASOAoOcXVldWVfYnVpbGRpbmcYKCABKAsyHi5pbXBlcnlhbGlzbW8udjEuUXVldWVCdWlsZGluZ0gAEj4KEW1vdmVfY29uc3RydWN0aW9uGCkgASgLMiEuaW1wZXJ5YWxpc21vLnYxLk1vdmVDb25zdHJ1Y3Rpb25IABJCChNjYW5jZWxfY29uc3RydWN0aW9uGCogASgLMiMuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbENvbnN0cnVjdGlvbkgAEjYKDXRyYWluX3dvcmtlcnMYKyABKAsyHS5pbXBlcnlhbGlzbW8udjEuVHJhaW5Xb3JrZXJzSAASPgoRcHJvc3BlY3RfcHJvdmluY2UYLCABKAsyIS5pbXBlcnlhbGlzbW8udjEuUHJvc3BlY3RQcm92aW5jZUgAEkAKEmNhbmNlbF9wcm9zcGVjdGluZxgtIAEoCzIiLmltcGVyeWFsaXNtby52MS5DYW5jZWxQcm9zcGVjdGluZ0gAEjAKCnBvc3Rfb2ZmZXIYLiABKAsyGi5pbXBlcnlhbGlzbW8udjEuUG9zdE9mZmVySAASNAoMY2FuY2VsX29mZmVyGC8gASgLMhwuaW1wZXJ5YWxpc21vLnYxLkNhbmNlbE9mZmVySAASMAoKc2V0X3RhcmlmZhgwIAEoCzIaLmltcGVyeWFsaXNtby52MS5TZXRUYXJpZmZIABIyCgtzZXRfZW1iYXJnbxgxIAEoCzIbLmltcGVyeWFsaXNtby52MS5TZXRFbWJhcmdvSAASNAoMcmVjcnVpdF91bml0GDIgASgLMhwuaW1wZXJ5YWxpc21vLnYxLlJlY3J1aXRVbml0SAASPAoQbW92ZV9yZWNydWl0bWVudBgzIAEoCzIgLmltcGVyeWFsaXNtby52MS5Nb3ZlUmVjcnVpdG1lbnRIABJAChJjYW5jZWxfcmVjcnVpdG1lbnQYNCABKAsyIi5pbXBlcnlhbGlzbW8udjEuQ2FuY2VsUmVjcnVpdG1lbnRIABI0CgxkaXNiYW5kX3VuaXQYNSABKAsyHC5pbXBlcnlhbGlzbW8udjEuRGlzYmFuZFVuaXRIABIwCgptb3ZlX3VuaXRzGDYgASgLMhouaW1wZXJ5YWxpc21vLnYxLk1vdmVVbml0c0gAEjAKCnN0b3BfdW5pdHMYNyABKAsyGi5pbXBlcnlhbGlzbW8udjEuU3RvcFVuaXRzSAASMgoLYXR0YWNrX3VuaXQYOCABKAsyGy5pbXBlcnlhbGlzbW8udjEuQXR0YWNrVW5pdEgAEjQKDHBhdHJvbF91bml0cxg5IAEoCzIcLmltcGVyeWFsaXNtby52MS5QYXRyb2xVbml0c0gAEjIKC2d1YXJkX3VuaXRzGDogASgLMhsuaW1wZXJ5YWxpc21vLnYxLkd1YXJkVW5pdHNIABIwCgpzZXRfc3RhbmNlGDsgASgLMhouaW1wZXJ5YWxpc21vLnYxLlNldFN0YW5jZUgAEjgKDnF1ZXVlX3Jlc2VhcmNoGDwgASgLMh4uaW1wZXJ5YWxpc21vLnYxLlF1ZXVlUmVzZWFyY2hIABI2Cg1tb3ZlX3Jlc2VhcmNoGD0gASgLMh0uaW1wZXJ5YWxpc21vLnYxLk1vdmVSZXNlYXJjaEgAEjoKD2NhbmNlbF9yZXNlYXJjaBg+IAEoCzIfLmltcGVyeWFsaXNtby52MS5DYW5jZWxSZXNlYXJjaEgAQgsKCWludGVudGlvbiJLCg1Qcm9wb3NlVHJlYXR5Eg4KBm5hdGlvbhgBIAEoCRIqCgV0ZXJtcxgCIAMoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZXJtIlsKDUNvdW50ZXJUcmVhdHkSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDRIqCgV0ZXJtcxgDIAMoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZXJtIi4KDEFjY2VwdFRyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIjUKE0Nsb3NlVHJlYXR5UHJvcG9zYWwSDgoGbmF0aW9uGAEgASgJEg4KBm51bWJlchgCIAEoDSItCgtCcmVha1RyZWF0eRIOCgZuYXRpb24YASABKAkSDgoGbnVtYmVyGAIgASgNIiwKC0Nob29zZUV2ZW50Eg0KBWV2ZW50GAEgASgJEg4KBmNob2ljZRgCIAEoCSKAAQoKVHJlYXR5VGVybRIxCgdwYXltZW50GAEgASgLMh4uaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVBheW1lbnRIABI3Cgp0ZWNobm9sb2d5GAIgASgLMiEuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVRlY2hub2xvZ3lIAEIGCgR0ZXJtIlIKEFRyZWF0eVRlY2hub2xvZ3kSKgoFZ2l2ZXIYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5U2lkZRISCgp0ZWNobm9sb2d5GAIgASgJIpcBCg1UcmVhdHlQYXltZW50EioKBXBheWVyGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVNpZGUSDwoFbW9uZXkYAiABKANIABIrCgRnb29kGAMgASgLMhsuaW1wZXJ5YWxpc21vLnYxLkdvb2RBbW91bnRIABITCgthZnRlcl9ob3VycxgEIAEoDUIHCgVhc3NldCIqCgpHb29kQW1vdW50EgwKBGdvb2QYASABKAkSDgoGYW1vdW50GAIgASgDIkEKDVF1ZXVlQnVpbGRpbmcSEAoIcHJvdmluY2UYASABKAkSEAoIYnVpbGRpbmcYAiABKAkSDAoEZ29vZBgDIAEoCSJMChBNb3ZlQ29uc3RydWN0aW9uEhAKCHByb3ZpbmNlGAEgASgJEhQKDGNvbnN0cnVjdGlvbhgCIAEoDRIQCghwb3NpdGlvbhgDIAEoDSI8ChJDYW5jZWxDb25zdHJ1Y3Rpb24SEAoIcHJvdmluY2UYASABKAkSFAoMY29uc3RydWN0aW9uGAIgASgNIkMKDFRyYWluV29ya2VycxIQCghwcm92aW5jZRgBIAEoCRIQCghhcnRpc2FucxgCIAEoDRIPCgdtYXN0ZXJzGAMgASgNIiQKEFByb3NwZWN0UHJvdmluY2USEAoIcHJvdmluY2UYASABKAkiJQoRQ2FuY2VsUHJvc3BlY3RpbmcSEAoIcHJvdmluY2UYASABKAkidgoJUG9zdE9mZmVyEigKBHNpZGUYASABKA4yGi5pbXBlcnlhbGlzbW8udjEuT2ZmZXJTaWRlEgwKBGdvb2QYAiABKAkSEAoIcXVhbnRpdHkYAyABKAMSDQoFcHJpY2UYBCABKAMSEAoIcGFydG5lcnMYBSADKAkiHAoLQ2FuY2VsT2ZmZXISDQoFb2ZmZXIYASABKAYiPQoJU2V0VGFyaWZmEg4KBm5hdGlvbhgBIAEoCRIUCgdwZXJjZW50GAIgASgNSACIAQFCCgoIX3BlcmNlbnQiLAoKU2V0RW1iYXJnbxIOCgZuYXRpb24YASABKAkSDgoGY2xvc2VkGAIgASgIIi0KC1JlY3J1aXRVbml0EhAKCHByb3ZpbmNlGAEgASgJEgwKBHVuaXQYAiABKAkiSgoPTW92ZVJlY3J1aXRtZW50EhAKCHByb3ZpbmNlGAEgASgJEhMKC3JlY3J1aXRtZW50GAIgASgNEhAKCHBvc2l0aW9uGAMgASgNIjoKEUNhbmNlbFJlY3J1aXRtZW50EhAKCHByb3ZpbmNlGAEgASgJEhMKC3JlY3J1aXRtZW50GAIgASgNIhsKC0Rpc2JhbmRVbml0EgwKBHVuaXQYASABKAYidgoJTW92ZVVuaXRzEg0KBXVuaXRzGAEgAygGEg4KBmNvbHVtbhgCIAEoDRILCgNyb3cYAyABKA0SDgoGYXR0YWNrGAQgASgIEi0KCWZvcm1hdGlvbhgFIAEoDjIaLmltcGVyeWFsaXNtby52MS5Gb3JtYXRpb24iGgoJU3RvcFVuaXRzEg0KBXVuaXRzGAEgAygGIisKCkF0dGFja1VuaXQSDQoFdW5pdHMYASADKAYSDgoGdGFyZ2V0GAIgASgGIkoKC1BhdHJvbFVuaXRzEg0KBXVuaXRzGAEgAygGEiwKCXdheXBvaW50cxgCIAMoCzIZLmltcGVyeWFsaXNtby52MS5XYXlwb2ludCInCghXYXlwb2ludBIOCgZjb2x1bW4YASABKA0SCwoDcm93GAIgASgNIl0KCkd1YXJkVW5pdHMSDQoFdW5pdHMYASADKAYSDgoEdW5pdBgCIAEoBkgAEigKA2hleBgDIAEoCzIZLmltcGVyeWFsaXNtby52MS5XYXlwb2ludEgAQgYKBHdhcmQiQwoJU2V0U3RhbmNlEg0KBXVuaXRzGAEgAygGEicKBnN0YW5jZRgCIAEoDjIXLmltcGVyeWFsaXNtby52MS5TdGFuY2UiIwoNUXVldWVSZXNlYXJjaBISCgp0ZWNobm9sb2d5GAEgASgJIjQKDE1vdmVSZXNlYXJjaBISCgp0ZWNobm9sb2d5GAEgASgJEhAKCHBvc2l0aW9uGAIgASgNIiQKDkNhbmNlbFJlc2VhcmNoEhIKCnRlY2hub2xvZ3kYASABKAkiVAoLU2V0Vmlld3BvcnQSEwoLd2VzdF9jb2x1bW4YASABKA0SEQoJbm9ydGhfcm93GAIgASgNEg8KB2NvbHVtbnMYAyABKA0SDAoEcm93cxgEIAEoDSIVCgRQaW5nEg0KBW5vbmNlGAEgASgNKlgKClRyZWF0eVNpZGUSGwoXVFJFQVRZX1NJREVfVU5TUEVDSUZJRUQQABIWChJUUkVBVFlfU0lERV9TRU5ERVIQARIVChFUUkVBVFlfU0lERV9PVEhFUhACKlMKCUZvcm1hdGlvbhIZChVGT1JNQVRJT05fVU5TUEVDSUZJRUQQABITCg9GT1JNQVRJT05fTE9PU0UQARIWChJGT1JNQVRJT05fVE9HRVRIRVIQAkJTWlFnaXRodWIuY29tL2RvYml6ei9pbXBlcnlhbGlzbW8vc2VydmVyL2ludGVybmFsL2dlbi9pbXBlcnlhbGlzbW8vdjE7aW1wZXJ5YWxpc21vdjFiBnByb3RvMw", [file_imperyalismo_v1_server]);
 
 /**
  * ClientMessage is the envelope for everything a client sends over the game socket.
@@ -93,8 +95,8 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
 
   /**
    * What to do. A target that is missing, hidden or not the player's own gives the same result.
-   * Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy, and
-   * 50 to 59 for the military.
+   * Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
+   * 50 to 59 for the military, and 60 to 69 for technology.
    *
    * @generated from oneof imperyalismo.v1.Command.intention
    */
@@ -172,6 +174,30 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
     case: "cancelProspecting";
   } | {
     /**
+     * @generated from field: imperyalismo.v1.PostOffer post_offer = 46;
+     */
+    value: PostOffer;
+    case: "postOffer";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.CancelOffer cancel_offer = 47;
+     */
+    value: CancelOffer;
+    case: "cancelOffer";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.SetTariff set_tariff = 48;
+     */
+    value: SetTariff;
+    case: "setTariff";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.SetEmbargo set_embargo = 49;
+     */
+    value: SetEmbargo;
+    case: "setEmbargo";
+  } | {
+    /**
      * @generated from field: imperyalismo.v1.RecruitUnit recruit_unit = 50;
      */
     value: RecruitUnit;
@@ -206,6 +232,48 @@ export type Command = Message<"imperyalismo.v1.Command"> & {
      */
     value: StopUnits;
     case: "stopUnits";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.AttackUnit attack_unit = 56;
+     */
+    value: AttackUnit;
+    case: "attackUnit";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.PatrolUnits patrol_units = 57;
+     */
+    value: PatrolUnits;
+    case: "patrolUnits";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.GuardUnits guard_units = 58;
+     */
+    value: GuardUnits;
+    case: "guardUnits";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.SetStance set_stance = 59;
+     */
+    value: SetStance;
+    case: "setStance";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.QueueResearch queue_research = 60;
+     */
+    value: QueueResearch;
+    case: "queueResearch";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.MoveResearch move_research = 61;
+     */
+    value: MoveResearch;
+    case: "moveResearch";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.CancelResearch cancel_research = 62;
+     */
+    value: CancelResearch;
+    case: "cancelResearch";
   } | { case: undefined; value?: undefined };
 };
 
@@ -388,6 +456,12 @@ export type TreatyTerm = Message<"imperyalismo.v1.TreatyTerm"> & {
      */
     value: TreatyPayment;
     case: "payment";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.TreatyTechnology technology = 2;
+     */
+    value: TreatyTechnology;
+    case: "technology";
   } | { case: undefined; value?: undefined };
 };
 
@@ -397,6 +471,36 @@ export type TreatyTerm = Message<"imperyalismo.v1.TreatyTerm"> & {
  */
 export const TreatyTermSchema: GenMessage<TreatyTerm> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_client, 9);
+
+/**
+ * TreatyTechnology teaches the other nation a technology when the treaty is signed. The giver keeps it.
+ *
+ * A command is NOT_ABLE if the year of the technology has not come, or if the sender would have to give what
+ * it does not know, or would get what it knows or lacks a prerequisite for. If that is so for the other
+ * nation, only the other nation is told.
+ *
+ * @generated from message imperyalismo.v1.TreatyTechnology
+ */
+export type TreatyTechnology = Message<"imperyalismo.v1.TreatyTechnology"> & {
+  /**
+   * @generated from field: imperyalismo.v1.TreatySide giver = 1;
+   */
+  giver: TreatySide;
+
+  /**
+   * The key of the technology.
+   *
+   * @generated from field: string technology = 2;
+   */
+  technology: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.TreatyTechnology.
+ * Use `create(TreatyTechnologySchema)` to create a new message.
+ */
+export const TreatyTechnologySchema: GenMessage<TreatyTechnology> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 10);
 
 /**
  * TreatyPayment hands over money or a good.
@@ -441,7 +545,7 @@ export type TreatyPayment = Message<"imperyalismo.v1.TreatyPayment"> & {
  * Use `create(TreatyPaymentSchema)` to create a new message.
  */
 export const TreatyPaymentSchema: GenMessage<TreatyPayment> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 10);
+  messageDesc(file_imperyalismo_v1_client, 11);
 
 /**
  * GoodAmount is an amount of one good.
@@ -469,7 +573,7 @@ export type GoodAmount = Message<"imperyalismo.v1.GoodAmount"> & {
  * Use `create(GoodAmountSchema)` to create a new message.
  */
 export const GoodAmountSchema: GenMessage<GoodAmount> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 11);
+  messageDesc(file_imperyalismo_v1_client, 12);
 
 /**
  * QueueBuilding adds a building to the end of the construction queue of the player's own province. The
@@ -505,7 +609,7 @@ export type QueueBuilding = Message<"imperyalismo.v1.QueueBuilding"> & {
  * Use `create(QueueBuildingSchema)` to create a new message.
  */
 export const QueueBuildingSchema: GenMessage<QueueBuilding> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 12);
+  messageDesc(file_imperyalismo_v1_client, 13);
 
 /**
  * MoveConstruction changes the order of a construction queue.
@@ -538,7 +642,7 @@ export type MoveConstruction = Message<"imperyalismo.v1.MoveConstruction"> & {
  * Use `create(MoveConstructionSchema)` to create a new message.
  */
 export const MoveConstructionSchema: GenMessage<MoveConstruction> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 13);
+  messageDesc(file_imperyalismo_v1_client, 14);
 
 /**
  * CancelConstruction takes a building out of a construction queue. The server works out the refund.
@@ -562,7 +666,7 @@ export type CancelConstruction = Message<"imperyalismo.v1.CancelConstruction"> &
  * Use `create(CancelConstructionSchema)` to create a new message.
  */
 export const CancelConstructionSchema: GenMessage<CancelConstruction> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 14);
+  messageDesc(file_imperyalismo_v1_client, 15);
 
 /**
  * TrainWorkers sets how many workers of the player's own province to train. It replaces the numbers of an
@@ -596,7 +700,7 @@ export type TrainWorkers = Message<"imperyalismo.v1.TrainWorkers"> & {
  * Use `create(TrainWorkersSchema)` to create a new message.
  */
 export const TrainWorkersSchema: GenMessage<TrainWorkers> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 15);
+  messageDesc(file_imperyalismo_v1_client, 16);
 
 /**
  * ProspectProvince orders a survey of a province that the player owns, which finds its hidden deposits for
@@ -618,7 +722,7 @@ export type ProspectProvince = Message<"imperyalismo.v1.ProspectProvince"> & {
  * Use `create(ProspectProvinceSchema)` to create a new message.
  */
 export const ProspectProvinceSchema: GenMessage<ProspectProvince> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 16);
+  messageDesc(file_imperyalismo_v1_client, 17);
 
 /**
  * CancelProspecting ends a survey and gives back the part of its cost for the work that is not done.
@@ -639,7 +743,130 @@ export type CancelProspecting = Message<"imperyalismo.v1.CancelProspecting"> & {
  * Use `create(CancelProspectingSchema)` to create a new message.
  */
 export const CancelProspectingSchema: GenMessage<CancelProspecting> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 17);
+  messageDesc(file_imperyalismo_v1_client, 18);
+
+/**
+ * PostOffer puts an offer on the world market. The server sets aside the goods, or the quantity times the price
+ * in money. The result is NOT_ABLE if the nation lacks that, has too many offers or, to buy, has a debt.
+ *
+ * @generated from message imperyalismo.v1.PostOffer
+ */
+export type PostOffer = Message<"imperyalismo.v1.PostOffer"> & {
+  /**
+   * @generated from field: imperyalismo.v1.OfferSide side = 1;
+   */
+  side: OfferSide;
+
+  /**
+   * The key of the good.
+   *
+   * @generated from field: string good = 2;
+   */
+  good: string;
+
+  /**
+   * In thousandths of a unit. It must be a number of whole units.
+   *
+   * @generated from field: int64 quantity = 3;
+   */
+  quantity: bigint;
+
+  /**
+   * The limit in thousandths of a ducat per unit: the least that a seller gets once the tariff is taken off, or
+   * the most that a buyer pays, tariff included.
+   *
+   * @generated from field: int64 price = 4;
+   */
+  price: bigint;
+
+  /**
+   * The keys of the only nations that may take part. If it is empty, all may.
+   *
+   * @generated from field: repeated string partners = 5;
+   */
+  partners: string[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.PostOffer.
+ * Use `create(PostOfferSchema)` to create a new message.
+ */
+export const PostOfferSchema: GenMessage<PostOffer> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 19);
+
+/**
+ * CancelOffer takes back what is left of an offer of the player.
+ *
+ * @generated from message imperyalismo.v1.CancelOffer
+ */
+export type CancelOffer = Message<"imperyalismo.v1.CancelOffer"> & {
+  /**
+   * The ID of the offer in the player's view.
+   *
+   * @generated from field: fixed64 offer = 1;
+   */
+  offer: bigint;
+};
+
+/**
+ * Describes the message imperyalismo.v1.CancelOffer.
+ * Use `create(CancelOfferSchema)` to create a new message.
+ */
+export const CancelOfferSchema: GenMessage<CancelOffer> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 20);
+
+/**
+ * SetTariff sets the tariff on what the player's nation buys from another.
+ *
+ * @generated from message imperyalismo.v1.SetTariff
+ */
+export type SetTariff = Message<"imperyalismo.v1.SetTariff"> & {
+  /**
+   * The key of the other nation.
+   *
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * If it is not set, the usual tariff counts again.
+   *
+   * @generated from field: optional uint32 percent = 2;
+   */
+  percent?: number | undefined;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SetTariff.
+ * Use `create(SetTariffSchema)` to create a new message.
+ */
+export const SetTariffSchema: GenMessage<SetTariff> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 21);
+
+/**
+ * SetEmbargo closes trade with a nation, or takes that back. The result is NOT_ABLE too soon after the last
+ * change for the same nation.
+ *
+ * @generated from message imperyalismo.v1.SetEmbargo
+ */
+export type SetEmbargo = Message<"imperyalismo.v1.SetEmbargo"> & {
+  /**
+   * @generated from field: string nation = 1;
+   */
+  nation: string;
+
+  /**
+   * @generated from field: bool closed = 2;
+   */
+  closed: boolean;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SetEmbargo.
+ * Use `create(SetEmbargoSchema)` to create a new message.
+ */
+export const SetEmbargoSchema: GenMessage<SetEmbargo> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 22);
 
 /**
  * RecruitUnit adds a unit to the end of the recruitment queue of the player's own province. The training
@@ -668,7 +895,7 @@ export type RecruitUnit = Message<"imperyalismo.v1.RecruitUnit"> & {
  * Use `create(RecruitUnitSchema)` to create a new message.
  */
 export const RecruitUnitSchema: GenMessage<RecruitUnit> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 18);
+  messageDesc(file_imperyalismo_v1_client, 23);
 
 /**
  * MoveRecruitment changes the order of a recruitment queue.
@@ -701,7 +928,7 @@ export type MoveRecruitment = Message<"imperyalismo.v1.MoveRecruitment"> & {
  * Use `create(MoveRecruitmentSchema)` to create a new message.
  */
 export const MoveRecruitmentSchema: GenMessage<MoveRecruitment> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 19);
+  messageDesc(file_imperyalismo_v1_client, 24);
 
 /**
  * CancelRecruitment takes a unit out of a recruitment queue. The server works out the refund.
@@ -725,7 +952,7 @@ export type CancelRecruitment = Message<"imperyalismo.v1.CancelRecruitment"> & {
  * Use `create(CancelRecruitmentSchema)` to create a new message.
  */
 export const CancelRecruitmentSchema: GenMessage<CancelRecruitment> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 20);
+  messageDesc(file_imperyalismo_v1_client, 25);
 
 /**
  * DisbandUnit ends a unit of the player for good. Its people go back to work, and there is no refund.
@@ -746,7 +973,7 @@ export type DisbandUnit = Message<"imperyalismo.v1.DisbandUnit"> & {
  * Use `create(DisbandUnitSchema)` to create a new message.
  */
 export const DisbandUnitSchema: GenMessage<DisbandUnit> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 21);
+  messageDesc(file_imperyalismo_v1_client, 26);
 
 /**
  * MoveUnits orders units of the player to a hex. It replaces their earlier orders. The server plans the
@@ -755,6 +982,8 @@ export const DisbandUnitSchema: GenMessage<DisbandUnit> = /*@__PURE__*/
  * Either every unit is taken or none: if one is not a unit of the player in view, the result is
  * INVALID_TARGET. The result is NOT_ABLE if the player knows that none of the units can ever enter the
  * hex, such as a land unit and the open sea. A unit that finds no way stops.
+ *
+ * Units that would stand on a hex that is full of units of the player get one of the nearest free hexes.
  *
  * @generated from message imperyalismo.v1.MoveUnits
  */
@@ -776,6 +1005,20 @@ export type MoveUnits = Message<"imperyalismo.v1.MoveUnits"> & {
    * @generated from field: uint32 row = 3;
    */
   row: number;
+
+  /**
+   * Go after hostile units that come near on the way, and then go on to the hex.
+   *
+   * @generated from field: bool attack = 4;
+   */
+  attack: boolean;
+
+  /**
+   * Unspecified counts as loose.
+   *
+   * @generated from field: imperyalismo.v1.Formation formation = 5;
+   */
+  formation: Formation;
 };
 
 /**
@@ -783,7 +1026,7 @@ export type MoveUnits = Message<"imperyalismo.v1.MoveUnits"> & {
  * Use `create(MoveUnitsSchema)` to create a new message.
  */
 export const MoveUnitsSchema: GenMessage<MoveUnits> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 22);
+  messageDesc(file_imperyalismo_v1_client, 27);
 
 /**
  * StopUnits ends the orders of units of the player, which stay on the hex where they are. The rules for
@@ -803,7 +1046,227 @@ export type StopUnits = Message<"imperyalismo.v1.StopUnits"> & {
  * Use `create(StopUnitsSchema)` to create a new message.
  */
 export const StopUnitsSchema: GenMessage<StopUnits> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 23);
+  messageDesc(file_imperyalismo_v1_client, 28);
+
+/**
+ * AttackUnit sends units of the player after a unit of another nation, for as long as the player sees it.
+ * Then they go to the hex where the player last saw it, and the order ends there. The rules for units are
+ * those of MoveUnits. A target that is missing, out of sight or the player's own gives INVALID_TARGET.
+ *
+ * @generated from message imperyalismo.v1.AttackUnit
+ */
+export type AttackUnit = Message<"imperyalismo.v1.AttackUnit"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * The ID of the target in the player's view.
+   *
+   * @generated from field: fixed64 target = 2;
+   */
+  target: bigint;
+};
+
+/**
+ * Describes the message imperyalismo.v1.AttackUnit.
+ * Use `create(AttackUnitSchema)` to create a new message.
+ */
+export const AttackUnitSchema: GenMessage<AttackUnit> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 29);
+
+/**
+ * PatrolUnits sends each unit from the hex where it is along the waypoints and back, until it gets another
+ * order. It goes after hostile units near the way. The rules for units are those of MoveUnits.
+ *
+ * @generated from message imperyalismo.v1.PatrolUnits
+ */
+export type PatrolUnits = Message<"imperyalismo.v1.PatrolUnits"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * From 1 to 8.
+   *
+   * @generated from field: repeated imperyalismo.v1.Waypoint waypoints = 2;
+   */
+  waypoints: Waypoint[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.PatrolUnits.
+ * Use `create(PatrolUnitsSchema)` to create a new message.
+ */
+export const PatrolUnitsSchema: GenMessage<PatrolUnits> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 30);
+
+/**
+ * Waypoint is a hex on the way of a patrol.
+ *
+ * @generated from message imperyalismo.v1.Waypoint
+ */
+export type Waypoint = Message<"imperyalismo.v1.Waypoint"> & {
+  /**
+   * @generated from field: uint32 column = 1;
+   */
+  column: number;
+
+  /**
+   * @generated from field: uint32 row = 2;
+   */
+  row: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.Waypoint.
+ * Use `create(WaypointSchema)` to create a new message.
+ */
+export const WaypointSchema: GenMessage<Waypoint> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 31);
+
+/**
+ * GuardUnits makes units stay near another unit of the player, or near a hex, until they get another order.
+ * Their stance says what they do about hostile units. The rules for units are those of MoveUnits.
+ *
+ * @generated from message imperyalismo.v1.GuardUnits
+ */
+export type GuardUnits = Message<"imperyalismo.v1.GuardUnits"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * One of the two must be set.
+   *
+   * @generated from oneof imperyalismo.v1.GuardUnits.ward
+   */
+  ward: {
+    /**
+     * The ID of a unit of the player that is not among the units.
+     *
+     * @generated from field: fixed64 unit = 2;
+     */
+    value: bigint;
+    case: "unit";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.Waypoint hex = 3;
+     */
+    value: Waypoint;
+    case: "hex";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message imperyalismo.v1.GuardUnits.
+ * Use `create(GuardUnitsSchema)` to create a new message.
+ */
+export const GuardUnitsSchema: GenMessage<GuardUnits> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 32);
+
+/**
+ * SetStance says what units of the player do by themselves. It does not end their orders. The rules for
+ * units are those of MoveUnits.
+ *
+ * @generated from message imperyalismo.v1.SetStance
+ */
+export type SetStance = Message<"imperyalismo.v1.SetStance"> & {
+  /**
+   * @generated from field: repeated fixed64 units = 1;
+   */
+  units: bigint[];
+
+  /**
+   * Must be set.
+   *
+   * @generated from field: imperyalismo.v1.Stance stance = 2;
+   */
+  stance: Stance;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SetStance.
+ * Use `create(SetStanceSchema)` to create a new message.
+ */
+export const SetStanceSchema: GenMessage<SetStance> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 33);
+
+/**
+ * QueueResearch adds a technology to the end of the research queue of the nation. It may come before its
+ * year or before its prerequisites, and then it waits. The result is NOT_ABLE if the nation knows it or has
+ * it in the queue, or if the queue is full.
+ *
+ * @generated from message imperyalismo.v1.QueueResearch
+ */
+export type QueueResearch = Message<"imperyalismo.v1.QueueResearch"> & {
+  /**
+   * The key of the technology in the content.
+   *
+   * @generated from field: string technology = 1;
+   */
+  technology: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.QueueResearch.
+ * Use `create(QueueResearchSchema)` to create a new message.
+ */
+export const QueueResearchSchema: GenMessage<QueueResearch> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 34);
+
+/**
+ * MoveResearch changes the order of the research queue.
+ *
+ * @generated from message imperyalismo.v1.MoveResearch
+ */
+export type MoveResearch = Message<"imperyalismo.v1.MoveResearch"> & {
+  /**
+   * The key of a technology in the queue.
+   *
+   * @generated from field: string technology = 1;
+   */
+  technology: string;
+
+  /**
+   * The new place, where 0 is the first. A place past the end means the last.
+   *
+   * @generated from field: uint32 position = 2;
+   */
+  position: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.MoveResearch.
+ * Use `create(MoveResearchSchema)` to create a new message.
+ */
+export const MoveResearchSchema: GenMessage<MoveResearch> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 35);
+
+/**
+ * CancelResearch takes a technology out of the research queue. The work that is done stays with it for when
+ * it is queued again, and nothing is paid back.
+ *
+ * @generated from message imperyalismo.v1.CancelResearch
+ */
+export type CancelResearch = Message<"imperyalismo.v1.CancelResearch"> & {
+  /**
+   * The key of a technology in the queue.
+   *
+   * @generated from field: string technology = 1;
+   */
+  technology: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.CancelResearch.
+ * Use `create(CancelResearchSchema)` to create a new message.
+ */
+export const CancelResearchSchema: GenMessage<CancelResearch> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_client, 36);
 
 /**
  * SetViewport tells the server which hexes are on screen. It only reduces what is sent and never
@@ -838,7 +1301,7 @@ export type SetViewport = Message<"imperyalismo.v1.SetViewport"> & {
  * Use `create(SetViewportSchema)` to create a new message.
  */
 export const SetViewportSchema: GenMessage<SetViewport> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 24);
+  messageDesc(file_imperyalismo_v1_client, 37);
 
 /**
  * Ping checks that the connection is alive. The server repeats the nonce in Pong.
@@ -857,7 +1320,7 @@ export type Ping = Message<"imperyalismo.v1.Ping"> & {
  * Use `create(PingSchema)` to create a new message.
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_client, 25);
+  messageDesc(file_imperyalismo_v1_client, 38);
 
 /**
  * TreatySide is a nation as seen by the sender of the command.
@@ -886,4 +1349,36 @@ export enum TreatySide {
  */
 export const TreatySideSchema: GenEnum<TreatySide> = /*@__PURE__*/
   enumDesc(file_imperyalismo_v1_client, 0);
+
+/**
+ * Formation is how the units of one order go.
+ *
+ * @generated from enum imperyalismo.v1.Formation
+ */
+export enum Formation {
+  /**
+   * @generated from enum value: FORMATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Each unit at its own speed.
+   *
+   * @generated from enum value: FORMATION_LOOSE = 1;
+   */
+  LOOSE = 1,
+
+  /**
+   * All at the speed of the slowest.
+   *
+   * @generated from enum value: FORMATION_TOGETHER = 2;
+   */
+  TOGETHER = 2,
+}
+
+/**
+ * Describes the enum imperyalismo.v1.Formation.
+ */
+export const FormationSchema: GenEnum<Formation> = /*@__PURE__*/
+  enumDesc(file_imperyalismo_v1_client, 1);
 

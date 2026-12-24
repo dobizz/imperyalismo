@@ -7,12 +7,16 @@ import (
 	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/effects"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
 // ErrState reports a military state that breaks its own rules, such as recruits without their cost.
 var ErrState = errors.New("invalid military state")
+
+// highestPrice is far more than technologies can add to the cost of a unit, in percent.
+const highestPrice = 10_000
 
 // Military holds the recruitment queue of every province. Create it with [New]. It is not safe for
 // concurrent use.
@@ -21,12 +25,16 @@ var ErrState = errors.New("invalid military state")
 // something means that the state can no longer be trusted.
 type Military struct {
 	rules *rules
+	// nations holds the rules for each nation, at the position ID - 1, with what its technologies change. They
+	// follow from what it knows. See [Military.SetEffects].
+	nations []*rules
 	// provinces holds every land province and sea zone at the position ID - 1. Those at sea stay empty.
 	provinces []province
 	// lastEscrow is the newest ID of a recruitment account.
 	lastEscrow uint32
 
-	// marches holds the units that have an order to move, in the order of their IDs.
+	// marches holds the units that have an order, are on a way or have another stance than the usual one, in
+	// the order of their IDs.
 	marches []march
 	// lastAsked counts the orders that needed a way.
 	lastAsked uint64
@@ -44,7 +52,7 @@ type province struct {
 
 // New returns the military without recruits, with the rules in the content of the world.
 func New(w *world.World) (*Military, error) {
-	rules, err := newRules(w)
+	r, err := newRules(w)
 	if err != nil {
 		return nil, err
 	}
@@ -53,9 +61,26 @@ func New(w *world.World) (*Military, error) {
 		nations = max(nations, n.ID)
 	}
 	return &Military{
-		rules: rules, provinces: make([]province, len(rules.harbours)),
+		rules: r, nations: slices.Repeat([]*rules{r}, int(nations)), provinces: make([]province, len(r.harbours)),
 		ready: make([]kernel.Tick, nations), finder: &world.Pathfinder{},
 	}, nil
+}
+
+// SetEffects makes the technologies of a nation count, from now on. Call it whenever they change, and for
+// every nation of a match that was read. Units that exist or are ordered stay, whatever they need, and recruits
+// in training keep their cost and time.
+func (m *Military) SetEffects(w *world.World, id world.NationID, fx *effects.Effects) {
+	if id > 0 && int(id) <= len(m.nations) {
+		m.nations[id-1] = m.rules.with(fx, w.Content())
+	}
+}
+
+// rulesOf returns the rules for a nation.
+func (m *Military) rulesOf(id world.NationID) *rules {
+	if id == 0 || int(id) > len(m.nations) {
+		return m.rules
+	}
+	return m.nations[id-1]
 }
 
 // province returns the state of a province, or nil if there is none with this ID.
@@ -116,7 +141,7 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	if err := e.Discharge(home, m.rules.units[kind].people); err != nil {
 		return 0, err
 	}
-	m.Halt(u.ID)
+	m.forget(u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 
@@ -158,6 +183,23 @@ func (m *Military) State(c *kernel.Coder) {
 	if c.Since(3) {
 		m.codeMarches(c)
 	}
+	m.codePrices(c)
+}
+
+// codePrices codes what version 4 added: the price and time of the units in training. Before that no technology
+// had an effect.
+func (m *Military) codePrices(c *kernel.Coder) {
+	for i := range m.provinces {
+		for j := range m.provinces[i].queue {
+			r := &m.provinces[i].queue[j]
+			if c.Since(4) {
+				kernel.CodeInt(c, &r.price)
+				kernel.CodeInt(c, &r.time)
+			} else if r.escrow != 0 && r.kind >= 0 && r.kind < len(m.rules.units) {
+				r.price, r.time = 100, m.rules.units[r.kind].time
+			}
+		}
+	}
 }
 
 // Validate checks everything that the rules rely on, for a military that was read. The error wraps
@@ -195,7 +237,7 @@ func (m *Military) validateProvince(w *world.World, l *economy.Ledger, at world.
 		if r.id == 0 || r.id > p.last || p.position(r.id) != i {
 			return errors.New("a queue has a wrong ID")
 		}
-		if r.kind < 0 || r.kind >= len(m.rules.units) || m.rules.units[r.kind].locked ||
+		if r.kind < 0 || r.kind >= len(m.rules.units) || m.rulesOf(p.recruiter).units[r.kind].locked ||
 			m.rules.units[r.kind].naval && !m.rules.harbours[at.ID-1].exists {
 			return errors.New("recruits for a unit that is not possible there")
 		}
@@ -209,24 +251,27 @@ func (m *Military) validateProvince(w *world.World, l *economy.Ledger, at world.
 // validateRecruits checks the progress of a training and that its account holds exactly its cost.
 func (m *Military) validateRecruits(l *economy.Ledger, r recruits, paid map[uint32]bool) error {
 	rule := &m.rules.units[r.kind]
-	if r.done < 0 || r.done >= rule.time || r.escrow == 0 && r.done != 0 {
-		return errors.New("a training with impossible progress")
-	}
 	if r.escrow == 0 {
+		if r.done != 0 || r.price != 0 || r.time != 0 {
+			return errors.New("a training that nobody has paid for")
+		}
 		return nil
+	}
+	if r.done < 0 || r.done >= r.time || r.price < 0 || r.price > highestPrice {
+		return errors.New("a training with impossible progress or price")
 	}
 	if paid[r.escrow] || r.escrow > m.lastEscrow {
 		return errors.New("a training with a wrong account")
 	}
 	paid[r.escrow] = true
-	held := 0
+	cost, held := rule.priced(r.price), 0
 	for asset, q := range l.Balances(economy.RecruitmentAccount(r.escrow)) {
-		if !slices.Contains(rule.cost, amount{asset, q}) {
+		if !slices.Contains(cost, amount{asset, q}) {
 			return errors.New("a training with the wrong amount set aside")
 		}
 		held++
 	}
-	if held != len(rule.cost) {
+	if held != len(cost) {
 		return errors.New("a training that is not paid in full")
 	}
 	return nil

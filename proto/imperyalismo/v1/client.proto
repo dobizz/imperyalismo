@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package imperyalismo.v1;
 
+import "imperyalismo/v1/server.proto";
+
 option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
 
 // ClientMessage is the envelope for everything a client sends over the game socket.
@@ -28,8 +30,8 @@ message Command {
   // A UUID chosen by the client. Repeating it returns the first result instead of acting twice.
   string client_command_id = 1;
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
-  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy, and
-  // 50 to 59 for the military.
+  // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
+  // 50 to 59 for the military, and 60 to 69 for technology.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -43,12 +45,23 @@ message Command {
     TrainWorkers train_workers = 43;
     ProspectProvince prospect_province = 44;
     CancelProspecting cancel_prospecting = 45;
+    PostOffer post_offer = 46;
+    CancelOffer cancel_offer = 47;
+    SetTariff set_tariff = 48;
+    SetEmbargo set_embargo = 49;
     RecruitUnit recruit_unit = 50;
     MoveRecruitment move_recruitment = 51;
     CancelRecruitment cancel_recruitment = 52;
     DisbandUnit disband_unit = 53;
     MoveUnits move_units = 54;
     StopUnits stop_units = 55;
+    AttackUnit attack_unit = 56;
+    PatrolUnits patrol_units = 57;
+    GuardUnits guard_units = 58;
+    SetStance set_stance = 59;
+    QueueResearch queue_research = 60;
+    MoveResearch move_research = 61;
+    CancelResearch cancel_research = 62;
   }
 }
 
@@ -97,7 +110,19 @@ message ChooseEvent {
 message TreatyTerm {
   oneof term {
     TreatyPayment payment = 1;
+    TreatyTechnology technology = 2;
   }
+}
+
+// TreatyTechnology teaches the other nation a technology when the treaty is signed. The giver keeps it.
+//
+// A command is NOT_ABLE if the year of the technology has not come, or if the sender would have to give what
+// it does not know, or would get what it knows or lacks a prerequisite for. If that is so for the other
+// nation, only the other nation is told.
+message TreatyTechnology {
+  TreatySide giver = 1;
+  // The key of the technology.
+  string technology = 2;
 }
 
 // TreatyPayment hands over money or a good.
@@ -176,6 +201,42 @@ message CancelProspecting {
   string province = 1;
 }
 
+// PostOffer puts an offer on the world market. The server sets aside the goods, or the quantity times the price
+// in money. The result is NOT_ABLE if the nation lacks that, has too many offers or, to buy, has a debt.
+message PostOffer {
+  OfferSide side = 1;
+  // The key of the good.
+  string good = 2;
+  // In thousandths of a unit. It must be a number of whole units.
+  int64 quantity = 3;
+  // The limit in thousandths of a ducat per unit: the least that a seller gets once the tariff is taken off, or
+  // the most that a buyer pays, tariff included.
+  int64 price = 4;
+  // The keys of the only nations that may take part. If it is empty, all may.
+  repeated string partners = 5;
+}
+
+// CancelOffer takes back what is left of an offer of the player.
+message CancelOffer {
+  // The ID of the offer in the player's view.
+  fixed64 offer = 1;
+}
+
+// SetTariff sets the tariff on what the player's nation buys from another.
+message SetTariff {
+  // The key of the other nation.
+  string nation = 1;
+  // If it is not set, the usual tariff counts again.
+  optional uint32 percent = 2;
+}
+
+// SetEmbargo closes trade with a nation, or takes that back. The result is NOT_ABLE too soon after the last
+// change for the same nation.
+message SetEmbargo {
+  string nation = 1;
+  bool closed = 2;
+}
+
 // RecruitUnit adds a unit to the end of the recruitment queue of the player's own province. The training
 // starts when the nation has the cost and the province the people, which the server knows.
 message RecruitUnit {
@@ -212,18 +273,99 @@ message DisbandUnit {
 // Either every unit is taken or none: if one is not a unit of the player in view, the result is
 // INVALID_TARGET. The result is NOT_ABLE if the player knows that none of the units can ever enter the
 // hex, such as a land unit and the open sea. A unit that finds no way stops.
+//
+// Units that would stand on a hex that is full of units of the player get one of the nearest free hexes.
 message MoveUnits {
   // The IDs of the units in the player's view, at most 400, which keeps the command below 4 KiB. A
   // repeated ID counts once.
   repeated fixed64 units = 1;
   uint32 column = 2;
   uint32 row = 3;
+  // Go after hostile units that come near on the way, and then go on to the hex.
+  bool attack = 4;
+  // Unspecified counts as loose.
+  Formation formation = 5;
+}
+
+// Formation is how the units of one order go.
+enum Formation {
+  FORMATION_UNSPECIFIED = 0;
+  // Each unit at its own speed.
+  FORMATION_LOOSE = 1;
+  // All at the speed of the slowest.
+  FORMATION_TOGETHER = 2;
 }
 
 // StopUnits ends the orders of units of the player, which stay on the hex where they are. The rules for
 // units are those of MoveUnits.
 message StopUnits {
   repeated fixed64 units = 1;
+}
+
+// AttackUnit sends units of the player after a unit of another nation, for as long as the player sees it.
+// Then they go to the hex where the player last saw it, and the order ends there. The rules for units are
+// those of MoveUnits. A target that is missing, out of sight or the player's own gives INVALID_TARGET.
+message AttackUnit {
+  repeated fixed64 units = 1;
+  // The ID of the target in the player's view.
+  fixed64 target = 2;
+}
+
+// PatrolUnits sends each unit from the hex where it is along the waypoints and back, until it gets another
+// order. It goes after hostile units near the way. The rules for units are those of MoveUnits.
+message PatrolUnits {
+  repeated fixed64 units = 1;
+  // From 1 to 8.
+  repeated Waypoint waypoints = 2;
+}
+
+// Waypoint is a hex on the way of a patrol.
+message Waypoint {
+  uint32 column = 1;
+  uint32 row = 2;
+}
+
+// GuardUnits makes units stay near another unit of the player, or near a hex, until they get another order.
+// Their stance says what they do about hostile units. The rules for units are those of MoveUnits.
+message GuardUnits {
+  repeated fixed64 units = 1;
+  // One of the two must be set.
+  oneof ward {
+    // The ID of a unit of the player that is not among the units.
+    fixed64 unit = 2;
+    Waypoint hex = 3;
+  }
+}
+
+// SetStance says what units of the player do by themselves. It does not end their orders. The rules for
+// units are those of MoveUnits.
+message SetStance {
+  repeated fixed64 units = 1;
+  // Must be set.
+  Stance stance = 2;
+}
+
+// QueueResearch adds a technology to the end of the research queue of the nation. It may come before its
+// year or before its prerequisites, and then it waits. The result is NOT_ABLE if the nation knows it or has
+// it in the queue, or if the queue is full.
+message QueueResearch {
+  // The key of the technology in the content.
+  string technology = 1;
+}
+
+// MoveResearch changes the order of the research queue.
+message MoveResearch {
+  // The key of a technology in the queue.
+  string technology = 1;
+  // The new place, where 0 is the first. A place past the end means the last.
+  uint32 position = 2;
+}
+
+// CancelResearch takes a technology out of the research queue. The work that is done stays with it for when
+// it is queued again, and nothing is paid back.
+message CancelResearch {
+  // The key of a technology in the queue.
+  string technology = 1;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never

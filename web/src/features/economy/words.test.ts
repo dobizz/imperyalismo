@@ -76,8 +76,10 @@ test("every reason to wait is explained", () => {
     "Waits: the nation is insolvent.",
     "Waits: the people are hungry.",
     "Waits: there is nobody left to train.",
+    "Waits: its year has not come.",
+    "Waits: it needs another technology first.",
   ]);
-  expect(values(WaitReason).filter(isStuck)).toEqual([2, 3, 4, 5]);
+  expect(values(WaitReason).filter(isStuck)).toEqual([2, 3, 4, 5, 6, 7]);
   expect(describeWait(NEWER as WaitReason, [], catalogue)).toBe("Waits.");
 });
 

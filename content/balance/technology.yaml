@@ -6,6 +6,27 @@
 - key: tariff_income_percent # percent of the tariffs collected that reaches the treasury
   value: 100
 
+# Research. A technology costs its value times the two rates below, for each hour that a game year lasts,
+# which is 0.56, 1.12 or 2.4 hours in a match of 7, 14 or 30 days. So it costs the same share of what a
+# nation earns in a match of any length. First estimates, for bot matches to correct:
+#
+# The poorest nations start with 4 provinces and earn about 3.5 ducats a minute after upkeep. A technology
+# takes 14.4 hours in a match of 30 days, in which such a nation earns about 3000 ducats. The dearest, with
+# 100 points, costs it 1440 ducats, and one with 30 points 432. The 240 or 72 paper need a paper mill, which
+# makes up to 1 a minute.
+- key: research_money_per_value # thousandths of a ducat for each point and hour of a game year
+  value: 6000
+- key: research_paper_per_value # thousandths of a unit of paper for each point and hour of a game year
+  value: 1000
+- key: research_years # game years of work for any technology
+  value: 6
+- key: research_queue_limit # technologies in the queue of a nation
+  value: 8
+- key: research_discount_percent # percent off the price for each neighbour or treaty partner that knows it
+  value: 10
+- key: research_discount_maximum_percent # percent, the most that all of them take off
+  value: 50
+
 # Values: tech_value_<key> compares the technology with the others. The starting package of a nation is
 # its regional knowledge and its head start, and all packages must be within 5% of each other.
 #

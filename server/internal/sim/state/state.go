@@ -7,9 +7,12 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/effects"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -21,8 +24,10 @@ type State struct {
 	Ledger    *economy.Ledger
 	Economy   *economy.Economy
 	Military  *military.Military
+	Market    *trade.Market
 	Relations *diplomacy.Relations
 	Treaties  *diplomacy.Treaties
+	Tech      *tech.Tech
 	// Calendar says which game year it is. It never changes.
 	Calendar calendar.Calendar
 	Events   *events.Events
@@ -33,6 +38,10 @@ type State struct {
 	// vision is that of the match, for commands that name a unit by the ID that the player sees. The system
 	// saves its own memory, so it is not coded here.
 	vision *vision.System
+
+	// atWar says whether the second nation is hostile to the first. It is nil in a match, where nobody is
+	// until task P5-10 adds war. Only tests set it.
+	atWar func(nation, other world.NationID) bool
 }
 
 // ownUnit returns the unit that a nation means by an ID from its view, if the nation owns it. It does not
@@ -50,12 +59,29 @@ func blank(set *content.Set) *State {
 
 // books returns what vision shows each nation of its own economy.
 func (s *State) books() vision.Books {
-	return vision.Books{Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military}
+	return vision.Books{
+		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Market: marketBook{s},
+		Tech: s.Tech,
+	}
+}
+
+// connect makes what the nations know count in the economy, the military and the treaties.
+func (s *State) connect() {
+	s.Treaties.Teach(s.Tech)
+	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
+		s.Economy.SetEffects(nation, fx)
+		s.Military.SetEffects(s.World, nation, fx)
+	})
 }
 
 // known returns the map as a nation knows it, which is all that a way may depend on.
 func (s *State) known(nation world.NationID) world.Knowledge {
 	return s.vision.Vision().Known(nation, nil) // Nothing blocks yet: units pass through each other.
+}
+
+// sight returns what the nations know and how they stand to each other, for the units that act on it.
+func (s *State) sight() military.Sight {
+	return military.Sight{Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: s.atWar}
 }
 
 // newRelations returns relations without history between all nations in the world.
@@ -134,6 +160,32 @@ func (s *State) State(c *kernel.Coder) {
 		})
 	}
 	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Market, err = trade.New(s.World); err != nil {
+			c.Fail("market: %v", err)
+		}
+	}
+	if c.Err() == nil && c.Since(4) {
+		s.Market.State(c)
+	}
+	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Tech, err = tech.New(s.World, s.Calendar); err != nil {
+			c.Fail("technology: %v", err)
+		}
+	}
+	if c.Err() == nil && c.Since(4) {
+		s.Tech.State(c)
+	}
+	if c.Reading() && c.Err() == nil {
+		if err := s.Tech.Validate(s.World); err != nil { // The effects rely on it.
+			c.Fail("%v", err)
+			return
+		}
+		s.connect()
+		if !c.Since(4) {
+			s.Tech.Meet(s.World, s.Economy, s.Treaties)
+		}
 		s.check(c)
 	}
 }
@@ -179,6 +231,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Market.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Military.Validate(s.World, s.Ledger); err != nil {

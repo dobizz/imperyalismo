@@ -12,13 +12,21 @@ import (
 // TestEqualLooksAtEveryField changes each field of a full message in turn, however deep it is.
 func TestEqualLooksAtEveryField(t *testing.T) {
 	finances, province, transport := &pb.Finances{}, &pb.ProvinceEconomy{}, &pb.Transport{}
+	offer, own, cargo, partner, price := &pb.Offer{}, &pb.OwnOffer{}, &pb.Cargo{}, &pb.TradePartner{}, &pb.MarketPrice{}
+	technology := &pb.Technology{}
 	for _, m := range []struct {
 		message proto.Message
 		equal   func(proto.Message) bool
 	}{
 		{finances, func(m proto.Message) bool { return equalFinances(finances, m.(*pb.Finances)) }},
 		{transport, func(m proto.Message) bool { return equalTransport(transport, m.(*pb.Transport)) }},
+		{technology, func(m proto.Message) bool { return equalTechnology(technology, m.(*pb.Technology)) }},
 		{province, func(m proto.Message) bool { return equalProvinces(province, m.(*pb.ProvinceEconomy)) }},
+		{offer, func(m proto.Message) bool { return equalOffers(offer, m.(*pb.Offer)) }},
+		{own, func(m proto.Message) bool { return equalOwnOffers(own, m.(*pb.OwnOffer)) }},
+		{cargo, func(m proto.Message) bool { return equalCargo(cargo, m.(*pb.Cargo)) }},
+		{partner, func(m proto.Message) bool { return equalPartners(partner, m.(*pb.TradePartner)) }},
+		{price, func(m proto.Message) bool { return equalPrices(price, m.(*pb.MarketPrice)) }},
 	} {
 		fill(m.message.ProtoReflect())
 		if !m.equal(proto.Clone(m.message)) {
@@ -55,6 +63,8 @@ func other(field protoreflect.FieldDescriptor) protoreflect.Value {
 		return protoreflect.ValueOfString("x")
 	case protoreflect.Uint32Kind:
 		return protoreflect.ValueOfUint32(1)
+	case protoreflect.Fixed64Kind:
+		return protoreflect.ValueOfUint64(1)
 	case protoreflect.Int64Kind:
 		return protoreflect.ValueOfInt64(1)
 	default:

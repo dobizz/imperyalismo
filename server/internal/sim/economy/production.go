@@ -65,7 +65,7 @@ func (e *Economy) produce(w *world.World, l *Ledger) error {
 			nation, account := e.nationAt(owners[i]), NationAccount(owners[i])
 			have := func(a Asset) kernel.Quantity { return l.Balance(account, a) }
 			for at, b := range e.provinces[i].buildings {
-				rule := &e.rules.buildings[b.kind]
+				rule := &e.nations[nation].rules.buildings[b.kind]
 				if len(rule.options) == 0 || rule.pass(b) != pass {
 					continue
 				}
@@ -119,7 +119,7 @@ func (e *Economy) plan(l *Ledger, pass int, owners []world.NationID, links []Con
 		have := func(a Asset) kernel.Quantity { return l.Balance(account, a) + changed[stock{owners[i], a}] }
 		cutOff := links[i] == NoLink || links[i] == Blockaded
 		for at, b := range e.provinces[i].buildings {
-			rule := &e.rules.buildings[b.kind]
+			rule := &e.nations[nation].rules.buildings[b.kind]
 			if len(rule.options) == 0 || rule.pass(b) != pass {
 				continue
 			}

@@ -232,7 +232,9 @@ func TestReportOfAConqueredProvince(t *testing.T) {
 // The choices must be exactly what the rules accept, in every province of every nation.
 func TestCanBuildIsWhatIsAccepted(t *testing.T) {
 	g := newGame(t, someSeed)
-	deposits, hidden := 0, 0
+	deposits, hidden, locked := 0, 0, 0
+	knows, _ := g.home("ming_china")
+	g.learn(knows, "gunpowder", "porcelain")
 	for d := range g.w.Deposits() {
 		if d.Hidden {
 			hidden++
@@ -241,7 +243,11 @@ func TestCanBuildIsWhatIsAccepted(t *testing.T) {
 	for n := range g.w.Nations() {
 		for _, r := range g.e.Report(g.w, g.l, n.ID).Provinces {
 			var want []Building
-			for kind, rule := range g.e.rules.buildings {
+			for kind, rule := range g.e.nation(n.ID).rules.buildings {
+				if rule.locked {
+					locked++
+					continue
+				}
 				for choice := range max(1, len(rule.options)) {
 					if choice > 0 && !rule.extracts {
 						break
@@ -265,8 +271,8 @@ func TestCanBuildIsWhatIsAccepted(t *testing.T) {
 			}
 		}
 	}
-	if deposits == 0 || hidden == 0 {
-		t.Errorf("%d visible deposits and %d hidden ones, so this proves little", deposits, hidden)
+	if deposits == 0 || hidden == 0 || locked == 0 {
+		t.Errorf("%d visible deposits, %d hidden ones and %d locked buildings, so this proves little", deposits, hidden, locked)
 	}
 }
 

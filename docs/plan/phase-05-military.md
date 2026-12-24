@@ -22,7 +22,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-03: Movement orders
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-14, P5-01
 - **Files:** `server/internal/sim/military`
 - **Do:** Attack-move, patrol, guard, stances, formations, and stacking limits.

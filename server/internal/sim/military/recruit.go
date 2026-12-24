@@ -20,6 +20,10 @@ type recruits struct {
 	// escrow is the ID of the account that holds the cost, or 0 if it is not paid yet. A paid entry also
 	// holds the people of the unit.
 	escrow uint32
+	// price and time are what was agreed when the cost was set aside: the percentage of the cost in the content,
+	// and the economy ticks of training. A technology that the nation learns later changes neither. Both are 0
+	// before that.
+	price, time int64
 }
 
 // Recruits describes an entry of a recruitment queue.
@@ -39,12 +43,13 @@ func (m *Military) Queue(id world.ProvinceID) []Recruits {
 	if p == nil {
 		return nil
 	}
+	units := m.rulesOf(p.recruiter).units
 	list := make([]Recruits, 0, len(p.queue))
 	for _, r := range p.queue {
-		rule := &m.rules.units[r.kind]
+		rule := &units[r.kind]
 		entry := Recruits{ID: r.id, Unit: rule.key, Done: r.done, Time: rule.time}
 		if r.escrow != 0 {
-			entry.People = rule.people
+			entry.People, entry.Time = rule.people, r.time
 		}
 		list = append(list, entry)
 	}
@@ -55,7 +60,7 @@ func (m *Military) Queue(id world.ProvinceID) []Recruits {
 // its training starts.
 //
 // The result is Malformed if there is no such military unit, InvalidTarget for a ship in a province
-// without a coast, and NotAble if the unit needs a technology or the queue is full.
+// without a coast, and NotAble if the nation lacks a technology for the unit or the queue is full.
 func (m *Military) Recruit(
 	e *economy.Economy, l *economy.Ledger, owner world.NationID, id world.ProvinceID, unit string,
 ) (kernel.Result, error) {
@@ -67,10 +72,10 @@ func (m *Military) Recruit(
 	if err := m.dropForeignOrders(e, l, id, owner); err != nil {
 		return 0, err
 	}
-	switch rule := &m.rules.units[kind]; {
+	switch rule := &m.rulesOf(owner).units[kind]; {
 	case rule.naval && !m.rules.harbours[id-1].exists:
 		return kernel.InvalidTarget, nil
-	case rule.locked: // Task P6-12 asks here whether the nation knows the technology.
+	case rule.locked:
 		return kernel.NotAble, nil
 	case len(p.queue) >= m.rules.queueLimit:
 		return kernel.NotAble, nil
@@ -122,8 +127,8 @@ func (m *Military) release(e *economy.Economy, l *economy.Ledger, id world.Provi
 	rule := &m.rules.units[r.kind]
 	escrow := economy.RecruitmentAccount(r.escrow)
 	var transfers []economy.Transfer
-	for _, c := range rule.cost {
-		back, _ := c.amount.Scale(rule.time-r.done, rule.time) // At most the cost, so it cannot overflow.
+	for _, c := range rule.priced(r.price) {
+		back, _ := c.amount.Scale(r.time-r.done, r.time) // At most the cost, so it cannot overflow.
 		if back > 0 {
 			transfers = append(transfers, economy.Transfer{
 				From: escrow, To: economy.NationAccount(to), Asset: c.asset, Amount: back, Reason: economy.Release,
@@ -170,16 +175,16 @@ func (m *Military) train(w *world.World, e *economy.Economy, l *economy.Ledger, 
 			continue
 		}
 		first := &p.queue[0]
-		rule := &m.rules.units[first.kind]
+		rule := &m.rulesOf(at.Owner).units[first.kind]
 		if first.escrow == 0 {
-			if !affordable(l, at.Owner, rule.cost) || !e.Enlist(at.ID, rule.people) {
+			if !affordable(l, at.Owner, rule.priced(rule.price)) || !e.Enlist(at.ID, rule.people) {
 				continue
 			}
-			if err := m.setAside(l, at.Owner, first); err != nil {
+			if err := m.setAside(l, at.Owner, first, rule); err != nil {
 				return err
 			}
 		}
-		if first.done++; first.done < rule.time {
+		if first.done++; first.done < first.time {
 			continue
 		}
 		if err := m.finish(w, l, at, first); err != nil {
@@ -196,11 +201,11 @@ func affordable(l *economy.Ledger, nation world.NationID, cost []amount) bool {
 	})
 }
 
-func (m *Military) setAside(l *economy.Ledger, nation world.NationID, r *recruits) error {
+func (m *Military) setAside(l *economy.Ledger, nation world.NationID, r *recruits, rule *unitRule) error {
 	m.lastEscrow++ // One for each unit ever paid for, so 32 bits are plenty.
-	r.escrow = m.lastEscrow
+	r.escrow, r.price, r.time = m.lastEscrow, rule.price, rule.time
 	var transfers []economy.Transfer
-	for _, c := range m.rules.units[r.kind].cost {
+	for _, c := range rule.priced(r.price) {
 		transfers = append(transfers, economy.Transfer{
 			From: economy.NationAccount(nation), To: economy.RecruitmentAccount(r.escrow),
 			Asset: c.asset, Amount: c.amount, Reason: economy.Escrow,
@@ -214,7 +219,7 @@ func (m *Military) setAside(l *economy.Ledger, nation world.NationID, r *recruit
 func (m *Military) finish(w *world.World, l *economy.Ledger, at world.Province, r *recruits) error {
 	rule := &m.rules.units[r.kind]
 	var spent []economy.Transfer
-	for _, c := range rule.cost {
+	for _, c := range rule.priced(r.price) {
 		spent = append(spent, economy.Transfer{
 			From: economy.RecruitmentAccount(r.escrow), To: economy.Outside,
 			Asset: c.asset, Amount: c.amount, Reason: economy.Recruitment,

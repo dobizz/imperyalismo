@@ -82,7 +82,7 @@ func New(w *world.World) (*Economy, error) {
 	}
 	e := &Economy{rules: rules, provinces: make([]province, size)}
 	for n := range w.Nations() {
-		e.nations = append(e.nations, nation{id: n.ID})
+		e.nations = append(e.nations, nation{id: n.ID, rules: rules})
 	}
 	return e, nil
 }

@@ -4,7 +4,8 @@
 // sim/world, and their upkeep is paid by sim/economy, together with that of buildings. Supply, combat,
 // sieges and retreat follow in later tasks.
 //
-// A way is planned only with what the owner of a unit knows of the map, so that it tells nothing else.
+// A way is planned only with what the owner of a unit knows of the map, so that it tells nothing else. In the
+// same way units go after others only while their nation sees them: see [Sight].
 //
 // # People and goods
 //

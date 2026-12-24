@@ -48,6 +48,10 @@ message ViewSnapshot {
   repeated Unit last_seen_units = 7;
   // The economy of the nation itself. There is never anything here about that of another.
   Economy economy = 8;
+  // The world market, as far as the nation has a part in it.
+  Market market = 20;
+  // The technology of the nation itself.
+  Technology technology = 21;
 }
 
 // HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
@@ -103,6 +107,40 @@ message Unit {
   UnitStep step = 6;
   // The rest of the way of a unit of the player that is on a step. Never set for others.
   UnitRoute route = 7;
+  // The order of a unit of the player. It is not set for a unit without one, and never for others.
+  UnitOrder order = 8;
+  // Set for every unit of the player, and never for others.
+  Stance stance = 9;
+}
+
+// UnitOrder is what a unit of the player was told to do.
+message UnitOrder {
+  OrderKind kind = 1;
+  // Hexes as in UnitRoute: where the unit will stand after a move, the hex that it guards, or the hexes of a
+  // patrol, from the one where it began. Empty for an attack and for guarding a unit.
+  repeated uint32 hexes = 2;
+  // The ID of the unit that it attacks or guards, or 0.
+  fixed64 target = 3;
+}
+
+// Stance is what a unit does by itself about hostile units while it has no order or guards something.
+enum Stance {
+  STANCE_UNSPECIFIED = 0;
+  // Stays on its hex, or on the way of its order.
+  STANCE_HOLD = 1;
+  // Engages only what is next to it, and comes back. This is the stance of a new unit.
+  STANCE_DEFENSIVE = 2;
+  // Goes after what comes near, but not far, and comes back.
+  STANCE_AGGRESSIVE = 3;
+}
+
+enum OrderKind {
+  ORDER_KIND_UNSPECIFIED = 0;
+  ORDER_KIND_MOVE = 1;
+  ORDER_KIND_ATTACK_MOVE = 2;
+  ORDER_KIND_ATTACK = 3;
+  ORDER_KIND_PATROL = 4;
+  ORDER_KIND_GUARD = 5;
 }
 
 // UnitStep is the way of a unit from the hex where it is to the next one. It arrives at to_tick.
@@ -142,6 +180,10 @@ message ViewDelta {
   repeated fixed64 removed_units = 9;
   // Not set if nothing changed in the economy, which is so in most ticks.
   EconomyDelta economy = 10;
+  // Not set if nothing changed in the market.
+  MarketDelta market = 20;
+  // Not set if nothing changed in the technology.
+  TechnologyDelta technology = 21;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -157,7 +199,7 @@ message HexChange {
   optional string owner = 4;
 }
 
-// UnitMove is a unit that is still in view, on another hex, or with another step or route.
+// UnitMove is a unit that is still in view, on another hex, or with another step, route, order or stance.
 message UnitMove {
   fixed64 id = 1;
   uint32 column = 2;
@@ -167,6 +209,101 @@ message UnitMove {
   // The route that replaces that of the unit. An empty one takes it away. If it is not set, the unit
   // keeps its route, except that the first hex is dropped if the unit is on it now.
   UnitRoute route = 5;
+  // The order that replaces that of the unit. An empty one takes it away. Not set if it is the same.
+  UnitOrder order = 6;
+  // The new stance. Unspecified if it is the same.
+  Stance stance = 7;
+}
+
+// Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
+// thousandths of a ducat per unit, and tariffs in percent. Nations and goods are given by their keys.
+message Market {
+  // The offers of other nations that the nation may take part in now. One that is restricted to others is not
+  // here, and nothing says that it exists.
+  repeated Offer offers = 1;
+  repeated OwnOffer own_offers = 2;
+  repeated Cargo cargo = 3;
+  // Every other nation of the match.
+  repeated TradePartner partners = 4;
+  // By good and hour, for the last 48 hours.
+  repeated MarketPrice prices = 5;
+}
+
+// MarketDelta holds the parts of a Market that changed. Each entry replaces the one with the same name or is
+// new.
+message MarketDelta {
+  repeated Offer offers = 1;
+  repeated OwnOffer own_offers = 2;
+  // The IDs of offers that are gone, of the nation and of others. Why is not said.
+  repeated fixed64 removed_offers = 3;
+  // Cargo is named by its good, partner and arrival. One without an amount has arrived or was lost.
+  repeated Cargo cargo = 4;
+  repeated TradePartner partners = 5;
+  // A price is named by its good and hour. One without a quantity is too old now.
+  repeated MarketPrice prices = 6;
+}
+
+enum OfferSide {
+  OFFER_SIDE_UNSPECIFIED = 0;
+  OFFER_SIDE_SELL = 1;
+  OFFER_SIDE_BUY = 2;
+}
+
+// Offer is an open offer of another nation.
+message Offer {
+  // Names the offer for this player alone. It says nothing about how many offers there are.
+  fixed64 id = 1;
+  string nation = 2;
+  OfferSide side = 3;
+  string good = 4;
+  // What is left of it.
+  int64 quantity = 5;
+  // The limit: what a seller must get after the tariff, or what a buyer pays at most with it.
+  int64 price = 6;
+}
+
+// OwnOffer is an open offer of the nation itself.
+message OwnOffer {
+  // As in Offer. CancelOffer takes it.
+  fixed64 id = 1;
+  OfferSide side = 2;
+  string good = 3;
+  int64 quantity = 4;
+  int64 price = 5;
+  // The only nations that may take part. If it is empty, all may.
+  repeated string partners = 6;
+}
+
+// Cargo is what the nation has bought and not received yet.
+message Cargo {
+  string good = 1;
+  int64 amount = 2;
+  // The nation that sold it.
+  string partner = 3;
+  uint32 arrival_tick = 4;
+}
+
+// TradePartner says how trade with another nation stands.
+message TradePartner {
+  string nation = 1;
+  // The tariff on what the player's nation buys there, and on what the other buys here.
+  uint32 tariff = 2;
+  uint32 tariff_abroad = 3;
+  // Whether the player's nation has closed trade, and whether the other has.
+  bool embargo = 4;
+  bool embargo_abroad = 5;
+  // The tick from which the player's nation can change its embargo again. 0 if it never has.
+  uint32 embargo_change_tick = 6;
+}
+
+// MarketPrice is what a good cost in an hour, in trades between offers that were open to everyone.
+message MarketPrice {
+  string good = 1;
+  // The tick at which the hour began.
+  uint32 hour_tick = 2;
+  // The average that buyers paid, tariff included.
+  int64 price = 3;
+  int64 quantity = 4;
 }
 
 // Economy is what a nation has and does. All amounts are in thousandths of a unit or ducat, and shares in
@@ -289,8 +426,8 @@ message ProvinceEconomy {
   // How many buildings and entries of the queue fit in the province, and how many more do now.
   uint32 slots = 4;
   uint32 free_slots = 5;
-  // What the province has a place for, whether or not there is a free slot. It says nothing about what the
-  // nation does not know, such as a deposit that nobody has found.
+  // What the province has a place for and the nation the technology for, whether or not there is a free slot. It
+  // says nothing about what the nation does not know, such as a deposit that nobody has found.
   repeated BuildingChoice can_build = 6;
 
   int64 laborers = 7;
@@ -426,6 +563,10 @@ enum WaitReason {
   WAIT_REASON_HUNGER = 4;
   // The province has nobody to train.
   WAIT_REASON_WORKERS = 5;
+  // The game year of the technology has not come.
+  WAIT_REASON_YEAR = 6;
+  // The nation lacks a technology that this one needs.
+  WAIT_REASON_PREREQUISITE = 7;
 }
 
 enum HungerStage {
@@ -436,11 +577,63 @@ enum HungerStage {
   HUNGER_STAGE_STARVING = 4;
 }
 
-// BuildingChoice is a building that a province has a place for.
+// BuildingChoice is a building that the nation can build in a province.
 message BuildingChoice {
   string building = 1;
   // The goods that it can extract there. Empty if it extracts none.
   repeated string goods = 2;
+}
+
+// Technology is what a nation knows and works on. Technologies are given by their keys, and money and paper in
+// thousandths.
+message Technology {
+  // In ascending order.
+  repeated string known = 1;
+  // Research. Work goes on only at the first entry that can proceed.
+  repeated Research queue = 2;
+  // All technologies that the nation does not know, by key, also those in the queue.
+  repeated UnknownTechnology unknown = 3;
+  // How long any technology takes, in economy ticks of work, each of which is a minute.
+  uint32 needed = 4;
+}
+
+// Research is an entry of the research queue.
+message Research {
+  string technology = 1;
+  // Economy ticks of work.
+  uint32 done = 2;
+  // What the rest of the work costs at the present price. It is paid bit by bit.
+  int64 money_left = 3;
+  int64 paper_left = 4;
+  WaitReason wait = 5;
+}
+
+// UnknownTechnology is what a technology would cost the nation now.
+message UnknownTechnology {
+  string technology = 1;
+  // How much less it costs because neighbours and treaty partners know it. The player is not told who they
+  // are.
+  uint32 discount_percent = 2;
+  // The price of all of the work, with the discount.
+  int64 money = 3;
+  int64 paper = 4;
+  // Economy ticks of work, which stay with a technology that is not in the queue.
+  uint32 done = 5;
+}
+
+// TechnologyDelta holds the parts of a Technology that changed.
+message TechnologyDelta {
+  // Technologies that are known now. Each of them leaves the unknown ones.
+  repeated string learned = 1;
+  // The whole queue. Not set if it is the same as before.
+  ResearchQueue queue = 2;
+  // Each replaces the one with the same key.
+  repeated UnknownTechnology unknown = 3;
+}
+
+// ResearchQueue is a research queue, which may be empty.
+message ResearchQueue {
+  repeated Research entries = 1;
 }
 
 // CommandResult answers one Command.

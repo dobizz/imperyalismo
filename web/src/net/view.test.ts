@@ -3,12 +3,25 @@ import { expect, test } from "vitest";
 import {
   type EconomyDeltaSchema,
   FlowReason,
+  type MarketDeltaSchema,
+  OrderKind,
+  Stance,
+  type TechnologyDeltaSchema,
   Terrain,
+  type UnitMoveSchema,
   ViewDeltaSchema,
   ViewSnapshotSchema,
 } from "./gen/imperyalismo/v1/server_pb";
 import { snapshot } from "./testSocket";
-import { applyDelta, type Economy, flowKey, fromSnapshot, ViewError } from "./view";
+import {
+  applyDelta,
+  type Economy,
+  flowKey,
+  fromSnapshot,
+  type Market,
+  type Technology,
+  ViewError,
+} from "./view";
 
 const start = () => {
   const message = snapshot();
@@ -135,7 +148,15 @@ test("an empty delta changes only the tick", () => {
   const before = start();
   const after = applyDelta(before, delta({ tick: 12 }));
   expect(after).toEqual({ ...before, tick: 12 });
-  for (const part of ["hexes", "towns", "units", "lastSeen", "economy"] as const) {
+  for (const part of [
+    "hexes",
+    "towns",
+    "units",
+    "lastSeen",
+    "economy",
+    "market",
+    "technology",
+  ] as const) {
     expect(after[part]).toBe(before[part]);
   }
 });
@@ -221,6 +242,78 @@ test("refuses a change of an economy that is not there", () => {
   expect(() => applyDelta(start(), economyDelta({}))).toThrow(ViewError);
 });
 
+const trading = () =>
+  fromSnapshot(
+    create(ViewSnapshotSchema, {
+      market: {
+        offers: [{ id: 1n, nation: "ming", good: "silk", quantity: 5n }],
+        ownOffers: [
+          { id: 2n, good: "wool", quantity: 3n, partners: ["ming"] },
+          { id: 3n, good: "coal", quantity: 1n },
+        ],
+        cargo: [{ good: "silk", amount: 2n, partner: "ming", arrivalTick: 600 }],
+        partners: [{ nation: "ming", tariff: 10 }, { nation: "venice" }],
+        prices: [
+          { good: "silk", hourTick: 0, price: 7n, quantity: 1n },
+          { good: "silk", hourTick: 18_000, price: 8n, quantity: 1n },
+        ],
+      },
+    }),
+  );
+const marketDelta = (market: MessageInitShape<typeof MarketDeltaSchema>) => delta({ market });
+
+test("a delta changes parts of the market, and the others stay the same objects", () => {
+  expect(start().market).toBeNull();
+  const before = trading();
+  const old = before.market as Market;
+  expect(applyDelta(before, marketDelta({})).market).toEqual(old);
+  expect(applyDelta(before, delta({})).market).toBe(old);
+
+  const closed = applyDelta(before, marketDelta({ partners: [{ nation: "ming", embargo: true }] }));
+  expect(closed.market?.partners.get("ming")?.embargo).toBe(true);
+  expect(closed.market?.partners.get("venice")).toBe(old.partners.get("venice"));
+  expect(closed.market?.offers).toBe(old.offers);
+  expect(closed.market?.ownOffers).toBe(old.ownOffers);
+  expect(closed.market?.cargo).toBe(old.cargo);
+  expect(closed.market?.prices).toBe(old.prices);
+
+  const after = applyDelta(
+    before,
+    marketDelta({
+      removedOffers: [1n, 2n],
+      offers: [{ id: 4n, good: "tea", quantity: 6n }],
+      ownOffers: [{ id: 3n, good: "coal", quantity: 9n }],
+      cargo: [
+        { good: "silk", partner: "ming", arrivalTick: 600 },
+        { good: "silk", partner: "ming", arrivalTick: 900, amount: 4n },
+      ],
+      prices: [
+        { good: "silk", hourTick: 0 },
+        { good: "silk", hourTick: 18_000, price: 9n, quantity: 2n },
+      ],
+    }),
+  ).market as Market;
+  expect([...after.offers.keys()]).toEqual([4n]);
+  expect([...after.ownOffers.values()].map(({ id, quantity }) => [id, quantity])).toEqual([
+    [3n, 9n],
+  ]);
+  expect([...after.cargo.values()].map(({ arrivalTick }) => arrivalTick)).toEqual([900]);
+  expect([...after.prices.values()].map(({ price }) => price)).toEqual([9n]);
+  expect(old.offers.size + old.ownOffers.size).toBe(3);
+});
+
+test.each<[string, MessageInitShape<typeof MarketDeltaSchema>]>([
+  ["an offer", { removedOffers: [9n] }],
+  ["cargo", { cargo: [{ good: "tea", partner: "ming", arrivalTick: 600 }] }],
+  ["a price", { prices: [{ good: "tea" }] }],
+])("refuses to take %s out of a market that does not have it", (_, changes) => {
+  expect(() => applyDelta(trading(), marketDelta(changes))).toThrow(ViewError);
+});
+
+test("refuses a change of a market that is not there", () => {
+  expect(() => applyDelta(start(), marketDelta({}))).toThrow(ViewError);
+});
+
 const unit = { id: 9n, column: 0, row: 0, owner: "ming", type: "militia" };
 
 test.each<[string, MessageInitShape<typeof ViewDeltaSchema>]>([
@@ -290,4 +383,82 @@ test("follows the step and route of a unit", () => {
     }),
   );
   expect(whole.units.get(1n)).toMatchObject({ step: step(1, 3), route: [1] });
+});
+
+test("keeps the order and stance of a unit until they change", () => {
+  const move = (change: MessageInitShape<typeof UnitMoveSchema>) =>
+    delta({ movedUnits: [{ id: 7n, column: 0, row: 0, ...change }] });
+  const patrol = { kind: OrderKind.PATROL, hexes: [0, 2], target: 0n };
+  const patrolling = applyDelta(start(), move({ order: patrol, stance: Stance.HOLD }));
+  expect(patrolling.units.get(7n)).toMatchObject({ order: patrol, stance: Stance.HOLD });
+  // What is not sent stays.
+  const later = applyDelta(patrolling, move({}));
+  expect(later.units.get(7n)).toMatchObject({ order: patrol, stance: Stance.HOLD });
+  // An empty order takes the order away, but not the stance.
+  const idle = applyDelta(later, move({ order: {} }));
+  expect(idle.units.get(7n)).not.toHaveProperty("order");
+  expect(idle.units.get(7n)?.stance).toBe(Stance.HOLD);
+
+  const attack = { kind: OrderKind.ATTACK, hexes: [], target: 9n };
+  const whole = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      nation: "ming",
+      hexes: [{ column: 0, row: 0, terrain: [1] }],
+      units: [{ id: 1n, owner: "ming", type: "militia", order: attack, stance: Stance.AGGRESSIVE }],
+    }),
+  );
+  expect(whole.units.get(1n)).toMatchObject({ order: attack, stance: Stance.AGGRESSIVE });
+});
+
+const learned = () =>
+  fromSnapshot(
+    create(ViewSnapshotSchema, {
+      technology: {
+        known: ["weaving"],
+        queue: [{ technology: "gunpowder", done: 3 }],
+        unknown: [{ technology: "gunpowder", money: 9n, done: 3 }, { technology: "porcelain" }],
+        needed: 202,
+      },
+    }),
+  );
+const technologyDelta = (technology: MessageInitShape<typeof TechnologyDeltaSchema>) =>
+  delta({ technology });
+
+test("a snapshot may have the technology of the nation", () => {
+  expect(start().technology).toBeNull();
+  const { technology } = learned();
+  expect(technology?.known).toEqual(new Set(["weaving"]));
+  expect(technology?.queue[0]?.done).toBe(3);
+  expect(technology?.unknown.get("gunpowder")?.money).toBe(9n);
+  expect(technology?.needed).toBe(202);
+});
+
+test("a delta changes parts of the technology, and the others stay the same objects", () => {
+  const before = learned();
+  const old = before.technology as Technology;
+  expect(applyDelta(before, delta({})).technology).toBe(old);
+
+  const cheaper = applyDelta(
+    before,
+    technologyDelta({ unknown: [{ technology: "porcelain", discountPercent: 10 }] }),
+  ).technology as Technology;
+  expect(cheaper.unknown.get("porcelain")?.discountPercent).toBe(10);
+  expect(cheaper.unknown.get("gunpowder")).toBe(old.unknown.get("gunpowder"));
+  expect(cheaper.known).toBe(old.known);
+  expect(cheaper.queue).toBe(old.queue);
+
+  const done = applyDelta(before, technologyDelta({ learned: ["gunpowder"], queue: {} }))
+    .technology as Technology;
+  expect([...done.known]).toEqual(["weaving", "gunpowder"]);
+  expect(done.queue).toEqual([]);
+  expect([...done.unknown.keys()]).toEqual(["porcelain"]);
+  expect(done.needed).toBe(202);
+  // The old view is as it was.
+  expect(old.known.size).toBe(1);
+  expect(old.unknown.size).toBe(2);
+});
+
+test("refuses a change of technology that does not fit", () => {
+  expect(() => applyDelta(start(), technologyDelta({}))).toThrow(ViewError);
+  expect(() => applyDelta(learned(), technologyDelta({ learned: ["weaving"] }))).toThrow(ViewError);
 });

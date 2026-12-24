@@ -35,6 +35,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Governance, Run: runGovernance},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Governance, Run: runDiplomacy},
+		{Slot: kernel.SlotTech, Cadence: kernel.Economy, Run: runTech, NoRandom: true},
 		{Slot: kernel.SlotEvents, Cadence: kernel.Economy, Run: runEvents},
 		onWorld(m.vision.Kernel()),
 	}, nil
@@ -56,6 +57,10 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if err := s.Economy.Run(s.World, s.Ledger, tick); err != nil {
 		return err
 	}
+	// Before the armies, so that recruits get what trade has left, like buildings.
+	if err := s.Market.Run(s.tradeMatch(), tick); err != nil {
+		return fmt.Errorf("market: %w", err)
+	}
 	if err := s.Military.Run(s.World, s.Economy, s.Ledger); err != nil {
 		return err
 	}
@@ -63,7 +68,7 @@ func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 }
 
 func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
-	return s.Military.Advance(s.World, s.known, tick)
+	return s.Military.Advance(s.World, s.sight(), tick)
 }
 
 func runGovernance(s *State, _ kernel.Tick, _ *kernel.Stream) error {
@@ -85,6 +90,14 @@ func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 // runTreaties also proves that every promise is covered by escrow.
 func runTreaties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return s.Treaties.Run(tick, s.Ledger, s.Relations)
+}
+
+// runTech comes after everything else that takes money, so research gets only what is left.
+func runTech(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	if err := s.Tech.Run(s.World, s.Economy, s.Ledger, s.Treaties, tick); err != nil {
+		return err
+	}
+	return s.Ledger.Check()
 }
 
 func runEvents(s *State, tick kernel.Tick, _ *kernel.Stream) error {

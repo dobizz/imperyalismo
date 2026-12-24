@@ -5,18 +5,31 @@
  */
 import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
+  Cargo,
   EconomyDelta,
   Finances,
   Flow,
   HexRun,
+  MarketDelta,
+  MarketPrice,
+  Offer,
+  OwnOffer,
   ProvinceEconomy,
+  Research,
   Economy as SentEconomy,
+  Market as SentMarket,
+  Technology as SentTechnology,
   Unit as SentUnit,
+  Stance,
   Stock,
+  TechnologyDelta,
   Terrain,
   Town,
+  TradePartner,
   Transport,
   UnitMove,
+  UnitOrder,
+  UnknownTechnology,
   ViewDelta,
   ViewSnapshot,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -49,6 +62,9 @@ export interface Step {
   readonly toTick: number;
 }
 
+/** What the player's own unit was told to do. */
+export type Order = Readonly<Pick<UnitOrder, "kind" | "hexes" | "target">>;
+
 /** A unit that is in view. */
 export interface Unit extends Sighting {
   /** Names the unit in commands. */
@@ -57,6 +73,10 @@ export interface Unit extends Sighting {
   readonly step?: Step;
   /** The hexes that the player's own unit has still to enter, as indexes. Missing if it has none. */
   readonly route?: readonly number[];
+  /** Missing for a unit without an order, and for those of others. */
+  readonly order?: Order;
+  /** What the player's own unit does by itself. Missing for those of others. */
+  readonly stance?: Stance;
 }
 
 /** One row of the map by column. A hex that is missing is unexplored. */
@@ -75,6 +95,31 @@ export interface Economy {
   readonly transport?: Readonly<Transport> | undefined;
 }
 
+/** What the player may know of the world market. */
+export interface Market {
+  /** The offers of others that the player's nation may take part in, by ID. */
+  readonly offers: ReadonlyMap<bigint, Readonly<Offer>>;
+  /** Those of the player's nation, by ID. */
+  readonly ownOffers: ReadonlyMap<bigint, Readonly<OwnOffer>>;
+  /** What the nation has bought and not received yet, by good, partner and arrival. */
+  readonly cargo: ReadonlyMap<string, Readonly<Cargo>>;
+  /** How trade with every other nation stands, by its key. */
+  readonly partners: ReadonlyMap<string, Readonly<TradePartner>>;
+  /** By good and hour. */
+  readonly prices: ReadonlyMap<string, Readonly<MarketPrice>>;
+}
+
+/** What the player's own nation knows and researches. Technologies are named by their keys. */
+export interface Technology {
+  readonly known: ReadonlySet<string>;
+  /** The research queue, first things first. */
+  readonly queue: readonly Readonly<Research>[];
+  /** What each technology that the nation does not know would cost it now, also those in the queue. */
+  readonly unknown: ReadonlyMap<string, Readonly<UnknownTechnology>>;
+  /** How long any technology takes, in minutes of work. */
+  readonly needed: number;
+}
+
 export interface View {
   readonly tick: number;
   /** The key of the player's nation. */
@@ -89,6 +134,10 @@ export interface View {
   readonly lastSeen: ReadonlyMap<number, readonly Sighting[]>;
   /** Null if the server sends none. */
   readonly economy: Economy | null;
+  /** The same. */
+  readonly market: Market | null;
+  /** The same. */
+  readonly technology: Technology | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -106,6 +155,8 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     units: new Map(),
     lastSeen: new Map(),
     economy: snapshot.economy ? newEconomy(snapshot.economy) : null,
+    market: snapshot.market ? newMarket(snapshot.market) : null,
+    technology: snapshot.technology ? newTechnology(snapshot.technology) : null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -149,6 +200,12 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   draft.addUnits(delta.units);
   if (delta.economy) {
     draft.view.economy = changeEconomy(view.economy, delta.economy);
+  }
+  if (delta.market) {
+    draft.view.market = changeMarket(view.market, delta.market);
+  }
+  if (delta.technology) {
+    draft.view.technology = changeTechnology(view.technology, delta.technology);
   }
   return draft.view;
 }
@@ -196,11 +253,82 @@ function changeEconomy(old: Economy | null, delta: EconomyDelta): Economy {
   };
 }
 
+const cargoKey = ({ good, partner, arrivalTick }: Cargo) => `${arrivalTick} ${good} ${partner}`;
+const priceKey = ({ good, hourTick }: MarketPrice) => `${hourTick} ${good}`;
+
+function newMarket({ offers, ownOffers, cargo, partners, prices }: SentMarket): Market {
+  return {
+    offers: new Map(offers.map((offer) => [offer.id, offer])),
+    ownOffers: new Map(ownOffers.map((offer) => [offer.id, offer])),
+    cargo: new Map(cargo.map((load) => [cargoKey(load), load])),
+    partners: new Map(partners.map((partner) => [partner.nation, partner])),
+    prices: new Map(prices.map((price) => [priceKey(price), price])),
+  };
+}
+
+function changeMarket(old: Market | null, delta: MarketDelta): Market {
+  if (!old) {
+    throw new ViewError("a change of a market that is not there");
+  }
+  const own = delta.removedOffers.filter((id) => old.ownOffers.has(id));
+  const others = delta.removedOffers.filter((id) => !old.ownOffers.has(id));
+  return {
+    offers: changeMap(old.offers, [
+      ...others.map((id): [bigint, undefined] => [id, undefined]),
+      ...delta.offers.map((offer): [bigint, Offer] => [offer.id, offer]),
+    ]),
+    ownOffers: changeMap(old.ownOffers, [
+      ...own.map((id): [bigint, undefined] => [id, undefined]),
+      ...delta.ownOffers.map((offer): [bigint, OwnOffer] => [offer.id, offer]),
+    ]),
+    cargo: changeMap(
+      old.cargo,
+      delta.cargo.map((load) => [cargoKey(load), load.amount ? load : undefined]),
+    ),
+    partners: changeMap(
+      old.partners,
+      delta.partners.map((partner) => [partner.nation, partner]),
+    ),
+    prices: changeMap(
+      old.prices,
+      delta.prices.map((price) => [priceKey(price), price.quantity ? price : undefined]),
+    ),
+  };
+}
+
+function newTechnology({ known, queue, unknown, needed }: SentTechnology): Technology {
+  return {
+    known: new Set(known),
+    queue,
+    unknown: new Map(unknown.map((technology) => [technology.technology, technology])),
+    needed,
+  };
+}
+
+function changeTechnology(old: Technology | null, delta: TechnologyDelta): Technology {
+  if (!old) {
+    throw new ViewError("a change of technology that is not there");
+  }
+  const { learned, queue, unknown } = delta;
+  return {
+    ...old,
+    known: learned.length ? new Set([...old.known, ...learned]) : old.known,
+    queue: queue?.entries ?? old.queue,
+    unknown: changeMap(old.unknown, [
+      ...learned.map((key): [string, undefined] => [key, undefined]),
+      ...unknown.map((technology): [string, UnknownTechnology] => [
+        technology.technology,
+        technology,
+      ]),
+    ]),
+  };
+}
+
 /** Returns a map with some entries replaced or, if they have no value, taken out. */
-function changeMap<Value>(
-  old: ReadonlyMap<string, Value>,
-  changes: readonly (readonly [string, Value | undefined])[],
-): ReadonlyMap<string, Value> {
+function changeMap<Key, Value>(
+  old: ReadonlyMap<Key, Value>,
+  changes: readonly (readonly [Key, Value | undefined])[],
+): ReadonlyMap<Key, Value> {
   if (changes.length === 0) {
     return old;
   }
@@ -209,7 +337,7 @@ function changeMap<Value>(
     if (value !== undefined) {
       next.set(key, value);
     } else if (!next.delete(key)) {
-      throw new ViewError(`${key} is taken out of an economy that does not have it`);
+      throw new ViewError(`${key} is taken out of a list that does not have it`);
     }
   }
   return next;
@@ -313,11 +441,12 @@ class Draft {
   }
 
   addUnits(units: readonly SentUnit[]) {
-    for (const { id, column, row, owner, type, step, route } of units) {
+    for (const { id, column, row, owner, type, step, route, order, stance } of units) {
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
         ...way(step, route?.hexes),
+        ...task(order, stance),
       });
     }
   }
@@ -330,9 +459,10 @@ class Draft {
 
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
-   * sent is the one before, without the hex that the unit is on now.
+   * sent is the one before, without the hex that the unit is on now. An order or stance that is not sent
+   * is the one before.
    */
-  moveUnit({ id, column, row, step, route }: UnitMove) {
+  moveUnit({ id, column, row, step, route, order, stance }: UnitMove) {
     const unit = this.view.units.get(id);
     if (!unit) {
       throw new ViewError("a unit that is not in view moves");
@@ -343,7 +473,11 @@ class Draft {
     if (!hexes) {
       hexes = unit.route?.[0] === index ? unit.route.slice(1) : unit.route;
     }
-    this.#visible().set(id, { id, column, row, owner, type, ...way(step, hexes) });
+    this.#visible().set(id, {
+      ...{ id, column, row, owner, type },
+      ...way(step, hexes),
+      ...task(order ?? unit.order, stance || unit.stance),
+    });
   }
 }
 
@@ -362,5 +496,18 @@ function way(
       },
     }),
     ...(route?.length && { route }),
+  };
+}
+
+/** The order and the stance of a unit, without those that there is nothing of. */
+function task(
+  order: Order | undefined,
+  stance: Stance | undefined,
+): Pick<Unit, "order" | "stance"> {
+  return {
+    ...(order?.kind && {
+      order: { kind: order.kind, hexes: order.hexes, target: order.target },
+    }),
+    ...(stance && { stance }),
   };
 }

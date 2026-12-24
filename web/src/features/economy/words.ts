@@ -123,6 +123,10 @@ export function describeWait(
       return "Waits: the people are hungry.";
     case WaitReason.WORKERS:
       return "Waits: there is nobody left to train.";
+    case WaitReason.YEAR:
+      return "Waits: its year has not come.";
+    case WaitReason.PREREQUISITE:
+      return "Waits: it needs another technology first.";
     default:
       return "Waits.";
   }

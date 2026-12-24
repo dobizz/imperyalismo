@@ -22,6 +22,8 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -39,10 +41,14 @@ const (
 	longPairs = 10
 	// minUses is how many pairs must have each hidden change, so that none silently drops out.
 	minUses = 50
-	// farAway is the least distance of a hidden unit from what the player sees at the start. The player's
-	// units and the hidden ones walk maxSteps at most, and no unit sees further than a few hexes.
-	farAway  = 25
+	// farAway is the least distance of a hidden unit from what the player sees at the start. The hidden ones
+	// walk maxSteps at most, no unit sees further than a few hexes, and those of the player can march about 24
+	// hexes until recallTick.
+	farAway  = 35
 	maxSteps = 6
+	// recallTick is when all units of the player stop. One that was sent to the other side of a sea would look
+	// for a way round it, and meet in a long run what differs between the matches.
+	recallTick = 311
 )
 
 // A walk is an order for tests that moves a unit one hex at once, which changes what is seen far sooner than a
@@ -72,6 +78,8 @@ type side struct {
 	units []world.UnitID // Those that are in both matches, in the same order.
 	feed  *vision.Feed
 	got   []delivery
+	// fighter is the nation that takes all others for hostile.
+	fighter world.NationID
 }
 
 // delivery is one thing that the player receives.
@@ -111,7 +119,7 @@ func (o drillOrder) owns(s *State, nation world.NationID) bool {
 	return ok && u.Owner == nation
 }
 
-func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, _ world.NationID) (kernel.Result, error) {
 	u, _ := s.World.Unit(o.unit())
 	if o[drillLength-1] != 0 {
 		s.Military.Halt(u.ID)
@@ -121,7 +129,7 @@ func (o drillOrder) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation worl
 	if err != nil {
 		return 0, err
 	}
-	return s.Military.Move(s.known(nation), []world.Unit{u}, goal), nil
+	return s.Military.Move(s.World, s.sight(), []world.Unit{u}, goal, military.Manner{}), nil
 }
 
 type walkOrder struct {
@@ -158,6 +166,9 @@ func newSide(t *testing.T, config Config) *side {
 		t.Fatal(err)
 	}
 	s.Match = m
+	// Everybody is hostile to the player's nation in its own eyes only, so that its units react to all that it
+	// sees, and those of others do not. See newPair.
+	m.State().atWar = func(nation, _ world.NationID) bool { return nation == s.fighter }
 	return s
 }
 
@@ -188,26 +199,35 @@ type pair struct {
 	keys   map[world.NationID]string
 	rivals []world.NationID
 	target world.NationID // The rival that the commands of the player are about.
-	kinds  []string
-	plain  *side // The first match.
-	other  *side // The second one, with the hidden changes.
-	units  []unitPlan
-	far    []world.Hex
-	isFar  map[world.Hex]bool // For lookup only.
-	early  []unitPlan         // Units only in the second match, with IDs before those of all others.
-	late   []unitPlan         // The same, after all others.
+	// traders are two other rivals. The first sells to the second in the open market, in both matches.
+	traders [2]world.NationID
+	kinds   []string
+	plain   *side // The first match.
+	other   *side // The second one, with the hidden changes.
+	units   []unitPlan
+	far     []world.Hex
+	isFar   map[world.Hex]bool // For lookup only.
+	land    []landHex          // See landOf. Nothing before the first use.
+	early   []unitPlan         // Units only in the second match, with IDs before those of all others.
+	late    []unitPlan         // The same, after all others.
 	// scatter moves or removes the units of others that the player cannot see.
 	scatter bool
-	// disband, demoralize and order do something to the units of others in the second match, once they are
+	// disband, demoralize, order, instruct and stances do something to the units of others in the second match, once they are
 	// there.
-	disband, demoralize, order bool
-	plan                       []planned
-	sent                       map[kernel.CommandID]planned
-	used                       map[string]bool // The hidden changes that took effect.
-	own                        int             // Commands of the player that were accepted.
+	disband, demoralize, order, instruct, stances bool
+	plan                                          []planned
+	sent                                          map[kernel.CommandID]planned
+	used                                          map[string]bool // The hidden changes that took effect.
+	own                                           int             // Commands of the player that were accepted.
+	reacted                                       bool            // Whether a unit of the player went after another by itself.
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
+	// offered and asked are the technologies that the player offers its target in a treaty, and asks for. Whether
+	// the target knows them differs, if it is no secret of others: see learnedByOthers.
+	offered, asked string
+	// partners have a treaty in force with the player, in both matches.
+	partners []world.NationID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -236,6 +256,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.seat = kernel.Seat(p.rng.IntN(kernel.MaxSeats) + 1) //nolint:gosec // At most 16.
 	p.plain, p.other = newSide(t, config), newSide(t, config)
 	p.player, _ = p.plain.State().Nation(p.seat)
+	p.plain.fighter, p.other.fighter = p.player, p.player
 	for seat := kernel.Seat(1); seat <= kernel.MaxSeats; seat++ {
 		id, _ := p.plain.State().Nation(seat)
 		p.seats[id], p.keys[id] = seat, config.Seats[seat]
@@ -245,10 +266,13 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	}
 	p.target = pick(p.rng, p.rivals)
 	p.chooseSurveys()
+	p.chooseTechnologies()
+	p.signTreaties()
 	p.planUnits()
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
 	p.arm(p.other, p.player)
+	p.openMarket()
 	p.placeUnits(p.plain, nil, nil)
 	p.findFar()
 	return p
@@ -425,9 +449,23 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
-	{"units that others disband", func(p *pair) { p.disband = true }}, // See changeUnits.
-	{"morale of others", func(p *pair) { p.demoralize = true }},       // The same.
-	{"orders of unseen units", func(p *pair) { p.order = true }},      // The same.
+	{"units that others disband", func(p *pair) { p.disband = true }},    // See changeUnits.
+	{"morale of others", func(p *pair) { p.demoralize = true }},          // The same.
+	{"orders of unseen units", func(p *pair) { p.order = true }},         // The same.
+	{"attacks, patrols and guards", func(p *pair) { p.instruct = true }}, // The same.
+	{"stances of others", func(p *pair) { p.stances = true }},            // The same.
+	{"offers of others", (*pair).secretOffers},
+	{"trades of others", (*pair).secretTrade},
+	{"tariffs of others", func(p *pair) {
+		for range 3 {
+			a, b := p.twoStrangers()
+			p.command("tariffs of others", p.seats[a], p.pack(tariffCommand(p.keys[b], uint32(p.rng.IntN(51))))) //nolint:gosec // Small.
+		}
+	}},
+	{"embargoes of others", func(p *pair) {
+		a, b := p.twoStrangers()
+		p.command("embargoes of others", p.seats[a], p.pack(embargoCommand(p.keys[b], true)))
+	}},
 	{"surveys of others", func(p *pair) {
 		for range 3 {
 			rival := pick(p.rng, p.rivals)
@@ -437,6 +475,20 @@ var hiddenChanges = []hiddenChange{
 	{"findings of others", (*pair).findOthers},
 	{"deposits", (*pair).changeDeposits},
 	{"deposits of the player", (*pair).changeOwnDeposits},
+	{"technologies of others", (*pair).learnedByOthers},
+	{"technologies of contacts, swapped", (*pair).swapTechnologies},
+	{"research of others", func(p *pair) {
+		for range 3 {
+			rival := pick(p.rng, p.rivals)
+			p.arm(p.other, rival)
+			for _, key := range p.openTechs(p.other, rival) {
+				if p.rng.IntN(3) == 0 {
+					p.command("research of others", p.seats[rival], p.pack(queueResearchCommand(key)))
+				}
+			}
+		}
+	}},
+	{"technology treaties of others", (*pair).teachOthers},
 	{"events of others", func(p *pair) {
 		// The event of eventContent happens at tick 300 and asks Venice.
 		for id, key := range p.keys {
@@ -448,6 +500,142 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
+}
+
+// signTreaties gives the player two partners in both matches, for longer than any of them runs.
+func (p *pair) signTreaties() {
+	a, b := p.twoRivals()
+	p.partners = []world.NationID{a, b}
+	for _, s := range []*State{p.plain.State(), p.other.State()} {
+		for _, partner := range p.partners {
+			number, err := s.Treaties.Propose(0, s.Ledger, partner, p.player, []diplomacy.Term{
+				&diplomacy.Payment{Payer: diplomacy.Proposer, Asset: economy.Money, Amount: 1, Hours: 24},
+			})
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			if err := s.Treaties.Accept(0, s.Ledger, p.player, partner, number); err != nil {
+				p.t.Fatal(err)
+			}
+		}
+		s.Tech.Meet(s.World, s.Economy, s.Treaties)
+	}
+}
+
+// touches reports whether a nation is a partner or neighbour of the player, so that what it knows can give the
+// player a discount.
+func (p *pair) touches(nation world.NationID) bool {
+	if slices.Contains(p.partners, nation) {
+		return true
+	}
+	s := p.plain.State()
+	for x := range s.World.Provinces() {
+		if x.Owner != p.player {
+			continue
+		}
+		for _, id := range s.Economy.LandNeighbours(x.ID) {
+			if next, _ := s.World.Province(id); next.Owner == nation {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// openTechs returns the technologies that a nation could learn at the start. It leaves out those that change
+// the speed of units, because the player may see units of others walk.
+func (p *pair) openTechs(s *side, nation world.NationID) []string {
+	var keys []string
+	for key, x := range s.State().World.Content().Techs.All() {
+		fast := slices.ContainsFunc(x.Effects, func(e content.TechEffect) bool { return e.Stat == content.StatSpeed })
+		if ref := content.TechRef(key); !fast && s.State().Tech.Available(0, ref) && s.State().Tech.CanLearn(nation, ref) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+func (p *pair) learn(s *side, nation world.NationID, key string) {
+	if err := s.State().Tech.Learn(0, nation, content.TechRef(key)); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// chooseTechnologies chooses what the player trades with its target.
+func (p *pair) chooseTechnologies() {
+	for _, key := range p.openTechs(p.plain, p.target) {
+		if p.plain.State().Tech.Knows(p.player, content.TechRef(key)) {
+			p.offered = key
+		}
+	}
+	if theirs := p.openTechs(p.plain, p.player); len(theirs) > 0 {
+		p.asked = pick(p.rng, theirs)
+	}
+}
+
+// learnedByOthers teaches others. What the player does not know itself, only those learn that are no
+// partners or neighbours: the discount would change, and it is the one thing that the player may notice.
+func (p *pair) learnedByOthers() {
+	hidden := func(nation world.NationID, key string) bool {
+		return !p.touches(nation) || p.other.State().Tech.Knows(p.player, content.TechRef(key))
+	}
+	teach := func(nation world.NationID, key string) {
+		if key != "" && slices.Contains(p.openTechs(p.other, nation), key) && hidden(nation, key) {
+			p.learn(p.other, nation, key)
+			p.used["technologies of others"] = true
+		}
+	}
+	teach(p.target, p.offered)
+	teach(p.target, p.asked)
+	for range 5 {
+		rival := pick(p.rng, p.rivals)
+		if keys := p.openTechs(p.other, rival); len(keys) > 0 {
+			teach(rival, pick(p.rng, keys))
+		}
+	}
+}
+
+// swapTechnologies teaches a technology to another partner or neighbour of the player in each match, so that the discount
+// is the same.
+func (p *pair) swapTechnologies() {
+	near := slices.DeleteFunc(slices.Clone(p.rivals), func(n world.NationID) bool { return !p.touches(n) })
+	p.rng.Shuffle(len(near), func(i, j int) { near[i], near[j] = near[j], near[i] })
+	// The technologies that a nation can learn in both matches.
+	open := func(n world.NationID) []string {
+		theirs := p.openTechs(p.other, n)
+		return slices.DeleteFunc(p.openTechs(p.plain, n), func(key string) bool { return !slices.Contains(theirs, key) })
+	}
+	for i, a := range near {
+		for _, b := range near[i+1:] {
+			keys, theirs := open(a), open(b)
+			keys = slices.DeleteFunc(keys, func(key string) bool { return !slices.Contains(theirs, key) })
+			if len(keys) > 0 {
+				key := pick(p.rng, keys)
+				p.learn(p.plain, a, key)
+				p.learn(p.other, b, key)
+				p.used["technologies of contacts, swapped"] = true
+				return
+			}
+		}
+	}
+}
+
+// teachOthers plans that a rival teaches another one that is no partner or neighbour of the player.
+func (p *pair) teachOthers() {
+	for range 10 {
+		a, b := p.twoRivals()
+		if p.touches(b) {
+			continue
+		}
+		for _, key := range p.openTechs(p.other, b) {
+			if p.other.State().Tech.Knows(a, content.TechRef(key)) {
+				// The number of the proposal is 1, or 2 after another treaty of the two, which is as good.
+				p.command("technology treaties of others", p.seats[a], p.pack(proposeTo(p.keys[b], teaches(sender, key))))
+				p.commandAt(150, "technology treaties of others", p.seats[b], p.pack(acceptFrom(p.keys[a], 1)))
+				return
+			}
+		}
+	}
 }
 
 func (p *pair) twoRivals() (a, b world.NationID) {
@@ -499,13 +687,85 @@ func (p *pair) farProvince(owner world.NationID) (string, bool) {
 	return pick(p.rng, keys), true
 }
 
-// arm gives a nation what it needs to recruit some units.
+// arm gives a nation what it needs to recruit some units, and for research.
 func (p *pair) arm(s *side, nation world.NationID) {
-	for _, asset := range []economy.Asset{economy.Money, "arms", "lumber"} {
+	for _, asset := range []economy.Asset{economy.Money, "arms", "lumber", "paper"} {
 		if err := s.State().Ledger.Move(economy.Transfer{
 			From: economy.Outside, To: economy.NationAccount(nation), Asset: asset, Amount: 300_000, Reason: economy.Endowment,
 		}); err != nil {
 			p.t.Fatal(err)
+		}
+	}
+}
+
+// openMarket posts the same offers in both matches: one of the player that nobody takes, one of the target for
+// the player, and two of the traders, who trade in the first economy tick. Hidden changes keep away from what
+// these offers depend on, because everyone sees what comes of them: see gameplay.md.
+func (p *pair) openMarket() {
+	others := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool { return id == p.target })
+	p.rng.Shuffle(len(others), func(i, j int) { others[i], others[j] = others[j], others[i] })
+	p.traders = [2]world.NationID(others[:2])
+	units, price := 1+p.rng.Int64N(9), 500+p.rng.Int64N(500)
+	for _, s := range []*side{p.plain, p.other} {
+		p.offer(s, p.player, trade.Sell, "timber", 1, 10_000_000)
+		p.offer(s, p.target, trade.Sell, "silk", 5, price)
+		p.offer(s, p.traders[0], trade.Sell, "wool", units, price)
+		p.offer(s, p.traders[1], trade.Buy, "wool", 1+units/2, 2*price)
+	}
+}
+
+// offer posts an offer before the first tick, and gives the nation what it needs for that.
+func (p *pair) offer(s *side, nation world.NationID, kind trade.Side, good economy.Asset, units, price int64, partners ...world.NationID) {
+	p.t.Helper()
+	endowment := economy.Transfer{
+		From: economy.Outside, To: economy.NationAccount(nation), Asset: good, Amount: kernel.Quantity(units) * kernel.One, Reason: economy.Endowment,
+	}
+	if kind == trade.Buy {
+		endowment.Asset, endowment.Amount = economy.Money, kernel.Quantity(units*price)
+	}
+	if err := s.State().Ledger.Move(endowment); err != nil {
+		p.t.Fatal(err)
+	}
+	result, err := s.State().Market.Post(s.State().tradeMatch(), 0, nation, trade.Terms{
+		Side: kind, Good: good, Quantity: kernel.Quantity(units) * kernel.One, Price: price, Partners: partners,
+	})
+	if result != kernel.Accepted || err != nil {
+		p.t.Fatalf("offer: %d, %v", result, err)
+	}
+}
+
+// secretOffers posts offers of others in the second match that the player may not take part in.
+func (p *pair) secretOffers() {
+	for range 1 + p.rng.IntN(4) {
+		a, b := p.twoRivals()
+		kind, price := trade.Sell, int64(9_000_000) // Nobody takes these.
+		if p.rng.IntN(2) == 0 {
+			kind, price = trade.Buy, 1
+		}
+		p.offer(p.other, a, kind, pick(p.rng, []economy.Asset{"timber", "silk", "wool", "grain"}), 1+p.rng.Int64N(9), price, b)
+	}
+	p.used["offers of others"] = true
+}
+
+// secretTrade lets two others trade. The player has no part in it.
+func (p *pair) secretTrade() {
+	seller, buyer := p.twoRivals()
+	for asset, nation := range map[economy.Asset]world.NationID{"grain": seller, economy.Money: buyer} {
+		if err := p.other.State().Ledger.Move(economy.Transfer{
+			From: economy.Outside, To: economy.NationAccount(nation), Asset: asset, Amount: 300_000, Reason: economy.Endowment,
+		}); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	p.command("trades of others", p.seats[seller], p.pack(postCommand(sells, "grain", 1+p.rng.Int64N(9), 100, p.keys[buyer])))
+	p.command("trades of others", p.seats[buyer], p.pack(postCommand(buys, "grain", 1+p.rng.Int64N(9), 1000, p.keys[seller])))
+}
+
+// twoStrangers returns two rivals that are not the traders, whose terms show in public prices.
+func (p *pair) twoStrangers() (a, b world.NationID) {
+	for {
+		if a, b = p.twoRivals(); !slices.Contains(p.traders[:], a) || !slices.Contains(p.traders[:], b) {
+			return a, b
 		}
 	}
 }
@@ -547,7 +807,29 @@ func (p *pair) placeOther() {
 func (p *pair) changeUnits() {
 	w := p.other.State().World
 	if p.order {
-		p.orderUnseen()
+		p.orderUnseen("orders of unseen units", func(id uint64, h world.Hex) []*pb.Command {
+			commands := []*pb.Command{marchCommand(pick(p.rng, h.Range(maxSteps)), id)}
+			if p.rng.IntN(3) == 0 {
+				commands = append(commands, stopCommand(id))
+			}
+			return commands
+		})
+	}
+	if p.instruct {
+		p.orderUnseen("attacks, patrols and guards", func(id uint64, h world.Hex) []*pb.Command {
+			return []*pb.Command{pick(p.rng, []*pb.Command{
+				chargeCommand(pick(p.rng, h.Range(maxSteps)), id), guardCommand(pick(p.rng, h.Range(maxSteps)), id),
+				patrolCommand([]world.Hex{pick(p.rng, h.Range(maxSteps))}, id), stanceCommand(pb.Stance_STANCE_AGGRESSIVE, id),
+			})}
+		})
+	}
+	if p.stances { // Also of those that the player sees.
+		for u := range w.Units() {
+			if u.Owner != p.player {
+				p.other.State().Military.SetStance(u, pick(p.rng, []world.Stance{world.HoldStance, world.AggressiveStance}))
+				p.used["stances of others"] = true
+			}
+		}
 	}
 	if p.disband {
 		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool { return !p.isFar[u.Hex] })
@@ -578,8 +860,8 @@ func (p *pair) changeUnits() {
 	}
 }
 
-// orderUnseen plans that others march and stop units that the player cannot see.
-func (p *pair) orderUnseen() {
+// orderUnseen plans that a rival gives orders to units that the player cannot see.
+func (p *pair) orderUnseen(change string, orders func(id uint64, at world.Hex) []*pb.Command) {
 	w := p.other.State().World
 	hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
 		return u.Owner == p.player || !p.isFar[u.Hex]
@@ -597,9 +879,8 @@ func (p *pair) orderUnseen() {
 		if u.GetOwner() != p.keys[rival] || !p.isFar[h] {
 			continue
 		}
-		p.command("orders of unseen units", p.seats[rival], p.pack(marchCommand(pick(p.rng, h.Range(maxSteps)), u.GetId())))
-		if p.rng.IntN(3) == 0 {
-			p.command("orders of unseen units", p.seats[rival], p.pack(stopCommand(u.GetId())))
+		for _, command := range orders(u.GetId(), h) {
+			p.command(change, p.seats[rival], p.pack(command))
 		}
 	}
 }
@@ -731,6 +1012,30 @@ func (p *pair) chooseSurveys() {
 	}
 }
 
+// landHex is a hex of land and the province that it is in, which never changes.
+type landHex struct {
+	hex      world.Hex
+	province world.ProvinceID
+}
+
+// landOf returns the land of the map from north to south. Looking at every hex takes long with the race
+// detector, so a pair does it once.
+func landOf(t *testing.T, w *world.World) (land []landHex) {
+	t.Helper()
+	for row := range world.Height {
+		for col := range world.Width {
+			h, err := world.HexAt(col, row)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if x, ok := w.Province(w.Tile(h).Province); ok && !x.Sea {
+				land = append(land, landHex{h, x.ID})
+			}
+		}
+	}
+	return land
+}
+
 // freeHex returns a land hex without a deposit in one of the provinces of the second match that are chosen,
 // and whether it found one.
 func (p *pair) freeHex(chosen func(world.Province) bool) (world.Hex, bool) {
@@ -739,16 +1044,17 @@ func (p *pair) freeHex(chosen func(world.Province) bool) (world.Hex, bool) {
 	for _, d := range p.deposits() {
 		taken[d.Hex] = true
 	}
+	if p.land == nil {
+		p.land = landOf(p.t, w)
+	}
+	isChosen := map[world.ProvinceID]bool{} // For lookup only.
+	for x := range w.Provinces() {
+		isChosen[x.ID] = chosen(x)
+	}
 	var free []world.Hex
-	for row := range world.Height {
-		for col := range world.Width {
-			h, err := world.HexAt(col, row)
-			if err != nil {
-				p.t.Fatal(err)
-			}
-			if x, ok := w.Province(w.Tile(h).Province); ok && !x.Sea && !taken[h] && chosen(x) {
-				free = append(free, h)
-			}
+	for _, l := range p.land {
+		if isChosen[l.province] && !taken[l.hex] {
+			free = append(free, l.hex)
 		}
 	}
 	if len(free) == 0 {
@@ -863,7 +1169,11 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	both(p.seat, refused, p.pack(cancelCommand(p.province(rival), 1)))
 	both(p.seat, refused, p.pack(cancelCommand("atlantis", 1)))
 	both(p.seat, kernel.Accepted, p.pack(recruitCommand(p.province(p.player), "archers")))
-	both(p.seat, kernel.NotAble, p.pack(recruitCommand(p.province(p.player), "bombards")))
+	bombards := kernel.NotAble
+	if p.plain.State().Tech.Knows(p.player, "gunpowder") {
+		bombards = kernel.Accepted
+	}
+	both(p.seat, bombards, p.pack(recruitCommand(p.province(p.player), "bombards")))
 	both(p.seat, refused, p.pack(recruitCommand(p.province(rival), "archers")))
 	both(p.seat, refused, p.pack(recruitCommand("atlantis", "archers")))
 	both(p.seat, refused, p.pack(cancelRecruitCommand(p.province(rival), 1)))
@@ -887,12 +1197,24 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 		both(p.seat, kernel.Waiting, p.pack(marchCommand(goal(), pick(p.rng, own[1:]), pick(p.rng, own[1:]))))
 	}
 	both(p.seat, kernel.Accepted, p.pack(stopCommand(pick(p.rng, own[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(chargeCommand(goal(), own[1:]...)))
+	both(p.seat, kernel.Waiting, p.pack(patrolCommand([]world.Hex{goal(), goal()}, pick(p.rng, own[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(guardCommand(goal(), pick(p.rng, own[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(escortCommand(own[1], own[2])))
+	both(p.seat, kernel.Accepted, p.pack(stanceCommand(pb.Stance_STANCE_AGGRESSIVE, own[1:]...)))
+	p.plan = append(p.plan, planned{tick: recallTick, seat: p.seat, payload: p.pack(stopCommand(own[1:]...)), want: kernel.Accepted})
+	both(p.seat, refused, p.pack(attackCommand(p.rng.Uint64(), own[1])))
+	both(p.seat, refused, p.pack(attackCommand(own[2], own[1])))
+	both(p.seat, refused, p.pack(escortCommand(p.rng.Uint64(), own[1])))
 	both(p.seat, refused, p.pack(marchCommand(goal(), p.rng.Uint64())))
 	both(p.seat, refused, p.pack(stopCommand(own[1], p.rng.Uint64())))
 	if len(theirs.GetUnits()) > 0 {
 		id := pick(p.rng, theirs.GetUnits()).GetId()
 		both(p.seat, refused, p.pack(marchCommand(goal(), id)))
 		both(p.seat, refused, p.pack(stopCommand(id)))
+		both(p.seat, refused, p.pack(attackCommand(id, own[1])))
+		both(p.seat, refused, p.pack(escortCommand(id, own[1])))
+		both(p.seat, refused, p.pack(stanceCommand(pb.Stance_STANCE_HOLD, id)))
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, theirs.GetUnits()).GetId(), step()))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, theirs.GetUnits()).GetId())))
 	}
@@ -900,10 +1222,15 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 		both(p.seat, refused, walk(byViewerID, pick(p.rng, foreign), step()))
 		both(p.seat, refused, p.pack(marchCommand(goal(), pick(p.rng, foreign))))
 		both(p.seat, refused, p.pack(disbandCommand(pick(p.rng, foreign))))
+		for range 2 { // The target may go away before or after.
+			both(p.seat, kernel.Waiting, p.pack(attackCommand(pick(p.rng, foreign), own[1:]...)))
+		}
 	}
 	if hiddenUnit != 0 { // The ID of a unit that is only in the second match, as its owner knows it.
 		both(p.seat, refused, walk(byViewerID, hiddenUnit, step()))
 		both(p.seat, refused, p.pack(marchCommand(goal(), own[1], hiddenUnit)))
+		both(p.seat, refused, p.pack(attackCommand(hiddenUnit, own[1])))
+		both(p.seat, refused, p.pack(escortCommand(hiddenUnit, own[1])))
 		both(p.seat, refused, p.pack(disbandCommand(hiddenUnit)))
 	}
 	for i, u := range p.units {
@@ -917,6 +1244,69 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	}
 	both(p.seats[rival], kernel.Waiting, p.pack(p.building(rival)))
 	p.planSurveys(both)
+	p.planTrade(both, view, theirs)
+	p.planResearch(both)
+}
+
+// planTrade lets the player use the market, and try what it may not.
+func (p *pair) planTrade(both func(kernel.Seat, kernel.Result, []byte), view, theirs *pb.ViewSnapshot) {
+	const refused = kernel.InvalidTarget
+	own := view.GetMarket().GetOwnOffers()[0].GetId()
+	partner := p.traders[p.rng.IntN(2)]
+	// Before the first economy tick, so that the target sells to the player in it.
+	p.plan = append(p.plan, planned{
+		tick: kernel.Tick(p.rng.IntN(250)), seat: p.seat, payload: p.pack(postCommand(buys, "silk", 1+p.rng.Int64N(6), 2000)), want: kernel.Accepted,
+	})
+	both(p.seat, kernel.Accepted, p.pack(postCommand(buys, "grain", 2, 100, p.keys[p.target], p.keys[partner])))
+	both(p.seat, kernel.NotAble, p.pack(postCommand(sells, "gold", 100_000, 100)))
+	both(p.seat, refused, p.pack(postCommand(buys, "grain", 1, 100, p.keys[partner], "atlantis")))
+	both(p.seat, kernel.Accepted, p.pack(cancelOfferCommand(own)))
+	both(p.seat, kernel.Accepted, p.pack(tariffCommand(p.keys[p.target], uint32(p.rng.IntN(51))))) //nolint:gosec // Small.
+	both(p.seat, refused, p.pack(tariffCommand("atlantis", 5)))
+	both(p.seat, kernel.Accepted, p.pack(embargoCommand(p.keys[partner], true)))
+	both(p.seat, refused, p.pack(embargoCommand("atlantis", true)))
+	// Offers that are not its own: one that never was, one as it sees it, and those of others as they see them.
+	both(p.seat, refused, p.pack(cancelOfferCommand(p.rng.Uint64()|1)))
+	both(p.seat, refused, p.pack(cancelOfferCommand(view.GetMarket().GetOffers()[0].GetId())))
+	both(p.seat, refused, p.pack(cancelOfferCommand(theirs.GetMarket().GetOwnOffers()[0].GetId())))
+	for _, rival := range p.rivals {
+		hidden, _ := p.other.View(p.seats[rival])
+		for _, o := range hidden.GetMarket().GetOwnOffers() {
+			if len(o.GetPartners()) > 0 {
+				both(p.seat, refused, p.pack(cancelOfferCommand(o.GetId())))
+				return
+			}
+		}
+	}
+}
+
+// cargo counts the nations other than the player for which goods are under way in a match, and says whether
+// some are for the player.
+func (p *pair) cargo(s *side) (others int, own bool) {
+	for _, rival := range p.rivals {
+		if len(s.State().Market.Report(s.State().tradeMatch(), rival).Arrivals) > 0 {
+			others++
+		}
+	}
+	return others, len(s.State().Market.Report(s.State().tradeMatch(), p.player).Arrivals) > 0
+}
+
+// planResearch lets the player research, and trade technologies with a rival that may know them or not, which
+// the answer must not tell.
+func (p *pair) planResearch(both func(kernel.Seat, kernel.Result, []byte)) {
+	open := p.openTechs(p.plain, p.player)
+	both(p.seat, kernel.Accepted, p.pack(queueResearchCommand(open[0])))
+	both(p.seat, kernel.Accepted, p.pack(queueResearchCommand(pick(p.rng, open[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(cancelResearchCommand(pick(p.rng, open))))
+	both(p.seat, kernel.Accepted, p.pack(queueResearchCommand(lateTech)))
+	both(p.seat, kernel.InvalidTarget, p.pack(cancelResearchCommand("alchemy")))
+	both(p.seat, kernel.NotAble, p.pack(proposeTo(p.keys[p.target], teaches(other, lateTech))))
+	if p.offered != "" {
+		both(p.seat, kernel.Accepted, p.pack(proposeTo(p.keys[p.target], teaches(sender, p.offered))))
+	}
+	if p.asked != "" {
+		both(p.seat, kernel.Accepted, p.pack(proposeTo(p.keys[p.target], teaches(other, p.asked))))
+	}
 }
 
 // planSurveys lets the player survey and cancel. Surveys end at the first economy tick here, which is tick
@@ -1070,6 +1460,9 @@ func (p *pair) deliver(s *side, batch []delivery, planted leak) {
 	}
 	if tick%100 == 0 && tick < 400 || tick%6000 == 0 {
 		view, _ := s.View(p.seat)
+		p.reacted = p.reacted || slices.ContainsFunc(view.GetUnits(), func(u *pb.Unit) bool {
+			return u.GetRoute() != nil && u.GetOwner() == p.keys[p.player] && u.GetOrder() == nil
+		})
 		batch = append(batch, delivery{"view", tick, p.encode(view)})
 	}
 	if planted != nil {
@@ -1162,6 +1555,8 @@ func TestNonInterference(t *testing.T) {
 	uses := map[string]int{}
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
+	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
+	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	found := 0                   // Pairs in which the survey of the player found something.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
@@ -1190,8 +1585,18 @@ func TestNonInterference(t *testing.T) {
 				if p.recruited(p.other, false) > 0 {
 					hiddenArmies++
 				}
+				if p.reacted {
+					reacted++
+				}
 				if p.findings() > 0 {
 					found++
+				}
+				open, own := p.cargo(p.plain)
+				if own {
+					traded++
+				}
+				if all, _ := p.cargo(p.other); all > open {
+					hiddenTrades++
 				}
 			})
 		}
@@ -1210,6 +1615,14 @@ func TestNonInterference(t *testing.T) {
 	}
 	if armies < longPairs/2 || hiddenArmies < 2 {
 		t.Errorf("new units of the player in %d pairs, and of others in %d", armies, hiddenArmies)
+	}
+	t.Logf("units of the player went after others in %d pairs", reacted)
+	if reacted < minUses {
+		t.Errorf("units of the player went after others in only %d pairs", reacted)
+	}
+	t.Logf("the player traded in %d pairs, and others in secret in %d", traded, hiddenTrades)
+	if traded < pairCount/2 || hiddenTrades < minUses {
+		t.Errorf("the player traded in only %d pairs, or others in secret in only %d", traded, hiddenTrades)
 	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {
@@ -1306,6 +1719,38 @@ var leaks = map[string]leak{
 			}
 		})
 	},
+	"who makes research cheaper": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeTechnology(batch, func(list *pb.Technology) {
+			for _, u := range list.Unknown {
+				for i, rival := range p.rivals {
+					if p.touches(rival) && s.State().Tech.Knows(rival, content.TechRef(u.Technology)) {
+						u.Done += 1 << i
+					}
+				}
+			}
+		})
+	},
+	"what a stranger knows": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeTechnology(batch, func(list *pb.Technology) {
+			for _, u := range list.Unknown {
+				for _, rival := range p.rivals {
+					if !p.touches(rival) && s.State().Tech.Knows(rival, content.TechRef(u.Technology)) {
+						u.DiscountPercent++
+					}
+				}
+			}
+		})
+	},
+	"a refusal that knows what another nation knows": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			command := &pb.Command{}
+			if proto.Unmarshal(payload, command) != nil || command.GetProposeTreaty() == nil {
+				return false
+			}
+			term := command.GetProposeTreaty().GetTerms()[0].GetTechnology()
+			return term.GetGiver() == sender && s.State().Tech.Knows(p.target, content.TechRef(term.GetTechnology()))
+		})
+	},
 	"the morale of others": func(p *pair, s *side, batch []delivery) []delivery {
 		var sum kernel.Quantity // Of the units that the player sees, which are the same in both matches.
 		for u := range s.State().World.Units() {
@@ -1335,6 +1780,70 @@ var leaks = map[string]leak{
 			}
 		}
 		return batch
+	},
+	"the stances of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeUnitsSeen(s, batch, func(u *pb.Unit, o world.Order) { u.Stance = pb.Stance(o.Stance) })
+	},
+	"the orders of others": func(p *pair, s *side, batch []delivery) []delivery {
+		var orders []byte // Of all units, as if the server had sent them for those out of sight too.
+		for o := range s.State().Military.Orders() {
+			if u, _ := s.State().World.Unit(o.Unit); u.Owner != p.player {
+				orders = append(orders, byte(o.Kind))
+			}
+		}
+		for i := range batch {
+			if batch[i].what == "feed" {
+				batch[i].data = append(batch[i].data, orders...)
+			}
+		}
+		return batch
+	},
+	"an offer for others in the list": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, rival := range p.rivals {
+				for _, o := range s.State().Market.Report(s.State().tradeMatch(), rival).Offers {
+					if o.Nation == rival && len(o.Partners) > 0 {
+						view.Market.Offers = append(view.Market.Offers, &pb.Offer{Good: string(o.Good), Quantity: int64(o.Quantity)})
+					}
+				}
+			}
+		})
+	},
+	"the cargo of others": func(p *pair, s *side, batch []delivery) []delivery {
+		others, _ := p.cargo(s)
+		for i := range batch {
+			batch[i].data = append(batch[i].data, byte(others)) //nolint:gosec // At most 15.
+		}
+		return batch
+	},
+	"the tariffs and embargoes of others": func(p *pair, s *side, batch []delivery) []delivery {
+		var sum int64
+		for _, rival := range p.rivals {
+			for _, partner := range s.State().Market.Report(s.State().tradeMatch(), rival).Partners {
+				if partner.Nation != p.player {
+					sum += partner.Tariff
+				}
+				if partner.Nation != p.player && partner.Embargo {
+					sum += 1000
+				}
+			}
+		}
+		for i := range batch {
+			batch[i].data = binary.BigEndian.AppendUint64(batch[i].data, uint64(sum)) //nolint:gosec // Only compared.
+		}
+		return batch
+	},
+	"another answer for an offer of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			command := &pb.Command{}
+			if proto.Unmarshal(payload, command) != nil || command.GetCancelOffer() == nil {
+				return false
+			}
+			return slices.ContainsFunc(p.rivals, func(rival world.NationID) bool {
+				serial, ok := s.vision.Vision().Offer(rival, command.GetCancelOffer().GetOffer())
+				return ok && s.State().Market.Owns(rival, serial)
+			})
+		})
 	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
@@ -1370,8 +1879,12 @@ func (p *pair) otherAnswer(s *side, batch []delivery, wrong func(payload []byte)
 	return batch
 }
 
-// changeEconomy changes the economy in every whole view of a batch.
-func (p *pair) changeEconomy(batch []delivery, change func(*pb.Economy)) []delivery {
+// changeUnitsSeen changes the foreign units in every whole view of a batch, given their orders.
+func (p *pair) changeUnitsSeen(s *side, batch []delivery, change func(*pb.Unit, world.Order)) []delivery {
+	orders := map[world.UnitID]world.Order{} // For lookup only.
+	for o := range s.State().Military.Orders() {
+		orders[o.Unit] = o
+	}
 	for i := range batch {
 		if batch[i].what != "view" {
 			continue
@@ -1380,7 +1893,48 @@ func (p *pair) changeEconomy(batch []delivery, change func(*pb.Economy)) []deliv
 		if err := proto.Unmarshal(batch[i].data, view); err != nil {
 			p.t.Fatal(err)
 		}
-		change(view.GetEconomy())
+		for _, u := range view.GetUnits() {
+			if id, ok := s.vision.Vision().Unit(p.player, u.GetId()); ok && u.GetOwner() != p.keys[p.player] {
+				change(u, orders[id])
+			}
+		}
+		batch[i].data = p.encode(view)
+	}
+	return batch
+}
+
+// changeEconomy changes the economy in every whole view of a batch.
+func (p *pair) changeEconomy(batch []delivery, change func(*pb.Economy)) []delivery {
+	return p.changeView(batch, func(view *pb.ViewSnapshot) { change(view.GetEconomy()) })
+}
+
+// changeView changes every whole view of a batch.
+func (p *pair) changeView(batch []delivery, change func(*pb.ViewSnapshot)) []delivery {
+	for i := range batch {
+		if batch[i].what != "view" {
+			continue
+		}
+		view := &pb.ViewSnapshot{}
+		if err := proto.Unmarshal(batch[i].data, view); err != nil {
+			p.t.Fatal(err)
+		}
+		change(view)
+		batch[i].data = p.encode(view)
+	}
+	return batch
+}
+
+// changeTechnology is changeEconomy for technology.
+func (p *pair) changeTechnology(batch []delivery, change func(*pb.Technology)) []delivery {
+	for i := range batch {
+		if batch[i].what != "view" {
+			continue
+		}
+		view := &pb.ViewSnapshot{}
+		if err := proto.Unmarshal(batch[i].data, view); err != nil {
+			p.t.Fatal(err)
+		}
+		change(view.GetTechnology())
 		batch[i].data = p.encode(view)
 	}
 	return batch

@@ -62,6 +62,8 @@ type Vision struct {
 	// books is empty until Follow. The revisions are those that the views were made from.
 	books                           Books
 	economyRevision, ledgerRevision uint64
+	marketRevision                  uint64
+	technologySource                technologySource
 }
 
 // state is the part of a world that vision depends on.
@@ -84,6 +86,8 @@ type source struct {
 	// with that of the step. Both are zero for a unit that stands. See [Vision.readMarches].
 	leg   leg
 	route []world.Hex
+	// order is what the unit was told to do. See [Vision.readOrders].
+	order world.Order
 }
 
 func (u *source) disc() disc { return disc{u.Hex, u.radius} }
@@ -123,6 +127,9 @@ type sight struct {
 	log   changeLog
 	// economy is the nation's own, or nil before Follow. Feeds and views share it, so it never changes.
 	economy *pb.Economy
+	market  *pb.Market // The same.
+	// technology is the same for what the nation knows and researches.
+	technology *pb.Technology
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -194,6 +201,7 @@ func areas(w *world.World, params Params) (tiles, seen [][]int32) {
 func (v *Vision) Update(tick kernel.Tick) {
 	next := observe(v.world, v.params, v.spare)
 	v.readMarches(next.units)
+	v.readOrders(next.units)
 	v.advance(tick, next)
 }
 
@@ -201,7 +209,10 @@ func (v *Vision) Update(tick kernel.Tick) {
 func observe(w *world.World, params Params, spare state) state {
 	s := state{units: spare.units[:0], owners: spare.owners[:0]}
 	for u := range w.Units() {
-		s.units = append(s.units, source{Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1})
+		s.units = append(s.units, source{
+			Unit: u, index: indexOf(u.Hex), radius: params.Unit(u), next: -1, previous: -1,
+			order: world.Order{Unit: u.ID, Stance: world.DefensiveStance},
+		})
 	}
 	s.owners = append(s.owners, 0) // There is no province 0.
 	for p := range w.Provinces() {
@@ -216,6 +227,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.look(tick, next)
 	v.number()
 	v.updateEconomy(newOwners)
+	v.updateMarket()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and

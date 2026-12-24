@@ -86,9 +86,9 @@ A working chain from land to goods to market, with real limits on growth.
 
 ## P4-11: World market
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P4-06
-- **Files:** `server/internal/sim/economy`
+- **Files:** `server/internal/sim/trade`
 - **Do:** Offers with escrow, matching, tariffs, embargoes, and cargo that travels.
 - **Verify:** Property test: goods and money are conserved, and results do not depend on arrival order within equal priority.
 

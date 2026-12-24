@@ -3,6 +3,7 @@ package diplomacy
 import (
 	"slices"
 
+	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -80,12 +81,16 @@ type termKind uint8
 const (
 	noTerm termKind = iota
 	kindPayment
+	kindTechnology
 )
 
 // blankTerm returns a term of a kind for its fields to be read into, or nil for an unknown kind.
 func blankTerm(k termKind) Term {
-	if k == kindPayment {
+	switch k {
+	case kindPayment:
 		return new(Payment)
+	case kindTechnology:
+		return new(Technology)
 	}
 	return nil
 }
@@ -140,3 +145,49 @@ func (t *Payment) move(from, to economy.Account, reason economy.Reason) []econom
 }
 
 func hours(n int64) kernel.Tick { return kernel.Tick(n) * kernel.Tick(kernel.Governance) }
+
+// Technology teaches the other nation a technology as soon as the treaty is signed. The giver keeps it. What
+// it needs of the nations is checked in [Treaties], see [Knowledge].
+type Technology struct {
+	Giver Side
+	Tech  content.TechRef
+}
+
+func (*Technology) kind() termKind { return kindTechnology }
+
+func (t *Technology) code(c *kernel.Coder) {
+	kernel.CodeInt(c, &t.Giver)
+	c.Text((*string)(&t.Tech))
+}
+
+func (t *Technology) valid(r *treatyRules) bool {
+	_, known := slices.BinarySearch(r.techs, t.Tech)
+	return t.Giver.valid() && known
+}
+
+func (*Technology) length() kernel.Tick                        { return 0 }
+func (*Technology) binds(Side) bool                            { return false }
+func (*Technology) hold(*parties, Side) []economy.Transfer     { return nil }
+func (*Technology) giveBack(*parties, Side) []economy.Transfer { return nil }
+func (*Technology) fulfil(*parties) []economy.Transfer         { return nil }
+
+// Knowledge is what the nations know, which package tech holds. What it says about a nation is a secret of
+// that nation.
+type Knowledge interface {
+	// Available reports whether the year of a technology has come.
+	Available(tick kernel.Tick, tech content.TechRef) bool
+	// Knows reports whether a nation knows a technology.
+	Knows(nation world.NationID, tech content.TechRef) bool
+	// CanLearn reports whether a nation does not know a technology, but all that it needs.
+	CanLearn(nation world.NationID, tech content.TechRef) bool
+	// Learn gives a technology to a nation. It does nothing if the nation knows it.
+	Learn(tick kernel.Tick, nation world.NationID, tech content.TechRef) error
+}
+
+// noKnowledge is the Knowledge before [Treaties.Teach]. It lets no treaty hold a technology.
+type noKnowledge struct{}
+
+func (noKnowledge) Available(kernel.Tick, content.TechRef) bool              { return false }
+func (noKnowledge) Knows(world.NationID, content.TechRef) bool               { return false }
+func (noKnowledge) CanLearn(world.NationID, content.TechRef) bool            { return false }
+func (noKnowledge) Learn(kernel.Tick, world.NationID, content.TechRef) error { return ErrKnowledge }

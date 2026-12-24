@@ -56,6 +56,14 @@ func decode(payload []byte) (order, error) {
 		return decodeProspect(m.ProspectProvince)
 	case *pb.Command_CancelProspecting:
 		return decodeCancelProspecting(m.CancelProspecting)
+	case *pb.Command_PostOffer:
+		return decodePostOffer(m.PostOffer)
+	case *pb.Command_CancelOffer:
+		return decodeCancelOffer(m.CancelOffer)
+	case *pb.Command_SetTariff:
+		return decodeSetTariff(m.SetTariff)
+	case *pb.Command_SetEmbargo:
+		return decodeSetEmbargo(m.SetEmbargo)
 	case *pb.Command_RecruitUnit:
 		return decodeRecruitUnit(m.RecruitUnit)
 	case *pb.Command_MoveRecruitment:
@@ -68,6 +76,20 @@ func decode(payload []byte) (order, error) {
 		return decodeMoveUnits(m.MoveUnits)
 	case *pb.Command_StopUnits:
 		return decodeStopUnits(m.StopUnits)
+	case *pb.Command_AttackUnit:
+		return decodeAttackUnit(m.AttackUnit)
+	case *pb.Command_PatrolUnits:
+		return decodePatrolUnits(m.PatrolUnits)
+	case *pb.Command_GuardUnits:
+		return decodeGuardUnits(m.GuardUnits)
+	case *pb.Command_SetStance:
+		return decodeSetStance(m.SetStance)
+	case *pb.Command_QueueResearch:
+		return decodeQueueResearch(m.QueueResearch)
+	case *pb.Command_MoveResearch:
+		return decodeMoveResearch(m.MoveResearch)
+	case *pb.Command_CancelResearch:
+		return decodeCancelResearch(m.CancelResearch)
 	}
 	return nil, errNoKind
 }

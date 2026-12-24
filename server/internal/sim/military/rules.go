@@ -7,6 +7,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/effects"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -14,7 +15,8 @@ import (
 // ErrBalance reports balance numbers that are missing or make no sense.
 var ErrBalance = errors.New("invalid military balance")
 
-// rules is what the content and the map say, in the form that the systems need. It never changes.
+// rules is what the content and the map say, in the form that the systems need. It never changes. A nation
+// with technologies has a copy of its own, see [rules.with].
 type rules struct {
 	units []unitRule // Every military unit in key order, so that a queue can hold its position.
 	// queueLimit is the most units that can wait in a province.
@@ -27,15 +29,52 @@ type rules struct {
 	movers map[string]mover
 	// land and sea are what land units and ships pay for each terrain.
 	land, sea world.Costs
+	// stackLand and stackSea are how many land units and ships of one nation may stand on a hex.
+	stackLand, stackSea int
+	// engageDistance, leashDistance and guardDistance are in hexes.
+	engageDistance, leashDistance, guardDistance int
 }
 
 type unitRule struct {
-	key    string
-	cost   []amount
-	people kernel.Quantity
-	time   int64 // Economy ticks.
-	naval  bool
-	locked bool // It needs a technology.
+	key      string
+	class    string
+	cost     []amount // As in the content.
+	price    int64    // What the nation pays of it, in percent.
+	people   kernel.Quantity
+	time     int64 // Economy ticks.
+	naval    bool
+	requires []content.TechRef
+	locked   bool // The nation lacks one of them.
+}
+
+// priced returns a percentage of the cost, without what that leaves nothing of.
+func (u *unitRule) priced(percent int64) []amount {
+	cost := make([]amount, 0, len(u.cost))
+	for _, c := range u.cost {
+		if q := kernel.Quantity(effects.Percent(int64(c.amount), percent)); q > 0 {
+			cost = append(cost, amount{c.asset, q})
+		}
+	}
+	return cost
+}
+
+// with returns the rules for a nation with technologies. Whatever they cannot change is shared.
+func (r *rules) with(fx *effects.Effects, set *content.Set) *rules {
+	own := *r
+	own.units = slices.Clone(r.units)
+	for i := range own.units {
+		u := &own.units[i]
+		u.locked = !fx.Allows(u.requires)
+		u.price = fx.Unit(u.class, content.StatCost, u.price)
+		u.time = max(1, fx.Unit(u.class, content.StatRecruitTime, u.time))
+	}
+	own.movers = map[string]mover{}
+	for key, u := range set.Units.All() {
+		moves := r.movers[key]
+		moves.speed = fx.Unit(u.Class, content.StatSpeed, u.Speed)
+		own.movers[key] = moves
+	}
+	return &own
 }
 
 type amount struct {
@@ -62,6 +101,11 @@ func newRules(w *world.World) (*rules, error) {
 	r.queueLimit = int(number("recruitment_queue_limit", 1, 1000))
 	r.moraleLoss = kernel.Quantity(number("morale_loss_unpaid", 1, int64(world.FullMorale)))
 	r.moraleGain = kernel.Quantity(number("morale_recovery", 1, int64(world.FullMorale)))
+	r.stackLand = int(number("stack_limit_land", 1, 1000))
+	r.stackSea = int(number("stack_limit_sea", 1, 1000))
+	r.engageDistance = int(number("engage_distance", 1, 20))
+	r.leashDistance = int(number("leash_distance", int64(r.engageDistance), 20))
+	r.guardDistance = int(number("guard_distance", 1, 20))
 	var err error
 	if r.land, r.sea, err = TerrainCosts(set); err != nil {
 		problems = append(problems, err)
@@ -71,7 +115,9 @@ func newRules(w *world.World) (*rules, error) {
 	}
 	r.movers = map[string]mover{}
 	for key, u := range set.Units.All() {
-		r.movers[key] = mover{speed: u.Speed, naval: u.Naval()}
+		r.movers[key] = mover{
+			speed: u.Speed, naval: u.Naval(), fights: u.Class != "" && u.Class != "transport", rank: rankOf(u.Class),
+		}
 	}
 	for key, u := range set.Units.All() {
 		if u.Class != "" {
@@ -82,9 +128,20 @@ func newRules(w *world.World) (*rules, error) {
 	return r, nil
 }
 
+// rankOf returns the place of a class in a formation. Ships and civilians come after the armies, but never
+// share a hex with them.
+func rankOf(class string) int {
+	ranks := []string{"infantry", "cavalry", "ranged", "artillery"}
+	if i := slices.Index(ranks, class); i >= 0 {
+		return i
+	}
+	return len(ranks)
+}
+
 func newUnitRule(key string, u content.Unit) unitRule {
 	rule := unitRule{
-		key: key, people: kernel.Quantity(u.Population), time: u.RecruitTime, naval: u.Naval(), locked: len(u.Requires) > 0,
+		key: key, people: kernel.Quantity(u.Population), time: u.RecruitTime, naval: u.Naval(),
+		class: u.Class, price: 100, requires: u.Requires, locked: len(u.Requires) > 0,
 		cost: []amount{{economy.Money, kernel.Quantity(u.Cost.Money)}},
 	}
 	for _, g := range u.Cost.Goods {

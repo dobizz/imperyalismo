@@ -219,7 +219,9 @@ function AddForm({
               </option>
             ))}
         </select>
-        <p className="hint">Only what this province has a place for is listed.</p>
+        <p className="hint">
+          Only what this province has a place for and your nation has the technology for is listed.
+        </p>
       </div>
       {goods.length > 1 && (
         <div>

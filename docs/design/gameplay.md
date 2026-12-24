@@ -136,6 +136,34 @@ A world market matches buy and sell offers once per economy tick. Offers carry g
 - Goods then physically travel. An intercepted cargo is lost to the raider.
 - Embargoes and tariffs apply per partner.
 
+The numbers are in `content/balance/economy.yaml`.
+
+**Offers:**
+
+- An offer is for whole units of one good. Its limit price is in thousandths of a ducat per unit. A nation has at most 20 open offers. They do not expire.
+- Cancelling gives back what is left. What a buyer does not have to pay comes back with each trade.
+- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. A nation that is bankrupt or has no province does not trade: all its offers are cancelled.
+
+**Matching** comes after production, food and upkeep, and before recruiting. For each good:
+
+1. The highest buy limit goes first, then the seller that is cheapest for that buyer, tariff included.
+2. Then the better relation, then the older offer. Offers that arrived in the same economy tick are equally old.
+3. Offers that are still equal share in proportion to their quantities, rounded down. The units that are left go round one by one, larger offers first, then in an order of nations that changes every tick. So it never matters which of them arrived first.
+
+The price is halfway between the buyer's limit and the least that gives the seller its limit after the tariff, rounded down. Nobody ever trades on worse terms than its limit, and nobody trades with itself.
+
+**Tariffs:** the importing nation sets one for each partner, from 0% to 50%. Without a setting it is 10%, and a trade agreement caps it at 5%. It is taken out of what the seller receives, rounded down, and goes to the treasury of the importer. A seller's limit is what it receives after the tariff, and a buyer's limit is what it pays with it. Some technologies add to it: the bonus is a percentage of the tariffs of that minute, and at most 0.4% of the average income for each 1%. That keeps two nations from making money by selling to each other at any price.
+
+**Embargoes:** a nation can close trade with another and open it again, with 12 hours between two changes for the same partner. While either side has closed it, their offers do not match and they do not see each other's. Cargo under way still arrives. Closing trade harms the relation; opening it does not mend it.
+
+**Cargo:** the seller is paid at the match, and the risk is the buyer's.
+
+- Goods go from capital to capital by the quickest way: 1 hex of land or 4 hexes of sea a minute, rounded up to whole minutes. Between capitals of 1500 that is 3 to 70 minutes. Only the terrain counts, not borders, units or roads, so the time tells nothing that is hidden. It uses no transport capacity.
+- A nation that has lost its capital trades from the first of its provinces.
+- If the buyer is out of the game when its cargo arrives, the goods are lost.
+
+**What players see:** offers that they may take part in, with good, side, quantity, price and nation. Their own offers, cargo, tariffs and embargoes, and those of others against them. The average price and the volume of each good per hour for 48 hours, counting only trades between two offers that were open to everyone. An offer for certain partners is shown to them alone, and they do not learn who the others are.
+
 ### Solvency
 
 | Stage | Trigger | Effect |
@@ -151,7 +179,7 @@ Credit limit is 24 hours of average income, adjusted by reputation. Exits from i
 - Money that a nation in debt has left pays back the debt first.
 - Average income moves by a 24th towards the income of each new hour. It counts taxes and coins, not loans and gifts.
 - The credit limit changes by 1% for each point of reputation above or below 70, where every nation starts.
-- Work on buildings rests while a nation is insolvent.
+- Work on buildings rests while a nation is insolvent, and its [offers to buy](#market) are cancelled.
 - Interest is rounded up. A bankrupt nation neither earns nor pays until it is eliminated.
 
 ## Governance: the brake on fast expansion
@@ -206,6 +234,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - What a nation gives is set aside as soon as it agrees: the proposer's part with the proposal, the other part with the acceptance. A proposer is never told that the other side could not pay.
 - A proposal can be answered with other terms, declined or withdrawn, and lapses after 24 hours. A nation has at most 10 open proposals, two nations at most 10 treaties in force, and a treaty at most 8 terms.
 - A payment is due at once or up to 7 days later. Breaking the treaty stops the payments that are not yet due and counts as a broken word. Meeting an obligation of 24 hours or more earns trust when the treaty ends.
+- A **technology** in a treaty is taught as soon as the treaty is signed, and the giver keeps it. Its year must have come, the giver must know it, and the receiver must know its prerequisites but not the technology itself. Each side is told only what it can see in its own nation: if the reason lies with the other nation, the proposer sees an open proposal, as with a payment that is not covered.
 - War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
@@ -233,7 +262,7 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 
 ### Movement
 
-A player orders one or more units to a hex, or orders them to stop.
+A player orders one or more units to a hex, or gives them one of the other [orders](#orders-and-stances).
 
 - **Speed:** a unit with speed 1000 in `content/units` enters a hex of cost 100 in one minute. Costs per terrain are in `content/balance/movement.yaml`: plains are 100, forests 150, hills 200, mountains 300. A step takes the unit's speed and the cost of the hex it enters, rounded up to whole ticks.
 - **Land and sea:** land units move on land and ships on water. There is no embarking yet.
@@ -241,7 +270,36 @@ A player orders one or more units to a hex, or orders them to stop.
 - **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
 - **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
 - **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
-- Units pass through each other. Combat (P5-03) and borders (P5-04) do not stop them yet.
+- Units pass through each other. Combat (P5-04) and borders (P5-10) do not stop them yet.
+- **Stacking:** at most 10 land units and 6 ships of one nation *stand* on a hex. Only the player's own units count, with those on their way to stand there, so the limit says nothing about others. Units pass through full hexes freely. A group that is ordered to one hex fills it and then the nearest free hexes, each next to one before it, over what the units can enter as far as the nation knows. A unit that arrives on a hex that has filled up goes on to the nearest free one. New recruits and units that are already there may exceed the limit and are not moved. A unit that is told to stop on a full hex stays.
+- **Formations:** in a *loose* group each unit has its own way and speed. In one that goes *together*, all have the speed of the slowest, so they arrive close together if they start together. If a group needs several hexes, those furthest from where it comes from are the front. Infantry stands there, then come cavalry, ranged units and artillery.
+
+### Orders and stances
+
+| Order | What the units do |
+| --- | --- |
+| Move | Go to the hex and ignore everybody |
+| Attack-move | Go to the hex. Go after hostile units that come near, and then go on |
+| Attack | Go after one foreign unit that the player sees |
+| Patrol | Go from where they are along up to 8 waypoints and back, again and again. Go after hostile units like on an attack-move, but not far |
+| Guard | Stay within 2 hexes of another own unit, or on a hex. The stance says what they do about hostile units |
+| Stop | Stay, without an order |
+
+- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Nobody is harmed yet: combat is task P5-04.
+- **Lost targets:** if the target of an attack goes out of sight, dies or changes its owner, the units go to the hex where the nation last saw it, and the order ends there. The player is not told which of these it was. A unit that comes back into sight is a new unit to the player and to the order, so nobody goes after it again.
+- **Engaging:** a unit on an attack-move or a patrol goes after a hostile unit within 3 hexes, if it can go there in a straight line. That keeps units from walking round a bay to an enemy on the other bank. It gives up when the enemy is lost, or is more than 6 hexes away: from the unit on an attack-move, and from where it left its way on a patrol. A patrol goes back to that place first. Merchant ships and civilians never engage by themselves.
+- **Stances** belong to the unit and stay until they are changed. They count while a unit has no order or guards something:
+
+| Stance | Engages |
+| --- | --- |
+| Hold | Nobody. The unit never leaves its hex by itself |
+| Defensive, that of a new unit | What is next to it and to the place where it stands, or near the unit that it guards |
+| Aggressive | What is within 3 hexes, up to 6 from the place or the unit that it guards |
+
+- After that, the unit goes back to where it stood or to what it guards. A guard of a unit has no order left when that unit is gone.
+- **Who is hostile** is one question that movement asks: is this nation hostile to that one? Until there is war (P5-10), the answer is always no. So units only go after others by an order to attack, which can name any foreign unit.
+- **Limits:** a nation looks for hostile units near its own once a second. All ways, also those after an enemy, share the planning of the nation, and its earlier orders come first.
+- The numbers are in `content/balance/movement.yaml`. Falling back at 40% strength is a [standing order](#offline-play-standing-orders), not a stance.
 
 ### Recruitment
 
@@ -251,6 +309,7 @@ A player orders one or more units to a hex, or orders them to stop.
 - Cancelling sends all the people home. It gives back the part of the cost for the training that is not done, rounded down.
 - If a province changes owner, its queue is cancelled. The nation that paid gets the refund, and the people stay in the province.
 - Work on recruitment rests while a nation is insolvent. A unit that needs a technology cannot be ordered without it.
+- A technology changes the cost and time of units whose training starts after it is learned. Recruits in training keep the cost and time that they began with.
 - A new unit appears in the town of its province. Ships can be recruited in every province on a coast, without a port, and appear on the sea hex at that coast that is nearest to the town.
 - A nation can **disband** a unit at any time. Its people become laborers of the province where it stands, if the nation owns that, and otherwise of its own province with the nearest town. The goods and money are lost. A nation without a province cannot disband.
 
@@ -271,6 +330,16 @@ A technology unlocks a unit or a building, or changes one number of the nation b
 | Diffusion | Each partner or neighbour who knows it lowers the cost by 10%, up to 50% |
 | Treaty | Trade it as a treaty term |
 | Espionage | A spy steals progress, at risk of capture |
+
+- **Knowledge:** a nation starts with its common, regional and head start technologies, and never loses one. Nobody learns a technology before its year, by any route.
+- **Effects** count at once, for the whole nation. If several technologies change the same number, their percentages are added. The result is rounded down. A building or unit that already exists or is ordered stays, even if its nation lacks the technology for it.
+- **Queue:** a nation queues up to 8 technologies and can reorder and cancel them. Work goes to the first one that can proceed: its year has come and the nation knows its prerequisites. The others wait, and the player sees why. A technology can be queued long before its year, but work on it does not begin earlier. The work that is done stays with a technology that is moved, or cancelled and queued again.
+- **Time:** 6 game years of work for any technology, so 3.4, 6.7 or 14.4 hours in a match of 7, 14 or 30 days.
+- **Price:** in proportion to the value of the technology and the length of a game year, so that it is the same share of what a nation earns in every match. It is paid bit by bit, every minute of work, and the parts add up to exactly the price. A technology of 100 points costs 336, 672 or 1,440 ducats and 56, 112 or 240 paper; one of 30 points 100.8, 201.6 or 432 ducats and 16.8, 33.6 or 72 paper.
+- **No credit:** research comes after upkeep, all orders of the player and treaties, and spends only what the nation has. If it lacks money or paper for the next minute of work, or is insolvent, research waits and takes nothing. It does not go on to the next technology instead.
+- **Discount:** a neighbour owns a land province next to one of the nation, and a partner has a treaty in force with it. A nation that is both counts once. The discount applies to the work done while it holds. The player sees the percentage, but not who causes it.
+
+The numbers are in `content/balance/technology.yaml`.
 
 **Every nation has one head start** that no other nation knows at the beginning, and all starting packages have equal value. Ming China has gunpowder, Venice double-entry banking and Portugal the ocean-going caravel. Everyone else must research, trade for or steal these. The full list is in [world-and-history.md](world-and-history.md#starting-technology).
 

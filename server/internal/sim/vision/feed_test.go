@@ -1,6 +1,7 @@
 package vision
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"iter"
@@ -14,6 +15,7 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 )
@@ -28,6 +30,47 @@ type client struct {
 	units          map[uint64]clientUnit
 	lastSeen       map[uint32][]clientUnit
 	economy        *clientEconomy // Nil until there is one.
+	market         *clientMarket  // The same.
+	technology     *clientTechnology
+}
+
+type clientTechnology struct {
+	known   map[string]bool
+	queue   []*pb.Research
+	unknown map[string]*pb.UnknownTechnology
+	needed  uint32
+}
+
+func (c *clientTechnology) apply(delta *pb.TechnologyDelta) error {
+	for _, key := range delta.GetLearned() {
+		if c.known[key] {
+			return fmt.Errorf("%s is learned twice", key)
+		}
+		c.known[key] = true
+		delete(c.unknown, key)
+	}
+	if delta.Queue != nil {
+		if slices.EqualFunc(c.queue, delta.GetQueue().GetEntries(), func(a, b *pb.Research) bool { return proto.Equal(a, b) }) {
+			return errors.New("the research queue did not change")
+		}
+		c.queue = delta.GetQueue().GetEntries()
+	}
+	for _, u := range delta.GetUnknown() {
+		if c.known[u.GetTechnology()] || proto.Equal(c.unknown[u.GetTechnology()], u) {
+			return fmt.Errorf("%s is known or did not change", u.GetTechnology())
+		}
+		c.unknown[u.GetTechnology()] = u
+	}
+	return nil
+}
+
+func (c *clientTechnology) same(d *clientTechnology) bool {
+	if c == nil || d == nil {
+		return c == d
+	}
+	return c.needed == d.needed && maps.Equal(c.known, d.known) &&
+		slices.EqualFunc(c.queue, d.queue, func(a, b *pb.Research) bool { return proto.Equal(a, b) }) &&
+		maps.EqualFunc(c.unknown, d.unknown, func(a, b *pb.UnknownTechnology) bool { return proto.Equal(a, b) })
 }
 
 type clientEconomy struct {
@@ -35,6 +78,13 @@ type clientEconomy struct {
 	stock     map[string]int64
 	flows     map[flowKey][2]int64
 	provinces map[string]*pb.ProvinceEconomy
+}
+
+type clientMarket struct {
+	offers   map[uint64]string // Offers of all kinds, written out.
+	cargo    map[string]int64
+	partners map[string]string
+	prices   map[string][2]int64
 }
 
 type flowKey struct {
@@ -55,6 +105,16 @@ type clientUnit struct {
 	owner, kind string
 	// step and route are as in the messages, written out. They are empty for a unit that stands.
 	step, route string
+	// order is written out like these, and empty for a unit without one. stance is 0 for foreign units.
+	order  string
+	stance pb.Stance
+}
+
+func orderText(o *pb.UnitOrder) string {
+	if o.GetKind() == pb.OrderKind_ORDER_KIND_UNSPECIFIED {
+		return ""
+	}
+	return fmt.Sprint(o.GetKind(), o.GetHexes(), o.GetTarget())
 }
 
 func stepText(s *pb.UnitStep) string {
@@ -88,6 +148,21 @@ func (c *client) apply(message *pb.ServerMessage) error {
 				return err
 			}
 		}
+		if m := view.GetMarket(); m != nil {
+			c.market = &clientMarket{map[uint64]string{}, map[string]int64{}, map[string]string{}, map[string][2]int64{}}
+			if err := c.market.apply(&pb.MarketDelta{
+				Offers: m.GetOffers(), OwnOffers: m.GetOwnOffers(), Cargo: m.GetCargo(), Partners: m.GetPartners(), Prices: m.GetPrices(),
+			}); err != nil {
+				return err
+			}
+		}
+		if t := view.GetTechnology(); t != nil {
+			c.technology = &clientTechnology{known: map[string]bool{}, unknown: map[string]*pb.UnknownTechnology{}, needed: t.GetNeeded()}
+			c.technology.queue = t.GetQueue()
+			if err := c.technology.apply(&pb.TechnologyDelta{Learned: t.GetKnown(), Unknown: t.GetUnknown()}); err != nil {
+				return err
+			}
+		}
 		return c.add(view.GetHexes(), view.GetTowns(), view.GetUnits(), view.GetLastSeenUnits())
 	}
 	delta := message.GetViewDelta()
@@ -100,6 +175,22 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("an empty change of the economy")
 		}
 		if err := c.economy.apply(e); err != nil {
+			return err
+		}
+	}
+	if m := delta.GetMarket(); m != nil {
+		if proto.Size(m) == 0 {
+			return errors.New("an empty change of the market")
+		}
+		if err := c.market.apply(m); err != nil {
+			return err
+		}
+	}
+	if t := delta.GetTechnology(); t != nil {
+		if proto.Size(t) == 0 {
+			return errors.New("an empty change of the technology")
+		}
+		if err := c.technology.apply(t); err != nil {
 			return err
 		}
 	}
@@ -128,6 +219,12 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			u.route = rest
 		}
 		u.hex = to
+		if move.Order != nil {
+			u.order = orderText(move.GetOrder())
+		}
+		if move.GetStance() != 0 {
+			u.stance = move.GetStance()
+		}
 		if u == before {
 			return fmt.Errorf("unit %x at %d does not change", move.GetId(), to)
 		}
@@ -175,6 +272,68 @@ func (e *clientEconomy) apply(delta *pb.EconomyDelta) error {
 		delete(e.provinces, key)
 	}
 	return nil
+}
+
+func (m *clientMarket) apply(delta *pb.MarketDelta) error {
+	for _, id := range delta.GetRemovedOffers() {
+		if m.offers[id] == "" {
+			return fmt.Errorf("unknown offer %x is removed", id)
+		}
+		delete(m.offers, id)
+	}
+	offer := func(id uint64, text string) error {
+		if m.offers[id] == text {
+			return fmt.Errorf("offer %x did not change", id)
+		}
+		m.offers[id] = text
+		return nil
+	}
+	for _, o := range delta.GetOffers() {
+		text := fmt.Sprint(o.GetNation(), o.GetSide(), o.GetGood(), o.GetQuantity(), o.GetPrice())
+		if err := offer(o.GetId(), text); err != nil {
+			return err
+		}
+	}
+	for _, o := range delta.GetOwnOffers() {
+		text := fmt.Sprint("own", o.GetSide(), o.GetGood(), o.GetQuantity(), o.GetPrice(), o.GetPartners())
+		if err := offer(o.GetId(), text); err != nil {
+			return err
+		}
+	}
+	for _, c := range delta.GetCargo() {
+		key := fmt.Sprint(c.GetGood(), c.GetPartner(), c.GetArrivalTick())
+		if m.cargo[key] == c.GetAmount() {
+			return fmt.Errorf("the cargo %s did not change", key)
+		}
+		if m.cargo[key] = c.GetAmount(); c.GetAmount() == 0 {
+			delete(m.cargo, key)
+		}
+	}
+	for _, p := range delta.GetPartners() {
+		text := fmt.Sprint(p.GetTariff(), p.GetTariffAbroad(), p.GetEmbargo(), p.GetEmbargoAbroad(), p.GetEmbargoChangeTick())
+		if m.partners[p.GetNation()] == text {
+			return fmt.Errorf("trade with %s did not change", p.GetNation())
+		}
+		m.partners[p.GetNation()] = text
+	}
+	for _, p := range delta.GetPrices() {
+		key, price := fmt.Sprint(p.GetGood(), p.GetHourTick()), [2]int64{p.GetPrice(), p.GetQuantity()}
+		if m.prices[key] == price {
+			return fmt.Errorf("the price %s did not change", key)
+		}
+		if m.prices[key] = price; p.GetQuantity() == 0 {
+			delete(m.prices, key)
+		}
+	}
+	return nil
+}
+
+func (m *clientMarket) same(n *clientMarket) bool {
+	if m == nil || n == nil {
+		return m == n
+	}
+	return maps.Equal(m.offers, n.offers) && maps.Equal(m.cargo, n.cargo) && maps.Equal(m.partners, n.partners) &&
+		maps.Equal(m.prices, n.prices)
 }
 
 func (e *clientEconomy) same(f *clientEconomy) bool {
@@ -227,7 +386,13 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		c.towns[at] = true
 	}
 	for _, u := range units {
-		now := clientUnit{u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute())}
+		now := clientUnit{
+			u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute()),
+			orderText(u.GetOrder()), u.GetStance(),
+		}
+		if own := now.owner == c.nation; own != (now.stance != 0) || !own && now.order != "" {
+			return fmt.Errorf("nation %s gets the order %q and stance %d of %v", c.nation, now.order, now.stance, u)
+		}
 		if old, ok := c.units[u.GetId()]; ok && old.owner == now.owner && old.kind == now.kind {
 			return fmt.Errorf("unit %x is new twice", u.GetId())
 		}
@@ -238,7 +403,7 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		if h, ok := c.hexes[at]; !ok || h.visible || u.GetId() != 0 {
 			return fmt.Errorf("unit %v is remembered on hex %v", u, h)
 		}
-		if u.GetStep() != nil || u.GetRoute() != nil {
+		if u.GetStep() != nil || u.GetRoute() != nil || u.GetOrder() != nil || u.GetStance() != 0 {
 			return fmt.Errorf("a remembered unit on its way: %v", u)
 		}
 		c.lastSeen[at] = append(c.lastSeen[at], clientUnit{hex: at, owner: u.GetOwner(), kind: u.GetType()})
@@ -250,7 +415,8 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 func (c *client) same(d *client) bool {
 	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
-		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy)
+		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
+		c.market.same(d.market) && c.technology.same(d.technology)
 }
 
 func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {
@@ -309,6 +475,11 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	v := start(w, params)
 	marches := &fakeMarches{routes: map[world.UnitID]world.March{}}
 	v.books.Marches = marches
+	orders := &fakeOrders{}
+	v.books.Orders = orders
+	trades := &fakeMarket{random: random, reports: map[world.NationID]trade.Report{}}
+	v.books.Market = trades
+	v.readMarket()
 	// The world has no way yet to give away provinces or units or to change their type, so the
 	// observation is changed.
 	owners := observe(w, params, state{}).owners
@@ -337,8 +508,13 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 				changed[units[random.IntN(len(units))]] = seenUnit{1 + world.NationID(random.Uint32N(nations)), kind}
 			}
 			marches.change(t, w, random, units, kernel.Tick(tick))
+			if random.IntN(3) > 0 {
+				trades.change()
+			}
 			next := observe(w, params, state{})
 			v.readMarches(next.units)
+			orders.change(random, units)
+			v.readOrders(next.units)
 			copy(next.owners, owners)
 			for i := range next.units {
 				if u, ok := changed[next.units[i].ID]; ok {
@@ -558,6 +734,44 @@ func TestKnownHexesAreCounted(t *testing.T) {
 				t.Fatalf("nation %d knows %d hexes, counted %d and %d", id, want, v.nations[id].known, s.known)
 			}
 		}
+	}
+}
+
+// fakeOrders holds made-up orders of units, by ID.
+type fakeOrders struct{ list []world.Order }
+
+func (f *fakeOrders) Orders() iter.Seq[world.Order] { return slices.Values(f.list) }
+
+func (f *fakeOrders) set(o world.Order) {
+	i, ok := slices.BinarySearchFunc(f.list, o.Unit, func(a world.Order, id world.UnitID) int { return cmp.Compare(a.Unit, id) })
+	if ok {
+		f.list[i] = o
+	} else {
+		f.list = slices.Insert(f.list, i, o)
+	}
+}
+
+// change gives some units another order, or none. Targets are any numbers and any units.
+func (f *fakeOrders) change(random *rand.Rand, units []world.UnitID) {
+	for _, id := range units {
+		if random.IntN(6) != 0 {
+			continue
+		}
+		o := world.Order{Unit: id, Stance: world.Stance(1 + random.UintN(3)), Kind: world.OrderKind(random.UintN(uint(world.OrderKinds)))} //nolint:gosec // Small.
+		switch o.Kind {
+		case world.OrderAttack:
+			o.Enemy = 1 + random.Uint64N(5)
+		case world.OrderPatrol:
+			o.Points = []world.Hex{at(random.IntN(5), 9), at(random.IntN(5), 9)}
+		case world.OrderGuard:
+			o.Goal = at(random.IntN(5), 9)
+			if random.IntN(2) == 0 {
+				o.Ward = units[random.IntN(len(units))]
+			}
+		default:
+			o.Goal = at(random.IntN(5), 9)
+		}
+		f.set(o)
 	}
 }
 
