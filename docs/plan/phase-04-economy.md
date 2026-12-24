@@ -115,3 +115,11 @@ A working chain from land to goods to market, with real limits on growth.
 - **Files:** `web/src/features/governance`, `web/src/game`
 - **Do:** Map overlay and a panel showing load by province and the effect of adding one.
 - **Verify:** The predicted value equals the server value after annexing a test province.
+
+## P4-15: Tariff and embargo screen
+
+- [ ] Done
+- **Depends on:** P4-11, P4-13
+- **Files:** `web/src/features/market`
+- **Do:** A page of the market panel that shows and sets the tariff for each partner, closes and opens trade, shows when an embargo may change again, and lists the tariffs and embargoes of others against the player.
+- **Verify:** Component tests for each setting and refusal; an end-to-end test sets a tariff and an embargo, and the other player's browser shows both.

@@ -89,7 +89,7 @@ A nation uses only the provinces that it owns. Two of them are linked in one of 
 - **River:** they follow each other on a navigable river or canal. No building is needed. The rivers are in `content/map/rivers/`.
 - **Port:** both have a port that is not blockaded, on the same body of water. A lake is a body of its own.
 
-A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital has no connections.
+A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital has no connections. A nation may move its capital to another of its provinces, at a cost in ducats and time (P5-13).
 
 **Capacity** is one pool for land and one for sea, per nation and economy tick. The numbers are in `content/balance/economy.yaml`.
 
