@@ -224,9 +224,13 @@ An error is `{"error": "<code>"}`:
 
 ### Orders to units
 
-`MoveUnits` names units by their IDs in the view, and a column and row. `StopUnits` names units. Both take 1 to 400 IDs, which fits well within the 4 KiB of a command; repeated IDs count once. The nation comes from the seat. A unit that is missing, out of sight or foreign gives `INVALID_TARGET` for the whole order, and an order that changes nothing for that reason changes nothing at all. See [Movement](gameplay.md#movement) for the rules.
+Every order names units by their IDs in the view. `MoveUnits` adds a hex, whether to attack on the way, and a formation. `StopUnits` adds nothing, `AttackUnit` the ID of a foreign unit, `PatrolUnits` 1 to 8 waypoints, `GuardUnits` an own unit or a hex, and `SetStance` a stance. All take 1 to 400 IDs, which fits well within the 4 KiB of a command; repeated IDs count once. The nation comes from the seat. A unit that is missing, out of sight or foreign gives `INVALID_TARGET` for the whole order, and an order that changes nothing for that reason changes nothing at all. A target of `AttackUnit` that is missing, out of sight or the player's own gives `INVALID_TARGET` too. See [Movement](gameplay.md#movement) and [Orders and stances](gameplay.md#orders-and-stances) for the rules.
 
 A view says where a unit is, as a whole hex. A unit on the way also has its `step`: the next hex, and the ticks when it left and when it arrives. A player's own unit also has its `route`, the hexes still to enter. Both are sent when they change, not every tick: a delta replaces the step of a unit that moved or got a new order, and drops the first hex of a route by itself.
+
+A player's own unit also has its `order`, with the kind and the goal, waypoints or target, and its `stance`. They are sent when they change, and never for a foreign unit.
+
+In the state, a unit goes after another by the number that vision gave it for this nation (`world.Contact`), never by the server's ID. That number ends when the unit goes out of sight, so an order cannot find it again by mistake. `sim/military` gets what a nation knows, whom it sees and who is hostile to it as functions (`military.Sight`), and decides by nothing else.
 
 ### A nation's own economy
 

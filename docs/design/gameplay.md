@@ -233,7 +233,7 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 
 ### Movement
 
-A player orders one or more units to a hex, or orders them to stop.
+A player orders one or more units to a hex, or gives them one of the other [orders](#orders-and-stances).
 
 - **Speed:** a unit with speed 1000 in `content/units` enters a hex of cost 100 in one minute. Costs per terrain are in `content/balance/movement.yaml`: plains are 100, forests 150, hills 200, mountains 300. A step takes the unit's speed and the cost of the hex it enters, rounded up to whole ticks.
 - **Land and sea:** land units move on land and ships on water. There is no embarking yet.
@@ -241,7 +241,36 @@ A player orders one or more units to a hex, or orders them to stop.
 - **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
 - **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
 - **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
-- Units pass through each other. Combat (P5-03) and borders (P5-04) do not stop them yet.
+- Units pass through each other. Combat (P5-04) and borders (P5-10) do not stop them yet.
+- **Stacking:** at most 10 land units and 6 ships of one nation *stand* on a hex. Only the player's own units count, with those on their way to stand there, so the limit says nothing about others. Units pass through full hexes freely. A group that is ordered to one hex fills it and then the nearest free hexes, each next to one before it, over what the units can enter as far as the nation knows. A unit that arrives on a hex that has filled up goes on to the nearest free one. New recruits and units that are already there may exceed the limit and are not moved. A unit that is told to stop on a full hex stays.
+- **Formations:** in a *loose* group each unit has its own way and speed. In one that goes *together*, all have the speed of the slowest, so they arrive close together if they start together. If a group needs several hexes, those furthest from where it comes from are the front. Infantry stands there, then come cavalry, ranged units and artillery.
+
+### Orders and stances
+
+| Order | What the units do |
+| --- | --- |
+| Move | Go to the hex and ignore everybody |
+| Attack-move | Go to the hex. Go after hostile units that come near, and then go on |
+| Attack | Go after one foreign unit that the player sees |
+| Patrol | Go from where they are along up to 8 waypoints and back, again and again. Go after hostile units like on an attack-move, but not far |
+| Guard | Stay within 2 hexes of another own unit, or on a hex. The stance says what they do about hostile units |
+| Stop | Stay, without an order |
+
+- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Nobody is harmed yet: combat is task P5-04.
+- **Lost targets:** if the target of an attack goes out of sight, dies or changes its owner, the units go to the hex where the nation last saw it, and the order ends there. The player is not told which of these it was. A unit that comes back into sight is a new unit to the player and to the order, so nobody goes after it again.
+- **Engaging:** a unit on an attack-move or a patrol goes after a hostile unit within 3 hexes, if it can go there in a straight line. That keeps units from walking round a bay to an enemy on the other bank. It gives up when the enemy is lost, or is more than 6 hexes away: from the unit on an attack-move, and from where it left its way on a patrol. A patrol goes back to that place first. Merchant ships and civilians never engage by themselves.
+- **Stances** belong to the unit and stay until they are changed. They count while a unit has no order or guards something:
+
+| Stance | Engages |
+| --- | --- |
+| Hold | Nobody. The unit never leaves its hex by itself |
+| Defensive, that of a new unit | What is next to it and to the place where it stands, or near the unit that it guards |
+| Aggressive | What is within 3 hexes, up to 6 from the place or the unit that it guards |
+
+- After that, the unit goes back to where it stood or to what it guards. A guard of a unit has no order left when that unit is gone.
+- **Who is hostile** is one question that movement asks: is this nation hostile to that one? Until there is war (P5-10), the answer is always no. So units only go after others by an order to attack, which can name any foreign unit.
+- **Limits:** a nation looks for hostile units near its own once a second. All ways, also those after an enemy, share the planning of the nation, and its earlier orders come first.
+- The numbers are in `content/balance/movement.yaml`. Falling back at 40% strength is a [standing order](#offline-play-standing-orders), not a stance.
 
 ### Recruitment
 

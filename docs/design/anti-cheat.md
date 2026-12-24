@@ -63,6 +63,9 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Following one unit by ID through fog | It gets a new ID each time it re-enters vision |
 | Error text ("blocked by enemy fort") | Hidden and nonexistent targets give the identical `INVALID_TARGET` |
 | Paths bending around unseen objects | Paths are planned only with what the nation knows. The real map is consulted only for the next hex, next to the unit |
+| A unit follows its target through fog | Orders know a target by its number in the nation's own view, which ends when it goes out of sight. The units then go to where it was last seen |
+| A full hex or a unit that reacts reveals others | Only own units count for the stacking limit, and units react only to what their nation sees |
+| Orders and stances of a unit in sight | Sent only to its owner |
 | How soon a unit starts tells how busy others are | Each nation has its own budget for planning ways. A nation's own long searches delay its own later units, which an observer of those could notice; it says nothing about the map or about anyone's units |
 | "Why can I not build here?" reveals a deposit | A deposit that the nation has not found is treated as missing |
 | A survey reveals a deposit before it ends | Its cost, time, progress, answers and refusals do not depend on the deposits |
