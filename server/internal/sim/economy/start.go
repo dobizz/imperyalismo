@@ -95,6 +95,11 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 	for _, staple := range e.rules.staples {
 		stock = append(stock, amount{staple, balance.startStaples})
 	}
+	paper, err := balance.startPaper.Scale(e.ticksPerYear, int64(kernel.Governance))
+	if err != nil {
+		return err
+	}
+	stock = append(stock, amount{"paper", paper})
 	for _, a := range stock {
 		if a.amount == 0 {
 			continue

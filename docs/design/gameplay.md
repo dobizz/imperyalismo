@@ -49,7 +49,7 @@ The match gives every nation the same rules, not the same amounts. The numbers a
 
 - Every land province has people, also where no nation of the match rules: 8 units in a capital and 4 elsewhere. They start as laborers.
 - A nation has farms, pastures or fisheries for 125% of what it eats, as far as its land and labour allow, and one logging camp if it owns a place for one. They are spread over its provinces, with at most 4 buildings in each.
-- It has 1,000 ducats, 100 timber, and grain for 2 hours.
+- It has 1,000 ducats, 100 timber, grain for 2 hours, and paper for the research of one technology, even the dearest: 56, 112 or 240 in a match of 7, 14 or 30 days. After that it needs a paper mill or trade.
 - Its provinces have the [links](#transport) that they need: roads where own land leads to the capital, and ports where only the sea does. A province that a river links needs neither. A link takes a building slot and costs upkeep like any building.
 - A nation that would be [overextended](#governance-the-brake-on-fast-expansion) has the governor's seats that bring it to 0%. They go one per province and round, the capital first and then by ID, at first only where another slot stays free. In 1500 that is 13 of the 24 nations, from 1 seat to 12 for Ming China. Their upkeep comes out of the same taxes, and no nation starts with a loss.
 

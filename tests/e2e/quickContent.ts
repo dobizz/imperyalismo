@@ -7,7 +7,6 @@
  * - Archers cost only money, which every nation has at the start, are trained in one minute and march a hex
  *   in two seconds on open land.
  * - A survey takes one minute instead of 30.
- * - Research costs no paper, which no nation has at the start and only a paper mill makes.
  *
  * Usage: node quickContent.ts DIRECTORY
  */
@@ -44,5 +43,4 @@ for (const [field, value] of [
 ] as const) {
   change("units/ranged.yaml", new RegExp(`${archers}${field}: ).*`), `$1${value}`);
 }
-change("balance/technology.yaml", /(- key: research_paper_per_value.*\n {2}value: )\d+/, "$10");
 change("balance/economy.yaml", /(- key: survey_ticks.*\n {2}value: )\d+/, "$11");

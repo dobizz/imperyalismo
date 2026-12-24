@@ -855,3 +855,21 @@ func TestNewRefuses(t *testing.T) {
 		t.Errorf("a queue of 0: %v", err)
 	}
 }
+
+// The first paper pays for any one technology, however long the match lasts, and not for two of the dearest.
+func TestFirstPaperPaysForATechnology(t *testing.T) {
+	t.Parallel()
+	for _, days := range append(slices.Clone(lengths), 0) {
+		g := newGame(t, days)
+		g.must(g.e.Start(g.w, g.l, int64(g.calendar.YearLength())))
+		var dearest kernel.Quantity
+		for _, rule := range g.tech.rules.techs {
+			dearest = max(dearest, rule.price.Paper)
+		}
+		for i := range g.tech.nations {
+			if got := g.has(&g.tech.nations[i]).Paper; got != dearest || got == 0 {
+				t.Errorf("%d days: nation %d starts with %d paper, want %d", days, i+1, got, dearest)
+			}
+		}
+	}
+}

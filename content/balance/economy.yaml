@@ -26,6 +26,8 @@
   value: 120
 - key: start_staples # thousandths of each staple that is not food, per nation
   value: 100000
+- key: start_paper_value # value of the technology whose research the first paper pays for, see balance/technology.yaml
+  value: 100 # The dearest one. The next needs a paper mill or trade.
 
 # Labour and population
 - key: food_per_population # thousandths of food per population unit per economy tick
