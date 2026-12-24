@@ -45,6 +45,10 @@ message Command {
     TrainWorkers train_workers = 43;
     ProspectProvince prospect_province = 44;
     CancelProspecting cancel_prospecting = 45;
+    PostOffer post_offer = 46;
+    CancelOffer cancel_offer = 47;
+    SetTariff set_tariff = 48;
+    SetEmbargo set_embargo = 49;
     RecruitUnit recruit_unit = 50;
     MoveRecruitment move_recruitment = 51;
     CancelRecruitment cancel_recruitment = 52;
@@ -180,6 +184,42 @@ message ProspectProvince {
 message CancelProspecting {
   // The key of a province with a survey that the player ordered.
   string province = 1;
+}
+
+// PostOffer puts an offer on the world market. The server sets aside the goods, or the quantity times the price
+// in money. The result is NOT_ABLE if the nation lacks that, has too many offers or, to buy, has a debt.
+message PostOffer {
+  OfferSide side = 1;
+  // The key of the good.
+  string good = 2;
+  // In thousandths of a unit. It must be a number of whole units.
+  int64 quantity = 3;
+  // The limit in thousandths of a ducat per unit: the least that a seller gets once the tariff is taken off, or
+  // the most that a buyer pays, tariff included.
+  int64 price = 4;
+  // The keys of the only nations that may take part. If it is empty, all may.
+  repeated string partners = 5;
+}
+
+// CancelOffer takes back what is left of an offer of the player.
+message CancelOffer {
+  // The ID of the offer in the player's view.
+  fixed64 offer = 1;
+}
+
+// SetTariff sets the tariff on what the player's nation buys from another.
+message SetTariff {
+  // The key of the other nation.
+  string nation = 1;
+  // If it is not set, the usual tariff counts again.
+  optional uint32 percent = 2;
+}
+
+// SetEmbargo closes trade with a nation, or takes that back. The result is NOT_ABLE too soon after the last
+// change for the same nation.
+message SetEmbargo {
+  string nation = 1;
+  bool closed = 2;
 }
 
 // RecruitUnit adds a unit to the end of the recruitment queue of the player's own province. The training

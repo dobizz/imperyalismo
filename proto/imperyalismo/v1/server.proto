@@ -48,6 +48,8 @@ message ViewSnapshot {
   repeated Unit last_seen_units = 7;
   // The economy of the nation itself. There is never anything here about that of another.
   Economy economy = 8;
+  // The world market, as far as the nation has a part in it.
+  Market market = 20;
 }
 
 // HexRun is a stretch of hexes from west to east in one row that share all but their terrain. It
@@ -176,6 +178,8 @@ message ViewDelta {
   repeated fixed64 removed_units = 9;
   // Not set if nothing changed in the economy, which is so in most ticks.
   EconomyDelta economy = 10;
+  // Not set if nothing changed in the market.
+  MarketDelta market = 20;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -205,6 +209,97 @@ message UnitMove {
   UnitOrder order = 6;
   // The new stance. Unspecified if it is the same.
   Stance stance = 7;
+}
+
+// Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
+// thousandths of a ducat per unit, and tariffs in percent. Nations and goods are given by their keys.
+message Market {
+  // The offers of other nations that the nation may take part in now. One that is restricted to others is not
+  // here, and nothing says that it exists.
+  repeated Offer offers = 1;
+  repeated OwnOffer own_offers = 2;
+  repeated Cargo cargo = 3;
+  // Every other nation of the match.
+  repeated TradePartner partners = 4;
+  // By good and hour, for the last 48 hours.
+  repeated MarketPrice prices = 5;
+}
+
+// MarketDelta holds the parts of a Market that changed. Each entry replaces the one with the same name or is
+// new.
+message MarketDelta {
+  repeated Offer offers = 1;
+  repeated OwnOffer own_offers = 2;
+  // The IDs of offers that are gone, of the nation and of others. Why is not said.
+  repeated fixed64 removed_offers = 3;
+  // Cargo is named by its good, partner and arrival. One without an amount has arrived or was lost.
+  repeated Cargo cargo = 4;
+  repeated TradePartner partners = 5;
+  // A price is named by its good and hour. One without a quantity is too old now.
+  repeated MarketPrice prices = 6;
+}
+
+enum OfferSide {
+  OFFER_SIDE_UNSPECIFIED = 0;
+  OFFER_SIDE_SELL = 1;
+  OFFER_SIDE_BUY = 2;
+}
+
+// Offer is an open offer of another nation.
+message Offer {
+  // Names the offer for this player alone. It says nothing about how many offers there are.
+  fixed64 id = 1;
+  string nation = 2;
+  OfferSide side = 3;
+  string good = 4;
+  // What is left of it.
+  int64 quantity = 5;
+  // The limit: what a seller must get after the tariff, or what a buyer pays at most with it.
+  int64 price = 6;
+}
+
+// OwnOffer is an open offer of the nation itself.
+message OwnOffer {
+  // As in Offer. CancelOffer takes it.
+  fixed64 id = 1;
+  OfferSide side = 2;
+  string good = 3;
+  int64 quantity = 4;
+  int64 price = 5;
+  // The only nations that may take part. If it is empty, all may.
+  repeated string partners = 6;
+}
+
+// Cargo is what the nation has bought and not received yet.
+message Cargo {
+  string good = 1;
+  int64 amount = 2;
+  // The nation that sold it.
+  string partner = 3;
+  uint32 arrival_tick = 4;
+}
+
+// TradePartner says how trade with another nation stands.
+message TradePartner {
+  string nation = 1;
+  // The tariff on what the player's nation buys there, and on what the other buys here.
+  uint32 tariff = 2;
+  uint32 tariff_abroad = 3;
+  // Whether the player's nation has closed trade, and whether the other has.
+  bool embargo = 4;
+  bool embargo_abroad = 5;
+  // The tick from which the player's nation can change its embargo again. 0 if it never has.
+  uint32 embargo_change_tick = 6;
+}
+
+// MarketPrice is what a good cost in an hour, in trades between offers that were open to everyone.
+message MarketPrice {
+  string good = 1;
+  // The tick at which the hour began.
+  uint32 hour_tick = 2;
+  // The average that buyers paid, tariff included.
+  int64 price = 3;
+  int64 quantity = 4;
 }
 
 // Economy is what a nation has and does. All amounts are in thousandths of a unit or ducat, and shares in
