@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, request } from "../net/api";
 import { leave } from "../net/leave";
@@ -83,7 +83,8 @@ test("says goodbye after deleting an account, even one without a name", async ()
   expect(window.location.pathname).toBe("/account");
   fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
   const heading = await screen.findByRole("heading", { name: "Your account is deleted" });
-  expect(document.activeElement).toBe(heading);
+  // The effect that moves the focus can run just after the heading appears.
+  await waitFor(() => expect(document.activeElement).toBe(heading));
   expect(screen.queryByRole("navigation")).toBeNull();
   const link = screen.getByRole("link", { name: "Finish signing out" });
   expect(link.getAttribute("href")).toBe("/bye");
