@@ -52,6 +52,8 @@ type session struct {
 	between []terms
 	// loading has the place in Market.shipments of each shipment that leaves now, for lookup only.
 	loading map[lane]int
+	// tariffs holds what each nation has collected, by position.
+	tariffs []kernel.Quantity
 }
 
 // match trades every good. The highest offer to buy comes first, and takes the lowest price that includes
@@ -62,7 +64,7 @@ func (x *Market) match(m Match, homes []world.ProvinceID, tick kernel.Tick) erro
 	if len(x.offers) < 2 {
 		return nil
 	}
-	s := session{Market: x, m: m, tick: tick, homes: homes, loading: map[lane]int{}}
+	s := session{Market: x, m: m, tick: tick, homes: homes, loading: map[lane]int{}, tariffs: make([]kernel.Quantity, len(x.nations))}
 	for a := range x.nations {
 		for b := range x.nations {
 			t := terms{open: x.open(m, a, b)}
@@ -93,6 +95,43 @@ func (x *Market) match(m Match, homes []world.ProvinceID, tick kernel.Tick) erro
 		bids = bids[end:]
 	}
 	x.keep(slices.DeleteFunc(x.offers, func(o offer) bool { return o.units == 0 }))
+	return s.reward()
+}
+
+// reward gives nations what their technologies add to the tariffs that they have just collected. This is new
+// money, and the nations choose the prices that tariffs come from: two of them could sell the same goods to
+// each other again and again at any price. So the income of the nation, which trade does not change, limits it.
+func (s *session) reward() error {
+	if s.m.TariffIncome == nil {
+		return nil
+	}
+	minutes := int64(s.rules.governance / s.rules.economyTick) // Income is per hour.
+	for at, collected := range s.tariffs {
+		id := s.nations[at]
+		extra := s.m.TariffIncome(id) - 100
+		if collected == 0 || extra <= 0 {
+			continue
+		}
+		bonus, err := collected.Scale(extra, 100)
+		if err != nil {
+			return err
+		}
+		limit, err := s.m.Economy.Finances(s.m.Ledger, id).Income.Scale(extra, 100*minutes)
+		if err != nil {
+			return err
+		}
+		if limit, err = limit.Scale(s.rules.mostBonus, 100); err != nil {
+			return err
+		}
+		if bonus = min(bonus, limit); bonus <= 0 {
+			continue
+		}
+		if err := s.m.Ledger.Move(economy.Transfer{
+			From: economy.Outside, To: economy.NationAccount(id), Asset: economy.Money, Amount: bonus, Reason: economy.Taxation,
+		}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -232,12 +271,7 @@ func (s *session) settle(buy, sell bid, p *pairing) error {
 	if err != nil {
 		return err
 	}
-	bonus := kernel.Quantity(0)
-	if s.m.TariffIncome != nil {
-		if bonus, err = tariff.Scale(max(s.m.TariffIncome(buy.nation)-100, 0), 100); err != nil {
-			return err
-		}
-	}
+	s.tariffs[buy.at] += tariff // A nation has at most boundOffers offers, so the sum fits.
 	transfers := []economy.Transfer{
 		{From: sell.account(), To: cargo, Asset: sell.good, Amount: quantity(p.units), Reason: economy.Shipment},
 		{From: buy.account(), To: economy.NationAccount(sell.nation), Asset: economy.Money, Amount: gross - tariff, Reason: economy.Trade},
@@ -245,7 +279,6 @@ func (s *session) settle(buy, sell bid, p *pairing) error {
 	for _, t := range []economy.Transfer{
 		{From: buy.account(), To: importer, Amount: tariff, Reason: economy.Tariff},
 		{From: buy.account(), To: importer, Amount: kernel.Quantity(p.units * (buy.price - price)), Reason: economy.Release},
-		{From: economy.Outside, To: importer, Amount: bonus, Reason: economy.Taxation},
 	} {
 		if t.Asset = economy.Money; t.Amount > 0 {
 			transfers = append(transfers, t)

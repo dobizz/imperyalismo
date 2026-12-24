@@ -88,6 +88,20 @@ func newGame(tb testing.TB) *game {
 	return g
 }
 
+// newRichGame is newGame with nations that also have an average income, as from the start of a match.
+func newRichGame(tb testing.TB) *game {
+	tb.Helper()
+	g := newGame(tb)
+	var err error
+	if g.Economy, err = economy.New(g.World); err != nil {
+		tb.Fatal(err)
+	}
+	if err := g.Economy.Start(g.World, economy.NewLedger(g.World.Content()), 1000); err != nil { // Its goods do not matter.
+		tb.Fatal(err)
+	}
+	return g
+}
+
 // shared holds the ways on the board that a test has asked for, because finding them takes most of the time.
 // They depend only on the terrain. No test here runs in parallel with another.
 var shared = ways{&world.Pathfinder{}, map[[2]world.ProvinceID]way{}}
@@ -314,35 +328,61 @@ func TestTheSmallestTrades(t *testing.T) {
 }
 
 func TestTheOtherRules(t *testing.T) {
-	g := newGame(t)
+	g := newRichGame(t)
 	g.Closed = func(a, b world.NationID) bool { return a+b == 3 }
 	g.Agreement = func(a, b world.NationID) bool { return a+b == 5 }
 	income := int64(120)
 	g.TariffIncome = func(world.NationID) int64 { return income }
-	g.post(1, 1, Sell, 100, 950)
-	g.post(1, 2, Buy, 100, 2000)
+	g.post(1, 1, Sell, 20, 950)
+	g.post(1, 2, Buy, 20, 2000)
 	g.run(minute)
 	if len(g.x.shipments) != 0 {
 		t.Fatal("trade in spite of a war")
 	}
-	g.post(301, 4, Buy, 100, 1000) // 950 is 1000 less the 5% of an agreement.
+	g.post(301, 4, Buy, 20, 1000) // 950 is 1000 less the 5% of an agreement.
 	g.run(2 * minute)
-	if got := g.has(4, economy.Money) - rich; got != -100_000+5000+1000 {
+	if got := g.has(4, economy.Money) - rich; got != -20_000+1000+200 {
 		t.Errorf("the importer has %d more, want its tariff and a fifth", got)
 	}
-	if g.has(1, economy.Money) != rich+95_000 || g.Ledger.Flow(economy.Taxation, economy.Money) != 1000 {
+	if g.has(1, economy.Money) != rich+19_000 || g.Ledger.Flow(economy.Taxation, economy.Money) != 200 {
 		t.Error("the bonus is not new money")
 	}
 	income = 3 // Never less than the tariff.
 	g.post(601, 1, Sell, 1, 950)
 	g.post(601, 4, Buy, 1, 1000)
 	g.run(3 * minute)
-	if g.Ledger.Flow(economy.Taxation, economy.Money) != 1000 {
+	if g.Ledger.Flow(economy.Taxation, economy.Money) != 200 {
 		t.Error("a bonus for less than the tariff")
 	}
 	before := g.x.Revision()
 	if g.x.Touch(); g.x.Revision() == before {
 		t.Error("nobody will look again")
+	}
+}
+
+// Two nations that work together can agree on any price and any tariff, and sell the same goods to each other
+// for ever. That must not make more money than a small part of what the importer earns anyway.
+func TestSellingToEachOtherMakesLittleMoney(t *testing.T) {
+	g := newRichGame(t)
+	g.TariffIncome = func(world.NationID) int64 { return 130 }
+	g.x.SetTariff(2, 1, percent(50))
+	made := func() kernel.Quantity { return g.Ledger.Flow(economy.Taxation, economy.Money) }
+	// A minute of income, times the 30% of the technology, times the limit of 40%.
+	most := g.Economy.Finances(g.Ledger, 2).Income * 30 * 40 / (100 * 100 * 60)
+	if most <= 0 {
+		t.Fatal("the importer earns nothing")
+	}
+	for i := range kernel.Tick(5) {
+		before := made()
+		// Several offers do not help either.
+		for range 3 {
+			g.post(i*minute+1, 1, Sell, 1, 10_000)
+			g.post(i*minute+1, 2, Buy, 1, 1_000_000)
+		}
+		g.run((i + 1) * minute)
+		if got := made() - before; got != most {
+			t.Errorf("minute %d made %d, want the limit of %d", i+1, got, most)
+		}
 	}
 }
 

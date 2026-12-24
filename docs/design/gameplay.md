@@ -152,7 +152,7 @@ The numbers are in `content/balance/economy.yaml`.
 
 The price is halfway between the buyer's limit and the least that gives the seller its limit after the tariff, rounded down. Nobody ever trades on worse terms than its limit, and nobody trades with itself.
 
-**Tariffs:** the importing nation sets one for each partner, from 0% to 50%. Without a setting it is 10%, and a trade agreement caps it at 5%. It is taken out of what the seller receives, rounded down, and goes to the treasury of the importer. A seller's limit is what it receives after the tariff, and a buyer's limit is what it pays with it.
+**Tariffs:** the importing nation sets one for each partner, from 0% to 50%. Without a setting it is 10%, and a trade agreement caps it at 5%. It is taken out of what the seller receives, rounded down, and goes to the treasury of the importer. A seller's limit is what it receives after the tariff, and a buyer's limit is what it pays with it. Some technologies add to it: the bonus is a percentage of the tariffs of that minute, and at most 0.4% of the average income for each 1%. That keeps two nations from making money by selling to each other at any price.
 
 **Embargoes:** a nation can close trade with another and open it again, with 12 hours between two changes for the same partner. While either side has closed it, their offers do not match and they do not see each other's. Cargo under way still arrives. Closing trade harms the relation; opening it does not mend it.
 

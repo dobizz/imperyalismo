@@ -39,7 +39,7 @@ type Match struct {
 	// as a treaty (task P6-03) or a war (P5-10).
 	Closed func(a, b world.NationID) bool
 	// TariffIncome returns what a nation gets for each 100 of its tariffs, from its technologies. What is above
-	// 100 is new money, and less than 100 counts as 100.
+	// 100 is new money, which the income of the nation limits, and less than 100 counts as 100.
 	TariffIncome func(world.NationID) int64
 }
 
@@ -74,6 +74,7 @@ type rules struct {
 	tariff      int64           // Without a setting, in percent.
 	agreed      int64           // The most with a trade agreement.
 	mostTariff  int64
+	mostBonus   int64       // Percent of income for each 100% that technologies add to tariffs.
 	embargo     kernel.Tick // The shortest time between two changes.
 	history     int64       // Hours.
 	land, sea   uint16      // Ticks that cargo takes to enter a hex.
@@ -124,6 +125,7 @@ func newRules(set *content.Set) (rules, error) {
 	r.mostPrice = number("market_price_maximum", 1, boundPrice)
 	r.history = number("market_history_hours", 1, 1000)
 	r.mostTariff = number("tariff_maximum_percent", 0, 99)
+	r.mostBonus = number("tariff_bonus_income_percent", 0, 100)
 	r.tariff = number("tariff_default_percent", 0, r.mostTariff)
 	r.agreed = number("tariff_agreement_percent", 0, r.mostTariff)
 	r.embargo = kernel.Tick(number("embargo_change_hours", 0, 100_000)) * r.governance

@@ -136,7 +136,7 @@ Malformed messages close the socket at once, and several in a short time keep th
 
 Signals never ban automatically. They build a case in `cheat_signals`. A person reviews it with the replay, acts, and the player can appeal. Actions: warning, removal from ranking, suspension, ban.
 
-One account may hold one seat per match. Trades far from the market price are flagged, and allied feeding is limited by a gift cap.
+One account may hold one seat per match. Trades far from the market price are flagged, and allied feeding is limited by a gift cap. Trade at an agreed price creates no money: the one thing that does, a technology that adds to tariffs, is limited by what the nation earns without trade.
 
 ## Limits we accept
 
