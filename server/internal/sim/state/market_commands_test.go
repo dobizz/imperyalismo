@@ -158,13 +158,14 @@ func encoded[W kernel.Stateful](t *testing.T, w W) []byte {
 	return data
 }
 
-// Version 3 ended before the market. A match from then gets an empty one.
+// Version 3 ended before the market and technology. A match from then gets an empty market, and the technologies
+// of the start.
 func TestReadsVersion3(t *testing.T) {
 	t.Parallel()
 	m := newDuel(t)
 	data, rest := encoded(t, m.State()), encoded(t, nothing{})
-	market := encoded(t, m.State().Market)
-	old := data[:len(data)-(len(market)-len(rest))]
+	added := len(encoded(t, m.State().Market)) + len(encoded(t, m.State().Tech)) - 2*len(rest)
+	old := data[:len(data)-added]
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(3, old, s); err != nil {
 		t.Fatal(err)

@@ -31,6 +31,46 @@ type client struct {
 	lastSeen       map[uint32][]clientUnit
 	economy        *clientEconomy // Nil until there is one.
 	market         *clientMarket  // The same.
+	technology     *clientTechnology
+}
+
+type clientTechnology struct {
+	known   map[string]bool
+	queue   []*pb.Research
+	unknown map[string]*pb.UnknownTechnology
+	needed  uint32
+}
+
+func (c *clientTechnology) apply(delta *pb.TechnologyDelta) error {
+	for _, key := range delta.GetLearned() {
+		if c.known[key] {
+			return fmt.Errorf("%s is learned twice", key)
+		}
+		c.known[key] = true
+		delete(c.unknown, key)
+	}
+	if delta.Queue != nil {
+		if slices.EqualFunc(c.queue, delta.GetQueue().GetEntries(), func(a, b *pb.Research) bool { return proto.Equal(a, b) }) {
+			return errors.New("the research queue did not change")
+		}
+		c.queue = delta.GetQueue().GetEntries()
+	}
+	for _, u := range delta.GetUnknown() {
+		if c.known[u.GetTechnology()] || proto.Equal(c.unknown[u.GetTechnology()], u) {
+			return fmt.Errorf("%s is known or did not change", u.GetTechnology())
+		}
+		c.unknown[u.GetTechnology()] = u
+	}
+	return nil
+}
+
+func (c *clientTechnology) same(d *clientTechnology) bool {
+	if c == nil || d == nil {
+		return c == d
+	}
+	return c.needed == d.needed && maps.Equal(c.known, d.known) &&
+		slices.EqualFunc(c.queue, d.queue, func(a, b *pb.Research) bool { return proto.Equal(a, b) }) &&
+		maps.EqualFunc(c.unknown, d.unknown, func(a, b *pb.UnknownTechnology) bool { return proto.Equal(a, b) })
 }
 
 type clientEconomy struct {
@@ -116,6 +156,13 @@ func (c *client) apply(message *pb.ServerMessage) error {
 				return err
 			}
 		}
+		if t := view.GetTechnology(); t != nil {
+			c.technology = &clientTechnology{known: map[string]bool{}, unknown: map[string]*pb.UnknownTechnology{}, needed: t.GetNeeded()}
+			c.technology.queue = t.GetQueue()
+			if err := c.technology.apply(&pb.TechnologyDelta{Learned: t.GetKnown(), Unknown: t.GetUnknown()}); err != nil {
+				return err
+			}
+		}
 		return c.add(view.GetHexes(), view.GetTowns(), view.GetUnits(), view.GetLastSeenUnits())
 	}
 	delta := message.GetViewDelta()
@@ -136,6 +183,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("an empty change of the market")
 		}
 		if err := c.market.apply(m); err != nil {
+			return err
+		}
+	}
+	if t := delta.GetTechnology(); t != nil {
+		if proto.Size(t) == 0 {
+			return errors.New("an empty change of the technology")
+		}
+		if err := c.technology.apply(t); err != nil {
 			return err
 		}
 	}
@@ -361,7 +416,7 @@ func (c *client) same(d *client) bool {
 	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
-		c.market.same(d.market)
+		c.market.same(d.market) && c.technology.same(d.technology)
 }
 
 func newFeed(t testing.TB, v *Vision, nation world.NationID) *Feed {

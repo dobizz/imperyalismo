@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -40,6 +41,7 @@ var roots = []reflect.Type{
 	reflect.TypeFor[world.World](), reflect.TypeFor[economy.Ledger](), reflect.TypeFor[diplomacy.Relations](),
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
+	reflect.TypeFor[tech.Tech](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -115,6 +117,7 @@ var decisions = map[string]decision{
 	"economy.Economy.network":  sentAs("ProvinceEconomy.connection"),
 
 	"economy.nation.id":             withheld("internal ID"),
+	"economy.nation.rules":          withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
 	"economy.nation.debt":           sentAs("Finances.debt", "Finances.stage"),
 	"economy.nation.earned":         withheld("the income shows it after the next hour"),
 	"economy.nation.income":         sentAs("Finances.income"),
@@ -162,6 +165,7 @@ var decisions = map[string]decision{
 	"economy.run.input":  sentAs("Building.lacking"),
 
 	"military.Military.rules":      withheld("the rules, which are in the content, and the map"),
+	"military.Military.nations":    withheld("the rules with what the technologies of the nation change"),
 	"military.Military.provinces":  decidedInside(),
 	"military.Military.lastEscrow": withheld("tells how much all nations have recruited"),
 
@@ -255,6 +259,22 @@ var decisions = map[string]decision{
 	"diplomacy.Treaties.list":    withheld("only for the two nations of each treaty, and the view has no place for it yet. Task P6-14 shows it"),
 	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
 
+	"diplomacy.Treaties.knowledge": withheld("the technology of all nations, which package tech holds"),
+
+	"tech.Tech.rules":    withheld("the rules, which are in the content"),
+	"tech.Tech.nations":  decidedInside(),
+	"tech.Tech.revision": withheld("tells how much all nations research"),
+	"tech.Tech.changed":  withheld("a function"),
+
+	// All of this goes only to the nation itself.
+	"tech.nation.id":    withheld("internal ID"),
+	"tech.nation.fx":    withheld("the content says what each technology does"),
+	"tech.nation.known": sentAs("Technology.known", "TechnologyDelta.learned"),
+	"tech.nation.queue": sentAs("Research.technology", "Research.wait"),
+	"tech.nation.begun": sentAs("Research.done", "UnknownTechnology.done", "Research.money_left", "Research.paper_left"),
+	// It depends on what the contacts of the nation know. See "What discounts reveal" in anti-cheat.md.
+	"tech.nation.discounts": sentAs("UnknownTechnology.discount_percent"),
+
 	"calendar.Calendar.days": withheld("public, but the view has no place for it yet"),
 
 	"events.Events.content": withheld("the rules, which are in the content"),
@@ -270,6 +290,7 @@ var ownFields = []string{
 	"HexChange.visible", "HexChange.last_seen_tick", "UnitMove.id",
 	"TradePartner.nation",
 	// From the content.
+	"Technology.needed", "UnknownTechnology.technology", "UnknownTechnology.money", "UnknownTechnology.paper",
 	"Construction.needed", "Survey.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
 }
 

@@ -84,6 +84,12 @@ func decode(payload []byte) (order, error) {
 		return decodeGuardUnits(m.GuardUnits)
 	case *pb.Command_SetStance:
 		return decodeSetStance(m.SetStance)
+	case *pb.Command_QueueResearch:
+		return decodeQueueResearch(m.QueueResearch)
+	case *pb.Command_MoveResearch:
+		return decodeMoveResearch(m.MoveResearch)
+	case *pb.Command_CancelResearch:
+		return decodeCancelResearch(m.CancelResearch)
 	}
 	return nil, errNoKind
 }

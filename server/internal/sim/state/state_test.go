@@ -25,6 +25,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel/kerneltest"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -369,6 +370,7 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		"province_building_slots": economy.ErrBalance,
 		"recruitment_queue_limit": military.ErrBalance,
 		"market_history_hours":    trade.ErrBalance,
+		"research_queue_limit":    tech.ErrBalance,
 	} {
 		files := fstest.MapFS{}
 		root := os.DirFS("../../../../content")
@@ -490,10 +492,12 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Market.ways",     // Also working memory.
 		"Market.revision", // Only tells vision to look again.
 		"Relations.relation", "Relations.reputation", "Relations.nations",
-		"Treaties.rules", "Events.content",
-		"State.vision",                        // Its system saves it.
-		"State.atWar",                         // Only for tests, see its comment.
-		"Ledger.revision", "Economy.revision", // They only tell vision to look again.
+		"Treaties.rules", "Events.content", "Tech.rules",
+		"Treaties.knowledge", "Tech.changed", // How the parts are connected.
+		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
+		"State.vision",                                         // Its system saves it.
+		"State.atWar",                                          // Only for tests, see its comment.
+		"Ledger.revision", "Economy.revision", "Tech.revision", // They only tell vision to look again.
 		"Economy.network", // Follows from the owners, buildings, blockades and capitals.
 		"Clause.Term",     // An interface. The tests of sim/diplomacy check every kind of term.
 	}

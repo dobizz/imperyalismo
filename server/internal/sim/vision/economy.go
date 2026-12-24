@@ -8,6 +8,7 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -21,6 +22,8 @@ type Books struct {
 	Orders Orders
 	// Market may be nil, and then no view has one.
 	Market Market
+	// Tech may be nil, and then no view has a technology part.
+	Tech *tech.Tech
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -29,6 +32,7 @@ func (v *Vision) Follow(books Books) {
 	v.books = books
 	v.readBooks()
 	v.readMarket()
+	v.updateTechnology()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }
@@ -41,6 +45,7 @@ func (v *Vision) updateEconomy(newOwners bool) {
 	if newOwners || v.books.Economy.Revision() != v.economyRevision || v.books.Ledger.Revision() != v.ledgerRevision {
 		v.readBooks()
 	}
+	v.updateTechnology()
 }
 
 // readBooks makes the economy part of every view. It is made once for all connections of a nation, and

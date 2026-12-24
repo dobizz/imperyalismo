@@ -63,6 +63,7 @@ type Vision struct {
 	books                           Books
 	economyRevision, ledgerRevision uint64
 	marketRevision                  uint64
+	technologySource                technologySource
 }
 
 // state is the part of a world that vision depends on.
@@ -127,6 +128,8 @@ type sight struct {
 	// economy is the nation's own, or nil before Follow. Feeds and views share it, so it never changes.
 	economy *pb.Economy
 	market  *pb.Market // The same.
+	// technology is the same for what the nation knows and researches.
+	technology *pb.Technology
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces

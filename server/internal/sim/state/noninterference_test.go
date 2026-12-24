@@ -222,6 +222,11 @@ type pair struct {
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
+	// offered and asked are the technologies that the player offers its target in a treaty, and asks for. Whether
+	// the target knows them differs, if it is no secret of others: see learnedByOthers.
+	offered, asked string
+	// partners have a treaty in force with the player, in both matches.
+	partners []world.NationID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -260,6 +265,8 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	}
 	p.target = pick(p.rng, p.rivals)
 	p.chooseSurveys()
+	p.chooseTechnologies()
+	p.signTreaties()
 	p.planUnits()
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
@@ -467,6 +474,20 @@ var hiddenChanges = []hiddenChange{
 	{"findings of others", (*pair).findOthers},
 	{"deposits", (*pair).changeDeposits},
 	{"deposits of the player", (*pair).changeOwnDeposits},
+	{"technologies of others", (*pair).learnedByOthers},
+	{"technologies of contacts, swapped", (*pair).swapTechnologies},
+	{"research of others", func(p *pair) {
+		for range 3 {
+			rival := pick(p.rng, p.rivals)
+			p.arm(p.other, rival)
+			for _, key := range p.openTechs(p.other, rival) {
+				if p.rng.IntN(3) == 0 {
+					p.command("research of others", p.seats[rival], p.pack(queueResearchCommand(key)))
+				}
+			}
+		}
+	}},
+	{"technology treaties of others", (*pair).teachOthers},
 	{"events of others", func(p *pair) {
 		// The event of eventContent happens at tick 300 and asks Venice.
 		for id, key := range p.keys {
@@ -478,6 +499,142 @@ var hiddenChanges = []hiddenChange{
 			}
 		}
 	}},
+}
+
+// signTreaties gives the player two partners in both matches, for longer than any of them runs.
+func (p *pair) signTreaties() {
+	a, b := p.twoRivals()
+	p.partners = []world.NationID{a, b}
+	for _, s := range []*State{p.plain.State(), p.other.State()} {
+		for _, partner := range p.partners {
+			number, err := s.Treaties.Propose(0, s.Ledger, partner, p.player, []diplomacy.Term{
+				&diplomacy.Payment{Payer: diplomacy.Proposer, Asset: economy.Money, Amount: 1, Hours: 24},
+			})
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			if err := s.Treaties.Accept(0, s.Ledger, p.player, partner, number); err != nil {
+				p.t.Fatal(err)
+			}
+		}
+		s.Tech.Meet(s.World, s.Economy, s.Treaties)
+	}
+}
+
+// touches reports whether a nation is a partner or neighbour of the player, so that what it knows can give the
+// player a discount.
+func (p *pair) touches(nation world.NationID) bool {
+	if slices.Contains(p.partners, nation) {
+		return true
+	}
+	s := p.plain.State()
+	for x := range s.World.Provinces() {
+		if x.Owner != p.player {
+			continue
+		}
+		for _, id := range s.Economy.LandNeighbours(x.ID) {
+			if next, _ := s.World.Province(id); next.Owner == nation {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// openTechs returns the technologies that a nation could learn at the start. It leaves out those that change
+// the speed of units, because the player may see units of others walk.
+func (p *pair) openTechs(s *side, nation world.NationID) []string {
+	var keys []string
+	for key, x := range s.State().World.Content().Techs.All() {
+		fast := slices.ContainsFunc(x.Effects, func(e content.TechEffect) bool { return e.Stat == content.StatSpeed })
+		if ref := content.TechRef(key); !fast && s.State().Tech.Available(0, ref) && s.State().Tech.CanLearn(nation, ref) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+func (p *pair) learn(s *side, nation world.NationID, key string) {
+	if err := s.State().Tech.Learn(0, nation, content.TechRef(key)); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// chooseTechnologies chooses what the player trades with its target.
+func (p *pair) chooseTechnologies() {
+	for _, key := range p.openTechs(p.plain, p.target) {
+		if p.plain.State().Tech.Knows(p.player, content.TechRef(key)) {
+			p.offered = key
+		}
+	}
+	if theirs := p.openTechs(p.plain, p.player); len(theirs) > 0 {
+		p.asked = pick(p.rng, theirs)
+	}
+}
+
+// learnedByOthers teaches others. What the player does not know itself, only those learn that are no
+// partners or neighbours: the discount would change, and it is the one thing that the player may notice.
+func (p *pair) learnedByOthers() {
+	hidden := func(nation world.NationID, key string) bool {
+		return !p.touches(nation) || p.other.State().Tech.Knows(p.player, content.TechRef(key))
+	}
+	teach := func(nation world.NationID, key string) {
+		if key != "" && slices.Contains(p.openTechs(p.other, nation), key) && hidden(nation, key) {
+			p.learn(p.other, nation, key)
+			p.used["technologies of others"] = true
+		}
+	}
+	teach(p.target, p.offered)
+	teach(p.target, p.asked)
+	for range 5 {
+		rival := pick(p.rng, p.rivals)
+		if keys := p.openTechs(p.other, rival); len(keys) > 0 {
+			teach(rival, pick(p.rng, keys))
+		}
+	}
+}
+
+// swapTechnologies teaches a technology to another partner or neighbour of the player in each match, so that the discount
+// is the same.
+func (p *pair) swapTechnologies() {
+	near := slices.DeleteFunc(slices.Clone(p.rivals), func(n world.NationID) bool { return !p.touches(n) })
+	p.rng.Shuffle(len(near), func(i, j int) { near[i], near[j] = near[j], near[i] })
+	// The technologies that a nation can learn in both matches.
+	open := func(n world.NationID) []string {
+		theirs := p.openTechs(p.other, n)
+		return slices.DeleteFunc(p.openTechs(p.plain, n), func(key string) bool { return !slices.Contains(theirs, key) })
+	}
+	for i, a := range near {
+		for _, b := range near[i+1:] {
+			keys, theirs := open(a), open(b)
+			keys = slices.DeleteFunc(keys, func(key string) bool { return !slices.Contains(theirs, key) })
+			if len(keys) > 0 {
+				key := pick(p.rng, keys)
+				p.learn(p.plain, a, key)
+				p.learn(p.other, b, key)
+				p.used["technologies of contacts, swapped"] = true
+				return
+			}
+		}
+	}
+}
+
+// teachOthers plans that a rival teaches another one that is no partner or neighbour of the player.
+func (p *pair) teachOthers() {
+	for range 10 {
+		a, b := p.twoRivals()
+		if p.touches(b) {
+			continue
+		}
+		for _, key := range p.openTechs(p.other, b) {
+			if p.other.State().Tech.Knows(a, content.TechRef(key)) {
+				// The number of the proposal is 1, or 2 after another treaty of the two, which is as good.
+				p.command("technology treaties of others", p.seats[a], p.pack(proposeTo(p.keys[b], teaches(sender, key))))
+				p.commandAt(150, "technology treaties of others", p.seats[b], p.pack(acceptFrom(p.keys[a], 1)))
+				return
+			}
+		}
+	}
 }
 
 func (p *pair) twoRivals() (a, b world.NationID) {
@@ -529,9 +686,9 @@ func (p *pair) farProvince(owner world.NationID) (string, bool) {
 	return pick(p.rng, keys), true
 }
 
-// arm gives a nation what it needs to recruit some units.
+// arm gives a nation what it needs to recruit some units, and for research.
 func (p *pair) arm(s *side, nation world.NationID) {
-	for _, asset := range []economy.Asset{economy.Money, "arms", "lumber"} {
+	for _, asset := range []economy.Asset{economy.Money, "arms", "lumber", "paper"} {
 		if err := s.State().Ledger.Move(economy.Transfer{
 			From: economy.Outside, To: economy.NationAccount(nation), Asset: asset, Amount: 300_000, Reason: economy.Endowment,
 		}); err != nil {
@@ -986,7 +1143,11 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	both(p.seat, refused, p.pack(cancelCommand(p.province(rival), 1)))
 	both(p.seat, refused, p.pack(cancelCommand("atlantis", 1)))
 	both(p.seat, kernel.Accepted, p.pack(recruitCommand(p.province(p.player), "archers")))
-	both(p.seat, kernel.NotAble, p.pack(recruitCommand(p.province(p.player), "bombards")))
+	bombards := kernel.NotAble
+	if p.plain.State().Tech.Knows(p.player, "gunpowder") {
+		bombards = kernel.Accepted
+	}
+	both(p.seat, bombards, p.pack(recruitCommand(p.province(p.player), "bombards")))
 	both(p.seat, refused, p.pack(recruitCommand(p.province(rival), "archers")))
 	both(p.seat, refused, p.pack(recruitCommand("atlantis", "archers")))
 	both(p.seat, refused, p.pack(cancelRecruitCommand(p.province(rival), 1)))
@@ -1058,6 +1219,7 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	both(p.seats[rival], kernel.Waiting, p.pack(p.building(rival)))
 	p.planSurveys(both)
 	p.planTrade(both, view, theirs)
+	p.planResearch(both)
 }
 
 // planTrade lets the player use the market, and try what it may not.
@@ -1101,6 +1263,24 @@ func (p *pair) cargo(s *side) (others int, own bool) {
 		}
 	}
 	return others, len(s.State().Market.Report(s.State().tradeMatch(), p.player).Arrivals) > 0
+}
+
+// planResearch lets the player research, and trade technologies with a rival that may know them or not, which
+// the answer must not tell.
+func (p *pair) planResearch(both func(kernel.Seat, kernel.Result, []byte)) {
+	open := p.openTechs(p.plain, p.player)
+	both(p.seat, kernel.Accepted, p.pack(queueResearchCommand(open[0])))
+	both(p.seat, kernel.Accepted, p.pack(queueResearchCommand(pick(p.rng, open[1:]))))
+	both(p.seat, kernel.Waiting, p.pack(cancelResearchCommand(pick(p.rng, open))))
+	both(p.seat, kernel.Accepted, p.pack(queueResearchCommand(lateTech)))
+	both(p.seat, kernel.InvalidTarget, p.pack(cancelResearchCommand("alchemy")))
+	both(p.seat, kernel.NotAble, p.pack(proposeTo(p.keys[p.target], teaches(other, lateTech))))
+	if p.offered != "" {
+		both(p.seat, kernel.Accepted, p.pack(proposeTo(p.keys[p.target], teaches(sender, p.offered))))
+	}
+	if p.asked != "" {
+		both(p.seat, kernel.Accepted, p.pack(proposeTo(p.keys[p.target], teaches(other, p.asked))))
+	}
 }
 
 // planSurveys lets the player survey and cancel. Surveys end at the first economy tick here, which is tick
@@ -1513,6 +1693,38 @@ var leaks = map[string]leak{
 			}
 		})
 	},
+	"who makes research cheaper": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeTechnology(batch, func(list *pb.Technology) {
+			for _, u := range list.Unknown {
+				for i, rival := range p.rivals {
+					if p.touches(rival) && s.State().Tech.Knows(rival, content.TechRef(u.Technology)) {
+						u.Done += 1 << i
+					}
+				}
+			}
+		})
+	},
+	"what a stranger knows": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeTechnology(batch, func(list *pb.Technology) {
+			for _, u := range list.Unknown {
+				for _, rival := range p.rivals {
+					if !p.touches(rival) && s.State().Tech.Knows(rival, content.TechRef(u.Technology)) {
+						u.DiscountPercent++
+					}
+				}
+			}
+		})
+	},
+	"a refusal that knows what another nation knows": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			command := &pb.Command{}
+			if proto.Unmarshal(payload, command) != nil || command.GetProposeTreaty() == nil {
+				return false
+			}
+			term := command.GetProposeTreaty().GetTerms()[0].GetTechnology()
+			return term.GetGiver() == sender && s.State().Tech.Knows(p.target, content.TechRef(term.GetTechnology()))
+		})
+	},
 	"the morale of others": func(p *pair, s *side, batch []delivery) []delivery {
 		var sum kernel.Quantity // Of the units that the player sees, which are the same in both matches.
 		for u := range s.State().World.Units() {
@@ -1681,6 +1893,22 @@ func (p *pair) changeView(batch []delivery, change func(*pb.ViewSnapshot)) []del
 			p.t.Fatal(err)
 		}
 		change(view)
+		batch[i].data = p.encode(view)
+	}
+	return batch
+}
+
+// changeTechnology is changeEconomy for technology.
+func (p *pair) changeTechnology(batch []delivery, change func(*pb.Technology)) []delivery {
+	for i := range batch {
+		if batch[i].what != "view" {
+			continue
+		}
+		view := &pb.ViewSnapshot{}
+		if err := proto.Unmarshal(batch[i].data, view); err != nil {
+			p.t.Fatal(err)
+		}
+		change(view.GetTechnology())
 		batch[i].data = p.encode(view)
 	}
 	return batch

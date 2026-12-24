@@ -14,6 +14,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -114,6 +115,11 @@ func newState(config Config) (*State, error) {
 	if s.Market, err = trade.New(s.World); err != nil {
 		return nil, err
 	}
+	if s.Tech, err = tech.New(s.World, s.Calendar); err != nil {
+		return nil, err
+	}
+	s.connect()
+	s.Tech.Meet(s.World, s.Economy, s.Treaties)
 	return s, s.Economy.Start(s.World, s.Ledger, int64(s.Calendar.YearLength()))
 }
 
@@ -131,6 +137,9 @@ func restore(data []byte, set *content.Set, decode decoder) (*Match, error) {
 	s.vision = m.vision
 	if m.loop, err = world.DecodeSnapshot(data, s, systems...); err != nil {
 		return nil, fmt.Errorf("restore match: %w", err)
+	}
+	if err := s.Tech.ValidateYears(m.Tick()); err != nil { // The state itself does not know its tick.
+		return nil, fmt.Errorf("restore match: %w: %w", kernel.ErrEncoding, err)
 	}
 	if err := m.vision.Attach(m.State().World, m.State().books()); err != nil {
 		return nil, fmt.Errorf("restore match: %w", err)

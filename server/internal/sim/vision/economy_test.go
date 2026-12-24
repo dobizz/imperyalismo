@@ -14,8 +14,11 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -40,6 +43,9 @@ type market struct {
 	books Books
 	v     *Vision
 	tick  kernel.Tick
+	// Both are for the discounts of research.
+	treaties  *diplomacy.Treaties
+	relations *diplomacy.Relations
 }
 
 func newMarket(tb testing.TB) *market {
@@ -67,6 +73,24 @@ func newMarket(tb testing.TB) *market {
 	if err := m.books.Economy.Start(m.w, m.books.Ledger, 10_080); err != nil {
 		tb.Fatal(err)
 	}
+	week, err := calendar.New(7)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	if m.books.Tech, err = tech.New(m.w, week); err != nil {
+		tb.Fatal(err)
+	}
+	if m.treaties, err = diplomacy.NewTreaties(realContent()); err != nil {
+		tb.Fatal(err)
+	}
+	var ids []world.NationID
+	for n := range m.w.Nations() {
+		ids = append(ids, n.ID)
+	}
+	if m.relations, err = diplomacy.NewRelations(realContent(), ids); err != nil {
+		tb.Fatal(err)
+	}
+	m.books.Tech.Meet(m.w, m.books.Economy, m.treaties)
 	m.v = start(m.w, ranges(2))
 	m.v.Follow(m.books)
 	return m
@@ -79,6 +103,9 @@ func (m *market) step(orders func()) {
 	orders()
 	if m.tick%kernel.Tick(kernel.Economy) == 0 {
 		if err := m.books.Economy.Run(m.w, m.books.Ledger, m.tick); err != nil {
+			m.Fatal(err)
+		}
+		if err := m.books.Tech.Run(m.w, m.books.Economy, m.books.Ledger, m.treaties, m.tick); err != nil {
 			m.Fatal(err)
 		}
 	}
@@ -353,7 +380,7 @@ func TestEconomyValuesMatch(t *testing.T) {
 		"stages": {len(viewStages), len(pb.SolvencyStage_name) - 1}, // Without UNSPECIFIED.
 		"hunger": {len(viewHunger), len(pb.HungerStage_name) - 1},
 		"limits": {len(viewLimits), len(pb.BuildingLimit_name) - 1}, // Without NEW.
-		"waits":  {len(viewWaits), len(pb.WaitReason_name)},
+		"waits":  {len(viewWaits), len(pb.WaitReason_name) - 2},     // Without those of research.
 	} {
 		if tt.mapped != tt.all {
 			t.Errorf("%s: %d values are mapped to %d", name, tt.mapped, tt.all)

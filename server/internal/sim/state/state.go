@@ -7,9 +7,11 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/effects"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -25,6 +27,7 @@ type State struct {
 	Market    *trade.Market
 	Relations *diplomacy.Relations
 	Treaties  *diplomacy.Treaties
+	Tech      *tech.Tech
 	// Calendar says which game year it is. It never changes.
 	Calendar calendar.Calendar
 	Events   *events.Events
@@ -58,7 +61,17 @@ func blank(set *content.Set) *State {
 func (s *State) books() vision.Books {
 	return vision.Books{
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Market: marketBook{s},
+		Tech: s.Tech,
 	}
+}
+
+// connect makes what the nations know count in the economy, the military and the treaties.
+func (s *State) connect() {
+	s.Treaties.Teach(s.Tech)
+	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
+		s.Economy.SetEffects(nation, fx)
+		s.Military.SetEffects(s.World, nation, fx)
+	})
 }
 
 // known returns the map as a nation knows it, which is all that a way may depend on.
@@ -156,6 +169,23 @@ func (s *State) State(c *kernel.Coder) {
 		s.Market.State(c)
 	}
 	if c.Reading() && c.Err() == nil {
+		var err error
+		if s.Tech, err = tech.New(s.World, s.Calendar); err != nil {
+			c.Fail("technology: %v", err)
+		}
+	}
+	if c.Err() == nil && c.Since(4) {
+		s.Tech.State(c)
+	}
+	if c.Reading() && c.Err() == nil {
+		if err := s.Tech.Validate(s.World); err != nil { // The effects rely on it.
+			c.Fail("%v", err)
+			return
+		}
+		s.connect()
+		if !c.Since(4) {
+			s.Tech.Meet(s.World, s.Economy, s.Treaties)
+		}
 		s.check(c)
 	}
 }

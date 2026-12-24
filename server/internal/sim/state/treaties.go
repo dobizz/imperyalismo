@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 
+	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
@@ -43,7 +44,8 @@ func (o treatyOrder) apply(
 		return kernel.Malformed, nil
 	case errors.Is(err, diplomacy.ErrNoTreaty):
 		return kernel.InvalidTarget, nil
-	case errors.Is(err, diplomacy.ErrLimit), errors.Is(err, diplomacy.ErrCannotPay):
+	case errors.Is(err, diplomacy.ErrLimit), errors.Is(err, diplomacy.ErrCannotPay),
+		errors.Is(err, diplomacy.ErrKnowledge):
 		return kernel.NotAble, nil
 	}
 	return 0, err
@@ -116,29 +118,18 @@ func existingTreaty(
 func decodeTerms(list []*pb.TreatyTerm) ([]diplomacy.Term, error) {
 	var terms []diplomacy.Term
 	for _, m := range list {
-		p := m.GetPayment()
-		if p == nil {
-			return nil, errTerm
-		}
-		term := &diplomacy.Payment{Hours: int64(p.GetAfterHours())}
-		switch p.GetPayer() {
-		case pb.TreatySide_TREATY_SIDE_SENDER:
-			term.Payer = diplomacy.Proposer
-		case pb.TreatySide_TREATY_SIDE_OTHER:
-			term.Payer = diplomacy.Recipient
+		var term diplomacy.Term
+		var err error
+		switch kind := m.GetTerm().(type) {
+		case *pb.TreatyTerm_Payment:
+			term, err = decodePayment(kind.Payment)
+		case *pb.TreatyTerm_Technology:
+			term, err = decodeTechnology(kind.Technology)
 		default:
-			return nil, errTerm
+			err = errTerm
 		}
-		switch asset := p.GetAsset().(type) {
-		case *pb.TreatyPayment_Money:
-			term.Asset, term.Amount = economy.Money, kernel.Quantity(asset.Money)
-		case *pb.TreatyPayment_Good:
-			term.Asset, term.Amount = economy.Asset(asset.Good.GetGood()), kernel.Quantity(asset.Good.GetAmount())
-			if term.Asset == economy.Money { // Money has one spelling.
-				return nil, errTerm
-			}
-		default:
-			return nil, errTerm
+		if err != nil {
+			return nil, err
 		}
 		terms = append(terms, term)
 	}
@@ -146,4 +137,42 @@ func decodeTerms(list []*pb.TreatyTerm) ([]diplomacy.Term, error) {
 		return nil, errTerm
 	}
 	return terms, nil
+}
+
+func decodeSide(side pb.TreatySide) (diplomacy.Side, error) {
+	switch side {
+	case pb.TreatySide_TREATY_SIDE_SENDER:
+		return diplomacy.Proposer, nil
+	case pb.TreatySide_TREATY_SIDE_OTHER:
+		return diplomacy.Recipient, nil
+	}
+	return 0, errTerm
+}
+
+func decodePayment(p *pb.TreatyPayment) (diplomacy.Term, error) {
+	payer, err := decodeSide(p.GetPayer())
+	if err != nil {
+		return nil, err
+	}
+	term := &diplomacy.Payment{Payer: payer, Hours: int64(p.GetAfterHours())}
+	switch asset := p.GetAsset().(type) {
+	case *pb.TreatyPayment_Money:
+		term.Asset, term.Amount = economy.Money, kernel.Quantity(asset.Money)
+	case *pb.TreatyPayment_Good:
+		term.Asset, term.Amount = economy.Asset(asset.Good.GetGood()), kernel.Quantity(asset.Good.GetAmount())
+		if term.Asset == economy.Money { // Money has one spelling.
+			return nil, errTerm
+		}
+	default:
+		return nil, errTerm
+	}
+	return term, nil
+}
+
+func decodeTechnology(m *pb.TreatyTechnology) (diplomacy.Term, error) {
+	giver, err := decodeSide(m.GetGiver())
+	if err != nil || m.GetTechnology() == "" {
+		return nil, errTerm
+	}
+	return &diplomacy.Technology{Giver: giver, Tech: content.TechRef(m.GetTechnology())}, nil
 }
