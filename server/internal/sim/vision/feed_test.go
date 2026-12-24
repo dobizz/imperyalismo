@@ -28,11 +28,13 @@ type client struct {
 	hexes          map[uint32]clientHex
 	towns          map[uint32]bool
 	units          map[uint64]clientUnit
-	lastSeen       map[uint32][]clientUnit
-	economy        *clientEconomy // Nil until there is one.
-	market         *clientMarket  // The same.
-	technology     *clientTechnology
-	espionage      *clientEspionage
+	// sieges holds each siege as text, by province and besieger.
+	sieges     map[string]string
+	lastSeen   map[uint32][]clientUnit
+	economy    *clientEconomy // Nil until there is one.
+	market     *clientMarket  // The same.
+	technology *clientTechnology
+	espionage  *clientEspionage
 }
 
 type clientEspionage struct {
@@ -142,6 +144,7 @@ type clientHex struct {
 	visible  bool
 	lastSeen uint32
 	owner    string
+	occupier string
 }
 
 type clientUnit struct {
@@ -195,7 +198,10 @@ func (c *client) apply(message *pb.ServerMessage) error {
 		*c = client{
 			sequence: view.GetSequence(), tick: view.GetTick(), nation: view.GetNation(),
 			hexes: map[uint32]clientHex{}, towns: map[uint32]bool{},
-			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{},
+			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{}, sieges: map[string]string{},
+		}
+		if err := c.applySieges(&pb.SiegeDelta{Sieges: view.GetSieges()}); err != nil {
+			return err
 		}
 		if e := view.GetEconomy(); e != nil {
 			c.economy = &clientEconomy{stock: map[string]int64{}, flows: map[flowKey][2]int64{}, provinces: map[string]*pb.ProvinceEconomy{}}
@@ -263,6 +269,14 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("an empty change of the espionage")
 		}
 		if err := c.espionage.apply(e); err != nil {
+			return err
+		}
+	}
+	if d := delta.GetSieges(); d != nil {
+		if proto.Size(d) == 0 {
+			return errors.New("an empty change of the sieges")
+		}
+		if err := c.applySieges(d); err != nil {
 			return err
 		}
 	}
@@ -431,6 +445,48 @@ func (e *clientEconomy) same(f *clientEconomy) bool {
 		maps.EqualFunc(e.provinces, f.provinces, func(a, b *pb.ProvinceEconomy) bool { return proto.Equal(a, b) })
 }
 
+func (c *client) applySieges(d *pb.SiegeDelta) error {
+	key := func(s *pb.Siege) string { return s.GetProvince() + " " + s.GetBesieger() }
+	for _, x := range d.GetRemoved() {
+		if _, ok := c.sieges[key(x)]; !ok {
+			return fmt.Errorf("unknown siege %s ends", key(x))
+		}
+		delete(c.sieges, key(x))
+	}
+	for _, x := range d.GetSieges() {
+		text := fmt.Sprint(x.GetProgress(), x.GetNeeded(), x.GetPace())
+		if c.sieges[key(x)] == text {
+			return fmt.Errorf("the siege %s did not change", key(x))
+		}
+		c.sieges[key(x)] = text
+	}
+	return nil
+}
+
+// fakeSieges is a list of sieges that changes at random.
+type fakeSieges []world.Siege
+
+func (f *fakeSieges) Sieges() iter.Seq[world.Siege] { return slices.Values(*f) }
+
+// change starts, moves on or ends a siege of one of the provinces.
+func (f *fakeSieges) change(random *rand.Rand, provinces []world.ProvinceID, nations int) {
+	x := world.Siege{
+		Province: provinces[random.IntN(len(provinces))], Besieger: world.NationID(1 + random.IntN(nations)), //nolint:gosec // Few.
+		Progress: kernel.Tick(random.IntN(3)), Needed: 9, Pace: random.IntN(2) * 100,
+	}
+	i, found := slices.BinarySearchFunc(*f, x, func(a, b world.Siege) int {
+		return cmp.Or(cmp.Compare(a.Province, b.Province), cmp.Compare(a.Besieger, b.Besieger))
+	})
+	switch {
+	case !found:
+		*f = slices.Insert(*f, i, x)
+	case random.IntN(3) == 0:
+		*f = slices.Delete(*f, i, i+1)
+	default:
+		(*f)[i] = x
+	}
+}
+
 func (c *client) change(change *pb.HexChange) error {
 	i := uint32(0)
 	for pair := range slices.Chunk(change.GetStretches(), 2) {
@@ -442,6 +498,11 @@ func (c *client) change(change *pb.HexChange) error {
 			if change.Owner != nil {
 				if now.owner = change.GetOwner(); now.owner == before.owner {
 					return fmt.Errorf("hex %d has the owner %q already", i, now.owner)
+				}
+			}
+			if change.Occupier != nil {
+				if now.occupier = change.GetOccupier(); now.occupier == before.occupier {
+					return fmt.Errorf("hex %d has the occupier %q already", i, now.occupier)
 				}
 			}
 			if !ok || now == before {
@@ -462,7 +523,7 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 			if _, ok := c.hexes[at]; ok {
 				return fmt.Errorf("hex %d is new twice", at)
 			}
-			c.hexes[at] = clientHex{terrain, run.GetProvince(), run.GetVisible(), run.GetLastSeenTick(), run.GetOwner()}
+			c.hexes[at] = clientHex{terrain, run.GetProvince(), run.GetVisible(), run.GetLastSeenTick(), run.GetOwner(), run.GetOccupier()}
 		}
 	}
 	for _, town := range towns {
@@ -501,7 +562,7 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 
 // same reports whether two clients show the same.
 func (c *client) same(d *client) bool {
-	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) &&
+	return c.tick == d.tick && c.nation == d.nation && maps.Equal(c.hexes, d.hexes) && maps.Equal(c.sieges, d.sieges) &&
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
 		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage)
@@ -568,9 +629,23 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	trades := &fakeMarket{random: random, reports: map[world.NationID]trade.Report{}}
 	v.books.Market = trades
 	v.readMarket()
+	sieges := &fakeSieges{}
+	v.books.Sieges = sieges
+	var near []world.ProvinceID // The provinces around the units.
+	for q := -25; q < 25; q += 5 {
+		for r := 100; r < 150; r += 5 {
+			id := w.Tile(at(q, r)).Province
+			if p, _ := w.Province(id); !p.Sea && !slices.Contains(near, id) {
+				near = append(near, id)
+			}
+		}
+	}
+	slices.Sort(near)
 	// The world has no way yet to give away provinces or units or to change their type, so the
 	// observation is changed.
 	owners := observe(w, params, state{}).owners
+	occupiers := observe(w, params, state{}).occupiers
+	occupied, sieged := 0, 0
 	changed := map[world.UnitID]seenUnit{}
 	fought := map[world.UnitID][2]kernel.Quantity{} // Strength and morale.
 
@@ -592,6 +667,13 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 					owners[p] = world.NationID(random.Uint32N(nations + 1))
 				}
 			}
+			if random.IntN(6) == 0 {
+				p := near[random.IntN(len(near))]
+				occupiers[p] = world.NationID(random.Uint32N(nations + 1))
+			}
+			if random.IntN(2) == 0 {
+				sieges.change(random, near, nations)
+			}
 			if random.IntN(5) == 0 {
 				kind := []string{worldtest.UnitType, "another_type"}[random.IntN(2)]
 				changed[units[random.IntN(len(units))]] = seenUnit{1 + world.NationID(random.Uint32N(nations)), kind}
@@ -605,6 +687,7 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 			orders.change(random, units)
 			v.readOrders(next.units)
 			copy(next.owners, owners)
+			copy(next.occupiers, occupiers)
 			for range 5 {
 				fought[units[random.IntN(len(units))]] = [2]kernel.Quantity{1 + kernel.Quantity(random.Int64N(9)), kernel.Quantity(random.Int64N(5))}
 			}
@@ -624,8 +707,14 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 				continue
 			}
 			behind := tick - int(c.tick)
-			if c.receive(t) != nil {
+			if d := c.receive(t); d != nil {
 				deltas++
+				sieged += len(d.GetSieges().GetSieges()) + len(d.GetSieges().GetRemoved())
+				for _, change := range d.GetChangedHexes() {
+					if change.Occupier != nil {
+						occupied++
+					}
+				}
 				if behind > 1 {
 					late++
 				}
@@ -641,6 +730,9 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	}
 	if marches.followed < 100 {
 		t.Errorf("only %d units went along their route", marches.followed)
+	}
+	if occupied < 20 || sieged < 100 {
+		t.Errorf("only %d changes of an occupier and %d of a siege", occupied, sieged)
 	}
 	if deltas < 500 || late < 50 {
 		t.Errorf("%d deltas, %d of them over several ticks, so this tests little", deltas, late)

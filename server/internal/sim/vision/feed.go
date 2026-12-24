@@ -44,7 +44,7 @@ func (l *changeLog) trim() {
 
 func (l *changeLog) end() uint64 { return l.dropped + uint64(len(l.entries)) }
 
-// logOwner notes that hexes had another owner, for the nations that see them before and after. Those
+// logOwner notes that hexes had another owner or occupier, for the nations that see them before and after. Those
 // that see them only now have an older entry, which is the one that counts. Those that see them no
 // longer remember the old owner.
 func (v *Vision) logOwner(hexes []int32, before world.NationID) {
@@ -54,7 +54,7 @@ func (v *Vision) logOwner(hexes []int32, before world.NationID) {
 		}
 		for _, i := range hexes {
 			if s.sources[i] > 0 {
-				s.log.add(i, hexState{markVisible, before})
+				s.log.add(i, hexState{markVisible, before, v.state.occupiers[v.townAt[i]]})
 			}
 		}
 	}
@@ -84,10 +84,11 @@ type Feed struct {
 	market   *pb.Market
 	// technology is that of the last message, like economy.
 	technology *pb.Technology
-	espionage  *pb.Espionage // The same.
-	embassies  []*pb.Embassy // And this.
-	contracts  []*pb.Contract
-	spare      []visibleUnit // Only its memory is used again.
+	espionage  *pb.Espionage  // The same.
+	embassies  []*pb.Embassy  // And this.
+	contracts  []*pb.Contract // And this.
+	sieges     []*pb.Siege    // And this.
+	spare      []visibleUnit  // Only its memory is used again.
 }
 
 // Feed returns the start of a feed for a nation, and whether there is such a nation. Take the nation
@@ -121,7 +122,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.based, f.position = true, f.sight.log.end()
 	f.economy, f.market = f.sight.economy, f.sight.market
 	f.technology, f.espionage = f.sight.technology, f.sight.espionage
-	f.embassies = f.sight.embassies
+	f.embassies, f.sieges = f.sight.embassies, f.sight.sieges
 	f.contracts = f.sight.contracts
 
 	if delta == nil || !f.surelySmaller(delta) {
@@ -144,6 +145,7 @@ func (f *Feed) surelySmaller(delta *pb.ViewDelta) bool {
 		Economy: onlyGone(delta.Economy), Market: onlyGoneMarket(delta.Market), Technology: onlyWrapped(delta.Technology),
 		Espionage: onlyGoneSpies(delta.Espionage), Embassies: onlyGoneEmbassies(delta.Embassies),
 		Contracts: onlyGoneContracts(delta.Contracts),
+		Sieges:    onlyGoneSieges(delta.Sieges),
 	})
 }
 
@@ -160,6 +162,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.Espionage = espionageDelta(f.espionage, f.sight.espionage)
 	delta.Embassies = embassyDelta(f.embassies, f.sight.embassies)
 	delta.Contracts = contractDelta(f.contracts, f.sight.contracts)
+	delta.Sieges = siegeDelta(f.sieges, f.sight.sieges)
 	return delta
 }
 
@@ -195,6 +198,9 @@ func (f *Feed) addHexes(delta *pb.ViewDelta) {
 		if g.newOwner {
 			c.Owner = proto.String(v.nationKey(g.owner))
 		}
+		if g.newOccupier {
+			c.Occupier = proto.String(v.nationKey(g.occupier))
+		}
 		delta.ChangedHexes = append(delta.ChangedHexes, c)
 	}
 	if len(fresh) > 0 {
@@ -208,8 +214,8 @@ func (f *Feed) addHexes(delta *pb.ViewDelta) {
 
 // group is a set of hexes that change in the same way.
 type group struct {
-	hexState // The owner is 0 if it is not new.
-	newOwner bool
+	hexState              // The owner and the occupier are 0 if they are not new.
+	newOwner, newOccupier bool
 	// stretches is as in the message, and end is where the last stretch ends.
 	stretches []uint32
 	end       int32
@@ -219,14 +225,19 @@ type group struct {
 // few groups: one for those that become visible, one for each tick at which others were last visible,
 // and more only when a province changes hands.
 func addToGroup(groups []group, i int32, before, now hexState) []group {
-	newOwner := before.owner != now.owner
+	newOwner, newOccupier := before.owner != now.owner, before.occupier != now.occupier
 	if !newOwner {
 		now.owner = 0
 	}
-	at := slices.IndexFunc(groups, func(g group) bool { return g.hexState == now && g.newOwner == newOwner })
+	if !newOccupier {
+		now.occupier = 0
+	}
+	at := slices.IndexFunc(groups, func(g group) bool {
+		return g.hexState == now && g.newOwner == newOwner && g.newOccupier == newOccupier
+	})
 	if at < 0 {
 		at = len(groups)
-		groups = append(groups, group{hexState: now, newOwner: newOwner})
+		groups = append(groups, group{hexState: now, newOwner: newOwner, newOccupier: newOccupier})
 	}
 	g := &groups[at]
 	if len(g.stretches) > 0 && g.end == i {

@@ -64,14 +64,17 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Contract.nation", "ContractKey.nation"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
-	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces"),
+	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces", "Siege.province"),
 	"world.Province.Sea":   withheld("the terrain shows it"),
 	"world.Province.Owner": sentAs("HexRun.owner", "HexChange.owner"),
-	"world.Province.Town":  withheld("internal ID. The view has the hex of the town"),
+	// Only on the hex of the town, to whoever sees it, and remembered like the owner.
+	"world.Province.Occupier": sentAs("HexRun.occupier", "HexChange.occupier"),
+	"world.Province.Since":    withheld("no design says who may know how long a town has been occupied"),
+	"world.Province.Town":     withheld("internal ID. The view has the hex of the town"),
 
 	"world.Town.ID":       withheld("internal ID"),
 	"world.Town.Province": withheld("internal ID. The hex of the town has the province"),
@@ -185,13 +188,21 @@ var decisions = map[string]decision{
 	"military.Military.marches":   decidedInside(),
 	"military.Military.lastAsked": withheld("tells how many orders all nations have given"),
 	"military.Military.shortages": decidedInside(),
-	"military.Military.areas":     withheld("follows from what the nation has and knows. Only saves work"),
-	"military.shortage.unit":      withheld("internal ID. The view has the unit"),
-	"military.shortage.ticks":     sentAs("Unit.supply", "UnitMove.supply"), // Only as a stage, to the owner.
-	"military.shortage.dry":       withheld("the owner sees its stock of the goods that its units use"),
-	"military.Military.ready":     withheld("only for the rules"),
-	"military.Military.chance":    withheld("whoever knows it knows the luck of every strike"),
-	"military.Military.finder":    withheld("working memory of path searches"),
+	// All of a siege goes only to the holder of its town and to the besieger, see "What a siege shows" in
+	// anti-cheat.md.
+	"military.Military.sieges": decidedInside(),
+	"military.siege.province":  sentAs("Siege.province"),
+	"military.siege.besieger":  sentAs("Siege.besieger"),
+	"military.siege.progress":  sentAs("Siege.progress"),
+	"military.siege.needed":    sentAs("Siege.needed"),
+	"military.siege.pace":      sentAs("Siege.pace"),
+	"military.Military.areas":  withheld("follows from what the nation has and knows. Only saves work"),
+	"military.shortage.unit":   withheld("internal ID. The view has the unit"),
+	"military.shortage.ticks":  sentAs("Unit.supply", "UnitMove.supply"), // Only as a stage, to the owner.
+	"military.shortage.dry":    withheld("the owner sees its stock of the goods that its units use"),
+	"military.Military.ready":  withheld("only for the rules"),
+	"military.Military.chance": withheld("whoever knows it knows the luck of every strike"),
+	"military.Military.finder": withheld("working memory of path searches"),
 
 	"military.march.unit":  withheld("internal ID. The view has the unit"),
 	"military.march.owner": withheld("internal ID"),
