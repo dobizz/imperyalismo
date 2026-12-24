@@ -20,6 +20,11 @@ import (
 // Whatever changes during a match must come from what the last update found and never from the world,
 // where units may have moved out of sight since.
 func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
+	return v.snapshot(nation, (*sight).knownHexes)
+}
+
+// snapshot is [Vision.Snapshot] with only the hexes that list returns, which must be in ascending order.
+func (v *Vision) snapshot(nation world.NationID, list func(*sight) []int32) (*pb.ViewSnapshot, bool) {
 	s := v.sightOf(nation)
 	if s == nil {
 		return nil, false
@@ -27,7 +32,7 @@ func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
 	return &pb.ViewSnapshot{
 		Tick:          uint32(v.tick), //nolint:gosec // 32 bits last 27 years.
 		Nation:        v.nationKey(nation),
-		Hexes:         v.viewHexes(s, s.knownHexes()),
+		Hexes:         v.viewHexes(s, list(s)),
 		Towns:         v.viewTowns(func(i int32) bool { return s.level(i) != Unexplored }),
 		Units:         v.viewUnits(nation, v.appendVisible(nil, s, nation)),
 		LastSeenUnits: v.viewLastSeenUnits(s),
