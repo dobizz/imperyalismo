@@ -21,6 +21,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
@@ -297,6 +298,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
 	p.arm(p.other, p.player)
+	p.hirePlayer()
 	p.openMarket()
 	p.placeUnits(p.plain, nil, nil)
 	p.findFar()
@@ -559,6 +561,15 @@ var hiddenChanges = []hiddenChange{
 		}
 	}},
 	{"technology treaties of others", (*pair).teachOthers},
+	{"spies of others", func(p *pair) {
+		for range 1 + p.rng.IntN(5) {
+			p.hire(p.other, pick(p.rng, p.rivals))
+		}
+		p.used["spies of others"] = true
+	}},
+	{"missions of others", (*pair).secretMissions},
+	{"counter-spies of others", (*pair).secretGuards},
+	{"sabotage of others", (*pair).secretSabotage},
 	{"events of others", func(p *pair) {
 		// The event of eventContent happens at tick 300 and asks Venice.
 		for id, key := range p.keys {
@@ -1336,6 +1347,7 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 	p.planSurveys(both)
 	p.planTrade(both, view, theirs)
 	p.planResearch(both)
+	p.planSpies(both)
 }
 
 // planTrade lets the player use the market, and try what it may not.
@@ -1645,7 +1657,7 @@ func (p *pair) findings() (count int) {
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies)
 	var mu sync.Mutex
 	uses := map[string]int{}
 	ran, acted := 0, 0
@@ -1653,6 +1665,7 @@ func TestNonInterference(t *testing.T) {
 	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
 	struck, hit := 0, 0          // Pairs in which units of the player harmed others, and in which they were harmed.
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
+	spied := map[string]int{}    // Pairs in which a mission of the player succeeded, by mission.
 	found := 0                   // Pairs in which the survey of the player found something.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
@@ -1689,6 +1702,9 @@ func TestNonInterference(t *testing.T) {
 				}
 				if p.plain.lost(func(u world.Unit) bool { return u.Owner == p.player }) > 0 {
 					hit++
+				}
+				for _, mission := range p.successes() {
+					spied[mission]++
 				}
 				if p.findings() > 0 {
 					found++
@@ -1729,6 +1745,12 @@ func TestNonInterference(t *testing.T) {
 	t.Logf("the player traded in %d pairs, and others in secret in %d", traded, hiddenTrades)
 	if traded < pairCount/2 || hiddenTrades < minUses {
 		t.Errorf("the player traded in only %d pairs, or others in secret in only %d", traded, hiddenTrades)
+	}
+	t.Logf("missions of the player succeeded in %v pairs", spied)
+	for _, mission := range []pb.SpyMission{scouts, steals, sabotages} {
+		if spied[mission.String()] < minUses {
+			t.Errorf("%s of the player succeeded in only %d pairs", mission, spied[mission.String()])
+		}
 	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {
@@ -1958,6 +1980,46 @@ var leaks = map[string]leak{
 			})
 		})
 	},
+	"counter-spies in the chance of capture": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, rival := range p.rivals {
+				for _, guard := range s.State().Espionage.Report(rival).Spies {
+					if guard.Duty == espionage.Counter {
+						view.Espionage.Spies[0].Chances[0].LeastCapturePercent += 10
+					}
+				}
+			}
+		})
+	},
+	"a mission of another player that nobody noticed": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, rival := range p.rivals {
+				for _, spy := range s.State().Espionage.Report(rival).Spies {
+					if spy.Target == p.player {
+						view.Espionage.Reports = append(view.Espionage.Reports, &pb.SpyReport{Nation: p.keys[rival]})
+					}
+				}
+			}
+		})
+	},
+	"how many buildings of others rest": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeEconomy(batch, func(e *pb.Economy) {
+			for x := range s.State().World.Provinces() {
+				if x.Owner != p.player && len(s.State().Economy.Buildings(x.ID)) > s.State().Economy.Working(x.ID) {
+					e.Provinces[0].FreeSlots++
+				}
+			}
+		})
+	},
+	"a refusal to steal what is not there": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.otherAnswer(s, batch, func(payload []byte) bool {
+			command := &pb.Command{}
+			if proto.Unmarshal(payload, command) != nil || command.GetSendSpy().GetTechnology() == "" {
+				return false
+			}
+			return !s.State().Tech.Knows(p.target, content.TechRef(command.GetSendSpy().GetTechnology()))
+		})
+	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
 			if batch[i].what == "result" {
@@ -2063,7 +2125,7 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies)
 	for name, planted := range leaks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

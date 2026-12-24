@@ -236,9 +236,13 @@ func TestTreatiesOutliveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, x := range []*Match{m, restored} {
+		random, err := kernel.NewStream([]byte("sixteen byte seed"), "test")
+		if err != nil {
+			t.Fatal(err)
+		}
 		// Steps of an hour would take long, so the economy ticks run by themselves.
 		for _, tick := range []kernel.Tick{18_300, 24*18_000 + 300} {
-			if err := runTreaties(x.State(), tick, nil); err != nil {
+			if err := runTreaties(x.State(), tick, random); err != nil {
 				t.Fatal(err)
 			}
 		}

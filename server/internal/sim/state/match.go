@@ -11,6 +11,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
 	"github.com/dobizz/imperyalismo/server/internal/sim/events"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
@@ -123,6 +124,9 @@ func newState(config Config) (*State, error) {
 		return nil, err
 	}
 	if s.Tech, err = tech.New(s.World, s.Calendar); err != nil {
+		return nil, err
+	}
+	if s.Espionage, err = espionage.New(s.World); err != nil {
 		return nil, err
 	}
 	s.connect()

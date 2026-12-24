@@ -93,9 +93,16 @@ func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return nil
 }
 
-// runTreaties also proves that every promise is covered by escrow.
-func runTreaties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
-	return s.Treaties.Run(tick, s.Ledger, s.Relations)
+// runTreaties also proves that every promise is covered by escrow. The spies come after the treaties, so that a
+// technology from a partner counts before one that is stolen.
+func runTreaties(s *State, tick kernel.Tick, random *kernel.Stream) error {
+	if err := s.Treaties.Run(tick, s.Ledger, s.Relations); err != nil {
+		return err
+	}
+	if err := s.Espionage.Run(s.spyMatch(), tick, random); err != nil {
+		return fmt.Errorf("espionage: %w", err)
+	}
+	return nil
 }
 
 // runTech comes after everything else that takes money, so research gets only what is left.

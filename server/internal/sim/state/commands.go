@@ -90,6 +90,14 @@ func decode(payload []byte) (order, error) {
 		return decodeMoveResearch(m.MoveResearch)
 	case *pb.Command_CancelResearch:
 		return decodeCancelResearch(m.CancelResearch)
+	case *pb.Command_RecruitSpy:
+		return recruitSpy{}, nil
+	case *pb.Command_SendSpy:
+		return decodeSendSpy(m.SendSpy)
+	case *pb.Command_RecallSpy:
+		return decodeRecallSpy(m.RecallSpy)
+	case *pb.Command_DismissSpy:
+		return decodeDismissSpy(m.DismissSpy)
 	}
 	return nil, errNoKind
 }

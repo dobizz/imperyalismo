@@ -137,7 +137,7 @@ func TestUnitsOfVersion4(t *testing.T) {
 		start++
 	}
 	const length = 3 + 3 // The strength, and the full strength of more than 8,191.
-	old := slices.Delete(slices.Clone(data[:len(data)-chanceSize]), start, start+length)
+	old := slices.Delete(slices.Clone(data[:len(data)-addedSince(t, m, 4)]), start, start+length)
 	s := blank(realContent())
 	if _, err := kernel.DecodeOldState(4, old, s); err != nil {
 		t.Fatal(err)
