@@ -78,8 +78,11 @@ type side struct {
 	units []world.UnitID // Those that are in both matches, in the same order.
 	feed  *vision.Feed
 	got   []delivery
-	// fighter is the nation that takes all others for hostile.
-	fighter world.NationID
+	// The player's nation takes all others for hostile, except its partners. The foe takes the player's for
+	// hostile, and those of the feud each other.
+	player, foe world.NationID
+	partners    []world.NationID
+	feud        [2]world.NationID
 }
 
 // delivery is one thing that the player receives.
@@ -166,10 +169,28 @@ func newSide(t *testing.T, config Config) *side {
 		t.Fatal(err)
 	}
 	s.Match = m
-	// Everybody is hostile to the player's nation in its own eyes only, so that its units react to all that it
-	// sees, and those of others do not. See newPair.
-	m.State().atWar = func(nation, _ world.NationID) bool { return nation == s.fighter }
+	// Most nations are at war with the player's in its own eyes only, so that its units fight all that they see,
+	// and what is hidden about those others does not come back at them. See newPair.
+	m.State().atWar = func(nation, other world.NationID) bool {
+		switch nation {
+		case s.player:
+			return !slices.Contains(s.partners, other)
+		case s.foe:
+			return other == s.player
+		}
+		return s.feud == [2]world.NationID{nation, other} || s.feud == [2]world.NationID{other, nation}
+	}
 	return s
+}
+
+// lost returns how much strength the units of some nations lack, those that are gone not counted.
+func (s *side) lost(of func(world.Unit) bool) (lost kernel.Quantity) {
+	for u := range s.State().World.Units() {
+		if of(u) {
+			lost += u.FullStrength - u.Strength
+		}
+	}
+	return lost
 }
 
 // planned is a command that a seat sends once a tick has run.
@@ -214,12 +235,16 @@ type pair struct {
 	scatter bool
 	// disband, demoralize, order, instruct and stances do something to the units of others in the second match, once they are
 	// there.
-	disband, demoralize, order, instruct, stances bool
-	plan                                          []planned
-	sent                                          map[kernel.CommandID]planned
-	used                                          map[string]bool // The hidden changes that took effect.
-	own                                           int             // Commands of the player that were accepted.
-	reacted                                       bool            // Whether a unit of the player went after another by itself.
+	disband, demoralize, order, instruct, stances, weaken bool
+	// foe is a rival whose units strike those of the player. All that is different about it is far away.
+	foe world.NationID
+	// battle is where two rivals fight in the second match only, if they do.
+	battle  *world.Hex
+	plan    []planned
+	sent    map[kernel.CommandID]planned
+	used    map[string]bool // The hidden changes that took effect.
+	own     int             // Commands of the player that were accepted.
+	reacted bool            // Whether a unit of the player went after another by itself.
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
@@ -256,7 +281,6 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.seat = kernel.Seat(p.rng.IntN(kernel.MaxSeats) + 1) //nolint:gosec // At most 16.
 	p.plain, p.other = newSide(t, config), newSide(t, config)
 	p.player, _ = p.plain.State().Nation(p.seat)
-	p.plain.fighter, p.other.fighter = p.player, p.player
 	for seat := kernel.Seat(1); seat <= kernel.MaxSeats; seat++ {
 		id, _ := p.plain.State().Nation(seat)
 		p.seats[id], p.keys[id] = seat, config.Seats[seat]
@@ -269,6 +293,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.chooseTechnologies()
 	p.signTreaties()
 	p.planUnits()
+	p.declareWar()
 	// The player can recruit. This comes before the units, because placing them works out the first view.
 	p.arm(p.plain, p.player)
 	p.arm(p.other, p.player)
@@ -293,6 +318,43 @@ func (p *pair) planUnits() {
 	p.rng.Shuffle(len(p.units), func(i, j int) { p.units[i], p.units[j] = p.units[j], p.units[i] })
 }
 
+// declareWar chooses the foe, one with a unit near those of the player if possible.
+func (p *pair) declareWar() {
+	stranger := func(id world.NationID) bool { return id != p.player && !slices.Contains(p.partners, id) }
+	p.foe = p.rivals[slices.IndexFunc(p.rivals, stranger)]
+	for _, u := range p.units {
+		if stranger(u.owner) && u.hex.Distance(p.town(p.player)) <= 4 {
+			p.foe = u.owner
+			break
+		}
+	}
+	for _, s := range []*side{p.plain, p.other} {
+		s.player, s.foe, s.partners = p.player, p.foe, p.partners
+	}
+}
+
+// startFeud lets two rivals fight far away in the second match. No unit of theirs may be near the player.
+func (p *pair) startFeud() {
+	calm := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		return id == p.foe || slices.ContainsFunc(p.units, func(u unitPlan) bool { return u.owner == id && !p.isFar[u.hex] })
+	})
+	if len(calm) < 2 {
+		return
+	}
+	p.rng.Shuffle(len(calm), func(i, j int) { calm[i], calm[j] = calm[j], calm[i] })
+	p.other.feud = [2]world.NationID{calm[0], calm[1]}
+	at := pick(p.rng, p.far)
+	p.battle = &at
+	for i := range 4 {
+		u := unitPlan{calm[i%2], pick(p.rng, []string{"pikemen", "archers", "lancers"}), at}
+		if p.rng.IntN(2) == 0 {
+			p.early = append(p.early, u)
+		} else {
+			p.late = append(p.late, u)
+		}
+	}
+}
+
 func (p *pair) town(nation world.NationID) world.Hex {
 	w := p.plain.State().World
 	n, _ := w.Nation(nation)
@@ -315,6 +377,12 @@ func (p *pair) placeUnits(s *side, early, late []unitPlan) {
 		id, err := s.State().World.AddUnit(u.owner, u.kind, u.hex)
 		if err != nil {
 			p.t.Fatal(err)
+		}
+		if u.owner == p.player { // It lives through the short run, so that it can take all orders.
+			unit, _ := s.State().World.Unit(id)
+			if err := s.State().World.SetFullStrength(id, 10*unit.FullStrength); err != nil {
+				p.t.Fatal(err)
+			}
 		}
 		if i >= len(early) && i < len(early)+len(p.units) {
 			s.units = append(s.units, id)
@@ -454,6 +522,8 @@ var hiddenChanges = []hiddenChange{
 	{"orders of unseen units", func(p *pair) { p.order = true }},         // The same.
 	{"attacks, patrols and guards", func(p *pair) { p.instruct = true }}, // The same.
 	{"stances of others", func(p *pair) { p.stances = true }},            // The same.
+	{"strength of others", func(p *pair) { p.weaken = true }},            // The same.
+	{"battles of others", (*pair).startFeud},                             // Counted in runPair.
 	{"offers of others", (*pair).secretOffers},
 	{"trades of others", (*pair).secretTrade},
 	{"tariffs of others", func(p *pair) {
@@ -803,7 +873,7 @@ func (p *pair) placeOther() {
 }
 
 // changeUnits plans that others disband some units that the player cannot see, and changes the morale of all
-// units of others, also of those that the player sees.
+// units of others, also of those that the player sees, unless they strike its own.
 func (p *pair) changeUnits() {
 	w := p.other.State().World
 	if p.order {
@@ -825,7 +895,7 @@ func (p *pair) changeUnits() {
 	}
 	if p.stances { // Also of those that the player sees.
 		for u := range w.Units() {
-			if u.Owner != p.player {
+			if u.Owner != p.player && (u.Owner != p.foe || p.isFar[u.Hex]) {
 				p.other.State().Military.SetStance(u, pick(p.rng, []world.Stance{world.HoldStance, world.AggressiveStance}))
 				p.used["stances of others"] = true
 			}
@@ -849,13 +919,33 @@ func (p *pair) changeUnits() {
 	}
 	if p.demoralize {
 		for u := range w.Units() {
-			if u.Owner == p.player {
+			if u.Owner == p.player || u.Owner == p.foe && !p.isFar[u.Hex] {
 				continue
 			}
 			if err := w.SetMorale(u.ID, kernel.Quantity(p.rng.Int64N(500))); err != nil {
 				p.t.Fatal(err)
 			}
 			p.used["morale of others"] = true
+		}
+	}
+	if p.weaken {
+		for u := range w.Units() {
+			// Units far away have any strength. Those of partners, which nobody strikes, have another one in the
+			// same quarter.
+			left := 1 + p.rng.Int64N(int64(u.FullStrength))
+			if !p.isFar[u.Hex] {
+				if !slices.Contains(p.partners, u.Owner) {
+					continue
+				}
+				left = int64(u.FullStrength) - p.rng.Int64N(int64(u.FullStrength)/4)
+			}
+			if u.Owner == p.player {
+				continue
+			}
+			if err := w.SetStrength(u.ID, kernel.Quantity(left)); err != nil {
+				p.t.Fatal(err)
+			}
+			p.used["strength of others"] = true
 		}
 	}
 }
@@ -1504,7 +1594,12 @@ func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, plan
 	t.Helper()
 	p := newPair(t, set, seed)
 	p.change()
+	atBattle := func(u world.Unit) bool { return p.battle != nil && u.Hex == *p.battle }
+	before := p.other.lost(atBattle)
 	p.play(last, planted)
+	if p.other.lost(atBattle) > before {
+		p.used["battles of others"] = true
+	}
 	if hash(t, p.plain.Match) == hash(t, p.other.Match) {
 		t.Error("the matches are the same, so this proves nothing")
 	}
@@ -1556,6 +1651,7 @@ func TestNonInterference(t *testing.T) {
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
 	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
+	struck, hit := 0, 0          // Pairs in which units of the player harmed others, and in which they were harmed.
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	found := 0                   // Pairs in which the survey of the player found something.
 	t.Run("pairs", func(t *testing.T) {
@@ -1588,6 +1684,12 @@ func TestNonInterference(t *testing.T) {
 				if p.reacted {
 					reacted++
 				}
+				if p.plain.lost(func(u world.Unit) bool { return u.Owner != p.player }) > 0 {
+					struck++
+				}
+				if p.plain.lost(func(u world.Unit) bool { return u.Owner == p.player }) > 0 {
+					hit++
+				}
 				if p.findings() > 0 {
 					found++
 				}
@@ -1619,6 +1721,10 @@ func TestNonInterference(t *testing.T) {
 	t.Logf("units of the player went after others in %d pairs", reacted)
 	if reacted < minUses {
 		t.Errorf("units of the player went after others in only %d pairs", reacted)
+	}
+	t.Logf("units of the player harmed others in %d pairs and were harmed in %d", struck, hit)
+	if struck < minUses || hit < minUses {
+		t.Errorf("units of the player harmed others in only %d pairs, or were harmed in only %d", struck, hit)
 	}
 	t.Logf("the player traded in %d pairs, and others in secret in %d", traded, hiddenTrades)
 	if traded < pairCount/2 || hiddenTrades < minUses {
@@ -1762,6 +1868,13 @@ var leaks = map[string]leak{
 			batch[i].data = binary.BigEndian.AppendUint64(batch[i].data, uint64(sum)) //nolint:gosec // Only compared.
 		}
 		return batch
+	},
+	"the exact strength of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeUnitsSeen(s, batch, func(u *pb.Unit, _ world.Order) {
+			id, _ := s.vision.Vision().Unit(p.player, u.GetId())
+			unit, _ := s.State().World.Unit(id)
+			u.Strength = uint32(unit.Strength) //nolint:gosec // Small.
+		})
 	},
 	"the way of units out of sight": func(p *pair, s *side, batch []delivery) []delivery {
 		var ways []byte
