@@ -11,7 +11,8 @@ import (
 // by which a province changes hands in a match: a rebellion, and later conquest and annexation.
 //
 // What the old owner ordered there ends, and what was set aside for it goes back to that nation as when it
-// cancels it. The people, buildings and units stay. Everything else follows from the owner in the world.
+// cancels it. An occupation and the sieges of its town end. The people, buildings and units stay. Everything else
+// follows from the owner in the world.
 func (s *State) Cede(id world.ProvinceID, to world.NationID, tick kernel.Tick) error {
 	at, ok := s.World.Province(id)
 	if ok && at.Owner == to && !at.Sea {
@@ -29,6 +30,10 @@ func (s *State) Cede(id world.ProvinceID, to world.NationID, tick kernel.Tick) e
 	}
 	if err := s.Economy.HandOver(s.Ledger, id, to, tick); err != nil {
 		return fmt.Errorf("cede province %d: orders: %w", id, err)
+	}
+	s.Military.EndSieges(id)
+	if err := s.World.Occupy(id, 0, 0); err != nil {
+		return fmt.Errorf("cede province %d: %w", id, err)
 	}
 	return s.World.SetOwner(id, to)
 }

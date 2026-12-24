@@ -228,10 +228,18 @@ func (a aboard) State(c *kernel.Coder) { a.w.StateAboard(c) }
 func addedIn8(t *testing.T, s *State) int {
 	t.Helper()
 	n := 0
-	for _, part := range []interface{ State(c *kernel.Coder) }{contracts{s.Treaties}, aboard{s.World}} {
+	for _, part := range []interface{ State(c *kernel.Coder) }{contracts{s.Treaties}, aboard{s.World}, sieges{s}} {
 		n += len(encoded(t, part)) - len(encoded(t, nothing{}))
 	}
 	return n
+}
+
+// sieges codes the occupations and sieges, which version 8 added.
+type sieges struct{ s *State }
+
+func (x sieges) State(c *kernel.Coder) {
+	x.s.World.StateOccupation(c)
+	x.s.Military.StateSieges(c)
 }
 
 // addedSince returns how many bytes at the end of the state came after version 3 or 4.
