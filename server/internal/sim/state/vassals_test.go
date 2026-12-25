@@ -551,11 +551,119 @@ func TestAnnexationMovesEverythingOnce(t *testing.T) {
 }
 
 // Damage that stops an annexation half way stops the match.
+// What only the vassal knows holds up its signature, and the overlord is not told of it.
+func TestAnnexationWithHiddenObstacles(t *testing.T) {
+	t.Parallel()
+	for name, hinder := range map[string]func(*testing.T, *Match) (undo func()){
+		"an occupied province": func(t *testing.T, m *Match) func() {
+			t.Helper()
+			w, land := m.State().World, homeCapital(t, m, nationAt(t, m, french))
+			if err := w.Occupy(land, nationAt(t, m, danish), m.Tick()); err != nil {
+				t.Fatal(err)
+			}
+			return func() {
+				if err := w.Occupy(land, 0, 0); err != nil {
+					t.Fatal(err)
+				}
+			}
+		},
+		"a war that the vassal has begun": func(t *testing.T, m *Match) func() {
+			t.Helper()
+			wars, france, venice := m.State().Wars, nationAt(t, m, french), nationAt(t, m, venetian)
+			if err := wars.Declare(m.Tick(), france, venice, true); err != nil {
+				t.Fatal(err)
+			}
+			refused(t, m, english, proposeTo("france", annexTerm(other)), kernel.NotAble) // Everybody sees a war.
+			return nil
+		},
+		"a loan of a third nation": func(t *testing.T, m *Match) func() {
+			t.Helper()
+			sign(t, m, venetian, french, loanTerm(sender, 1000, 1200, 12, 2))
+			number := m.State().Treaties.Of(nationAt(t, m, venetian))[0].Number
+			return func() { must(t, m, venetian, breakWith("france", number)) }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := concert(t, quickVassals)
+			sign(t, m, english, french, vassalTerm(other, 10))
+			must(t, m, danish, warCommand("venice")) // The wars of others do not matter.
+			steps(t, m, m.State().Treaties.Vassals()[0].Annexable+1)
+			undo := hinder(t, m)
+			refused(t, m, french, proposeTo("england", annexTerm(sender)), kernel.NotAble)
+			if undo == nil {
+				return
+			}
+			must(t, m, english, proposeTo("france", annexTerm(other)))
+			number := numberOf(t, m, english, french)
+			refused(t, m, french, acceptFrom("england", number), kernel.NotAble)
+			if m.State().Annals.Len() != 0 {
+				t.Fatal("France was annexed")
+			}
+			undo()
+			must(t, m, french, acceptFrom("england", number))
+			if m.State().Annals.Len() != 1 {
+				t.Error("France was not annexed")
+			}
+		})
+	}
+}
+
 func TestAnnexationOfABrokenState(t *testing.T) {
 	t.Parallel()
 	m := concert(t, quickVassals)
 	if err := m.State().annex(1, nationAt(t, m, french), nationAt(t, m, english)); err == nil {
 		t.Error("France is no vassal")
+	}
+	// What was set aside is missing, so the annexation stops at each step that would give it back.
+	for name, begin := range map[string]*pb.Command{
+		"an offer":   postCommand(sells, "iron", 7, 100_000),
+		"a proposal": proposeTo("denmark", pays(sender, 500, 0)),
+		"a building": nil,
+		"a recruit":  nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := concert(t, quickVassals)
+			s, france := m.State(), nationAt(t, m, french)
+			for _, good := range []economy.Asset{"grain", "iron", "arms", "tools", "timber"} {
+				give(t, m, france, good, 500*kernel.One)
+			}
+			sign(t, m, english, french, vassalTerm(other, 10))
+			if begin == nil {
+				at, _ := s.World.Province(homeCapital(t, m, france))
+				begin = queueCommand(at.Key, "road", "")
+				if name == "a recruit" {
+					begin = recruitCommand(at.Key, "pikemen")
+				}
+			}
+			must(t, m, french, begin)
+			nextEconomyTick(t, m) // Work is paid for when it starts.
+			lost := 0
+			for _, from := range s.Ledger.Accounts() {
+				if from.Kind() == economy.KindNation || from == economy.Outside {
+					continue
+				}
+				for asset, amount := range s.Ledger.Balances(from) {
+					if err := s.Ledger.Move(economy.Transfer{
+						From: from, To: economy.NationAccount(nationAt(t, m, danish)), Asset: asset, Amount: amount,
+						Reason: economy.Agreement,
+					}); err != nil {
+						t.Fatal(err)
+					}
+					lost++
+				}
+			}
+			if lost == 0 {
+				t.Fatal("nothing was set aside")
+			}
+			if err := s.annex(m.Tick(), france, nationAt(t, m, english)); err == nil {
+				t.Error("the annexation went on")
+			}
+			if s.Annals.Len() != 0 {
+				t.Error("France counts as annexed")
+			}
+		})
 	}
 }
 
