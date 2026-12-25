@@ -42,6 +42,8 @@ type (
 		Units []unitView `json:"units"`
 		// War is what a declaration costs.
 		War warView `json:"war"`
+		// Diplomacy are the limits of relations and treaties.
+		Diplomacy diplomacyView `json:"diplomacy"`
 		// Carries is how many land units each type of ship takes aboard, for those that take any.
 		Carries map[string]int64 `json:"carries"`
 		// Techs are all technologies, by key. What a nation knows of them is in its view, not here.
@@ -70,6 +72,32 @@ type (
 		RelationTreatyBroken int64 `json:"relation_treaty_broken"`
 		// ReputationTreatyBroken counts once for all treaties that the declaration breaks.
 		ReputationTreatyBroken int64 `json:"reputation_treaty_broken"`
+	}
+	// diplomacyView has the numbers of content/balance/diplomacy.yaml that a player needs to write a treaty or to
+	// answer a call. Hours are those of the governance cadence.
+	diplomacyView struct {
+		RelationMinimum         int64 `json:"relation_minimum"`
+		RelationMaximum         int64 `json:"relation_maximum"`
+		ReputationStart         int64 `json:"reputation_start"`
+		ReputationMaximum       int64 `json:"reputation_maximum"`
+		ProposalHours           int64 `json:"proposal_hours"`
+		ProposalsMaximum        int64 `json:"proposals_maximum"`
+		PairMaximum             int64 `json:"pair_maximum"`
+		TermsMaximum            int64 `json:"terms_maximum"`
+		PaymentHoursMaximum     int64 `json:"payment_hours_maximum"`
+		AgreementHoursMinimum   int64 `json:"agreement_hours_minimum"`
+		AgreementHoursMaximum   int64 `json:"agreement_hours_maximum"`
+		IntervalHoursMaximum    int64 `json:"schedule_interval_hours_maximum"`
+		InstalmentsMaximum      int64 `json:"schedule_instalments_maximum"`
+		ScheduleHoursMaximum    int64 `json:"schedule_hours_maximum"`
+		RepaymentPercentMaximum int64 `json:"loan_repayment_percent_maximum"`
+		LoansMaximum            int64 `json:"loans_maximum"`
+		LateHours               int64 `json:"late_hours"`
+		TruceHours              int64 `json:"truce_hours"`
+		RelationCallRefused     int64 `json:"relation_call_refused"`
+		ReputationCallRefused   int64 `json:"reputation_call_refused"`
+		RelationCallHonoured    int64 `json:"relation_call_honoured"`
+		ReputationCallHonoured  int64 `json:"reputation_call_honoured"`
 	}
 	techView struct {
 		namedView
@@ -221,6 +249,7 @@ func newCatalogueView(set *content.Set) catalogueView {
 		}
 	}
 	view.War = newWarView(set)
+	view.Diplomacy = newDiplomacyView(set)
 	view.Techs = newTechViews(set)
 	view.Calendar = newCalendarView()
 	artisan, master := economy.TrainingCosts(set)
@@ -269,6 +298,34 @@ func newWarView(set *content.Set) warView {
 		UnrestNoCause:          number("war_without_cause_unrest"),
 		RelationTreatyBroken:   number("relation_treaty_broken"),
 		ReputationTreatyBroken: number("reputation_treaty_broken"),
+	}
+}
+
+func newDiplomacyView(set *content.Set) diplomacyView {
+	number := numbersOf(set)
+	return diplomacyView{
+		RelationMinimum:         number("relation_minimum"),
+		RelationMaximum:         number("relation_maximum"),
+		ReputationStart:         number("reputation_start"),
+		ReputationMaximum:       number("reputation_maximum"),
+		ProposalHours:           number("treaty_proposal_hours"),
+		ProposalsMaximum:        number("treaty_proposals_maximum"),
+		PairMaximum:             number("treaty_pair_maximum"),
+		TermsMaximum:            number("treaty_terms_maximum"),
+		PaymentHoursMaximum:     number("treaty_payment_hours_maximum"),
+		AgreementHoursMinimum:   number("treaty_agreement_hours_minimum"),
+		AgreementHoursMaximum:   number("treaty_agreement_hours_maximum"),
+		IntervalHoursMaximum:    number("treaty_schedule_interval_hours_maximum"),
+		InstalmentsMaximum:      number("treaty_schedule_instalments_maximum"),
+		ScheduleHoursMaximum:    number("treaty_schedule_hours_maximum"),
+		RepaymentPercentMaximum: number("treaty_loan_repayment_percent_maximum"),
+		LoansMaximum:            number("treaty_loans_maximum"),
+		LateHours:               number("treaty_late_hours"),
+		TruceHours:              number("truce_hours"),
+		RelationCallRefused:     number("relation_call_refused"),
+		ReputationCallRefused:   number("reputation_call_refused"),
+		RelationCallHonoured:    number("relation_call_honoured"),
+		ReputationCallHonoured:  number("reputation_call_honoured"),
 	}
 }
 
