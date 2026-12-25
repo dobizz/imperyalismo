@@ -7,6 +7,7 @@
  * - Archers cost only money, which every nation has at the start, are trained in one minute and march a hex
  *   in two seconds on open land.
  * - A survey takes one minute instead of 30.
+ * - A town falls after 45 seconds of siege instead of hours.
  *
  * Usage: node quickContent.ts DIRECTORY
  */
@@ -44,3 +45,10 @@ for (const [field, value] of [
   change("units/ranged.yaml", new RegExp(`${archers}${field}: ).*`), `$1${value}`);
 }
 change("balance/economy.yaml", /(- key: survey_ticks.*\n {2}value: )\d+/, "$11");
+for (const kind of ["town", "fort", "capital"]) {
+  change(
+    "balance/military.yaml",
+    new RegExp(`(- key: siege_ticks_${kind} .*\\n {2}value: )\\d+`),
+    "$1225",
+  );
+}
