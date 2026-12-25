@@ -57,7 +57,10 @@ export function BuilderPage({ store, ...props }: PageProps & { store: MatchStore
   );
   const mine = preview.rules.find((one) => one.draft && one.rule === rule);
   const others = standing.rules.filter((one) => one.on && one.rule !== rule);
-  const chain = describeChain([...others.map((one) => one.kind), ...(on ? [kind] : [])]);
+  const treaties = kind.case === "answerProposals" || kind.case === "answerCalls";
+  const chain = treaties
+    ? describeChain([...others.map((one) => one.kind), ...(on ? [kind] : [])])
+    : "";
   const busy = orders.isBusy(rule);
   const change = (changes: Partial<RuleForm>) => setForm({ ...form, ...changes });
   function submit(event: FormEvent) {

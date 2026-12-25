@@ -263,6 +263,7 @@ test("rules that accept pacts and join calls together get a warning", async () =
   show(ordersView([rule(1, accepts), rule(2, joins)]));
   expect(text()).toContain("with nobody asked");
   await click("Write a rule");
+  expect(theRule()).not.toContain("with nobody asked"); // It is about workers so far.
   type("What should it do?", "answerCalls");
   expect(theRule()).toContain("with nobody asked");
   pick("The rule is on");
