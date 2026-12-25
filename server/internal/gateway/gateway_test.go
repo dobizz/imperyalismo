@@ -191,7 +191,7 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	running, err := match.Start(ctx, match.Config{Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed})
+	running, err := match.Start(ctx, match.Config{Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders})
 	if err != nil {
 		t.Fatal(err)
 	}

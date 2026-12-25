@@ -21,6 +21,10 @@ const (
 	// chatBurst is how many chat messages and mutes a seat can send at once, and chatEvery how often one more.
 	chatBurst = 5
 	chatEvery = 3 * time.Second
+	// previewBurst is how many previews of its standing orders a seat can ask for at once, and previewEvery how often
+	// one more. A client that waits for a pause in typing stays below that.
+	previewBurst = 3
+	previewEvery = time.Second
 	// openBurst is how many sockets a seat can open at once, and openEvery how often it may open one more.
 	openBurst = 10
 	openEvery = 3 * time.Second
@@ -39,6 +43,7 @@ var (
 	messageRate = rate{messageBurst, messageEvery}
 	excessRate  = rate{excessBurst, excessEvery}
 	chatRate    = rate{chatBurst, chatEvery}
+	previewRate = rate{previewBurst, previewEvery}
 	openRate    = rate{openBurst, openEvery}
 	strikeRate  = rate{strikeBurst, strikeEvery}
 	ticketRate  = rate{ticketBurst, ticketEvery}
@@ -95,7 +100,7 @@ const (
 
 // seatLimits are the buckets of one seat of a match.
 type seatLimits struct {
-	messages, excess, chats, opens, strikes time.Time
+	messages, excess, chats, previews, opens, strikes time.Time
 }
 
 // Limits holds the token buckets of the seats and players. A bucket belongs to a seat and not to a
@@ -143,6 +148,15 @@ func (l *Limits) Chat(id store.MatchID, seat kernel.Seat) bool {
 	defer l.mu.Unlock()
 	now := l.clock()
 	return chatRate.take(&l.seat(seatKey{id, seat}).chats, now)
+}
+
+// Preview takes a token of the seat for a preview of its standing orders, and reports whether there was one. Its message
+// has cost one of the others before.
+func (l *Limits) Preview(id store.MatchID, seat kernel.Seat) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.clock()
+	return previewRate.take(&l.seat(seatKey{id, seat}).previews, now)
 }
 
 // open counts a new socket of a seat. If there may not be one yet, it counts nothing and returns how long
@@ -218,7 +232,7 @@ func (l *Limits) clock() time.Time {
 	l.swept = now
 	for key, s := range l.seats {
 		if !s.messages.After(now) && !s.excess.After(now) && !s.chats.After(now) &&
-			!s.opens.After(now) && !s.strikes.After(now) {
+			!s.previews.After(now) && !s.opens.After(now) && !s.strikes.After(now) {
 			delete(l.seats, key)
 		}
 	}

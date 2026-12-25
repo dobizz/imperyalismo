@@ -17,6 +17,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -47,6 +48,7 @@ type Store interface {
 type Match interface {
 	Attach(ctx context.Context, seat kernel.Seat, v match.Viewer) (detach func(), err error)
 	Submit(ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
+	Preview(ctx context.Context, seat kernel.Seat, request *pb.PreviewOrders) (*pb.OrdersPreview, error)
 	Seats() []store.Seat
 	Tick() kernel.Tick
 	Done() <-chan struct{}
@@ -91,6 +93,8 @@ type Gateway struct {
 	newest map[seatKey]*socket
 	// rooms holds the chat of each match that has a socket.
 	rooms map[store.MatchID]*room
+	// previews holds the seats for which a preview of the standing orders is worked out.
+	previews map[seatKey]bool
 }
 
 type seatKey struct {
@@ -102,7 +106,9 @@ type seatKey struct {
 func New(config Config) *Gateway {
 	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
 	config.Limits = cmp.Or(config.Limits, NewLimits(nil))
-	return &Gateway{config: config, newest: map[seatKey]*socket{}, rooms: map[store.MatchID]*room{}}
+	return &Gateway{
+		config: config, newest: map[seatKey]*socket{}, rooms: map[store.MatchID]*room{}, previews: map[seatKey]bool{},
+	}
 }
 
 // Run accepts sockets until ctx ends, then closes all and returns once they are gone. That takes little

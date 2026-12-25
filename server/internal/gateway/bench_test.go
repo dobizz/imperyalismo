@@ -40,6 +40,10 @@ func (m *benchMatch) Submit(context.Context, kernel.Seat, store.Source, kernel.C
 	return kernel.Receipt{}, match.ErrStopped
 }
 
+func (m *benchMatch) Preview(context.Context, kernel.Seat, *pb.PreviewOrders) (*pb.OrdersPreview, error) {
+	return nil, match.ErrNoView
+}
+
 func (m *benchMatch) Seats() []store.Seat   { return m.seats }
 func (m *benchMatch) Tick() kernel.Tick     { return 0 }
 func (m *benchMatch) Done() <-chan struct{} { return nil }
