@@ -152,7 +152,8 @@ async function writeRule(page: Page) {
   await panel.getByLabel(/^Price/).fill("9000");
   await panel.getByLabel("While the stock is over").fill("0");
   const words = "Sell up to 2 timber at 9,000 ducats or more each, while there is any.";
-  const does = "Now: It would offer to sell 2 timber at 9,000 ducats each. That sets aside 2 timber.";
+  const does =
+    "Now: It would offer to sell 2 timber at 9,000 ducats each. That sets aside 2 timber.";
   const rule = panel.getByRole("region", { name: "The rule" });
   await expect(rule).toContainText(words);
   await expect(rule).toContainText(does);
