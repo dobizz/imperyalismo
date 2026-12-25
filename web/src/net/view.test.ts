@@ -5,6 +5,7 @@ import {
   type EspionageDeltaSchema,
   FlowReason,
   type MarketDeltaSchema,
+  type ObligationsSchema,
   OrderKind,
   SpyMission,
   Stance,
@@ -167,6 +168,7 @@ test("an empty delta changes only the tick", () => {
     "contracts",
     "warfare",
     "occupations",
+    "obligations",
   ] as const) {
     expect(after[part]).toBe(before[part]);
   }
@@ -776,6 +778,21 @@ test("the wars come in a snapshot, and a delta replaces or clears them", () => {
     expect(applyDelta(before, delta({ warfare: sent })).warfare?.[field]).toHaveLength(1);
   }
   expect(applyDelta(before, delta({ warfare: {} })).warfare).toBeNull();
+});
+
+test("pacts, notices and calls come in a snapshot, and a delta replaces or clears them", () => {
+  const pact = { nation: "mali", noticeTicks: 9 };
+  const before = fromSnapshot(create(ViewSnapshotSchema, { obligations: { pacts: [pact] } }));
+  expect(before.obligations?.pacts[0]?.nation).toBe("mali");
+  expect(fromSnapshot(create(ViewSnapshotSchema)).obligations).toBeNull();
+  for (const [sent, field] of [
+    [{ pacts: [pact] }, "pacts"],
+    [{ notices: [{ nation: "mali", startTick: 9 }] }, "notices"],
+    [{ calls: [{ nation: "mali", enemy: "england" }] }, "calls"],
+  ] satisfies [MessageInitShape<typeof ObligationsSchema>, "pacts" | "notices" | "calls"][]) {
+    expect(applyDelta(before, delta({ obligations: sent })).obligations?.[field]).toHaveLength(1);
+  }
+  expect(applyDelta(before, delta({ obligations: {} })).obligations).toBeNull();
 });
 
 test("a snapshot may have occupations, and a delta changes and removes them", () => {

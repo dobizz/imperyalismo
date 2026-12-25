@@ -1,7 +1,11 @@
 import { create } from "@bufbuild/protobuf";
 import { expect, test } from "vitest";
 import { TERRAINS } from "../../game/worldMap";
-import { ViewSnapshotSchema } from "../../net/gen/imperyalismo/v1/server_pb";
+import {
+  ObligationsSchema,
+  PactKind,
+  ViewSnapshotSchema,
+} from "../../net/gen/imperyalismo/v1/server_pb";
 import { fromSnapshot, type Unit, type View } from "../../net/view";
 import { newMilitaryData } from "../military/catalogue";
 import {
@@ -11,6 +15,7 @@ import {
   foreignAt,
   intentionFor,
   type Mode,
+  noticeOwed,
   offersFor,
   targetAt,
 } from "./orders";
@@ -66,6 +71,25 @@ test("knows the wars of the player's nation, whoever began them", () => {
     false,
   ]);
   expect(atWar({ ...now, warfare: null }, "mali")).toBe(false);
+});
+
+test("a pact, or one that was broken a short while ago, owes a notice of war", () => {
+  const now = {
+    ...view([]),
+    tick: 100,
+    obligations: create(ObligationsSchema, {
+      pacts: [
+        { nation: "mali", kind: PactKind.ALLIANCE, noticeTicks: 50 },
+        { nation: "korea", untilTick: 130 },
+        { nation: "spain", untilTick: 100 },
+      ],
+    }),
+  };
+  expect(noticeOwed(now, "mali")).toEqual({ kind: PactKind.ALLIANCE, ticks: 50 });
+  expect(noticeOwed(now, "korea")).toEqual({ kind: PactKind.UNSPECIFIED, ticks: 30 });
+  expect(noticeOwed(now, "spain")).toBeUndefined();
+  expect(noticeOwed(now, "france")).toBeUndefined();
+  expect(noticeOwed({ ...now, obligations: null }, "mali")).toBeUndefined();
 });
 
 test("names foreign units on a hex, those of enemies first", () => {

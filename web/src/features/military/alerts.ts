@@ -19,6 +19,7 @@ export type AlertKind =
   | "townLeft"
   | "provinceGained"
   | "provinceLost"
+  | "notice"
   | "war";
 
 interface Event {
@@ -115,6 +116,7 @@ function eventsOf(before: View, now: View, gone: ReadonlySet<bigint>): Event[] {
     ...siegeEvents(before, now),
     ...townEvents(before, now),
     ...provinceEvents(before, now),
+    ...noticeEvents(before, now),
     ...warEvents(before, now),
   ];
 }
@@ -204,6 +206,19 @@ function provinceEvents(before: View, now: View): Event[] {
   ];
 }
 
+/** The notices of war that others have given the player. */
+function noticeEvents(before: View, now: View): Event[] {
+  if (before.obligations === now.obligations) {
+    return [];
+  }
+  const received = ({ obligations }: View) =>
+    (obligations?.notices ?? []).filter(({ given }) => !given).map(({ nation }) => nation);
+  const known = new Set(received(before));
+  return received(now)
+    .filter((nation) => !known.has(nation))
+    .map((nation) => ({ kind: "notice", nation, units: [] }));
+}
+
 function warEvents(before: View, now: View): Event[] {
   if (before.warfare === now.warfare) {
     return [];
@@ -244,6 +259,8 @@ export function describeAlert(
       return `${place} belongs to your nation now.`;
     case "provinceLost":
       return `${place} no longer belongs to your nation.`;
+    case "notice":
+      return `${who} has given you notice of war.`;
     case "war":
       return `${who} has declared war on you.`;
   }

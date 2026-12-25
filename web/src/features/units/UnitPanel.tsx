@@ -25,6 +25,7 @@ import {
   foreignAt,
   intentionFor,
   type Mode,
+  noticeOwed,
   offersFor,
   type Target,
   targetAt,
@@ -371,6 +372,7 @@ export function UnitPanel({
     }
   }, [view, waiting, send]);
   const declare = async (asked: AskedWar) => {
+    const notice = noticeOwed(view as View, asked.nation); // The dialog needs a view.
     setDeclaring(true);
     const outcome = await store.send({ case: "declareWar", value: { nation: asked.nation } });
     setDeclaring(false);
@@ -378,7 +380,8 @@ export function UnitPanel({
     setWarProblem(words);
     if (!words) {
       setWar(undefined);
-      setWaiting(asked.attack && asked);
+      // After a notice the war is hours away, and by then the player may want something else.
+      setWaiting(notice ? undefined : asked.attack && asked);
     }
   };
 

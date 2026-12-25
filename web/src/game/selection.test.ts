@@ -42,6 +42,7 @@ function view(...units: Unit[]): View {
     occupations: new Map(),
     standingOrders: null,
     supplyReach: null,
+    obligations: null,
   };
 }
 

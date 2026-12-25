@@ -1,6 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { expect, test } from "vitest";
-import { SupplyStage, WarfareSchema } from "../../net/gen/imperyalismo/v1/server_pb";
+import {
+  ObligationsSchema,
+  SupplyStage,
+  WarfareSchema,
+} from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Unit, View } from "../../net/view";
 import { economy, province } from "../economy/testEconomy";
 import { governedView, hexOf } from "../governance/testGovernance";
@@ -156,6 +160,18 @@ test("tells of wars that others declare on the player", () => {
   ]);
   expect(words(alerts)).toEqual(["BAVARIA has declared war on you."]);
   expect(alerts.list[0]?.hex).toBeUndefined();
+});
+
+test("tells of notices of war that others give the player, once", () => {
+  const notices = (...list: { nation: string; given?: boolean }[]) => ({
+    obligations: create(ObligationsSchema, { notices: list }),
+  });
+  const alerts = after([
+    notices({ nation: "bavaria" }, { nation: "mali", given: true }),
+    notices({ nation: "bavaria" }),
+    { obligations: null },
+  ]);
+  expect(words(alerts)).toEqual(["BAVARIA has given you notice of war."]);
 });
 
 test("what has been dismissed stays away until it is over, and all of it ends", () => {

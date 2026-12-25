@@ -4,6 +4,7 @@
  */
 import { distance } from "../../game/path";
 import { hexIndex, MAP_COLUMNS } from "../../game/worldMap";
+import type { PactKind } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Intention } from "../../net/matchStore";
 import type { Unit, View } from "../../net/view";
 import type { MilitaryData } from "../military/catalogue";
@@ -33,6 +34,20 @@ export function atWar(view: View, nation: string): boolean {
         (defender === view.nation && aggressor === nation),
     ) ?? false
   );
+}
+
+/** Why a declaration of war would only give notice, and how many ticks later the war would start. */
+export interface WarNoticeTerms {
+  /** The pact in force. Unspecified if the player's nation has broken one a short while ago. */
+  readonly kind: PactKind;
+  readonly ticks: number;
+}
+
+/** The notice that the player's nation owes another before a war, or undefined if war can start at once. */
+export function noticeOwed(view: View, nation: string): WarNoticeTerms | undefined {
+  const pact = view.obligations?.pacts.find((one) => one.nation === nation);
+  const ticks = pact ? pact.noticeTicks || pact.untilTick - view.tick : 0;
+  return pact && ticks > 0 ? { kind: pact.kind, ticks } : undefined;
 }
 
 /** The units of others on a hex, those of enemies first. */
