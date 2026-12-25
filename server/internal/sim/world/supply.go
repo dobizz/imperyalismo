@@ -12,8 +12,10 @@ const (
 	StarvingUnit
 )
 
-// Supply is the stage of a unit that is not supplied, as far as its owner is told.
+// Supply is what a unit lacks that is not fully supplied, as far as its owner is told.
 type Supply struct {
 	Unit  UnitID
 	Stage SupplyStage
+	// Dry is set if it lacks another good than food, such as gunpowder.
+	Dry bool
 }

@@ -93,9 +93,10 @@ var decisions = map[string]decision{
 	// Only to the owner: that of a foreign unit tells that its nation is insolvent.
 	"world.Unit.Morale": sentAs("Unit.morale", "UnitMove.morale"),
 	// Exactly to the owner. Others get how many quarters are left, see "What a fight shows" in anti-cheat.md.
-	"world.Unit.Strength":     sentAs("Unit.strength", "UnitMove.strength"),
-	"world.Unit.Carrier":      sentAs("Unit.aboard", "UnitMove.aboard"), // Only to the owner, as its ID for the ship.
-	"world.Unit.FullStrength": withheld("tells which technologies the nation has. The quarters are counted from it"),
+	"world.Unit.Strength": sentAs("Unit.strength", "UnitMove.strength"),
+	"world.Unit.Carrier":  sentAs("Unit.aboard", "UnitMove.aboard"), // Only to the owner, as its ID for the ship.
+	// Only to the owner: that of a foreign unit tells which technologies its nation has.
+	"world.Unit.FullStrength": sentAs("Unit.full_strength", "UnitMove.full_strength"),
 
 	"world.Deposit.ID": withheld("internal ID"),
 	// Only of deposits in a province of the nation, and of hidden ones only those that it knows.
@@ -232,19 +233,24 @@ var decisions = map[string]decision{
 	"military.Military.shortages": decidedInside(),
 	// All of a siege goes only to the holder of its town and to the besieger, see "What a siege shows" in
 	// anti-cheat.md.
-	"military.Military.sieges": decidedInside(),
-	"military.siege.province":  sentAs("Siege.province"),
-	"military.siege.besieger":  sentAs("Siege.besieger"),
-	"military.siege.progress":  sentAs("Siege.progress"),
-	"military.siege.needed":    sentAs("Siege.needed"),
-	"military.siege.pace":      sentAs("Siege.pace"),
-	"military.Military.areas":  withheld("follows from what the nation has and knows. Only saves work"),
-	"military.shortage.unit":   withheld("internal ID. The view has the unit"),
-	"military.shortage.ticks":  sentAs("Unit.supply", "UnitMove.supply"), // Only as a stage, to the owner.
-	"military.shortage.dry":    withheld("the owner sees its stock of the goods that its units use"),
-	"military.Military.ready":  withheld("only for the rules"),
-	"military.Military.chance": withheld("whoever knows it knows the luck of every strike"),
-	"military.Military.finder": withheld("working memory of path searches"),
+	"military.Military.sieges":   decidedInside(),
+	"military.siege.province":    sentAs("Siege.province"),
+	"military.siege.besieger":    sentAs("Siege.besieger"),
+	"military.siege.progress":    sentAs("Siege.progress"),
+	"military.siege.needed":      sentAs("Siege.needed"),
+	"military.siege.pace":        sentAs("Siege.pace"),
+	"military.Military.areas":    decidedInside(),
+	"military.Military.revision": withheld("only tells vision to look again"),
+	// Only to the nation itself. It follows from what the nation has and knows.
+	"military.supplyArea.reached":    sentAs("SupplyReach.land", "SupplyReach.sea"),
+	"military.supplyArea.sources":    withheld("only saves work. The nation knows its provinces and ports"),
+	"military.supplyArea.unexplored": withheld("only saves work"),
+	"military.shortage.unit":         withheld("internal ID. The view has the unit"),
+	"military.shortage.ticks":        sentAs("Unit.supply", "UnitMove.supply"),           // Only as a stage, to the owner.
+	"military.shortage.dry":          sentAs("Unit.lacks_goods", "UnitMove.lacks_goods"), // Only to the owner.
+	"military.Military.ready":        withheld("only for the rules"),
+	"military.Military.chance":       withheld("whoever knows it knows the luck of every strike"),
+	"military.Military.finder":       withheld("working memory of path searches"),
 
 	"military.march.unit":  withheld("internal ID. The view has the unit"),
 	"military.march.owner": withheld("internal ID"),
@@ -276,9 +282,16 @@ var decisions = map[string]decision{
 	"military.march.due":       withheld("only for the rules"),
 	"military.march.unrest":    withheld("only for the rules. The morale of the unit shows that it was hit"),
 
-	"military.province.queue":     withheld("only for the owner. The military screen, task P5-11, sends it"),
+	"military.province.queue":     decidedInside(),
 	"military.province.last":      withheld("tells how much was ever ordered in the province"),
 	"military.province.recruiter": withheld("internal ID"),
+	// Only to the owner of the province, if it gave the orders.
+	"military.recruits.kind":   sentAs("Recruitment.unit"),
+	"military.recruits.id":     sentAs("Recruitment.id"),
+	"military.recruits.done":   sentAs("Recruitment.done"),
+	"military.recruits.escrow": sentAs("Recruitment.paid"),
+	"military.recruits.price":  withheld("the nation knows what it paid"),
+	"military.recruits.time":   sentAs("Recruitment.needed"),
 
 	"trade.Market.rules":        withheld("the rules, which are in the content, and the map"),
 	"trade.Market.nations":      withheld("internal IDs"),
@@ -471,6 +484,8 @@ var ownFields = []string{
 	"ProvinceEconomy.load_base", "ProvinceEconomy.load_population", "ProvinceEconomy.load_culture",
 	"Governance.capacity", "Governance.overextension_percent", "Governance.tax_efficiency_percent",
 	"Governance.army_upkeep_percent",
+	"Recruitment.wait", "ProvinceEconomy.harbour", "UnitTerms.unit", "UnitTerms.minutes", "UnitTerms.people",
+	"UnitTerms.strength", "UnitTerms.locked",
 }
 
 // This is the check that task P3-02 asks for.

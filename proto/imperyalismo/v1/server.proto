@@ -66,6 +66,8 @@ message ViewSnapshot {
   repeated Occupation occupations = 27;
   // The reserves and rules of the nation itself. There is never anything here about those of another.
   StandingOrders standing_orders = 28;
+  // Where the supply of the nation itself reaches. There is never anything here about that of another.
+  SupplyReach supply_reach = 29;
 }
 
 // Warfare says who is at war. Wars are public. Truces and causes are those of the nation that gets the view.
@@ -280,6 +282,11 @@ message Unit {
   // The ID of the ship that a unit of the player is aboard, or 0. Such a unit is on the hex of the ship and is not
   // on the map for anyone else. How many a ship can carry is in the catalogue. Never set for others.
   fixed64 aboard = 14;
+  // The strength that a unit of the player had when it was new, in thousandths. 0 for civilians, and always for others.
+  uint32 full_strength = 15;
+  // A unit of the player got less than it needs of what it uses besides food, such as gunpowder, when it last was within
+  // reach of supply. It deals less in combat. Never set for others.
+  bool lacks_goods = 16;
 }
 
 // SupplyStage is how short of supply a unit is. See "Supply" in docs/design/gameplay.md.
@@ -342,6 +349,16 @@ message UnitRoute {
   repeated uint32 hexes = 1;
 }
 
+// SupplyReach says on which hexes the units of a nation draw supply, as far as the nation knows the map. It may hold
+// hexes that the nation has not explored, which the server guesses like the rules do. Both lists have pairs of
+// numbers as in HexChange: how many hexes come after the last stretch, and how many hexes are in this one.
+message SupplyReach {
+  // For land units.
+  repeated uint32 land = 1;
+  // For ships and who is aboard them.
+  repeated uint32 sea = 2;
+}
+
 // ViewDelta changes the view that has the previous sequence number. After a gap the client must wait
 // for a new ViewSnapshot. The rule for new fields in ViewSnapshot applies here too.
 //
@@ -383,6 +400,8 @@ message ViewDelta {
   OccupationDelta occupations = 27;
   // Not set if nothing changed in the standing orders. Otherwise it replaces them.
   StandingOrders standing_orders = 28;
+  // Not set if the supply of the nation reaches as far as before. Otherwise it replaces the part.
+  SupplyReach supply_reach = 29;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -427,6 +446,10 @@ message UnitMove {
   // The ship that the unit is aboard now, or 0 if it has gone ashore. Not set if it is the same, and never for
   // units of other nations.
   optional fixed64 aboard = 12;
+  // The new full strength, as in Unit. 0 if it is the same.
+  uint32 full_strength = 13;
+  // Whether the unit lacks what it uses besides food. Not set if it is the same, and never for units of other nations.
+  optional bool lacks_goods = 14;
 }
 
 // Market is what a nation may know of the world market. Quantities are in thousandths of a unit, prices in
@@ -536,6 +559,23 @@ message Economy {
   repeated ProvinceEconomy provinces = 4;
   Transport transport = 10;
   Governance governance = 11;
+  // What each military unit takes that the nation would recruit now, by key.
+  repeated UnitTerms unit_terms = 12;
+}
+
+// UnitTerms is what a new unit takes and is, with what the technologies of the nation change.
+message UnitTerms {
+  // The key of the unit.
+  string unit = 1;
+  // Money has no good.
+  repeated Stock cost = 2;
+  // How long the training takes, in economy ticks.
+  uint32 minutes = 3;
+  int64 people = 4;
+  // In thousandths.
+  uint32 strength = 5;
+  // The nation lacks a technology for it. The catalogue says which ones it needs.
+  bool locked = 6;
 }
 
 // Governance is how the nation copes with its provinces. Each province adds administrative load, and load beyond
@@ -575,6 +615,8 @@ message EconomyDelta {
   Transport transport = 10;
   // Not set if it is the same as before.
   Governance governance = 11;
+  // Empty if they are the same as before. Otherwise these replace all of them.
+  repeated UnitTerms unit_terms = 12;
 }
 
 // Finances is the money of a nation. What it has less what it owes is its treasury.
@@ -695,6 +737,27 @@ message ProvinceEconomy {
   uint32 load_distance = 30;
   uint32 load_new = 31;
   uint32 load_culture = 32;
+
+  // The units in training and those that wait for it. Work goes on only at the first one.
+  repeated Recruitment recruitment = 33;
+  // Whether ships can be recruited here.
+  bool harbour = 34;
+}
+
+// Recruitment is an entry of the recruitment queue of a province.
+message Recruitment {
+  // The number of the entry within its province.
+  uint32 id = 1;
+  // The key of the unit.
+  string unit = 2;
+  // Economy ticks of training.
+  uint32 done = 3;
+  uint32 needed = 4;
+  // Whether the cost is set aside and the people have joined.
+  bool paid = 5;
+  WaitReason wait = 6;
+  // What the nation lacks, if it waits for resources.
+  repeated Stock missing = 7;
 }
 
 // Survey is the search for the hidden deposits of a province.
@@ -804,12 +867,14 @@ enum WaitReason {
   WAIT_REASON_INSOLVENT = 3;
   // The people of the province are hungry.
   WAIT_REASON_HUNGER = 4;
-  // The province has nobody to train.
+  // The province has nobody to train, or too few laborers for a unit.
   WAIT_REASON_WORKERS = 5;
   // The game year of the technology has not come.
   WAIT_REASON_YEAR = 6;
   // The nation lacks a technology that this one needs.
   WAIT_REASON_PREREQUISITE = 7;
+  // Another nation occupies the province.
+  WAIT_REASON_OCCUPIED = 8;
 }
 
 enum HungerStage {

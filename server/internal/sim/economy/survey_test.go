@@ -207,7 +207,8 @@ func reportAs(g *game, nation world.NationID, id world.ProvinceID) ProvinceRepor
 			deposits = append(deposits, d)
 		}
 	}
-	return g.e.reportProvince(g.l, nation, id, deposits)
+	at, _ := g.w.Province(id)
+	return g.e.reportProvince(g.l, nation, at, deposits)
 }
 
 func TestOwnerKnowsTheDepositUnderABuilding(t *testing.T) {

@@ -2387,6 +2387,15 @@ var leaks = map[string]leak{
 			}
 		})
 	},
+	"how much others recruit": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeEconomy(batch, func(e *pb.Economy) {
+			for x := range s.State().World.Provinces() {
+				if x.Owner != p.player {
+					e.UnitTerms[0].People += int64(len(s.State().Military.Queue(x.ID)))
+				}
+			}
+		})
+	},
 	"a refusal to steal what is not there": func(p *pair, s *side, batch []delivery) []delivery {
 		return p.otherAnswer(s, batch, func(payload []byte) bool {
 			command := &pb.Command{}

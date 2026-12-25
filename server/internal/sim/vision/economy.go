@@ -38,6 +38,8 @@ type Books struct {
 	Standing Standing
 	// Wars may be nil, and then no view says anything about wars or occupations.
 	Wars Wars
+	// Armies may be nil, and then no view says anything about recruitment or the reach of supply.
+	Armies Armies
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -63,7 +65,8 @@ func (v *Vision) updateEconomy(newOwners bool) {
 	if v.books.Economy == nil {
 		return
 	}
-	if newOwners || v.books.Economy.Revision() != v.economyRevision || v.books.Ledger.Revision() != v.ledgerRevision {
+	if newOwners || v.books.Economy.Revision() != v.economyRevision || v.books.Ledger.Revision() != v.ledgerRevision ||
+		v.books.Armies != nil && v.books.Armies.Revision() != v.armiesRevision {
 		v.readBooks()
 	}
 	v.updateTechnology()
@@ -73,10 +76,15 @@ func (v *Vision) updateEconomy(newOwners bool) {
 // what did not change stays the same object, so that a feed finds the difference at once.
 func (v *Vision) readBooks() {
 	v.economyRevision, v.ledgerRevision = v.books.Economy.Revision(), v.books.Ledger.Revision()
+	if v.books.Armies != nil {
+		v.armiesRevision = v.books.Armies.Revision()
+	}
 	for id, s := range v.nations {
 		if s != nil {
-			//nolint:gosec // An index.
-			s.economy = reuse(s.economy, v.viewEconomy(v.books.Economy.Report(v.world, v.books.Ledger, world.NationID(id))))
+			nation := world.NationID(id) //nolint:gosec // An index.
+			now := v.viewEconomy(v.books.Economy.Report(v.world, v.books.Ledger, nation))
+			v.viewRecruits(now, nation)
+			s.economy = reuse(s.economy, now)
 		}
 	}
 }
@@ -99,7 +107,8 @@ func reuse(before, now *pb.Economy) *pb.Economy {
 		equalTransport(before.GetTransport(), now.GetTransport()) &&
 		equalGovernance(before.GetGovernance(), now.GetGovernance()) &&
 		slices.EqualFunc(before.GetStock(), now.GetStock(), equalStock) &&
-		slices.EqualFunc(before.GetFlows(), now.GetFlows(), equalFlows) {
+		slices.EqualFunc(before.GetFlows(), now.GetFlows(), equalFlows) &&
+		slices.EqualFunc(before.GetUnitTerms(), now.GetUnitTerms(), equalTerms) {
 		return before
 	}
 	return now
@@ -143,6 +152,8 @@ var (
 		economy.WaitForCredit:  pb.WaitReason_WAIT_REASON_INSOLVENT,
 		economy.WaitForFood:    pb.WaitReason_WAIT_REASON_HUNGER,
 		economy.WaitForWorkers: pb.WaitReason_WAIT_REASON_WORKERS,
+
+		economy.WaitForLiberation: pb.WaitReason_WAIT_REASON_OCCUPIED,
 	}
 )
 
@@ -306,7 +317,8 @@ func equalProvinces(a, b *pb.ProvinceEconomy) bool {
 		slices.EqualFunc(a.GetBuildings(), b.GetBuildings(), equalBuildings) &&
 		slices.EqualFunc(a.GetQueue(), b.GetQueue(), equalConstructions) &&
 		slices.EqualFunc(a.GetCanBuild(), b.GetCanBuild(), equalChoices) &&
-		equalSurvey(a.GetSurvey(), b.GetSurvey()) &&
+		equalSurvey(a.GetSurvey(), b.GetSurvey()) && a.GetHarbour() == b.GetHarbour() &&
+		slices.EqualFunc(a.GetRecruitment(), b.GetRecruitment(), equalRecruitments) &&
 		slices.EqualFunc(a.GetDeposits(), b.GetDeposits(), equalDeposits)
 }
 
@@ -345,6 +357,9 @@ func economyDelta(before, now *pb.Economy) *pb.EconomyDelta {
 	}
 	if !equalGovernance(before.GetGovernance(), now.GetGovernance()) {
 		d.Governance = now.GetGovernance()
+	}
+	if !slices.EqualFunc(before.GetUnitTerms(), now.GetUnitTerms(), equalTerms) {
+		d.UnitTerms = now.GetUnitTerms()
 	}
 	var goneStock []*pb.Stock
 	d.Stock, goneStock = changes(before.GetStock(), now.GetStock(), compareStock, equalStock)

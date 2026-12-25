@@ -38,14 +38,38 @@ type (
 		SurveyMinutes int64        `json:"survey_minutes"`
 		// Movement is what the client needs to show a way before it orders it.
 		Movement movementView `json:"movement"`
-		// Units are the names of the unit types.
-		Units []namedView `json:"units"`
+		// Units are the unit types. What a nation pays for one is in its view, as technologies change it.
+		Units []unitView `json:"units"`
+		// War is what a declaration costs.
+		War warView `json:"war"`
 		// Carries is how many land units each type of ship takes aboard, for those that take any.
 		Carries map[string]int64 `json:"carries"`
 		// Techs are all technologies, by key. What a nation knows of them is in its view, not here.
 		Techs []techView `json:"techs"`
 		// Calendar says how fast the years of a match pass.
 		Calendar calendarView `json:"calendar"`
+	}
+	unitView struct {
+		namedView
+		// Class is empty for civilians.
+		Class string `json:"class"`
+		// Upkeep is money per economy tick, and Food any food.
+		Upkeep int64 `json:"upkeep"`
+		Food   int64 `json:"food"`
+		// Supplies are what else it uses per economy tick.
+		Supplies []amountView `json:"supplies"`
+		// Requires are the keys of the technologies that it needs.
+		Requires []string `json:"requires"`
+	}
+	// warView has the points of relation, reputation and unrest that a declaration of war changes.
+	warView struct {
+		Relation             int64 `json:"relation"`
+		RelationNoCause      int64 `json:"relation_no_cause"`
+		ReputationNoCause    int64 `json:"reputation_no_cause"`
+		UnrestNoCause        int64 `json:"unrest_no_cause"`
+		RelationTreatyBroken int64 `json:"relation_treaty_broken"`
+		// ReputationTreatyBroken counts once for all treaties that the declaration breaks.
+		ReputationTreatyBroken int64 `json:"reputation_treaty_broken"`
 	}
 	techView struct {
 		namedView
@@ -151,7 +175,7 @@ func (c *Catalogue) get(w http.ResponseWriter, _ *http.Request, _ store.User) {
 
 func newCatalogueView(set *content.Set) catalogueView {
 	view := catalogueView{
-		Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []provinceView{}, Units: []namedView{},
+		Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []provinceView{}, Units: []unitView{},
 		Nations: []cultureView{}, Governance: newGovernanceView(set), Carries: map[string]int64{},
 	}
 	for key, n := range set.Nations.All() {
@@ -182,11 +206,19 @@ func newCatalogueView(set *content.Set) catalogueView {
 	}
 	view.Movement = newMovementView(set)
 	for key, u := range set.Units.All() {
-		view.Units = append(view.Units, namedView{key, u.Name})
+		unit := unitView{
+			namedView: namedView{key, u.Name}, Class: u.Class, Upkeep: u.Upkeep, Food: u.Food,
+			Supplies: viewIngredients(u.Supplies), Requires: []string{},
+		}
+		for _, t := range u.Requires {
+			unit.Requires = append(unit.Requires, string(t))
+		}
+		view.Units = append(view.Units, unit)
 		if u.Carries > 0 {
 			view.Carries[key] = u.Carries
 		}
 	}
+	view.War = newWarView(set)
 	view.Techs = newTechViews(set)
 	view.Calendar = newCalendarView()
 	artisan, master := economy.TrainingCosts(set)
@@ -218,11 +250,28 @@ func newTechViews(set *content.Set) []techView {
 	return views
 }
 
-func newGovernanceView(set *content.Set) governanceView {
-	number := func(key string) int64 {
-		n, _ := set.Balance.Get(key) // A match cannot start without them.
+// numbersOf reads balance numbers that a match cannot start without.
+func numbersOf(set *content.Set) func(key string) int64 {
+	return func(key string) int64 {
+		n, _ := set.Balance.Get(key)
 		return n.Value
 	}
+}
+
+func newWarView(set *content.Set) warView {
+	number := numbersOf(set)
+	return warView{
+		Relation:               number("relation_war_declared"),
+		RelationNoCause:        number("relation_war_without_cause"),
+		ReputationNoCause:      number("reputation_war_without_cause"),
+		UnrestNoCause:          number("war_without_cause_unrest"),
+		RelationTreatyBroken:   number("relation_treaty_broken"),
+		ReputationTreatyBroken: number("reputation_treaty_broken"),
+	}
+}
+
+func newGovernanceView(set *content.Set) governanceView {
+	number := numbersOf(set)
 	return governanceView{
 		LoadPerProvince:            number("load_per_province"),
 		LoadPerPopulation:          number("load_per_population"),

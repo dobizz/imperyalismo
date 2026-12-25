@@ -469,6 +469,10 @@ func TestValidateShortages(t *testing.T) {
 	if !slices.Equal(stages, []world.Supply{{Unit: pikes, Stage: world.StarvingUnit}}) {
 		t.Errorf("stages %v", stages)
 	}
+	stages = slices.Collect(d.m.SupplyStages())
+	if len(stages) != 2 || stages[1] != (world.Supply{Unit: guns, Stage: world.Supplied, Dry: true}) {
+		t.Errorf("stages %v, want one that only lacks powder", stages)
+	}
 	// A unit that goes takes its shortage with it.
 	d.m.bury(pikes)
 	if len(d.m.shortages) != 1 {

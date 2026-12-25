@@ -83,6 +83,7 @@ func (m *Military) Recruit(
 	p.recruiter = owner
 	p.last++
 	p.queue = append(p.queue, recruits{kind: kind, id: p.last})
+	m.revision++
 	return kernel.Accepted, nil
 }
 
@@ -104,6 +105,7 @@ func (m *Military) MoveInQueue(id world.ProvinceID, entry uint32, position int) 
 	moved := p.queue[i]
 	p.queue = slices.Delete(p.queue, i, i+1)
 	p.queue = slices.Insert(p.queue, min(max(position, 0), len(p.queue)), moved)
+	m.revision++
 }
 
 // Cancel takes an entry that is [Military.Queued] out of the queue. Its people go home, and the nation gets
@@ -115,6 +117,7 @@ func (m *Military) Cancel(e *economy.Economy, l *economy.Ledger, id world.Provin
 		return err
 	}
 	p.queue = slices.Delete(p.queue, i, i+1)
+	m.revision++
 	return nil
 }
 
@@ -159,6 +162,7 @@ func (m *Military) dropForeignOrders(e *economy.Economy, l *economy.Ledger, id w
 		}
 	}
 	p.queue, p.last, p.recruiter = nil, 0, owner
+	m.revision++
 	return nil
 }
 
@@ -176,6 +180,7 @@ func (m *Military) train(w *world.World, e *economy.Economy, l *economy.Ledger, 
 			continue
 		}
 		first := &p.queue[0]
+		m.revision++
 		rule := &m.rulesOf(at.Owner).units[first.kind]
 		if first.escrow == 0 {
 			if !affordable(l, at.Owner, rule.priced(rule.price)) || !e.Enlist(at.ID, rule.people) {

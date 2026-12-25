@@ -58,6 +58,12 @@ func TestOccupiedProvinceRests(t *testing.T) {
 	p.unrest = 30
 	g.occupy(id, enemy)
 
+	// The owner learns why nothing goes on.
+	if r := g.report(nation, id); r.Queue[0].Wait != WaitForLiberation || r.Artisans.Wait != WaitForLiberation ||
+		r.Masters.Wait != NoWait || r.Survey.Wait != WaitForLiberation {
+		t.Errorf("the owner is told %+v", r)
+	}
+
 	people, work, unrest := g.e.People(id), p.queue[0], p.unrest
 	bases := g.e.SupplyBases(g.w)
 	if bases[id-1].Connected || bases[id-1].Port {

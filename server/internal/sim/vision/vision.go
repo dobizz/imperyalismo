@@ -70,12 +70,15 @@ type Vision struct {
 	// books is empty until Follow. The revisions are those that the views were made from.
 	books                           Books
 	economyRevision, ledgerRevision uint64
-	marketRevision                  uint64
-	technologySource                technologySource
-	espionageRevision               uint64
-	embassyRevision                 uint64
-	contractRevision                contractRevision
-	standingRevision                uint64
+	armiesRevision                  uint64
+	// ownersRevision counts the changes of owners and occupiers.
+	ownersRevision    uint64
+	marketRevision    uint64
+	technologySource  technologySource
+	espionageRevision uint64
+	embassyRevision   uint64
+	contractRevision  contractRevision
+	standingRevision  uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -106,6 +109,8 @@ type source struct {
 	order world.Order
 	// supply is how short of supply the unit is. See [Vision.readSupply].
 	supply world.SupplyStage
+	// dry is set if it lacks another good than food.
+	dry bool
 }
 
 func (u *source) disc() disc { return disc{u.Hex, u.radius} }
@@ -160,6 +165,9 @@ type sight struct {
 	warStamp    warStamp
 	warfareRead bool
 	occupations []*pb.Occupation // And for the occupations that it has a part in.
+	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
+	reach      *pb.SupplyReach
+	reachStamp reachStamp
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -274,6 +282,9 @@ func observe(w *world.World, params Params, spare state) state {
 // advance moves vision on to a new state.
 func (v *Vision) advance(tick kernel.Tick, next state) {
 	newOwners := !slices.Equal(v.state.owners, next.owners) || !slices.Equal(v.state.occupiers, next.occupiers)
+	if newOwners {
+		v.ownersRevision++
+	}
 	v.look(tick, next)
 	v.number()
 	v.updateEconomy(newOwners)

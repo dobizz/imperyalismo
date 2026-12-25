@@ -145,7 +145,7 @@ type DepositReport struct {
 }
 
 // reportSurvey takes the province as its owner sees it, without the orders of others.
-func (e *Economy) reportSurvey(l *Ledger, owner world.NationID, p *province, insolvent bool) SurveyReport {
+func (e *Economy) reportSurvey(l *Ledger, owner world.NationID, p *province, rests Wait) SurveyReport {
 	switch {
 	case p.surveyed(owner):
 		return SurveyReport{Finished: true}
@@ -154,8 +154,8 @@ func (e *Economy) reportSurvey(l *Ledger, owner world.NationID, p *province, ins
 	}
 	r := SurveyReport{Ordered: true, Done: p.survey.done, Time: e.rules.balance.surveyTicks}
 	switch {
-	case insolvent:
-		r.Wait = WaitForCredit
+	case rests != NoWait:
+		r.Wait = rests
 	case p.survey.escrow == 0:
 		r.Missing = missing(l, owner, []amount{e.rules.balance.surveyCost})
 		r.Wait = waitFor(r.Missing)

@@ -13,7 +13,7 @@ import (
 func TestEqualLooksAtEveryField(t *testing.T) {
 	finances, province, transport := &pb.Finances{}, &pb.ProvinceEconomy{}, &pb.Transport{}
 	offer, own, cargo, partner, price := &pb.Offer{}, &pb.OwnOffer{}, &pb.Cargo{}, &pb.TradePartner{}, &pb.MarketPrice{}
-	technology, spy := &pb.Technology{}, &pb.Spy{}
+	technology, spy, terms := &pb.Technology{}, &pb.Spy{}, &pb.UnitTerms{}
 	for _, m := range []struct {
 		message proto.Message
 		equal   func(proto.Message) bool
@@ -22,6 +22,7 @@ func TestEqualLooksAtEveryField(t *testing.T) {
 		{transport, func(m proto.Message) bool { return equalTransport(transport, m.(*pb.Transport)) }},
 		{technology, func(m proto.Message) bool { return equalTechnology(technology, m.(*pb.Technology)) }},
 		{province, func(m proto.Message) bool { return equalProvinces(province, m.(*pb.ProvinceEconomy)) }},
+		{terms, func(m proto.Message) bool { return equalTerms(terms, m.(*pb.UnitTerms)) }},
 		{spy, func(m proto.Message) bool { return equalSpies(spy, m.(*pb.Spy)) }},
 		{offer, func(m proto.Message) bool { return equalOffers(offer, m.(*pb.Offer)) }},
 		{own, func(m proto.Message) bool { return equalOwnOffers(own, m.(*pb.OwnOffer)) }},
