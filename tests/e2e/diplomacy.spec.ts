@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures";
 import { another, call, player } from "./players";
 
 // Portugal proposes a treaty, Japan answers with other terms, Portugal signs those and pays. Then they write to
-// each other. Each has a browser of its own.
+// each other. Each has a browser of its own. Not with alice, whom the other tests give all the matches she may have.
 
 const SECOND = 1000;
 /** Two browsers draw maps at once, which a busy machine does slowly. */
@@ -38,7 +38,7 @@ async function money(page: Page): Promise<number> {
 }
 
 test("two players bargain over a treaty and write to each other", async ({
-  page: alice,
+  page: carol,
   browser,
   baseURL: url,
 }, testInfo) => {
@@ -46,43 +46,43 @@ test("two players bargain over a treaty and write to each other", async ({
   const baseURL = url ?? "";
   const other = await another(browser, baseURL);
   const bob = other.page;
-  await alice.setViewportSize({ width: 390, height: 844 });
+  await carol.setViewportSize({ width: 390, height: 844 });
   await bob.setViewportSize({ width: 1280, height: 720 });
-  await alice.emulateMedia({ colorScheme: "dark" });
+  await carol.emulateMedia({ colorScheme: "dark" });
   const shot = async (page: Page, name: string) => {
     const sideways = (element: Element) => element.scrollWidth - element.clientWidth;
     expect(await panel(page).evaluate(sideways)).toBe(0);
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   };
-  await player(alice, "alice", "Lapulapu");
+  await player(carol, "carol", "Sulayman");
   await player(bob, "bob", "Humabon");
-  const { id } = await call(alice, baseURL, "post", "/api/matches", {
+  const { id } = await call(carol, baseURL, "post", "/api/matches", {
     name: "Bargaining",
     duration_days: 7,
     max_seats: 2,
   });
   await call(bob, baseURL, "post", `/api/matches/${id}/join`);
-  await call(alice, baseURL, "put", `/api/matches/${id}/nation`, { nation: "portugal" });
+  await call(carol, baseURL, "put", `/api/matches/${id}/nation`, { nation: "portugal" });
   await call(bob, baseURL, "put", `/api/matches/${id}/nation`, { nation: "japan" });
-  await call(alice, baseURL, "post", `/api/matches/${id}/start`);
-  await Promise.all([alice.goto(`/match/${id}`), bob.goto(`/match/${id}`)]);
+  await call(carol, baseURL, "post", `/api/matches/${id}/start`);
+  await Promise.all([carol.goto(`/match/${id}`), bob.goto(`/match/${id}`)]);
 
   // Portugal offers a little money for a pact.
-  await open(alice, "Nations");
-  await shot(alice, "nations-small");
+  await open(carol, "Nations");
+  await shot(carol, "nations-small");
   const before = await money(bob);
-  await open(alice, "Nations");
-  await panel(alice).getByRole("button", { name: /Japan/ }).click();
-  await button(alice, "Propose a treaty").click();
-  await button(alice, "Add to: You give").click();
-  await panel(alice).getByLabel("How many ducats").fill("100");
-  await panel(alice).getByLabel("Kind of term: Both of you").selectOption("nonAggressionPact");
-  await button(alice, "Add to: Both of you").click();
-  await panel(alice).getByLabel("For how many hours").fill("48");
-  await expect(panel(alice)).toContainText("Sending it sets aside 100 ducats at once.");
-  await shot(alice, "builder-small");
-  await button(alice, "Send proposal").click();
-  await patiently(panel(alice).getByRole("region", { name: "From you" })).toContainText(
+  await open(carol, "Nations");
+  await panel(carol).getByRole("button", { name: /Japan/ }).click();
+  await button(carol, "Propose a treaty").click();
+  await button(carol, "Add to: You give").click();
+  await panel(carol).getByLabel("How many ducats").fill("100");
+  await panel(carol).getByLabel("Kind of term: Both of you").selectOption("nonAggressionPact");
+  await button(carol, "Add to: Both of you").click();
+  await panel(carol).getByLabel("For how many hours").fill("48");
+  await expect(panel(carol)).toContainText("Sending it sets aside 100 ducats at once.");
+  await shot(carol, "builder-small");
+  await button(carol, "Send proposal").click();
+  await patiently(panel(carol).getByRole("region", { name: "From you" })).toContainText(
     "100 ducats",
   );
 
@@ -98,15 +98,15 @@ test("two players bargain over a treaty and write to each other", async ({
   await button(bob, "Send answer").click();
 
   // Portugal looks at it once more, and signs.
-  const received = panel(alice).getByRole("region", { name: "To you" });
+  const received = panel(carol).getByRole("region", { name: "To you" });
   await patiently(received).toContainText(`${PAID} ducats`);
-  await expect(panel(alice)).toContainText("You have no open proposals.");
-  await button(alice, /^Accept proposal/).click();
+  await expect(panel(carol)).toContainText("You have no open proposals.");
+  await button(carol, /^Accept proposal/).click();
   await expect(received).toContainText(`Your signature takes ${PAID} ducats from you at once.`);
-  await shot(alice, "sign-small");
-  await button(alice, "Yes, sign").click();
+  await shot(carol, "sign-small");
+  await button(carol, "Yes, sign").click();
   for (const [page, partner] of [
-    [alice, /Japan/],
+    [carol, /Japan/],
     [bob, /Portugal/],
   ] as const) {
     await open(page, "Nations");
@@ -124,13 +124,13 @@ test("two players bargain over a treaty and write to each other", async ({
   expect(await money(bob)).toBeGreaterThan(before + PAID / 2);
 
   // What looks like a page is only text.
-  await open(alice, "Nations");
-  await button(alice, "Messages").last().click();
+  await open(carol, "Nations");
+  await button(carol, "Messages").last().click();
   const writeTo = (page: Page) => panel(page).getByLabel(/^Write to/);
-  await writeTo(alice).fill(EVIL);
-  await button(alice, "Send").click();
-  await patiently(panel(alice).getByRole("log")).toContainText(EVIL);
-  await expect(writeTo(alice)).toHaveValue("");
+  await writeTo(carol).fill(EVIL);
+  await button(carol, "Send").click();
+  await patiently(panel(carol).getByRole("log")).toContainText(EVIL);
+  await expect(writeTo(carol)).toHaveValue("");
   await patiently(news).toContainText("(Portugal) has written to you.");
   await open(bob, "Messages");
   await panel(bob).getByLabel("With").selectOption("portugal");
@@ -138,16 +138,16 @@ test("two players bargain over a treaty and write to each other", async ({
   await expect(log).toContainText(EVIL);
   await expect(log.locator("script, img")).toHaveCount(0);
   expect(await bob.evaluate(() => "hacked" in window)).toBe(false);
-  await shot(alice, "chat-small");
+  await shot(carol, "chat-small");
   await shot(bob, "chat-large");
 
   // Whom Japan mutes is not told and is not heard, also after a reload.
   await button(bob, "Mute nation").click();
   await patiently(panel(bob)).toContainText("You have muted");
   await expect(log).not.toContainText("hacked");
-  await writeTo(alice).fill("Are you there?");
-  await writeTo(alice).press("Enter");
-  await patiently(panel(alice).getByRole("log")).toContainText("Are you there?");
+  await writeTo(carol).fill("Are you there?");
+  await writeTo(carol).press("Enter");
+  await patiently(panel(carol).getByRole("log")).toContainText("Are you there?");
   await bob.reload();
   await open(bob, "Messages");
   await panel(bob).getByLabel("With").selectOption("portugal");
