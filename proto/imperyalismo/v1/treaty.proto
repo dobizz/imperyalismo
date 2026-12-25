@@ -1,0 +1,138 @@
+syntax = "proto3";
+
+package imperyalismo.v1;
+
+option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
+
+// TreatyTerm is one part of a treaty. Later tasks add kinds.
+//
+// An embassy, a trade agreement, an embargo and a pact last the whole hours that they name, from the signature,
+// and then end by themselves. A command is MALFORMED if the hours are outside the limits of the game. It is
+// NOT_ABLE if it asks for an embassy or a trade agreement that the two nations have, or for a trade agreement
+// or an embargo without an embassy between them, neither in force nor in the same terms.
+//
+// The pacts are the non-aggression pact, the defensive pact and the alliance. Each includes those before it. A
+// treaty has at most one. A command is NOT_ABLE if it asks for one that the two nations have, or that is included
+// in one that they have.
+message TreatyTerm {
+  oneof term {
+    TreatyPayment payment = 1;
+    TreatyTechnology technology = 2;
+    TreatyEmbassy embassy = 3;
+    TreatyTradeAgreement trade_agreement = 4;
+    TreatyEmbargo embargo = 5;
+    TreatySubsidy subsidy = 6;
+    TreatyLoan loan = 7;
+    TreatyPeace peace = 8;
+    TreatyNonAggressionPact non_aggression_pact = 9;
+    TreatyDefensivePact defensive_pact = 10;
+    TreatyAlliance alliance = 11;
+  }
+}
+
+// TreatyNonAggressionPact makes a declaration of war between the two give notice first.
+message TreatyNonAggressionPact {
+  uint32 hours = 1;
+}
+
+// TreatyDefensivePact makes each of the two call the other when a nation starts a war against it.
+message TreatyDefensivePact {
+  uint32 hours = 1;
+}
+
+// TreatyAlliance makes each of the two call the other in every war. The units of each are at home with the other.
+message TreatyAlliance {
+  uint32 hours = 1;
+}
+
+// TreatyPeace ends the war between the two nations with the signature. A treaty between two nations at war
+// must have it, and no other can.
+message TreatyPeace {}
+
+// TreatySubsidy gives an amount of money or of one good every so many hours. Each instalment is paid from what
+// the payer has when it is due, on a whole hour. A subsidy that is late for too long breaks the treaty in the
+// name of the payer.
+message TreatySubsidy {
+  TreatySide payer = 1;
+  // One instalment.
+  oneof asset {
+    // In thousandths of a ducat.
+    int64 money = 2;
+    GoodAmount good = 3;
+  }
+  uint32 every_hours = 4;
+  uint32 times = 5;
+}
+
+// TreatyLoan lends money with the signature. The other side pays back a total in equal instalments, on whole
+// hours, of which the last takes what rounding leaves. A loan that is late for too long is in default: all that
+// is left is due at once.
+//
+// A command is NOT_ABLE if the sender would borrow and owes, or has asked for, as many loans as a nation may.
+message TreatyLoan {
+  TreatySide lender = 1;
+  // In thousandths of a ducat.
+  int64 amount = 2;
+  // What is paid back in all, which is at least the amount. In thousandths of a ducat.
+  int64 repayment = 3;
+  uint32 every_hours = 4;
+  uint32 instalments = 5;
+}
+
+// TreatyEmbassy opens an embassy in both directions. Each nation then sees rough figures about the other.
+message TreatyEmbassy {
+  uint32 hours = 1;
+}
+
+// TreatyTradeAgreement limits the tariffs that the two nations take from each other.
+message TreatyTradeAgreement {
+  uint32 hours = 1;
+}
+
+// TreatyEmbargo closes trade with a third nation for the sides that promise it, whatever they have set.
+message TreatyEmbargo {
+  // Whether the sender promises it, and whether the other nation does. At least one does.
+  bool sender = 1;
+  bool other = 2;
+  // The key of the third nation.
+  string nation = 3;
+  uint32 hours = 4;
+}
+
+// TreatyTechnology teaches the other nation a technology when the treaty is signed. The giver keeps it.
+//
+// A command is NOT_ABLE if the year of the technology has not come, or if the sender would have to give what
+// it does not know, or would get what it knows or lacks a prerequisite for. If that is so for the other
+// nation, only the other nation is told.
+message TreatyTechnology {
+  TreatySide giver = 1;
+  // The key of the technology.
+  string technology = 2;
+}
+
+// TreatyPayment hands over money or a good.
+message TreatyPayment {
+  TreatySide payer = 1;
+  oneof asset {
+    // In thousandths of a ducat.
+    int64 money = 2;
+    GoodAmount good = 3;
+  }
+  // Hours from the signature to the payment. 0 is at once.
+  uint32 after_hours = 4;
+}
+
+// TreatySide is a nation as seen by the sender of the command. In a view, the sender is the nation that gets it.
+enum TreatySide {
+  TREATY_SIDE_UNSPECIFIED = 0;
+  TREATY_SIDE_SENDER = 1;
+  TREATY_SIDE_OTHER = 2;
+}
+
+// GoodAmount is an amount of one good.
+message GoodAmount {
+  // The key of the good.
+  string good = 1;
+  // In thousandths of a unit.
+  int64 amount = 2;
+}

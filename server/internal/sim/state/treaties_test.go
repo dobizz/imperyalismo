@@ -3,6 +3,7 @@ package state
 import (
 	"encoding/binary"
 	"errors"
+	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -267,5 +268,51 @@ func TestRestoreChecksTreaties(t *testing.T) {
 	}
 	if _, err := Restore(snapshot(t, m), realContent()); !errors.Is(err, kernel.ErrEncoding) {
 		t.Errorf("Restore() = %v, want ErrEncoding", err)
+	}
+}
+
+// The view tells both nations of a treaty the same, from their own side, so its terms can be sent back as they are.
+func TestTreatiesInTheView(t *testing.T) {
+	t.Parallel()
+	m := newRealMatch(t)
+	setMoney(t, m, nationAt(t, m, 1), 1000)
+	setMoney(t, m, nationAt(t, m, 2), 1000)
+	first, second := keyOf(t, m, 1), keyOf(t, m, 2)
+	treatiesOf := func(seat kernel.Seat) []*pb.Treaty {
+		t.Helper()
+		view, _ := m.View(seat)
+		return view.GetTreaties().GetTreaties()
+	}
+	must(t, m, 1, proposeTo(second, pays(sender, 100, 0), pays(other, 50, 1)))
+	received := treatiesOf(2)
+	if len(received) != 1 || received[0].GetNation() != first || received[0].GetProposed() || received[0].GetLapseTick() == 0 ||
+		!proto.Equal(received[0].GetClauses()[0].GetTerm(), pays(other, 100, 0)) {
+		t.Fatalf("the recipient sees %v", received)
+	}
+	var terms []*pb.TreatyTerm
+	for _, c := range received[0].GetClauses() {
+		terms = append(terms, c.GetTerm())
+	}
+	must(t, m, 2, counterTo(first, received[0].GetNumber(), terms...))
+	back := treatiesOf(1)
+	if len(back) != 1 || back[0].GetNumber() != 2 || !proto.Equal(back[0].GetClauses()[0].GetTerm(), pays(sender, 100, 0)) {
+		t.Fatalf("the counter-proposal is %v", back)
+	}
+	must(t, m, 1, acceptFrom(second, 2))
+	signed := treatiesOf(2)
+	if len(signed) != 1 || !signed[0].GetSigned() || !signed[0].GetClauses()[0].GetDone() || signed[0].GetClauses()[1].GetDueTick() == 0 {
+		t.Errorf("in force: %v", signed)
+	}
+	view, _ := m.View(1)
+	if len(view.GetRelations()) != 4 {
+		t.Errorf("relations = %v", view.GetRelations())
+	}
+	must(t, m, 1, breakWith(second, 2))
+	for seat, relation := range map[kernel.Seat]int32{2: -60, 3: 0} { // Everybody sees the reputation, and nobody else the relation.
+		view, _ = m.View(seat)
+		i := slices.IndexFunc(view.GetRelations(), func(r *pb.Relation) bool { return r.GetNation() == first })
+		if r := view.GetRelations()[i]; view.GetTreaties() != nil || r.GetReputation() != 50 || r.GetRelation() != relation {
+			t.Errorf("after the break, seat %d has %v and %v", seat, view.GetTreaties(), r)
+		}
 	}
 }

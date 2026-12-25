@@ -156,6 +156,7 @@ type Treaties struct {
 	partings  []parting    // By breaker and other. See pacts.go.
 	pacts     pactTable    // Follows from the list.
 	revision  uint64       // See Revision.
+	drafts    uint64       // Counts the proposals that were made, and what was removed. See PaperRevision.
 }
 
 type pairNumber struct {
@@ -428,6 +429,7 @@ func (t *Treaties) propose(
 	t.numbers[place] = pair
 	t.last = treaty.id
 	t.list = append(t.list, treaty)
+	t.drafts++
 	return treaty.Number, nil
 }
 
@@ -667,6 +669,7 @@ func (t *Treaties) drop(ledger *economy.Ledger, treaty *Treaty) error {
 }
 
 func (t *Treaties) remove(id uint32) {
+	t.drafts++
 	t.contracts = slices.DeleteFunc(t.contracts, func(k contract) bool { return k.treaty == id })
 	t.list = slices.DeleteFunc(t.list, func(treaty Treaty) bool { return treaty.id == id })
 }

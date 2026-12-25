@@ -33,6 +33,7 @@ type Relations struct {
 	// pairs holds the relations by the position that pair returns, and nation reputations by the
 	// position in nations.
 	pairs, trust []tally
+	revision     uint64 // See Revision.
 }
 
 // scale is the rules for one of the two values. It never changes.
@@ -169,12 +170,16 @@ func (r *Relations) Record(cause Cause, actor, other world.NationID) error {
 	nation, _ := slices.BinarySearch(r.nations, actor)
 	r.pairs[pair] = r.relation.add(r.pairs[pair], c)
 	r.trust[nation] = r.reputation.add(r.trust[nation], c)
+	r.revision++
 	return nil
 }
 
 // Drift takes one point from every cause when a step is due. Call it at the governance cadence. The
 // tick decides which steps are due, so it needs no state of its own.
 func (r *Relations) Drift(tick kernel.Tick) {
+	if tick%r.relation.drift == 0 || tick%r.reputation.drift == 0 {
+		r.revision++
+	}
 	if tick%r.relation.drift == 0 {
 		for i, t := range r.pairs {
 			r.pairs[i] = r.relation.fade(t)

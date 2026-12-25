@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package imperyalismo.v1;
 
+import "imperyalismo/v1/treaty.proto";
+
 option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
 
 // ServerMessage is the envelope for everything the server sends over the game socket.
@@ -70,6 +72,90 @@ message ViewSnapshot {
   SupplyReach supply_reach = 29;
   // The pacts of the nation, and the notices and calls to war that it has a part in. Not set if there are none.
   Obligations obligations = 30;
+  // How the nation stands with every nation of the match, itself included, by nation. The relation between two
+  // others is never here.
+  repeated Relation relations = 31;
+  // The treaties and open proposals of the nation. Not set if there are none.
+  Treaties treaties = 32;
+}
+
+// Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
+// part is public.
+message Relation {
+  // The key of the other nation, or of the nation itself.
+  string nation = 1;
+  // The relation between the two, the same in both directions, and the points that add up to it. 0 and none for the
+  // nation itself.
+  sint32 relation = 2;
+  repeated CausePoints causes = 3;
+  // The reputation of the other nation, which is public, and the points that change it from what every nation starts
+  // with.
+  uint32 reputation = 4;
+  repeated CausePoints reputation_causes = 5;
+}
+
+// CausePoints is what one cause adds to a relation or a reputation, or takes away. All fade with time.
+message CausePoints {
+  DiplomaticCause cause = 1;
+  sint32 points = 2;
+}
+
+// DiplomaticCause says why a relation or a reputation changed.
+enum DiplomaticCause {
+  DIPLOMATIC_CAUSE_UNSPECIFIED = 0;
+  DIPLOMATIC_CAUSE_TRADE_AGREEMENT = 1;
+  DIPLOMATIC_CAUSE_TRADE_COMPLETED = 2;
+  DIPLOMATIC_CAUSE_EMBASSY_OPENED = 3;
+  DIPLOMATIC_CAUSE_NON_AGGRESSION_PACT = 4;
+  DIPLOMATIC_CAUSE_DEFENSIVE_PACT = 5;
+  DIPLOMATIC_CAUSE_ALLIANCE = 6;
+  DIPLOMATIC_CAUSE_ROYAL_MARRIAGE = 7;
+  DIPLOMATIC_CAUSE_GIFT = 8;
+  DIPLOMATIC_CAUSE_TREATY_KEPT = 9;
+  DIPLOMATIC_CAUSE_CALL_HONOURED = 10;
+  DIPLOMATIC_CAUSE_PEACE_SIGNED = 11;
+  DIPLOMATIC_CAUSE_EMBARGO = 12;
+  DIPLOMATIC_CAUSE_LOAN_DEFAULT = 13;
+  DIPLOMATIC_CAUSE_SPY_CAUGHT = 14;
+  DIPLOMATIC_CAUSE_CALL_REFUSED = 15;
+  DIPLOMATIC_CAUSE_TREATY_BROKEN = 16;
+  DIPLOMATIC_CAUSE_WAR_DECLARED = 17;
+  DIPLOMATIC_CAUSE_WAR_WITHOUT_CAUSE = 18;
+  DIPLOMATIC_CAUSE_MINOR_CONQUERED = 19;
+}
+
+// Treaties holds the treaties in force and the open proposals of a nation, by the other nation and number.
+message Treaties {
+  repeated Treaty treaties = 1;
+}
+
+// Treaty is a treaty or a proposal as one of its two nations knows it. The other one gets the same facts. Whether the
+// other side could pay or do its part is never here.
+message Treaty {
+  // The key of the other nation.
+  string nation = 1;
+  // Identifies it among those between the two nations, as in the commands.
+  uint32 number = 2;
+  // Whether this nation made the proposal, and otherwise it received it.
+  bool proposed = 3;
+  // Whether it is in force. Otherwise it is an open proposal.
+  bool signed = 4;
+  // The tick at which a proposal lapses if nobody answers it, and 0 for a treaty in force.
+  uint32 lapse_tick = 5;
+  // Whether BreakTreaty can end it. It cannot end a proposal, or a treaty of which only a debt is left that is due.
+  bool breakable = 6;
+  repeated TreatyClause clauses = 7;
+}
+
+// TreatyClause is a term of a treaty. The contracts of the view name a subsidy or loan by its place in the list.
+message TreatyClause {
+  // The sender in it is the nation that gets the view. So the terms can be sent back as they are in a CounterTreaty.
+  TreatyTerm term = 1;
+  // Whether it is fulfilled or has ended.
+  bool done = 2;
+  // When a term in force is paid or ends. 0 if it is done, in a proposal, and for subsidies and loans, of which the
+  // contracts of the view say more.
+  uint32 due_tick = 3;
 }
 
 // Obligations is what the pacts of a nation mean for it. Others learn of none of it.
@@ -460,6 +546,10 @@ message ViewDelta {
   SupplyReach supply_reach = 29;
   // All of it anew, in place of the last. Not set if it is the same.
   Obligations obligations = 30;
+  // The entries that changed, which replace those of the same nation. None ever goes.
+  repeated Relation relations = 31;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Treaties treaties = 32;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.

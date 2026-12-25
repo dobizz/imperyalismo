@@ -528,10 +528,20 @@ var hiddenChanges = []hiddenChange{
 	{"relations of others", func(p *pair) {
 		for range 1 + p.rng.IntN(5) {
 			actor, other := p.twoRivals()
-			if err := p.other.State().Relations.Record(pick(p.rng, diplomacy.AllCauses()), actor, other); err != nil {
+			cause := pick(p.rng, diplomacy.AllCauses())
+			if err := p.other.State().Relations.Record(cause, actor, other); err != nil {
+				p.t.Fatal(err)
+			}
+			// Reputations are public, so the same nation did the same in the first match, but to somebody else.
+			third := p.rivals[(slices.Index(p.rivals, other)+1)%len(p.rivals)]
+			if third == actor {
+				third = p.rivals[(slices.Index(p.rivals, other)+2)%len(p.rivals)]
+			}
+			if err := p.plain.State().Relations.Record(cause, actor, third); err != nil {
 				p.t.Fatal(err)
 			}
 		}
+		p.plain.vision.Vision().Update(0) // It looked before this.
 		p.used["relations of others"] = true
 	}},
 	{"treaties of others", func(p *pair) {
@@ -2507,6 +2517,25 @@ var leaks = map[string]leak{
 				serial, ok := s.vision.Vision().Offer(rival, command.GetCancelOffer().GetOffer())
 				return ok && s.State().Market.Owns(rival, serial)
 			})
+		})
+	},
+	"the relation between two others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			relation, _ := s.State().Relations.Relation(p.rivals[0], p.rivals[1])
+			for _, r := range view.GetRelations() {
+				if r.GetNation() == p.keys[p.rivals[0]] {
+					r.Relation += int32(relation) //nolint:gosec // A few hundred points.
+				}
+			}
+		})
+	},
+	"how many treaties others have": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for a := range s.State().Treaties.InForce() {
+				if a == p.rivals[0] && view.GetTreaties() != nil {
+					view.Treaties.Treaties[0].Number++
+				}
+			}
 		})
 	},
 	"counter-spies in the chance of capture": func(p *pair, s *side, batch []delivery) []delivery {

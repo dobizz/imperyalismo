@@ -72,7 +72,7 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
@@ -364,12 +364,33 @@ var decisions = map[string]decision{
 	"diplomacy.Relations.relation":   withheld("the rules, which are in the content"),
 	"diplomacy.Relations.reputation": withheld("the rules, which are in the content"),
 	"diplomacy.Relations.nations":    withheld("internal IDs"),
-	"diplomacy.Relations.pairs":      withheld("no design says who may know the relation of two other nations"),
-	"diplomacy.Relations.trust":      withheld("public, but the view has no place for it yet"),
+	"diplomacy.Relations.pairs":      decidedInside(), // Each only to the two nations of the pair. Nobody is told that of two others.
+	"diplomacy.Relations.trust":      decidedInside(), // Public by design.
+	"diplomacy.entry.cause":          sentAs("CausePoints.cause"),
+	"diplomacy.entry.points":         sentAs("CausePoints.points", "Relation.relation", "Relation.reputation"),
+	"diplomacy.Relations.revision":   withheld("tells how often the relations of all nations change"),
 
-	"diplomacy.Treaties.rules":   withheld("the rules, which are in the content"),
-	"diplomacy.Treaties.last":    withheld("tells how much all nations negotiate"),
-	"diplomacy.Treaties.list":    withheld("only for the two nations of each treaty, and the view has no place for it yet. Task P6-14 shows it"),
+	"diplomacy.Treaties.rules": withheld("the rules, which are in the content"),
+	"diplomacy.Treaties.last":  withheld("tells how much all nations negotiate"),
+	// Only to the two nations of each treaty, see "What relations and treaties show" in anti-cheat.md.
+	"diplomacy.Treaties.list":    decidedInside(),
+	"diplomacy.Treaty.id":        withheld("tells how much all nations negotiate. The view has the number of the pair"),
+	"diplomacy.Treaty.Number":    sentAs("Treaty.number"),
+	"diplomacy.Treaty.Proposer":  sentAs("Treaty.proposed", "TreatyPayment.payer", "TreatyTechnology.giver", "TreatySubsidy.payer", "TreatyLoan.lender", "TreatyEmbargo.sender", "TreatyEmbargo.other"),
+	"diplomacy.Treaty.Recipient": sentAs("Treaty.proposed"),
+	"diplomacy.Treaty.Signed":    sentAs("Treaty.signed", "Treaty.breakable"),
+	"diplomacy.Treaty.Since":     sentAs("Treaty.lapse_tick", "TreatyClause.due_tick"),
+	"diplomacy.Treaty.Clauses":   decidedInside(),
+	"diplomacy.Clause.Done":      sentAs("TreatyClause.done"),
+	// All of each term. Both nations have agreed to it, or one has proposed it to the other.
+	"diplomacy.Clause.Term": sentAs(
+		"TreatyPayment.money", "GoodAmount.good", "GoodAmount.amount", "TreatyPayment.after_hours",
+		"TreatyTechnology.technology", "TreatyEmbassy.hours", "TreatyTradeAgreement.hours", "TreatyEmbargo.hours",
+		"TreatySubsidy.money", "TreatySubsidy.every_hours", "TreatySubsidy.times",
+		"TreatyLoan.amount", "TreatyLoan.repayment", "TreatyLoan.every_hours", "TreatyLoan.instalments",
+		"TreatyNonAggressionPact.hours", "TreatyDefensivePact.hours", "TreatyAlliance.hours",
+	),
+	"diplomacy.Treaties.drafts":  withheld("tells how much all nations negotiate"),
 	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
 
 	"diplomacy.Treaties.revision": withheld("tells how much all nations negotiate"),

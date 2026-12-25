@@ -84,6 +84,8 @@ type Vision struct {
 	standingRevision  uint64
 	// dutyRevision is one more than that of the duties, or 0 before they were read.
 	dutyRevision uint64
+	// relationRevision and treatyRevision are the same for relations and for treaties.
+	relationRevision, treatyRevision uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -188,6 +190,9 @@ type sight struct {
 	occupations []*pb.Occupation // And for the occupations that it has a part in.
 	// obligations is the same for pacts, notices and calls.
 	obligations *pb.Obligations
+	// relations is the same for how all nations stand, by key, and treaties for its treaties and proposals.
+	relations []*pb.Relation
+	treaties  *pb.Treaties
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
@@ -339,6 +344,8 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readWarfare()
 	v.readOccupations()
 	v.readObligations()
+	v.readRelations()
+	v.readTreaties()
 }
 
 // look works out what everybody sees in a new state. It first finds what each nation sees by its own eyes, and then

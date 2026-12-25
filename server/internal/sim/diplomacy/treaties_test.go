@@ -406,7 +406,7 @@ func TestNewTreatiesErrors(t *testing.T) {
 func TestTreatyFieldsAreEncoded(t *testing.T) {
 	b := newTable(t)
 	b.propose(3, alice, bruno, grain(Recipient, 1, 2))
-	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.reports", "Treaties.contracts", "Treaties.trusted",
+	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.drafts", "Treaties.reports", "Treaties.contracts", "Treaties.trusted",
 		"Treaties.bank", "Treaties.wars", "Treaties.partings", "Treaties.pacts", "Clause.Term") {
 		t.Errorf("%s is not encoded", path)
 	}
@@ -425,7 +425,7 @@ func TestRestoreTreaties(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored.revision = b.revision // Not part of the state.
+	restored.revision, restored.drafts = b.revision, b.drafts // Not part of the state.
 	if !reflect.DeepEqual(restored, b.Treaties) {
 		t.Errorf("restored %+v\nwant %+v", restored, b.Treaties)
 	}
