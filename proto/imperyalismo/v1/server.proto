@@ -60,6 +60,61 @@ message ViewSnapshot {
   repeated Siege sieges = 24;
   // The subsidies and loans of the nation that are not paid, by the other nation, treaty and term.
   repeated Contract contracts = 25;
+  // All wars, and the truces and causes for war of the nation. Not set if there are none.
+  Warfare warfare = 26;
+  // The occupations in which the nation is the owner or the occupier, by province.
+  repeated Occupation occupations = 27;
+  // The reserves and rules of the nation itself. There is never anything here about those of another.
+  StandingOrders standing_orders = 28;
+}
+
+// Warfare says who is at war. Wars are public. Truces and causes are those of the nation that gets the view.
+message Warfare {
+  // By the lower and then the higher of the two nations in the order of the server.
+  repeated War wars = 1;
+  // By nation.
+  repeated Truce truces = 2;
+  // The keys of the nations against which the nation has a cause for war, sorted.
+  repeated string causes = 3;
+}
+
+// War is a war between two nations.
+message War {
+  // The key of the nation that declared it, and of the nation it was declared on.
+  string aggressor = 1;
+  string defender = 2;
+  // The tick from which the war counts.
+  uint32 since_tick = 3;
+  // Whether the aggressor had a cause.
+  bool with_cause = 4;
+}
+
+// Truce is the time in which neither the nation nor another can declare war on the other.
+message Truce {
+  // The key of the other nation.
+  string nation = 1;
+  // The first tick at which war can be declared again.
+  uint32 until_tick = 2;
+}
+
+// Occupation is a province that the nation occupies, or that another occupies and the nation owns.
+message Occupation {
+  // The key of the province.
+  string province = 1;
+  // The key of the other nation: the owner if the nation occupies it, and otherwise the occupier.
+  string nation = 2;
+  // Whether the nation is the occupier.
+  bool occupying = 3;
+  // The tick at which the province goes to the occupier, if the occupation lasts until then.
+  uint32 transfer_tick = 4;
+}
+
+// OccupationDelta turns the occupations of the previous view into those of this one.
+message OccupationDelta {
+  // New occupations, and those that changed, which replace the one of the same province.
+  repeated Occupation occupations = 1;
+  // The keys of the provinces whose occupation is over for the nation.
+  repeated string removed = 2;
 }
 
 // Siege is the siege of a town by one nation. Only the holder of the town and that nation are told of it.
@@ -322,6 +377,12 @@ message ViewDelta {
   SiegeDelta sieges = 24;
   // Not set if no subsidy or loan changed.
   ContractDelta contracts = 25;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Warfare warfare = 26;
+  // Not set if no occupation changed.
+  OccupationDelta occupations = 27;
+  // Not set if nothing changed in the standing orders. Otherwise it replaces them.
+  StandingOrders standing_orders = 28;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -962,4 +1023,61 @@ message Pong {
   uint32 nonce = 1;
   // The current tick of the match.
   uint32 tick = 2;
+}
+
+// StandingOrders are the reserves and rules of a nation.
+message StandingOrders {
+  // What the rules leave in the national stock, by good. Money has no good.
+  repeated Stock reserves = 1;
+  // The rules, the one with the highest priority first.
+  repeated StandingRule rules = 2;
+}
+
+// StandingRule is one rule and what came of it.
+message StandingRule {
+  // Names the rule in commands. No other rule of the nation ever has the same number.
+  uint32 rule = 1;
+  bool on = 2;
+  oneof kind {
+    TrainWorkersRule train_workers = 10;
+  }
+  // Unspecified until the rule is evaluated, after it is put.
+  RuleOutcome outcome = 3;
+  // The tick from which the rule has had this outcome.
+  uint32 since_tick = 4;
+}
+
+// TrainWorkersRule keeps at least this many workers of a level in a province of the nation. It orders the
+// training of those that are missing, and counts those that wait for it already.
+message TrainWorkersRule {
+  // The key of the province.
+  string province = 1;
+  WorkerLevel level = 2;
+  // From 1 to 1000.
+  uint32 count = 3;
+}
+
+enum WorkerLevel {
+  WORKER_LEVEL_UNSPECIFIED = 0;
+  WORKER_LEVEL_ARTISAN = 1;
+  WORKER_LEVEL_MASTER = 2;
+}
+
+// RuleOutcome is what came of the last evaluation of a rule.
+enum RuleOutcome {
+  RULE_OUTCOME_UNSPECIFIED = 0;
+  // It gave an order.
+  RULE_OUTCOME_DONE = 1;
+  // What it wants is there, or on its way.
+  RULE_OUTCOME_NOTHING_TO_DO = 2;
+  // A reserve stops it.
+  RULE_OUTCOME_RESERVE = 3;
+  // The nation lacks goods or money.
+  RULE_OUTCOME_NO_STOCK = 4;
+  RULE_OUTCOME_PROVINCE_LOST = 5;
+  RULE_OUTCOME_OCCUPIED = 6;
+  RULE_OUTCOME_NOT_POSSIBLE = 7;
+  RULE_OUTCOME_HUNGER = 8;
+  RULE_OUTCOME_INSOLVENT = 9;
+  RULE_OUTCOME_NO_WORKERS = 10;
 }

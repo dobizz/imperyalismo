@@ -303,6 +303,9 @@ func TestHostRunsAndResumesAMatch(t *testing.T) {
 		if s.match.Status != store.StatusRunning || len(s.snapshots) != 1 {
 			t.Fatalf("status %s, %d snapshots", s.match.Status, len(s.snapshots))
 		}
+		if got := v.Matches(); len(got) != 1 || got[matchID] != v.running(t) {
+			t.Errorf("Matches() = %v", got)
+		}
 		v.ticks(50)
 		first := v.order(t, 1, "ok")
 		v.ticks(60)

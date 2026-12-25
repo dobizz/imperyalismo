@@ -85,6 +85,13 @@ func (h *Host) Match(id store.MatchID) (*Running, bool) {
 	return r, ok
 }
 
+// Matches returns all matches that are running here. The map belongs to the caller.
+func (h *Host) Matches() map[store.MatchID]*Running {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return maps.Clone(h.running)
+}
+
 // Run runs matches until ctx ends, and returns once all of them have stopped and are saved.
 func (h *Host) Run(ctx context.Context) {
 	var matches sync.WaitGroup

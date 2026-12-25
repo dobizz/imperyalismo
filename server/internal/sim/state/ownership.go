@@ -8,7 +8,8 @@ import (
 )
 
 // Cede gives a land province to another nation, or to nobody with 0, at the current tick. It is the only way
-// by which a province changes hands in a match: a rebellion, and later conquest and annexation.
+// by which a province changes hands in a match: a rebellion, an occupation that has lasted long enough, and later
+// annexation.
 //
 // What the old owner ordered there ends, and what was set aside for it goes back to that nation as when it
 // cancels it. An occupation and the sieges of its town end. The people, buildings and units stay. Everything else
@@ -32,6 +33,7 @@ func (s *State) Cede(id world.ProvinceID, to world.NationID, tick kernel.Tick) e
 		return fmt.Errorf("cede province %d: orders: %w", id, err)
 	}
 	s.Military.EndSieges(id)
+	s.Wars.Regained(to, id)
 	if err := s.World.Occupy(id, 0, 0); err != nil {
 		return fmt.Errorf("cede province %d: %w", id, err)
 	}

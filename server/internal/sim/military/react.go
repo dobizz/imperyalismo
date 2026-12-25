@@ -144,6 +144,9 @@ func (t *turn) pursues(x *march, u world.Unit, c world.Contact) bool {
 // look finds hostile units for those that go after them by themselves. A nation that sees no hostile unit
 // costs nothing, and for the others each unit looks only at those near it.
 func (t *turn) look() {
+	if t.sight.Peaceful {
+		return
+	}
 	hostile := make([][]world.Contact, len(t.ready)) // By nation ID less 1, by row and column.
 	seen := false
 	for n := range hostile {
@@ -157,7 +160,10 @@ func (t *turn) look() {
 			}
 		}
 		slices.SortFunc(hostile[n], func(a, b world.Contact) int {
-			return cmp.Or(cmp.Compare(index(a.Hex), index(b.Hex)), cmp.Compare(a.Number, b.Number))
+			if a.Hex != b.Hex {
+				return index(a.Hex) - index(b.Hex)
+			}
+			return cmp.Compare(a.Number, b.Number)
 		})
 		seen = seen || len(hostile[n]) > 0
 	}

@@ -42,6 +42,8 @@ func decode(payload []byte) (order, error) {
 		return decodeClose(m.CloseTreatyProposal)
 	case *pb.Command_BreakTreaty:
 		return decodeBreak(m.BreakTreaty)
+	case *pb.Command_DeclareWar:
+		return decodeDeclareWar(m.DeclareWar)
 	case *pb.Command_ChooseEvent:
 		return decodeChooseEvent(m.ChooseEvent)
 	case *pb.Command_QueueBuilding:
@@ -102,6 +104,14 @@ func decode(payload []byte) (order, error) {
 		return decodeRecallSpy(m.RecallSpy)
 	case *pb.Command_DismissSpy:
 		return decodeDismissSpy(m.DismissSpy)
+	case *pb.Command_SetReserve:
+		return decodeSetReserve(m.SetReserve)
+	case *pb.Command_PutRule:
+		return decodePutRule(m.PutRule)
+	case *pb.Command_MoveRule:
+		return decodeMoveRule(m.MoveRule)
+	case *pb.Command_RemoveRule:
+		return decodeRemoveRule(m.RemoveRule)
 	}
 	return nil, errNoKind
 }

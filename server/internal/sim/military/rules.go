@@ -1,6 +1,7 @@
 package military
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -191,8 +192,7 @@ func newUnitRule(key string, u content.Unit) unitRule {
 
 // find returns the position of a military unit, and whether there is one with the key.
 func (r *rules) find(key string) (int, bool) {
-	i := slices.IndexFunc(r.units, func(u unitRule) bool { return u.key == key })
-	return i, i >= 0
+	return slices.BinarySearchFunc(r.units, key, func(u unitRule, key string) int { return cmp.Compare(u.key, key) })
 }
 
 // military reports whether the content gives a type of unit a class. Others are civilians.

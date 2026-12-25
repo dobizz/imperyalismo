@@ -133,6 +133,8 @@ type World struct {
 	towns     table[TownID, Town]
 	units     table[UnitID, Unit]
 	deposits  table[DepositID, Deposit]
+	// occupied lists the occupied provinces in ascending order. It follows from the provinces.
+	occupied []ProvinceID
 }
 
 // Content returns the content that the world was built from. It must not be modified.

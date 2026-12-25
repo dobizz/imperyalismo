@@ -10,34 +10,42 @@ import (
 
 // Snapshot returns everything that a nation may know after the last update, and whether there is
 // such a nation. The caller owns the result, but must not change its economy, market, technology,
-// espionage, embassies and sieges, which other views share. It has no sequence number: use a [Feed] for a client.
+// espionage, embassies, sieges, wars, occupations and standing orders, which other views share. It has no sequence number: use a [Feed] for a client.
 //
 // This is an allow-list: only what the code below, in economy.go, market.go, technology.go, espionage.go,
-// embassy.go, siege.go and feed.go copies is sent.
+// embassy.go, siege.go, standing.go, war.go and feed.go copies is sent.
 // TestEveryFieldHasADecision records the decision for every field in the state, and fails for a field that
 // has none.
 //
 // Whatever changes during a match must come from what the last update found and never from the world,
 // where units may have moved out of sight since.
 func (v *Vision) Snapshot(nation world.NationID) (*pb.ViewSnapshot, bool) {
+	return v.snapshot(nation, (*sight).knownHexes)
+}
+
+// snapshot is [Vision.Snapshot] with only the hexes that list returns, which must be in ascending order.
+func (v *Vision) snapshot(nation world.NationID, list func(*sight) []int32) (*pb.ViewSnapshot, bool) {
 	s := v.sightOf(nation)
 	if s == nil {
 		return nil, false
 	}
 	return &pb.ViewSnapshot{
-		Tick:          uint32(v.tick), //nolint:gosec // 32 bits last 27 years.
-		Nation:        v.nationKey(nation),
-		Hexes:         v.viewHexes(s, s.knownHexes()),
-		Towns:         v.viewTowns(func(i int32) bool { return s.level(i) != Unexplored }),
-		Units:         v.viewUnits(nation, v.appendVisible(nil, s, nation)),
-		LastSeenUnits: v.viewLastSeenUnits(s),
-		Economy:       s.economy,
-		Market:        s.market,
-		Technology:    s.technology,
-		Espionage:     s.espionage,
-		Embassies:     s.embassies,
-		Contracts:     s.contracts,
-		Sieges:        s.sieges,
+		Tick:           uint32(v.tick), //nolint:gosec // 32 bits last 27 years.
+		Nation:         v.nationKey(nation),
+		Hexes:          v.viewHexes(s, list(s)),
+		Towns:          v.viewTowns(func(i int32) bool { return s.level(i) != Unexplored }),
+		Units:          v.viewUnits(nation, v.appendVisible(nil, s, nation)),
+		LastSeenUnits:  v.viewLastSeenUnits(s),
+		Economy:        s.economy,
+		Market:         s.market,
+		Technology:     s.technology,
+		Espionage:      s.espionage,
+		Embassies:      s.embassies,
+		Contracts:      s.contracts,
+		Sieges:         s.sieges,
+		StandingOrders: s.standing,
+		Warfare:        s.warfare,
+		Occupations:    s.occupations,
 	}, true
 }
 

@@ -52,14 +52,14 @@ func strengths(t *testing.T, m *Match, seat kernel.Seat) map[string]*pb.Unit {
 	return units
 }
 
-// Nobody can start a war yet, so an order to attack harms nobody in a match. With war the units fight, each player sees
+// In peace an order to attack is refused, and nobody is harmed. With war the units fight, each player sees
 // what is allowed, and a match that is read from a snapshot goes on in the same way.
 func TestCombatInAMatch(t *testing.T) {
 	t.Parallel()
 	m, units := battlefield(t)
 	enemy := strengths(t, m, 1)["france"].GetId()
 	own := strengths(t, m, 1)["england"].GetId()
-	if got := sendAll(t, m, 1, attackCommand(enemy, own)); !slices.Equal(got, []kernel.Result{kernel.Accepted}) {
+	if got := sendAll(t, m, 1, attackCommand(enemy, own)); !slices.Equal(got, []kernel.Result{kernel.NotAble}) {
 		t.Fatal(got)
 	}
 	steps(t, m, 400)

@@ -30,6 +30,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	m := &Match{queue: queue, vision: vision.NewSystem(params)}
 	return m, []kernel.System[*State]{
 		queue.System(),
+		{Slot: kernel.SlotOrders, Cadence: kernel.Base, Run: runStanding, NoRandom: true},
 		{Slot: kernel.SlotMovement, Cadence: kernel.Base, Run: runMovement, NoRandom: true},
 		// Its luck comes from a secret of the match and not from a stream, see military.SetChance.
 		{Slot: kernel.SlotCombat, Cadence: kernel.Base, Run: runCombat, NoRandom: true},
@@ -73,8 +74,12 @@ func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	return s.Military.Advance(s.World, s.sight(), tick)
 }
 
-// runCombat runs the sieges after the fighting, so that who falls no longer besieges.
+// runCombat first hands over the provinces that have been occupied long enough. It runs the sieges after the
+// fighting, so that who falls no longer besieges.
 func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	if err := s.transferOccupied(tick); err != nil {
+		return err
+	}
 	sight := s.sight()
 	if err := s.Military.Fight(s.World, sight, tick); err != nil {
 		return err
@@ -100,6 +105,7 @@ func runGovernance(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 
 func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	s.Relations.Drift(tick)
+	s.Wars.Prune(tick)
 	s.Treaties.Observe(tick, s.figures) // After the treaties of this tick have ended.
 	return nil
 }

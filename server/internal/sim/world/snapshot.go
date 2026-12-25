@@ -36,7 +36,10 @@ import (
 //
 // Version 8 added how far subsidies and loans are, which units are aboard which ship, the occupation of provinces and
 // the sieges of towns.
-const SnapshotVersion = 8
+//
+// Version 9 added the wars, the truces and what gives a nation a cause for war, the reserves and standing orders of
+// nations, and which of the workers that wait a rule asked for.
+const SnapshotVersion = 9
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

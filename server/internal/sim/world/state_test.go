@@ -49,7 +49,8 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		return h[:]
 	}
 	// The content is covered by its hash, which TestHashCoversTheContent checks.
-	for _, path := range kerneltest.Unencoded(w, encode, "World.content") {
+	// The occupied provinces follow from the provinces.
+	for _, path := range kerneltest.Unencoded(w, encode, "World.content", "World.occupied", "World.occupied[0]") {
 		t.Errorf("%s is not encoded", path)
 	}
 }

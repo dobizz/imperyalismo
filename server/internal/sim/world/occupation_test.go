@@ -40,8 +40,14 @@ func TestOccupy(t *testing.T) {
 	if now.Holder() != other || now.Owner != p.Owner || now.Since != 7 {
 		t.Errorf("occupied: %+v", now)
 	}
+	if got := w.Occupied(); !slices.Equal(got, []world.ProvinceID{p.ID}) {
+		t.Errorf("occupied provinces: %v", got)
+	}
 	if err := w.Occupy(p.ID, 0, 9); err != nil {
 		t.Fatal(err)
+	}
+	if got := w.Occupied(); len(got) != 0 {
+		t.Errorf("occupied provinces after the end: %v", got)
 	}
 	if now, _ := w.Province(p.ID); now != p {
 		t.Errorf("after the end: %+v", now)

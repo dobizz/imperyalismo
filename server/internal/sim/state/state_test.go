@@ -501,12 +501,20 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
 		"State.vision", // Its system saves it.
 		"State.atWar",  // Only for tests, see its comment.
+		"World.occupied", "Treaties.wars",
+		"Wars.truceTicks", "Wars.memory", "Wars.transfer", "Wars.unrest", "Wars.homelands", // Follow from the content.
+		"Wars.foes", "Wars.revision", // Follow from the wars.
 		"State.allied", // The same.
 		"Espionage.revision",
 		"Ledger.revision", "Economy.revision", "Tech.revision", // They only tell vision to look again.
-		"Military.areas",  // Follows from what the nations have and know.
-		"Economy.network", // Follows from the owners, buildings, blockades and capitals.
-		"Clause.Term",     // An interface. The tests of sim/diplomacy check every kind of term.
+		"Military.areas",           // Follows from what the nations have and know.
+		"Economy.network",          // Follows from the owners, buildings, blockades and capitals.
+		"Clause.Term",              // An interface. The tests of sim/diplomacy check every kind of term.
+		"Entry.Rule",               // The same. The tests of sim/orders check every kind of rule.
+		"Book.assets", "Book.most", // From the content.
+		"list.nation",     // The nations of the world, in order.
+		"Book.revision",   // Only tells vision to look again.
+		"Economy.reserve", // How the parts are connected.
 	}
 	for _, path := range kerneltest.Unencoded(m.State(), encode, skip...) {
 		t.Errorf("%s is not encoded", path)

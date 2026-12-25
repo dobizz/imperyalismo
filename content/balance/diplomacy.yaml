@@ -107,3 +107,11 @@
   value: 24
 - key: treaty_contract_trust_hours # hours between two times that a nation earns trust with a subsidy or loan
   value: 24
+
+# War, see "War" in docs/design/gameplay.md. These are game rules, not history, and first guesses for tuning.
+- key: truce_hours # hours after a peace in which neither of the two can declare war on the other
+  value: 48
+- key: war_cause_hours # hours for which a broken treaty, a default or a caught spy is a cause for war
+  value: 168
+- key: war_without_cause_unrest # points of unrest in each province of a nation that declares war without a cause
+  value: 10

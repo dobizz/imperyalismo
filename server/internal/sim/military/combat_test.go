@@ -421,10 +421,9 @@ func TestChoiceOfTarget(t *testing.T) {
 	}
 	next := centre.Neighbours() // East first, then north-east.
 	at := func(h world.Hex, kind int, strength kernel.Quantity, number uint64) foe {
-		return foe{world.Unit{Hex: h, Strength: strength, FullStrength: 1000}, number, kind}
+		return foe{&world.Unit{Hex: h, Strength: strength, FullStrength: 1000}, index(h), number, kind}
 	}
 	against := []int64{100, 150, 0}
-	u := world.Unit{Hex: centre}
 	for _, tt := range []struct {
 		name  string
 		enemy uint64
@@ -443,7 +442,7 @@ func TestChoiceOfTarget(t *testing.T) {
 		{"the one seen first", 0, []foe{at(next[0], 0, 1000, 5), at(next[0], 0, 1000, 4)}, 4},
 	} {
 		for range 2 {
-			if best, matchup := choose(u, tt.enemy, against, tt.near); best.number != tt.want || (matchup > 0) != (tt.want != 0) {
+			if best, matchup := choose(centre, tt.enemy, against, tt.near); best.number != tt.want || (matchup > 0) != (tt.want != 0) {
 				t.Errorf("%s: chose %d with matchup %d, want %d", tt.name, best.number, matchup, tt.want)
 			}
 			slices.Reverse(tt.near)

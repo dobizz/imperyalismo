@@ -3,9 +3,14 @@ package main
 import (
 	"errors"
 	"io/fs"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
 const contentDir = "../../../content"
@@ -30,6 +35,43 @@ func TestRun(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "  0\n") {
 		t.Errorf("nothing moved:\n%s", &out)
+	}
+}
+
+// In the scenario of a battle units strike each other in every round, and none is lost for good.
+func TestBattle(t *testing.T) {
+	t.Parallel()
+	set, err := content.Load(os.DirFS(contentDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(scenarios, func(s scenario) bool { return s.battle })
+	c, err := newCrowd(set, scenarios[i])
+	if err != nil {
+		t.Fatal(err)
+	}
+	hurt := 0
+	const rounds, roundTicks = 6, 5
+	for range rounds {
+		if _, err := measure(c, roundTicks, 1000); err != nil {
+			t.Fatal(err)
+		}
+		for u := range c.State().World.Units() {
+			if u.Strength < u.FullStrength {
+				hurt++
+			}
+		}
+	}
+	if err := c.heal(); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range c.walkers {
+		if u, ok := c.State().World.Unit(x.unit); !ok || u.Strength != u.FullStrength || u.Morale != world.FullMorale {
+			t.Fatalf("unit %+v is not as at the start", u)
+		}
+	}
+	if hurt < 50*rounds || c.fallen == 0 {
+		t.Errorf("%d units were hurt and %d fell in %d rounds, which is no battle", hurt, c.fallen, rounds)
 	}
 }
 

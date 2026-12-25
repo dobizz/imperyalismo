@@ -78,7 +78,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-10: War state and ownership
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-07
 - **Files:** `server/internal/sim/military`, `server/internal/sim/diplomacy`
 - **Do:** Track who is at war, occupation time, and transfer after 48 hours.

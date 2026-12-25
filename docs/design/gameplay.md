@@ -231,7 +231,7 @@ Population adds load, so a nation that only grows slowly becomes overextended. A
 
 Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training and survey. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it. A new owner ends the [occupation](#occupation) of a province and every [siege](#sieges) of its town.
 
-Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, and raids by minor nations on such provinces wait for war (P5-10) and minor nations (P6-09). Spies who incite unrest are a later addition.
+A province changes owner after 48 hours of [occupation](#occupation). Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, and raids by minor nations on such provinces wait for minor nations (P6-09). Spies who incite unrest are a later addition.
 
 **Balance check:** a bot that expands as fast as possible must score worse at the end than one that keeps overextension under 25%. This is automated in task P8-08.
 
@@ -267,10 +267,28 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - An **embassy** works in both directions. Opening it helps the relation of the two. Each then sees of the other: provinces, population, money (0 for a nation in debt), income per hour, soldiers (units on land) and warships. Civilians and merchant ships do not count. Every number is rounded to one significant digit, and all are taken once an hour, so a new embassy shows nothing until the next hour.
 - A **trade agreement** limits the tariffs of both to 5% of what they buy from each other, whatever they have set; what they have set counts again afterwards. That is all of the better matching: a lower tariff makes more offers fit, and there is no rule besides.
 - An **embargo** on a third nation closes the trade of the side or sides that promise it with that nation, like their own embargo. Their own setting stays as it is and counts again afterwards, so the end of the term lifts no embargo that they set themselves. While bound, opening trade changes only the own setting. The relation of each promising side with the third nation falls once, at the signature. The third nation sees the closed trade, but not why. Against a trade agreement in another treaty, the embargo wins.
-- War needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
+- [War](#war-and-peace) needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
 - **Congress:** every 25 game years, nations vote on a resolution such as an embargo, recognition of a claim or condemnation. Votes depend on reputation and relations.
+
+### War and peace
+
+War is between two nations and mutual. A nation declares it, and it counts from the tick in which the command runs. A declaration is refused against an unknown nation or oneself, during a war between the two, and during their truce. Who is at war with whom is public.
+
+- **Cause:** the server decides whether the declarer has one, only from what the declarer knows:
+  - the other nation broke a treaty with it, defaulted on a loan from it or had a spy caught by it, in the last 168 hours;
+  - the other nation owns a province that the declarer owned at the start of the match, or lost to it by occupation, as far as the declarer knows.
+
+  The nation is told beforehand against whom it has a cause. Border disputes and the defence of an ally are not causes yet.
+- **Without a cause** the declarer pays with relation and reputation, and unrest rises by 10 in each of its provinces that can rebel and is not occupied.
+- **Treaties:** all treaties between the two end as broken by the declarer, loans included, with one reputation penalty for all of them together. Open proposals between them lapse, and what was set aside goes back.
+- **Trade:** nations at war do not trade with each other, like an embargo from both sides. Their own settings stay as they are.
+- **Proposals:** between nations at war, only a treaty with **peace** in it can be proposed or accepted. Peace can be combined with other terms, such as a payment, and appears at most once in a treaty. It is refused between nations that are not at war.
+- **Peace** ends the war with the signature. It ends every occupation of the one by the other, so the land goes back to its owner, every siege between them and their orders to attack each other. A **truce** of 48 hours follows, in which neither can declare war on the other. Other open offers of peace between them lapse. A promised instalment follows the usual rules.
+- **Bankruptcy:** a bankrupt nation cannot declare war or sign a treaty, so its wars go on until it is eliminated. It can be attacked. It gains no land: when its occupation of a province has lasted long enough, the occupation ends instead.
+
+The numbers are in `content/balance/diplomacy.yaml`.
 
 ### Loans and subsidies
 
@@ -306,7 +324,7 @@ The units and their numbers are in `content/units/`, and the matchups in `conten
 - **Combat** resolves every 5 ticks from strength, class matchup, terrain, morale, supply and general. See [Combat](#combat).
 - **Morale:** a unit at 0 routs to the nearest safe town. See [Rout and rally](#rout-and-rally).
 - **Sieges are slow on purpose:** at least 2 hours for a town, 6 for a fortified town and 12 for a capital. A sleeping player can lose a border town but not a nation. See [Sieges](#sieges).
-- **Occupation is not ownership.** Provinces change owner in a peace deal, or after 48 hours of occupation. See [Occupation](#occupation).
+- **Occupation is not ownership.** A province changes owner after 48 hours of occupation, or later in a peace conference. See [Occupation](#occupation).
 
 ### Movement
 
@@ -318,7 +336,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
 - **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
 - **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
-- Units pass through each other. An enemy strikes them on the way but does not stop them, and borders (P5-10) do not either yet.
+- Units pass through each other. An enemy strikes them on the way but does not stop them, and borders do not either yet.
 - **Stacking:** at most 10 land units and 6 ships of one nation *stand* on a hex. Only the player's own units count, with those on their way to stand there, so the limit says nothing about others. Units pass through full hexes freely. A group that is ordered to one hex fills it and then the nearest free hexes, each next to one before it, over what the units can enter as far as the nation knows. A unit that arrives on a hex that has filled up goes on to the nearest free one. New recruits and units that are already there may exceed the limit and are not moved. A unit that is told to stop on a full hex stays.
 - **Formations:** in a *loose* group each unit has its own way and speed. In one that goes *together*, all have the speed of the slowest, so they arrive close together if they start together. If a group needs several hexes, those furthest from where it comes from are the front. Infantry stands there, then come cavalry, ranged units and artillery.
 
@@ -335,7 +353,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 | Embark | Land units walk to a ship of their nation and go aboard, see [Navy](#navy) |
 | Disembark | Ships sail to a hex of land and put who is aboard ashore there |
 
-- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Without war it only follows: see [Combat](#combat).
+- **Going after a unit** means going to its hex, or the nearest free one, for as long as the nation sees it. The way is planned again when the target has moved, for a far target only after it has moved an eighth of the distance. Only a unit of a nation at [war](#war-and-peace) with the player can be gone after, and the order ends with the war.
 - **Lost targets:** if the target of an attack goes out of sight, dies or changes its owner, the units go to the hex where the nation last saw it, and the order ends there. The player is not told which of these it was. A unit that comes back into sight is a new unit to the player and to the order, so nobody goes after it again.
 - **Engaging:** a unit on an attack-move or a patrol goes after a hostile unit within 3 hexes, if it can go there in a straight line. That keeps units from walking round a bay to an enemy on the other bank. It gives up when the enemy is lost, or is more than 6 hexes away: from the unit on an attack-move, and from where it left its way on a patrol. A patrol goes back to that place first. Merchant ships and civilians never engage by themselves.
 - **Stances** belong to the unit and stay until they are changed. They count while a unit has no order or guards something:
@@ -347,14 +365,14 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 | Aggressive | What is within 3 hexes, up to 6 from the place or the unit that it guards |
 
 - After that, the unit goes back to where it stood or to what it guards. A guard of a unit has no order left when that unit is gone.
-- **Who is hostile** is one question that movement asks: is this nation hostile to that one? Until there is war (P5-10), the answer is always no. So units only go after others by an order to attack, which can name any foreign unit.
+- **Who is hostile** is one question that movement asks: is this nation hostile to that one? It is if the two are at [war](#war-and-peace). An order to attack names a unit that the player sees of such a nation.
 - **Limits:** a nation looks for hostile units near its own once a second. All ways, also those after an enemy, share the planning of the nation, and its earlier orders come first.
 - The numbers are in `content/balance/movement.yaml`. Falling back at 40% strength is a [standing order](#offline-play-standing-orders), not a stance.
 
 ### Combat
 
 - **Forts** strike too, see [Sieges](#sieges).
-- **Who fights:** units of hostile nations, on the same hex or next to each other, if the striker's nation sees the target. Hostility is the question in [Orders and stances](#orders-and-stances), so nobody is harmed in a match before there is war (P5-10), not even by an order to attack.
+- **Who fights:** units of hostile nations, on the same hex or next to each other, if the striker's nation sees the target. Hostility is the question in [Orders and stances](#orders-and-stances), so nobody is harmed without war.
 - **Land and sea:** land units and ships harm each other only where there is a matchup for it. There is none yet, so they do not. Fort fire on ships is a part of sieges. Merchant ships and civilians never strike, and civilians are not harmed.
 - **Rounds:** every 5 ticks, which is a second, each unit strikes one target. All losses are worked out from the state before the round and then taken at once, so no order of units or nations matters, and two units can bring each other down.
 - **Target:** the unit that the striker goes after, by an order or by itself, if it is in reach. Otherwise the one with the best matchup, then with the fewest quarters of its strength left, then the nearest, the one furthest north and west, and the one seen first. The player can see all of that.
@@ -494,6 +512,7 @@ Standing orders are part of the simulation and run identically whether or not th
 | Trade | Buy up to 200 grain at 5 ducats or less while stock is under 500 |
 | Build queue | Ordered list per province; waits for resources |
 | Reserves | Never let grain fall under 300 or treasury under 1,000 |
+| Train workers | Keep at least 5 artisans in a province |
 | Recruitment | Keep 6 infantry in each border town |
 | Military stance | Hold, defend, or fall back at 40% strength |
 | Fallback | Retreat to the nearest owned or allied town with a safe path; if none exists, hold |
@@ -502,11 +521,21 @@ Standing orders are part of the simulation and run identically whether or not th
 
 Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the "while you were away" report with its reason.
 
+So far a nation can set reserves and train workers by rule. The other kinds of the table come with their own tasks.
+
+- **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
+- **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).
+- **When:** rules run directly after the commands of a tick, before movement. Those about the economy run once in each economy tick, nation by nation and by priority, and each sees what those before it did. They run the same whether or not anybody is connected.
+- **Cost:** a rule says what it would do and everything that it costs, and acts only if the whole cost is above the reserves. What was ordered and is not yet paid, such as workers who wait for their training, counts as spent. A rule can do no more than a command of the player.
+- **Paid later:** what a rule ordered is paid only while the reserves stay, also when they were set or raised afterwards. Until then it waits. What the player orders itself replaces the order of the rule and is not bound.
+- **Train workers:** "keep at least N artisans (or masters) in this province", with N from 1 to 1000. It orders what is missing, counts those who wait for their training, and orders fewer if the people or the stock above the reserves allow only some.
+- **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, or not possible now. A rule for a lost province stays and says so. It can still be turned off.
+
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
 
 ### Sieges
 
-No command starts a siege. A nation besieges a town by presence: at least one of its land units that is not routed stands on the hex of the town or next to it, and it is hostile to whoever holds the town. The **holder** is the occupier if there is one, and otherwise the owner of the province. Ships, units [aboard](#navy) them, and civilians do not besiege. Nobody is hostile before there is war (P5-10), so no town is besieged in a match yet.
+No command starts a siege. A nation besieges a town by presence: at least one of its land units that is not routed stands on the hex of the town or next to it, and it is hostile to whoever holds the town. The **holder** is the occupier if there is one, and otherwise the owner of the province. Ships, units [aboard](#navy) them, and civilians do not besiege. Nobody is hostile without [war](#war-and-peace), so no town is besieged without it.
 
 | Town | Takes at least |
 | --- | --- |
@@ -533,6 +562,12 @@ An occupied province keeps its owner, people, buildings and queues, but gives it
 - Its people are not fed from the national stock, and neither grow nor starve.
 - It is no source of supply, no town to rout to and no home for [morale](#upkeep-and-morale).
 - Its governor's seats do not count, its load does, and the owner still pays for its buildings. It does not rebel.
+
+**Transfer:** a province that the same nation has occupied for 48 hours without a break becomes its own, at exactly that tick, also if it is the capital, also during a siege and whether or not anybody is there. See [changing hands](#changing-hands). Commands of that tick count first, so a peace in it still returns the province. A nation that loses its last province stays in the match until [elimination](#elimination) exists.
+
+- A nation that takes an occupied town from its occupier but is not at war with the owner gives the province back to its owner. Otherwise it becomes the occupier, and the 48 hours start anew.
+- An occupied province that falls to nobody is no longer occupied.
+- The hours are `occupation_transfer_hours` in `content/balance/military.yaml`.
 
 The occupier gets no goods and no sight. The town is a source of land supply for its units, which eat from its own stock, a town to rout to, and a place where morale comes back at the slow rate. A nation whose capital is occupied is not eliminated: it is treated like one that has lost its capital. Its trade goes from its first province that is not occupied.
 

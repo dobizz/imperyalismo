@@ -667,7 +667,7 @@ func TestContractsAreEncoded(t *testing.T) {
 	b.trusted = []trusted{{alice, 1}}
 	encode := func() []byte { return encodeAll(t, b.Treaties) }
 	skip := []string{
-		"Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.reports", "Treaties.bank", "Clause.Term",
+		"Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.reports", "Treaties.bank", "Treaties.wars", "Clause.Term",
 	}
 	for _, path := range kerneltest.Unencoded(b.Treaties, encode, skip...) {
 		t.Errorf("%s is not encoded", path)

@@ -14,7 +14,7 @@ var errPlan = errors.New("the mission has not exactly the targets that it needs"
 
 // spyMatch returns the parts of the match that spies act on.
 func (s *State) spyMatch() espionage.Match {
-	return espionage.Match{World: s.World, Ledger: s.Ledger, Economy: s.Economy, Relations: s.Relations, Tech: s.Tech}
+	return espionage.Match{World: s.World, Ledger: s.Ledger, Economy: s.Economy, Relations: s.Relations, Tech: s.Tech, Wars: s.Wars}
 }
 
 type recruitSpy struct{}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/dobizz/imperyalismo/server/internal/bots/driver"
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/gateway"
 	"github.com/dobizz/imperyalismo/server/internal/match"
@@ -27,5 +28,16 @@ func runningOn(host *match.Host) func(store.MatchID) (gateway.Match, bool) {
 			return nil, false // Not running, which would be a pointer to nothing.
 		}
 		return running, true
+	}
+}
+
+// botMatches lets the driver of the bots find the matches of a host.
+func botMatches(host *match.Host) func() map[store.MatchID]driver.Match {
+	return func() map[store.MatchID]driver.Match {
+		matches := map[store.MatchID]driver.Match{}
+		for id, running := range host.Matches() {
+			matches[id] = running
+		}
+		return matches
 	}
 }

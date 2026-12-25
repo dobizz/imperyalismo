@@ -178,6 +178,24 @@ The numbers of the ships that carry, and how many, are public content.
 - The pace follows from the units on both sides of the town, of which a side may not see all. So it tells roughly how strong the other side is there, in the quarters of strength that [a fight shows](#what-a-fight-shows) anyway. A besieger may learn from it that a garrison or a fort that it does not see is there.
 - The time needed tells the besieger whether the town has a fort and whether it is a capital. Fort fire tells the same.
 
+### What war, peace and a transfer show
+
+- **Wars are public,** like reputation: every nation is told the two nations, who declared, since which tick and whether there was a cause. So a declaration tells its target that it is one, and everybody else too.
+- A declaration tells the two that their treaties and proposals are gone, and closes their trade. Others learn only what they see of the reputation and relations.
+- **Peace** shows that the war is over. Nobody outside the treaty learns its other terms.
+- **Truces and causes** are told only to the nation itself. Its causes follow only from what it knows: what was done to it, and the owners of provinces as it last saw them. So the list tells nothing new about the map, and a refused declaration only says what the player knows already.
+- **Occupations** are listed for the owner and the occupier alone, each with the tick of the transfer. So an owner learns who holds its town and since when, also if it does not see the town, and an occupier learns that its occupation has ended.
+- **A transfer** changes the owner of a province. Others learn that as they learn any new owner: when they see the province.
+- An attack on a unit of a nation at peace is refused as not possible, because the player sees whose it is. A unit out of sight, a missing one and one's own give the same answer as before.
+
+### What standing orders show
+
+Reserves, rules and their outcomes are sent only to their nation. Nobody else learns that a rule exists. An outcome says nothing that the nation does not see in its own part of the view. A command about a rule or province that is not the player's own, or does not exist, gives `INVALID_TARGET`.
+
+Rules act on the minute, in the economy tick. The only kind so far trains workers, which nobody else sees: it shows to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows). A later kind that others can see, such as an offer on the market, will act on a whole minute. A careful observer may then guess that a rule did it, though a command can land there too. It does not tell whether the owner is connected, because rules run all the same.
+
+The non-interference test gives a rival a reserve and a rule that the player must not notice.
+
 ### The key test: non-interference
 
 Take two worlds that are identical in everything nation A can know and different elsewhere: extra enemy armies, other deposits, another treasury. Run both and compare what A receives.
@@ -185,6 +203,15 @@ Take two worlds that are identical in everything nation A can know and different
 **The bytes must be identical.** This property test runs on random worlds in CI and covers views, command results and notices. It catches leaks nobody listed. Hidden deposits differ everywhere but in the provinces that A surveys.
 
 The test is `TestNonInterference` in `server/internal/sim/state/noninterference_test.go`, with 500 pairs. A task that adds state also adds a change to `hiddenChanges` there, and one that adds a kind of message adds it to `deliver`. `TestPlantedLeaksAreFound` proves that the test notices mistakes. Nothing makes notices during a match yet, so they are not covered.
+
+## Bots
+
+The server's own computer players are held to the rules of a player, see [Bots](architecture.md#bots).
+
+- A brain gets only what `sim/vision` built for its nation, the same messages as a client, and the public game data. Its imports are limited, so it cannot reach the world or the state.
+- It can only give the commands of the protocol. They are checked, limited, logged and run like a player's, with the same resources.
+- A bot opens no socket and changes nothing that other players receive, so during a match they learn no more about who is a bot than before.
+- Metrics about bots name neither match nor nation, and nothing logs what a bot sees.
 
 ## Resource integrity
 

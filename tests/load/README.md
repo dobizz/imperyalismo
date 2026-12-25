@@ -1,14 +1,15 @@
 # Load benchmark
 
-`make bench` measures how long whole ticks of a full match take: 16 nations with 200 land units each on the real game data. It takes about 20 seconds and needs no database. The code is in `server/cmd/loadbench`, because only code below `server/` can import the simulation.
+`make bench` measures how long whole ticks of a full match take: 16 nations with 200 land units each on the real game data. It takes about three minutes and needs no database. The code is in `server/cmd/loadbench`, because only code below `server/` can import the simulation.
 
 | Scenario | What happens |
 | --- | --- |
 | Every unit at rest is sent nearby | Each nation orders its resting units to places nearby, every 100 ticks, one command for each unit |
 | Every nation sends all its units far away | All 16 nations order all 200 units to a random place on the map in the same tick, every 600 ticks |
+| Every nation fights every other in one place | All 16 nations are at war with each other and keep sending their units to places within 10 hexes of one capital. Those that fall are replaced. No real match has a battle like that |
 | Every unit enters a hex each second | 640 units move in every tick, far more than in a real match. The benchmark moves them itself |
 
-The first two send real `MoveUnits` commands, so ways are planned and walked by the rules, within their budget of searches. Making the commands is not timed; carrying them out is. Every 1,500 ticks it also copies the state for a snapshot, which holds up a match in the same way. Each scenario runs 18,000 ticks, so economy and governance ticks are included.
+The first three send real `MoveUnits` commands, so ways are planned and walked by the rules, within their budget of searches. Making the commands is not timed; carrying them out is. Every 1,500 ticks it also copies the state for a snapshot, which holds up a match in the same way. Each scenario runs 18,000 ticks, so economy and governance ticks are included.
 
 ## Baseline
 
@@ -29,4 +30,15 @@ Since P3-14 units move by the rules. Recorded on 24 December 2026 on the same co
 | Every nation sends all its units far away | 1.7 ms | 5.7 ms | 18 ms | 9.9 ms |
 | Every unit enters a hex each second | 1.1 ms | 1.5 ms | 13 ms | 11 ms |
 
-The first table's scenarios moved the units without commands, so its first row has no successor. Combat does not exist yet. Record a new row when a rule adds to the tick.
+The first table's scenarios moved the units without commands, so its first row has no successor.
+
+Since P5-10 nations can be at war, so units fight, besiege towns and look for enemies. Recorded on 25 December 2026 on the same computer:
+
+| Scenario | p50 | p99 | Slowest tick | Longest copy for a snapshot |
+| --- | --- | --- | --- | --- |
+| Every unit at rest is sent nearby | 0.87 ms | 4.9 ms | 16 ms | 9.5 ms |
+| Every nation sends all its units far away | 2.0 ms | 6.2 ms | 25 ms | 12 ms |
+| Every nation fights every other in one place | 3.5 ms | 12 ms | 48 ms | 10 ms |
+| Every unit enters a hex each second | 1.3 ms | 1.8 ms | 17 ms | 11 ms |
+
+The first 3,000 ticks of the battle are the hardest: their p99 is close to 20 ms. Record a new row when a rule adds to the tick.

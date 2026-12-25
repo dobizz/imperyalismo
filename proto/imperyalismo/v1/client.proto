@@ -32,13 +32,14 @@ message Command {
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
   // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
   // 50 to 59 and 70 to 79 for the
-  // military, and 60 to 69 for technology and espionage.
+  // military, 60 to 69 for technology and espionage, and 80 to 89 for standing orders.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
     AcceptTreaty accept_treaty = 22;
     CloseTreatyProposal close_treaty_proposal = 23;
     BreakTreaty break_treaty = 24;
+    DeclareWar declare_war = 25;
     ChooseEvent choose_event = 30;
     QueueBuilding queue_building = 40;
     MoveConstruction move_construction = 41;
@@ -69,6 +70,10 @@ message Command {
     DismissSpy dismiss_spy = 66;
     EmbarkUnits embark_units = 70;
     DisembarkShips disembark_ships = 71;
+    SetReserve set_reserve = 80;
+    PutRule put_rule = 81;
+    MoveRule move_rule = 82;
+    RemoveRule remove_rule = 83;
   }
 }
 
@@ -128,8 +133,20 @@ message TreatyTerm {
     TreatyEmbargo embargo = 5;
     TreatySubsidy subsidy = 6;
     TreatyLoan loan = 7;
+    TreatyPeace peace = 8;
   }
 }
+
+// DeclareWar starts a war with a nation, which is mutual. It ends all treaties between the two as broken by
+// the sender. It is refused during a war or a truce.
+message DeclareWar {
+  // The key of the other nation.
+  string nation = 1;
+}
+
+// TreatyPeace ends the war between the two nations with the signature. A treaty between two nations at war
+// must have it, and no other can.
+message TreatyPeace {}
 
 // TreatySubsidy gives an amount of money or of one good every so many hours. Each instalment is paid from what
 // the payer has when it is due, on a whole hour. A subsidy that is late for too long breaks the treaty in the
@@ -491,6 +508,43 @@ message RecallSpy {
 // DismissSpy lets a spy of the player go for good, whatever it does.
 message DismissSpy {
   uint32 spy = 1;
+}
+
+// SetReserve sets an amount of money or of one good that the standing orders of the player must leave in the
+// national stock. It does not bind what the player orders itself. The result is MALFORMED for a good that does
+// not exist, or an amount below 0 or above 10^15.
+message SetReserve {
+  // The key of the good, or empty for money.
+  string good = 1;
+  // In thousandths. 0 removes the reserve.
+  int64 amount = 2;
+}
+
+// PutRule adds a rule to the end of the standing orders of the player, or replaces one. The result is NOT_ABLE
+// if the list is full. It is INVALID_TARGET for a number that no rule of the player has, and for something in
+// the rule that is missing or not the player's own. A rule that names what it named before may be put also if
+// that is lost, so that it can be turned off.
+message PutRule {
+  // The number of the rule to replace, or 0 for a new one.
+  uint32 rule = 1;
+  // Whether the rule is evaluated.
+  bool on = 2;
+  // What the rule wants. Later tasks add kinds.
+  oneof kind {
+    TrainWorkersRule train_workers = 10;
+  }
+}
+
+// MoveRule changes the priority of a rule.
+message MoveRule {
+  uint32 rule = 1;
+  // The new place, where 0 is the first. A place past the end means the last.
+  uint32 position = 2;
+}
+
+// RemoveRule takes a rule out of the list.
+message RemoveRule {
+  uint32 rule = 1;
 }
 
 // SetViewport tells the server which hexes are on screen. It only reduces what is sent and never

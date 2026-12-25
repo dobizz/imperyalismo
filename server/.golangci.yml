@@ -24,6 +24,54 @@ linters:
             - { pkg: "github.com/jackc/pgx", desc: "the simulation does no I/O" }
             - { pkg: "net", desc: "the simulation does no I/O" }
             - { pkg: "os", desc: "the simulation does no I/O" }
+        # A brain gets only messages of the protocol. These are allow lists, so that a new package is
+        # refused until somebody allows it. internal/bots/imports_test.go has the same ones.
+        bot-brains:
+          files:
+            - "**/internal/bots/**"
+            - "!**/internal/bots/driver/**"
+            - "!$test"
+          list-mode: strict
+          allow:
+            - cmp$
+            - container/heap$
+            - container/list$
+            - context$
+            - errors$
+            - fmt$
+            - iter$
+            - maps$
+            - math$
+            - math/bits$
+            - math/rand/v2$
+            - slices$
+            - sort$
+            - strconv$
+            - strings$
+            - unicode$
+            - unicode/utf8$
+            - google.golang.org/protobuf/proto$
+            - github.com/dobizz/imperyalismo/server/internal/bots$
+            - github.com/dobizz/imperyalismo/server/internal/content$
+            - github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1$
+        # The driver reaches a match as the gateway does: nothing of the world, the state or the rules.
+        bot-driver:
+          files:
+            - "**/internal/bots/driver/**"
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - google.golang.org/protobuf/proto$
+            - github.com/dobizz/imperyalismo/server/internal/bots$
+            - github.com/dobizz/imperyalismo/server/internal/content$
+            - github.com/dobizz/imperyalismo/server/internal/gateway$
+            - github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1$
+            - github.com/dobizz/imperyalismo/server/internal/match$
+            - github.com/dobizz/imperyalismo/server/internal/sim/kernel$
+            - github.com/dobizz/imperyalismo/server/internal/sim/vision$
+            - github.com/dobizz/imperyalismo/server/internal/store$
+            - github.com/dobizz/imperyalismo/server/internal/telemetry$
     forbidigo:
       analyze-types: true
       forbid:
@@ -31,11 +79,24 @@ linters:
           msg: the simulation reads time only from the tick counter
         - pattern: ^float(32|64)$
           msg: the simulation uses fixed-point integers
+        # A brain must be repeatable. See internal/bots.
+        - pattern: ^rand\.(N|Int|IntN|Int32|Int32N|Int64|Int64N|Uint|UintN|Uint32|Uint32N|Uint64|Uint64N|Float32|Float64|ExpFloat64|NormFloat64|Perm|Shuffle)$
+          msg: draw from a generator that is seeded with the seed that was given
+        - pattern: ^fmt\.(Print|Printf|Println|Scan|Scanf|Scanln)$
+          msg: no I/O here
   exclusions:
     paths: [internal/gen/]
     rules:
-      - path-except: internal/sim/
+      - path-except: internal/(sim|bots)/
         linters: [forbidigo]
+      # Only brains must take care what they draw from.
+      - path: internal/sim/
+        linters: [forbidigo]
+        text: "seed that was given"
+      # The driver of the bots has a clock, and a brain may use floats.
+      - path: internal/bots/
+        linters: [forbidigo]
+        text: "the simulation"
       # Responses recorded in memory hold no connection to close.
       - path: internal/auth/(account|auth|keycloak)_test\.go
         linters: [bodyclose]

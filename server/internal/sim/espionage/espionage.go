@@ -20,6 +20,8 @@ type Match struct {
 	Economy   *economy.Economy
 	Relations *diplomacy.Relations
 	Tech      *tech.Tech
+	// Wars is told of a spy that was caught, which gives its victim a cause for war.
+	Wars *diplomacy.Wars
 }
 
 // Espionage holds the spies of all nations. Create it with [New]. It is not safe for concurrent use.

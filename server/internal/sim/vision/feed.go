@@ -84,11 +84,15 @@ type Feed struct {
 	market   *pb.Market
 	// technology is that of the last message, like economy.
 	technology *pb.Technology
-	espionage  *pb.Espionage  // The same.
-	embassies  []*pb.Embassy  // And this.
-	contracts  []*pb.Contract // And this.
-	sieges     []*pb.Siege    // And this.
-	spare      []visibleUnit  // Only its memory is used again.
+	espionage  *pb.Espionage      // The same.
+	embassies  []*pb.Embassy      // And this.
+	contracts  []*pb.Contract     // And this.
+	sieges     []*pb.Siege        // And this.
+	standing   *pb.StandingOrders // And this.
+	warfare    *pb.Warfare        // And this.
+	// occupations is that of the last message, like economy.
+	occupations []*pb.Occupation
+	spare       []visibleUnit // Only its memory is used again.
 }
 
 // Feed returns the start of a feed for a nation, and whether there is such a nation. Take the nation
@@ -123,7 +127,8 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.economy, f.market = f.sight.economy, f.sight.market
 	f.technology, f.espionage = f.sight.technology, f.sight.espionage
 	f.embassies, f.sieges = f.sight.embassies, f.sight.sieges
-	f.contracts = f.sight.contracts
+	f.contracts, f.standing = f.sight.contracts, f.sight.standing
+	f.warfare, f.occupations = f.sight.warfare, f.sight.occupations
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -144,8 +149,9 @@ func (f *Feed) surelySmaller(delta *pb.ViewDelta) bool {
 		ChangedHexes: delta.ChangedHexes, RemovedUnits: delta.RemovedUnits,
 		Economy: onlyGone(delta.Economy), Market: onlyGoneMarket(delta.Market), Technology: onlyWrapped(delta.Technology),
 		Espionage: onlyGoneSpies(delta.Espionage), Embassies: onlyGoneEmbassies(delta.Embassies),
-		Contracts: onlyGoneContracts(delta.Contracts),
-		Sieges:    onlyGoneSieges(delta.Sieges),
+		Contracts:   onlyGoneContracts(delta.Contracts),
+		Sieges:      onlyGoneSieges(delta.Sieges),
+		Occupations: onlyGoneOccupations(delta.Occupations),
 	})
 }
 
@@ -163,6 +169,9 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.Embassies = embassyDelta(f.embassies, f.sight.embassies)
 	delta.Contracts = contractDelta(f.contracts, f.sight.contracts)
 	delta.Sieges = siegeDelta(f.sieges, f.sight.sieges)
+	delta.StandingOrders = standingDelta(f.standing, f.sight.standing)
+	delta.Warfare = warfareDelta(f.warfare, f.sight.warfare)
+	delta.Occupations = occupationDelta(f.occupations, f.sight.occupations)
 	return delta
 }
 

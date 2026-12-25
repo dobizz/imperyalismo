@@ -165,7 +165,7 @@ func TestAttackFollowsTheTarget(t *testing.T) {
 	t.Parallel()
 	f := newField(t)
 	hunter, prey := f.add(f.france, "lancers", f.hex(-3, 0)), f.add(f.england, "pikemen", f.centre)
-	f.peace = true // An order to attack does not ask for it. The state of war is task P5-10.
+	f.peace = true // An order to attack does not ask for it. Whoever gives the order checks that there is war.
 	f.look()
 	f.attack(prey, hunter)
 	f.accept(f.m.Move(f.w, f.sight(), []world.Unit{prey}, f.hex(5, 0), Manner{}))

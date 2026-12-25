@@ -164,6 +164,7 @@ func (e *Economy) Train(l *Ledger, owner world.NationID, id world.ProvinceID, ar
 		return err
 	}
 	p.newArtisans, p.newMasters = artisans, masters
+	p.ruledArtisans, p.ruledMasters = 0, 0 // The owner orders them now.
 	return nil
 }
 
@@ -179,14 +180,18 @@ func (e *Economy) train(w *world.World, l *Ledger) error {
 		}
 		rules := e.nation(owner).rules
 		for _, course := range []struct {
-			waiting  *uint16
-			from, to *kernel.Quantity
-			cost     []amount
+			waiting, ruled *uint16
+			from, to       *kernel.Quantity
+			cost           []amount
 		}{
-			{&p.newArtisans, &p.laborers, &p.artisans, rules.artisanCost},
-			{&p.newMasters, &p.artisans, &p.masters, rules.masterCost},
+			{&p.newArtisans, &p.ruledArtisans, &p.laborers, &p.artisans, rules.artisanCost},
+			{&p.newMasters, &p.ruledMasters, &p.artisans, &p.masters, rules.masterCost},
 		} {
 			if *course.waiting == 0 || *course.from < kernel.One || !affordable(l, owner, course.cost) {
+				continue
+			}
+			// The workers that the owner asked for itself come first. What a rule asked for leaves the reserves.
+			if *course.ruled >= *course.waiting && len(e.short(l, owner, course.cost)) > 0 {
 				continue
 			}
 			var spent []Transfer
@@ -199,6 +204,7 @@ func (e *Economy) train(w *world.World, l *Ledger) error {
 				return err
 			}
 			*course.waiting--
+			*course.ruled = min(*course.ruled, *course.waiting)
 			*course.from -= kernel.One
 			*course.to += kernel.One
 		}

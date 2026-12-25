@@ -52,7 +52,7 @@ func (o treatyOrder) apply(
 		return kernel.InvalidTarget, nil
 	case errors.Is(err, diplomacy.ErrLimit), errors.Is(err, diplomacy.ErrCannotPay),
 		errors.Is(err, diplomacy.ErrKnowledge), errors.Is(err, diplomacy.ErrEmbassy),
-		errors.Is(err, diplomacy.ErrDuplicate):
+		errors.Is(err, diplomacy.ErrDuplicate), errors.Is(err, diplomacy.ErrAtWar), errors.Is(err, diplomacy.ErrAtPeace):
 		return kernel.NotAble, nil
 	}
 	return 0, err
@@ -98,7 +98,7 @@ func decodeCounter(m *pb.CounterTreaty) (order, error) {
 
 func decodeAccept(m *pb.AcceptTreaty) (order, error) {
 	return orderOf(existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
-		return s.Treaties.Accept(tick, s.Ledger, s.Relations, nation, other, number)
+		return s.accept(tick, nation, other, number)
 	}))
 }
 
@@ -184,6 +184,8 @@ func decodeTerms(list []*pb.TreatyTerm) (sentTerms, error) {
 			term, err = decodeSubsidy(kind.Subsidy)
 		case *pb.TreatyTerm_Loan:
 			term, err = decodeLoan(kind.Loan)
+		case *pb.TreatyTerm_Peace:
+			term = diplomacy.NewPeace()
 		default:
 			err = errTerm
 		}

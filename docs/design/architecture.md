@@ -41,6 +41,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/**` | Game rules | Do I/O, read the clock, use floats, start goroutines |
 | `server/internal/sim/state` | Putting world, ledger, relations, vision and all systems together as one match | Hold rules of its own |
 | `server/internal/sim/military` | Recruiting, disbanding, movement, combat and the morale of units, later sieges | Pay upkeep, which `sim/economy` does with that of buildings |
+| `server/internal/sim/orders` | Reserves and standing orders, and when they run | Import `sim/state`, do more than a command, or ask who is connected |
 | `server/internal/sim/trade` | The world market: offers, matching, tariffs, embargoes and cargo under way | Move goods or money except through the ledger of `sim/economy` |
 | `server/internal/sim/tech` | What nations know, research and diffusion | Teach anything before its year |
 | `server/internal/sim/espionage` | Spies, their missions, capture and counter-spying | Refuse a mission because of something hidden |
@@ -49,6 +50,8 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |
+| `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
+| `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim` |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
@@ -91,6 +94,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server; the IDs that players see are encrypted with AES. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
+- Standing orders run in the orders slot, which is checked in every tick and does nothing on a tick on which no kind of rule is due. They need no random numbers.
 - Within an economy tick, the market comes after production, food, upkeep and building: cargo arrives, then offers are matched. So what an economy tick trades shows in the flows of the next minute.
 - The armies come after that: recruits get what buildings, upkeep and trade have left, and morale follows from whether the nation could pay just now.
 - Research comes after the economy, the armies and the treaties, so it gets what they have left. It counts the contacts of all nations before it does the work of any, so the order of the nations does not matter.
@@ -135,7 +139,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 9 added wars, truces and what gives a nation a cause for war, reserves and standing orders, and which of the workers in training a rule asked for; an older match has none. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -148,6 +152,26 @@ A server refuses a match that was started with another `content_hash` or `rulese
 The simulation does not know who controls a seat: a seat keeps its nation for the whole match. If a player deletes the account or leaves, the lobby or `DeleteUser` turns the seat into a bot in `match_seats`. The server that runs the match reads the seats again with every renewal of its lease, and `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
 
 One process owns a match through a row in `match_leases`. A lease lasts 15 seconds and is renewed every 5, which also records the tick that the match has reached. Each takeover increases a fencing token, and every command, snapshot and renewal checks it in its own SQL statement, while a lock on the row holds back a takeover. A process that lost its lease therefore cannot write. It stops the match without a snapshot as soon as a write is refused, or when it could not renew the lease in time. A server that shuts down gives its leases back at once; those of a server that died run out.
+
+## Bots
+
+A bot plays through the same two interfaces as a person. It has two halves.
+
+- A **brain** in `internal/bots` decides. It gets the game data that the public catalogue is made from, its own nation, the current view and the results of its earlier commands, the last two as the protobuf messages that a client gets, and returns commands as messages. It never sees a type of the simulation: a lint rule allows it only a short list of imports, and a test in the package checks the same list. It is repeatable: its answer depends only on its seed, its memory and what it is given. It reads no clock and no other source of chance.
+- The **driver** in `internal/bots/driver` connects brains to matches. It may use the match, the store, the rate limits and the feed of `sim/vision`, but not the world, the state or the rules.
+
+For each seat of a running match that a bot controls, one bot runs, from when the match starts or is recovered, or the seat passes to a bot, until the seat passes to a person, the match ends or the server shuts down. Its memory and seed are lost in a restart. The seed is its own and never that of the match, which would tell where the deposits are.
+
+A bot decides every 300 (easy), 100 (medium), 25 (hard) or 5 (insane) ticks of the match, so a paused match has no decisions. The bots of a match are spread over the interval.
+
+A bot never holds up a tick. In the goroutine of the match it only keeps the results of its commands and, when a decision is due and the last one is done, takes from its feed the view with only the changed hexes. The bot's own goroutine folds those into its map. So a slow bot piles up nothing: what it has not taken stays in the feed, which falls back to the whole map if it is too far behind.
+
+- A decision has 1 second, or the interval if that is shorter. An answer that comes later is thrown away. A bot has one decision at a time.
+- At most half as many brains as there are processors think at once on a server, at least one. A brain that never returns keeps its place.
+- A brain that panics starts afresh at its next turn. The log says which match and seat and where, but nothing of what the brain saw.
+- At most 50 commands of one decision are taken. Each gets a new ID, is checked and encoded like a player's, costs a token of the seat, and goes into the command log with source `bot`. Nothing is sent for a seat that has just passed to a person.
+
+**Cost:** for 16 insane bots and 3,200 units spread over the map, the goroutine of the match spends on them per tick, at p99, about 4 ms if units see 3 hexes and one in ten moves in each tick, 7 ms if they see 6, and 15 ms if they see 6 and all move. Measured once on an Apple M1 Pro. Most of it is the list of all units in sight, which is built whole for each decision.
 
 ## Lobby API
 
@@ -292,7 +316,15 @@ A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [
 - A saved match loads only if every offer and shipment is covered exactly by its account, and no such account belongs to nothing.
 - A delta names what changed. Offers that are gone are listed by ID. Cargo without an amount and prices without a quantity are gone.
 - Treaties have their say through two hooks of `sim/trade`: `Agreement` limits tariffs, and `Closed` says that something binds a nation to close its trade with a partner. The treaties count a revision of their own, which the view adds to that of the market.
-- `sim/trade` has hooks for what other tasks add: wars (P5-10), and the place, capture and loss of cargo (P5-09).
+- A war closes trade through `Closed` too. `sim/trade` has hooks for what another task adds: the place, capture and loss of cargo (P5-09).
+
+### Standing orders
+
+`SetReserve`, `PutRule`, `MoveRule` and `RemoveRule` take the nation from the seat. A rule is named by its number in the nation's own list, and its kind is a `oneof`. A good that does not exist is `MALFORMED`, a full list `NOT_ABLE`, and a rule or province that is missing or foreign `INVALID_TARGET`.
+
+`sim/orders` holds the book of reserves and rules. A kind of rule implements one interface: it checks its parameters, says in which ticks it runs, and answers that there is nothing to do, why it cannot act, or one action with everything that it costs. It reaches the match only through `orders.World`, which `sim/state` fills in with the same functions that commands use. The engine compares the cost with the stock above the reserves before it acts. `sim/economy` asks for the reserves again when it pays for what a rule ordered.
+
+A view has the nation's own reserves and rules in `standing_orders`. A delta replaces the whole part when anything in it changed.
 
 ### Embassies
 

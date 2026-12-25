@@ -1,0 +1,72 @@
+package vision
+
+import (
+	"google.golang.org/protobuf/proto"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+)
+
+// Standing says what the standing orders of each nation are.
+type Standing interface {
+	Reserves(nation world.NationID) []economy.Amount
+	Rules(nation world.NationID) []orders.Entry
+	// Revision changes whenever a reserve, a rule or its outcome does.
+	Revision() uint64
+}
+
+// updateStanding looks at the standing orders again if anything about them has changed.
+func (v *Vision) updateStanding() {
+	if v.books.Standing != nil && v.books.Standing.Revision() != v.standingRevision {
+		v.readStanding()
+	}
+}
+
+// readStanding makes this part of every view, once for all connections of a nation. What did not change stays
+// the same message. A nation gets only its own, and nothing says that others have any.
+func (v *Vision) readStanding() {
+	if v.books.Standing == nil {
+		return
+	}
+	v.standingRevision = v.books.Standing.Revision()
+	for id, s := range v.nations {
+		if s != nil {
+			now := v.viewStanding(world.NationID(id)) //nolint:gosec // An index.
+			if s.standing == nil || !proto.Equal(s.standing, now) {
+				s.standing = now
+			}
+		}
+	}
+}
+
+// viewStanding is an allow-list too.
+//
+//nolint:gosec // Ticks have 32 bits for 27 years.
+func (v *Vision) viewStanding(nation world.NationID) *pb.StandingOrders {
+	sent := &pb.StandingOrders{Reserves: viewAmounts(v.books.Standing.Reserves(nation))}
+	for _, e := range v.books.Standing.Rules(nation) {
+		rule := &pb.StandingRule{
+			Rule: e.Number, On: e.On,
+			Outcome:   pb.RuleOutcome(e.Outcome), // The numbers are the same.
+			SinceTick: uint32(e.Since),
+		}
+		if r, ok := e.Rule.(*orders.TrainWorkers); ok {
+			p, _ := v.world.Province(r.Province)
+			rule.Kind = &pb.StandingRule_TrainWorkers{TrainWorkers: &pb.TrainWorkersRule{
+				Province: p.Key, Level: pb.WorkerLevel(r.Level), Count: uint32(r.Count), // Also the same.
+			}}
+		}
+		sent.Rules = append(sent.Rules, rule)
+	}
+	return sent
+}
+
+// standingDelta returns the standing orders that replace those of a view, or nil if they are the same.
+func standingDelta(before, now *pb.StandingOrders) *pb.StandingOrders {
+	if before == now {
+		return nil
+	}
+	return now
+}

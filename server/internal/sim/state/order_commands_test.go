@@ -60,6 +60,7 @@ func TestOrderCommands(t *testing.T) {
 	addUnits(t, m, 2, "pikemen", townOf(t, m, 2), 1) // Nobody else sees it.
 	steps(t, m, 1)
 	own, visible, theirs := unitIDs(t, m, 1, "england"), unitIDs(t, m, 1, "france"), unitIDs(t, m, 2, "france")
+	declare(t, m, 1, 2)
 
 	const (
 		ok, malformed = kernel.Accepted, kernel.Malformed
@@ -167,6 +168,7 @@ func TestTargetDisappearsIntoFog(t *testing.T) {
 		}
 	}
 	own, target := unitIDs(t, m, 1, "england"), unitIDs(t, m, 1, "france")
+	declare(t, m, 1, 2)
 	if got := sendAll(t, m, 1, attackCommand(target[0], own[0])); got[0] != kernel.Accepted {
 		t.Fatal(got)
 	}
@@ -194,6 +196,10 @@ func TestTargetDisappearsIntoFog(t *testing.T) {
 	if got := sendAll(t, m, 1, attackCommand(target[0], own[0])); got[0] != kernel.InvalidTarget {
 		t.Errorf("results %v for the old ID", got)
 	}
+	// Away again, so that the two do not fight at home.
+	if err := w.MoveUnit(prey, townOf(t, m, 2)); err != nil {
+		t.Fatal(err)
+	}
 	steps(t, m, m.Tick()+4*kernel.Tick(kernel.Economy))
 	u := ownUnit(t, m, own[0])
 	if u.GetRow()*world.Width+u.GetColumn() != want[0] || u.GetOrder() != nil {
@@ -201,7 +207,8 @@ func TestTargetDisappearsIntoFog(t *testing.T) {
 	}
 }
 
-// Nobody is hostile yet in a match, so even aggressive units leave others alone, and orders survive a restart.
+// In peace even aggressive units leave others alone, an order to attack them is refused, and orders survive a
+// restart.
 func TestPeaceAndRestart(t *testing.T) {
 	t.Parallel()
 	m := duel(t)
@@ -214,7 +221,8 @@ func TestPeaceAndRestart(t *testing.T) {
 	if got := sendAll(
 		t, m, 1, stanceCommand(pb.Stance_STANCE_AGGRESSIVE, own...),
 		attackCommand(target[0], own[1]),
-	); !slices.Equal(got, []kernel.Result{kernel.Accepted, kernel.Accepted}) {
+		guardCommand(goal, own[1]),
+	); !slices.Equal(got, []kernel.Result{kernel.Accepted, kernel.NotAble, kernel.Accepted}) {
 		t.Fatal(got)
 	}
 	restored, err := Restore(snapshot(t, m), realContent())
@@ -226,8 +234,8 @@ func TestPeaceAndRestart(t *testing.T) {
 		if u := ownUnit(t, match, own[0]); u.GetStep() != nil || u.GetOrder() != nil || u.GetColumn() != uint32(home.Col()) { //nolint:gosec // On the map.
 			t.Errorf("a unit in peace: %v", u)
 		}
-		if u := ownUnit(t, match, own[1]); u.GetColumn() != uint32(goal.Col()) || u.GetRow() != uint32(goal.Row()) || u.GetOrder().GetTarget() != target[0] { //nolint:gosec // On the map.
-			t.Errorf("a unit after another: %v", u)
+		if u := ownUnit(t, match, own[1]); u.GetColumn() != uint32(goal.Col()) || u.GetRow() != uint32(goal.Row()) || u.GetOrder().GetKind() != pb.OrderKind_ORDER_KIND_GUARD { //nolint:gosec // On the map.
+			t.Errorf("a unit on its way: %v", u)
 		}
 	}
 	if hash(t, m) != hash(t, restored) {
