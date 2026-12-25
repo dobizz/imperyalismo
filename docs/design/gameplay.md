@@ -301,7 +301,7 @@ There are three pacts: a **non-aggression pact**, a **defensive pact** and an **
 
 - The land and towns of an ally count as one's own for [supply](#supply), [repair](#navy), [morale, retreat and rally](#rout-and-rally), and as a garrison in a [siege](#sieges). For all but the siege, what counts is what the nation itself last saw the ally hold.
 - When an alliance ends, units stay where they are and lose this.
-- Allies cannot attack each other. Borders stop nobody, allied or not.
+- Allies cannot attack each other. Borders stop nobody, at peace or at war, allied or not. That is a deliberate choice: an army at a border, or beyond it, is a threat that the neighbour has to watch, as in history.
 
 ### War and peace
 
@@ -368,7 +368,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - **Orders:** an order names at most 400 units. It takes all of them or none: one unit that is gone or not the player's refuses the whole order. It is also refused if, as far as the nation knows, none of the units could ever enter the hex. A unit that finds no way stays where it is.
 - **A new order** replaces the old one. If the next hex stays the same, the unit keeps the part of the step that it has done. **Stop** gives up the step at once.
 - **Planning takes turns:** each nation plans its ways in the order of its orders, a limited amount each tick. So hundreds of long ways at once start over a few seconds, not all in the same tick.
-- Units pass through each other. An enemy strikes them on the way but does not stop them, and borders do not either yet.
+- Units pass through each other. An enemy strikes them on the way but does not stop them, and borders do not either.
 - **Stacking:** at most 10 land units and 6 ships of one nation *stand* on a hex. Only the player's own units count, with those on their way to stand there, so the limit says nothing about others. Units pass through full hexes freely. A group that is ordered to one hex fills it and then the nearest free hexes, each next to one before it, over what the units can enter as far as the nation knows. A unit that arrives on a hex that has filled up goes on to the nearest free one. New recruits and units that are already there may exceed the limit and are not moved. A unit that is told to stop on a full hex stays.
 - **Formations:** in a *loose* group each unit has its own way and speed. In one that goes *together*, all have the speed of the slowest, so they arrive close together if they start together. If a group needs several hexes, those furthest from where it comes from are the front. Infantry stands there, then come cavalry, ranged units and artillery.
 
