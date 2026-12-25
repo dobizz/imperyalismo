@@ -485,7 +485,7 @@ func TestUnpaidUnitsLoseMorale(t *testing.T) {
 		t.Errorf("an insolvent nation trains: %v", err)
 	}
 	for range 1100 {
-		if err := g.m.pay(g.w, insolvent, nil, nil); err != nil {
+		if err := g.m.pay(g.w, insolvent, nil, Sight{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -506,7 +506,7 @@ func TestCiviliansHaveNoMorale(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.m.rules.units = nil // As if pikemen had no class.
-	if err := g.m.pay(g.w, map[world.NationID]bool{nation: true}, nil, nil); err != nil {
+	if err := g.m.pay(g.w, map[world.NationID]bool{nation: true}, nil, Sight{}); err != nil {
 		t.Fatal(err)
 	}
 	u, _ := g.w.Unit(id)

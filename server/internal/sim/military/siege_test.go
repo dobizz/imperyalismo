@@ -615,7 +615,7 @@ func TestOccupationAndTheArmies(t *testing.T) {
 	}
 
 	u := g.at(nation, "pikemen", capital, 6)
-	if atHome(g.w, u, false, nil) {
+	if atHome(g.w, u, false, &Sight{}) {
 		t.Error("an occupied province is home to its owner")
 	}
 	if home := homeOf(g.w, u); home == 0 || home == capital {

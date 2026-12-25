@@ -48,11 +48,15 @@ func (x *march) rally() {
 }
 
 // atHome reports whether a unit is where its morale comes back fast: a land unit in a province of its nation or of
-// an ally, and a ship next to the coast of one. An occupied province is home to nobody.
-func atHome(w *world.World, u world.Unit, naval bool, allied func(nation, other world.NationID) bool) bool {
+// an ally, and a ship next to the coast of one. An occupied province is home to nobody. For the land of others, what
+// counts is what the nation knows, so that its morale does not tell it of an occupation that it has not seen.
+func atHome(w *world.World, u world.Unit, naval bool, sight *Sight) bool {
 	friendly := func(h world.Hex) bool {
 		p, _ := w.Province(w.Tile(h).Province) // Every hex has one.
-		return p.Owner != 0 && p.Occupier == 0 && (p.Owner == u.Owner || allied != nil && allied(u.Owner, p.Owner))
+		if p.Owner == u.Owner {
+			return p.Occupier == 0
+		}
+		return !p.Sea && sight.allyRules(u.Owner, p.ID)
 	}
 	if !naval {
 		return friendly(u.Hex)

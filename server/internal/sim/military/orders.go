@@ -24,8 +24,8 @@ type Sight struct {
 	Peaceful bool
 	// Allied says whether the second nation is an ally of the first. Without it none is.
 	Allied func(nation, other world.NationID) bool
-	// Owner gives who owned a province when a nation last saw any of it, and whether it has. It is asked only
-	// about allies, and without it none has a town.
+	// Owner gives who owned a province when a nation last saw any of it, and whether it has. It is asked for
+	// the towns of allies, and without it none has one.
 	Owner func(world.NationID, world.ProvinceID) (world.NationID, bool)
 	// Occupier gives who occupied the town of a province when a nation last saw it, or 0. It is asked like Owner,
 	// and without it no town is occupied.
@@ -61,6 +61,11 @@ func (s *Sight) allyHolds(nation world.NationID, id world.ProvinceID) bool {
 		}
 	}
 	return known && holder != 0 && holder != nation && s.Allied(nation, holder)
+}
+
+// allyRules reports whether a nation knows an ally to own a province whose town nobody occupies.
+func (s *Sight) allyRules(nation world.NationID, id world.ProvinceID) bool {
+	return s.allyHolds(nation, id) && (s.Occupier == nil || s.Occupier(nation, id) == 0)
 }
 
 // turn is one tick of movement or one command. It keeps what is worked out only once in it.
