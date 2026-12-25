@@ -173,6 +173,7 @@ test("an empty delta changes only the tick", () => {
     "warfare",
     "occupations",
     "obligations",
+    "peaceTalks",
     "relations",
     "treaties",
   ] as const) {
@@ -869,6 +870,17 @@ test("pacts, notices and calls come in a snapshot, and a delta replaces or clear
     expect(applyDelta(before, delta({ obligations: sent })).obligations?.[field]).toHaveLength(1);
   }
   expect(applyDelta(before, delta({ obligations: {} })).obligations).toBeNull();
+});
+
+test("points and conferences come in a snapshot, and a delta replaces or clears them", () => {
+  const points = [{ nation: "mali", own: 10, openTick: 9 }];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { peaceTalks: { points } }));
+  expect(before.peaceTalks?.points[0]?.own).toBe(10);
+  expect(fromSnapshot(create(ViewSnapshotSchema)).peaceTalks).toBeNull();
+  const conferences = [{ nation: "mali", endTick: 90 }];
+  const after = applyDelta(before, delta({ peaceTalks: { points, conferences } }));
+  expect(after.peaceTalks?.conferences).toHaveLength(1);
+  expect(applyDelta(after, delta({ peaceTalks: {} })).peaceTalks).toBeNull();
 });
 
 test("a snapshot may have occupations, and a delta changes and removes them", () => {

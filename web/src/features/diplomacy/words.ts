@@ -218,6 +218,22 @@ const REFUSALS: Partial<Record<string, Partial<Record<CommandResultCode, string>
       "War was not declared. You are at war already, a truce holds, you have given notice before, or your nation is bankrupt.",
     [INVALID_TARGET]: "War was not declared. That nation is not in this match.",
   },
+  openConference: {
+    [NOT_ABLE]:
+      "The conference was not opened. The war may be too young, you may not be far enough ahead, one may be open or refused a short while ago, or your nation is bankrupt.",
+  },
+  setDemands: {
+    [NOT_ABLE]:
+      "The demands were not made. They cost more points than you have, you are not ahead in this war, or your nation is bankrupt.",
+    [INVALID_TARGET]:
+      "The demands were not made. The conference has ended, or a province is no longer theirs as far as you know.",
+  },
+  answerConference: {
+    [NOT_ABLE]:
+      "Nothing was signed. You do not have the money, are in default on a loan, or your nation is bankrupt.",
+    [INVALID_TARGET]:
+      "Nothing was answered. The demands have just changed, or the conference has ended.",
+  },
   answerCall: {
     [INVALID_TARGET]: "The call is gone. You have answered it, or it has lapsed.",
     [NOT_ABLE]: "You cannot join that war now.",

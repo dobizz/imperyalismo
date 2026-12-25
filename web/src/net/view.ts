@@ -30,6 +30,7 @@ import type {
   Market as SentMarket,
   Obligations as SentObligations,
   Occupation as SentOccupation,
+  PeaceTalks as SentPeaceTalks,
   Siege as SentSiege,
   StandingOrders as SentStandingOrders,
   Technology as SentTechnology,
@@ -225,6 +226,11 @@ export interface View {
    */
   readonly obligations: Readonly<SentObligations> | null;
   /**
+   * What both sides have achieved in each war of the player's nation, and the peace conferences on it and on its
+   * enemies. Null without a war.
+   */
+  readonly peaceTalks: Readonly<SentPeaceTalks> | null;
+  /**
    * How every nation of the match stands, by its key and with the player's own among them: its relation with the
    * player's nation, and its reputation. Empty if the server sends none.
    */
@@ -259,6 +265,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     standingOrders: snapshot.standingOrders ?? null,
     supplyReach: snapshot.supplyReach ?? null,
     obligations: snapshot.obligations ?? null,
+    peaceTalks: snapshot.peaceTalks ?? null,
     relations: new Map(snapshot.relations.map((relation) => [relation.nation, relation])),
     treaties: snapshot.treaties?.treaties ?? [],
   });
@@ -340,6 +347,10 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.obligations) {
     draft.view.obligations = newObligations(delta.obligations);
+  }
+  if (delta.peaceTalks) {
+    // The same as for the wars. There are no conferences without points.
+    draft.view.peaceTalks = delta.peaceTalks.points.length > 0 ? delta.peaceTalks : null;
   }
   draft.view.relations = changeMap(
     view.relations,

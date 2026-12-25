@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { request } from "../../net/api";
-import type { DiplomacyRules, SentDiplomacy } from "../diplomacy/catalogue";
+import {
+  type ConferenceData,
+  type DiplomacyRules,
+  newConferenceData,
+  type SentConference,
+  type SentDiplomacy,
+} from "../diplomacy/catalogue";
 import { type GovernanceData, newGovernanceData, type SentRules } from "../governance/rules";
 import { type MilitaryData, newMilitaryData, type SentMilitary } from "../military/catalogue";
 import { type Knowledge, newKnowledge, type SentKnowledge } from "../technology/catalogue";
@@ -26,9 +32,10 @@ export interface SentAmount {
 export interface SentCatalogue extends SentKnowledge, SentMilitary {
   goods: Named[];
   provinces: (Named & { culture?: string })[];
-  nations?: { key: string; culture: string }[];
+  nations?: { key: string; culture: string; capital?: string; provinces?: string[] }[];
   governance?: SentRules;
   diplomacy?: SentDiplomacy;
+  conference?: SentConference;
   buildings: (Named & {
     cost: SentAmount[];
     minutes: number;
@@ -79,6 +86,8 @@ export interface Catalogue {
   readonly military: MilitaryData;
   /** The limits of treaties and relations. */
   readonly diplomacy: DiplomacyRules;
+  /** War points and what demands cost. Undefined until the data has loaded. */
+  readonly conference: ConferenceData | undefined;
 }
 
 export const amounts = (list: readonly SentAmount[]): Amount[] =>
@@ -119,6 +128,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     governance: newGovernanceData(sent),
     military: newMilitaryData(sent),
     diplomacy: sent?.diplomacy,
+    conference: newConferenceData(sent),
   };
 }
 

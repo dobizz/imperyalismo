@@ -29,3 +29,46 @@ export interface SentDiplomacy {
 
 /** The limits as the server sent them. Undefined until they have loaded. */
 export type DiplomacyRules = Readonly<SentDiplomacy> | undefined;
+
+/** The part of `GET /api/catalogue` about war points and peace conferences. */
+export interface SentConference {
+  points_maximum: number;
+  points_town: number;
+  points_capital: number;
+  /** How far ahead a nation must be to open a conference. */
+  balance_minimum: number;
+  hours: number;
+  /** For how many hours nobody can open another after a refusal. */
+  refused_hours: number;
+  provinces_maximum: number;
+  cost_province: number;
+  cost_capital: number;
+  /** What is left of the cost of a province that the nation holds, or had at the start. */
+  cost_held_percent: number;
+  /** In thousandths of a ducat. */
+  money_per_point: number;
+}
+
+export interface ConferenceData {
+  readonly rules: Readonly<SentConference>;
+  readonly isCapital: (province: string) => boolean;
+  /** Whether a nation has a province when a match starts. */
+  readonly hadAtStart: (nation: string, province: string) => boolean;
+}
+
+/** Nothing if the server is older than the client and sends no numbers. */
+export function newConferenceData(sent?: {
+  conference?: SentConference;
+  nations?: readonly { key: string; capital?: string; provinces?: readonly string[] }[];
+}): ConferenceData | undefined {
+  if (!sent?.conference) {
+    return undefined;
+  }
+  const capitals = new Set(sent.nations?.map(({ capital }) => capital));
+  const homes = new Map(sent.nations?.map(({ key, provinces }) => [key, new Set(provinces)]));
+  return {
+    rules: sent.conference,
+    isCapital: (province) => capitals.has(province),
+    hadAtStart: (nation, province) => homes.get(nation)?.has(province) ?? false,
+  };
+}

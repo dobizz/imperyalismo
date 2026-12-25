@@ -3,6 +3,7 @@ import type { EventBridge } from "../../game/bridge";
 import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
+import { foreignProvinces } from "../espionage/provinces";
 import { useNations } from "../lobby/useNations";
 import { WarDialog } from "../military/WarDialog";
 import { Panel, PanelButton } from "../panel/Panel";
@@ -20,7 +21,7 @@ const NAME = "Diplomacy";
 
 const PARTS = [
   ...(["nation", "relations", "treaties", "contracts", "obligations", "warfare"] as const),
-  ...(["embassies", "economy", "technology"] as const),
+  ...(["embassies", "economy", "technology", "peaceTalks", "occupations"] as const),
 ] as const;
 
 type Parts = Pick<View, (typeof PARTS)[number]> & { readonly minute: number };
@@ -92,7 +93,13 @@ function Pages({
       bridge.emit("inputEnabled", false); // The dialog has given the map its input back.
     }
   }, [bridge, enemy]);
-  const props: PageProps = { ...parts, own: parts.nation, catalogue, nationName, diplomacy };
+  const provincesOf = (nation: string) =>
+    foreignProvinces((store.getState().view as View).hexes, parts.nation)
+      .filter(({ owner }) => owner === nation)
+      .map(({ province }) => province);
+  const props: PageProps = {
+    ...{ ...parts, own: parts.nation, catalogue, nationName, diplomacy, provincesOf },
+  };
   return (
     <Panel
       {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}

@@ -8,6 +8,7 @@ import type { Unit, View } from "../../net/view";
 import { townsOf } from "../governance/model";
 import { TICKS_PER_MINUTE } from "../technology/time";
 import { atWar, hexOf } from "../units/orders";
+import { type TalksAlertKind, talksEvents } from "./talksAlerts";
 import { isNewWar, type TreatyAlertKind, treatyEvents } from "./treatyAlerts";
 
 export type AlertKind =
@@ -24,7 +25,8 @@ export type AlertKind =
   | "war"
   | "call"
   | "message"
-  | TreatyAlertKind;
+  | TreatyAlertKind
+  | TalksAlertKind;
 
 interface Event {
   readonly kind: AlertKind;
@@ -120,7 +122,8 @@ export function dismiss(alerts: Alerts, id: number): Alerts {
 /** What a nation does on purpose is news each time, also when the player has dismissed what it did before. */
 const EACH_TIME: ReadonlySet<AlertKind> = new Set<AlertKind>([
   ...(["proposal", "counter", "accepted", "declined", "lapsed", "missed"] as const),
-  ...(["closed", "broken", "call"] as const),
+  ...(["closed", "broken", "call", "talks", "talksJoin", "talksDemands"] as const),
+  ...(["talksPeace", "talksMissed", "talksRefused", "talksLapsed"] as const),
 ]);
 
 /** Whether something is more of what an alert says already. */
@@ -151,6 +154,7 @@ function eventsOf(
     ...noticeEvents(before, now),
     ...warEvents(before, now),
     ...callEvents(before, now),
+    ...talksEvents(before, now).map((event) => ({ ...event, units: [] })),
     ...treatyEvents(before, now, closed).map((event) => ({ ...event, units: [] })),
   ];
 }
@@ -332,5 +336,19 @@ export function describeAlert(
       return `Your proposal to ${who} is closed.`;
     case "broken":
       return `${who} has broken a treaty with you.`;
+    case "talks":
+      return "Your enemies have opened a peace conference on you.";
+    case "talksJoin":
+      return `A peace conference on ${who} is open, and you can take part.`;
+    case "talksDemands":
+      return "The demands on you in the peace conference have changed.";
+    case "talksPeace":
+      return `The peace conference on ${nation ? who : "you"} has ended with peace.`;
+    case "talksMissed":
+      return `The peace conference on ${who} has ended with peace for those who took part. You are still at war.`;
+    case "talksRefused":
+      return `${who} has refused the peace conference. The war goes on.`;
+    case "talksLapsed":
+      return `The peace conference on ${who} has ended without a result.`;
   }
 }

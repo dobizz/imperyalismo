@@ -19,6 +19,8 @@ export interface PageProps
     | "embassies"
     | "economy"
     | "technology"
+    | "peaceTalks"
+    | "occupations"
   > {
   catalogue: Catalogue;
   nationName: (key: string) => string;
@@ -27,6 +29,8 @@ export interface PageProps
   /** The minute of the match, so that the pages are drawn once a minute and not with every view. */
   minute: number;
   diplomacy: Diplomacy;
+  /** The provinces that the player knows as those of a nation, now. */
+  provincesOf: (nation: string) => string[];
 }
 
 /** How long it is from a minute of the match to a tick: "2 h 5 min". */

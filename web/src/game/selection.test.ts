@@ -43,6 +43,7 @@ function view(...units: Unit[]): View {
     standingOrders: null,
     supplyReach: null,
     obligations: null,
+    peaceTalks: null,
     relations: new Map(),
     treaties: [],
   };

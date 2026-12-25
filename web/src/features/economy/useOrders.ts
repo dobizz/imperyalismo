@@ -30,7 +30,10 @@ type OrderCase =
   | "closeTreatyProposal"
   | "breakTreaty"
   | "declareWar"
-  | "answerCall";
+  | "answerCall"
+  | "openConference"
+  | "setDemands"
+  | "answerConference";
 type Order<Case extends OrderCase> = Extract<Intention, { case: Case }>["value"];
 
 export interface Orders {
