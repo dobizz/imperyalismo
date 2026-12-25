@@ -60,20 +60,6 @@ func (v *Vision) holder(id world.ProvinceID) world.NationID {
 	return v.state.owners[id]
 }
 
-// KnownOccupier returns who occupied the town of a province when the nation last saw its hex, or 0 for nobody or if
-// it has never seen it. It says nothing that is not in the view.
-func (v *Vision) KnownOccupier(nation world.NationID, province world.ProvinceID) world.NationID {
-	s := v.sightOf(nation)
-	if s == nil || int(province) >= len(v.townHexes) {
-		return 0
-	}
-	i := v.townHexes[province]
-	if i < 0 || s.level(i) == Unexplored {
-		return 0
-	}
-	return v.known(s, i).occupier
-}
-
 func compareViewSieges(a, b *pb.Siege) int {
 	return cmp.Or(cmp.Compare(a.GetProvince(), b.GetProvince()), cmp.Compare(a.GetBesieger(), b.GetBesieger()))
 }

@@ -39,6 +39,7 @@ type client struct {
 	technology  *clientTechnology
 	espionage   *clientEspionage
 	reach       *pb.SupplyReach
+	obligations *pb.Obligations
 }
 
 type clientEspionage struct {
@@ -208,7 +209,7 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			hexes: map[uint32]clientHex{}, towns: map[uint32]bool{},
 			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{}, sieges: map[string]string{},
 			warfare: view.GetWarfare(), occupations: map[string]*pb.Occupation{},
-			reach: view.GetSupplyReach(),
+			reach: view.GetSupplyReach(), obligations: view.GetObligations(),
 		}
 		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
 			return err
@@ -317,6 +318,16 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("the reach of supply did not change")
 		}
 		c.reach = r
+	}
+	if o := delta.GetObligations(); o != nil {
+		// An empty message says that nothing is left.
+		if proto.Size(o) == 0 {
+			o = nil
+		}
+		if proto.Equal(c.obligations, o) {
+			return errors.New("the obligations did not change")
+		}
+		c.obligations = o
 	}
 	for _, change := range delta.GetChangedHexes() {
 		if err := c.change(change); err != nil {

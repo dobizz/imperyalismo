@@ -18,8 +18,11 @@ type Armies interface {
 	Terms(nation world.NationID) []military.Terms
 	// Revision changes whenever one of these may, apart from what the economy and the ledger count.
 	Revision() uint64
+	// Allies has a bit for each ally of a nation.
+	Allies(nation world.NationID) uint64
 	// Reach returns where the units of a nation draw supply. It may depend only on what the nation has, which the
-	// economy and the owners of provinces count, and on what it has explored.
+	// economy and the owners of provinces count, on what it has explored, on its allies, and on what it knows of the
+	// holders of provinces.
 	Reach(nation world.NationID) military.Reach
 }
 
@@ -69,11 +72,12 @@ func equalTerms(a, b *pb.UnitTerms) bool {
 }
 
 // reachStamp is what the reach of the supply of a nation was worked out from. What is explored is never forgotten, so
-// the number of known hexes says whether there are others. When alliances exist, task P6-04, the towns of allies count
-// too, and what the nation last saw of them must become a part of this.
+// the number of known hexes says whether there are others. The towns of allies count as the nation last saw them, so
+// lands says how often that has changed. It stays 0 for a nation without allies.
 type reachStamp struct {
 	economy, owners uint64
 	known           int
+	allies, lands   uint64
 }
 
 // reach returns where the supply of a nation reaches. It is worked out when a view asks and something has changed since
@@ -82,7 +86,13 @@ func (v *Vision) reach(nation world.NationID, s *sight) *pb.SupplyReach {
 	if v.books.Armies == nil {
 		return nil
 	}
-	stamp := reachStamp{v.books.Economy.Revision(), v.ownersRevision, s.known}
+	stamp := reachStamp{
+		economy: v.books.Economy.Revision(), owners: v.ownersRevision, known: s.known, allies: v.books.Armies.Allies(nation),
+	}
+	if stamp.allies != 0 {
+		v.refresh(s)
+		stamp.lands = s.lands
+	}
 	if s.reach != nil && s.reachStamp == stamp {
 		return s.reach
 	}

@@ -374,6 +374,7 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		"market_history_hours":    trade.ErrBalance,
 		"research_queue_limit":    tech.ErrBalance,
 		"spy_maximum":             espionage.ErrBalance,
+		"call_answer_hours":       diplomacy.ErrBalance,
 	} {
 		files := fstest.MapFS{}
 		root := os.DirFS("../../../../content")
@@ -496,7 +497,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Market.revision", // Only tells vision to look again.
 		"Relations.relation", "Relations.reputation", "Relations.nations",
 		"Treaties.rules", "Events.content", "Tech.rules", "Espionage.rules",
-		"Treaties.knowledge", "Treaties.bank", "Tech.changed", // How the parts are connected.
+		"Treaties.knowledge", "Treaties.bank", "Treaties.pacts", "Tech.changed", // How the parts are connected.
 		"Treaties.revision",                             // Only tells vision to look again.
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
 		"State.vision", // Its system saves it.
@@ -504,8 +505,8 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"World.occupied", "Treaties.wars",
 		"Wars.truceTicks", "Wars.memory", "Wars.transfer", "Wars.unrest", "Wars.homelands", // Follow from the content.
 		"Wars.foes", "Wars.revision", // Follow from the wars.
-		"State.allied", // The same.
 		"Espionage.revision",
+		"Duties.answer", "Duties.revision", // From the content, and only tells vision to look again.
 		"Ledger.revision", "Economy.revision", "Tech.revision", "Military.revision", // They only tell vision to look again.
 		"Military.areas",                         // Follows from what the nations have and know.
 		"Economy.network",                        // Follows from the owners, buildings, blockades and capitals.

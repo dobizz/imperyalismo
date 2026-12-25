@@ -20,6 +20,7 @@ type fakeArmies struct {
 	revision uint64
 	reach    military.Reach
 	asked    int
+	allies   uint64
 }
 
 func (f *fakeArmies) Recruits(_ world.NationID, at world.Province) []military.RecruitReport {
@@ -28,6 +29,13 @@ func (f *fakeArmies) Recruits(_ world.NationID, at world.Province) []military.Re
 func (f *fakeArmies) Harbour(id world.ProvinceID) bool      { return id%2 == 0 }
 func (f *fakeArmies) Terms(world.NationID) []military.Terms { return f.terms }
 func (f *fakeArmies) Revision() uint64                      { return f.revision }
+func (f *fakeArmies) Allies(nation world.NationID) uint64 {
+	if nation != 1 {
+		return 0
+	}
+	return f.allies
+}
+
 func (f *fakeArmies) Reach(nation world.NationID) military.Reach {
 	f.asked++
 	if nation != 1 {
@@ -145,6 +153,36 @@ func TestSupplyReach(t *testing.T) {
 	if d := c.receive(t); d.GetSupplyReach() != nil {
 		t.Errorf("an equal reach is sent again: %v", d.GetSupplyReach())
 	}
+}
+
+// With allies, the reach also depends on the towns that the nation knows them to hold.
+func TestSupplyReachFollowsAllies(t *testing.T) {
+	t.Parallel()
+	m := newMarket(t)
+	armies := m.withArmies()
+	c := connect(t, m.v, 1)
+	c.receive(t)
+	home := m.own(1)[0]
+	steps := func(want int, name string, change func()) {
+		t.Helper()
+		asked := armies.asked
+		m.step(change)
+		c.receive(t)
+		if got := armies.asked - asked; got != want {
+			t.Errorf("%s: worked out %d times, want %d", name, got, want)
+		}
+	}
+	steps(0, "nothing", func() {})
+	steps(1, "a new ally", func() { armies.allies = 1 << 2 })
+	steps(0, "nothing with an ally", func() {})
+	// As if the nation remembered another owner of a province.
+	steps(1, "another holder", func() {
+		s := m.v.nations[1]
+		s.holders[home.ID].owner = 2
+		s.outdate(home.ID)
+	})
+	steps(0, "the same holder", func() { m.v.outdate(home.ID) })
+	steps(1, "no ally", func() { armies.allies = 0 })
 }
 
 func TestStretchesOf(t *testing.T) {

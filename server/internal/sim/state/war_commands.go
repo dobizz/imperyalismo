@@ -6,12 +6,11 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
-	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
-// declareWar starts a war with a nation.
+// declareWar starts a war with a nation, or gives it notice of one.
 type declareWar struct{ other string }
 
 func decodeDeclareWar(m *pb.DeclareWar) (order, error) {
@@ -30,11 +29,10 @@ func (o declareWar) owns(s *State, nation world.NationID) bool {
 func (o declareWar) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	other, _ := s.nationByKey(o.other)
 	// A bankrupt nation is out of the game. Whether the other one is bankrupt is not asked, which would tell.
-	if s.Economy.Finances(s.Ledger, nation).Stage == economy.Bankrupt || s.Wars.MayDeclare(tick, nation, other) != nil {
+	if s.bankrupt(nation) || s.Wars.MayDeclare(tick, nation, other) != nil || s.Duties.Notified(nation, other) {
 		return kernel.NotAble, nil
 	}
-	// Task P6-04 gives a non-aggression pact 12 hours of notice: the war would be booked here, and start then.
-	return kernel.Accepted, s.startWar(tick, nation, other)
+	return kernel.Accepted, s.openWar(tick, nation, other, 0)
 }
 
 // hostile reports whether the second nation is hostile to the first.
@@ -56,9 +54,10 @@ func (s *State) hasCause(tick kernel.Tick, nation, other world.NationID) bool {
 	return s.Wars.Causes(tick, nation, owner)&(1<<other) != 0
 }
 
-// startWar declares a war that may be declared, with all that follows.
-func (s *State) startWar(tick kernel.Tick, nation, other world.NationID) error {
-	caused := s.hasCause(tick, nation, other) // Before the treaties that are broken now change anything.
+// startWar declares a war that may be declared, with all that follows. A war in defence of a partner always has a
+// cause.
+func (s *State) startWar(tick kernel.Tick, nation, other world.NationID, defence bool) error {
+	caused := defence || s.hasCause(tick, nation, other) // Before the treaties that are broken now change anything.
 	if err := s.Treaties.DeclareWar(tick, s.Ledger, s.Relations, nation, other); err != nil {
 		return fmt.Errorf("declare war: %w", err)
 	}
@@ -71,7 +70,12 @@ func (s *State) startWar(tick kernel.Tick, nation, other world.NationID) error {
 		s.stirUnrest(nation)
 	}
 	s.Market.Touch()
-	return s.Relations.Record(cause, nation, other)
+	if err := s.Relations.Record(cause, nation, other); err != nil {
+		return err
+	}
+	s.settleDuties(tick)
+	s.callPartners(tick, nation, other, caused)
+	return nil
 }
 
 // stirUnrest adds to the unrest of each province of a nation that declared war without a cause. As always, the
@@ -90,6 +94,7 @@ func (s *State) accept(tick kernel.Tick, nation, other world.NationID, number ui
 	if err := s.Treaties.Accept(tick, s.Ledger, s.Relations, nation, other, number); err != nil {
 		return err
 	}
+	s.settleDuties(tick) // A new pact ends a notice, and a peace what the war called for.
 	if !war || s.Wars.AtWar(nation, other) {
 		return nil
 	}
@@ -121,7 +126,7 @@ func (s *State) transferOccupied(tick kernel.Tick) error {
 		if tick-p.Since < s.Wars.TransferAfter() {
 			continue
 		}
-		if s.Economy.Finances(s.Ledger, p.Occupier).Stage == economy.Bankrupt {
+		if s.bankrupt(p.Occupier) {
 			if err := s.World.Occupy(id, 0, 0); err != nil {
 				return err
 			}

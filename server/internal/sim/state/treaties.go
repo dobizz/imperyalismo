@@ -110,7 +110,11 @@ func decodeClose(m *pb.CloseTreatyProposal) (order, error) {
 
 func decodeBreak(m *pb.BreakTreaty) (order, error) {
 	return orderOf(existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
-		return s.Treaties.Break(tick, s.Ledger, s.Relations, nation, other, number)
+		if err := s.Treaties.Break(tick, s.Ledger, s.Relations, nation, other, number); err != nil {
+			return err
+		}
+		s.settleDuties(tick)
+		return nil
 	}))
 }
 
@@ -186,6 +190,12 @@ func decodeTerms(list []*pb.TreatyTerm) (sentTerms, error) {
 			term, err = decodeLoan(kind.Loan)
 		case *pb.TreatyTerm_Peace:
 			term = diplomacy.NewPeace()
+		case *pb.TreatyTerm_NonAggressionPact:
+			term = diplomacy.NewPact(diplomacy.PactNonAggression, int64(kind.NonAggressionPact.GetHours()))
+		case *pb.TreatyTerm_DefensivePact:
+			term = diplomacy.NewPact(diplomacy.PactDefensive, int64(kind.DefensivePact.GetHours()))
+		case *pb.TreatyTerm_Alliance:
+			term = diplomacy.NewPact(diplomacy.PactAlliance, int64(kind.Alliance.GetHours()))
 		default:
 			err = errTerm
 		}
