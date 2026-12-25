@@ -669,7 +669,7 @@ func TestTheLandOfAnAlly(t *testing.T) {
 		t.Errorf("morale rises by %d with an ally, and by %d alone", with, alone)
 	}
 
-	// Austria loses its capital where England sees it, and then again where it does not.
+	// Austria loses its capital where England sees it, and then again where only Austria does.
 	reach := func() *pb.SupplyReach {
 		view, _ := m.View(english)
 		return view.GetSupplyReach()
@@ -690,15 +690,41 @@ func TestTheLandOfAnAlly(t *testing.T) {
 		t.Fatal(err)
 	}
 	steps(t, m, m.Tick()+1)
-	if m.vision.Vision().Level(england, vienna) != vision.Explored {
-		t.Fatal("England still sees Vienna")
-	}
 	if err := s.World.Occupy(capital, nationAt(t, m, venetian), m.Tick()); err != nil {
 		t.Fatal(err)
 	}
 	steps(t, m, m.Tick()+1)
-	if !proto.Equal(reach(), whole) {
-		t.Error("England learns of an occupation that it cannot see")
+	if proto.Equal(reach(), whole) {
+		t.Error("England does not learn of an occupation that Austria sees")
+	}
+	if err := s.World.Occupy(capital, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	steps(t, m, m.Tick()+1)
+
+	// France loses all its land at one moment, and with it the sight of it. England remembers what nobody else shows it.
+	for p := range s.World.Provinces() {
+		if p.Owner == france.ID {
+			if err := s.Cede(p.ID, nationAt(t, m, venetian), m.Tick()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	steps(t, m, m.Tick()+1)
+	unseen := 0
+	for p := range s.World.Provinces() {
+		if p.Owner != nationAt(t, m, venetian) || m.vision.Vision().Level(england, townAt(t, m, p.ID)) != vision.Explored {
+			continue
+		}
+		if owner, _ := m.vision.Vision().KnownOwner(england, p.ID); owner == france.ID {
+			unseen++
+			if !reaches(t, m, english, townAt(t, m, p.ID)) {
+				t.Errorf("England learns of the loss of %s, which nobody has shown it", p.Key)
+			}
+		}
+	}
+	if unseen == 0 {
+		t.Error("England sees all that France has lost")
 	}
 	must(t, m, english, breakWith("austria", other))
 	must(t, m, english, breakWith("france", number))
