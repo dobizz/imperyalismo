@@ -7,12 +7,14 @@ import {
   type MarketDeltaSchema,
   type ObligationsSchema,
   OrderKind,
+  RuleAnswer,
   RuleOutcome,
   SpyMission,
   Stance,
   SupplyStage,
   type TechnologyDeltaSchema,
   Terrain,
+  TreatyTermKind,
   UnitBranch,
   type UnitMoveSchema,
   ViewDeltaSchema,
@@ -805,6 +807,36 @@ test("rules about units keep their terms and outcomes", () => {
   expect(before.standingOrders?.rules).toMatchObject(rules);
   const after = applyDelta(before, delta({ standingOrders: { rules: rules.slice(3) } }));
   expect(after.standingOrders?.rules).toMatchObject(rules.slice(3));
+});
+
+test("rules that answer other nations keep their terms", () => {
+  const rules = [
+    {
+      rule: 1,
+      on: true,
+      kind: {
+        case: "answerProposals" as const,
+        value: {
+          nation: "mali",
+          answer: RuleAnswer.ACCEPT,
+          relation: -20,
+          terms: [TreatyTermKind.EMBASSY, TreatyTermKind.PEACE],
+        },
+      },
+    },
+    {
+      rule: 2,
+      on: true,
+      kind: {
+        case: "answerCalls" as const,
+        value: { nation: "", answer: RuleAnswer.LEAVE, relation: 50, attacked: true },
+      },
+    },
+  ];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { standingOrders: { rules } }));
+  expect(before.standingOrders?.rules).toMatchObject(rules);
+  const after = applyDelta(before, delta({ standingOrders: { rules: rules.slice(1) } }));
+  expect(after.standingOrders?.rules).toMatchObject(rules.slice(1));
 });
 
 test("the wars come in a snapshot, and a delta replaces or clears them", () => {

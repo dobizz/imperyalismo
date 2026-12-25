@@ -233,3 +233,14 @@ func TestSavedDuties(t *testing.T) {
 		}
 	}
 }
+
+func TestWhoAttacked(t *testing.T) {
+	t.Parallel()
+	x := &Wars{foes: make([]uint64, 3)}
+	if err := x.Declare(5, 2, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	if !x.Attacked(1, 2) || x.Attacked(2, 1) || x.Attacked(1, 3) {
+		t.Error("the wrong nation was attacked")
+	}
+}

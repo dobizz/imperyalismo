@@ -113,11 +113,18 @@ type putRule struct {
 	number   uint32
 	on       bool
 	province string // Empty for a rule that is about none.
+	nation   string // The same.
 	make     ruleMaker
 }
 
-// ruleMaker returns the rule of a command, for the province that the command names, or 0.
-type ruleMaker func(world.ProvinceID) orders.Rule
+// named is what a command names by key, each 0 if it names none.
+type named struct {
+	province world.ProvinceID
+	nation   world.NationID
+}
+
+// ruleMaker returns the rule of a command for what the command names.
+type ruleMaker func(named) orders.Rule
 
 func decodePutRule(m *pb.PutRule) (order, error) {
 	o := putRule{number: m.GetRule(), on: m.GetOn()}
@@ -142,6 +149,12 @@ func decodePutRule(m *pb.PutRule) (order, error) {
 	case *pb.PutRule_FallBack:
 		o.province = kind.FallBack.GetScope().GetProvince()
 		o.make, err = fallBackRule(kind.FallBack)
+	case *pb.PutRule_AnswerProposals:
+		o.nation = kind.AnswerProposals.GetNation()
+		o.make, err = answerProposalsRule(kind.AnswerProposals)
+	case *pb.PutRule_AnswerCalls:
+		o.nation = kind.AnswerCalls.GetNation()
+		o.make, err = answerCallsRule(kind.AnswerCalls)
 	default:
 		err = errNoKind
 	}
@@ -165,21 +178,30 @@ func trainRuleOf(m *pb.TrainWorkersRule) (ruleMaker, error) {
 		return nil, errTooMany
 	}
 	rule.Count = uint16(m.GetCount()) //nolint:gosec // See above.
-	return func(id world.ProvinceID) orders.Rule {
+	return func(at named) orders.Rule {
 		placed := rule
-		placed.Province = id
+		placed.Province = at.province
 		return &placed
 	}, nil
 }
 
-// rule returns the rule that the command names, and whether there is such a province.
+// rule returns the rule that the command names, and whether there is such a province and nation.
 func (o putRule) rule(s *State) (orders.Rule, bool) {
+	var at named
+	if o.nation != "" {
+		id, ok := s.nationByKey(o.nation)
+		if !ok {
+			return nil, false
+		}
+		at.nation = id
+	}
 	if o.province == "" {
-		return o.make(0), true
+		return o.make(at), true
 	}
 	for p := range s.World.Provinces() {
 		if p.Key == o.province {
-			return o.make(p.ID), true
+			at.province = p.ID
+			return o.make(at), true
 		}
 	}
 	return nil, false

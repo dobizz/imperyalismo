@@ -4227,8 +4227,8 @@ func (x *SetReserve) GetAmount() int64 {
 // PutRule adds a rule to the end of the standing orders of the player, or replaces one. The result is NOT_ABLE
 // if the list is full. It is INVALID_TARGET for a number that no rule of the player has, and for something in
 // the rule that is missing or not the player's own. A rule that names what it named before may be put also if
-// that is lost, so that it can be turned off. It is MALFORMED for a good or building that does not exist, and
-// for an offer that PostOffer would call so. When a rule that has an open offer is changed or turned off, the
+// that is lost, so that it can be turned off. It is MALFORMED for a good or building that does not exist, for a
+// relation beyond the limits, and for an offer that PostOffer would call so. When a rule that has an open offer is changed or turned off, the
 // offer is cancelled in the next economy tick.
 type PutRule struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4247,6 +4247,8 @@ type PutRule struct {
 	//	*PutRule_Recruit
 	//	*PutRule_Stance
 	//	*PutRule_FallBack
+	//	*PutRule_AnswerProposals
+	//	*PutRule_AnswerCalls
 	Kind          isPutRule_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4366,6 +4368,24 @@ func (x *PutRule) GetFallBack() *FallBackRule {
 	return nil
 }
 
+func (x *PutRule) GetAnswerProposals() *AnswerProposalsRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_AnswerProposals); ok {
+			return x.AnswerProposals
+		}
+	}
+	return nil
+}
+
+func (x *PutRule) GetAnswerCalls() *AnswerCallsRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_AnswerCalls); ok {
+			return x.AnswerCalls
+		}
+	}
+	return nil
+}
+
 type isPutRule_Kind interface {
 	isPutRule_Kind()
 }
@@ -4398,6 +4418,14 @@ type PutRule_FallBack struct {
 	FallBack *FallBackRule `protobuf:"bytes,16,opt,name=fall_back,json=fallBack,proto3,oneof"`
 }
 
+type PutRule_AnswerProposals struct {
+	AnswerProposals *AnswerProposalsRule `protobuf:"bytes,17,opt,name=answer_proposals,json=answerProposals,proto3,oneof"`
+}
+
+type PutRule_AnswerCalls struct {
+	AnswerCalls *AnswerCallsRule `protobuf:"bytes,18,opt,name=answer_calls,json=answerCalls,proto3,oneof"`
+}
+
 func (*PutRule_TrainWorkers) isPutRule_Kind() {}
 
 func (*PutRule_Buy) isPutRule_Kind() {}
@@ -4411,6 +4439,10 @@ func (*PutRule_Recruit) isPutRule_Kind() {}
 func (*PutRule_Stance) isPutRule_Kind() {}
 
 func (*PutRule_FallBack) isPutRule_Kind() {}
+
+func (*PutRule_AnswerProposals) isPutRule_Kind() {}
+
+func (*PutRule_AnswerCalls) isPutRule_Kind() {}
 
 // MoveRule changes the priority of a rule.
 type MoveRule struct {
@@ -4903,7 +4935,7 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"SetReserve\x12\x12\n" +
 	"\x04good\x18\x01 \x01(\tR\x04good\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\xc4\x03\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\xde\x04\n" +
 	"\aPutRule\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\bR\x02on\x12H\n" +
@@ -4914,7 +4946,9 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\x05build\x18\r \x01(\v2\x1a.imperyalismo.v1.BuildRuleH\x00R\x05build\x128\n" +
 	"\arecruit\x18\x0e \x01(\v2\x1c.imperyalismo.v1.RecruitRuleH\x00R\arecruit\x125\n" +
 	"\x06stance\x18\x0f \x01(\v2\x1b.imperyalismo.v1.StanceRuleH\x00R\x06stance\x12<\n" +
-	"\tfall_back\x18\x10 \x01(\v2\x1d.imperyalismo.v1.FallBackRuleH\x00R\bfallBackB\x06\n" +
+	"\tfall_back\x18\x10 \x01(\v2\x1d.imperyalismo.v1.FallBackRuleH\x00R\bfallBack\x12Q\n" +
+	"\x10answer_proposals\x18\x11 \x01(\v2$.imperyalismo.v1.AnswerProposalsRuleH\x00R\x0fanswerProposals\x12E\n" +
+	"\fanswer_calls\x18\x12 \x01(\v2 .imperyalismo.v1.AnswerCallsRuleH\x00R\vanswerCallsB\x06\n" +
 	"\x04kind\":\n" +
 	"\bMoveRule\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x1a\n" +
@@ -5026,6 +5060,8 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(*RecruitRule)(nil),             // 68: imperyalismo.v1.RecruitRule
 	(*StanceRule)(nil),              // 69: imperyalismo.v1.StanceRule
 	(*FallBackRule)(nil),            // 70: imperyalismo.v1.FallBackRule
+	(*AnswerProposalsRule)(nil),     // 71: imperyalismo.v1.AnswerProposalsRule
+	(*AnswerCallsRule)(nil),         // 72: imperyalismo.v1.AnswerCallsRule
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	3,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
@@ -5105,11 +5141,13 @@ var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	68, // 74: imperyalismo.v1.PutRule.recruit:type_name -> imperyalismo.v1.RecruitRule
 	69, // 75: imperyalismo.v1.PutRule.stance:type_name -> imperyalismo.v1.StanceRule
 	70, // 76: imperyalismo.v1.PutRule.fall_back:type_name -> imperyalismo.v1.FallBackRule
-	77, // [77:77] is the sub-list for method output_type
-	77, // [77:77] is the sub-list for method input_type
-	77, // [77:77] is the sub-list for extension type_name
-	77, // [77:77] is the sub-list for extension extendee
-	0,  // [0:77] is the sub-list for field type_name
+	71, // 77: imperyalismo.v1.PutRule.answer_proposals:type_name -> imperyalismo.v1.AnswerProposalsRule
+	72, // 78: imperyalismo.v1.PutRule.answer_calls:type_name -> imperyalismo.v1.AnswerCallsRule
+	79, // [79:79] is the sub-list for method output_type
+	79, // [79:79] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -5201,6 +5239,8 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*PutRule_Recruit)(nil),
 		(*PutRule_Stance)(nil),
 		(*PutRule_FallBack)(nil),
+		(*PutRule_AnswerProposals)(nil),
+		(*PutRule_AnswerCalls)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

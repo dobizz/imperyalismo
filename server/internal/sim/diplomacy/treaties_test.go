@@ -615,3 +615,33 @@ func TestRandomTreaties(t *testing.T) {
 		}
 	}
 }
+
+// The proposals to a nation come in the order in which they lapse, and those that have lapsed are not among them.
+func TestOpenTo(t *testing.T) {
+	t.Parallel()
+	b := newTable(t)
+	coin := &Payment{Payer: Proposer, Asset: economy.Money, Amount: 1}
+	b.propose(1, clara, alice, coin)
+	b.propose(1, bruno, alice, coin)
+	b.propose(1, bruno, alice, coin)
+	b.propose(0, clara, alice, coin)
+	b.propose(0, alice, bruno, coin)
+	b.must(b.Accept(1, b.ledger, b.relations, bruno, alice, b.propose(1, alice, bruno, coin)))
+	type key struct {
+		from   world.NationID
+		number uint32
+	}
+	open := func(tick kernel.Tick) (list []key) {
+		for _, x := range b.OpenTo(tick, alice) {
+			list = append(list, key{x.Proposer, x.Number})
+		}
+		return list
+	}
+	all := []key{{clara, 2}, {bruno, 1}, {bruno, 2}, {clara, 1}}
+	if got := open(b.rules.proposal - 1); !slices.Equal(got, all) {
+		t.Errorf("open %v", got)
+	}
+	if got := open(b.rules.proposal); !slices.Equal(got, all[1:]) {
+		t.Errorf("open later %v", got)
+	}
+}

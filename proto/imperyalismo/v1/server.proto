@@ -1169,6 +1169,8 @@ message StandingRule {
     RecruitRule recruit = 14;
     StanceRule stance = 15;
     FallBackRule fall_back = 16;
+    AnswerProposalsRule answer_proposals = 17;
+    AnswerCallsRule answer_calls = 18;
   }
   // Unspecified until the rule is evaluated, after it is put.
   RuleOutcome outcome = 3;
@@ -1270,6 +1272,55 @@ message FallBackRule {
   UnitScope scope = 1;
   // From 0 to 90. At 0 they never fall back, whatever the rules after this one say.
   uint32 strength_percent = 2;
+}
+
+// AnswerProposalsRule answers treaty proposals to the nation once a minute, like AcceptTreaty and
+// CloseTreatyProposal. If several rules are about a proposal, the first one that is on decides. The same goes for
+// AnswerCallsRule. What no rule is about waits for the player.
+message AnswerProposalsRule {
+  // The key of the nation that proposes, or empty for anybody.
+  string nation = 1;
+  RuleAnswer answer = 2;
+  // From -200 to 200. The relation with the proposer must be at least this to accept, and at most this to refuse or
+  // to leave.
+  sint32 relation = 3;
+  // Each kind at most once. To accept, every term must be of one of these kinds, or a payment, subsidy or
+  // technology that the proposer gives. A proposal that asks the nation for anything else is never accepted. To
+  // refuse or to leave, one term of one of these kinds is enough, and without any kind here every proposal is meant.
+  repeated TreatyTermKind terms = 4;
+}
+
+// AnswerCallsRule answers calls to arms once a minute, like AnswerCall.
+message AnswerCallsRule {
+  // The key of the nation that calls, or empty for anybody.
+  string nation = 1;
+  RuleAnswer answer = 2;
+  // As in AnswerProposalsRule, for the relation with the caller.
+  sint32 relation = 3;
+  // Whether the rule is only about wars in which the caller was attacked.
+  bool attacked = 4;
+}
+
+// RuleAnswer is what a rule does with a proposal or a call.
+enum RuleAnswer {
+  RULE_ANSWER_UNSPECIFIED = 0;
+  // It accepts the proposal, or joins the war.
+  RULE_ANSWER_ACCEPT = 1;
+  // It declines the proposal, or refuses the call.
+  RULE_ANSWER_REFUSE = 2;
+  // It does nothing, and no later rule does.
+  RULE_ANSWER_LEAVE = 3;
+}
+
+// TreatyTermKind is a kind of term that costs neither side goods or money.
+enum TreatyTermKind {
+  TREATY_TERM_KIND_UNSPECIFIED = 0;
+  TREATY_TERM_KIND_EMBASSY = 1;
+  TREATY_TERM_KIND_TRADE_AGREEMENT = 2;
+  TREATY_TERM_KIND_NON_AGGRESSION_PACT = 3;
+  TREATY_TERM_KIND_DEFENSIVE_PACT = 4;
+  TREATY_TERM_KIND_ALLIANCE = 5;
+  TREATY_TERM_KIND_PEACE = 6;
 }
 
 enum WorkerLevel {

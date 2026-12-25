@@ -308,6 +308,21 @@ func (t *Treaties) Of(nation world.NationID) []Treaty {
 	return list
 }
 
+// OpenTo returns the proposals to a nation that it can still answer at a tick: the one that lapses first comes first,
+// and then they go by proposer and number. The caller must not modify the clauses.
+func (t *Treaties) OpenTo(tick kernel.Tick, nation world.NationID) []Treaty {
+	var list []Treaty
+	for _, treaty := range t.list {
+		if !treaty.Signed && treaty.Recipient == nation && !t.expired(treaty, tick) {
+			list = append(list, treaty)
+		}
+	}
+	slices.SortFunc(list, func(a, b Treaty) int { // All stay open for the same time.
+		return cmp.Or(cmp.Compare(a.Since, b.Since), cmp.Compare(a.Proposer, b.Proposer), cmp.Compare(a.Number, b.Number))
+	})
+	return list
+}
+
 // Get returns the treaty with a number between two nations, in either order, and whether it exists.
 func (t *Treaties) Get(a, b world.NationID, number uint32) (Treaty, bool) {
 	i := t.find(a, b, number)

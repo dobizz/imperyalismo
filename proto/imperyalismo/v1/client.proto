@@ -562,8 +562,8 @@ message SetReserve {
 // PutRule adds a rule to the end of the standing orders of the player, or replaces one. The result is NOT_ABLE
 // if the list is full. It is INVALID_TARGET for a number that no rule of the player has, and for something in
 // the rule that is missing or not the player's own. A rule that names what it named before may be put also if
-// that is lost, so that it can be turned off. It is MALFORMED for a good or building that does not exist, and
-// for an offer that PostOffer would call so. When a rule that has an open offer is changed or turned off, the
+// that is lost, so that it can be turned off. It is MALFORMED for a good or building that does not exist, for a
+// relation beyond the limits, and for an offer that PostOffer would call so. When a rule that has an open offer is changed or turned off, the
 // offer is cancelled in the next economy tick.
 message PutRule {
   // The number of the rule to replace, or 0 for a new one.
@@ -579,6 +579,8 @@ message PutRule {
     RecruitRule recruit = 14;
     StanceRule stance = 15;
     FallBackRule fall_back = 16;
+    AnswerProposalsRule answer_proposals = 17;
+    AnswerCallsRule answer_calls = 18;
   }
 }
 

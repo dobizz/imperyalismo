@@ -56,6 +56,25 @@ func TestStandingNumbersMatchTheProtocol(t *testing.T) {
 	if pb.UnitBranch(orders.Land) != pb.UnitBranch_UNIT_BRANCH_LAND || pb.UnitBranch(orders.Navy) != pb.UnitBranch_UNIT_BRANCH_SEA {
 		t.Error("the branches differ")
 	}
+	for reply, sent := range map[orders.Reply]pb.RuleAnswer{
+		orders.Agree: pb.RuleAnswer_RULE_ANSWER_ACCEPT, orders.Refuse: pb.RuleAnswer_RULE_ANSWER_REFUSE, orders.Leave: pb.RuleAnswer_RULE_ANSWER_LEAVE,
+	} {
+		if pb.RuleAnswer(reply) != sent {
+			t.Errorf("reply %d is %v", reply, sent)
+		}
+	}
+	for term, sent := range map[orders.Terms]pb.TreatyTermKind{
+		orders.Embassy:        pb.TreatyTermKind_TREATY_TERM_KIND_EMBASSY,
+		orders.TradeAgreement: pb.TreatyTermKind_TREATY_TERM_KIND_TRADE_AGREEMENT,
+		orders.NonAggression:  pb.TreatyTermKind_TREATY_TERM_KIND_NON_AGGRESSION_PACT,
+		orders.Defensive:      pb.TreatyTermKind_TREATY_TERM_KIND_DEFENSIVE_PACT,
+		orders.Alliance:       pb.TreatyTermKind_TREATY_TERM_KIND_ALLIANCE,
+		orders.Peace:          pb.TreatyTermKind_TREATY_TERM_KIND_PEACE,
+	} {
+		if orders.TermOf(int(sent)) != term {
+			t.Errorf("term %d is %v", term, sent)
+		}
+	}
 }
 
 // Each nation gets its own reserves and rules, and they change only when the book says so.
@@ -90,11 +109,18 @@ func TestStandingInViews(t *testing.T) {
 			Number: 10, Rule: &orders.Stance{Scope: orders.Scope{Branch: orders.Navy}, Stance: world.HoldStance},
 		}, {
 			Number: 11, Outcome: orders.NoRefuge, Rule: &orders.FallBack{Scope: orders.Scope{Province: n.Capital}, Percent: 40},
+		}, {
+			Number: 12, Rule: &orders.AnswerProposals{
+				Attitude: orders.Attitude{Reply: orders.Refuse, From: b, Relation: -20}, Terms: orders.Embassy | orders.Peace,
+			},
+		}, {
+			Number: 13, Rule: &orders.AnswerCalls{Attitude: orders.Attitude{Reply: orders.Agree, Relation: 30}, Attacked: true},
 		}}},
 	}
 	m.books.Standing = books
 	m.v.Follow(m.books)
 	view, _ := m.v.Snapshot(a)
+	proposer, _ := m.w.Nation(b)
 	want := &pb.StandingOrders{
 		Reserves: []*pb.Stock{{Amount: 3}},
 		Rules: []*pb.StandingRule{{
@@ -127,6 +153,15 @@ func TestStandingInViews(t *testing.T) {
 		}, {
 			Rule: 11, Outcome: pb.RuleOutcome_RULE_OUTCOME_NO_REFUGE, Kind: &pb.StandingRule_FallBack{FallBack: &pb.FallBackRule{
 				Scope: &pb.UnitScope{Units: &pb.UnitScope_Province{Province: capital.Key}}, StrengthPercent: 40,
+			}},
+		}, {
+			Rule: 12, Kind: &pb.StandingRule_AnswerProposals{AnswerProposals: &pb.AnswerProposalsRule{
+				Nation: proposer.Key, Answer: pb.RuleAnswer_RULE_ANSWER_REFUSE, Relation: -20,
+				Terms: []pb.TreatyTermKind{pb.TreatyTermKind_TREATY_TERM_KIND_EMBASSY, pb.TreatyTermKind_TREATY_TERM_KIND_PEACE},
+			}},
+		}, {
+			Rule: 13, Kind: &pb.StandingRule_AnswerCalls{AnswerCalls: &pb.AnswerCallsRule{
+				Answer: pb.RuleAnswer_RULE_ANSWER_ACCEPT, Relation: 30, Attacked: true,
 			}},
 		}},
 	}

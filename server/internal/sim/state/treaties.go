@@ -97,15 +97,15 @@ func decodeCounter(m *pb.CounterTreaty) (order, error) {
 }
 
 func decodeAccept(m *pb.AcceptTreaty) (order, error) {
-	return orderOf(existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
-		return s.accept(tick, nation, other, number)
-	}))
+	return orderOf(existingTreaty(m, (*State).accept))
 }
 
 func decodeClose(m *pb.CloseTreatyProposal) (order, error) {
-	return orderOf(existingTreaty(m, func(s *State, tick kernel.Tick, nation, other world.NationID, number uint32) error {
-		return s.Treaties.Close(tick, s.Ledger, nation, other, number)
-	}))
+	return orderOf(existingTreaty(m, (*State).closeProposal))
+}
+
+func (s *State) closeProposal(tick kernel.Tick, nation, other world.NationID, number uint32) error {
+	return s.Treaties.Close(tick, s.Ledger, nation, other, number)
 }
 
 func decodeBreak(m *pb.BreakTreaty) (order, error) {

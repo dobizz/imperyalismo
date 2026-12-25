@@ -86,6 +86,20 @@ func (v *Vision) viewStanding(nation world.NationID) *pb.StandingOrders {
 			rule.Kind = &pb.StandingRule_FallBack{FallBack: &pb.FallBackRule{
 				Scope: v.viewScope(r.Scope), StrengthPercent: uint32(r.Percent),
 			}}
+		case *orders.AnswerProposals:
+			from, _ := v.world.Nation(r.From)
+			answers := &pb.AnswerProposalsRule{
+				Nation: from.Key, Answer: pb.RuleAnswer(r.Reply), Relation: int32(r.Relation), // The numbers are the same.
+			}
+			for kind := range r.Terms.All() {
+				answers.Terms = append(answers.Terms, pb.TreatyTermKind(kind))
+			}
+			rule.Kind = &pb.StandingRule_AnswerProposals{AnswerProposals: answers}
+		case *orders.AnswerCalls:
+			from, _ := v.world.Nation(r.From)
+			rule.Kind = &pb.StandingRule_AnswerCalls{AnswerCalls: &pb.AnswerCallsRule{
+				Nation: from.Key, Answer: pb.RuleAnswer(r.Reply), Relation: int32(r.Relation), Attacked: r.Attacked,
+			}}
 		}
 		sent.Rules = append(sent.Rules, rule)
 	}
