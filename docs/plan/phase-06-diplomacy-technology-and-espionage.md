@@ -110,7 +110,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-14: Diplomacy screens and chat
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-02, P6-04, P3-08
 - **Files:** `web/src/features/diplomacy`, `server/internal/match`
 - **Do:** Relations, treaty builder, proposals, and rate-limited text chat with mute.

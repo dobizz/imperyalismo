@@ -148,15 +148,30 @@ CREATE TABLE match_results (
   FOREIGN KEY (match_id, seat_no) REFERENCES match_seats (match_id, seat_no) ON DELETE CASCADE
 );
 
+-- The accounts say who may read a private message, because a seat can pass to another player.
 CREATE TABLE chat_messages (
-  id              uuid PRIMARY KEY DEFAULT uuidv7(),
-  match_id        uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
-  sender_seat     smallint NOT NULL,
-  recipient_seat  smallint,                                        -- NULL means everyone
-  body            text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000),
-  created_at      timestamptz NOT NULL DEFAULT now()
+  id                 uuid PRIMARY KEY DEFAULT uuidv7(),            -- also the order
+  match_id           uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  sender_seat        smallint NOT NULL,
+  sender_user_id     uuid REFERENCES users (id) ON DELETE SET NULL,
+  recipient_seat     smallint,                                     -- NULL means everyone
+  recipient_user_id  uuid REFERENCES users (id) ON DELETE SET NULL, -- NULL also for a bot
+  body               text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 500),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  CHECK (recipient_seat <> sender_seat)
 );
 CREATE INDEX chat_messages_match_idx ON chat_messages (match_id, id);
+CREATE INDEX chat_messages_sender_idx ON chat_messages (sender_user_id);
+CREATE INDEX chat_messages_recipient_idx ON chat_messages (recipient_user_id);
+
+-- Whose messages a player does not want to see in a match.
+CREATE TABLE chat_mutes (
+  match_id    uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  muted_seat  smallint NOT NULL CHECK (muted_seat BETWEEN 1 AND 16),
+  PRIMARY KEY (match_id, user_id, muted_seat)
+);
+CREATE INDEX chat_mutes_user_idx ON chat_mutes (user_id);
 
 -- Opens one game socket. The session names the player. Using a ticket deletes it, and issuing one deletes
 -- those that have expired.
@@ -350,6 +365,6 @@ Deleting an account removes the row in `users`, and with it the identities, sess
 - In a match that has not ended, the player's seat passes to a medium bot, so the other players' match continues. This includes a running match that the player hosts, which then has no host.
 - A match that the player hosts and that is still in the lobby is cancelled, because nobody else could start it.
 - A match that the player named after themselves is renamed.
-- Chat messages stay for the time above, without a sender.
+- Chat messages stay for the time above, without the accounts of the sender and the recipient. What the player muted is deleted.
 
-A player can download the same data as JSON first. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+A player can download the same data as JSON first, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

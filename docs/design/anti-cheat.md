@@ -139,6 +139,28 @@ From this a player can work out more than the figures:
 
 It cannot be used to watch single trades or recruits, and several embassies with one host show the same. An embassy also makes the two treaty partners, so it counts for [discounts](#what-discounts-reveal).
 
+### What relations and treaties show
+
+- **Reputation is public:** every nation is told that of all others with its causes and points. A cause says that a nation broke a treaty, refused a call or did not pay a loan, but not with whom. A loan or pact that nobody else knew of can come to light this way, without the partner.
+- **A relation** and its causes are told only to the two nations that it is between. That two others are close or hate each other is never sent, nor that anything changed there.
+- **An embargo** that was promised in a treaty is a cause in the relation with the nation that it is against. So that nation learns that the closed trade was promised to somebody, and not to whom. An embargo that a nation sets by itself is no cause.
+- **Treaties and proposals** are told only to their two nations. Both get the same terms, dates and what is done. Their numbers count only what is between the two.
+- **An acceptance that fails** changes nothing in the view of the proposer. The one that accepts gets the result of the command and no more. What the other side has set aside, has or lacks is never in the view.
+- **A proposal that is gone** is only gone. The view does not say whether it was declined, withdrawn or lapsed, but the tick tells the last, and a declaration of war is public.
+- **Causes that fade** do so for all at the governance tick, so their change says nothing about anyone.
+
+The non-interference test gives others secret treaties, proposals and relations. `TestPlantedLeaksAreFound` shows the relation between two others, and how many treaties others have.
+
+### What the chat shows
+
+- **A private message** goes only to the sockets of its two players. Nobody else gets a message, a gap or a number that would tell of it: the protocol has no message numbers.
+- **A sender** gets the message back and the answer as soon as it is saved, before the server looks at who else gets it. So the answer and its time are the same whether the other player is there, is away, has muted the sender, or is a bot. A client is never told that a message was seen, received or muted.
+- **A mute** is told only to the player who asked for it.
+- **Unknown nations** and the player's own give `INVALID_NATION`. Which nations take part is public.
+- **The time of a message** is in it. That somebody wrote just now tells that they were there, which writing always does.
+- **The limits** are those of the seat, and depend only on what it sent. All messages of a match are saved one after the other, so a slow database delays everyone, whoever wrote.
+- **Text is untrusted** everywhere: the server removes characters that hide or turn text, and the client shows the rest as text only.
+
 ### What a loan or subsidy shows
 
 Both nations of a subsidy or loan see the same facts of it: what is paid, what is left, when the next instalment is due, since when it is late and whether it is in default. Nobody else learns that it exists. This discloses to the other side:

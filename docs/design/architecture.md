@@ -49,7 +49,8 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
-| `server/internal/gateway` | Sockets and rate limits | Read world state directly |
+| `server/internal/gateway` | Sockets, rate limits and the [chat](#chat) | Read world state directly |
+| `server/internal/chat` | What the text of a chat message may be | Know who writes it |
 | `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
 | `server/internal/bots/planner` | The brain of all levels: the economy and the army | The same as `bots` |
 | `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
@@ -270,7 +271,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Only what applies** to the selection is offered: `orders.ts` decides that from the view and the catalogue, only to keep the bar short. The server has the last word.
 - **Without a pointer:** every order that needs a place also has a list of what is near, such as towns, enemies or ships, and the middle of the screen. Enter gives the order.
 - **What the bar says:** of one unit all that its owner knows, and of several a summary by type. Of foreign units only the type and the quarters of strength, and who owns or occupies the hex.
-- **War:** a right click attacks only who is at war with the player, and is a move otherwise. The order to attack a unit of a nation at peace, and "Declare war" beside a hex of that nation, open a dialog with the cause, the cost or the end of the truce. Nothing else declares war. An attack that asked for it is sent once the war is in the view. If a pact requires a [notice](gameplay.md#pacts-and-alliances), the dialog says so beforehand, with the time until the war, and the attack does not follow. Peace and the rest of diplomacy come with P6-14.
+- **War:** a right click attacks only who is at war with the player, and is a move otherwise. The order to attack a unit of a nation at peace, and "Declare war" beside a hex of that nation, open a dialog with the cause, the cost or the end of the truce. Nothing else declares war. An attack that asked for it is sent once the war is in the view. If a pact requires a [notice](gameplay.md#pacts-and-alliances), the dialog says so beforehand, with the time until the war, and the attack does not follow. Peace and the rest are in the [diplomacy panel](#panels-over-the-map).
 
 **Path preview:** while a goal is pointed at, the client plans the way itself in `web/src/game/path.ts`, a copy of the pathfinder of the server, over the hexes of its own view and with the costs from the catalogue. So it shows nothing that the player does not know. It does so for at most 12 starting places. Both pathfinders are tested on `web/src/game/pathCases.json`; `go test ./internal/sim/military -run PathCases -update-paths` writes that file. Once ordered, the map draws the route that the server reports.
 
@@ -279,14 +280,14 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 `web/src/features/military` shows what happens to the armies of the player, in a column beside the map.
 
 - **Sieges and occupations** that the view has are listed there, at the town on the map (`SiegeLayer`) and in the page of the province. A siege has its progress and whether it rises, stands still or fades. The time left comes from the progress and pace in the view, at the pace of now, and that of an occupation from its transfer tick. The view does not say that a siege fades: the client sees it from progress that falls.
-- **Alerts** come from comparing each view with the one before (`alerts.ts`), so they tell nothing beyond the view, and nothing about the time without a connection except what the next view shows. There is one for units under attack or lost, for a town besieged, fallen, taken or free again, for a province that changes hands and for a war declared on the player. More of the same within 3 hexes, or in the same province, joins an alert. At most 5 are kept: skirmishes go first, then the oldest. They end after 2 minutes, those of a fight 30 seconds after the last hit, or when dismissed. Each is read out politely once. A click takes the map there. They are not saved, and there is no e-mail or browser notification (P7-07).
+- **Alerts** come from comparing each view with the one before (`alerts.ts`), so they tell nothing beyond the view, and nothing about the time without a connection except what the next view shows. There is one for units under attack or lost, for a town besieged, fallen, taken or free again, for a province that changes hands for a war declared on the player, for a call to arms, and for what others do with a [proposal or treaty](#panels-over-the-map). A chat message to the player alone makes one too, but not one from before the page was open, and further ones of the same nation join it. More of the same within 3 hexes, or in the same province, joins an alert. At most 5 are kept: skirmishes and messages go first, then the oldest. They end after 2 minutes, those of a fight 30 seconds after the last hit, or when dismissed. Each is read out politely once. A click takes the map there. They are not saved, and there is no e-mail or browser notification (P7-07).
 - **Hits:** a unit that lost strength was hit, unless it starves and no enemy is next to it. The loss of a unit that the player disbanded is no alert.
 - **Supply:** a switch colours where land units and ships draw supply, as the view says it. The client does not work out the rule. What the nation has not explored stays blank, although it may be within reach. The two differ in lightness and pattern.
 - **One overlay at a time:** turning this one on turns off that of governance, and the other way round (`useMapOverlay`).
 
 ### Panels over the map
 
-`web/src/features/panel` has the frame that the economy, the market and knowledge share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
+`web/src/features/panel` has the frame that the economy, the market, diplomacy and knowledge share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
 
 **The page of a province** in the economy panel has the queue for units below that for buildings: what a unit costs, how many people and how long it takes, its strength and upkeep, and which technology a locked one needs. Orders in the queue can be moved and cancelled, and say why they wait. These numbers are in the view, because technologies change them for each nation.
 
@@ -297,6 +298,14 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Changing an offer** has no command of its own. The panel cancels the offer and posts the new one once the server has accepted that, also if the panel has closed meanwhile. If part of the offer was traded after the player opened it, the panel asks them to check the quantity first, or that part would be offered again.
 - **Tariffs and embargoes:** the Partners page has one entry for every other nation, with both tariffs and who has closed trade. The view shows the tariff that counts, not whether it was set, so the page does not say. Closing trade asks first. Until `embargo_change_tick` the button is off and counts down in minutes. The limits of a tariff, the usual one and the 12 hours of an embargo are not sent by the server: `RULES` in `offers.ts` repeats them, only to explain.
 - **Price chart:** drawn as SVG without a library. An hour without trades is a gap. A table beside it has the same numbers.
+
+**The diplomacy panel** in `web/src/features/diplomacy` has the pages Nations, Proposals, Write a treaty, Calls and Messages. It explains the rules from the catalogue and the view but decides nothing, and puts the refusals of the server into words.
+
+- **Nations:** each with relation and reputation, as a word and a number, war, truce, notice or pact, and what is open. The page of one nation adds the causes with their points, calls, proposals, treaties and the figures of an embassy. Breaking a treaty asks first and says the cost.
+- **Write a treaty:** the terms stand in the columns "You give", "You get" and "Both of you". Below them it says in words what the proposal means and what is set aside at once. An answer to a proposal starts with the terms of that one, seen from the player's side. The draft stays when the panel closes.
+- **Proposals:** what one gives and gets, the time left, and a question before the signature.
+- **Messages:** the [chat](#chat) with everyone or with one nation. Texts are shown as text by React, without links or markup. Nothing says whether anybody has read them or is there.
+- **What became of a proposal** is not in the view: it is only gone. So the client concludes it, for the alerts, from what changed at the same moment: a treaty with its number, goods or money that came, a technology or peace. If nothing tells, the alert says only that the proposal is closed. What the player did makes no alert.
 
 **The knowledge panel** in `web/src/features/technology` has the pages Technologies and Spies, whose parts for spies are in `web/src/features/espionage`. It sends the orders for research and spies.
 
@@ -317,7 +326,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 `GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 57 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `units` (their names, class, upkeep, what they eat and use, and the technologies they need), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, how many units one order takes and how many waypoints a patrol has. `war` has the points that a declaration of war changes, with and without a cause and for broken treaties. `diplomacy` has the limits of treaties and relations, and what refusing or joining a call changes. `carries` says how many land units each type of ship takes aboard, for those that take any.
+- It holds `goods`, `buildings`, `units` (their names, class, upkeep, what they eat and use, and the technologies they need), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, how many units one order takes and how many waypoints a patrol has. `war` has the points that a declaration of war changes, with and without a cause and for broken treaties. `diplomacy` has the limits of treaties and relations, what refusing or joining a call changes, and the longest chat message. `carries` says how many land units each type of ship takes aboard, for those that take any.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
@@ -337,8 +346,8 @@ An error is `{"error": "<code>"}`:
 
 ## Network protocol
 
-- Client to server: `Hello`, `Command`, `SetViewport`, `Ping`.
-- Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`.
+- Client to server: `Hello`, `Command`, `SetViewport`, `Ping`, `SendChat`, `MuteNation`.
+- Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`, `ChatHistory`, `ChatMessage`, `ChatResult`. The last three belong to the [chat](#chat), which is no part of the simulation.
 - `SetViewport` only reduces what is sent. It can never widen vision.
 - Each delta builds on the last view sent. The socket keeps messages in order, so views need no acknowledgement.
 - Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`. It also does so when a delta would be larger, or when the client is so far behind that the server no longer knows what it has.
@@ -412,6 +421,12 @@ A view has the pacts, notices and calls of its nation in `obligations`, and a de
 
 Units ask often who holds a province as far as their nation knows. `sim/vision` keeps the answer until the nation sees another hex of the province, or the province changes hands. The count of answers that changed also says when the reach of supply of a nation with allies must be worked out again.
 
+### Relations and treaties
+
+A view has `relations`, with one entry for every nation in the match: its reputation with the causes, and its relation with the nation that gets the view, with the causes. The entry of that nation itself has only the reputation. A delta names the entries that changed.
+
+`treaties` has the treaties in force and the open proposals of the nation, by the other nation and the number between the two. Each has its terms as the messages of the commands say them, with the nation that gets the view as the sender, so that a `CounterTreaty` can send them back. It says what is done, when the rest is due and when a proposal lapses. Instalments are in `contracts`. A delta replaces the whole part when anything in it changed. What the server knows besides, such as that the other side could not pay, is [never in it](anti-cheat.md#what-relations-and-treaties-show).
+
 ### Loans and subsidies
 
 `sim/diplomacy` keeps for each such term of a signed treaty how much is paid, whether it is late and whether all is due, and pays what is due at the governance tick, before the treaties that are done end. It asks the economy for the treasury less the debt, and moves goods and money through the ledger for the reason `Agreement`. A view has the contracts of its nation in `contracts`, named by the other nation, the treaty number and the term, and a delta names those that changed and those that are gone.
@@ -452,7 +467,7 @@ The server refuses a handshake with a status that a page cannot read: 401 `inval
 | Commands of a socket without a result | 32; more get `RATE_LIMITED` |
 | Views that wait to be sent | 5, which is one second |
 | Views missed in a row before the client is dropped | 50, which is 10 seconds |
-| Other messages that wait to be sent | 64 |
+| Other messages that wait to be sent | 444: an answer to all that the limits let through at once, and what 15 others can say in that time |
 | Sending one message | 15 seconds |
 | Ping of the WebSocket protocol, which browsers answer by themselves | Every 15 seconds, answered within 10 |
 | Agreeing to the end | 2 seconds |
@@ -489,6 +504,20 @@ A client that takes nothing gets no code either, and sees 1006.
 
 **Cost:** making the views for 16 connections holds up the match for 0.7 ms at p50 and 2.2 ms at p99 if one unit in five moves in every tick, and for 1.2 and 2.5 ms if all 3,200 do. Turning them into bytes and sending them happens beside it. Measured by `BenchmarkSixteenSockets` in `gateway` on an Apple M1 Pro. A view then has about 0.9 or 4 KB, and 0.1 KB if one unit in fifty moves.
 
+### Chat
+
+Players write to everyone in the match, or to one nation. The chat is outside the simulation: it touches neither the state nor the command log nor a snapshot, and `sim` does not know it. It works only in a running match, and survives a restart because every message is in the database.
+
+- **Way of a message:** `gateway` takes a `SendChat` from the socket, `internal/chat` cleans the text, `store` saves it, and it goes to the sockets of the match that may read it. The sender is always the seat of the session. A sender sees the message once it is saved, and then gets a `ChatResult` with the number that the client gave.
+- **Order:** the match has one lock for its chat, held from saving a message until all have it. So all readers get the messages in the order in which they were saved, and nobody misses one while the history is read.
+- **Text:** 1 to 500 characters after trimming, in valid UTF-8. Line breaks and tabs become spaces. These characters are removed, because they could hide a part of a text or make it look like another: control characters, all format characters (those that change the direction of writing or have no width, and tags), variation selectors, fillers, the empty Braille pattern and private ones. So an emoji that is joined from several falls apart. If nothing is left, or too much, the answer is `INVALID_TEXT`.
+- **History:** after the connection the client gets a `ChatHistory` with the newest 100 messages that it may read and the nations that it has muted. If the database fails, the server tries again every 5 seconds. Older ones cannot be read yet.
+- **Mute:** `MuteNation` hides what a nation writes from one player in this match, old messages too, until the player undoes it. The server keeps it and does not send those messages at all. A new `ChatHistory` follows. Wars, proposals and other events still show.
+- **Who may read a private message:** the two accounts that had the seats when it was sent, as long as they have them. Whoever takes over a seat gets only what was for everyone.
+- **Bots** can be written to and never answer.
+- **Lost connections:** the client never sends a message again by itself, because the server may have it. The history shows whether it does.
+- **Secrets:** the text is never in a log, an error or a metric.
+
 #### Client store
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
@@ -508,6 +537,7 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 | --- | --- | --- | --- |
 | Messages of a seat | 100 | every 50 ms (20 a second) | A command gets `RATE_LIMITED`; a `Ping` gets no `Pong`, and a `SetViewport` is dropped |
 | Messages beyond that | 200 | every 50 ms | The socket closes with 4009 |
+| Chat messages and mutes of a seat | 5 | every 3 seconds | `ChatResult` with `RATE_LIMITED`. They cost a token for messages too |
 | Sockets a seat opens | 10 | every 3 seconds | 429 |
 | Sockets of a seat closed for 4000 or 1009 | 5 | every minute | 429: the seat opens no socket until one is forgotten, which is a minute at most |
 | Tickets a player asks for | 20 | every 2 seconds | 429 |
