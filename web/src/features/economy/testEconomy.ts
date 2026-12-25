@@ -11,7 +11,14 @@ import {
   SolvencyStage,
   ViewSnapshotSchema,
 } from "../../net/gen/imperyalismo/v1/server_pb";
-import type { CommandOutcome, Intention, MatchState, MatchStore } from "../../net/matchStore";
+import type {
+  CommandOutcome,
+  Intention,
+  MatchState,
+  MatchStore,
+  PreviewOutcome,
+  PreviewRequest,
+} from "../../net/matchStore";
 import { type Economy, fromSnapshot, type Market } from "../../net/view";
 import type { SentCatalogue } from "./catalogue";
 
@@ -191,6 +198,22 @@ export class FakeStore {
   /** Answers the oldest message or mute. */
   answerTalk(outcome: ChatOutcome = ChatResultCode.DONE) {
     this.#talkAnswers.shift()?.(outcome);
+  }
+
+  /** What previews of the standing orders were asked for. */
+  looks: PreviewRequest[] = [];
+  #lookAnswers: ((outcome: PreviewOutcome) => void)[] = [];
+
+  preview(request: PreviewRequest): Promise<PreviewOutcome> {
+    this.looks.push(request);
+    return new Promise((resolve) => {
+      this.#lookAnswers.push(resolve);
+    });
+  }
+
+  /** Answers the oldest question for a preview. */
+  answerLook(outcome: PreviewOutcome) {
+    this.#lookAnswers.shift()?.(outcome);
   }
 
   get store(): MatchStore {

@@ -34,7 +34,11 @@ type OrderCase =
   | "openConference"
   | "setDemands"
   | "answerConference"
-  | "subsidizeMinorNation";
+  | "subsidizeMinorNation"
+  | "setReserve"
+  | "putRule"
+  | "moveRule"
+  | "removeRule";
 type Order<Case extends OrderCase> = Extract<Intention, { case: Case }>["value"];
 
 export interface Orders {

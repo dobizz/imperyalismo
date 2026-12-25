@@ -71,6 +71,8 @@ export interface BuildingInfo {
 export interface Catalogue {
   /** The keys of all goods, or none until the data has loaded. */
   readonly goods: readonly string[];
+  /** The same for buildings. */
+  readonly buildings: readonly string[];
   readonly good: (key: string) => string;
   readonly building: (key: string) => string;
   readonly province: (key: string) => string;
@@ -121,6 +123,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
   );
   return {
     goods: sent?.goods.map(({ key }) => key) ?? [],
+    buildings: [...buildings.keys()],
     good: names(sent?.goods),
     building: names(sent?.buildings),
     province: names(sent?.provinces),

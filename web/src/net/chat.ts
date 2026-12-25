@@ -1,8 +1,8 @@
 /** What the client knows of the chat of a match, see "Chat" in docs/design/architecture.md. */
+import { Answers } from "./answers";
 import type {
   ChatHistory,
   ChatMessage,
-  ChatResult,
   ChatResultCode,
   ServerMessage,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -40,24 +40,16 @@ const MOST_KEPT = 500;
 /** Follows the chat, and matches the answers of the server to what the player asked. */
 export class ChatLine {
   #entries = 0;
-  #nonce = 0;
-  readonly #waiting = new Map<number, (outcome: ChatOutcome) => void>();
+  readonly #answers = new Answers<ChatResultCode>();
 
   /** Sends something with a number of its own, and returns what became of it. */
   ask(send: (nonce: number) => boolean): Promise<ChatOutcome> {
-    const nonce = ++this.#nonce;
-    if (!send(nonce)) {
-      return Promise.resolve("not-sent");
-    }
-    return new Promise((resolve) => this.#waiting.set(nonce, resolve));
+    return this.#answers.ask(send);
   }
 
   /** The connection is gone, and with it the answers. */
   drop() {
-    for (const resolve of this.#waiting.values()) {
-      resolve("unanswered");
-    }
-    this.#waiting.clear();
+    this.#answers.drop();
   }
 
   /** Returns the log after a message of the server. It is the same one if nothing changed. */
@@ -73,7 +65,7 @@ export class ChatLine {
           }
         );
       case "chatResult":
-        this.#answer(message.value);
+        this.#answers.answer(message.value.nonce, message.value.code);
     }
     return log;
   }
@@ -85,10 +77,5 @@ export class ChatLine {
   #entry({ sender, recipient, body, sentAt }: ChatMessage, live: boolean): ChatEntry {
     const at = new Date(Number(sentAt) * 1000);
     return { id: ++this.#entries, sender, recipient, body, sentAt: at, live };
-  }
-
-  #answer({ nonce, code }: ChatResult) {
-    this.#waiting.get(nonce)?.(code);
-    this.#waiting.delete(nonce);
   }
 }
