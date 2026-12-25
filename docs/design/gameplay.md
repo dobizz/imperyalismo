@@ -270,7 +270,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - A **non-aggression pact**, a **defensive pact** and an **alliance** are mutual and last like an embassy. See [Pacts and alliances](#pacts-and-alliances).
 - [War](#war-and-peace) needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Messages:** players can write to everyone in the match or to one nation, up to 500 characters, and mute a nation. See [Chat](architecture.md#chat).
-- **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
+- [**Peace conferences**](#peace-conferences) divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
 - **Congress:** every 25 game years, nations vote on a resolution such as an embargo, recognition of a claim or condemnation. Votes depend on reputation and relations.
 
@@ -326,6 +326,48 @@ War is between two nations and mutual. A nation declares it, and it counts from 
 - **Proposals:** between nations at war, only a treaty with **peace** in it can be proposed or accepted. Peace can be combined with other terms, such as a payment, and appears at most once in a treaty. It is refused between nations that are not at war.
 - **Peace** ends the war with the signature. It ends every occupation of the one by the other, so the land goes back to its owner, every siege between them and their orders to attack each other. A **truce** of 48 hours follows, in which neither can declare war on the other. Other open offers of peace between them lapse. A promised instalment follows the usual rules.
 - **Bankruptcy:** a bankrupt nation cannot declare war or sign a treaty, so its wars go on until it is eliminated. It can be attacked. It gains no land: when its occupation of a province has lasted long enough, the occupation ends instead.
+
+The numbers are in `content/balance/diplomacy.yaml`.
+
+### Peace conferences
+
+A conference lets those who are winning a war against one nation settle it together, each in proportion to what it did. The losing nation can agree, refuse or stay silent. The fighting goes on meanwhile. A peace by treaty between two nations stays possible at any time.
+
+**War points:** each war between two nations keeps two numbers, what each side has achieved against the other, from 0 to 100. The **balance** of a side is its own points less those of the other.
+
+- A **unit** that is destroyed in a fight gives 1 point for each 100 ducats of its public price, or part of them, and at most 5. Every nation that struck it in the round in which it fell gets all of these points, if the owner of the unit could see who struck. Units aboard a ship that sinks, and those that starve or are disbanded, give none.
+- A **town** that falls gives 10, and the capital 30. The points go back when the nation no longer holds the town. After the [transfer](#occupation) they stay, unless the enemy itself takes the town back. A nation that takes a province of its own back that it had lost by a transfer gets points like for any other town. Freeing an occupied town gives none.
+- What goes beyond 100 is lost. The points end with the war.
+
+**Opening:** a nation can open a conference on an enemy when their war has lasted 12 hours, its balance is at least 10, and none on that enemy is open or was refused in the last 24 hours. It lasts 24 hours. All who are at war with the enemy are told. Each of them with a positive balance can take part by making demands, also with an empty list. The nation that opened it takes part in any case.
+
+**Demands:** each participant has one list, which it can replace as a whole until the end: at most 10 provinces that it knows as the enemy's, and an amount of money. The list may not cost more than its balance.
+
+| Demand | Points |
+| --- | --- |
+| A province | 20 |
+| The capital | 60 |
+| Either, if the participant occupies it now or owned it at the start of the match | half |
+| Money | 1 for each 100 ducats or part of them |
+
+- **Several want the same province:** it goes to the one that occupies it, else to the one with the higher balance, else to the one that comes first in the match. Who does not get it pays nothing for it at the end, but the list must fit the balance with it.
+- All participants, those who could join and the enemy see all demands, their cost and who would get what.
+
+**The answer** of the losing nation:
+
+- **Accept:** everything happens at once. The provinces change owner, the money is paid, and it has peace with each participant as by a treaty. It accepts the demands that it saw: if they have changed since, the answer is refused. If it cannot pay, or is in default on a loan, nothing happens, and only it is told.
+- **Refuse:** the conference ends without a result and the war goes on. Nobody can open another on this nation for 24 hours.
+- **Silence** until the end has a fixed meaning: it has peace with every participant, and only the demanded provinces that the participant occupies at that moment change owner. No money is paid.
+
+**The settlement** looks at the balances, owners and wars of its own moment:
+
+- A participant that has made its own peace or is bankrupt falls out. If nobody is left, the conference lapses and the wars go on.
+- A demand for a province that is no longer the enemy's falls away. Then the demands of a participant are dropped from the last one on until the rest fits its balance. Money counts as the last, and is dropped as a whole.
+- The enemy keeps one province. If it would lose all, the last demand of the participant with the lowest balance is dropped, and of equal ones that of the nation that comes last in the match.
+- The peace returns all other occupied land in both directions. A nation at war that did not take part stays at war, but if it occupies a province that is given away, that occupation ends.
+- Relations change as after a peace by treaty. Reputation does not. Unrest and load follow the rules for [changing hands](#changing-hands). Provinces lost by silence are a cause for a later war like those lost to an occupation. Those that were signed away are one only if the nation owned them at the start of the match.
+
+A bankrupt nation cannot open, demand or answer. A conference on it goes on, and its silence counts.
 
 The numbers are in `content/balance/diplomacy.yaml`.
 

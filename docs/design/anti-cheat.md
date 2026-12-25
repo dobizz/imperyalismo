@@ -97,6 +97,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Tariffs and embargoes between others reveal their relations | A nation sees only its own and those against it |
 | A refused offer reveals a stock | Only the nation itself learns that it lacks something |
 | Travel time reveals borders, units or blockades | It depends only on the terrain between two towns |
+| War points or demands in a peace conference reveal hidden units or land | Points count only what both sides can know. A conference is told only to the sides of the war, see [below](#what-war-points-and-a-peace-conference-show) |
 | Scores reveal army size | Broad bands, 6 hours old |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
 | Online status | Never shown to rivals |
@@ -212,6 +213,26 @@ The numbers of the ships that carry, and how many, are public content.
 - **Occupations** are listed for the owner and the occupier alone, each with the tick of the transfer. So an owner learns who holds its town and since when, also if it does not see the town, and an occupier learns that its occupation has ended.
 - **A transfer** changes the owner of a province. Others learn that as they learn any new owner: when they see the province.
 - An attack on a unit of a nation at peace is refused as not possible, because the player sees whose it is. A unit out of sight, a missing one and one's own give the same answer as before.
+
+### What war points and a peace conference show
+
+**War points** are told only to the two nations of a war, as two sums. They count units destroyed and towns that fell, which both know of. They follow from the public price of a unit, never from its strength or from damage. Little remains:
+
+- A nation that struck a unit learns that it fell, and not that it withdrew from sight or went aboard.
+- A nation that destroys a unit and gets no points learns that the owner did not see who struck. The owner gets no hint, since the points of its enemy do not change.
+- Whether others struck the same unit shows to nobody: each gets all points.
+- After a transfer the points of a town stay, so the old owner does not learn when the new one loses the province to somebody else.
+
+**A conference** is told to the nation that it is on and to those at war with that nation. Nobody else learns of it. The transfers and the peace that follow are public like any other.
+
+- **Demands** can name only provinces that the nation knows as the enemy's. Any other gives `INVALID_TARGET`, whether it does not exist, is not known or has another owner.
+- **What participants see** of who would get what takes every province as the enemy's, and not as its last. So it does not tell who owns a province now. The enemy sees what would really happen. The revision goes to the enemy alone, because it also changes with what only the enemy knows.
+- **Who demands, tells something of itself:** the others learn the name of the province, also if they have never seen it, and from half the cost that the nation occupies it now or had it at the start. The order in which a province is given shows whose balance is higher, and a demand that no longer fits shows that its balance fell. All of this is about provinces that the nation chose to name, and the conference needs it to be fair.
+- **A refusal** shows to all enemies of the nation as a later time at which a conference can be opened, also to one that declares war afterwards.
+- **After the settlement** a participant that did not get a province learns that it was no longer the enemy's, was its last one or no longer fitted.
+- **A nation that cannot pay** is told so alone. The others see a conference that is still open.
+
+The non-interference test gives rivals points and a conference in a war that both matches have.
 
 ### What pacts, notices and calls show
 
