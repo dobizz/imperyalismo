@@ -7,11 +7,13 @@ import {
   type MarketDeltaSchema,
   type ObligationsSchema,
   OrderKind,
+  RuleOutcome,
   SpyMission,
   Stance,
   SupplyStage,
   type TechnologyDeltaSchema,
   Terrain,
+  UnitBranch,
   type UnitMoveSchema,
   ViewDeltaSchema,
   ViewSnapshotSchema,
@@ -763,6 +765,46 @@ test("rules that trade and build keep their terms and the open offer", () => {
   const closed = [{ rule: 1, on: true, kind: { case: "buy" as const, value: buy } }];
   const after = applyDelta(before, delta({ standingOrders: { rules: closed } }));
   expect(after.standingOrders?.rules).toMatchObject([{ ...closed[0], offer: 0n }]);
+});
+
+test("rules about units keep their terms and outcomes", () => {
+  const land = { units: { case: "branch" as const, value: UnitBranch.LAND } };
+  const paris = { units: { case: "province" as const, value: "paris" } };
+  const recruit = { unit: "pikemen", count: 6 };
+  const rules = [
+    {
+      rule: 1,
+      on: true,
+      outcome: RuleOutcome.NO_UNIT,
+      kind: {
+        case: "recruit" as const,
+        value: { ...recruit, place: { case: "borders" as const, value: true } },
+      },
+    },
+    {
+      rule: 2,
+      on: true,
+      kind: {
+        case: "recruit" as const,
+        value: { ...recruit, place: { case: "province" as const, value: "paris" } },
+      },
+    },
+    {
+      rule: 3,
+      on: false,
+      kind: { case: "stance" as const, value: { scope: land, stance: Stance.HOLD } },
+    },
+    {
+      rule: 4,
+      on: true,
+      outcome: RuleOutcome.NO_REFUGE,
+      kind: { case: "fallBack" as const, value: { scope: paris, strengthPercent: 40 } },
+    },
+  ];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { standingOrders: { rules } }));
+  expect(before.standingOrders?.rules).toMatchObject(rules);
+  const after = applyDelta(before, delta({ standingOrders: { rules: rules.slice(3) } }));
+  expect(after.standingOrders?.rules).toMatchObject(rules.slice(3));
 });
 
 test("the wars come in a snapshot, and a delta replaces or clears them", () => {
