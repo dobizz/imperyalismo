@@ -41,6 +41,7 @@ function view(...units: Unit[]): View {
     warfare: null,
     occupations: new Map(),
     standingOrders: null,
+    supplyReach: null,
   };
 }
 
@@ -50,6 +51,7 @@ const movement: Movement = {
   seaCosts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 100],
   ships: new Set(["junks"]),
   unitsPerOrder: 400,
+  waypointsPerOrder: 8,
 };
 
 test("keeps the own units that are still there", () => {

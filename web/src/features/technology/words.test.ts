@@ -7,7 +7,7 @@ import {
 import { newCatalogue } from "../economy/catalogue";
 import { explainMission } from "../espionage/words";
 import { newKnowledge } from "./catalogue";
-import { formatMinutes } from "./time";
+import { formatMinutes, formatTicks } from "./time";
 import { inTreeOrder, standing } from "./tree";
 import {
   describeBranch,
@@ -100,6 +100,12 @@ test("works out the year only with the calendar", () => {
 
 test("writes lengths of time", () => {
   expect([0, 59, 60, 125].map(formatMinutes)).toEqual(["0 min", "59 min", "1 h", "2 h 5 min"]);
+});
+
+test("writes how long ticks take, with seconds below an hour", () => {
+  expect([-5, 0, 1, 299, 300, 1000, 17_999, 18_000, 18_001].map(formatTicks)).toEqual([
+    ...["0 s", "0 s", "1 s", "1 min", "1 min", "3 min 20 s", "1 h", "1 h", "1 h 1 min"],
+  ]);
 });
 
 test("says nothing about a mission that it does not know", () => {

@@ -39,6 +39,7 @@ import {
 import type { MapDrawing, MapSource } from "./mapSource";
 import { OrderLayer } from "./OrderLayer";
 import { OverlayLayer } from "./OverlayLayer";
+import { SiegeLayer } from "./SiegeLayer";
 import {
   BORDER_FRAME,
   type Colour,
@@ -74,6 +75,7 @@ export const DEPTH = {
   lastSeen: 35,
   units: 40,
   orders: 45,
+  sieges: 50,
 };
 
 /** The camera at the start, over the Mediterranean, if the map does not know the player's home. */
@@ -177,6 +179,7 @@ export class MapScene extends Scene {
   #press: Press | undefined;
   #orders!: OrderLayer;
   #overlay!: OverlayLayer;
+  #sieges!: SiegeLayer;
   #selected: ReadonlySet<bigint> = new Set();
   #boxMode = false;
   /** The hex that the last hover event named. */
@@ -238,6 +241,7 @@ export class MapScene extends Scene {
     this.#placeTowns(this.#map, view, screen);
     this.#units.draw(view, screen, performance.now());
     this.#orders.draw(this.#units.marks(this.#selected, zoom), zoom);
+    this.#sieges.draw(zoom);
     this.#updateOverview(this.#map, performance.now());
 
     const state = [x, y, zoom, screen.width, screen.height].join();
@@ -294,6 +298,7 @@ export class MapScene extends Scene {
     this.#units = new UnitLayer(this, "units", DEPTH, (owner) => tint(this.#nationColour(owner)));
     this.#orders = new OrderLayer(this, DEPTH.orders);
     this.#overlay = new OverlayLayer(this, "sheet", DEPTH.overlay);
+    this.#sieges = new SiegeLayer(this, DEPTH.sieges);
 
     // It stays under the tiles, so that their soft edges blend into the right colour.
     this.#overviewHexes = overviewHexes();
@@ -563,6 +568,7 @@ export class MapScene extends Scene {
     this.#bridge.on("boxMode", (on) => (this.#boxMode = on), this.#signal);
     this.#bridge.on("selected", (ids) => (this.#selected = ids), this.#signal);
     this.#bridge.on("overlay", (areas) => this.#overlay.show(areas), this.#signal);
+    this.#bridge.on("sieges", (marks) => this.#sieges.show(marks), this.#signal);
     this.#bridge.on("ways", (ways) => this.#orders.showWays(ways), this.#signal);
     input.on(
       "wheel",

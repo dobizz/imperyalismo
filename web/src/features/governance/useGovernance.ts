@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EventBridge } from "../../game/bridge";
-import type { OverlayArea } from "../../game/overlayLooks";
 import type { MatchStore } from "../../net/matchStore";
-import { candidateAt, type Measure, newHexLister, overlayAreas, sameAreas } from "./model";
+import type { View } from "../../net/view";
+import { useMapOverlay } from "../match/useMapOverlay";
+import { candidateAt, type Measure, newHexLister, overlayAreas } from "./model";
 
 /** What stays while the panel is closed: the overlay of the map, and the province chosen for adding. */
 export interface Governance {
@@ -30,7 +31,7 @@ export function useGovernance(
   const [chosen, choose] = useState("");
   const [picking, setPicking] = useState(false);
   const [missed, setMissed] = useState("");
-  useOverlay(store, bridge, measure, chosen);
+  useOverlay(store, bridge, measure, chosen, () => show(undefined));
 
   useEffect(() => {
     if (!picking) {
@@ -81,41 +82,22 @@ export function useGovernance(
   };
 }
 
-/** Tells the map what to colour, when that changes and when a map has just loaded. */
+/** Colours the map by a measure, until another overlay takes its place. */
 function useOverlay(
   store: MatchStore,
   bridge: EventBridge,
   measure: Measure | undefined,
   chosen: string,
+  replaced: () => void,
 ) {
   const [list] = useState(newHexLister);
-  useEffect(() => {
-    if (!measure) {
-      return;
-    }
-    const controller = new AbortController();
-    let sent: readonly OverlayArea[] = [];
-    let drawn: readonly unknown[] = [];
-    const tell = () => {
-      const { view } = store.getState();
-      // Most of the views of a second change neither.
-      if (view?.hexes === drawn[0] && view?.economy?.provinces === drawn[1]) {
-        return;
-      }
-      drawn = [view?.hexes, view?.economy?.provinces];
-      const areas = overlayAreas(view, measure, chosen, list);
-      if (!sameAreas(areas, sent)) {
-        sent = areas;
-        bridge.emit("overlay", sent);
-      }
-    };
-    tell();
-    bridge.on("ready", () => bridge.emit("overlay", sent), controller.signal);
-    const unsubscribe = store.subscribe(tell);
-    return () => {
-      controller.abort();
-      unsubscribe();
-      bridge.emit("overlay", []);
-    };
-  }, [store, bridge, measure, chosen, list]);
+  const overlay = useMemo(
+    () =>
+      measure && {
+        parts: (view: View | null) => [view?.hexes, view?.economy?.provinces],
+        areas: (view: View | null) => overlayAreas(view, measure, chosen, list),
+      },
+    [measure, chosen, list],
+  );
+  useMapOverlay(store, bridge, overlay, replaced);
 }

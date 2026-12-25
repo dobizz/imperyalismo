@@ -2,6 +2,17 @@ import type { Box } from "./camera";
 import type { Point } from "./hex";
 import type { OverlayArea } from "./overlayLooks";
 
+/** A siege or an occupation at a town. */
+export interface SiegeMark {
+  readonly hex: number;
+  /** How much of a siege is done, from 0 to 1. Missing for an occupation. */
+  readonly done?: number;
+  /** The player's nation is the one that besieges or occupies. */
+  readonly own: boolean;
+  /** How long it takes yet, or how it stands. */
+  readonly text: string;
+}
+
 /** What React and Phaser tell each other. Each name maps to the data it carries. */
 export interface GameEvents {
   /** Phaser to React: the map is drawn and the scene hears events. Earlier ones are lost. */
@@ -38,6 +49,10 @@ export interface GameEvents {
   selected: ReadonlySet<bigint>;
   /** React to Phaser: the parts of the map to colour, in place of those before. */
   overlay: readonly OverlayArea[];
+  /** React to React: another overlay takes the place of the one before. It is named by its own object. */
+  overlayTurn: object;
+  /** React to Phaser: the sieges and occupations to show at their towns. */
+  sieges: readonly SiegeMark[];
   /** React to React: the next click on the map chooses a province, and gives no order to units. */
   picking: boolean;
   /** React to Phaser: ways to draw, each as the indexes of its hexes from start to end. */

@@ -20,6 +20,10 @@ export function shortages(economy: Economy, catalogue: Catalogue): Map<string, s
         `building ${catalogue.building(order.building)} in ${place}`,
         order,
       ]),
+      ...province.recruitment.map((order): [string, typeof order] => [
+        `training ${catalogue.knowledge.unit(order.unit)} in ${place}`,
+        order,
+      ]),
       [`training artisans in ${place}`, province.artisanTraining],
       [`training masters in ${place}`, province.masterTraining],
       [`surveying ${place}`, province.survey],
@@ -39,8 +43,8 @@ export function shortages(economy: Economy, catalogue: Catalogue): Map<string, s
 export function countBlocked(
   province: NonNullable<ReturnType<Economy["provinces"]["get"]>>,
 ): number {
-  const { buildings, queue, artisanTraining, masterTraining, survey } = province;
-  const orders = [...queue, artisanTraining, masterTraining, survey];
+  const { buildings, queue, recruitment, artisanTraining, masterTraining, survey } = province;
+  const orders = [...queue, ...recruitment, artisanTraining, masterTraining, survey];
   return (
     buildings.filter(isHeldUp).length +
     orders.filter((order) => order !== undefined && isStuck(order.wait)).length

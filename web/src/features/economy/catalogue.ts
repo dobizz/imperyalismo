@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { request } from "../../net/api";
 import { type GovernanceData, newGovernanceData, type SentRules } from "../governance/rules";
+import { type MilitaryData, newMilitaryData, type SentMilitary } from "../military/catalogue";
 import { type Knowledge, newKnowledge, type SentKnowledge } from "../technology/catalogue";
 import { formatAmount, formatMoney } from "./amounts";
 
@@ -15,13 +16,13 @@ interface Named {
   name: string;
 }
 
-interface SentAmount {
+export interface SentAmount {
   good: string;
   amount: number;
 }
 
 /** The answer to `GET /api/catalogue`. */
-export interface SentCatalogue extends SentKnowledge {
+export interface SentCatalogue extends SentKnowledge, SentMilitary {
   goods: Named[];
   provinces: (Named & { culture?: string })[];
   nations?: { key: string; culture: string }[];
@@ -72,9 +73,11 @@ export interface Catalogue {
   readonly knowledge: Knowledge;
   /** Cultures and the numbers of governance. Undefined until the data has loaded. */
   readonly governance: GovernanceData | undefined;
+  /** Unit types, movement and the cost of a war. */
+  readonly military: MilitaryData;
 }
 
-const amounts = (list: readonly SentAmount[]): Amount[] =>
+export const amounts = (list: readonly SentAmount[]): Amount[] =>
   list.map(({ good, amount }) => ({ good, amount: BigInt(amount) }));
 
 /** Without data everything appears by its key, which is readable. */
@@ -110,6 +113,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     surveyMinutes: sent?.survey_minutes ?? 0,
     knowledge: newKnowledge(sent),
     governance: newGovernanceData(sent),
+    military: newMilitaryData(sent),
   };
 }
 
@@ -132,13 +136,21 @@ export function joined(parts: readonly string[]): string {
 
 const EMPTY = newCatalogue();
 
-/** Loads the catalogue once. It is the same in every match. */
-export function useCatalogue(): { catalogue: Catalogue; failed: boolean; retry: () => void } {
+/** Loads the catalogue once it is `wanted`, and then no more. It is the same in every match. */
+export function useCatalogue(wanted = true): {
+  catalogue: Catalogue;
+  failed: boolean;
+  retry: () => void;
+} {
   const [catalogue, setCatalogue] = useState(EMPTY);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const load = wanted && catalogue === EMPTY;
   // biome-ignore lint/correctness/useExhaustiveDependencies: another attempt loads again.
   useEffect(() => {
+    if (!load) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     request<SentCatalogue>("GET", "/api/catalogue", undefined, signal).then(
@@ -146,7 +158,7 @@ export function useCatalogue(): { catalogue: Catalogue; failed: boolean; retry: 
       () => !signal.aborted && setFailed(true),
     );
     return () => controller.abort();
-  }, [attempt]);
+  }, [load, attempt]);
   return {
     catalogue,
     failed,

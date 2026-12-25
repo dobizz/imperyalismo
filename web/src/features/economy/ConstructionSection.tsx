@@ -1,9 +1,10 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import type { Construction, ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
+import { type FormEvent, useId, useState } from "react";
+import type { ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
 import { formatMoney } from "./amounts";
 import { type Catalogue, listAmounts } from "./catalogue";
+import { Queue, QueueEntry } from "./Queue";
 import type { Orders } from "./useOrders";
-import { describeWait, describeWork, isStuck, nameWithGood } from "./words";
+import { describeWait, describeWork, nameWithGood } from "./words";
 
 /** The construction queue of a province. */
 export function ConstructionSection({
@@ -16,15 +17,6 @@ export function ConstructionSection({
   orders: Orders;
 }) {
   const { province: key, queue, slots, freeSlots } = province;
-  const heading = useRef<HTMLHeadingElement>(null);
-  // An entry can go away with the button that has the focus. Then the focus goes to the heading.
-  const inQueue = useRef(false);
-  useEffect(() => {
-    if (inQueue.current && document.activeElement === document.body) {
-      inQueue.current = false;
-      heading.current?.focus();
-    }
-  });
   const ours = <T extends { province?: string }>(list: T[]) =>
     list.filter((o) => o.province === key);
   const added = ours(orders.pending("queueBuilding"));
@@ -32,36 +24,22 @@ export function ConstructionSection({
   const leaving = ours(orders.pending("cancelConstruction"));
   return (
     <section aria-label="Construction">
-      <h3 ref={heading} tabIndex={-1}>
-        Construction
-      </h3>
-      <p>
-        {freeSlots} of {slots} places for buildings are free.
-      </p>
-      {queue.length + added.length === 0 && <p>Nothing is being built.</p>}
-      <ol
-        className="entries"
-        onFocus={() => {
-          inQueue.current = true;
-        }}
-        onBlur={() => {
-          inQueue.current = false;
-        }}
+      <Queue
+        title="Construction"
+        empty={queue.length + added.length === 0 ? "Nothing is being built." : ""}
+        intro={`${freeSlots} of ${slots} places for buildings are free.`}
       >
         {queue.map((order, i) => (
-          <Entry
+          <QueueEntry
             key={order.id}
             order={order}
-            catalogue={catalogue}
+            name={nameWithGood(order, catalogue)}
+            verb="Build"
+            words={describeWait(order.wait, order.missing, catalogue)}
             place={i}
             last={i === queue.length - 1}
-            sent={
-              leaving.some((o) => o.construction === order.id)
-                ? "Cancelling…"
-                : moving.some((o) => o.construction === order.id)
-                  ? "Moving…"
-                  : ""
-            }
+            leaving={leaving.some((o) => o.construction === order.id)}
+            moving={moving.some((o) => o.construction === order.id)}
             move={(position) =>
               orders.send({
                 case: "moveConstruction",
@@ -82,7 +60,7 @@ export function ConstructionSection({
             {nameWithGood({ building, good }, catalogue)}: sent, not yet in the queue.
           </li>
         ))}
-      </ol>
+      </Queue>
       {queue.length > 0 && (
         <p className="hint">
           If you cancel an order, you get back the part of its cost for the work that is not done.
@@ -90,76 +68,6 @@ export function ConstructionSection({
       )}
       <AddForm province={province} catalogue={catalogue} orders={orders} />
     </section>
-  );
-}
-
-function Entry({
-  order,
-  catalogue,
-  place,
-  last,
-  sent,
-  move,
-  cancel,
-}: {
-  order: Construction;
-  catalogue: Catalogue;
-  place: number;
-  last: boolean;
-  /** What the player has asked for this entry, or empty. */
-  sent: string;
-  move: (position: number) => void;
-  cancel: () => void;
-}) {
-  const { done, needed, wait, missing } = order;
-  const name = nameWithGood(order, catalogue);
-  // A button that is disabled loses the focus, so while an order is under way they only do nothing.
-  const act = (action: () => void) => () => sent || action();
-  return (
-    <li>
-      <strong>{name}</strong>
-      <p>
-        {done} of {needed} min done.{" "}
-        <span className={isStuck(wait) ? "blocked" : undefined}>
-          {describeWait(wait, missing, catalogue)}
-        </span>
-      </p>
-      <progress value={done} max={needed} aria-label={`Progress of ${name}`} />
-      <div className="row">
-        {place > 0 && (
-          <button
-            type="button"
-            className="button quiet"
-            aria-label={`Build ${name} earlier`}
-            aria-disabled={sent !== ""}
-            onClick={act(() => move(place - 1))}
-          >
-            Earlier
-          </button>
-        )}
-        {!last && (
-          <button
-            type="button"
-            className="button quiet"
-            aria-label={`Build ${name} later`}
-            aria-disabled={sent !== ""}
-            onClick={act(() => move(place + 1))}
-          >
-            Later
-          </button>
-        )}
-        <button
-          type="button"
-          className="button danger"
-          aria-label={`Cancel ${name}`}
-          aria-disabled={sent !== ""}
-          onClick={act(cancel)}
-        >
-          Cancel
-        </button>
-        {sent && <span className="hint">{sent}</span>}
-      </div>
-    </li>
   );
 }
 

@@ -797,3 +797,54 @@ test("a snapshot may have occupations, and a delta changes and removes them", ()
     ViewError,
   );
 });
+
+test("a siege fades while its progress falls, and no longer when nothing is said about it", () => {
+  const siege = { province: "paris", besieger: "england", progress: 5, needed: 600, pace: 0 };
+  const other = { ...siege, besieger: "mali", pace: 100 };
+  const before = fromSnapshot(create(ViewSnapshotSchema, { sieges: [siege, other] }));
+  const falls = applyDelta(before, delta({ sieges: { sieges: [{ ...siege, progress: 3 }] } }));
+  expect(falls.sieges.get("paris england")).toMatchObject({ progress: 3, fading: true });
+  expect(falls.sieges.get("paris mali")).toBe(before.sieges.get("paris mali"));
+  const holds = applyDelta(falls, delta({}));
+  expect(holds.sieges.get("paris england")).toMatchObject({ progress: 3, fading: false });
+  const third = applyDelta(
+    before,
+    delta({ sieges: { sieges: [{ ...siege, besieger: "korea" }] } }),
+  );
+  expect(third.sieges.get("paris korea")?.fading).toBeUndefined();
+  const gone = delta({ sieges: { removed: [{ province: "paris", besieger: "england" }] } });
+  expect([...applyDelta(falls, gone).sieges.keys()]).toEqual(["paris mali"]);
+});
+
+test("keeps the full strength of a unit and what it lacks until they change", () => {
+  const unit = { id: 8n, owner: "ming", type: "archers", strength: 900, fullStrength: 1100 };
+  const before = applyDelta(start(), delta({ units: [{ ...unit, lacksGoods: true }] }));
+  expect(before.units.get(8n)).toMatchObject({ fullStrength: 1100, lacksGoods: true });
+  const move = (changes: MessageInitShape<typeof UnitMoveSchema>) =>
+    applyDelta(before, delta({ movedUnits: [{ id: 8n, ...changes }] })).units.get(8n);
+  expect(move({})).toMatchObject({ fullStrength: 1100, lacksGoods: true });
+  expect(move({ fullStrength: 1200 })?.fullStrength).toBe(1200);
+  expect(move({ lacksGoods: false })).not.toHaveProperty("lacksGoods");
+});
+
+test("the reach of supply comes in a snapshot, and a delta replaces it", () => {
+  expect(start().supplyReach).toBeNull();
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { supplyReach: { land: [3, 2], sea: [9, 1] } }),
+  );
+  expect(before.supplyReach?.land).toEqual([3, 2]);
+  expect(applyDelta(before, delta({})).supplyReach).toBe(before.supplyReach);
+  const after = applyDelta(before, delta({ supplyReach: { land: [4, 1] } }));
+  expect(after.supplyReach).toMatchObject({ land: [4, 1], sea: [] });
+});
+
+test("what units take is the same until the server says otherwise", () => {
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { economy: { finances: {}, unitTerms: [{ unit: "archers" }] } }),
+  );
+  const terms = before.economy?.unitTerms;
+  expect(terms).toHaveLength(1);
+  expect(applyDelta(before, delta({ economy: {} })).economy?.unitTerms).toBe(terms);
+  const more = { economy: { unitTerms: [{ unit: "archers" }, { unit: "junks" }] } };
+  expect(applyDelta(before, delta(more)).economy?.unitTerms).toHaveLength(2);
+});

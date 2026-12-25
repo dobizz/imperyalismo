@@ -1,0 +1,250 @@
+/**
+ * What the player should hear of, found by comparing each view with the one before. It tells nothing that
+ * the view does not. Everything here is pure, and its clock is the tick of the view.
+ */
+import { distance } from "../../game/path";
+import { SupplyStage } from "../../net/gen/imperyalismo/v1/server_pb";
+import type { Unit, View } from "../../net/view";
+import { townsOf } from "../governance/model";
+import { TICKS_PER_MINUTE } from "../technology/time";
+import { atWar, hexOf } from "../units/orders";
+
+export type AlertKind =
+  | "attack"
+  | "losses"
+  | "siege"
+  | "townTaken"
+  | "townLost"
+  | "townBack"
+  | "townLeft"
+  | "provinceGained"
+  | "provinceLost"
+  | "war";
+
+interface Event {
+  readonly kind: AlertKind;
+  /** Where the map looks when the player clicks. Missing if there is no such place. */
+  readonly hex?: number | undefined;
+  /** The key of the province. */
+  readonly province?: string;
+  /** The key of the other nation, or empty if the player does not know it. */
+  readonly nation?: string;
+  /** The player's own units that it is about. */
+  readonly units: readonly bigint[];
+}
+
+export interface Alert extends Event {
+  readonly id: number;
+  /** The first tick at which it is gone. */
+  readonly until: number;
+  /** The player has seen it. It stays out of sight, and so does more of the same. */
+  readonly dismissed: boolean;
+}
+
+export interface Alerts {
+  /** Oldest first. */
+  readonly list: readonly Alert[];
+  /** The ID of the next one. */
+  readonly next: number;
+}
+
+export const NO_ALERTS: Alerts = { list: [], next: 1 };
+
+/** The most alerts at once. */
+const MOST = 5;
+/** Units that are hit no further apart than this are in one fight. */
+const ONE_PLACE = 3;
+/** A fight is over when nobody was hit for so long. Rounds are a few seconds apart. */
+const FIGHT_LASTS = TICKS_PER_MINUTE / 2;
+const LASTS = 2 * TICKS_PER_MINUTE;
+
+/** The alerts after another view. `gone` are the units that the player disbands, whose loss is no news. */
+export function nextAlerts(
+  alerts: Alerts,
+  before: View,
+  now: View,
+  gone: ReadonlySet<bigint>,
+): Alerts {
+  let { next } = alerts;
+  let list = alerts.list.filter(({ until }) => until > now.tick);
+  let changed = list.length < alerts.list.length;
+  for (const event of eventsOf(before, now, gone)) {
+    changed = true;
+    const until = now.tick + (event.kind === "attack" ? FIGHT_LASTS : LASTS);
+    const same = list.find((alert) => isSame(alert, event));
+    if (same) {
+      const units = [...new Set([...same.units, ...event.units])];
+      list = list.map((alert) => (alert === same ? { ...alert, ...event, units, until } : alert));
+    } else {
+      list = [...list, { ...event, id: next++, until, dismissed: false }];
+    }
+  }
+  while (list.length > MOST) {
+    // What happens again and again goes first, then the oldest.
+    const drop = list.find(({ dismissed }) => dismissed) ?? list.find(isSkirmish) ?? list[0];
+    list = list.filter((alert) => alert !== drop);
+  }
+  return changed ? { list, next } : alerts;
+}
+
+const isSkirmish = ({ kind }: Event) => kind === "attack" || kind === "losses";
+
+export function dismiss(alerts: Alerts, id: number): Alerts {
+  return {
+    ...alerts,
+    list: alerts.list.map((alert) => (alert.id === id ? { ...alert, dismissed: true } : alert)),
+  };
+}
+
+/** Whether something is more of what an alert says already. */
+function isSame(alert: Alert, event: Event): boolean {
+  return (
+    alert.kind === event.kind &&
+    alert.province === event.province &&
+    alert.nation === event.nation &&
+    (event.province !== undefined ||
+      alert.hex === undefined ||
+      event.hex === undefined ||
+      distance(alert.hex, event.hex) <= ONE_PLACE)
+  );
+}
+
+function eventsOf(before: View, now: View, gone: ReadonlySet<bigint>): Event[] {
+  return [
+    ...unitEvents(before, now, gone),
+    ...siegeEvents(before, now),
+    ...townEvents(before, now),
+    ...provinceEvents(before, now),
+    ...warEvents(before, now),
+  ];
+}
+
+function unitEvents(before: View, now: View, gone: ReadonlySet<bigint>): Event[] {
+  const events: Event[] = [];
+  if (before.units === now.units) {
+    return events;
+  }
+  for (const [id, old] of before.units) {
+    const unit = now.units.get(id);
+    if (old === unit || old.owner !== now.nation) {
+      continue;
+    }
+    if (!unit) {
+      if (!gone.has(id)) {
+        events.push({ kind: "losses", hex: hexOf(old), units: [id] });
+      }
+    } else if ((unit.strength ?? 0) < (old.strength ?? 0) && wasHit(now, unit)) {
+      events.push({ kind: "attack", hex: hexOf(unit), units: [id] });
+    }
+  }
+  return events;
+}
+
+/** A starving unit loses strength by itself, so it was hit only if an enemy is next to it. */
+function wasHit(view: View, unit: Unit): boolean {
+  return (
+    unit.supply !== SupplyStage.STARVING ||
+    [...view.units.values()].some(
+      (other) =>
+        other.owner !== view.nation &&
+        distance(hexOf(other), hexOf(unit)) <= 1 &&
+        atWar(view, other.owner),
+    )
+  );
+}
+
+function siegeEvents(before: View, now: View): Event[] {
+  const events: Event[] = [];
+  for (const [key, { province, besieger }] of now.sieges) {
+    if (besieger !== now.nation && !before.sieges.has(key)) {
+      const hex = townsOf(now).get(province);
+      events.push({ kind: "siege", hex, province, nation: besieger, units: [] });
+    }
+  }
+  return events;
+}
+
+/** Towns that change hands, as far as the player's nation has a part in it. */
+function townEvents(before: View, now: View): Event[] {
+  const events: Event[] = [];
+  if (before.occupations === now.occupations) {
+    return events;
+  }
+  const towns = townsOf(now);
+  const add = (kind: AlertKind, province: string, nation: string) =>
+    events.push({ kind, hex: towns.get(province), province, nation, units: [] });
+  for (const [province, { nation, occupying }] of now.occupations) {
+    const old = before.occupations.get(province);
+    if (old?.occupying !== occupying || old.nation !== nation) {
+      add(occupying ? "townTaken" : "townLost", province, nation);
+    }
+  }
+  for (const [province, { nation, occupying }] of before.occupations) {
+    const ours = now.economy?.provinces.has(province) ?? false;
+    // An occupation that ends with the transfer is an event of the province.
+    if (!now.occupations.has(province) && ours !== occupying) {
+      add(occupying ? "townLeft" : "townBack", province, nation);
+    }
+  }
+  return events;
+}
+
+function provinceEvents(before: View, now: View): Event[] {
+  const [had, has] = [before.economy?.provinces, now.economy?.provinces];
+  if (!had || !has || had === has) {
+    return [];
+  }
+  const towns = townsOf(now);
+  const event = (kind: AlertKind, province: string): Event => ({
+    ...{ kind, province, hex: towns.get(province), units: [] },
+  });
+  return [
+    ...[...has.keys()].filter((key) => !had.has(key)).map((key) => event("provinceGained", key)),
+    ...[...had.keys()].filter((key) => !has.has(key)).map((key) => event("provinceLost", key)),
+  ];
+}
+
+function warEvents(before: View, now: View): Event[] {
+  if (before.warfare === now.warfare) {
+    return [];
+  }
+  return (now.warfare?.wars ?? [])
+    .filter(({ aggressor, defender }) => defender === now.nation && !atWar(before, aggressor))
+    .map(({ aggressor }) => ({ kind: "war", nation: aggressor, units: [] }));
+}
+
+/** An alert in one sentence. `place` is the name of the province where it happened. */
+export function describeAlert(
+  { kind, nation = "", units }: Alert,
+  place: string,
+  nationName: (key: string) => string,
+): string {
+  const who = nationName(nation);
+  const near = place && ` near ${place}`;
+  switch (kind) {
+    case "attack":
+      return units.length === 1
+        ? `One of your units is under attack${near}.`
+        : `${units.length} of your units are under attack${near}.`;
+    case "losses":
+      return units.length === 1
+        ? `You have lost a unit${near}.`
+        : `You have lost ${units.length} units${near}.`;
+    case "siege":
+      return `${who} besieges ${place}.`;
+    case "townTaken":
+      return `${place}: the town has fallen to you.`;
+    case "townLost":
+      return `${place}: the town has fallen to ${who}.`;
+    case "townBack":
+      return `${place}: the town is yours again.`;
+    case "townLeft":
+      return `${place}: you no longer hold the town.`;
+    case "provinceGained":
+      return `${place} belongs to your nation now.`;
+    case "provinceLost":
+      return `${place} no longer belongs to your nation.`;
+    case "war":
+      return `${who} has declared war on you.`;
+  }
+}
