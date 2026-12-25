@@ -228,8 +228,8 @@ func TestStaplesAreGuaranteed(t *testing.T) {
 		"buildings/test.yaml", "terrain: a,", "terrain: j,", "buildings/test.yaml", "terrain: d,", "terrain: j,")
 	w := newWorld(t, set, worldtest.Nations())
 	problems, ok := errors.AsType[*world.Error](w.CheckStarts())
-	if !ok || problems.Total != 48 || problems.Problems[0] != `nation "nation_a" has no bread within reach` ||
-		problems.Problems[1] != `nation "nation_a" has no wood within reach` {
+	if !ok || problems.Total != 48 || problems.Problems[0] != `nation "nation_a" has no bread on its own land` ||
+		problems.Problems[1] != `nation "nation_a" has no wood on its own land` {
 		t.Fatalf("CheckStarts = %v, want three problems for each of 16 nations", problems)
 	}
 	if err := w.PlaceDeposits(depositStream(t, 1)); err != nil {
@@ -275,7 +275,7 @@ func TestGuaranteesOnATinyIsland(t *testing.T) {
 			t.Errorf("reach %d: error = %v, want %q", reach, err, want)
 		}
 	}
-	// With four staples, the last two need the free land.
+	// Four staples do not fit on the two hexes, and free land does not count for them.
 	set := loadContent(t, fstest.MapFS{
 		"map/small.yaml":     {Data: []byte(smallMap())},
 		"nations/small.yaml": {Data: []byte(nation("a", "  capital: west\n  provinces: [west]\n"))},
@@ -288,8 +288,10 @@ func TestGuaranteesOnATinyIsland(t *testing.T) {
 		"balance/a.yaml": {Data: []byte("- {key: start_reach_hexes, value: 3}\n")},
 	})
 	w := newWorld(t, set, []string{"a"})
-	if err := w.PlaceDeposits(depositStream(t, 1)); err != nil || len(deposits(w)) != 4 {
-		t.Errorf("error = %v with %d deposits, want 4", err, len(deposits(w)))
+	err := w.PlaceDeposits(depositStream(t, 1))
+	want := []string{`nation "a" has no w3 on its own land`, `nation "a" has no w4 on its own land`}
+	if problems, ok := errors.AsType[*world.Error](err); !ok || !slices.Equal(problems.Problems, want) {
+		t.Errorf("error = %v, want %q", err, want)
 	}
 }
 

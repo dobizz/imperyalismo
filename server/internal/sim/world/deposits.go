@@ -25,7 +25,7 @@ var ErrDepositsPlaced = errors.New("deposits are already placed")
 //
 // It works in this order:
 //
-//  1. Each nation that cannot extract a staple within its reach gets a deposit of it.
+//  1. Each nation that cannot extract a staple on its own land gets a deposit of it there.
 //  2. Each nation gets one deposit of a speciality on its own land, or else on free land in its reach.
 //  3. Each region is filled up to its minimum.
 //  4. The rest of each good, up to its number in the balance content, goes to regions by weight.
@@ -60,8 +60,8 @@ func (w *World) PlaceDeposits(random *kernel.Stream) error {
 	return nil
 }
 
-// CheckStarts checks that each nation in the match has the staples and at least one speciality within
-// its reach. It returns an [*Error] with every problem.
+// CheckStarts checks that each nation in the match has the staples on its own land, and at least one
+// speciality within its reach. It returns an [*Error] with every problem.
 func (w *World) CheckStarts() error {
 	problems := &Error{}
 	w.checkStarts(problems)
@@ -85,8 +85,8 @@ func (w *World) checkStarts(problems *Error) {
 		own, free := w.reach(n, land)
 		near := slices.Concat(own, free)
 		for _, staple := range goods.staples {
-			if !w.grows(staple, near) && !slices.ContainsFunc(near, func(h Hex) bool { return at[h] == staple.Key }) {
-				problems.report("nation %q has no %s within reach", n.Key, staple.Key)
+			if !w.grows(staple, own) && !slices.ContainsFunc(own, func(h Hex) bool { return at[h] == staple.Key }) {
+				problems.report("nation %q has no %s on its own land", n.Key, staple.Key)
 			}
 		}
 		if len(goods.specialities) > 0 && !slices.ContainsFunc(near, func(h Hex) bool { return goods.specialities[at[h]] }) {
@@ -299,16 +299,10 @@ func (p *placer) placeStarts() {
 	isSpeciality := func(r *depositRegion) bool { return goods.specialities[string(r.Good)] }
 	for n := range p.world.Nations() {
 		own, free := p.world.reach(n, p.land)
-		near := slices.Concat(own, free)
 		for _, staple := range goods.staples {
-			if p.world.grows(staple, near) {
-				continue
-			}
-			for _, hexes := range [][]Hex{p.unused(own), p.unused(free)} {
-				if len(hexes) > 0 {
-					p.place(staple.Key, false, hexes)
-					break
-				}
+			// Nobody can build on free land, so what grows there does not count.
+			if hexes := p.unused(own); len(hexes) > 0 && !p.world.grows(staple, own) {
+				p.place(staple.Key, false, hexes)
 			}
 		}
 		for _, land := range [][]Hex{own, free} {
