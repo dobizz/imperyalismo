@@ -1166,6 +1166,9 @@ message StandingRule {
     TradeRule buy = 11;
     TradeRule sell = 12;
     BuildRule build = 13;
+    RecruitRule recruit = 14;
+    StanceRule stance = 15;
+    FallBackRule fall_back = 16;
   }
   // Unspecified until the rule is evaluated, after it is put.
   RuleOutcome outcome = 3;
@@ -1218,6 +1221,57 @@ message TrainWorkersRule {
   uint32 count = 3;
 }
 
+// RecruitRule keeps at least this many units of a type in a province, or in each border province. It counts those
+// of the nation that stand there, are aboard a ship at its coast or, for ships, lie there, and those in the
+// recruitment queue, and orders what is missing.
+message RecruitRule {
+  // Must be set.
+  oneof place {
+    // The key of a province of the nation.
+    string province = 1;
+    // Must be true. A border province is one that touches by land a province that the nation last saw in the hands
+    // of another nation that is not its ally.
+    bool borders = 2;
+  }
+  // The key of a unit that can be recruited.
+  string unit = 3;
+  // From 1 to 100.
+  uint32 count = 4;
+}
+
+// UnitScope says which military units a rule is about. Merchant ships, civilians and units aboard never are.
+message UnitScope {
+  // Must be set.
+  oneof units {
+    // All land units, or all warships.
+    UnitBranch branch = 1;
+    // The key of a province, or sea zone, of anybody: the units that are in it now.
+    string province = 2;
+  }
+}
+
+enum UnitBranch {
+  UNIT_BRANCH_UNSPECIFIED = 0;
+  UNIT_BRANCH_LAND = 1;
+  UNIT_BRANCH_SEA = 2;
+}
+
+// StanceRule gives units a stance whenever they have another one. If several rules are about a unit, the first one
+// that is on decides. The same goes for FallBackRule.
+message StanceRule {
+  UnitScope scope = 1;
+  // Must be set.
+  Stance stance = 2;
+}
+
+// FallBackRule sends units to the nearest safe town, as if they had routed, when they were attacked and together
+// have at most this share of their full strength left. Units on one hex go together.
+message FallBackRule {
+  UnitScope scope = 1;
+  // From 0 to 90. At 0 they never fall back, whatever the rules after this one say.
+  uint32 strength_percent = 2;
+}
+
 enum WorkerLevel {
   WORKER_LEVEL_UNSPECIFIED = 0;
   WORKER_LEVEL_ARTISAN = 1;
@@ -1251,4 +1305,8 @@ enum RuleOutcome {
   RULE_OUTCOME_IN_DEBT = 14;
   // The province cannot have what is left to build: it has no place or free slot, or a technology is missing.
   RULE_OUTCOME_NO_SITE = 15;
+  // The nation cannot recruit the unit there: a technology is missing, or the province has no coast for a ship.
+  RULE_OUTCOME_NO_UNIT = 16;
+  // There is no safe town that the units could fall back to, so they hold.
+  RULE_OUTCOME_NO_REFUGE = 17;
 }

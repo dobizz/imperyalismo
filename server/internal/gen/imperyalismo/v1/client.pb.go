@@ -4244,6 +4244,9 @@ type PutRule struct {
 	//	*PutRule_Buy
 	//	*PutRule_Sell
 	//	*PutRule_Build
+	//	*PutRule_Recruit
+	//	*PutRule_Stance
+	//	*PutRule_FallBack
 	Kind          isPutRule_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4336,6 +4339,33 @@ func (x *PutRule) GetBuild() *BuildRule {
 	return nil
 }
 
+func (x *PutRule) GetRecruit() *RecruitRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_Recruit); ok {
+			return x.Recruit
+		}
+	}
+	return nil
+}
+
+func (x *PutRule) GetStance() *StanceRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_Stance); ok {
+			return x.Stance
+		}
+	}
+	return nil
+}
+
+func (x *PutRule) GetFallBack() *FallBackRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_FallBack); ok {
+			return x.FallBack
+		}
+	}
+	return nil
+}
+
 type isPutRule_Kind interface {
 	isPutRule_Kind()
 }
@@ -4356,6 +4386,18 @@ type PutRule_Build struct {
 	Build *BuildRule `protobuf:"bytes,13,opt,name=build,proto3,oneof"`
 }
 
+type PutRule_Recruit struct {
+	Recruit *RecruitRule `protobuf:"bytes,14,opt,name=recruit,proto3,oneof"`
+}
+
+type PutRule_Stance struct {
+	Stance *StanceRule `protobuf:"bytes,15,opt,name=stance,proto3,oneof"`
+}
+
+type PutRule_FallBack struct {
+	FallBack *FallBackRule `protobuf:"bytes,16,opt,name=fall_back,json=fallBack,proto3,oneof"`
+}
+
 func (*PutRule_TrainWorkers) isPutRule_Kind() {}
 
 func (*PutRule_Buy) isPutRule_Kind() {}
@@ -4363,6 +4405,12 @@ func (*PutRule_Buy) isPutRule_Kind() {}
 func (*PutRule_Sell) isPutRule_Kind() {}
 
 func (*PutRule_Build) isPutRule_Kind() {}
+
+func (*PutRule_Recruit) isPutRule_Kind() {}
+
+func (*PutRule_Stance) isPutRule_Kind() {}
+
+func (*PutRule_FallBack) isPutRule_Kind() {}
 
 // MoveRule changes the priority of a rule.
 type MoveRule struct {
@@ -4855,7 +4903,7 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"SetReserve\x12\x12\n" +
 	"\x04good\x18\x01 \x01(\tR\x04good\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\x95\x02\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\xc4\x03\n" +
 	"\aPutRule\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\bR\x02on\x12H\n" +
@@ -4863,7 +4911,10 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	" \x01(\v2!.imperyalismo.v1.TrainWorkersRuleH\x00R\ftrainWorkers\x12.\n" +
 	"\x03buy\x18\v \x01(\v2\x1a.imperyalismo.v1.TradeRuleH\x00R\x03buy\x120\n" +
 	"\x04sell\x18\f \x01(\v2\x1a.imperyalismo.v1.TradeRuleH\x00R\x04sell\x122\n" +
-	"\x05build\x18\r \x01(\v2\x1a.imperyalismo.v1.BuildRuleH\x00R\x05buildB\x06\n" +
+	"\x05build\x18\r \x01(\v2\x1a.imperyalismo.v1.BuildRuleH\x00R\x05build\x128\n" +
+	"\arecruit\x18\x0e \x01(\v2\x1c.imperyalismo.v1.RecruitRuleH\x00R\arecruit\x125\n" +
+	"\x06stance\x18\x0f \x01(\v2\x1b.imperyalismo.v1.StanceRuleH\x00R\x06stance\x12<\n" +
+	"\tfall_back\x18\x10 \x01(\v2\x1d.imperyalismo.v1.FallBackRuleH\x00R\bfallBackB\x06\n" +
 	"\x04kind\":\n" +
 	"\bMoveRule\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x1a\n" +
@@ -4972,6 +5023,9 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(*TrainWorkersRule)(nil),        // 65: imperyalismo.v1.TrainWorkersRule
 	(*TradeRule)(nil),               // 66: imperyalismo.v1.TradeRule
 	(*BuildRule)(nil),               // 67: imperyalismo.v1.BuildRule
+	(*RecruitRule)(nil),             // 68: imperyalismo.v1.RecruitRule
+	(*StanceRule)(nil),              // 69: imperyalismo.v1.StanceRule
+	(*FallBackRule)(nil),            // 70: imperyalismo.v1.FallBackRule
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	3,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
@@ -5048,11 +5102,14 @@ var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	66, // 71: imperyalismo.v1.PutRule.buy:type_name -> imperyalismo.v1.TradeRule
 	66, // 72: imperyalismo.v1.PutRule.sell:type_name -> imperyalismo.v1.TradeRule
 	67, // 73: imperyalismo.v1.PutRule.build:type_name -> imperyalismo.v1.BuildRule
-	74, // [74:74] is the sub-list for method output_type
-	74, // [74:74] is the sub-list for method input_type
-	74, // [74:74] is the sub-list for extension type_name
-	74, // [74:74] is the sub-list for extension extendee
-	0,  // [0:74] is the sub-list for field type_name
+	68, // 74: imperyalismo.v1.PutRule.recruit:type_name -> imperyalismo.v1.RecruitRule
+	69, // 75: imperyalismo.v1.PutRule.stance:type_name -> imperyalismo.v1.StanceRule
+	70, // 76: imperyalismo.v1.PutRule.fall_back:type_name -> imperyalismo.v1.FallBackRule
+	77, // [77:77] is the sub-list for method output_type
+	77, // [77:77] is the sub-list for method input_type
+	77, // [77:77] is the sub-list for extension type_name
+	77, // [77:77] is the sub-list for extension extendee
+	0,  // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -5141,6 +5198,9 @@ func file_imperyalismo_v1_client_proto_init() {
 		(*PutRule_Buy)(nil),
 		(*PutRule_Sell)(nil),
 		(*PutRule_Build)(nil),
+		(*PutRule_Recruit)(nil),
+		(*PutRule_Stance)(nil),
+		(*PutRule_FallBack)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

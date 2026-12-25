@@ -576,6 +576,9 @@ message PutRule {
     TradeRule buy = 11;
     TradeRule sell = 12;
     BuildRule build = 13;
+    RecruitRule recruit = 14;
+    StanceRule stance = 15;
+    FallBackRule fall_back = 16;
   }
 }
 
