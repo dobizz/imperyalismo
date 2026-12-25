@@ -46,7 +46,7 @@ Notes for the content author:
 - Japan was politically divided in 1500. It is one seat, with unrest at the start.
 - Isolated nations get enough local resources and an early exploration path to be viable.
 
-Minor nations are computer-run. Examples: Maynila, Tondo, Sulu, Brunei, Malacca, Aceh, Benin, Kilwa, Hormuz, Genoa, Florence, Scotland, Hungary, the Maya states, the Mapuche.
+[Minor nations](gameplay.md#minor-nations) are computer-run. The content has Scotland, Hungary, Brunei and Kilwa so far. Examples: Maynila, Tondo, Sulu, Brunei, Malacca, Aceh, Benin, Kilwa, Hormuz, Genoa, Florence, Scotland, Hungary, the Maya states, the Mapuche.
 
 ## Choosing a nation
 

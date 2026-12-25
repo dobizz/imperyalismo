@@ -229,7 +229,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
 | `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
 | `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
-| `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}]}` |
+| `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}], "minor": [{"key", "name"}]}`. Nobody can choose a nation in `minor`. |
 | `GET /api/catalogue` | None | 200 [game data to display](#game-data-to-display) |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
 | `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat |

@@ -214,6 +214,19 @@ The numbers of the ships that carry, and how many, are public content.
 - **A transfer** changes the owner of a province. Others learn that as they learn any new owner: when they see the province.
 - An attack on a unit of a nation at peace is refused as not possible, because the player sees whose it is. A unit out of sight, a missing one and one's own give the same answer as before.
 
+### What minor nations tell
+
+A [minor nation](gameplay.md#minor-nations) is a nation like any other for the fog of war. Its garrison, stock and money are as hidden as those of a player. No view lists one that the player has not met. Relations, partners, offers and wars with it are left out until then, and naming it gives the answer for a missing nation.
+
+- **Favour:** a player is told its own favour, what the last hour changed it by, and its own subsidy. It never learns the favour, the subsidy or the name of others.
+- **Ahead, equal or behind** compares its favour with the best one of all others. That tells whether somebody courts the nation more, and with one's own favour a limit on how much. Whoever changes its own favour on purpose can narrow it down. We accept that, because without it nobody could tell why a minor nation waits. It does not tell who or how many the others are, nor whether they are fit to be joined.
+- **A minor nation that does not join** a fit nation with 100 and the lead is in a war, which is public, or has an occupied province.
+- **Joining:** the new owner is told so. Those that had favour or paid a subsidy learn that it joined another nation, and not which. For all others it is just gone, as after a conquest. Who has the land shows as after any other transfer.
+- **Offers** tell what a minor nation has to sell. They follow from the terrain and the visible deposits of its whole land, so a player who knows a corner of it learns something of the rest. Hidden deposits never count, even if somebody has found them. A smaller offer tells that others have bought, or that a province is occupied. What it asks for tells how much money it has, up to its limit.
+- **Public prices** count its trades like all others. A cheaper good can thus tell that some other nation has met a minor one that sells it.
+
+The non-interference test lets a rival court all minor nations in both matches, so that the player is behind. In one match a second rival courts them as well. Garrisons, stocks of goods that are never offered and hidden deposits of minor nations differ too. `TestPlantedLeaksAreFound` shows the favour for others.
+
 ### What war points and a peace conference show
 
 **War points** are told only to the two nations of a war, as two sums. They count units destroyed and towns that fell, which both know of. They follow from the public price of a unit, never from its strength or from damage. Little remains:
