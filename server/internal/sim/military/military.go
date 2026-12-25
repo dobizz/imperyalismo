@@ -51,6 +51,9 @@ type Military struct {
 	// follows from what the nation has and knows, and is kept only to save work. See [Military.area].
 	areas [][2]supplyArea
 
+	// felled is what the last round of combat brought down, until [Military.TakeFelled]. It is not part of the state.
+	felled []Felled
+
 	// revision is not part of the state. See [Military.Revision].
 	revision uint64
 

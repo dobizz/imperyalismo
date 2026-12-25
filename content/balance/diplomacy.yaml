@@ -119,3 +119,35 @@
   value: 168
 - key: war_without_cause_unrest # points of unrest in each province of a nation that declares war without a cause
   value: 10
+
+# War points, see "Peace conferences" in docs/design/gameplay.md. Each side of a war has some. First guesses for tuning.
+- key: war_points_maximum # points that a nation can have against another in a war
+  value: 100
+- key: war_points_unit_ducats # ducats of the price of a destroyed unit that count as one point, rounded up
+  value: 100
+- key: war_points_unit_maximum # points, the most for one unit
+  value: 5
+- key: war_points_town # points for a town of the enemy, while it is held
+  value: 10
+- key: war_points_capital # points for the capital of the enemy, while it is held
+  value: 30
+
+# Peace conferences. A demand costs points of the balance: the own points less those of the enemy.
+- key: conference_war_hours # hours that a war must have lasted before one can be opened
+  value: 12
+- key: conference_balance_minimum # points, the least balance that opens one
+  value: 10
+- key: conference_hours # hours that one lasts
+  value: 24
+- key: conference_refused_hours # hours after a refusal in which nobody can open another on the same nation
+  value: 24
+- key: conference_provinces_maximum # provinces that one nation can demand
+  value: 10
+- key: conference_cost_province # points
+  value: 20
+- key: conference_cost_capital # points
+  value: 60
+- key: conference_cost_held_percent # percent of the cost, for a province that the demander occupies or owned at the start
+  value: 50
+- key: conference_money_ducats # ducats that cost one point, rounded up
+  value: 100

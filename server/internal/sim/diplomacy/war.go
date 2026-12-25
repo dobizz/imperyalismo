@@ -84,6 +84,9 @@ type Wars struct {
 	truces   []truce // By pair.
 	wrongs   []wrong // By victim and offender.
 	claims   []claim // By claimant and province.
+	points   pointRules
+	scores   []score // By nation and enemy. See points.go.
+	prizes   []prize // By nation, enemy and province.
 	revision uint64
 }
 
@@ -105,6 +108,7 @@ func NewWars(w *world.World) (*Wars, error) {
 		memory:     hours(positive("war_cause_hours", mostHours)),
 		transfer:   hours(positive("occupation_transfer_hours", mostHours)),
 		unrest:     int(positive("war_without_cause_unrest", 100)),
+		points:     newPointRules(&r),
 	}
 	provinces := map[string]world.ProvinceID{} // For lookup only.
 	for p := range w.Provinces() {
@@ -132,7 +136,7 @@ func (x *Wars) TransferAfter() kernel.Tick { return x.transfer }
 // Unrest is what a war without a cause adds to the unrest of each province of the aggressor.
 func (x *Wars) Unrest() int { return x.unrest }
 
-// Revision changes whenever a war or a truce does. It is not part of the state.
+// Revision changes whenever a war, a truce or the points of a war do. It is not part of the state.
 func (x *Wars) Revision() uint64 { return x.revision }
 
 // Any reports whether there is a war anywhere.
@@ -233,6 +237,7 @@ func (x *Wars) End(tick kernel.Tick, a, b world.NationID) error {
 	}
 	x.wars = slices.Delete(x.wars, i, i+1)
 	x.set(a, b, false)
+	x.forgetPoints(a, b)
 	j, ok := x.truce(a, b)
 	if !ok {
 		x.truces = slices.Insert(x.truces, j, truce{low: min(a, b), high: max(a, b)})

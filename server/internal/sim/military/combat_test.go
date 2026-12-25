@@ -747,3 +747,75 @@ func TestNavalPace(t *testing.T) {
 		t.Error("ships and armies harm each other")
 	}
 }
+
+// Whoever struck a unit in the round in which it fell brought it down, if the owner of the unit saw what struck.
+func TestFelled(t *testing.T) {
+	t.Parallel()
+	a := newArena(t)
+	venice, _ := a.home("venice")
+	hexes := a.line[4:]
+	victim := a.post(a.france, "pikemen", hexes[1])
+	a.set(victim, 1, world.FullMorale)
+	a.post(a.england, "musketeers", hexes[0])
+	a.post(a.england, "musketeers", hexes[0])
+	a.post(venice, "musketeers", hexes[2])
+	sight := a.sight()
+	all := sight.Targets
+	sight.Targets = func(n world.NationID) iter.Seq2[world.UnitID, world.Contact] {
+		return func(yield func(world.UnitID, world.Contact) bool) {
+			for id, c := range all(n) {
+				if (n != a.france || c.Owner != venice) && !yield(id, c) { // The victim does not see the third nation.
+					return
+				}
+			}
+		}
+	}
+	if err := a.m.Fight(a.w, sight, RoundTicks); err != nil {
+		t.Fatal(err)
+	}
+	want := []Felled{{victim.ID, "pikemen", a.france, a.england}}
+	if got := a.m.TakeFelled(); !slices.Equal(got, want) {
+		t.Errorf("felled %v, want %v", got, want)
+	}
+	if len(a.m.TakeFelled()) != 0 {
+		t.Error("told twice")
+	}
+}
+
+// A fort counts for whoever holds its town, if the owner of the unit knows who that is.
+func TestFelledByFort(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		occupier, owner string // As the owner of the unit knows them.
+		want            int
+	}{
+		"the owner holds it": {"", "france", 1}, "the occupier holds it": {"france", "venice", 1},
+		"another held it when it was last seen": {"", "venice", 0}, "nothing is known": {"", "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArena(t)
+			_, id := a.home("france")
+			victim := a.post(a.england, "pikemen", a.town(id))
+			a.set(victim, 1, world.FullMorale)
+			sight := a.sight()
+			sight.Fortified = func(p world.ProvinceID) bool { return p == id }
+			if tt.owner != "" {
+				nation := func(key string) (n world.NationID) {
+					if key != "" {
+						n, _ = a.home(key)
+					}
+					return n
+				}
+				sight.Occupier = func(world.NationID, world.ProvinceID) world.NationID { return nation(tt.occupier) }
+				sight.Owner = func(world.NationID, world.ProvinceID) (world.NationID, bool) { return nation(tt.owner), true }
+			}
+			if err := a.m.Fight(a.w, sight, RoundTicks); err != nil {
+				t.Fatal(err)
+			}
+			if _, alive := a.w.Unit(victim.ID); alive || len(a.m.TakeFelled()) != tt.want {
+				t.Errorf("alive %t, want %d felled", alive, tt.want)
+			}
+		})
+	}
+}
