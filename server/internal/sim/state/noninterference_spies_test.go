@@ -169,6 +169,7 @@ func (p *pair) spyTargets() (scouted, sabotaged string) {
 		}
 	}
 	var safe, busy []string
+	ids := map[string]world.ProvinceID{} // For lookup only.
 	for x := range w.Provinces() {
 		if x.Sea || x.Owner == p.player {
 			continue
@@ -178,6 +179,7 @@ func (p *pair) spyTargets() (scouted, sabotaged string) {
 		}
 		if !risky[x.ID] {
 			safe = append(safe, x.Key)
+			ids[x.Key] = x.ID
 		}
 		if min(p.plain.State().Economy.Working(x.ID), p.other.State().Economy.Working(x.ID)) > 2 {
 			busy = append(busy, x.Key)
@@ -185,6 +187,7 @@ func (p *pair) spyTargets() (scouted, sabotaged string) {
 	}
 	if len(safe) > 0 {
 		scouted = pick(p.rng, safe)
+		p.alliance.scouted = ids[scouted]
 	}
 	if len(busy) > 0 {
 		sabotaged = pick(p.rng, busy)

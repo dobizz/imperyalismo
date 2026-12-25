@@ -170,6 +170,9 @@ func newSide(t *testing.T, config Config) *side {
 		if len(payload) == drillLength && payload[0] == drillMark {
 			return drillOrder(payload), nil
 		}
+		if len(payload) == plantLength && payload[0] == plantMark {
+			return plantOrder{s, slices.Sorted(maps.Keys(maps.Collect(config.Content.Units.All()))), payload}, nil
+		}
 		return decode(payload)
 	})
 	if err != nil {
@@ -249,7 +252,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -269,6 +272,8 @@ type pair struct {
 	offered, asked string
 	// partners have a treaty in force with the player, in both matches.
 	partners []world.NationID
+	// alliance is about the partner that is an ally too, if there is one.
+	alliance alliance
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -285,6 +290,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		ordersRNG: rand.New(rand.NewPCG(seed, 10)), //nolint:gosec // The same.
 		warRNG:    rand.New(rand.NewPCG(seed, 11)), //nolint:gosec // The same.
 		pactRNG:   rand.New(rand.NewPCG(seed, 12)), //nolint:gosec // The same.
+		allyRNG:   rand.New(rand.NewPCG(seed, 13)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -317,6 +323,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.signTreaties()
 	p.planUnits()
 	p.declareWar()
+	p.chooseAlly()
 	// How well the foe is supplied shows in how hard it strikes, so that is the same in both matches.
 	for _, s := range []*side{p.plain, p.other} {
 		give(t, s.Match, p.foe, "grain", 1_000_000_000)
@@ -328,6 +335,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.hirePlayer()
 	p.openMarket()
 	p.placeUnits(p.plain, nil, nil)
+	p.unite(p.plain)
 	p.findFar()
 	return p
 }
@@ -368,7 +376,8 @@ func (p *pair) declareWar() {
 // startFeud lets two rivals fight far away in the second match. No unit of theirs may be near the player.
 func (p *pair) startFeud() {
 	calm := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
-		return id == p.foe || slices.ContainsFunc(p.units, func(u unitPlan) bool { return u.owner == id && !p.isFar[u.hex] })
+		return id == p.foe || id == p.alliance.nation ||
+			slices.ContainsFunc(p.units, func(u unitPlan) bool { return u.owner == id && !p.isFar[u.hex] })
 	})
 	if len(calm) < 2 {
 		return
@@ -623,6 +632,7 @@ var hiddenChanges = []hiddenChange{
 	{"standing orders of others", (*pair).secretRules},
 	{"grudges and truces of others", (*pair).secretGrudges},
 	{"pacts, notices and calls of others", (*pair).secretPacts},
+	{alliesChange, func(p *pair) { p.alliance.secret = p.alliance.nation != 0 }}, // See uniteOther and planAllies.
 }
 
 // secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
@@ -783,10 +793,13 @@ func (p *pair) secretGrudges() {
 
 // secretPacts gives rivals pacts, notices of war to each other, and calls to arms, also one against the player. No
 // notice is over before the pair is. The foe is in no alliance: how well it is supplied shows in how hard it strikes,
-// as anti-cheat.md says.
+// as anti-cheat.md says. Nor is a nation with units that march near the player: see [pair.marchesNear].
 func (p *pair) secretPacts() {
 	s, done := p.other.State(), false
 	sign := func(a, b world.NationID, level diplomacy.PactLevel) bool {
+		if level == diplomacy.PactAlliance && (p.marchesNear(a) || p.marchesNear(b)) {
+			return false
+		}
 		for _, fighting := range [][2]world.NationID{p.other.feud, p.other.siege} {
 			if slices.Contains(fighting[:], a) && slices.Contains(fighting[:], b) {
 				return false // They will be at war.
@@ -844,7 +857,7 @@ func (p *pair) stir() {
 func (p *pair) reshuffle() {
 	a, b := p.twoRivals()
 	id, ok := p.farID(a)
-	if !ok {
+	if !ok || b == p.alliance.nation { // The player sees what its ally gets.
 		return
 	}
 	if n, _ := p.other.State().World.Nation(a); n.Capital == id {
@@ -1165,6 +1178,10 @@ func (p *pair) building(owner world.NationID) *pb.Command {
 
 // placeOther places the units of the second match, some of those that the player cannot see elsewhere.
 func (p *pair) placeOther() {
+	if ally := p.alliance.nation; ally != 0 { // The player sees all units of its ally.
+		shown := func(u unitPlan) bool { return u.owner == ally }
+		p.early, p.late = slices.DeleteFunc(p.early, shown), slices.DeleteFunc(p.late, shown)
+	}
 	p.placeUnits(p.other, p.early, p.late)
 	defer p.changeUnits()
 	if !p.scatter {
@@ -1758,6 +1775,9 @@ func (p *pair) planPlayer(hiddenUnit uint64) {
 			for range p.rng.IntN(maxSteps) {
 				both(p.seats[u.owner], kernel.Waiting, walk(byServerID, uint64(i), step())) //nolint:gosec // Small.
 			}
+			if p.apart(u.hex) { // Only an ally shows it to the player, and it stays away.
+				continue
+			}
 			both(p.seats[u.owner], kernel.Waiting, drill(uint64(i), goal(), false))              //nolint:gosec // Small.
 			both(p.seats[u.owner], kernel.Waiting, drill(uint64(i), goal(), p.rng.IntN(2) == 0)) //nolint:gosec // Small.
 		}
@@ -1876,7 +1896,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -1888,11 +1908,13 @@ func (p *pair) change() {
 		}
 	}
 	p.placeOther()
+	p.uniteOther()
 	p.sameWars()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.
 		p.enrich()
 	}
 	p.planPlayer(p.hiddenUnit())
+	p.planAllies()
 	slices.SortStableFunc(p.plan, func(a, b planned) int { return int(a.tick - b.tick) })
 }
 
@@ -1992,6 +2014,9 @@ func (p *pair) deliver(s *side, batch []delivery, planted leak) {
 			if o.Result == kernel.Accepted {
 				if c.hidden {
 					p.used[c.change] = true
+					if c.payload[0] == plantMark {
+						p.alliance.planted += int(c.payload[1])
+					}
 				} else if o.Seat == p.seat {
 					p.own++
 				}
@@ -2036,7 +2061,7 @@ func firstDifference(a, b []delivery) string {
 func (p *pair) recruited(s *side, byPlayer bool) int {
 	count, start := 0, world.UnitID(len(p.units)) //nolint:gosec // Few.
 	if s == p.other {
-		start += world.UnitID(len(p.early) + len(p.late)) //nolint:gosec // Few.
+		start += world.UnitID(len(p.early) + len(p.late) + p.alliance.scouts) //nolint:gosec // Few.
 	}
 	for u := range s.State().World.Units() {
 		if u.ID > start && (u.Owner == p.player) == byPlayer {
@@ -2118,6 +2143,7 @@ func TestNonInterference(t *testing.T) {
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	spied := map[string]int{}    // Pairs in which a mission of the player succeeded, by mission.
 	found := 0                   // Pairs in which the survey of the player found something.
+	former, running := 0, 0      // Pairs with hidden changes after the end of an alliance, and during one.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
 			t.Run(fmt.Sprint(n), func(t *testing.T) {
@@ -2142,7 +2168,7 @@ func TestNonInterference(t *testing.T) {
 				if p.recruited(p.plain, true) > 0 && p.recruited(p.other, true) > 0 {
 					armies++
 				}
-				if p.recruited(p.other, false) > 0 {
+				if p.recruited(p.other, false) > p.alliance.planted {
 					hiddenArmies++
 				}
 				if p.reacted {
@@ -2159,6 +2185,11 @@ func TestNonInterference(t *testing.T) {
 				}
 				if p.findings() > 0 {
 					found++
+				}
+				if p.used[alliesChange] && p.alliance.ends {
+					former++
+				} else if p.used[alliesChange] {
+					running++
 				}
 				open, own := p.cargo(p.plain)
 				if own {
@@ -2202,6 +2233,10 @@ func TestNonInterference(t *testing.T) {
 		if spied[mission.String()] < minUses {
 			t.Errorf("%s of the player succeeded in only %d pairs", mission, spied[mission.String()])
 		}
+	}
+	t.Logf("a former ally hid something in %d pairs, and an ally in %d", former, running)
+	if former < minUses || running < minUses/2 {
+		t.Errorf("a former ally hid something in only %d pairs, or an ally in only %d", former, running)
 	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {
