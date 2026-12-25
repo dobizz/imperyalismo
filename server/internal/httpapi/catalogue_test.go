@@ -122,6 +122,9 @@ func TestCatalogue(t *testing.T) {
 	if got.Diplomacy != (diplomacyView{-200, 200, 70, 100, 24, 10, 10, 8, 168, 24, 720, 168, 48, 720, 200, 5, 24, 48, -50, -15, 30, 5, 500}) {
 		t.Errorf("diplomacy = %+v", got.Diplomacy)
 	}
+	if got.Conference != (conferenceView{100, 10, 30, 10, 24, 24, 10, 20, 60, 50, 100_000}) {
+		t.Errorf("conference = %+v", got.Conference)
+	}
 	checkTechs(t, set, got)
 }
 
@@ -141,7 +144,9 @@ func checkGovernance(t *testing.T, set *content.Set, got catalogueView) {
 		t.Errorf("no culture of graz")
 	}
 	england, _ := set.Nations.Get("england")
-	if !slices.Contains(got.Nations, cultureView{"england", england.Culture}) || england.Culture == "" {
+	if i := slices.IndexFunc(got.Nations, func(n cultureView) bool { return n.Key == "england" }); i < 0 ||
+		england.Culture == "" || got.Nations[i].Culture != england.Culture || got.Nations[i].Capital != string(england.Capital) ||
+		len(got.Nations[i].Provinces) != len(england.Provinces) || !slices.Contains(got.Nations[i].Provinces, got.Nations[i].Capital) {
 		t.Errorf("nations = %+v", got.Nations)
 	}
 }

@@ -45,6 +45,8 @@ type (
 		War warView `json:"war"`
 		// Diplomacy are the limits of relations and treaties.
 		Diplomacy diplomacyView `json:"diplomacy"`
+		// Conference is what war points give, and what demands in a peace conference cost.
+		Conference conferenceView `json:"conference"`
 		// Carries is how many land units each type of ship takes aboard, for those that take any.
 		Carries map[string]int64 `json:"carries"`
 		// Techs are all technologies, by key. What a nation knows of them is in its view, not here.
@@ -102,6 +104,23 @@ type (
 		// MessageMaximum is the most characters of a chat message.
 		MessageMaximum int64 `json:"message_maximum"`
 	}
+	// conferenceView has the numbers of content/balance/diplomacy.yaml about war points and peace conferences. The view
+	// of a match has the cost of the demands that were made, and this is for those that a player thinks about.
+	conferenceView struct {
+		PointsMaximum    int64 `json:"points_maximum"`
+		PointsTown       int64 `json:"points_town"`
+		PointsCapital    int64 `json:"points_capital"`
+		BalanceMinimum   int64 `json:"balance_minimum"`
+		Hours            int64 `json:"hours"`
+		RefusedHours     int64 `json:"refused_hours"`
+		ProvincesMaximum int64 `json:"provinces_maximum"`
+		CostProvince     int64 `json:"cost_province"`
+		CostCapital      int64 `json:"cost_capital"`
+		// CostHeldPercent is what is left of the cost of a province that the nation holds, or had at the start.
+		CostHeldPercent int64 `json:"cost_held_percent"`
+		// MoneyPerPoint is in thousandths of a ducat.
+		MoneyPerPoint int64 `json:"money_per_point"`
+	}
 	techView struct {
 		namedView
 		Branch string `json:"branch"`
@@ -128,10 +147,13 @@ type (
 		namedView
 		Culture string `json:"culture"`
 	}
-	// cultureView holds the main culture of a nation, the only one that it accepts.
+	// cultureView holds the main culture of a nation, the only one that it accepts, its capital, and the provinces that
+	// it has when a match starts.
 	cultureView struct {
-		Key     string `json:"key"`
-		Culture string `json:"culture"`
+		Key       string   `json:"key"`
+		Culture   string   `json:"culture"`
+		Capital   string   `json:"capital"`
+		Provinces []string `json:"provinces"`
 	}
 	// governanceView has the numbers of content/balance/governance.yaml that the client needs to estimate
 	// what another province would add. Population is in thousandths.
@@ -212,7 +234,11 @@ func newCatalogueView(set *content.Set) catalogueView {
 		Nations: []cultureView{}, Governance: newGovernanceView(set), Carries: map[string]int64{},
 	}
 	for key, n := range set.Nations.All() {
-		view.Nations = append(view.Nations, cultureView{key, n.Culture})
+		nation := cultureView{key, n.Culture, string(n.Capital), []string{}}
+		for _, p := range n.Provinces {
+			nation.Provinces = append(nation.Provinces, string(p))
+		}
+		view.Nations = append(view.Nations, nation)
 	}
 	for key, g := range set.Goods.All() {
 		view.Goods = append(view.Goods, namedView{key, g.Name})
@@ -253,6 +279,7 @@ func newCatalogueView(set *content.Set) catalogueView {
 	}
 	view.War = newWarView(set)
 	view.Diplomacy = newDiplomacyView(set)
+	view.Conference = newConferenceView(set)
 	view.Techs = newTechViews(set)
 	view.Calendar = newCalendarView()
 	artisan, master := economy.TrainingCosts(set)
@@ -330,6 +357,23 @@ func newDiplomacyView(set *content.Set) diplomacyView {
 		RelationCallHonoured:    number("relation_call_honoured"),
 		ReputationCallHonoured:  number("reputation_call_honoured"),
 		MessageMaximum:          chat.MaxLength,
+	}
+}
+
+func newConferenceView(set *content.Set) conferenceView {
+	number := numbersOf(set)
+	return conferenceView{
+		PointsMaximum:    number("war_points_maximum"),
+		PointsTown:       number("war_points_town"),
+		PointsCapital:    number("war_points_capital"),
+		BalanceMinimum:   number("conference_balance_minimum"),
+		Hours:            number("conference_hours"),
+		RefusedHours:     number("conference_refused_hours"),
+		ProvincesMaximum: number("conference_provinces_maximum"),
+		CostProvince:     number("conference_cost_province"),
+		CostCapital:      number("conference_cost_capital"),
+		CostHeldPercent:  number("conference_cost_held_percent"),
+		MoneyPerPoint:    number("conference_money_ducats") * 1000,
 	}
 }
 
