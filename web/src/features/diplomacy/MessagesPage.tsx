@@ -45,7 +45,7 @@ export function MessagesPage(props: PageProps) {
             aria-disabled={busy}
             onClick={() => busy || mute(!muted)}
           >
-            {muted ? "Unmute" : "Mute"}
+            {muted ? "Unmute nation" : "Mute nation"}
           </button>
         )}
       </div>
@@ -103,7 +103,7 @@ function Log({
         atEnd.current = scrollTop + clientHeight >= scrollHeight - 8;
       }}
     >
-      {messages.length === 0 && <p className="hint">Nobody has written yet.</p>}
+      {messages.length === 0 && <p className="hint">There are no messages.</p>}
       {messages.map(({ id, sender, body, sentAt }) => (
         <div key={id}>
           <strong>{nameOf(sender)}</strong>{" "}
@@ -151,7 +151,7 @@ function Writer({ name, catalogue, diplomacy }: PageProps & { name: string }) {
         onKeyDown={onKeyDown}
       />
       <div className="row">
-        <button type="submit" className="button" aria-disabled={busy || length === 0}>
+        <button type="submit" className="button" aria-disabled={busy}>
           Send
         </button>
         {most !== undefined && (

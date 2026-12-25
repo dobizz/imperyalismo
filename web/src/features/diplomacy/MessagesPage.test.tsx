@@ -73,7 +73,7 @@ test("shows what was said to all and between two, as text and nothing else", asy
   await open();
   expect(screen.getByText("The messages have not arrived yet.")).toBeDefined();
   await say([]);
-  expect(screen.getByText("Nobody has written yet.")).toBeDefined();
+  expect(screen.getByText("There are no messages.")).toBeDefined();
   await say(TALK);
   expect(read()).toEqual([
     "Mali: <script>alert(1)</script> https://evil.example **bold**",
@@ -164,21 +164,21 @@ test("an order takes the place of the last problem of the chat", async () => {
 test("mutes a nation and undoes it", async () => {
   await open();
   await say(TALK);
-  expect(screen.queryByRole("button", { name: "Mute" })).toBeNull(); // Not everyone at once.
+  expect(screen.queryByRole("button", { name: "Mute nation" })).toBeNull(); // Not everyone at once.
   await click("Nations");
   await click("Mali");
   expect(screen.getAllByRole("button", { name: "Messages" })).toHaveLength(2);
   await act(async () =>
     fireEvent.click(screen.getAllByRole("button", { name: "Messages" })[1] as HTMLElement),
   );
-  await click("Mute");
-  await click("Mute"); // Once is enough.
+  await click("Mute nation");
+  await click("Mute nation"); // Once is enough.
   expect(fake.talk).toEqual([["mali", true]]);
   await say([], ["mali"]);
   await answer();
   expect(screen.getByText(/^You have muted Mali/)).toBeDefined();
   expect(screen.getByRole("option", { name: "Mali (muted)" })).toBeDefined();
-  await click("Unmute");
+  await click("Unmute nation");
   expect(fake.talk.at(-1)).toEqual(["mali", false]);
 });
 
