@@ -69,9 +69,12 @@ function pointsOn({ column, row }: Place, view: View) {
   return points;
 }
 
-/** The hexes that are on the screen as a whole, and not under the bar or the minimap. */
-function hexesInView(view: View): Place[] {
+/** The hexes that are on the screen as a whole, and not under a bar, a switch or the minimap. */
+async function hexesInView(page: Page, view: View): Promise<Place[]> {
   const places: Place[] = [];
+  const covered = await Promise.all(
+    ["Units", "Supply"].map((name) => page.getByRole("region", { name }).boundingBox()),
+  );
   for (let row = 0; row < MAP_ROWS; row++) {
     for (let column = 0; column < MAP_COLUMNS; column++) {
       const free = pointsOn({ column, row }, view).every(
@@ -80,7 +83,15 @@ function hexesInView(view: View): Place[] {
           x < screen.width &&
           y > 80 &&
           y < screen.height &&
-          (x < MINIMAP.left - 4 || y < MINIMAP.top - 4),
+          (x < MINIMAP.left - 4 || y < MINIMAP.top - 4) &&
+          covered.every(
+            (box) =>
+              box &&
+              (x < box.x - 4 ||
+                x > box.x + box.width + 4 ||
+                y < box.y - 4 ||
+                y > box.y + box.height + 4),
+          ),
       );
       if (free) {
         places.push({ column, row });
@@ -125,7 +136,7 @@ test("each level of fog looks as the server says, on every hex", async ({ page }
   await playServer(page, () => snapshot());
   await openMatch(page);
   // The town covers its hex, and its name the ones below.
-  const places = hexesInView(START).filter((place) => hexDistance(place, HOME) > 1);
+  const places = (await hexesInView(page, START)).filter((place) => hexDistance(place, HOME) > 1);
   await expect(async () => {
     const seen = await readHexes(page, places, START);
     const wrong = places.flatMap((place, i) => {
