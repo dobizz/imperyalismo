@@ -177,6 +177,8 @@ func (g testGame) Capture() (func() ([]byte, error), error) { return world.Captu
 
 func (g testGame) Feed(seat kernel.Seat) (*vision.Feed, bool) { return testFeed(g.Loop, seat) }
 
+func (g testGame) Journal(kernel.Seat) ([]vision.Entry, bool) { return nil, true }
+
 func (g testGame) PreviewOrders(seat kernel.Seat, request *pb.PreviewOrders) (func() (*pb.OrdersPreview, error), bool, error) {
 	tick := uint32(g.Tick()) //nolint:gosec // A test is short.
 	return func() (*pb.OrdersPreview, error) {

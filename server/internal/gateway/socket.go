@@ -75,7 +75,8 @@ var (
 // socket is one connection of a player to a match.
 //
 // Goroutines: run waits for the end and cleans up. read handles what the client sends, submit gives its
-// commands to the match one after the other, chat saves what the player says, write sends, and two more look
+// commands to the match one after the other, chat saves what the player says, visit reports
+// what happened before and keeps the time, write sends, and two more look
 // after the session and the connection. A preview of the standing orders has one of its own while it lasts. View runs in the goroutine of the match. None of them waits for a slow
 // client but write.
 type socket struct {
@@ -328,6 +329,7 @@ func (s *socket) join() (detach func(), err error) {
 	s.start(s.write)
 	s.start(s.submit)
 	s.start(s.chat)
+	s.start(s.visit)
 	s.start(s.watchSession)
 	s.start(s.watchConnection)
 	return detach, nil

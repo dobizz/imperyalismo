@@ -5,6 +5,10 @@ import { expect, test } from "vitest";
 import goFixture from "../../../server/internal/prototest/testdata/go.json";
 import { ClientMessageSchema } from "./gen/imperyalismo/v1/client_pb";
 import {
+  AwayEvent,
+  AwayImportance,
+  AwayReason,
+  AwayRuleKind,
   ChatResultCode,
   CommandResultCode,
   NoticeCode,
@@ -12,6 +16,9 @@ import {
   RuleAnswer,
   RuleOutcome,
   ServerMessageSchema,
+  SpyMission,
+  SpyOutcome,
+  WorkerLevel,
 } from "./gen/imperyalismo/v1/server_pb";
 
 const commandId = "0b9f6a52-6f0c-4d0e-9a55-3f1f2f7f3c11";
@@ -54,6 +61,45 @@ const clientMessages: Record<string, ClientInit> = {
   },
 };
 const serverMessages: Record<string, ServerInit> = {
+  "server.away_report": {
+    case: "awayReport",
+    value: {
+      lastVisitTick: 300,
+      fromTick: 300,
+      toTick: 18_600,
+      again: true,
+      others: 2,
+      lines: [
+        {
+          event: AwayEvent.RULE_FAILED,
+          importance: AwayImportance.IMPORTANT,
+          subjects: [
+            { province: "kent", thing: "grain", hex: 71_640, times: 3, amount: 9_000_000_000n },
+          ],
+          subjectCount: 1,
+          times: 3,
+          firstTick: 301,
+          lastTick: 18_600,
+          going: true,
+          lastedTicks: 9_000,
+          rule: 4,
+          ruleKind: AwayRuleKind.BUY,
+          outcome: RuleOutcome.RESERVE,
+        },
+        {
+          event: AwayEvent.VASSAL_LOST,
+          reason: AwayReason.BROKE_AWAY,
+          subjects: [{ nation: "ming_china", enemy: "france" }],
+        },
+        {
+          mission: SpyMission.SCOUT,
+          spyOutcome: SpyOutcome.SUCCESS,
+          level: WorkerLevel.MASTER,
+        },
+      ],
+      rest: [{ event: AwayEvent.RULE_ACTED, times: 14 }],
+    },
+  },
   "server.chat_history": {
     case: "chatHistory",
     value: {

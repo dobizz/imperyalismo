@@ -22,6 +22,7 @@ message ServerMessage {
     ChatMessage chat_message = 8;
     ChatResult chat_result = 9;
     OrdersPreview orders_preview = 10;
+    AwayReport away_report = 11;
   }
 }
 
@@ -1746,4 +1747,191 @@ enum RuleOutcome {
   RULE_OUTCOME_NO_UNIT = 16;
   // There is no safe town that the units could fall back to, so they hold.
   RULE_OUTCOME_NO_REFUGE = 17;
+}
+
+// AwayReport is what happened to the nation while its player was away. It comes after the first view of a connection, if
+// the match went on for a while without one. All of it was in the view of the nation when it happened, or was its own
+// doing. The words are the client's.
+message AwayReport {
+  // When the player was last there, and what the report covers: from after one tick up to another.
+  uint32 last_visit_tick = 1;
+  uint32 from_tick = 2;
+  uint32 to_tick = 3;
+  // The player got this report before in the same visit, so there is no need to show it by itself.
+  bool again = 4;
+  // What mattered most comes first. There are at most 12.
+  repeated AwayLine lines = 5;
+  // What is not in the lines, the most important first. There are at most 8.
+  repeated AwayCount rest = 6;
+  // How many events are in neither.
+  uint32 others = 7;
+}
+
+// AwayLine is one or several events of a kind.
+message AwayLine {
+  AwayEvent event = 1;
+  AwayImportance importance = 2;
+  // What it happened to, at most 3, and how many there are in all. There are none if the event needs none.
+  repeated AwaySubject subjects = 3;
+  uint32 subject_count = 4;
+  // How often it happened in all.
+  uint32 times = 5;
+  uint32 first_tick = 6;
+  uint32 last_tick = 7;
+  // Whether it was still so when the report was made.
+  bool going = 8;
+  // How long it was so, for what lasts. It is the longest time if there are several subjects.
+  uint32 lasted_ticks = 9;
+  // The standing order that it is about or that did it, or 0. The kind is not set if it only accepted something.
+  uint32 rule = 10;
+  AwayRuleKind rule_kind = 11;
+  // The next ones are not set if the event has none.
+  RuleOutcome outcome = 12;
+  AwayReason reason = 13;
+  SpyMission mission = 14;
+  SpyOutcome spy_outcome = 15;
+  WorkerLevel level = 16;
+}
+
+// AwaySubject is what an event happened to. What the event does not need or the player did not know is empty.
+message AwaySubject {
+  string nation = 1;
+  string enemy = 2;
+  string province = 3;
+  // The key of a good, building, unit or technology.
+  string thing = 4;
+  // One more than the number of a hex, counted from west to east and row by row from the north, or 0 for none.
+  uint32 hex = 5;
+  uint32 times = 6;
+  int64 amount = 7;
+}
+
+message AwayCount {
+  AwayEvent event = 1;
+  uint32 times = 2;
+}
+
+enum AwayImportance {
+  AWAY_IMPORTANCE_UNSPECIFIED = 0;
+  AWAY_IMPORTANCE_MINOR = 1;
+  AWAY_IMPORTANCE_NORMAL = 2;
+  AWAY_IMPORTANCE_IMPORTANT = 3;
+  AWAY_IMPORTANCE_CRITICAL = 4;
+}
+
+enum AwayEvent {
+  AWAY_EVENT_UNSPECIFIED = 0;
+  // By the nation of the subject. So it is with all below, unless it says something else.
+  AWAY_EVENT_WAR_DECLARED = 1;
+  AWAY_EVENT_WAR_NOTICE = 2;
+  // Against the enemy of the subject, at the side of its nation, which is empty if it was no answer to a call.
+  AWAY_EVENT_WAR_JOINED = 3;
+  // A call to war against the enemy of the subject.
+  AWAY_EVENT_CALL_WAITING = 4;
+  // Nobody answered it in time.
+  AWAY_EVENT_CALL_MISSED = 5;
+  AWAY_EVENT_TOWN_LOST = 6;
+  // The nation is who held the town before, if anybody did.
+  AWAY_EVENT_PROVINCE_LOST = 7;
+  AWAY_EVENT_CAPITAL_BESIEGED = 8;
+  AWAY_EVENT_INSOLVENCY = 9;
+  AWAY_EVENT_BANKRUPTCY = 10;
+  // On the nation of the player.
+  AWAY_EVENT_CONFERENCE_OPENED = 11;
+  AWAY_EVENT_DEMANDS_CHANGED = 12;
+  // It ended with the peace that it demanded.
+  AWAY_EVENT_CONFERENCE_LOST = 13;
+  AWAY_EVENT_BECAME_VASSAL = 14;
+  AWAY_EVENT_WAS_ANNEXED = 15;
+  // With a reason.
+  AWAY_EVENT_LOAN_DEFAULT = 16;
+  AWAY_EVENT_TOWN_BESIEGED = 17;
+  AWAY_EVENT_TOWN_TAKEN = 18;
+  AWAY_EVENT_TOWN_BACK = 19;
+  AWAY_EVENT_TOWN_LEFT = 20;
+  AWAY_EVENT_PROVINCE_GAINED = 21;
+  AWAY_EVENT_MINOR_JOINED = 22;
+  AWAY_EVENT_MINOR_LOST = 23;
+  AWAY_EVENT_PEACE_MADE = 24;
+  AWAY_EVENT_TREATY_SIGNED = 25;
+  AWAY_EVENT_TREATY_BROKEN = 26;
+  AWAY_EVENT_TREATY_ENDED = 27;
+  // The reason is COUNTER if it answers one of the player.
+  AWAY_EVENT_PROPOSAL_WAITING = 28;
+  AWAY_EVENT_PROPOSAL_MISSED = 29;
+  // What became of a proposal of the player.
+  AWAY_EVENT_PROPOSAL_DECLINED = 30;
+  AWAY_EVENT_PROPOSAL_LAPSED = 31;
+  // The player knows only that it is closed.
+  AWAY_EVENT_PROPOSAL_CLOSED = 32;
+  // On the nation of the subject. The player can join it.
+  AWAY_EVENT_CONFERENCE_OPEN = 33;
+  // With a reason.
+  AWAY_EVENT_CONFERENCE_OVER = 34;
+  AWAY_EVENT_VASSAL_GAINED = 35;
+  // With a reason, and so is the next.
+  AWAY_EVENT_VASSAL_LOST = 36;
+  AWAY_EVENT_OVERLORD_LOST = 37;
+  // By the player.
+  AWAY_EVENT_NATION_ANNEXED = 38;
+  // Near a province.
+  AWAY_EVENT_UNITS_LOST = 39;
+  // In a province.
+  AWAY_EVENT_HUNGER = 40;
+  AWAY_EVENT_UNREST = 41;
+  // With a reason.
+  AWAY_EVENT_SUBSIDY_STOPPED = 42;
+  // With the outcome of the rule.
+  AWAY_EVENT_RULE_FAILED = 43;
+  // The nation of the subject, by its enemy.
+  AWAY_EVENT_THIRD_ANNEXED = 44;
+  AWAY_EVENT_TECHNOLOGY_LEARNED = 45;
+  AWAY_EVENT_SURVEY_FIND = 46;
+  AWAY_EVENT_SPY_CAUGHT = 47;
+  // An own one, caught by the nation of the subject.
+  AWAY_EVENT_SPY_LOST = 48;
+  // With the mission and its outcome.
+  AWAY_EVENT_MISSION_DONE = 49;
+  AWAY_EVENT_UNITS_ATTACKED = 50;
+  AWAY_EVENT_BUILDING_FINISHED = 51;
+  AWAY_EVENT_UNITS_RAISED = 52;
+  // The amount is in thousandths of a unit, as with the next.
+  AWAY_EVENT_GOODS_BOUGHT = 53;
+  AWAY_EVENT_GOODS_SOLD = 54;
+  // The amount is how many.
+  AWAY_EVENT_WORKERS_TRAINED = 55;
+  // What a rule did. The nations are those that it answered.
+  AWAY_EVENT_RULE_ACTED = 56;
+}
+
+enum AwayReason {
+  AWAY_REASON_UNSPECIFIED = 0;
+  // A debt of the player, or one to the player.
+  AWAY_REASON_OWN_DEBT = 1;
+  AWAY_REASON_OWED_TO_US = 2;
+  // How a peace conference ended: with peace for the player, or only for others.
+  AWAY_REASON_PEACE = 3;
+  AWAY_REASON_PEACE_WITHOUT_US = 4;
+  AWAY_REASON_REFUSED = 5;
+  AWAY_REASON_LAPSED = 6;
+  // Why a vassal is free. The first says that the player does not know.
+  AWAY_REASON_RELEASED = 7;
+  AWAY_REASON_BROKE_AWAY = 8;
+  // Its overlord did not answer its call to war.
+  AWAY_REASON_UNPROTECTED = 9;
+  // The proposal answers one of the player.
+  AWAY_REASON_COUNTER = 10;
+}
+
+enum AwayRuleKind {
+  AWAY_RULE_KIND_UNSPECIFIED = 0;
+  AWAY_RULE_KIND_TRAIN_WORKERS = 1;
+  AWAY_RULE_KIND_BUY = 2;
+  AWAY_RULE_KIND_SELL = 3;
+  AWAY_RULE_KIND_BUILD = 4;
+  AWAY_RULE_KIND_RECRUIT = 5;
+  AWAY_RULE_KIND_STANCE = 6;
+  AWAY_RULE_KIND_FALL_BACK = 7;
+  AWAY_RULE_KIND_ANSWER_PROPOSALS = 8;
+  AWAY_RULE_KIND_ANSWER_CALLS = 9;
 }

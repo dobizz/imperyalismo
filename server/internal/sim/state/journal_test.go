@@ -2,9 +2,11 @@ package state
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
@@ -41,6 +43,25 @@ func wantEntry(t *testing.T, m *Match, seat kernel.Seat, want vision.About) visi
 	return list[0]
 }
 
+// wantLine returns the only line of a report about an event.
+func wantLine(t *testing.T, report *pb.AwayReport, event pb.AwayEvent) *pb.AwayLine {
+	t.Helper()
+	var list []*pb.AwayLine
+	for _, l := range report.GetLines() {
+		if l.GetEvent() == event {
+			list = append(list, l)
+		}
+	}
+	if len(list) != 1 {
+		t.Fatalf("%d lines are about %v: %v", len(list), event, report)
+	}
+	return list[0]
+}
+
+func hasEvent(report *pb.AwayReport, event pb.AwayEvent) bool {
+	return slices.ContainsFunc(report.GetLines(), func(l *pb.AwayLine) bool { return l.GetEvent() == event })
+}
+
 // A nation loses a province while nobody is connected. Its journal says how, and is the same after the match was saved
 // and restored in the middle.
 func TestJournalOfALostProvince(t *testing.T) {
@@ -61,6 +82,20 @@ func TestJournalOfALostProvince(t *testing.T) {
 		lost := wantEntry(t, x, 2, vision.About{Kind: vision.ProvinceLost, Nation: "england", Province: at.Key})
 		if lost.Spans[0].From != at.Since+hour {
 			t.Errorf("the province was lost at %+v", lost)
+		}
+		report := match.Summarize(journalOf(t, x, 2), 0, x.Tick())
+		line := wantLine(t, report, pb.AwayEvent_AWAY_EVENT_PROVINCE_LOST)
+		if s := line.GetSubjects(); len(s) != 1 || s[0].GetProvince() != at.Key || s[0].GetNation() != "england" ||
+			line.GetImportance() != pb.AwayImportance_AWAY_IMPORTANCE_CRITICAL {
+			t.Errorf("the report says %v", line)
+		}
+		// Somebody who looked in between reads of the town in the first visit and of the province in the second.
+		visit := at.Since + hour/2
+		wantLine(t, match.Summarize(journalOf(t, x, 2), 0, visit), pb.AwayEvent_AWAY_EVENT_TOWN_LOST)
+		later := match.Summarize(journalOf(t, x, 2), visit, x.Tick())
+		wantLine(t, later, pb.AwayEvent_AWAY_EVENT_PROVINCE_LOST)
+		if hasEvent(later, pb.AwayEvent_AWAY_EVENT_TOWN_LOST) || hasEvent(later, pb.AwayEvent_AWAY_EVENT_WAR_DECLARED) {
+			t.Errorf("the second report repeats the first: %v", later)
 		}
 		wantEntry(t, x, 1, vision.About{Kind: vision.TownTaken, Nation: "france", Province: at.Key})
 		wantEntry(t, x, 1, vision.About{Kind: vision.ProvinceGained, Province: at.Key})
@@ -116,6 +151,13 @@ func TestJournalOfARule(t *testing.T) {
 	if acted.Spans[0].Count != 1 {
 		t.Errorf("the rule acted %+v", acted)
 	}
+	report := match.Summarize(journalOf(t, m, 1), 0, m.Tick())
+	line := wantLine(t, report, pb.AwayEvent_AWAY_EVENT_RULE_FAILED)
+	if line.GetGoing() || line.GetRule() != 1 || line.GetOutcome() != pb.RuleOutcome_RULE_OUTCOME_NO_STOCK ||
+		line.GetRuleKind() != pb.AwayRuleKind_AWAY_RULE_KIND_TRAIN_WORKERS || line.GetLastedTicks() != 2*uint32(kernel.Economy) {
+		t.Errorf("the report says of the rule %v", line)
+	}
+	wantLine(t, report, pb.AwayEvent_AWAY_EVENT_RULE_ACTED)
 }
 
 // What rules answered names the rule.

@@ -75,6 +75,25 @@ var messages = map[string]proto.Message{
 			},
 		},
 	}},
+	"server.away_report": &pb.ServerMessage{Message: &pb.ServerMessage_AwayReport{
+		AwayReport: &pb.AwayReport{
+			LastVisitTick: 300, FromTick: 300, ToTick: 18_600, Again: true, Others: 2,
+			Lines: []*pb.AwayLine{
+				{
+					Event: pb.AwayEvent_AWAY_EVENT_RULE_FAILED, Importance: pb.AwayImportance_AWAY_IMPORTANCE_IMPORTANT,
+					Subjects:     []*pb.AwaySubject{{Province: "kent", Thing: "grain", Hex: 71_640, Times: 3, Amount: 9_000_000_000}},
+					SubjectCount: 1, Times: 3, FirstTick: 301, LastTick: 18_600, Going: true, LastedTicks: 9_000,
+					Rule: 4, RuleKind: pb.AwayRuleKind_AWAY_RULE_KIND_BUY, Outcome: pb.RuleOutcome_RULE_OUTCOME_RESERVE,
+				},
+				{
+					Event: pb.AwayEvent_AWAY_EVENT_VASSAL_LOST, Reason: pb.AwayReason_AWAY_REASON_BROKE_AWAY,
+					Subjects: []*pb.AwaySubject{{Nation: "ming_china", Enemy: "france"}},
+				},
+				{Mission: pb.SpyMission_SPY_MISSION_SCOUT, SpyOutcome: pb.SpyOutcome_SPY_OUTCOME_SUCCESS, Level: pb.WorkerLevel_WORKER_LEVEL_MASTER},
+			},
+			Rest: []*pb.AwayCount{{Event: pb.AwayEvent_AWAY_EVENT_RULE_ACTED, Times: 14}},
+		},
+	}},
 	"server.chat_history": &pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{
 		ChatHistory: &pb.ChatHistory{
 			Messages: []*pb.ChatMessage{{Sender: "france", Body: "to everyone", SentAt: 1_798_000_000}},
