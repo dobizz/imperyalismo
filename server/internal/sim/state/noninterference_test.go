@@ -625,7 +625,7 @@ var hiddenChanges = []hiddenChange{
 	{"pacts, notices and calls of others", (*pair).secretPacts},
 }
 
-// secretRules gives a rival a reserve and a standing order, which trains artisans in its capital. The rival
+// secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
 // is one whose money nothing shows the player.
 func (p *pair) secretRules() {
 	const change = "standing orders of others"
@@ -648,8 +648,32 @@ func (p *pair) secretRules() {
 	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, buyKind("silk", 5, 1, 1))))
 	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, sellKind("arms", 5, 9_000_000, 0))))
 	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, buildKind(capital.Key, step("road", "", 8)))))
-	for _, good := range []economy.Asset{"silk", "arms"} {
+	for _, good := range []economy.Asset{"silk", "arms", "lumber"} {
 		give(p.t, p.other.Match, nation, good, 1_000_000)
+	}
+	p.secretArmies(nation, tick+1)
+}
+
+// secretArmies gives a rival rules about recruits, stances and retreats in a province far away from all that the
+// player sees, and one of the two that fight there a rule to fall back, if it cannot come into sight by that.
+func (p *pair) secretArmies(nation world.NationID, tick kernel.Tick) {
+	const change = "standing orders of others"
+	w := p.other.State().World
+	for x := range w.Provinces() {
+		town, _ := w.Town(x.Town)
+		if x.Owner != nation || !p.isFar[town.Hex] {
+			continue
+		}
+		for _, rule := range []*pb.PutRule{
+			recruitKind(x.Key, "archers", 1+p.ordersRNG.Uint32N(3)),
+			stanceKind(provinceScope(x.Key), pb.Stance_STANCE_AGGRESSIVE), fallBackKind(provinceScope(x.Key), 0),
+		} {
+			p.commandAt(tick, change, p.seats[nation], p.pack(putCommand(0, rule)))
+		}
+		break
+	}
+	if p.battle != nil && !p.long && !slices.ContainsFunc(p.battle.Range(fleeing), func(h world.Hex) bool { return !p.isFar[h] }) {
+		p.commandAt(tick, change, p.seats[p.other.feud[0]], p.pack(putCommand(0, fallBackKind(landScope(), 90))))
 	}
 }
 

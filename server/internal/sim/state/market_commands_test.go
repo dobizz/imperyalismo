@@ -232,12 +232,13 @@ func (x ruledWork) State(c *kernel.Coder) {
 	x.s.Economy.StateRuledWork(c)
 }
 
-// bonds codes who broke a pact, and the notices and calls, which version 11 added.
+// bonds codes who broke a pact, the notices and calls, and which recruits rules asked for, which version 11 added.
 type bonds struct{ s *State }
 
 func (x bonds) State(c *kernel.Coder) {
 	x.s.Treaties.StatePacts(c)
 	x.s.Duties.State(c)
+	x.s.Military.StateRuled(c)
 }
 
 // addedIn11 returns how many bytes of the state came with version 11.

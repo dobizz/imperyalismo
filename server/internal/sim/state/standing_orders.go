@@ -6,6 +6,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -16,6 +17,11 @@ type standingWorld struct {
 	tick kernel.Tick
 	// deposits holds those of each province once a rule asks, for lookup only.
 	deposits map[world.ProvinceID][]world.Deposit
+	// The rest is what standing_military.go keeps, once a rule asks.
+	garrisons      map[military.Post]int // For lookup only.
+	troops, struck [][]military.Troop    // By nation ID less 1. struck is nil also if nobody was hit.
+	looked         bool                  // struck is known.
+	planner        *military.Planner
 }
 
 // runStanding comes directly after the commands.
@@ -28,7 +34,7 @@ func (w *standingWorld) Held(nation world.NationID, asset economy.Asset) kernel.
 }
 
 func (w *standingWorld) Committed(nation world.NationID) []economy.Amount {
-	return w.s.Economy.Committed(w.s.World, nation)
+	return w.s.Military.Commit(w.s.World, nation, w.s.Economy.Committed(w.s.World, nation))
 }
 
 func (w *standingWorld) Tenure(nation world.NationID, province world.ProvinceID) orders.Tenure {
@@ -127,6 +133,15 @@ func decodePutRule(m *pb.PutRule) (order, error) {
 	case *pb.PutRule_Build:
 		o.province = kind.Build.GetProvince()
 		o.make, err = buildRule(kind.Build)
+	case *pb.PutRule_Recruit:
+		o.province = kind.Recruit.GetProvince()
+		o.make, err = recruitRule(kind.Recruit)
+	case *pb.PutRule_Stance:
+		o.province = kind.Stance.GetScope().GetProvince()
+		o.make, err = stanceRule(kind.Stance)
+	case *pb.PutRule_FallBack:
+		o.province = kind.FallBack.GetScope().GetProvince()
+		o.make, err = fallBackRule(kind.FallBack)
 	default:
 		err = errNoKind
 	}

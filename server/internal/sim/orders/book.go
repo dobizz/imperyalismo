@@ -195,6 +195,12 @@ func Same(a, b Rule) bool {
 		return equal(x, b)
 	case *Build:
 		return equal(x, b)
+	case *Recruit:
+		return equal(x, b)
+	case *Stance:
+		return equal(x, b)
+	case *FallBack:
+		return equal(x, b)
 	}
 	return false
 }
@@ -239,8 +245,6 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 	}
 	for n := range b.nations {
 		l := &b.nations[n]
-		var committed []economy.Amount
-		stale := true // Committed is asked only when a rule needs it, and again after an action.
 		now := &shift{nation: l.nation, tick: tick, pause: b.pause}
 		for i := range l.rules {
 			e := &l.rules[i]
@@ -250,10 +254,7 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 			if !e.On || tick%e.Rule.period() != 0 {
 				continue
 			}
-			if stale {
-				committed, stale = w.Committed(l.nation), false
-			}
-			budget := Budget{nation: l.nation, w: w, book: b, committed: committed}
+			budget := Budget{shift: now, w: w, book: b}
 			a := e.Rule.evaluate(w, turn{now, e}, budget)
 			outcome := a.outcome
 			switch {
@@ -265,7 +266,7 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 				if err != nil {
 					return fmt.Errorf("nation %d, rule %d: %w", l.nation, e.Number, err)
 				}
-				outcome, stale = cmp.Or(a.outcome, Done), true
+				outcome, now.counted = cmp.Or(a.outcome, Done), false
 				if result != kernel.Accepted {
 					outcome = cmp.Or(a.refused, NotPossible)
 				}
@@ -282,7 +283,8 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 // tidy forgets the offer of a rule if it is gone: traded, or cancelled by the player or the market. It takes the
 // offer back if the rule was changed or turned off after it had posted it.
 func (b *Book) tidy(w World, s *shift, e *Entry) error {
-	if e.Offer == 0 || s.tick%tradePeriod != 0 {
+	due := s.tick%tradePeriod == 0 || e.On && s.tick%e.Rule.period() == 0 // Before the new rule runs.
+	if e.Offer == 0 || !due {
 		return nil
 	}
 	if _, open := w.Offered(s.nation, e.Offer); open {

@@ -48,6 +48,7 @@ var roots = []reflect.Type{
 	// The kinds of rule are behind an interface, so each is a root of its own.
 	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
 	reflect.TypeFor[orders.Trade](), reflect.TypeFor[orders.Build](),
+	reflect.TypeFor[orders.Recruit](), reflect.TypeFor[orders.Stance](), reflect.TypeFor[orders.FallBack](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -183,6 +184,15 @@ var decisions = map[string]decision{
 	"orders.Step.Building":         sentAs("BuildStep.building"),
 	"orders.Step.Good":             sentAs("BuildStep.good"),
 	"orders.Step.Count":            sentAs("BuildStep.count"),
+	"orders.Recruit.Province":      sentAs("RecruitRule.province", "RecruitRule.borders"),
+	"orders.Recruit.Unit":          sentAs("RecruitRule.unit"),
+	"orders.Recruit.Count":         sentAs("RecruitRule.count"),
+	"orders.Stance.Scope":          decidedInside(),
+	"orders.Stance.Stance":         sentAs("StanceRule.stance"),
+	"orders.FallBack.Scope":        decidedInside(),
+	"orders.FallBack.Percent":      sentAs("FallBackRule.strength_percent"),
+	"orders.Scope.Branch":          sentAs("UnitScope.branch"),
+	"orders.Scope.Province":        sentAs("UnitScope.province"),
 	"orders.TrainWorkers.Province": sentAs("TrainWorkersRule.province"),
 	"orders.TrainWorkers.Level":    sentAs("TrainWorkersRule.level"),
 	"orders.TrainWorkers.Count":    sentAs("TrainWorkersRule.count"),
@@ -291,6 +301,7 @@ var decisions = map[string]decision{
 	"military.recruits.id":     sentAs("Recruitment.id"),
 	"military.recruits.done":   sentAs("Recruitment.done"),
 	"military.recruits.escrow": sentAs("Recruitment.paid"),
+	"military.recruits.ruled":  withheld("the nation sees its rules, and what a unit waits for says it"),
 	"military.recruits.price":  withheld("the nation knows what it paid"),
 	"military.recruits.time":   sentAs("Recruitment.needed"),
 
