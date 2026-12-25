@@ -208,7 +208,7 @@ The non-interference test gives rivals pacts, notices and calls, also a call aga
 
 Reserves, rules and their outcomes are sent only to their nation. Nobody else learns that a rule exists. An outcome says nothing that the nation does not see in its own part of the view. A command about a rule or province that is not the player's own, or does not exist, gives `INVALID_TARGET`.
 
-Rules act on the minute, in the economy tick. Training and building show to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows).
+Most rules act on the minute, in the economy tick. Training and building show to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows).
 
 The offer of a rule looks to others like any other: it has the same fields and the same kind of ID, and nothing says that a rule posted it. Only the nation itself gets the number of the offer with its rule. The timing can still show something:
 
@@ -216,9 +216,15 @@ The offer of a rule looks to others like any other: it has the same fields and t
 - Such an offer tells that the stock of its owner is under or over some level, and one that vanishes without a trade that it no longer is. The level itself is not told. A new offer comes 10 minutes after that at the earliest.
 - An offer that comes back in the minute after it was filled tells that its owner wants more.
 
+Rules about units use only what their nation sees or last saw. A border is one to a province that the nation knows a stranger to hold, and an army that falls back avoids only enemies in sight. If an ally has lost a town unseen, the army goes there all the same, so neither the way nor the outcome tells anything hidden. Others can conclude from what they see:
+
+- An army that leaves a battle as soon as its strength has fallen to a round percentage, time after time, probably has a rule to fall back. Who has found out the percentage can use it to drive the army off, and where it goes hints at the nearest town that its owner holds to be safe.
+- A new unit of the same type in the same town after each one that marched off hints at a rule that recruits.
+- A stance is never sent to others. Units that go after enemies by themselves show it, whether or not a rule set it.
+
 None of this tells whether the owner is connected, because rules run all the same. Who does not want to show it can post offers by hand.
 
-The non-interference test gives a rival reserves and rules of every kind that the player must not notice. Those that trade post nothing there, because everyone sees offers. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
+The non-interference test gives a rival reserves and rules of every kind that the player must not notice. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
 
 ### The key test: non-interference
 
