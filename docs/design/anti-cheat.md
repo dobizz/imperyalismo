@@ -42,6 +42,7 @@ Vision comes from units, towns, ships, spies and allies. A spy that has scouted 
 - The step of a foreign unit is sent only while the hex it is stepping to is visible to the viewer. Its route and goal are never sent.
 - A foreign unit that the nation watched move away is not remembered where it was. One that was lost from sight is, even if it is visible again elsewhere: that it is the same unit is not revealed.
 - When a foreign unit disappears from view, the player is not told whether it died or went away.
+- Allies [share](gameplay.md#shared-vision) what each sees by its own units, provinces and towns, and nothing else. What that means for each secret is [below](#what-an-alliance-shows).
 - Views use content keys, never the server's IDs, and list units in an order that does not depend on those IDs.
 
 ### Entity IDs
@@ -199,10 +200,41 @@ A pact, a notice and a call are told only to the two nations concerned. The war 
 - **The enemy** learns nothing of a call. A notice does not say whether it was given for a partner. Since most who declare war start at once, a notice says no more than what the pact between the two did.
 - **Who broke a pact** sees until when it still owes notice. The other nation is not told that time.
 - **An answer** to a call that is not there gives `INVALID_TARGET`, whatever the reason: a nation that does not exist, one that did not call, or a call that has lapsed.
-- **The land of an ally** counts as the nation last saw it. If the ally has lost a town out of sight, units still draw supply, rest and flee there as if it had not, so nothing tells of the loss. The ally's coast supplies and repairs ships whether or not it has a port, because the nation may not know that.
+- **The land of an ally** counts as the nation last saw it. The nation sees it with the eyes of the ally, also a town that is occupied. A province that passes to another nation takes that sight away in the same tick. If nobody else shows the loss, units still draw supply, rest and flee there as if there were none, so nothing tells of it. The ally's coast supplies and repairs ships whether or not it has a port, because the nation may not know that.
 - **What others can see:** units that stay supplied far from home, rally or flee to the town of another nation, or slow a siege hint at an alliance of their owner. This follows from units and towns that the player sees, and we accept it.
 
 The non-interference test gives rivals pacts, notices and calls, also a call against the player.
+
+### What an alliance shows
+
+While an alliance holds, each of the two is shown the hexes that the other sees by its own eyes. A hex that is shown is like any other visible hex, so all rules above for units, owners and occupiers in sight apply. Nothing in a view says who shows a hex.
+
+| Side channel | What an alliance changes |
+| --- | --- |
+| IDs | Nothing. Each nation has its own secret IDs, so allies cannot match them. A unit that leaves the joint sight gets a new one when it returns |
+| Following units through fog, attack orders | Units can be followed as far as the joint sight reaches. When the alliance ends, what only the ally saw is lost like any other target |
+| Errors | `INVALID_TARGET` for a unit that only a former ally sees, as for any other out of sight |
+| Paths, reactions, retreat, standing orders | They follow the joint sight, because it is what the nation sees |
+| Reach of supply, known owners, causes for war | They follow what the nation saw, also through the ally, and later what it remembers of that |
+| Orders, stance, route, morale, supply and exact strength of an ally's units, and who is aboard | Nothing. They are sent only to the owner |
+| Economy, deposits, surveys, unrest, research, offers, tariffs | Nothing |
+| Spies | Nothing. An ally is never shown what a spy shows, because that would tell where the spy is |
+| Sieges | An ally sees who occupies a town, but gets no progress of a siege in which it has no part |
+| Embassy figures | They stay rounded, but an ally can count exactly, see below |
+| Message size | A view grows with the joint sight, so it depends only on what the player may see |
+
+What a player can work out, and what we accept:
+
+- **An ally sees where all units on the map, towns and provinces of the other are,** and how far they see. So it can count them, sees each recruit appear, and learns at once of each province that is won or lost. This is what an alliance is for. Who does not want it signs a defensive pact.
+- A unit of an ally cannot leave the joint sight. So one that vanishes has fallen, was disbanded or went aboard a ship, and is not merely out of view.
+- The ally's spies and other allies stay secret, but an ally that marches against something that the joint sight does not show probably knows of it from them, or from memory.
+- **Others** are not told who is allied. A nation whose units go after what only another one can see, or find their way through land that they have not explored themselves, probably has an ally there.
+- **A former ally** keeps what it has seen: land and the last state of what was there. Towns stay where they are. Units can move, and it is not told.
+- A team can pass on by talking all that its members see, also from spies, along a chain of allies and after a break. The game cannot stop that, and does not count as a leak what players tell each other. What it shares by itself always ends with the alliance.
+
+**The end is immediate.** Sharing stops with the tick in which the alliance ends, for whatever reason. The last thing seen is the state at the end of the tick before, and nothing that the former ally first saw in the tick of the end is shown. Deltas and views after a reconnect are made from the same sight, so neither says more.
+
+In about half of its pairs, the non-interference test gives the player an ally in both matches. Most of these alliances end during the run, and from that same tick on units of the former ally and others appear, vanish and walk where only it sees them. In the others the ally has explored more, has a spy and has another ally, which the player must not notice. Secret alliances of others leave out nations whose units march near the player, because their way may hint at it, as said above.
 
 ### What standing orders show
 

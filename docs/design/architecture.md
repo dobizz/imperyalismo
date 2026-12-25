@@ -406,6 +406,8 @@ A view has the nation's own reserves and rules in `standing_orders`. A delta rep
 
 A view has the pacts, notices and calls of its nation in `obligations`, and a delta replaces the whole part when anything in it changed. `AnswerCall` names the caller and the enemy.
 
+**Shared vision:** `sim/vision` counts for each nation and hex how many of its own units, provinces and towns see the hex, its eyes. A second count says who shows the hex to the nation: its own eyes, those of each ally, and each spy, each counted once. The hex is visible while that is not 0. Only a hex that an ally begins or ceases to see changes the second count, so a step within a crowd costs the allies nothing. A new alliance adds all hexes that the other sees once, and the end of one takes them away. IDs, memory and deltas follow from the visible hexes and know nothing of allies. The alliances come from the treaties, so a snapshot has nothing more to save. With 16 nations in two allied teams that fight in one place, with 3,200 units, the tick takes 3.4 ms at p50 and 13.7 ms at p99, 0.1 and 0.6 ms more than without shared vision. Measured once over 5,000 ticks on an Apple M1 Pro.
+
 Units ask often who holds a province as far as their nation knows. `sim/vision` keeps the answer until the nation sees another hex of the province, or the province changes hands. The count of answers that changed also says when the reach of supply of a nation with allies must be worked out again.
 
 ### Loans and subsidies

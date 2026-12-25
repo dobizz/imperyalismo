@@ -38,7 +38,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-05: Shared vision
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-04, P3-04
 - **Files:** `server/internal/sim/vision`
 - **Do:** Share allied vision while the treaty holds and stop at once when it ends.

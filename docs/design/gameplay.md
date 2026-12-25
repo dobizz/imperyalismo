@@ -303,6 +303,13 @@ There are three pacts: a **non-aggression pact**, a **defensive pact** and an **
 - When an alliance ends, units stay where they are and lose this.
 - Allies cannot attack each other. Borders stop nobody, at peace or at war, allied or not. That is a deliberate choice: an army at a border, or beyond it, is a threat that the neighbour has to watch, as in history.
 
+#### Shared vision
+
+- While an alliance holds, each of the two sees at every moment all hexes that the other sees by its own units, provinces and towns, as if with its own eyes. No other pact shares sight.
+- **What follows:** a nation can attack, chase and strike what its ally sees, and its units react to it. Land that an ally shows becomes explored and is remembered like any other.
+- **Not passed on:** what the ally sees only through another ally or a spy, what it only remembers, and the land that it explored in the past. An ally's own units and provinces look like those of any foreigner in sight, so nobody learns its orders, supply, exact strength, passengers, stock or deposits.
+- **Start and end:** sharing starts with the tick in which the alliance is signed, and stops with the tick in which it ends, whatever ends it. What only the former ally sees is then remembered as it was last seen, and units that went after somebody there have [lost their target](#orders-and-stances).
+
 ### War and peace
 
 War is between two nations and mutual. A nation declares it, and it counts from the tick in which the command runs, or from the end of the [notice](#pacts-and-alliances) that a pact requires. A declaration is refused against an unknown nation or oneself, during a war between the two, and during their truce. Who is at war with whom is public.
