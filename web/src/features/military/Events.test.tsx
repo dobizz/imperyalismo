@@ -131,6 +131,17 @@ test("a unit that the player disbands is no loss, also when it goes later than t
   expect(alerts()).toEqual([]);
 });
 
+test("a proposal that the player closes is no news", async () => {
+  const proposal = (number: number) => ({ nation: "mali", number, proposed: true, clauses: [] });
+  const treaties = [proposal(1), proposal(2)] as unknown as View["treaties"];
+  await see({ treaties });
+  open();
+  act(() => void fake.send({ case: "closeTreatyProposal", value: { nation: "mali", number: 1 } }));
+  await act(async () => fake.answer());
+  await see({ treaties: treaties.slice(1) });
+  expect(alerts()).toEqual([]);
+});
+
 test("lists sieges and occupations, and marks them on the map", async () => {
   open();
   await see();

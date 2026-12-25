@@ -485,6 +485,11 @@ code {
   margin: 0;
 }
 
+/* A pair in its own element, for lists that are made in a loop. */
+.fact-row {
+  display: contents;
+}
+
 .entries,
 .flows {
   margin: 0;
@@ -632,4 +637,24 @@ caption h3 {
   width: 1.75rem;
   height: 2rem;
   flex: none;
+}
+
+/* The columns of the treaty builder, which stand below each other on a small screen. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.panel .columns .wide {
+  grid-column: 1 / -1;
+}
+
+.term {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
 }

@@ -21,6 +21,7 @@ import type {
   Offer,
   OwnOffer,
   ProvinceEconomy,
+  Relation,
   Research,
   Contract as SentContract,
   Economy as SentEconomy,
@@ -47,6 +48,7 @@ import type {
   Town,
   TradePartner,
   Transport,
+  Treaty,
   UnitMove,
   UnitOrder,
   UnitTerms,
@@ -222,6 +224,13 @@ export interface View {
    * war. Null if there is none of these.
    */
   readonly obligations: Readonly<SentObligations> | null;
+  /**
+   * How every nation of the match stands, by its key and with the player's own among them: its relation with the
+   * player's nation, and its reputation. Empty if the server sends none.
+   */
+  readonly relations: ReadonlyMap<string, Readonly<Relation>>;
+  /** The treaties and open proposals of the player's nation, by the other nation and number. */
+  readonly treaties: readonly Readonly<Treaty>[];
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -250,6 +259,8 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     standingOrders: snapshot.standingOrders ?? null,
     supplyReach: snapshot.supplyReach ?? null,
     obligations: snapshot.obligations ?? null,
+    relations: new Map(snapshot.relations.map((relation) => [relation.nation, relation])),
+    treaties: snapshot.treaties?.treaties ?? [],
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -329,6 +340,13 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.obligations) {
     draft.view.obligations = newObligations(delta.obligations);
+  }
+  draft.view.relations = changeMap(
+    view.relations,
+    delta.relations.map((relation) => [relation.nation, relation]),
+  );
+  if (delta.treaties) {
+    draft.view.treaties = delta.treaties.treaties; // It replaces the part.
   }
   return draft.view;
 }

@@ -8,6 +8,7 @@ import type { Unit, View } from "../../net/view";
 import { townsOf } from "../governance/model";
 import { TICKS_PER_MINUTE } from "../technology/time";
 import { atWar, hexOf } from "../units/orders";
+import { isNewWar, type TreatyAlertKind, treatyEvents } from "./treatyAlerts";
 
 export type AlertKind =
   | "attack"
@@ -20,7 +21,9 @@ export type AlertKind =
   | "provinceGained"
   | "provinceLost"
   | "notice"
-  | "war";
+  | "war"
+  | "call"
+  | TreatyAlertKind;
 
 interface Event {
   readonly kind: AlertKind;
@@ -59,17 +62,23 @@ const ONE_PLACE = 3;
 const FIGHT_LASTS = TICKS_PER_MINUTE / 2;
 const LASTS = 2 * TICKS_PER_MINUTE;
 
-/** The alerts after another view. `gone` are the units that the player disbands, whose loss is no news. */
+const NOTHING: ReadonlySet<string> = new Set();
+
+/**
+ * The alerts after another view. `gone` are the units that the player disbands, whose loss is no news, and `closed`
+ * the proposals that the player withdraws or declines, see treatyKey.
+ */
 export function nextAlerts(
   alerts: Alerts,
   before: View,
   now: View,
   gone: ReadonlySet<bigint>,
+  closed: ReadonlySet<string> = NOTHING,
 ): Alerts {
   let { next } = alerts;
   let list = alerts.list.filter(({ until }) => until > now.tick);
   let changed = list.length < alerts.list.length;
-  for (const event of eventsOf(before, now, gone)) {
+  for (const event of eventsOf(before, now, gone, closed)) {
     changed = true;
     const until = now.tick + (event.kind === "attack" ? FIGHT_LASTS : LASTS);
     const same = list.find((alert) => isSame(alert, event));
@@ -97,9 +106,16 @@ export function dismiss(alerts: Alerts, id: number): Alerts {
   };
 }
 
+/** What a nation does on purpose is news each time, also when the player has dismissed what it did before. */
+const EACH_TIME: ReadonlySet<AlertKind> = new Set<AlertKind>([
+  ...(["proposal", "counter", "accepted", "declined", "lapsed", "missed"] as const),
+  ...(["closed", "broken", "call"] as const),
+]);
+
 /** Whether something is more of what an alert says already. */
 function isSame(alert: Alert, event: Event): boolean {
   return (
+    !(alert.dismissed && EACH_TIME.has(event.kind)) &&
     alert.kind === event.kind &&
     alert.province === event.province &&
     alert.nation === event.nation &&
@@ -110,7 +126,12 @@ function isSame(alert: Alert, event: Event): boolean {
   );
 }
 
-function eventsOf(before: View, now: View, gone: ReadonlySet<bigint>): Event[] {
+function eventsOf(
+  before: View,
+  now: View,
+  gone: ReadonlySet<bigint>,
+  closed: ReadonlySet<string>,
+): Event[] {
   return [
     ...unitEvents(before, now, gone),
     ...siegeEvents(before, now),
@@ -118,6 +139,8 @@ function eventsOf(before: View, now: View, gone: ReadonlySet<bigint>): Event[] {
     ...provinceEvents(before, now),
     ...noticeEvents(before, now),
     ...warEvents(before, now),
+    ...callEvents(before, now),
+    ...treatyEvents(before, now, closed).map((event) => ({ ...event, units: [] })),
   ];
 }
 
@@ -224,8 +247,23 @@ function warEvents(before: View, now: View): Event[] {
     return [];
   }
   return (now.warfare?.wars ?? [])
-    .filter(({ aggressor, defender }) => defender === now.nation && !atWar(before, aggressor))
+    .filter(
+      ({ aggressor, defender }) => defender === now.nation && isNewWar(before, now, aggressor),
+    )
     .map(({ aggressor }) => ({ kind: "war", nation: aggressor, units: [] }));
+}
+
+/** The calls to arms that the player has received. */
+function callEvents(before: View, now: View): Event[] {
+  if (before.obligations === now.obligations) {
+    return [];
+  }
+  const received = ({ obligations }: View) =>
+    (obligations?.calls ?? []).filter((call) => call.received);
+  const known = new Set(received(before).map(({ nation, enemy }) => `${nation} ${enemy}`));
+  return received(now)
+    .filter(({ nation, enemy }) => !known.has(`${nation} ${enemy}`))
+    .map(({ nation }) => ({ kind: "call", nation, units: [] }));
 }
 
 /** An alert in one sentence. `place` is the name of the province where it happened. */
@@ -263,5 +301,23 @@ export function describeAlert(
       return `${who} has given you notice of war.`;
     case "war":
       return `${who} has declared war on you.`;
+    case "call":
+      return `${who} calls you to war.`;
+    case "proposal":
+      return `${who} has sent you a proposal.`;
+    case "counter":
+      return `${who} has answered your proposal with other terms.`;
+    case "accepted":
+      return `${who} has accepted your proposal.`;
+    case "declined":
+      return `${who} has declined your proposal.`;
+    case "lapsed":
+      return `${who} has not answered your proposal in time.`;
+    case "missed":
+      return `The proposal of ${who} has lapsed.`;
+    case "closed":
+      return `Your proposal to ${who} is closed.`;
+    case "broken":
+      return `${who} has broken a treaty with you.`;
   }
 }

@@ -6,6 +6,7 @@ import { MatchMap } from "../../game/matchMap";
 import { SoundControls } from "../../game/SoundControls";
 import { sound } from "../../game/sound";
 import { MatchStore } from "../../net/matchStore";
+import { DiplomacyPanel } from "../diplomacy/DiplomacyPanel";
 import { EconomyPanel } from "../economy/EconomyPanel";
 import { useNations } from "../lobby/useNations";
 import { MarketPanel } from "../market/MarketPanel";
@@ -37,6 +38,7 @@ export function MatchScreen({ id }: { id?: string }) {
             <MatchBar id={id} store={store} map={map} />
             <EconomyPanel store={store} bridge={bridge} panels={panels} />
             <MarketPanel store={store} bridge={bridge} panels={panels} />
+            <DiplomacyPanel store={store} bridge={bridge} panels={panels} />
             <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
             <SoundControls />
           </header>
