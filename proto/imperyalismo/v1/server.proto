@@ -68,6 +68,62 @@ message ViewSnapshot {
   StandingOrders standing_orders = 28;
   // Where the supply of the nation itself reaches. There is never anything here about that of another.
   SupplyReach supply_reach = 29;
+  // The pacts of the nation, and the notices and calls to war that it has a part in. Not set if there are none.
+  Obligations obligations = 30;
+}
+
+// Obligations is what the pacts of a nation mean for it. Others learn of none of it.
+message Obligations {
+  // By nation.
+  repeated Pact pacts = 1;
+  // By nation, those received first.
+  repeated WarNotice notices = 2;
+  // By nation and enemy, those sent first.
+  repeated CallToWar calls = 3;
+}
+
+// Pact says that a declaration of war on another nation gives notice, and what else binds the two.
+message Pact {
+  // The key of the other nation.
+  string nation = 1;
+  // The closest pact in force between the two. Unspecified if none is, but the nation has broken one a short while
+  // ago.
+  PactKind kind = 2;
+  // How many ticks after a declaration the war starts, while a pact is in force, and 0 otherwise.
+  uint32 notice_ticks = 3;
+  // Until when a declaration gives notice because the nation broke a pact, or 0. The war starts at that tick.
+  uint32 until_tick = 4;
+}
+
+// Each kind of pact includes those before it.
+enum PactKind {
+  PACT_KIND_UNSPECIFIED = 0;
+  PACT_KIND_NON_AGGRESSION = 1;
+  PACT_KIND_DEFENSIVE = 2;
+  PACT_KIND_ALLIANCE = 3;
+}
+
+// WarNotice is a war that will start by itself.
+message WarNotice {
+  // The key of the other nation.
+  string nation = 1;
+  // Whether this nation gave the notice, and otherwise it received it.
+  bool given = 2;
+  // The tick at which the war starts.
+  uint32 start_tick = 3;
+}
+
+// CallToWar is a call to join a war that nobody has answered yet.
+message CallToWar {
+  // The key of the other nation: the caller if the call was received, and otherwise the one that was called.
+  string nation = 1;
+  // The key of the nation that the caller is at war with.
+  string enemy = 2;
+  bool received = 3;
+  // The tick at which silence becomes a refusal.
+  uint32 until_tick = 4;
+  // Only for the nation that was called: refusing costs relation, reputation and the pact.
+  bool binding = 5;
 }
 
 // Warfare says who is at war. Wars are public. Truces and causes are those of the nation that gets the view.
@@ -402,6 +458,8 @@ message ViewDelta {
   StandingOrders standing_orders = 28;
   // Not set if the supply of the nation reaches as far as before. Otherwise it replaces the part.
   SupplyReach supply_reach = 29;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Obligations obligations = 30;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -1108,6 +1166,9 @@ message StandingRule {
     TradeRule buy = 11;
     TradeRule sell = 12;
     BuildRule build = 13;
+    RecruitRule recruit = 14;
+    StanceRule stance = 15;
+    FallBackRule fall_back = 16;
   }
   // Unspecified until the rule is evaluated, after it is put.
   RuleOutcome outcome = 3;
@@ -1160,6 +1221,57 @@ message TrainWorkersRule {
   uint32 count = 3;
 }
 
+// RecruitRule keeps at least this many units of a type in a province, or in each border province. It counts those
+// of the nation that stand there, are aboard a ship at its coast or, for ships, lie there, and those in the
+// recruitment queue, and orders what is missing.
+message RecruitRule {
+  // Must be set.
+  oneof place {
+    // The key of a province of the nation.
+    string province = 1;
+    // Must be true. A border province is one that touches by land a province that the nation last saw in the hands
+    // of another nation that is not its ally.
+    bool borders = 2;
+  }
+  // The key of a unit that can be recruited.
+  string unit = 3;
+  // From 1 to 100.
+  uint32 count = 4;
+}
+
+// UnitScope says which military units a rule is about. Merchant ships, civilians and units aboard never are.
+message UnitScope {
+  // Must be set.
+  oneof units {
+    // All land units, or all warships.
+    UnitBranch branch = 1;
+    // The key of a province, or sea zone, of anybody: the units that are in it now.
+    string province = 2;
+  }
+}
+
+enum UnitBranch {
+  UNIT_BRANCH_UNSPECIFIED = 0;
+  UNIT_BRANCH_LAND = 1;
+  UNIT_BRANCH_SEA = 2;
+}
+
+// StanceRule gives units a stance whenever they have another one. If several rules are about a unit, the first one
+// that is on decides. The same goes for FallBackRule.
+message StanceRule {
+  UnitScope scope = 1;
+  // Must be set.
+  Stance stance = 2;
+}
+
+// FallBackRule sends units to the nearest safe town, as if they had routed, when they were attacked and together
+// have at most this share of their full strength left. Units on one hex go together.
+message FallBackRule {
+  UnitScope scope = 1;
+  // From 0 to 90. At 0 they never fall back, whatever the rules after this one say.
+  uint32 strength_percent = 2;
+}
+
 enum WorkerLevel {
   WORKER_LEVEL_UNSPECIFIED = 0;
   WORKER_LEVEL_ARTISAN = 1;
@@ -1193,4 +1305,8 @@ enum RuleOutcome {
   RULE_OUTCOME_IN_DEBT = 14;
   // The province cannot have what is left to build: it has no place or free slot, or a technology is missing.
   RULE_OUTCOME_NO_SITE = 15;
+  // The nation cannot recruit the unit there: a technology is missing, or the province has no coast for a ship.
+  RULE_OUTCOME_NO_UNIT = 16;
+  // There is no safe town that the units could fall back to, so they hold.
+  RULE_OUTCOME_NO_REFUGE = 17;
 }

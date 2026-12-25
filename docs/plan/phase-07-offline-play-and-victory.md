@@ -22,7 +22,7 @@ A match that runs for days and ends fairly.
 
 ## P7-03: Military rules
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-01, P5-05, P5-07
 - **Files:** `server/internal/sim/orders`
 - **Do:** Recruitment targets, stance and fallback threshold.

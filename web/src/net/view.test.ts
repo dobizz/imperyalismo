@@ -5,12 +5,15 @@ import {
   type EspionageDeltaSchema,
   FlowReason,
   type MarketDeltaSchema,
+  type ObligationsSchema,
   OrderKind,
+  RuleOutcome,
   SpyMission,
   Stance,
   SupplyStage,
   type TechnologyDeltaSchema,
   Terrain,
+  UnitBranch,
   type UnitMoveSchema,
   ViewDeltaSchema,
   ViewSnapshotSchema,
@@ -167,6 +170,7 @@ test("an empty delta changes only the tick", () => {
     "contracts",
     "warfare",
     "occupations",
+    "obligations",
   ] as const) {
     expect(after[part]).toBe(before[part]);
   }
@@ -763,6 +767,46 @@ test("rules that trade and build keep their terms and the open offer", () => {
   expect(after.standingOrders?.rules).toMatchObject([{ ...closed[0], offer: 0n }]);
 });
 
+test("rules about units keep their terms and outcomes", () => {
+  const land = { units: { case: "branch" as const, value: UnitBranch.LAND } };
+  const paris = { units: { case: "province" as const, value: "paris" } };
+  const recruit = { unit: "pikemen", count: 6 };
+  const rules = [
+    {
+      rule: 1,
+      on: true,
+      outcome: RuleOutcome.NO_UNIT,
+      kind: {
+        case: "recruit" as const,
+        value: { ...recruit, place: { case: "borders" as const, value: true } },
+      },
+    },
+    {
+      rule: 2,
+      on: true,
+      kind: {
+        case: "recruit" as const,
+        value: { ...recruit, place: { case: "province" as const, value: "paris" } },
+      },
+    },
+    {
+      rule: 3,
+      on: false,
+      kind: { case: "stance" as const, value: { scope: land, stance: Stance.HOLD } },
+    },
+    {
+      rule: 4,
+      on: true,
+      outcome: RuleOutcome.NO_REFUGE,
+      kind: { case: "fallBack" as const, value: { scope: paris, strengthPercent: 40 } },
+    },
+  ];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { standingOrders: { rules } }));
+  expect(before.standingOrders?.rules).toMatchObject(rules);
+  const after = applyDelta(before, delta({ standingOrders: { rules: rules.slice(3) } }));
+  expect(after.standingOrders?.rules).toMatchObject(rules.slice(3));
+});
+
 test("the wars come in a snapshot, and a delta replaces or clears them", () => {
   const war = { aggressor: "england", defender: "mali", sinceTick: 7, withCause: true };
   const before = fromSnapshot(create(ViewSnapshotSchema, { warfare: { wars: [war] } }));
@@ -776,6 +820,21 @@ test("the wars come in a snapshot, and a delta replaces or clears them", () => {
     expect(applyDelta(before, delta({ warfare: sent })).warfare?.[field]).toHaveLength(1);
   }
   expect(applyDelta(before, delta({ warfare: {} })).warfare).toBeNull();
+});
+
+test("pacts, notices and calls come in a snapshot, and a delta replaces or clears them", () => {
+  const pact = { nation: "mali", noticeTicks: 9 };
+  const before = fromSnapshot(create(ViewSnapshotSchema, { obligations: { pacts: [pact] } }));
+  expect(before.obligations?.pacts[0]?.nation).toBe("mali");
+  expect(fromSnapshot(create(ViewSnapshotSchema)).obligations).toBeNull();
+  for (const [sent, field] of [
+    [{ pacts: [pact] }, "pacts"],
+    [{ notices: [{ nation: "mali", startTick: 9 }] }, "notices"],
+    [{ calls: [{ nation: "mali", enemy: "england" }] }, "calls"],
+  ] satisfies [MessageInitShape<typeof ObligationsSchema>, "pacts" | "notices" | "calls"][]) {
+    expect(applyDelta(before, delta({ obligations: sent })).obligations?.[field]).toHaveLength(1);
+  }
+  expect(applyDelta(before, delta({ obligations: {} })).obligations).toBeNull();
 });
 
 test("a snapshot may have occupations, and a delta changes and removes them", () => {

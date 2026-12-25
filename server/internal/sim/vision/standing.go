@@ -74,10 +74,29 @@ func (v *Vision) viewStanding(nation world.NationID) *pb.StandingOrders {
 				build.Steps = append(build.Steps, &pb.BuildStep{Building: s.Building, Good: string(s.Good), Count: uint32(s.Count)})
 			}
 			rule.Kind = &pb.StandingRule_Build{Build: build}
+		case *orders.Recruit:
+			recruit := &pb.RecruitRule{Place: &pb.RecruitRule_Borders{Borders: true}, Unit: r.Unit, Count: uint32(r.Count)}
+			if p, ok := v.world.Province(r.Province); ok {
+				recruit.Place = &pb.RecruitRule_Province{Province: p.Key}
+			}
+			rule.Kind = &pb.StandingRule_Recruit{Recruit: recruit}
+		case *orders.Stance:
+			rule.Kind = &pb.StandingRule_Stance{Stance: &pb.StanceRule{Scope: v.viewScope(r.Scope), Stance: pb.Stance(r.Stance)}}
+		case *orders.FallBack:
+			rule.Kind = &pb.StandingRule_FallBack{FallBack: &pb.FallBackRule{
+				Scope: v.viewScope(r.Scope), StrengthPercent: uint32(r.Percent),
+			}}
 		}
 		sent.Rules = append(sent.Rules, rule)
 	}
 	return sent
+}
+
+func (v *Vision) viewScope(s orders.Scope) *pb.UnitScope {
+	if p, ok := v.world.Province(s.Province); ok {
+		return &pb.UnitScope{Units: &pb.UnitScope_Province{Province: p.Key}}
+	}
+	return &pb.UnitScope{Units: &pb.UnitScope_Branch{Branch: pb.UnitBranch(s.Branch)}} // The numbers are the same.
 }
 
 // standingDelta returns the standing orders that replace those of a view, or nil if they are the same.

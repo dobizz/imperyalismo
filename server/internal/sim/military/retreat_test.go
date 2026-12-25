@@ -426,9 +426,9 @@ func TestMoraleComesBack(t *testing.T) {
 	distant := add("galleys", open)
 	hit := add("pikemen", g.town(capital))
 	g.m.obtain(g.unit(hit)).unrest = 1
-	pay := func(allied func(a, b world.NationID) bool, want map[world.UnitID]kernel.Quantity) {
+	pay := func(sight Sight, want map[world.UnitID]kernel.Quantity) {
 		t.Helper()
-		if err := g.m.pay(g.w, map[world.NationID]bool{}, nil, allied); err != nil {
+		if err := g.m.pay(g.w, map[world.NationID]bool{}, nil, sight); err != nil {
 			t.Fatal(err)
 		}
 		for id, morale := range want {
@@ -437,9 +437,25 @@ func TestMoraleComesBack(t *testing.T) {
 			}
 		}
 	}
-	pay(nil, map[world.UnitID]kernel.Quantity{home: 200, away: 134, ship: 200, distant: 134, hit: 100})
-	allies := func(a, b world.NationID) bool { return a == france && b == venice }
+	pay(Sight{}, map[world.UnitID]kernel.Quantity{home: 200, away: 134, ship: 200, distant: 134, hit: 100})
+	allies := Sight{
+		Allied: func(a, b world.NationID) bool { return a == france && b == venice },
+		Owner: func(_ world.NationID, id world.ProvinceID) (world.NationID, bool) {
+			p, _ := g.w.Province(id)
+			return p.Owner, true
+		},
+	}
 	pay(allies, map[world.UnitID]kernel.Quantity{home: 300, away: 234, ship: 300, distant: 168, hit: 200})
+	// A town of the ally that the nation knows to be occupied is no home, and one that it does not know is.
+	if err := g.w.Occupy(lagoon, france, 1); err != nil {
+		t.Fatal(err)
+	}
+	pay(allies, map[world.UnitID]kernel.Quantity{away: 334})
+	allies.Occupier = func(_ world.NationID, id world.ProvinceID) world.NationID {
+		p, _ := g.w.Province(id)
+		return p.Occupier
+	}
+	pay(allies, map[world.UnitID]kernel.Quantity{away: 368})
 	if g.m.find(hit) != nil {
 		t.Error("a unit that has rested is still remembered")
 	}

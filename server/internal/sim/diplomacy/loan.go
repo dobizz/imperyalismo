@@ -455,6 +455,9 @@ func (t *Treaties) fail(tick kernel.Tick, ledger *economy.Ledger, relations *Rel
 func (t *Treaties) end(tick kernel.Tick, ledger *economy.Ledger, treaty *Treaty, breaker Side) error {
 	var transfers []economy.Transfer
 	open := false
+	if _, level := treaty.pact(); level != NoPact && breaker != noSide {
+		t.part(tick, treaty.nation(breaker), treaty.nation(breaker.Opposite()))
+	}
 	for i := range treaty.Clauses {
 		c := &treaty.Clauses[i]
 		if c.Done {

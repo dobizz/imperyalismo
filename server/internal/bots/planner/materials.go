@@ -48,8 +48,8 @@ func (t *plan) lastTimber() bool {
 	return t.noTimber() && t.stock[timber] >= 55*unit
 }
 
-// noTimber reports whether the nation makes no timber and has no place for a camp. In 1500 Austria and Venice
-// are such nations.
+// noTimber reports whether the nation makes no timber and has no place for a camp. Every
+// nation starts with a place, but may lose it in a war.
 func (t *plan) noTimber() bool {
 	return t.flow[timber] <= 0 && !slices.ContainsFunc(t.rules.makers(timber), func(kind *building) bool {
 		return slices.ContainsFunc(t.provinces, func(p *province) bool { return p.can(kind.key, timber) })

@@ -64,7 +64,7 @@ Geography is fixed, and deposits are generated from a secret per-match seed:
 3. Each start position is guaranteed food, timber and one tradable speciality within reach.
 4. Minerals stay hidden until prospected: see [prospecting](gameplay.md#prospecting).
 
-"Within reach" means a nation's own land, and land without an owner within 5 hexes of its capital. Where the terrain in reach gives no food or no timber, the start gets a deposit of grain or timber. Specialities are the regional and precious goods, cotton, copper and tin. The start guarantees are placed first, then the minimum of each region, then the rest by weight.
+"Within reach" means a nation's own land, and land without an owner within 5 hexes of its capital. Food and timber must be on its own land, because nobody can build on land without an owner: where the nation's terrain gives no food or no timber, it gets a deposit of grain or timber there. Specialities are the regional and precious goods, cotton, copper and tin. The start guarantees are placed first, then the minimum of each region, then the rest by weight.
 
 The provinces, weights and sources of each region are in `content/map/deposits`. A mineral region says that the mineral is in the ground, even if it was found after 1500.
 

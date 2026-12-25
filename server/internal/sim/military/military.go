@@ -126,7 +126,7 @@ func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger, si
 	if err := m.repair(w, e, l, sight, insolvent); err != nil {
 		return fmt.Errorf("repair: %w", err)
 	}
-	return m.pay(w, insolvent, hungry, sight.Allied)
+	return m.pay(w, insolvent, hungry, sight)
 }
 
 // pay changes the morale of the military units: it falls while their nation cannot pay them, and while they are
@@ -134,7 +134,7 @@ func (m *Military) Run(w *world.World, e *economy.Economy, l *economy.Ledger, si
 // recovered from a shortage. It rises faster at home. A unit that has none left routs.
 func (m *Military) pay(
 	w *world.World, insolvent map[world.NationID]bool, hungry map[world.UnitID]kernel.Quantity,
-	allied func(a, b world.NationID) bool,
+	sight Sight,
 ) error {
 	for u := range w.Units() {
 		rested := true
@@ -154,7 +154,7 @@ func (m *Military) pay(
 			continue
 		default:
 			gain := m.rules.moraleAway
-			if atHome(w, u, m.rules.movers[u.Type].naval || u.Carrier != 0, allied) {
+			if atHome(w, u, m.rules.movers[u.Type].naval || u.Carrier != 0, &sight) {
 				gain = m.rules.moraleHome
 			}
 			morale = min(u.Morale+gain, world.FullMorale)

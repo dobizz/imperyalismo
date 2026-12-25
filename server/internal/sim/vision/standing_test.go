@@ -42,6 +42,8 @@ func TestStandingNumbersMatchTheProtocol(t *testing.T) {
 		orders.OfferLimit:   pb.RuleOutcome_RULE_OUTCOME_OFFER_LIMIT,
 		orders.InDebt:       pb.RuleOutcome_RULE_OUTCOME_IN_DEBT,
 		orders.NoSite:       pb.RuleOutcome_RULE_OUTCOME_NO_SITE,
+		orders.NoUnit:       pb.RuleOutcome_RULE_OUTCOME_NO_UNIT,
+		orders.NoRefuge:     pb.RuleOutcome_RULE_OUTCOME_NO_REFUGE,
 	} {
 		if pb.RuleOutcome(outcome) != sent {
 			t.Errorf("outcome %d is %v", outcome, sent)
@@ -50,6 +52,9 @@ func TestStandingNumbersMatchTheProtocol(t *testing.T) {
 	if pb.WorkerLevel(economy.Artisans) != pb.WorkerLevel_WORKER_LEVEL_ARTISAN ||
 		pb.WorkerLevel(economy.Masters) != pb.WorkerLevel_WORKER_LEVEL_MASTER {
 		t.Error("the levels differ")
+	}
+	if pb.UnitBranch(orders.Land) != pb.UnitBranch_UNIT_BRANCH_LAND || pb.UnitBranch(orders.Navy) != pb.UnitBranch_UNIT_BRANCH_SEA {
+		t.Error("the branches differ")
 	}
 }
 
@@ -77,6 +82,14 @@ func TestStandingInViews(t *testing.T) {
 			Number: 7, Rule: &orders.Build{Province: n.Capital, Steps: [orders.MaxSteps]orders.Step{
 				{Building: "road", Count: 2}, {Building: "mine", Good: "gold", Count: 1},
 			}},
+		}, {
+			Number: 8, Rule: &orders.Recruit{Province: n.Capital, Unit: "pikemen", Count: 3},
+		}, {
+			Number: 9, Rule: &orders.Recruit{Unit: "archers", Count: 4},
+		}, {
+			Number: 10, Rule: &orders.Stance{Scope: orders.Scope{Branch: orders.Navy}, Stance: world.HoldStance},
+		}, {
+			Number: 11, Outcome: orders.NoRefuge, Rule: &orders.FallBack{Scope: orders.Scope{Province: n.Capital}, Percent: 40},
 		}}},
 	}
 	m.books.Standing = books
@@ -98,6 +111,23 @@ func TestStandingInViews(t *testing.T) {
 			Rule: 7, Kind: &pb.StandingRule_Build{Build: &pb.BuildRule{Province: capital.Key, Steps: []*pb.BuildStep{
 				{Building: "road", Count: 2}, {Building: "mine", Good: "gold", Count: 1},
 			}}},
+		}, {
+			Rule: 8, Kind: &pb.StandingRule_Recruit{Recruit: &pb.RecruitRule{
+				Place: &pb.RecruitRule_Province{Province: capital.Key}, Unit: "pikemen", Count: 3,
+			}},
+		}, {
+			Rule: 9, Kind: &pb.StandingRule_Recruit{Recruit: &pb.RecruitRule{
+				Place: &pb.RecruitRule_Borders{Borders: true}, Unit: "archers", Count: 4,
+			}},
+		}, {
+			Rule: 10, Kind: &pb.StandingRule_Stance{Stance: &pb.StanceRule{
+				Scope:  &pb.UnitScope{Units: &pb.UnitScope_Branch{Branch: pb.UnitBranch_UNIT_BRANCH_SEA}},
+				Stance: pb.Stance_STANCE_HOLD,
+			}},
+		}, {
+			Rule: 11, Outcome: pb.RuleOutcome_RULE_OUTCOME_NO_REFUGE, Kind: &pb.StandingRule_FallBack{FallBack: &pb.FallBackRule{
+				Scope: &pb.UnitScope{Units: &pb.UnitScope_Province{Province: capital.Key}}, StrengthPercent: 40,
+			}},
 		}},
 	}
 	if !proto.Equal(view.GetStandingOrders(), want) {

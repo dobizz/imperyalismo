@@ -48,11 +48,15 @@ func (x *march) rally() {
 }
 
 // atHome reports whether a unit is where its morale comes back fast: a land unit in a province of its nation or of
-// an ally, and a ship next to the coast of one. An occupied province is home to nobody.
-func atHome(w *world.World, u world.Unit, naval bool, allied func(nation, other world.NationID) bool) bool {
+// an ally, and a ship next to the coast of one. An occupied province is home to nobody. For the land of others, what
+// counts is what the nation knows, so that its morale does not tell it of an occupation that it has not seen.
+func atHome(w *world.World, u world.Unit, naval bool, sight *Sight) bool {
 	friendly := func(h world.Hex) bool {
 		p, _ := w.Province(w.Tile(h).Province) // Every hex has one.
-		return p.Owner != 0 && p.Occupier == 0 && (p.Owner == u.Owner || allied != nil && allied(u.Owner, p.Owner))
+		if p.Owner == u.Owner {
+			return p.Occupier == 0
+		}
+		return !p.Sea && sight.allyRules(u.Owner, p.ID)
 	}
 	if !naval {
 		return friendly(u.Hex)
@@ -145,23 +149,7 @@ func (t *turn) flee(nation world.NationID, queue []int) {
 		if len(group) == 0 {
 			continue
 		}
-		costs := t.rules.costs(mover{naval: naval})
-		towns := slices.DeleteFunc(t.havens(nation, naval), func(h world.Hex) bool { return danger[h] })
-		ways := t.finder.Nearest(towns, starts, safer, costs)
-		// Without a safe way, it takes what way there is.
-		var lost []int // Positions in group.
-		var from []world.Hex
-		for i, way := range ways {
-			if way == nil && len(danger) > 0 {
-				lost, from = append(lost, i), append(from, starts[i])
-			}
-		}
-		dash := make([]bool, len(group))
-		if len(lost) > 0 {
-			for i, way := range t.finder.Nearest(towns, from, known, costs) {
-				ways[lost[i]], dash[lost[i]] = way, way != nil
-			}
-		}
+		ways, dash, _ := t.escape(nation, naval, t.safeHavens(nation, naval), starts)
 		for i, at := range group {
 			way := safer
 			if dash[i] {
@@ -170,6 +158,37 @@ func (t *turn) flee(nation world.NationID, queue []int) {
 			t.takeFlight(&t.marches[at], ways[i], way, danger, dash[i])
 		}
 	}
+}
+
+// safeHavens returns the havens of a nation that are out of danger, as far as it sees.
+func (t *turn) safeHavens(nation world.NationID, naval bool) []world.Hex {
+	danger := t.dangers(nation)
+	return slices.DeleteFunc(t.havens(nation, naval), func(h world.Hex) bool { return danger[h] })
+}
+
+// escape returns for each of some hexes the way to the nearest of some towns, one that avoids every danger if there
+// is one. dash is true for a way that does not, and a way is nil if there is none at all. spent is what the searches
+// cost.
+func (t *turn) escape(
+	nation world.NationID, naval bool, towns, starts []world.Hex,
+) (ways [][]world.Hex, dash []bool, spent int) {
+	danger, known, costs := t.dangers(nation), t.known(nation), t.rules.costs(mover{naval: naval})
+	ways = t.finder.Nearest(towns, starts, avoiding(known, danger), costs)
+	spent, dash = t.finder.Expanded(), make([]bool, len(starts))
+	var lost []int // Positions in starts.
+	var from []world.Hex
+	for i, way := range ways {
+		if way == nil && len(danger) > 0 {
+			lost, from = append(lost, i), append(from, starts[i])
+		}
+	}
+	if len(lost) > 0 { // They take what way there is.
+		for i, way := range t.finder.Nearest(towns, from, known, costs) {
+			ways[lost[i]], dash[lost[i]] = way, way != nil
+		}
+		spent += t.finder.Expanded()
+	}
+	return ways, dash, spent
 }
 
 // avoiding returns the map as a nation knows it, without the dangerous hexes.
@@ -222,22 +241,8 @@ func (t *turn) takeFlight(x *march, path []world.Hex, way world.Knowledge, dange
 		return
 	}
 	town := path[len(path)-1]
-	goal := t.dealOne(u, town)
-	if danger[goal] {
-		goal = town
-	}
-	if goal != town {
-		if at := slices.Index(path, goal); at >= 0 {
-			path = path[:at+1]
-		} else {
-			on, err := t.finder.Find(town, goal, way, costs)
-			if err == nil {
-				path = append(path, on.Hexes[1:]...)
-			} else {
-				goal = town
-			}
-		}
-	}
+	path = t.lodge(path, t.dealOne(u, town), way, danger, costs)
+	goal := path[len(path)-1]
 	route := path[1:]
 	// As in search, only the next hex is checked against the real terrain.
 	if len(route) > 0 && costs[t.w.Tile(route[0]).Terrain] == 0 {
@@ -251,9 +256,33 @@ func (t *turn) takeFlight(x *march, path []world.Hex, way world.Knowledge, dange
 		x.halt()
 		return
 	}
-	// A unit that goes on in the same direction keeps what it has done of its step.
+	t.start(x, moves, route)
+}
+
+// lodge changes a way to a town so that it ends at the hex where the unit is to stand by it, if that is not in danger
+// and can be reached. way is the map that it was planned on.
+func (t *turn) lodge(
+	path []world.Hex, goal world.Hex, way world.Knowledge, danger map[world.Hex]bool, costs *world.Costs,
+) []world.Hex {
+	town := path[len(path)-1]
+	if goal == town || danger[goal] {
+		return path
+	}
+	if at := slices.Index(path, goal); at >= 0 {
+		return path[:at+1]
+	}
+	on, err := t.finder.Find(town, goal, way, costs)
+	if err != nil {
+		return path
+	}
+	return slices.Concat(path, on.Hexes[1:])
+}
+
+// start puts a unit on a route that is planned already. One that goes on in the same direction keeps what it has done
+// of its step.
+func (t *turn) start(x *march, moves mover, route []world.Hex) {
 	if len(x.route) == 0 || x.route[0] != route[0] {
-		x.from, x.to = t.tick, t.tick+duration(moves.speed, costs[t.w.Tile(route[0]).Terrain])
+		x.from, x.to = t.tick, t.tick+duration(moves.speed, t.rules.costs(moves)[t.w.Tile(route[0]).Terrain])
 	}
 	x.asked, x.route = 0, route
 }

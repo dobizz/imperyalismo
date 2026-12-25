@@ -190,11 +190,25 @@ The numbers of the ships that carry, and how many, are public content.
 - **A transfer** changes the owner of a province. Others learn that as they learn any new owner: when they see the province.
 - An attack on a unit of a nation at peace is refused as not possible, because the player sees whose it is. A unit out of sight, a missing one and one's own give the same answer as before.
 
+### What pacts, notices and calls show
+
+A pact, a notice and a call are told only to the two nations concerned. The war that follows is public. The target of a declaration learns of it as soon as the notice is given, and everybody else when the war starts.
+
+- **The declarer** gets the same answer whether the target has partners or not. It learns that the target has some when they join.
+- **The caller** is not told whether a call binds, because that would tell of a pact with the enemy. When a call is gone, it can still conclude something. If their pact ended, the partner refused. If the pact goes on and the caller had a cause, the partner either joins with a notice or has a pact with the enemy too. A partner that is not called has a truce or a war with the enemy, which the war list may show, or is bankrupt.
+- **The enemy** learns nothing of a call. A notice does not say whether it was given for a partner. Since most who declare war start at once, a notice says no more than what the pact between the two did.
+- **Who broke a pact** sees until when it still owes notice. The other nation is not told that time.
+- **An answer** to a call that is not there gives `INVALID_TARGET`, whatever the reason: a nation that does not exist, one that did not call, or a call that has lapsed.
+- **The land of an ally** counts as the nation last saw it. If the ally has lost a town out of sight, units still draw supply, rest and flee there as if it had not, so nothing tells of the loss. The ally's coast supplies and repairs ships whether or not it has a port, because the nation may not know that.
+- **What others can see:** units that stay supplied far from home, rally or flee to the town of another nation, or slow a siege hint at an alliance of their owner. This follows from units and towns that the player sees, and we accept it.
+
+The non-interference test gives rivals pacts, notices and calls, also a call against the player.
+
 ### What standing orders show
 
 Reserves, rules and their outcomes are sent only to their nation. Nobody else learns that a rule exists. An outcome says nothing that the nation does not see in its own part of the view. A command about a rule or province that is not the player's own, or does not exist, gives `INVALID_TARGET`.
 
-Rules act on the minute, in the economy tick. Training and building show to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows).
+Most rules act on the minute, in the economy tick. Training and building show to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows).
 
 The offer of a rule looks to others like any other: it has the same fields and the same kind of ID, and nothing says that a rule posted it. Only the nation itself gets the number of the offer with its rule. The timing can still show something:
 
@@ -202,9 +216,15 @@ The offer of a rule looks to others like any other: it has the same fields and t
 - Such an offer tells that the stock of its owner is under or over some level, and one that vanishes without a trade that it no longer is. The level itself is not told. A new offer comes 10 minutes after that at the earliest.
 - An offer that comes back in the minute after it was filled tells that its owner wants more.
 
+Rules about units use only what their nation sees or last saw. A border is one to a province that the nation knows a stranger to hold, and an army that falls back avoids only enemies in sight. If an ally has lost a town unseen, the army goes there all the same, so neither the way nor the outcome tells anything hidden. Others can conclude from what they see:
+
+- An army that leaves a battle as soon as its strength has fallen to a round percentage, time after time, probably has a rule to fall back. Who has found out the percentage can use it to drive the army off, and where it goes hints at the nearest town that its owner holds to be safe.
+- A new unit of the same type in the same town after each one that marched off hints at a rule that recruits.
+- A stance is never sent to others. Units that go after enemies by themselves show it, whether or not a rule set it.
+
 None of this tells whether the owner is connected, because rules run all the same. Who does not want to show it can post offers by hand.
 
-The non-interference test gives a rival reserves and rules of every kind that the player must not notice. Those that trade post nothing there, because everyone sees offers. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
+The non-interference test gives a rival reserves and rules of every kind that the player must not notice. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
 
 ### The key test: non-interference
 

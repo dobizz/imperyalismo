@@ -5,6 +5,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -17,6 +18,9 @@ const (
 	KindBuy
 	KindSell
 	KindBuild
+	KindRecruit
+	KindStance
+	KindFallBack
 )
 
 // blankRule returns an empty rule of a kind, to be read into, or nil if there is no such kind.
@@ -28,12 +32,18 @@ func blankRule(k Kind) Rule {
 		return &Trade{Buy: k == KindBuy}
 	case KindBuild:
 		return &Build{}
+	case KindRecruit:
+		return &Recruit{}
+	case KindStance:
+		return &Stance{}
+	case KindFallBack:
+		return &FallBack{}
 	}
 	return nil
 }
 
 // periods holds the periods of all kinds, so that a tick on which no rule can run costs next to nothing.
-var periods = []kernel.Tick{kernel.Tick(kernel.Economy)}
+var periods = []kernel.Tick{kernel.Tick(kernel.Economy), military.RoundTicks}
 
 // Rule is what a rule of one kind wants. Its values must be comparable with ==, and never change once they
 // are in a [Book]. The unexported methods keep the kinds in this package.
@@ -74,6 +84,24 @@ type shift struct {
 	// cargo is what is on its way to the nation, once asked is set. No rule changes it.
 	cargo []economy.Amount
 	asked bool
+	// committed is what the nation has ordered and not yet paid for, while counted is set. An action resets it.
+	committed []economy.Amount
+	counted   bool
+	// borders is what the nation knows of its borders, once surveyed is set. No rule changes it.
+	borders  []world.ProvinceID
+	surveyed bool
+	// troops and struck are the units that no stance or fallback rule has decided about yet, once mustered and
+	// looked are set.
+	troops, struck   []military.Troop
+	mustered, looked bool
+}
+
+// ordered returns what the nation has ordered and not yet paid for.
+func (s *shift) ordered(w World) []economy.Amount {
+	if !s.counted {
+		s.committed, s.counted = w.Committed(s.nation), true
+	}
+	return s.committed
 }
 
 // arriving returns how much of an asset is on its way to the nation.
@@ -106,6 +134,8 @@ type World interface {
 	Trainers
 	Traders
 	Builders
+	Recruiters
+	Commanders
 }
 
 // Outcome is what came of the last evaluation of a rule. Saved matches hold these numbers, so add new ones at
@@ -130,6 +160,8 @@ const (
 	OfferLimit                  // The nation has as many open offers as it can have.
 	InDebt                      // The nation may not buy, because of a debt or a loan in default.
 	NoSite                      // The province cannot have what is left to build.
+	NoUnit                      // The nation cannot recruit the unit there.
+	NoRefuge                    // There is no safe town to fall back to.
 	outcomeCount
 )
 
@@ -138,10 +170,9 @@ func (o Outcome) Failed() bool { return o > NothingToDo && o != OfferOpen && o !
 
 // Budget says what the rules of a nation can still spend.
 type Budget struct {
-	nation    world.NationID
-	w         World
-	book      *Book
-	committed []economy.Amount
+	*shift
+	w    World
+	book *Book
 }
 
 // Spare returns how much of an asset lies above the reserve of a nation. This is what standing orders, and
@@ -153,8 +184,9 @@ func (b *Book) Spare(nation world.NationID, asset economy.Asset, held kernel.Qua
 // free returns what the nation holds and has not spoken for.
 func (b Budget) free(asset economy.Asset) kernel.Quantity {
 	free := b.w.Held(b.nation, asset)
-	if at, ok := slices.BinarySearchFunc(b.committed, asset, compareAsset); ok {
-		free = max(0, free-b.committed[at].Amount)
+	committed := b.ordered(b.w)
+	if at, ok := slices.BinarySearchFunc(committed, asset, compareAsset); ok {
+		free = max(0, free-committed[at].Amount)
 	}
 	return free
 }

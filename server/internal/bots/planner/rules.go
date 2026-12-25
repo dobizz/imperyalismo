@@ -53,6 +53,7 @@ func (b *building) does(good string) (work, bool) {
 
 // rules is what the planner needs of the game data, in lists whose order never changes.
 type rules struct {
+	warRules
 	set       *content.Set
 	buildings []*building
 	byKey     map[string]*building
@@ -110,6 +111,7 @@ func newRules(set *content.Set) *rules {
 		r.buildings = append(r.buildings, kind)
 		r.byKey[key] = kind
 	}
+	r.warRules = newWarRules(set, number)
 	r.estimate()
 	return r
 }

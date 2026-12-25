@@ -33,6 +33,8 @@ type State struct {
 	Espionage *espionage.Espionage
 	// Wars says who is at war, and since when.
 	Wars *diplomacy.Wars
+	// Duties holds the notices of war and the calls to arms.
+	Duties *diplomacy.Duties
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -49,9 +51,6 @@ type State struct {
 	// atWar says whether the second nation is hostile to the first, in place of the wars. It is nil in a match,
 	// where Wars answers. Only tests set it.
 	atWar func(nation, other world.NationID) bool
-	// allied says whether the second nation is an ally of the first. It is nil until task P6-04 adds alliances.
-	// Only tests set it.
-	allied func(nation, other world.NationID) bool
 }
 
 // ownUnit returns the unit that a nation means by an ID from its view, if the nation owns it. It does not
@@ -73,7 +72,7 @@ func (s *State) books() vision.Books {
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
-		Armies: armyBook{s},
+		Armies: armyBook{s}, Duties: dutyBook{s},
 	}
 }
 
@@ -89,6 +88,8 @@ func (b armyBook) Harbour(id world.ProvinceID) bool { return b.state.Military.Ha
 func (b armyBook) Terms(nation world.NationID) []military.Terms {
 	return b.state.Military.Terms(nation)
 }
+
+func (b armyBook) Allies(nation world.NationID) uint64 { return b.state.Treaties.Allies(nation) }
 
 func (b armyBook) Revision() uint64 { return b.state.Military.Revision() }
 
@@ -119,9 +120,13 @@ func (s *State) sight() military.Sight {
 	if hostile == nil {
 		hostile, peaceful = s.Wars.AtWar, !s.Wars.Any()
 	}
+	var allied func(nation, other world.NationID) bool // Nil without alliances, which saves many questions.
+	if s.Treaties.AnyAlliance() {
+		allied = s.Treaties.Allied
+	}
 	return military.Sight{
 		Known: s.known, Contacts: s.vision.Vision().Contacts, Hostile: hostile, Peaceful: peaceful,
-		Targets: s.vision.Vision().Targets, Allied: s.allied, Owner: s.vision.Vision().KnownOwner,
+		Targets: s.vision.Vision().Targets, Allied: allied, Owner: s.vision.Vision().KnownOwner,
 		Occupier: s.vision.Vision().KnownOccupier, Fortified: s.Economy.Fortified,
 	}
 }
@@ -247,6 +252,9 @@ func (s *State) State(c *kernel.Coder) {
 		if s.Wars, err = diplomacy.NewWars(s.World); err != nil {
 			c.Fail("wars: %v", err)
 		}
+		if s.Duties, err = diplomacy.NewDuties(s.World.Content()); err != nil {
+			c.Fail("duties: %v", err)
+		}
 		if s.Standing, err = orders.New(s.World); err != nil {
 			c.Fail("standing orders: %v", err)
 		}
@@ -259,6 +267,11 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(10) {
 		s.Standing.StateOffers(c)
 		s.Economy.StateRuledWork(c)
+	}
+	if c.Err() == nil && c.Since(11) {
+		s.Treaties.StatePacts(c)
+		s.Duties.State(c)
+		s.Military.StateRuled(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
@@ -322,6 +335,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Treaties.Check(s.Ledger, s.Relations); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Duties.Validate(s.Wars, s.Treaties); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {

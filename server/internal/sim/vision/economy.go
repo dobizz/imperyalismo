@@ -40,6 +40,8 @@ type Books struct {
 	Wars Wars
 	// Armies may be nil, and then no view says anything about recruitment or the reach of supply.
 	Armies Armies
+	// Duties may be nil, and then no view has pacts, notices or calls.
+	Duties Duties
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -56,6 +58,7 @@ func (v *Vision) Follow(books Books) {
 	v.readStanding()
 	v.readWarfare()
 	v.readOccupations()
+	v.readObligations()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }

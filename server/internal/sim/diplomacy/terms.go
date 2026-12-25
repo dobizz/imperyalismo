@@ -88,6 +88,9 @@ const (
 	kindSubsidy
 	kindLoan
 	kindPeace
+	kindNonAggression
+	kindDefensive
+	kindAlliance
 )
 
 // blankTerm returns a term of a kind for its fields to be read into, or nil for an unknown kind.
@@ -109,6 +112,12 @@ func blankTerm(k termKind) Term {
 		return new(Loan)
 	case kindPeace:
 		return new(Peace)
+	case kindNonAggression:
+		return &Pact{Level: PactNonAggression}
+	case kindDefensive:
+		return &Pact{Level: PactDefensive}
+	case kindAlliance:
+		return &Pact{Level: PactAlliance}
 	}
 	return nil
 }

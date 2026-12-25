@@ -427,14 +427,21 @@ func (t *Treaties) DeclareWar(
 		}
 	}
 	signed := t.select2(nation, other, func(x *Treaty) bool { return x.Signed && t.breakable(x) })
-	if len(signed) == 0 {
+	return t.breakAll(tick, ledger, relations, nation, other, signed)
+}
+
+// breakAll ends treaties between two nations as broken by one of them, for one penalty.
+func (t *Treaties) breakAll(
+	tick kernel.Tick, ledger *economy.Ledger, relations *Relations, nation, other world.NationID, ids []uint32,
+) error {
+	if len(ids) == 0 {
 		return nil
 	}
 	if err := relations.Record(TreatyBroken, nation, other); err != nil {
 		return err
 	}
 	t.wars.Wronged(tick, nation, other)
-	for _, id := range signed {
+	for _, id := range ids {
 		x := t.byID(id)
 		if err := t.end(tick, ledger, x, x.Side(nation)); err != nil {
 			return err

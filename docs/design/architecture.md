@@ -51,7 +51,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |
 | `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
-| `server/internal/bots/planner` | The brain of all levels: the economy planner | The same as `bots` |
+| `server/internal/bots/planner` | The brain of all levels: the economy and the army | The same as `bots` |
 | `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
 | `server/internal/bots/trial` | Matches with bots in step with the ticks, for tests and tools | Have a clock, goroutines or I/O, or show a bot more than its view |
 | `server/internal/store` | All SQL | Contain game rules |
@@ -96,6 +96,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Random numbers come from a small PRNG we own in `sim/kernel`, with one stream per system. It is xoshiro256\*\*, seeded from the match seed with HMAC-SHA256. It is not cryptographic, so raw draws never leave the server; the IDs that players see are encrypted with AES. Go's standard library generators are not used, so a Go upgrade cannot change a match.
 - Go map iteration order is random. Systems iterate over ID-sorted slices.
 - Systems run in one fixed order: commands, orders, movement, combat, economy, diplomacy, tech, events, victory, vision.
+- Notices of war and calls to arms run in the diplomacy slot of every tick, before the treaties, and need no random numbers.
 - Standing orders run in the orders slot, which is checked in every tick and does nothing on a tick on which no kind of rule is due. They need no random numbers.
 - Within an economy tick, the market comes after production, food, upkeep and building: cargo arrives, then offers are matched. So what an economy tick trades shows in the flows of the next minute.
 - The armies come after that: recruits get what buildings, upkeep and trade have left, and morale follows from whether the nation could pay just now.
@@ -141,7 +142,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 9 added wars, truces and what gives a nation a cause for war, reserves and standing orders, and which of the workers in training a rule asked for; an older match has none. Version 10 added the open offers of standing orders, and which buildings in the queues a rule asked for; the rules of an older match have no offer. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 9 added wars, truces and what gives a nation a cause for war, reserves and standing orders, and which of the workers in training a rule asked for; an older match has none. Version 10 added the open offers of standing orders, and which buildings in the queues a rule asked for; the rules of an older match have no offer. Version 11 added notices of war, calls to arms, who broke a pact a short while ago, and which recruits in the queues a rule asked for; an older match has none. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -177,22 +178,43 @@ A bot never holds up a tick. In the goroutine of the match it only keeps the res
 
 ### The planner
 
-All levels play with the brain in `internal/bots/planner` until P8-06 tells them apart. Since the economy moves once a minute, it decides once for each economy tick and is silent in between, however often its level is asked.
+All levels play with the brain in `internal/bots/planner` until P8-06 tells them apart. Since the economy moves once a minute, it decides about that, recruits included, once for each economy tick. Units get orders at every turn, but only if something has to change, so a nation at peace is silent in between.
 
 - **One summary, many parts.** A decision starts with one summary of the view: what is in stock, what each good gains in a minute once everything ordered is built, the labour and slots that are left, and the administrative load once the people have grown until they eat all the food. The parts of the planner go through it in turn and add what they order. Each is in a file of its own, so other planners can join the list.
-- **One budget.** The order of the parts is the order of spending: food, solvency, materials, administrative capacity, connections, growth, research, trade. A part that cannot pay yet takes its price out of the budget all the same, so that no later part spends what it is saving for. Money for an hour of upkeep and some timber stay as a reserve, which only food may touch.
-- **Nothing important is remembered.** Queues, training, surveys, research and offers are read from the view. The memory holds only the minute of the last decision, when offers were posted, and which orders were refused. A refused order waits 10 minutes, and twice as long after each further refusal, up to a day. A refused offer to buy stops all of them, because a debt or a loan in default stops them all.
+- **One budget.** The order of the parts is the order of spending: food, solvency, recruits if an enemy is near, materials, administrative capacity, connections, growth, research, recruits otherwise, trade. A part that cannot pay yet takes its price out of the budget all the same, so that no later part spends what it is saving for. Money for an hour of upkeep and some timber stay as a reserve, which only food may touch.
+- **Nothing important is remembered.** Queues, training, surveys, research and offers are read from the view. The memory holds only the minute of the last decision, when offers were posted, which orders were refused, and for the army the last order of each unit, its target and when a town was last threatened. A refused order waits 10 minutes, and twice as long after each further refusal, up to a day. A refused offer to buy stops all of them, because a debt or a loan in default stops them all.
 - **Food:** if less is made than eaten, it builds farms wherever there are hands, before everything else, and buys food if any is for sale. Otherwise it makes 12% more than is eaten, so that births are never held back, but only as far as it can govern the people whom that feeds.
 - **Solvency:** in debt, or with a loss and nothing beyond the reserve, it takes back what is not paid and orders nothing but food. If insolvent, it also takes back what is paid.
-- **Materials:** it looks for the fewest buildings that lead to a good, such as a sheep farm, a weaving shop and a paper mill, and builds no workshop whose inputs would run out. Austria and Venice have no place for a logging camp, so they use their first timber for farms, then for one sawmill and seats, and buy more if they can.
+- **Materials:** it looks for the fewest buildings that lead to a good, such as a sheep farm, a weaving shop and a paper mill, and builds no workshop whose inputs would run out. A nation that has lost every place for a logging camp uses its last timber for farms, then for one sawmill and seats, and buys more if it can.
 - **Administration:** a governor's seat comes before the people need it. A quarter as many slots as there are provinces, at least one, are kept for seats.
 - **Growth:** mines for gold and silver, farms, surveys of one province at a time, some luxuries, and artisans where hands are short and luxuries are there. **Research** takes one technology at a time, the one that earns most for its price, if it pays within 72 hours.
 - **Trade:** it buys what it lacks for up to 1.3 times its worth, food for up to 3 times, and sells what is beyond its own stock. The worth of a good comes from the labour and goods in it, or from the prices of the last 48 hours within limits. It never counts on an answer.
 - **Not yet:** the view does not show events that wait for a choice, so the default applies. It does not use where deposits can be, which is in the game data but not in the public catalogue.
 
+#### Units
+
+The army has files of its own in the same package and a second summary: the own units, the hostile ones, and all known towns with their holders. It knows only what the view says. Terrain that has been seen is kept, with the ways over it, but would come back with the next view.
+
+- **Unseen enemies:** a unit that went out of sight counts in full for 10 minutes where it was last seen, then less and less, and is forgotten after an hour. A unit of the same kind in sight again stands for it. An unseen garrison is taken for 2 units of the simplest infantry, or 4 in a capital. A siege by nobody in sight counts too.
+- **Odds:** one function compares two groups by strength, morale, supply and the matchups of their classes, with the cover of the terrain, forts and town walls. It returns the power of the attackers in percent of that of the defenders. All limits below are such odds. It simulates no battle.
+- **Threats:** an enemy counts for the town that it can reach first, if within 15 minutes, and for others that it can reach within 5. Sieges come first, and those with the least time left before others. Nations at peace are only a reason for a garrison.
+- **Garrison:** one unit at the capital, then one at each town within 6 hexes of the land of a nation without a pact. People and upkeep of the army are limited to a share of the population and the income: 4% and 10% at peace, 8% and 20% with a cause for war against a neighbour, 15% and 35% with an enemy within 15 hexes, 25% and 50% when a town is threatened or lost. It recruits the best kind that it can pay and supply, at most 3 orders a minute, and nobody while there is hunger or debt. At peace 25 lumber stay for a governor's seat. Only when a town is threatened or lost may recruits use half of the money reserve, because a young nation has little else. If insolvent, it takes back recruits and dismisses units, unless an enemy is near.
+- **Defence:** the nearest units come until the odds of the enemy are down to 67. They meet at a town nearby and go on together. If the odds stay above 100 with all who can come, nobody else comes, and above 130 those who are there leave for the nearest safe town. A fort or the capital holds out up to 160, since that slows the siege. The defenders stay for 5 minutes after the last threat.
+- **Attack:** one target at a time, within supply: the near ones first, and the nation's own lost towns and capitals before others. An army goes with odds of 150, or 200 against a fort, and leaves one unit in five, at least one, at home. It keeps its target until the odds fall below 90 or the siege stands still for 15 minutes. If it knows no town of the enemy, one unit looks for it at the edge of the known land.
+- **War of its own choice:** only with a cause, against a nation whose land it can reach by land within supply, without any pact, notice or truce, at peace with all others, with 300 ducats, and with odds of 200 over all that the other is known or assumed to have.
+- **Retreat and supply:** units that lose, have nothing to do or are short of supply go back to the nearest safe town of the nation or an ally. It sets no standing orders.
+- **Ships:** those that the nation has drive off warships within 6 hexes of its harbours with odds of 130, and flee from stronger ones. It builds none and lands nobody; that would belong in `navy.go`.
+- **Few orders:** a group gets one command. The same order is repeated to a unit after 2 minutes at the soonest, and another one follows after 10 seconds. Orders to units use what the economy leaves of the 50 commands.
+
+The thresholds are constants of the planner and not balance numbers, because they are how it plays and not a rule of the game.
+
+**Cost:** for 16 insane bots, 8 of them at war with some 16 units each, a decision takes 9 to 29 µs on average at war and 1 to 3 µs at peace, and 0.6 ms at the longest. Measured once.
+
 ### Trials
 
-`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, for information.
+`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information.
+
+The normal tests play short wars with real content: a scripted attack that takes the town of a nation without a brain and is beaten by the planner, attackers and targets that are too strong, a war that it wins, and two bots at war for hours, twice with the same seed.
 
 ## Lobby API
 
@@ -248,7 +270,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Only what applies** to the selection is offered: `orders.ts` decides that from the view and the catalogue, only to keep the bar short. The server has the last word.
 - **Without a pointer:** every order that needs a place also has a list of what is near, such as towns, enemies or ships, and the middle of the screen. Enter gives the order.
 - **What the bar says:** of one unit all that its owner knows, and of several a summary by type. Of foreign units only the type and the quarters of strength, and who owns or occupies the hex.
-- **War:** a right click attacks only who is at war with the player, and is a move otherwise. The order to attack a unit of a nation at peace, and "Declare war" beside a hex of that nation, open a dialog with the cause, the cost or the end of the truce. Nothing else declares war. An attack that asked for it is sent once the war is in the view. Peace and the rest of diplomacy come with P6-14.
+- **War:** a right click attacks only who is at war with the player, and is a move otherwise. The order to attack a unit of a nation at peace, and "Declare war" beside a hex of that nation, open a dialog with the cause, the cost or the end of the truce. Nothing else declares war. An attack that asked for it is sent once the war is in the view. If a pact requires a [notice](gameplay.md#pacts-and-alliances), the dialog says so beforehand, with the time until the war, and the attack does not follow. Peace and the rest of diplomacy come with P6-14.
 
 **Path preview:** while a goal is pointed at, the client plans the way itself in `web/src/game/path.ts`, a copy of the pathfinder of the server, over the hexes of its own view and with the costs from the catalogue. So it shows nothing that the player does not know. It does so for at most 12 starting places. Both pathfinders are tested on `web/src/game/pathCases.json`; `go test ./internal/sim/military -run PathCases -update-paths` writes that file. Once ordered, the map draws the route that the server reports.
 
@@ -366,15 +388,25 @@ A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [
 
 ### Standing orders
 
-`SetReserve`, `PutRule`, `MoveRule` and `RemoveRule` take the nation from the seat. A rule is named by its number in the nation's own list, and its kind is a `oneof`. A good or building that does not exist, and an offer beyond the limits of the market, is `MALFORMED`, a full list `NOT_ABLE`, and a rule or province that is missing or foreign `INVALID_TARGET`.
+`SetReserve`, `PutRule`, `MoveRule` and `RemoveRule` take the nation from the seat. A rule is named by its number in the nation's own list, and its kind is a `oneof`. A good, building or unit that does not exist, and a number beyond the limits, such as those of the market for an offer, is `MALFORMED`, a full list `NOT_ABLE`, and a rule or province that is missing or foreign `INVALID_TARGET`.
 
 `sim/orders` holds the book of reserves and rules. A kind of rule implements one interface: it checks its parameters, says in which ticks it runs, and answers that there is nothing to do, why it cannot act, or one action with everything that it costs. It reaches the match only through `orders.World`, which `sim/state` fills in with the same functions that commands use. The engine compares the cost with the stock above the reserves before it acts. `sim/economy` asks for the reserves again when it pays for what a rule ordered. A rule that trades has the number of its open offer in the book, and the engine takes that offer back in the first run after the rule was changed or turned off.
+
+Rules about units keep nothing between runs. `sim/military` answers what they ask in `standing.go`, and plans the way back in `fallback.go` with the search of routed units and within the planning budget of the nation. A rule to fall back is looked at in every round of combat and ends at once if no unit was hit.
 
 A view has the nation's own reserves and rules in `standing_orders`. A delta replaces the whole part when anything in it changed.
 
 ### Embassies
 
 `sim/diplomacy` takes the figures of all embassies at the governance tick, after the treaties of that tick have ended, rounds them and keeps only the rounded ones, until the embassy ends. A view has them in `embassies`, one entry for each host, and a delta names the entries that changed and the hosts whose entry is gone.
+
+### Pacts, notices and calls
+
+`sim/diplomacy` keeps the pacts as terms of treaties, who broke one in the last 12 hours, the notices of war and the open calls. `sim/state` ties them to wars: a system in the diplomacy slot of every tick starts the wars whose notice is over, and then takes silence for a refusal. Both lists are in the order of nation IDs, and whatever ends a pact or changes a war drops the notices and calls that have lost their ground. The allies of all nations are worked out once, when a treaty changes, and kept as a bit for each nation.
+
+A view has the pacts, notices and calls of its nation in `obligations`, and a delta replaces the whole part when anything in it changed. `AnswerCall` names the caller and the enemy.
+
+Units ask often who holds a province as far as their nation knows. `sim/vision` keeps the answer until the nation sees another hex of the province, or the province changes hands. The count of answers that changed also says when the reach of supply of a nation with allies must be worked out again.
 
 ### Loans and subsidies
 

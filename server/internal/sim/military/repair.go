@@ -14,7 +14,8 @@ type overhaul struct {
 	strength, fee kernel.Quantity
 }
 
-// repair gives ships that rest next to a port of their nation, or of an ally, some of their strength back, for money.
+// repair gives ships that rest next to a port of their nation, or the coast of an ally, some of their strength back,
+// for money. As with supply, whether the ally has a port there does not count: the nation may not know it.
 // A ship rests if it has no order, was not hit a short while ago, and its nation can pay its upkeep. The money is
 // never borrowed: if a nation has too little for all of its ships, each gets the same share of what it would have.
 func (m *Military) repair(
@@ -32,7 +33,10 @@ func (m *Military) repair(
 		}
 		if !slices.ContainsFunc(u.Hex.Neighbours(), func(h world.Hex) bool {
 			p, _ := w.Province(w.Tile(h).Province) // Every hex has one.
-			return !p.Sea && bases[p.ID-1].Port && (p.Owner == u.Owner || sight.allyHolds(u.Owner, p.ID))
+			if p.Owner == u.Owner {
+				return !p.Sea && bases[p.ID-1].Port
+			}
+			return !p.Sea && sight.allyHolds(u.Owner, p.ID)
 		}) {
 			continue
 		}

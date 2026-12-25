@@ -27,6 +27,7 @@ import type {
   Embassy as SentEmbassy,
   Espionage as SentEspionage,
   Market as SentMarket,
+  Obligations as SentObligations,
   Occupation as SentOccupation,
   Siege as SentSiege,
   StandingOrders as SentStandingOrders,
@@ -216,6 +217,11 @@ export interface View {
   readonly standingOrders: Readonly<SentStandingOrders> | null;
   /** Where the supply of the player's own nation reaches, as sent. Null if the server sends none. */
   readonly supplyReach: Readonly<SupplyReach> | null;
+  /**
+   * The pacts of the player's nation, the notices of war that it has given and received, and the open calls to
+   * war. Null if there is none of these.
+   */
+  readonly obligations: Readonly<SentObligations> | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -243,6 +249,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     occupations: new Map(snapshot.occupations.map((entry) => [entry.province, entry])),
     standingOrders: snapshot.standingOrders ?? null,
     supplyReach: snapshot.supplyReach ?? null,
+    obligations: snapshot.obligations ?? null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -319,6 +326,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.supplyReach) {
     draft.view.supplyReach = delta.supplyReach; // The same.
+  }
+  if (delta.obligations) {
+    draft.view.obligations = newObligations(delta.obligations);
   }
   return draft.view;
 }
@@ -513,6 +523,11 @@ function changeSieges(old: View["sieges"], delta: SiegeDelta | undefined): View[
 /** A delta carries all of it, and an empty one says that nothing is left. */
 function newWarfare(sent: SentWarfare): View["warfare"] {
   return sent.wars.length + sent.truces.length + sent.causes.length > 0 ? sent : null;
+}
+
+/** The same for pacts, notices and calls. */
+function newObligations(sent: SentObligations): View["obligations"] {
+  return sent.pacts.length + sent.notices.length + sent.calls.length > 0 ? sent : null;
 }
 
 function changeOccupations(old: View["occupations"], delta: OccupationDelta): View["occupations"] {

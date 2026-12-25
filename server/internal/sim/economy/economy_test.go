@@ -325,8 +325,7 @@ func TestStartIsViable(t *testing.T) {
 			if least := map[bool]kernel.Quantity{true: 120, false: 125}[n.Key == "muscovy"]; food[n.ID]*100 < eats*least {
 				t.Errorf("%s makes %d food for %d people", n.Key, food[n.ID], eats)
 			}
-			// The guaranteed timber of these two lies on free land near the capital.
-			if want := n.Key != "austria" && n.Key != "venice"; (camps == 1) != want && seed == someSeed {
+			if camps != 1 {
 				t.Errorf("%s has %d logging camps", n.Key, camps)
 			}
 		}

@@ -129,8 +129,8 @@ bench: ## Measure the ticks of a full match, see tests/load/README.md
 
 .PHONY: bot-trial
 # The length has its default here and not in a variable, which would reach the tests of every other target.
-bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together for one. Takes about 10 minutes
-	cd server && BOT_TRIAL_DAYS=$(or $(BOT_TRIAL_DAYS),7) go test -count=1 -v -timeout 2h -run '^(TestAloneForAWholeMatch|TestAllSeatsForADay)$$' ./internal/bots/trial
+bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together for one, then time their decisions at war. Takes about 10 minutes
+	cd server && BOT_TRIAL_DAYS=$(or $(BOT_TRIAL_DAYS),7) go test -count=1 -v -timeout 2h -run '^(TestAloneForAWholeMatch|TestAllSeatsForADay|TestDecisionTimesAtWar)$$' ./internal/bots/trial
 
 .PHONY: test-e2e lint-e2e
 E2E := pnpm --dir tests/e2e

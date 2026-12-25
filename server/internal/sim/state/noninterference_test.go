@@ -249,7 +249,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -284,6 +284,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		siegeRNG:  rand.New(rand.NewPCG(seed, 9)),  //nolint:gosec // The same.
 		ordersRNG: rand.New(rand.NewPCG(seed, 10)), //nolint:gosec // The same.
 		warRNG:    rand.New(rand.NewPCG(seed, 11)), //nolint:gosec // The same.
+		pactRNG:   rand.New(rand.NewPCG(seed, 12)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -621,9 +622,10 @@ var hiddenChanges = []hiddenChange{
 	{"sieges and occupations of others", (*pair).secretSieges},
 	{"standing orders of others", (*pair).secretRules},
 	{"grudges and truces of others", (*pair).secretGrudges},
+	{"pacts, notices and calls of others", (*pair).secretPacts},
 }
 
-// secretRules gives a rival a reserve and a standing order, which trains artisans in its capital. The rival
+// secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
 // is one whose money nothing shows the player.
 func (p *pair) secretRules() {
 	const change = "standing orders of others"
@@ -646,8 +648,32 @@ func (p *pair) secretRules() {
 	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, buyKind("silk", 5, 1, 1))))
 	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, sellKind("arms", 5, 9_000_000, 0))))
 	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, buildKind(capital.Key, step("road", "", 8)))))
-	for _, good := range []economy.Asset{"silk", "arms"} {
+	for _, good := range []economy.Asset{"silk", "arms", "lumber"} {
 		give(p.t, p.other.Match, nation, good, 1_000_000)
+	}
+	p.secretArmies(nation, tick+1)
+}
+
+// secretArmies gives a rival rules about recruits, stances and retreats in a province far away from all that the
+// player sees, and one of the two that fight there a rule to fall back, if it cannot come into sight by that.
+func (p *pair) secretArmies(nation world.NationID, tick kernel.Tick) {
+	const change = "standing orders of others"
+	w := p.other.State().World
+	for x := range w.Provinces() {
+		town, _ := w.Town(x.Town)
+		if x.Owner != nation || !p.isFar[town.Hex] {
+			continue
+		}
+		for _, rule := range []*pb.PutRule{
+			recruitKind(x.Key, "archers", 1+p.ordersRNG.Uint32N(3)),
+			stanceKind(provinceScope(x.Key), pb.Stance_STANCE_AGGRESSIVE), fallBackKind(provinceScope(x.Key), 0),
+		} {
+			p.commandAt(tick, change, p.seats[nation], p.pack(putCommand(0, rule)))
+		}
+		break
+	}
+	if p.battle != nil && !p.long && !slices.ContainsFunc(p.battle.Range(fleeing), func(h world.Hex) bool { return !p.isFar[h] }) {
+		p.commandAt(tick, change, p.seats[p.other.feud[0]], p.pack(putCommand(0, fallBackKind(landScope(), 90))))
 	}
 }
 
@@ -752,6 +778,55 @@ func (p *pair) secretGrudges() {
 			}
 		}
 		p.used["grudges and truces of others"] = true
+	}
+}
+
+// secretPacts gives rivals pacts, notices of war to each other, and calls to arms, also one against the player. No
+// notice is over before the pair is. The foe is in no alliance: how well it is supplied shows in how hard it strikes,
+// as anti-cheat.md says.
+func (p *pair) secretPacts() {
+	s, done := p.other.State(), false
+	sign := func(a, b world.NationID, level diplomacy.PactLevel) bool {
+		for _, fighting := range [][2]world.NationID{p.other.feud, p.other.siege} {
+			if slices.Contains(fighting[:], a) && slices.Contains(fighting[:], b) {
+				return false // They will be at war.
+			}
+		}
+		number, err := s.Treaties.Propose(0, s.Ledger, a, b, []diplomacy.Term{diplomacy.NewPact(level, 720)})
+		if errors.Is(err, diplomacy.ErrDuplicate) {
+			return false
+		}
+		if err == nil {
+			err = s.accept(0, b, a, number)
+		}
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		done = true
+		return true
+	}
+	quiet := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool { return id == p.foe })
+	for range 1 + p.pactRNG.IntN(4) {
+		i := p.pactRNG.IntN(len(quiet))
+		a, b := quiet[i], quiet[(i+1+p.pactRNG.IntN(len(quiet)-1))%len(quiet)]
+		switch p.pactRNG.IntN(3) {
+		case 0:
+			sign(a, b, diplomacy.PactAlliance)
+		case 1:
+			if s.Wars.MayDeclare(0, a, b) != nil || !sign(a, b, diplomacy.PactNonAggression) {
+				continue
+			}
+			if err := s.openWar(0, a, b, 0); err != nil {
+				p.t.Fatal(err)
+			}
+		default:
+			if sign(p.foe, a, diplomacy.PactDefensive) {
+				s.Duties.Call(0, p.foe, a, p.player, true)
+			}
+		}
+	}
+	if done {
+		p.used["pacts, notices and calls of others"] = true
 	}
 }
 
@@ -1801,7 +1876,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -2181,6 +2256,23 @@ var leaks = map[string]leak{
 					e.Provinces[0].CanBuild = append(e.Provinces[0].CanBuild, &pb.BuildingChoice{Building: "mine", Goods: []string{d.Good}})
 				}
 			}
+		})
+	},
+	"the pacts, notices and calls of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			book, o := dutyBook{s.State()}, &pb.Obligations{}
+			for _, rival := range p.rivals {
+				for _, bond := range book.Bonds(rival) {
+					o.Pacts = append(o.Pacts, &pb.Pact{Nation: p.keys[bond.Other], NoticeTicks: uint32(bond.Notice)}) //nolint:gosec // Small.
+				}
+				for range book.Notices(rival) {
+					o.Notices = append(o.Notices, &pb.WarNotice{Nation: p.keys[rival]})
+				}
+				for range book.Calls(rival) {
+					o.Calls = append(o.Calls, &pb.CallToWar{Nation: p.keys[rival]})
+				}
+			}
+			view.Obligations = o
 		})
 	},
 	"a message when others act": func(p *pair, s *side, batch []delivery) []delivery {

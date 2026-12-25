@@ -1,6 +1,8 @@
 package planner
 
 import (
+	"maps"
+
 	"github.com/dobizz/imperyalismo/server/internal/bots"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 )
@@ -17,18 +19,33 @@ type memory struct {
 	refused map[string]refusal
 	// posted is the minute in which an offer was last posted, by good.
 	posted map[string]int64
+
+	// atlas saves working out ways again.
+	atlas atlas
+	// sent is the last order to each unit, by its ID in the view.
+	sent map[uint64]sent
+	// alarm is when a town was last threatened and defended, by province.
+	alarm map[string]int64
+	// target is the province that the army goes for, or empty, and moved the tick at which it last got on with it.
+	target string
+	moved  int64
+	// scout is the unit that looks for the towns of others.
+	scout uint64
 }
 
 type refusal struct{ until, pause int64 }
 
 func newMemory() memory {
-	return memory{minute: -1, refused: map[string]refusal{}, posted: map[string]int64{}}
+	return memory{minute: -1, refused: map[string]refusal{}, posted: map[string]int64{}, sent: map[uint64]sent{}, alarm: map[string]int64{}}
 }
 
 // learn takes the results of earlier commands.
 func (m *memory) learn(results []bots.Result, minute int64) {
 	for _, r := range results {
 		key := orderKey(r.Command)
+		if m.retry(r) {
+			continue
+		}
 		switch r.Result.GetCode() {
 		case pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED:
 			delete(m.refused, key)
@@ -37,6 +54,19 @@ func (m *memory) learn(results []bots.Result, minute int64) {
 			m.pause(key, minute)
 		}
 	}
+}
+
+// retry reports whether an order to units may simply be given again: nothing is wrong with it if one of them fell
+// before it arrived. The other units then need another one at once.
+func (m *memory) retry(r bots.Result) bool {
+	move := r.Command.GetMoveUnits()
+	if move == nil || r.Result.GetCode() == pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED {
+		return false
+	}
+	for _, id := range move.GetUnits() {
+		delete(m.sent, id)
+	}
+	return r.Result.GetCode() == pb.CommandResultCode_COMMAND_RESULT_CODE_INVALID_TARGET
 }
 
 func (m *memory) pause(key string, minute int64) {
@@ -63,12 +93,30 @@ func orderKey(c *pb.Command) string {
 		return "survey " + o.ProspectProvince.GetProvince()
 	case *pb.Command_TrainWorkers:
 		return "train " + o.TrainWorkers.GetProvince()
+	case *pb.Command_RecruitUnit:
+		return recruitKey(o.RecruitUnit.GetProvince())
+	case *pb.Command_CancelRecruitment:
+		return "dismiss " + o.CancelRecruitment.GetProvince()
+	case *pb.Command_DisbandUnit:
+		return "disband"
+	case *pb.Command_DeclareWar:
+		return "declare " + o.DeclareWar.GetNation()
+	case *pb.Command_MoveUnits:
+		return "march " + placeAt(o.MoveUnits.GetColumn(), o.MoveUnits.GetRow()).key()
 	}
 	return "other"
 }
 
 const buyKey = "buy"
 
+func recruitKey(province string) string { return "recruit " + province }
+
 func buildKey(province, building, good string) string {
 	return "build " + province + " " + building + " " + good
+}
+
+// forget drops what is too old to matter, such as orders to units that are gone.
+func (m *memory) forget(tick int64) {
+	maps.DeleteFunc(m.sent, func(_ uint64, s sent) bool { return tick-s.tick > sameAgain })
+	maps.DeleteFunc(m.alarm, func(_ string, at int64) bool { return tick-at > alarmTicks })
 }

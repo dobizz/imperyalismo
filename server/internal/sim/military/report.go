@@ -57,6 +57,9 @@ func (m *Military) ReportRecruits(
 					r.Missing = append(r.Missing, economy.Amount{Asset: c.asset, Amount: short})
 				}
 			}
+			if len(r.Missing) == 0 && p.queue[i].ruled { // Only the reserves stand in the way.
+				r.Missing = e.Short(l, nation, listed(rule.priced(rule.price)))
+			}
 			if len(r.Missing) > 0 {
 				r.Wait = economy.WaitForGoods
 			} else if !e.CanEnlist(at.ID, rule.people) {
@@ -64,6 +67,14 @@ func (m *Military) ReportRecruits(
 			}
 		}
 		list = append(list, r)
+	}
+	return list
+}
+
+func listed(cost []amount) []economy.Amount {
+	list := make([]economy.Amount, 0, len(cost))
+	for _, c := range cost {
+		list = append(list, economy.Amount{Asset: c.asset, Amount: c.amount})
 	}
 	return list
 }
@@ -79,11 +90,9 @@ func (m *Military) Terms(nation world.NationID) []Terms {
 	list := make([]Terms, 0, len(units))
 	for i := range units {
 		u := &units[i]
-		t := Terms{Unit: u.key, Time: u.time, People: u.people, Strength: u.strength, Locked: u.locked}
-		for _, c := range u.priced(u.price) {
-			t.Cost = append(t.Cost, economy.Amount{Asset: c.asset, Amount: c.amount})
-		}
-		list = append(list, t)
+		list = append(list, Terms{
+			Unit: u.key, Cost: listed(u.priced(u.price)), Time: u.time, People: u.people, Strength: u.strength, Locked: u.locked,
+		})
 	}
 	return list
 }

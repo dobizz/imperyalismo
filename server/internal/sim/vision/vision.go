@@ -79,6 +79,8 @@ type Vision struct {
 	embassyRevision   uint64
 	contractRevision  contractRevision
 	standingRevision  uint64
+	// dutyRevision is one more than that of the duties, or 0 before they were read.
+	dutyRevision uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -147,6 +149,13 @@ type sight struct {
 	spareSerials []uint64 // Only its memory is used again.
 	issued       uint64   // The last number given.
 
+	// holders is what the nation knows of who holds each province, by ID. See holders.go. stale lists those that have
+	// to be looked at again, and lands counts how often the answer was another one. provinceAt is that of each hex.
+	holders    []holder
+	stale      []world.ProvinceID
+	lands      uint64
+	provinceAt []world.ProvinceID
+
 	// known counts the hexes that are visible or explored.
 	known int
 	log   changeLog
@@ -165,6 +174,8 @@ type sight struct {
 	warStamp    warStamp
 	warfareRead bool
 	occupations []*pb.Occupation // And for the occupations that it has a part in.
+	// obligations is the same for pacts, notices and calls.
+	obligations *pb.Obligations
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
@@ -192,6 +203,10 @@ func newVision(w *world.World, params Params, secret Secret) *Vision {
 		v.townHexes[town.Province] = indexOf(town.Hex)
 		v.townAt[indexOf(town.Hex)] = town.Province
 	}
+	provinceAt := make([]world.ProvinceID, hexCount)
+	for i := range provinceAt {
+		provinceAt[i] = w.Tile(hexAt(int32(i))).Province //nolint:gosec // Below 54,000.
+	}
 	for n := range w.Nations() {
 		for int(n.ID) >= len(v.nations) {
 			v.nations = append(v.nations, nil)
@@ -202,6 +217,11 @@ func newVision(w *world.World, params Params, secret Secret) *Vision {
 			lastOwner:    make([]world.NationID, hexCount),
 			lastOccupier: map[int32]world.NationID{},
 			lastUnits:    map[int32][]seenUnit{},
+			holders:      make([]holder, len(v.tiles)),
+			provinceAt:   provinceAt,
+		}
+		for p := range w.Provinces() {
+			v.nations[n.ID].outdate(p.ID)
 		}
 	}
 	return v
@@ -296,6 +316,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readSieges()
 	v.readWarfare()
 	v.readOccupations()
+	v.readObligations()
 }
 
 // look works out what everybody sees in a new state. It first adds everything that sees from a new place and
@@ -361,6 +382,9 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 	}
 	v.lookAt(v.state.watched, next.watched, (*sight).unsee)
 	for p, owner := range v.state.owners {
+		if owner != next.owners[p] || v.state.occupiers[p] != next.occupiers[p] {
+			v.outdate(world.ProvinceID(p)) //nolint:gosec // An index.
+		}
 		if owner != next.owners[p] {
 			v.logOwner(v.tiles[p], owner)
 		} else if occupier := v.state.occupiers[p]; occupier != next.occupiers[p] {
@@ -393,6 +417,7 @@ func (v *Vision) around(u *source, except *disc) []int32 {
 func (s *sight) see(hexes []int32) {
 	for _, i := range hexes {
 		if s.sources[i] == 0 {
+			s.outdate(s.provinceAt[i])
 			if s.lastSeen[i] != 0 {
 				s.log.add(i, hexState{s.lastSeen[i] - 1 + markExplored, s.lastOwner[i], s.lastOccupier[i]})
 				s.lastSeen[i], s.lastOwner[i] = 0, 0
@@ -433,25 +458,6 @@ func (v *Vision) sightOf(id world.NationID) *sight {
 		return nil
 	}
 	return v.nations[id]
-}
-
-// KnownOwner returns who owned a province when the nation last saw any of it, or 0 for nobody, and whether it has
-// ever seen some of it. It says nothing that is not in the view.
-func (v *Vision) KnownOwner(nation world.NationID, province world.ProvinceID) (owner world.NationID, known bool) {
-	s := v.sightOf(nation)
-	if s == nil || int(province) >= len(v.tiles) {
-		return 0, false
-	}
-	last := uint32(0)
-	for _, i := range v.tiles[province] {
-		switch h := v.known(s, i); {
-		case h.visible():
-			return h.owner, true
-		case h.mark > last:
-			owner, last = h.owner, h.mark
-		}
-	}
-	return owner, last > 0
 }
 
 // Level returns how well a nation knows a hex. A nation that does not exist knows nothing.

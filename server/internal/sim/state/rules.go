@@ -36,6 +36,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 		{Slot: kernel.SlotCombat, Cadence: kernel.Base, Run: runCombat, NoRandom: true},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Economy, Run: runEconomy},
 		{Slot: kernel.SlotEconomy, Cadence: kernel.Governance, Run: runGovernance},
+		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Base, Run: runDuties, NoRandom: true},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Economy, Run: runTreaties},
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Governance, Run: runDiplomacy},
 		{Slot: kernel.SlotTech, Cadence: kernel.Economy, Run: runTech, NoRandom: true},
@@ -116,6 +117,7 @@ func runTreaties(s *State, tick kernel.Tick, random *kernel.Stream) error {
 	if err := s.Treaties.Run(tick, s.Ledger, s.Relations); err != nil {
 		return err
 	}
+	s.settleDuties(tick) // Some pacts may have ended.
 	if err := s.Espionage.Run(s.spyMatch(), tick, random); err != nil {
 		return fmt.Errorf("espionage: %w", err)
 	}

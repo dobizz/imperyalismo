@@ -200,4 +200,13 @@ func TestRepairInAnAlliedPort(t *testing.T) {
 	if d.strength(ship) != 5100 {
 		t.Errorf("strength %d", d.strength(ship))
 	}
+	// Nor does the repair tell that the port is closed, which the nation may not know.
+	d.e.SetBlockade(d.w, d.port, true)
+	if d.e.SupplyBases(d.w)[d.port-1].Port {
+		t.Fatal("the port is open")
+	}
+	d.mend(sight, nil)
+	if d.strength(ship) != 5200 {
+		t.Errorf("strength %d beside a closed port", d.strength(ship))
+	}
 }

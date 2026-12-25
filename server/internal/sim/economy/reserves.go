@@ -45,6 +45,29 @@ func (e *Economy) short(l *Ledger, nation world.NationID, cost []amount) []Amoun
 	return list
 }
 
+// Short returns what a nation lacks to pay a cost and keep its reserves, in the order of the cost. It is for what a
+// rule ordered and another package pays.
+func (e *Economy) Short(l *Ledger, nation world.NationID, cost []Amount) []Amount {
+	own := make([]amount, 0, len(cost))
+	for _, c := range cost {
+		own = append(own, amount{c.Asset, c.Amount})
+	}
+	return e.short(l, nation, own)
+}
+
+// AddTo adds an amount to a list in the order of the assets, and returns the list. Nothing is not added.
+func AddTo(list []Amount, asset Asset, q kernel.Quantity) []Amount {
+	if q == 0 {
+		return list
+	}
+	at, ok := slices.BinarySearchFunc(list, asset, func(a Amount, asset Asset) int { return cmp.Compare(a.Asset, asset) })
+	if !ok {
+		list = slices.Insert(list, at, Amount{Asset: asset})
+	}
+	list[at].Amount += q
+	return list
+}
+
 // Staff is what a province has of one level of workers, for the owner of the province.
 type Staff struct {
 	// Have is the number of workers of the level, and Source of those that can be trained to it, both in
@@ -100,16 +123,7 @@ func (e *Economy) Committed(w *world.World, nation world.NationID) []Amount {
 		return nil
 	}
 	var list []Amount
-	add := func(asset Asset, q kernel.Quantity) {
-		if q == 0 {
-			return
-		}
-		at, ok := slices.BinarySearchFunc(list, asset, func(a Amount, asset Asset) int { return cmp.Compare(a.Asset, asset) })
-		if !ok {
-			list = slices.Insert(list, at, Amount{Asset: asset})
-		}
-		list[at].Amount += q
-	}
+	add := func(asset Asset, q kernel.Quantity) { list = AddTo(list, asset, q) }
 	var artisans, masters kernel.Quantity
 	for i, owner := range e.owners(w) {
 		if p := &e.provinces[i]; owner == nation && p.builder == nation {

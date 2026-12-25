@@ -71,7 +71,7 @@ func (a *arena) seed(n int) {
 // round runs a round of combat without any movement.
 func (a *arena) round() {
 	a.Helper()
-	a.tick += roundTicks - a.tick%roundTicks
+	a.tick += RoundTicks - a.tick%RoundTicks
 	if err := a.m.Fight(a.w, a.sight(), a.tick); err != nil {
 		a.Fatal(err)
 	}
@@ -329,10 +329,10 @@ func TestOnlyHostileUnitsFight(t *testing.T) {
 		}
 	}
 	a.hostile = hostile
-	for a.tick%roundTicks != 0 {
+	for a.tick%RoundTicks != 0 {
 		a.tick++
 	}
-	for tick := range kernel.Tick(roundTicks) {
+	for tick := range kernel.Tick(RoundTicks) {
 		before := a.left(theirs)
 		if err := a.m.Fight(a.w, a.sight(), a.tick+tick); err != nil {
 			t.Fatal(err)
@@ -521,7 +521,7 @@ func TestFallenUnits(t *testing.T) {
 	a.accept(a.m.GuardUnit(a.w, a.sight(), []world.Unit{guard}, ward))
 	hunter := a.add(a.france, "lancers", x)
 	a.accept(a.m.Attack(a.w, a.sight(), []world.Unit{hunter}, world.Contact{Number: uint64(ward.ID), Owner: a.england, Hex: y}))
-	for a.tick < roundTicks {
+	for a.tick < RoundTicks {
 		a.step()
 	}
 	if _, ok := a.w.Unit(ward.ID); ok || a.m.find(ward.ID) != nil {

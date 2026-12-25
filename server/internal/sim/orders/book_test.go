@@ -13,6 +13,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -83,6 +84,7 @@ type fake struct {
 	trained   int
 	market
 	sites
+	army
 }
 
 func newFake() *fake {
@@ -139,7 +141,7 @@ func train(count uint16) *TrainWorkers {
 // below its reserve, and none touches a stock that is below its reserve already.
 func TestReservesAlwaysWin(t *testing.T) {
 	assets := []economy.Asset{economy.Money, "paper", "wool"}
-	ran := map[Kind]map[Outcome]int{KindBuy: {}, KindSell: {}, KindBuild: {}}
+	ran := map[Kind]map[Outcome]int{KindBuy: {}, KindSell: {}, KindBuild: {}, KindRecruit: {}}
 	for seed := range uint64(300) {
 		rng := rand.New(rand.NewPCG(seed, 1)) //nolint:gosec // A repeatable test.
 		b, _ := newBook(t)
@@ -147,6 +149,10 @@ func TestReservesAlwaysWin(t *testing.T) {
 		f.prospects = map[string]economy.Prospect{"road": {Possible: true, Cost: []economy.Amount{
 			{Asset: economy.Money, Amount: kernel.Quantity(rng.IntN(60))}, {Asset: "paper", Amount: 5},
 		}}}
+		f.muster = military.Muster{Room: 8, Hands: rng.IntN(9), Cost: []economy.Amount{
+			{Asset: economy.Money, Amount: kernel.Quantity(1 + rng.IntN(40))}, {Asset: "paper", Amount: kernel.Quantity(1 + rng.IntN(9))},
+		}}
+		f.borders = []world.ProvinceID{3, 5, 8}
 		for _, n := range []world.NationID{1, 2} {
 			for _, a := range assets {
 				most := 200
@@ -171,6 +177,7 @@ func TestReservesAlwaysWin(t *testing.T) {
 				quantity, price := kernel.Quantity(1+rng.IntN(5))*kernel.One, int64(1+rng.IntN(60))
 				b.Put(n, 0, true, &Trade{rng.IntN(2) == 0, "wool", quantity, price, kernel.Quantity(1 + rng.IntN(20_000))})
 				b.Put(n, 0, true, &Build{Province: 1, Steps: [MaxSteps]Step{{"road", "", 9}}})
+				b.Put(n, 0, true, &Recruit{Province: world.ProvinceID(rng.IntN(2)), Unit: "pikemen", Count: uint8(1 + rng.IntN(9))}) //nolint:gosec // Small.
 			}
 			for range rng.IntN(10) {
 				number := uint32(1 + rng.IntN(len(b.Rules(n)))) //nolint:gosec // Small.
@@ -208,7 +215,7 @@ func TestReservesAlwaysWin(t *testing.T) {
 	}
 	for kind, outcomes := range ran {
 		want := []Outcome{OfferOpen, NothingToDo, Reserved}
-		if kind == KindBuild {
+		if kind == KindBuild || kind == KindRecruit {
 			want = []Outcome{Done, Reserved, NoStock}
 		}
 		for _, o := range want {
@@ -415,6 +422,9 @@ func full(t *testing.T) (*Book, *world.World) {
 	b.Put(1, 0, true, buyRule(5, 3, 100))
 	b.Put(1, 0, true, sellRule(5, 3, 0))
 	b.Put(1, 0, true, &Build{Province: n.Capital, Steps: [MaxSteps]Step{{"road", "", 1}, {"mine", "gold", 2}}})
+	b.Put(1, 0, true, &Recruit{Province: n.Capital, Unit: "pikemen", Count: 3})
+	b.Put(1, 0, true, &Stance{Scope{Branch: Navy}, world.HoldStance})
+	b.Put(1, 0, true, &FallBack{Scope{Province: n.Capital}, 40})
 	l.rules[1].Offer = 8 // Changed since.
 	l.rules[2].Outcome, l.rules[2].Offer = OfferOpen, 9
 	return b, w
@@ -427,9 +437,14 @@ func TestStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(encode(t, coded{read, w}), data) || read.Reserve(1, "wool") != 5 || len(read.Rules(1)) != 5 ||
+	if !slices.Equal(encode(t, coded{read, w}), data) || read.Reserve(1, "wool") != 5 || len(read.Rules(1)) != 8 ||
 		read.Rules(1)[2].Offer != 9 || !Same(read.Rules(1)[4].Rule, b.Rules(1)[4].Rule) || read.Rules(1)[3].Rule.Kind() != KindSell {
 		t.Error("the book differs")
+	}
+	for i := 5; i < 8; i++ {
+		if !Same(read.Rules(1)[i].Rule, b.Rules(1)[i].Rule) || Same(read.Rules(1)[i].Rule, b.Rules(1)[4].Rule) {
+			t.Errorf("rule %d differs", i)
+		}
 	}
 }
 
@@ -443,6 +458,7 @@ func TestStateRefusesDamage(t *testing.T) {
 	}
 	rule := func(l *list) *TrainWorkers { return l.rules[0].Rule.(*TrainWorkers) }
 	build := func(l *list) *Build { return l.rules[4].Rule.(*Build) }
+	recruit := func(l *list) *Recruit { return l.rules[5].Rule.(*Recruit) }
 	for name, damage := range map[string]func(*list){
 		"unknown asset":      func(l *list) { l.reserves[0].Asset = "sand" },
 		"empty reserve":      func(l *list) { l.reserves[0].Amount = 0 },
@@ -453,28 +469,38 @@ func TestStateRefusesDamage(t *testing.T) {
 				l.rules = append(l.rules, l.rules[0])
 			}
 		},
-		"no number":        func(l *list) { l.rules[0].Number = 0 },
-		"number not given": func(l *list) { l.rules[0].Number = 9 },
-		"number twice":     func(l *list) { l.rules[1].Number = l.rules[0].Number },
-		"unknown outcome":  func(l *list) { l.rules[0].Outcome = outcomeCount },
-		"since before all": func(l *list) { l.rules[0].Since = -1 },
-		"bad rule":         func(l *list) { rule(l).Count = 0 },
-		"at sea":           func(l *list) { rule(l).Province = sea },
-		"no province":      func(l *list) { rule(l).Province = 9999 },
-		"unknown kind":     func(l *list) { l.rules[0].Rule = &greedy{} },
-		"offer twice":      func(l *list) { l.rules[1].Offer = 9 },
-		"offer of trainer": func(l *list) { l.rules[0].Offer = 5 },
-		"unknown good":     func(l *list) { l.rules[2].Rule.(*Trade).Good = "sand" },
-		"huge offer":       func(l *list) { l.rules[2].Rule.(*Trade).Quantity = 100_001 * kernel.One },
-		"part of a unit":   func(l *list) { l.rules[2].Rule.(*Trade).Quantity++ },
-		"dear":             func(l *list) { l.rules[2].Rule.(*Trade).Price = 10_000_001 },
-		"unknown building": func(l *list) { build(l).Steps[0].Building = "castle" },
-		"no building":      func(l *list) { build(l).Steps[0].Building = "" },
-		"no good":          func(l *list) { build(l).Steps[1].Good = "" },
-		"wrong good":       func(l *list) { build(l).Steps[1].Good = "wool" },
-		"too many":         func(l *list) { build(l).Steps[0].Count = 9 },
-		"built at sea":     func(l *list) { build(l).Province = sea },
-		"nothing to build": func(l *list) { build(l).Steps[0].Count = 0 },
+		"no number":           func(l *list) { l.rules[0].Number = 0 },
+		"number not given":    func(l *list) { l.rules[0].Number = 9 },
+		"number twice":        func(l *list) { l.rules[1].Number = l.rules[0].Number },
+		"unknown outcome":     func(l *list) { l.rules[0].Outcome = outcomeCount },
+		"since before all":    func(l *list) { l.rules[0].Since = -1 },
+		"bad rule":            func(l *list) { rule(l).Count = 0 },
+		"at sea":              func(l *list) { rule(l).Province = sea },
+		"no province":         func(l *list) { rule(l).Province = 9999 },
+		"unknown kind":        func(l *list) { l.rules[0].Rule = &greedy{} },
+		"offer twice":         func(l *list) { l.rules[1].Offer = 9 },
+		"offer of trainer":    func(l *list) { l.rules[0].Offer = 5 },
+		"unknown good":        func(l *list) { l.rules[2].Rule.(*Trade).Good = "sand" },
+		"huge offer":          func(l *list) { l.rules[2].Rule.(*Trade).Quantity = 100_001 * kernel.One },
+		"part of a unit":      func(l *list) { l.rules[2].Rule.(*Trade).Quantity++ },
+		"dear":                func(l *list) { l.rules[2].Rule.(*Trade).Price = 10_000_001 },
+		"unknown building":    func(l *list) { build(l).Steps[0].Building = "castle" },
+		"no building":         func(l *list) { build(l).Steps[0].Building = "" },
+		"no good":             func(l *list) { build(l).Steps[1].Good = "" },
+		"wrong good":          func(l *list) { build(l).Steps[1].Good = "wool" },
+		"too many":            func(l *list) { build(l).Steps[0].Count = 9 },
+		"built at sea":        func(l *list) { build(l).Province = sea },
+		"recruits nobody":     func(l *list) { recruit(l).Count = 0 },
+		"too many recruits":   func(l *list) { recruit(l).Count = 101 },
+		"recruits civilians":  func(l *list) { recruit(l).Unit = "settlers" },
+		"recruits at sea":     func(l *list) { recruit(l).Province = sea },
+		"no stance":           func(l *list) { l.rules[6].Rule.(*Stance).Stance = 0 },
+		"unknown branch":      func(l *list) { l.rules[6].Rule.(*Stance).Scope.Branch = 3 },
+		"two scopes":          func(l *list) { l.rules[6].Rule.(*Stance).Scope.Province = 1 },
+		"no scope":            func(l *list) { l.rules[7].Rule.(*FallBack).Scope = Scope{} },
+		"scope off the map":   func(l *list) { l.rules[7].Rule.(*FallBack).Scope.Province = 9999 },
+		"falls back too soon": func(l *list) { l.rules[7].Rule.(*FallBack).Percent = 91 },
+		"nothing to build":    func(l *list) { build(l).Steps[0].Count = 0 },
 	} {
 		b, w := full(t)
 		damage(b.of(1))

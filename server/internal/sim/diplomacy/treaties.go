@@ -32,7 +32,8 @@ var (
 	ErrKnowledge = errors.New("the nation cannot give or learn the technology")
 	// ErrEmbassy reports an agreement between two nations without the embassy that it needs.
 	ErrEmbassy = errors.New("the two nations have no embassy")
-	// ErrDuplicate reports an embassy or a trade agreement between two nations that have one.
+	// ErrDuplicate reports an embassy, a trade agreement or a pact between two nations that have one, or a closer
+	// pact.
 	ErrDuplicate = errors.New("the two nations have this agreement")
 )
 
@@ -119,6 +120,7 @@ type treatyRules struct {
 	terms        int               // The most terms in a treaty.
 	shortest     int64             // The fewest hours that an agreement lasts.
 	longest      int64             // And the most.
+	notice       kernel.Tick       // How long before a war a nation with a pact gives notice.
 
 	// Of subsidies and loans.
 	interval, instalments, scheduleHours int64 // The most hours between two, instalments, and hours in all.
@@ -151,6 +153,8 @@ type Treaties struct {
 	trusted   []trusted    // By nation.
 	bank      Bank         // See UseBank.
 	wars      Belligerents // See UseWars.
+	partings  []parting    // By breaker and other. See pacts.go.
+	pacts     pactTable    // Follows from the list.
 	revision  uint64       // See Revision.
 }
 
@@ -188,6 +192,7 @@ func NewTreaties(set *content.Set) (*Treaties, error) {
 		terms:        int(positive("treaty_terms_maximum", mostItems)),
 		shortest:     positive("treaty_agreement_hours_minimum", mostHours),
 		longest:      positive("treaty_agreement_hours_maximum", mostHours),
+		notice:       hours(positive("war_notice_hours", mostHours)),
 
 		interval:         positive("treaty_schedule_interval_hours_maximum", mostHours),
 		instalments:      positive("treaty_schedule_instalments_maximum", mostItems),
@@ -255,7 +260,7 @@ func (t *Treaties) Bound(nation, target world.NationID) bool {
 }
 
 // permitted checks what a treaty needs of the two together, which both know: no second embassy or trade
-// agreement, and an embassy for the agreements that need one.
+// agreement, no pact that is included in one that they have, and an embassy for the agreements that need one.
 func (t *Treaties) permitted(treaty *Treaty) error {
 	// Between two nations at war only a treaty with peace in it makes sense, and only between them does peace.
 	switch war := t.wars.AtWar(treaty.Proposer, treaty.Recipient); {
@@ -267,7 +272,7 @@ func (t *Treaties) permitted(treaty *Treaty) error {
 	embassy := t.Embassy(treaty.Proposer, treaty.Recipient)
 	offered, needed := false, false
 	for _, c := range treaty.Clauses {
-		switch c.Term.(type) {
+		switch term := c.Term.(type) {
 		case *Embassy:
 			if embassy {
 				return ErrDuplicate
@@ -280,6 +285,10 @@ func (t *Treaties) permitted(treaty *Treaty) error {
 			needed = true
 		case *Embargo:
 			needed = true
+		case *Pact:
+			if term.Level <= t.Pact(treaty.Proposer, treaty.Recipient) {
+				return ErrDuplicate
+			}
 		}
 	}
 	if needed && !embassy && !offered {
@@ -412,7 +421,7 @@ func (t *Treaties) sensible(treaty *Treaty) bool {
 		return false
 	}
 	var techs []content.TechRef // Nobody can learn one twice.
-	var embassies, trades, peaces int
+	var embassies, trades, peaces, pacts int
 	var targets []world.NationID // One term for each says who closes its trade.
 	for _, c := range treaty.Clauses {
 		if c.Term == nil || !c.Term.valid(&t.rules) {
@@ -430,6 +439,8 @@ func (t *Treaties) sensible(treaty *Treaty) bool {
 			trades++
 		case *Peace:
 			peaces++
+		case *Pact:
+			pacts++
 		case *Embargo:
 			if slices.Contains(targets, term.Target) || treaty.Side(term.Target) != noSide {
 				return false
@@ -437,7 +448,7 @@ func (t *Treaties) sensible(treaty *Treaty) bool {
 			targets = append(targets, term.Target)
 		}
 	}
-	return embassies <= 1 && trades <= 1 && peaces <= 1
+	return embassies <= 1 && trades <= 1 && peaces <= 1 && pacts <= 1
 }
 
 // consents reports whether a side can do its part in every transfer of technology. It looks only at what
@@ -555,6 +566,8 @@ func open(relations *Relations, treaty *Treaty) error {
 			err = relations.Record(TradeAgreement, treaty.Proposer, treaty.Recipient)
 		case *Peace:
 			err = relations.Record(PeaceSigned, treaty.Proposer, treaty.Recipient)
+		case *Pact:
+			err = relations.Record(pactCauses[term.Level], treaty.Proposer, treaty.Recipient)
 		case *Embargo:
 			for _, side := range []Side{Proposer, Recipient} {
 				if term.binds(side) && err == nil {
@@ -678,6 +691,7 @@ func (t *Treaties) Run(tick kernel.Tick, ledger *economy.Ledger, relations *Rela
 		i++
 	}
 	t.forget()
+	t.pruneParting(tick)
 	return t.Check(ledger, relations)
 }
 
@@ -712,6 +726,11 @@ func (t *Treaties) Check(ledger *economy.Ledger, relations *Relations) error {
 	if err := t.checkContracts(); err != nil {
 		return err
 	}
+	for _, p := range t.partings {
+		if _, ok := relations.Relation(p.breaker, p.other); !ok {
+			return fmt.Errorf("%w: a broken pact with a missing nation", ErrTreaties)
+		}
+	}
 	covered := map[economy.Account]bool{} // For lookup only.
 	for i := range t.list {
 		treaty := &t.list[i]
@@ -724,6 +743,9 @@ func (t *Treaties) Check(ledger *economy.Ledger, relations *Relations) error {
 					return fmt.Errorf("%w: an embargo on a missing nation", ErrTreaties)
 				}
 			}
+		}
+		if _, level := treaty.pact(); level != NoPact && t.wars.AtWar(treaty.Proposer, treaty.Recipient) {
+			return fmt.Errorf("%w: a pact between two nations at war", ErrTreaties)
 		}
 		if !t.keepsConsent(treaty) {
 			return fmt.Errorf("%w: a proposal of a technology that its proposer cannot give or learn", ErrTreaties)
@@ -785,6 +807,7 @@ func (t *Treaties) State(c *kernel.Coder) {
 		kernel.CodeInt(c, &p.last)
 	})
 	if c.Reading() && c.Err() == nil {
+		t.pacts.read = false
 		t.checkRead(c)
 	}
 }
@@ -824,6 +847,9 @@ func (t *Treaties) checkRead(c *kernel.Coder) {
 		for _, clause := range treaty.Clauses {
 			if clause.Done {
 				done++
+			}
+			if pact, ok := clause.Term.(*Pact); ok && pact.Ended && !clause.Done {
+				c.Fail("a pact that has ended is in force")
 			}
 		}
 		switch {

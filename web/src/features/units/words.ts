@@ -21,7 +21,7 @@ const NOT_ABLE: Partial<Record<string, string>> = {
   disbandUnit:
     "The unit was not disbanded. Units aboard and ships with units aboard cannot be, nor those of a nation without a province.",
   declareWar:
-    "War was not declared. You are at war already, a truce holds, or your nation is bankrupt.",
+    "War was not declared. You are at war already, a truce holds, you have given notice before, or your nation is bankrupt.",
 };
 
 const INVALID_TARGET: Partial<Record<string, string>> = {

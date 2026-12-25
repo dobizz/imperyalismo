@@ -44,9 +44,11 @@ var roots = []reflect.Type{
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
 	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](), reflect.TypeFor[diplomacy.Wars](),
+	reflect.TypeFor[diplomacy.Duties](),
 	// The kinds of rule are behind an interface, so each is a root of its own.
 	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
 	reflect.TypeFor[orders.Trade](), reflect.TypeFor[orders.Build](),
+	reflect.TypeFor[orders.Recruit](), reflect.TypeFor[orders.Stance](), reflect.TypeFor[orders.FallBack](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -69,7 +71,7 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation"),
+	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
@@ -182,6 +184,15 @@ var decisions = map[string]decision{
 	"orders.Step.Building":         sentAs("BuildStep.building"),
 	"orders.Step.Good":             sentAs("BuildStep.good"),
 	"orders.Step.Count":            sentAs("BuildStep.count"),
+	"orders.Recruit.Province":      sentAs("RecruitRule.province", "RecruitRule.borders"),
+	"orders.Recruit.Unit":          sentAs("RecruitRule.unit"),
+	"orders.Recruit.Count":         sentAs("RecruitRule.count"),
+	"orders.Stance.Scope":          decidedInside(),
+	"orders.Stance.Stance":         sentAs("StanceRule.stance"),
+	"orders.FallBack.Scope":        decidedInside(),
+	"orders.FallBack.Percent":      sentAs("FallBackRule.strength_percent"),
+	"orders.Scope.Branch":          sentAs("UnitScope.branch"),
+	"orders.Scope.Province":        sentAs("UnitScope.province"),
 	"orders.TrainWorkers.Province": sentAs("TrainWorkersRule.province"),
 	"orders.TrainWorkers.Level":    sentAs("TrainWorkersRule.level"),
 	"orders.TrainWorkers.Count":    sentAs("TrainWorkersRule.count"),
@@ -290,6 +301,7 @@ var decisions = map[string]decision{
 	"military.recruits.id":     sentAs("Recruitment.id"),
 	"military.recruits.done":   sentAs("Recruitment.done"),
 	"military.recruits.escrow": sentAs("Recruitment.paid"),
+	"military.recruits.ruled":  withheld("the nation sees its rules, and what a unit waits for says it"),
 	"military.recruits.price":  withheld("the nation knows what it paid"),
 	"military.recruits.time":   sentAs("Recruitment.needed"),
 
@@ -379,6 +391,35 @@ var decisions = map[string]decision{
 	"diplomacy.Figures.Warships":      sentAs("Embassy.warships"),
 
 	"diplomacy.Treaties.wars": withheld("how the parts are connected"),
+
+	// Only to the two nations of each pact, and what is left of a broken one only to the nation that broke it.
+	"diplomacy.Treaties.pacts":     decidedInside(),
+	"diplomacy.pactTable.bound":    sentAs("Pact.kind", "Pact.notice_ticks"),
+	"diplomacy.pactTable.any":      withheld("tells of the alliances of others"),
+	"diplomacy.pactTable.revision": withheld("only tells when to work the table out again"),
+	"diplomacy.pactTable.read":     withheld("the same"),
+	"diplomacy.Treaties.partings":  decidedInside(),
+	"diplomacy.parting.breaker":    withheld("internal ID. The view goes to that nation"),
+	"diplomacy.parting.other":      withheld("internal ID. The view has the key"),
+	"diplomacy.parting.until":      sentAs("Pact.until_tick"),
+
+	"diplomacy.Duties.answer":   withheld("the rules, which are in the content"),
+	"diplomacy.Duties.revision": withheld("tells of the notices and calls of others"),
+	// Only to the two nations of each notice.
+	"diplomacy.Duties.notices":  decidedInside(),
+	"diplomacy.Notice.Nation":   sentAs("WarNotice.given"),
+	"diplomacy.Notice.Other":    sentAs("WarNotice.given"),
+	"diplomacy.Notice.Start":    sentAs("WarNotice.start_tick"),
+	"diplomacy.Notice.Declared": withheld("the other nation could tell whether an ally has called"),
+	"diplomacy.Notice.callers":  withheld("the other nation could tell which ally has called"),
+	// Only to the caller and the called nation.
+	"diplomacy.Duties.calls": decidedInside(),
+	"diplomacy.Call.Caller":  sentAs("CallToWar.received"),
+	"diplomacy.Call.Called":  sentAs("CallToWar.received"),
+	"diplomacy.Call.Enemy":   withheld("internal ID. The view has the key"),
+	"diplomacy.Call.Until":   sentAs("CallToWar.until_tick"),
+	// Only to the called nation: it tells the caller of a pact with the enemy.
+	"diplomacy.Call.Binding": sentAs("CallToWar.binding"),
 
 	"diplomacy.Wars.truceTicks": withheld("the rules, which are in the content"),
 	"diplomacy.Wars.memory":     withheld("the rules, which are in the content"),

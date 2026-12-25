@@ -231,6 +231,7 @@ func TestWatchedProvinceIsVisible(t *testing.T) {
 	first, second := v.tiles[theirs.ID][0], v.tiles[theirs.ID][1]
 	v.nations[1].lastSeen[first], v.nations[1].lastOwner[first] = 9, 1
 	v.nations[1].lastOwner[second] = 0
+	v.outdate(theirs.ID)
 	if owner, _ := v.KnownOwner(1, theirs.ID); owner != 1 {
 		t.Errorf("remembers owner %d, want the latest", owner)
 	}

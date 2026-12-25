@@ -30,7 +30,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-04: Pacts, alliances and calls to war
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-02, P5-10
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Notice periods, passage, calls to arms and penalties for refusing.

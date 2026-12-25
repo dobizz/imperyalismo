@@ -499,7 +499,7 @@ func TestFortFire(t *testing.T) {
 		sight := a.sight()
 		sight.Fortified = func(id world.ProvinceID) bool { return forts[id] }
 		for range 3 {
-			a.tick += roundTicks - a.tick%roundTicks
+			a.tick += RoundTicks - a.tick%RoundTicks
 			if err := a.m.Fight(a.w, sight, a.tick); err != nil {
 				t.Fatal(err)
 			}
@@ -615,7 +615,7 @@ func TestOccupationAndTheArmies(t *testing.T) {
 	}
 
 	u := g.at(nation, "pikemen", capital, 6)
-	if atHome(g.w, u, false, nil) {
+	if atHome(g.w, u, false, &Sight{}) {
 		t.Error("an occupied province is home to its owner")
 	}
 	if home := homeOf(g.w, u); home == 0 || home == capital {

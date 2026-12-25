@@ -249,8 +249,8 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 | Embassy | Each side sees rough figures about the other; required for trade agreements and embargoes |
 | Trade agreement | Lower tariffs, and with them better matching |
 | Non-aggression pact | War requires 12 hours' notice |
-| Defensive pact | Partners are called when attacked |
-| Alliance | Shared vision and passage; joint war |
+| Defensive pact | The same, and partners are called when attacked |
+| Alliance | The same, and partners are called to every war; shared vision and passage |
 | Vassalage | Tribute for protection; the vassal keeps its economy |
 | Royal marriage | Relation bonus and succession claims; only where historically practised |
 | Embargo | Closes trade with a third nation |
@@ -267,20 +267,51 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - An **embassy** works in both directions. Opening it helps the relation of the two. Each then sees of the other: provinces, population, money (0 for a nation in debt), income per hour, soldiers (units on land) and warships. Civilians and merchant ships do not count. Every number is rounded to one significant digit, and all are taken once an hour, so a new embassy shows nothing until the next hour.
 - A **trade agreement** limits the tariffs of both to 5% of what they buy from each other, whatever they have set; what they have set counts again afterwards. That is all of the better matching: a lower tariff makes more offers fit, and there is no rule besides.
 - An **embargo** on a third nation closes the trade of the side or sides that promise it with that nation, like their own embargo. Their own setting stays as it is and counts again afterwards, so the end of the term lifts no embargo that they set themselves. While bound, opening trade changes only the own setting. The relation of each promising side with the third nation falls once, at the signature. The third nation sees the closed trade, but not why. Against a trade agreement in another treaty, the embargo wins.
+- A **non-aggression pact**, a **defensive pact** and an **alliance** are mutual and last like an embassy. See [Pacts and alliances](#pacts-and-alliances).
 - [War](#war-and-peace) needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
 - **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
 - **Congress:** every 25 game years, nations vote on a resolution such as an embargo, recognition of a claim or condemnation. Votes depend on reputation and relations.
 
+### Pacts and alliances
+
+There are three pacts: a **non-aggression pact**, a **defensive pact** and an **alliance**. Each includes those before it. A treaty has at most one, from 24 to 720 hours long, and needs no embassy. Two nations can replace a pact with a closer one, but a pact that is included in one that they have is refused. Two nations at war can sign one only in the same treaty as their peace.
+
+#### Notice
+
+- A declaration of war on a nation with which one has any of the three only gives notice. The war starts by itself 12 hours later. Both sides see the notice and its end, and nobody else does.
+- A notice cannot be taken back or given twice. It lapses when the two sign a pact, are at war for another reason, or make peace, and when the nation that gave it is bankrupt at the end.
+- The notice ends the pacts between the two at once. A non-aggression pact ends honourably, and the rest of its treaty goes on. A treaty with a defensive pact or an alliance counts as broken by the one who gave notice, with one penalty for all of them together.
+- Whoever breaks a treaty with a pact by command, or loses a pact by refusing a call, still owes notice for 12 hours from then. A declaration in that time starts the war when the 12 hours are over. The other side owes none.
+- Everything else that a declaration does happens when the war starts. Whether there is a cause is judged then too.
+
+#### Calls to arms
+
+- When a war starts, the nation that was attacked calls all its partners with a defensive pact or an alliance. Then the attacker calls its allies.
+- Nobody is called that is bankrupt, is at war with the enemy already or has a truce with it.
+- A called nation has 24 hours to join or refuse. Silence is a refusal.
+- **Joining** starts a war with the enemy at once, like a declaration. The defence of an ally is a cause, so the war costs no reputation and no unrest, and an honoured call earns trust. If the nation has a pact with the enemy, it gives notice instead, and the call counts as honoured right away. Such a notice lapses when the war of every partner that it was given for is over.
+- **Refusing** costs relation and reputation, and ends the defensive pact or alliance with the caller. The rest of the treaty goes on, and nothing counts as broken on top.
+- A call does not bind, so that refusing costs and ends nothing, if the caller started the war without a cause, or if the called nation has a pact with the enemy too. This is decided when the call is made. The called nation is told whether it binds.
+- A call lapses without cost when the war between the caller and the enemy ends, when the pact ends in another way, or when the called nation is at war with the enemy anyway.
+- **Chains:** whoever joins is an attacker like any other, so its own allies are called, and the partners of the enemy too. This always ends: only the start of a war makes calls, and each call that is joined adds a war between two nations that had none.
+- A peace is between two nations. Leaving a war that one has joined costs nothing.
+
+#### Passage
+
+- The land and towns of an ally count as one's own for [supply](#supply), [repair](#navy), [morale, retreat and rally](#rout-and-rally), and as a garrison in a [siege](#sieges). For all but the siege, what counts is what the nation itself last saw the ally hold.
+- When an alliance ends, units stay where they are and lose this.
+- Allies cannot attack each other. Borders stop nobody, allied or not.
+
 ### War and peace
 
-War is between two nations and mutual. A nation declares it, and it counts from the tick in which the command runs. A declaration is refused against an unknown nation or oneself, during a war between the two, and during their truce. Who is at war with whom is public.
+War is between two nations and mutual. A nation declares it, and it counts from the tick in which the command runs, or from the end of the [notice](#pacts-and-alliances) that a pact requires. A declaration is refused against an unknown nation or oneself, during a war between the two, and during their truce. Who is at war with whom is public.
 
 - **Cause:** the server decides whether the declarer has one, only from what the declarer knows:
   - the other nation broke a treaty with it, defaulted on a loan from it or had a spy caught by it, in the last 168 hours;
   - the other nation owns a province that the declarer owned at the start of the match, or lost to it by occupation, as far as the declarer knows.
 
-  The nation is told beforehand against whom it has a cause, and the client asks before it declares, with the cause and the cost. Border disputes and the defence of an ally are not causes yet.
+  The nation is told beforehand against whom it has a cause, and the client asks before it declares, with the cause and the cost. The defence of an ally is a cause for whoever joins by a [call](#pacts-and-alliances). Border disputes are not causes yet.
 - **Without a cause** the declarer pays with relation and reputation, and unrest rises by 10 in each of its provinces that can rebel and is not occupied.
 - **Treaties:** all treaties between the two end as broken by the declarer, loans included, with one reputation penalty for all of them together. Open proposals between them lapse, and what was set aside goes back.
 - **Trade:** nations at war do not trade with each other, like an embargo from both sides. Their own settings stay as they are.
@@ -368,7 +399,7 @@ A player orders one or more units to a hex, or gives them one of the other [orde
 - After that, the unit goes back to where it stood or to what it guards. A guard of a unit has no order left when that unit is gone.
 - **Who is hostile** is one question that movement asks: is this nation hostile to that one? It is if the two are at [war](#war-and-peace). An order to attack names a unit that the player sees of such a nation.
 - **Limits:** a nation looks for hostile units near its own once a second. All ways, also those after an enemy, share the planning of the nation, and its earlier orders come first.
-- The numbers are in `content/balance/movement.yaml`. Falling back at 40% strength is a [standing order](#offline-play-standing-orders), not a stance.
+- The numbers are in `content/balance/movement.yaml`. Falling back at 40% strength is a [standing order](#offline-play-standing-orders), not a stance. A standing order can also set the stance of units, and then it overrides what the player sets by hand.
 
 ### Combat
 
@@ -404,11 +435,11 @@ The numbers are in `content/balance/military.yaml`.
 
 - A unit costs money every economy tick, from the one after it was finished. This is part of the upkeep of the nation, so it can lead into debt. What units eat and use is a matter of [supply](#supply).
 - Morale goes from 0 to 1,000, and a new unit has all of it. It falls by 1 per economy tick while the nation is insolvent. So an army that is never paid has none left after 16 hours and 40 minutes, before the nation is bankrupt, and then it routs.
-- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally that is not [occupied](#occupation), and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back with it: see [Navy](#navy) for ships.
+- Otherwise morale comes back, unless the unit is short of [supply](#supply), and not in the economy tick after a unit was hit, so not for 1 to 2 minutes. In a province of its nation or of an ally that is not [occupied](#occupation) as far as the nation knows, and for ships next to the coast of one, it rises by 100 per economy tick: 10 minutes from none to all. Elsewhere it rises by 34, a third as fast. Strength does not come back with it: see [Navy](#navy) for ships.
 
 ### Supply
 
-- **Sources:** the towns of the nation's own provinces that are [connected](#transport) to its capital, and the capital itself. A nation without its capital draws from the province that its trade goes from. Ships draw from the sea hexes next to each such province that has a port which is not blockaded. An [occupied](#occupation) province is no source for its owner. Land units also draw from the town that their nation occupies. The provinces that the nation last saw an ally hold count too, with all their coasts (alliances come with P6-04).
+- **Sources:** the towns of the nation's own provinces that are [connected](#transport) to its capital, and the capital itself. A nation without its capital draws from the province that its trade goes from. Ships draw from the sea hexes next to each such province that has a port which is not blockaded. An [occupied](#occupation) province is no source for its owner. Land units also draw from the town that their nation occupies. The provinces that the nation last saw an ally hold count too, with all their coasts, whether or not they have a port.
 - **Range:** the cost of the way from the nearest source, over the map as the nation knows it: 12 hexes of plains on land, fewer through hills or jungle, and about 40 hexes at sea. Unexplored hexes count at their guessed cost, as for [movement](#movement). In every own connected province a land unit is in range. Only what the nation has and knows decides this: no foreign unit cuts supply yet.
 - **Consumption:** every economy tick, each military unit and merchant ship that is in range draws its food and supplies from the national stockpile. The people eat first, and any food feeds soldiers as it feeds people. If the stock does not cover all that they need, every one of them gets the same share, so all of them have less than they need. Nothing is on credit.
 - **Stages:** a military unit counts the economy ticks in which it has had less food than it needs, whether it was out of range or the stock was empty.
@@ -434,7 +465,7 @@ The numbers are in `content/balance/military.yaml`.
 
 - A military unit whose morale reaches 0 **routs**, whether from battle, from going unpaid or for want of supply. It drops its order and flees. It does not strike and does not go after anybody, but it can be hit. Merchant ships and civilians do not rout, and a unit aboard does only once it is on land. A routed ship flees with who is aboard.
 - **No orders:** an order to move, stop, attack, patrol or guard leaves routed units out. If it names no others, it is refused like an order that none of the units can carry out. The stance can still be set, and the unit can be disbanded.
-- **Which town:** one of its own nation that is not [occupied](#occupation), one that its nation occupies (by land only), or one of an ally (alliances come with P6-04), nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw it in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
+- **Which town:** one of its own nation that is not [occupied](#occupation), one that its nation occupies (by land only), or one of an ally, nearest by the cost of the way over the map as the nation knows it. Of several equally near it is the one furthest north, then west. An ally's town counts if the nation last saw it in the ally's hands. A town is **safe** if no hostile unit that the nation sees is on it or next to it. Ships flee to the sea hex where new ships of a coastal province appear.
 - **The way** avoids all hexes on or next to hostile units that the nation sees, except the one where the unit starts. If no safe town has such a way, the unit takes the nearest safe town that it can reach at all. If there is none, it stands where it is, still routed. A full town is treated as in [Movement](#movement): the unit stops on the nearest free hex, or in the town if that hex is in danger.
 - **Looking again:** it looks for another way when a hostile unit comes to its town or into its way, and else every 30 seconds while it is not there yet or has found no town. A hostile unit that its nation does not see changes nothing.
 - **Rallying:** a routed unit obeys again once it has 300 morale and is in the town that it fled to, or has found none. It never rallies on the way. At home that takes about 3 minutes.
@@ -455,7 +486,7 @@ Ships move on water like land units on land, and never leave it. No order, chase
 
 **Sinking:** a ship that is gone, in battle or by starving, takes all who are aboard with it, and their people.
 
-**Repair:** a ship that has no order, was not hit a short while ago and lies on water next to a province of its nation, or of an ally, with a [connected](#transport) port that is not blockaded, gets 1% of its full strength back every economy tick. All of its strength costs half the money price of the ship, in proportion to what comes back. Nothing is on credit: a nation that is insolvent repairs nothing, and one with too little money for all of its ships repairs each by the same share. Ships that are short of supply are repaired too. Land units do not get strength back.
+**Repair:** a ship that has no order, was not hit a short while ago and lies on water next to a province of its nation with a [connected](#transport) port that is not blockaded, or next to a coast that it last saw an ally hold, gets 1% of its full strength back every economy tick. All of its strength costs half the money price of the ship, in proportion to what comes back. Nothing is on credit: a nation that is insolvent repairs nothing, and one with too little money for all of its ships repairs each by the same share. Ships that are short of supply are repaired too. Land units do not get strength back.
 
 ## Technology and espionage
 
@@ -517,19 +548,19 @@ Standing orders are part of the simulation and run identically whether or not th
 | Reserves | Never let grain fall under 300 or treasury under 1,000 |
 | Train workers | Keep at least 5 artisans in a province |
 | Recruitment | Keep 6 infantry in each border town |
-| Military stance | Hold, defend, or fall back at 40% strength |
-| Fallback | Retreat to the nearest owned or allied town with a safe path; if none exists, hold |
+| Military stance | Hold in this province, be aggressive everywhere else |
+| Fallback | At 40% strength, retreat to the nearest owned or allied town with a safe path; if none exists, hold |
 | Diplomacy | Auto-accept trade agreements above relation 50; always join defensive wars |
 | Alerts | Email or browser notification for war, siege, insolvency or a proposal |
 
 Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the "while you were away" report with its reason.
 
-So far a nation can set reserves, and train workers, trade and build by rule. The other kinds of the table come with their own tasks.
+So far a nation can set reserves, and train workers, trade, build, recruit, set stances and fall back by rule. The other kinds of the table come with their own tasks.
 
 - **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
 - **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).
-- **When:** rules run directly after the commands of a tick, before movement. Those about the economy run once in each economy tick, nation by nation and by priority, and each sees what those before it did. They run the same whether or not anybody is connected.
-- **Cost:** a rule says what it would do and everything that it costs, and acts only if the whole cost is above the reserves. What was ordered and is not yet paid counts as spent: workers who wait for their training, and a building that a rule ordered and that is next in its queue. A rule can do no more than a command of the player.
+- **When:** rules run directly after the commands of a tick, before movement. Those about the economy, recruits and stances run once in each economy tick, and those about falling back once a second, with each round of combat. They run nation by nation and by priority, and each sees what those before it did. They run the same whether or not anybody is connected.
+- **Cost:** a rule says what it would do and everything that it costs, and acts only if the whole cost is above the reserves. What was ordered and is not yet paid counts as spent: workers who wait for their training, a building that a rule ordered and that is next in its queue, and all recruits that rules ordered. A rule can do no more than a command of the player.
 - **Paid later:** what a rule ordered is paid only while the reserves stay, also when they were set or raised afterwards. Until then it waits. What the player orders itself replaces the order of the rule and is not bound.
 - **Train workers:** "keep at least N artisans (or masters) in this province", with N from 1 to 1000. It orders what is missing, counts those who wait for their training, and orders fewer if the people or the stock above the reserves allow only some.
 - **Buy:** "buy up to N of a good at P or less each, while the stock is under S". When the stock and all cargo of the good on its way are under S, the rule posts an offer to everyone for what is missing, rounded up to whole units: at most N, and fewer if the money above the reserve pays only for some. **Sell:** "sell up to N at P or more each, while the stock is over S". It offers what is above S and the reserve of the good, and at most N.
@@ -540,7 +571,22 @@ So far a nation can set reserves, and train workers, trade and build by rule. Th
   - The next run also cancels the offer of a rule that was changed or turned off. Removing a rule cancels it at once.
   - Two rules of a nation never trade with each other, and each counts only its own offer. A nation that may not buy, because of a debt or a loan in default, gets that as the outcome.
 - **Build:** an ordered list of up to 10 entries for one province, each "this building, until the province has N of them". When the construction queue of the province is empty, the rule orders the first entry that is not reached. It waits for the money and goods of that entry and does not go on to the next. It passes over an entry that the province cannot have now, for want of a place, a known deposit, a free slot or a technology, and comes back to it when that changes. It remembers no position, so it builds again what was lost and counts what the player built. What it has ordered stays in the queue when the rule is turned off or removed, and can be cancelled there.
-- **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, offer open, offer taken back, no free offer, not allowed to buy because of a debt, building not possible here, or not possible now. A rule for a lost province stays and says so. It can still be turned off.
+- **Recruit:** "keep at least N units of this type in this province", or "in each border province", with N from 1 to 100.
+  - It counts the nation's units of the type that stand in the province, are aboard a ship at its coast or, for ships, lie next to its coast, and those in its recruitment queue. A ship next to two provinces counts in both. The rule orders what is missing, and fewer if the people, the queue or the stock above the reserves allow only some.
+  - A **border province** is one of the nation's own that touches by land a province that the nation last saw another nation hold, as owner or occupier, which is not its ally. Land that nobody owns makes no border. The rule goes through them in the order of their IDs. For ships it leaves out those without a coast.
+  - **Units that march away are missing, and the rule replaces them.** A player who keeps sending the garrison to the front gets a new one each time, as long as there are people and stock. The reserves are the limit.
+  - It recruits nothing while the nation is insolvent, or in a province that is hungry or occupied. What it has ordered stays in the queue when the rule is turned off or removed, and can be cancelled there.
+- **Units of a rule:** a rule about stances or falling back is for all land units, all warships, or all military units that are in one province at that time, which may be anybody's or a sea zone. Of the rules of one kind that are on, the first by priority that has a unit among its units decides about that unit. So "never fall back" for one province above "at 40%" for all land units keeps a garrison there. Merchant ships and civilians are never among them, and neither are units aboard.
+- **Stance:** "these units have this stance". In each economy tick the rule sets it for those that have another one. While it is on, it overrides within a minute what the player sets by hand.
+- **Fall back:** "these units withdraw when their strength is P% of full or less", with P from 0 to 90, where 0 means never.
+  - An army is all units of the nation on one hex that the same rule decides about. It falls back if one of the units on the hex was hit since the last economy tick and the strength of the army together is at P or under it.
+  - It goes where units that [rout](#rout-and-rally) would flee: to the nearest safe town that is its own, occupied by it or an ally's, by a way that avoids the hostile units that the nation sees, or by the shortest way if there is none that does. Warships go to the harbour of such a town. If the town is full, some units stop next to it.
+  - If there is no such town, the army holds, and the outcome says so. The rule looks again every 30 seconds.
+  - An army that is in or next to a safe town stays. A town with an enemy next to it is not safe, so its garrison leaves too, unless a rule above says otherwise.
+  - Units get a plain order to move. So the player can call them back with another one, and units that are on such an order, embark or disembark are left alone, whoever gave it. All others fall back, also those that guard, patrol or attack. Units that rout already flee and are left out.
+  - The way counts against the planning of the nation. The orders of the player come first, so the army may leave a little later.
+  - The enemy can still strike units on their way out, and one that is weak may not make it.
+- **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, offer open, offer taken back, no free offer, not allowed to buy because of a debt, building not possible here, or not possible now, unit not possible here, or no safe town. A rule for a lost province stays and says so. It can still be turned off.
 
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
 

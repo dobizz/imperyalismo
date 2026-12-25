@@ -121,15 +121,23 @@ func decodeSetStance(m *pb.SetStance) (order, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch m.GetStance() {
-	case pb.Stance_STANCE_HOLD:
-		return setStance{list, world.HoldStance}, nil
-	case pb.Stance_STANCE_DEFENSIVE:
-		return setStance{list, world.DefensiveStance}, nil
-	case pb.Stance_STANCE_AGGRESSIVE:
-		return setStance{list, world.AggressiveStance}, nil
+	stance, err := decodeStance(m.GetStance())
+	if err != nil {
+		return nil, err
 	}
-	return nil, errStance
+	return setStance{list, stance}, nil
+}
+
+func decodeStance(sent pb.Stance) (world.Stance, error) {
+	switch sent {
+	case pb.Stance_STANCE_HOLD:
+		return world.HoldStance, nil
+	case pb.Stance_STANCE_DEFENSIVE:
+		return world.DefensiveStance, nil
+	case pb.Stance_STANCE_AGGRESSIVE:
+		return world.AggressiveStance, nil
+	}
+	return 0, errStance
 }
 
 func (o setStance) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {

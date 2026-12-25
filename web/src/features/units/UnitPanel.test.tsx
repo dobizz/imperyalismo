@@ -8,6 +8,8 @@ import { hexIndex } from "../../game/worldMap";
 import { request } from "../../net/api";
 import {
   CommandResultCode,
+  ObligationsSchema,
+  PactKind,
   Stance,
   SupplyStage,
   ViewSnapshotSchema,
@@ -713,6 +715,57 @@ test("the dialog says until when a truce holds, and then declares nothing", asyn
   expect(dialog()).toBeNull();
 });
 
+const pacts = (kind: PactKind, times: { noticeTicks?: number; untilTick?: number }) => ({
+  obligations: create(ObligationsSchema, { pacts: [{ nation: "korea", kind, ...times }] }),
+});
+
+test("with a pact the dialog says that a declaration only gives notice, and until when", async () => {
+  await open(ONE);
+  await own({ 3: { owner: "korea", province: "paris" } });
+  await see(pacts(PactKind.NON_AGGRESSION, { noticeTicks: 216_000 }));
+  await click({ hex: 3 });
+  await press("Declare war on KOREA…");
+  const text = () => dialog()?.textContent;
+  expect(text()).toContain("Give KOREA notice of war?");
+  expect(text()).toContain("You have a non-aggression pact with KOREA, so this only gives notice");
+  expect(text()).toContain("the war starts by itself in 12 h");
+  expect(text()).toContain("ends at once, without blame");
+  expect(text()).toContain("whether you have one when the war starts");
+  await see(pacts(PactKind.ALLIANCE, { noticeTicks: 216_000 }));
+  expect(text()).toContain("You have an alliance with KOREA");
+  expect(text()).toContain("breaks that treaty at once, which costs −20 reputation");
+  await see({ tick: 100, ...pacts(PactKind.UNSPECIFIED, { untilTick: 400 }) });
+  expect(text()).toContain("You broke a pact with KOREA a short while ago");
+  expect(text()).toContain("by itself in 1 min");
+  await press("Give notice");
+  await press("Giving notice…"); // Once is enough.
+  expect(orders()).toEqual([{ kind: "declareWar", nation: "korea" }]);
+  await answer();
+  expect(dialog()).toBeNull();
+
+  const notices = [{ nation: "korea", given: true, startTick: 700 }];
+  await see({ obligations: create(ObligationsSchema, { notices }) });
+  await press("Declare war on KOREA…");
+  expect(text()).toContain("You have given KOREA notice of war");
+  expect(text()).toContain("starts by itself in 2 min");
+  expect(button("Give notice") ?? button("Declare war")).toBeNull();
+  await press("Close");
+  expect(dialog()).toBeNull();
+});
+
+test("an attack does not follow a notice, for the war is far away", async () => {
+  await open(unit(1n, 0, FIGHTER), unit(8n, 3, { ...MALI, owner: "korea" }));
+  await see(pacts(PactKind.DEFENSIVE, { noticeTicks: 600 }));
+  await box([1n]);
+  await press("Attack");
+  await click({ hex: 3 });
+  expect(dialog()?.textContent).toContain("Order it again once there is war");
+  await press("Give notice");
+  await answer();
+  await see({ warfare: warfare({ wars: [{ aggressor: "ming", defender: "korea" }] }) });
+  expect(orders().map(({ kind }) => kind)).toEqual(["declareWar"]);
+});
+
 test("an attack at peace asks for the war first, and follows once it has begun", async () => {
   await open(unit(1n, 0, FIGHTER), unit(2n, 0, FIGHTER), unit(8n, 3, { ...MALI, owner: "korea" }));
   const war = warfare({ wars: [{ aggressor: "ming", defender: "korea" }] });
@@ -754,5 +807,8 @@ test("the dialog does without the costs until they are there", async () => {
   await click({ hex: 3 });
   await press("Declare war on KOREA…");
   expect(document.querySelectorAll("dd")).toHaveLength(0);
+  expect(dialog()?.textContent).not.toContain("reputation");
+  await see(pacts(PactKind.DEFENSIVE, { noticeTicks: 600 }));
+  expect(dialog()?.textContent).toContain("breaks that treaty at once.");
   expect(dialog()?.textContent).not.toContain("reputation");
 });
