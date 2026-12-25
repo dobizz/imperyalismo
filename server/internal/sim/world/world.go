@@ -39,12 +39,14 @@ type Tile struct {
 	Province ProvinceID
 }
 
-// Nation is a nation that takes part in the match.
+// Nation is a nation in the match: one with a seat, or a minor nation.
 type Nation struct {
 	ID NationID
 	// Key is the key of its [content.Nation].
 	Key     string
 	Capital ProvinceID
+	// Minor marks a nation that has no seat, see [content.Nation].
+	Minor bool
 }
 
 // Province is an area of land, or a sea zone.
@@ -148,6 +150,34 @@ func (w *World) Nation(id NationID) (Nation, bool) { return w.nations.get(id) }
 
 // Nations iterates over the nations.
 func (w *World) Nations() iter.Seq[Nation] { return w.nations.all() }
+
+// Players iterates over the nations that have a seat.
+func (w *World) Players() iter.Seq[Nation] { return w.nationsThat(false) }
+
+// Minors iterates over the minor nations.
+func (w *World) Minors() iter.Seq[Nation] { return w.nationsThat(true) }
+
+func (w *World) nationsThat(areMinor bool) iter.Seq[Nation] {
+	return func(yield func(Nation) bool) {
+		for _, n := range w.nations.rows {
+			if n.Minor == areMinor && !yield(n) {
+				return
+			}
+		}
+	}
+}
+
+// IsMinor reports whether a nation exists and is a minor one.
+func (w *World) IsMinor(id NationID) bool {
+	n, ok := w.nations.get(id)
+	return ok && n.Minor
+}
+
+// IsPlayer reports whether a nation exists and has a seat.
+func (w *World) IsPlayer(id NationID) bool {
+	n, ok := w.nations.get(id)
+	return ok && !n.Minor
+}
 
 // Province returns a province, and whether it exists.
 func (w *World) Province(id ProvinceID) (Province, bool) { return w.provinces.get(id) }

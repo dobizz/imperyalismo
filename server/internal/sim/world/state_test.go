@@ -113,7 +113,7 @@ func TestReadsUnitsOfVersion1(t *testing.T) {
 		t.Fatal("this test no longer knows where the morale is")
 	}
 	old := slices.Delete(slices.Clone(data), start, start+length)
-	loop, err := kernel.DecodeOldState(1, old, world.Blank(worldtest.Content()))
+	loop, err := kernel.DecodeOldState(1, beforeMinors(w, old), world.Blank(worldtest.Content()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestStrengthOfOlderVersions(t *testing.T) {
 		start++
 	}
 	const length = 2 + 2 // Of the strength and the full strength.
-	loop, err := kernel.DecodeOldState(4, slices.Delete(slices.Clone(data), start, start+length), world.Blank(set))
+	loop, err := kernel.DecodeOldState(4, beforeMinors(w, slices.Delete(slices.Clone(data), start, start+length)), world.Blank(set))
 	if err != nil {
 		t.Fatal(err)
 	}

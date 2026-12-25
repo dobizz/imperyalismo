@@ -44,7 +44,8 @@ import (
 //
 // Version 11 added who broke a pact a short while ago, the notices of war and the calls to arms.
 //
-// Version 12 added the points of both sides of a war, and the peace conferences.
+// Version 12 added the points of both sides of a war, the peace conferences, and the minor nations with the favour
+// that they have for others.
 const SnapshotVersion = 12
 
 // oldestSnapshot is the oldest version that can be read.

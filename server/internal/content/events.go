@@ -316,6 +316,11 @@ func twoNations(nation, other NationRef) []violation {
 func (l *loader) checkEvents(set *Set) {
 	for key, e := range set.Events.All() {
 		at := l.keys[KindEvents][key]
+		for i, actor := range e.Actors {
+			if n, _ := set.Nations.Get(string(actor)); n.Minor {
+				l.report(at, "actors[%d]: %q is a minor nation, which decides nothing", i, actor)
+			}
+		}
 		for i, c := range e.Conditions {
 			if province, _ := set.Map.Get(string(c.Province)); c.Province != "" && province.Type != ProvinceLand {
 				l.report(at, "conditions[%d]: %q is a sea zone", i, c.Province)

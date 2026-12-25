@@ -354,7 +354,7 @@ const matchesPerCheck = 1000
 func checkManyMatches(t *testing.T, set *content.Set) {
 	t.Helper()
 	var keys []string
-	for key, n := range set.Nations.All() {
+	for key, n := range set.Playable() {
 		if n.Capital != "" {
 			keys = append(keys, key)
 		}
