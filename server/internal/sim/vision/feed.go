@@ -96,6 +96,7 @@ type Feed struct {
 	obligations *pb.Obligations // The same.
 	relations   []*pb.Relation  // The same.
 	treaties    *pb.Treaties    // The same.
+	peace       *pb.PeaceTalks  // The same.
 	spare       []visibleUnit   // Only its memory is used again.
 }
 
@@ -135,6 +136,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.warfare, f.occupations = f.sight.warfare, f.sight.occupations
 	f.reach, f.obligations = f.vision.reach(f.nation, f.sight), f.sight.obligations
 	f.relations, f.treaties = f.sight.relations, f.sight.treaties
+	f.peace = f.sight.peace
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -184,6 +186,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.Obligations = obligationsDelta(f.obligations, f.sight.obligations)
 	delta.Relations = relationsDelta(f.relations, f.sight.relations)
 	delta.Treaties = treatiesDelta(f.treaties, f.sight.treaties)
+	delta.PeaceTalks = peaceDelta(f.peace, f.sight.peace)
 	return delta
 }
 

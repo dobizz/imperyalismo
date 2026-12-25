@@ -42,6 +42,8 @@ type Books struct {
 	Armies Armies
 	// Duties may be nil, and then no view has pacts, notices or calls.
 	Duties Duties
+	// Peace may be nil, and then no view has war points or peace conferences.
+	Peace Peace
 	// Relations may be nil, and then no view says how the nations stand.
 	Relations Relations
 	// Treaties may be nil, and then no view has treaties or proposals.
@@ -65,6 +67,7 @@ func (v *Vision) Follow(books Books) {
 	v.readObligations()
 	v.readRelations()
 	v.readTreaties()
+	v.readPeace()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }

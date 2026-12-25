@@ -120,6 +120,8 @@ message ViewSnapshot {
   repeated Relation relations = 31;
   // The treaties and open proposals of the nation. Not set if there are none.
   Treaties treaties = 32;
+  // How the wars of the nation stand, and the peace conferences that it has a part in. Not set if it has no war.
+  PeaceTalks peace_talks = 33;
 }
 
 // Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
@@ -253,6 +255,65 @@ message CallToWar {
   uint32 until_tick = 4;
   // Only for the nation that was called: refusing costs relation, reputation and the pact.
   bool binding = 5;
+}
+
+// PeaceTalks is what a nation may know of the points in its own wars and of peace conferences. Others learn of none
+// of it.
+message PeaceTalks {
+  // By nation.
+  repeated WarPoints points = 1;
+  // The conference on the nation itself and those on its enemies, by nation.
+  repeated PeaceConference conferences = 2;
+}
+
+// WarPoints is what each side of a war has achieved against the other.
+message WarPoints {
+  // The key of the other nation.
+  string nation = 1;
+  uint32 own = 2;
+  uint32 other = 3;
+  // The first tick at which the nation can open a conference on the other, as far as time goes. Later than the war
+  // alone would make it if the other has refused one a short while ago.
+  uint32 open_tick = 4;
+}
+
+// PeaceConference is a settlement of the wars with one nation.
+message PeaceConference {
+  // The key of the nation that it is on.
+  string nation = 1;
+  // The tick at which it ends. Silence counts then.
+  uint32 end_tick = 2;
+  // What AnswerConference names. Only for the nation that it is on, and 0 for others.
+  uint32 revision = 3;
+  // Those who take part, by nation.
+  repeated ConferenceParty parties = 4;
+}
+
+// ConferenceParty is a nation that takes part in a conference, with what it demands.
+message ConferenceParty {
+  // The key of the nation.
+  string nation = 1;
+  // In the order of the demands.
+  repeated ProvinceDemand provinces = 2;
+  // In thousandths of a ducat, or 0 for none.
+  int64 money = 3;
+  // The points that the money costs.
+  uint32 money_cost = 4;
+  // Whether the party would get the money if the other nation accepted.
+  bool money_granted = 5;
+}
+
+// ProvinceDemand is a demand for a province.
+message ProvinceDemand {
+  // The key of the province.
+  string province = 1;
+  // The points that it costs.
+  uint32 cost = 2;
+  // Whether the party would get it if the other nation accepted. Those who take part are told what holds if the
+  // province belongs to that nation and is not its last. The nation itself is told what would happen.
+  bool granted = 3;
+  // Whether the party would get it if the other nation said nothing until the end. Only for that nation.
+  bool granted_by_silence = 4;
 }
 
 // Warfare says who is at war. Wars are public. Truces and causes are those of the nation that gets the view.
@@ -593,6 +654,8 @@ message ViewDelta {
   repeated Relation relations = 31;
   // All of it anew, in place of the last. Not set if it is the same.
   Treaties treaties = 32;
+  // All of it anew, in place of the last. Not set if it is the same.
+  PeaceTalks peace_talks = 33;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.

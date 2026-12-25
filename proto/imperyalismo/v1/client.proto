@@ -66,6 +66,9 @@ message Command {
     CloseTreatyProposal close_treaty_proposal = 23;
     BreakTreaty break_treaty = 24;
     DeclareWar declare_war = 25;
+    OpenConference open_conference = 26;
+    SetDemands set_demands = 27;
+    AnswerConference answer_conference = 28;
     ChooseEvent choose_event = 30;
     QueueBuilding queue_building = 40;
     MoveConstruction move_construction = 41;
@@ -166,6 +169,35 @@ message AnswerCall {
 message DeclareWar {
   // The key of the other nation.
   string nation = 1;
+}
+
+// OpenConference opens a peace conference on a nation that the sender is at war with. The war must have lasted for a
+// while, and the sender must have more points in it than the other side: see PeaceTalks in the view.
+message OpenConference {
+  // The key of the other nation.
+  string nation = 1;
+}
+
+// SetDemands replaces all demands of the sender in the conference on a nation. A nation that is at war with that one
+// takes part from its first demands on, which may be none. They may not cost more than the balance of the sender.
+message SetDemands {
+  // The key of the nation that the conference is on.
+  string nation = 1;
+  // The keys of the provinces, the most important first: what no longer fits in the end is dropped from the last on.
+  // The sender must know them as provinces of that nation.
+  repeated string provinces = 2;
+  // In thousandths of a ducat, or 0 for none. It is dropped before any province.
+  int64 money = 3;
+}
+
+// AnswerConference ends the conference on the sender itself.
+message AnswerConference {
+  // Accepting carries out all that is demanded and makes peace with all who take part. Refusing ends the conference
+  // and nothing else.
+  bool accept = 1;
+  // The revision of the conference that the player saw, needed to accept. The answer is refused if the demands have
+  // changed since, as if there were no conference.
+  uint32 revision = 2;
 }
 
 // QueueBuilding adds a building to the end of the construction queue of the player's own province. The
