@@ -18,7 +18,50 @@ message ServerMessage {
     CommandResult command_result = 4;
     Notice notice = 5;
     Pong pong = 6;
+    ChatHistory chat_history = 7;
+    ChatMessage chat_message = 8;
+    ChatResult chat_result = 9;
   }
+}
+
+// ChatHistory has what the player may read of the chat. It comes once after the connection, and again when the player
+// mutes a nation or undoes that. It replaces all messages and mutes that the client has.
+message ChatHistory {
+  // The newest messages, oldest first.
+  repeated ChatMessage messages = 1;
+  // The keys of the nations that the player has muted.
+  repeated string muted = 2;
+}
+
+// ChatMessage is something that a player wrote. The text is not to be trusted: show it as text and nothing else.
+message ChatMessage {
+  // The key of the nation of the sender.
+  string sender = 1;
+  // The key of the nation that it is for, or empty for everyone.
+  string recipient = 2;
+  string body = 3;
+  // When it was saved, in seconds since 1970 in UTC.
+  int64 sent_at = 4;
+}
+
+// ChatResult answers a SendChat or MuteNation. It never tells anything about the other nation, such as whether
+// somebody is there or has muted the sender.
+message ChatResult {
+  uint32 nonce = 1;
+  ChatResultCode code = 2;
+}
+
+enum ChatResultCode {
+  CHAT_RESULT_CODE_UNSPECIFIED = 0;
+  CHAT_RESULT_CODE_DONE = 1;
+  // Too much at once. The client may try again a few seconds later.
+  CHAT_RESULT_CODE_RATE_LIMITED = 2;
+  // Nothing is left of the text, or it is too long.
+  CHAT_RESULT_CODE_INVALID_TEXT = 3;
+  // No such other nation is in the match.
+  CHAT_RESULT_CODE_INVALID_NATION = 4;
+  // The server could not save it.
+  CHAT_RESULT_CODE_FAILED = 5;
 }
 
 // Welcome accepts a Hello.

@@ -17,7 +17,32 @@ message ClientMessage {
     Command command = 2;
     SetViewport set_viewport = 3;
     Ping ping = 4;
+    SendChat send_chat = 5;
+    MuteNation mute_nation = 6;
   }
+}
+
+// SendChat says something to the players of the match. The sender is always the player of the session. The answer is a
+// ChatResult, and before that the message itself comes back to the sender like to everybody who may read it. It is
+// not a command: it never touches the match.
+message SendChat {
+  // Chosen by the client and returned with the answer.
+  uint32 nonce = 1;
+  // The key of a nation, or empty for everyone.
+  string recipient = 2;
+  // 1 to 500 characters. The server makes line breaks spaces, and removes characters that nobody sees or that change
+  // the direction of writing.
+  string body = 3;
+}
+
+// MuteNation hides what a nation writes from the player of the session, or shows it again. Nobody else learns of it.
+// The answer is a ChatHistory, which replaces all messages, and a ChatResult.
+message MuteNation {
+  // As in SendChat.
+  uint32 nonce = 1;
+  // The key of the nation.
+  string nation = 2;
+  bool muted = 3;
 }
 
 // Hello is the first message on a socket. The ticket that opened the socket identifies the player.

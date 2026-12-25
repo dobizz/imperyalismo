@@ -138,6 +138,40 @@ func TestMalformedRepeats(t *testing.T) {
 	}
 }
 
+func TestChatLimit(t *testing.T) {
+	t.Parallel()
+	l, pass := testLimits()
+	for i := range chatBurst {
+		if !l.Chat(matchID, 1) {
+			t.Fatalf("message %d has no token", i+1)
+		}
+	}
+	if l.Chat(matchID, 1) {
+		t.Error("one too many")
+	}
+	if !l.Chat(matchID, 2) || !l.Chat("match-2", 1) {
+		t.Error("another seat has no bucket of its own")
+	}
+	spendMessages(t, l, messageBurst, Allowed) // Commands have theirs.
+	pass(chatEvery - 1)
+	if l.Chat(matchID, 1) {
+		t.Error("a token came too early")
+	}
+	pass(1)
+	if !l.Chat(matchID, 1) || l.Chat(matchID, 1) {
+		t.Error("want exactly one more")
+	}
+	pass(chatBurst * chatEvery) // The other buckets are full before this one, which keeps the seat until it is.
+	for range chatBurst {
+		l.Chat(matchID, 1)
+	}
+	pass(sweepEvery)
+	l.openWait(aliceSeat)
+	if len(l.seats) != 0 {
+		t.Errorf("%d seats are left", len(l.seats))
+	}
+}
+
 func TestTicketLimit(t *testing.T) {
 	t.Parallel()
 	l, pass := testLimits()
@@ -230,7 +264,7 @@ func TestNoRoomForAnswers(t *testing.T) {
 		}
 	}
 	command := train(1, "anywhere")
-	for name, got := range map[string]error{"pong": s.receive(ping(1)), "limited": s.drop(command)} {
+	for name, got := range map[string]error{"pong": s.receive(ping(1)), "limited": s.drop(command), "chat": s.drop(sendChat(1, "", "hi"))} {
 		if !errors.Is(got, errTooSlow) {
 			t.Errorf("%s: %v", name, got)
 		}

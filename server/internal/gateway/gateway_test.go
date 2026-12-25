@@ -48,6 +48,7 @@ type fakeStore struct {
 	tickets map[string]store.SocketTicket // By the hash.
 	ended   map[store.UserID]bool         // Whose session is over.
 	err     error
+	chat    fakeChat
 }
 
 func (f *fakeStore) set(change func()) {
@@ -167,6 +168,9 @@ func inBubble(t *testing.T, test func(t *testing.T, s *site)) {
 		s := newSite(t, set, synctest.Wait)
 		test(t, s)
 		s.stop()
+		if len(s.gateway.rooms) != 0 {
+			t.Error("a room is kept without a socket")
+		}
 		if s.gateway.newest[seatKey{matchID, 1}] != nil || s.gateway.newest[seatKey{matchID, 2}] != nil {
 			t.Error("a closed socket still has its place")
 		}
@@ -192,11 +196,12 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 		t.Fatal(err)
 	}
 	s.match = &fakeRunning{Match: running, seats: []store.Seat{
-		{No: 1, User: "alice", Controller: store.ControllerHuman},
-		{No: 2, User: "bob", Controller: store.ControllerHuman},
-		{No: 3, User: "", Controller: store.ControllerBot},
-		{No: 4, User: "dora", Controller: store.ControllerBot}, // Not possible today, but it must not matter.
+		{No: 1, Nation: "venice", User: "alice", Controller: store.ControllerHuman},
+		{No: 2, Nation: "ming_china", User: "bob", Controller: store.ControllerHuman},
+		{No: 3, Nation: "ottoman_empire", User: "", Controller: store.ControllerBot},
+		{No: 4, Nation: "france", User: "dora", Controller: store.ControllerBot}, // Not possible today, but it must not matter.
 	}}
+	s.store.chat = fakeChat{match: s.match, muted: map[store.UserID][]int{}}
 	s.gateway = New(Config{
 		PublicURL: origin, Store: s.store, Gate: openGate{}, Lobby: nil,
 		Running: func(id store.MatchID) (Match, bool) { return s.match, id == matchID },
@@ -356,13 +361,18 @@ func (p *player) read() (*pb.ServerMessage, error) {
 	return m, proto.Unmarshal(data, m)
 }
 
+// next returns the next message, but skips the history of the chat, which may come at any time after the Welcome.
 func (p *player) next() *pb.ServerMessage {
 	p.t.Helper()
-	m, err := p.read()
-	if err != nil {
-		p.t.Fatalf("read: %v", err)
+	for {
+		m, err := p.read()
+		if err != nil {
+			p.t.Fatalf("read: %v", err)
+		}
+		if m.GetChatHistory() == nil {
+			return m
+		}
 	}
-	return m
 }
 
 // result reads until the next result of a command.
@@ -866,10 +876,10 @@ func TestRightsEndWhileTheSocketIsOpen(t *testing.T) {
 			s.store.set(func() { s.store.ended["alice"] = true })
 		}, errSessionEnded, sessionEvery},
 		"a bot takes over": {func(s *site) {
-			s.match.set([]store.Seat{{No: 1, User: "alice", Controller: store.ControllerBot}, {No: 2, User: "bob", Controller: store.ControllerHuman}})
+			s.match.set([]store.Seat{{No: 1, User: "alice", Controller: store.ControllerBot}, {No: 2, Nation: "ming_china", User: "bob", Controller: store.ControllerHuman}})
 		}, errSeatLost, step},
 		"account deleted": {func(s *site) {
-			s.match.set([]store.Seat{{No: 1, Controller: store.ControllerBot}, {No: 2, User: "bob", Controller: store.ControllerHuman}})
+			s.match.set([]store.Seat{{No: 1, Controller: store.ControllerBot}, {No: 2, Nation: "ming_china", User: "bob", Controller: store.ControllerHuman}})
 		}, errSeatLost, step},
 	} {
 		t.Run(name, func(t *testing.T) {

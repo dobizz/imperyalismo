@@ -39,13 +39,17 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 					'seat', to_jsonb(p) - 'user_id' - 'match_id',
 					'result', to_jsonb(r) - 'match_id' - 'seat_no',
 					'chat_messages', (
-						SELECT coalesce(jsonb_agg(to_jsonb(c) - 'match_id' - 'sender_seat' ORDER BY c.id), '[]')
-						FROM chat_messages c WHERE c.match_id = p.match_id AND c.sender_seat = p.seat_no)
+						SELECT coalesce(jsonb_agg(to_jsonb(c) - 'match_id' - 'sender_user_id' - 'recipient_user_id' ORDER BY c.id), '[]')
+						FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id),
+					'muted_seats', (
+						SELECT coalesce(jsonb_agg(q.muted_seat ORDER BY q.muted_seat), '[]')
+						FROM chat_mutes q WHERE q.match_id = m.id AND q.user_id = u.id)
 				) ORDER BY m.created_at, m.id), '[]')
 				FROM matches m
 				LEFT JOIN match_seats p ON p.match_id = m.id AND p.user_id = u.id
 				LEFT JOIN match_results r ON r.match_id = p.match_id AND r.seat_no = p.seat_no
-				WHERE p.user_id = u.id OR m.host_user_id = u.id)
+				WHERE p.user_id = u.id OR m.host_user_id = u.id
+					OR EXISTS (SELECT FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id))
 		))
 		FROM users u WHERE u.id = $1`, id).Scan(&document)
 	if errors.Is(err, pgx.ErrNoRows) {
