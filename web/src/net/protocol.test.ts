@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import goFixture from "../../../server/internal/prototest/testdata/go.json";
 import { ClientMessageSchema } from "./gen/imperyalismo/v1/client_pb";
 import {
+  ChatResultCode,
   CommandResultCode,
   NoticeCode,
   ServerMessageSchema,
@@ -20,13 +21,41 @@ type ServerInit = MessageInitShape<typeof ServerMessageSchema>["message"];
 const clientMessages: Record<string, ClientInit> = {
   "client.command": { case: "command", value: { clientCommandId: commandId } },
   "client.hello": { case: "hello", value: { protocolVersion: 1 } },
+  "client.mute_nation": {
+    case: "muteNation",
+    value: { nonce: 10, nation: "ming_china", muted: true },
+  },
   "client.ping": { case: "ping", value: { nonce: maxUint32 } },
+  "client.send_chat": {
+    case: "sendChat",
+    value: { nonce: 9, recipient: "ming_china", body: "<b>明</b> 🏰" },
+  },
   "client.set_viewport": {
     case: "setViewport",
     value: { westColumn: 350, northRow: 0, columns: 40, rows: 25 },
   },
 };
 const serverMessages: Record<string, ServerInit> = {
+  "server.chat_history": {
+    case: "chatHistory",
+    value: {
+      messages: [{ sender: "france", body: "to everyone", sentAt: 1_798_000_000n }],
+      muted: ["ming_china"],
+    },
+  },
+  "server.chat_message": {
+    case: "chatMessage",
+    value: {
+      sender: "france",
+      recipient: "ming_china",
+      body: "明 🏰",
+      sentAt: 5_000_000_000n,
+    },
+  },
+  "server.chat_result": {
+    case: "chatResult",
+    value: { nonce: 9, code: ChatResultCode.RATE_LIMITED },
+  },
   "server.command_result": {
     case: "commandResult",
     value: { clientCommandId: commandId, code: CommandResultCode.INVALID_TARGET },
