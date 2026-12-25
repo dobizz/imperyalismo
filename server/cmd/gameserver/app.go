@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/bots/driver"
+	"github.com/dobizz/imperyalismo/server/internal/bots/planner"
 	"github.com/dobizz/imperyalismo/server/internal/config"
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/gateway"
@@ -87,7 +88,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		Limits: limits,
 	})
 	players := driver.New(driver.Config{
-		Matches: botMatches(host), Content: set, Limits: limits, Metrics: metrics.Bots(), Logger: logger,
+		Matches: botMatches(host), Content: set, Limits: limits, Brain: planner.New, Metrics: metrics.Bots(), Logger: logger,
 	})
 	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), sockets}
 	payments, err := newPayments(cfg, data, logger)
