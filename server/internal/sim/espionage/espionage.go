@@ -107,7 +107,7 @@ func New(w *world.World) (*Espionage, error) {
 		return nil, err
 	}
 	e := &Espionage{rules: r}
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		e.nations = append(e.nations, nation{id: n.ID})
 	}
 	return e, nil

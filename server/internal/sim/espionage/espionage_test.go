@@ -54,7 +54,7 @@ func newGame(t *testing.T) *game {
 	t.Helper()
 	g := &game{T: t}
 	var keys []string
-	for key := range realContent().Nations.All() {
+	for key := range realContent().Playable() {
 		keys = append(keys, key)
 	}
 	var err error

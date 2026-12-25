@@ -54,7 +54,7 @@ type game struct {
 func newGame(t *testing.T, days int64) *game {
 	t.Helper()
 	var keys []string
-	for key := range realContent().Nations.All() {
+	for key := range realContent().Playable() {
 		keys = append(keys, key)
 	}
 	g := &game{T: t, l: economy.NewLedger(realContent())}
@@ -212,7 +212,7 @@ func TestNationsStartWithTheirPackage(t *testing.T) {
 	g := newGame(t, 7)
 	applied := map[world.NationID]*effects.Effects{}
 	g.tech.Follow(func(id world.NationID, fx *effects.Effects) { applied[id] = fx })
-	for at := range g.w.Nations() {
+	for at := range g.w.Players() {
 		n, _ := realContent().Nations.Get(at.Key)
 		want := realContent().StartingTechs(n)
 		slices.Sort(want)

@@ -168,7 +168,7 @@ func (e *Economy) links(w *world.World) []Connection {
 		nodes[i].occupied = occupied[i]
 	}
 	var capitals []world.ProvinceID
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		capitals = append(capitals, n.Capital)
 	}
 	if slices.Equal(nodes, e.network.nodes) && slices.Equal(capitals, e.network.capitals) {
@@ -176,7 +176,7 @@ func (e *Economy) links(w *world.World) []Connection {
 	}
 	links := make([]Connection, len(nodes))
 	lengths := make([]int64, len(nodes))
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		e.rules.routes.connect(nodes, links, n.ID, n.Capital)
 		e.lengths(lengths, nodes, links, n)
 	}

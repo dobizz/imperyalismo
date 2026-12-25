@@ -197,6 +197,22 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 
+// Dismiss removes every unit of a nation that is gone. Nobody takes their people in.
+func (m *Military) Dismiss(w *world.World, nation world.NationID) error {
+	var units []world.UnitID
+	for u := range w.Units() {
+		if u.Owner == nation {
+			units = append(units, u.ID)
+		}
+	}
+	for _, id := range units {
+		if err := m.remove(w, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // homeOf returns the province in which the people of a unit settle, or 0 if its nation has none. An occupied
 // province takes them only if the nation has no other.
 func homeOf(w *world.World, u world.Unit) world.ProvinceID {

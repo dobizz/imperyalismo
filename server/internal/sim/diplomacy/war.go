@@ -22,7 +22,7 @@ var (
 	ErrTruce = errors.New("the two nations have a truce")
 )
 
-// mostNations is the most nations that the masks of Wars have room for.
+// mostNations is the most nations that the masks of Wars and Courts have room for.
 const mostNations = 63
 
 // War is a war between two nations. It is mutual, and public.
@@ -245,6 +245,20 @@ func (x *Wars) End(tick kernel.Tick, a, b world.NationID) error {
 	x.truces[j].until = tick + x.truceTicks
 	x.revision++
 	return nil
+}
+
+// Finish ends all wars and truces of a nation that is gone. No truce follows.
+func (x *Wars) Finish(nation world.NationID) {
+	x.wars = slices.DeleteFunc(x.wars, func(w War) bool {
+		if w.Aggressor != nation && w.Defender != nation {
+			return false
+		}
+		x.set(w.Aggressor, w.Defender, false)
+		x.forgetPoints(w.Aggressor, w.Defender)
+		return true
+	})
+	x.truces = slices.DeleteFunc(x.truces, func(t truce) bool { return t.low == nation || t.high == nation })
+	x.revision++
 }
 
 func compareWrongs(a, b wrong) int {

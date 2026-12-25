@@ -306,7 +306,7 @@ func TestPassiveDay(t *testing.T) {
 			g := newGame(t, someSeed)
 			g.e.ticksPerYear = year
 			before := map[world.NationID]kernel.Quantity{}
-			for n := range g.w.Nations() {
+			for n := range g.w.Players() {
 				before[n.ID] = g.people(n.ID)
 			}
 			for hour := range 24 {
@@ -316,13 +316,13 @@ func TestPassiveDay(t *testing.T) {
 						t.Fatalf("hour %d: %s is hungry", hour+1, p.Key)
 					}
 				}
-				for n := range g.w.Nations() {
+				for n := range g.w.Players() {
 					if g.stage(n.ID) != Solvent {
 						t.Fatalf("hour %d: %s is not solvent", hour+1, n.Key)
 					}
 				}
 			}
-			for n := range g.w.Nations() {
+			for n := range g.w.Players() {
 				var food kernel.Quantity
 				for _, f := range g.e.rules.food {
 					food += g.has(n.ID, f)

@@ -35,6 +35,11 @@ func (r *buildingRule) pass(b building) int {
 // be carried is not made: a building runs only as far as its goods can be carried.
 func (e *Economy) produce(w *world.World, l *Ledger) error {
 	owners, links := e.owners(w), e.links(w)
+	for i, owner := range owners {
+		if _, ok := e.position(owner); !ok { // A minor nation makes nothing.
+			owners[i] = 0
+		}
+	}
 	labour := make([]kernel.Quantity, len(e.provinces))
 	for i := range e.provinces {
 		p := &e.provinces[i]

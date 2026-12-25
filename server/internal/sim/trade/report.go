@@ -80,7 +80,7 @@ func (x *Market) Report(m Match, nation world.NationID) Report {
 		}
 		if o.nation == nation {
 			seen.Partners = o.partners
-		} else if owner, _ := x.position(o.nation); !o.admits(nation) || !x.open(m, at, owner) {
+		} else if owner, _ := x.position(o.nation); o.serials[at] == 0 || !x.open(m, at, owner) {
 			continue
 		}
 		r.Offers = append(r.Offers, seen)
@@ -98,7 +98,7 @@ func (x *Market) Report(m Match, nation world.NationID) Report {
 		}
 	}
 	for i, id := range x.nations {
-		if i == at {
+		if i == at || !x.reaches(m, i, at) {
 			continue
 		}
 		own, theirs := x.policy(at, i), x.policy(i, at)

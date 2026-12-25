@@ -11,7 +11,7 @@ func TestStartIsConnected(t *testing.T) {
 	for _, seed := range []string{someSeed, "another seed of a match", "and a third one for luck"} {
 		g := newGame(t, seed)
 		links := g.e.links(g.w)
-		for n := range g.w.Nations() {
+		for n := range g.w.Players() {
 			var provinces, roads, ports, need, farmed, upkeep, seats, taxes int64
 			count := map[Connection]int{}
 			for p := range g.w.Provinces() {

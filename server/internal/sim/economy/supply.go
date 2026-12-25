@@ -16,13 +16,13 @@ type SupplyBase struct {
 }
 
 // SupplyBases returns what armies can draw from in every province, by ID less 1. See "Supply" in
-// docs/design/gameplay.md.
+// docs/design/gameplay.md. The provinces of minor nations supply nobody.
 func (e *Economy) SupplyBases(w *world.World) []SupplyBase {
 	links := e.links(w)
 	bases := make([]SupplyBase, len(e.provinces))
 	nodes := e.network.nodes
 	homeless := map[world.NationID]bool{} // For lookup only.
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		homeless[n.ID] = !nodes[n.Capital-1].serves(n.ID)
 	}
 	for i, at := range nodes {

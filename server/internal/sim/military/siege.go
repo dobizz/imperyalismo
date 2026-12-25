@@ -108,6 +108,11 @@ func (m *Military) Sieges() iter.Seq[world.Siege] {
 	}
 }
 
+// Besieged reports whether anybody besieges a town.
+func (m *Military) Besieged(id world.ProvinceID) bool {
+	return slices.ContainsFunc(m.sieges, func(s siege) bool { return s.province == id })
+}
+
 // EndSieges forgets the sieges of a town.
 func (m *Military) EndSieges(id world.ProvinceID) {
 	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool { return s.province == id })

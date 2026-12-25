@@ -58,7 +58,7 @@ func New(w *world.World, c calendar.Calendar) (*Tech, error) {
 		return nil, err
 	}
 	t := &Tech{rules: r, changed: func(world.NationID, *effects.Effects) {}}
-	for at := range w.Nations() {
+	for at := range w.Players() {
 		n := nation{id: at.ID, discounts: make([]uint8, len(r.techs))}
 		if err := t.start(&n, r.starting(at.Key)); err != nil {
 			return nil, err

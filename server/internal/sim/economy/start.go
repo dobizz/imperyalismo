@@ -37,10 +37,10 @@ func (e *Economy) Start(w *world.World, l *Ledger, ticksPerYear int64) error {
 		}
 	}
 	// The seats need the links of every nation, and the first income what the seats leave of the taxes.
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		e.startSeats(w, n)
 	}
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		if err := e.startIncome(w, n); err != nil {
 			return fmt.Errorf("start of %s: %w", n.Key, err)
 		}
@@ -52,7 +52,6 @@ func (e *Economy) Start(w *world.World, l *Ledger, ticksPerYear int64) error {
 func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 	balance := &e.rules.balance
 	own := ownedBy(w, n)
-	state := e.nation(n.ID)
 	var food sum // Per economy tick.
 	for _, id := range own {
 		food.add(e.provinces[id-1].population().Mul(balance.foodPerPopulation))
@@ -86,6 +85,10 @@ func (e *Economy) startNation(w *world.World, l *Ledger, n world.Nation) error {
 	}
 
 	e.startLinks(n, own)
+	if n.Minor { // What it owns is not for the economy to say.
+		return nil
+	}
+	state := e.nation(n.ID)
 	stored, err := need.Scale(balance.startFoodTicks, 1)
 	if err != nil {
 		return err

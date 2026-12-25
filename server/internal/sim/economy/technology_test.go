@@ -180,7 +180,7 @@ func TestStartIsViableWithTechnology(t *testing.T) {
 	if g.e, err = New(g.w); err != nil {
 		t.Fatal(err)
 	}
-	for at := range g.w.Nations() {
+	for at := range g.w.Players() {
 		n, _ := set.Nations.Get(at.Key)
 		g.learn(at.ID, set.StartingTechs(n)...)
 	}
@@ -191,7 +191,7 @@ func TestStartIsViableWithTechnology(t *testing.T) {
 		g.run()
 	}
 	nations := 0
-	for n := range g.w.Nations() {
+	for n := range g.w.Players() {
 		nations++
 		if stage := g.e.Finances(g.l, n.ID).Stage; stage != Solvent {
 			t.Errorf("%s: solvency stage %d", n.Key, stage)

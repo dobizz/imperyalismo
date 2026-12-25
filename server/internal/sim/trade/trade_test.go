@@ -52,7 +52,7 @@ func load(edits ...func(fstest.MapFS)) *content.Set {
 var board = sync.OnceValues(func() (*world.World, *economy.Economy) {
 	set := load()
 	var nations []string
-	for key := range set.Nations.All() {
+	for key := range set.Playable() {
 		nations = append(nations, key)
 	}
 	w, err := world.New(set, nations)
@@ -298,7 +298,7 @@ func TestHigherBidFirst(t *testing.T) {
 // The unit that cannot be shared goes to another nation in every minute.
 func TestTheRestTakesTurns(t *testing.T) {
 	winners := map[world.NationID]bool{}
-	for n := range kernel.Tick(24) {
+	for n := range kernel.Tick(28) { // As many as there are nations.
 		g := newGame(t)
 		for id := world.NationID(1); id <= 3; id++ {
 			g.post(1, id, Sell, 1, 100)
