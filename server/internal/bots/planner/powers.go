@@ -46,10 +46,11 @@ type power struct {
 	embassy, trade   bool
 	overlord         string
 	vassals          []string
-	figures          *pb.Embassy // Is nil without any.
-	faithless        bool        // It has broken a treaty or not paid a loan, and that is not forgotten yet.
-	trades           int64       // Points for trades that the two completed a short while ago.
-	signed           int         // Treaties in force between the two.
+	figures          *pb.Embassy     // Is nil without any.
+	embargoes        map[string]bool // On whom it is bound to this nation to have one.
+	faithless        bool            // It has broken a treaty or not paid a loan, and that is not forgotten yet.
+	trades           int64           // Points for trades that the two completed a short while ago.
+	signed           int             // Treaties in force between the two.
 	// owes is what it has still to pay this nation.
 	owes int64
 }
@@ -79,7 +80,7 @@ func newPowers(t *plan) *powers {
 		if t.rules.minor(r.GetNation()) || gone[r.GetNation()] != "" {
 			continue
 		}
-		p := &power{nation: r.GetNation(), relation: int64(r.GetRelation()), reputation: int64(r.GetReputation()), apart: nowhere}
+		p := &power{nation: r.GetNation(), relation: int64(r.GetRelation()), reputation: int64(r.GetReputation()), apart: nowhere, embargoes: map[string]bool{}}
 		for _, c := range r.GetReputationCauses() {
 			p.faithless = p.faithless || c.GetCause() == pb.DiplomaticCause_DIPLOMATIC_CAUSE_LOAN_DEFAULT ||
 				c.GetCause() == pb.DiplomaticCause_DIPLOMATIC_CAUSE_TREATY_BROKEN
@@ -103,7 +104,7 @@ func newPowers(t *plan) *powers {
 		w.held[x.holder] = append(w.held[x.holder], x)
 	}
 	w.addTies(view)
-	w.addTreaties(view)
+	w.addTreaties(t)
 	w.weighAll(t, gone)
 	return w
 }
@@ -143,7 +144,8 @@ func (w *powers) addTies(view *pb.ViewSnapshot) {
 	}
 }
 
-func (w *powers) addTreaties(view *pb.ViewSnapshot) {
+func (w *powers) addTreaties(t *plan) {
+	view := t.view
 	for _, x := range view.GetTreaties().GetTreaties() {
 		p := w.by[x.GetNation()]
 		if p == nil || !x.GetSigned() {
@@ -153,11 +155,18 @@ func (w *powers) addTreaties(view *pb.ViewSnapshot) {
 		for _, c := range x.GetClauses() {
 			p.embassy = p.embassy || c.GetTerm().GetEmbassy() != nil && !c.GetDone()
 			p.trade = p.trade || c.GetTerm().GetTradeAgreement() != nil && !c.GetDone()
+			if e := c.GetTerm().GetEmbargo(); e.GetOther() && !c.GetDone() {
+				p.embargoes[e.GetNation()] = true
+			}
 		}
 	}
 	for _, x := range view.GetContracts() {
-		if p := w.by[x.GetNation()]; p != nil && !x.GetPays() && x.GetGood() == money {
-			p.owes += x.GetLeft()
+		if p := w.by[x.GetNation()]; p != nil && !x.GetPays() {
+			if x.GetGood() == money {
+				p.owes += x.GetLeft()
+			} else {
+				p.owes += min(x.GetLeft(), mostAmount) * t.rules.worth[x.GetGood()] / unit
+			}
 		}
 	}
 }

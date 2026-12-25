@@ -25,13 +25,14 @@ const mostCommands = 50
 
 // Planner is a brain that runs a nation.
 type Planner struct {
-	rules  *rules
-	memory memory
+	rules   *rules
+	mandate mandate
+	memory  memory
 }
 
 // New starts a planner with an empty memory. It is a [bots.New].
 func New(game bots.Game) bots.Brain {
-	return &Planner{rules: newRules(game.Content), memory: newMemory(game.Seed)}
+	return &Planner{rules: newRules(game.Content), mandate: fullMandate, memory: newMemory(game.Seed)}
 }
 
 // parts are what a decision goes through, the most important first.
@@ -58,6 +59,7 @@ func (p *Planner) Decide(ctx context.Context, turn bots.Turn) []*pb.Command {
 	p.memory.learn(turn.Results, minute)
 	fresh, talk := minute != p.memory.minute, p.memory.due(int64(turn.View.GetTick()))
 	f := newFront(p.rules, &p.memory, turn.View, mostCommands)
+	f.mandate = p.mandate
 	if !fresh && !talk && len(f.enemies) == 0 {
 		return nil
 	}

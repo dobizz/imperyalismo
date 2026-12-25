@@ -76,7 +76,7 @@ const (
 )
 
 func newFront(r *rules, m *memory, view *pb.ViewSnapshot, room int) *front {
-	f := &front{mandate: fullMandate, rules: r, memory: m, view: view, nation: view.GetNation(), tick: int64(view.GetTick()), room: room}
+	f := &front{rules: r, memory: m, view: view, nation: view.GetNation(), tick: int64(view.GetTick()), room: room}
 	for _, w := range view.GetWarfare().GetWars() {
 		switch f.nation {
 		case w.GetAggressor():

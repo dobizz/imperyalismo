@@ -20,6 +20,9 @@ const (
 	shortThought, thoughtSpread = 1, 3
 	// rememberMinutes is for how long it remembers what it has heard. No proposal stays open for longer than a day.
 	rememberMinutes = 26 * 60
+	// lateMinutes is how late a subsidy must be for the nation to remember it for good. After a day the treaty is broken
+	// and the subsidy is gone from the view.
+	lateMinutes = 12 * 60
 )
 
 // dealings is what the planner remembers of its diplomacy. If it is lost, it waits once more before it answers, may
@@ -32,7 +35,7 @@ type dealings struct {
 	// proposals holds the number of the open proposal to a nation, as the view had it last.
 	proposals map[string]uint32
 	favours   map[string]int64 // When the nation last paid another one for agreements that cost that one nothing.
-	cheated   map[string]bool  // Who did not pay back what this nation lent.
+	cheated   map[string]bool  // Who did not pay back a loan, or did not keep up a subsidy.
 	lacking   map[string]int64 // The minute since which a good was missing.
 	behind    map[string]int64 // The minute since which a rival has more favour with a minor nation.
 }
@@ -79,8 +82,8 @@ func (t *plan) negotiate() {
 	if !t.talk || t.front == nil {
 		return
 	}
-	w := newPowers(t)
-	if w == nil || len(t.view.GetEconomy().GetProvinces()) == 0 || t.view.GetVassalages() != nil && w.annexed(t.view) {
+	w := newPowers(t) // An annexed nation has none.
+	if w == nil || len(t.view.GetEconomy().GetProvinces()) == 0 {
 		return
 	}
 	x := &talks{plan: t, powers: w, left: mostTalks, open: map[string]bool{}, spoken: map[string]bool{}}
@@ -91,11 +94,6 @@ func (t *plan) negotiate() {
 	x.withdraw()
 	x.propose()
 	x.court()
-}
-
-// annexed reports whether the nation is a part of another one now.
-func (w *powers) annexed(view *pb.ViewSnapshot) bool {
-	return slices.ContainsFunc(view.GetVassalages().GetAnnexed(), func(a *pb.AnnexedNation) bool { return a.GetNation() == view.GetNation() })
 }
 
 // say gives a command of diplomacy, as far as there is room for one. All of them come through here.
@@ -136,7 +134,8 @@ func (t *talks) remember() {
 	}
 	m.proposals = open
 	for _, c := range t.view.GetContracts() {
-		if c.GetLoan() && c.GetDefaulted() && !c.GetPays() {
+		late := c.GetLateSinceTick() > 0 && int64(t.view.GetTick())-int64(c.GetLateSinceTick()) >= lateMinutes*ticksPerMinute
+		if !c.GetPays() && (c.GetDefaulted() || !c.GetLoan() && late) {
 			m.cheated[c.GetNation()] = true
 		}
 	}
@@ -178,15 +177,16 @@ func (t *talks) sign(p *power, x *pb.Treaty, d *deal) {
 	if !t.say(&pb.Command{Intention: &pb.Command_AcceptTreaty{AcceptTreaty: &pb.AcceptTreaty{Nation: p.nation, Number: x.GetNumber()}}}) {
 		return
 	}
-	if d.hard < 0 && !d.vital {
-		t.memory.favours[p.nation] = t.minute
-	}
 	t.spoken[p.nation] = true
-	t.setAside(d)
+	t.setAside(p, d)
 }
 
 // setAside takes what a deal costs at once out of the budget and the stock, for all that is decided after it.
-func (t *talks) setAside(d *deal) {
+// If the nation pays for an agreement that costs the other side nothing, it does so only once in a while.
+func (t *talks) setAside(p *power, d *deal) {
+	if d.hard < 0 && !d.vital {
+		t.memory.favours[p.nation] = t.minute
+	}
 	for good, amount := range d.pays {
 		t.budget.have[good] -= amount
 		if good == money {
@@ -205,9 +205,11 @@ const (
 )
 
 // counter answers a proposal with terms that are fair, if it lacks only a little: the nation pays less, or asks for the
-// rest in money. It does so once, and not if the proposal is itself an answer to one of its own.
+// rest in money. It does so once, not to a known cheat, not for an agreement that it does not want at all, and not if
+// the proposal is itself an answer to one of its own.
 func (t *talks) counter(p *power, x *pb.Treaty, terms []*pb.TreatyTerm, d *deal, missing int64) bool {
-	if missing > max(smallSum, d.moved*smallChange/100) || t.sent >= mostProposals || t.memory.rests[p.nation] > 0 || p == t.leader && d.moved == 0 {
+	if missing > max(smallSum, d.moved*smallChange/100) || t.sent >= mostProposals || t.memory.rests[p.nation] > 0 ||
+		p.trust() == 0 || d.soft < 0 && !d.vital {
 		return false
 	}
 	missing = (missing*103/100 + 2*unit) / unit * unit // The margin grows with it.
@@ -241,7 +243,7 @@ func (t *talks) proposed(p *power, d *deal) {
 	t.sent++
 	t.open[p.nation], t.spoken[p.nation] = true, true
 	t.memory.rests[p.nation] = t.minute + sameNation
-	t.setAside(d)
+	t.setAside(p, d)
 }
 
 func payment(payer pb.TreatySide, good string, amount int64, hours uint32) *pb.TreatyTerm {

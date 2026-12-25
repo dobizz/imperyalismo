@@ -73,6 +73,9 @@ type deal struct {
 	vital bool
 	// pays holds what the nation has to have at once, by good.
 	pays map[string]int64
+	// lent and credit are what the other side still has to pay after the nation has given its part: the loans that it
+	// gets, and the subsidies that it promises. Nothing is set aside for either.
+	lent, credit int64
 }
 
 // talks is one round of diplomacy: the plan of the nation, with what it knows of the others.
@@ -147,7 +150,7 @@ func (t *talks) weigh(p *power, terms []*pb.TreatyTerm) *deal {
 		d.impossible = true
 		return d
 	}
-	in, out := map[string]int64{}, map[string]int64{}
+	in, out, promised := map[string]int64{}, map[string]int64{}, map[string]int64{}
 	give := func(good string, now, promised int64) {
 		d.pays[good] += now
 		out[good] += now + promised
@@ -172,11 +175,13 @@ func (t *talks) weigh(p *power, terms []*pb.TreatyTerm) *deal {
 				give(good, 0, total)
 				if good == money {
 					hourly += amount / max(every, 1)
-				} else if total > t.stock[good]-t.keeps(good) {
-					d.impossible = true // It does not promise what it does not have.
+				} else {
+					promised[good] += total
 				}
 			} else {
-				d.promise(later(t.gets(good, total), every*(times+1)/2) * p.trust() / 100)
+				worth := t.gets(good, total)
+				d.credit += worth
+				d.promise(later(worth, every*(times+1)/2) * p.trust() / 100)
 			}
 		case *pb.TreatyTerm_Loan:
 			t.weighLoan(d, p, x.Loan, in, give, &hourly)
@@ -185,7 +190,7 @@ func (t *talks) weigh(p *power, terms []*pb.TreatyTerm) *deal {
 		case *pb.TreatyTerm_Embassy, *pb.TreatyTerm_TradeAgreement:
 			d.soft += courtesy
 		case *pb.TreatyTerm_Embargo:
-			d.soft += t.embargo(x.Embargo)
+			d.soft += t.embargo(p, x.Embargo)
 		case *pb.TreatyTerm_NonAggressionPact:
 			d.soft += t.pact(p, pb.PactKind_PACT_KIND_NON_AGGRESSION, x.NonAggressionPact.GetHours())
 		case *pb.TreatyTerm_DefensivePact:
@@ -200,6 +205,7 @@ func (t *talks) weigh(p *power, terms []*pb.TreatyTerm) *deal {
 			t.weighAnnexation(d, p, x.Annexation)
 		}
 	}
+	var given int64 // The worth of all that the nation gives.
 	// All of a good counts together, so it does not matter into how many terms it is split.
 	for _, good := range append([]string{money}, t.rules.goods...) {
 		if in[good] > 0 {
@@ -208,7 +214,17 @@ func (t *talks) weigh(p *power, terms []*pb.TreatyTerm) *deal {
 		if out[good] > 0 {
 			cost := t.loses(good, out[good])
 			d.hard, d.moved = d.hard-cost, max(d.moved, cost)
+			given += cost
 		}
+		// It does not promise goods that it does not have, or that it has promised already.
+		if promised[good] > 0 && out[good]+t.owedOf(good) > t.stock[good]-t.keeps(good) {
+			d.impossible = true
+		}
+	}
+	// Nobody can owe the nation more than it earns in an hour, and who has not paid once gets no credit any more. A
+	// promise for which the nation gives nothing is a gift and no credit.
+	if owes := max(d.lent, min(d.lent+d.credit, given)); owes > 0 {
+		d.impossible = d.impossible || t.memory.cheated[p.nation] || p.owes+owes > t.view.GetEconomy().GetFinances().GetIncome()
 	}
 	d.impossible = d.impossible || !t.affords(d.pays, hourly, out[money])
 	return d
@@ -232,6 +248,16 @@ func (t *talks) affords(pays map[string]int64, hourly, total int64) bool {
 	}
 	owed, all := t.commitments()
 	return hourly+owed <= t.net()*30 || total+all <= (t.spare()-pays[money])/2
+}
+
+// owedOf returns how much of a good the nation still has to deliver for its subsidies.
+func (n *nation) owedOf(good string) (owed int64) {
+	for _, c := range n.view.GetContracts() {
+		if c.GetPays() && c.GetGood() == good {
+			owed += c.GetLeft()
+		}
+	}
+	return owed
 }
 
 // commitments returns what the nation has to pay in money for its subsidies and loans: in an hour, and in all.
@@ -278,9 +304,7 @@ func (t *talks) weighLoan(d *deal, p *power, x *pb.TreatyLoan, in map[string]int
 	}
 	give(money, amount, 0)
 	d.promise(later(back, delay) * p.trust() / 100)
-	// Nobody can lose more to one nation than it earns in an hour, and who has not paid once gets nothing any more.
-	income := t.view.GetEconomy().GetFinances().GetIncome()
-	d.impossible = d.impossible || p.owes+amount > income || t.memory.cheated[p.nation]
+	d.lent += amount
 }
 
 // weighTechnology judges a technology by what it would cost to find it out.
@@ -319,10 +343,10 @@ func (r *rules) techPrice(key string, minutes int64) int64 {
 	return value.Value * (money.Value + sheets.Value*r.worth[paper]/unit) * minutes / (60 * max(r.techYears, 1))
 }
 
-// embargo judges an embargo on a third nation.
-func (t *talks) embargo(x *pb.TreatyEmbargo) (worth int64) {
+// embargo judges an embargo on a third nation. What the other side is bound to already is worth nothing.
+func (t *talks) embargo(p *power, x *pb.TreatyEmbargo) (worth int64) {
 	third := t.by[x.GetNation()]
-	if x.GetOther() && (third.atWar || third == t.leader) {
+	if x.GetOther() && (third.atWar || third == t.leader) && !p.embargoes[third.nation] {
 		worth += embargoHelp
 	}
 	if x.GetSender() && !third.atWar { // Nations at war do not trade anyway.
@@ -371,7 +395,7 @@ func (t *talks) pact(p *power, kind pb.PactKind, hours uint32) int64 {
 			}
 		}
 		if p == t.leader {
-			bad += sharedFoe
+			bad += 2 * sharedFoe // To help it is worse than to be left alone by it.
 		}
 	}
 	if kind == pb.PactKind_PACT_KIND_ALLIANCE {
@@ -471,7 +495,8 @@ func (t *talks) weighVassalage(d *deal, p *power, x *pb.TreatyVassalage, terms [
 			d.impossible = true
 			return
 		}
-		d.soft += rescue - t.view.GetEconomy().GetFinances().GetIncome()*tribute/100*tributeHours
+		// Without help it would lose all of its income, so even the highest tribute is little.
+		d.soft += rescue + t.view.GetEconomy().GetFinances().GetIncome()*(100-tribute)/100*tributeHours
 		return
 	}
 	income := p.provinces * provinceIncome
