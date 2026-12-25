@@ -261,6 +261,19 @@ A pact, a notice and a call are told only to the two nations concerned. The war 
 
 The non-interference test gives rivals pacts, notices and calls, also a call against the player.
 
+### What a vassalage shows
+
+Who is whose vassal, since when, and when an annexation becomes possible is told to everybody, like the wars. So is who was annexed by whom. Minor nations have no part in it, so no name in it is one that a player may not know.
+
+- **The tribute** is a term of the treaty, which only the two have. The overlord learns from what it gets how much its vassal takes in taxes. This is part of the bargain.
+- **A proposal** of either kind is told only to the two. It is refused for what the sender can know: the public vassalages, the time as a vassal, the wars that it sees, and what is so in its own nation. An unknown minor enemy of the vassal is not counted for the proposer.
+- **What only the other nation knows** stays hidden: a bankruptcy, a loan from a third nation, an occupied province or that it has no land. The proposal stays open, and only the one that tries to accept is told that it cannot.
+- **`ReleaseVassal`** gives `INVALID_TARGET` for any nation that is not a vassal of the sender, whether or not it exists.
+- **The debt** of a vassal is not shown to its overlord. The client warns of it before the overlord signs.
+- **After an annexation** the heir sees with the units and provinces that it got. The nation that is no more sees only what a nation without land sees. Its partners see that their treaties are gone, and everybody is told why.
+
+The non-interference test gives others a tribute and open proposals of both kinds. `TestPlantedLeaksAreFound` shows the tributes of others.
+
 ### What an alliance shows
 
 While an alliance holds, each of the two is shown the hexes that the other sees by its own eyes. A hex that is shown is like any other visible hex, so all rules above for units, owners and occupiers in sight apply. Nothing in a view says who shows a hex.

@@ -176,7 +176,7 @@ The price is halfway between the buyer's limit and the least that gives the sell
 | Insolvent | Credit limit exceeded | No recruiting or building, morale falls, creditors are told |
 | Bankrupt | Insolvent for 24 hours without a break | The nation is eliminated |
 
-Credit limit is 24 hours of average income, adjusted by reputation. Exits from insolvency: sell provinces, take a bailout, cut the army, or become a vassal.
+Credit limit is 24 hours of average income, adjusted by reputation. Exits from insolvency: sell provinces, take a bailout, cut the army, or [become a vassal](#vassals-and-annexation) of a nation that pays for it.
 
 A **bailout** is any payment, subsidy or [loan](#loans-and-subsidies) from another nation. An insolvent nation can propose and accept like any other. The money pays its debt first, at the next economy tick, and as soon as the debt is within the credit limit the nation builds and recruits again. If it falls back, the 24 hours to bankruptcy start anew. Loans and gifts are not income.
 
@@ -251,7 +251,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 | Non-aggression pact | War requires 12 hours' notice |
 | Defensive pact | The same, and partners are called when attacked |
 | Alliance | The same, and partners are called to every war; shared vision and passage |
-| Vassalage | Tribute for protection; the vassal keeps its economy |
+| Vassalage | Tribute for protection; the vassal keeps its economy, see [Vassals and annexation](#vassals-and-annexation) |
 | Royal marriage | Relation bonus and succession claims; only where historically practised |
 | Embargo | Closes trade with a third nation |
 | Loan or subsidy | Money or goods on a schedule |
@@ -417,6 +417,40 @@ A **subsidy** is an amount of ducats per hour, up to 200, that a player sets wit
 **End:** a minor nation without provinces is gone, with its offers, garrison, favour, subsidies and wars. Its ID stays. If it was conquered, the money and goods that it still had are lost to everybody.
 
 Bots do not court or attack minor nations yet. They trade with them like with anyone. The numbers are in `content/balance/diplomacy.yaml`, as `minor_*`.
+
+### Vassals and annexation
+
+A nation can put itself under another for protection, and later become a part of it. Both happen only by a treaty that both sign. Nothing can force either, also no [peace conference](#peace-conferences). Minor nations take no part in it.
+
+#### Vassalage
+
+- **The term** says which of the two becomes the vassal, and the tribute, from 0 to 30 percent. It has no end date. It can stand with other terms, such as a payment, or with peace in a war between the two, but not with a pact, whose place it takes.
+- **Who:** a nation has at most one overlord. A vassal has no vassals, and an overlord has no overlord, but it can have several vassals. Both need land. A bankrupt nation can be neither. An insolvent one can become a vassal, which with a payment in the same treaty is a way out of [insolvency](#solvency).
+- **Tribute:** once an hour the vassal pays that share of the taxes that it really took in during the hour, rounded down, and at most what is in its treasury. What it cannot pay is not owed later, so tribute never makes a debt. The hour in which the vassalage begins counts in full.
+- **Protection:** when somebody declares war on the vassal, its overlord is [called](#calls-to-arms), and the call always binds. An overlord that refuses or stays silent pays the usual price, and the vassal is free at once. The vassal is not called to the wars of its overlord. Nobody is called to a war that the vassal was in before, and an overlord with a truce with the attacker is not called, as with any partner.
+- **Between the two** a declaration of war needs [notice](#notice), as with a pact. The notice breaks the vassalage.
+- **What a vassal cannot do:** declare war on anybody but its overlord, or sign a defensive pact, an alliance or another vassalage. Those that it has end when it becomes a vassal, at no cost to anybody and without earning trust. All else stays its own: economy, trade, research, army, embassies, non-aggression pacts and peace.
+- **Release:** the overlord can let the vassal go at any time, at no cost to either. The rest of the treaty goes on. The overlord still owes notice for 12 hours, so that it cannot release a vassal to strike it.
+- **Breaking away:** the vassal can break the treaty like any other, at the price of a broken treaty. The overlord gets a cause for war, and the vassal owes notice for 12 hours.
+- The vassalage also ends when the overlord is bankrupt or loses its last province, and when the two are at war.
+- **Public:** everybody knows who is whose vassal and since when, like the wars, so an attacker knows whom it provokes. Only the two know the tribute.
+
+#### Annexation
+
+- **The term** stands alone in its treaty. Either of the two can propose it, once the nation has been the vassal of that overlord for 72 hours without a break. The proposal and the acceptance are the consent, and there is no other way.
+- **It is refused** as not possible if one of the two is bankrupt or has no land, or if the vassal is at war, has an occupied province or owes a loan to a third nation, whose lender would lose it. All of this is checked with the proposal and again with the acceptance. A proposer is told only what it can know. If the reason lies hidden with the other nation, the proposal stays open and only the other nation is told that it cannot sign.
+- **What happens,** all in one tick or not at all:
+  1. The standing orders, market offers, open proposals and treaties of the vassal end, at no cost to its partners. What was set aside comes back. Loans that others owe it end too.
+  2. All its provinces [change hands](#changing-hands). What is in the queues is cancelled with its usual refund.
+  3. Its money and goods go to the overlord, and so does its debt, with the income and the credit that belong to it. Cargo that is under way to it goes on to the overlord. What the overlord has sold to it arrives at once.
+  4. Its units, on land and at sea with all aboard, belong to the overlord. They stay where they are, without orders. Orders of others to attack them count against the overlord from then on, and those of the overlord itself end.
+  5. Its spies end.
+- **Technology** is not passed on.
+- **Everybody is told** who was annexed by whom and when. The match keeps that with the time as a vassal, for the end of the match.
+- The nation stays in the match without land until it is [eliminated](#elimination). It signs no treaties and has no wars any more, so nothing can become its own again.
+- **The client asks** before a player becomes a vassal or gives up the nation, also when it is the player that proposes it. The safe answer has the focus. It warns an overlord that it takes over debts that it cannot see.
+
+The numbers are in `content/balance/diplomacy.yaml`.
 
 ### Loans and subsidies
 
@@ -684,7 +718,7 @@ So far a nation can set reserves, and train workers, trade, build, recruit, set 
   - The way counts against the planning of the nation. The orders of the player come first, so the army may leave a little later.
   - The enemy can still strike units on their way out, and one that is weak may not make it.
 - **Answer proposals:** "proposals from this nation, or from anybody, with these kinds of terms, when our relation is at least R: accept them", or "at most R: decline them, or leave them for me", with R from -200 to 200. The kinds of terms are any of embassy, trade agreement, non-aggression pact, defensive pact, alliance and peace.
-  - **Accept** needs every term to be of a chosen kind, or a payment, subsidy or technology that the other side gives for nothing. So a gift is accepted with whatever kinds are chosen, also with none. A proposal by which the nation would give or owe anything is never accepted by a rule. That means a payment, subsidy or technology from it, a loan in either direction, and any embargo. So a rule never costs goods or money, and no reserve is asked.
+  - **Accept** needs every term to be of a chosen kind, or a payment, subsidy or technology that the other side gives for nothing. So a gift is accepted with whatever kinds are chosen, also with none. A proposal by which the nation would give or owe anything is never accepted by a rule. That means a payment, subsidy or technology from it, a loan in either direction, any embargo, and any [vassalage or annexation](#vassals-and-annexation), also one by which the nation would gain. So a rule never costs goods or money, and no reserve is asked.
   - **Decline** needs only one term of a chosen kind, whatever else is in the proposal. With no kind chosen it is about every proposal of the nation and the relation.
   - **Leave** is like decline, but does nothing, and no later rule touches that proposal.
   - A proposal that cannot be signed now, for example because the two have an embassy already, is left for the player, and later rules do not touch it either. The outcome says "not possible", and no more than the player would learn by accepting. The rule tries again each minute. That changes nothing and costs no more than to look whether it would work.
@@ -752,7 +786,7 @@ The occupier gets no goods and no sight. The town is a source of land supply for
 | --- | --- |
 | Military | No provinces left |
 | Economic | Bankrupt |
-| Diplomatic | Peacefully annexed after at least 72 hours as a vassal, by treaty |
+| Diplomatic | Peacefully [annexed](#vassals-and-annexation) after at least 72 hours as a vassal, by treaty |
 
 A bankrupt nation's provinces become minor nations. The last nation standing wins at once, in any match type.
 

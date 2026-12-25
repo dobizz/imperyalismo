@@ -46,7 +46,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-06: Vassals and annexation
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-04, P4-09
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Tribute, protection, the 72-hour wait, consent to annex, and release.
