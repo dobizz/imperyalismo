@@ -25,6 +25,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
+	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -661,7 +662,24 @@ func (p *pair) secretRules() {
 	for _, good := range []economy.Asset{"silk", "arms", "lumber"} {
 		give(p.t, p.other.Match, nation, good, 1_000_000)
 	}
+	// Another quiet one proposes an embassy, which a rule accepts. The rule about calls leaves them, because joining and
+	// refusing show in the public wars and reputations.
+	if i := slices.IndexFunc(quiet, func(id world.NationID) bool { return id != nation }); i >= 0 {
+		envoy := quiet[i]
+		p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, proposalsKind(p.keys[envoy], accepts, -200, embassyKind))))
+		p.commandAt(tick+1, change, p.seats[envoy], p.pack(proposeTo(p.keys[nation], embassyTerm(24))))
+	}
+	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, callsKind("", leaves, 200, false))))
 	p.secretArmies(nation, tick+1)
+}
+
+// ruleSigned reports whether a rule of a rival has accepted a proposal.
+func (p *pair) ruleSigned() bool {
+	return slices.ContainsFunc(p.rivals, func(id world.NationID) bool {
+		return slices.ContainsFunc(p.other.State().Standing.Rules(id), func(e orders.Entry) bool {
+			return e.Rule.Kind() == orders.KindAnswerProposals && e.Outcome == orders.Done
+		})
+	})
 }
 
 // secretArmies gives a rival rules about recruits, stances and retreats in a province far away from all that the
@@ -2143,6 +2161,7 @@ func TestNonInterference(t *testing.T) {
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	spied := map[string]int{}    // Pairs in which a mission of the player succeeded, by mission.
 	found := 0                   // Pairs in which the survey of the player found something.
+	signed := 0                  // Pairs in which a rule of another nation signed a treaty.
 	former, running := 0, 0      // Pairs with hidden changes after the end of an alliance, and during one.
 	t.Run("pairs", func(t *testing.T) {
 		for n := range pairCount {
@@ -2185,6 +2204,9 @@ func TestNonInterference(t *testing.T) {
 				}
 				if p.findings() > 0 {
 					found++
+				}
+				if p.ruleSigned() {
+					signed++
 				}
 				if p.used[alliesChange] && p.alliance.ends {
 					former++
@@ -2233,6 +2255,10 @@ func TestNonInterference(t *testing.T) {
 		if spied[mission.String()] < minUses {
 			t.Errorf("%s of the player succeeded in only %d pairs", mission, spied[mission.String()])
 		}
+	}
+	t.Logf("a rule of another nation signed a treaty in %d pairs", signed)
+	if signed < minUses {
+		t.Errorf("a rule of another nation signed a treaty in only %d pairs", signed)
 	}
 	t.Logf("a former ally hid something in %d pairs, and an ally in %d", former, running)
 	if former < minUses || running < minUses/2 {
