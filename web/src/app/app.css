@@ -436,7 +436,7 @@ code {
   }
 }
 
-@media (min-width: 90rem) {
+@media (min-width: 110rem) {
   .panel {
     top: 4.75rem;
   }
