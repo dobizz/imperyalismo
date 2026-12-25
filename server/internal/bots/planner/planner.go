@@ -1,8 +1,11 @@
-// Package planner plays the economy of a nation: food first, then solvency, materials, administrative
+// Package planner plays a nation. The economy comes first: food first, then solvency, materials, administrative
 // capacity and connections, and growth with what is left. See "Bots" in docs/design/architecture.md.
 //
 // Every decision makes one summary of the view, which the parts of the planner go through in the order of
 // their priority with one budget. Each part looks only at that, so nothing important is lost with the memory.
+//
+// Units get their orders from a second summary, the front, at every turn and not only once a minute: defence first,
+// then one attack, and home for whoever has nothing to do.
 package planner
 
 import (
@@ -17,7 +20,10 @@ import (
 // later.
 const mostOrders = 40
 
-// Planner is a brain that runs the economy.
+// mostCommands is the most of all commands of one decision, those to units included.
+const mostCommands = 50
+
+// Planner is a brain that runs a nation.
 type Planner struct {
 	rules  *rules
 	memory memory
@@ -33,26 +39,47 @@ var parts = []func(*plan){
 	(*plan).tidy,
 	(*plan).feed,
 	(*plan).staySolvent,
+	(*plan).arm,
 	(*plan).supply,
 	(*plan).administer,
 	(*plan).connect,
 	(*plan).grow,
 	(*plan).research,
+	(*plan).garrison,
 	(*plan).trade,
 }
 
-// Decide implements [bots.Brain]. The economy moves once a minute, so it does nothing before the next one.
+// Decide implements [bots.Brain]. The economy moves once a minute, so what it needs is decided once for each. Units get
+// their orders in every turn, but at peace also only once a minute.
 func (p *Planner) Decide(ctx context.Context, turn bots.Turn) []*pb.Command {
 	minute := int64(turn.View.GetTick()) / ticksPerMinute
 	p.memory.learn(turn.Results, minute)
-	if minute == p.memory.minute || len(turn.View.GetEconomy().GetFlows()) == 0 {
-		return nil // Before the first minute nobody knows what the nation makes.
+	fresh := minute != p.memory.minute
+	f := newFront(p.rules, &p.memory, turn.View, mostCommands)
+	if !fresh && len(f.enemies) == 0 {
+		return nil
 	}
 	p.memory.minute = minute
-	t := newPlan(p.rules.summarise(turn.View), &p.memory)
+	f.survey()
+	var commands []*pb.Command
+	// Before the first minute nobody knows what the nation makes.
+	if fresh && len(turn.View.GetEconomy().GetFlows()) > 0 {
+		commands = p.manage(ctx, turn.View, f)
+	}
+	f.room -= len(commands)
+	if ctx.Err() == nil && turn.View.GetEconomy().GetFinances().GetStage() != pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT {
+		f.command(fresh)
+	}
+	return append(commands, f.commands...)
+}
+
+// manage runs the parts of the economy.
+func (p *Planner) manage(ctx context.Context, view *pb.ViewSnapshot, f *front) []*pb.Command {
+	t := newPlan(p.rules.summarise(view), &p.memory)
 	if t.stage == pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT || len(t.provinces) == 0 {
 		return nil
 	}
+	t.front, t.alert = f, f.alert()
 	for _, part := range parts {
 		if ctx.Err() != nil {
 			break // What is done so far is the most important.
@@ -68,6 +95,9 @@ type plan struct {
 	budget   budget
 	memory   *memory
 	commands []*pb.Command
+	// front is the summary for war, and alert how much of the nation it needs.
+	front *front
+	alert alert
 	// frozen is set while the nation must save money. Then it orders nothing but food.
 	frozen bool
 	// hurry is set while the nation needs food now. Then a farm may displace other work and queues.
@@ -92,6 +122,11 @@ func newPlan(n *nation, m *memory) *plan {
 		}
 		for range p.view.GetArtisanTraining().GetWorkers() {
 			t.budget.spend(n.rules.artisan, true)
+		}
+		for i, q := range p.view.GetRecruitment() {
+			if i == 0 && !q.GetPaid() {
+				t.budget.spend(t.terms(q.GetUnit()), true)
+			}
 		}
 		if s := p.view.GetSurvey(); s != nil && !s.GetFinished() && s.GetDone() == 0 {
 			t.budget.spend([]amount{{money, n.rules.survey}}, true)

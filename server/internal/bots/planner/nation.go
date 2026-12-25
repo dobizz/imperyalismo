@@ -54,6 +54,7 @@ type province struct {
 	farming int64
 	free    int
 	idle    bool // Nothing is in the queue.
+	drafted bool // A unit was ordered in this decision.
 	linked  bool
 	roads   int
 	ports   int
