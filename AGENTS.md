@@ -22,6 +22,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Everything CI needs | `make check` |
 | Tests with the coverage minimum | `make cover` |
 | Tick times of a full match | `make bench` |
+| Whole matches of bots, about 10 minutes | `make bot-trial` |
 | After changing `proto/` | `make generate` |
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |
 | One web test | `pnpm --dir web exec vitest run src/app/App.test.tsx` |
