@@ -21,7 +21,7 @@ const NAME = "Diplomacy";
 
 const PARTS = [
   ...(["nation", "relations", "treaties", "contracts", "obligations", "warfare"] as const),
-  ...(["embassies", "economy", "technology", "peaceTalks", "occupations"] as const),
+  ...(["embassies", "economy", "technology", "peaceTalks", "occupations", "minorNations"] as const),
 ] as const;
 
 type Parts = Pick<View, (typeof PARTS)[number]> & { readonly minute: number };

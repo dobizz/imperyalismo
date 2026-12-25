@@ -2,17 +2,21 @@ import type { Embassy, Relation } from "../../net/gen/imperyalismo/v1/server_pb"
 import type { View } from "../../net/view";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { useFallbackFocus } from "../market/shared";
-import { atWar } from "../units/orders";
 import { Calls } from "./CallsPage";
+import { Minor, MinorNations } from "./MinorPage";
 import { OnUs, War } from "./PeacePage";
 import { ProposalList } from "./ProposalsPage";
-import { Causes, othersOf, type PageProps, timeTo } from "./shared";
-import { pactName, relationWord, reputationWord, signed, withNumber } from "./words";
+import { Causes, othersOf, type PageProps } from "./shared";
+import { isWarWith, relationOf, stateOf } from "./standing";
+import { reputationWord, withNumber } from "./words";
 
 /** All nations of the match, or one of them in full. */
 export function NationsPage(props: PageProps) {
   const chosen = props.relations.get(props.diplomacy.nation);
-  return chosen ? (
+  const minor = props.minorNations.get(props.diplomacy.nation);
+  return minor ? (
+    <Minor key={minor.nation} {...props} minor={minor} />
+  ) : chosen ? (
     <Nation key={chosen.nation} {...props} chosen={chosen} />
   ) : (
     <Overview {...props} />
@@ -21,8 +25,6 @@ export function NationsPage(props: PageProps) {
 
 const reputationOf = ({ reputation }: Relation, { catalogue }: PageProps) =>
   withNumber(reputationWord(reputation, catalogue.diplomacy), String(reputation));
-const relationOf = ({ relation }: Relation, { catalogue }: PageProps) =>
-  withNumber(relationWord(relation, catalogue.diplomacy), signed(relation));
 
 function Overview(props: PageProps) {
   const { relations, own, diplomacy, nationName } = props;
@@ -62,34 +64,9 @@ function Overview(props: PageProps) {
           })}
         </ul>
       </section>
+      <MinorNations {...props} />
     </>
   );
-}
-
-const isWarWith = (nation: string, { warfare, own }: PageProps) =>
-  atWar({ warfare, nation: own }, nation);
-
-/** War, truce, notice or pact with a nation, in a sentence. */
-function stateOf(nation: string, props: PageProps): { words: string; threat: boolean } | undefined {
-  const { warfare, obligations, minute } = props;
-  if (isWarWith(nation, props)) {
-    const points = props.peaceTalks?.points.find((one) => one.nation === nation);
-    const score = points ? ` War points: ${points.own} to their ${points.other}.` : "";
-    return { words: `You are at war.${score}`, threat: true };
-  }
-  const notice = obligations?.notices.find((one) => one.nation === nation);
-  if (notice) {
-    const who = notice.given ? "You have" : "They have";
-    const words = `${who} given notice: war starts in ${timeTo(notice.startTick, minute)}.`;
-    return { words, threat: true };
-  }
-  const pact = pactName(obligations?.pacts.find((one) => one.nation === nation)?.kind ?? 0);
-  const truce = warfare?.truces.find((one) => one.nation === nation);
-  const words = [
-    pact && `${pact}.`,
-    truce && `Truce for another ${timeTo(truce.untilTick, minute)}.`,
-  ].filter(Boolean);
-  return words.length > 0 ? { words: words.join(" "), threat: false } : undefined;
 }
 
 /** What is open with a nation, in a sentence, or nothing. */

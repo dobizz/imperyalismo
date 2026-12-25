@@ -15,7 +15,7 @@ import { fromSnapshot, type View } from "../../net/view";
 import type { SentCatalogue } from "../economy/catalogue";
 import { economy } from "../economy/testEconomy";
 import { sentMilitary } from "../military/testMilitary";
-import type { SentConference, SentDiplomacy } from "./catalogue";
+import type { SentConference, SentDiplomacy, SentMinor } from "./catalogue";
 
 export const { SENDER, OTHER } = TreatySide;
 
@@ -40,10 +40,16 @@ export const sentConference: SentConference = {
   ...{ cost_held_percent: 50, money_per_point: 100_000 },
 };
 
+export const sentMinor: SentMinor = {
+  ...{ joins: 100, subsidy_per_point: 50, subsidy_maximum: 200, trade_per_point: 100 },
+  ...{ decay: 1, conquest: 20, reputation: 40 },
+};
+
 const tech = { branch: "industry", effects: [], points: 100 };
 export const sentDiplomacy: SentCatalogue = {
   ...sentMilitary,
   diplomacy: rules,
+  minor: sentMinor,
   techs: [
     { ...tech, key: "paper", name: "Paper", year: 1400, needs: [] },
     { ...tech, key: "printing", name: "Printing", year: 1450, needs: ["paper"] },

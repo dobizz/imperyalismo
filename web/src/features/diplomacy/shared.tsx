@@ -12,6 +12,7 @@ export interface PageProps
   extends Pick<
     View,
     | "relations"
+    | "minorNations"
     | "treaties"
     | "contracts"
     | "obligations"
@@ -38,14 +39,15 @@ export function timeTo(tick: number, minute: number): string {
   return formatMinutes(Math.max(1, Math.ceil(tick / TICKS_PER_MINUTE) - minute));
 }
 
-/** The other nations, by name. */
+/** The other nations that players have, by name. */
 export function othersOf({
   relations,
+  minorNations,
   own,
   nationName,
-}: Pick<PageProps, "relations" | "own" | "nationName">): Readonly<Relation>[] {
+}: Pick<PageProps, "relations" | "minorNations" | "own" | "nationName">): Readonly<Relation>[] {
   return [...relations.values()]
-    .filter(({ nation }) => nation !== own)
+    .filter(({ nation }) => nation !== own && !minorNations.has(nation))
     .sort((a, b) => nationName(a.nation).localeCompare(nationName(b.nation)));
 }
 

@@ -87,9 +87,10 @@ function Pages({
       ? undefined
       : catalogue.knowledge.year(tick, days);
   });
-  // Every other nation of the match has a way to trade with it, also if it is closed.
+  // Every other nation of the match has a way to trade with it, also if it is closed. No spy goes to a minor one.
   const market = useSyncExternalStore(store.subscribe, () => store.getState().view?.market);
-  const rivals = [...(market?.partners.keys() ?? [])];
+  const minors = useSyncExternalStore(store.subscribe, () => store.getState().view?.minorNations);
+  const rivals = [...(market?.partners.keys() ?? [])].filter((nation) => !minors?.has(nation));
   return (
     <Panel
       {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}

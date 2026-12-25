@@ -132,6 +132,11 @@ func lobbyConfig(set *content.Set) lobby.Config {
 		cfg.Nations = append(cfg.Nations, key)
 		cfg.NationNames[key] = nation.Name
 	}
+	for key, nation := range set.Nations.All() {
+		if nation.Minor {
+			cfg.Minor = append(cfg.Minor, lobby.Nation{Key: key, Name: nation.Name})
+		}
+	}
 	return cfg
 }
 

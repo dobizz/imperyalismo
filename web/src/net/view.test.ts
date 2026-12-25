@@ -175,6 +175,7 @@ test("an empty delta changes only the tick", () => {
     "obligations",
     "peaceTalks",
     "relations",
+    "minorNations",
     "treaties",
   ] as const) {
     expect(after[part]).toBe(before[part]);
@@ -976,4 +977,14 @@ test("relations change one by one, and treaties all together", () => {
   expect(after.relations.get("ming")).toBe(before.relations.get("ming"));
   expect(after.treaties).toMatchObject([{ number: 2, signed: true }]);
   expect(applyDelta(after, delta({ treaties: {} })).treaties).toEqual([]);
+});
+
+test("minor nations change one by one", () => {
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { minorNations: [{ nation: "brunei" }, { nation: "kilwa" }] }),
+  );
+  const change = delta({ minorNations: [{ nation: "kilwa", favour: 4, change: 4 }] });
+  const after = applyDelta(before, change);
+  expect(after.minorNations.get("kilwa")).toMatchObject({ favour: 4, change: 4 });
+  expect(after.minorNations.get("brunei")).toBe(before.minorNations.get("brunei"));
 });

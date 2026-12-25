@@ -218,6 +218,12 @@ const REFUSALS: Partial<Record<string, Partial<Record<CommandResultCode, string>
       "War was not declared. You are at war already, a truce holds, you have given notice before, or your nation is bankrupt.",
     [INVALID_TARGET]: "War was not declared. That nation is not in this match.",
   },
+  subsidizeMinorNation: {
+    [NOT_ABLE]:
+      "The subsidy was not changed. You are at war with them, they are no more, or your nation is bankrupt.",
+    [MALFORMED]: "The subsidy was not changed. It is more than a nation can pay.",
+    [INVALID_TARGET]: "The subsidy was not changed. That nation is not in this match.",
+  },
   openConference: {
     [NOT_ABLE]:
       "The conference was not opened. The war may be too young, you may not be far enough ahead, one may be open or refused a short while ago, or your nation is bankrupt.",

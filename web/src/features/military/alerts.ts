@@ -8,6 +8,7 @@ import type { Unit, View } from "../../net/view";
 import { townsOf } from "../governance/model";
 import { TICKS_PER_MINUTE } from "../technology/time";
 import { atWar, hexOf } from "../units/orders";
+import { type MinorAlertKind, minorEvents } from "./minorAlerts";
 import { type TalksAlertKind, talksEvents } from "./talksAlerts";
 import { isNewWar, type TreatyAlertKind, treatyEvents } from "./treatyAlerts";
 
@@ -26,7 +27,8 @@ export type AlertKind =
   | "call"
   | "message"
   | TreatyAlertKind
-  | TalksAlertKind;
+  | TalksAlertKind
+  | MinorAlertKind;
 
 interface Event {
   readonly kind: AlertKind;
@@ -123,7 +125,7 @@ export function dismiss(alerts: Alerts, id: number): Alerts {
 const EACH_TIME: ReadonlySet<AlertKind> = new Set<AlertKind>([
   ...(["proposal", "counter", "accepted", "declined", "lapsed", "missed"] as const),
   ...(["closed", "broken", "call", "talks", "talksJoin", "talksDemands"] as const),
-  ...(["talksPeace", "talksMissed", "talksRefused", "talksLapsed"] as const),
+  ...(["talksPeace", "talksMissed", "talksRefused", "talksLapsed", "unpaid"] as const),
 ]);
 
 /** Whether something is more of what an alert says already. */
@@ -155,6 +157,7 @@ function eventsOf(
     ...warEvents(before, now),
     ...callEvents(before, now),
     ...talksEvents(before, now).map((event) => ({ ...event, units: [] })),
+    ...minorEvents(before, now).map((event) => ({ ...event, units: [] })),
     ...treatyEvents(before, now, closed).map((event) => ({ ...event, units: [] })),
   ];
 }
@@ -350,5 +353,11 @@ export function describeAlert(
       return `${who} has refused the peace conference. The war goes on.`;
     case "talksLapsed":
       return `The peace conference on ${who} has ended without a result.`;
+    case "unpaid":
+      return `You could not pay the subsidy for ${who}, so it has ended.`;
+    case "minorJoined":
+      return `${who} has joined your nation.`;
+    case "minorLost":
+      return `${who}, which you courted, has joined another nation.`;
   }
 }

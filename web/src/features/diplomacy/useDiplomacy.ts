@@ -1,5 +1,6 @@
+import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
-import type { TreatyTerm } from "../../net/gen/imperyalismo/v1/treaty_pb";
+import { type TreatyTerm, TreatyTermSchema } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
 import { treatyKey } from "../military/treatyAlerts";
@@ -15,6 +16,8 @@ export interface DemandsDraft {
   /** Ducats as typed. */
   readonly money: string;
 }
+
+const PEACE = create(TreatyTermSchema, { term: { case: "peace", value: {} } });
 
 export const PAGES = ["Nations", "Proposals", "Write a treaty", "Calls", "Messages"] as const;
 export type Page = (typeof PAGES)[number];
@@ -119,6 +122,13 @@ export function useDiplomacy(store: MatchStore) {
     answerConference: (accept: boolean, revision: number) =>
       send({ case: "answerConference", value: { accept, revision } }),
     answeringConference: orders.pending("answerConference").length > 0,
+    /** Sets what the player's nation pays a minor one in every hour, or ends that with 0. */
+    subsidize: (nation: string, ducats: number) =>
+      send({ case: "subsidizeMinorNation", value: { nation, ducats } }),
+    subsidizing: orders.pending("subsidizeMinorNation").length > 0,
+    /** Proposes nothing but peace, which a minor nation accepts at once. */
+    offerPeace: (nation: string) =>
+      send({ case: "proposeTreaty", value: { nation, terms: [PEACE] } }),
     enemy,
     askWar(nation: string) {
       orders.forget();

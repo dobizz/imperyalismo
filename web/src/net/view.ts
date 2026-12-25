@@ -17,6 +17,7 @@ import type {
   HexRun,
   MarketDelta,
   MarketPrice,
+  MinorNation,
   OccupationDelta,
   Offer,
   OwnOffer,
@@ -235,6 +236,11 @@ export interface View {
    * player's nation, and its reputation. Empty if the server sends none.
    */
   readonly relations: ReadonlyMap<string, Readonly<Relation>>;
+  /**
+   * The nations that no player has, as far as the player knows them, by their keys: what favour they have for the
+   * player's nation, and what became of them. None ever goes.
+   */
+  readonly minorNations: ReadonlyMap<string, Readonly<MinorNation>>;
   /** The treaties and open proposals of the player's nation, by the other nation and number. */
   readonly treaties: readonly Readonly<Treaty>[];
 }
@@ -267,6 +273,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     obligations: snapshot.obligations ?? null,
     peaceTalks: snapshot.peaceTalks ?? null,
     relations: new Map(snapshot.relations.map((relation) => [relation.nation, relation])),
+    minorNations: new Map(snapshot.minorNations.map((minor) => [minor.nation, minor])),
     treaties: snapshot.treaties?.treaties ?? [],
   });
   draft.addHexes(snapshot.hexes);
@@ -355,6 +362,10 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   draft.view.relations = changeMap(
     view.relations,
     delta.relations.map((relation) => [relation.nation, relation]),
+  );
+  draft.view.minorNations = changeMap(
+    view.minorNations,
+    delta.minorNations.map((minor) => [minor.nation, minor]),
   );
   if (delta.treaties) {
     draft.view.treaties = delta.treaties.treaties; // It replaces the part.

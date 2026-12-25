@@ -30,6 +30,26 @@ export interface SentDiplomacy {
 /** The limits as the server sent them. Undefined until they have loaded. */
 export type DiplomacyRules = Readonly<SentDiplomacy> | undefined;
 
+/** The part of `GET /api/catalogue` about minor nations. */
+export interface SentMinor {
+  /** The favour at which a minor nation joins the nation that courts it best. */
+  joins: number;
+  /** How many ducats in an hour bring a point, and the most that a nation can pay. */
+  subsidy_per_point: number;
+  subsidy_maximum: number;
+  /** How many ducats of goods traded with each other bring a point, at most one an hour. */
+  trade_per_point: number;
+  /** What an hour without either costs. */
+  decay: number;
+  /** What taking a province from another minor nation costs. */
+  conquest: number;
+  /** The least reputation of a nation that it joins. */
+  reputation: number;
+}
+
+/** The numbers as the server sent them. Undefined until they have loaded. */
+export type MinorRules = Readonly<SentMinor> | undefined;
+
 /** The part of `GET /api/catalogue` about war points and peace conferences. */
 export interface SentConference {
   points_maximum: number;

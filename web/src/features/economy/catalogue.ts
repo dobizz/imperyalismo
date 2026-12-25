@@ -3,9 +3,11 @@ import { request } from "../../net/api";
 import {
   type ConferenceData,
   type DiplomacyRules,
+  type MinorRules,
   newConferenceData,
   type SentConference,
   type SentDiplomacy,
+  type SentMinor,
 } from "../diplomacy/catalogue";
 import { type GovernanceData, newGovernanceData, type SentRules } from "../governance/rules";
 import { type MilitaryData, newMilitaryData, type SentMilitary } from "../military/catalogue";
@@ -36,6 +38,7 @@ export interface SentCatalogue extends SentKnowledge, SentMilitary {
   governance?: SentRules;
   diplomacy?: SentDiplomacy;
   conference?: SentConference;
+  minor?: SentMinor;
   buildings: (Named & {
     cost: SentAmount[];
     minutes: number;
@@ -88,6 +91,8 @@ export interface Catalogue {
   readonly diplomacy: DiplomacyRules;
   /** War points and what demands cost. Undefined until the data has loaded. */
   readonly conference: ConferenceData | undefined;
+  /** What makes minor nations join a nation. */
+  readonly minor: MinorRules;
 }
 
 export const amounts = (list: readonly SentAmount[]): Amount[] =>
@@ -129,6 +134,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     military: newMilitaryData(sent),
     diplomacy: sent?.diplomacy,
     conference: newConferenceData(sent),
+    minor: sent?.minor,
   };
 }
 
