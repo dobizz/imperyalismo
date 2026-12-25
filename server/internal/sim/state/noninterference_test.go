@@ -253,7 +253,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -275,6 +275,9 @@ type pair struct {
 	partners []world.NationID
 	// alliance is about the partner that is an ally too, if there is one.
 	alliance alliance
+	// attackers are at war with a rival in both matches. In the second they have points and a conference on it.
+	attackers []world.NationID
+	attacked  world.NationID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -292,6 +295,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		warRNG:    rand.New(rand.NewPCG(seed, 11)), //nolint:gosec // The same.
 		pactRNG:   rand.New(rand.NewPCG(seed, 12)), //nolint:gosec // The same.
 		allyRNG:   rand.New(rand.NewPCG(seed, 13)), //nolint:gosec // The same.
+		talksRNG:  rand.New(rand.NewPCG(seed, 14)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -644,6 +648,7 @@ var hiddenChanges = []hiddenChange{
 	{"grudges and truces of others", (*pair).secretGrudges},
 	{"pacts, notices and calls of others", (*pair).secretPacts},
 	{alliesChange, func(p *pair) { p.alliance.secret = p.alliance.nation != 0 }}, // See uniteOther and planAllies.
+	{talksChange, (*pair).planTalks},                                             // See talkSecretly.
 }
 
 // secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
@@ -786,6 +791,11 @@ func (p *pair) sameWars() {
 				p.t.Fatal(err)
 			}
 		}
+		for _, attacker := range p.attackers {
+			if err := s.State().Wars.Declare(0, attacker, p.attacked, true); err != nil {
+				p.t.Fatal(err)
+			}
+		}
 		s.State().Market.Touch() // As a declaration does: war closes trade.
 	}
 }
@@ -868,6 +878,67 @@ func (p *pair) secretPacts() {
 	}
 	if done {
 		p.used["pacts, notices and calls of others"] = true
+	}
+}
+
+const talksChange = "points and conferences of others"
+
+// planTalks chooses rivals that will be at war with another in both matches, see sameWars. Neither side has to do with
+// the player, nor a war, a pact or a notice of its own, which would not fit.
+func (p *pair) planTalks() {
+	s := p.other.State()
+	busy := slices.Concat(p.partners, p.traders[:], p.other.feud[:], p.other.siege[:], []world.NationID{p.foe, p.target})
+	free := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		return slices.Contains(busy, id) || len(s.Treaties.Bonds(id))+len(s.Duties.Notices(id)) > 0
+	})
+	p.talksRNG.Shuffle(len(free), func(i, j int) { free[i], free[j] = free[j], free[i] })
+	if len(free) < 3 {
+		return
+	}
+	p.attacked = free[0]
+	for _, attacker := range free[1 : 2+p.talksRNG.IntN(2)] {
+		if s.Wars.MayDeclare(0, attacker, p.attacked) == nil { // Not with a truce of secretGrudges.
+			p.attackers = append(p.attackers, attacker)
+		}
+	}
+}
+
+// talkSecretly gives the attackers points in the second match, and a conference that is open or refused. It does not end
+// during the pair: what it settles is public.
+func (p *pair) talkSecretly() {
+	if len(p.attackers) == 0 {
+		return
+	}
+	s, enemy := p.other.State(), p.attacked
+	for _, attacker := range p.attackers {
+		for range 20 + p.talksRNG.IntN(60) {
+			s.Wars.Felled(attacker, enemy, 1)
+		}
+		s.Wars.Felled(enemy, attacker, kernel.Quantity(p.talksRNG.Int64N(1_000_000)))
+	}
+	from := s.Conferences.OpenFrom(s.Wars, p.attackers[0], enemy)
+	if err := s.Conferences.Open(from, s.Wars, p.attackers[0], enemy); err != nil {
+		p.t.Fatal(err)
+	}
+	p.used[talksChange] = true
+	if p.talksRNG.IntN(4) == 0 {
+		if err := s.Conferences.Close(from, enemy, true); err != nil {
+			p.t.Fatal(err)
+		}
+		return
+	}
+	n, _ := s.World.Nation(enemy)
+	for _, attacker := range p.attackers {
+		demands := diplomacy.Demands{Money: kernel.Quantity(p.talksRNG.Int64N(1_000_000))}
+		for x := range s.World.Provinces() {
+			if x.Owner == enemy && x.ID != n.Capital && len(demands.Provinces) == 0 {
+				demands.Provinces = append(demands.Provinces, x.ID)
+			}
+		}
+		err := s.Conferences.Demand(from, s.World, s.Wars, attacker, enemy, demands)
+		if err != nil && !errors.Is(err, diplomacy.ErrDemands) {
+			p.t.Fatal(err)
+		}
 	}
 }
 
@@ -1924,7 +1995,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -1938,6 +2009,7 @@ func (p *pair) change() {
 	p.placeOther()
 	p.uniteOther()
 	p.sameWars()
+	p.talkSecretly()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.
 		p.enrich()
 	}
@@ -2344,6 +2416,20 @@ var leaks = map[string]leak{
 				}
 			}
 			view.Obligations = o
+		})
+	},
+	"the points and conferences of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			book, talks := peaceBook{s.State()}, &pb.PeaceTalks{}
+			for _, rival := range p.rivals {
+				for _, x := range book.Scores(rival) {
+					talks.Points = append(talks.Points, &pb.WarPoints{Nation: p.keys[rival], Own: uint32(x.Own)}) //nolint:gosec // Small.
+				}
+				for _, x := range book.Sheets(rival) {
+					talks.Conferences = append(talks.Conferences, &pb.PeaceConference{Nation: p.keys[x.Enemy]})
+				}
+			}
+			view.PeaceTalks = talks
 		})
 	},
 	"a message when others act": func(p *pair, s *side, batch []delivery) []delivery {

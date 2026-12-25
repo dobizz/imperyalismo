@@ -46,6 +46,12 @@ func decode(payload []byte) (order, error) {
 		return decodeDeclareWar(m.DeclareWar)
 	case *pb.Command_AnswerCall:
 		return decodeAnswerCall(m.AnswerCall)
+	case *pb.Command_OpenConference:
+		return decodeOpenConference(m.OpenConference)
+	case *pb.Command_SetDemands:
+		return decodeSetDemands(m.SetDemands)
+	case *pb.Command_AnswerConference:
+		return answerConference{m.AnswerConference.GetAccept(), kernel.Tick(m.AnswerConference.GetRevision())}, nil
 	case *pb.Command_ChooseEvent:
 		return decodeChooseEvent(m.ChooseEvent)
 	case *pb.Command_QueueBuilding:

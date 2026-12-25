@@ -85,7 +85,15 @@ func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if err := s.Military.Fight(s.World, sight, tick); err != nil {
 		return err
 	}
-	return s.Military.Besiege(s.World, sight, tick)
+	for _, f := range s.Military.TakeFelled() {
+		unit, _ := s.World.Content().Units.Get(f.Type)
+		s.Wars.Felled(f.By, f.Owner, kernel.Quantity(unit.Cost.Money))
+	}
+	if err := s.Military.Besiege(s.World, sight, tick); err != nil {
+		return err
+	}
+	s.Wars.CountTowns(s.World, tick)
+	return nil
 }
 
 func runGovernance(s *State, tick kernel.Tick, _ *kernel.Stream) error {

@@ -108,6 +108,9 @@ func newState(config Config) (*State, error) {
 	if s.Duties, err = diplomacy.NewDuties(config.Content); err != nil {
 		return nil, err
 	}
+	if s.Conferences, err = diplomacy.NewConferences(config.Content); err != nil {
+		return nil, err
+	}
 	if s.Calendar, err = calendar.New(config.Days); err != nil {
 		return nil, err
 	}

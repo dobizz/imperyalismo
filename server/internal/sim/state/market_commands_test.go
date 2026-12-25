@@ -241,10 +241,24 @@ func (x bonds) State(c *kernel.Coder) {
 	x.s.Military.StateRuled(c)
 }
 
-// addedIn11 returns how many bytes of the state came with version 11.
+// addedIn11 returns how many bytes of the state came with version 11 and after it.
 func addedIn11(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, bonds{s})) - len(encoded(t, nothing{}))
+	return len(encoded(t, bonds{s})) - len(encoded(t, nothing{})) + addedIn12(t, s)
+}
+
+// peaces codes the points of wars and the conferences, which version 12 added.
+type peaces struct{ s *State }
+
+func (x peaces) State(c *kernel.Coder) {
+	x.s.Wars.StatePoints(c)
+	x.s.Conferences.State(c)
+}
+
+// addedIn12 returns how many bytes of the state came with version 12.
+func addedIn12(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, peaces{s})) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.

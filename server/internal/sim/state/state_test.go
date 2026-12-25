@@ -375,6 +375,8 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		"research_queue_limit":    tech.ErrBalance,
 		"spy_maximum":             espionage.ErrBalance,
 		"call_answer_hours":       diplomacy.ErrBalance,
+		"conference_hours":        diplomacy.ErrBalance,
+		"war_points_town":         diplomacy.ErrBalance,
 	} {
 		files := fstest.MapFS{}
 		root := os.DirFS("../../../../content")
@@ -505,7 +507,10 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"State.atWar",  // Only for tests, see its comment.
 		"World.occupied", "Treaties.wars",
 		"Wars.truceTicks", "Wars.memory", "Wars.transfer", "Wars.unrest", "Wars.homelands", // Follow from the content.
-		"Wars.foes", "Wars.revision", // Follow from the wars.
+		"Wars.foes", "Wars.revision", "Wars.points", // Follow from the wars and the content.
+		"Conferences.war", "Conferences.length", "Conferences.pause", "Conferences.least", "Conferences.provinces",
+		"Conferences.province", "Conferences.capital", "Conferences.share", "Conferences.ducats", // From the content.
+		"Conferences.revision", "Military.felled", // Only for vision, and nothing between two ticks.
 		"Espionage.revision",
 		"Duties.answer", "Duties.revision", // From the content, and only tells vision to look again.
 		"Ledger.revision", "Economy.revision", "Tech.revision", "Military.revision", // They only tell vision to look again.

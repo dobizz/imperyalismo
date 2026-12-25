@@ -113,7 +113,8 @@ func (s *State) refuse(tick kernel.Tick, call diplomacy.Call) error {
 	return nil
 }
 
-// runDuties starts the wars whose notice is over, and takes silence for a refusal.
+// runDuties starts the wars whose notice is over, takes silence for a refusal, and then ends the peace conferences whose
+// time is over.
 func runDuties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	for {
 		notice, ok := s.Duties.DueNotice(tick)
@@ -131,7 +132,7 @@ func runDuties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	for {
 		call, ok := s.Duties.DueCall(tick)
 		if !ok {
-			return nil
+			return s.runConferences(tick)
 		}
 		if err := s.refuse(tick, call); err != nil {
 			return err
