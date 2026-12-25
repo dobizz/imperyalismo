@@ -161,7 +161,11 @@ func (x *Conferences) Demand(
 	if !takesPart {
 		c.parties = slices.Insert(c.parties, at, party{nation: nation})
 	}
-	c.parties[at].demands = Demands{slices.Clone(demands.Provinces), demands.Money}
+	old := &c.parties[at].demands
+	if takesPart && old.Money == demands.Money && slices.Equal(old.Provinces, demands.Provinces) {
+		return nil // The same again must not make the answer of the enemy too late.
+	}
+	*old = Demands{slices.Clone(demands.Provinces), demands.Money}
 	c.changed = tick
 	return nil
 }

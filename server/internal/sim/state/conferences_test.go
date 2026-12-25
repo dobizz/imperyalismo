@@ -253,6 +253,11 @@ func TestAcceptedConference(t *testing.T) {
 	old := s.table(french).GetRevision()
 	s.want(venetian, demandOf("france", 1_000_000, a.Key), kernel.Accepted)
 	s.want(french, answerTalks(true, old), kernel.InvalidTarget)
+	seen := s.table(french).GetRevision()
+	s.want(venetian, demandOf("france", 1_000_000, a.Key), kernel.Accepted)
+	if s.table(french).GetRevision() != seen {
+		t.Error("the same demands again make another revision")
+	}
 	s.want(venetian, demandOf("france", 2_000_001, a.Key), kernel.NotAble)
 	s.want(venetian, demandOf("france", 1_000_000, c.Key), kernel.Accepted)
 	s.want(venetian, demandOf("france", 0, a.Key, c.Key), kernel.Accepted)
