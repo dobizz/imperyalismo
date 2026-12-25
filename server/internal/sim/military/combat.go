@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	// roundTicks is how many ticks pass between two rounds of combat.
-	roundTicks = 5
+	// RoundTicks is how many ticks pass between two rounds of combat.
+	RoundTicks = 5
 	// ChanceStream is the name of the random stream for [Military.SetChance].
 	ChanceStream = "military/chance"
 	chanceSize   = 32
@@ -158,7 +158,7 @@ type strike struct {
 // fort does the same from its town. What
 // everybody loses is worked out from the state before the round, so no order of units or nations matters.
 func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
-	if tick%roundTicks != 0 || sight.Hostile == nil || sight.Peaceful || sight.Targets == nil {
+	if tick%RoundTicks != 0 || sight.Hostile == nil || sight.Peaceful || sight.Targets == nil {
 		return nil
 	}
 	t := m.turn(w, sight, tick)

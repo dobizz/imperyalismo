@@ -499,7 +499,7 @@ func TestFortFire(t *testing.T) {
 		sight := a.sight()
 		sight.Fortified = func(id world.ProvinceID) bool { return forts[id] }
 		for range 3 {
-			a.tick += roundTicks - a.tick%roundTicks
+			a.tick += RoundTicks - a.tick%RoundTicks
 			if err := a.m.Fight(a.w, sight, a.tick); err != nil {
 				t.Fatal(err)
 			}

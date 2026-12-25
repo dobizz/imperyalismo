@@ -37,6 +37,9 @@ type rules struct {
 	repairRate, repairPrice int64
 	// harbours holds the hex where the ships of each province appear, by province ID less 1.
 	harbours []harbour
+	// touching holds the land provinces that touch each land province by land, by province ID less 1 and in ID
+	// order.
+	touching [][]world.ProvinceID
 	// movers says how each type of unit moves. It is for lookup only.
 	movers map[string]mover
 	// land and sea are what land units and ships pay for each terrain.
@@ -126,7 +129,7 @@ func newRules(w *world.World) (*rules, error) {
 	r.moraleLoss = kernel.Quantity(number("morale_loss_unpaid", 1, int64(world.FullMorale)))
 	r.moraleHome = kernel.Quantity(number("morale_recovery_home", 1, int64(world.FullMorale)))
 	r.moraleAway = kernel.Quantity(number("morale_recovery_away", 1, int64(r.moraleHome)))
-	r.unrest = number("morale_rest", 0, 1000)
+	r.unrest = number("morale_rest", 1, 1000) // At 0, no army would count as attacked, see fallback.go.
 	r.rally = kernel.Quantity(number("morale_rally", 1, int64(world.FullMorale)))
 	r.lookAgain = kernel.Tick(number("rout_look_ticks", lookEvery, int64(kernel.Governance)))
 	r.stackLand = int(number("stack_limit_land", 1, 1000))
@@ -163,6 +166,7 @@ func newRules(w *world.World) (*rules, error) {
 	r.match(set)
 	r.supply.ration(set)
 	r.harbours = findHarbours(w)
+	r.touching = findTouching(w)
 	r.supply.shores = findShores(w)
 	r.towns = townsAt(w)
 	return r, nil
@@ -199,6 +203,34 @@ func (r *rules) find(key string) (int, bool) {
 func (r *rules) military(key string) bool {
 	_, ok := r.find(key)
 	return ok
+}
+
+// findTouching returns for each land province those next to it on land. This is geography too.
+func findTouching(w *world.World) [][]world.ProvinceID {
+	var touching [][]world.ProvinceID
+	for range w.Provinces() {
+		touching = append(touching, nil)
+	}
+	for row := range world.Height {
+		for col := range world.Width {
+			here, _ := world.HexAt(col, row) // Always on the map.
+			a := w.Tile(here)
+			if a.Terrain.IsSea() || a.Province == 0 {
+				continue
+			}
+			for _, next := range here.Neighbours() {
+				b := w.Tile(next)
+				if b.Terrain.IsSea() || b.Province == 0 || b.Province == a.Province {
+					continue
+				}
+				list := &touching[a.Province-1]
+				if at, ok := slices.BinarySearch(*list, b.Province); !ok {
+					*list = slices.Insert(*list, at, b.Province)
+				}
+			}
+		}
+	}
+	return touching
 }
 
 // findHarbours returns for each land province the sea hex next to its land that is nearest to its town. Of

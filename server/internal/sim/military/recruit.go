@@ -24,6 +24,8 @@ type recruits struct {
 	// and the economy ticks of training. A technology that the nation learns later changes neither. Both are 0
 	// before that.
 	price, time int64
+	// ruled is set if a standing order asked for it, so that the reserves bind it. See [Military.BindRecruit].
+	ruled bool
 }
 
 // Recruits describes an entry of a recruitment queue.
@@ -183,7 +185,9 @@ func (m *Military) train(w *world.World, e *economy.Economy, l *economy.Ledger, 
 		m.revision++
 		rule := &m.rulesOf(at.Owner).units[first.kind]
 		if first.escrow == 0 {
-			if !affordable(l, at.Owner, rule.priced(rule.price)) || !e.Enlist(at.ID, rule.people) {
+			cost := rule.priced(rule.price)
+			if !affordable(l, at.Owner, cost) || first.ruled && len(e.Short(l, at.Owner, listed(cost))) > 0 ||
+				!e.Enlist(at.ID, rule.people) {
 				continue
 			}
 			if err := m.setAside(l, at.Owner, first, rule); err != nil {

@@ -18,7 +18,8 @@
   value: 100
 - key: morale_recovery_away # thousandths of morale per economy tick elsewhere
   value: 34
-# A unit that was hit gets no morale back in this many economy ticks that follow, so for 1 to 2 minutes.
+# A unit that was hit gets no morale back in this many economy ticks that follow, so for 1 to 2 minutes. A standing order
+# to fall back takes it as attacked for one economy tick less. At least 1.
 - key: morale_rest # economy ticks
   value: 1
 # A unit without morale routs: it flees to a safe town and takes no orders. It obeys again when it is there, or has

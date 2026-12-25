@@ -48,19 +48,40 @@ func (s *Sight) hostile(nation, other world.NationID) bool {
 	return !s.Peaceful && s.Hostile != nil && nation != other && s.Hostile(nation, other)
 }
 
-// allyHolds reports whether a nation knows an ally to hold the town of a province: as its owner, or as the
-// occupier.
-func (s *Sight) allyHolds(nation world.NationID, id world.ProvinceID) bool {
-	if s.Allied == nil || s.Owner == nil {
-		return false
+// holder returns the other nation that a nation last saw hold the town of a province, as its owner or as the occupier,
+// or 0 if it knows of none.
+func (s *Sight) holder(nation world.NationID, id world.ProvinceID) world.NationID {
+	if s.Owner == nil {
+		return 0
 	}
 	holder, known := s.Owner(nation, id)
+	if !known {
+		holder = 0
+	}
 	if s.Occupier != nil {
 		if occupier := s.Occupier(nation, id); occupier != 0 {
-			holder, known = occupier, true
+			holder = occupier
 		}
 	}
-	return known && holder != 0 && holder != nation && s.Allied(nation, holder)
+	if holder == nation {
+		return 0
+	}
+	return holder
+}
+
+// allyHolds reports whether a nation knows an ally to hold the town of a province.
+func (s *Sight) allyHolds(nation world.NationID, id world.ProvinceID) bool {
+	if s.Allied == nil {
+		return false
+	}
+	holder := s.holder(nation, id)
+	return holder != 0 && s.Allied(nation, holder)
+}
+
+// strangerHolds reports whether a nation knows another one that is not its ally to hold the town of a province.
+func (s *Sight) strangerHolds(nation world.NationID, id world.ProvinceID) bool {
+	holder := s.holder(nation, id)
+	return holder != 0 && (s.Allied == nil || !s.Allied(nation, holder))
 }
 
 // allyRules reports whether a nation knows an ally to own a province whose town nobody occupies.
