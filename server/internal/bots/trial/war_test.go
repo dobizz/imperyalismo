@@ -349,8 +349,9 @@ func TestDecisionTimesAtWar(t *testing.T) {
 	}
 	spent := make([]times, len(seats))
 	config := make([]trial.Seat, len(seats))
+	var r record
 	for i, nation := range seats {
-		config[i] = trial.Seat{Nation: nation, Level: "insane", Brain: func(g bots.Game) bots.Brain {
+		config[i] = trial.Seat{Nation: nation, Level: "insane", Brain: r.listen(func(g bots.Game) bots.Brain {
 			brain := planner.New(g)
 			return think(func(ctx context.Context, turn bots.Turn) []*pb.Command {
 				began := time.Now()
@@ -361,7 +362,7 @@ func TestDecisionTimesAtWar(t *testing.T) {
 				s.all = append(s.all, took)
 				return answer
 			})
-		}}
+		})}
 	}
 	a := fight(t, 6, config...)
 	for i, nation := range seats {
@@ -384,5 +385,5 @@ func TestDecisionTimesAtWar(t *testing.T) {
 			s.all[len(s.all)*99/100], s.longest, len(a.army(seats[i])), o.Given, o.Refused, o.Most)
 	}
 	progress("decisions of 16 insane bots, the first 8 at war\n| Nation | Average | p99 | Longest | Units | Commands (refused, most) |\n"+
-		"| --- | --- | --- | --- | --- | --- |%s", table.String())
+		"| --- | --- | --- | --- | --- | --- |%s\n%v", table.String(), &r)
 }
