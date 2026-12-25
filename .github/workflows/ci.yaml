@@ -50,11 +50,11 @@ jobs:
 
   test-server:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # the race detector makes the simulation tests several times slower
+    timeout-minutes: 30 # the race detector makes the simulation tests several times slower
     strategy:
       fail-fast: false
       matrix:
-        part: [state, secrecy, leaks, sim, other]
+        part: [state, secrecy-even, secrecy-odd, leaks, sim, other]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,7 +149,7 @@ jobs:
 
   test-e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # two of the tests wait for minutes of a match to pass
+    timeout-minutes: 30 # two of the tests wait for minutes of a match to pass
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

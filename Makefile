@@ -79,19 +79,23 @@ test: test-server test-web ## Run all unit tests
 # Go does not notice changes in content/, which is outside its module, so -count=1 turns off cached
 # results. With the race detector the simulation tests can take longer than the 10 minutes that Go gives a
 # package, where packages share few processors.
-RACE_TEST := go test -count=1 -race -timeout 18m
+RACE_TEST := go test -count=1 -race -timeout 25m
 
 test-server: ## Run Go tests with the race detector
 	cd server && $(RACE_TEST) ./...
 
 # The parts of test-server, which CI runs side by side. The tests of sim/state take the longest by far,
 # most of that for two tests: that views give nothing away, and that planted leaks are found.
-.PHONY: test-server-state test-server-secrecy test-server-leaks test-server-sim test-server-other
+# The first of them runs in halves here. Only cover-server and test-server, which run it whole, check its totals.
+.PHONY: test-server-state test-server-secrecy-even test-server-secrecy-odd test-server-leaks test-server-sim test-server-other
 test-server-state:
 	cd server && $(RACE_TEST) -skip '^(TestNonInterference|TestPlantedLeaksAreFound)$$' ./internal/sim/state
 
-test-server-secrecy:
-	cd server && $(RACE_TEST) -run '^TestNonInterference$$' ./internal/sim/state
+test-server-secrecy-even:
+	cd server && $(RACE_TEST) -run '^TestNonInterference$$/^pairs$$/[02468]$$' ./internal/sim/state
+
+test-server-secrecy-odd:
+	cd server && $(RACE_TEST) -run '^TestNonInterference$$/^pairs$$/[13579]$$' ./internal/sim/state
 
 test-server-leaks:
 	cd server && $(RACE_TEST) -run '^TestPlantedLeaksAreFound$$' ./internal/sim/state
