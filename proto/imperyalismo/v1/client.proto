@@ -69,6 +69,7 @@ message Command {
     OpenConference open_conference = 26;
     SetDemands set_demands = 27;
     AnswerConference answer_conference = 28;
+    SubsidizeMinorNation subsidize_minor_nation = 29;
     ChooseEvent choose_event = 30;
     QueueBuilding queue_building = 40;
     MoveConstruction move_construction = 41;
@@ -198,6 +199,15 @@ message AnswerConference {
   // The revision of the conference that the player saw, needed to accept. The answer is refused if the demands have
   // changed since, as if there were no conference.
   uint32 revision = 2;
+}
+
+// SubsidizeMinorNation sets what the sender pays a minor nation in every hour from now on. It ends when the sender
+// cannot pay it, when there is war between the two, and when the minor nation is no more.
+message SubsidizeMinorNation {
+  // The key of the minor nation.
+  string nation = 1;
+  // Whole ducats per hour, or 0 to end the subsidy. The most is a number of the content.
+  uint32 ducats = 2;
 }
 
 // QueueBuilding adds a building to the end of the construction queue of the player's own province. The

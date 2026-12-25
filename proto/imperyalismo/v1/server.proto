@@ -122,6 +122,8 @@ message ViewSnapshot {
   Treaties treaties = 32;
   // How the wars of the nation stand, and the peace conferences that it has a part in. Not set if it has no war.
   PeaceTalks peace_talks = 33;
+  // How the minor nations that the nation knows of stand to it, by nation. Others are never named in any part.
+  repeated MinorNation minor_nations = 34;
 }
 
 // Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
@@ -656,6 +658,47 @@ message ViewDelta {
   Treaties treaties = 32;
   // All of it anew, in place of the last. Not set if it is the same.
   PeaceTalks peace_talks = 33;
+  // The entries that changed, which replace those of the same nation. None ever goes.
+  repeated MinorNation minor_nations = 34;
+}
+
+// MinorNation is a nation that no player has, as the viewer may know it.
+message MinorNation {
+  // The key of the minor nation.
+  string nation = 1;
+  MinorFate fate = 2;
+  // Whether the viewer had favour with it or paid it a subsidy when it joined a nation.
+  bool courted = 3;
+  // The favour that it has for the viewer, and what the last hour changed that by.
+  uint32 favour = 4;
+  sint32 change = 5;
+  // What the viewer pays it, in ducats per hour.
+  uint32 subsidy = 6;
+  // Whether a subsidy of the viewer ended because the viewer could not pay it. A new one clears this.
+  bool unpaid = 7;
+  // Its favour for the viewer next to the highest that it has for any other nation. Not set once it is no more.
+  SuitorRank rank = 8;
+}
+
+// MinorFate says what became of a minor nation, whoever knows about its land.
+enum MinorFate {
+  // It has land of its own.
+  MINOR_FATE_UNSPECIFIED = 0;
+  // It joined the viewer.
+  MINOR_FATE_JOINED_VIEWER = 1;
+  // It joined another nation. Only those that courted it are told, and never which nation it was.
+  MINOR_FATE_JOINED_OTHER = 2;
+  // It is no more. This does not say why.
+  MINOR_FATE_GONE = 3;
+}
+
+// SuitorRank compares the favour of a nation with that of the best other one.
+enum SuitorRank {
+  SUITOR_RANK_UNSPECIFIED = 0;
+  SUITOR_RANK_BEHIND = 1;
+  // The best other one has as much, which may be none.
+  SUITOR_RANK_EQUAL = 2;
+  SUITOR_RANK_AHEAD = 3;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
