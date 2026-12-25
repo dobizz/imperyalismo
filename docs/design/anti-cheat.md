@@ -67,6 +67,8 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | A unit follows its target through fog | Orders know a target by its number in the nation's own view, which ends when it goes out of sight. The units then go to where it was last seen |
 | A full hex or a unit that reacts reveals others | Only own units count for the stacking limit, and units react only to what their nation sees |
 | Orders and stances of a unit in sight | Sent only to its owner |
+| What a unit in sight had when it was new, and whether it lacks gunpowder | Sent only to its owner. The first would tell which technologies its nation had |
+| Recruitment and the reach of supply | Sent only to the nation itself. The reach follows from its own provinces, the towns it occupies and the map as it knows it, with unexplored hexes at their guessed cost, so it says nothing about hidden land or units |
 | Morale and strength of a unit in sight | Morale is sent only to its owner. Of the strength others get the quarters that are left, see [below](#what-a-fight-shows) |
 | Luck in a fight tells that others fight elsewhere | Strikes draw from no shared sequence. Their luck follows from a secret of the match, the tick, the hexes and the nations |
 | How soon a unit starts tells how busy others are | Each nation has its own budget for planning ways. A nation's own long searches delay its own later units, which an observer of those could notice; it says nothing about the map or about anyone's units |

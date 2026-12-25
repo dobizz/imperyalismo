@@ -280,7 +280,7 @@ War is between two nations and mutual. A nation declares it, and it counts from 
   - the other nation broke a treaty with it, defaulted on a loan from it or had a spy caught by it, in the last 168 hours;
   - the other nation owns a province that the declarer owned at the start of the match, or lost to it by occupation, as far as the declarer knows.
 
-  The nation is told beforehand against whom it has a cause. Border disputes and the defence of an ally are not causes yet.
+  The nation is told beforehand against whom it has a cause, and the client asks before it declares, with the cause and the cost. Border disputes and the defence of an ally are not causes yet.
 - **Without a cause** the declarer pays with relation and reputation, and unrest rises by 10 in each of its provinces that can rebel and is not occupied.
 - **Treaties:** all treaties between the two end as broken by the declarer, loans included, with one reputation penalty for all of them together. Open proposals between them lapse, and what was set aside goes back.
 - **Trade:** nations at war do not trade with each other, like an embargo from both sides. Their own settings stay as they are.
@@ -397,6 +397,7 @@ The numbers are in `content/balance/military.yaml`.
 - Work on recruitment rests while a nation is insolvent. A unit that needs a technology cannot be ordered without it.
 - A technology changes the cost and time of units whose training starts after it is learned. Recruits in training keep the cost and time that they began with.
 - A new unit appears in the town of its province. Ships can be recruited in every province on a coast, without a port, and appear on the sea hex at that coast that is nearest to the town.
+- The page of a province shows the queue, what each unit takes and why it waits. In an [occupied](#occupation) province that is the occupation.
 - A nation can **disband** a unit at any time. Its people become laborers of the province where it stands, if the nation owns that, and otherwise of its own province with the nearest town. Occupied provinces take them only if the nation has no other. The goods and money are lost. A nation without a province cannot disband.
 
 ### Upkeep and morale
@@ -424,7 +425,8 @@ The numbers are in `content/balance/military.yaml`.
 - **Gunpowder** and other supplies besides food do not starve a unit. While a unit is in range and the stock does not cover all units that use the good, it deals 50%. Out of range it stays as it was when it last drew. Of this and the stage, the lower number counts.
 - **Merchant ships** eat, but nothing happens to them if they get nothing. Civilians eat only if the content says what, and nothing happens to them either.
 - **A cut-off army** that never gets back: from full morale and strength it routs after 110 minutes with half its strength, flees to a town, and is gone after 160 minutes unless the way takes it into range in time. If it gets there, it is fed, rallies once its morale is back, and keeps the strength that it had left. A routed unit whose town is out of range, or whose nation has no food, cannot rally, and starves there.
-- **What others see:** only the owner learns the stage of a unit.
+- **What the owner sees:** the stage of each unit, whether it goes without gunpowder or another such good, and on the map where supply reaches.
+- **What others see:** only the owner learns any of this.
 
 The numbers are in `content/balance/military.yaml`.
 

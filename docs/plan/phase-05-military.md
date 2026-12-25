@@ -86,7 +86,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-11: Military interface
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-03, P5-05, P5-07, P3-14
 - **Files:** `web/src/features/military`, `web/src/game`
 - **Do:** Command bar, unit panel, stance, supply overlay, siege timer and battle alerts.

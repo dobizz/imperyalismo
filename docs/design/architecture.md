@@ -226,24 +226,47 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 
 ### Selecting and ordering units
 
-Phaser owns the map and reports what was clicked. The React panel in `web/src/features/units` holds the selection and sends the orders through `MatchStore`; the two talk over the event bridge. Only the player's own units can be selected, and a unit that leaves the view leaves the selection.
+Phaser owns the map and reports what was clicked. The React bar in `web/src/features/units` holds the selection and sends the orders through `MatchStore`; the two talk over the event bridge. Only the player's own units can be selected, and a unit that leaves the view leaves the selection.
 
 | Action | Mouse and keyboard | Touch and buttons |
 | --- | --- | --- |
 | Select | Click a unit; Shift adds | Tap a unit |
 | Box select | Shift and drag; Shift adds to the selection | "Select area", then drag |
 | Store and recall a group | Ctrl or Cmd with 1 to 9, then 1 to 9 | |
-| Move | Right click the goal | "Move", tap the goal, then tap it again or "Go" |
+| Next army | N | "Next army" |
+| Move | Right click the goal, or M | "Move", tap the goal, then tap it again or "Go" |
+| Attack | Right click an enemy, or T | "Attack", the same way |
+| Attack-move, patrol, guard, embark, disembark | F, P, G, E, L | Their buttons, the same way. A patrol takes several hexes before "Go" |
 | Stop | X | "Stop" |
-| Leave "Move", then clear | Escape | "Clear" |
+| Stance: hold, defensive, aggressive | H, J, K | Their buttons |
+| Disband | B, then confirm | "Disband", then confirm |
+| Ask about a hex of others | Click it, or I for the middle of the screen | Tap it, or "Look" |
+| Leave an order, then clear | Escape | "Clear" |
 
-The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and pinching. That is why a box needs Shift or its button, and why stop is X and not S, which pans.
+The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and pinching. That is why a box needs Shift or its button, and why stop is X and not S, which pans. Each button shows its key.
+
+- **Only what applies** to the selection is offered: `orders.ts` decides that from the view and the catalogue, only to keep the bar short. The server has the last word.
+- **Without a pointer:** every order that needs a place also has a list of what is near, such as towns, enemies or ships, and the middle of the screen. Enter gives the order.
+- **What the bar says:** of one unit all that its owner knows, and of several a summary by type. Of foreign units only the type and the quarters of strength, and who owns or occupies the hex.
+- **War:** a right click attacks only who is at war with the player, and is a move otherwise. The order to attack a unit of a nation at peace, and "Declare war" beside a hex of that nation, open a dialog with the cause, the cost or the end of the truce. Nothing else declares war. An attack that asked for it is sent once the war is in the view. Peace and the rest of diplomacy come with P6-14.
 
 **Path preview:** while a goal is pointed at, the client plans the way itself in `web/src/game/path.ts`, a copy of the pathfinder of the server, over the hexes of its own view and with the costs from the catalogue. So it shows nothing that the player does not know. It does so for at most 12 starting places. Both pathfinders are tested on `web/src/game/pathCases.json`; `go test ./internal/sim/military -run PathCases -update-paths` writes that file. Once ordered, the map draws the route that the server reports.
+
+### Sieges, alerts and supply on the map
+
+`web/src/features/military` shows what happens to the armies of the player, in a column beside the map.
+
+- **Sieges and occupations** that the view has are listed there, at the town on the map (`SiegeLayer`) and in the page of the province. A siege has its progress and whether it rises, stands still or fades. The time left comes from the progress and pace in the view, at the pace of now, and that of an occupation from its transfer tick. The view does not say that a siege fades: the client sees it from progress that falls.
+- **Alerts** come from comparing each view with the one before (`alerts.ts`), so they tell nothing beyond the view, and nothing about the time without a connection except what the next view shows. There is one for units under attack or lost, for a town besieged, fallen, taken or free again, for a province that changes hands and for a war declared on the player. More of the same within 3 hexes, or in the same province, joins an alert. At most 5 are kept: skirmishes go first, then the oldest. They end after 2 minutes, those of a fight 30 seconds after the last hit, or when dismissed. Each is read out politely once. A click takes the map there. They are not saved, and there is no e-mail or browser notification (P7-07).
+- **Hits:** a unit that lost strength was hit, unless it starves and no enemy is next to it. The loss of a unit that the player disbanded is no alert.
+- **Supply:** a switch colours where land units and ships draw supply, as the view says it. The client does not work out the rule. What the nation has not explored stays blank, although it may be within reach. The two differ in lightness and pattern.
+- **One overlay at a time:** turning this one on turns off that of governance, and the other way round (`useMapOverlay`).
 
 ### Panels over the map
 
 `web/src/features/panel` has the frame that the economy, the market and knowledge share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
+
+**The page of a province** in the economy panel has the queue for units below that for buildings: what a unit costs, how many people and how long it takes, its strength and upkeep, and which technology a locked one needs. Orders in the queue can be moved and cancelled, and say why they wait. These numbers are in the view, because technologies change them for each nation.
 
 **The market panel** in `web/src/features/market` shows offers, prices, cargo and partners from the store and sends `PostOffer`, `CancelOffer`, `SetTariff` and `SetEmbargo`. It explains the rules but decides nothing.
 
@@ -270,9 +293,9 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 ### Game data to display
 
-`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 54 KB. The client shows it and decides nothing with it.
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 57 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes. `carries` says how many land units each type of ship takes aboard, for those that take any.
+- It holds `goods`, `buildings`, `units` (their names, class, upkeep, what they eat and use, and the technologies they need), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, how many units one order takes and how many waypoints a patrol has. `war` has the points that a declaration of war changes, with and without a cause and for broken treaties. `carries` says how many land units each type of ship takes aboard, for those that take any.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
@@ -312,6 +335,8 @@ A view says where a unit is, as a whole hex. A unit on the way also has its `ste
 A player's own unit also has its `order`, with the kind and the goal, waypoints or target, and its `stance`. They are sent when they change, and never for a foreign unit.
 
 In the state, a unit goes after another by the number that vision gave it for this nation (`world.Contact`), never by the server's ID. That number ends when the unit goes out of sight, so an order cannot find it again by mistake. `sim/military` gets what a nation knows, whom it sees and who is hostile to it as functions (`military.Sight`), and decides by nothing else.
+
+A player's own unit also has its `full_strength`, what it had when it was new, and `lacks_goods` while it goes without something besides food, such as gunpowder. `supply_reach` is a part of the view: the hexes on which the nation's land units and its ships draw supply, as stretches. It is worked out when the economy of the nation, the owners of provinces or what it has explored has changed, and sent whole when it differs.
 
 ### A nation's own economy
 
