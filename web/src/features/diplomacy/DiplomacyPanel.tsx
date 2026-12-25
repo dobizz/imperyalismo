@@ -10,6 +10,7 @@ import type { Panels } from "../panel/usePanels";
 import { TICKS_PER_MINUTE } from "../technology/time";
 import { BuilderPage } from "./BuilderPage";
 import { CallsPage } from "./CallsPage";
+import { MessagesPage } from "./MessagesPage";
 import { NationsPage } from "./NationsPage";
 import { ProposalsPage } from "./ProposalsPage";
 import type { PageProps } from "./shared";
@@ -38,7 +39,7 @@ function useParts(store: MatchStore): Parts | null {
   });
 }
 
-/** A button that opens relations, treaties and calls to arms over the map. */
+/** A button that opens relations, treaties, calls to arms and messages over the map. */
 export function DiplomacyPanel({
   store,
   bridge,
@@ -101,6 +102,7 @@ function Pages({
       {page === "Proposals" && <ProposalsPage {...props} />}
       {page === "Write a treaty" && <BuilderPage {...props} />}
       {page === "Calls" && <CallsPage {...props} />}
+      {page === "Messages" && <MessagesPage {...props} />}
       {enemy && (
         <War
           {...{ store, bridge, diplomacy, enemy }}

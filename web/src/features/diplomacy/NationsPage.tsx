@@ -146,6 +146,9 @@ function Standing({ chosen, ...props }: PageProps & { chosen: Relation }) {
         <button type="button" className="button" onClick={() => diplomacy.start(nation)}>
           Propose a treaty
         </button>
+        <button type="button" className="button" onClick={() => diplomacy.writeTo(nation)}>
+          Messages
+        </button>
         {!isWarWith(nation, props) && (
           <button type="button" className="button danger" onClick={() => diplomacy.askWar(nation)}>
             Declare war

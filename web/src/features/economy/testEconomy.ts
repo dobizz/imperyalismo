@@ -1,7 +1,9 @@
 /** An economy and a store for tests. */
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { ChatOutcome } from "../../net/chat";
 import {
   BuildingLimit,
+  ChatResultCode,
   EconomySchema,
   FlowReason,
   HungerStage,
@@ -135,6 +137,7 @@ export class FakeStore {
     view: null,
     stale: false,
     pending: [],
+    chat: null,
   };
   #listeners = new Set<() => void>();
   #answers: ((outcome: CommandOutcome) => void)[] = [];
@@ -170,6 +173,24 @@ export class FakeStore {
   answer(outcome: CommandOutcome = { status: "accepted", tick: 11 }) {
     this.set({ pending: this.#state.pending.slice(1) });
     this.#answers.shift()?.(outcome);
+  }
+
+  /** What was said and muted: the recipient and the text, or the nation and whether it is muted. */
+  talk: [string, string | boolean][] = [];
+  #talkAnswers: ((outcome: ChatOutcome) => void)[] = [];
+
+  #ask(...asked: [string, string | boolean]): Promise<ChatOutcome> {
+    this.talk.push(asked);
+    return new Promise((resolve) => {
+      this.#talkAnswers.push(resolve);
+    });
+  }
+  readonly say = (recipient: string, body: string) => this.#ask(recipient, body);
+  readonly mute = (nation: string, muted: boolean) => this.#ask(nation, muted);
+
+  /** Answers the oldest message or mute. */
+  answerTalk(outcome: ChatOutcome = ChatResultCode.DONE) {
+    this.#talkAnswers.shift()?.(outcome);
   }
 
   get store(): MatchStore {

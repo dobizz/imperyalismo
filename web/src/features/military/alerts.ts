@@ -23,6 +23,7 @@ export type AlertKind =
   | "notice"
   | "war"
   | "call"
+  | "message"
   | TreatyAlertKind;
 
 interface Event {
@@ -75,12 +76,22 @@ export function nextAlerts(
   gone: ReadonlySet<bigint>,
   closed: ReadonlySet<string> = NOTHING,
 ): Alerts {
+  return withEvents(alerts, eventsOf(before, now, gone, closed), now.tick);
+}
+
+/** The alerts after nations have written to the player. */
+export function messageAlerts(alerts: Alerts, senders: readonly string[], tick: number): Alerts {
+  const events = senders.map((nation): Event => ({ kind: "message", nation, units: [] }));
+  return withEvents(alerts, events, tick);
+}
+
+function withEvents(alerts: Alerts, events: readonly Event[], tick: number): Alerts {
   let { next } = alerts;
-  let list = alerts.list.filter(({ until }) => until > now.tick);
+  let list = alerts.list.filter(({ until }) => until > tick);
   let changed = list.length < alerts.list.length;
-  for (const event of eventsOf(before, now, gone, closed)) {
+  for (const event of events) {
     changed = true;
-    const until = now.tick + (event.kind === "attack" ? FIGHT_LASTS : LASTS);
+    const until = tick + (event.kind === "attack" ? FIGHT_LASTS : LASTS);
     const same = list.find((alert) => isSame(alert, event));
     if (same) {
       const units = [...new Set([...same.units, ...event.units])];
@@ -91,13 +102,13 @@ export function nextAlerts(
   }
   while (list.length > MOST) {
     // What happens again and again goes first, then the oldest.
-    const drop = list.find(({ dismissed }) => dismissed) ?? list.find(isSkirmish) ?? list[0];
+    const drop = list.find(({ dismissed }) => dismissed) ?? list.find(isSmall) ?? list[0];
     list = list.filter((alert) => alert !== drop);
   }
   return changed ? { list, next } : alerts;
 }
 
-const isSkirmish = ({ kind }: Event) => kind === "attack" || kind === "losses";
+const isSmall = ({ kind }: Event) => kind === "attack" || kind === "losses" || kind === "message";
 
 export function dismiss(alerts: Alerts, id: number): Alerts {
   return {
@@ -303,6 +314,8 @@ export function describeAlert(
       return `${who} has declared war on you.`;
     case "call":
       return `${who} calls you to war.`;
+    case "message":
+      return `${who} has written to you.`;
     case "proposal":
       return `${who} has sent you a proposal.`;
     case "counter":

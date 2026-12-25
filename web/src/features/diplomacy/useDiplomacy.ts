@@ -4,9 +4,10 @@ import type { MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
 import { treatyKey } from "../military/treatyAlerts";
 import { counterDraft, EMPTY_DRAFT, type TreatyDraft } from "./drafts";
+import { useMessages } from "./useMessages";
 import { describeDiplomacyProblem } from "./words";
 
-export const PAGES = ["Nations", "Proposals", "Write a treaty", "Calls"] as const;
+export const PAGES = ["Nations", "Proposals", "Write a treaty", "Calls", "Messages"] as const;
 export type Page = (typeof PAGES)[number];
 
 /** Names a treaty or proposal of the player's nation: the other nation, and the number between the two. */
@@ -24,8 +25,11 @@ export function useDiplomacy(store: MatchStore) {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   /** The nation that the player is asked about before a declaration of war, or empty. */
   const [enemy, setEnemy] = useState("");
-  const send = (intention: Parameters<typeof orders.send>[0]) =>
-    orders.send(intention, describeDiplomacyProblem);
+  const messages = useMessages(store);
+  function send(intention: Parameters<typeof orders.send>[0]) {
+    messages.forget();
+    return orders.send(intention, describeDiplomacyProblem);
+  }
 
   function write(next: TreatyDraft) {
     orders.forget();
@@ -96,8 +100,17 @@ export function useDiplomacy(store: MatchStore) {
       }
     },
     declaring: orders.pending("declareWar").length > 0,
-    problem: orders.problem,
-    forget: orders.forget,
+    messages,
+    /** Turns to the messages with a nation. */
+    writeTo(nation: string) {
+      messages.setWith(nation);
+      setPage("Messages");
+    },
+    problem: messages.problem || orders.problem,
+    forget() {
+      messages.forget();
+      orders.forget();
+    },
   };
 }
 

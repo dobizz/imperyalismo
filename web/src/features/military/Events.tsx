@@ -8,7 +8,7 @@ import type { TreatyKey } from "../diplomacy/useDiplomacy";
 import { useCatalogue } from "../economy/catalogue";
 import { Swatch } from "../governance/Legend";
 import { useMapOverlay } from "../match/useMapOverlay";
-import { type Alert, describeAlert, dismiss, NO_ALERTS, nextAlerts } from "./alerts";
+import { type Alert, describeAlert, dismiss, messageAlerts, NO_ALERTS, nextAlerts } from "./alerts";
 import { CampaignState } from "./SiegeSection";
 import { campaignsOf, describeCampaign, marksOf } from "./sieges";
 import { LAND_LOOK, SEA_LOOK, SUPPLY_OVERLAY } from "./supply";
@@ -129,8 +129,18 @@ function useAlerts(store: MatchStore) {
     let before = store.getState().view;
     const disbanded = new Set<bigint>();
     const closed = new Set<string>();
+    let heard = store.getState().chat?.messages.at(-1)?.id ?? 0;
     return store.subscribe(() => {
-      const { view, pending } = store.getState();
+      const { view, pending, chat } = store.getState();
+      const last = chat?.messages.at(-1)?.id ?? heard;
+      if (chat && view && last > heard) {
+        // What was said before the player came is no news, and neither is what is for all.
+        const senders = chat.messages
+          .filter(({ id, live, recipient }) => id > heard && live && recipient === view.nation)
+          .map(({ sender }) => sender);
+        setAlerts((alerts) => messageAlerts(alerts, senders, view.tick));
+        heard = last;
+      }
       for (const { intention } of pending) {
         if (intention.case === "disbandUnit") {
           disbanded.add(intention.value.unit as bigint);

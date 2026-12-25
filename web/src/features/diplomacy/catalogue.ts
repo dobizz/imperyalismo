@@ -23,6 +23,8 @@ export interface SentDiplomacy {
   reputation_call_refused: number;
   relation_call_honoured: number;
   reputation_call_honoured: number;
+  /** The most characters of a chat message. */
+  message_maximum: number;
 }
 
 /** The limits as the server sent them. Undefined until they have loaded. */

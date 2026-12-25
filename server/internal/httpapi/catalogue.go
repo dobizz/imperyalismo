@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/dobizz/imperyalismo/server/internal/chat"
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
@@ -98,6 +99,8 @@ type (
 		ReputationCallRefused   int64 `json:"reputation_call_refused"`
 		RelationCallHonoured    int64 `json:"relation_call_honoured"`
 		ReputationCallHonoured  int64 `json:"reputation_call_honoured"`
+		// MessageMaximum is the most characters of a chat message.
+		MessageMaximum int64 `json:"message_maximum"`
 	}
 	techView struct {
 		namedView
@@ -326,6 +329,7 @@ func newDiplomacyView(set *content.Set) diplomacyView {
 		ReputationCallRefused:   number("reputation_call_refused"),
 		RelationCallHonoured:    number("relation_call_honoured"),
 		ReputationCallHonoured:  number("reputation_call_honoured"),
+		MessageMaximum:          chat.MaxLength,
 	}
 }
 

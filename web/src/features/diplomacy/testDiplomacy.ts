@@ -31,7 +31,7 @@ export const rules: SentDiplomacy = {
   ...{ schedule_interval_hours_maximum: 168, schedule_instalments_maximum: 48 },
   ...{ schedule_hours_maximum: 720, loan_repayment_percent_maximum: 200, loans_maximum: 5 },
   ...{ late_hours: 24, truce_hours: 48, relation_call_refused: -50, reputation_call_refused: -15 },
-  ...{ relation_call_honoured: 30, reputation_call_honoured: 5 },
+  ...{ relation_call_honoured: 30, reputation_call_honoured: 5, message_maximum: 20 },
 };
 
 const tech = { branch: "industry", effects: [], points: 100 };

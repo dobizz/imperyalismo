@@ -119,7 +119,7 @@ func TestCatalogue(t *testing.T) {
 	if got.War != (warView{-80, -100, -15, 10, -60, -20}) {
 		t.Errorf("war = %+v", got.War)
 	}
-	if got.Diplomacy != (diplomacyView{-200, 200, 70, 100, 24, 10, 10, 8, 168, 24, 720, 168, 48, 720, 200, 5, 24, 48, -50, -15, 30, 5}) {
+	if got.Diplomacy != (diplomacyView{-200, 200, 70, 100, 24, 10, 10, 8, 168, 24, 720, 168, 48, 720, 200, 5, 24, 48, -50, -15, 30, 5, 500}) {
 		t.Errorf("diplomacy = %+v", got.Diplomacy)
 	}
 	checkTechs(t, set, got)
