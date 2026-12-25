@@ -272,6 +272,19 @@ func (w *World) Land(id UnitID, at Hex) error {
 	return nil
 }
 
+// SetUnitOwner gives a unit to another nation, or returns ErrNoUnit. The caller does the same for all who are aboard.
+func (w *World) SetUnitOwner(id UnitID, owner NationID) error {
+	i, ok := w.units.find(id)
+	if !ok {
+		return fmt.Errorf("give unit: %w: %d", ErrNoUnit, id)
+	}
+	if _, known := w.Nation(owner); !known {
+		return fmt.Errorf("give unit to %d: %w", owner, ErrNoNation)
+	}
+	w.units.rows[i].Owner = owner
+	return nil
+}
+
 // SetMorale changes the morale of a unit, or returns ErrNoUnit. A value outside 0 to [FullMorale] counts as
 // the nearest of the two.
 func (w *World) SetMorale(id UnitID, morale kernel.Quantity) error {

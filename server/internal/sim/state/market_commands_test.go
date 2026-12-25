@@ -263,11 +263,12 @@ func addedIn12(t *testing.T, s *State) int {
 	return len(encoded(t, peaces{s})) - len(encoded(t, nothing{})) + addedIn13(t, s)
 }
 
-// vassals codes the taxes of the hour, which version 13 added.
+// vassals codes the taxes of the hour and the annexed nations, which version 13 added.
 type vassals struct{ s *State }
 
 func (x vassals) State(c *kernel.Coder) {
 	x.s.Economy.StateTaxed(c)
+	x.s.Annals.State(c)
 }
 
 // forgetTaxes makes a match know as little of the taxes of the hour as one that was saved before version 13.

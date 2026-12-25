@@ -184,6 +184,7 @@ func TestRulesNeverPay(t *testing.T) {
 		"payment": {pays(other, 5, 0), false}, "later payment": {pays(other, 5, 24), false}, "subsidy": {subsidy(other), false},
 		"loan to us": {loan(sender), false}, "loan by us": {loan(other), false},
 		"embargo by us": {embargo(false, true), false}, "embargo by them": {embargo(true, false), false},
+		"we become a vassal": {vassalTerm(other, 0), false}, "they become a vassal": {vassalTerm(sender, 30), false},
 		"payment to us": {pays(sender, 5, 0), true}, "subsidy to us": {subsidy(sender), true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -226,8 +227,42 @@ func TestTermsOfTechnologies(t *testing.T) {
 			t.Errorf("%T: %d, %v", term, terms, asks)
 		}
 	}
-	if _, asks := termsOf(&diplomacy.Pact{}); !asks {
-		t.Error("an unknown pact is accepted")
+	for _, term := range []diplomacy.Term{
+		&diplomacy.Pact{}, &diplomacy.Vassalage{Vassal: diplomacy.Proposer}, &diplomacy.Vassalage{Vassal: diplomacy.Recipient},
+		&diplomacy.Annexation{Vassal: diplomacy.Proposer}, &diplomacy.Annexation{Vassal: diplomacy.Recipient},
+	} {
+		if terms, asks := termsOf(term); terms != 0 || !asks {
+			t.Errorf("%T can be accepted by a rule", term)
+		}
+	}
+}
+
+// No rule ends its own nation, or takes over another one. A rule that declines may answer.
+func TestRulesNeverAnnex(t *testing.T) {
+	t.Parallel()
+	var all []pb.TreatyTermKind
+	for kind := range pb.TreatyTermKind_name {
+		if kind != 0 {
+			all = append(all, pb.TreatyTermKind(kind))
+		}
+	}
+	slices.Sort(all)
+	m := concert(t, quickVassals)
+	sign(t, m, english, french, vassalTerm(other, 10))
+	for _, seat := range []kernel.Seat{english, french} {
+		putRules(t, m, seat, proposalsKind("", accepts, -200), proposalsKind("", accepts, -200, all...))
+	}
+	steps(t, m, m.State().Treaties.Vassals()[0].Annexable+1)
+	must(t, m, english, proposeTo("france", annexTerm(other)))
+	must(t, m, french, proposeTo("england", annexTerm(sender)))
+	answered(t, m)
+	if open, _ := between(t, m, english, french); open != 2 || m.State().Annals.Len() != 0 {
+		t.Fatalf("%d proposals are open, %d nations annexed", open, m.State().Annals.Len())
+	}
+	putRules(t, m, french, proposalsKind("", refuses, 200))
+	nextEconomyTick(t, m)
+	if open, _ := between(t, m, english, french); open != 1 {
+		t.Errorf("%d proposals are open", open)
 	}
 }
 

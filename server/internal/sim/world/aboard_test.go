@@ -177,3 +177,27 @@ func TestWhoIsAboardIsSavedAndChecked(t *testing.T) {
 		t.Errorf("read a unit aboard a ship that there is not: %v", err)
 	}
 }
+
+func TestSetUnitOwner(t *testing.T) {
+	h := newHarbour(t)
+	board(t, h.w, h.first, h.ship)
+	for _, id := range []world.UnitID{h.first, h.ship} {
+		if err := h.w.SetUnitOwner(id, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, _ := h.w.Unit(h.first)
+	ship, _ := h.w.Unit(h.ship)
+	last, _ := h.w.Unit(h.last)
+	if first.Owner != 2 || first.Carrier != h.ship || ship.Owner != 2 || last.Owner != 1 {
+		t.Errorf("%+v, %+v, %+v", first, ship, last)
+	}
+	if err := h.w.SetUnitOwner(99, 2); !errors.Is(err, world.ErrNoUnit) {
+		t.Errorf("a missing unit: %v", err)
+	}
+	for _, nobody := range []world.NationID{0, 99} {
+		if err := h.w.SetUnitOwner(h.last, nobody); !errors.Is(err, world.ErrNoNation) {
+			t.Errorf("a missing nation: %v", err)
+		}
+	}
+}

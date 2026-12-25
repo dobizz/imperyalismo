@@ -330,3 +330,36 @@ func TestDebtsThatNobodyLent(t *testing.T) {
 		t.Error("a missing nation has money")
 	}
 }
+
+// An heir gets a debt and what credit there is, and the taxes of the hour stay with who took them.
+func TestInherit(t *testing.T) {
+	g, venice, _ := ruin(t)
+	france, _ := g.home("france")
+	g.run()
+	from, to := *g.e.nation(venice), *g.e.nation(france)
+	if from.debt == 0 || from.taxed == 0 || from.insolventSince == 0 {
+		t.Fatalf("Venice is not in debt: %+v", from)
+	}
+	revision := g.e.Revision()
+	if err := g.e.Inherit(venice, france); err != nil {
+		t.Fatal(err)
+	}
+	g.check()
+	left, heir := g.e.nation(venice), g.e.nation(france)
+	if left.debt != 0 || left.taxed != 0 || left.earned != 0 || left.income != 0 || left.limit != 0 || left.insolventSince != 0 {
+		t.Errorf("Venice still has %+v", left)
+	}
+	if heir.debt != from.debt+to.debt || heir.earned != from.earned+to.earned || heir.income != from.income+to.income ||
+		heir.limit != from.limit+to.limit || heir.taxed != to.taxed || g.e.Revision() == revision {
+		t.Errorf("France has %+v", heir)
+	}
+	for _, pair := range [][2]world.NationID{{venice, venice}, {venice, 99}, {99, venice}} {
+		if err := g.e.Inherit(pair[0], pair[1]); !errors.Is(err, ErrState) {
+			t.Errorf("%v: %v", pair, err)
+		}
+	}
+	heir.income, left.income = math.MaxInt64, 1
+	if g.e.Inherit(venice, france) == nil {
+		t.Error("an income beyond all numbers")
+	}
+}

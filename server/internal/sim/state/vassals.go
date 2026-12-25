@@ -2,6 +2,8 @@ package state
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
@@ -75,6 +77,57 @@ func (o releaseVassal) apply(s *State, tick kernel.Tick, _ *kernel.Stream, natio
 	}
 	s.settleDuties(tick)
 	return kernel.Accepted, nil
+}
+
+// ended reports whether a nation is a part of another one now, or a minor one that has ended. Everybody who knows it is
+// told that. It signs no treaty and has no war any more, so that nothing can become its own again.
+func (s *State) ended(nation world.NationID) bool {
+	return s.Annals.Has(nation) || s.World.IsMinor(nation) && s.Courts.Fate(nation) != diplomacy.Free
+}
+
+// annex makes a vassal a part of its overlord, after both have signed that. All that the vassal has goes over in this
+// one step, and what it has begun ends. An error stops the match, so nothing is ever left half done.
+//
+// The nation stays in the match without land.
+func (s *State) annex(tick kernel.Tick, vassal, heir world.NationID) error {
+	list := s.Treaties.Vassals()
+	at := slices.IndexFunc(list, func(v diplomacy.Vassal) bool { return v.Nation == vassal && v.Overlord == heir })
+	if at < 0 { // The treaties do not let that happen.
+		return fmt.Errorf("annex nation %d: %w", vassal, diplomacy.ErrAnnexation)
+	}
+	// First all that gives something back to the vassal, or takes from it.
+	s.Standing.Clear(vassal)
+	if err := s.Market.CancelAll(s.Ledger, vassal); err != nil {
+		return fmt.Errorf("annex nation %d: offers: %w", vassal, err)
+	}
+	if err := s.Treaties.Dissolve(s.Ledger, vassal); err != nil {
+		return fmt.Errorf("annex nation %d: treaties: %w", vassal, err)
+	}
+	if err := s.cedeAll(tick, vassal, heir); err != nil {
+		return fmt.Errorf("annex nation %d: %w", vassal, err)
+	}
+	if err := s.Market.Inherit(s.Ledger, vassal, heir); err != nil {
+		return fmt.Errorf("annex nation %d: cargo: %w", vassal, err)
+	}
+	if err := s.bequeath(vassal, heir); err != nil {
+		return fmt.Errorf("annex nation %d: %w", vassal, err)
+	}
+	if err := s.Economy.Inherit(vassal, heir); err != nil {
+		return fmt.Errorf("annex: %w", err)
+	}
+	if err := s.Military.Inherit(s.World, vassal, heir); err != nil {
+		return fmt.Errorf("annex nation %d: units: %w", vassal, err)
+	}
+	s.Espionage.Withdraw(vassal)
+	s.Courts.Withdraw(vassal)
+	s.Wars.Finish(vassal)
+	s.Duties.Forget(vassal)
+	s.settleDuties(tick)
+	s.Market.Touch()
+	if err := s.Annals.Record(diplomacy.Annexed{Nation: vassal, By: heir, Tick: tick, Since: list[at].Since}); err != nil {
+		return fmt.Errorf("annex nation %d: %w", vassal, err)
+	}
+	return s.Ledger.Check()
 }
 
 var _ diplomacy.Realm = realm{}

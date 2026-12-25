@@ -28,7 +28,7 @@ func (o declareWar) owns(s *State, nation world.NationID) bool {
 
 func (o declareWar) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	other, _ := s.nationByKey(nation, o.other)
-	if s.World.IsMinor(other) && s.Courts.Fate(other) != diplomacy.Free { // Everybody who knows it is told that.
+	if s.ended(nation) || s.ended(other) {
 		return kernel.NotAble, nil
 	}
 	if overlord := s.Treaties.Overlord(nation); overlord != 0 && overlord != other { // Everybody knows whose vassal it is.
@@ -95,11 +95,16 @@ func (s *State) stirUnrest(nation world.NationID) {
 	}
 }
 
-// accept signs a treaty, and settles the peace that it may make.
+// accept signs a treaty, and settles the peace or carries out the annexation that it may make.
 func (s *State) accept(tick kernel.Tick, nation, other world.NationID, number uint32) error {
 	war := s.Wars.AtWar(nation, other)
+	treaty, _ := s.Treaties.Get(nation, other, number)
+	vassal, heir := treaty.Annexes()
 	if err := s.Treaties.Accept(tick, s.Ledger, s.Relations, nation, other, number); err != nil {
 		return err
+	}
+	if vassal != 0 {
+		return s.annex(tick, vassal, heir)
 	}
 	s.settleDuties(tick) // A new pact ends a notice, and a peace what the war called for.
 	if !war || s.Wars.AtWar(nation, other) {

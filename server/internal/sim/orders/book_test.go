@@ -569,3 +569,20 @@ func TestRunNow(t *testing.T) {
 		t.Errorf("the failure is lost: %v", err)
 	}
 }
+
+// A nation that is gone has no rules, and none gets the number of an old one.
+func TestClear(t *testing.T) {
+	b, w := full(t)
+	if len(b.Rules(1)) == 0 {
+		t.Fatal("no rules")
+	}
+	last, revision := b.of(1).last, b.Revision()
+	b.Clear(1)
+	b.Clear(99)
+	if len(b.Rules(1)) != 0 || len(b.Reserves(1)) != 0 || b.of(1).last != last || b.Revision() == revision {
+		t.Errorf("left: %+v", b.of(1))
+	}
+	if _, err := decode(t, encode(t, coded{b, w})); err != nil {
+		t.Error(err)
+	}
+}

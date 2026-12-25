@@ -238,6 +238,13 @@ func (x *Courts) SetSubsidy(nation, minor world.NationID, ducats int64) error {
 	return nil
 }
 
+// Withdraw ends the favour and the subsidies of a nation that is gone.
+func (x *Courts) Withdraw(nation world.NationID) {
+	for i := range x.list {
+		x.Offend(nation, x.list[i].minor)
+	}
+}
+
 // Traded counts a sale between two nations for the favour of the one that is minor.
 func (x *Courts) Traded(buyer, seller world.NationID, value kernel.Quantity) {
 	for _, p := range [][2]world.NationID{{buyer, seller}, {seller, buyer}} {

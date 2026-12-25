@@ -213,6 +213,40 @@ func (m *Military) Dismiss(w *world.World, nation world.NationID) error {
 	return nil
 }
 
+// Inherit gives every unit of a nation that is gone to its heir. They stay where they are, with those aboard, and lose
+// their orders. Who goes after one of them goes after a unit of the heir now.
+func (m *Military) Inherit(w *world.World, nation, heir world.NationID) error {
+	var units []world.UnitID
+	for u := range w.Units() {
+		if u.Owner == nation {
+			units = append(units, u.ID)
+		}
+	}
+	for _, id := range units {
+		m.forget(id)
+		if err := w.SetUnitOwner(id, heir); err != nil {
+			return err
+		}
+		u, _ := w.Unit(id)
+		m.rout(u) // One without morale goes on fleeing.
+	}
+	var own []world.UnitID
+	for i := range m.marches {
+		if x := &m.marches[i]; x.enemyOwner == nation {
+			if x.owner == heir {
+				own = append(own, x.unit)
+			} else {
+				x.enemyOwner = heir
+			}
+		}
+	}
+	for _, id := range own {
+		m.Halt(id)
+	}
+	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool { return s.besieger == nation })
+	return nil
+}
+
 // homeOf returns the province in which the people of a unit settle, or 0 if its nation has none. An occupied
 // province takes them only if the nation has no other.
 func homeOf(w *world.World, u world.Unit) world.ProvinceID {

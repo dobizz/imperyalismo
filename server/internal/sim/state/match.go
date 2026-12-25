@@ -116,6 +116,7 @@ func newState(config Config) (*State, error) {
 	if s.Courts, err = diplomacy.NewCourts(s.World); err != nil {
 		return nil, err
 	}
+	s.Annals = new(diplomacy.Annals)
 	if s.Calendar, err = calendar.New(config.Days); err != nil {
 		return nil, err
 	}

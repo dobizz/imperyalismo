@@ -39,6 +39,8 @@ type State struct {
 	Conferences *diplomacy.Conferences
 	// Courts holds the favour and the fate of the minor nations.
 	Courts *diplomacy.Courts
+	// Annals remembers the nations that were annexed.
+	Annals *diplomacy.Annals
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -267,6 +269,7 @@ func (s *State) State(c *kernel.Coder) {
 		if s.Courts, err = diplomacy.NewCourts(s.World); err != nil {
 			c.Fail("minor nations: %v", err)
 		}
+		s.Annals = new(diplomacy.Annals)
 		if s.Standing, err = orders.New(s.World); err != nil {
 			c.Fail("standing orders: %v", err)
 		}
@@ -292,6 +295,7 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Err() == nil && c.Since(13) {
 		s.Economy.StateTaxed(c)
+		s.Annals.State(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
@@ -364,6 +368,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Courts.Validate(s.World, s.Wars); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Annals.Validate(s.World); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {

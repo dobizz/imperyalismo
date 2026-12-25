@@ -102,6 +102,14 @@ func (b *Book) Reserve(nation world.NationID, asset economy.Asset) kernel.Quanti
 	return 0
 }
 
+// Clear removes all reserves and rules of a nation that is gone. No later rule gets the number of one of them.
+func (b *Book) Clear(nation world.NationID) {
+	if l := b.of(nation); l != nil {
+		l.reserves, l.rules = nil, nil
+		b.revision++
+	}
+}
+
 // Reserves returns the reserves of a nation, in the order of the assets.
 func (b *Book) Reserves(nation world.NationID) []economy.Amount {
 	if l := b.of(nation); l != nil {

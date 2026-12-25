@@ -1079,3 +1079,38 @@ func TestHomesUnderOccupation(t *testing.T) {
 		t.Errorf("home %d, want %d", got, own[0])
 	}
 }
+
+// Nation 2 ends: what it had bought goes to nation 1, and what it had bought from nation 1 is there at once.
+func TestInheritCargo(t *testing.T) {
+	g := newGame(t)
+	g.try(1, 1, Sell, "grain", 4, 1)
+	g.try(1, 2, Buy, "grain", 4, 1000)
+	g.try(1, 3, Sell, "wool", 5, 1)
+	g.try(1, 2, Buy, "wool", 5, 1000)
+	g.run(minute)
+	if len(g.x.shipments) != 2 {
+		t.Fatalf("shipments %+v", g.x.shipments)
+	}
+	grain, wool, revision := g.has(1, "grain"), g.has(1, "wool"), g.x.Revision()
+	if err := errors.Join(g.x.Inherit(g.Ledger, 2, 1), g.Ledger.Check(), g.x.Validate(g.World, g.Ledger)); err != nil {
+		t.Fatal(err)
+	}
+	if g.has(1, "grain") != grain+4000 || len(g.x.shipments) != 1 || g.x.shipments[0].buyer != 1 || g.x.Revision() == revision {
+		t.Errorf("%d of grain, shipments %+v", g.has(1, "grain")-grain, g.x.shipments)
+	}
+	g.run(g.x.shipments[0].due)
+	if g.has(1, "wool") != wool+5000 {
+		t.Error("the wool did not arrive")
+	}
+}
+
+func TestInheritCargoThatIsNotThere(t *testing.T) {
+	g := newGame(t)
+	g.try(1, 1, Sell, "grain", 4, 1)
+	g.try(1, 2, Buy, "grain", 4, 1000)
+	g.run(minute)
+	spend(g, g.x.shipments[0].account())
+	if g.x.Inherit(g.Ledger, 2, 1) == nil {
+		t.Error("no error")
+	}
+}

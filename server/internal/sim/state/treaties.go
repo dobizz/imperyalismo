@@ -87,7 +87,7 @@ func decodePropose(m *pb.ProposeTreaty) (order, error) {
 	return treatyOrder{m.GetNation(), 0, terms.thirds, func(
 		s *State, tick kernel.Tick, nation, other world.NationID, _ uint32,
 	) error {
-		if s.World.IsMinor(other) && s.Courts.Fate(other) != diplomacy.Free {
+		if s.ended(nation) || s.ended(other) {
 			return diplomacy.ErrNoTreaty
 		}
 		number, err := s.Treaties.Propose(tick, s.Ledger, nation, other, terms.in(s))

@@ -170,6 +170,15 @@ func (d *Duties) Settle(tick kernel.Tick, wars *Wars, treaties *Treaties) {
 	}
 }
 
+// Forget drops the notices and calls that a nation which is gone has a part in, at no cost to anybody.
+func (d *Duties) Forget(nation world.NationID) {
+	d.notices = slices.DeleteFunc(d.notices, func(n Notice) bool { return n.Nation == nation || n.Other == nation })
+	d.calls = slices.DeleteFunc(d.calls, func(c Call) bool {
+		return c.Caller == nation || c.Called == nation || c.Enemy == nation
+	})
+	d.revision++
+}
+
 // grounded reports whether a notice still stands, apart from truces.
 func (n Notice) grounded(wars *Wars, treaties *Treaties) bool {
 	return !wars.AtWar(n.Nation, n.Other) && treaties.Pact(n.Nation, n.Other) == NoPact &&

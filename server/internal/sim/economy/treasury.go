@@ -113,6 +113,31 @@ func (e *Economy) Taxed(id world.NationID) kernel.Quantity {
 	return n.taxed
 }
 
+// Inherit gives the debt of a nation that is gone to its heir, with the income and the credit limit that go with it.
+// The money itself is in the ledger.
+func (e *Economy) Inherit(id, heir world.NationID) error {
+	from, to := e.nation(id), e.nation(heir)
+	if from == nil || to == nil || from == to {
+		return fmt.Errorf("nation %d inherits from %d: %w", heir, id, ErrState)
+	}
+	for _, p := range [][2]*kernel.Quantity{
+		{&to.debt, &from.debt},
+		{&to.earned, &from.earned},
+		{&to.income, &from.income},
+		{&to.limit, &from.limit},
+		{&to.foodBefore, &from.foodBefore},
+	} {
+		both, err := p[0].Add(*p[1])
+		if err != nil {
+			return fmt.Errorf("nation %d inherits from %d: %w", heir, id, err)
+		}
+		*p[0], *p[1] = both, 0
+	}
+	from.insolventSince, from.taxed = 0, 0 // The heir did not take these taxes, so it owes no tribute of them.
+	e.revision++
+	return nil
+}
+
 // sum adds up amounts and keeps the first error.
 type sum struct {
 	total kernel.Quantity
