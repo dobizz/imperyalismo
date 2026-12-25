@@ -966,6 +966,10 @@ func (p *pair) courtMinors() {
 func (p *pair) court(m *Match, suitor world.NationID, ducats int64, hours int) {
 	s := m.State()
 	give(p.t, m, suitor, economy.Money, 1_000_000_000)
+	s.Courts.Introduce(func(nation world.NationID, id world.ProvinceID) (world.NationID, bool) {
+		province, _ := s.World.Province(id)
+		return province.Owner, nation == suitor // Nobody can court whom it has not met.
+	})
 	for n := range s.World.Minors() {
 		if err := s.Courts.SetSubsidy(suitor, n.ID, ducats); err != nil {
 			p.t.Fatal(err)
@@ -2288,6 +2292,43 @@ func (p *pair) findings() (count int) {
 	return count
 }
 
+// previewEvery is how many pairs there are for one in which the player also asks for previews. Each takes about as long
+// as a few hundred ticks.
+const previewEvery = 20
+
+// previews has the player try rules in both matches that could find out something: who holds the land and the towns
+// around, who comes near its units, and what its proposals and calls lead to. It returns how the answers differ. ok is false
+// if the changes made a match that could not be saved, for they do some things that no command can. Such a match cannot be
+// copied either.
+func (p *pair) previews() (difference string, ok bool) {
+	p.t.Helper()
+	for _, draft := range []*pb.PutRule{
+		fallBackKind(landScope(), 90), fallBackKind(seaScope(), 90), bordersKind("pikemen", 100), stanceKind(landScope(), pb.Stance_STANCE_HOLD),
+		proposalsKind("", accepts, -200, 1, 2, 3, 4, 5, 6), callsKind("", accepts, -200, false), buyKind("grain", 1, 1000, 1_000_000),
+		recruitKind(p.keys[p.target], "pikemen", 1), // No province has the key of a nation.
+	} {
+		var answers [2][]byte
+		for i, s := range []*side{p.plain, p.other} {
+			run, seated, err := s.PreviewOrders(p.seat, &pb.PreviewOrders{Draft: onRule(draft)})
+			if err != nil || !seated {
+				p.t.Fatal(err, seated)
+			}
+			said, err := run()
+			if errors.Is(err, kernel.ErrEncoding) {
+				return "", false
+			}
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			answers[i] = p.encode(said)
+		}
+		if !bytes.Equal(answers[0], answers[1]) {
+			return fmt.Sprintf("the preview of %v", draft), true
+		}
+	}
+	return "", true
+}
+
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
@@ -2301,6 +2342,7 @@ func TestNonInterference(t *testing.T) {
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	spied := map[string]int{}    // Pairs in which a mission of the player succeeded, by mission.
 	found := 0                   // Pairs in which the survey of the player found something.
+	previews := 0                // Pairs in which the player asked for previews.
 	signed := 0                  // Pairs in which a rule of another nation signed a treaty.
 	former, running := 0, 0      // Pairs with hidden changes after the end of an alliance, and during one.
 	t.Run("pairs", func(t *testing.T) {
@@ -2312,6 +2354,10 @@ func TestNonInterference(t *testing.T) {
 					last = kernel.Tick(kernel.Governance) + 310
 				}
 				p, difference := runPair(t, set, uint64(n), last, nil) //nolint:gosec // Not negative.
+				asked := false
+				if difference == "" && n%previewEvery == 0 {
+					difference, asked = p.previews()
+				}
 				if difference != "" {
 					t.Errorf("%s can tell what is hidden: %s. Changes: %v", p.keys[p.player], difference, slices.Sorted(maps.Keys(p.used)))
 				}
@@ -2321,6 +2367,9 @@ func TestNonInterference(t *testing.T) {
 					uses[name]++
 				}
 				ran++
+				if asked {
+					previews++
+				}
 				if p.own > 0 {
 					acted++
 				}
@@ -2403,6 +2452,10 @@ func TestNonInterference(t *testing.T) {
 	t.Logf("a former ally hid something in %d pairs, and an ally in %d", former, running)
 	if former < minUses || running < minUses/2 {
 		t.Errorf("a former ally hid something in only %d pairs, or an ally in only %d", former, running)
+	}
+	t.Logf("the player asked for previews in %d pairs", previews)
+	if previews < pairCount/previewEvery/2 {
+		t.Errorf("the player asked for previews in only %d pairs", previews)
 	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {

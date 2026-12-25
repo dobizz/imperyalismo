@@ -8,6 +8,9 @@ import {
   ChatResultCode,
   CommandResultCode,
   NoticeCode,
+  PreviewResultCode,
+  RuleAnswer,
+  RuleOutcome,
   ServerMessageSchema,
 } from "./gen/imperyalismo/v1/server_pb";
 
@@ -26,6 +29,21 @@ const clientMessages: Record<string, ClientInit> = {
     value: { nonce: 10, nation: "ming_china", muted: true },
   },
   "client.ping": { case: "ping", value: { nonce: maxUint32 } },
+  "client.preview_orders": {
+    case: "previewOrders",
+    value: {
+      nonce: 11,
+      position: 0,
+      draft: {
+        on: true,
+        kind: {
+          case: "answerCalls",
+          value: { answer: RuleAnswer.ACCEPT, relation: -200, attacked: true },
+        },
+      },
+      reserves: [{ amount: 5_000n }, { good: "grain" }],
+    },
+  },
   "client.send_chat": {
     case: "sendChat",
     value: { nonce: 9, recipient: "ming_china", body: "<b>明</b> 🏰" },
@@ -63,6 +81,32 @@ const serverMessages: Record<string, ServerInit> = {
   "server.notice": {
     case: "notice",
     value: { code: NoticeCode.UNSUPPORTED_PROTOCOL_VERSION },
+  },
+  "server.orders_preview": {
+    case: "ordersPreview",
+    value: {
+      nonce: 11,
+      code: PreviewResultCode.DONE,
+      tick: 299,
+      rules: [
+        {
+          rule: 4,
+          on: true,
+          outcome: RuleOutcome.DONE,
+          effects: [
+            { effect: { case: "takenBack", value: {} } },
+            {
+              effect: {
+                case: "offer",
+                value: { buy: true, good: "grain", quantity: 120_000n, price: 5_000n },
+              },
+            },
+          ],
+          costs: [{ amount: 600_000n }],
+        },
+        { draft: true },
+      ],
+    },
   },
   "server.pong": { case: "pong", value: { nonce: maxUint32, tick: 302 } },
   "server.view_delta": { case: "viewDelta", value: { sequence: 8, tick: 301 } },

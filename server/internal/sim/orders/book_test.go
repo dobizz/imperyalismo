@@ -538,3 +538,34 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		}
 	}
 }
+
+// RunNow evaluates every rule of one nation that is on, whatever tick it is.
+func TestRunNow(t *testing.T) {
+	t.Parallel()
+	b, _ := newBook(t)
+	f := newFake()
+	f.stock[1][economy.Money] = 1000
+	for _, nation := range []world.NationID{1, 2} {
+		if b.Put(nation, 0, true, train(3)) != kernel.Accepted || b.Put(nation, 0, false, train(9)) != kernel.Accepted {
+			t.Fatal("not put")
+		}
+	}
+	var ran []Entry
+	note := func(e Entry) { ran = append(ran, e) }
+	if err := b.RunNow(f, 1, 7, note); err != nil {
+		t.Fatal(err)
+	}
+	if len(ran) != 2 || ran[0].Outcome != Done || ran[0].Since != 7 || ran[1].Outcome != NotRun || f.trained != 3 {
+		t.Errorf("%d were trained by %+v", f.trained, ran)
+	}
+	if e, _ := b.Entry(2, 1); e.Outcome != NotRun {
+		t.Error("a rule of another nation ran")
+	}
+	if err := b.RunNow(f, 99, 7, note); err != nil || len(ran) != 2 {
+		t.Errorf("a nation that does not exist has rules: %v", err)
+	}
+	f.fail = errors.New("broken")
+	if err := b.RunNow(f, 1, 8, note); !errors.Is(err, f.fail) {
+		t.Errorf("the failure is lost: %v", err)
+	}
+}

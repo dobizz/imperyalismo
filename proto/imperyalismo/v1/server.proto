@@ -21,6 +21,7 @@ message ServerMessage {
     ChatHistory chat_history = 7;
     ChatMessage chat_message = 8;
     ChatResult chat_result = 9;
+    OrdersPreview orders_preview = 10;
   }
 }
 
@@ -1418,6 +1419,120 @@ message StandingRule {
   // The ID of the offer that the rule has posted, as in OwnOffer, or 0. It stays until the next economy tick
   // after the offer is gone.
   uint64 offer = 5;
+}
+
+// OrdersPreview answers a PreviewOrders: what the standing orders would do if all of them ran in the next tick and nobody
+// else did anything before.
+message OrdersPreview {
+  uint32 nonce = 1;
+  PreviewResultCode code = 2;
+  // The tick after which the match was looked at.
+  uint32 tick = 3;
+  // All rules in their order, if the code is DONE.
+  repeated RulePreview rules = 4;
+}
+
+// PreviewResultCode says whether there is a preview. A draft gets the same answer as its command would.
+enum PreviewResultCode {
+  PREVIEW_RESULT_CODE_UNSPECIFIED = 0;
+  PREVIEW_RESULT_CODE_DONE = 1;
+  // Too many previews at once, of this player or of all. The client may try again a second later.
+  PREVIEW_RESULT_CODE_BUSY = 2;
+  PREVIEW_RESULT_CODE_MALFORMED = 3;
+  PREVIEW_RESULT_CODE_INVALID_TARGET = 4;
+  PREVIEW_RESULT_CODE_NOT_ABLE = 5;
+  // Something went wrong on the server.
+  PREVIEW_RESULT_CODE_FAILED = 6;
+}
+
+// RulePreview is what one rule would do.
+message RulePreview {
+  // The number of the rule, or 0 for a new one.
+  uint32 rule = 1;
+  // Whether it is the draft.
+  bool draft = 2;
+  // A rule that is off does nothing and has no outcome. It can still take back an offer that it posted when it was on.
+  bool on = 3;
+  // Unspecified also for a rule that cannot look for a way to fall back yet, because other units of the nation wait for
+  // theirs.
+  RuleOutcome outcome = 4;
+  repeated RuleEffect effects = 5;
+  // What the effects cost, by good. Money has no good. A rule that sells sets aside what it offers.
+  repeated Stock costs = 6;
+}
+
+// RuleEffect is one thing that a rule would do.
+message RuleEffect {
+  oneof effect {
+    WorkersOrdered workers = 1;
+    // An offer to everyone.
+    OfferPosted offer = 2;
+    // The rule cancels its open offer.
+    OfferTakenBack taken_back = 3;
+    BuildingOrdered building = 4;
+    UnitsOrdered units = 5;
+    StanceGiven stance = 6;
+    UnitsFallBack fall_back = 7;
+    ProposalAnswered proposal = 8;
+    CallAnswered call = 9;
+  }
+}
+
+message WorkersOrdered {
+  // The key of the province.
+  string province = 1;
+  WorkerLevel level = 2;
+  uint32 count = 3;
+}
+
+message OfferPosted {
+  bool buy = 1;
+  string good = 2;
+  // In thousandths.
+  int64 quantity = 3;
+  // For one unit, in thousandths of a ducat.
+  int64 price = 4;
+}
+
+message OfferTakenBack {}
+
+message BuildingOrdered {
+  string province = 1;
+  string building = 2;
+  // The good that it extracts, as in QueueBuilding.
+  string good = 3;
+}
+
+message UnitsOrdered {
+  string province = 1;
+  string unit = 2;
+  uint32 count = 3;
+}
+
+message StanceGiven {
+  Stance stance = 1;
+  // How many units get it.
+  uint32 units = 2;
+}
+
+message UnitsFallBack {
+  // How many units leave.
+  uint32 units = 1;
+}
+
+message ProposalAnswered {
+  // The key of the nation that proposed.
+  string nation = 1;
+  // As in TreatyProposal.
+  uint32 number = 2;
+  bool accepted = 3;
+}
+
+message CallAnswered {
+  // The keys of the nations.
+  string caller = 1;
+  string enemy = 2;
+  bool joined = 3;
 }
 
 // TradeRule keeps at most one open offer to everyone on the market. A rule to buy posts one while the stock, with

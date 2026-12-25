@@ -50,6 +50,31 @@ var messages = map[string]proto.Message{
 	"client.mute_nation": &pb.ClientMessage{Message: &pb.ClientMessage_MuteNation{
 		MuteNation: &pb.MuteNation{Nonce: 10, Nation: "ming_china", Muted: true},
 	}},
+	"client.preview_orders": &pb.ClientMessage{Message: &pb.ClientMessage_PreviewOrders{
+		PreviewOrders: &pb.PreviewOrders{
+			Nonce: 11, Position: new(uint32),
+			Draft: &pb.PutRule{On: true, Kind: &pb.PutRule_AnswerCalls{AnswerCalls: &pb.AnswerCallsRule{
+				Answer: pb.RuleAnswer_RULE_ANSWER_ACCEPT, Relation: -200, Attacked: true,
+			}}},
+			Reserves: []*pb.SetReserve{{Amount: 5_000}, {Good: "grain"}},
+		},
+	}},
+	"server.orders_preview": &pb.ServerMessage{Message: &pb.ServerMessage_OrdersPreview{
+		OrdersPreview: &pb.OrdersPreview{
+			Nonce: 11, Code: pb.PreviewResultCode_PREVIEW_RESULT_CODE_DONE, Tick: 299,
+			Rules: []*pb.RulePreview{
+				{
+					Rule: 4, On: true, Outcome: pb.RuleOutcome_RULE_OUTCOME_DONE,
+					Effects: []*pb.RuleEffect{
+						{Effect: &pb.RuleEffect_TakenBack{TakenBack: &pb.OfferTakenBack{}}},
+						{Effect: &pb.RuleEffect_Offer{Offer: &pb.OfferPosted{Buy: true, Good: "grain", Quantity: 120_000, Price: 5_000}}},
+					},
+					Costs: []*pb.Stock{{Amount: 600_000}},
+				},
+				{Draft: true},
+			},
+		},
+	}},
 	"server.chat_history": &pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{
 		ChatHistory: &pb.ChatHistory{
 			Messages: []*pb.ChatMessage{{Sender: "france", Body: "to everyone", SentAt: 1_798_000_000}},

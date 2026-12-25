@@ -144,3 +144,18 @@ func TestDecodeStateRefuses(t *testing.T) {
 		}
 	}
 }
+
+func TestEncodeAndDecodeAPart(t *testing.T) {
+	t.Parallel()
+	data, err := Encode(&counter{n: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var again counter
+	if err := Decode(data, &again); err != nil || again.n != 7 {
+		t.Errorf("it is %+v, %v", again, err)
+	}
+	if err := Decode(append(data, 0), &again); !errors.Is(err, ErrEncoding) {
+		t.Errorf("with a byte too many: %v", err)
+	}
+}

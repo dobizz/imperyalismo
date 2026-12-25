@@ -19,6 +19,7 @@ message ClientMessage {
     Ping ping = 4;
     SendChat send_chat = 5;
     MuteNation mute_nation = 6;
+    PreviewOrders preview_orders = 7;
   }
 }
 
@@ -43,6 +44,20 @@ message MuteNation {
   // The key of the nation.
   string nation = 2;
   bool muted = 3;
+}
+
+// PreviewOrders asks what the standing orders of the player would do if they ran now. The answer is an OrdersPreview. It
+// is not a command: it changes nothing and is not saved.
+message PreviewOrders {
+  // Chosen by the client and returned with the answer.
+  uint32 nonce = 1;
+  // A rule as if the player had put it, on top of the list as it is. It may be left out.
+  PutRule draft = 2;
+  // The place of the draft in the list, as in MoveRule. Without it a new rule is the last, and another one stays where
+  // it is. It must not be there without a draft.
+  optional uint32 position = 3;
+  // Reserves as if the player had set them. Each good may be there once, and money too.
+  repeated SetReserve reserves = 4;
 }
 
 // Hello is the first message on a socket. The ticket that opened the socket identifies the player.

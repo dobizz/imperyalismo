@@ -55,6 +55,23 @@ func DecodeOldState[W Stateful](version int, data []byte, world W, systems ...Sy
 	return loop, nil
 }
 
+// Encode returns the state of one part of a match, without a loop. It is for a copy that lives shortly, see [Decode].
+func Encode(part Stateful) ([]byte, error) {
+	c := &Coder{mode: writing}
+	part.State(c)
+	return c.data, c.err
+}
+
+// Decode reads what [Encode] wrote into a new part. Errors are those of [DecodeState].
+func Decode(data []byte, part Stateful) error {
+	c := &Coder{mode: reading, data: data}
+	part.State(c)
+	if len(c.data) > 0 {
+		c.Fail("%d bytes are left over", len(c.data))
+	}
+	return c.err
+}
+
 func encode[W Stateful](l *Loop[W], mode coderMode) ([]byte, error) {
 	if l.failed != nil {
 		return nil, l.failed

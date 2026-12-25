@@ -28,7 +28,7 @@ func TestRun(t *testing.T) {
 	if err := run(contentDir, 30, 10, &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"16 nations, 3200 units, 30 ticks", "tick p50", "tick p99", "copy for a snapshot"} {
+	for _, want := range []string{"16 nations, 3200 units, 30 ticks", "tick p50", "tick p99", "copy for a snapshot", "copy for a preview", "whole preview"} {
 		if got := strings.Count(out.String(), want); got != len(scenarios) {
 			t.Errorf("%q is there %d times, want %d:\n%s", want, got, len(scenarios), &out)
 		}

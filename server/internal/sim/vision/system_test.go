@@ -105,6 +105,37 @@ func TestSnapshotKeepsWhatNationsRemember(t *testing.T) {
 	}
 }
 
+// A copy with the memory of one nation knows for it all that the match does, and nothing that others remember.
+func TestMemoryOfOneNation(t *testing.T) {
+	t.Parallel()
+	loop, s := newMatch(t)
+	steps(t, loop, 60)
+	whole := s.Vision().AppendMemory(nil)
+	remembered := 0
+	for n := range loop.World().Nations() {
+		memory := s.Vision().AppendMemoryOf(nil, n.ID)
+		if len(memory) >= len(whole) {
+			t.Errorf("the memory of nation %d has %d of %d bytes", n.ID, len(memory), len(whole))
+		}
+		part := NewSystem(ranges(3))
+		part.Load(memory)
+		if err := part.Attach(loop.World(), Books{}); err != nil {
+			t.Fatal(err)
+		}
+		if !proto.Equal(snapshot(t, part.Vision(), n.ID), snapshot(t, s.Vision(), n.ID)) {
+			t.Errorf("nation %d sees something else in its copy", n.ID)
+		}
+		for other := range loop.World().Nations() {
+			if other.ID != n.ID {
+				remembered += len(snapshot(t, part.Vision(), other.ID).GetLastSeenUnits())
+			}
+		}
+	}
+	if remembered != 0 {
+		t.Errorf("others remember %d units", remembered)
+	}
+}
+
 func TestHashCoversMemory(t *testing.T) {
 	t.Parallel()
 	loop, s := newMatch(t)
