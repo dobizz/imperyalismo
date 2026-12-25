@@ -192,9 +192,17 @@ The numbers of the ships that carry, and how many, are public content.
 
 Reserves, rules and their outcomes are sent only to their nation. Nobody else learns that a rule exists. An outcome says nothing that the nation does not see in its own part of the view. A command about a rule or province that is not the player's own, or does not exist, gives `INVALID_TARGET`.
 
-Rules act on the minute, in the economy tick. The only kind so far trains workers, which nobody else sees: it shows to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows). A later kind that others can see, such as an offer on the market, will act on a whole minute. A careful observer may then guess that a rule did it, though a command can land there too. It does not tell whether the owner is connected, because rules run all the same.
+Rules act on the minute, in the economy tick. Training and building show to others no more than any spending, such as in the [figures of an embassy](#what-an-embassy-shows).
 
-The non-interference test gives a rival a reserve and a rule that the player must not notice.
+The offer of a rule looks to others like any other: it has the same fields and the same kind of ID, and nothing says that a rule posted it. Only the nation itself gets the number of the offer with its rule. The timing can still show something:
+
+- An offer that appears or vanishes exactly on the whole minute, again and again with the same price, is probably that of a rule, though a command can land there too.
+- Such an offer tells that the stock of its owner is under or over some level, and one that vanishes without a trade that it no longer is. The level itself is not told. A new offer comes 10 minutes after that at the earliest.
+- An offer that comes back in the minute after it was filled tells that its owner wants more.
+
+None of this tells whether the owner is connected, because rules run all the same. Who does not want to show it can post offers by hand.
+
+The non-interference test gives a rival reserves and rules of every kind that the player must not notice. Those that trade post nothing there, because everyone sees offers. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
 
 ### The key test: non-interference
 
