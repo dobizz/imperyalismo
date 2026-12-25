@@ -46,7 +46,7 @@ A match that runs for days and ends fairly.
 
 ## P7-06: While you were away
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-01
 - **Files:** `server/internal/match`, `web/src/features/report`
 - **Do:** Summarise events since the last visit by importance, with reasons for failed rules.

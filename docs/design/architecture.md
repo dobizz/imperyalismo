@@ -300,7 +300,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 `web/src/features/military` shows what happens to the armies of the player, in a column beside the map.
 
 - **Sieges and occupations** that the view has are listed there, at the town on the map (`SiegeLayer`) and in the page of the province. A siege has its progress and whether it rises, stands still or fades. The time left comes from the progress and pace in the view, at the pace of now, and that of an occupation from its transfer tick. The view does not say that a siege fades: the client sees it from progress that falls.
-- **Alerts** come from comparing each view with the one before (`alerts.ts`), so they tell nothing beyond the view, and nothing about the time without a connection except what the next view shows. There is one for units under attack or lost, for a town besieged, fallen, taken or free again, for a province that changes hands, for a war declared on the player, for a call to arms, for a peace conference that opens, changes or ends, and for what others do with a [proposal or treaty](#panels-over-the-map). A chat message to the player alone makes one too, but not one from before the page was open, and further ones of the same nation join it. More of the same within 3 hexes, or in the same province, joins an alert. At most 5 are kept: skirmishes and messages go first, then the oldest. They end after 2 minutes, those of a fight 30 seconds after the last hit, or when dismissed. Each is read out politely once. A click takes the map there. They are not saved, and there is no e-mail or browser notification (P7-07).
+- **Alerts** come from comparing each view with the one before (`alerts.ts`), so they tell nothing beyond the view, and nothing about the time without a connection except what the next view shows. There is one for units under attack or lost, for a town besieged, fallen, taken or free again, for a province that changes hands, for a war declared on the player, for a call to arms, for a peace conference that opens, changes or ends, and for what others do with a [proposal or treaty](#panels-over-the-map). A chat message to the player alone makes one too, but not one from before the page was open, and further ones of the same nation join it. More of the same within 3 hexes, or in the same province, joins an alert. At most 5 are kept: skirmishes and messages go first, then the oldest. They end after 2 minutes, those of a fight 30 seconds after the last hit, or when dismissed. Each is read out politely once. A click takes the map there. They are not saved, and there is no e-mail or browser notification (P7-07). Two views with 10 minutes of the match or more between them are not compared, because the [report](#the-time-away) tells what happened.
 - **Hits:** a unit that lost strength was hit, unless it starves and no enemy is next to it. The loss of a unit that the player disbanded is no alert.
 - **Supply:** a switch colours where land units and ships draw supply, as the view says it. The client does not work out the rule. What the nation has not explored stays blank, although it may be within reach. The two differ in lightness and pattern.
 - **One overlay at a time:** turning this one on turns off that of governance, and the other way round (`useMapOverlay`).
@@ -378,7 +378,7 @@ An error is `{"error": "<code>"}`:
 ## Network protocol
 
 - Client to server: `Hello`, `Command`, `SetViewport`, `Ping`, `SendChat`, `MuteNation`, `PreviewOrders`.
-- Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`, `ChatHistory`, `ChatMessage`, `ChatResult`, `OrdersPreview`. Those of the [chat](#chat) are no part of the simulation. The last one answers a `PreviewOrders`, see [standing orders](#standing-orders).
+- Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`, `ChatHistory`, `ChatMessage`, `ChatResult`, `OrdersPreview`, `AwayReport`. Those of the [chat](#chat) are no part of the simulation. `OrdersPreview` answers a `PreviewOrders`, see [standing orders](#standing-orders), and `AwayReport` comes by itself, see [the time away](#the-time-away).
 - `SetViewport` only reduces what is sent. It can never widen vision.
 - Each delta builds on the last view sent. The socket keeps messages in order, so views need no acknowledgement.
 - Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`. It also does so when a delta would be larger, or when the client is so far behind that the server no longer knows what it has.
@@ -563,6 +563,16 @@ Players write to everyone in the match, or to one nation. The chat is outside th
 - **Bots** can be written to and never answer.
 - **Lost connections:** the client never sends a message again by itself, because the server may have it. The history shows whether it does.
 - **Secrets:** the text is never in a log, an error or a metric.
+
+### The time away
+
+What a report tells, and how it is ordered, is in [gameplay.md](gameplay.md#while-you-were-away).
+
+- **Journal:** `sim/vision` keeps one for each player nation, in its memory. That is saved with snapshots, so recovery and replay bring it back as it was. It compares the parts of the views after each tick. A part that did not change is the same object, so most ticks cost next to nothing. Entries have kinds, keys and numbers, and no text.
+- **Merging:** more of the same about the same thing within an hour joins an entry, which keeps up to 4 times apart. So the part after a visit can be told. A nation has at most 300 entries, none older than 7 days. If there are too many, the oldest of the least important goes. A full journal takes at most about 23 KB in a snapshot, 375 KB for 16 nations, before it is compressed.
+- **Last visit:** `gateway` reads `last_seen_tick` of the seat when a socket opens, asks the match for the report, sends it after the first view, and only then writes the tick of now. It writes it again every minute and when the socket closes, also when the server stops. A crash loses at most a minute. If the database fails, it tries again every 5 seconds and writes nothing until the report was made, so nothing is lost.
+- **Report:** `match.Summarize` makes it from the journal and the two ticks, and depends on nothing else. The match only waits for a copy of the journal. It keeps the last report of each seat while it runs, and gives it again, marked `again`, to another connection of the same visit.
+- **Screen:** `web/src/features/report` has all the words. The dialog opens by itself unless the report is marked `again`, and later from the match bar. A click on a line looks at the place or opens the panel. If nothing happened, there is one line in the bar and no dialog. It is no modal dialog: alerts show beside it.
 
 #### Client store
 

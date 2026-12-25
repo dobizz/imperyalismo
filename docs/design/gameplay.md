@@ -684,9 +684,28 @@ Standing orders are part of the simulation and run identically whether or not th
 | Diplomacy | Auto-accept trade agreements above relation 50; always join defensive wars |
 | Alerts | Email or browser notification for war, siege, insolvency or a proposal |
 
-Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the "while you were away" report with its reason.
+Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the ["while you were away" report](#while-you-were-away) with its reason.
 
 So far a nation can set reserves, and train workers, trade, build, recruit, set stances, fall back, and answer proposals and calls to arms by rule. The alerts of the table come with their own task. No rule exists until a player puts it, so a new player has none.
+
+### While you were away
+
+Whoever comes back to a match that went on for at least 10 minutes without them gets a report. After a shorter time, or if the match was paused, there is none.
+
+- **What it tells:** what changed for the nation since the last visit, at most 7 days back, and nothing that the player could not have seen by watching. What is told in one visit is not told again in the next. What still goes on, such as a siege, is, for the new time only.
+- **Importance:** every kind of event has one of four levels.
+
+| Level | Events |
+| --- | --- |
+| Critical | War declared or noticed, a war joined, a call to arms that waits or was missed, a town or province lost, the capital besieged, insolvency and bankruptcy, a peace conference on the nation, its demands and its result, the nation becoming a vassal or annexed, a loan in default |
+| Important | A town besieged, taken, freed or left, a province or minor nation gained, a minor nation lost to another, peace, treaties signed, broken or ended, proposals that wait or were missed, declined, lapsed or closed, other peace conferences, a vassal or overlord lost or a vassal gained, a nation annexed, units lost, hunger, high unrest, a subsidy that stopped, a rule that failed |
+| Normal | An annexation by others, a technology learned, a find of a survey, a spy caught or lost, a mission done, units attacked |
+| Minor | Buildings finished, units recruited, goods bought and sold, workers trained, what the rules did |
+
+- **At most 12 lines**, however much happened. Similar events share one: "3 provinces lost: Kent, Essex, York". The more important come first, then what still goes on, then what happened to more places or nations, then the newest. At most 4 lines are about rules. The rest is counted by kind.
+- **Rules:** one that failed is told with what stopped it, for how long, and whether it still does. What a rule did is summed up for each rule. A treaty that a rule signed or a war that it joined names the rule.
+
+Not told are events of the world, because no view shows them yet, and chat, which has its own history. If a proposal of only gifts or payments at once is gone, the view does not say how, so the report says only that it is closed.
 
 - **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
 - **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).

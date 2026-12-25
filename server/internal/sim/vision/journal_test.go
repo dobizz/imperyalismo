@@ -215,6 +215,28 @@ func TestJournalInSavedMemory(t *testing.T) {
 	}
 }
 
+// A full journal, in which everything happened as often as an entry can tell, takes little room in a snapshot.
+func TestSizeOfAFullJournal(t *testing.T) {
+	t.Parallel()
+	var j journal
+	for i := range mostEntries {
+		e := Entry{
+			About: About{Kind: RuleFailed, Nation: "alpha", Province: "home_a", Thing: "a_long_name_of_a_good", Rule: 40, Topic: 5, Reason: 16},
+			Place: hexCount,
+		}
+		for k := range kernel.Tick(mostSpans) {
+			from := 60*24*anHour + kernel.Tick(i)*aMinute + k*30*anHour
+			e.Spans = append(e.Spans, Span{From: from, To: from + 20*anHour, Count: 1000, Amount: int64(20 * anHour)})
+		}
+		j = append(j, e)
+	}
+	data := j.append(nil, newNames(worldtest.New()))
+	t.Logf("%d bytes", len(data))
+	if len(data) > 25_000 {
+		t.Errorf("a full journal takes %d bytes", len(data))
+	}
+}
+
 func TestDamagedJournals(t *testing.T) {
 	t.Parallel()
 	n := newNames(worldtest.New())

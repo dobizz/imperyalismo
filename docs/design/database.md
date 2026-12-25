@@ -94,6 +94,7 @@ CREATE TABLE match_seats (
   joined_at       timestamptz NOT NULL DEFAULT now(),
   eliminated_tick bigint,
   elimination     text CHECK (elimination IN ('military', 'economic', 'diplomatic', 'resigned')),
+  last_seen_tick  bigint CHECK (last_seen_tick >= 0),              -- last connection of the player, NULL before the first
   PRIMARY KEY (match_id, seat_no),
   UNIQUE (match_id, nation_key),                                   -- first come, first served
   UNIQUE (match_id, user_id),                                      -- one seat per account
@@ -365,6 +366,7 @@ Deleting an account removes the row in `users`, and with it the identities, sess
 - In a match that has not ended, the player's seat passes to a medium bot, so the other players' match continues. This includes a running match that the player hosts, which then has no host.
 - A match that the player hosts and that is still in the lobby is cancelled, because nobody else could start it.
 - A match that the player named after themselves is renamed.
+- When the player was last connected to a match is deleted, also for matches that have ended.
 - Chat messages stay for the time above, without the accounts of the sender and the recipient. What the player muted is deleted.
 
-A player can download the same data as JSON first, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+A player can download the same data as JSON first, with the last visit to each match, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

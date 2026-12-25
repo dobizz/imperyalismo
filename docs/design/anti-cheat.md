@@ -337,6 +337,17 @@ None of this tells whether the owner is connected, because rules run all the sam
 
 The non-interference test gives a rival reserves and rules of every kind that the player must not notice. One of them signs an embassy with another rival. The rule about calls only leaves them, because wars and reputations are public. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player. In every 20th pair the player also asks for previews with drafts of several kinds, and the answers must be the same in both matches.
 
+### What the report of the time away shows
+
+Each player nation has a journal, from which the ["while you were away" report](gameplay.md#while-you-were-away) is made.
+
+- **Only `sim/vision` writes it**, by comparing each part of the view of the nation with the one before. What the view hides cannot be in it. Other packages hand over only what the nation itself did or lost: acts of its rules, its trades, and which of its units it disbanded.
+- **It never learns later.** An entry keeps what was known in its tick. A nation or place that was unknown stays out, even if it is discovered the next minute.
+- **It does not depend on anybody being connected**, and is kept for the nations of bots too. So nothing in the match differs for a player who is away.
+- **The last visit** of a player is in the database with the seat, not in the simulation. Only the report of that player uses it. No answer of the server tells it to others.
+
+The journal is one of the deliveries that the non-interference test compares, and one of the planted leaks is in a journal.
+
 ### The key test: non-interference
 
 Take two worlds that are identical in everything nation A can know and different elsewhere: extra enemy armies, other deposits, another treasury. Run both and compare what A receives.
