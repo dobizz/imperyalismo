@@ -53,7 +53,7 @@ func (p *pair) hirePlayer() {
 func (p *pair) foreign(nation, except world.NationID) (key string, ok bool) {
 	var keys []string
 	for x := range p.other.State().World.Provinces() {
-		if x.Sea || x.Owner == 0 || x.Owner == nation || x.Owner == except {
+		if x.Sea || !p.plain.State().World.IsPlayer(x.Owner) || x.Owner == nation || x.Owner == except {
 			continue
 		}
 		if _, known := p.other.vision.Vision().KnownOwner(nation, x.ID); known {
@@ -174,7 +174,7 @@ func (p *pair) spyTargets() (scouted, sabotaged string) {
 		if x.Sea || x.Owner == p.player {
 			continue
 		}
-		if owner, known := p.plain.vision.Vision().KnownOwner(p.player, x.ID); !known || owner == 0 {
+		if owner, known := p.plain.vision.Vision().KnownOwner(p.player, x.ID); !known || !w.IsPlayer(owner) {
 			continue
 		}
 		if !risky[x.ID] {

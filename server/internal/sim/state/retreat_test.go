@@ -52,7 +52,7 @@ func TestRoutInAMatch(t *testing.T) {
 		t.Error("a command ended the rout")
 	}
 
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,14 +85,14 @@ func TestUnitsWithoutMoraleInVersion5(t *testing.T) {
 	added := len(encoded(t, governance{m.State().Economy})) + len(encoded(t, embassies{m.State().Treaties})) +
 		len(encoded(t, shortages{m.State().Military})) - 3*len(encoded(t, nothing{})) + addedIn8(t, m.State())
 	old := slices.Concat(state[:chance-added], state[chance:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(5, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(5, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if s.Military.Obeys(id) {
 		t.Error("it does not rout")
 	}
-	s = blank(realContent())
+	s = blank(playersOnly())
 	if _, err := kernel.DecodeState(state, s); err != nil || !s.Military.Obeys(id) {
 		t.Errorf("a state of now is changed: %v", err)
 	}

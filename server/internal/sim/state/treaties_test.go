@@ -18,6 +18,7 @@ import (
 func newRealMatch(t *testing.T) *Match {
 	t.Helper()
 	config := fullMatch()
+	config.Content = playersOnly()
 	config.Seats = map[kernel.Seat]string{1: "venice", 2: "ming_china", 3: "portugal", 5: "ottoman_empire"}
 	m, err := New(config)
 	if err != nil {
@@ -232,7 +233,7 @@ func TestTreatiesOutliveARestart(t *testing.T) {
 	send(t, m, 1, proposeTo("ming_china", pays(sender, 300, 1)))
 	send(t, m, 2, acceptFrom("venice", 1))
 	send(t, m, 3, proposeTo("ming_china", pays(sender, 400, 0)))
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +267,7 @@ func TestRestoreChecksTreaties(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Restore(snapshot(t, m), realContent()); !errors.Is(err, kernel.ErrEncoding) {
+	if _, err := Restore(snapshot(t, m), playersOnly()); !errors.Is(err, kernel.ErrEncoding) {
 		t.Errorf("Restore() = %v, want ErrEncoding", err)
 	}
 }

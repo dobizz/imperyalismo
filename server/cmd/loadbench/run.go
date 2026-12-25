@@ -107,7 +107,7 @@ type walker struct {
 func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 	seed := []byte("the seed of the load benchmark")
 	seats := map[kernel.Seat]string{}
-	for key := range set.Nations.All() {
+	for key := range set.Playable() {
 		if len(seats) < kernel.MaxSeats {
 			seats[kernel.Seat(len(seats)+1)] = key //nolint:gosec // At most 16.
 		}
@@ -145,7 +145,7 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 			return nil, err
 		}
 	}
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		for i := range unitsPerNation {
 			kind := kinds[i%len(kinds)]
 			at, err := c.draw(len(land[n.ID]))
@@ -171,7 +171,7 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 func battlefield(s *state.State, land map[world.NationID][]world.Hex) (map[world.NationID][]world.Hex, error) {
 	var nations []world.NationID
 	var middle world.Hex
-	for n := range s.World.Nations() {
+	for n := range s.World.Players() {
 		if len(nations) == 0 {
 			capital, _ := s.World.Province(n.Capital)
 			town, _ := s.World.Town(capital.Town)

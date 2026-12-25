@@ -133,7 +133,7 @@ func (s *standing) String() string {
 }
 
 func nations(set *content.Set) (list []string) {
-	for key, n := range set.Nations.All() {
+	for key, n := range set.Playable() {
 		if len(n.Provinces) > 0 {
 			list = append(list, key)
 		}

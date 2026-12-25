@@ -253,7 +253,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -278,6 +278,8 @@ type pair struct {
 	// attackers are at war with a rival in both matches. In the second they have points and a conference on it.
 	attackers []world.NationID
 	attacked  world.NationID
+	// suitors court the minor nations: the first in both matches, and the second in the second match only.
+	suitors []world.NationID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -296,13 +298,14 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		pactRNG:   rand.New(rand.NewPCG(seed, 12)), //nolint:gosec // The same.
 		allyRNG:   rand.New(rand.NewPCG(seed, 13)), //nolint:gosec // The same.
 		talksRNG:  rand.New(rand.NewPCG(seed, 14)), //nolint:gosec // The same.
+		minorRNG:  rand.New(rand.NewPCG(seed, 15)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
 	config := Config{Content: set, Seed: make([]byte, 16), Seats: map[kernel.Seat]string{}, Days: pick(p.rng, []int64{0, 7, 14, 30})}
 	binary.BigEndian.PutUint64(config.Seed, p.rng.Uint64())
 	binary.BigEndian.PutUint64(config.Seed[8:], p.rng.Uint64())
-	nations := slices.Collect(maps.Keys(maps.Collect(set.Nations.All())))
+	nations := slices.Collect(maps.Keys(maps.Collect(set.Playable())))
 	slices.Sort(nations)
 	p.rng.Shuffle(len(nations), func(i, j int) { nations[i], nations[j] = nations[j], nations[i] })
 	for i, key := range nations[:kernel.MaxSeats] {
@@ -339,6 +342,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.arm(p.other, p.player)
 	p.hirePlayer()
 	p.openMarket()
+	p.courtMinors()
 	p.placeUnits(p.plain, nil, nil)
 	p.unite(p.plain)
 	p.findFar()
@@ -649,6 +653,7 @@ var hiddenChanges = []hiddenChange{
 	{"pacts, notices and calls of others", (*pair).secretPacts},
 	{alliesChange, func(p *pair) { p.alliance.secret = p.alliance.nation != 0 }}, // See uniteOther and planAllies.
 	{talksChange, (*pair).planTalks},                                             // See talkSecretly.
+	{minorsChange, (*pair).courtSecretly},
 }
 
 // secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
@@ -942,6 +947,52 @@ func (p *pair) talkSecretly() {
 	}
 }
 
+const minorsChange = "favour, subsidies, garrisons and stocks of minor nations"
+
+// courtMinors lets a rival court all minor nations in both matches, so that the player is behind somebody.
+func (p *pair) courtMinors() {
+	quiet := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		return id == p.foe || id == p.target || slices.Contains(p.traders[:], id) || slices.Contains(p.partners, id)
+	})
+	if len(quiet) < 2 {
+		return
+	}
+	p.minorRNG.Shuffle(len(quiet), func(i, j int) { quiet[i], quiet[j] = quiet[j], quiet[i] })
+	p.suitors = quiet[:2]
+	p.court(p.plain.Match, p.suitors[0], 50, 1)
+	p.court(p.other.Match, p.suitors[0], 50, 1)
+}
+
+func (p *pair) court(m *Match, suitor world.NationID, ducats int64, hours int) {
+	s := m.State()
+	give(p.t, m, suitor, economy.Money, 1_000_000_000)
+	for n := range s.World.Minors() {
+		if err := s.Courts.SetSubsidy(suitor, n.ID, ducats); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	for range hours {
+		if err := s.Courts.Hour(s.Ledger, s.Wars.AtWar); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+}
+
+// courtSecretly has another rival court all minor nations better in the second match, where they also have other units
+// and goods. The player is still behind the best suitor, which is all that it may know. The goods are none that minor
+// nations sell, because everybody who knows a nation sees its offers.
+func (p *pair) courtSecretly() {
+	if len(p.suitors) == 0 {
+		return
+	}
+	p.court(p.other.Match, p.suitors[1], 50*(1+p.minorRNG.Int64N(4)), 1+p.minorRNG.IntN(20))
+	for n := range p.other.State().World.Minors() {
+		p.late = append(p.late, unitPlan{n.ID, "pikemen", pick(p.minorRNG, p.far)})
+		give(p.t, p.other.Match, n.ID, "gunpowder", 1+kernel.Quantity(p.minorRNG.Int64N(1_000_000)))
+	}
+	p.used[minorsChange] = true
+}
+
 // stir gives provinces of others, far from all that the player sees, some unrest.
 func (p *pair) stir() {
 	for range 3 {
@@ -1184,6 +1235,11 @@ func (p *pair) openMarket() {
 	p.traders = [2]world.NationID(others[:2])
 	units, price := 1+p.rng.Int64N(9), 500+p.rng.Int64N(500)
 	for _, s := range []*side{p.plain, p.other} {
+		// Public prices tell what the traders pay, so in both matches they can buy from the same minor nations.
+		s.State().Courts.Introduce(func(nation world.NationID, id world.ProvinceID) (world.NationID, bool) {
+			province, _ := s.State().World.Province(id)
+			return province.Owner, slices.Contains(p.traders[:], nation)
+		})
 		p.offer(s, p.player, trade.Sell, "timber", 1, 10_000_000)
 		p.offer(s, p.target, trade.Sell, "silk", 5, price)
 		p.offer(s, p.traders[0], trade.Sell, "wool", units, price)
@@ -1774,6 +1830,8 @@ func (p *pair) changeDeposits() {
 		province, _ := w.Province(w.Tile(rows[i].Hex).Province)
 		if rows[i].Hidden && province.Owner != p.player && p.rng.IntN(2) == 0 {
 			rows[i].Good, rows[i].Hidden = pick(p.rng, all), p.rng.IntN(2) == 0
+			// A minor nation sells what its visible deposits give, and its offers are open. Hidden ones must not matter.
+			rows[i].Hidden = rows[i].Hidden || w.IsMinor(province.Owner)
 			p.used["deposits"] = true
 		}
 	}
@@ -1995,7 +2053,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -2233,7 +2291,7 @@ func (p *pair) findings() (count int) {
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, withMinors)
 	var mu sync.Mutex
 	uses := map[string]int{}
 	ran, acted := 0, 0
@@ -2416,6 +2474,15 @@ var leaks = map[string]leak{
 				}
 			}
 			view.Obligations = o
+		})
+	},
+	"the favour that a minor nation has for others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, rival := range p.rivals {
+				for _, x := range s.State().Courts.Suits(rival) {
+					view.MinorNations = append(view.MinorNations, &pb.MinorNation{Favour: uint32(x.Favour)}) //nolint:gosec // Small.
+				}
+			}
 		})
 	},
 	"the points and conferences of others": func(p *pair, s *side, batch []delivery) []delivery {
@@ -2778,7 +2845,7 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, withMinors)
 	for name, planted := range leaks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

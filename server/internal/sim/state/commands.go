@@ -46,6 +46,8 @@ func decode(payload []byte) (order, error) {
 		return decodeDeclareWar(m.DeclareWar)
 	case *pb.Command_AnswerCall:
 		return decodeAnswerCall(m.AnswerCall)
+	case *pb.Command_SubsidizeMinorNation:
+		return decodeSubsidize(m.SubsidizeMinorNation)
 	case *pb.Command_OpenConference:
 		return decodeOpenConference(m.OpenConference)
 	case *pb.Command_SetDemands:

@@ -64,7 +64,7 @@ func benchmarkSockets(b *testing.B, every int) {
 	m := &benchMatch{viewers: make(chan match.Viewer, 1), feeds: make(chan *vision.Feed, 1)}
 	seats := map[kernel.Seat]string{}
 	tickets := &fakeStore{tickets: map[string]store.SocketTicket{}}
-	for key := range set.Nations.All() {
+	for key := range set.Playable() {
 		if no := len(seats) + 1; no <= kernel.MaxSeats {
 			seats[kernel.Seat(no)] = key //nolint:gosec // At most 16.
 			m.seats = append(m.seats, store.Seat{No: no, User: store.UserID(key), Controller: store.ControllerHuman})

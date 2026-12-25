@@ -26,12 +26,12 @@ func decodeOpenConference(m *pb.OpenConference) (order, error) {
 }
 
 func (o openConference) owns(s *State, nation world.NationID) bool {
-	enemy, ok := s.nationByKey(o.enemy)
+	enemy, ok := s.nationByKey(nation, o.enemy)
 	return ok && enemy != nation
 }
 
 func (o openConference) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	enemy, _ := s.nationByKey(o.enemy)
+	enemy, _ := s.nationByKey(nation, o.enemy)
 	if s.bankrupt(nation) {
 		return kernel.NotAble, nil
 	}
@@ -72,14 +72,14 @@ func decodeSetDemands(m *pb.SetDemands) (order, error) {
 
 // owns leaves the rest to apply. It gives the same answer for a nation that does not exist and for one without a
 // conference.
-func (o setDemands) owns(s *State, _ world.NationID) bool {
-	_, ok := s.nationByKey(o.enemy)
+func (o setDemands) owns(s *State, nation world.NationID) bool {
+	_, ok := s.nationByKey(nation, o.enemy)
 	return ok
 }
 
 // apply looks only at what the nation knows of the provinces, or a refusal would tell who has them now.
 func (o setDemands) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	enemy, _ := s.nationByKey(o.enemy)
+	enemy, _ := s.nationByKey(nation, o.enemy)
 	if s.bankrupt(nation) {
 		return kernel.NotAble, nil
 	}
@@ -131,7 +131,9 @@ func (s *State) settle(tick kernel.Tick, x diplomacy.Settlement, conquered bool)
 	for _, a := range x.Awards {
 		for _, id := range a.Provinces {
 			if conquered {
-				s.Wars.Conquered(x.Enemy, a.Nation, id)
+				if err := s.conquered(x.Enemy, a.Nation, id); err != nil {
+					return fmt.Errorf("peace conference: %w", err)
+				}
 			}
 			if err := s.Cede(id, a.Nation, tick); err != nil {
 				return fmt.Errorf("peace conference: %w", err)
@@ -147,6 +149,9 @@ func (s *State) settle(tick kernel.Tick, x diplomacy.Settlement, conquered bool)
 		}
 	}
 	s.settleDuties(tick)
+	if err := s.endMinors(tick); err != nil {
+		return err
+	}
 	return s.Ledger.Check()
 }
 

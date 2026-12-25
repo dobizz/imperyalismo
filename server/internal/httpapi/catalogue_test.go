@@ -125,6 +125,9 @@ func TestCatalogue(t *testing.T) {
 	if got.Conference != (conferenceView{100, 10, 30, 10, 24, 24, 10, 20, 60, 50, 100_000}) {
 		t.Errorf("conference = %+v", got.Conference)
 	}
+	if got.Minor != (minorView{100, 50, 200, 100, 1, 20, 40}) {
+		t.Errorf("minor = %+v", got.Minor)
+	}
 	checkTechs(t, set, got)
 }
 
@@ -148,6 +151,11 @@ func checkGovernance(t *testing.T, set *content.Set, got catalogueView) {
 		england.Culture == "" || got.Nations[i].Culture != england.Culture || got.Nations[i].Capital != string(england.Capital) ||
 		len(got.Nations[i].Provinces) != len(england.Provinces) || !slices.Contains(got.Nations[i].Provinces, got.Nations[i].Capital) {
 		t.Errorf("nations = %+v", got.Nations)
+	}
+	for _, n := range got.Nations {
+		if want, _ := set.Nations.Get(n.Key); n.Minor != want.Minor {
+			t.Errorf("%s is a minor nation: %t", n.Key, n.Minor)
+		}
 	}
 }
 

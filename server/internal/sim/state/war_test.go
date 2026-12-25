@@ -601,8 +601,8 @@ func TestReadsVersion8(t *testing.T) {
 	m := duel(t)
 	data := encoded(t, m.State())
 	old := slices.Concat(data[:len(data)-chanceSize-addedIn9(t, m.State())], data[len(data)-chanceSize:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(8, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(8, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) || s.Wars.Any() {

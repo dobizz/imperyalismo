@@ -31,7 +31,7 @@ func (v *Vision) readPeace() {
 	}
 	v.peaceRevision = v.books.Peace.Revision() + 1
 	for id, s := range v.nations {
-		if s == nil {
+		if s == nil || s.minor {
 			continue
 		}
 		if now := v.viewPeace(world.NationID(id)); !proto.Equal(s.peace, now) { //nolint:gosec // An index.

@@ -92,12 +92,13 @@ type Feed struct {
 	warfare    *pb.Warfare        // And this.
 	// occupations is that of the last message, like economy.
 	occupations []*pb.Occupation
-	reach       *pb.SupplyReach // The same.
-	obligations *pb.Obligations // The same.
-	relations   []*pb.Relation  // The same.
-	treaties    *pb.Treaties    // The same.
-	peace       *pb.PeaceTalks  // The same.
-	spare       []visibleUnit   // Only its memory is used again.
+	reach       *pb.SupplyReach   // The same.
+	obligations *pb.Obligations   // The same.
+	relations   []*pb.Relation    // The same.
+	treaties    *pb.Treaties      // The same.
+	peace       *pb.PeaceTalks    // The same.
+	minors      []*pb.MinorNation // The same.
+	spare       []visibleUnit     // Only its memory is used again.
 }
 
 // Feed returns the start of a feed for a nation, and whether there is such a nation. Take the nation
@@ -136,7 +137,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.warfare, f.occupations = f.sight.warfare, f.sight.occupations
 	f.reach, f.obligations = f.vision.reach(f.nation, f.sight), f.sight.obligations
 	f.relations, f.treaties = f.sight.relations, f.sight.treaties
-	f.peace = f.sight.peace
+	f.peace, f.minors = f.sight.peace, f.sight.minors
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -187,6 +188,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.Relations = relationsDelta(f.relations, f.sight.relations)
 	delta.Treaties = treatiesDelta(f.treaties, f.sight.treaties)
 	delta.PeaceTalks = peaceDelta(f.peace, f.sight.peace)
+	delta.MinorNations = minorsDelta(f.minors, f.sight.minors)
 	return delta
 }
 

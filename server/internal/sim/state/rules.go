@@ -41,16 +41,21 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Governance, Run: runDiplomacy},
 		{Slot: kernel.SlotTech, Cadence: kernel.Economy, Run: runTech, NoRandom: true},
 		{Slot: kernel.SlotEvents, Cadence: kernel.Economy, Run: runEvents},
-		onWorld(m.vision.Kernel()),
+		seeing(m.vision.Kernel()),
 	}, nil
 }
 
-// onWorld makes a system that needs only the world run on the whole state.
-func onWorld(system kernel.System[*world.World]) kernel.System[*State] {
+// seeing makes the system of vision, which needs only the world, run on the whole state. What the nations see for the
+// first time may be a minor nation.
+func seeing(system kernel.System[*world.World]) kernel.System[*State] {
 	return kernel.System[*State]{
 		Slot: system.Slot, Cadence: system.Cadence, Memory: system.Memory,
 		Run: func(s *State, tick kernel.Tick, random *kernel.Stream) error {
-			return system.Run(s.World, tick, random)
+			if err := system.Run(s.World, tick, random); err != nil {
+				return err
+			}
+			s.meetMinors()
+			return nil
 		},
 	}
 }
@@ -59,6 +64,9 @@ func onWorld(system kernel.System[*world.World]) kernel.System[*State] {
 // it is saved.
 func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if err := s.Economy.Run(s.World, s.Ledger, tick); err != nil {
+		return err
+	}
+	if err := s.tradeOfMinors(tick); err != nil {
 		return err
 	}
 	// Before the armies, so that recruits get what trade has left, like buildings.
@@ -116,7 +124,7 @@ func runDiplomacy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	s.Relations.Drift(tick)
 	s.Wars.Prune(tick)
 	s.Treaties.Observe(tick, s.figures) // After the treaties of this tick have ended.
-	return nil
+	return s.governMinors(tick)
 }
 
 // runTreaties also proves that every promise is covered by escrow. The spies come after the treaties, so that a

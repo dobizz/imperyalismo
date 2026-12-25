@@ -41,7 +41,7 @@ func openTechs(t *testing.T, m *Match, seat kernel.Seat) []string {
 	t.Helper()
 	nation, _ := m.State().Nation(seat)
 	var list []string
-	for key := range realContent().Techs.All() {
+	for key := range playersOnly().Techs.All() {
 		if m.State().Tech.CanLearn(nation, content.TechRef(key)) && m.State().Tech.Available(m.Tick(), content.TechRef(key)) {
 			list = append(list, key)
 		}
@@ -141,7 +141,7 @@ func TestTechnologyCounts(t *testing.T) {
 		}
 	}
 	// A restored match has them too.
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func oldSnapshot(t *testing.T, m *Match, version byte) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state = state[:len(state)-addedSince(t, m, version)]
+	state = beforeMinors(m.State(), state[:len(state)-addedSince(t, m, version)])
 	data := append([]byte("IMPY"), 0, version)
 	checksum := sha256.Sum256(state)
 	packed := bytes.NewBuffer(append(data, checksum[:]...))
@@ -232,19 +232,21 @@ func mustMarshal(t *testing.T, message proto.Message) []byte {
 // In a match of an older version the nations know the technologies of their start.
 func TestOldSnapshotGetsTechnology(t *testing.T) {
 	t.Parallel()
-	m, err := New(fullMatch())
+	config := fullMatch()
+	config.Content = playersOnly()
+	m, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	steps(t, m, 10)
-	restored, err := Restore(oldSnapshot(t, m, 3), realContent())
+	restored, err := Restore(oldSnapshot(t, m, 3), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !restored.State().Military.HasChance() {
 		t.Error("the restored match has no luck")
 	}
-	again, err := Restore(oldSnapshot(t, m, 3), realContent())
+	again, err := Restore(oldSnapshot(t, m, 3), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +276,7 @@ func TestRestoreRefusesWrongTechnology(t *testing.T) {
 	// Learned in a year that has not come.
 	var learn func(key content.TechRef)
 	learn = func(key content.TechRef) {
-		x, _ := realContent().Techs.Get(string(key))
+		x, _ := playersOnly().Techs.Get(string(key))
 		for _, p := range x.Prerequisites {
 			learn(p)
 		}
@@ -283,7 +285,7 @@ func TestRestoreRefusesWrongTechnology(t *testing.T) {
 		}
 	}
 	learn(lateTech)
-	if _, err := Restore(snapshot(t, m), realContent()); !errors.Is(err, kernel.ErrEncoding) || !errors.Is(err, tech.ErrState) {
+	if _, err := Restore(snapshot(t, m), playersOnly()); !errors.Is(err, kernel.ErrEncoding) || !errors.Is(err, tech.ErrState) {
 		t.Errorf("ahead of its time: %v, want ErrEncoding", err)
 	}
 	// Another match has other nations, which know other things.
@@ -295,7 +297,7 @@ func TestRestoreRefusesWrongTechnology(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.State().Tech = stranger.State().Tech
-	if _, err := Restore(snapshot(t, m), realContent()); !errors.Is(err, kernel.ErrEncoding) {
+	if _, err := Restore(snapshot(t, m), playersOnly()); !errors.Is(err, kernel.ErrEncoding) {
 		t.Errorf("the technology of other nations: %v, want ErrEncoding", err)
 	}
 }

@@ -72,7 +72,7 @@ func (o sendSpy) plan(s *State, nation world.NationID) (espionage.Plan, bool) {
 	p := espionage.Plan{Mission: o.mission, Technology: o.technology}
 	switch {
 	case o.nation != "":
-		target, ok := s.nationByKey(o.nation)
+		target, ok := s.playerByKey(o.nation)
 		p.Target = target
 		return p, ok && target != nation
 	case o.province != "":
@@ -82,8 +82,8 @@ func (o sendSpy) plan(s *State, nation world.NationID) (espionage.Plan, bool) {
 				p.Target, _ = s.vision.Vision().KnownOwner(nation, at.ID)
 			}
 		}
-		// It is 0 as well if nobody owned the province, or the nation has never seen it.
-		return p, p.Target != 0 && p.Target != nation
+		// It is 0 as well if nobody owned the province, or the nation has never seen it. No spy goes to a minor nation.
+		return p, s.World.IsPlayer(p.Target) && p.Target != nation
 	}
 	return p, true
 }

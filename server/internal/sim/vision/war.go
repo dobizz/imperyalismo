@@ -30,7 +30,7 @@ type Wars interface {
 
 // warStamp is what the warfare of one view was made from.
 type warStamp struct {
-	revision, causes uint64
+	revision, causes, minors uint64
 }
 
 // readWarfare makes the part about wars of every view. It is made again only when the wars, the truces or the
@@ -41,13 +41,13 @@ func (v *Vision) readWarfare() {
 	}
 	var wars []*pb.War // Made once for all nations, when one needs it.
 	for id, s := range v.nations {
-		if s == nil {
+		if s == nil || s.minor {
 			continue
 		}
 		nation := world.NationID(id) //nolint:gosec // An index.
 		stamp := warStamp{v.books.Wars.Revision(), v.books.Wars.Causes(v.tick, nation, func(p world.ProvinceID) (world.NationID, bool) {
 			return v.KnownOwner(nation, p)
-		})}
+		}), v.minorRevision}
 		if s.warStamp == stamp && s.warfareRead {
 			continue
 		}
@@ -55,7 +55,7 @@ func (v *Vision) readWarfare() {
 		if wars == nil {
 			wars = v.viewWars()
 		}
-		now := &pb.Warfare{Wars: wars}
+		now := &pb.Warfare{Wars: v.knownWars(nation, wars)}
 		for _, t := range v.books.Wars.Truces(nation, v.tick) {
 			//nolint:gosec // Ticks have 32 bits for 27 years.
 			now.Truces = append(now.Truces, &pb.Truce{Nation: v.nationKey(t.Other), UntilTick: uint32(t.Until)})
@@ -74,6 +74,29 @@ func (v *Vision) readWarfare() {
 			s.warfare = now
 		}
 	}
+}
+
+// knownWars leaves out the wars with minor nations that a nation does not know of. The wars are those of viewWars, so
+// their order is that of the book.
+func (v *Vision) knownWars(nation world.NationID, wars []*pb.War) []*pb.War {
+	var hidden []int
+	i := 0
+	for w := range v.books.Wars.All() {
+		if v.hides(nation, w.Aggressor) || v.hides(nation, w.Defender) {
+			hidden = append(hidden, i)
+		}
+		i++
+	}
+	if len(hidden) == 0 {
+		return wars
+	}
+	known := []*pb.War{}
+	for i, w := range wars {
+		if !slices.Contains(hidden, i) {
+			known = append(known, w)
+		}
+	}
+	return known
 }
 
 func (v *Vision) viewWars() []*pb.War {
@@ -120,7 +143,7 @@ func (v *Vision) readOccupations() {
 		}
 	}
 	for id, s := range v.nations {
-		if s == nil {
+		if s == nil || s.minor {
 			continue
 		}
 		slices.SortFunc(lists[id], compareOccupations)

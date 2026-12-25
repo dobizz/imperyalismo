@@ -12,7 +12,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 )
 
-// eventContent is the real content with one invented event for Venice, which can have an invented cause.
+// eventContent is the real content without the minor nations and with one invented event for Venice, which can have an invented cause.
 func eventContent(t *testing.T, cause string, edits ...func(fstest.MapFS)) *content.Set {
 	t.Helper()
 	files := fstest.MapFS{}
@@ -27,6 +27,7 @@ func eventContent(t *testing.T, cause string, edits ...func(fstest.MapFS)) *cont
 	}); err != nil {
 		t.Fatal(err)
 	}
+	delete(files, "nations/minor.yaml") // See withMinors.
 	files["balance/test.yaml"] = &fstest.MapFile{Data: []byte("- {key: relation_test, value: 1}\n")}
 	files["events/test.yaml"] = &fstest.MapFile{Data: []byte(`- key: test_event
   name: Test

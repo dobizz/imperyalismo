@@ -209,7 +209,7 @@ func TestPlayersConnectToARunningMatch(t *testing.T) {
 
 	running, _ := a.matches.Match(m.ID)
 	province := ""
-	for key, nation := range set.Nations.All() {
+	for key, nation := range set.Playable() {
 		if key == m.Seats[0].Nation {
 			province = string(nation.Capital)
 		}

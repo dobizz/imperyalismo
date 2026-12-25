@@ -1,0 +1,64 @@
+# Minor nations in 1500, as on 1 January. No player can have one, and all of them are in every match. A
+# province belongs to one by the same rule as for the playable nations.
+
+- key: scotland
+  name: "Kinrick o Scotland (Scotland)"
+  sources:
+    - "Wikipedia, \"Kingdom of Scotland\", https://en.wikipedia.org/wiki/Kingdom_of_Scotland (revision 1393040169)"
+    - "Wikipedia, \"James IV\", https://en.wikipedia.org/wiki/James_IV (revision 1389397495)"
+    - "Wikipedia, \"Edinburgh\", https://en.wikipedia.org/wiki/Edinburgh (revision 1392747852)" # seen as the capital since the 15th century
+    - "Wikipedia, \"Lord of the Isles\", https://en.wikipedia.org/wiki/Lord_of_the_Isles (revision 1386883161)" # forfeited to the king in 1493
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"James IV. of Scotland\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/James_IV._of_Scotland (revision 4819325)"
+  culture: scots
+  minor: true
+  rulers:
+    - {name: James IV, title: King of Scotland, from: 1488}
+  capital: edinburgh
+  provinces: [edinburgh, inverness]
+
+- key: hungary
+  name: "Regnum Hungariae (Hungary)"
+  sources:
+    - "Wikipedia, \"Kingdom of Hungary (1301–1526)\", https://en.wikipedia.org/wiki/Kingdom_of_Hungary_(1301%E2%80%931526) (revision 1369000166)"
+    - "Wikipedia, \"Vladislaus II of Hungary\", https://en.wikipedia.org/wiki/Vladislaus_II_of_Hungary (revision 1380755392)" # he resided in Buda
+    - "Wikipedia, \"Košice\", https://en.wikipedia.org/wiki/Ko%C5%A1ice (revision 1391949918)" # a free royal town of the kingdom
+    - "Wikipedia, \"Cluj-Napoca\", https://en.wikipedia.org/wiki/Cluj-Napoca (revision 1392964272)" # in the kingdom until 1541
+    - "Wikipedia, \"Belgrade\", https://en.wikipedia.org/wiki/Belgrade (revision 1392405339)" # Hungarian from 1427 to 1521
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Hungary\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hungary (revision 9932014)"
+  # The king also ruled Bohemia, and Croatia in a union with Hungary. Both kept their own estates, so their land
+  # is left out.
+  culture: hungarian
+  minor: true
+  rulers:
+    - {name: Vladislaus II, title: King of Hungary, from: 1490}
+  capital: buda
+  provinces: [buda, kassa, kolozsvar, belgrade]
+
+- key: brunei
+  name: "Kesultanan Brunei (Brunei)"
+  sources:
+    - "Wikipedia, \"Sultanate of Brunei (1368–1888)\", https://en.wikipedia.org/wiki/Sultanate_of_Brunei_(1368%E2%80%931888) (revision 1393179063)"
+    - "Wikipedia, \"Bolkiah\", https://en.wikipedia.org/wiki/Bolkiah (revision 1385354444)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 4, \"Brunei\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Brunei (revision 12762562)"
+  # How far it ruled over Borneo and the islands to the north, and from when, is not certain, so it has only the
+  # land around its capital. The dates of the reign come from later genealogies.
+  culture: malay
+  minor: true
+  rulers:
+    - {name: Bolkiah, title: Sultan of Brunei, from: 1485, circa: true}
+  capital: brunei
+  provinces: [brunei]
+
+- key: kilwa
+  name: "Usultani wa Kilwa (Kilwa)"
+  sources:
+    - "Wikipedia, \"Kilwa Sultanate\", https://en.wikipedia.org/wiki/Kilwa_Sultanate (revision 1376448338)"
+    - "Wikipedia, \"Kilwa Kisiwani\", https://en.wikipedia.org/wiki/Kilwa_Kisiwani (revision 1392129988)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Kilwa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Kilwa (revision 10383995)"
+  # The towns along the coast that once obeyed it, such as Sofala, no longer did after Emir Ibrahim took power
+  # from the sultan. He ruled when Portuguese ships came in 1500, but the sources give no year for his coup, so
+  # no ruler is listed.
+  culture: swahili
+  minor: true
+  capital: kilwa
+  provinces: [kilwa]

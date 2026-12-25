@@ -745,8 +745,8 @@ func TestReadsVersion10(t *testing.T) {
 	m := newDuel(t)
 	data := encoded(t, m.State())
 	old := slices.Concat(data[:len(data)-chanceSize-addedIn11(t, m.State())], data[len(data)-chanceSize:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(10, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(10, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) {

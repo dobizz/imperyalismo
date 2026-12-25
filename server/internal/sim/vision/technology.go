@@ -28,7 +28,7 @@ func (v *Vision) updateTechnology() {
 	}
 	v.technologySource = source
 	for id, s := range v.nations {
-		if s != nil {
+		if s != nil && !s.minor {
 			//nolint:gosec // An index.
 			report := t.Report(v.books.Economy, v.books.Ledger, v.tick, world.NationID(id))
 			// What is the same stays the same object, as in readBooks.

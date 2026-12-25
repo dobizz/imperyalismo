@@ -31,7 +31,7 @@ type Config struct {
 	Content *content.Set
 	// Seed is secret until the match ends, because it reveals all deposits.
 	Seed []byte
-	// Seats holds the key of the nation of each seat. Only these nations take part.
+	// Seats holds the key of the nation of each seat. These nations take part, and all minor ones of the content.
 	Seats map[kernel.Seat]string
 	// Days is how long the match lasts in days of real time, or 0 if it has no end. It sets the pace of
 	// the calendar. The match itself does not stop.
@@ -69,6 +69,7 @@ func build(config Config, decode decoder) (*Match, error) {
 	if err := m.vision.Attach(s.World, s.books()); err != nil {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
+	s.meetMinors()
 	return m, nil
 }
 
@@ -83,7 +84,7 @@ func newState(config Config) (*State, error) {
 		return nil, err
 	}
 	for _, seat := range seats {
-		for n := range s.World.Nations() {
+		for n := range s.World.Players() {
 			if n.Key == config.Seats[seat] {
 				s.seats[seat-1] = n.ID
 			}
@@ -109,6 +110,9 @@ func newState(config Config) (*State, error) {
 		return nil, err
 	}
 	if s.Conferences, err = diplomacy.NewConferences(config.Content); err != nil {
+		return nil, err
+	}
+	if s.Courts, err = diplomacy.NewCourts(s.World); err != nil {
 		return nil, err
 	}
 	if s.Calendar, err = calendar.New(config.Days); err != nil {
@@ -144,7 +148,10 @@ func newState(config Config) (*State, error) {
 	}
 	s.connect()
 	s.Tech.Meet(s.World, s.Economy, s.Treaties)
-	return s, s.Economy.Start(s.World, s.Ledger, int64(s.Calendar.YearLength()))
+	if err := s.Economy.Start(s.World, s.Ledger, int64(s.Calendar.YearLength())); err != nil {
+		return nil, err
+	}
+	return s, s.foundMinors()
 }
 
 // Restore returns the match that [Match.Snapshot] saved. The content must be the same. It returns an

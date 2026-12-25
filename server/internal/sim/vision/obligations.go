@@ -38,7 +38,7 @@ func (v *Vision) readObligations() {
 	}
 	v.dutyRevision = v.books.Duties.Revision() + 1
 	for id, s := range v.nations {
-		if s == nil {
+		if s == nil || s.minor {
 			continue
 		}
 		if now := v.viewObligations(world.NationID(id)); !proto.Equal(s.obligations, now) { //nolint:gosec // An index.

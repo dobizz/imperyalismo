@@ -90,12 +90,12 @@ func (f *front) alert() alert {
 }
 
 // posts returns the towns that should have a garrison, the most important first: the capital and those near the land
-// of nations without a pact.
+// of nations without a pact. Minor nations never attack.
 func (f *front) posts() (list []*town) {
 	if f.capital != nil {
 		list = append(list, f.capital)
 	}
-	for _, b := range f.borders(nearLand, func(n string) bool { return !slices.Contains(f.pacts, n) }) {
+	for _, b := range f.borders(nearLand, func(n string) bool { return !f.rules.minor(n) && !slices.Contains(f.pacts, n) }) {
 		if b.town != f.capital {
 			list = append(list, b.town)
 		}

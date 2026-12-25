@@ -359,8 +359,8 @@ func TestStandingOrdersAreSaved(t *testing.T) {
 	key := capitalOf(t, m, england).Key
 	old := encoded(t, m.State())
 	old = slices.Concat(old[:len(old)-chanceSize-addedIn9(t, m.State())], old[len(old)-chanceSize:])
-	restored := blank(realContent())
-	if _, err := kernel.DecodeOldState(8, old, restored); err != nil {
+	restored := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(8, beforeMinors(m.State(), old), restored); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, restored)) != string(encoded(t, m.State())) ||
@@ -372,7 +372,7 @@ func TestStandingOrdersAreSaved(t *testing.T) {
 	submitAll(t, m, 1, reserveCommand("", math.MaxInt32), ruleCommand(0, trainRule(key, artisanLevel, 4)))
 	submitAll(t, m, 1, reserveCommand("", 100_000))
 	nextEconomyTick(t, m)
-	saved, err := Restore(snapshot(t, m), realContent())
+	saved, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

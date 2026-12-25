@@ -42,7 +42,7 @@ func (v *Vision) readSieges() {
 		}
 	}
 	for id, s := range v.nations {
-		if s == nil {
+		if s == nil || s.minor {
 			continue
 		}
 		slices.SortFunc(lists[id], compareViewSieges)

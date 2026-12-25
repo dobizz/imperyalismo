@@ -172,3 +172,9 @@ func (r *rules) withRole(role string) *building {
 	}
 	return nil
 }
+
+// minor reports whether a nation is a minor one, which starts no war.
+func (r *rules) minor(nation string) bool {
+	n, _ := r.set.Nations.Get(nation)
+	return n.Minor
+}

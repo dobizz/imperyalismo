@@ -189,7 +189,7 @@ func trainRuleOf(m *pb.TrainWorkersRule) (ruleMaker, error) {
 func (o putRule) rule(s *State) (orders.Rule, bool) {
 	var at named
 	if o.nation != "" {
-		id, ok := s.nationByKey(o.nation)
+		id, ok := s.playerByKey(o.nation)
 		if !ok {
 			return nil, false
 		}

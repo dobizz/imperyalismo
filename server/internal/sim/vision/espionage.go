@@ -35,7 +35,7 @@ func (v *Vision) readEspionage() {
 	}
 	v.espionageRevision = v.books.Espionage.Revision()
 	for id, s := range v.nations {
-		if s != nil {
+		if s != nil && !s.minor {
 			now := v.viewEspionage(v.books.Espionage.Report(world.NationID(id))) //nolint:gosec // An index.
 			if s.espionage == nil || espionageDelta(s.espionage, now) != nil {
 				s.espionage = now

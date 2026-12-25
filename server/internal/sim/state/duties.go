@@ -32,8 +32,8 @@ func decodeAnswerCall(m *pb.AnswerCall) (order, error) {
 
 // owns gives the same answer whenever there is no such call, whether or not the nations exist.
 func (o answerCall) owns(s *State, nation world.NationID) bool {
-	caller, _ := s.nationByKey(o.caller)
-	enemy, _ := s.nationByKey(o.enemy) // Nobody has a call of or against nation 0.
+	caller, _ := s.nationByKey(nation, o.caller)
+	enemy, _ := s.nationByKey(nation, o.enemy) // Nobody has a call of or against nation 0.
 	return s.Duties.Called(caller, nation, enemy)
 }
 
@@ -41,8 +41,8 @@ func (o answerCall) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation w
 	if o.join && s.bankrupt(nation) {
 		return kernel.NotAble, nil
 	}
-	caller, _ := s.nationByKey(o.caller)
-	enemy, _ := s.nationByKey(o.enemy)
+	caller, _ := s.nationByKey(nation, o.caller)
+	enemy, _ := s.nationByKey(nation, o.enemy)
 	call, _ := s.Duties.Take(caller, nation, enemy) // See owns.
 	if !o.join {
 		return kernel.Accepted, s.refuse(tick, call)
@@ -89,7 +89,11 @@ func (s *State) callPartners(tick kernel.Tick, aggressor, defender world.NationI
 // is at war with the enemy already or has a truce with it. A pact and a war exclude each other, so nobody at war with
 // the caller is called.
 func (s *State) call(tick kernel.Tick, caller, enemy world.NationID, least diplomacy.PactLevel, binding bool) {
-	for n := range s.World.Nations() {
+	for n := range s.World.Players() {
+		// The call would tell a nation that a minor one exists.
+		if s.World.IsMinor(enemy) && !s.Courts.Met(n.ID, enemy) {
+			continue
+		}
 		if s.Treaties.Pact(caller, n.ID) < least || s.Wars.MayDeclare(tick, n.ID, enemy) != nil || s.bankrupt(n.ID) {
 			continue
 		}

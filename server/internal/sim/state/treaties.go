@@ -27,11 +27,11 @@ type treatyOrder struct {
 // owns gives the same answer for a nation that is not in the match, for a treaty that does not exist, and
 // for one that is no business of the nation.
 func (o treatyOrder) owns(s *State, nation world.NationID) bool {
-	other, ok := s.nationByKey(o.other)
+	other, ok := s.nationByKey(nation, o.other)
 	if !ok || other == nation {
 		return false
 	}
-	if slices.ContainsFunc(o.thirds, func(key string) bool { _, ok := s.nationByKey(key); return !ok }) {
+	if slices.ContainsFunc(o.thirds, func(key string) bool { _, ok := s.playerByKey(key); return !ok }) {
 		return false
 	}
 	_, exists := s.Treaties.Get(nation, other, o.number)
@@ -41,7 +41,7 @@ func (o treatyOrder) owns(s *State, nation world.NationID) bool {
 func (o treatyOrder) apply(
 	s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID,
 ) (kernel.Result, error) {
-	other, _ := s.nationByKey(o.other)
+	other, _ := s.nationByKey(nation, o.other)
 	err := o.run(s, tick, nation, other, o.number)
 	switch {
 	case err == nil:
@@ -58,8 +58,19 @@ func (o treatyOrder) apply(
 	return 0, err
 }
 
-func (s *State) nationByKey(key string) (world.NationID, bool) {
+// nationByKey returns the nation that a nation means by a key. A minor nation that it does not know is not there.
+func (s *State) nationByKey(nation world.NationID, key string) (world.NationID, bool) {
 	for n := range s.World.Nations() {
+		if n.Key == key && (!n.Minor || s.Courts.Met(nation, n.ID)) {
+			return n.ID, true
+		}
+	}
+	return 0, false
+}
+
+// playerByKey returns a nation that has a seat, for what cannot be about a minor one.
+func (s *State) playerByKey(key string) (world.NationID, bool) {
+	for n := range s.World.Players() {
 		if n.Key == key {
 			return n.ID, true
 		}
@@ -75,8 +86,14 @@ func decodePropose(m *pb.ProposeTreaty) (order, error) {
 	return treatyOrder{m.GetNation(), 0, terms.thirds, func(
 		s *State, tick kernel.Tick, nation, other world.NationID, _ uint32,
 	) error {
-		_, err := s.Treaties.Propose(tick, s.Ledger, nation, other, terms.in(s))
-		return err
+		if s.World.IsMinor(other) && s.Courts.Fate(other) != diplomacy.Free {
+			return diplomacy.ErrNoTreaty
+		}
+		number, err := s.Treaties.Propose(tick, s.Ledger, nation, other, terms.in(s))
+		if err != nil || !s.World.IsMinor(other) {
+			return err
+		}
+		return s.replyOf(tick, other, nation, number, terms.list)
 	}}, nil
 }
 
@@ -153,7 +170,7 @@ func (t sentTerms) in(s *State) []diplomacy.Term {
 	for i, term := range list {
 		if embargo, ok := term.(*diplomacy.Embargo); ok {
 			resolved := *embargo
-			resolved.Target, _ = s.nationByKey(t.thirds[next])
+			resolved.Target, _ = s.playerByKey(t.thirds[next])
 			list[i] = &resolved
 			next++
 		}

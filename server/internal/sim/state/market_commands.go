@@ -19,6 +19,7 @@ func (s *State) tradeMatch() trade.Match {
 		World: s.World, Ledger: s.Ledger, Economy: s.Economy, Relations: s.Relations,
 		TariffIncome: s.Economy.TariffIncomePercent,
 		Agreement:    s.Treaties.TradeAgreed, Closed: s.tradeClosed, InDefault: s.Treaties.InDefault,
+		Met: s.Courts.Met, Traded: s.Courts.Traded,
 	}
 }
 
@@ -65,7 +66,7 @@ func (o postOffer) owns(s *State, nation world.NationID) bool {
 
 func (o postOffer) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	for _, key := range o.partners {
-		id, _ := s.nationByKey(key)
+		id, _ := s.nationByKey(nation, key)
 		o.terms.Partners = append(o.terms.Partners, id)
 	}
 	return s.Market.Post(s.tradeMatch(), tick, nation, o.terms)
@@ -95,7 +96,7 @@ func (o cancelOffer) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation wor
 type partnerOrder struct{ partner string }
 
 func (o partnerOrder) owns(s *State, nation world.NationID) bool {
-	id, ok := s.nationByKey(o.partner)
+	id, ok := s.nationByKey(nation, o.partner)
 	return ok && id != nation
 }
 
@@ -112,7 +113,7 @@ func decodeSetTariff(m *pb.SetTariff) (order, error) {
 }
 
 func (o setTariff) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	partner, _ := s.nationByKey(o.partner)
+	partner, _ := s.nationByKey(nation, o.partner)
 	return s.Market.SetTariff(nation, partner, o.percent), nil
 }
 
@@ -129,6 +130,6 @@ func decodeSetEmbargo(m *pb.SetEmbargo) (order, error) {
 }
 
 func (o setEmbargo) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	partner, _ := s.nationByKey(o.partner)
+	partner, _ := s.nationByKey(nation, o.partner)
 	return s.Market.SetEmbargo(s.Relations, tick, nation, partner, o.closed)
 }

@@ -560,8 +560,8 @@ func TestReadsVersion11(t *testing.T) {
 	declare(t, m, 1, 2)
 	data := encoded(t, m.State())
 	old := slices.Concat(data[:len(data)-chanceSize-addedIn12(t, m.State())], data[len(data)-chanceSize:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(11, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(11, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) || !s.Wars.Any() {

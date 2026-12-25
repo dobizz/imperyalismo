@@ -60,7 +60,7 @@ func TestSupplyInAMatch(t *testing.T) {
 		t.Errorf("another nation sees %v", u)
 	}
 
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,8 +80,8 @@ func TestReadsVersion6(t *testing.T) {
 	added := len(encoded(t, embassies{m.State().Treaties})) + len(encoded(t, shortages{m.State().Military})) +
 		addedIn8(t, m.State()) - 2*len(encoded(t, nothing{}))
 	old := slices.Concat(data[:len(data)-chanceSize-added], data[len(data)-chanceSize:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(6, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(6, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) || len(slices.Collect(s.Military.SupplyStages())) != 0 {
@@ -95,8 +95,8 @@ func TestReadsVersion7(t *testing.T) {
 	m := duel(t)
 	data := encoded(t, m.State())
 	old := slices.Concat(data[:len(data)-chanceSize-addedIn8(t, m.State())], data[len(data)-chanceSize:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(7, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(7, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) || len(s.Treaties.Contracts(nationAt(t, m, 1))) != 0 ||

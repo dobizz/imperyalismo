@@ -97,7 +97,7 @@ func newTable(t *testing.T) *table {
 		t.Fatal(err)
 	}
 	b := &table{}
-	for key := range set.Nations.All() {
+	for key := range set.Playable() {
 		if b.nations = append(b.nations, key); len(b.nations) == 2 {
 			break
 		}
