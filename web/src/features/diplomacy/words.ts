@@ -171,6 +171,20 @@ export function describeTerm({ term }: TreatyTerm, { catalogue, nationName }: Na
       return lasting("a defensive pact", term.value.hours);
     case "alliance":
       return lasting("an alliance", term.value.hours);
+    case "vassalage": {
+      const { vassal, tributePercent } = term.value;
+      const tribute = `${tributePercent}% of ${vassal === TreatySide.SENDER ? "your" : "their"} taxes every hour`;
+      const words =
+        vassal === TreatySide.SENDER
+          ? `your allegiance: you become their vassal and pay them ${tribute}. They are called to protect you when somebody declares war on you`
+          : `their allegiance: they become your vassal and pay you ${tribute}. You are called to protect them when somebody declares war on them`;
+      return { direction: from(vassal), words };
+    }
+    case "annexation": {
+      const whose = term.value.vassal === TreatySide.SENDER ? "your" : "their";
+      const words = `${whose} whole nation: all ${whose} provinces, goods, money, debts and units. It ends`;
+      return { direction: from(term.value.vassal), words };
+    }
     default:
       return { direction: "both", words: "something that this version of the game does not know" };
   }

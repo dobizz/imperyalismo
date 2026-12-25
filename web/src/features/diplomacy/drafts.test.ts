@@ -37,6 +37,9 @@ const every: Parameters<typeof term>[0][] = [
   { case: "nonAggressionPact", value: { hours: 72 } },
   { case: "defensivePact", value: { hours: 72 } },
   { case: "alliance", value: { hours: 72 } },
+  { case: "vassalage", value: { vassal: SENDER, tributePercent: 20 } },
+  { case: "vassalage", value: { vassal: OTHER } },
+  { case: "annexation", value: { vassal: OTHER } },
 ];
 
 test("a counter-proposal starts with the same terms", () => {
@@ -76,6 +79,16 @@ test("a treaty has one of each mutual term, and one pact", () => {
   expect(kindsFor("give", terms)).toHaveLength(5);
 });
 
+test("a vassalage takes the place of a pact, and an annexation stands alone", () => {
+  const vassal = addTerm(EMPTY_DRAFT, "give", "vassalage", rules);
+  expect(vassal.terms[0]?.tribute).toBe("10");
+  expect(kindsFor("both", vassal.terms)).toEqual(["embassy", "tradeAgreement", "peace", "embargo"]);
+  expect(kindsFor("get", vassal.terms)).toHaveLength(5);
+  expect(kindsFor("get", []).slice(-2)).toEqual(["vassalage", "annexation"]);
+  const { terms } = addTerm(EMPTY_DRAFT, "give", "annexation", rules);
+  expect((["give", "get", "both"] as const).flatMap((who) => kindsFor(who, terms))).toEqual([]);
+});
+
 const problems = (
   kind: Kind,
   fields: Partial<TermDraft>,
@@ -84,7 +97,7 @@ const problems = (
   readTerm(
     {
       ...{ id: 1, kind, who: "give", good: "", amount: "1", hours: "24", every: "1", times: "1" },
-      ...{ repayment: "1", technology: "", nation: "", ...fields },
+      ...{ repayment: "1", technology: "", nation: "", tribute: "31", ...fields },
     },
     limits,
   ).problems;
@@ -95,6 +108,8 @@ test("mistakes are explained by the limits of the server", () => {
     hours: "Write a whole number from 0 to 168.",
   });
   expect(problems("alliance", { hours: "23" })?.hours).toBe("Write a whole number from 24 to 720.");
+  expect(problems("vassalage", {})?.tribute).toBe("Write a whole number from 0 to 30.");
+  expect(problems("vassalage", { tribute: "101" }, undefined)).toHaveProperty("tribute");
   expect(problems("technology", {})).toEqual({ technology: "Choose a technology." });
   expect(problems("embargo", {})).toEqual({ nation: "Choose a nation." });
   expect(problems("subsidy", { every: "100", times: "8" })).toEqual({

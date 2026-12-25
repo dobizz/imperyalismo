@@ -108,6 +108,7 @@ func (s *State) connect() {
 	s.Treaties.UseBank(s.Economy)
 	s.Economy.Keep(s.Standing.Reserve)
 	s.Treaties.UseWars(s.Wars)
+	s.Treaties.UseRealm(realm{s})
 	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
 		s.Economy.SetEffects(nation, fx)
 		s.Military.SetEffects(s.World, nation, fx)
@@ -288,6 +289,9 @@ func (s *State) State(c *kernel.Coder) {
 		s.Wars.StatePoints(c)
 		s.Conferences.State(c)
 		s.Courts.State(c)
+	}
+	if c.Err() == nil && c.Since(13) {
+		s.Economy.StateTaxed(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.

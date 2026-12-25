@@ -120,6 +120,12 @@
 - key: war_without_cause_unrest # points of unrest in each province of a nation that declares war without a cause
   value: 10
 
+# Vassals, see "Vassals and annexation" in docs/design/gameplay.md.
+- key: vassal_tribute_percent_maximum # percent of its taxes, the highest tribute of a vassal
+  value: 30
+- key: vassal_annexation_hours # hours that a nation must have been a vassal without a break before it can be annexed
+  value: 72
+
 # War points, see "Peace conferences" in docs/design/gameplay.md. Each side of a war has some. First guesses for tuning.
 - key: war_points_maximum # points that a nation can have against another in a war
   value: 100

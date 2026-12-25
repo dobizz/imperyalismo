@@ -81,28 +81,30 @@ func (s *State) settleDuties(tick kernel.Tick) { s.Duties.Settle(tick, s.Wars, s
 // callPartners calls the partners of both sides to a war that has just started: first those of the defender and then
 // those of the aggressor, each in the order of their IDs.
 func (s *State) callPartners(tick kernel.Tick, aggressor, defender world.NationID, caused bool) {
-	s.call(tick, defender, aggressor, diplomacy.Summons(false), true)
-	s.call(tick, aggressor, defender, diplomacy.Summons(true), caused)
+	s.call(tick, defender, aggressor, false, true)
+	s.call(tick, aggressor, defender, true, caused)
 }
 
-// call asks the nations with a pact of at least a level to join a war. Nobody is called that could not declare it: who
+// call asks the nations that answer the caller to join a war, see [diplomacy.Treaties.Answers]. A call for a vassal
+// always binds its overlord, whatever pact that has with the enemy. Nobody is called that could not declare it: who
 // is at war with the enemy already or has a truce with it. A pact and a war exclude each other, so nobody at war with
 // the caller is called.
-func (s *State) call(tick kernel.Tick, caller, enemy world.NationID, least diplomacy.PactLevel, binding bool) {
+func (s *State) call(tick kernel.Tick, caller, enemy world.NationID, aggressor, binding bool) {
 	for n := range s.World.Players() {
 		// The call would tell a nation that a minor one exists.
 		if s.World.IsMinor(enemy) && !s.Courts.Met(n.ID, enemy) {
 			continue
 		}
-		if s.Treaties.Pact(caller, n.ID) < least || s.Wars.MayDeclare(tick, n.ID, enemy) != nil || s.bankrupt(n.ID) {
+		if !s.Treaties.Answers(caller, n.ID, aggressor) || s.Wars.MayDeclare(tick, n.ID, enemy) != nil || s.bankrupt(n.ID) {
 			continue
 		}
 		torn := s.Treaties.Pact(n.ID, enemy) != diplomacy.NoPact
-		s.Duties.Call(tick, caller, n.ID, enemy, binding && !torn)
+		s.Duties.Call(tick, caller, n.ID, enemy, binding && (!torn || s.Treaties.Overlord(caller) == n.ID))
 	}
 }
 
-// refuse ends a call that nobody joins. If it binds, that costs relation and reputation, and the pact.
+// refuse ends a call that nobody joins. If it binds, that costs relation and reputation, and the pact or the
+// vassal.
 func (s *State) refuse(tick kernel.Tick, call diplomacy.Call) error {
 	if !call.Binding {
 		return nil

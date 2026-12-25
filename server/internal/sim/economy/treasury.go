@@ -22,7 +22,9 @@ type nation struct {
 	debt  kernel.Quantity
 	// earned is the income since the last governance tick, and income the average per hour.
 	earned, income kernel.Quantity
-	limit          kernel.Quantity // The largest debt before the nation is insolvent.
+	// taxed is what the nation took in taxes since the last governance tick, of which a vassal pays its tribute.
+	taxed kernel.Quantity
+	limit kernel.Quantity // The largest debt before the nation is insolvent.
 	// insolventSince is the economy tick at which the nation became insolvent, or 0 if it is not.
 	insolventSince kernel.Tick
 	bankrupt       bool // For good.
@@ -100,6 +102,15 @@ func (e *Economy) Finances(l *Ledger, id world.NationID) Finances {
 		Treasury: l.Balance(NationAccount(id), Money) - n.debt, CreditLimit: n.limit, Income: n.income,
 		Stage: n.stage(), InsolventSince: n.insolventSince,
 	}
+}
+
+// Taxed returns what a nation has taken in taxes since the last governance tick, and 0 if there is no such nation.
+func (e *Economy) Taxed(id world.NationID) kernel.Quantity {
+	n := e.nation(id)
+	if n == nil {
+		return 0
+	}
+	return n.taxed
 }
 
 // sum adds up amounts and keeps the first error.
@@ -182,6 +193,8 @@ func (e *Economy) settleNation(l *Ledger, n *nation, taxes, costs sum) error {
 	if taxes.total > 0 {
 		transfers = append(transfers, Transfer{Outside, account, Money, taxes.total, Taxation})
 	}
+	taxed := taxes
+	taxed.add(n.taxed, nil)
 	for _, metal := range e.rules.coins {
 		stock := l.Balance(account, metal.asset)
 		coins, err := stock.Mul(metal.amount)
@@ -192,12 +205,12 @@ func (e *Economy) settleNation(l *Ledger, n *nation, taxes, costs sum) error {
 		}
 	}
 	earned.add(n.earned, nil)
-	for _, s := range []sum{earned, costs} {
+	for _, s := range []sum{earned, taxed, costs} {
 		if s.err != nil {
 			return s.err
 		}
 	}
-	n.earned = earned.total
+	n.earned, n.taxed = earned.total, taxed.total
 	if err := l.Move(transfers...); err != nil {
 		return err
 	}
@@ -251,6 +264,7 @@ func (e *Economy) Govern(w *world.World, l *Ledger, reputation func(world.Nation
 	}
 	for i := range e.nations {
 		n := &e.nations[i]
+		n.taxed = 0
 		if n.bankrupt {
 			continue
 		}

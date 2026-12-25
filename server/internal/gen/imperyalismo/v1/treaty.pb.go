@@ -96,6 +96,8 @@ type TreatyTerm struct {
 	//	*TreatyTerm_NonAggressionPact
 	//	*TreatyTerm_DefensivePact
 	//	*TreatyTerm_Alliance
+	//	*TreatyTerm_Vassalage
+	//	*TreatyTerm_Annexation
 	Term          isTreatyTerm_Term `protobuf_oneof:"term"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -237,6 +239,24 @@ func (x *TreatyTerm) GetAlliance() *TreatyAlliance {
 	return nil
 }
 
+func (x *TreatyTerm) GetVassalage() *TreatyVassalage {
+	if x != nil {
+		if x, ok := x.Term.(*TreatyTerm_Vassalage); ok {
+			return x.Vassalage
+		}
+	}
+	return nil
+}
+
+func (x *TreatyTerm) GetAnnexation() *TreatyAnnexation {
+	if x != nil {
+		if x, ok := x.Term.(*TreatyTerm_Annexation); ok {
+			return x.Annexation
+		}
+	}
+	return nil
+}
+
 type isTreatyTerm_Term interface {
 	isTreatyTerm_Term()
 }
@@ -285,6 +305,14 @@ type TreatyTerm_Alliance struct {
 	Alliance *TreatyAlliance `protobuf:"bytes,11,opt,name=alliance,proto3,oneof"`
 }
 
+type TreatyTerm_Vassalage struct {
+	Vassalage *TreatyVassalage `protobuf:"bytes,12,opt,name=vassalage,proto3,oneof"`
+}
+
+type TreatyTerm_Annexation struct {
+	Annexation *TreatyAnnexation `protobuf:"bytes,13,opt,name=annexation,proto3,oneof"`
+}
+
 func (*TreatyTerm_Payment) isTreatyTerm_Term() {}
 
 func (*TreatyTerm_Technology) isTreatyTerm_Term() {}
@@ -306,6 +334,10 @@ func (*TreatyTerm_NonAggressionPact) isTreatyTerm_Term() {}
 func (*TreatyTerm_DefensivePact) isTreatyTerm_Term() {}
 
 func (*TreatyTerm_Alliance) isTreatyTerm_Term() {}
+
+func (*TreatyTerm_Vassalage) isTreatyTerm_Term() {}
+
+func (*TreatyTerm_Annexation) isTreatyTerm_Term() {}
 
 // TreatyNonAggressionPact makes a declaration of war between the two give notice first.
 type TreatyNonAggressionPact struct {
@@ -442,6 +474,116 @@ func (x *TreatyAlliance) GetHours() uint32 {
 	return 0
 }
 
+// TreatyVassalage makes one of the two the vassal of the other, until something ends it. It takes the place of a pact:
+// a treaty has at most one of them, and the two have a non-aggression pact while it lasts.
+//
+// A command is NOT_ABLE if one of the two is a vassal already, if the vassal would have vassals of its own, or if the
+// sender has no land. If only the other nation has no land, only the other nation is told.
+type TreatyVassalage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Who becomes the vassal.
+	Vassal TreatySide `protobuf:"varint,1,opt,name=vassal,proto3,enum=imperyalismo.v1.TreatySide" json:"vassal,omitempty"`
+	// The share of its taxes that the vassal pays every hour. The most is a number of the content.
+	TributePercent uint32 `protobuf:"varint,2,opt,name=tribute_percent,json=tributePercent,proto3" json:"tribute_percent,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *TreatyVassalage) Reset() {
+	*x = TreatyVassalage{}
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TreatyVassalage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TreatyVassalage) ProtoMessage() {}
+
+func (x *TreatyVassalage) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TreatyVassalage.ProtoReflect.Descriptor instead.
+func (*TreatyVassalage) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *TreatyVassalage) GetVassal() TreatySide {
+	if x != nil {
+		return x.Vassal
+	}
+	return TreatySide_TREATY_SIDE_UNSPECIFIED
+}
+
+func (x *TreatyVassalage) GetTributePercent() uint32 {
+	if x != nil {
+		return x.TributePercent
+	}
+	return 0
+}
+
+// TreatyAnnexation ends the vassal with the signature: all its provinces, money, goods, debts and units go to its
+// overlord. It must be the only term of its treaty.
+//
+// A command is NOT_ABLE unless the two are vassal and overlord and have been for as long as the content says, or if the
+// vassal is in a war that the sender knows of. It is also NOT_ABLE if the sender is the vassal and has an occupied
+// province or owes a loan to a third nation. If that is so for the other nation, only the other nation is told.
+type TreatyAnnexation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Who ends.
+	Vassal        TreatySide `protobuf:"varint,1,opt,name=vassal,proto3,enum=imperyalismo.v1.TreatySide" json:"vassal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TreatyAnnexation) Reset() {
+	*x = TreatyAnnexation{}
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TreatyAnnexation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TreatyAnnexation) ProtoMessage() {}
+
+func (x *TreatyAnnexation) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TreatyAnnexation.ProtoReflect.Descriptor instead.
+func (*TreatyAnnexation) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TreatyAnnexation) GetVassal() TreatySide {
+	if x != nil {
+		return x.Vassal
+	}
+	return TreatySide_TREATY_SIDE_UNSPECIFIED
+}
+
 // TreatyPeace ends the war between the two nations with the signature. A treaty between two nations at war
 // must have it, and no other can.
 type TreatyPeace struct {
@@ -452,7 +594,7 @@ type TreatyPeace struct {
 
 func (x *TreatyPeace) Reset() {
 	*x = TreatyPeace{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[4]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +606,7 @@ func (x *TreatyPeace) String() string {
 func (*TreatyPeace) ProtoMessage() {}
 
 func (x *TreatyPeace) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[4]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,7 +619,7 @@ func (x *TreatyPeace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyPeace.ProtoReflect.Descriptor instead.
 func (*TreatyPeace) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{4}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{6}
 }
 
 // TreatySubsidy gives an amount of money or of one good every so many hours. Each instalment is paid from what
@@ -501,7 +643,7 @@ type TreatySubsidy struct {
 
 func (x *TreatySubsidy) Reset() {
 	*x = TreatySubsidy{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[5]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -513,7 +655,7 @@ func (x *TreatySubsidy) String() string {
 func (*TreatySubsidy) ProtoMessage() {}
 
 func (x *TreatySubsidy) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[5]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -526,7 +668,7 @@ func (x *TreatySubsidy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatySubsidy.ProtoReflect.Descriptor instead.
 func (*TreatySubsidy) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{5}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TreatySubsidy) GetPayer() TreatySide {
@@ -612,7 +754,7 @@ type TreatyLoan struct {
 
 func (x *TreatyLoan) Reset() {
 	*x = TreatyLoan{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[6]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -624,7 +766,7 @@ func (x *TreatyLoan) String() string {
 func (*TreatyLoan) ProtoMessage() {}
 
 func (x *TreatyLoan) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[6]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -637,7 +779,7 @@ func (x *TreatyLoan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyLoan.ProtoReflect.Descriptor instead.
 func (*TreatyLoan) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{6}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TreatyLoan) GetLender() TreatySide {
@@ -685,7 +827,7 @@ type TreatyEmbassy struct {
 
 func (x *TreatyEmbassy) Reset() {
 	*x = TreatyEmbassy{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[7]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +839,7 @@ func (x *TreatyEmbassy) String() string {
 func (*TreatyEmbassy) ProtoMessage() {}
 
 func (x *TreatyEmbassy) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[7]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +852,7 @@ func (x *TreatyEmbassy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyEmbassy.ProtoReflect.Descriptor instead.
 func (*TreatyEmbassy) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{7}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TreatyEmbassy) GetHours() uint32 {
@@ -730,7 +872,7 @@ type TreatyTradeAgreement struct {
 
 func (x *TreatyTradeAgreement) Reset() {
 	*x = TreatyTradeAgreement{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -742,7 +884,7 @@ func (x *TreatyTradeAgreement) String() string {
 func (*TreatyTradeAgreement) ProtoMessage() {}
 
 func (x *TreatyTradeAgreement) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[8]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -755,7 +897,7 @@ func (x *TreatyTradeAgreement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyTradeAgreement.ProtoReflect.Descriptor instead.
 func (*TreatyTradeAgreement) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{8}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TreatyTradeAgreement) GetHours() uint32 {
@@ -780,7 +922,7 @@ type TreatyEmbargo struct {
 
 func (x *TreatyEmbargo) Reset() {
 	*x = TreatyEmbargo{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +934,7 @@ func (x *TreatyEmbargo) String() string {
 func (*TreatyEmbargo) ProtoMessage() {}
 
 func (x *TreatyEmbargo) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[9]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +947,7 @@ func (x *TreatyEmbargo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyEmbargo.ProtoReflect.Descriptor instead.
 func (*TreatyEmbargo) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{9}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TreatyEmbargo) GetSender() bool {
@@ -852,7 +994,7 @@ type TreatyTechnology struct {
 
 func (x *TreatyTechnology) Reset() {
 	*x = TreatyTechnology{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[10]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -864,7 +1006,7 @@ func (x *TreatyTechnology) String() string {
 func (*TreatyTechnology) ProtoMessage() {}
 
 func (x *TreatyTechnology) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[10]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -877,7 +1019,7 @@ func (x *TreatyTechnology) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyTechnology.ProtoReflect.Descriptor instead.
 func (*TreatyTechnology) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{10}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TreatyTechnology) GetGiver() TreatySide {
@@ -911,7 +1053,7 @@ type TreatyPayment struct {
 
 func (x *TreatyPayment) Reset() {
 	*x = TreatyPayment{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[11]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -923,7 +1065,7 @@ func (x *TreatyPayment) String() string {
 func (*TreatyPayment) ProtoMessage() {}
 
 func (x *TreatyPayment) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[11]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -936,7 +1078,7 @@ func (x *TreatyPayment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TreatyPayment.ProtoReflect.Descriptor instead.
 func (*TreatyPayment) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{11}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TreatyPayment) GetPayer() TreatySide {
@@ -1008,7 +1150,7 @@ type GoodAmount struct {
 
 func (x *GoodAmount) Reset() {
 	*x = GoodAmount{}
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1020,7 +1162,7 @@ func (x *GoodAmount) String() string {
 func (*GoodAmount) ProtoMessage() {}
 
 func (x *GoodAmount) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[12]
+	mi := &file_imperyalismo_v1_treaty_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1033,7 +1175,7 @@ func (x *GoodAmount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoodAmount.ProtoReflect.Descriptor instead.
 func (*GoodAmount) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{12}
+	return file_imperyalismo_v1_treaty_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GoodAmount) GetGood() string {
@@ -1054,7 +1196,7 @@ var File_imperyalismo_v1_treaty_proto protoreflect.FileDescriptor
 
 const file_imperyalismo_v1_treaty_proto_rawDesc = "" +
 	"\n" +
-	"\x1cimperyalismo/v1/treaty.proto\x12\x0fimperyalismo.v1\"\xee\x05\n" +
+	"\x1cimperyalismo/v1/treaty.proto\x12\x0fimperyalismo.v1\"\xf5\x06\n" +
 	"\n" +
 	"TreatyTerm\x12:\n" +
 	"\apayment\x18\x01 \x01(\v2\x1e.imperyalismo.v1.TreatyPaymentH\x00R\apayment\x12C\n" +
@@ -1070,14 +1212,23 @@ const file_imperyalismo_v1_treaty_proto_rawDesc = "" +
 	"\x13non_aggression_pact\x18\t \x01(\v2(.imperyalismo.v1.TreatyNonAggressionPactH\x00R\x11nonAggressionPact\x12M\n" +
 	"\x0edefensive_pact\x18\n" +
 	" \x01(\v2$.imperyalismo.v1.TreatyDefensivePactH\x00R\rdefensivePact\x12=\n" +
-	"\balliance\x18\v \x01(\v2\x1f.imperyalismo.v1.TreatyAllianceH\x00R\ballianceB\x06\n" +
+	"\balliance\x18\v \x01(\v2\x1f.imperyalismo.v1.TreatyAllianceH\x00R\balliance\x12@\n" +
+	"\tvassalage\x18\f \x01(\v2 .imperyalismo.v1.TreatyVassalageH\x00R\tvassalage\x12C\n" +
+	"\n" +
+	"annexation\x18\r \x01(\v2!.imperyalismo.v1.TreatyAnnexationH\x00R\n" +
+	"annexationB\x06\n" +
 	"\x04term\"/\n" +
 	"\x17TreatyNonAggressionPact\x12\x14\n" +
 	"\x05hours\x18\x01 \x01(\rR\x05hours\"+\n" +
 	"\x13TreatyDefensivePact\x12\x14\n" +
 	"\x05hours\x18\x01 \x01(\rR\x05hours\"&\n" +
 	"\x0eTreatyAlliance\x12\x14\n" +
-	"\x05hours\x18\x01 \x01(\rR\x05hours\"\r\n" +
+	"\x05hours\x18\x01 \x01(\rR\x05hours\"o\n" +
+	"\x0fTreatyVassalage\x123\n" +
+	"\x06vassal\x18\x01 \x01(\x0e2\x1b.imperyalismo.v1.TreatySideR\x06vassal\x12'\n" +
+	"\x0ftribute_percent\x18\x02 \x01(\rR\x0etributePercent\"G\n" +
+	"\x10TreatyAnnexation\x123\n" +
+	"\x06vassal\x18\x01 \x01(\x0e2\x1b.imperyalismo.v1.TreatySideR\x06vassal\"\r\n" +
 	"\vTreatyPeace\"\xcd\x01\n" +
 	"\rTreatySubsidy\x121\n" +
 	"\x05payer\x18\x01 \x01(\x0e2\x1b.imperyalismo.v1.TreatySideR\x05payer\x12\x16\n" +
@@ -1139,46 +1290,52 @@ func file_imperyalismo_v1_treaty_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_treaty_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_imperyalismo_v1_treaty_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_imperyalismo_v1_treaty_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_imperyalismo_v1_treaty_proto_goTypes = []any{
 	(TreatySide)(0),                 // 0: imperyalismo.v1.TreatySide
 	(*TreatyTerm)(nil),              // 1: imperyalismo.v1.TreatyTerm
 	(*TreatyNonAggressionPact)(nil), // 2: imperyalismo.v1.TreatyNonAggressionPact
 	(*TreatyDefensivePact)(nil),     // 3: imperyalismo.v1.TreatyDefensivePact
 	(*TreatyAlliance)(nil),          // 4: imperyalismo.v1.TreatyAlliance
-	(*TreatyPeace)(nil),             // 5: imperyalismo.v1.TreatyPeace
-	(*TreatySubsidy)(nil),           // 6: imperyalismo.v1.TreatySubsidy
-	(*TreatyLoan)(nil),              // 7: imperyalismo.v1.TreatyLoan
-	(*TreatyEmbassy)(nil),           // 8: imperyalismo.v1.TreatyEmbassy
-	(*TreatyTradeAgreement)(nil),    // 9: imperyalismo.v1.TreatyTradeAgreement
-	(*TreatyEmbargo)(nil),           // 10: imperyalismo.v1.TreatyEmbargo
-	(*TreatyTechnology)(nil),        // 11: imperyalismo.v1.TreatyTechnology
-	(*TreatyPayment)(nil),           // 12: imperyalismo.v1.TreatyPayment
-	(*GoodAmount)(nil),              // 13: imperyalismo.v1.GoodAmount
+	(*TreatyVassalage)(nil),         // 5: imperyalismo.v1.TreatyVassalage
+	(*TreatyAnnexation)(nil),        // 6: imperyalismo.v1.TreatyAnnexation
+	(*TreatyPeace)(nil),             // 7: imperyalismo.v1.TreatyPeace
+	(*TreatySubsidy)(nil),           // 8: imperyalismo.v1.TreatySubsidy
+	(*TreatyLoan)(nil),              // 9: imperyalismo.v1.TreatyLoan
+	(*TreatyEmbassy)(nil),           // 10: imperyalismo.v1.TreatyEmbassy
+	(*TreatyTradeAgreement)(nil),    // 11: imperyalismo.v1.TreatyTradeAgreement
+	(*TreatyEmbargo)(nil),           // 12: imperyalismo.v1.TreatyEmbargo
+	(*TreatyTechnology)(nil),        // 13: imperyalismo.v1.TreatyTechnology
+	(*TreatyPayment)(nil),           // 14: imperyalismo.v1.TreatyPayment
+	(*GoodAmount)(nil),              // 15: imperyalismo.v1.GoodAmount
 }
 var file_imperyalismo_v1_treaty_proto_depIdxs = []int32{
-	12, // 0: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
-	11, // 1: imperyalismo.v1.TreatyTerm.technology:type_name -> imperyalismo.v1.TreatyTechnology
-	8,  // 2: imperyalismo.v1.TreatyTerm.embassy:type_name -> imperyalismo.v1.TreatyEmbassy
-	9,  // 3: imperyalismo.v1.TreatyTerm.trade_agreement:type_name -> imperyalismo.v1.TreatyTradeAgreement
-	10, // 4: imperyalismo.v1.TreatyTerm.embargo:type_name -> imperyalismo.v1.TreatyEmbargo
-	6,  // 5: imperyalismo.v1.TreatyTerm.subsidy:type_name -> imperyalismo.v1.TreatySubsidy
-	7,  // 6: imperyalismo.v1.TreatyTerm.loan:type_name -> imperyalismo.v1.TreatyLoan
-	5,  // 7: imperyalismo.v1.TreatyTerm.peace:type_name -> imperyalismo.v1.TreatyPeace
+	14, // 0: imperyalismo.v1.TreatyTerm.payment:type_name -> imperyalismo.v1.TreatyPayment
+	13, // 1: imperyalismo.v1.TreatyTerm.technology:type_name -> imperyalismo.v1.TreatyTechnology
+	10, // 2: imperyalismo.v1.TreatyTerm.embassy:type_name -> imperyalismo.v1.TreatyEmbassy
+	11, // 3: imperyalismo.v1.TreatyTerm.trade_agreement:type_name -> imperyalismo.v1.TreatyTradeAgreement
+	12, // 4: imperyalismo.v1.TreatyTerm.embargo:type_name -> imperyalismo.v1.TreatyEmbargo
+	8,  // 5: imperyalismo.v1.TreatyTerm.subsidy:type_name -> imperyalismo.v1.TreatySubsidy
+	9,  // 6: imperyalismo.v1.TreatyTerm.loan:type_name -> imperyalismo.v1.TreatyLoan
+	7,  // 7: imperyalismo.v1.TreatyTerm.peace:type_name -> imperyalismo.v1.TreatyPeace
 	2,  // 8: imperyalismo.v1.TreatyTerm.non_aggression_pact:type_name -> imperyalismo.v1.TreatyNonAggressionPact
 	3,  // 9: imperyalismo.v1.TreatyTerm.defensive_pact:type_name -> imperyalismo.v1.TreatyDefensivePact
 	4,  // 10: imperyalismo.v1.TreatyTerm.alliance:type_name -> imperyalismo.v1.TreatyAlliance
-	0,  // 11: imperyalismo.v1.TreatySubsidy.payer:type_name -> imperyalismo.v1.TreatySide
-	13, // 12: imperyalismo.v1.TreatySubsidy.good:type_name -> imperyalismo.v1.GoodAmount
-	0,  // 13: imperyalismo.v1.TreatyLoan.lender:type_name -> imperyalismo.v1.TreatySide
-	0,  // 14: imperyalismo.v1.TreatyTechnology.giver:type_name -> imperyalismo.v1.TreatySide
-	0,  // 15: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
-	13, // 16: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	5,  // 11: imperyalismo.v1.TreatyTerm.vassalage:type_name -> imperyalismo.v1.TreatyVassalage
+	6,  // 12: imperyalismo.v1.TreatyTerm.annexation:type_name -> imperyalismo.v1.TreatyAnnexation
+	0,  // 13: imperyalismo.v1.TreatyVassalage.vassal:type_name -> imperyalismo.v1.TreatySide
+	0,  // 14: imperyalismo.v1.TreatyAnnexation.vassal:type_name -> imperyalismo.v1.TreatySide
+	0,  // 15: imperyalismo.v1.TreatySubsidy.payer:type_name -> imperyalismo.v1.TreatySide
+	15, // 16: imperyalismo.v1.TreatySubsidy.good:type_name -> imperyalismo.v1.GoodAmount
+	0,  // 17: imperyalismo.v1.TreatyLoan.lender:type_name -> imperyalismo.v1.TreatySide
+	0,  // 18: imperyalismo.v1.TreatyTechnology.giver:type_name -> imperyalismo.v1.TreatySide
+	0,  // 19: imperyalismo.v1.TreatyPayment.payer:type_name -> imperyalismo.v1.TreatySide
+	15, // 20: imperyalismo.v1.TreatyPayment.good:type_name -> imperyalismo.v1.GoodAmount
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_treaty_proto_init() }
@@ -1198,12 +1355,14 @@ func file_imperyalismo_v1_treaty_proto_init() {
 		(*TreatyTerm_NonAggressionPact)(nil),
 		(*TreatyTerm_DefensivePact)(nil),
 		(*TreatyTerm_Alliance)(nil),
+		(*TreatyTerm_Vassalage)(nil),
+		(*TreatyTerm_Annexation)(nil),
 	}
-	file_imperyalismo_v1_treaty_proto_msgTypes[5].OneofWrappers = []any{
+	file_imperyalismo_v1_treaty_proto_msgTypes[7].OneofWrappers = []any{
 		(*TreatySubsidy_Money)(nil),
 		(*TreatySubsidy_Good)(nil),
 	}
-	file_imperyalismo_v1_treaty_proto_msgTypes[11].OneofWrappers = []any{
+	file_imperyalismo_v1_treaty_proto_msgTypes[13].OneofWrappers = []any{
 		(*TreatyPayment_Money)(nil),
 		(*TreatyPayment_Good)(nil),
 	}
@@ -1213,7 +1372,7 @@ func file_imperyalismo_v1_treaty_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_treaty_proto_rawDesc), len(file_imperyalismo_v1_treaty_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

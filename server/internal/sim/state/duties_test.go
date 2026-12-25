@@ -40,10 +40,10 @@ func quickDuties(files fstest.MapFS) {
 }
 
 // concert is a match of six nations at peace, none of which is short of money.
-func concert(t *testing.T) *Match {
+func concert(t *testing.T, edits ...func(fstest.MapFS)) *Match {
 	t.Helper()
 	config := fullMatch()
-	config.Content = eventContent(t, "war_declared", quickDuties, shortSieges)
+	config.Content = eventContent(t, "war_declared", append(edits, quickDuties, shortSieges)...)
 	config.Seats = map[kernel.Seat]string{
 		english: "england", french: "france", venetian: "venice", portuguese: "portugal", danish: "denmark", austrian: "austria",
 	}

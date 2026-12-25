@@ -89,6 +89,9 @@ export function BuilderPage(props: PageProps) {
           {column("get", "You get")}
           {column("both", "Both of you")}
         </div>
+        {terms.some(({ kind }) => kind === "annexation") && (
+          <p className="hint">An annexation is the only term of its treaty.</p>
+        )}
         {full && <p className="hint">A treaty has at most {rules.terms_maximum} terms.</p>}
         {right.length > 0 && <Meaning {...{ props, terms: right, economy }} />}
         {tried > 0 && mistaken && (
@@ -167,7 +170,7 @@ function Column({
   const { draft, setDraft } = diplomacy;
   const kinds = kindsFor(who, draft.terms);
   const [wanted, setWanted] = useState<Kind>();
-  const kind = kinds.find((one) => one === wanted) ?? (kinds[0] as Kind); // An embargo always fits.
+  const kind = kinds.find((one) => one === wanted) ?? (kinds[0] as Kind); // Nothing fits only if no list is shown.
   const added = useRef(0);
   return (
     <fieldset className={who === "both" ? "stack wide" : "stack"}>
@@ -179,7 +182,7 @@ function Column({
           isNew={term.id === added.current}
         />
       ))}
-      {!full && (
+      {!full && kinds.length > 0 && (
         <div className="row">
           <label className="unseen" htmlFor={id}>
             Kind of term: {title}
@@ -250,6 +253,7 @@ function Term({
           catalogue,
         )}.`
       : "";
+  const them = draft.nation ? nationName(draft.nation) : "the other nation";
   const asset = (
     <>
       <Select
@@ -319,6 +323,27 @@ function Term({
     peace: <p className="hint">The war between you ends with the signature.</p>,
     nonAggressionPact: <Hours hint="War needs a notice first." {...field("hours")} />,
     defensivePact: <Hours hint="Each calls the other when attacked." {...field("hours")} />,
+    vassalage: (
+      <>
+        <p className="hint">
+          {who === "give"
+            ? `You become the vassal of ${them}`
+            : `${upper(them)} becomes your vassal`}
+          , without an end date.{" "}
+          {who === "give"
+            ? "You keep your nation, but cannot declare war or sign closer pacts, and those that you have end."
+            : "You are called to every war that somebody declares on them. If you refuse, they are free."}
+        </p>
+        <Text label="Tribute, in percent of the taxes" {...field("tribute")} />
+      </>
+    ),
+    annexation: (
+      <p className={who === "give" ? "blocked" : "hint"}>
+        {who === "give"
+          ? `Your nation ends. All its provinces, goods, money and units go to ${them}.`
+          : `${upper(them)} ends as a nation, and all it has goes to you, its debts too. Only a vassal can be annexed.`}
+      </p>
+    ),
     alliance: (
       <Hours
         hint="Each calls the other to every war, and sees what they see."
@@ -342,6 +367,8 @@ function Term({
     </fieldset>
   );
 }
+
+const upper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What the player can teach, or what they could learn next. Whether the others know it is not told. */
 function technologies(

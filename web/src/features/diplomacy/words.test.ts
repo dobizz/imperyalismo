@@ -91,6 +91,26 @@ test.each([
   [{ case: "nonAggressionPact", value: { hours: 72 } }, "both", "a non-aggression pact for 3 days"],
   [{ case: "defensivePact", value: { hours: 72 } }, "both", "a defensive pact for 3 days"],
   [{ case: "alliance", value: { hours: 72 } }, "both", "an alliance for 3 days"],
+  [
+    { case: "vassalage", value: { vassal: SENDER, tributePercent: 20 } },
+    "give",
+    "your allegiance: you become their vassal and pay them 20% of your taxes every hour. They are called to protect you when somebody declares war on you",
+  ],
+  [
+    { case: "vassalage", value: { vassal: OTHER, tributePercent: 5 } },
+    "get",
+    "their allegiance: they become your vassal and pay you 5% of their taxes every hour. You are called to protect them when somebody declares war on them",
+  ],
+  [
+    { case: "annexation", value: { vassal: SENDER } },
+    "give",
+    "your whole nation: all your provinces, goods, money, debts and units. It ends",
+  ],
+  [
+    { case: "annexation", value: { vassal: OTHER } },
+    "get",
+    "their whole nation: all their provinces, goods, money, debts and units. It ends",
+  ],
   [{ case: undefined }, "both", "something that this version of the game does not know"],
 ] as [Parameters<typeof term>[0], string, string][])(
   "describes a term: %o",

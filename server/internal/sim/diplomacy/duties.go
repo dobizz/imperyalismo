@@ -34,7 +34,7 @@ func compareNotices(a, b Notice) int {
 
 // Call asks a nation to join the war of its partner.
 type Call struct {
-	// Caller is at war with Enemy, and has a pact with Called.
+	// Caller is at war with Enemy, and has a pact with Called or is its vassal.
 	Caller, Called, Enemy world.NationID
 	// Until is when silence becomes a refusal.
 	Until kernel.Tick
@@ -151,9 +151,9 @@ func (d *Duties) takeAt(i int) Call {
 }
 
 // Settle drops the notices and calls that have lost their ground, at no cost to anybody:
-//   - a notice, once the two have a pact again, are at war or have a truce, or when it was given only for partners
+//   - a notice, once the two have a pact again, are at war or have a truce, the nation is a vassal, or when it was given only for partners
 //     that all have peace with the other nation now;
-//   - a call, once the caller has peace with the enemy, the pact with the caller is gone, or the called nation is at
+//   - a call, once the caller has peace with the enemy, the pact or vassalage with the caller is gone, or the called nation is at
 //     war with the enemy anyway.
 func (d *Duties) Settle(tick kernel.Tick, wars *Wars, treaties *Treaties) {
 	notices, calls := len(d.notices), len(d.calls)
@@ -173,6 +173,7 @@ func (d *Duties) Settle(tick kernel.Tick, wars *Wars, treaties *Treaties) {
 // grounded reports whether a notice still stands, apart from truces.
 func (n Notice) grounded(wars *Wars, treaties *Treaties) bool {
 	return !wars.AtWar(n.Nation, n.Other) && treaties.Pact(n.Nation, n.Other) == NoPact &&
+		treaties.Overlord(n.Nation) == 0 &&
 		(n.Declared || n.callers&wars.foesOf(n.Other) != 0)
 }
 
@@ -181,7 +182,7 @@ func (c Call) grounded(wars *Wars, treaties *Treaties) bool {
 	if !war || wars.AtWar(c.Called, c.Enemy) {
 		return false
 	}
-	return treaties.Pact(c.Caller, c.Called) >= Summons(wars.wars[i].Aggressor == c.Caller)
+	return treaties.Answers(c.Caller, c.Called, wars.wars[i].Aggressor == c.Caller)
 }
 
 // Summons returns the least pact by which a nation calls another to a war, which depends on whether it started it.

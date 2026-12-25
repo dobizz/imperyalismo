@@ -31,6 +31,9 @@ func (o declareWar) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation w
 	if s.World.IsMinor(other) && s.Courts.Fate(other) != diplomacy.Free { // Everybody who knows it is told that.
 		return kernel.NotAble, nil
 	}
+	if overlord := s.Treaties.Overlord(nation); overlord != 0 && overlord != other { // Everybody knows whose vassal it is.
+		return kernel.NotAble, nil
+	}
 	// A bankrupt nation is out of the game. Whether the other one is bankrupt is not asked, which would tell.
 	if s.bankrupt(nation) || s.Wars.MayDeclare(tick, nation, other) != nil || s.Duties.Notified(nation, other) {
 		return kernel.NotAble, nil

@@ -30,6 +30,7 @@ export const rules: SentDiplomacy = {
   ...{ payment_hours_maximum: 168, agreement_hours_minimum: 24, agreement_hours_maximum: 720 },
   ...{ schedule_interval_hours_maximum: 168, schedule_instalments_maximum: 48 },
   ...{ schedule_hours_maximum: 720, loan_repayment_percent_maximum: 200, loans_maximum: 5 },
+  ...{ tribute_percent_maximum: 30, annexation_hours: 72 },
   ...{ late_hours: 24, truce_hours: 48, relation_call_refused: -50, reputation_call_refused: -15 },
   ...{ relation_call_honoured: 30, reputation_call_honoured: 5, message_maximum: 20 },
 };

@@ -19,6 +19,10 @@ export interface SentDiplomacy {
   loans_maximum: number;
   late_hours: number;
   truce_hours: number;
+  /** The highest tribute of a vassal, in percent of its taxes. */
+  tribute_percent_maximum: number;
+  /** How long a nation must be a vassal before it can be annexed. */
+  annexation_hours: number;
   relation_call_refused: number;
   reputation_call_refused: number;
   relation_call_honoured: number;

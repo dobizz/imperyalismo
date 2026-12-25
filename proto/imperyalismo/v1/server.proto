@@ -125,6 +125,8 @@ message ViewSnapshot {
   PeaceTalks peace_talks = 33;
   // How the minor nations that the nation knows of stand to it, by nation. Others are never named in any part.
   repeated MinorNation minor_nations = 34;
+  // Who is whose vassal, and which nations were annexed. Not set if there are none.
+  Vassalages vassalages = 35;
 }
 
 // Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
@@ -256,7 +258,7 @@ message CallToWar {
   bool received = 3;
   // The tick at which silence becomes a refusal.
   uint32 until_tick = 4;
-  // Only for the nation that was called: refusing costs relation, reputation and the pact.
+  // Only for the nation that was called: refusing costs relation, reputation and the pact or the vassal.
   bool binding = 5;
 }
 
@@ -661,6 +663,36 @@ message ViewDelta {
   PeaceTalks peace_talks = 33;
   // The entries that changed, which replace those of the same nation. None ever goes.
   repeated MinorNation minor_nations = 34;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Vassalages vassalages = 35;
+}
+
+// Vassalages is public, like the wars. What a vassal pays is only in the treaty, which the two have.
+message Vassalages {
+  // By vassal.
+  repeated Vassal vassals = 1;
+  // By nation.
+  repeated AnnexedNation annexed = 2;
+}
+
+// Vassal is a nation that another protects for a tribute.
+message Vassal {
+  // The keys of the vassal and of its overlord.
+  string nation = 1;
+  string overlord = 2;
+  // The tick from which it is a vassal, and the first one at which the two can agree on an annexation.
+  uint32 since_tick = 3;
+  uint32 annexable_tick = 4;
+}
+
+// AnnexedNation is a nation that agreed to become a part of its overlord.
+message AnnexedNation {
+  // The keys of the nation that is no more and of the one that has its land.
+  string nation = 1;
+  string by = 2;
+  // The tick of the annexation, and the one from which the nation was a vassal.
+  uint32 tick = 3;
+  uint32 vassal_since_tick = 4;
 }
 
 // MinorNation is a nation that no player has, as the viewer may know it.

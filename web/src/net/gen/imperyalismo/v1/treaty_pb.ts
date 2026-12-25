@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file imperyalismo/v1/treaty.proto.
  */
 export const file_imperyalismo_v1_treaty: GenFile = /*@__PURE__*/
-  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvdHJlYXR5LnByb3RvEg9pbXBlcnlhbGlzbW8udjEi9QQKClRyZWF0eVRlcm0SMQoHcGF5bWVudBgBIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlQYXltZW50SAASNwoKdGVjaG5vbG9neRgCIAEoCzIhLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZWNobm9sb2d5SAASMQoHZW1iYXNzeRgDIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlFbWJhc3N5SAASQAoPdHJhZGVfYWdyZWVtZW50GAQgASgLMiUuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVRyYWRlQWdyZWVtZW50SAASMQoHZW1iYXJnbxgFIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlFbWJhcmdvSAASMQoHc3Vic2lkeRgGIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlTdWJzaWR5SAASKwoEbG9hbhgHIAEoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlMb2FuSAASLQoFcGVhY2UYCCABKAsyHC5pbXBlcnlhbGlzbW8udjEuVHJlYXR5UGVhY2VIABJHChNub25fYWdncmVzc2lvbl9wYWN0GAkgASgLMiguaW1wZXJ5YWxpc21vLnYxLlRyZWF0eU5vbkFnZ3Jlc3Npb25QYWN0SAASPgoOZGVmZW5zaXZlX3BhY3QYCiABKAsyJC5pbXBlcnlhbGlzbW8udjEuVHJlYXR5RGVmZW5zaXZlUGFjdEgAEjMKCGFsbGlhbmNlGAsgASgLMh8uaW1wZXJ5YWxpc21vLnYxLlRyZWF0eUFsbGlhbmNlSABCBgoEdGVybSIoChdUcmVhdHlOb25BZ2dyZXNzaW9uUGFjdBINCgVob3VycxgBIAEoDSIkChNUcmVhdHlEZWZlbnNpdmVQYWN0Eg0KBWhvdXJzGAEgASgNIh8KDlRyZWF0eUFsbGlhbmNlEg0KBWhvdXJzGAEgASgNIg0KC1RyZWF0eVBlYWNlIqYBCg1UcmVhdHlTdWJzaWR5EioKBXBheWVyGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVNpZGUSDwoFbW9uZXkYAiABKANIABIrCgRnb29kGAMgASgLMhsuaW1wZXJ5YWxpc21vLnYxLkdvb2RBbW91bnRIABITCgtldmVyeV9ob3VycxgEIAEoDRINCgV0aW1lcxgFIAEoDUIHCgVhc3NldCKGAQoKVHJlYXR5TG9hbhIrCgZsZW5kZXIYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5U2lkZRIOCgZhbW91bnQYAiABKAMSEQoJcmVwYXltZW50GAMgASgDEhMKC2V2ZXJ5X2hvdXJzGAQgASgNEhMKC2luc3RhbG1lbnRzGAUgASgNIh4KDVRyZWF0eUVtYmFzc3kSDQoFaG91cnMYASABKA0iJQoUVHJlYXR5VHJhZGVBZ3JlZW1lbnQSDQoFaG91cnMYASABKA0iTQoNVHJlYXR5RW1iYXJnbxIOCgZzZW5kZXIYASABKAgSDQoFb3RoZXIYAiABKAgSDgoGbmF0aW9uGAMgASgJEg0KBWhvdXJzGAQgASgNIlIKEFRyZWF0eVRlY2hub2xvZ3kSKgoFZ2l2ZXIYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5U2lkZRISCgp0ZWNobm9sb2d5GAIgASgJIpcBCg1UcmVhdHlQYXltZW50EioKBXBheWVyGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVNpZGUSDwoFbW9uZXkYAiABKANIABIrCgRnb29kGAMgASgLMhsuaW1wZXJ5YWxpc21vLnYxLkdvb2RBbW91bnRIABITCgthZnRlcl9ob3VycxgEIAEoDUIHCgVhc3NldCIqCgpHb29kQW1vdW50EgwKBGdvb2QYASABKAkSDgoGYW1vdW50GAIgASgDKlgKClRyZWF0eVNpZGUSGwoXVFJFQVRZX1NJREVfVU5TUEVDSUZJRUQQABIWChJUUkVBVFlfU0lERV9TRU5ERVIQARIVChFUUkVBVFlfU0lERV9PVEhFUhACQlNaUWdpdGh1Yi5jb20vZG9iaXp6L2ltcGVyeWFsaXNtby9zZXJ2ZXIvaW50ZXJuYWwvZ2VuL2ltcGVyeWFsaXNtby92MTtpbXBlcnlhbGlzbW92MWIGcHJvdG8z");
+  fileDesc("ChxpbXBlcnlhbGlzbW8vdjEvdHJlYXR5LnByb3RvEg9pbXBlcnlhbGlzbW8udjEi5QUKClRyZWF0eVRlcm0SMQoHcGF5bWVudBgBIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlQYXltZW50SAASNwoKdGVjaG5vbG9neRgCIAEoCzIhLmltcGVyeWFsaXNtby52MS5UcmVhdHlUZWNobm9sb2d5SAASMQoHZW1iYXNzeRgDIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlFbWJhc3N5SAASQAoPdHJhZGVfYWdyZWVtZW50GAQgASgLMiUuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVRyYWRlQWdyZWVtZW50SAASMQoHZW1iYXJnbxgFIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlFbWJhcmdvSAASMQoHc3Vic2lkeRgGIAEoCzIeLmltcGVyeWFsaXNtby52MS5UcmVhdHlTdWJzaWR5SAASKwoEbG9hbhgHIAEoCzIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlMb2FuSAASLQoFcGVhY2UYCCABKAsyHC5pbXBlcnlhbGlzbW8udjEuVHJlYXR5UGVhY2VIABJHChNub25fYWdncmVzc2lvbl9wYWN0GAkgASgLMiguaW1wZXJ5YWxpc21vLnYxLlRyZWF0eU5vbkFnZ3Jlc3Npb25QYWN0SAASPgoOZGVmZW5zaXZlX3BhY3QYCiABKAsyJC5pbXBlcnlhbGlzbW8udjEuVHJlYXR5RGVmZW5zaXZlUGFjdEgAEjMKCGFsbGlhbmNlGAsgASgLMh8uaW1wZXJ5YWxpc21vLnYxLlRyZWF0eUFsbGlhbmNlSAASNQoJdmFzc2FsYWdlGAwgASgLMiAuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVZhc3NhbGFnZUgAEjcKCmFubmV4YXRpb24YDSABKAsyIS5pbXBlcnlhbGlzbW8udjEuVHJlYXR5QW5uZXhhdGlvbkgAQgYKBHRlcm0iKAoXVHJlYXR5Tm9uQWdncmVzc2lvblBhY3QSDQoFaG91cnMYASABKA0iJAoTVHJlYXR5RGVmZW5zaXZlUGFjdBINCgVob3VycxgBIAEoDSIfCg5UcmVhdHlBbGxpYW5jZRINCgVob3VycxgBIAEoDSJXCg9UcmVhdHlWYXNzYWxhZ2USKwoGdmFzc2FsGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVNpZGUSFwoPdHJpYnV0ZV9wZXJjZW50GAIgASgNIj8KEFRyZWF0eUFubmV4YXRpb24SKwoGdmFzc2FsGAEgASgOMhsuaW1wZXJ5YWxpc21vLnYxLlRyZWF0eVNpZGUiDQoLVHJlYXR5UGVhY2UipgEKDVRyZWF0eVN1YnNpZHkSKgoFcGF5ZXIYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5U2lkZRIPCgVtb25leRgCIAEoA0gAEisKBGdvb2QYAyABKAsyGy5pbXBlcnlhbGlzbW8udjEuR29vZEFtb3VudEgAEhMKC2V2ZXJ5X2hvdXJzGAQgASgNEg0KBXRpbWVzGAUgASgNQgcKBWFzc2V0IoYBCgpUcmVhdHlMb2FuEisKBmxlbmRlchgBIAEoDjIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlTaWRlEg4KBmFtb3VudBgCIAEoAxIRCglyZXBheW1lbnQYAyABKAMSEwoLZXZlcnlfaG91cnMYBCABKA0SEwoLaW5zdGFsbWVudHMYBSABKA0iHgoNVHJlYXR5RW1iYXNzeRINCgVob3VycxgBIAEoDSIlChRUcmVhdHlUcmFkZUFncmVlbWVudBINCgVob3VycxgBIAEoDSJNCg1UcmVhdHlFbWJhcmdvEg4KBnNlbmRlchgBIAEoCBINCgVvdGhlchgCIAEoCBIOCgZuYXRpb24YAyABKAkSDQoFaG91cnMYBCABKA0iUgoQVHJlYXR5VGVjaG5vbG9neRIqCgVnaXZlchgBIAEoDjIbLmltcGVyeWFsaXNtby52MS5UcmVhdHlTaWRlEhIKCnRlY2hub2xvZ3kYAiABKAkilwEKDVRyZWF0eVBheW1lbnQSKgoFcGF5ZXIYASABKA4yGy5pbXBlcnlhbGlzbW8udjEuVHJlYXR5U2lkZRIPCgVtb25leRgCIAEoA0gAEisKBGdvb2QYAyABKAsyGy5pbXBlcnlhbGlzbW8udjEuR29vZEFtb3VudEgAEhMKC2FmdGVyX2hvdXJzGAQgASgNQgcKBWFzc2V0IioKCkdvb2RBbW91bnQSDAoEZ29vZBgBIAEoCRIOCgZhbW91bnQYAiABKAMqWAoKVHJlYXR5U2lkZRIbChdUUkVBVFlfU0lERV9VTlNQRUNJRklFRBAAEhYKElRSRUFUWV9TSURFX1NFTkRFUhABEhUKEVRSRUFUWV9TSURFX09USEVSEAJCU1pRZ2l0aHViLmNvbS9kb2JpenovaW1wZXJ5YWxpc21vL3NlcnZlci9pbnRlcm5hbC9nZW4vaW1wZXJ5YWxpc21vL3YxO2ltcGVyeWFsaXNtb3YxYgZwcm90bzM");
 
 /**
  * TreatyTerm is one part of a treaty. Later tasks add kinds.
@@ -96,6 +96,18 @@ export type TreatyTerm = Message<"imperyalismo.v1.TreatyTerm"> & {
      */
     value: TreatyAlliance;
     case: "alliance";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.TreatyVassalage vassalage = 12;
+     */
+    value: TreatyVassalage;
+    case: "vassalage";
+  } | {
+    /**
+     * @generated from field: imperyalismo.v1.TreatyAnnexation annexation = 13;
+     */
+    value: TreatyAnnexation;
+    case: "annexation";
   } | { case: undefined; value?: undefined };
 };
 
@@ -164,6 +176,64 @@ export const TreatyAllianceSchema: GenMessage<TreatyAlliance> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_treaty, 3);
 
 /**
+ * TreatyVassalage makes one of the two the vassal of the other, until something ends it. It takes the place of a pact:
+ * a treaty has at most one of them, and the two have a non-aggression pact while it lasts.
+ *
+ * A command is NOT_ABLE if one of the two is a vassal already, if the vassal would have vassals of its own, or if the
+ * sender has no land. If only the other nation has no land, only the other nation is told.
+ *
+ * @generated from message imperyalismo.v1.TreatyVassalage
+ */
+export type TreatyVassalage = Message<"imperyalismo.v1.TreatyVassalage"> & {
+  /**
+   * Who becomes the vassal.
+   *
+   * @generated from field: imperyalismo.v1.TreatySide vassal = 1;
+   */
+  vassal: TreatySide;
+
+  /**
+   * The share of its taxes that the vassal pays every hour. The most is a number of the content.
+   *
+   * @generated from field: uint32 tribute_percent = 2;
+   */
+  tributePercent: number;
+};
+
+/**
+ * Describes the message imperyalismo.v1.TreatyVassalage.
+ * Use `create(TreatyVassalageSchema)` to create a new message.
+ */
+export const TreatyVassalageSchema: GenMessage<TreatyVassalage> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_treaty, 4);
+
+/**
+ * TreatyAnnexation ends the vassal with the signature: all its provinces, money, goods, debts and units go to its
+ * overlord. It must be the only term of its treaty.
+ *
+ * A command is NOT_ABLE unless the two are vassal and overlord and have been for as long as the content says, or if the
+ * vassal is in a war that the sender knows of. It is also NOT_ABLE if the sender is the vassal and has an occupied
+ * province or owes a loan to a third nation. If that is so for the other nation, only the other nation is told.
+ *
+ * @generated from message imperyalismo.v1.TreatyAnnexation
+ */
+export type TreatyAnnexation = Message<"imperyalismo.v1.TreatyAnnexation"> & {
+  /**
+   * Who ends.
+   *
+   * @generated from field: imperyalismo.v1.TreatySide vassal = 1;
+   */
+  vassal: TreatySide;
+};
+
+/**
+ * Describes the message imperyalismo.v1.TreatyAnnexation.
+ * Use `create(TreatyAnnexationSchema)` to create a new message.
+ */
+export const TreatyAnnexationSchema: GenMessage<TreatyAnnexation> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_treaty, 5);
+
+/**
  * TreatyPeace ends the war between the two nations with the signature. A treaty between two nations at war
  * must have it, and no other can.
  *
@@ -177,7 +247,7 @@ export type TreatyPeace = Message<"imperyalismo.v1.TreatyPeace"> & {
  * Use `create(TreatyPeaceSchema)` to create a new message.
  */
 export const TreatyPeaceSchema: GenMessage<TreatyPeace> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 4);
+  messageDesc(file_imperyalismo_v1_treaty, 6);
 
 /**
  * TreatySubsidy gives an amount of money or of one good every so many hours. Each instalment is paid from what
@@ -229,7 +299,7 @@ export type TreatySubsidy = Message<"imperyalismo.v1.TreatySubsidy"> & {
  * Use `create(TreatySubsidySchema)` to create a new message.
  */
 export const TreatySubsidySchema: GenMessage<TreatySubsidy> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 5);
+  messageDesc(file_imperyalismo_v1_treaty, 7);
 
 /**
  * TreatyLoan lends money with the signature. The other side pays back a total in equal instalments, on whole
@@ -276,7 +346,7 @@ export type TreatyLoan = Message<"imperyalismo.v1.TreatyLoan"> & {
  * Use `create(TreatyLoanSchema)` to create a new message.
  */
 export const TreatyLoanSchema: GenMessage<TreatyLoan> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 6);
+  messageDesc(file_imperyalismo_v1_treaty, 8);
 
 /**
  * TreatyEmbassy opens an embassy in both directions. Each nation then sees rough figures about the other.
@@ -295,7 +365,7 @@ export type TreatyEmbassy = Message<"imperyalismo.v1.TreatyEmbassy"> & {
  * Use `create(TreatyEmbassySchema)` to create a new message.
  */
 export const TreatyEmbassySchema: GenMessage<TreatyEmbassy> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 7);
+  messageDesc(file_imperyalismo_v1_treaty, 9);
 
 /**
  * TreatyTradeAgreement limits the tariffs that the two nations take from each other.
@@ -314,7 +384,7 @@ export type TreatyTradeAgreement = Message<"imperyalismo.v1.TreatyTradeAgreement
  * Use `create(TreatyTradeAgreementSchema)` to create a new message.
  */
 export const TreatyTradeAgreementSchema: GenMessage<TreatyTradeAgreement> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 8);
+  messageDesc(file_imperyalismo_v1_treaty, 10);
 
 /**
  * TreatyEmbargo closes trade with a third nation for the sides that promise it, whatever they have set.
@@ -352,7 +422,7 @@ export type TreatyEmbargo = Message<"imperyalismo.v1.TreatyEmbargo"> & {
  * Use `create(TreatyEmbargoSchema)` to create a new message.
  */
 export const TreatyEmbargoSchema: GenMessage<TreatyEmbargo> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 9);
+  messageDesc(file_imperyalismo_v1_treaty, 11);
 
 /**
  * TreatyTechnology teaches the other nation a technology when the treaty is signed. The giver keeps it.
@@ -382,7 +452,7 @@ export type TreatyTechnology = Message<"imperyalismo.v1.TreatyTechnology"> & {
  * Use `create(TreatyTechnologySchema)` to create a new message.
  */
 export const TreatyTechnologySchema: GenMessage<TreatyTechnology> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 10);
+  messageDesc(file_imperyalismo_v1_treaty, 12);
 
 /**
  * TreatyPayment hands over money or a good.
@@ -427,7 +497,7 @@ export type TreatyPayment = Message<"imperyalismo.v1.TreatyPayment"> & {
  * Use `create(TreatyPaymentSchema)` to create a new message.
  */
 export const TreatyPaymentSchema: GenMessage<TreatyPayment> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 11);
+  messageDesc(file_imperyalismo_v1_treaty, 13);
 
 /**
  * GoodAmount is an amount of one good.
@@ -455,7 +525,7 @@ export type GoodAmount = Message<"imperyalismo.v1.GoodAmount"> & {
  * Use `create(GoodAmountSchema)` to create a new message.
  */
 export const GoodAmountSchema: GenMessage<GoodAmount> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_treaty, 12);
+  messageDesc(file_imperyalismo_v1_treaty, 14);
 
 /**
  * TreatySide is a nation as seen by the sender of the command. In a view, the sender is the nation that gets it.

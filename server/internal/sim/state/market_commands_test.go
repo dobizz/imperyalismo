@@ -257,10 +257,31 @@ func (x peaces) State(c *kernel.Coder) {
 	x.s.Courts.State(c)
 }
 
-// addedIn12 returns how many bytes of the state came with version 12.
+// addedIn12 returns how many bytes of the state came with version 12 and after it.
 func addedIn12(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, peaces{s})) - len(encoded(t, nothing{}))
+	return len(encoded(t, peaces{s})) - len(encoded(t, nothing{})) + addedIn13(t, s)
+}
+
+// vassals codes the taxes of the hour, which version 13 added.
+type vassals struct{ s *State }
+
+func (x vassals) State(c *kernel.Coder) {
+	x.s.Economy.StateTaxed(c)
+}
+
+// forgetTaxes makes a match know as little of the taxes of the hour as one that was saved before version 13.
+func forgetTaxes(t *testing.T, m *Match) {
+	t.Helper()
+	if _, err := kernel.DecodeState(encoded(t, vassals{newDuel(t).State()}), vassals{m.State()}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// addedIn13 returns how many bytes of the state came with version 13.
+func addedIn13(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, vassals{s})) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.
