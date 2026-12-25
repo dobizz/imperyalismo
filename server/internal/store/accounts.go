@@ -80,6 +80,10 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 			WHERE host_user_id = $1 AND $2 <> '' AND strpos(lower(name), lower($2)) > 0`, id, user.DisplayName); err != nil {
 			return err
 		}
+		// In all matches, also those that have ended. It comes before the seats lose the player.
+		if _, err := tx.Exec(ctx, `UPDATE match_seats SET last_seen_tick = NULL WHERE user_id = $1`, id); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE match_seats s SET user_id = NULL, controller = 'bot', bot_level = 'medium'
 			FROM matches m
