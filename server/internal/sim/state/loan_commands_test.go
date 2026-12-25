@@ -138,6 +138,18 @@ func TestDefaultEndsCredit(t *testing.T) {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
+	// A standing order cannot either, and says why.
+	put := &pb.Command{Intention: &pb.Command_PutRule{PutRule: &pb.PutRule{On: true, Kind: &pb.PutRule_Buy{
+		Buy: &pb.TradeRule{Good: "tea", Quantity: 1000, Price: 1_000, Stock: 1_000_000},
+	}}}}
+	if got := send(t, m, 1, put); got != kernel.Accepted {
+		t.Fatalf("a rule to buy: %v", got)
+	}
+	steps(t, m, m.Tick()+kernel.Tick(kernel.Economy))
+	view, _ := m.View(1)
+	if rules := view.GetStandingOrders().GetRules(); len(rules) != 1 || rules[0].GetOutcome() != pb.RuleOutcome_RULE_OUTCOME_IN_DEBT {
+		t.Errorf("the rule: %v", rules)
+	}
 }
 
 // Money from a payment or a loan takes a nation out of insolvency, and it goes on as before. Its lender is told
