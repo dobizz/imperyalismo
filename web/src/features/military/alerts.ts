@@ -11,6 +11,7 @@ import { atWar, hexOf } from "../units/orders";
 import { type MinorAlertKind, minorEvents } from "./minorAlerts";
 import { type TalksAlertKind, talksEvents } from "./talksAlerts";
 import { isNewWar, type TreatyAlertKind, treatyEvents } from "./treatyAlerts";
+import { type VassalAlertKind, vassalEvents } from "./vassalAlerts";
 
 export type AlertKind =
   | "attack"
@@ -28,7 +29,8 @@ export type AlertKind =
   | "message"
   | TreatyAlertKind
   | TalksAlertKind
-  | MinorAlertKind;
+  | MinorAlertKind
+  | VassalAlertKind;
 
 interface Event {
   readonly kind: AlertKind;
@@ -38,6 +40,8 @@ interface Event {
   readonly province?: string;
   /** The key of the other nation, or empty if the player does not know it. */
   readonly nation?: string;
+  /** The key of the overlord, in news of two other nations. */
+  readonly overlord?: string;
   /** The player's own units that it is about. */
   readonly units: readonly bigint[];
 }
@@ -126,6 +130,8 @@ const EACH_TIME: ReadonlySet<AlertKind> = new Set<AlertKind>([
   ...(["proposal", "counter", "accepted", "declined", "lapsed", "missed"] as const),
   ...(["closed", "broken", "call", "talks", "talksJoin", "talksDemands"] as const),
   ...(["talksPeace", "talksMissed", "talksRefused", "talksLapsed", "unpaid"] as const),
+  ...(["becameVassal", "gotVassal", "freed", "vassalLost", "unprotected"] as const),
+  ...(["brokeAway", "notProtected"] as const),
 ]);
 
 /** Whether something is more of what an alert says already. */
@@ -148,6 +154,10 @@ function eventsOf(
   gone: ReadonlySet<bigint>,
   closed: ReadonlySet<string>,
 ): Event[] {
+  const vassals = vassalEvents(before, now).map((event) => ({ ...event, units: [] }));
+  if (now.annexed.has(now.nation)) {
+    return vassals; // What the nation had is not lost in a fight, and one line says where it went.
+  }
   return [
     ...unitEvents(before, now, gone),
     ...siegeEvents(before, now),
@@ -159,6 +169,7 @@ function eventsOf(
     ...talksEvents(before, now).map((event) => ({ ...event, units: [] })),
     ...minorEvents(before, now).map((event) => ({ ...event, units: [] })),
     ...treatyEvents(before, now, closed).map((event) => ({ ...event, units: [] })),
+    ...vassals,
   ];
 }
 
@@ -286,7 +297,7 @@ function callEvents(before: View, now: View): Event[] {
 
 /** An alert in one sentence. `place` is the name of the province where it happened. */
 export function describeAlert(
-  { kind, nation = "", units }: Alert,
+  { kind, nation = "", overlord = "", units }: Alert,
   place: string,
   nationName: (key: string) => string,
 ): string {
@@ -359,5 +370,25 @@ export function describeAlert(
       return `${who} has joined your nation.`;
     case "minorLost":
       return `${who}, which you courted, has joined another nation.`;
+    case "becameVassal":
+      return `Your nation is the vassal of ${who} now.`;
+    case "gotVassal":
+      return `${who} is your vassal now.`;
+    case "freed":
+      return `You are no longer the vassal of ${who}.`;
+    case "vassalLost":
+      return `${who} is no longer your vassal.`;
+    case "brokeAway":
+      return `${who} has broken away and is no longer your vassal.`;
+    case "unprotected":
+      return `${who} has not protected you. You are no longer its vassal.`;
+    case "notProtected":
+      return `You have not protected ${who}. It is no longer your vassal.`;
+    case "ended":
+      return `Your nation has become a part of ${who}.`;
+    case "gained":
+      return `${who} has become a part of your nation.`;
+    case "annexed":
+      return `${who} has become a part of ${nationName(overlord)}.`;
   }
 }

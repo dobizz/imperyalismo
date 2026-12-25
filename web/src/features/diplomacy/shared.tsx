@@ -22,6 +22,8 @@ export interface PageProps
     | "technology"
     | "peaceTalks"
     | "occupations"
+    | "vassals"
+    | "annexed"
   > {
   catalogue: Catalogue;
   nationName: (key: string) => string;

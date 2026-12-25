@@ -33,6 +33,10 @@ export const treatyKey = ({ nation, number }: Pick<Treaty, "nation" | "number">)
 export const isNewWar = (before: View, now: View, nation: string) =>
   atWar(now, nation) && !atWar(before, nation);
 
+/** A war and an annexation end all proposals with a nation, and are news themselves. */
+const endsAll = (before: View, now: View, nation: string) =>
+  isNewWar(before, now, nation) || (now.annexed.has(nation) && !before.annexed.has(nation));
+
 /** `closed` are the proposals that the player withdraws or declines. */
 export function treatyEvents(before: View, now: View, closed: ReadonlySet<string>): TreatyEvent[] {
   const events = brokenEvents(before, now);
@@ -50,8 +54,8 @@ export function treatyEvents(before: View, now: View, closed: ReadonlySet<string
     const { nation, signed, proposed, lapseTick } = treaty;
     const key = treatyKey(treaty);
     const next = current.get(key);
-    if (signed || (next && !next.signed) || closed.has(key) || isNewWar(before, now, nation)) {
-      continue; // A war ends all proposals between the two, and is news itself.
+    if (signed || (next && !next.signed) || closed.has(key) || endsAll(before, now, nation)) {
+      continue;
     }
     if (!proposed) {
       if (!next && now.tick >= lapseTick) {
@@ -119,13 +123,27 @@ function wasCarriedOut({ nation, clauses }: Treaty, before: View, now: View): bo
   return undefined;
 }
 
-const broken = (causes: readonly CausePoints[] = []) =>
-  causes.find(({ cause }) => cause === DiplomaticCause.TREATY_BROKEN)?.points ?? 0;
+const pointsOf = (wanted: DiplomaticCause, causes: readonly CausePoints[] = []) =>
+  causes.find(({ cause }) => cause === wanted)?.points ?? 0;
 
-/** Treaties that others have broken. A war or a notice of war that breaks them is news itself. */
+/** Whether something has just made the relation with a nation, or its reputation, worse. */
+export const hasWorse = (
+  before: View,
+  now: View,
+  nation: string,
+  part: "causes" | "reputationCauses",
+  cause: DiplomaticCause,
+) =>
+  pointsOf(cause, now.relations.get(nation)?.[part]) <
+  pointsOf(cause, before.relations.get(nation)?.[part]);
+
+/**
+ * Treaties that others have broken. A war or a notice of war that breaks them is news itself, and so is a vassal that
+ * breaks away.
+ */
 function brokenEvents(before: View, now: View): TreatyEvent[] {
   const worse = (nation: string, part: "causes" | "reputationCauses") =>
-    broken(now.relations.get(nation)?.[part]) < broken(before.relations.get(nation)?.[part]);
+    hasWorse(before, now, nation, part, DiplomaticCause.TREATY_BROKEN);
   const noticeFrom = (view: View, nation: string) =>
     view.obligations?.notices.some((one) => !one.given && one.nation === nation) ?? false;
   if (before.relations === now.relations || worse(now.nation, "reputationCauses")) {
@@ -136,6 +154,7 @@ function brokenEvents(before: View, now: View): TreatyEvent[] {
       (nation) =>
         worse(nation, "causes") &&
         !isNewWar(before, now, nation) &&
+        (now.vassals.has(nation) || before.vassals.get(nation)?.overlord !== now.nation) &&
         (noticeFrom(before, nation) || !noticeFrom(now, nation)),
     )
     .map((nation) => ({ kind: "broken", nation }));

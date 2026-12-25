@@ -137,6 +137,8 @@ test("without the limits only what makes no sense is refused", () => {
     repayment: "At least what is lent.",
   });
   expect(free("loan", { ...loan, repayment: "9" })).toBeUndefined();
+  expect(free("vassalage", { tribute: "100" })).toBeUndefined();
+  expect(free("vassalage", { tribute: "101" })).toHaveProperty("tribute");
 });
 
 test("sets aside single payments and what is lent, and nothing of the other side", () => {

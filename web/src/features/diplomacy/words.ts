@@ -207,9 +207,11 @@ const { INVALID_TARGET, NOT_ABLE, MALFORMED } = CommandResultCode;
 const GONE = "The proposal is gone. It was answered, withdrawn or has lapsed.";
 /** The server says only that it is not possible, so these name what the reason may be. */
 const LACKING =
-  "Your nation may lack the goods, the money or a technology, be in default on a loan or bankrupt, or owe too many loans. A technology may be too new, or one that you know. The two of you may have such an agreement already, lack the embassy that a term needs, or need peace first.";
+  "Your nation may lack the goods, the money or a technology, be in default on a loan or bankrupt, or owe too many loans. A technology may be too new, or one that you know. The two of you may have such an agreement already, lack the embassy that a term needs, or need peace first. A vassal signs no defensive pact, alliance or other vassalage, and an overlord cannot become a vassal.";
+const ANNEXING =
+  "An annexation needs a long vassalage, and a vassal that has no war, no occupied province and no loan from others.";
 const NOT_MADE: Partial<Record<CommandResultCode, string>> = {
-  [NOT_ABLE]: `The proposal was not made. ${LACKING} You may also have too many open proposals.`,
+  [NOT_ABLE]: `The proposal was not made. ${LACKING} ${ANNEXING} You may also have too many open proposals.`,
   [MALFORMED]: "The proposal was not made. The server does not take these terms together.",
 };
 
@@ -221,15 +223,18 @@ const REFUSALS: Partial<Record<string, Partial<Record<CommandResultCode, string>
   counterTreaty: { ...NOT_MADE, [INVALID_TARGET]: GONE },
   acceptTreaty: {
     [INVALID_TARGET]: GONE,
-    [NOT_ABLE]: `The treaty was not signed. ${LACKING} You may also have too many treaties with each other.`,
+    [NOT_ABLE]: `The treaty was not signed. ${LACKING} ${ANNEXING} You may also have too many treaties with each other.`,
   },
   closeTreatyProposal: { [INVALID_TARGET]: GONE },
   breakTreaty: {
     [INVALID_TARGET]: "Nothing was broken. The treaty has ended, or only a debt is left of it.",
   },
+  releaseVassal: {
+    [INVALID_TARGET]: "Nobody was released. That nation is no longer your vassal.",
+  },
   declareWar: {
     [NOT_ABLE]:
-      "War was not declared. You are at war already, a truce holds, you have given notice before, or your nation is bankrupt.",
+      "War was not declared. You are at war already, a truce holds, you have given notice before, or your nation is bankrupt. A vassal can declare war only on its overlord, and nobody on an annexed nation.",
     [INVALID_TARGET]: "War was not declared. That nation is not in this match.",
   },
   subsidizeMinorNation: {

@@ -15,7 +15,7 @@ const signed = (points: number) => (points < 0 ? `−${-points}` : `+${points}`)
 export function WarDialog({
   view,
   nation,
-  name,
+  nationName,
   costs,
   attacks,
   busy,
@@ -25,9 +25,9 @@ export function WarDialog({
   close,
 }: {
   view: View;
-  /** The key and the name of the other nation. */
+  /** The key of the other nation. */
   nation: string;
-  name: string;
+  nationName: (key: string) => string;
   /** Undefined until the catalogue has loaded. */
   costs: WarCosts | undefined;
   /** The player ordered an attack, which follows once there is war. */
@@ -39,6 +39,7 @@ export function WarDialog({
   declare: () => void;
   close: () => void;
 }) {
+  const name = nationName(nation);
   const id = useId();
   const safe = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -56,6 +57,13 @@ export function WarDialog({
   const cause = view.warfare?.causes.includes(nation) ?? false;
   const given = view.obligations?.notices.find((one) => one.given && one.nation === nation);
   const notice = noticeOwed(view, nation);
+  const protector = view.vassals.get(nation)?.overlord ?? "";
+  const vassalage =
+    protector === view.nation
+      ? "your vassal"
+      : view.vassals.get(view.nation)?.overlord === nation
+        ? "your overlord"
+        : "";
 
   const key = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -105,7 +113,12 @@ export function WarDialog({
           ) : (
             <>
               {attacks && <p>Your nation is at peace with {name}, so your units cannot attack.</p>}
-              {notice && <Notice {...{ notice, costs, name }} />}
+              {notice && <Notice {...{ notice, costs, name, vassalage }} />}
+              {protector && protector !== view.nation && (
+                <p className="blocked">
+                  {name} is the vassal of {nationName(protector)}, who is called to protect it.
+                </p>
+              )}
               <p className={cause ? undefined : "blocked"}>
                 {cause
                   ? "You have a cause for this war."
@@ -171,24 +184,31 @@ function Notice({
   notice: { kind, ticks },
   costs,
   name,
+  vassalage,
 }: {
   notice: WarNoticeTerms;
   costs: WarCosts | undefined;
   name: string;
+  /** What the other nation is to the player's in a vassalage, or empty. */
+  vassalage: string;
 }) {
+  const breaks = vassalage || kind > PactKind.NON_AGGRESSION;
   return (
     <>
       <p>
-        {kind === PactKind.UNSPECIFIED
-          ? `You broke a pact with ${name} a short while ago`
-          : `You have ${PACTS[kind]} with ${name}`}
+        {vassalage
+          ? `${name} is ${vassalage}`
+          : kind === PactKind.UNSPECIFIED
+            ? `You left a pact with ${name} a short while ago`
+            : `You have ${PACTS[kind]} with ${name}`}
         , so this only gives notice: the war starts by itself in {formatTicks(ticks)}. You cannot
         take the notice back.
       </p>
-      {kind === PactKind.NON_AGGRESSION && <p>The pact ends at once, without blame.</p>}
-      {kind > PactKind.NON_AGGRESSION && (
+      {kind === PactKind.NON_AGGRESSION && !breaks && <p>The pact ends at once, without blame.</p>}
+      {breaks && (
         <p className="blocked">
-          The notice breaks that treaty at once{costs && `, which costs ${broken(costs)}`}.
+          The notice breaks {vassalage ? "the vassalage" : "that treaty"} at once
+          {costs && `, which costs ${broken(costs)}`}.
         </p>
       )}
     </>

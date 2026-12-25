@@ -339,7 +339,7 @@ test("a call says what refusing costs, and what joining means", async () => {
       obligations: { calls: [call], pacts: [{ nation: "japan", untilTick: 900 }] },
     }),
   );
-  expect(text()).toMatch("You have a pact with Japan, or broke one a short while ago, so");
+  expect(text()).toMatch("You have a pact with Japan, or left one a short while ago, so");
 });
 
 test("lists notices of war", async () => {

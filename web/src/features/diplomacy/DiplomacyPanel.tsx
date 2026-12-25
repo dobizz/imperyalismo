@@ -22,6 +22,7 @@ const NAME = "Diplomacy";
 const PARTS = [
   ...(["nation", "relations", "treaties", "contracts", "obligations", "warfare"] as const),
   ...(["embassies", "economy", "technology", "peaceTalks", "occupations", "minorNations"] as const),
+  ...(["vassals", "annexed"] as const),
 ] as const;
 
 /** A button that opens relations, treaties, calls to arms and messages over the map. */
@@ -97,7 +98,7 @@ function Pages({
       {enemy && (
         <War
           {...{ store, bridge, diplomacy, enemy }}
-          name={nationName(enemy)}
+          nationName={nationName}
           costs={catalogue.military.war}
         />
       )}
@@ -111,21 +112,21 @@ function War({
   bridge,
   diplomacy,
   enemy,
-  name,
+  nationName,
   costs,
 }: {
   store: MatchStore;
   bridge: EventBridge;
   diplomacy: Diplomacy;
   enemy: string;
-  name: string;
+  nationName: (key: string) => string;
   costs: Parameters<typeof WarDialog>[0]["costs"];
 }) {
   const view = useSyncExternalStore(store.subscribe, () => store.getState().view);
   return (
     view && (
       <WarDialog
-        {...{ view, bridge, name, costs }}
+        {...{ view, bridge, nationName, costs }}
         nation={enemy}
         attacks={false}
         busy={diplomacy.declaring}

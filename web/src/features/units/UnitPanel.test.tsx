@@ -735,7 +735,7 @@ test("with a pact the dialog says that a declaration only gives notice, and unti
   expect(text()).toContain("You have an alliance with KOREA");
   expect(text()).toContain("breaks that treaty at once, which costs −20 reputation");
   await see({ tick: 100, ...pacts(PactKind.UNSPECIFIED, { untilTick: 400 }) });
-  expect(text()).toContain("You broke a pact with KOREA a short while ago");
+  expect(text()).toContain("You left a pact with KOREA a short while ago");
   expect(text()).toContain("by itself in 1 min");
   await press("Give notice");
   await press("Giving notice…"); // Once is enough.

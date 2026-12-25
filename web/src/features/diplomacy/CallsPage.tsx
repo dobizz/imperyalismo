@@ -45,7 +45,7 @@ export function Calls({ calls, ...props }: PageProps & { calls: readonly CallToW
 }
 
 function Received({ call, ...props }: PageProps & { call: CallToWar }) {
-  const { nationName, minute, obligations, catalogue, diplomacy } = props;
+  const { nationName, minute, obligations, catalogue, diplomacy, vassals, own } = props;
   const { nation, enemy, untilTick, binding } = call;
   const [asking, setAsking] = useState<"join" | "refuse">();
   const heading = useFocusAfter(asking !== undefined);
@@ -56,13 +56,17 @@ function Received({ call, ...props }: PageProps & { call: CallToWar }) {
   const joining =
     pact === undefined
       ? `You are at war with ${target} at once. The defence of an ally is a cause, so it costs neither reputation nor unrest.`
-      : `You have a pact with ${target}${pactName(pact.kind) ? "" : ", or broke one a short while ago"}, so this gives them notice, and the war starts later by itself. The notice ends the pact, and one closer than a non-aggression pact counts as broken by you.`;
+      : `You have a pact with ${target}${pactName(pact.kind) ? "" : ", or left one a short while ago"}, so this gives them notice, and the war starts later by itself. The notice ends the pact, and one closer than a non-aggression pact counts as broken by you.`;
+  const loses =
+    vassals.get(nation)?.overlord === own
+      ? "frees them at once: they are no longer your vassal"
+      : "ends your defensive pact or alliance with them";
   const refusing = binding
     ? `This call binds you. Refusing${
         rules
           ? ` costs ${signed(rules.relation_call_refused)} relation with ${caller} and ${signed(rules.reputation_call_refused)} reputation, and`
           : ""
-      } ends your defensive pact or alliance with them.`
+      } ${loses}.`
     : "This call does not bind you, so refusing costs and ends nothing.";
   const answer = (join: boolean) => {
     setAsking(undefined);

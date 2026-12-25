@@ -98,6 +98,9 @@ export function useDiplomacy(store: MatchStore) {
       send({ case: "closeTreatyProposal", value: { nation, number } }),
     breakTreaty: ({ nation, number }: TreatyKey) =>
       send({ case: "breakTreaty", value: { nation, number } }),
+    /** Lets a vassal go. */
+    release: (nation: string) => send({ case: "releaseVassal", value: { nation } }),
+    releasing: orders.pending("releaseVassal").length > 0,
     /** Whether the server has not answered yet what the player did with a treaty. */
     isBusy: (key: TreatyKey) => busy.has(treatyKey(key)),
     answerCall: (caller: string, enemy: string, join: boolean) =>

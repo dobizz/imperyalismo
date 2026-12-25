@@ -19,12 +19,13 @@ import {
   setAside,
   type TermDraft,
 } from "./drafts";
-import { othersOf, type PageProps, Terms } from "./shared";
+import { othersOf, type PageProps, Question, Terms } from "./shared";
+import { hiddenDebts, warningOf } from "./vassals";
 import type { Direction } from "./words";
 
 /** Writes a proposal, or the answer to one. */
 export function BuilderPage(props: PageProps) {
-  const { catalogue, nationName, diplomacy, economy, treaties } = props;
+  const { catalogue, nationName, diplomacy, economy, treaties, annexed } = props;
   const { draft, setDraft, proposing } = diplomacy;
   const { nation, answers, terms } = draft;
   const rules = catalogue.diplomacy;
@@ -32,6 +33,8 @@ export function BuilderPage(props: PageProps) {
   const { heading, around } = useFallbackFocus();
   /** Mistakes show once the player has tried to send, in the terms before this one. */
   const [tried, setTried] = useState(0);
+  /** The draft that the player is asked about. Changing it takes the question back. */
+  const [asked, setAsked] = useState<typeof draft>();
   const read = terms.map((term) => readTerm(term, rules));
   const right = read.flatMap(({ term }) => (term ? [term] : []));
   const complete = right.length === terms.length && terms.length > 0 && nation !== "";
@@ -41,6 +44,7 @@ export function BuilderPage(props: PageProps) {
   );
   const name = nationName(nation);
 
+  const warning = warningOf(right, name);
   const mistaken =
     !nation || terms.length === 0 || terms.some(({ id }, i) => id < tried && read[i]?.problems);
 
@@ -50,7 +54,9 @@ export function BuilderPage(props: PageProps) {
       return;
     }
     setTried(complete ? 0 : draft.next);
-    if (complete) {
+    if (complete && warning) {
+      setAsked(draft);
+    } else if (complete) {
       diplomacy.propose(right);
     }
   };
@@ -75,7 +81,9 @@ export function BuilderPage(props: PageProps) {
             value={nation}
             problem={tried > 0 && !nation ? "Choose a nation." : ""}
             set={(key) => setDraft(changeNation(draft, key))}
-            options={othersOf(props).map((one) => [one.nation, nationName(one.nation)])}
+            options={othersOf(props)
+              .filter((one) => !annexed.has(one.nation))
+              .map((one) => [one.nation, nationName(one.nation)])}
           />
         ) : (
           <p className="notice">
@@ -100,6 +108,22 @@ export function BuilderPage(props: PageProps) {
               ? "Add at least one term."
               : "Something is missing. Look at the fields above."}
           </p>
+        )}
+        {warning && complete && asked === draft && !proposing && (
+          <Question
+            title={warning.title}
+            yes={warning.yes}
+            no={warning.no}
+            danger
+            onYes={() => {
+              setAsked(undefined);
+              diplomacy.propose(right);
+            }}
+            onNo={() => setAsked(undefined)}
+          >
+            <p className="blocked">{warning.words}</p>
+            <p>This is so as soon as {name} signs your proposal. You are not asked again.</p>
+          </Question>
         )}
         <div className="row">
           <button type="submit" className="button" aria-disabled={proposing}>
@@ -137,10 +161,12 @@ function Meaning({
   const rules = catalogue.diplomacy;
   const needs = setAside(terms);
   const { nation } = diplomacy.draft;
+  const debts = hiddenDebts(terms, nation ? nationName(nation) : "the other nation");
   return (
     <section aria-label="What it means" className="notice">
       <h4>If {nation ? nationName(nation) : "they"} sign this</h4>
       <Terms {...{ terms, catalogue, nationName }} />
+      {debts && <p className="blocked">{debts}</p>}
       <p>
         {needs.length > 0
           ? `Sending it sets aside ${listAmounts(needs, catalogue)} at once. You get that back if it is declined, withdrawn or lapses.`

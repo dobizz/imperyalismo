@@ -8,6 +8,8 @@ import { OnUs, War } from "./PeacePage";
 import { ProposalList } from "./ProposalsPage";
 import { Causes, othersOf, type PageProps } from "./shared";
 import { isWarWith, relationOf, stateOf } from "./standing";
+import { Annexed, Vassalage } from "./Vassalage";
+import { bondWith, markOf } from "./vassals";
 import { reputationWord, withNumber } from "./words";
 
 /** All nations of the match, or one of them in full. */
@@ -37,6 +39,7 @@ function Overview(props: PageProps) {
         <h3 ref={heading} tabIndex={-1}>
           Nations
         </h3>
+        <Annexed {...props} nation={own} />
         {mine && (
           <div>
             <p>Your reputation: {reputationOf(mine, props)}. Every nation sees it.</p>
@@ -48,11 +51,13 @@ function Overview(props: PageProps) {
             const { nation } = relation;
             const state = stateOf(nation, props);
             const open = openWith(nation, props);
+            const mark = markOf(nation, props);
             return (
               <li key={nation}>
                 <button type="button" className="link" onClick={() => diplomacy.setNation(nation)}>
                   {nationName(nation)}
                 </button>
+                {mark && <strong> {mark}</strong>}
                 <p>
                   Relation: {relationOf(relation, props)}. Reputation:{" "}
                   {reputationOf(relation, props)}.
@@ -89,12 +94,14 @@ function openWith(nation: string, { treaties, obligations, peaceTalks }: PagePro
 
 function Nation({ chosen, ...props }: PageProps & { chosen: Relation }) {
   const { nation } = chosen;
-  const { nationName, treaties, embassies, obligations, minute } = props;
+  const { nationName, treaties, embassies, obligations, minute, vassals, own } = props;
+  const bond = bondWith(nation, vassals, own);
   const calls = (obligations?.calls ?? []).filter((call) => call.nation === nation);
   const ours = treaties.filter((treaty) => treaty.nation === nation);
   return (
     <>
       <Standing {...props} chosen={chosen} />
+      {bond && <Vassalage {...props} {...{ nation, bond }} />}
       {isWarWith(nation, props) && <War {...props} nation={nation} />}
       {calls.length > 0 && <Calls {...props} calls={calls} />}
       <ProposalList
@@ -116,8 +123,11 @@ function Nation({ chosen, ...props }: PageProps & { chosen: Relation }) {
 
 function Standing({ chosen, ...props }: PageProps & { chosen: Relation }) {
   const { heading, around } = useFallbackFocus();
-  const { diplomacy, nationName } = props;
+  const { diplomacy, nationName, annexed, vassals, own } = props;
   const { nation } = chosen;
+  const ended = annexed.has(nation) || annexed.has(own);
+  const overlord = vassals.get(own)?.overlord ?? nation;
+  const mark = markOf(nation, props);
   const name = nationName(nation);
   const state = stateOf(nation, props);
   return (
@@ -129,19 +139,28 @@ function Standing({ chosen, ...props }: PageProps & { chosen: Relation }) {
         <button type="button" className="button quiet" onClick={() => diplomacy.setNation("")}>
           All nations
         </button>
-        <button type="button" className="button" onClick={() => diplomacy.start(nation)}>
-          Propose a treaty
-        </button>
+        {!ended && (
+          <button type="button" className="button" onClick={() => diplomacy.start(nation)}>
+            Propose a treaty
+          </button>
+        )}
         <button type="button" className="button" onClick={() => diplomacy.writeTo(nation)}>
           Messages
         </button>
-        {!isWarWith(nation, props) && (
+        {!ended && overlord === nation && !isWarWith(nation, props) && (
           <button type="button" className="button danger" onClick={() => diplomacy.askWar(nation)}>
             Declare war
           </button>
         )}
       </div>
+      <Annexed {...props} nation={nation} />
+      {!annexed.has(nation) && mark && <p>{mark}.</p>}
       {state && <p className={state.threat ? "blocked" : undefined}>{state.words}</p>}
+      {!ended && overlord !== nation && (
+        <p className="hint">
+          As the vassal of {nationName(overlord)} you cannot declare war on {name}.
+        </p>
+      )}
       <div>
         <p>Relation: {relationOf(chosen, props)}.</p>
         <Causes title={`Why your relation with ${name} is so`} causes={chosen.causes} />

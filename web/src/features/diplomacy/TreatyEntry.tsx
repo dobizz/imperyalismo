@@ -5,6 +5,7 @@ import { contractKey } from "../../net/view";
 import { listAmounts } from "../economy/catalogue";
 import { isShort, setAside } from "./drafts";
 import { type PageProps, Question, Terms, timeTo, useFocusAfter } from "./shared";
+import { hiddenDebts, makesVassal, warningOf } from "./vassals";
 import { describeContract, signed } from "./words";
 
 /** A treaty in force or an open proposal, with what the player can do with it. */
@@ -132,18 +133,24 @@ function SignQuestion({
   diplomacy,
 }: QuestionProps & { terms: readonly TreatyTerm[] }) {
   const needs = setAside(terms);
+  const name = nationName(treaty.nation);
+  const warning = warningOf(terms, name);
+  const debts = hiddenDebts(terms, name);
   return (
     <Question
-      title={`Sign this with ${nationName(treaty.nation)}?`}
-      yes="Yes, sign"
-      no="Not now"
+      title={warning?.title ?? `Sign this with ${name}?`}
+      yes={warning?.yes ?? "Yes, sign"}
+      no={warning?.no ?? "Not now"}
+      danger={warning !== undefined}
       onYes={() => {
         close();
         diplomacy.accept(treaty);
       }}
       onNo={close}
     >
+      {warning && <p className="blocked">{warning.words}</p>}
       <Terms {...{ terms, catalogue, nationName }} />
+      {debts && <p className="blocked">{debts}</p>}
       <p>
         {needs.length > 0
           ? `Your signature takes ${listAmounts(needs, catalogue)} from you at once. What is paid later is set aside until then.`
@@ -154,12 +161,13 @@ function SignQuestion({
   );
 }
 
-function BreakQuestion({ treaty, close, catalogue, nationName, diplomacy }: QuestionProps) {
+export function BreakQuestion({ treaty, close, catalogue, nationName, diplomacy }: QuestionProps) {
+  const vassalage = makesVassal(treaty);
   const name = nationName(treaty.nation);
   const costs = catalogue.military.war;
   return (
     <Question
-      title={`Break this treaty with ${name}?`}
+      title={vassalage?.ours ? `Break away from ${name}?` : `Break this treaty with ${name}?`}
       yes="Yes, break it"
       no="Keep it"
       danger
@@ -169,6 +177,13 @@ function BreakQuestion({ treaty, close, catalogue, nationName, diplomacy }: Ques
       }}
       onNo={close}
     >
+      {vassalage && (
+        <p>
+          {vassalage.ours
+            ? "You are no longer their vassal: you pay no more tribute, and they do not protect you."
+            : "They are no longer your vassal. You can release them on their page instead, which costs nothing."}
+        </p>
+      )}
       <p>
         All of it ends at once, and {name} gets a cause for war.
         {costs &&
