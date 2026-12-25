@@ -66,3 +66,22 @@ func (b *Book) check(c *kernel.Coder, w *world.World, l *list) {
 		}
 	}
 }
+
+// StateOffers codes the offers of the rules, which version 10 of the state added.
+func (b *Book) StateOffers(c *kernel.Coder) {
+	for i := range b.nations {
+		l := &b.nations[i]
+		used := map[uint64]bool{} // For lookup only.
+		for j := range l.rules {
+			e := &l.rules[j]
+			kernel.CodeInt(c, &e.Offer)
+			if !c.Reading() || c.Err() != nil || e.Offer == 0 {
+				continue
+			}
+			if _, trades := e.Rule.(*Trade); used[e.Offer] || !trades && e.Outcome != NotRun {
+				c.Fail("an impossible offer of a rule of nation %d", l.nation)
+			}
+			used[e.Offer] = true
+		}
+	}
+}

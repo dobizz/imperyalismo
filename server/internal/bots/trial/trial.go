@@ -1,0 +1,174 @@
+// Package trial drives a match and its bots in step with the ticks, for tests and tools. It has no server,
+// goroutines or clock: a decision takes no time in the match, and its commands run as soon as a player's
+// could. So the same seeds always give the same match.
+package trial
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+
+	"github.com/dobizz/imperyalismo/server/internal/bots"
+	"github.com/dobizz/imperyalismo/server/internal/bots/driver"
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/state"
+	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
+)
+
+// ErrSeats reports a trial with too many seats.
+var ErrSeats = errors.New("too many seats")
+
+// Seat is one nation of a trial.
+type Seat struct {
+	Nation string
+	// Brain starts the bot of the seat. Without one nobody gives orders to the nation.
+	Brain bots.New
+	// Level is easy, medium, hard or insane. It decides how often the bot decides.
+	Level string
+}
+
+// Config describes a trial. The same one always gives the same match.
+type Config struct {
+	Content *content.Set
+	// Seed is that of the match. The bots get others, which say nothing about it.
+	Seed []byte
+	// Seats are at most 16, in order from seat 1.
+	Seats []Seat
+	// Days is the length of the match, which sets the pace of the calendar. A trial does not stop by itself.
+	Days int64
+}
+
+// Orders counts what became of the commands of a seat.
+type Orders struct {
+	Given, Refused int
+	// Most is the most commands that one decision gave.
+	Most int
+}
+
+// Trial is a match with bots. It is not safe for concurrent use, but several can run side by side.
+type Trial struct {
+	*state.Match
+	seats []seat
+}
+
+type seat struct {
+	nation string
+	player *driver.Player // Is nil if nobody plays.
+	turns  driver.Turns
+	feed   *vision.Feed
+	orders Orders
+	view   *pb.ViewSnapshot
+}
+
+// New returns a trial at tick 0.
+func New(config Config) (*Trial, error) {
+	if len(config.Seats) > kernel.MaxSeats {
+		return nil, ErrSeats
+	}
+	nations := map[kernel.Seat]string{}
+	for i, s := range config.Seats {
+		nations[number(i)] = s.Nation
+	}
+	m, err := state.New(state.Config{Content: config.Content, Seed: config.Seed, Seats: nations, Days: config.Days})
+	if err != nil {
+		return nil, err
+	}
+	t := &Trial{Match: m, seats: make([]seat, len(config.Seats))}
+	for i, s := range config.Seats {
+		t.seats[i] = seat{nation: s.Nation}
+		if s.Brain == nil {
+			continue
+		}
+		var seed int64
+		random, err := kernel.NewStream(config.Seed, fmt.Sprintf("trial bot %d", i+1))
+		if err == nil {
+			seed, err = random.Int64N(1 << 62)
+		}
+		if err != nil {
+			return nil, err
+		}
+		feed, _ := m.Feed(number(i)) // The seat has a nation.
+		t.seats[i].feed = feed
+		t.seats[i].turns = driver.NewTurns(s.Level, number(i))
+		t.seats[i].player = driver.NewPlayer(driver.PlayerConfig{
+			Content: config.Content, Brain: s.Brain, Level: s.Level,
+			Seed:  uint64(seed), //nolint:gosec // Not negative.
+			NewID: newIDs(i),
+		})
+	}
+	return t, nil
+}
+
+func number(i int) kernel.Seat { return kernel.Seat(i + 1) } //nolint:gosec // At most 16.
+
+// newIDs returns a source of command IDs that no other seat has.
+func newIDs(seat int) func() kernel.CommandID {
+	var last uint64
+	return func() kernel.CommandID {
+		last++
+		id := kernel.CommandID{0: byte(seat + 1)} //nolint:gosec // At most 16.
+		binary.BigEndian.PutUint64(id[8:], last)
+		return id
+	}
+}
+
+// Step runs one tick, tells the bots what became of their commands, and lets those decide whose turn it is.
+// An error means that the trial cannot go on. A brain that crashes is one.
+func (t *Trial) Step() error {
+	if err := t.Match.Step(); err != nil {
+		return err
+	}
+	for _, o := range t.Outcomes() {
+		if s := &t.seats[o.Seat-1]; s.player != nil {
+			s.result(o.ID, o.Result, t.Tick())
+		}
+	}
+	for i := range t.seats {
+		if s := &t.seats[i]; s.player != nil && s.turns.Due(t.Tick()) {
+			if err := t.decide(s, number(i)); err != nil {
+				return fmt.Errorf("the bot of %s at tick %d: %w", s.nation, t.Tick(), err)
+			}
+		}
+	}
+	return nil
+}
+
+func (t *Trial) decide(s *seat, seat kernel.Seat) error {
+	view, changes := s.feed.Catch()
+	s.view = view
+	s.player.See(view, changes)
+	answer, err := s.player.Think(context.Background())
+	if err != nil {
+		return err
+	}
+	orders, refused := s.player.Orders(answer)
+	s.orders.Given += len(orders) + refused
+	s.orders.Refused += refused
+	s.orders.Most = max(s.orders.Most, len(answer))
+	for _, o := range orders {
+		receipt, err := t.Submit(seat, o.ID, o.Payload)
+		if err != nil {
+			return err
+		}
+		if receipt.Result != kernel.Waiting {
+			s.result(o.ID, receipt.Result, 0)
+		}
+	}
+	return nil
+}
+
+func (s *seat) result(id kernel.CommandID, result kernel.Result, tick kernel.Tick) {
+	if s.player.Result(id, result, tick) && result != kernel.Accepted {
+		s.orders.Refused++
+	}
+}
+
+// Orders returns what became of the commands of a seat so far.
+func (t *Trial) Orders(seat kernel.Seat) Orders { return t.seats[seat-1].orders }
+
+// Seen returns the view, without hexes, that the bot of a seat decided on last, or nil if there is none. It must not be
+// changed.
+func (t *Trial) Seen(seat kernel.Seat) *pb.ViewSnapshot { return t.seats[seat-1].view }

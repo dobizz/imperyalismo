@@ -1,0 +1,187 @@
+import { create } from "@bufbuild/protobuf";
+import { expect, test } from "vitest";
+import { SupplyStage, WarfareSchema } from "../../net/gen/imperyalismo/v1/server_pb";
+import type { Unit, View } from "../../net/view";
+import { economy, province } from "../economy/testEconomy";
+import { governedView, hexOf } from "../governance/testGovernance";
+import { type Alerts, describeAlert, dismiss, NO_ALERTS, nextAlerts } from "./alerts";
+import { occupation, siege } from "./testMilitary";
+
+const NOBODY = new Set<bigint>();
+const base: View = { ...governedView(), tick: 100 };
+const unit = (id: bigint, column: number, more: Partial<Unit> = {}): Unit => ({
+  ...{ id, column, row: 50, owner: "austria", type: "archers", strength: 1000 },
+  ...more,
+});
+const army = (...units: Unit[]) => new Map(units.map((one) => [one.id, one]));
+const wars = (...list: [string, string][]) =>
+  create(WarfareSchema, { wars: list.map(([aggressor, defender]) => ({ aggressor, defender })) });
+
+/** The alerts after some views in a row. */
+const after = (views: Partial<View>[], gone = NOBODY, first: Alerts = NO_ALERTS): Alerts => {
+  let alerts = first;
+  let before = base;
+  for (const changes of views) {
+    const now = { ...before, ...changes };
+    alerts = nextAlerts(alerts, before, now, gone);
+    before = now;
+  }
+  return alerts;
+};
+const words = ({ list }: Alerts, place = "Graz") =>
+  list.map((alert) => describeAlert(alert, place, (key) => key.toUpperCase()));
+
+test("nothing is news in a view that changes nothing", () => {
+  expect(after([{}, { tick: 101 }])).toBe(NO_ALERTS);
+  expect(after([{ units: army(unit(1n, 1)) }, { units: army(unit(1n, 2)) }])).toBe(NO_ALERTS);
+});
+
+test("tells of units that are hit, those near each other as one fight", () => {
+  const units = army(unit(1n, 1), unit(2n, 3), unit(3n, 40));
+  const hit = (...ids: bigint[]) =>
+    new Map(
+      [...units].map(([id, one]) => [id, ids.includes(id) ? { ...one, strength: 900 } : one]),
+    );
+  const alerts = after([{ units }, { units: hit(1n) }, { units: hit(1n, 2n), tick: 110 }]);
+  expect(words(alerts)).toEqual(["2 of your units are under attack near Graz."]);
+  expect(alerts.list[0]).toMatchObject({ id: 1, until: 260 });
+  const again = after([
+    { units },
+    { units: hit(3n) },
+    { units: hit(1n, 3n) },
+    { units },
+    { units: hit(1n) },
+  ]);
+  expect(again.list.map(({ units }) => units)).toEqual([[3n], [1n]]);
+  const more = after([{ units }, { units: hit(1n, 3n) }]);
+  expect(words(more, "")).toEqual([
+    "One of your units is under attack.",
+    "One of your units is under attack.",
+  ]);
+  // Foreign units and civilians have nothing to tell.
+  const others = army(unit(1n, 1, { owner: "bavaria" }));
+  const weaker = army(unit(1n, 1, { owner: "bavaria", strength: 1 }));
+  expect(after([{ units: others }, { units: weaker }])).toBe(NO_ALERTS);
+  const { strength: _, ...civilian } = unit(1n, 1);
+  expect(after([{ units: army(civilian) }, { units: army({ ...civilian, column: 2 }) }])).toBe(
+    NO_ALERTS,
+  );
+});
+
+test("a starving unit that grows weaker is under attack only with an enemy next to it", () => {
+  const hungry = { supply: SupplyStage.STARVING };
+  const weak = unit(1n, 1, { ...hungry, strength: 900 });
+  const start = { units: army(unit(1n, 1, hungry)), warfare: wars(["austria", "bavaria"]) };
+  const enemy = (column: number) => unit(9n, column, { owner: "bavaria" });
+  expect(after([start, { units: army(weak) }])).toEqual(NO_ALERTS);
+  expect(after([start, { units: army(weak, enemy(5)) }])).toEqual(NO_ALERTS);
+  expect(after([start, { units: army(weak, enemy(2)) }]).list).toHaveLength(1);
+  const peace = { units: army(weak, enemy(2)), warfare: null };
+  expect(after([{ ...start, warfare: null }, peace])).toEqual(NO_ALERTS);
+});
+
+test("tells of units that are lost, but not of those that the player disbands", () => {
+  const units = army(unit(1n, 1), unit(2n, 2), unit(3n, 3));
+  expect(words(after([{ units }, { units: army(unit(3n, 3)) }]))).toEqual([
+    "You have lost 2 units near Graz.",
+  ]);
+  expect(words(after([{ units }, { units: army() }], new Set([1n, 2n])), "")).toEqual([
+    "You have lost a unit.",
+  ]);
+});
+
+test("tells of sieges of the player's towns, not of the player's own sieges", () => {
+  const sieges = new Map([
+    ["a", siege({ province: "graz", besieger: "bavaria" })],
+    ["b", siege({ province: "linz", besieger: "austria" })],
+  ]);
+  const alerts = after([{ sieges }, { sieges: new Map(sieges) }]);
+  expect(words(alerts)).toEqual(["BAVARIA besieges Graz."]);
+  expect(alerts.list[0]?.hex).toBe(hexOf("graz"));
+});
+
+test("tells of towns that fall and of those that are free again", () => {
+  const taken = occupation({ province: "linz", nation: "bavaria", occupying: true });
+  const lost = occupation({ province: "graz", nation: "bavaria" });
+  const held = {
+    occupations: new Map([
+      ["linz", taken],
+      ["graz", lost],
+    ]),
+  };
+  const none = { occupations: new Map() };
+  expect(words(after([held]))).toEqual([
+    "Graz: the town has fallen to you.",
+    "Graz: the town has fallen to BAVARIA.",
+  ]);
+  expect(words(after([held, none])).slice(2)).toEqual([
+    "Graz: you no longer hold the town.",
+    "Graz: the town is yours again.",
+  ]);
+  // Another transfer tick is no news, but another occupier is.
+  const later = new Map([["graz", { ...lost, transferTick: 9 }]]);
+  const first = { occupations: new Map([["graz", lost]]) };
+  expect(after([first, { occupations: later }]).list).toHaveLength(1);
+  const other = new Map([["graz", { ...lost, nation: "france" }]]);
+  expect(after([first, { occupations: other }]).list).toHaveLength(2);
+});
+
+test("a province that changes hands is one piece of news and not two", () => {
+  const graz = province({ province: "graz" });
+  const linz = province({ province: "linz" });
+  const held = {
+    economy: economy({ provinces: [graz] }),
+    occupations: new Map([
+      ["linz", occupation({ province: "linz", nation: "bavaria", occupying: true })],
+      ["graz", occupation({ province: "graz", nation: "bavaria" })],
+    ]),
+  };
+  const before = { ...base, ...held };
+  const now = { ...before, economy: economy({ provinces: [linz] }), occupations: new Map() };
+  expect(words(nextAlerts(NO_ALERTS, before, now, NOBODY), "Linz")).toEqual([
+    "Linz belongs to your nation now.",
+    "Linz no longer belongs to your nation.",
+  ]);
+  // Without an economy, before or after, there is nothing to compare.
+  expect(nextAlerts(NO_ALERTS, { ...before, economy: null }, before, NOBODY)).toBe(NO_ALERTS);
+  const gone = nextAlerts(NO_ALERTS, before, { ...now, economy: null }, NOBODY);
+  expect(gone.list.map(({ kind }) => kind)).toEqual(["townLeft"]);
+});
+
+test("tells of wars that others declare on the player", () => {
+  const alerts = after([
+    { warfare: wars(["austria", "france"], ["spain", "mali"], ["bavaria", "austria"]) },
+    { warfare: wars(["bavaria", "austria"]) },
+    { warfare: null },
+  ]);
+  expect(words(alerts)).toEqual(["BAVARIA has declared war on you."]);
+  expect(alerts.list[0]?.hex).toBeUndefined();
+});
+
+test("what has been dismissed stays away until it is over, and all of it ends", () => {
+  const units = army(unit(1n, 1));
+  const weaker = (strength: number) => ({ units: army(unit(1n, 1, { strength })) });
+  const start = after([{ units }, weaker(900)]);
+  const away = dismiss(dismiss(start, 1), 99);
+  const before = { ...base, ...weaker(900) };
+  const again = nextAlerts(away, before, { ...before, ...weaker(800), tick: 200 }, NOBODY);
+  expect(again.list).toEqual([expect.objectContaining({ id: 1, dismissed: true, until: 350 })]);
+  const later = { ...before, tick: 350 };
+  expect(nextAlerts(again, before, later, NOBODY).list).toEqual([]);
+});
+
+test("only a few are kept: skirmishes go first, then the oldest", () => {
+  const list: Alerts["list"] = ["a", "b", "c", "d", "e"].map((province, i) => ({
+    ...{ kind: "siege", province, units: [], id: i + 1, until: 999, dismissed: false },
+  }));
+  const war = { ...base, warfare: wars(["bavaria", "austria"]) };
+  const kept = (list: Alerts["list"]) =>
+    nextAlerts({ list, next: 6 }, base, war, NOBODY).list.map(({ id }) => id);
+  expect(kept(list)).toEqual([2, 3, 4, 5, 6]);
+  expect(kept(list.with(2, { ...list[2], kind: "attack" } as Alerts["list"][number]))).toEqual([
+    1, 2, 4, 5, 6,
+  ]);
+  expect(kept(list.with(3, { ...list[3], dismissed: true } as Alerts["list"][number]))).toEqual([
+    1, 2, 3, 5, 6,
+  ]);
+});

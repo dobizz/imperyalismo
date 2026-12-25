@@ -7,7 +7,9 @@ import { SoundControls } from "../../game/SoundControls";
 import { sound } from "../../game/sound";
 import { MatchStore } from "../../net/matchStore";
 import { EconomyPanel } from "../economy/EconomyPanel";
+import { useNations } from "../lobby/useNations";
 import { MarketPanel } from "../market/MarketPanel";
+import { Events } from "../military/Events";
 import { usePanels } from "../panel/usePanels";
 import { KnowledgePanel } from "../technology/KnowledgePanel";
 import { UnitPanel } from "../units/UnitPanel";
@@ -30,15 +32,28 @@ export function MatchScreen({ id }: { id?: string }) {
     <main style={{ position: "fixed", inset: 0 }}>
       <GameView bridge={bridge} source={id ? map.source : staticGeography} />
       {id && (
-        <header className="match-bar">
-          <MatchBar id={id} store={store} map={map} />
-          <EconomyPanel store={store} bridge={bridge} panels={panels} />
-          <MarketPanel store={store} bridge={bridge} panels={panels} />
-          <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
-          <SoundControls />
-          <UnitPanel store={store} bridge={bridge} />
-        </header>
+        <div className="over-map">
+          <header className="match-bar">
+            <MatchBar id={id} store={store} map={map} />
+            <EconomyPanel store={store} bridge={bridge} panels={panels} />
+            <MarketPanel store={store} bridge={bridge} panels={panels} />
+            <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
+            <SoundControls />
+          </header>
+          <Army store={store} bridge={bridge} />
+        </div>
       )}
     </main>
+  );
+}
+
+/** The units of the player and what happens to them. */
+function Army({ store, bridge }: { store: MatchStore; bridge: EventBridge }) {
+  const { nationName } = useNations();
+  return (
+    <>
+      <Events store={store} bridge={bridge} nationName={nationName} />
+      <UnitPanel store={store} bridge={bridge} nationName={nationName} />
+    </>
   );
 }

@@ -15,6 +15,7 @@ import (
 var (
 	ours       = "github.com/dobizz/imperyalismo/server/internal/"
 	brainsMay  = []string{"cmp", "container/heap", "container/list", "context", "errors", "fmt", "iter", "maps", "math", "math/bits", "math/rand/v2", "slices", "sort", "strconv", "strings", "unicode", "unicode/utf8", "google.golang.org/protobuf/proto", ours + "bots", ours + "content", ours + "gen/imperyalismo/v1"}
+	trialsMay  = []string{ours + "bots", ours + "bots/driver", ours + "content", ours + "gen/imperyalismo/v1", ours + "sim/kernel", ours + "sim/state", ours + "sim/vision"}
 	driversMay = []string{"google.golang.org/protobuf/proto", ours + "bots", ours + "content", ours + "gateway", ours + "gen/imperyalismo/v1", ours + "match", ours + "sim/kernel", ours + "sim/vision", ours + "store", ours + "telemetry"}
 )
 
@@ -26,6 +27,9 @@ func refused(path string, imports []string) []string {
 		if strings.HasPrefix(path, "driver/") {
 			standard := !strings.Contains(strings.Split(p, "/")[0], ".")
 			allowed = standard || slices.Contains(driversMay, p)
+		}
+		if strings.HasPrefix(path, "trial/") { // It has no clock, network or files.
+			allowed = slices.Contains(trialsMay, p) || slices.Contains([]string{"context", "encoding/binary", "errors", "fmt"}, p)
 		}
 		if !allowed {
 			bad = append(bad, p)
@@ -69,6 +73,7 @@ func TestImportsThatAreRefused(t *testing.T) {
 	for path, imports := range map[string][]string{
 		"brain.go":         {world, state, military, ours + "sim/vision", ours + "sim/kernel", ours + "match", "time", "os", "math/rand"},
 		"planner/trade.go": {world, ours + "store"},
+		"trial/trial.go":   {world, military, ours + "bots/planner", ours + "store", "time", "sync", "os"},
 		"driver/driver.go": {world, state, military, ours + "sim/economy", "github.com/jackc/pgx/v5"},
 	} {
 		if got := refused(path, imports); !slices.Equal(got, imports) {

@@ -39,6 +39,7 @@ import type {
   SpyReport,
   Stance,
   Stock,
+  SupplyReach,
   SupplyStage,
   TechnologyDelta,
   Terrain,
@@ -47,6 +48,7 @@ import type {
   Transport,
   UnitMove,
   UnitOrder,
+  UnitTerms,
   UnknownTechnology,
   ViewDelta,
   ViewSnapshot,
@@ -110,7 +112,14 @@ export interface Unit extends Sighting {
   readonly supply?: SupplyStage;
   /** The ID of the ship that the player's own unit is aboard. Missing on land, and for those of others. */
   readonly aboard?: bigint;
+  /** The strength that the player's own unit had when it was new. Missing for civilians, and for those of others. */
+  readonly fullStrength?: number;
+  /** The player's own unit lacks something else than food, such as gunpowder. Missing if not, and for all others. */
+  readonly lacksGoods?: boolean;
 }
+
+/** A siege, and whether its progress fades. */
+export type Siege = Readonly<SentSiege> & { readonly fading?: boolean };
 
 /** One row of the map by column. A hex that is missing is unexplored. */
 export type HexRow = readonly (Hex | undefined)[];
@@ -128,6 +137,8 @@ export interface Economy {
   readonly transport?: Readonly<Transport> | undefined;
   /** How the nation copes with its provinces: its load and capacity, and what follows from them. */
   readonly governance?: Readonly<Governance> | undefined;
+  /** What each type of unit takes that the nation would recruit now. */
+  readonly unitTerms: readonly Readonly<UnitTerms>[];
 }
 
 /** What the player may know of the world market. */
@@ -193,7 +204,7 @@ export interface View {
   /** The subsidies and loans of the player that are not paid, by contractKey. */
   readonly contracts: ReadonlyMap<string, Readonly<SentContract>>;
   /** The sieges of towns that the player's nation holds, and its own of others, see {@link siegeKey}. */
-  readonly sieges: ReadonlyMap<string, Readonly<SentSiege>>;
+  readonly sieges: ReadonlyMap<string, Siege>;
   /**
    * All wars, and the player's truces and the nations against which it has a cause for war. Null if
    * there is none of these.
@@ -203,6 +214,8 @@ export interface View {
   readonly occupations: ReadonlyMap<string, Readonly<SentOccupation>>;
   /** The reserves and rules of the player's own nation, as sent. Null if the server sends none. */
   readonly standingOrders: Readonly<SentStandingOrders> | null;
+  /** Where the supply of the player's own nation reaches, as sent. Null if the server sends none. */
+  readonly supplyReach: Readonly<SupplyReach> | null;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
@@ -229,6 +242,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     warfare: snapshot.warfare ?? null,
     occupations: new Map(snapshot.occupations.map((entry) => [entry.province, entry])),
     standingOrders: snapshot.standingOrders ?? null,
+    supplyReach: snapshot.supplyReach ?? null,
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -293,9 +307,7 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   if (delta.contracts) {
     draft.view.contracts = changeContracts(view.contracts, delta.contracts);
   }
-  if (delta.sieges) {
-    draft.view.sieges = changeSieges(view.sieges, delta.sieges);
-  }
+  draft.view.sieges = changeSieges(view.sieges, delta.sieges);
   if (delta.warfare) {
     draft.view.warfare = newWarfare(delta.warfare);
   }
@@ -304,6 +316,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.standingOrders) {
     draft.view.standingOrders = delta.standingOrders; // It replaces the part.
+  }
+  if (delta.supplyReach) {
+    draft.view.supplyReach = delta.supplyReach; // The same.
   }
   return draft.view;
 }
@@ -319,7 +334,7 @@ export function siegeKey({ province, besieger }: Pick<SentSiege, "province" | "b
 }
 
 function newEconomy(sent: SentEconomy): Economy {
-  const { finances, stock, flows, provinces, transport, governance } = sent;
+  const { finances, stock, flows, provinces, transport, governance, unitTerms } = sent;
   if (!finances) {
     throw new ViewError("an economy without finances");
   }
@@ -327,6 +342,7 @@ function newEconomy(sent: SentEconomy): Economy {
     finances,
     transport,
     governance,
+    unitTerms,
     stock: new Map(stock.map(({ good, amount }) => [good, amount])),
     flows: new Map(flows.map((flow) => [flowKey(flow), flow])),
     provinces: new Map(provinces.map((province) => [province.province, province])),
@@ -341,6 +357,7 @@ function changeEconomy(old: Economy | null, delta: EconomyDelta): Economy {
     finances: delta.finances ?? old.finances,
     transport: delta.transport ?? old.transport,
     governance: delta.governance ?? old.governance,
+    unitTerms: delta.unitTerms.length > 0 ? delta.unitTerms : old.unitTerms,
     stock: changeMap(
       old.stock,
       delta.stock.map(({ good, amount }: Stock) => [good, amount || undefined]),
@@ -477,10 +494,19 @@ function changeContracts(old: View["contracts"], delta: ContractDelta): View["co
   ]);
 }
 
-function changeSieges(old: View["sieges"], delta: SiegeDelta): View["sieges"] {
+/** A siege without a change stands still, so it does not fade any more. */
+function changeSieges(old: View["sieges"], delta: SiegeDelta | undefined): View["sieges"] {
+  const { removed = [], sieges = [] } = delta ?? {};
+  const named = new Set([...removed, ...sieges].map(siegeKey));
+  const still = [...old].filter(([key, { fading }]) => fading && !named.has(key));
   return changeMap(old, [
-    ...delta.removed.map((siege): [string, undefined] => [siegeKey(siege), undefined]),
-    ...delta.sieges.map((siege): [string, SentSiege] => [siegeKey(siege), siege]),
+    ...still.map(([key, siege]): [string, Siege] => [key, { ...siege, fading: false }]),
+    ...removed.map((siege): [string, undefined] => [siegeKey(siege), undefined]),
+    ...sieges.map((siege): [string, Siege] => {
+      const key = siegeKey(siege);
+      const fading = siege.progress < (old.get(key)?.progress ?? 0);
+      return [key, fading ? { ...siege, fading } : siege];
+    }),
   ]);
 }
 
@@ -615,7 +641,7 @@ class Draft {
   addUnits(units: readonly SentUnit[]) {
     for (const unit of units) {
       const { id, column, row, owner, type, step, route, order, stance, strength, morale } = unit;
-      const { routed, supply, aboard } = unit;
+      const { routed, supply, aboard, fullStrength, lacksGoods } = unit;
       this.#knownIndex(column, row);
       this.#visible().set(id, {
         ...{ id, column, row, owner, type },
@@ -625,6 +651,8 @@ class Draft {
         ...(routed && { routed }),
         ...(supply && { supply }),
         ...carried(aboard),
+        ...(fullStrength && { fullStrength }),
+        ...(lacksGoods && { lacksGoods }),
       });
     }
   }
@@ -638,7 +666,7 @@ class Draft {
   /**
    * Takes what has changed about a unit. The step is always the one it is on now. A route that is not
    * sent is the one before, without the hex that the unit is on now. An order, stance, strength, morale, rout,
-   * supply stage or ship that is not sent is the one before.
+   * supply or ship that is not sent is the one before.
    */
   moveUnit(move: UnitMove) {
     const { id, column, row, step, route, order, stance, strength, morale } = move;
@@ -660,6 +688,8 @@ class Draft {
       ...((move.routed ?? unit.routed) && { routed: true }),
       ...supplied(move.supply ?? unit.supply),
       ...carried(move.aboard ?? unit.aboard),
+      ...full(move.fullStrength || unit.fullStrength),
+      ...((move.lacksGoods ?? unit.lacksGoods) && { lacksGoods: true }),
     });
   }
 }
@@ -667,6 +697,11 @@ class Draft {
 /** The ship that a unit is aboard, or nothing for one that is not: the server sends 0 when it lands. */
 function carried(aboard: bigint | undefined): Pick<Unit, "aboard"> {
   return aboard ? { aboard } : {};
+}
+
+/** The full strength of a unit, or nothing for one that has none. */
+function full(fullStrength: number | undefined): Pick<Unit, "fullStrength"> {
+  return fullStrength ? { fullStrength } : {};
 }
 
 /** The supply stage of a unit, or nothing for one that is supplied. */

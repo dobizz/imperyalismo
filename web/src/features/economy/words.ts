@@ -129,6 +129,8 @@ export function describeWait(
       return "Waits: its year has not come.";
     case WaitReason.PREREQUISITE:
       return "Waits: it needs another technology first.";
+    case WaitReason.OCCUPIED:
+      return "Waits: another nation occupies the province.";
     default:
       return "Waits.";
   }
@@ -179,6 +181,14 @@ const INVALID_TARGETS: Partial<Record<string, string>> = {
   prospectProvince:
     "No survey was ordered. The province is surveyed, one is ordered already, or it is no longer yours.",
   cancelProspecting: "Nothing was cancelled. The survey is finished, gone or no longer yours.",
+  recruitUnit: "The unit was not ordered. The province is no longer yours.",
+  moveRecruitment: "The order was not moved. The unit is trained, cancelled or no longer yours.",
+  cancelRecruitment: "Nothing was cancelled. The unit is trained, gone or no longer yours.",
+};
+
+const NOT_ABLE: Partial<Record<string, string>> = {
+  recruitUnit:
+    "The unit was not ordered. The queue of the province is full, or your nation cannot train it there.",
 };
 
 /** Says why a command did not work, or returns nothing if it did. */
@@ -199,7 +209,7 @@ export function describeProblem(intention: Intention, outcome: CommandOutcome): 
         case CommandResultCode.RATE_LIMITED:
           return "The order was not carried out, because too many came at once. Try again in a moment.";
         case CommandResultCode.NOT_ABLE:
-          return "The nation cannot do that now.";
+          return NOT_ABLE[intention.case ?? ""] ?? "The nation cannot do that now.";
         default:
           return "The server refused the order.";
       }

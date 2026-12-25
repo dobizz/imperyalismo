@@ -22,7 +22,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-03: Economy planner
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-01, P4-11
 - **Files:** `server/internal/bots`
 - **Do:** Food first, then materials, trade and administrative capacity.

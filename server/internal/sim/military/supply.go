@@ -166,12 +166,12 @@ func (m *Military) fighting(unit world.UnitID) int64 {
 	return percent
 }
 
-// SupplyStages iterates over the units that are not supplied, in the order of their IDs.
+// SupplyStages iterates over the units that are not supplied or lack another good than food, in the order of their IDs.
 func (m *Military) SupplyStages() iter.Seq[world.Supply] {
 	return func(yield func(world.Supply) bool) {
 		for _, x := range m.shortages {
 			stage := m.rules.supply.stage(x.ticks)
-			if stage != world.Supplied && !yield(world.Supply{Unit: x.unit, Stage: stage}) {
+			if (stage != world.Supplied || x.dry) && !yield(world.Supply{Unit: x.unit, Stage: stage, Dry: x.dry}) {
 				return
 			}
 		}
@@ -253,14 +253,19 @@ func (s *supplier) inRange(u world.Unit, naval bool) bool {
 	}
 	a := s.areas[u.Owner-1][domain]
 	if a == nil {
-		known := unexplored
-		if s.sight.Known != nil {
-			known = s.sight.Known(u.Owner)
-		}
-		a = s.area(u.Owner, domain, s.sources(u.Owner, naval), known)
+		a = s.reaching(u.Owner, domain)
 		s.areas[u.Owner-1][domain] = a
 	}
 	return a.has(u.Hex)
+}
+
+// reaching returns how far the supply of a nation reaches by land or by sea.
+func (s *supplier) reaching(nation world.NationID, domain int) *supplyArea {
+	known := unexplored
+	if s.sight.Known != nil {
+		known = s.sight.Known(nation)
+	}
+	return s.area(nation, domain, s.sources(nation, domain == bySea), known)
 }
 
 // unexplored is the map of a nation that has seen nothing.

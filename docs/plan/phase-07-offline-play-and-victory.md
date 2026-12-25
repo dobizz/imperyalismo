@@ -14,7 +14,7 @@ A match that runs for days and ends fairly.
 
 ## P7-02: Trade and build rules
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-01, P4-11, P4-08
 - **Files:** `server/internal/sim/orders`
 - **Do:** Conditional offers and queue continuation.

@@ -123,6 +123,7 @@ function Pages({
           orders={orders}
           selected={province}
           select={setProvince}
+          store={store}
         />
       )}
       {page === "Budget" && <BudgetPage economy={economy} catalogue={catalogue} store={store} />}

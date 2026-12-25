@@ -14,12 +14,20 @@ type Kind uint8
 // The kinds.
 const (
 	KindTrainWorkers Kind = iota + 1
+	KindBuy
+	KindSell
+	KindBuild
 )
 
 // blankRule returns an empty rule of a kind, to be read into, or nil if there is no such kind.
 func blankRule(k Kind) Rule {
-	if k == KindTrainWorkers {
+	switch k {
+	case KindTrainWorkers:
 		return &TrainWorkers{}
+	case KindBuy, KindSell:
+		return &Trade{Buy: k == KindBuy}
+	case KindBuild:
+		return &Build{}
 	}
 	return nil
 }
@@ -41,16 +49,49 @@ type Rule interface {
 	// period returns every how many ticks the rule is evaluated.
 	period() kernel.Tick
 	// evaluate says what the rule would do now. It must change nothing.
-	evaluate(w World, nation world.NationID, budget Budget) answer
-	// fits reports whether what the rule names is in the world at all, for reading a saved match.
+	evaluate(w World, t turn, budget Budget) answer
+	// fits is [Fits].
 	fits(w *world.World) bool
 	// code codes the parameters.
 	code(c *kernel.Coder)
 }
 
+// Fits reports whether what a valid rule names is in the world at all, and its numbers are within the limits of
+// the content. A rule that does not fit must not get into a [Book].
+func Fits(r Rule, w *world.World) bool { return r.fits(w) }
+
+// turn is one evaluation of a rule.
+type turn struct {
+	*shift
+	entry *Entry // Only an action may change it.
+}
+
+// shift is what the evaluations of the rules of a nation at one tick share.
+type shift struct {
+	nation world.NationID
+	tick   kernel.Tick
+	pause  kernel.Tick // See Book.pause.
+	// cargo is what is on its way to the nation, once asked is set. No rule changes it.
+	cargo []economy.Amount
+	asked bool
+}
+
+// arriving returns how much of an asset is on its way to the nation.
+func (s *shift) arriving(w World, asset economy.Asset) kernel.Quantity {
+	if !s.asked {
+		s.cargo, s.asked = w.Arriving(s.nation), true
+	}
+	if at, ok := slices.BinarySearchFunc(s.cargo, asset, compareAsset); ok {
+		return s.cargo[at].Amount
+	}
+	return 0
+}
+
 // answer is what a rule would do: nothing, and why, or one action with everything that it costs.
 type answer struct {
-	outcome Outcome // Of an answer without an action.
+	// outcome is that of an answer without an action, or of the action if that is not Done.
+	outcome Outcome
+	refused Outcome // The outcome if the action is refused and that is not NotPossible.
 	cost    []economy.Amount
 	act     func() (kernel.Result, error)
 }
@@ -63,6 +104,8 @@ type World interface {
 	// Committed returns what the nation has ordered and not yet paid for.
 	Committed(nation world.NationID) []economy.Amount
 	Trainers
+	Traders
+	Builders
 }
 
 // Outcome is what came of the last evaluation of a rule. Saved matches hold these numbers, so add new ones at
@@ -82,11 +125,16 @@ const (
 	Hungry                      // The people of the province are hungry.
 	Insolvent                   // The nation is insolvent.
 	NoWorkers                   // The province has nobody to train.
+	OfferOpen                   // Its offer is in the market and waits for a match.
+	Withdrawn                   // It took its offer back, as the stock no longer asks for it, and pauses.
+	OfferLimit                  // The nation has as many open offers as it can have.
+	InDebt                      // The nation may not buy, because of a debt or a loan in default.
+	NoSite                      // The province cannot have what is left to build.
 	outcomeCount
 )
 
 // Failed reports whether the rule wanted to do something and could not.
-func (o Outcome) Failed() bool { return o > NothingToDo }
+func (o Outcome) Failed() bool { return o > NothingToDo && o != OfferOpen && o != Withdrawn }
 
 // Budget says what the rules of a nation can still spend.
 type Budget struct {

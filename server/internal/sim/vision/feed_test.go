@@ -38,6 +38,7 @@ type client struct {
 	market      *clientMarket  // The same.
 	technology  *clientTechnology
 	espionage   *clientEspionage
+	reach       *pb.SupplyReach
 }
 
 type clientEspionage struct {
@@ -127,6 +128,7 @@ type clientEconomy struct {
 	stock     map[string]int64
 	flows     map[flowKey][2]int64
 	provinces map[string]*pb.ProvinceEconomy
+	terms     []*pb.UnitTerms
 }
 
 type clientMarket struct {
@@ -164,6 +166,9 @@ type clientUnit struct {
 	routed   bool
 	supply   pb.SupplyStage
 	aboard   uint64
+	// full is 0 and lacks false for foreign units.
+	full  uint32
+	lacks bool
 }
 
 func moraleOf(m *uint32) int {
@@ -203,6 +208,7 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			hexes: map[uint32]clientHex{}, towns: map[uint32]bool{},
 			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{}, sieges: map[string]string{},
 			warfare: view.GetWarfare(), occupations: map[string]*pb.Occupation{},
+			reach: view.GetSupplyReach(),
 		}
 		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
 			return err
@@ -214,6 +220,7 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			c.economy = &clientEconomy{stock: map[string]int64{}, flows: map[flowKey][2]int64{}, provinces: map[string]*pb.ProvinceEconomy{}}
 			if err := c.economy.apply(&pb.EconomyDelta{
 				Finances: e.GetFinances(), Stock: e.GetStock(), Flows: e.GetFlows(), Provinces: e.GetProvinces(),
+				UnitTerms: e.GetUnitTerms(),
 			}); err != nil {
 				return err
 			}
@@ -305,6 +312,12 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return err
 		}
 	}
+	if r := delta.GetSupplyReach(); r != nil {
+		if proto.Equal(c.reach, r) {
+			return errors.New("the reach of supply did not change")
+		}
+		c.reach = r
+	}
 	for _, change := range delta.GetChangedHexes() {
 		if err := c.change(change); err != nil {
 			return err
@@ -351,6 +364,12 @@ func (c *client) apply(message *pb.ServerMessage) error {
 		if move.Aboard != nil {
 			u.aboard = move.GetAboard()
 		}
+		if move.GetFullStrength() != 0 {
+			u.full = move.GetFullStrength()
+		}
+		if move.LacksGoods != nil {
+			u.lacks = move.GetLacksGoods()
+		}
 		if u == before {
 			return fmt.Errorf("unit %x at %d does not change", move.GetId(), to)
 		}
@@ -390,6 +409,12 @@ func (e *clientEconomy) apply(delta *pb.EconomyDelta) error {
 			return fmt.Errorf("the economy of %s did not change", p.GetProvince())
 		}
 		e.provinces[p.GetProvince()] = p
+	}
+	if terms := delta.GetUnitTerms(); terms != nil {
+		if slices.EqualFunc(e.terms, terms, sameMessage) {
+			return errors.New("the terms of units did not change")
+		}
+		e.terms = terms
 	}
 	for _, key := range delta.GetLostProvinces() {
 		if e.provinces[key] == nil {
@@ -467,8 +492,11 @@ func (e *clientEconomy) same(f *clientEconomy) bool {
 		return e == f
 	}
 	return proto.Equal(e.finances, f.finances) && maps.Equal(e.stock, f.stock) && maps.Equal(e.flows, f.flows) &&
-		maps.EqualFunc(e.provinces, f.provinces, func(a, b *pb.ProvinceEconomy) bool { return proto.Equal(a, b) })
+		maps.EqualFunc(e.provinces, f.provinces, sameMessage) &&
+		slices.EqualFunc(e.terms, f.terms, sameMessage)
 }
+
+func sameMessage[T proto.Message](a, b T) bool { return proto.Equal(a, b) }
 
 func (c *client) applyOccupations(d *pb.OccupationDelta) error {
 	for _, province := range d.GetRemoved() {
@@ -578,8 +606,9 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 		now := clientUnit{
 			u.GetRow()*world.Width + u.GetColumn(), u.GetOwner(), u.GetType(), stepText(u.GetStep()), routeText(u.GetRoute()),
 			orderText(u.GetOrder()), u.GetStance(), u.GetStrength(), moraleOf(u.Morale), u.GetRouted(), u.GetSupply(), u.GetAboard(),
+			u.GetFullStrength(), u.GetLacksGoods(),
 		}
-		if own := now.owner == c.nation; own != (now.stance != 0) || own != (now.morale >= 0) || !own && (now.order != "" || now.strength > 4 || now.routed || now.supply != 0 || now.aboard != 0) {
+		if own := now.owner == c.nation; own != (now.stance != 0) || own != (now.morale >= 0) || !own && (now.order != "" || now.strength > 4 || now.routed || now.supply != 0 || now.aboard != 0 || now.full != 0 || now.lacks) {
 			return fmt.Errorf("nation %s gets %+v of %v", c.nation, now, u)
 		}
 		if old, ok := c.units[u.GetId()]; ok && old.owner == now.owner && old.kind == now.kind {
@@ -593,7 +622,7 @@ func (c *client) add(hexes []*pb.HexRun, towns []*pb.Town, units, lastSeen []*pb
 			return fmt.Errorf("unit %v is remembered on hex %v", u, h)
 		}
 		if u.GetStep() != nil || u.GetRoute() != nil || u.GetOrder() != nil || u.GetStance() != 0 ||
-			u.GetStrength() != 0 || u.Morale != nil {
+			u.GetStrength() != 0 || u.Morale != nil || u.GetFullStrength() != 0 || u.GetLacksGoods() {
 			return fmt.Errorf("a remembered unit on its way: %v", u)
 		}
 		c.lastSeen[at] = append(c.lastSeen[at], clientUnit{hex: at, owner: u.GetOwner(), kind: u.GetType()})
@@ -607,7 +636,7 @@ func (c *client) same(d *client) bool {
 		maps.Equal(c.towns, d.towns) && maps.Equal(c.units, d.units) &&
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
 		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage) &&
-		proto.Equal(c.warfare, d.warfare) &&
+		proto.Equal(c.warfare, d.warfare) && proto.Equal(c.reach, d.reach) &&
 		maps.EqualFunc(c.occupations, d.occupations, func(a, b *pb.Occupation) bool { return proto.Equal(a, b) })
 }
 

@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { EventBridge } from "../../game/bridge";
+import { hexCentre, WORLD_HEIGHT, WORLD_TOP, WORLD_WIDTH } from "../../game/hex";
+import { MAP_COLUMNS } from "../../game/worldMap";
+import type { MatchStore } from "../../net/matchStore";
+import type { View } from "../../net/view";
+import { useCatalogue } from "../economy/catalogue";
+import { Swatch } from "../governance/Legend";
+import { useMapOverlay } from "../match/useMapOverlay";
+import { type Alert, describeAlert, dismiss, NO_ALERTS, nextAlerts } from "./alerts";
+import { CampaignState } from "./SiegeSection";
+import { campaignsOf, describeCampaign, marksOf } from "./sieges";
+import { LAND_LOOK, SEA_LOOK, SUPPLY_OVERLAY } from "./supply";
+
+/** Moves the map so that a hex is in the middle. */
+export function lookAt(bridge: EventBridge, hex: number) {
+  const { x, y } = hexCentre(hex % MAP_COLUMNS, Math.floor(hex / MAP_COLUMNS));
+  bridge.emit("centreOn", { x: (x / WORLD_WIDTH) % 1, y: (y - WORLD_TOP) / WORLD_HEIGHT });
+}
+
+/** Beside the map: what has just happened, the sieges and occupations, and the switch for supply. */
+export function Events({
+  store,
+  bridge,
+  nationName,
+}: {
+  store: MatchStore;
+  bridge: EventBridge;
+  nationName: (key: string) => string;
+}) {
+  const [alerts, setAlerts] = useAlerts(store);
+  const view = useSyncExternalStore(store.subscribe, () => store.getState().view);
+  const campaigns = view ? campaignsOf(view) : [];
+  useMarks(bridge, view);
+  const { catalogue } = useCatalogue(alerts.list.length + campaigns.length > 0);
+  if (!view) {
+    return null;
+  }
+  const shown = alerts.list.filter(({ dismissed }) => !dismissed);
+  const describe = (alert: Alert) =>
+    describeAlert(alert, placeOf(alert, view, catalogue.province), nationName);
+  return (
+    <div className="events">
+      <SupplySwitch store={store} bridge={bridge} />
+      <Announcer alerts={shown} describe={describe} />
+      {shown.length > 0 && (
+        <section aria-label="Alerts">
+          <ul>
+            {shown.toReversed().map((alert) => {
+              const { id, hex } = alert;
+              const words = describe(alert);
+              return (
+                <li key={id} className="alert">
+                  {hex === undefined ? (
+                    <span className="grow">{words}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="link grow"
+                      title="Show it on the map"
+                      onClick={() => lookAt(bridge, hex)}
+                    >
+                      {words}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="button quiet"
+                    aria-label={`Dismiss: ${words}`}
+                    onClick={() => setAlerts((old) => dismiss(old, id))}
+                  >
+                    ×
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {campaigns.length > 0 && (
+        <section aria-label="Sieges and occupations">
+          <ul>
+            {campaigns.map((campaign) => {
+              const { key, hex } = campaign;
+              const name = describeCampaign(campaign, {
+                nation: nationName,
+                province: catalogue.province,
+              });
+              return (
+                <li key={key} className={campaign.own ? "campaign" : "campaign threat"}>
+                  {hex === undefined ? (
+                    <strong>{name}</strong>
+                  ) : (
+                    <button
+                      type="button"
+                      className="link"
+                      title="Show it on the map"
+                      onClick={() => lookAt(bridge, hex)}
+                    >
+                      {name}
+                    </button>
+                  )}
+                  <CampaignState campaign={campaign} name={name} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Where an alert happened, or empty. */
+function placeOf({ province, hex }: Alert, view: View, name: (key: string) => string): string {
+  const key =
+    province ??
+    (hex === undefined
+      ? ""
+      : view.hexes[Math.floor(hex / MAP_COLUMNS)]?.[hex % MAP_COLUMNS]?.province);
+  return key ? name(key) : "";
+}
+
+function useAlerts(store: MatchStore) {
+  const [alerts, setAlerts] = useState(NO_ALERTS);
+  useEffect(() => {
+    let before = store.getState().view;
+    const disbanded = new Set<bigint>();
+    return store.subscribe(() => {
+      const { view, pending } = store.getState();
+      for (const { intention } of pending) {
+        if (intention.case === "disbandUnit") {
+          disbanded.add(intention.value.unit as bigint);
+        }
+      }
+      if (view && before && view !== before) {
+        const [old, now] = [before, view];
+        const gone = new Set(disbanded);
+        setAlerts((alerts) => nextAlerts(alerts, old, now, gone));
+      }
+      before = view ?? before;
+    });
+  }, [store]);
+  return [alerts, setAlerts] as const;
+}
+
+/** Shows the sieges and occupations at their towns, also on a map that has just loaded. */
+function useMarks(bridge: EventBridge, view: View | null) {
+  const marks = view ? marksOf(campaignsOf(view)) : [];
+  // Most views change nothing here, and a new list would be drawn again.
+  const text = JSON.stringify(marks);
+  const latest = useRef(marks);
+  latest.current = marks;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the text says whether the marks changed.
+  useEffect(() => {
+    const controller = new AbortController();
+    const tell = () => bridge.emit("sieges", latest.current);
+    tell();
+    bridge.on("ready", tell, controller.signal);
+    return () => controller.abort();
+  }, [bridge, text]);
+}
+
+/** Reads out each new alert once, and not again when it changes or when another goes. */
+function Announcer({
+  alerts,
+  describe,
+}: {
+  alerts: readonly Alert[];
+  describe: (alert: Alert) => string;
+}) {
+  const heard = useRef(0);
+  /** As they were when they were new. Only their names may come later, with the catalogue. */
+  const [news, setNews] = useState<readonly Alert[]>([]);
+  useEffect(() => {
+    const fresh = alerts.filter(({ id }) => id > heard.current);
+    if (fresh.length > 0) {
+      heard.current = Math.max(...fresh.map(({ id }) => id));
+      setNews(fresh);
+    }
+  });
+  return (
+    <p role="status" className="unseen">
+      {news.map(describe).join(" ")}
+    </p>
+  );
+}
+
+function SupplySwitch({ store, bridge }: { store: MatchStore; bridge: EventBridge }) {
+  const [on, setOn] = useState(false);
+  useMapOverlay(store, bridge, on ? SUPPLY_OVERLAY : undefined, () => setOn(false));
+  return (
+    <section aria-label="Supply" className="supply">
+      <button
+        type="button"
+        className="button quiet"
+        aria-pressed={on}
+        title="Colour what the supply of your units reaches"
+        onClick={() => setOn(!on)}
+      >
+        Supply
+      </button>
+      {on && (
+        <ul className="legend" aria-label="Legend">
+          <li>
+            <Swatch look={LAND_LOOK} />
+            Land units are supplied
+          </li>
+          <li>
+            <Swatch look={SEA_LOOK} />
+            Ships are supplied
+          </li>
+          <li>Without a colour: out of reach</li>
+        </ul>
+      )}
+    </section>
+  );
+}

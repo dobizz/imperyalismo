@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
@@ -317,5 +319,55 @@ func TestInsolventArmy(t *testing.T) {
 	}
 	if hash(t, m) != hash(t, replay) || hash(t, m) != hash(t, restored) {
 		t.Error("the matches differ")
+	}
+}
+
+// The owner of a province follows its recruitment and what units take, sees how strong its units are when they are
+// new, and learns where its supply reaches. The other nation learns none of it.
+func TestMilitaryInTheView(t *testing.T) {
+	t.Parallel()
+	m := duel(t)
+	england := nationAt(t, m, 1)
+	give(t, m, england, economy.Money, 1_000_000)
+	give(t, m, england, "lumber", 10_000)
+	views := func() [2]*pb.ViewSnapshot {
+		var list [2]*pb.ViewSnapshot
+		for i := range list {
+			list[i], _ = m.View(kernel.Seat(i + 1)) //nolint:gosec // 1 and 2.
+		}
+		return list
+	}
+	queue := func(view *pb.ViewSnapshot) []*pb.Recruitment {
+		for _, p := range view.GetEconomy().GetProvinces() {
+			if p.GetProvince() == "york" {
+				return p.GetRecruitment()
+			}
+		}
+		return nil
+	}
+	if got := sendAll(t, m, 1, recruitCommand("york", "archers")); got[0] != kernel.Accepted {
+		t.Fatalf("result %d", got[0])
+	}
+	if q := queue(views()[0]); len(q) != 1 || q[0].GetUnit() != "archers" || q[0].GetPaid() || q[0].GetNeeded() == 0 {
+		t.Fatalf("queue %v", q)
+	}
+	needed := kernel.Tick(queue(views()[0])[0].GetNeeded())
+	steps(t, m, kernel.Tick(kernel.Economy)+1)
+	if q := queue(views()[0]); len(q) != 1 || !q[0].GetPaid() || q[0].GetDone() != 1 {
+		t.Errorf("queue %v", q)
+	}
+	steps(t, m, needed*kernel.Tick(kernel.Economy)+1)
+	got := views()
+	if q := queue(got[0]); len(q) != 0 {
+		t.Errorf("queue %v", q)
+	}
+	i := slices.IndexFunc(got[0].GetUnits(), func(u *pb.Unit) bool { return u.GetOwner() == "england" && u.GetType() == "archers" })
+	terms := got[0].GetEconomy().GetUnitTerms()
+	j := slices.IndexFunc(terms, func(x *pb.UnitTerms) bool { return x.GetUnit() == "archers" })
+	if i < 0 || j < 0 || got[0].GetUnits()[i].GetFullStrength() != terms[j].GetStrength() {
+		t.Errorf("unit %d and terms %d of %v", i, j, terms)
+	}
+	if len(got[0].GetSupplyReach().GetLand()) == 0 || proto.Equal(got[0].GetSupplyReach(), got[1].GetSupplyReach()) {
+		t.Error("the reach of supply is empty or that of another")
 	}
 }

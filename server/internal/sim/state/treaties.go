@@ -50,7 +50,7 @@ func (o treatyOrder) apply(
 		return kernel.Malformed, nil
 	case errors.Is(err, diplomacy.ErrNoTreaty):
 		return kernel.InvalidTarget, nil
-	case errors.Is(err, diplomacy.ErrLimit), errors.Is(err, diplomacy.ErrCannotPay),
+	case errors.Is(err, diplomacy.ErrLimit), errors.Is(err, diplomacy.ErrCannotPay), errors.Is(err, diplomacy.ErrCredit),
 		errors.Is(err, diplomacy.ErrKnowledge), errors.Is(err, diplomacy.ErrEmbassy),
 		errors.Is(err, diplomacy.ErrDuplicate), errors.Is(err, diplomacy.ErrAtWar), errors.Is(err, diplomacy.ErrAtPeace):
 		return kernel.NotAble, nil

@@ -10,13 +10,18 @@ import (
 //
 // Whoever takes people must hold them until [Economy.Discharge], so that nobody vanishes.
 func (e *Economy) Enlist(id world.ProvinceID, people kernel.Quantity) bool {
-	p := e.province(id)
-	if p == nil || people < 0 || people > p.laborers || p.population()-people < e.rules.balance.leastPopulation {
+	if !e.CanEnlist(id, people) {
 		return false
 	}
 	e.revision++
-	p.laborers -= people
+	e.province(id).laborers -= people
 	return true
+}
+
+// CanEnlist reports whether [Economy.Enlist] would take so many people.
+func (e *Economy) CanEnlist(id world.ProvinceID, people kernel.Quantity) bool {
+	p := e.province(id)
+	return p != nil && people >= 0 && people <= p.laborers && p.population()-people >= e.rules.balance.leastPopulation
 }
 
 // Discharge makes people laborers of a land province, such as those that Enlist took.

@@ -32,7 +32,7 @@ func TestStrengthIsForTheOwner(t *testing.T) {
 		return units[slices.IndexFunc(units, func(u *pb.Unit) bool { return u.GetId() == id })]
 	}
 	if own, foreign := of(2), of(1); own.GetStrength() != 1000 || own.Morale == nil || own.GetMorale() != 1000 ||
-		foreign.GetStrength() != 4 || foreign.Morale != nil {
+		own.GetFullStrength() != 1000 || foreign.GetStrength() != 4 || foreign.Morale != nil || foreign.GetFullStrength() != 0 {
 		t.Errorf("the owner gets %v, and the other %v", own, foreign)
 	}
 	for _, tt := range []struct {
@@ -67,6 +67,31 @@ func TestStrengthIsForTheOwner(t *testing.T) {
 				t.Errorf("strength %d, morale %d: nation %d gets %v, want %v", tt.strength, tt.morale, side.nation, got, want)
 			}
 		}
+	}
+}
+
+// A technology can change the full strength of a unit. Only its owner is told.
+func TestFullStrengthIsForTheOwner(t *testing.T) {
+	t.Parallel()
+	w := worldtest.New()
+	addUnit(t, w, 1, at(100, 142))
+	unit := addUnit(t, w, 2, at(101, 142))
+	if err := w.SetFullStrength(unit, 1000); err != nil {
+		t.Fatal(err)
+	}
+	v := start(w, ranges(3))
+	owner, other := connect(t, v, 2), connect(t, v, 1)
+	owner.receive(t)
+	other.receive(t)
+	if err := w.SetFullStrength(unit, 1200); err != nil {
+		t.Fatal(err)
+	}
+	v.Update(2)
+	if moves := owner.receive(t).GetMovedUnits(); len(moves) != 1 || moves[0].GetFullStrength() != 1200 {
+		t.Errorf("the owner gets %v", moves)
+	}
+	if moves := other.receive(t).GetMovedUnits(); len(moves) != 0 {
+		t.Errorf("another gets %v", moves)
 	}
 }
 

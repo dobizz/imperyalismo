@@ -10,8 +10,8 @@ import (
 )
 
 // A standing order of a nation must leave its reserves in the national stock. An order is often paid later than
-// it is given, so the economy remembers which workers a rule ordered, and trains them only while the reserves
-// stay. What a player orders itself, and food, upkeep, debts and treaties, take no notice of reserves. See
+// it is given, so the economy remembers which workers and buildings a rule ordered, and pays for them only while
+// the reserves stay. What a player orders itself, and food, upkeep, debts and treaties, take no notice of reserves. See
 // "Standing orders" in docs/design/gameplay.md.
 
 // Level is a kind of worker that is trained.
@@ -92,35 +92,43 @@ func (e *Economy) Bind(id world.ProvinceID, artisans, masters int) {
 }
 
 // Committed returns what the training that a nation has ordered in its provinces will take, whoever ordered
-// it. It is what stock is spoken for before it is paid. The order is that of the assets.
+// it, and the buildings that rules ordered and that are next in their queues. It is what stock is spoken for
+// before it is paid. The order is that of the assets.
 func (e *Economy) Committed(w *world.World, nation world.NationID) []Amount {
 	n := e.nation(nation)
 	if n == nil {
 		return nil
+	}
+	var list []Amount
+	add := func(asset Asset, q kernel.Quantity) {
+		if q == 0 {
+			return
+		}
+		at, ok := slices.BinarySearchFunc(list, asset, func(a Amount, asset Asset) int { return cmp.Compare(a.Asset, asset) })
+		if !ok {
+			list = slices.Insert(list, at, Amount{Asset: asset})
+		}
+		list[at].Amount += q
 	}
 	var artisans, masters kernel.Quantity
 	for i, owner := range e.owners(w) {
 		if p := &e.provinces[i]; owner == nation && p.builder == nation {
 			artisans += kernel.Quantity(p.newArtisans)
 			masters += kernel.Quantity(p.newMasters)
+			if len(p.queue) > 0 && p.queue[0].ruled && p.queue[0].escrow == 0 {
+				for _, c := range e.rules.buildings[p.queue[0].building.kind].cost {
+					add(c.asset, c.amount)
+				}
+			}
 		}
 	}
-	var list []Amount
 	for _, course := range []struct {
 		workers kernel.Quantity
 		cost    []amount
 	}{{artisans, n.rules.artisanCost}, {masters, n.rules.masterCost}} {
 		for _, c := range course.cost {
 			// Far from overflow: the rules limit the cost of a worker, and MaxTraining the workers of a province.
-			total := course.workers * c.amount
-			if total == 0 {
-				continue
-			}
-			at, ok := slices.BinarySearchFunc(list, c.asset, func(a Amount, asset Asset) int { return cmp.Compare(a.Asset, asset) })
-			if !ok {
-				list = slices.Insert(list, at, Amount{Asset: c.asset})
-			}
-			list[at].Amount += total
+			add(c.asset, course.workers*c.amount)
 		}
 	}
 	return list

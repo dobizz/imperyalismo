@@ -18,6 +18,8 @@ type work struct {
 	done int64
 	// escrow is the ID of the account that holds the cost, or 0 if it is not paid yet.
 	escrow uint32
+	// ruled is set if a standing order asked for it. See [Economy.BindWork].
+	ruled bool
 }
 
 // Work describes an entry of a construction queue.
@@ -194,7 +196,8 @@ func (e *Economy) cancelOrders(l *Ledger, p *province) error {
 }
 
 // construct does one economy tick of work on the first entry of every queue. It sets the whole cost aside
-// before the work starts, and waits until the nation has it. The provinces take turns by ID.
+// before the work starts, and waits until the nation has it, and above its reserves if a standing order asked
+// for the building. The provinces take turns by ID.
 // All work rests while the nation is insolvent.
 func (e *Economy) construct(w *world.World, l *Ledger) error {
 	occupied := e.occupied(w)
@@ -209,7 +212,7 @@ func (e *Economy) construct(w *world.World, l *Ledger) error {
 		first := &p.queue[0]
 		rule := &e.rules.buildings[first.building.kind]
 		if first.escrow == 0 {
-			if !affordable(l, owner, rule.cost) {
+			if !affordable(l, owner, rule.cost) || first.ruled && len(e.short(l, owner, rule.cost)) > 0 {
 				continue
 			}
 			if err := e.setAside(l, owner, first); err != nil {

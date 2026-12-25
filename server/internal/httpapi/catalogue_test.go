@@ -102,12 +102,22 @@ func TestCatalogue(t *testing.T) {
 	galleys := slices.Contains(move.Ships, "galleys")
 	if len(move.LandCosts) != world.TerrainCount || len(move.SeaCosts) != world.TerrainCount || !galleys ||
 		slices.Contains(move.Ships, "pikemen") || move.LandCosts[world.Plains] != 100 || move.LandCosts[world.Ocean] != 0 ||
-		move.SeaCosts[world.Ocean] != 100 || move.SeaCosts[world.UnknownTerrain] != 150 || move.UnitsPerOrder != 400 {
+		move.SeaCosts[world.Ocean] != 100 || move.SeaCosts[world.UnknownTerrain] != 150 || move.UnitsPerOrder != 400 || move.WaypointsPerOrder != 8 {
 		t.Errorf("movement = %+v", move)
 	}
 	merchants, _ := set.Units.Get("merchant_ships")
 	if _, has := got.Carries["galleys"]; has || got.Carries["merchant_ships"] != merchants.Carries {
 		t.Errorf("ships carry %v", got.Carries)
+	}
+	guns := got.Units[slices.IndexFunc(got.Units, func(u unitView) bool { return u.Key == "arquebusiers" })]
+	if want, _ := set.Units.Get("arquebusiers"); !reflect.DeepEqual(guns, unitView{
+		namedView: namedView{"arquebusiers", want.Name}, Class: "ranged", Upkeep: want.Upkeep, Food: want.Food,
+		Supplies: []amountView{{"gunpowder", want.Supplies[0].Amount}}, Requires: []string{"gunpowder"},
+	}) {
+		t.Errorf("arquebusiers = %+v", guns)
+	}
+	if got.War != (warView{-80, -100, -15, 10, -60, -20}) {
+		t.Errorf("war = %+v", got.War)
 	}
 	checkTechs(t, set, got)
 }
@@ -153,9 +163,6 @@ func checkTechs(t *testing.T, set *content.Set, got catalogueView) {
 		!slices.Equal(v.Needs, []string{"boat_building"}) || len(v.Effects) != len(caravel.Effects) ||
 		v.Effects[0] != (effectView{Kind: "unit", Class: "transport", Stat: "speed", Percent: caravel.Effects[0].Percent}) {
 		t.Errorf("caravel = %+v", v)
-	}
-	if !slices.ContainsFunc(got.Units, func(u namedView) bool { return u.Key == "arquebusiers" && u.Name != "" }) {
-		t.Errorf("units = %+v", got.Units)
 	}
 	want := calendarView{FirstYear: 1500, YearTicks: map[string]int64{"0": 43200, "7": 10080, "14": 20160, "30": 43200}}
 	if !reflect.DeepEqual(got.Calendar, want) {

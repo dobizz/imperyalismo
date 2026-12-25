@@ -224,10 +224,24 @@ type aboard struct{ w *world.World }
 
 func (a aboard) State(c *kernel.Coder) { a.w.StateAboard(c) }
 
-// addedIn9 returns how many bytes of the state came with version 9.
+// ruledWork codes the offers of rules and which buildings they asked for, which version 10 added.
+type ruledWork struct{ s *State }
+
+func (x ruledWork) State(c *kernel.Coder) {
+	x.s.Standing.StateOffers(c)
+	x.s.Economy.StateRuledWork(c)
+}
+
+// addedIn10 returns how many bytes of the state came with version 10.
+func addedIn10(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, ruledWork{s})) - len(encoded(t, nothing{}))
+}
+
+// addedIn9 returns how many bytes of the state came with version 9 and after it.
 func addedIn9(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, s.Wars)) + len(encoded(t, standing{s})) - 2*len(encoded(t, nothing{}))
+	return len(encoded(t, s.Wars)) + len(encoded(t, standing{s})) - 2*len(encoded(t, nothing{})) + addedIn10(t, s)
 }
 
 // addedIn8 returns how many bytes of the state came with version 8 and after it.

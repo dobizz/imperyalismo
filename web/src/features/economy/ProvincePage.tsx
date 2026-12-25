@@ -1,5 +1,8 @@
 import type { ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
+import type { MatchStore } from "../../net/matchStore";
 import type { Economy } from "../../net/view";
+import { RecruitmentSection } from "../military/RecruitmentSection";
+import { SiegeSection } from "../military/SiegeSection";
 import { formatMoney, formatShare } from "./amounts";
 import { ConstructionSection } from "./ConstructionSection";
 import { type Catalogue, listAmounts } from "./catalogue";
@@ -23,6 +26,7 @@ export function ProvincePage({
   orders,
   selected,
   select,
+  store,
 }: {
   economy: Economy;
   catalogue: Catalogue;
@@ -30,6 +34,7 @@ export function ProvincePage({
   /** The key of a province. If the nation does not have it, the first one shows. */
   selected: string;
   select: (province: string) => void;
+  store: MatchStore;
 }) {
   const provinces = [...economy.provinces.values()]
     .map((province) => ({ province, name: catalogue.province(province.province) }))
@@ -54,11 +59,19 @@ export function ProvincePage({
           })}
         </select>
       </div>
+      <SiegeSection store={store} province={key} provinceName={catalogue.province} />
       <ProductionSection province={shown} catalogue={catalogue} />
       {/* What was typed for one province must not go to another. */}
       <ConstructionSection
         key={`queue ${key}`}
         province={shown}
+        catalogue={catalogue}
+        orders={orders}
+      />
+      <RecruitmentSection
+        key={`recruits ${key}`}
+        province={shown}
+        terms={economy.unitTerms}
         catalogue={catalogue}
         orders={orders}
       />

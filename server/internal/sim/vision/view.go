@@ -10,10 +10,11 @@ import (
 
 // Snapshot returns everything that a nation may know after the last update, and whether there is
 // such a nation. The caller owns the result, but must not change its economy, market, technology,
-// espionage, embassies, sieges, wars, occupations and standing orders, which other views share. It has no sequence number: use a [Feed] for a client.
+// espionage, embassies, sieges, wars, occupations, standing orders and supply reach, which other views share. It has no
+// sequence number: use a [Feed] for a client.
 //
 // This is an allow-list: only what the code below, in economy.go, market.go, technology.go, espionage.go,
-// embassy.go, siege.go, standing.go, war.go and feed.go copies is sent.
+// embassy.go, siege.go, standing.go, war.go, army.go and feed.go copies is sent.
 // TestEveryFieldHasADecision records the decision for every field in the state, and fails for a field that
 // has none.
 //
@@ -46,6 +47,7 @@ func (v *Vision) snapshot(nation world.NationID, list func(*sight) []int32) (*pb
 		StandingOrders: s.standing,
 		Warfare:        s.warfare,
 		Occupations:    s.occupations,
+		SupplyReach:    v.reach(nation, s),
 	}, true
 }
 
@@ -192,6 +194,7 @@ func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Uni
 		unit.Routed = u.task.routed
 		unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
 		unit.Supply = pb.SupplyStage(u.force.supply)
+		unit.FullStrength, unit.LacksGoods = u.force.full, u.force.dry
 		if u.aboard != 0 {
 			unit.Aboard = v.issuer.id(nation, u.aboard)
 		}

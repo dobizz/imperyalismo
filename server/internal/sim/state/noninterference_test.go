@@ -640,6 +640,15 @@ func (p *pair) secretRules() {
 	tick := kernel.Tick(p.ordersRNG.IntN(100))
 	p.commandAt(tick, change, p.seats[nation], p.pack(reserveCommand("", 1+p.ordersRNG.Int64N(1_000_000))))
 	p.commandAt(tick+1, change, p.seats[nation], p.pack(ruleCommand(0, trainRule(capital.Key, artisanLevel, 1000))))
+	// Everybody sees the offers of a rule, so these post none: one has too much of the good to buy more, and the
+	// reserve keeps the other from selling. Nobody is shown the road.
+	p.commandAt(tick+1, change, p.seats[nation], p.pack(reserveCommand("arms", 1<<40)))
+	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, buyKind("silk", 5, 1, 1))))
+	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, sellKind("arms", 5, 9_000_000, 0))))
+	p.commandAt(tick+1, change, p.seats[nation], p.pack(putCommand(0, buildKind(capital.Key, step("road", "", 8)))))
+	for _, good := range []economy.Asset{"silk", "arms"} {
+		give(p.t, p.other.Match, nation, good, 1_000_000)
+	}
 }
 
 // lendSecretly gives two rivals a loan, which is repaid, and a subsidy that cannot be paid.
@@ -2374,6 +2383,15 @@ var leaks = map[string]leak{
 			for x := range s.State().World.Provinces() {
 				if x.Owner != p.player && len(s.State().Economy.Buildings(x.ID)) > s.State().Economy.Working(x.ID) {
 					e.Provinces[0].FreeSlots++
+				}
+			}
+		})
+	},
+	"how much others recruit": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeEconomy(batch, func(e *pb.Economy) {
+			for x := range s.State().World.Provinces() {
+				if x.Owner != p.player {
+					e.UnitTerms[0].People += int64(len(s.State().Military.Queue(x.ID)))
 				}
 			}
 		})

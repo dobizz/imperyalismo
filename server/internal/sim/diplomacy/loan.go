@@ -294,6 +294,34 @@ func (t *Treaties) mayBorrow(treaty *Treaty, side Side) error {
 	return nil
 }
 
+// InDefault reports whether a nation owes a loan that is in default. Until all of it is paid, the nation has no
+// credit: whatever money it could set aside elsewhere would be out of reach of its lender.
+func (t *Treaties) InDefault(nation world.NationID) bool {
+	return slices.ContainsFunc(t.contracts, func(k contract) bool {
+		if !k.defaulted {
+			return false
+		}
+		treaty, term := t.term(k)
+		return treaty.nation(term.debtor()) == nation && k.left(term) > 0
+	})
+}
+
+// discredited reports whether a side is in default and would promise money or borrow with a treaty. Only that
+// side may learn the answer.
+func (t *Treaties) discredited(treaty *Treaty, side Side) bool {
+	return slices.ContainsFunc(treaty.Clauses, func(c Clause) bool {
+		switch term := c.Term.(type) {
+		case *Payment:
+			return term.Payer == side && term.Asset == economy.Money
+		case *Subsidy:
+			return term.Payer == side && term.Asset == economy.Money
+		case *Loan:
+			return true // It would lend, or borrow.
+		}
+		return false
+	}) && t.InDefault(treaty.nation(side))
+}
+
 func (t *Treaties) bankrupt(ledger *economy.Ledger, nation world.NationID) bool {
 	return t.bank.Finances(ledger, nation).Stage == economy.Bankrupt
 }

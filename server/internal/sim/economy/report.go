@@ -72,12 +72,13 @@ type Wait uint8
 
 // The reasons.
 const (
-	NoWait         Wait = iota // Work goes on in the next economy tick.
-	WaitForTurn                // Others in the queue come first.
-	WaitForGoods               // The nation lacks a part of the cost.
-	WaitForCredit              // The nation is insolvent.
-	WaitForFood                // The people of the province are hungry.
-	WaitForWorkers             // The province has nobody to train.
+	NoWait            Wait = iota // Work goes on in the next economy tick.
+	WaitForTurn                   // Others in the queue come first.
+	WaitForGoods                  // The nation lacks a part of the cost.
+	WaitForCredit                 // The nation is insolvent.
+	WaitForFood                   // The people of the province are hungry.
+	WaitForWorkers                // The province has nobody to train.
+	WaitForLiberation             // Another nation occupies the province.
 )
 
 // WorkReport describes an entry of a construction queue.
@@ -122,7 +123,7 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 	}
 	for p := range w.Provinces() {
 		if p.Owner == id {
-			province := e.reportProvince(l, id, p.ID, deposits[p.ID-1])
+			province := e.reportProvince(l, id, p, deposits[p.ID-1])
 			province.Connection, province.Load = links[p.ID-1], loads[p.ID-1]
 			province.Unrest = int(e.provinces[p.ID-1].unrest)
 			if rate := n.rules.balance.unrestRate(r.Governance); p.Occupier != 0 {
@@ -138,7 +139,8 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 	return r
 }
 
-func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.ProvinceID, deposits []world.Deposit) ProvinceReport {
+func (e *Economy) reportProvince(l *Ledger, owner world.NationID, at world.Province, deposits []world.Deposit) ProvinceReport {
+	id := at.ID
 	p := *e.province(id) // A copy, whose lists stay as they are.
 	if p.builder != owner {
 		p.queue, p.newArtisans, p.newMasters, p.survey = nil, 0, 0, survey{}
@@ -182,16 +184,25 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		}
 		r.Buildings = append(r.Buildings, building)
 	}
-	insolvent := e.nation(owner).stage() >= Insolvent
+	rests := NoWait // Why no work of any kind goes on in the province.
+	switch {
+	case at.Occupier != 0:
+		rests = WaitForLiberation
+	case e.nation(owner).stage() >= Insolvent:
+		rests = WaitForCredit
+	}
 	for i, q := range p.queue {
 		work := WorkReport{Work: e.rules.describeWork(q)}
 		switch {
 		case i > 0:
 			work.Wait = WaitForTurn
-		case insolvent:
-			work.Wait = WaitForCredit
+		case rests != NoWait:
+			work.Wait = rests
 		case q.escrow == 0:
 			work.Missing = missing(l, owner, e.rules.buildings[q.building.kind].cost)
+			if len(work.Missing) == 0 && q.ruled { // Only the reserves stand in the way.
+				work.Missing = e.short(l, owner, e.rules.buildings[q.building.kind].cost)
+			}
 			work.Wait = waitFor(work.Missing)
 		}
 		r.Queue = append(r.Queue, work)
@@ -199,8 +210,8 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 	training := func(ordered, ruled uint16, from kernel.Quantity, cost []amount) (t TrainingReport) {
 		switch {
 		case ordered == 0:
-		case insolvent:
-			t.Wait = WaitForCredit
+		case rests != NoWait:
+			t.Wait = rests
 		case p.hunger > 0:
 			t.Wait = WaitForFood
 		case from < kernel.One:
@@ -214,7 +225,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 		}
 		return t
 	}
-	r.Survey = e.reportSurvey(l, owner, &p, insolvent)
+	r.Survey = e.reportSurvey(l, owner, &p, rests)
 	r.Deposits = reportDeposits(owner, &p, deposits)
 	r.Artisans = training(p.newArtisans, p.ruledArtisans, p.laborers, rules.artisanCost)
 	r.Masters = training(p.newMasters, p.ruledMasters, p.artisans, rules.masterCost)

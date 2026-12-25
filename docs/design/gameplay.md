@@ -143,7 +143,7 @@ The numbers are in `content/balance/economy.yaml`.
 
 - An offer is for whole units of one good. Its limit price is in thousandths of a ducat per unit. A nation has at most 20 open offers. They do not expire.
 - Cancelling gives back what is left. What a buyer does not have to pay comes back with each trade.
-- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. A nation that is bankrupt or has no province does not trade: all its offers are cancelled.
+- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. The same goes for a nation in [default on a loan](#loans-and-subsidies). A nation that is bankrupt or has no province does not trade: all its offers are cancelled.
 
 **Matching** comes after production, food and upkeep, and before recruiting. For each good:
 
@@ -280,7 +280,7 @@ War is between two nations and mutual. A nation declares it, and it counts from 
   - the other nation broke a treaty with it, defaulted on a loan from it or had a spy caught by it, in the last 168 hours;
   - the other nation owns a province that the declarer owned at the start of the match, or lost to it by occupation, as far as the declarer knows.
 
-  The nation is told beforehand against whom it has a cause. Border disputes and the defence of an ally are not causes yet.
+  The nation is told beforehand against whom it has a cause, and the client asks before it declares, with the cause and the cost. Border disputes and the defence of an ally are not causes yet.
 - **Without a cause** the declarer pays with relation and reputation, and unrest rises by 10 in each of its provinces that can rebel and is not occupied.
 - **Treaties:** all treaties between the two end as broken by the declarer, loans included, with one reputation penalty for all of them together. Open proposals between them lapse, and what was set aside goes back.
 - **Trade:** nations at war do not trade with each other, like an embargo from both sides. Their own settings stay as they are.
@@ -300,6 +300,7 @@ The numbers are in `content/balance/diplomacy.yaml`.
 - **Order:** of all instalments that are due, the one that became due first is paid first. Those of the same hour go by the order in which their treaties were proposed, and then of their terms.
 - **A subsidy** that is late for 24 hours breaks the treaty, in the name of the payer, with all that a broken treaty means.
 - **A loan** that is late for 24 hours is in **default**, which happens once to a loan and costs the borrower relation and reputation. All that is left is due at once, and each governance tick takes what the treasury holds above 0 until it is paid. The other terms of the treaty end at once, as when it is broken, but other loans in it go on.
+- **No credit after a default:** until all of the loan in default is paid, the borrower cannot post an offer to buy, promise money in a treaty, at once or in instalments, lend or borrow. Its open offers to buy and its open proposals of that kind end, and the money that comes back is there for the lender. It can still sell, give goods, receive gifts, build, train and make peace. If a proposal asks a nation in default for money or offers it a loan, only that nation is told that it cannot accept.
 - **Breaking** a treaty forgives what is left of the loans that the breaker lent. Those that the breaker borrowed are due at once: each governance tick takes what there is, and after 24 hours late they are in default too. An instalment that was late already keeps its time. A treaty of which only such a debt is left cannot be broken again, so no command frees a nation from a debt.
 - **Trust:** a subsidy or loan of 24 hours or more that is paid to its end earns its payer trust, at most once in 24 hours, and not if the two nations had one the other way round at the same time. So paying each other in circles, or many small coins that come back, does not build a reputation. A treaty in which a loan was due at once earns nobody trust.
 - **Bankruptcy:** the treaties of a bankrupt nation end without blame. What was set aside goes back, and its loans are forgiven, both those it owes and those it lent. Proposals to it lapse as usual.
@@ -396,6 +397,7 @@ The numbers are in `content/balance/military.yaml`.
 - Work on recruitment rests while a nation is insolvent. A unit that needs a technology cannot be ordered without it.
 - A technology changes the cost and time of units whose training starts after it is learned. Recruits in training keep the cost and time that they began with.
 - A new unit appears in the town of its province. Ships can be recruited in every province on a coast, without a port, and appear on the sea hex at that coast that is nearest to the town.
+- The page of a province shows the queue, what each unit takes and why it waits. In an [occupied](#occupation) province that is the occupation.
 - A nation can **disband** a unit at any time. Its people become laborers of the province where it stands, if the nation owns that, and otherwise of its own province with the nearest town. Occupied provinces take them only if the nation has no other. The goods and money are lost. A nation without a province cannot disband.
 
 ### Upkeep and morale
@@ -423,7 +425,8 @@ The numbers are in `content/balance/military.yaml`.
 - **Gunpowder** and other supplies besides food do not starve a unit. While a unit is in range and the stock does not cover all units that use the good, it deals 50%. Out of range it stays as it was when it last drew. Of this and the stage, the lower number counts.
 - **Merchant ships** eat, but nothing happens to them if they get nothing. Civilians eat only if the content says what, and nothing happens to them either.
 - **A cut-off army** that never gets back: from full morale and strength it routs after 110 minutes with half its strength, flees to a town, and is gone after 160 minutes unless the way takes it into range in time. If it gets there, it is fed, rallies once its morale is back, and keeps the strength that it had left. A routed unit whose town is out of range, or whose nation has no food, cannot rally, and starves there.
-- **What others see:** only the owner learns the stage of a unit.
+- **What the owner sees:** the stage of each unit, whether it goes without gunpowder or another such good, and on the map where supply reaches.
+- **What others see:** only the owner learns any of this.
 
 The numbers are in `content/balance/military.yaml`.
 
@@ -521,15 +524,23 @@ Standing orders are part of the simulation and run identically whether or not th
 
 Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the "while you were away" report with its reason.
 
-So far a nation can set reserves and train workers by rule. The other kinds of the table come with their own tasks.
+So far a nation can set reserves, and train workers, trade and build by rule. The other kinds of the table come with their own tasks.
 
 - **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
 - **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).
 - **When:** rules run directly after the commands of a tick, before movement. Those about the economy run once in each economy tick, nation by nation and by priority, and each sees what those before it did. They run the same whether or not anybody is connected.
-- **Cost:** a rule says what it would do and everything that it costs, and acts only if the whole cost is above the reserves. What was ordered and is not yet paid, such as workers who wait for their training, counts as spent. A rule can do no more than a command of the player.
+- **Cost:** a rule says what it would do and everything that it costs, and acts only if the whole cost is above the reserves. What was ordered and is not yet paid counts as spent: workers who wait for their training, and a building that a rule ordered and that is next in its queue. A rule can do no more than a command of the player.
 - **Paid later:** what a rule ordered is paid only while the reserves stay, also when they were set or raised afterwards. Until then it waits. What the player orders itself replaces the order of the rule and is not bound.
 - **Train workers:** "keep at least N artisans (or masters) in this province", with N from 1 to 1000. It orders what is missing, counts those who wait for their training, and orders fewer if the people or the stock above the reserves allow only some.
-- **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, or not possible now. A rule for a lost province stays and says so. It can still be turned off.
+- **Buy:** "buy up to N of a good at P or less each, while the stock is under S". When the stock and all cargo of the good on its way are under S, the rule posts an offer to everyone for what is missing, rounded up to whole units: at most N, and fewer if the money above the reserve pays only for some. **Sell:** "sell up to N at P or more each, while the stock is over S". It offers what is above S and the reserve of the good, and at most N.
+- **Offers of rules** follow the rules of the [market](#market), with its limits on quantity, price and open offers.
+  - A rule has at most one open offer. It rests in the market until it trades, and what is left of it after a trade stays. The next one follows in the first run after it is gone, also if the player cancelled it by hand. To stop that, turn the rule off.
+  - What an offer sets aside is spent. It counts neither as stock nor against a reserve that is raised later. The one exception is the rule that sells: it takes its offer back once the stock and the offer together are not above S and the reserve.
+  - When the stock no longer asks for the offer, the rule cancels it in its next run and gets everything back. Then it posts nothing for 10 minutes (`content/balance/orders.yaml`), so a stock that moves around S does not make it post and cancel in turns.
+  - The next run also cancels the offer of a rule that was changed or turned off. Removing a rule cancels it at once.
+  - Two rules of a nation never trade with each other, and each counts only its own offer. A nation that may not buy, because of a debt or a loan in default, gets that as the outcome.
+- **Build:** an ordered list of up to 10 entries for one province, each "this building, until the province has N of them". When the construction queue of the province is empty, the rule orders the first entry that is not reached. It waits for the money and goods of that entry and does not go on to the next. It passes over an entry that the province cannot have now, for want of a place, a known deposit, a free slot or a technology, and comes back to it when that changes. It remembers no position, so it builds again what was lost and counts what the player built. What it has ordered stays in the queue when the rule is turned off or removed, and can be cancelled there.
+- **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, offer open, offer taken back, no free offer, not allowed to buy because of a debt, building not possible here, or not possible now. A rule for a lost province stays and says so. It can still be turned off.
 
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
 

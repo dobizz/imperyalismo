@@ -51,7 +51,9 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |
 | `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
+| `server/internal/bots/planner` | The brain of all levels: the economy planner | The same as `bots` |
 | `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
+| `server/internal/bots/trial` | Matches with bots in step with the ticks, for tests and tools | Have a clock, goroutines or I/O, or show a bot more than its view |
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim` |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
@@ -139,7 +141,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 9 added wars, truces and what gives a nation a cause for war, reserves and standing orders, and which of the workers in training a rule asked for; an older match has none. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 9 added wars, truces and what gives a nation a cause for war, reserves and standing orders, and which of the workers in training a rule asked for; an older match has none. Version 10 added the open offers of standing orders, and which buildings in the queues a rule asked for; the rules of an older match have no offer. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -173,6 +175,25 @@ A bot never holds up a tick. In the goroutine of the match it only keeps the res
 
 **Cost:** for 16 insane bots and 3,200 units spread over the map, the goroutine of the match spends on them per tick, at p99, about 4 ms if units see 3 hexes and one in ten moves in each tick, 7 ms if they see 6, and 15 ms if they see 6 and all move. Measured once on an Apple M1 Pro. Most of it is the list of all units in sight, which is built whole for each decision.
 
+### The planner
+
+All levels play with the brain in `internal/bots/planner` until P8-06 tells them apart. Since the economy moves once a minute, it decides once for each economy tick and is silent in between, however often its level is asked.
+
+- **One summary, many parts.** A decision starts with one summary of the view: what is in stock, what each good gains in a minute once everything ordered is built, the labour and slots that are left, and the administrative load once the people have grown until they eat all the food. The parts of the planner go through it in turn and add what they order. Each is in a file of its own, so other planners can join the list.
+- **One budget.** The order of the parts is the order of spending: food, solvency, materials, administrative capacity, connections, growth, research, trade. A part that cannot pay yet takes its price out of the budget all the same, so that no later part spends what it is saving for. Money for an hour of upkeep and some timber stay as a reserve, which only food may touch.
+- **Nothing important is remembered.** Queues, training, surveys, research and offers are read from the view. The memory holds only the minute of the last decision, when offers were posted, and which orders were refused. A refused order waits 10 minutes, and twice as long after each further refusal, up to a day. A refused offer to buy stops all of them, because a debt or a loan in default stops them all.
+- **Food:** if less is made than eaten, it builds farms wherever there are hands, before everything else, and buys food if any is for sale. Otherwise it makes 12% more than is eaten, so that births are never held back, but only as far as it can govern the people whom that feeds.
+- **Solvency:** in debt, or with a loss and nothing beyond the reserve, it takes back what is not paid and orders nothing but food. If insolvent, it also takes back what is paid.
+- **Materials:** it looks for the fewest buildings that lead to a good, such as a sheep farm, a weaving shop and a paper mill, and builds no workshop whose inputs would run out. Austria and Venice have no place for a logging camp, so they use their first timber for farms, then for one sawmill and seats, and buy more if they can.
+- **Administration:** a governor's seat comes before the people need it. A quarter as many slots as there are provinces, at least one, are kept for seats.
+- **Growth:** mines for gold and silver, farms, surveys of one province at a time, some luxuries, and artisans where hands are short and luxuries are there. **Research** takes one technology at a time, the one that earns most for its price, if it pays within 72 hours.
+- **Trade:** it buys what it lacks for up to 1.3 times its worth, food for up to 3 times, and sells what is beyond its own stock. The worth of a good comes from the labour and goods in it, or from the prices of the last 48 hours within limits. It never counts on an answer.
+- **Not yet:** the view does not show events that wait for a choice, so the default applies. It does not use where deposits can be, which is in the game data but not in the public catalogue.
+
+### Trials
+
+`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, for information.
+
 ## Lobby API
 
 JSON over REST, for signed-in players only. The rules are in `lobby` and the endpoints in `httpapi`. Changes need the right `Origin`, and a body of at most 4 KiB without unknown fields.
@@ -205,24 +226,47 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 
 ### Selecting and ordering units
 
-Phaser owns the map and reports what was clicked. The React panel in `web/src/features/units` holds the selection and sends the orders through `MatchStore`; the two talk over the event bridge. Only the player's own units can be selected, and a unit that leaves the view leaves the selection.
+Phaser owns the map and reports what was clicked. The React bar in `web/src/features/units` holds the selection and sends the orders through `MatchStore`; the two talk over the event bridge. Only the player's own units can be selected, and a unit that leaves the view leaves the selection.
 
 | Action | Mouse and keyboard | Touch and buttons |
 | --- | --- | --- |
 | Select | Click a unit; Shift adds | Tap a unit |
 | Box select | Shift and drag; Shift adds to the selection | "Select area", then drag |
 | Store and recall a group | Ctrl or Cmd with 1 to 9, then 1 to 9 | |
-| Move | Right click the goal | "Move", tap the goal, then tap it again or "Go" |
+| Next army | N | "Next army" |
+| Move | Right click the goal, or M | "Move", tap the goal, then tap it again or "Go" |
+| Attack | Right click an enemy, or T | "Attack", the same way |
+| Attack-move, patrol, guard, embark, disembark | F, P, G, E, L | Their buttons, the same way. A patrol takes several hexes before "Go" |
 | Stop | X | "Stop" |
-| Leave "Move", then clear | Escape | "Clear" |
+| Stance: hold, defensive, aggressive | H, J, K | Their buttons |
+| Disband | B, then confirm | "Disband", then confirm |
+| Ask about a hex of others | Click it, or I for the middle of the screen | Tap it, or "Look" |
+| Leave an order, then clear | Escape | "Clear" |
 
-The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and pinching. That is why a box needs Shift or its button, and why stop is X and not S, which pans.
+The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and pinching. That is why a box needs Shift or its button, and why stop is X and not S, which pans. Each button shows its key.
+
+- **Only what applies** to the selection is offered: `orders.ts` decides that from the view and the catalogue, only to keep the bar short. The server has the last word.
+- **Without a pointer:** every order that needs a place also has a list of what is near, such as towns, enemies or ships, and the middle of the screen. Enter gives the order.
+- **What the bar says:** of one unit all that its owner knows, and of several a summary by type. Of foreign units only the type and the quarters of strength, and who owns or occupies the hex.
+- **War:** a right click attacks only who is at war with the player, and is a move otherwise. The order to attack a unit of a nation at peace, and "Declare war" beside a hex of that nation, open a dialog with the cause, the cost or the end of the truce. Nothing else declares war. An attack that asked for it is sent once the war is in the view. Peace and the rest of diplomacy come with P6-14.
 
 **Path preview:** while a goal is pointed at, the client plans the way itself in `web/src/game/path.ts`, a copy of the pathfinder of the server, over the hexes of its own view and with the costs from the catalogue. So it shows nothing that the player does not know. It does so for at most 12 starting places. Both pathfinders are tested on `web/src/game/pathCases.json`; `go test ./internal/sim/military -run PathCases -update-paths` writes that file. Once ordered, the map draws the route that the server reports.
+
+### Sieges, alerts and supply on the map
+
+`web/src/features/military` shows what happens to the armies of the player, in a column beside the map.
+
+- **Sieges and occupations** that the view has are listed there, at the town on the map (`SiegeLayer`) and in the page of the province. A siege has its progress and whether it rises, stands still or fades. The time left comes from the progress and pace in the view, at the pace of now, and that of an occupation from its transfer tick. The view does not say that a siege fades: the client sees it from progress that falls.
+- **Alerts** come from comparing each view with the one before (`alerts.ts`), so they tell nothing beyond the view, and nothing about the time without a connection except what the next view shows. There is one for units under attack or lost, for a town besieged, fallen, taken or free again, for a province that changes hands and for a war declared on the player. More of the same within 3 hexes, or in the same province, joins an alert. At most 5 are kept: skirmishes go first, then the oldest. They end after 2 minutes, those of a fight 30 seconds after the last hit, or when dismissed. Each is read out politely once. A click takes the map there. They are not saved, and there is no e-mail or browser notification (P7-07).
+- **Hits:** a unit that lost strength was hit, unless it starves and no enemy is next to it. The loss of a unit that the player disbanded is no alert.
+- **Supply:** a switch colours where land units and ships draw supply, as the view says it. The client does not work out the rule. What the nation has not explored stays blank, although it may be within reach. The two differ in lightness and pattern.
+- **One overlay at a time:** turning this one on turns off that of governance, and the other way round (`useMapOverlay`).
 
 ### Panels over the map
 
 `web/src/features/panel` has the frame that the economy, the market and knowledge share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
+
+**The page of a province** in the economy panel has the queue for units below that for buildings: what a unit costs, how many people and how long it takes, its strength and upkeep, and which technology a locked one needs. Orders in the queue can be moved and cancelled, and say why they wait. These numbers are in the view, because technologies change them for each nation.
 
 **The market panel** in `web/src/features/market` shows offers, prices, cargo and partners from the store and sends `PostOffer`, `CancelOffer`, `SetTariff` and `SetEmbargo`. It explains the rules but decides nothing.
 
@@ -249,9 +293,9 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 ### Game data to display
 
-`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 54 KB. The client shows it and decides nothing with it.
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 57 KB. The client shows it and decides nothing with it.
 
-- It holds `goods`, `buildings`, `units` (their names), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, and how many units one order takes. `carries` says how many land units each type of ship takes aboard, for those that take any.
+- It holds `goods`, `buildings`, `units` (their names, class, upkeep, what they eat and use, and the technologies they need), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, how many units one order takes and how many waypoints a patrol has. `war` has the points that a declaration of war changes, with and without a cause and for broken treaties. `carries` says how many land units each type of ship takes aboard, for those that take any.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
@@ -292,6 +336,8 @@ A player's own unit also has its `order`, with the kind and the goal, waypoints 
 
 In the state, a unit goes after another by the number that vision gave it for this nation (`world.Contact`), never by the server's ID. That number ends when the unit goes out of sight, so an order cannot find it again by mistake. `sim/military` gets what a nation knows, whom it sees and who is hostile to it as functions (`military.Sight`), and decides by nothing else.
 
+A player's own unit also has its `full_strength`, what it had when it was new, and `lacks_goods` while it goes without something besides food, such as gunpowder. `supply_reach` is a part of the view: the hexes on which the nation's land units and its ships draw supply, as stretches. It is worked out when the economy of the nation, the owners of provinces or what it has explored has changed, and sent whole when it differs.
+
 ### A nation's own economy
 
 A view has an `Economy` part with only the nation's own data. Amounts are `int64` thousandths.
@@ -320,9 +366,9 @@ A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [
 
 ### Standing orders
 
-`SetReserve`, `PutRule`, `MoveRule` and `RemoveRule` take the nation from the seat. A rule is named by its number in the nation's own list, and its kind is a `oneof`. A good that does not exist is `MALFORMED`, a full list `NOT_ABLE`, and a rule or province that is missing or foreign `INVALID_TARGET`.
+`SetReserve`, `PutRule`, `MoveRule` and `RemoveRule` take the nation from the seat. A rule is named by its number in the nation's own list, and its kind is a `oneof`. A good or building that does not exist, and an offer beyond the limits of the market, is `MALFORMED`, a full list `NOT_ABLE`, and a rule or province that is missing or foreign `INVALID_TARGET`.
 
-`sim/orders` holds the book of reserves and rules. A kind of rule implements one interface: it checks its parameters, says in which ticks it runs, and answers that there is nothing to do, why it cannot act, or one action with everything that it costs. It reaches the match only through `orders.World`, which `sim/state` fills in with the same functions that commands use. The engine compares the cost with the stock above the reserves before it acts. `sim/economy` asks for the reserves again when it pays for what a rule ordered.
+`sim/orders` holds the book of reserves and rules. A kind of rule implements one interface: it checks its parameters, says in which ticks it runs, and answers that there is nothing to do, why it cannot act, or one action with everything that it costs. It reaches the match only through `orders.World`, which `sim/state` fills in with the same functions that commands use. The engine compares the cost with the stock above the reserves before it acts. `sim/economy` asks for the reserves again when it pays for what a rule ordered. A rule that trades has the number of its open offer in the book, and the engine takes that offer back in the first run after the rule was changed or turned off.
 
 A view has the nation's own reserves and rules in `standing_orders`. A delta replaces the whole part when anything in it changed.
 

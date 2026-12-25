@@ -23,7 +23,8 @@ export function OfferForm({
   nationName,
   goods,
   trading,
-}: PageProps & { economy: Economy }) {
+  inDefault,
+}: PageProps & { economy: Economy; inDefault: boolean }) {
   const { draft, setDraft } = trading;
   const { side, good, restricted, partners, editing } = draft;
   const buying = side === OfferSide.BUY;
@@ -168,6 +169,11 @@ export function OfferForm({
         )}
         {buying && economy.finances.stage !== SolvencyStage.SOLVENT && (
           <p className="blocked">A nation with a debt cannot offer to buy.</p>
+        )}
+        {buying && inDefault && (
+          <p className="blocked">
+            Your nation is in default on a loan. It cannot offer to buy until the loan is paid.
+          </p>
         )}
         {editing && (
           <p className="notice">

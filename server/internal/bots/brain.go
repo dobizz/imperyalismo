@@ -48,7 +48,7 @@ type Brain interface {
 // New starts a brain with an empty memory.
 type New func(Game) Brain
 
-// Idle returns a brain that never does anything. All levels use it until there are planners.
+// Idle returns a brain that never does anything. Tests and tools use it. All levels play with package planner.
 func Idle(Game) Brain { return idle{} }
 
 type idle struct{}

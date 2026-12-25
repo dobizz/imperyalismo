@@ -48,6 +48,7 @@ const QUICK = [
   "knowledge.spec.ts",
   "market.spec.ts",
   "movement.spec.ts",
+  "siege.spec.ts",
 ];
 
 export default defineConfig({
@@ -70,7 +71,7 @@ export default defineConfig({
       testIgnore: QUICK,
       use: { ...devices["Desktop Chrome"], baseURL: previewClient },
     },
-    // The same files, with quicker construction and marching, and few matches per player.
+    // The same files, with quicker construction, marching and sieges, and few matches per player.
     {
       name: "economy",
       testMatch: QUICK,

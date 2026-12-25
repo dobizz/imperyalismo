@@ -1,4 +1,5 @@
 /** The static technology data of `GET /api/catalogue`, for display. */
+import type { SentUnitType } from "../military/catalogue";
 
 export interface SentEffect {
   kind: string;
@@ -24,7 +25,7 @@ export interface TechInfo {
 }
 
 export interface SentKnowledge {
-  units?: { key: string; name: string }[];
+  units?: SentUnitType[];
   techs?: {
     key: string;
     name: string;

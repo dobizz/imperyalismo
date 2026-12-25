@@ -11,6 +11,8 @@ export interface Movement {
   readonly ships: ReadonlySet<string>;
   /** The most units that one order may name. */
   readonly unitsPerOrder: number;
+  /** The most waypoints of a patrol. */
+  readonly waypointsPerOrder: number;
 }
 
 /** Ways are worked out for units on this many hexes at most, because each takes a while. */

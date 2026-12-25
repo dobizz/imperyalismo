@@ -51,6 +51,9 @@ type Military struct {
 	// follows from what the nation has and knows, and is kept only to save work. See [Military.area].
 	areas [][2]supplyArea
 
+	// revision is not part of the state. See [Military.Revision].
+	revision uint64
+
 	// chance is the secret that the luck of every strike comes from. See [Military.SetChance].
 	chance [chanceSize]byte
 }
@@ -83,6 +86,7 @@ func New(w *world.World) (*Military, error) {
 func (m *Military) SetEffects(w *world.World, id world.NationID, fx *effects.Effects) {
 	if id > 0 && int(id) <= len(m.nations) {
 		m.nations[id-1] = m.rules.with(fx, w.Content())
+		m.revision++
 	}
 }
 

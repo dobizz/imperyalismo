@@ -105,6 +105,53 @@ func (c *client) read() {
 	}
 }
 
+// A nation in default on a loan cannot put money out of reach of its lender, in the market or in a treaty.
+func TestDefaultEndsCredit(t *testing.T) {
+	t.Parallel()
+	m := duel(t)
+	england := nationAt(t, m, 1)
+	setMoney(t, m, england, 10_000)
+	give(t, m, nationAt(t, m, 2), economy.Money, 10_000)
+	signDuel(t, m, loanTerm(other, 10_000, 20_000, 1, 1))
+	buy := postCommand(pb.OfferSide_OFFER_SIDE_BUY, "tea", 1, 5_000)
+	if got := send(t, m, 1, buy); got != kernel.Accepted {
+		t.Fatalf("an offer before the default: %v", got)
+	}
+	setMoney(t, m, england, 0)
+	// Instalments are due on whole hours only.
+	if err := m.State().Treaties.Run(27*kernel.Tick(kernel.Governance), m.State().Ledger, m.State().Relations); err != nil {
+		t.Fatal(err)
+	}
+	if !m.State().Treaties.InDefault(england) {
+		t.Fatal("not in default")
+	}
+	steps(t, m, m.Tick()+kernel.Tick(kernel.Economy))
+	if own := marketOf(t, m, 1).GetOwnOffers(); len(own) != 0 {
+		t.Errorf("open offers: %v", own)
+	}
+	setMoney(t, m, england, 10_000)
+	for name, command := range map[string]*pb.Command{
+		"an offer to buy": buy, "a promise": proposeTo("france", pays(sender, 5, 1)),
+		"another loan": proposeTo("france", loanTerm(other, 10, 10, 1, 1)),
+	} {
+		if got := send(t, m, 1, command); got != kernel.NotAble {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	// A standing order cannot either, and says why.
+	put := &pb.Command{Intention: &pb.Command_PutRule{PutRule: &pb.PutRule{On: true, Kind: &pb.PutRule_Buy{
+		Buy: &pb.TradeRule{Good: "tea", Quantity: 1000, Price: 1_000, Stock: 1_000_000},
+	}}}}
+	if got := send(t, m, 1, put); got != kernel.Accepted {
+		t.Fatalf("a rule to buy: %v", got)
+	}
+	steps(t, m, m.Tick()+kernel.Tick(kernel.Economy))
+	view, _ := m.View(1)
+	if rules := view.GetStandingOrders().GetRules(); len(rules) != 1 || rules[0].GetOutcome() != pb.RuleOutcome_RULE_OUTCOME_IN_DEBT {
+		t.Errorf("the rule: %v", rules)
+	}
+}
+
 // Money from a payment or a loan takes a nation out of insolvency, and it goes on as before. Its lender is told
 // of the insolvency, and nothing else of its treasury.
 func TestBailout(t *testing.T) {

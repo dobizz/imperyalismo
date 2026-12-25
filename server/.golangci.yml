@@ -30,6 +30,7 @@ linters:
           files:
             - "**/internal/bots/**"
             - "!**/internal/bots/driver/**"
+            - "!**/internal/bots/trial/**"
             - "!$test"
           list-mode: strict
           allow:
@@ -72,6 +73,25 @@ linters:
             - github.com/dobizz/imperyalismo/server/internal/sim/vision$
             - github.com/dobizz/imperyalismo/server/internal/store$
             - github.com/dobizz/imperyalismo/server/internal/telemetry$
+        # A trial runs a match with bots without a server. It has the match, but not a clock or goroutines, and it
+        # shows the bots only their views. No brain and no driver may import it.
+        bot-trial:
+          files:
+            - "**/internal/bots/trial/**"
+            - "!$test"
+          list-mode: strict
+          allow:
+            - context$
+            - encoding/binary$
+            - errors$
+            - fmt$
+            - github.com/dobizz/imperyalismo/server/internal/bots$
+            - github.com/dobizz/imperyalismo/server/internal/bots/driver$
+            - github.com/dobizz/imperyalismo/server/internal/content$
+            - github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1$
+            - github.com/dobizz/imperyalismo/server/internal/sim/kernel$
+            - github.com/dobizz/imperyalismo/server/internal/sim/state$
+            - github.com/dobizz/imperyalismo/server/internal/sim/vision$
     forbidigo:
       analyze-types: true
       forbid:

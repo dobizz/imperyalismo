@@ -73,7 +73,27 @@ func (s *State) books() vision.Books {
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
+		Armies: armyBook{s},
 	}
+}
+
+// armyBook shows vision what a nation recruits and where its supply reaches.
+type armyBook struct{ state *State }
+
+func (b armyBook) Recruits(nation world.NationID, at world.Province) []military.RecruitReport {
+	return b.state.Military.ReportRecruits(b.state.Economy, b.state.Ledger, nation, at)
+}
+
+func (b armyBook) Harbour(id world.ProvinceID) bool { return b.state.Military.Harbour(id) }
+
+func (b armyBook) Terms(nation world.NationID) []military.Terms {
+	return b.state.Military.Terms(nation)
+}
+
+func (b armyBook) Revision() uint64 { return b.state.Military.Revision() }
+
+func (b armyBook) Reach(nation world.NationID) military.Reach {
+	return b.state.Military.Reach(b.state.World, b.state.Economy, b.state.sight(), nation)
 }
 
 // connect makes what the nations know count in the economy, the military and the treaties.
@@ -236,6 +256,10 @@ func (s *State) State(c *kernel.Coder) {
 		s.Standing.State(c, s.World)
 		s.Economy.StateRuled(c)
 	}
+	if c.Err() == nil && c.Since(10) {
+		s.Standing.StateOffers(c)
+		s.Economy.StateRuledWork(c)
+	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
 	}
@@ -305,6 +329,13 @@ func (s *State) check(c *kernel.Coder) {
 	}
 	if err := s.Market.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
+	}
+	for n := range s.World.Nations() {
+		for _, e := range s.Standing.Rules(n.ID) {
+			if e.Offer > s.Market.Issued(n.ID) { // Otherwise the rule could get an offer that it did not post.
+				c.Fail("a rule of nation %d has an offer that never was", n.ID)
+			}
+		}
 	}
 	if err := s.Military.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)

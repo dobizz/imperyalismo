@@ -25,6 +25,8 @@ var (
 	ErrLimit = errors.New("too many treaties")
 	// ErrCannotPay reports a nation that lacks what it would have to give itself.
 	ErrCannotPay = errors.New("the nation cannot pay")
+	// ErrCredit reports a nation in default that would promise money or borrow. It never speaks of the other nation.
+	ErrCredit = errors.New("the nation has not paid a loan in default")
 	// ErrKnowledge reports a technology whose year has not come, that the nation would have to give but does
 	// not know, or that it would get but knows or cannot use yet. It never speaks of the other nation.
 	ErrKnowledge = errors.New("the nation cannot give or learn the technology")
@@ -368,6 +370,9 @@ func (t *Treaties) propose(
 	if t.bankrupt(ledger, proposer) {
 		return 0, ErrCannotPay
 	}
+	if t.discredited(&treaty, Proposer) {
+		return 0, ErrCredit
+	}
 	if err := t.mayBorrow(&treaty, Proposer); err != nil {
 		return 0, err
 	}
@@ -505,6 +510,9 @@ func (t *Treaties) Accept(
 	if t.bankrupt(ledger, nation) {
 		return ErrCannotPay
 	}
+	if t.discredited(treaty, Recipient) {
+		return ErrCredit
+	}
 	if err := t.mayBorrow(treaty, Recipient); err != nil {
 		return err
 	}
@@ -635,7 +643,7 @@ func (t *Treaties) remove(id uint32) {
 	t.list = slices.DeleteFunc(t.list, func(treaty Treaty) bool { return treaty.id == id })
 }
 
-// Run ends the proposals that nobody answered in time and carries out the terms that are due, with the
+// Run ends the proposals that nobody answered in time, or whose proposer has lost its credit, and carries out the terms that are due, with the
 // instalments of subsidies and loans on the hour. Call it at the economy cadence. A nation that has met a long
 // obligation by the end of its treaty is trusted more.
 func (t *Treaties) Run(tick kernel.Tick, ledger *economy.Ledger, relations *Relations) error {
@@ -649,7 +657,7 @@ func (t *Treaties) Run(tick kernel.Tick, ledger *economy.Ledger, relations *Rela
 	}
 	for i := 0; i < len(t.list); {
 		treaty := &t.list[i]
-		if t.expired(*treaty, tick) {
+		if t.expired(*treaty, tick) || !treaty.Signed && t.discredited(treaty, Proposer) {
 			if err := t.drop(ledger, treaty); err != nil {
 				return err
 			}

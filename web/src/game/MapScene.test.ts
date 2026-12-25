@@ -79,6 +79,8 @@ class FakeObject {
   setY = () => this;
   setOrigin = () => this;
   setDepth = () => this;
+  setText = () => this;
+  setPosition = () => this;
   setDisplaySize = () => this;
 }
 
@@ -137,6 +139,8 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const images: FakeObject[] = [];
   const textures = new Map<string, ReturnType<typeof fakeTexture>>();
   const orders = fakeGraphics();
+  const sieges = fakeGraphics();
+  const graphics = [orders, sieges];
   const input = Object.assign(new FakeEvents(), {
     mouse: { disableContextMenu: vi.fn() },
     enabled: true,
@@ -170,7 +174,7 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
     add: {
       image: (_x: number, _y: number, key: string) => push(images, new FakeObject(key)),
       text: (_x: number, _y: number, text: string) => push(texts, new FakeObject(text)),
-      graphics: () => orders.graphics,
+      graphics: () => graphics.shift()?.graphics,
       spriteGPULayer: (texture: string) => {
         const layer = new FakeObject(texture);
         return push(texture === "sheet" ? layers : unitLayers, layer);
@@ -187,7 +191,7 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const frame = (delta = 10) => scene.update(0, delta);
   return {
     ...{ bridge, controller, heard, scene, keys, layers, texts, images, input, load, main, seam },
-    ...{ scale, createCanvas, run, pointer, frame, unitLayers, orders },
+    ...{ scale, createCanvas, run, pointer, frame, unitLayers, orders, sieges },
     show: (map: KnownMap) => drawing.showMap(map),
     showUnits: (units: SeenUnits) => drawing.showUnits(units),
     holdUnits: () => drawing.holdUnits(),
@@ -722,5 +726,13 @@ describe("orders", () => {
     bridge.emit("overlay", []);
     expect(layers).toHaveLength(before + 1);
     expect(layers.at(-1)?.visible).toBe(false);
+  });
+
+  test("marks the sieges at their towns", async () => {
+    const { bridge, run, sieges, frame } = start();
+    await run();
+    bridge.emit("sieges", [{ hex: HOME, own: true, done: 0.5, text: "1 min" }]);
+    frame();
+    expect(sieges.calls("arc")).toHaveLength(1);
   });
 });

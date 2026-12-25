@@ -52,11 +52,28 @@ func (v *Vision) viewStanding(nation world.NationID) *pb.StandingOrders {
 			Outcome:   pb.RuleOutcome(e.Outcome), // The numbers are the same.
 			SinceTick: uint32(e.Since),
 		}
-		if r, ok := e.Rule.(*orders.TrainWorkers); ok {
+		if e.Offer != 0 {
+			rule.Offer = v.issuer.id(nation, e.Offer|offerBit) // As in viewMarket.
+		}
+		switch r := e.Rule.(type) {
+		case *orders.TrainWorkers:
 			p, _ := v.world.Province(r.Province)
 			rule.Kind = &pb.StandingRule_TrainWorkers{TrainWorkers: &pb.TrainWorkersRule{
 				Province: p.Key, Level: pb.WorkerLevel(r.Level), Count: uint32(r.Count), // Also the same.
 			}}
+		case *orders.Trade:
+			terms := &pb.TradeRule{Good: string(r.Good), Quantity: int64(r.Quantity), Price: r.Price, Stock: int64(r.Stock)}
+			rule.Kind = &pb.StandingRule_Sell{Sell: terms}
+			if r.Buy {
+				rule.Kind = &pb.StandingRule_Buy{Buy: terms}
+			}
+		case *orders.Build:
+			p, _ := v.world.Province(r.Province)
+			build := &pb.BuildRule{Province: p.Key}
+			for _, s := range r.Used() {
+				build.Steps = append(build.Steps, &pb.BuildStep{Building: s.Building, Good: string(s.Good), Count: uint32(s.Count)})
+			}
+			rule.Kind = &pb.StandingRule_Build{Build: build}
 		}
 		sent.Rules = append(sent.Rules, rule)
 	}
