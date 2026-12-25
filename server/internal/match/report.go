@@ -210,7 +210,7 @@ func (l *line) view() *pb.AwayLine {
 		)
 	})
 	for _, s := range l.subjects {
-		if s.nation == "" && s.enemy == "" && s.province == "" && s.thing == "" && s.amount == 0 {
+		if s.nation == "" && s.enemy == "" && s.province == "" && s.thing == "" && s.amount == 0 && s.place == 0 {
 			continue
 		}
 		if v.SubjectCount++; v.SubjectCount > mostSubjects {

@@ -223,3 +223,12 @@ test("a message to the player is news, but not what was said before, to all or b
   await talk();
   expect(alerts()).toEqual(["BAVARIA has written to you.×"]);
 });
+
+test("leaves what happened during a long absence to the report", async () => {
+  await see(army(unit(1n), unit(2n)));
+  open();
+  await see({ ...army(unit(1n)), tick: view.tick + 3_000 });
+  expect(alerts()).toEqual([]);
+  await see({ ...army(), tick: view.tick + 3_001 });
+  expect(alerts()).toHaveLength(1);
+});

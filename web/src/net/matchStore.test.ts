@@ -460,6 +460,7 @@ test.each(["connecting", "welcomed", "live", "waiting"])(
     expect(store.getState()).toEqual({
       connection: { phase: "idle" },
       chat: null,
+      report: null,
       view: null,
       stale: false,
       pending: [],
@@ -642,4 +643,31 @@ test("a preview gets the answer with its number, and none after the connection i
   const lost = store.preview({});
   last().drop(1006);
   await expect(lost).resolves.toBe("unanswered");
+});
+
+test("keeps the report of the time away until it closes", async () => {
+  const store = await opened();
+  welcome();
+  expect(store.getState().report).toBeNull();
+  last().receive({ case: "awayReport", value: { toTick: 9_000 } });
+  const first = store.getState().report;
+  expect(first?.toTick).toBe(9_000);
+
+  // The same visit on another connection.
+  last().drop(1006);
+  await pass(1_000);
+  welcome();
+  last().receive({ case: "awayReport", value: { toTick: 9_000, again: true } });
+  expect(store.getState().report).toBe(first);
+  last().receive({ case: "awayReport", value: { toTick: 20_000 } });
+  expect(store.getState().report?.toTick).toBe(20_000);
+  store.close();
+  expect(store.getState().report).toBeNull();
+
+  // A page that was loaded again has none.
+  store.open();
+  await settle();
+  welcome();
+  last().receive({ case: "awayReport", value: { toTick: 20_000, again: true } });
+  expect(store.getState().report?.again).toBe(true);
 });
