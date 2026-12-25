@@ -256,11 +256,24 @@ func (f *front) edge(p place) bool {
 	return slices.ContainsFunc(p.around(), func(x place) bool { return f.memory.atlas.at(x) == pb.Terrain_TERRAIN_UNSPECIFIED })
 }
 
-// causes returns the nations on which this one might declare war: it has a cause, no pact and no truce. Bots leave minor
-// nations alone.
+// overlord returns the nation that protects another one, or nothing.
+func (f *front) overlord(nation string) string {
+	for _, v := range f.view.GetVassalages().GetVassals() {
+		if v.GetNation() == nation {
+			return v.GetOverlord()
+		}
+	}
+	return ""
+}
+
+// causes returns the nations on which this one might declare war: it has a cause, no pact and no truce. A vassal cannot,
+// and nobody does on a vassal of its own. Bots leave minor nations alone.
 func (f *front) causes() []string {
+	if f.overlord(f.nation) != "" {
+		return nil
+	}
 	return slices.DeleteFunc(slices.Clone(f.view.GetWarfare().GetCauses()), func(n string) bool {
-		return f.rules.minor(n) || slices.Contains(f.pacts, n) || slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
+		return f.rules.minor(n) || f.overlord(n) == f.nation || slices.Contains(f.pacts, n) || slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
 			return t.GetNation() == n && int64(t.GetUntilTick()) > f.tick
 		}) || !f.memory.allows("declare "+n, f.tick/ticksPerMinute)
 	})
@@ -276,7 +289,7 @@ const (
 // declare starts a war that the nation can win: with a cause, at peace with all others and with money, against a
 // neighbour whose town it can take and whose whole army it beats clearly.
 func (f *front) declare() {
-	if len(f.enemies) > 0 || len(f.view.GetObligations().GetNotices()) > 0 || f.capital == nil {
+	if !f.mandate.war || len(f.enemies) > 0 || len(f.view.GetObligations().GetNotices()) > 0 || f.capital == nil {
 		return
 	}
 	money := f.view.GetEconomy().GetFinances()
@@ -294,7 +307,11 @@ func (f *front) declare() {
 			continue // Others are fighting for it.
 		}
 		x.defenders = append(f.strangers(against).near(x.town.at, besideTown), x.defenders...)
-		if f.rules.odds(army.nearest(f.ways(x.town)), f.host(against), ground{cover: 100}) < conquestOdds ||
+		all := f.host(against)
+		if friend := f.overlord(against); friend != "" { // It will come. Other pacts are not public.
+			all = append(all, f.host(friend)...)
+		}
+		if f.rules.odds(army.nearest(f.ways(x.town)), all, ground{cover: 100}) < conquestOdds ||
 			f.rules.odds(army.nearest(f.ways(x.town)), x.defenders, x.ground) < x.needed {
 			continue
 		}

@@ -2,11 +2,15 @@ package planner
 
 import pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 
+// mustSave reports whether the nation has no money for anything but food.
+func (t *plan) mustSave() bool {
+	return t.stage == pb.SolvencyStage_SOLVENCY_STAGE_INSOLVENT || t.debt > 0 || t.net() < 0 && t.money < t.budget.keep[money]
+}
+
 // staySolvent stops all spending while the nation is in debt, or loses money and has no more than its reserve.
 // An insolvent nation takes back what it has set aside too.
 func (t *plan) staySolvent() {
 	insolvent := t.stage == pb.SolvencyStage_SOLVENCY_STAGE_INSOLVENT
-	t.frozen = insolvent || t.debt > 0 || t.net() < 0 && t.money < t.budget.keep[money]
 	if !t.frozen {
 		return
 	}

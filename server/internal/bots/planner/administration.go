@@ -8,7 +8,7 @@ const roomKept = 5
 // administer adds a governor's seat before the nation outgrows what it can govern. The people grow until they
 // eat all the food that is made, so what counts is the load that they will have then.
 func (t *plan) administer() {
-	if t.frozen || t.loadSoon()+roomKept <= t.capacity {
+	if t.frozen || t.loadSoon()+t.joinsSoon()+roomKept <= t.capacity {
 		return
 	}
 	seat := t.rules.withRole(content.RoleGovernor)

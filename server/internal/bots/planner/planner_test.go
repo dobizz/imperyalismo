@@ -578,7 +578,7 @@ func TestAPoorReserveStopsTrade(t *testing.T) {
 	v.Economy.Flows[1].Lost = 6000 // It loses money and has little.
 	setMoney(v, 120)
 	n := brainOf(t).rules.summarise(v)
-	m := newMemory()
+	m := newMemory(0)
 	p := newPlan(n, &m)
 	p.staySolvent()
 	p.wanted[lumber] = 5 * unit
@@ -640,7 +640,7 @@ func TestRefusedOrdersWait(t *testing.T) {
 }
 
 func TestPausesEnd(t *testing.T) {
-	m := newMemory()
+	m := newMemory(0)
 	for range 20 {
 		m.pause(buyKey, 0)
 	}
