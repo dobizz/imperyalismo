@@ -134,8 +134,34 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await shot("stock-desktop");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
+  await writeRule(page);
+  await button(page, "Economy").press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
   await expect(button(page, "Economy")).toBeFocused();
 });
+
+/** Adds a standing order by hand. The server says what it would do before and after it is saved. */
+async function writeRule(page: Page) {
+  await button(page, "Standing orders").click();
+  const panel = page.getByRole("region", { name: "Standing orders" });
+  await button(page, "Write a new rule").click();
+  await panel.getByLabel("What should it do?").selectOption("sell");
+  await panel.getByLabel("Good", { exact: true }).selectOption("timber");
+  await panel.getByLabel("Most in one offer").fill("2");
+  await panel.getByLabel(/^Price/).fill("9000");
+  await panel.getByLabel("While the stock is over").fill("0");
+  const words = "Sell up to 2 timber at 9,000 ducats or more each, while there is any.";
+  const does = "Now: It would offer to sell 2 timber at 9,000 ducats each. That sets aside 2 timber.";
+  const rule = panel.getByRole("region", { name: "The rule" });
+  await expect(rule).toContainText(words);
+  await expect(rule).toContainText(does);
+  await button(page, "Add the rule").click();
+  const entry = panel.getByRole("listitem");
+  await expect(entry).toContainText(words);
+  await expect(entry).toContainText(does);
+  await page.keyboard.press("Escape");
+}
 
 async function options(select: Locator): Promise<{ value: string; text: string }[]> {
   return select.locator("option").evaluateAll((all) =>
