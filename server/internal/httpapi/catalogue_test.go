@@ -102,7 +102,7 @@ func TestCatalogue(t *testing.T) {
 	galleys := slices.Contains(move.Ships, "galleys")
 	if len(move.LandCosts) != world.TerrainCount || len(move.SeaCosts) != world.TerrainCount || !galleys ||
 		slices.Contains(move.Ships, "pikemen") || move.LandCosts[world.Plains] != 100 || move.LandCosts[world.Ocean] != 0 ||
-		move.SeaCosts[world.Ocean] != 100 || move.SeaCosts[world.UnknownTerrain] != 150 || move.UnitsPerOrder != 400 {
+		move.SeaCosts[world.Ocean] != 100 || move.SeaCosts[world.UnknownTerrain] != 150 || move.UnitsPerOrder != 400 || move.WaypointsPerOrder != 8 {
 		t.Errorf("movement = %+v", move)
 	}
 	merchants, _ := set.Units.Get("merchant_ships")

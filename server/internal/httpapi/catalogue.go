@@ -132,6 +132,8 @@ type (
 		Ships []string `json:"ships"`
 		// UnitsPerOrder is the most units that one order may name.
 		UnitsPerOrder int `json:"units_per_order"`
+		// WaypointsPerOrder is the most waypoints of a patrol.
+		WaypointsPerOrder int `json:"waypoints_per_order"`
 	}
 	namedView struct {
 		Key  string `json:"key"`
@@ -300,7 +302,10 @@ func newCalendarView() calendarView {
 func newMovementView(set *content.Set) movementView {
 	// A match cannot start with costs that are wrong, so there is nothing to report here.
 	land, sea, _ := military.TerrainCosts(set)
-	view := movementView{LandCosts: land[:], SeaCosts: sea[:], Ships: []string{}, UnitsPerOrder: military.MaxUnitsPerOrder}
+	view := movementView{
+		LandCosts: land[:], SeaCosts: sea[:], Ships: []string{},
+		UnitsPerOrder: military.MaxUnitsPerOrder, WaypointsPerOrder: military.MaxWaypoints,
+	}
 	for key, u := range set.Units.All() {
 		if u.Naval() {
 			view.Ships = append(view.Ships, key)
