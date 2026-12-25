@@ -748,6 +748,21 @@ test("a snapshot may have standing orders, and a delta replaces them", () => {
   expect(before.standingOrders?.reserves[0]?.amount).toBe(5n);
 });
 
+test("rules that trade and build keep their terms and the open offer", () => {
+  const buy = { good: "wool", quantity: 5000n, price: 300n, stock: 20000n };
+  const steps = [{ building: "mine", good: "gold", count: 2 }];
+  const rules = [
+    { rule: 1, on: true, offer: 77n, kind: { case: "buy" as const, value: buy } },
+    { rule: 2, on: true, kind: { case: "sell" as const, value: buy } },
+    { rule: 3, on: true, kind: { case: "build" as const, value: { province: "paris", steps } } },
+  ];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { standingOrders: { rules } }));
+  expect(before.standingOrders?.rules).toMatchObject(rules);
+  const closed = [{ rule: 1, on: true, kind: { case: "buy" as const, value: buy } }];
+  const after = applyDelta(before, delta({ standingOrders: { rules: closed } }));
+  expect(after.standingOrders?.rules).toMatchObject([{ ...closed[0], offer: 0n }]);
+});
+
 test("the wars come in a snapshot, and a delta replaces or clears them", () => {
   const war = { aggressor: "england", defender: "mali", sinceTick: 7, withCause: true };
   const before = fromSnapshot(create(ViewSnapshotSchema, { warfare: { wars: [war] } }));
