@@ -314,7 +314,15 @@ Rules about units use only what their nation sees or last saw. A border is one t
 
 None of this tells whether the owner is connected, because rules run all the same. Who does not want to show it can post offers by hand.
 
-The non-interference test gives a rival reserves and rules of every kind that the player must not notice. One of them signs an embassy with another rival. The rule about calls only leaves them, because wars and reputations are public. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
+**A preview** is free and can be repeated, so it must not tell more than putting the rule and letting it run would.
+
+- It runs on a copy that holds the whole state, on the server. Only the outcomes, effects and costs of the player's own rules leave it, in fields made for that. Errors are logged and never sent.
+- Rules use only what their nation sees or remembers, so the preview does too. Only the player's own rules run on the copy. What other nations would do at the same time plays no part in it, and nothing hints that they have rules.
+- A draft gets the same refusals as the command `PutRule`: a province that is foreign and one that does not exist are both `INVALID_TARGET`.
+- **What remains:** a player can learn without any cost whether an open proposal could be signed now, and what the treasury would be left with. Accepting it by hand tells the same, but then it is signed. A way back can be asked about before a rule for it exists. It uses only what the nation knows, like any order to move.
+- `BUSY` can come from the previews of others, so it hints at how busy the server is. It names nobody.
+
+The non-interference test gives a rival reserves and rules of every kind that the player must not notice. One of them signs an embassy with another rival. The rule about calls only leaves them, because wars and reputations are public. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player. In every 20th pair the player also asks for previews with drafts of several kinds, and the answers must be the same in both matches.
 
 ### The key test: non-interference
 

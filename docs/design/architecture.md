@@ -308,6 +308,15 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Messages:** the [chat](#chat) with everyone or with one nation. Texts are shown as text by React, without links or markup. Nothing says whether anybody has read them or is there.
 - **What became of a proposal** is not in the view: it is only gone. So the client concludes it, for the alerts, from what changed at the same moment: a treaty with its number, goods or money that came, a technology or peace. If nothing tells, the alert says only that the proposal is closed. What the player did makes no alert. How a peace conference ended is concluded in the same way, from the wars that are over and from the time at which another can be opened.
 
+**The standing orders panel** in `web/src/features/orders` has the pages Rules, Write a rule and Reserves. All its words are in `words.ts`.
+
+- **Sentences:** each rule is one plain sentence made from its parameters. The builder shows the same sentence while the player fills in its parts, with gaps for what is missing.
+- **Preview:** the client never works out what a rule would do. It asks the server when a page opens, after a pause of 0.6 s in typing, after a change of the rules, and by a button. Once the rules have run again, it says that the preview is old. It always says that the server cannot know what others do in between.
+- **Risks** stand at each rule that has them, as in the [rules of the game](gameplay.md#offline-play-standing-orders). Rules that accept pacts and others that join calls get a warning together.
+- **Order:** buttons move a rule up and down, and the focus stays on the button. Nothing needs dragging.
+- **Lost provinces:** the rule stays in the list and in the form, where the province is marked as gone.
+- **Limits:** the most workers, units, buildings and percent of a rule are not sent by the server. `LIMITS` in `rules.ts` has them to explain what is wrong at the field. The server alone decides.
+
 **The knowledge panel** in `web/src/features/technology` has the pages Technologies and Spies, whose parts for spies are in `web/src/features/espionage`. It sends the orders for research and spies.
 
 - **Tree:** one list for each branch, with every technology after its prerequisites. Each entry names what it needs and what it leads to, so the order does not have to be seen.
@@ -347,8 +356,8 @@ An error is `{"error": "<code>"}`:
 
 ## Network protocol
 
-- Client to server: `Hello`, `Command`, `SetViewport`, `Ping`, `SendChat`, `MuteNation`.
-- Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`, `ChatHistory`, `ChatMessage`, `ChatResult`. The last three belong to the [chat](#chat), which is no part of the simulation.
+- Client to server: `Hello`, `Command`, `SetViewport`, `Ping`, `SendChat`, `MuteNation`, `PreviewOrders`.
+- Server to client: `Welcome`, `ViewSnapshot`, `ViewDelta`, `CommandResult`, `Notice`, `Pong`, `ChatHistory`, `ChatMessage`, `ChatResult`, `OrdersPreview`. Those of the [chat](#chat) are no part of the simulation. The last one answers a `PreviewOrders`, see [standing orders](#standing-orders).
 - `SetViewport` only reduces what is sent. It can never widen vision.
 - Each delta builds on the last view sent. The socket keeps messages in order, so views need no acknowledgement.
 - Each delta has a sequence number. After a gap or reconnect the server sends a fresh `ViewSnapshot`. It also does so when a delta would be larger, or when the client is so far behind that the server no longer knows what it has.
@@ -407,6 +416,13 @@ Rules about units keep nothing between runs. `sim/military` answers what they as
 Rules that answer proposals and calls to arms keep nothing between runs either. `sim/state` tells them which kinds of terms a proposal has and whether it asks the nation for anything. It counts every term that it does not know as asking, so that no new kind of term is accepted by an old rule. The engine remembers within a run which proposals and calls a rule has decided about. After each answer it reads anew what is open, and it forgets who was a neighbour, an ally or hostile.
 
 A view has the nation's own reserves and rules in `standing_orders`. A delta replaces the whole part when anything in it changed.
+
+**Preview.** `PreviewOrders` asks what the rules would do now, with a rule of the player on top of the list (new or in place of another one, at a place of the player's choice) and with other reserves. It is a message and not a command: it is not logged, not replayed and not saved, and the match does not change. `OrdersPreview` answers with the outcome, the effects and the cost of each rule. `state.Match.PreviewOrders` and `standing_preview.go` do it:
+
+- **On a copy, with the real engine.** The goroutine of the match only encodes the state and what the one nation remembers of the map. That takes about 1 to 3.5 ms in a full match. Another goroutine decodes it, gives the draft to the same functions as the commands, and runs all rules of that nation once with `orders.Book.RunNow`. That takes 20 to 35 ms. Nothing is ever tried on the real state and undone.
+- **What it says** is noted where the rules act on the match, so it is what they did on the copy and not a description that could differ. The tests compare the whole state after a preview with that after the next run, for each kind of rule and for random lists with reserves.
+- **The way back of the answer:** the numbers of the draft and refusals are those of the command `PutRule`. A preview that fails is logged and answered with `FAILED`, and never harms the match. That of a player who has left is dropped.
+- **The client** sends no place, because a new rule has no number until it is saved. It goes to the end of the list and is moved from there.
 
 ### Embassies
 
@@ -541,12 +557,14 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 | Messages of a seat | 100 | every 50 ms (20 a second) | A command gets `RATE_LIMITED`; a `Ping` gets no `Pong`, and a `SetViewport` is dropped |
 | Messages beyond that | 200 | every 50 ms | The socket closes with 4009 |
 | Chat messages and mutes of a seat | 5 | every 3 seconds | `ChatResult` with `RATE_LIMITED`. They cost a token for messages too |
+| Previews of standing orders of a seat | 3 | every second | `OrdersPreview` with `BUSY`. They cost a token for messages too |
 | Sockets a seat opens | 10 | every 3 seconds | 429 |
 | Sockets of a seat closed for 4000 or 1009 | 5 | every minute | 429: the seat opens no socket until one is forgotten, which is a minute at most |
 | Tickets a player asks for | 20 | every 2 seconds | 429 |
 
 - Every message after `Hello` costs a token before it is parsed, whatever it is. A ping of the WebSocket protocol costs one too, because it costs an answer; browsers send none.
 - **Why these numbers:** a player who clicks fast sends a few messages a second. After a reconnect a client sends up to 32 unanswered commands at once, which is a third of the bucket. A client is cut off only if it sends 300 messages beyond what has come back, for example at 60 a second for about 13 seconds, or all at once. Up to 40 a second it is only limited. A client should send `SetViewport` only a few times a second.
+- A preview costs a core for some hundredths of a second. So besides the bucket a seat has only one at a time, over all its connections, and a server works out two at once for all matches (`gateway/preview.go`). Whoever is beyond that gets `BUSY` too, and the client asks again after a second, four times at most. That can tell a player that others ask for previews, but not who, nor in which match.
 - A command that already waits for its result on the socket gets no `RATE_LIMITED`, because it was taken. What is malformed closes the socket at once, with a token or without.
 - A socket is costly to open, because a full view is built for it. Ten at once let a client come back through a bad network. A page cannot read why a handshake was refused, so the request for a ticket also answers 429 when the seat could not open a socket now. The handshake checks this only after the ticket and the seat, so an invalid ticket is refused as ever.
 - The limit for tickets is checked before anything else about the match. All limits depend only on what that seat or player has sent, so they reveal nothing.

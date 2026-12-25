@@ -698,6 +698,11 @@ So far a nation can set reserves, and train workers, trade, build, recruit, set 
   - A rule that refuses pays the usual price for each call that binds: relation, reputation and the pact.
   - A good relation can be made on purpose, for example with an embassy. A rule for one nation is safer than one for anybody.
 - **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, offer open, offer taken back, no free offer, not allowed to buy because of a debt, building not possible here, or not possible now, unit not possible here, or no safe town. A rule for a lost province stays and says so. It can still be turned off.
+- **Preview:** before a player saves a rule or a reserve, and for the list as it is, the game says what each rule would do if all of them ran now.
+  - It runs every kind of rule at once, whatever minute it is, from top to bottom. So later rules see what earlier ones did, and a rule that is off does nothing. It says what each would order and what that costs, or why nothing happens.
+  - It is exact for that moment: if nobody did anything else, the next run would do the same. What others do until then is not known, and the screen says so.
+  - Nothing changes by a preview, and nobody else learns of it.
+  - A weak army whose way back must wait until other units have theirs gets no answer yet.
 
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
 
