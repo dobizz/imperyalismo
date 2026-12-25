@@ -26,7 +26,7 @@ const placeOf = (hex: number) => ({
 });
 
 /** Whether the player's nation is at war with another. */
-export function atWar(view: View, nation: string): boolean {
+export function atWar(view: Pick<View, "warfare" | "nation">, nation: string): boolean {
   return (
     view.warfare?.wars.some(
       ({ aggressor, defender }) =>

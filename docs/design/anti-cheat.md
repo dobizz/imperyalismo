@@ -42,6 +42,7 @@ Vision comes from units, towns, ships, spies and allies. A spy that has scouted 
 - The step of a foreign unit is sent only while the hex it is stepping to is visible to the viewer. Its route and goal are never sent.
 - A foreign unit that the nation watched move away is not remembered where it was. One that was lost from sight is, even if it is visible again elsewhere: that it is the same unit is not revealed.
 - When a foreign unit disappears from view, the player is not told whether it died or went away.
+- Allies [share](gameplay.md#shared-vision) what each sees by its own units, provinces and towns, and nothing else. What that means for each secret is [below](#what-an-alliance-shows).
 - Views use content keys, never the server's IDs, and list units in an order that does not depend on those IDs.
 
 ### Entity IDs
@@ -138,6 +139,28 @@ From this a player can work out more than the figures:
 
 It cannot be used to watch single trades or recruits, and several embassies with one host show the same. An embassy also makes the two treaty partners, so it counts for [discounts](#what-discounts-reveal).
 
+### What relations and treaties show
+
+- **Reputation is public:** every nation is told that of all others with its causes and points. A cause says that a nation broke a treaty, refused a call or did not pay a loan, but not with whom. A loan or pact that nobody else knew of can come to light this way, without the partner.
+- **A relation** and its causes are told only to the two nations that it is between. That two others are close or hate each other is never sent, nor that anything changed there.
+- **An embargo** that was promised in a treaty is a cause in the relation with the nation that it is against. So that nation learns that the closed trade was promised to somebody, and not to whom. An embargo that a nation sets by itself is no cause.
+- **Treaties and proposals** are told only to their two nations. Both get the same terms, dates and what is done. Their numbers count only what is between the two.
+- **An acceptance that fails** changes nothing in the view of the proposer. The one that accepts gets the result of the command and no more. What the other side has set aside, has or lacks is never in the view.
+- **A proposal that is gone** is only gone. The view does not say whether it was declined, withdrawn or lapsed, but the tick tells the last, and a declaration of war is public.
+- **Causes that fade** do so for all at the governance tick, so their change says nothing about anyone.
+
+The non-interference test gives others secret treaties, proposals and relations. `TestPlantedLeaksAreFound` shows the relation between two others, and how many treaties others have.
+
+### What the chat shows
+
+- **A private message** goes only to the sockets of its two players. Nobody else gets a message, a gap or a number that would tell of it: the protocol has no message numbers.
+- **A sender** gets the message back and the answer as soon as it is saved, before the server looks at who else gets it. So the answer and its time are the same whether the other player is there, is away, has muted the sender, or is a bot. A client is never told that a message was seen, received or muted.
+- **A mute** is told only to the player who asked for it.
+- **Unknown nations** and the player's own give `INVALID_NATION`. Which nations take part is public.
+- **The time of a message** is in it. That somebody wrote just now tells that they were there, which writing always does.
+- **The limits** are those of the seat, and depend only on what it sent. All messages of a match are saved one after the other, so a slow database delays everyone, whoever wrote.
+- **Text is untrusted** everywhere: the server removes characters that hide or turn text, and the client shows the rest as text only.
+
 ### What a loan or subsidy shows
 
 Both nations of a subsidy or loan see the same facts of it: what is paid, what is left, when the next instalment is due, since when it is late and whether it is in default. Nobody else learns that it exists. This discloses to the other side:
@@ -199,10 +222,41 @@ A pact, a notice and a call are told only to the two nations concerned. The war 
 - **The enemy** learns nothing of a call. A notice does not say whether it was given for a partner. Since most who declare war start at once, a notice says no more than what the pact between the two did.
 - **Who broke a pact** sees until when it still owes notice. The other nation is not told that time.
 - **An answer** to a call that is not there gives `INVALID_TARGET`, whatever the reason: a nation that does not exist, one that did not call, or a call that has lapsed.
-- **The land of an ally** counts as the nation last saw it. If the ally has lost a town out of sight, units still draw supply, rest and flee there as if it had not, so nothing tells of the loss. The ally's coast supplies and repairs ships whether or not it has a port, because the nation may not know that.
+- **The land of an ally** counts as the nation last saw it. The nation sees it with the eyes of the ally, also a town that is occupied. A province that passes to another nation takes that sight away in the same tick. If nobody else shows the loss, units still draw supply, rest and flee there as if there were none, so nothing tells of it. The ally's coast supplies and repairs ships whether or not it has a port, because the nation may not know that.
 - **What others can see:** units that stay supplied far from home, rally or flee to the town of another nation, or slow a siege hint at an alliance of their owner. This follows from units and towns that the player sees, and we accept it.
 
 The non-interference test gives rivals pacts, notices and calls, also a call against the player.
+
+### What an alliance shows
+
+While an alliance holds, each of the two is shown the hexes that the other sees by its own eyes. A hex that is shown is like any other visible hex, so all rules above for units, owners and occupiers in sight apply. Nothing in a view says who shows a hex.
+
+| Side channel | What an alliance changes |
+| --- | --- |
+| IDs | Nothing. Each nation has its own secret IDs, so allies cannot match them. A unit that leaves the joint sight gets a new one when it returns |
+| Following units through fog, attack orders | Units can be followed as far as the joint sight reaches. When the alliance ends, what only the ally saw is lost like any other target |
+| Errors | `INVALID_TARGET` for a unit that only a former ally sees, as for any other out of sight |
+| Paths, reactions, retreat, standing orders | They follow the joint sight, because it is what the nation sees |
+| Reach of supply, known owners, causes for war | They follow what the nation saw, also through the ally, and later what it remembers of that |
+| Orders, stance, route, morale, supply and exact strength of an ally's units, and who is aboard | Nothing. They are sent only to the owner |
+| Economy, deposits, surveys, unrest, research, offers, tariffs | Nothing |
+| Spies | Nothing. An ally is never shown what a spy shows, because that would tell where the spy is |
+| Sieges | An ally sees who occupies a town, but gets no progress of a siege in which it has no part |
+| Embassy figures | They stay rounded, but an ally can count exactly, see below |
+| Message size | A view grows with the joint sight, so it depends only on what the player may see |
+
+What a player can work out, and what we accept:
+
+- **An ally sees where all units on the map, towns and provinces of the other are,** and how far they see. So it can count them, sees each recruit appear, and learns at once of each province that is won or lost. This is what an alliance is for. Who does not want it signs a defensive pact.
+- A unit of an ally cannot leave the joint sight. So one that vanishes has fallen, was disbanded or went aboard a ship, and is not merely out of view.
+- The ally's spies and other allies stay secret, but an ally that marches against something that the joint sight does not show probably knows of it from them, or from memory.
+- **Others** are not told who is allied. A nation whose units go after what only another one can see, or find their way through land that they have not explored themselves, probably has an ally there.
+- **A former ally** keeps what it has seen: land and the last state of what was there. Towns stay where they are. Units can move, and it is not told.
+- A team can pass on by talking all that its members see, also from spies, along a chain of allies and after a break. The game cannot stop that, and does not count as a leak what players tell each other. What it shares by itself always ends with the alliance.
+
+**The end is immediate.** Sharing stops with the tick in which the alliance ends, for whatever reason. The last thing seen is the state at the end of the tick before, and nothing that the former ally first saw in the tick of the end is shown. Deltas and views after a reconnect are made from the same sight, so neither says more.
+
+In about half of its pairs, the non-interference test gives the player an ally in both matches. Most of these alliances end during the run, and from that same tick on units of the former ally and others appear, vanish and walk where only it sees them. In the others the ally has explored more, has a spy and has another ally, which the player must not notice. Secret alliances of others leave out nations whose units march near the player, because their way may hint at it, as said above.
 
 ### What standing orders show
 
@@ -220,11 +274,13 @@ Rules about units use only what their nation sees or last saw. A border is one t
 
 - An army that leaves a battle as soon as its strength has fallen to a round percentage, time after time, probably has a rule to fall back. Who has found out the percentage can use it to drive the army off, and where it goes hints at the nearest town that its owner holds to be safe.
 - A new unit of the same type in the same town after each one that marched off hints at a rule that recruits.
+- A treaty that is signed, or a call that is answered, on the first whole minute after it was made hints at a rule, though a command can land there too. Whoever proposes again and again can find out roughly from which relation on, and with which terms, a nation accepts or declines by itself. Whoever tries that can be answered by hand, or by a rule for one nation only.
+- Whoever proposes learns only whether the proposal is signed, gone or still open. A proposal that a rule declines looks like one that the player declined. One that stays open may be left for the player, fit no rule, or be one that the other side cannot sign. No reason is ever sent. In the same way a caller sees only the war, the notice, or the call that is gone.
 - A stance is never sent to others. Units that go after enemies by themselves show it, whether or not a rule set it.
 
 None of this tells whether the owner is connected, because rules run all the same. Who does not want to show it can post offers by hand.
 
-The non-interference test gives a rival reserves and rules of every kind that the player must not notice. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
+The non-interference test gives a rival reserves and rules of every kind that the player must not notice. One of them signs an embassy with another rival. The rule about calls only leaves them, because wars and reputations are public. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
 
 ### The key test: non-interference
 

@@ -7,12 +7,14 @@ import {
   type MarketDeltaSchema,
   type ObligationsSchema,
   OrderKind,
+  RuleAnswer,
   RuleOutcome,
   SpyMission,
   Stance,
   SupplyStage,
   type TechnologyDeltaSchema,
   Terrain,
+  TreatyTermKind,
   UnitBranch,
   type UnitMoveSchema,
   ViewDeltaSchema,
@@ -171,6 +173,8 @@ test("an empty delta changes only the tick", () => {
     "warfare",
     "occupations",
     "obligations",
+    "relations",
+    "treaties",
   ] as const) {
     expect(after[part]).toBe(before[part]);
   }
@@ -807,6 +811,36 @@ test("rules about units keep their terms and outcomes", () => {
   expect(after.standingOrders?.rules).toMatchObject(rules.slice(3));
 });
 
+test("rules that answer other nations keep their terms", () => {
+  const rules = [
+    {
+      rule: 1,
+      on: true,
+      kind: {
+        case: "answerProposals" as const,
+        value: {
+          nation: "mali",
+          answer: RuleAnswer.ACCEPT,
+          relation: -20,
+          terms: [TreatyTermKind.EMBASSY, TreatyTermKind.PEACE],
+        },
+      },
+    },
+    {
+      rule: 2,
+      on: true,
+      kind: {
+        case: "answerCalls" as const,
+        value: { nation: "", answer: RuleAnswer.LEAVE, relation: 50, attacked: true },
+      },
+    },
+  ];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { standingOrders: { rules } }));
+  expect(before.standingOrders?.rules).toMatchObject(rules);
+  const after = applyDelta(before, delta({ standingOrders: { rules: rules.slice(1) } }));
+  expect(after.standingOrders?.rules).toMatchObject(rules.slice(1));
+});
+
 test("the wars come in a snapshot, and a delta replaces or clears them", () => {
   const war = { aggressor: "england", defender: "mali", sinceTick: 7, withCause: true };
   const before = fromSnapshot(create(ViewSnapshotSchema, { warfare: { wars: [war] } }));
@@ -906,4 +940,28 @@ test("what units take is the same until the server says otherwise", () => {
   expect(applyDelta(before, delta({ economy: {} })).economy?.unitTerms).toBe(terms);
   const more = { economy: { unitTerms: [{ unit: "archers" }, { unit: "junks" }] } };
   expect(applyDelta(before, delta(more)).economy?.unitTerms).toHaveLength(2);
+});
+
+test("relations change one by one, and treaties all together", () => {
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, {
+      relations: [
+        { nation: "ming", reputation: 70 },
+        { nation: "mali", relation: 5, reputation: 60 },
+      ],
+      treaties: { treaties: [{ nation: "mali", number: 1 }] },
+    }),
+  );
+  expect(before.treaties).toMatchObject([{ nation: "mali", number: 1 }]);
+  const after = applyDelta(
+    before,
+    delta({
+      relations: [{ nation: "mali", relation: -5, reputation: 40 }],
+      treaties: { treaties: [{ nation: "mali", number: 2, signed: true }] },
+    }),
+  );
+  expect(after.relations.get("mali")).toMatchObject({ relation: -5, reputation: 40 });
+  expect(after.relations.get("ming")).toBe(before.relations.get("ming"));
+  expect(after.treaties).toMatchObject([{ number: 2, signed: true }]);
+  expect(applyDelta(after, delta({ treaties: {} })).treaties).toEqual([]);
 });

@@ -39,6 +39,9 @@ type Params struct {
 	// Watched gives the provinces that nations see besides, sorted by nation and then province, each once. It may
 	// be nil. It is called in every update.
 	Watched iter.Seq[world.Watch]
+	// Allies gives a bit for each nation that shares its sight with a nation, which must be mutual. It may be nil. It is
+	// called for every nation in every update. See sharing.go.
+	Allies func(world.NationID) uint64
 }
 
 // Vision holds what every nation in a match sees and has seen. Create it with [New]. It is not safe
@@ -81,6 +84,8 @@ type Vision struct {
 	standingRevision  uint64
 	// dutyRevision is one more than that of the duties, or 0 before they were read.
 	dutyRevision uint64
+	// relationRevision and treatyRevision are the same for relations and for treaties.
+	relationRevision, treatyRevision uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -91,6 +96,8 @@ type state struct {
 	occupiers []world.NationID
 	// watched holds the provinces that nations see only because of a spy, sorted.
 	watched []world.Watch
+	// allies holds a bit for each ally of each nation, by ID.
+	allies []uint64
 }
 
 // source is a unit as something that sees.
@@ -129,7 +136,14 @@ func (u *source) seen() seenUnit { return seenUnit{u.Owner, u.Type} }
 
 // sight is what one nation sees and has seen.
 type sight struct {
-	// sources counts what sees each hex. A hex is visible while it is not 0.
+	// eyes counts the units, provinces and towns of the nation that see each hex. It is what allies share.
+	eyes []uint32
+	// lit and unlit list the hexes that this update adds to those that the nation sees by its eyes, and takes away.
+	lit, unlit []int32
+	// before and after list all of them before and after an update that ends or begins an alliance of the nation.
+	before, after []int32
+	// sources counts who shows each hex to the nation: its eyes, those of each ally, and each spy, all as one. A hex
+	// is visible while it is not 0.
 	sources []uint32
 	// lastSeen is one more than the tick at which an explored hex was last visible. It is 0 for
 	// hexes that are visible or unexplored. Protocol messages have 32 bits for ticks as well.
@@ -176,6 +190,9 @@ type sight struct {
 	occupations []*pb.Occupation // And for the occupations that it has a part in.
 	// obligations is the same for pacts, notices and calls.
 	obligations *pb.Obligations
+	// relations is the same for how all nations stand, by key, and treaties for its treaties and proposals.
+	relations []*pb.Relation
+	treaties  *pb.Treaties
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
@@ -212,6 +229,7 @@ func newVision(w *world.World, params Params, secret Secret) *Vision {
 			v.nations = append(v.nations, nil)
 		}
 		v.nations[n.ID] = &sight{
+			eyes:         make([]uint32, hexCount),
 			sources:      make([]uint32, hexCount),
 			lastSeen:     make([]uint32, hexCount),
 			lastOwner:    make([]world.NationID, hexCount),
@@ -224,6 +242,7 @@ func newVision(w *world.World, params Params, secret Secret) *Vision {
 			v.nations[n.ID].outdate(p.ID)
 		}
 	}
+	v.state.allies = make([]uint64, len(v.nations))
 	return v
 }
 
@@ -278,6 +297,7 @@ func (v *Vision) Update(tick kernel.Tick) {
 func observe(w *world.World, params Params, spare state) state {
 	s := state{
 		units: spare.units[:0], owners: spare.owners[:0], occupiers: spare.occupiers[:0], watched: spare.watched[:0],
+		allies: append(spare.allies[:0], 0), // There is no nation 0.
 	}
 	for u := range w.Units() {
 		radius := 0 // A unit aboard sees nothing that its ship does not.
@@ -295,6 +315,13 @@ func observe(w *world.World, params Params, spare state) state {
 	}
 	if params.Watched != nil {
 		s.watched = slices.AppendSeq(s.watched, params.Watched)
+	}
+	for n := range w.Nations() {
+		allies := uint64(0)
+		if params.Allies != nil {
+			allies = params.Allies(n.ID)
+		}
+		s.allies = append(s.allies, allies)
 	}
 	return s
 }
@@ -317,16 +344,46 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readWarfare()
 	v.readOccupations()
 	v.readObligations()
+	v.readRelations()
+	v.readTreaties()
 }
 
-// look works out what everybody sees in a new state. It first adds everything that sees from a new place and
-// then removes the old places. A hex that is seen before and after therefore never counts as hidden.
-// What a unit sees from both its old and its new place is left alone, which is most of it for a unit that
-// goes one step.
+// look works out what everybody sees in a new state. It first finds what each nation sees by its own eyes, and then
+// what that and its allies and spies show it.
 func (v *Vision) look(tick kernel.Tick, next state) {
 	for _, s := range v.nations {
 		if s != nil {
 			s.log.trim()
+		}
+	}
+	partings, unions := v.allianceChanges(next.allies)
+	v.listEyes(partings, (*sight).listBefore)
+	v.openEyes(next)
+	v.listEyes(unions, (*sight).listAfter)
+	v.share(next)
+	for p, owner := range v.state.owners {
+		if owner != next.owners[p] || v.state.occupiers[p] != next.occupiers[p] {
+			v.outdate(world.ProvinceID(p)) //nolint:gosec // An index.
+		}
+		if owner != next.owners[p] {
+			v.logOwner(v.tiles[p], owner)
+		} else if occupier := v.state.occupiers[p]; occupier != next.occupiers[p] {
+			v.logOwner([]int32{v.townHexes[p]}, owner) // It has a town, or nobody could occupy it.
+		}
+	}
+
+	v.remember()
+	v.spare, v.state, v.tick = v.state, next, tick
+}
+
+// openEyes works out what each nation sees by its own eyes in a new state, and lists what is new and what is gone. It first
+// adds everything that sees from a new place and then removes the old places, so a hex that is seen before and after is
+// in neither list. What a unit sees from both its old and its new place is left alone, which is most of it for a unit
+// that goes one step.
+func (v *Vision) openEyes(next state) {
+	for _, s := range v.nations {
+		if s != nil {
+			s.lit, s.unlit = s.lit[:0], s.unlit[:0]
 		}
 	}
 	v.gone = v.gone[:0]
@@ -350,22 +407,21 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 			if before.Owner == u.Owner {
 				from := before.disc()
 				v.gone = append(v.gone, departure{before, u.disc(), true})
-				v.nations[u.Owner].see(v.around(u, &from))
+				v.nations[u.Owner].open(v.around(u, &from))
 				continue
 			}
 			v.gone = append(v.gone, departure{source: before})
 		}
-		v.nations[u.Owner].see(v.around(u, nil))
+		v.nations[u.Owner].open(v.around(u, nil))
 	}
 	for _, u := range old {
 		v.gone = append(v.gone, departure{source: u})
 	}
 	for p, owner := range next.owners {
 		if owner != 0 && owner != v.state.owners[p] {
-			v.nations[owner].see(v.areas[p])
+			v.nations[owner].open(v.areas[p])
 		}
 	}
-	v.lookAt(next.watched, v.state.watched, (*sight).see)
 
 	for i := range v.gone {
 		u := &v.gone[i]
@@ -373,27 +429,13 @@ func (v *Vision) look(tick kernel.Tick, next state) {
 		if u.stays {
 			now = &u.now
 		}
-		v.nations[u.Owner].unsee(v.around(&u.source, now))
+		v.nations[u.Owner].close(v.around(&u.source, now))
 	}
 	for p, owner := range v.state.owners {
 		if owner != 0 && owner != next.owners[p] {
-			v.nations[owner].unsee(v.areas[p])
+			v.nations[owner].close(v.areas[p])
 		}
 	}
-	v.lookAt(v.state.watched, next.watched, (*sight).unsee)
-	for p, owner := range v.state.owners {
-		if owner != next.owners[p] || v.state.occupiers[p] != next.occupiers[p] {
-			v.outdate(world.ProvinceID(p)) //nolint:gosec // An index.
-		}
-		if owner != next.owners[p] {
-			v.logOwner(v.tiles[p], owner)
-		} else if occupier := v.state.occupiers[p]; occupier != next.occupiers[p] {
-			v.logOwner([]int32{v.townHexes[p]}, owner) // It has a town, or nobody could occupy it.
-		}
-	}
-
-	v.remember()
-	v.spare, v.state, v.tick = v.state, next, tick
 }
 
 // lookAt calls see or unsee for the provinces that are in the first list and not in the second. A spy shows
@@ -413,7 +455,27 @@ func (v *Vision) around(u *source, except *disc) []int32 {
 	return v.disc
 }
 
-// see adds something that sees some hexes.
+// open adds something of the nation that sees some hexes.
+func (s *sight) open(hexes []int32) {
+	for _, i := range hexes {
+		if s.eyes[i] == 0 {
+			s.lit = append(s.lit, i)
+		}
+		s.eyes[i]++
+	}
+}
+
+// close removes something of the nation that saw some hexes.
+func (s *sight) close(hexes []int32) {
+	for _, i := range hexes {
+		s.eyes[i]--
+		if s.eyes[i] == 0 {
+			s.unlit = append(s.unlit, i)
+		}
+	}
+}
+
+// see adds something that shows the nation some hexes, each once.
 func (s *sight) see(hexes []int32) {
 	for _, i := range hexes {
 		if s.sources[i] == 0 {
@@ -432,7 +494,7 @@ func (s *sight) see(hexes []int32) {
 	}
 }
 
-// unsee removes something that saw some hexes.
+// unsee removes something that showed it some hexes.
 func (s *sight) unsee(hexes []int32) {
 	for _, i := range hexes {
 		s.sources[i]--

@@ -21,6 +21,8 @@ const (
 	KindRecruit
 	KindStance
 	KindFallBack
+	KindAnswerProposals
+	KindAnswerCalls
 )
 
 // blankRule returns an empty rule of a kind, to be read into, or nil if there is no such kind.
@@ -38,6 +40,10 @@ func blankRule(k Kind) Rule {
 		return &Stance{}
 	case KindFallBack:
 		return &FallBack{}
+	case KindAnswerProposals:
+		return &AnswerProposals{}
+	case KindAnswerCalls:
+		return &AnswerCalls{}
 	}
 	return nil
 }
@@ -87,13 +93,17 @@ type shift struct {
 	// committed is what the nation has ordered and not yet paid for, while counted is set. An action resets it.
 	committed []economy.Amount
 	counted   bool
-	// borders is what the nation knows of its borders, once surveyed is set. No rule changes it.
+	// borders is what the nation knows of its borders, once surveyed is set. Only an answer to another nation
+	// changes it, and resets it.
 	borders  []world.ProvinceID
 	surveyed bool
 	// troops and struck are the units that no stance or fallback rule has decided about yet, once mustered and
 	// looked are set.
 	troops, struck   []military.Troop
 	mustered, looked bool
+	// proposals and calls are those that a rule has decided about.
+	proposals []Proposal
+	calls     []Call
 }
 
 // ordered returns what the nation has ordered and not yet paid for.
@@ -136,6 +146,7 @@ type World interface {
 	Builders
 	Recruiters
 	Commanders
+	Envoys
 }
 
 // Outcome is what came of the last evaluation of a rule. Saved matches hold these numbers, so add new ones at

@@ -146,6 +146,12 @@ func (x *Wars) AtWar(a, b world.NationID) bool {
 // All iterates over the wars, by the lower and then the higher ID of the two.
 func (x *Wars) All() iter.Seq[War] { return slices.Values(x.wars) }
 
+// Attacked reports whether a nation is at war with another that declared it.
+func (x *Wars) Attacked(nation, by world.NationID) bool {
+	i, ok := x.war(nation, by)
+	return ok && x.wars[i].Defender == nation
+}
+
 // Truces returns the truces of a nation at a tick.
 func (x *Wars) Truces(nation world.NationID, tick kernel.Tick) []Truce {
 	var list []Truce

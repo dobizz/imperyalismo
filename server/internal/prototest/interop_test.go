@@ -44,6 +44,24 @@ var messages = map[string]proto.Message{
 	"client.ping": &pb.ClientMessage{Message: &pb.ClientMessage_Ping{
 		Ping: &pb.Ping{Nonce: math.MaxUint32},
 	}},
+	"client.send_chat": &pb.ClientMessage{Message: &pb.ClientMessage_SendChat{
+		SendChat: &pb.SendChat{Nonce: 9, Recipient: "ming_china", Body: "<b>明</b> 🏰"},
+	}},
+	"client.mute_nation": &pb.ClientMessage{Message: &pb.ClientMessage_MuteNation{
+		MuteNation: &pb.MuteNation{Nonce: 10, Nation: "ming_china", Muted: true},
+	}},
+	"server.chat_history": &pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{
+		ChatHistory: &pb.ChatHistory{
+			Messages: []*pb.ChatMessage{{Sender: "france", Body: "to everyone", SentAt: 1_798_000_000}},
+			Muted:    []string{"ming_china"},
+		},
+	}},
+	"server.chat_message": &pb.ServerMessage{Message: &pb.ServerMessage_ChatMessage{
+		ChatMessage: &pb.ChatMessage{Sender: "france", Recipient: "ming_china", Body: "明 🏰", SentAt: 5_000_000_000},
+	}},
+	"server.chat_result": &pb.ServerMessage{Message: &pb.ServerMessage_ChatResult{
+		ChatResult: &pb.ChatResult{Nonce: 9, Code: pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED},
+	}},
 	"server.welcome": &pb.ServerMessage{Message: &pb.ServerMessage_Welcome{
 		Welcome: &pb.Welcome{ProtocolVersion: 1, Tick: 12_960_000},
 	}},

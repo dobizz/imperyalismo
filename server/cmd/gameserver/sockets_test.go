@@ -106,13 +106,18 @@ func (b *browser) read() (*pb.ServerMessage, error) {
 	return m, err
 }
 
+// next returns the next message, but skips the history of the chat, which may come at any time after the Welcome.
 func (b *browser) next() *pb.ServerMessage {
 	b.t.Helper()
-	m, err := b.read()
-	if err != nil {
-		b.t.Fatal(err)
+	for {
+		m, err := b.read()
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		if m.GetChatHistory() == nil {
+			return m
+		}
 	}
-	return m
 }
 
 func (b *browser) wantClosed(code websocket.StatusCode) {
@@ -224,6 +229,15 @@ func TestPlayersConnectToARunningMatch(t *testing.T) {
 		}
 	}
 
+	bob.say(&pb.ClientMessage{Message: &pb.ClientMessage_SendChat{SendChat: &pb.SendChat{Nonce: 1, Recipient: m.Seats[0].Nation, Body: " SECRET\nplan "}}})
+	said := alice.next()
+	for said.GetChatMessage() == nil {
+		said = alice.next()
+	}
+	if got := said.GetChatMessage(); got.GetSender() != m.Seats[1].Nation || got.GetRecipient() != m.Seats[0].Nation || got.GetBody() != "SECRET plan" {
+		t.Errorf("message = %v", got)
+	}
+
 	if _, err := pool.Exec(t.Context(), "UPDATE users SET status = 'banned' WHERE id = $1", alice.user); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +246,7 @@ func TestPlayersConnectToARunningMatch(t *testing.T) {
 	go func() { defer close(closed); bob.wantClosed(websocket.StatusGoingAway) }()
 	stop()
 	<-closed
-	if text := logs.String(); strings.Contains(text, ticket) || !strings.Contains(text, `"route":"/ws/matches/{id}"`) || !strings.Contains(text, `"status":101`) {
-		t.Errorf("want the handshake in the access log, but no ticket:\n%s", text)
+	if text := logs.String(); strings.Contains(text, ticket) || strings.Contains(text, "SECRET") || !strings.Contains(text, `"route":"/ws/matches/{id}"`) || !strings.Contains(text, `"status":101`) {
+		t.Errorf("want the handshake in the access log, but no ticket and no chat:\n%s", text)
 	}
 }

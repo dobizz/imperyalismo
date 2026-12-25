@@ -4,8 +4,10 @@
  */
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { ApiError, request } from "./api";
+import { ChatLine, type ChatLog, type ChatOutcome } from "./chat";
 import { ClientMessageSchema, type CommandSchema } from "./gen/imperyalismo/v1/client_pb";
 import {
+  ChatResultCode,
   type CommandResult,
   CommandResultCode,
   type ServerMessage,
@@ -35,6 +37,8 @@ const MOST_UNANSWERED = 32;
 const MOST_PENDING = 128;
 /** The largest message that the server reads, in bytes. */
 const LARGEST_MESSAGE = 4096;
+/** The number that takes the most bytes. */
+const LARGEST_NONCE = 2 ** 32 - 1;
 /** How often a command that is rate limited is sent again, after 1, 2, 4, 8 and 16 seconds. */
 const MOST_RETRIES = 5;
 
@@ -77,6 +81,8 @@ export interface MatchState {
   readonly stale: boolean;
   /** The commands without a result, oldest first. */
   readonly pending: readonly PendingCommand[];
+  /** What the players say, or null before the server has told it. */
+  readonly chat: ChatLog | null;
 }
 
 interface Command extends PendingCommand {
@@ -109,7 +115,13 @@ const FINAL_CODES = new Map<number, EndReason>([
 const TROUBLE = new Set([1011, 4006, 4009]);
 const TOO_MANY_MESSAGES = 4009;
 
-const IDLE: MatchState = { connection: { phase: "idle" }, view: null, stale: false, pending: [] };
+const IDLE: MatchState = {
+  connection: { phase: "idle" },
+  view: null,
+  stale: false,
+  pending: [],
+  chat: null,
+};
 
 export class MatchStore {
   #state = IDLE;
@@ -132,6 +144,7 @@ export class MatchStore {
   #liveSince?: number;
 
   #commands: Command[] = [];
+  readonly #chat = new ChatLine();
   /** No command is sent before this time. */
   #holdUntil = 0;
   #hold?: ReturnType<typeof setTimeout>;
@@ -198,6 +211,25 @@ export class MatchStore {
       this.#flush();
       this.#publishPending();
     });
+  }
+
+  /** Sends a message to a nation, or to everyone if `recipient` is empty. It shows once the server has it. */
+  say(recipient: string, body: string): Promise<ChatOutcome> {
+    return this.#talk((nonce) => ({ case: "sendChat", value: { nonce, recipient, body } }));
+  }
+
+  /** Hides what a nation says from now on, and what it has said, or shows it again. */
+  mute(nation: string, muted: boolean): Promise<ChatOutcome> {
+    return this.#talk((nonce) => ({ case: "muteNation", value: { nonce, nation, muted } }));
+  }
+
+  #talk(message: (nonce: number) => FromClient): Promise<ChatOutcome> {
+    if (encode(message(LARGEST_NONCE)).length > LARGEST_MESSAGE) {
+      return Promise.resolve(ChatResultCode.INVALID_TEXT);
+    }
+    return this.#chat.ask(
+      (nonce) => this.#sequence !== undefined && this.#write(encode(message(nonce))),
+    );
   }
 
   #connect(phase: "connecting" | "reconnecting") {
@@ -317,6 +349,7 @@ export class MatchStore {
       socket.onopen = socket.onmessage = socket.onclose = null;
       socket.close();
     }
+    this.#chat.drop();
     this.#sequence = undefined;
     this.#liveSince = undefined;
     for (const command of this.#commands) {
@@ -352,6 +385,10 @@ export class MatchStore {
       // Never guess. A new connection starts with a new snapshot.
       this.#again(0, "trouble");
       return;
+    }
+    const chat = this.#chat.next(this.#state.chat, message);
+    if (chat !== this.#state.chat) {
+      this.#set({ chat }); // It may come before the first view.
     }
     if (this.#sequence === undefined && !view) {
       return; // Connecting is not done before the first view, however much else arrives.
@@ -490,6 +527,8 @@ function jittered(wait: number): number {
   return wait - Math.random() * (wait / 2);
 }
 
-function encode(message: MessageInitShape<typeof ClientMessageSchema>["message"]) {
+type FromClient = MessageInitShape<typeof ClientMessageSchema>["message"];
+
+function encode(message: FromClient) {
   return toBinary(ClientMessageSchema, create(ClientMessageSchema, { message }));
 }

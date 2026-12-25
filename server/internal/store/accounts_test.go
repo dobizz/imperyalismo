@@ -83,7 +83,9 @@ func newPlayed(t *testing.T) *played {
 			INSERT INTO match_snapshots (match_id, tick, last_seq, ruleset_version, state_hash, state)
 			VALUES ($1, 5, 1, '1', 'hash', 'world')`, id)
 		p.exec(t, `
-			INSERT INTO chat_messages (match_id, sender_seat, body) VALUES ($1, 1, 'from her'), ($1, 2, 'from him')`, id)
+			INSERT INTO chat_messages (match_id, sender_seat, sender_user_id, recipient_seat, recipient_user_id, body)
+			VALUES ($1, 1, $2, 2, $3, 'from her'), ($1, 2, $3, 1, $2, 'from him')`, id, p.alice.ID, p.bob.ID)
+		p.exec(t, "INSERT INTO chat_mutes (match_id, user_id, muted_seat) VALUES ($1, $2, 2)", id, p.alice.ID)
 	}
 	p.exec(t, `
 		INSERT INTO match_results (match_id, seat_no, rank, economy_score, diplomacy_score, military_score)
@@ -136,7 +138,7 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 		"Lapulapu":                  {"public.matches", "public.sessions", "public.users"},
 		"alice-subject":             {"public.user_identities", "public.users"},
 		string(p.alice.ID): {
-			"public.checkouts", "public.entitlements", "public.match_seats", "public.matches", "public.purchases",
+			"public.chat_messages", "public.chat_mutes", "public.checkouts", "public.entitlements", "public.match_seats", "public.matches", "public.purchases",
 			"public.sessions", "public.subscriptions", "public.user_identities", "public.users",
 		},
 	}
@@ -302,6 +304,7 @@ func TestExportUser(t *testing.T) {
 			}
 			Result       *struct{ Rank int }
 			ChatMessages []struct{ Body string } `json:"chat_messages"`
+			MutedSeats   []int                   `json:"muted_seats"`
 		}
 	}
 	if err := json.Unmarshal(document, &got); err != nil {
@@ -317,7 +320,8 @@ func TestExportUser(t *testing.T) {
 		t.Errorf("sales = %+v, %+v, %+v", got.Checkouts, got.Subscriptions, got.Purchases)
 	}
 	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Result == nil || m.Result.Rank != 1 ||
-		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" {
+		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" ||
+		!slices.Equal(m.MutedSeats, []int{2}) {
 		t.Errorf("finished match = %+v", m)
 	}
 	if got.Matches[3].Host {

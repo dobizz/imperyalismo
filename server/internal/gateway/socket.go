@@ -75,8 +75,9 @@ var (
 // socket is one connection of a player to a match.
 //
 // Goroutines: run waits for the end and cleans up. read handles what the client sends, submit gives its
-// commands to the match one after the other, write sends, and two more look after the session and the
-// connection. View runs in the goroutine of the match. None of them waits for a slow client but write.
+// commands to the match one after the other, chat saves what the player says, write sends, and two more look
+// after the session and the connection. View runs in the goroutine of the match. None of them waits for a slow
+// client but write.
 type socket struct {
 	gateway *Gateway
 	conn    *websocket.Conn
@@ -99,6 +100,9 @@ type socket struct {
 	mu       sync.Mutex
 	// unanswered holds the commands of this socket without a result.
 	unanswered map[kernel.CommandID]bool
+
+	room *room // Set before anything uses it, when the socket joins.
+	talk chan talk
 }
 
 type command struct {
@@ -110,6 +114,7 @@ func newSocket(base context.Context, g *Gateway, conn *websocket.Conn, m Match, 
 	s := &socket{
 		gateway: g, conn: conn, match: m, ticket: ticket, seat: seat, started: time.Now(),
 		out: newOutbox(), commands: make(chan command, maxUnanswered), unanswered: map[kernel.CommandID]bool{},
+		talk: make(chan talk, maxTalk),
 	}
 	s.ctx, s.end = context.WithCancelCause(base)
 	s.wire, s.cut = context.WithCancel(context.WithoutCancel(base))
@@ -261,8 +266,8 @@ func parse(kind websocket.MessageType, data []byte) (*pb.ClientMessage, error) {
 	return message, nil
 }
 
-// drop handles a message for which the seat had no token. Only a command is answered, so that the client
-// knows to send it again. What is malformed stays so.
+// drop handles a message for which the seat had no token. Only a command and chat are answered, so that the
+// client knows to send them again. What is malformed stays so.
 func (s *socket) drop(message *pb.ClientMessage) error {
 	switch m := message.GetMessage().(type) {
 	case *pb.ClientMessage_Command:
@@ -285,6 +290,10 @@ func (s *socket) drop(message *pb.ClientMessage) error {
 		return nil
 	case *pb.ClientMessage_Ping:
 		return nil
+	case *pb.ClientMessage_SendChat:
+		return s.refuseChat(m.SendChat.GetNonce())
+	case *pb.ClientMessage_MuteNation:
+		return s.refuseChat(m.MuteNation.GetNonce())
 	}
 	return errMalformed
 }
@@ -316,6 +325,7 @@ func (s *socket) join() (detach func(), err error) {
 	}
 	s.start(s.write)
 	s.start(s.submit)
+	s.start(s.chat)
 	s.start(s.watchSession)
 	s.start(s.watchConnection)
 	return detach, nil
@@ -338,6 +348,10 @@ func (s *socket) receive(message *pb.ClientMessage) error {
 			return errTooSlow
 		}
 		return nil
+	case *pb.ClientMessage_SendChat:
+		return s.hear(talk{nonce: m.SendChat.GetNonce(), say: m.SendChat})
+	case *pb.ClientMessage_MuteNation:
+		return s.hear(talk{nonce: m.MuteNation.GetNonce(), mute: m.MuteNation})
 	}
 	return errMalformed // Also a second Hello, and a kind that is unknown here.
 }

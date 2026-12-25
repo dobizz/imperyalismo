@@ -85,6 +85,7 @@ type fake struct {
 	market
 	sites
 	army
+	foreign
 }
 
 func newFake() *fake {
@@ -425,6 +426,8 @@ func full(t *testing.T) (*Book, *world.World) {
 	b.Put(1, 0, true, &Recruit{Province: n.Capital, Unit: "pikemen", Count: 3})
 	b.Put(1, 0, true, &Stance{Scope{Branch: Navy}, world.HoldStance})
 	b.Put(1, 0, true, &FallBack{Scope{Province: n.Capital}, 40})
+	b.Put(1, 0, true, onProposals(Leave, 2, -200, Embassy|Peace))
+	b.Put(1, 0, true, onCalls(Refuse, 0, 200, true))
 	l.rules[1].Offer = 8 // Changed since.
 	l.rules[2].Outcome, l.rules[2].Offer = OfferOpen, 9
 	return b, w
@@ -437,11 +440,11 @@ func TestStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(encode(t, coded{read, w}), data) || read.Reserve(1, "wool") != 5 || len(read.Rules(1)) != 8 ||
+	if !slices.Equal(encode(t, coded{read, w}), data) || read.Reserve(1, "wool") != 5 || len(read.Rules(1)) != 10 ||
 		read.Rules(1)[2].Offer != 9 || !Same(read.Rules(1)[4].Rule, b.Rules(1)[4].Rule) || read.Rules(1)[3].Rule.Kind() != KindSell {
 		t.Error("the book differs")
 	}
-	for i := 5; i < 8; i++ {
+	for i := 5; i < 10; i++ {
 		if !Same(read.Rules(1)[i].Rule, b.Rules(1)[i].Rule) || Same(read.Rules(1)[i].Rule, b.Rules(1)[4].Rule) {
 			t.Errorf("rule %d differs", i)
 		}
@@ -500,6 +503,11 @@ func TestStateRefusesDamage(t *testing.T) {
 		"no scope":            func(l *list) { l.rules[7].Rule.(*FallBack).Scope = Scope{} },
 		"scope off the map":   func(l *list) { l.rules[7].Rule.(*FallBack).Scope.Province = 9999 },
 		"falls back too soon": func(l *list) { l.rules[7].Rule.(*FallBack).Percent = 91 },
+		"no reply":            func(l *list) { l.rules[8].Rule.(*AnswerProposals).Reply = 0 },
+		"unknown term":        func(l *list) { l.rules[8].Rule.(*AnswerProposals).Terms = 1 << termKinds },
+		"unknown nation":      func(l *list) { l.rules[8].Rule.(*AnswerProposals).From = 9 },
+		"unknown reply":       func(l *list) { l.rules[9].Rule.(*AnswerCalls).Reply = Leave + 1 },
+		"too good a relation": func(l *list) { l.rules[9].Rule.(*AnswerCalls).Relation = 201 },
 		"nothing to build":    func(l *list) { build(l).Steps[0].Count = 0 },
 	} {
 		b, w := full(t)

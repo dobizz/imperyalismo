@@ -1,0 +1,416 @@
+package gateway
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+)
+
+// fakeChat keeps the chat of one match, as the database does.
+type fakeChat struct {
+	match    *fakeRunning
+	messages []fakeMessage
+	muted    map[store.UserID][]int
+	err      error
+	hold     chan struct{} // Saving waits until it is closed, unless it is nil.
+}
+
+type fakeMessage struct {
+	store.ChatMessage
+	from, to store.UserID
+}
+
+// seats returns the seat of a player and another one. The caller holds the lock.
+func (f *fakeStore) seats(user store.UserID, other int) (own, second store.Seat, err error) {
+	if f.chat.err != nil {
+		return own, second, f.chat.err
+	}
+	for _, s := range f.chat.match.Seats() {
+		if s.User == user {
+			own = s
+		}
+		if s.No == other {
+			second = s
+		}
+	}
+	if own.No == 0 || other != 0 && second.No == 0 || own.No == other {
+		return own, second, store.ErrNotFound
+	}
+	return own, second, nil
+}
+
+func (f *fakeStore) SaveChat(_ context.Context, _ store.MatchID, user store.UserID, recipient int, body string) (store.ChatMessage, store.UserID, error) {
+	if f.chat.hold != nil {
+		<-f.chat.hold
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	own, other, err := f.seats(user, recipient)
+	if err != nil {
+		return store.ChatMessage{}, "", err
+	}
+	m := store.ChatMessage{Sender: own.No, Recipient: recipient, Body: body, SentAt: time.Now()}
+	f.chat.messages = append(f.chat.messages, fakeMessage{m, user, other.User})
+	return m, other.User, nil
+}
+
+func (f *fakeStore) Chat(_ context.Context, _ store.MatchID, user store.UserID, most int) (store.Chat, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.chat.err != nil {
+		return store.Chat{}, f.chat.err
+	}
+	known := store.Chat{Muted: slices.Clone(f.chat.muted[user])}
+	for _, m := range f.chat.messages {
+		if (m.Recipient == 0 || m.from == user || m.to == user) && !slices.Contains(known.Muted, m.Sender) {
+			known.Messages = append(known.Messages, m.ChatMessage)
+		}
+	}
+	known.Messages = known.Messages[max(0, len(known.Messages)-most):]
+	return known, nil
+}
+
+func (f *fakeStore) MuteChat(_ context.Context, _ store.MatchID, user store.UserID, seat int, muted bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, _, err := f.seats(user, seat); err != nil {
+		return err
+	}
+	kept := slices.DeleteFunc(slices.Clone(f.chat.muted[user]), func(s int) bool { return s == seat })
+	if muted {
+		kept = append(kept, seat)
+	}
+	f.chat.muted[user] = kept
+	return nil
+}
+
+const (
+	done         = pb.ChatResultCode_CHAT_RESULT_CODE_DONE
+	chatLimited  = pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED
+	badText      = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_TEXT
+	badNation    = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION
+	chatFailed   = pb.ChatResultCode_CHAT_RESULT_CODE_FAILED
+	aliceNation  = "venice"
+	bobNation    = "ming_china"
+	botNation    = "ottoman_empire"
+	toEverybody  = ""
+	secretInText = "SECRETPLAN"
+)
+
+func sendChat(nonce uint32, recipient, body string) *pb.ClientMessage {
+	return &pb.ClientMessage{Message: &pb.ClientMessage_SendChat{SendChat: &pb.SendChat{Nonce: nonce, Recipient: recipient, Body: body}}}
+}
+
+func mute(nonce uint32, nation string, muted bool) *pb.ClientMessage {
+	return &pb.ClientMessage{Message: &pb.ClientMessage_MuteNation{MuteNation: &pb.MuteNation{Nonce: nonce, Nation: nation, Muted: muted}}}
+}
+
+// heard is what a client got of the chat, in order: "sender>recipient: text", or a history in brackets.
+type heard struct {
+	lines   []string
+	results []pb.ChatResultCode
+	muted   []string
+}
+
+func line(m *pb.ChatMessage) string {
+	return m.GetSender() + ">" + m.GetRecipient() + ": " + m.GetBody()
+}
+
+// chatUntil reads until the answers to n requests have come, or, if n is 0, until a pong.
+func (p *player) chatUntil(n int) (got heard) {
+	p.t.Helper()
+	if n == 0 {
+		synctest.Wait() // Whatever is under way, such as the history, comes before the pong.
+		p.say(ping(99))
+	}
+	for {
+		m, err := p.read()
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		if h := m.GetChatHistory(); h != nil {
+			var lines []string
+			for _, m := range h.GetMessages() {
+				lines = append(lines, line(m))
+			}
+			got.lines = append(got.lines, "["+strings.Join(lines, "|")+"]")
+			got.muted = h.GetMuted()
+		}
+		if m.GetChatMessage() != nil {
+			got.lines = append(got.lines, line(m.GetChatMessage()))
+		}
+		if r := m.GetChatResult(); r != nil {
+			got.results = append(got.results, r.GetCode())
+		}
+		if n == 0 && m.GetPong() != nil || n > 0 && len(got.results) == n {
+			return got
+		}
+	}
+}
+
+func (p *player) wantChat(name string, n int, lines []string, results ...pb.ChatResultCode) {
+	p.t.Helper()
+	synctest.Wait() // What others said has arrived in the line of this socket.
+	if got := p.chatUntil(n); !slices.Equal(got.lines, lines) || !slices.Equal(got.results, results) {
+		p.t.Errorf("%s: heard %q with %v, want %q with %v", name, got.lines, got.results, lines, results)
+	}
+}
+
+func TestChatReachesThoseWhoMayReadIt(t *testing.T) {
+	inBubble(t, func(_ *testing.T, s *site) {
+		seats := s.match.Seats()
+		seats = append(seats, store.Seat{No: 5, Nation: "spain", User: "carol", Controller: store.ControllerHuman})
+		s.match.set(seats)
+		alice, bob := s.connect("alice"), s.connect("bob")
+		alice.say(hello(protocolVersion))
+		bob.say(hello(protocolVersion))
+		alice.wantChat("history of alice", 0, []string{"[]"})
+		bob.wantChat("history of bob", 0, []string{"[]"})
+
+		alice.say(sendChat(1, toEverybody, " <b>Hello</b>\nall "))
+		alice.wantChat("sender", 1, []string{"venice>: <b>Hello</b> all"}, done)
+		bob.say(sendChat(2, aliceNation, "only you"))
+		bob.wantChat("bob", 1, []string{"venice>: <b>Hello</b> all", "ming_china>venice: only you"}, done)
+		alice.wantChat("alice", 0, []string{"ming_china>venice: only you"})
+
+		// The seat of a bot can be written to. Nobody else hears of it, and the answer is the same.
+		alice.say(sendChat(3, botNation, "peace?"))
+		alice.wantChat("to a bot", 1, []string{"venice>ottoman_empire: peace?"}, done)
+		alice.say(sendChat(4, "spain", "psst"))
+		alice.wantChat("to spain", 1, []string{"venice>spain: psst"}, done)
+		bob.wantChat("bob does not hear", 0, nil)
+
+		// After a reload the history has what the player may read.
+		bob = s.connect("bob")
+		bob.say(hello(protocolVersion))
+		bob.wantChat("history", 0, []string{"[venice>: <b>Hello</b> all|ming_china>venice: only you]"})
+	})
+}
+
+func TestChatSaysWhenItWasSent(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		alice.say(sendChat(7, toEverybody, "hi"))
+		for {
+			m := alice.next()
+			if got := m.GetChatMessage(); got != nil {
+				if want := (&pb.ChatMessage{Sender: aliceNation, Body: "hi", SentAt: time.Now().Unix()}); !proto.Equal(got, want) {
+					t.Errorf("message %v, want %v", got, want)
+				}
+			}
+			if r := m.GetChatResult(); r != nil {
+				if r.GetNonce() != 7 {
+					t.Errorf("result %v", r)
+				}
+				return
+			}
+		}
+	})
+}
+
+func TestChatRefusals(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		bob, _ := s.join("bob")
+		alice.chatUntil(0)
+		bob.chatUntil(0)
+		for name, tt := range map[string]struct {
+			message *pb.ClientMessage
+			want    pb.ChatResultCode
+		}{
+			"nothing left":    {sendChat(1, toEverybody, " \u200b\n"), badText},
+			"too long":        {sendChat(1, bobNation, strings.Repeat("a", 501)), badText},
+			"no such nation":  {sendChat(1, "atlantis", secretInText), badNation},
+			"to oneself":      {sendChat(1, aliceNation, secretInText), badNation},
+			"mute nobody":     {mute(1, "", true), badNation},
+			"mute no such":    {mute(1, "atlantis", true), badNation},
+			"mute oneself":    {mute(1, aliceNation, true), badNation},
+			"unmute, already": {mute(1, bobNation, false), done},
+		} {
+			alice.say(tt.message)
+			if got := alice.chatUntil(1).results; got[0] != tt.want {
+				t.Errorf("%s: %v, want %v", name, got, tt.want)
+			}
+			rest(chatEvery, alice, bob)
+		}
+		if logs := s.logs.String(); logs != "" {
+			t.Errorf("refusals are in the log:\n%s", logs)
+		}
+	})
+}
+
+// Too much chat is answered and never closes the socket, whatever bucket is empty.
+func TestChatIsLimited(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		alice.chatUntil(0)
+		for n := range uint32(chatBurst) {
+			alice.say(sendChat(n, toEverybody, "hi"))
+		}
+		alice.say(sendChat(6, toEverybody, "hi"))
+		alice.say(mute(7, bobNation, true))
+		results := alice.chatUntil(chatBurst + 2).results
+		slices.Sort(results)
+		if want := []pb.ChatResultCode{done, done, done, done, done, chatLimited, chatLimited}; !slices.Equal(results, want) {
+			t.Errorf("results %v, want %v", results, want)
+		}
+		alice.say(train(1, s.province(1))) // Commands have a bucket of their own.
+		if got := alice.result().GetCode(); got != pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED {
+			t.Errorf("command: %v", got)
+		}
+		rest(chatEvery, alice)
+		alice.say(sendChat(8, toEverybody, "again"))
+		if got := alice.chatUntil(1).results; got[0] != done {
+			t.Errorf("after a pause: %v", got)
+		}
+
+		rest(chatBurst*chatEvery, alice)
+		alice.send(messageBurst, ping(1))
+		alice.say(sendChat(9, toEverybody, "hi"))
+		alice.say(mute(10, bobNation, true))
+		if got := alice.chatUntil(2).results; got[0] != chatLimited || got[1] != chatLimited {
+			t.Errorf("without a token for messages: %v", got)
+		}
+	})
+}
+
+func TestMute(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		bob, _ := s.join("bob")
+		alice.chatUntil(0)
+		bob.chatUntil(0)
+		alice.say(sendChat(1, toEverybody, "one"))
+		alice.wantChat("alice", 1, []string{"venice>: one"}, done)
+		bob.wantChat("bob", 0, []string{"venice>: one"})
+
+		bob.say(mute(1, aliceNation, true))
+		synctest.Wait()
+		if got := bob.chatUntil(1); !slices.Equal(got.lines, []string{"[]"}) || !slices.Equal(got.muted, []string{aliceNation}) {
+			t.Errorf("after the mute: %+v", got)
+		}
+		alice.say(sendChat(2, bobNation, "two"))
+		alice.wantChat("the muted player sees no difference", 1, []string{"venice>ming_china: two"}, done)
+		bob.say(sendChat(2, aliceNation, "three"))
+		bob.wantChat("bob hears only himself", 1, []string{"ming_china>venice: three"}, done)
+
+		bob, _ = s.join("bob")
+		synctest.Wait()
+		bob.say(mute(3, aliceNation, false))
+		if got := bob.chatUntil(1); !slices.Equal(got.lines[len(got.lines)-1:], []string{"[venice>: one|venice>ming_china: two|ming_china>venice: three]"}) || len(got.muted) != 0 {
+			t.Errorf("after the end of the mute: %+v", got)
+		}
+		alice.say(sendChat(4, toEverybody, "four"))
+		alice.wantChat("alice", 1, []string{"ming_china>venice: three", "venice>: four"}, done)
+		bob.wantChat("bob hears again", 0, []string{"venice>: four"})
+	})
+}
+
+// All readers get the messages in the same order.
+func TestChatHasOneOrder(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		bob, _ := s.join("bob")
+		alice.chatUntil(0)
+		bob.chatUntil(0)
+		for n := range uint32(chatBurst) {
+			alice.say(sendChat(n, toEverybody, "a"+string('0'+rune(n)))) //nolint:gosec // A digit.
+			bob.say(sendChat(n, toEverybody, "b"+string('0'+rune(n))))   //nolint:gosec // A digit.
+		}
+		synctest.Wait()
+		one, two := alice.chatUntil(0).lines, bob.chatUntil(0).lines
+		if len(one) != 2*chatBurst || !slices.Equal(one, two) {
+			t.Errorf("alice heard %q, bob %q", one, two)
+		}
+	})
+}
+
+func TestChatWithoutTheDatabase(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		s.store.set(func() { s.store.chat.err = errDatabase })
+		alice, _ := s.join("alice")
+		alice.wantChat("no history yet", 0, nil)
+		s.store.set(func() { s.store.chat.err = nil })
+		time.Sleep(historyRetry)
+		alice.wantChat("the history comes later", 0, []string{"[]"})
+
+		s.store.set(func() { s.store.chat.err = errDatabase })
+		alice.say(sendChat(1, bobNation, secretInText))
+		alice.wantChat("message", 1, nil, chatFailed)
+		alice.say(mute(2, bobNation, true))
+		alice.wantChat("mute", 1, nil, chatFailed)
+
+		// A socket that leaves while it waits for its history is gone at once.
+		bob, _ := s.join("bob")
+		synctest.Wait()
+		_ = bob.conn.CloseNow()
+		synctest.Wait()
+		logs := s.logs.String()
+		if strings.Contains(logs, secretInText) || strings.Contains(logs, "alice") || strings.Count(logs, "chat failed") != 4 {
+			t.Errorf("want four failures without the text or the player in the log:\n%s", logs)
+		}
+	})
+}
+
+// While the database is slow, only so much waits for it.
+func TestTooMuchChatWaits(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		hold := make(chan struct{})
+		s.store.chat.hold = hold
+		alice, _ := s.join("alice")
+		alice.chatUntil(0)
+		for n := range uint32(maxTalk + 1) { // One is with the database.
+			alice.say(sendChat(n, toEverybody, "hi"))
+			synctest.Wait()
+			rest(chatEvery, alice)
+		}
+		alice.say(sendChat(99, toEverybody, "hi"))
+		alice.wantChat("no place", 1, nil, chatLimited)
+		close(hold)
+		results := alice.chatUntil(maxTalk + 1).results
+		if slices.Contains(results, chatLimited) {
+			t.Errorf("results %v", results)
+		}
+	})
+}
+
+// rest lets time pass while clients go on to read, and fails if one hears something of the chat.
+func rest(d time.Duration, players ...*player) {
+	for range d / step {
+		time.Sleep(step)
+		for _, p := range players {
+			for view := false; !view; {
+				m := p.next()
+				view = m.GetViewDelta() != nil || m.GetViewSnapshot() != nil
+				if m.GetChatMessage() != nil || m.GetChatResult() != nil {
+					p.t.Errorf("heard %v", m)
+				}
+			}
+		}
+	}
+}
+
+// Somebody who takes no messages is cut off, and does not hold up the others.
+func TestChatToAFullClient(t *testing.T) {
+	ctx, end := context.WithCancelCause(t.Context())
+	s := &socket{ctx: ctx, end: end, out: newOutbox()}
+	for range maxReplies {
+		s.tell(&pb.ServerMessage{})
+	}
+	if ctx.Err() != nil {
+		t.Fatal("cut off too early")
+	}
+	s.tell(&pb.ServerMessage{})
+	if got := context.Cause(ctx); !errors.Is(got, errTooSlow) {
+		t.Errorf("ended with %v", got)
+	}
+}

@@ -50,7 +50,7 @@ const scout: SentUnit = { id: 7n, column: 10, row: 10, owner: "ming", type: "pik
 /** A map that follows a store whose state a test sets. */
 async function follow(first: Partial<MatchState> = {}) {
   let state: MatchState = {
-    ...{ connection: { phase: "live" }, view: null, stale: false, pending: [] },
+    ...{ connection: { phase: "live" }, view: null, stale: false, pending: [], chat: null },
     ...first,
   };
   const listeners = new Set<() => void>();

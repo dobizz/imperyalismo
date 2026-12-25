@@ -459,6 +459,7 @@ test.each(["connecting", "welcomed", "live", "waiting"])(
     store.close();
     expect(store.getState()).toEqual({
       connection: { phase: "idle" },
+      chat: null,
       view: null,
       stale: false,
       pending: [],

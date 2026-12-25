@@ -4,13 +4,15 @@ import { hexCentre, WORLD_HEIGHT, WORLD_TOP, WORLD_WIDTH } from "../../game/hex"
 import { MAP_COLUMNS } from "../../game/worldMap";
 import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
+import type { TreatyKey } from "../diplomacy/useDiplomacy";
 import { useCatalogue } from "../economy/catalogue";
 import { Swatch } from "../governance/Legend";
 import { useMapOverlay } from "../match/useMapOverlay";
-import { type Alert, describeAlert, dismiss, NO_ALERTS, nextAlerts } from "./alerts";
+import { type Alert, describeAlert, dismiss, messageAlerts, NO_ALERTS, nextAlerts } from "./alerts";
 import { CampaignState } from "./SiegeSection";
 import { campaignsOf, describeCampaign, marksOf } from "./sieges";
 import { LAND_LOOK, SEA_LOOK, SUPPLY_OVERLAY } from "./supply";
+import { treatyKey } from "./treatyAlerts";
 
 /** Moves the map so that a hex is in the middle. */
 export function lookAt(bridge: EventBridge, hex: number) {
@@ -126,17 +128,31 @@ function useAlerts(store: MatchStore) {
   useEffect(() => {
     let before = store.getState().view;
     const disbanded = new Set<bigint>();
+    const closed = new Set<string>();
+    let heard = store.getState().chat?.messages.at(-1)?.id ?? 0;
     return store.subscribe(() => {
-      const { view, pending } = store.getState();
+      const { view, pending, chat } = store.getState();
+      const last = chat?.messages.at(-1)?.id ?? heard;
+      if (chat && view && last > heard) {
+        // What was said before the player came is no news, and neither is what is for all.
+        const senders = chat.messages
+          .filter(({ id, live, recipient }) => id > heard && live && recipient === view.nation)
+          .map(({ sender }) => sender);
+        setAlerts((alerts) => messageAlerts(alerts, senders, view.tick));
+        heard = last;
+      }
       for (const { intention } of pending) {
         if (intention.case === "disbandUnit") {
           disbanded.add(intention.value.unit as bigint);
+        } else if (intention.case === "closeTreatyProposal") {
+          const { nation, number } = intention.value as TreatyKey;
+          closed.add(treatyKey({ nation, number }));
         }
       }
       if (view && before && view !== before) {
         const [old, now] = [before, view];
-        const gone = new Set(disbanded);
-        setAlerts((alerts) => nextAlerts(alerts, old, now, gone));
+        const [gone, ended] = [new Set(disbanded), new Set(closed)];
+        setAlerts((alerts) => nextAlerts(alerts, old, now, gone, ended));
       }
       before = view ?? before;
     });

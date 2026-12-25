@@ -72,7 +72,7 @@ func (s *State) books() vision.Books {
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
-		Armies: armyBook{s}, Duties: dutyBook{s},
+		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties,
 	}
 }
 

@@ -33,11 +33,14 @@ const (
 	storeTimeout = 5 * time.Second
 )
 
-// Store is where tickets and sessions are kept. [store.Store] implements it.
+// Store is where tickets, sessions and the chat are kept. [store.Store] implements it.
 type Store interface {
 	IssueTicket(ctx context.Context, ticketHash, session []byte, match store.MatchID, lasts time.Duration) error
 	RedeemTicket(ctx context.Context, ticketHash []byte) (store.SocketTicket, error)
 	SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (store.User, error)
+	SaveChat(ctx context.Context, match store.MatchID, user store.UserID, recipient int, body string) (store.ChatMessage, store.UserID, error)
+	Chat(ctx context.Context, match store.MatchID, user store.UserID, most int) (store.Chat, error)
+	MuteChat(ctx context.Context, match store.MatchID, user store.UserID, seat int, muted bool) error
 }
 
 // Match is a match that runs on this server, such as [match.Running].
@@ -86,6 +89,8 @@ type Gateway struct {
 	open   sync.WaitGroup
 	// newest holds the socket of each seat that has one.
 	newest map[seatKey]*socket
+	// rooms holds the chat of each match that has a socket.
+	rooms map[store.MatchID]*room
 }
 
 type seatKey struct {
@@ -97,7 +102,7 @@ type seatKey struct {
 func New(config Config) *Gateway {
 	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
 	config.Limits = cmp.Or(config.Limits, NewLimits(nil))
-	return &Gateway{config: config, newest: map[seatKey]*socket{}}
+	return &Gateway{config: config, newest: map[seatKey]*socket{}, rooms: map[store.MatchID]*room{}}
 }
 
 // Run accepts sockets until ctx ends, then closes all and returns once they are gone. That takes little
@@ -241,6 +246,7 @@ func (g *Gateway) replace(s *socket) {
 		older.end(errReplaced)
 	}
 	g.newest[s.key()] = s
+	s.room = g.enterRoom(s.ticket.Match)
 }
 
 // forget removes a socket that has closed, unless a newer one took its place.
@@ -249,6 +255,9 @@ func (g *Gateway) forget(s *socket) {
 	defer g.mu.Unlock()
 	if g.newest[s.key()] == s {
 		delete(g.newest, s.key())
+	}
+	if s.room != nil {
+		g.leaveRoom(s)
 	}
 }
 

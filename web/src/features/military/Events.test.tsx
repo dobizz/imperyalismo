@@ -131,6 +131,17 @@ test("a unit that the player disbands is no loss, also when it goes later than t
   expect(alerts()).toEqual([]);
 });
 
+test("a proposal that the player closes is no news", async () => {
+  const proposal = (number: number) => ({ nation: "mali", number, proposed: true, clauses: [] });
+  const treaties = [proposal(1), proposal(2)] as unknown as View["treaties"];
+  await see({ treaties });
+  open();
+  act(() => void fake.send({ case: "closeTreatyProposal", value: { nation: "mali", number: 1 } }));
+  await act(async () => fake.answer());
+  await see({ treaties: treaties.slice(1) });
+  expect(alerts()).toEqual([]);
+});
+
 test("lists sieges and occupations, and marks them on the map", async () => {
   open();
   await see();
@@ -192,4 +203,23 @@ test("shows where supply reaches, and gives way to another overlay and back", as
   await click("Supply");
   expect(pressed("Load")).toBe("false");
   expect(overlays.at(-1)?.[0]?.hexes).toEqual([HEX]);
+});
+
+test("a message to the player is news, but not what was said before, to all or by the player", async () => {
+  const entry = (id: number, sender: string, recipient: string, live = true) => ({
+    ...{ id, sender, recipient, live, body: "secret", sentAt: new Date(0) },
+  });
+  const talk = (...messages: ReturnType<typeof entry>[]) =>
+    act(async () => fake.set({ chat: { messages, muted: new Set() } }));
+  open();
+  await talk(entry(1, "bavaria", "austria", false));
+  await see();
+  await talk(entry(1, "bavaria", "austria", false), entry(2, "bavaria", ""));
+  await talk(entry(3, "austria", "bavaria"));
+  expect(alerts()).toEqual([]);
+  await talk(entry(3, "austria", "bavaria"), entry(4, "bavaria", "austria"));
+  expect(alerts()).toEqual(["BAVARIA has written to you.×"]);
+  await talk(entry(4, "bavaria", "austria"), entry(5, "bavaria", "austria"));
+  await talk();
+  expect(alerts()).toEqual(["BAVARIA has written to you.×"]);
 });

@@ -40,6 +40,9 @@ func (s *System) Attach(w *world.World, books Books) error {
 	if books.Espionage != nil {
 		s.params.Watched = books.Espionage.Watches()
 	}
+	if books.Armies != nil {
+		s.params.Allies = books.Armies.Allies
+	}
 	if s.saved == nil {
 		if s.secret == nil {
 			return ErrNoSecret

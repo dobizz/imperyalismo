@@ -201,6 +201,10 @@ func Same(a, b Rule) bool {
 		return equal(x, b)
 	case *FallBack:
 		return equal(x, b)
+	case *AnswerProposals:
+		return equal(x, b)
+	case *AnswerCalls:
+		return equal(x, b)
 	}
 	return false
 }

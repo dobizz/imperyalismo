@@ -30,7 +30,7 @@ A match that runs for days and ends fairly.
 
 ## P7-04: Diplomacy rules
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-01, P6-04
 - **Files:** `server/internal/sim/orders`
 - **Do:** Automatic answers to proposals and calls to war.

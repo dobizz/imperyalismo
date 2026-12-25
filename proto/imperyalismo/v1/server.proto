@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package imperyalismo.v1;
 
+import "imperyalismo/v1/treaty.proto";
+
 option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
 
 // ServerMessage is the envelope for everything the server sends over the game socket.
@@ -16,7 +18,50 @@ message ServerMessage {
     CommandResult command_result = 4;
     Notice notice = 5;
     Pong pong = 6;
+    ChatHistory chat_history = 7;
+    ChatMessage chat_message = 8;
+    ChatResult chat_result = 9;
   }
+}
+
+// ChatHistory has what the player may read of the chat. It comes once after the connection, and again when the player
+// mutes a nation or undoes that. It replaces all messages and mutes that the client has.
+message ChatHistory {
+  // The newest messages, oldest first.
+  repeated ChatMessage messages = 1;
+  // The keys of the nations that the player has muted.
+  repeated string muted = 2;
+}
+
+// ChatMessage is something that a player wrote. The text is not to be trusted: show it as text and nothing else.
+message ChatMessage {
+  // The key of the nation of the sender.
+  string sender = 1;
+  // The key of the nation that it is for, or empty for everyone.
+  string recipient = 2;
+  string body = 3;
+  // When it was saved, in seconds since 1970 in UTC.
+  int64 sent_at = 4;
+}
+
+// ChatResult answers a SendChat or MuteNation. It never tells anything about the other nation, such as whether
+// somebody is there or has muted the sender.
+message ChatResult {
+  uint32 nonce = 1;
+  ChatResultCode code = 2;
+}
+
+enum ChatResultCode {
+  CHAT_RESULT_CODE_UNSPECIFIED = 0;
+  CHAT_RESULT_CODE_DONE = 1;
+  // Too much at once. The client may try again a few seconds later.
+  CHAT_RESULT_CODE_RATE_LIMITED = 2;
+  // Nothing is left of the text, or it is too long.
+  CHAT_RESULT_CODE_INVALID_TEXT = 3;
+  // No such other nation is in the match.
+  CHAT_RESULT_CODE_INVALID_NATION = 4;
+  // The server could not save it.
+  CHAT_RESULT_CODE_FAILED = 5;
 }
 
 // Welcome accepts a Hello.
@@ -70,6 +115,90 @@ message ViewSnapshot {
   SupplyReach supply_reach = 29;
   // The pacts of the nation, and the notices and calls to war that it has a part in. Not set if there are none.
   Obligations obligations = 30;
+  // How the nation stands with every nation of the match, itself included, by nation. The relation between two
+  // others is never here.
+  repeated Relation relations = 31;
+  // The treaties and open proposals of the nation. Not set if there are none.
+  Treaties treaties = 32;
+}
+
+// Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
+// part is public.
+message Relation {
+  // The key of the other nation, or of the nation itself.
+  string nation = 1;
+  // The relation between the two, the same in both directions, and the points that add up to it. 0 and none for the
+  // nation itself.
+  sint32 relation = 2;
+  repeated CausePoints causes = 3;
+  // The reputation of the other nation, which is public, and the points that change it from what every nation starts
+  // with.
+  uint32 reputation = 4;
+  repeated CausePoints reputation_causes = 5;
+}
+
+// CausePoints is what one cause adds to a relation or a reputation, or takes away. All fade with time.
+message CausePoints {
+  DiplomaticCause cause = 1;
+  sint32 points = 2;
+}
+
+// DiplomaticCause says why a relation or a reputation changed.
+enum DiplomaticCause {
+  DIPLOMATIC_CAUSE_UNSPECIFIED = 0;
+  DIPLOMATIC_CAUSE_TRADE_AGREEMENT = 1;
+  DIPLOMATIC_CAUSE_TRADE_COMPLETED = 2;
+  DIPLOMATIC_CAUSE_EMBASSY_OPENED = 3;
+  DIPLOMATIC_CAUSE_NON_AGGRESSION_PACT = 4;
+  DIPLOMATIC_CAUSE_DEFENSIVE_PACT = 5;
+  DIPLOMATIC_CAUSE_ALLIANCE = 6;
+  DIPLOMATIC_CAUSE_ROYAL_MARRIAGE = 7;
+  DIPLOMATIC_CAUSE_GIFT = 8;
+  DIPLOMATIC_CAUSE_TREATY_KEPT = 9;
+  DIPLOMATIC_CAUSE_CALL_HONOURED = 10;
+  DIPLOMATIC_CAUSE_PEACE_SIGNED = 11;
+  DIPLOMATIC_CAUSE_EMBARGO = 12;
+  DIPLOMATIC_CAUSE_LOAN_DEFAULT = 13;
+  DIPLOMATIC_CAUSE_SPY_CAUGHT = 14;
+  DIPLOMATIC_CAUSE_CALL_REFUSED = 15;
+  DIPLOMATIC_CAUSE_TREATY_BROKEN = 16;
+  DIPLOMATIC_CAUSE_WAR_DECLARED = 17;
+  DIPLOMATIC_CAUSE_WAR_WITHOUT_CAUSE = 18;
+  DIPLOMATIC_CAUSE_MINOR_CONQUERED = 19;
+}
+
+// Treaties holds the treaties in force and the open proposals of a nation, by the other nation and number.
+message Treaties {
+  repeated Treaty treaties = 1;
+}
+
+// Treaty is a treaty or a proposal as one of its two nations knows it. The other one gets the same facts. Whether the
+// other side could pay or do its part is never here.
+message Treaty {
+  // The key of the other nation.
+  string nation = 1;
+  // Identifies it among those between the two nations, as in the commands.
+  uint32 number = 2;
+  // Whether this nation made the proposal, and otherwise it received it.
+  bool proposed = 3;
+  // Whether it is in force. Otherwise it is an open proposal.
+  bool signed = 4;
+  // The tick at which a proposal lapses if nobody answers it, and 0 for a treaty in force.
+  uint32 lapse_tick = 5;
+  // Whether BreakTreaty can end it. It cannot end a proposal, or a treaty of which only a debt is left that is due.
+  bool breakable = 6;
+  repeated TreatyClause clauses = 7;
+}
+
+// TreatyClause is a term of a treaty. The contracts of the view name a subsidy or loan by its place in the list.
+message TreatyClause {
+  // The sender in it is the nation that gets the view. So the terms can be sent back as they are in a CounterTreaty.
+  TreatyTerm term = 1;
+  // Whether it is fulfilled or has ended.
+  bool done = 2;
+  // When a term in force is paid or ends. 0 if it is done, in a proposal, and for subsidies and loans, of which the
+  // contracts of the view say more.
+  uint32 due_tick = 3;
 }
 
 // Obligations is what the pacts of a nation mean for it. Others learn of none of it.
@@ -460,6 +589,10 @@ message ViewDelta {
   SupplyReach supply_reach = 29;
   // All of it anew, in place of the last. Not set if it is the same.
   Obligations obligations = 30;
+  // The entries that changed, which replace those of the same nation. None ever goes.
+  repeated Relation relations = 31;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Treaties treaties = 32;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -1169,6 +1302,8 @@ message StandingRule {
     RecruitRule recruit = 14;
     StanceRule stance = 15;
     FallBackRule fall_back = 16;
+    AnswerProposalsRule answer_proposals = 17;
+    AnswerCallsRule answer_calls = 18;
   }
   // Unspecified until the rule is evaluated, after it is put.
   RuleOutcome outcome = 3;
@@ -1270,6 +1405,55 @@ message FallBackRule {
   UnitScope scope = 1;
   // From 0 to 90. At 0 they never fall back, whatever the rules after this one say.
   uint32 strength_percent = 2;
+}
+
+// AnswerProposalsRule answers treaty proposals to the nation once a minute, like AcceptTreaty and
+// CloseTreatyProposal. If several rules are about a proposal, the first one that is on decides. The same goes for
+// AnswerCallsRule. What no rule is about waits for the player.
+message AnswerProposalsRule {
+  // The key of the nation that proposes, or empty for anybody.
+  string nation = 1;
+  RuleAnswer answer = 2;
+  // From -200 to 200. The relation with the proposer must be at least this to accept, and at most this to refuse or
+  // to leave.
+  sint32 relation = 3;
+  // Each kind at most once. To accept, every term must be of one of these kinds, or a payment, subsidy or
+  // technology that the proposer gives. A proposal that asks the nation for anything else is never accepted. To
+  // refuse or to leave, one term of one of these kinds is enough, and without any kind here every proposal is meant.
+  repeated TreatyTermKind terms = 4;
+}
+
+// AnswerCallsRule answers calls to arms once a minute, like AnswerCall.
+message AnswerCallsRule {
+  // The key of the nation that calls, or empty for anybody.
+  string nation = 1;
+  RuleAnswer answer = 2;
+  // As in AnswerProposalsRule, for the relation with the caller.
+  sint32 relation = 3;
+  // Whether the rule is only about wars in which the caller was attacked.
+  bool attacked = 4;
+}
+
+// RuleAnswer is what a rule does with a proposal or a call.
+enum RuleAnswer {
+  RULE_ANSWER_UNSPECIFIED = 0;
+  // It accepts the proposal, or joins the war.
+  RULE_ANSWER_ACCEPT = 1;
+  // It declines the proposal, or refuses the call.
+  RULE_ANSWER_REFUSE = 2;
+  // It does nothing, and no later rule does.
+  RULE_ANSWER_LEAVE = 3;
+}
+
+// TreatyTermKind is a kind of term that costs neither side goods or money.
+enum TreatyTermKind {
+  TREATY_TERM_KIND_UNSPECIFIED = 0;
+  TREATY_TERM_KIND_EMBASSY = 1;
+  TREATY_TERM_KIND_TRADE_AGREEMENT = 2;
+  TREATY_TERM_KIND_NON_AGGRESSION_PACT = 3;
+  TREATY_TERM_KIND_DEFENSIVE_PACT = 4;
+  TREATY_TERM_KIND_ALLIANCE = 5;
+  TREATY_TERM_KIND_PEACE = 6;
 }
 
 enum WorkerLevel {

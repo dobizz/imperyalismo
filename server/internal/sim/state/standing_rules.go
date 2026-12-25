@@ -90,7 +90,7 @@ func tradeRule(m *pb.TradeRule, buy bool) (ruleMaker, error) {
 	if !rule.Valid() {
 		return nil, errOffer
 	}
-	return func(world.ProvinceID) orders.Rule { return &rule }, nil
+	return func(named) orders.Rule { return &rule }, nil
 }
 
 func buildRule(m *pb.BuildRule) (ruleMaker, error) {
@@ -110,9 +110,9 @@ func buildRule(m *pb.BuildRule) (ruleMaker, error) {
 	if m.GetProvince() == "" || !rule.Valid() {
 		return nil, errMissing
 	}
-	return func(id world.ProvinceID) orders.Rule {
+	return func(at named) orders.Rule {
 		placed := rule
-		placed.Province = id
+		placed.Province = at.province
 		return &placed
 	}, nil
 }

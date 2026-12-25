@@ -156,6 +156,7 @@ type Treaties struct {
 	partings  []parting    // By breaker and other. See pacts.go.
 	pacts     pactTable    // Follows from the list.
 	revision  uint64       // See Revision.
+	drafts    uint64       // Counts the proposals that were made, and what was removed. See PaperRevision.
 }
 
 type pairNumber struct {
@@ -308,6 +309,21 @@ func (t *Treaties) Of(nation world.NationID) []Treaty {
 	return list
 }
 
+// OpenTo returns the proposals to a nation that it can still answer at a tick: the one that lapses first comes first,
+// and then they go by proposer and number. The caller must not modify the clauses.
+func (t *Treaties) OpenTo(tick kernel.Tick, nation world.NationID) []Treaty {
+	var list []Treaty
+	for _, treaty := range t.list {
+		if !treaty.Signed && treaty.Recipient == nation && !t.expired(treaty, tick) {
+			list = append(list, treaty)
+		}
+	}
+	slices.SortFunc(list, func(a, b Treaty) int { // All stay open for the same time.
+		return cmp.Or(cmp.Compare(a.Since, b.Since), cmp.Compare(a.Proposer, b.Proposer), cmp.Compare(a.Number, b.Number))
+	})
+	return list
+}
+
 // Get returns the treaty with a number between two nations, in either order, and whether it exists.
 func (t *Treaties) Get(a, b world.NationID, number uint32) (Treaty, bool) {
 	i := t.find(a, b, number)
@@ -413,6 +429,7 @@ func (t *Treaties) propose(
 	t.numbers[place] = pair
 	t.last = treaty.id
 	t.list = append(t.list, treaty)
+	t.drafts++
 	return treaty.Number, nil
 }
 
@@ -652,6 +669,7 @@ func (t *Treaties) drop(ledger *economy.Ledger, treaty *Treaty) error {
 }
 
 func (t *Treaties) remove(id uint32) {
+	t.drafts++
 	t.contracts = slices.DeleteFunc(t.contracts, func(k contract) bool { return k.treaty == id })
 	t.list = slices.DeleteFunc(t.list, func(treaty Treaty) bool { return treaty.id == id })
 }

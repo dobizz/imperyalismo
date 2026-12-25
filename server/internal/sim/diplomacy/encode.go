@@ -68,6 +68,7 @@ func (r *Relations) UnmarshalBinary(data []byte) error {
 		return fmt.Errorf("%w: wrong causes or length", ErrEncoding)
 	}
 	r.trust, r.pairs = trust, pairs
+	r.revision++
 	return nil
 }
 

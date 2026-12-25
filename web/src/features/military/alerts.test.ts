@@ -8,7 +8,15 @@ import {
 import type { Unit, View } from "../../net/view";
 import { economy, province } from "../economy/testEconomy";
 import { governedView, hexOf } from "../governance/testGovernance";
-import { type Alerts, describeAlert, dismiss, NO_ALERTS, nextAlerts } from "./alerts";
+import {
+  type Alert,
+  type Alerts,
+  describeAlert,
+  dismiss,
+  messageAlerts,
+  NO_ALERTS,
+  nextAlerts,
+} from "./alerts";
 import { occupation, siege } from "./testMilitary";
 
 const NOBODY = new Set<bigint>();
@@ -200,4 +208,19 @@ test("only a few are kept: skirmishes go first, then the oldest", () => {
   expect(kept(list.with(3, { ...list[3], dismissed: true } as Alerts["list"][number]))).toEqual([
     1, 2, 3, 5, 6,
   ]);
+});
+
+test("messages of one nation are one alert, which stays away once dismissed and goes before others", () => {
+  let alerts = messageAlerts(NO_ALERTS, ["mali", "japan", "mali"], 10);
+  expect(alerts.list.map(({ kind, nation }) => [kind, nation])).toEqual([
+    ["message", "mali"],
+    ["message", "japan"],
+  ]);
+  expect(describeAlert(alerts.list[0] as Alert, "", (key) => key)).toBe("mali has written to you.");
+  alerts = messageAlerts(dismiss(alerts, 1), ["mali"], 20);
+  expect(alerts.list).toHaveLength(2);
+  expect(alerts.list[0]?.dismissed).toBe(true);
+  expect(messageAlerts(alerts, [], 30)).toBe(alerts);
+  const many = messageAlerts(NO_ALERTS, ["a", "b", "c", "d", "e", "f"], 10);
+  expect(many.list.map(({ nation }) => nation)).toEqual(["b", "c", "d", "e", "f"]);
 });

@@ -99,7 +99,8 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   box-sizing: border-box;
   width: 100%;
   max-width: 20rem;
@@ -485,6 +486,11 @@ code {
   margin: 0;
 }
 
+/* A pair in its own element, for lists that are made in a loop. */
+.fact-row {
+  display: contents;
+}
+
 .entries,
 .flows {
   margin: 0;
@@ -549,6 +555,7 @@ progress {
 
 .button[aria-disabled="true"] {
   border-style: dashed;
+  background: none;
   color: var(--muted);
   cursor: default;
 }
@@ -632,4 +639,48 @@ caption h3 {
   width: 1.75rem;
   height: 2rem;
   flex: none;
+}
+
+/* The columns of the treaty builder, which stand below each other on a small screen. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.panel .columns .wide {
+  grid-column: 1 / -1;
+}
+
+.panel .chat {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  height: min(20rem, 30vh);
+  padding: 0.75rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  overflow-wrap: anywhere;
+}
+
+.panel textarea {
+  max-width: none;
+  resize: vertical;
+}
+
+.term {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+/* A list in an entry is a part of it, and not more entries. */
+.entries .summary li {
+  display: list-item;
+  padding: 0;
+  border: 0;
 }

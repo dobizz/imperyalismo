@@ -90,9 +90,9 @@ func recruitRule(m *pb.RecruitRule) (ruleMaker, error) {
 		return nil, errTooMany
 	}
 	rule := orders.Recruit{Unit: m.GetUnit(), Count: uint8(m.GetCount())} //nolint:gosec // See above.
-	return func(id world.ProvinceID) orders.Rule {
+	return func(at named) orders.Rule {
 		placed := rule
-		placed.Province = id
+		placed.Province = at.province
 		return &placed
 	}, nil
 }
@@ -117,8 +117,8 @@ func stanceRule(m *pb.StanceRule) (ruleMaker, error) {
 		return nil, err
 	}
 	stance, err := decodeStance(m.GetStance())
-	return func(id world.ProvinceID) orders.Rule {
-		return &orders.Stance{Scope: orders.Scope{Branch: scope.Branch, Province: id}, Stance: stance}
+	return func(at named) orders.Rule {
+		return &orders.Stance{Scope: orders.Scope{Branch: scope.Branch, Province: at.province}, Stance: stance}
 	}, err
 }
 
@@ -128,7 +128,7 @@ func fallBackRule(m *pb.FallBackRule) (ruleMaker, error) {
 	}
 	scope, err := decodeScope(m.GetScope())
 	percent := uint8(m.GetStrengthPercent()) //nolint:gosec // See above.
-	return func(id world.ProvinceID) orders.Rule {
-		return &orders.FallBack{Scope: orders.Scope{Branch: scope.Branch, Province: id}, Percent: percent}
+	return func(at named) orders.Rule {
+		return &orders.FallBack{Scope: orders.Scope{Branch: scope.Branch, Province: at.province}, Percent: percent}
 	}, err
 }
