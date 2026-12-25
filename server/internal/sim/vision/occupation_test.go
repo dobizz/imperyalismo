@@ -90,7 +90,7 @@ func TestOccupationsInSavedMemory(t *testing.T) {
 	addUnit(t, w, 1, town)
 	v := start(w, ranges(1))
 	good := v.AppendMemory(nil)
-	body := good[1 : len(good)-1] // Without the version and the number of occupations, which is 0.
+	body := good[1 : len(good)-2] // Without the version and the numbers of occupations and entries, which are 0.
 
 	old, err := Restore(w, ranges(1), append([]byte{oldestMemory}, body...))
 	if err != nil {
@@ -98,6 +98,10 @@ func TestOccupationsInSavedMemory(t *testing.T) {
 	}
 	if !slices.Equal(old.AppendMemory(nil), good) {
 		t.Error("memory of version 2 is read otherwise")
+	}
+	// Version 3 has the occupations and no journal.
+	if old, err = Restore(w, ranges(1), slices.Concat([]byte{3}, body, []byte{0})); err != nil || !slices.Equal(old.AppendMemory(nil), good) {
+		t.Errorf("memory of version 3 is read otherwise: %v", err)
 	}
 
 	seen := uint64(indexOf(town)) //nolint:gosec // Not negative.

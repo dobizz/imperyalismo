@@ -217,6 +217,15 @@ func (m *Match) View(seat kernel.Seat) (*pb.ViewSnapshot, bool) {
 	return m.vision.Vision().Snapshot(nation)
 }
 
+// Journal returns what the player in a seat may read about the last days, and whether the seat has a nation. It is a copy.
+func (m *Match) Journal(seat kernel.Seat) ([]vision.Entry, bool) {
+	nation, ok := m.State().Nation(seat)
+	if !ok {
+		return nil, false
+	}
+	return m.vision.Vision().Journal(nation), true
+}
+
 // Feed returns the start of a feed with the view of the player in a seat, and whether the seat has a
 // nation. Use it only between steps, see [vision.Feed].
 func (m *Match) Feed(seat kernel.Seat) (*vision.Feed, bool) {

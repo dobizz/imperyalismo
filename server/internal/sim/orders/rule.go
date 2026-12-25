@@ -105,6 +105,24 @@ type shift struct {
 	// proposals and calls are those that a rule has decided about.
 	proposals []Proposal
 	calls     []Call
+	// acts is what the rules have done.
+	acts []Act
+}
+
+// Act is something that a rule did, like a command of the player.
+type Act struct {
+	Nation world.NationID
+	Rule   uint32
+	Kind   Kind
+	// Reply is what a rule that answers others said to Other. Number is that of the proposal, and Enemy that of the call.
+	Reply        Reply
+	Other, Enemy world.NationID
+	Number       uint32
+}
+
+func (t turn) did(a Act) {
+	a.Nation, a.Rule, a.Kind = t.nation, t.entry.Number, t.entry.Rule.Kind()
+	t.acts = append(t.acts, a)
 }
 
 // due reports whether rules with a period are evaluated at this tick.

@@ -79,9 +79,16 @@ func (s *State) books() vision.Books {
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
 		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties, Peace: peaceBook{s},
-		Minors: s.Courts, Vassals: vassalBook{s},
+		Minors: s.Courts, Vassals: vassalBook{s}, News: newsBook{s},
 	}
 }
+
+// newsBook hands over to the journals what happened in a tick. Reading it forgets it.
+type newsBook struct{ state *State }
+
+func (b newsBook) Acts() []orders.Act        { return b.state.Standing.TakeActs() }
+func (b newsBook) Deals() []trade.Deal       { return b.state.Market.TakeDeals() }
+func (b newsBook) Disbanded() []world.UnitID { return b.state.Military.TakeDisbanded() }
 
 // armyBook shows vision what a nation recruits and where its supply reaches.
 type armyBook struct{ state *State }

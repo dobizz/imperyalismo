@@ -137,6 +137,8 @@ type post[M comparable] struct {
 	answer func(M, bool) (kernel.Result, error)
 	// decided holds those that a rule of the nation has decided about at this tick. No other rule touches them.
 	decided *[]M
+	// act says what the answer to one was.
+	act func(M) Act
 }
 
 // next returns the first one that the rule has to decide about.
@@ -178,6 +180,9 @@ func (p post[M]) reply(w World, t turn, how Reply) answer {
 			}
 			if result == kernel.Accepted {
 				sum = result
+				act := p.act(m)
+				act.Reply = how
+				t.did(act)
 			}
 		}
 		return sum, nil
@@ -216,6 +221,7 @@ func (r *AnswerProposals) evaluate(w World, t turn, _ Budget) answer {
 		},
 		answer:  func(p Proposal, accept bool) (kernel.Result, error) { return w.AnswerProposal(t.nation, p, accept) },
 		decided: &t.proposals,
+		act:     func(p Proposal) Act { return Act{Other: p.From, Number: p.Number} },
 	}.reply(w, t, r.Reply)
 }
 
@@ -248,6 +254,7 @@ func (r *AnswerCalls) evaluate(w World, t turn, _ Budget) answer {
 		about:   func(c Call) bool { return (c.Attacked || !r.Attacked) && r.covers(w, t.nation, c.Caller) },
 		answer:  func(c Call, join bool) (kernel.Result, error) { return w.AnswerCall(t.nation, c, join) },
 		decided: &t.calls,
+		act:     func(c Call) Act { return Act{Other: c.Caller, Enemy: c.Enemy} },
 	}.reply(w, t, r.Reply)
 }
 

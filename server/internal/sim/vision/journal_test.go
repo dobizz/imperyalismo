@@ -1,0 +1,256 @@
+package vision
+
+import (
+	"errors"
+	"math/rand/v2"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
+)
+
+const (
+	aMinute = kernel.Tick(kernel.Economy)
+	anHour  = kernel.Tick(kernel.Governance)
+)
+
+var fight = About{Kind: UnitsAttacked, Province: "home_a"}
+
+func TestSameWithinAnHourIsOneEntry(t *testing.T) {
+	t.Parallel()
+	var j journal
+	j.note(100, fight, 5, 0)
+	j.note(100, fight, 6, 0)
+	j.note(100+anHour, fight, 7, 0)
+	j.note(100+anHour, About{Kind: UnitsAttacked, Province: "home_b"}, 8, 0)
+	j.note(101+2*anHour, fight, 9, 0)
+	want := journal{
+		{About: fight, Place: 7, Spans: []Span{{From: 100, To: 100, Count: 2}, {From: 100 + anHour, To: 100 + anHour, Count: 1}}},
+		{About: About{Kind: UnitsAttacked, Province: "home_b"}, Place: 8, Spans: []Span{{From: 100 + anHour, To: 100 + anHour, Count: 1}}},
+		{About: fight, Place: 9, Spans: []Span{{From: 101 + 2*anHour, To: 101 + 2*anHour, Count: 1}}},
+	}
+	if !reflect.DeepEqual(j, want) {
+		t.Errorf("the journal is %+v", j)
+	}
+}
+
+// A long fight takes little room, and the longest pause in it is still to be seen.
+func TestSpansKeepTheLongestPause(t *testing.T) {
+	t.Parallel()
+	var j journal
+	for tick := kernel.Tick(0); tick < 100; tick++ {
+		j.note(tick, fight, 1, 2)
+	}
+	for tick := 5 * aMinute; tick < 5*aMinute+50; tick++ {
+		j.note(tick, fight, 1, 2)
+	}
+	if len(j) != 1 || len(j[0].Spans) != mostSpans {
+		t.Fatalf("the journal is %+v", j)
+	}
+	if later, ok := j[0].Since(200, 10*aMinute); !ok || sum(later) != 50 {
+		t.Errorf("after the pause: %+v", later)
+	}
+	if all, ok := j[0].Since(-1, 10*aMinute); !ok || sum(all) != 150 {
+		t.Errorf("in all: %+v", all)
+	}
+	if _, ok := j[0].Since(5*aMinute+49, 10*aMinute); ok {
+		t.Error("there is something after the end")
+	}
+}
+
+func sum(e Entry) (count int64) {
+	for _, s := range e.Spans {
+		count += s.Count
+	}
+	return count
+}
+
+func TestWhatLasts(t *testing.T) {
+	t.Parallel()
+	hunger := About{Kind: Hunger, Province: "home_a"}
+	var j journal
+	j.end(5, hunger) // It began before the journal.
+	j.begin(10, hunger, 0)
+	j.begin(20, hunger, 0) // It goes on.
+	part, ok := j[0].Since(40, 100)
+	if !ok || !part.Going || !slices.Equal(part.Spans, []Span{{From: 40, To: 100, Count: 1, Amount: 60}}) {
+		t.Errorf("while it lasts: %+v", part)
+	}
+	j.end(110, hunger)
+	j.begin(200, hunger, 0)
+	j.end(230, hunger)
+	if len(j) != 1 || j[0].Going || !slices.Equal(j[0].Spans, []Span{{10, 110, 1, 100}, {200, 230, 1, 30}}) {
+		t.Errorf("the journal is %+v", j)
+	}
+	for i := range kernel.Tick(6) { // Five at once while the last one goes on.
+		j.begin(300+10*i, hunger, 0)
+		j.end(305+10*i, hunger)
+	}
+	if len(j[0].Spans) != mostSpans || sum(j[0]) != 8 {
+		t.Errorf("the journal is %+v", j)
+	}
+	j.begin(400+anHour, hunger, 0)
+	if len(j) != 2 {
+		t.Error("more than an hour later it is a new entry")
+	}
+}
+
+func TestWhatWaitsLeavesNoTrace(t *testing.T) {
+	t.Parallel()
+	var j journal
+	call := About{Kind: CallWaiting, Nation: "nation_b", Enemy: "nation_c"}
+	j.begin(10, call, 0)
+	j.begin(10, About{Kind: Insolvency}, 0)
+	j.close(50)
+	if len(j) != 1 || j[0].Kind != Insolvency || j[0].Going {
+		t.Errorf("the journal is %+v", j)
+	}
+}
+
+// The oldest of the least important goes first, and nothing older than a week stays.
+func TestLimitsOfAJournal(t *testing.T) {
+	t.Parallel()
+	var j journal
+	put := func(tick kernel.Tick, kind EntryKind, rule int) {
+		j.note(tick, About{Kind: kind, Rule: uint32(rule)}, 0, 0) //nolint:gosec // Small.
+	}
+	put(1, WarDeclared, 0)
+	put(2, RuleActed, 0)
+	put(3, RuleActed, 1)
+	put(4, TechnologyLearned, 0)
+	for i := range mostEntries - 4 {
+		put(5, TreatySigned, i)
+	}
+	put(6, TreatySigned, mostEntries)
+	put(7, TreatySigned, mostEntries+1)
+	if len(j) != mostEntries || j[0].Kind != WarDeclared || j[1].Kind != TechnologyLearned {
+		t.Errorf("%d entries, of which the first are %+v", len(j), j[:2])
+	}
+	put(8, RuleActed, 7)
+	if len(j) != mostEntries || j[1].Kind != TechnologyLearned {
+		t.Error("something important went before something new that matters less")
+	}
+	put(9, WarDeclared, 1)
+	put(10, WarDeclared, 2)
+	if j[1].Kind != TreatySigned || j[1].Rule != 1 {
+		t.Errorf("the second is %+v", j[1])
+	}
+	j.begin(11, About{Kind: Insolvency}, 0)
+	j.prune(7 + JournalTicks)
+	if len(j) != 4 {
+		t.Errorf("%d are left after a week", len(j))
+	}
+}
+
+// randomJournal returns one that could come from a match.
+func randomJournal(random *rand.Rand, n *names, last kernel.Tick) journal {
+	var j journal
+	pick := func(list []string) string { return list[random.IntN(len(list))] }
+	for tick := kernel.Tick(0); tick <= last; tick += kernel.Tick(random.IntN(400)) {
+		about := About{
+			Kind:   EntryKind(1 + random.UintN(entryKinds)), //nolint:gosec // Small.
+			Nation: pick(n.nationKeys), Enemy: pick(n.nationKeys[:2]),
+			Province: pick(n.provinceKeys[:3]), Thing: pick([]string{"", "grain"}), Rule: random.Uint32N(3),
+			Topic: uint8(random.UintN(2)), Reason: uint8(random.UintN(2)), //nolint:gosec // Small.
+		}
+		switch {
+		case !about.Kind.Lasts():
+			j.note(tick, about, random.Int32N(hexCount), random.Int64N(1000))
+		case random.IntN(2) == 0:
+			j.begin(tick, about, 0)
+		default:
+			for _, e := range j {
+				if e.Going {
+					j.end(tick, e.About)
+					break
+				}
+			}
+		}
+	}
+	return j
+}
+
+func TestJournalInSavedMemory(t *testing.T) {
+	t.Parallel()
+	w := worldtest.New()
+	v := start(w, ranges(1))
+	v.Update(20_000)
+	random := rand.New(rand.NewPCG(4, 4)) //nolint:gosec // Any numbers will do.
+	v.nations[1].journal = randomJournal(random, v.names, v.tick)
+	v.nations[3].journal = randomJournal(random, v.names, v.tick)
+	saved := v.AppendMemory(nil)
+	restored, err := Restore(w, ranges(1), saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for n := world.NationID(1); n < 5; n++ {
+		if got, want := restored.Journal(n), v.Journal(n); !reflect.DeepEqual(got, want) || (n%2 == 1) != (len(want) > 10) {
+			t.Errorf("nation %d has %d entries of %d again", n, len(got), len(want))
+		}
+	}
+	if !slices.Equal(restored.AppendMemory(nil), saved) {
+		t.Error("the memory changed")
+	}
+	// A copy for one nation is for its rules, which do not read.
+	if part, err := Restore(w, ranges(1), v.AppendMemoryOf(nil, 1)); err != nil || len(part.Journal(1))+len(part.Journal(3)) > 0 {
+		t.Errorf("a copy has a journal, or %v", err)
+	}
+	if v.Journal(99) != nil {
+		t.Error("no nation has a journal")
+	}
+	list := v.Journal(1)
+	list[0].Spans[0].Count += 7
+	if v.nations[1].journal[0].Spans[0].Count == list[0].Spans[0].Count {
+		t.Error("the caller can change the journal")
+	}
+	for range 200 { // Nothing panics.
+		data := slices.Clone(saved)
+		data[len(data)-1-random.IntN(5000)] = byte(random.IntN(256)) //nolint:gosec // Fits.
+		if _, err := Restore(w, ranges(1), data); err != nil && !errors.Is(err, ErrMemory) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestDamagedJournals(t *testing.T) {
+	t.Parallel()
+	n := newNames(worldtest.New())
+	entry := func(numbers ...uint64) []uint64 { return append([]uint64{1}, numbers...) }
+	for name, numbers := range map[string][]uint64{
+		"no kind":               entry(0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 1, 0),
+		"unknown kind":          entry(entryKinds+1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 1, 0),
+		"unknown nation":        entry(1, 99, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 1, 0),
+		"long thing":            entry(1, 0, 0, 0, 99, 0, 0, 0, 0, 2, 1, 0, 1, 0),
+		"no span":               entry(1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+		"from the future":       entry(1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 101, 0, 1, 0),
+		"a moment that goes on": entry(1, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 1, 0),
+		"too many":              {mostEntries + 1},
+	} {
+		r := &reader{data: binaryNumbers(numbers...)}
+		if r.journal(100, n); !r.failed {
+			t.Errorf("%s is read", name)
+		}
+	}
+	good := &reader{data: binaryNumbers(entry(1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 1, 0)...)}
+	if j := good.journal(100, n); good.failed || len(j) != 1 || len(good.data) > 0 {
+		t.Errorf("a good one is %+v", j)
+	}
+}
+
+func TestImportanceOfKinds(t *testing.T) {
+	t.Parallel()
+	for kind, want := range map[EntryKind]Importance{
+		WarDeclared: Critical, LoanDefault: Critical, TownBesieged: Important, RuleFailed: Important,
+		ThirdAnnexed: Normal, UnitsAttacked: Normal, BuildingFinished: Minor, RuleActed: Minor,
+	} {
+		if kind.Importance() != want {
+			t.Errorf("kind %d has importance %d", kind, kind.Importance())
+		}
+	}
+	if RuleActed != entryKinds {
+		t.Errorf("there are %d kinds, and the last is %d", entryKinds, RuleActed)
+	}
+}

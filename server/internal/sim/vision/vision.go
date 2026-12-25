@@ -56,6 +56,7 @@ type Vision struct {
 	townAt    []world.ProvinceID
 	areas     [][]int32 // By province ID: the hexes that its owner sees. Empty at sea.
 	nations   []*sight  // By nation ID. Nil where there is no nation, such as at 0.
+	names     *names
 	secret    Secret
 	issuer    *issuer
 
@@ -209,6 +210,11 @@ type sight struct {
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
+
+	// journal is what the nation may read later, and read the parts of its view that it was last written from.
+	journal journal
+	read    pages
+	tallies []tally // Empty between two updates.
 }
 
 // New returns the vision of a world at tick 0, with everything around the first units and provinces
@@ -221,7 +227,7 @@ func New(w *world.World, params Params, secret Secret) *Vision {
 
 // newVision returns vision in which nobody has seen anything.
 func newVision(w *world.World, params Params, secret Secret) *Vision {
-	v := &Vision{world: w, params: params, secret: secret, issuer: newIssuer(secret)}
+	v := &Vision{world: w, params: params, secret: secret, issuer: newIssuer(secret), names: newNames(w)}
 	v.tiles, v.areas = areas(w, params)
 	v.state.owners = make([]world.NationID, len(v.areas))
 	v.state.occupiers = make([]world.NationID, len(v.areas))
@@ -363,6 +369,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readTreaties()
 	v.readPeace()
 	v.readVassals()
+	v.writeJournals()
 }
 
 // look works out what everybody sees in a new state. It first finds what each nation sees by its own eyes, and then

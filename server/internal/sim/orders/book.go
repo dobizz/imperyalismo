@@ -57,6 +57,7 @@ type Book struct {
 	pause    kernel.Tick     // How long a rule posts nothing after it has taken an offer back.
 	nations  []list          // In ID order.
 	revision uint64          // See Revision.
+	acts     []Act           // See TakeActs.
 }
 
 // New returns a book without reserves and rules for the nations of a world.
@@ -248,6 +249,13 @@ func (b *Book) Remove(nation world.NationID, number uint32) kernel.Result {
 	return kernel.Accepted
 }
 
+// TakeActs returns what the rules did since the last call, and forgets it. It is not part of the state.
+func (b *Book) TakeActs() []Act {
+	list := b.acts
+	b.acts = nil
+	return list
+}
+
 // Run evaluates the rules that are due at a tick: the nations in the order of their IDs, and the rules of each
 // by priority, so that a rule sees what those before it did. A rule acts only if the whole cost of its action
 // is above the reserves and not spoken for. An error means that the state can no longer be trusted.
@@ -286,6 +294,9 @@ func (b *Book) run(w World, l *list, tick kernel.Tick, all bool, ran func(Entry)
 			ran(*e)
 		}
 	}
+	if !all { // What a preview does is no news.
+		b.acts = append(b.acts, now.acts...)
+	}
 	return nil
 }
 
@@ -297,7 +308,8 @@ func (b *Book) evaluate(w World, now *shift, e *Entry) error {
 		return nil
 	}
 	budget := Budget{shift: now, w: w, book: b}
-	a := e.Rule.evaluate(w, turn{now, e}, budget)
+	run := turn{now, e}
+	a := e.Rule.evaluate(w, run, budget)
 	outcome := a.outcome
 	switch {
 	case a.act == nil:
@@ -309,6 +321,13 @@ func (b *Book) evaluate(w World, now *shift, e *Entry) error {
 			return fmt.Errorf("nation %d, rule %d: %w", now.nation, e.Number, err)
 		}
 		outcome, now.counted = cmp.Or(a.outcome, Done), false
+		switch e.Rule.(type) {
+		case *AnswerProposals, *AnswerCalls: // Each answer is an act.
+		default:
+			if result == kernel.Accepted {
+				run.did(Act{})
+			}
+		}
 		if result != kernel.Accepted {
 			outcome = cmp.Or(a.refused, NotPossible)
 		}

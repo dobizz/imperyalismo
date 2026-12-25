@@ -167,6 +167,7 @@ var decisions = map[string]decision{
 	"orders.Book.most":     withheld("from the content"),
 	"orders.Book.pause":    withheld("from the content"),
 	"orders.Book.nations":  decidedInside(),
+	"orders.Book.acts":     withheld("empty after each tick. The journal of the nation has its own"),
 	"orders.Book.revision": withheld("only tells vision to look again"),
 	"orders.list.nation":   withheld("internal ID. The view is that of the nation"),
 	"orders.list.reserves": decidedInside(),
@@ -329,6 +330,7 @@ var decisions = map[string]decision{
 	"trade.Market.lastShipment": withheld("tells how much all nations trade"),
 	"trade.Market.prices":       decidedInside(),
 	"trade.Market.revision":     withheld("tells how much all nations trade"),
+	"trade.Market.deals":        withheld("empty after each tick. The journal of each side has its own"),
 	"trade.Market.ways":         withheld("working memory. The arrival tick says how long the way is"),
 
 	// Only offers that the nation may take part in, and its own.
@@ -515,6 +517,7 @@ var decisions = map[string]decision{
 	"diplomacy.prize.province":        withheld("only the sum is told"),
 	"diplomacy.prize.points":          sentAs("WarPoints.own", "WarPoints.other"),
 	"diplomacy.prize.won":             withheld("only for the rules"),
+	"military.Military.disbanded":     withheld("empty after each tick. The journal of the owner leaves them out"),
 	"military.Military.felled":        withheld("empty after each tick. What counts of it is in the points"),
 
 	// Only to a nation about itself, and only for minor nations whose land it has seen, see "What minor nations tell" in

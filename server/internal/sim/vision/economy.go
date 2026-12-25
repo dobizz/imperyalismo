@@ -52,6 +52,8 @@ type Books struct {
 	Relations Relations
 	// Treaties may be nil, and then no view has treaties or proposals.
 	Treaties Treaties
+	// News may be nil, and then the journals miss what the rules did, trades, and that a unit was disbanded.
+	News News
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -76,6 +78,7 @@ func (v *Vision) Follow(books Books) {
 	v.readVassals()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
+	v.openJournals()
 }
 
 // updateEconomy looks at the economy again if anything in it, or the owner of a province, has changed.

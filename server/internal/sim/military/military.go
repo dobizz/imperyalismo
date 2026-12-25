@@ -53,6 +53,8 @@ type Military struct {
 
 	// felled is what the last round of combat brought down, until [Military.TakeFelled]. It is not part of the state.
 	felled []Felled
+	// disbanded is the same for the units that a command sent home, until [Military.TakeDisbanded].
+	disbanded []world.UnitID
 
 	// revision is not part of the state. See [Military.Revision].
 	revision uint64
@@ -194,7 +196,15 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 		return 0, err
 	}
 	m.bury(u.ID)
+	m.disbanded = append(m.disbanded, u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
+}
+
+// TakeDisbanded returns the units that their nations have disbanded since the last call, and forgets them.
+func (m *Military) TakeDisbanded() []world.UnitID {
+	list := m.disbanded
+	m.disbanded = nil
+	return list
 }
 
 // Dismiss removes every unit of a nation that is gone. Nobody takes their people in.

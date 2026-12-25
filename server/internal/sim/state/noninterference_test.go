@@ -259,12 +259,13 @@ type pair struct {
 	// besieged is the province that a rival besieges in the second match only, or 0.
 	besieged world.ProvinceID
 	// battle is where two rivals fight in the second match only, if they do.
-	battle  *world.Hex
-	plan    []planned
-	sent    map[kernel.CommandID]planned
-	used    map[string]bool // The hidden changes that took effect.
-	own     int             // Commands of the player that were accepted.
-	reacted bool            // Whether a unit of the player went after another by itself.
+	battle    *world.Hex
+	plan      []planned
+	sent      map[kernel.CommandID]planned
+	used      map[string]bool // The hidden changes that took effect.
+	own       int             // Commands of the player that were accepted.
+	journaled int             // The most lines that the journal of the player had.
+	reacted   bool            // Whether a unit of the player went after another by itself.
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
@@ -2254,6 +2255,9 @@ func (p *pair) deliver(s *side, batch []delivery, planted leak) {
 			return u.GetRoute() != nil && u.GetOwner() == p.keys[p.player] && u.GetOrder() == nil
 		})
 		batch = append(batch, delivery{"view", tick, p.encode(view)})
+		journal := s.vision.Vision().Journal(p.player)
+		p.journaled = max(p.journaled, len(journal))
+		batch = append(batch, delivery{"journal", tick, fmt.Appendf(nil, "%+v", journal)})
 	}
 	if planted != nil {
 		batch = planted(p, s, batch)
@@ -2393,6 +2397,7 @@ func TestNonInterference(t *testing.T) {
 	uses := map[string]int{}
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
+	journals := 0                // Pairs in which the journal of the player told something.
 	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
 	struck, hit := 0, 0          // Pairs in which units of the player harmed others, and in which they were harmed.
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
@@ -2434,6 +2439,9 @@ func TestNonInterference(t *testing.T) {
 				}
 				if p.recruited(p.other, false) > p.alliance.planted {
 					hiddenArmies++
+				}
+				if p.journaled > 0 {
+					journals++
 				}
 				if p.reacted {
 					reacted++
@@ -2482,6 +2490,10 @@ func TestNonInterference(t *testing.T) {
 	}
 	if armies < longPairs/2 || hiddenArmies < 2 {
 		t.Errorf("new units of the player in %d pairs, and of others in %d", armies, hiddenArmies)
+	}
+	t.Logf("the journal of the player told something in %d pairs", journals)
+	if journals < pairCount/2 {
+		t.Errorf("the journal of the player told something in only %d pairs", journals)
 	}
 	t.Logf("units of the player went after others in %d pairs", reacted)
 	if reacted < minUses {
@@ -2862,6 +2874,16 @@ var leaks = map[string]leak{
 			}
 			return !s.State().Tech.Knows(p.target, content.TechRef(command.GetSendSpy().GetTechnology()))
 		})
+	},
+	"how many lines the journals of others have": func(p *pair, s *side, batch []delivery) []delivery {
+		for i := range batch {
+			for _, rival := range p.rivals {
+				if batch[i].what == "journal" {
+					batch[i].data = fmt.Append(batch[i].data, len(s.vision.Vision().Journal(rival)))
+				}
+			}
+		}
+		return batch
 	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
