@@ -1040,11 +1040,49 @@ message StandingRule {
   bool on = 2;
   oneof kind {
     TrainWorkersRule train_workers = 10;
+    TradeRule buy = 11;
+    TradeRule sell = 12;
+    BuildRule build = 13;
   }
   // Unspecified until the rule is evaluated, after it is put.
   RuleOutcome outcome = 3;
   // The tick from which the rule has had this outcome.
   uint32 since_tick = 4;
+  // The ID of the offer that the rule has posted, as in OwnOffer, or 0. It stays until the next economy tick
+  // after the offer is gone.
+  uint64 offer = 5;
+}
+
+// TradeRule keeps at most one open offer to everyone on the market. A rule to buy posts one while the stock, with
+// what is on its way, is under a level, for what is missing to it. A rule to sell does while the stock is over the
+// level, for what is above it. Once the stock no longer asks for the offer, the rule cancels it.
+message TradeRule {
+  // The key of the good.
+  string good = 1;
+  // The most in one offer, in thousandths, but of whole units.
+  int64 quantity = 2;
+  // The limit price as in PostOffer.
+  int64 price = 3;
+  // The level of the stock, in thousandths. At least 1 to buy, and 0 or more to sell.
+  int64 stock = 4;
+}
+
+// BuildRule orders the first building of a list that the province lacks, whenever its construction queue is
+// empty. It waits for the goods and money for that one, and passes over what the province cannot have now.
+message BuildRule {
+  // The key of the province.
+  string province = 1;
+  // From 1 to 10.
+  repeated BuildStep steps = 2;
+}
+
+// BuildStep asks for a building until the province has so many finished ones of it.
+message BuildStep {
+  // The building and the good that it extracts, as in QueueBuilding.
+  string building = 1;
+  string good = 2;
+  // From 1 to the building slots of a province.
+  uint32 count = 3;
 }
 
 // TrainWorkersRule keeps at least this many workers of a level in a province of the nation. It orders the
@@ -1080,4 +1118,14 @@ enum RuleOutcome {
   RULE_OUTCOME_HUNGER = 8;
   RULE_OUTCOME_INSOLVENT = 9;
   RULE_OUTCOME_NO_WORKERS = 10;
+  // Its offer is open and waits for a match.
+  RULE_OUTCOME_OFFER_OPEN = 11;
+  // It has cancelled its offer, because the stock no longer asks for it. It posts nothing for some minutes.
+  RULE_OUTCOME_OFFER_WITHDRAWN = 12;
+  // The nation has as many open offers as it can have.
+  RULE_OUTCOME_OFFER_LIMIT = 13;
+  // The nation may not buy, because it is in debt or in default on a loan.
+  RULE_OUTCOME_IN_DEBT = 14;
+  // The province cannot have what is left to build: it has no place or free slot, or a technology is missing.
+  RULE_OUTCOME_NO_SITE = 15;
 }

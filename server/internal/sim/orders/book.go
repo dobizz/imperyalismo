@@ -21,7 +21,13 @@ const MaxReserve kernel.Quantity = 1_000_000_000_000_000
 // ruleLimit keeps a mistake in the content from making every view and tick large.
 const ruleLimit = 200
 
-const balanceMaxRules = "standing_rules_max"
+const (
+	balanceMaxRules = "standing_rules_max"
+	balancePause    = "standing_offer_pause_minutes"
+)
+
+// pauseLimit is the longest pause that the content can ask for, a day.
+const pauseLimit = 24 * 60
 
 // Entry is a rule in the list of a nation.
 type Entry struct {
@@ -31,6 +37,10 @@ type Entry struct {
 	// Outcome is that of the last evaluation, and Since the tick from which the rule has had it.
 	Outcome Outcome
 	Since   kernel.Tick
+	// Offer is the number of the offer that the rule has posted, as the nation counts the offers that it sees,
+	// or 0. The offer may be gone since the last run. If Outcome is NotRun, it is from before the rule was put,
+	// and the next run takes it back.
+	Offer uint64
 }
 
 type list struct {
@@ -44,6 +54,7 @@ type list struct {
 type Book struct {
 	assets   []economy.Asset // What can be reserved, in order. It never changes.
 	most     int             // Rules of a nation.
+	pause    kernel.Tick     // How long a rule posts nothing after it has taken an offer back.
 	nations  []list          // In ID order.
 	revision uint64          // See Revision.
 }
@@ -55,7 +66,11 @@ func New(w *world.World) (*Book, error) {
 	if !ok || p.Value < 1 || p.Value > ruleLimit {
 		return nil, fmt.Errorf("%w: %s must be from 1 to %d", ErrBalance, balanceMaxRules, ruleLimit)
 	}
-	b := &Book{assets: assets(set), most: int(p.Value)}
+	pause, ok := set.Balance.Get(balancePause)
+	if !ok || pause.Value < 0 || pause.Value > pauseLimit {
+		return nil, fmt.Errorf("%w: %s must be from 0 to %d", ErrBalance, balancePause, pauseLimit)
+	}
+	b := &Book{assets: assets(set), most: int(p.Value), pause: kernel.Tick(pause.Value) * kernel.Tick(kernel.Economy)}
 	for n := range w.Nations() {
 		b.nations = append(b.nations, list{nation: n.ID})
 	}
@@ -144,7 +159,7 @@ func (b *Book) Entry(nation world.NationID, number uint32) (Entry, bool) {
 }
 
 // Put adds a rule to the end of the list of a nation, if the number is 0, and otherwise replaces the one with
-// that number. A new or changed rule has not run yet. The answer is NotAble if the list is full,
+// that number. A new or changed rule has not run yet, and the next run takes back the offer of the old one. The answer is NotAble if the list is full,
 // InvalidTarget if there is no rule with the number, and Malformed for parameters that make no sense.
 func (b *Book) Put(nation world.NationID, number uint32, on bool, rule Rule) kernel.Result {
 	l := b.of(nation)
@@ -165,7 +180,7 @@ func (b *Book) Put(nation world.NationID, number uint32, on bool, rule Rule) ker
 		return kernel.InvalidTarget
 	}
 	if old := l.rules[at]; old.On != on || !Same(old.Rule, rule) {
-		l.rules[at] = Entry{Number: number, On: on, Rule: rule}
+		l.rules[at] = Entry{Number: number, On: on, Rule: rule, Offer: old.Offer}
 		b.revision++
 	}
 	return kernel.Accepted
@@ -173,11 +188,20 @@ func (b *Book) Put(nation world.NationID, number uint32, on bool, rule Rule) ker
 
 // Same reports whether two rules want the same.
 func Same(a, b Rule) bool {
-	if x, ok := a.(*TrainWorkers); ok {
-		y, ok := b.(*TrainWorkers)
-		return ok && *x == *y
+	switch x := a.(type) {
+	case *TrainWorkers:
+		return equal(x, b)
+	case *Trade:
+		return equal(x, b)
+	case *Build:
+		return equal(x, b)
 	}
 	return false
+}
+
+func equal[T comparable](a *T, b Rule) bool {
+	other, ok := any(b).(*T)
+	return ok && *a == *other
 }
 
 // Move puts a rule at another place in the list, where 0 is the first and a place past the end the last.
@@ -194,7 +218,7 @@ func (b *Book) Move(nation world.NationID, number uint32, position int) kernel.R
 	return kernel.Accepted
 }
 
-// Remove takes a rule out of the list.
+// Remove takes a rule out of the list. The caller must take back its offer first.
 func (b *Book) Remove(nation world.NationID, number uint32) kernel.Result {
 	l := b.of(nation)
 	if l == nil || l.find(number) < 0 {
@@ -217,8 +241,12 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 		l := &b.nations[n]
 		var committed []economy.Amount
 		stale := true // Committed is asked only when a rule needs it, and again after an action.
+		now := &shift{nation: l.nation, tick: tick, pause: b.pause}
 		for i := range l.rules {
 			e := &l.rules[i]
+			if err := b.tidy(w, now, e); err != nil {
+				return err
+			}
 			if !e.On || tick%e.Rule.period() != 0 {
 				continue
 			}
@@ -226,7 +254,7 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 				committed, stale = w.Committed(l.nation), false
 			}
 			budget := Budget{nation: l.nation, w: w, book: b, committed: committed}
-			a := e.Rule.evaluate(w, l.nation, budget)
+			a := e.Rule.evaluate(w, turn{now, e}, budget)
 			outcome := a.outcome
 			switch {
 			case a.act == nil:
@@ -237,9 +265,9 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 				if err != nil {
 					return fmt.Errorf("nation %d, rule %d: %w", l.nation, e.Number, err)
 				}
-				outcome, stale = Done, true
+				outcome, stale = cmp.Or(a.outcome, Done), true
 				if result != kernel.Accepted {
-					outcome = NotPossible
+					outcome = cmp.Or(a.refused, NotPossible)
 				}
 			}
 			if outcome != e.Outcome {
@@ -248,5 +276,24 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 			}
 		}
 	}
+	return nil
+}
+
+// tidy forgets the offer of a rule if it is gone: traded, or cancelled by the player or the market. It takes the
+// offer back if the rule was changed or turned off after it had posted it.
+func (b *Book) tidy(w World, s *shift, e *Entry) error {
+	if e.Offer == 0 || s.tick%tradePeriod != 0 {
+		return nil
+	}
+	if _, open := w.Offered(s.nation, e.Offer); open {
+		if e.Outcome != NotRun {
+			return nil
+		}
+		if err := w.Withdraw(s.nation, e.Offer); err != nil {
+			return fmt.Errorf("nation %d, rule %d: %w", s.nation, e.Number, err)
+		}
+	}
+	e.Offer = 0
+	b.revision++
 	return nil
 }

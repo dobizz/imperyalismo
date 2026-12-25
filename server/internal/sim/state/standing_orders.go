@@ -14,22 +14,24 @@ import (
 type standingWorld struct {
 	s    *State
 	tick kernel.Tick
+	// deposits holds those of each province once a rule asks, for lookup only.
+	deposits map[world.ProvinceID][]world.Deposit
 }
 
 // runStanding comes directly after the commands.
 func runStanding(s *State, tick kernel.Tick, _ *kernel.Stream) error {
-	return s.Standing.Run(standingWorld{s, tick}, tick)
+	return s.Standing.Run(&standingWorld{s: s, tick: tick}, tick)
 }
 
-func (w standingWorld) Held(nation world.NationID, asset economy.Asset) kernel.Quantity {
+func (w *standingWorld) Held(nation world.NationID, asset economy.Asset) kernel.Quantity {
 	return w.s.Ledger.Balance(economy.NationAccount(nation), asset)
 }
 
-func (w standingWorld) Committed(nation world.NationID) []economy.Amount {
+func (w *standingWorld) Committed(nation world.NationID) []economy.Amount {
 	return w.s.Economy.Committed(w.s.World, nation)
 }
 
-func (w standingWorld) Tenure(nation world.NationID, province world.ProvinceID) orders.Tenure {
+func (w *standingWorld) Tenure(nation world.NationID, province world.ProvinceID) orders.Tenure {
 	p, ok := w.s.World.Province(province)
 	switch {
 	case !ok || p.Owner != nation:
@@ -40,12 +42,12 @@ func (w standingWorld) Tenure(nation world.NationID, province world.ProvinceID) 
 	return orders.Working
 }
 
-func (w standingWorld) Staff(nation world.NationID, province world.ProvinceID, level economy.Level) economy.Staff {
+func (w *standingWorld) Staff(nation world.NationID, province world.ProvinceID, level economy.Level) economy.Staff {
 	return w.s.Economy.Staff(nation, province, level)
 }
 
 // Train goes the way of the command TrainWorkers, and then says which of the workers a rule asked for.
-func (w standingWorld) Train(
+func (w *standingWorld) Train(
 	nation world.NationID, province world.ProvinceID, level economy.Level, more int,
 ) (kernel.Result, error) {
 	artisans, masters := w.Staff(nation, province, economy.Artisans), w.Staff(nation, province, economy.Masters)
@@ -104,40 +106,65 @@ func (o setReserve) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation worl
 type putRule struct {
 	number   uint32
 	on       bool
-	province string
-	level    economy.Level
-	count    uint16
+	province string // Empty for a rule that is about none.
+	make     ruleMaker
 }
+
+// ruleMaker returns the rule of a command, for the province that the command names, or 0.
+type ruleMaker func(world.ProvinceID) orders.Rule
 
 func decodePutRule(m *pb.PutRule) (order, error) {
 	o := putRule{number: m.GetRule(), on: m.GetOn()}
-	train := m.GetTrainWorkers()
-	if train == nil {
-		return nil, errNoKind
+	var err error
+	switch kind := m.GetKind().(type) {
+	case *pb.PutRule_TrainWorkers:
+		o.province = kind.TrainWorkers.GetProvince()
+		o.make, err = trainRuleOf(kind.TrainWorkers)
+	case *pb.PutRule_Buy:
+		o.make, err = tradeRule(kind.Buy, true)
+	case *pb.PutRule_Sell:
+		o.make, err = tradeRule(kind.Sell, false)
+	case *pb.PutRule_Build:
+		o.province = kind.Build.GetProvince()
+		o.make, err = buildRule(kind.Build)
+	default:
+		err = errNoKind
 	}
-	switch train.GetLevel() {
+	return o, err
+}
+
+func trainRuleOf(m *pb.TrainWorkersRule) (ruleMaker, error) {
+	rule := orders.TrainWorkers{}
+	switch m.GetLevel() {
 	case pb.WorkerLevel_WORKER_LEVEL_ARTISAN:
-		o.level = economy.Artisans
+		rule.Level = economy.Artisans
 	case pb.WorkerLevel_WORKER_LEVEL_MASTER:
-		o.level = economy.Masters
+		rule.Level = economy.Masters
 	default:
 		return nil, errMissing
 	}
-	if train.GetProvince() == "" || train.GetCount() == 0 {
+	if m.GetProvince() == "" || m.GetCount() == 0 {
 		return nil, errMissing
 	}
-	if train.GetCount() > economy.MaxTraining {
+	if m.GetCount() > economy.MaxTraining {
 		return nil, errTooMany
 	}
-	o.province, o.count = train.GetProvince(), uint16(train.GetCount()) //nolint:gosec // See above.
-	return o, nil
+	rule.Count = uint16(m.GetCount()) //nolint:gosec // See above.
+	return func(id world.ProvinceID) orders.Rule {
+		placed := rule
+		placed.Province = id
+		return &placed
+	}, nil
 }
 
 // rule returns the rule that the command names, and whether there is such a province.
 func (o putRule) rule(s *State) (orders.Rule, bool) {
+	if o.province == "" {
+		return o.make(0), true
+	}
 	for p := range s.World.Provinces() {
 		if p.Key == o.province {
-			return &orders.TrainWorkers{Province: p.ID, Level: o.level, Count: o.count}, true
+			return o.make(p.ID), true
 		}
 	}
 	return nil, false
@@ -155,11 +182,14 @@ func (o putRule) owns(s *State, nation world.NationID) bool {
 			return true
 		}
 	}
-	return ok && rule.Allowed(standingWorld{s: s}, nation)
+	return ok && rule.Allowed(&standingWorld{s: s}, nation)
 }
 
 func (o putRule) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	rule, _ := o.rule(s)
+	if !orders.Fits(rule, s.World) {
+		return kernel.Malformed, nil
+	}
 	return s.Standing.Put(nation, o.number, o.on, rule), nil
 }
 
@@ -195,6 +225,12 @@ func (o removeRule) owns(s *State, nation world.NationID) bool {
 	return ok
 }
 
-func (o removeRule) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+// apply also takes back the offer of the rule, because no later run would.
+func (o removeRule) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
+	if e, _ := s.Standing.Entry(nation, o.number); e.Offer != 0 {
+		if err := (&standingWorld{s: s, tick: tick}).Withdraw(nation, e.Offer); err != nil {
+			return 0, err
+		}
+	}
 	return s.Standing.Remove(nation, o.number), nil
 }

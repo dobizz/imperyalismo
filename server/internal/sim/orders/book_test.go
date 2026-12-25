@@ -81,6 +81,8 @@ type fake struct {
 	result    kernel.Result
 	fail      error
 	trained   int
+	market
+	sites
 }
 
 func newFake() *fake {
@@ -88,7 +90,8 @@ func newFake() *fake {
 		stock:     map[world.NationID]map[economy.Asset]kernel.Quantity{1: {}, 2: {}},
 		committed: map[world.NationID][]economy.Amount{},
 		tenure:    Working, result: kernel.Accepted,
-		staff: economy.Staff{Source: 100 * kernel.One, Cost: []economy.Amount{{Asset: economy.Money, Amount: 10}}},
+		market: market{free: 20, open: map[uint64]fakeOffer{}},
+		staff:  economy.Staff{Source: 100 * kernel.One, Cost: []economy.Amount{{Asset: economy.Money, Amount: 10}}},
 	}
 }
 
@@ -119,7 +122,7 @@ func (*greedy) period() kernel.Tick                { return tick }
 func (*greedy) fits(*world.World) bool             { return true }
 func (*greedy) code(*kernel.Coder)                 {}
 
-func (r *greedy) evaluate(World, world.NationID, Budget) answer {
+func (r *greedy) evaluate(World, turn, Budget) answer {
 	return answer{cost: r.cost, act: func() (kernel.Result, error) {
 		for _, c := range r.cost {
 			r.f.stock[r.nation][c.Asset] -= c.Amount
@@ -136,15 +139,23 @@ func train(count uint16) *TrainWorkers {
 // below its reserve, and none touches a stock that is below its reserve already.
 func TestReservesAlwaysWin(t *testing.T) {
 	assets := []economy.Asset{economy.Money, "paper", "wool"}
+	ran := map[Kind]map[Outcome]int{KindBuy: {}, KindSell: {}, KindBuild: {}}
 	for seed := range uint64(300) {
 		rng := rand.New(rand.NewPCG(seed, 1)) //nolint:gosec // A repeatable test.
 		b, _ := newBook(t)
 		f := newFake()
-		for n := range f.stock {
+		f.prospects = map[string]economy.Prospect{"road": {Possible: true, Cost: []economy.Amount{
+			{Asset: economy.Money, Amount: kernel.Quantity(rng.IntN(60))}, {Asset: "paper", Amount: 5},
+		}}}
+		for _, n := range []world.NationID{1, 2} {
 			for _, a := range assets {
-				f.stock[n][a] = kernel.Quantity(rng.IntN(200))
+				most := 200
+				if a == "wool" { // It is traded in whole units.
+					most = 20_000
+				}
+				f.stock[n][a] = kernel.Quantity(rng.IntN(most))
 				if rng.IntN(3) > 0 {
-					b.SetReserve(n, a, kernel.Quantity(rng.IntN(200)))
+					b.SetReserve(n, a, kernel.Quantity(rng.IntN(most)))
 				}
 			}
 			for range 1 + rng.IntN(20) {
@@ -155,6 +166,11 @@ func TestReservesAlwaysWin(t *testing.T) {
 					}
 				}
 				b.Put(n, 0, rng.IntN(5) > 0, &greedy{f, n, cost})
+			}
+			for range rng.IntN(6) {
+				quantity, price := kernel.Quantity(1+rng.IntN(5))*kernel.One, int64(1+rng.IntN(60))
+				b.Put(n, 0, true, &Trade{rng.IntN(2) == 0, "wool", quantity, price, kernel.Quantity(1 + rng.IntN(20_000))})
+				b.Put(n, 0, true, &Build{Province: 1, Steps: [MaxSteps]Step{{"road", "", 9}}})
 			}
 			for range rng.IntN(10) {
 				number := uint32(1 + rng.IntN(len(b.Rules(n)))) //nolint:gosec // Small.
@@ -180,9 +196,24 @@ func TestReservesAlwaysWin(t *testing.T) {
 				}
 			}
 			for _, e := range b.Rules(n) {
+				if _, simple := e.Rule.(*greedy); !simple {
+					ran[e.Rule.Kind()][e.Outcome]++
+					continue
+				}
 				if e.On && e.Outcome != Done && e.Outcome != Reserved || !e.On && e.Outcome != NotRun {
 					t.Fatalf("seed %d: outcome %d", seed, e.Outcome)
 				}
+			}
+		}
+	}
+	for kind, outcomes := range ran {
+		want := []Outcome{OfferOpen, NothingToDo, Reserved}
+		if kind == KindBuild {
+			want = []Outcome{Done, Reserved, NoStock}
+		}
+		for _, o := range want {
+			if outcomes[o] == 0 {
+				t.Errorf("no rule of kind %d had outcome %d: %v", kind, o, outcomes)
 			}
 		}
 	}
@@ -343,7 +374,12 @@ type coded struct {
 	w *world.World
 }
 
-func (c coded) State(x *kernel.Coder) { c.b.State(x, c.w) }
+func (c coded) State(x *kernel.Coder) {
+	c.b.State(x, c.w)
+	if x.Err() == nil {
+		c.b.StateOffers(x)
+	}
+}
 
 func encode(t *testing.T, c coded) []byte {
 	t.Helper()
@@ -376,6 +412,11 @@ func full(t *testing.T) (*Book, *world.World) {
 	}
 	l := b.of(1)
 	l.rules[0].Outcome, l.rules[0].Since = Hungry, 600
+	b.Put(1, 0, true, buyRule(5, 3, 100))
+	b.Put(1, 0, true, sellRule(5, 3, 0))
+	b.Put(1, 0, true, &Build{Province: n.Capital, Steps: [MaxSteps]Step{{"road", "", 1}, {"mine", "gold", 2}}})
+	l.rules[1].Offer = 8 // Changed since.
+	l.rules[2].Outcome, l.rules[2].Offer = OfferOpen, 9
 	return b, w
 }
 
@@ -386,7 +427,8 @@ func TestStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(encode(t, coded{read, w}), data) || read.Reserve(1, "wool") != 5 || len(read.Rules(1)) != 2 {
+	if !slices.Equal(encode(t, coded{read, w}), data) || read.Reserve(1, "wool") != 5 || len(read.Rules(1)) != 5 ||
+		read.Rules(1)[2].Offer != 9 || !Same(read.Rules(1)[4].Rule, b.Rules(1)[4].Rule) || read.Rules(1)[3].Rule.Kind() != KindSell {
 		t.Error("the book differs")
 	}
 }
@@ -400,6 +442,7 @@ func TestStateRefusesDamage(t *testing.T) {
 		}
 	}
 	rule := func(l *list) *TrainWorkers { return l.rules[0].Rule.(*TrainWorkers) }
+	build := func(l *list) *Build { return l.rules[4].Rule.(*Build) }
 	for name, damage := range map[string]func(*list){
 		"unknown asset":      func(l *list) { l.reserves[0].Asset = "sand" },
 		"empty reserve":      func(l *list) { l.reserves[0].Amount = 0 },
@@ -419,6 +462,19 @@ func TestStateRefusesDamage(t *testing.T) {
 		"at sea":           func(l *list) { rule(l).Province = sea },
 		"no province":      func(l *list) { rule(l).Province = 9999 },
 		"unknown kind":     func(l *list) { l.rules[0].Rule = &greedy{} },
+		"offer twice":      func(l *list) { l.rules[1].Offer = 9 },
+		"offer of trainer": func(l *list) { l.rules[0].Offer = 5 },
+		"unknown good":     func(l *list) { l.rules[2].Rule.(*Trade).Good = "sand" },
+		"huge offer":       func(l *list) { l.rules[2].Rule.(*Trade).Quantity = 100_001 * kernel.One },
+		"part of a unit":   func(l *list) { l.rules[2].Rule.(*Trade).Quantity++ },
+		"dear":             func(l *list) { l.rules[2].Rule.(*Trade).Price = 10_000_001 },
+		"unknown building": func(l *list) { build(l).Steps[0].Building = "castle" },
+		"no building":      func(l *list) { build(l).Steps[0].Building = "" },
+		"no good":          func(l *list) { build(l).Steps[1].Good = "" },
+		"wrong good":       func(l *list) { build(l).Steps[1].Good = "wool" },
+		"too many":         func(l *list) { build(l).Steps[0].Count = 9 },
+		"built at sea":     func(l *list) { build(l).Province = sea },
+		"nothing to build": func(l *list) { build(l).Steps[0].Count = 0 },
 	} {
 		b, w := full(t)
 		damage(b.of(1))
@@ -429,18 +485,22 @@ func TestStateRefusesDamage(t *testing.T) {
 }
 
 func TestNewNeedsTheBalance(t *testing.T) {
-	for _, value := range []string{"", "0", "201"} {
+	const rules, pause = "- key: standing_rules_max\n  value: ", "\n- key: standing_offer_pause_minutes\n  value: "
+	for _, text := range []string{
+		"", pause + "1\n", rules + "0" + pause + "1\n", rules + "201" + pause + "1\n", rules + "50\n", rules + "50" + pause + "-1\n",
+		rules + "50" + pause + "1441\n",
+	} {
 		list := files(t)
 		delete(list, "balance/orders.yaml")
-		if value != "" {
-			list["balance/orders.yaml"] = &fstest.MapFile{Data: []byte("- key: standing_rules_max\n  value: " + value + "\n")}
+		if text != "" {
+			list["balance/orders.yaml"] = &fstest.MapFile{Data: []byte(text)}
 		}
 		set, err := content.Load(list)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := New(newWorld(t, set)); !errors.Is(err, ErrBalance) {
-			t.Errorf("New() with %q = %v", value, err)
+			t.Errorf("New() with %q = %v", text, err)
 		}
 	}
 }

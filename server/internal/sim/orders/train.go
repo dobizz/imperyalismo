@@ -52,7 +52,8 @@ func (r *TrainWorkers) period() kernel.Tick { return kernel.Tick(kernel.Economy)
 
 // evaluate orders what is missing to the count, less those that wait for their training already, as far as
 // there are people to train and the stock above the reserves reaches.
-func (r *TrainWorkers) evaluate(w World, nation world.NationID, budget Budget) answer {
+func (r *TrainWorkers) evaluate(w World, t turn, budget Budget) answer {
+	nation := t.nation
 	switch w.Tenure(nation, r.Province) {
 	case Lost:
 		return answer{outcome: ProvinceLost}

@@ -3954,7 +3954,9 @@ func (x *SetReserve) GetAmount() int64 {
 // PutRule adds a rule to the end of the standing orders of the player, or replaces one. The result is NOT_ABLE
 // if the list is full. It is INVALID_TARGET for a number that no rule of the player has, and for something in
 // the rule that is missing or not the player's own. A rule that names what it named before may be put also if
-// that is lost, so that it can be turned off.
+// that is lost, so that it can be turned off. It is MALFORMED for a good or building that does not exist, and
+// for an offer that PostOffer would call so. When a rule that has an open offer is changed or turned off, the
+// offer is cancelled in the next economy tick.
 type PutRule struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The number of the rule to replace, or 0 for a new one.
@@ -3966,6 +3968,9 @@ type PutRule struct {
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*PutRule_TrainWorkers
+	//	*PutRule_Buy
+	//	*PutRule_Sell
+	//	*PutRule_Build
 	Kind          isPutRule_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4031,6 +4036,33 @@ func (x *PutRule) GetTrainWorkers() *TrainWorkersRule {
 	return nil
 }
 
+func (x *PutRule) GetBuy() *TradeRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_Buy); ok {
+			return x.Buy
+		}
+	}
+	return nil
+}
+
+func (x *PutRule) GetSell() *TradeRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_Sell); ok {
+			return x.Sell
+		}
+	}
+	return nil
+}
+
+func (x *PutRule) GetBuild() *BuildRule {
+	if x != nil {
+		if x, ok := x.Kind.(*PutRule_Build); ok {
+			return x.Build
+		}
+	}
+	return nil
+}
+
 type isPutRule_Kind interface {
 	isPutRule_Kind()
 }
@@ -4039,7 +4071,25 @@ type PutRule_TrainWorkers struct {
 	TrainWorkers *TrainWorkersRule `protobuf:"bytes,10,opt,name=train_workers,json=trainWorkers,proto3,oneof"`
 }
 
+type PutRule_Buy struct {
+	Buy *TradeRule `protobuf:"bytes,11,opt,name=buy,proto3,oneof"`
+}
+
+type PutRule_Sell struct {
+	Sell *TradeRule `protobuf:"bytes,12,opt,name=sell,proto3,oneof"`
+}
+
+type PutRule_Build struct {
+	Build *BuildRule `protobuf:"bytes,13,opt,name=build,proto3,oneof"`
+}
+
 func (*PutRule_TrainWorkers) isPutRule_Kind() {}
+
+func (*PutRule_Buy) isPutRule_Kind() {}
+
+func (*PutRule_Sell) isPutRule_Kind() {}
+
+func (*PutRule_Build) isPutRule_Kind() {}
 
 // MoveRule changes the priority of a rule.
 type MoveRule struct {
@@ -4095,7 +4145,7 @@ func (x *MoveRule) GetPosition() uint32 {
 	return 0
 }
 
-// RemoveRule takes a rule out of the list.
+// RemoveRule takes a rule out of the list, and cancels its open offer.
 type RemoveRule struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Rule          uint32                 `protobuf:"varint,1,opt,name=rule,proto3" json:"rule,omitempty"`
@@ -4515,12 +4565,15 @@ const file_imperyalismo_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"SetReserve\x12\x12\n" +
 	"\x04good\x18\x01 \x01(\tR\x04good\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\x7f\n" +
+	"\x06amount\x18\x02 \x01(\x03R\x06amount\"\x95\x02\n" +
 	"\aPutRule\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\bR\x02on\x12H\n" +
 	"\rtrain_workers\x18\n" +
-	" \x01(\v2!.imperyalismo.v1.TrainWorkersRuleH\x00R\ftrainWorkersB\x06\n" +
+	" \x01(\v2!.imperyalismo.v1.TrainWorkersRuleH\x00R\ftrainWorkers\x12.\n" +
+	"\x03buy\x18\v \x01(\v2\x1a.imperyalismo.v1.TradeRuleH\x00R\x03buy\x120\n" +
+	"\x04sell\x18\f \x01(\v2\x1a.imperyalismo.v1.TradeRuleH\x00R\x04sell\x122\n" +
+	"\x05build\x18\r \x01(\v2\x1a.imperyalismo.v1.BuildRuleH\x00R\x05buildB\x06\n" +
 	"\x04kind\":\n" +
 	"\bMoveRule\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x1a\n" +
@@ -4623,6 +4676,8 @@ var file_imperyalismo_v1_client_proto_goTypes = []any{
 	(Stance)(0),                  // 59: imperyalismo.v1.Stance
 	(SpyMission)(0),              // 60: imperyalismo.v1.SpyMission
 	(*TrainWorkersRule)(nil),     // 61: imperyalismo.v1.TrainWorkersRule
+	(*TradeRule)(nil),            // 62: imperyalismo.v1.TradeRule
+	(*BuildRule)(nil),            // 63: imperyalismo.v1.BuildRule
 }
 var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	3,  // 0: imperyalismo.v1.ClientMessage.hello:type_name -> imperyalismo.v1.Hello
@@ -4692,11 +4747,14 @@ var file_imperyalismo_v1_client_proto_depIdxs = []int32{
 	59, // 64: imperyalismo.v1.SetStance.stance:type_name -> imperyalismo.v1.Stance
 	60, // 65: imperyalismo.v1.SendSpy.mission:type_name -> imperyalismo.v1.SpyMission
 	61, // 66: imperyalismo.v1.PutRule.train_workers:type_name -> imperyalismo.v1.TrainWorkersRule
-	67, // [67:67] is the sub-list for method output_type
-	67, // [67:67] is the sub-list for method input_type
-	67, // [67:67] is the sub-list for extension type_name
-	67, // [67:67] is the sub-list for extension extendee
-	0,  // [0:67] is the sub-list for field type_name
+	62, // 67: imperyalismo.v1.PutRule.buy:type_name -> imperyalismo.v1.TradeRule
+	62, // 68: imperyalismo.v1.PutRule.sell:type_name -> imperyalismo.v1.TradeRule
+	63, // 69: imperyalismo.v1.PutRule.build:type_name -> imperyalismo.v1.BuildRule
+	70, // [70:70] is the sub-list for method output_type
+	70, // [70:70] is the sub-list for method input_type
+	70, // [70:70] is the sub-list for extension type_name
+	70, // [70:70] is the sub-list for extension extendee
+	0,  // [0:70] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_client_proto_init() }
@@ -4778,6 +4836,9 @@ func file_imperyalismo_v1_client_proto_init() {
 	}
 	file_imperyalismo_v1_client_proto_msgTypes[51].OneofWrappers = []any{
 		(*PutRule_TrainWorkers)(nil),
+		(*PutRule_Buy)(nil),
+		(*PutRule_Sell)(nil),
+		(*PutRule_Build)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

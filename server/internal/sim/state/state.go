@@ -236,6 +236,10 @@ func (s *State) State(c *kernel.Coder) {
 		s.Standing.State(c, s.World)
 		s.Economy.StateRuled(c)
 	}
+	if c.Err() == nil && c.Since(10) {
+		s.Standing.StateOffers(c)
+		s.Economy.StateRuledWork(c)
+	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
 	}
@@ -305,6 +309,13 @@ func (s *State) check(c *kernel.Coder) {
 	}
 	if err := s.Market.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
+	}
+	for n := range s.World.Nations() {
+		for _, e := range s.Standing.Rules(n.ID) {
+			if e.Offer > s.Market.Issued(n.ID) { // Otherwise the rule could get an offer that it did not post.
+				c.Fail("a rule of nation %d has an offer that never was", n.ID)
+			}
+		}
 	}
 	if err := s.Military.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)

@@ -1058,6 +1058,16 @@ const (
 	RuleOutcome_RULE_OUTCOME_HUNGER        RuleOutcome = 8
 	RuleOutcome_RULE_OUTCOME_INSOLVENT     RuleOutcome = 9
 	RuleOutcome_RULE_OUTCOME_NO_WORKERS    RuleOutcome = 10
+	// Its offer is open and waits for a match.
+	RuleOutcome_RULE_OUTCOME_OFFER_OPEN RuleOutcome = 11
+	// It has cancelled its offer, because the stock no longer asks for it. It posts nothing for some minutes.
+	RuleOutcome_RULE_OUTCOME_OFFER_WITHDRAWN RuleOutcome = 12
+	// The nation has as many open offers as it can have.
+	RuleOutcome_RULE_OUTCOME_OFFER_LIMIT RuleOutcome = 13
+	// The nation may not buy, because it is in debt or in default on a loan.
+	RuleOutcome_RULE_OUTCOME_IN_DEBT RuleOutcome = 14
+	// The province cannot have what is left to build: it has no place or free slot, or a technology is missing.
+	RuleOutcome_RULE_OUTCOME_NO_SITE RuleOutcome = 15
 )
 
 // Enum value maps for RuleOutcome.
@@ -1074,19 +1084,29 @@ var (
 		8:  "RULE_OUTCOME_HUNGER",
 		9:  "RULE_OUTCOME_INSOLVENT",
 		10: "RULE_OUTCOME_NO_WORKERS",
+		11: "RULE_OUTCOME_OFFER_OPEN",
+		12: "RULE_OUTCOME_OFFER_WITHDRAWN",
+		13: "RULE_OUTCOME_OFFER_LIMIT",
+		14: "RULE_OUTCOME_IN_DEBT",
+		15: "RULE_OUTCOME_NO_SITE",
 	}
 	RuleOutcome_value = map[string]int32{
-		"RULE_OUTCOME_UNSPECIFIED":   0,
-		"RULE_OUTCOME_DONE":          1,
-		"RULE_OUTCOME_NOTHING_TO_DO": 2,
-		"RULE_OUTCOME_RESERVE":       3,
-		"RULE_OUTCOME_NO_STOCK":      4,
-		"RULE_OUTCOME_PROVINCE_LOST": 5,
-		"RULE_OUTCOME_OCCUPIED":      6,
-		"RULE_OUTCOME_NOT_POSSIBLE":  7,
-		"RULE_OUTCOME_HUNGER":        8,
-		"RULE_OUTCOME_INSOLVENT":     9,
-		"RULE_OUTCOME_NO_WORKERS":    10,
+		"RULE_OUTCOME_UNSPECIFIED":     0,
+		"RULE_OUTCOME_DONE":            1,
+		"RULE_OUTCOME_NOTHING_TO_DO":   2,
+		"RULE_OUTCOME_RESERVE":         3,
+		"RULE_OUTCOME_NO_STOCK":        4,
+		"RULE_OUTCOME_PROVINCE_LOST":   5,
+		"RULE_OUTCOME_OCCUPIED":        6,
+		"RULE_OUTCOME_NOT_POSSIBLE":    7,
+		"RULE_OUTCOME_HUNGER":          8,
+		"RULE_OUTCOME_INSOLVENT":       9,
+		"RULE_OUTCOME_NO_WORKERS":      10,
+		"RULE_OUTCOME_OFFER_OPEN":      11,
+		"RULE_OUTCOME_OFFER_WITHDRAWN": 12,
+		"RULE_OUTCOME_OFFER_LIMIT":     13,
+		"RULE_OUTCOME_IN_DEBT":         14,
+		"RULE_OUTCOME_NO_SITE":         15,
 	}
 )
 
@@ -6295,11 +6315,17 @@ type StandingRule struct {
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*StandingRule_TrainWorkers
+	//	*StandingRule_Buy
+	//	*StandingRule_Sell
+	//	*StandingRule_Build
 	Kind isStandingRule_Kind `protobuf_oneof:"kind"`
 	// Unspecified until the rule is evaluated, after it is put.
 	Outcome RuleOutcome `protobuf:"varint,3,opt,name=outcome,proto3,enum=imperyalismo.v1.RuleOutcome" json:"outcome,omitempty"`
 	// The tick from which the rule has had this outcome.
-	SinceTick     uint32 `protobuf:"varint,4,opt,name=since_tick,json=sinceTick,proto3" json:"since_tick,omitempty"`
+	SinceTick uint32 `protobuf:"varint,4,opt,name=since_tick,json=sinceTick,proto3" json:"since_tick,omitempty"`
+	// The ID of the offer that the rule has posted, as in OwnOffer, or 0. It stays until the next economy tick
+	// after the offer is gone.
+	Offer         uint64 `protobuf:"varint,5,opt,name=offer,proto3" json:"offer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6364,6 +6390,33 @@ func (x *StandingRule) GetTrainWorkers() *TrainWorkersRule {
 	return nil
 }
 
+func (x *StandingRule) GetBuy() *TradeRule {
+	if x != nil {
+		if x, ok := x.Kind.(*StandingRule_Buy); ok {
+			return x.Buy
+		}
+	}
+	return nil
+}
+
+func (x *StandingRule) GetSell() *TradeRule {
+	if x != nil {
+		if x, ok := x.Kind.(*StandingRule_Sell); ok {
+			return x.Sell
+		}
+	}
+	return nil
+}
+
+func (x *StandingRule) GetBuild() *BuildRule {
+	if x != nil {
+		if x, ok := x.Kind.(*StandingRule_Build); ok {
+			return x.Build
+		}
+	}
+	return nil
+}
+
 func (x *StandingRule) GetOutcome() RuleOutcome {
 	if x != nil {
 		return x.Outcome
@@ -6378,6 +6431,13 @@ func (x *StandingRule) GetSinceTick() uint32 {
 	return 0
 }
 
+func (x *StandingRule) GetOffer() uint64 {
+	if x != nil {
+		return x.Offer
+	}
+	return 0
+}
+
 type isStandingRule_Kind interface {
 	isStandingRule_Kind()
 }
@@ -6386,7 +6446,219 @@ type StandingRule_TrainWorkers struct {
 	TrainWorkers *TrainWorkersRule `protobuf:"bytes,10,opt,name=train_workers,json=trainWorkers,proto3,oneof"`
 }
 
+type StandingRule_Buy struct {
+	Buy *TradeRule `protobuf:"bytes,11,opt,name=buy,proto3,oneof"`
+}
+
+type StandingRule_Sell struct {
+	Sell *TradeRule `protobuf:"bytes,12,opt,name=sell,proto3,oneof"`
+}
+
+type StandingRule_Build struct {
+	Build *BuildRule `protobuf:"bytes,13,opt,name=build,proto3,oneof"`
+}
+
 func (*StandingRule_TrainWorkers) isStandingRule_Kind() {}
+
+func (*StandingRule_Buy) isStandingRule_Kind() {}
+
+func (*StandingRule_Sell) isStandingRule_Kind() {}
+
+func (*StandingRule_Build) isStandingRule_Kind() {}
+
+// TradeRule keeps at most one open offer to everyone on the market. A rule to buy posts one while the stock, with
+// what is on its way, is under a level, for what is missing to it. A rule to sell does while the stock is over the
+// level, for what is above it. Once the stock no longer asks for the offer, the rule cancels it.
+type TradeRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the good.
+	Good string `protobuf:"bytes,1,opt,name=good,proto3" json:"good,omitempty"`
+	// The most in one offer, in thousandths, but of whole units.
+	Quantity int64 `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	// The limit price as in PostOffer.
+	Price int64 `protobuf:"varint,3,opt,name=price,proto3" json:"price,omitempty"`
+	// The level of the stock, in thousandths. At least 1 to buy, and 0 or more to sell.
+	Stock         int64 `protobuf:"varint,4,opt,name=stock,proto3" json:"stock,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TradeRule) Reset() {
+	*x = TradeRule{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TradeRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TradeRule) ProtoMessage() {}
+
+func (x *TradeRule) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TradeRule.ProtoReflect.Descriptor instead.
+func (*TradeRule) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *TradeRule) GetGood() string {
+	if x != nil {
+		return x.Good
+	}
+	return ""
+}
+
+func (x *TradeRule) GetQuantity() int64 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+func (x *TradeRule) GetPrice() int64 {
+	if x != nil {
+		return x.Price
+	}
+	return 0
+}
+
+func (x *TradeRule) GetStock() int64 {
+	if x != nil {
+		return x.Stock
+	}
+	return 0
+}
+
+// BuildRule orders the first building of a list that the province lacks, whenever its construction queue is
+// empty. It waits for the goods and money for that one, and passes over what the province cannot have now.
+type BuildRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the province.
+	Province string `protobuf:"bytes,1,opt,name=province,proto3" json:"province,omitempty"`
+	// From 1 to 10.
+	Steps         []*BuildStep `protobuf:"bytes,2,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildRule) Reset() {
+	*x = BuildRule{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildRule) ProtoMessage() {}
+
+func (x *BuildRule) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildRule.ProtoReflect.Descriptor instead.
+func (*BuildRule) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *BuildRule) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *BuildRule) GetSteps() []*BuildStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+// BuildStep asks for a building until the province has so many finished ones of it.
+type BuildStep struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The building and the good that it extracts, as in QueueBuilding.
+	Building string `protobuf:"bytes,1,opt,name=building,proto3" json:"building,omitempty"`
+	Good     string `protobuf:"bytes,2,opt,name=good,proto3" json:"good,omitempty"`
+	// From 1 to the building slots of a province.
+	Count         uint32 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildStep) Reset() {
+	*x = BuildStep{}
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildStep) ProtoMessage() {}
+
+func (x *BuildStep) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildStep.ProtoReflect.Descriptor instead.
+func (*BuildStep) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *BuildStep) GetBuilding() string {
+	if x != nil {
+		return x.Building
+	}
+	return ""
+}
+
+func (x *BuildStep) GetGood() string {
+	if x != nil {
+		return x.Good
+	}
+	return ""
+}
+
+func (x *BuildStep) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
 
 // TrainWorkersRule keeps at least this many workers of a level in a province of the nation. It orders the
 // training of those that are missing, and counts those that wait for it already.
@@ -6403,7 +6675,7 @@ type TrainWorkersRule struct {
 
 func (x *TrainWorkersRule) Reset() {
 	*x = TrainWorkersRule{}
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[61]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6415,7 +6687,7 @@ func (x *TrainWorkersRule) String() string {
 func (*TrainWorkersRule) ProtoMessage() {}
 
 func (x *TrainWorkersRule) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_server_proto_msgTypes[61]
+	mi := &file_imperyalismo_v1_server_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6428,7 +6700,7 @@ func (x *TrainWorkersRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrainWorkersRule.ProtoReflect.Descriptor instead.
 func (*TrainWorkersRule) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{61}
+	return file_imperyalismo_v1_server_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *TrainWorkersRule) GetProvince() string {
@@ -6898,16 +7170,32 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\"y\n" +
 	"\x0eStandingOrders\x122\n" +
 	"\breserves\x18\x01 \x03(\v2\x16.imperyalismo.v1.StockR\breserves\x123\n" +
-	"\x05rules\x18\x02 \x03(\v2\x1d.imperyalismo.v1.StandingRuleR\x05rules\"\xdb\x01\n" +
+	"\x05rules\x18\x02 \x03(\v2\x1d.imperyalismo.v1.StandingRuleR\x05rules\"\x87\x03\n" +
 	"\fStandingRule\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\rR\x04rule\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\bR\x02on\x12H\n" +
 	"\rtrain_workers\x18\n" +
-	" \x01(\v2!.imperyalismo.v1.TrainWorkersRuleH\x00R\ftrainWorkers\x126\n" +
+	" \x01(\v2!.imperyalismo.v1.TrainWorkersRuleH\x00R\ftrainWorkers\x12.\n" +
+	"\x03buy\x18\v \x01(\v2\x1a.imperyalismo.v1.TradeRuleH\x00R\x03buy\x120\n" +
+	"\x04sell\x18\f \x01(\v2\x1a.imperyalismo.v1.TradeRuleH\x00R\x04sell\x122\n" +
+	"\x05build\x18\r \x01(\v2\x1a.imperyalismo.v1.BuildRuleH\x00R\x05build\x126\n" +
 	"\aoutcome\x18\x03 \x01(\x0e2\x1c.imperyalismo.v1.RuleOutcomeR\aoutcome\x12\x1d\n" +
 	"\n" +
-	"since_tick\x18\x04 \x01(\rR\tsinceTickB\x06\n" +
-	"\x04kind\"x\n" +
+	"since_tick\x18\x04 \x01(\rR\tsinceTick\x12\x14\n" +
+	"\x05offer\x18\x05 \x01(\x04R\x05offerB\x06\n" +
+	"\x04kind\"g\n" +
+	"\tTradeRule\x12\x12\n" +
+	"\x04good\x18\x01 \x01(\tR\x04good\x12\x1a\n" +
+	"\bquantity\x18\x02 \x01(\x03R\bquantity\x12\x14\n" +
+	"\x05price\x18\x03 \x01(\x03R\x05price\x12\x14\n" +
+	"\x05stock\x18\x04 \x01(\x03R\x05stock\"Y\n" +
+	"\tBuildRule\x12\x1a\n" +
+	"\bprovince\x18\x01 \x01(\tR\bprovince\x120\n" +
+	"\x05steps\x18\x02 \x03(\v2\x1a.imperyalismo.v1.BuildStepR\x05steps\"Q\n" +
+	"\tBuildStep\x12\x1a\n" +
+	"\bbuilding\x18\x01 \x01(\tR\bbuilding\x12\x12\n" +
+	"\x04good\x18\x02 \x01(\tR\x04good\x12\x14\n" +
+	"\x05count\x18\x03 \x01(\rR\x05count\"x\n" +
 	"\x10TrainWorkersRule\x12\x1a\n" +
 	"\bprovince\x18\x01 \x01(\tR\bprovince\x122\n" +
 	"\x05level\x18\x02 \x01(\x0e2\x1c.imperyalismo.v1.WorkerLevelR\x05level\x12\x14\n" +
@@ -7045,7 +7333,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\vWorkerLevel\x12\x1c\n" +
 	"\x18WORKER_LEVEL_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14WORKER_LEVEL_ARTISAN\x10\x01\x12\x17\n" +
-	"\x13WORKER_LEVEL_MASTER\x10\x02*\xc3\x02\n" +
+	"\x13WORKER_LEVEL_MASTER\x10\x02*\xd4\x03\n" +
 	"\vRuleOutcome\x12\x1c\n" +
 	"\x18RULE_OUTCOME_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RULE_OUTCOME_DONE\x10\x01\x12\x1e\n" +
@@ -7058,7 +7346,12 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x13RULE_OUTCOME_HUNGER\x10\b\x12\x1a\n" +
 	"\x16RULE_OUTCOME_INSOLVENT\x10\t\x12\x1b\n" +
 	"\x17RULE_OUTCOME_NO_WORKERS\x10\n" +
-	"BSZQgithub.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1b\x06proto3"
+	"\x12\x1b\n" +
+	"\x17RULE_OUTCOME_OFFER_OPEN\x10\v\x12 \n" +
+	"\x1cRULE_OUTCOME_OFFER_WITHDRAWN\x10\f\x12\x1c\n" +
+	"\x18RULE_OUTCOME_OFFER_LIMIT\x10\r\x12\x18\n" +
+	"\x14RULE_OUTCOME_IN_DEBT\x10\x0e\x12\x18\n" +
+	"\x14RULE_OUTCOME_NO_SITE\x10\x0fBSZQgithub.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1b\x06proto3"
 
 var (
 	file_imperyalismo_v1_server_proto_rawDescOnce sync.Once
@@ -7073,7 +7366,7 @@ func file_imperyalismo_v1_server_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 17)
-var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
+var file_imperyalismo_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(Terrain)(0),              // 0: imperyalismo.v1.Terrain
 	(SupplyStage)(0),          // 1: imperyalismo.v1.SupplyStage
@@ -7153,7 +7446,10 @@ var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(*Pong)(nil),              // 75: imperyalismo.v1.Pong
 	(*StandingOrders)(nil),    // 76: imperyalismo.v1.StandingOrders
 	(*StandingRule)(nil),      // 77: imperyalismo.v1.StandingRule
-	(*TrainWorkersRule)(nil),  // 78: imperyalismo.v1.TrainWorkersRule
+	(*TradeRule)(nil),         // 78: imperyalismo.v1.TradeRule
+	(*BuildRule)(nil),         // 79: imperyalismo.v1.BuildRule
+	(*BuildStep)(nil),         // 80: imperyalismo.v1.BuildStep
+	(*TrainWorkersRule)(nil),  // 81: imperyalismo.v1.TrainWorkersRule
 }
 var file_imperyalismo_v1_server_proto_depIdxs = []int32{
 	18,  // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
@@ -7276,14 +7572,18 @@ var file_imperyalismo_v1_server_proto_depIdxs = []int32{
 	14,  // 117: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
 	53,  // 118: imperyalismo.v1.StandingOrders.reserves:type_name -> imperyalismo.v1.Stock
 	77,  // 119: imperyalismo.v1.StandingOrders.rules:type_name -> imperyalismo.v1.StandingRule
-	78,  // 120: imperyalismo.v1.StandingRule.train_workers:type_name -> imperyalismo.v1.TrainWorkersRule
-	16,  // 121: imperyalismo.v1.StandingRule.outcome:type_name -> imperyalismo.v1.RuleOutcome
-	15,  // 122: imperyalismo.v1.TrainWorkersRule.level:type_name -> imperyalismo.v1.WorkerLevel
-	123, // [123:123] is the sub-list for method output_type
-	123, // [123:123] is the sub-list for method input_type
-	123, // [123:123] is the sub-list for extension type_name
-	123, // [123:123] is the sub-list for extension extendee
-	0,   // [0:123] is the sub-list for field type_name
+	81,  // 120: imperyalismo.v1.StandingRule.train_workers:type_name -> imperyalismo.v1.TrainWorkersRule
+	78,  // 121: imperyalismo.v1.StandingRule.buy:type_name -> imperyalismo.v1.TradeRule
+	78,  // 122: imperyalismo.v1.StandingRule.sell:type_name -> imperyalismo.v1.TradeRule
+	79,  // 123: imperyalismo.v1.StandingRule.build:type_name -> imperyalismo.v1.BuildRule
+	16,  // 124: imperyalismo.v1.StandingRule.outcome:type_name -> imperyalismo.v1.RuleOutcome
+	80,  // 125: imperyalismo.v1.BuildRule.steps:type_name -> imperyalismo.v1.BuildStep
+	15,  // 126: imperyalismo.v1.TrainWorkersRule.level:type_name -> imperyalismo.v1.WorkerLevel
+	127, // [127:127] is the sub-list for method output_type
+	127, // [127:127] is the sub-list for method input_type
+	127, // [127:127] is the sub-list for extension type_name
+	127, // [127:127] is the sub-list for extension extendee
+	0,   // [0:127] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_server_proto_init() }
@@ -7304,6 +7604,9 @@ func file_imperyalismo_v1_server_proto_init() {
 	file_imperyalismo_v1_server_proto_msgTypes[23].OneofWrappers = []any{}
 	file_imperyalismo_v1_server_proto_msgTypes[60].OneofWrappers = []any{
 		(*StandingRule_TrainWorkers)(nil),
+		(*StandingRule_Buy)(nil),
+		(*StandingRule_Sell)(nil),
+		(*StandingRule_Build)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -7311,7 +7614,7 @@ func file_imperyalismo_v1_server_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_server_proto_rawDesc), len(file_imperyalismo_v1_server_proto_rawDesc)),
 			NumEnums:      17,
-			NumMessages:   62,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

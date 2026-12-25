@@ -192,6 +192,9 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, id world.Provi
 			work.Wait = WaitForCredit
 		case q.escrow == 0:
 			work.Missing = missing(l, owner, e.rules.buildings[q.building.kind].cost)
+			if len(work.Missing) == 0 && q.ruled { // Only the reserves stand in the way.
+				work.Missing = e.short(l, owner, e.rules.buildings[q.building.kind].cost)
+			}
 			work.Wait = waitFor(work.Missing)
 		}
 		r.Queue = append(r.Queue, work)

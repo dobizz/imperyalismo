@@ -46,6 +46,7 @@ var roots = []reflect.Type{
 	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](), reflect.TypeFor[diplomacy.Wars](),
 	// The kinds of rule are behind an interface, so each is a root of its own.
 	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
+	reflect.TypeFor[orders.Trade](), reflect.TypeFor[orders.Build](),
 }
 
 // decisions records for every field of the world whether players may get it. A field is hidden until
@@ -156,6 +157,7 @@ var decisions = map[string]decision{
 	// The reserves and rules of a nation go to that nation alone.
 	"orders.Book.assets":   withheld("from the content"),
 	"orders.Book.most":     withheld("from the content"),
+	"orders.Book.pause":    withheld("from the content"),
 	"orders.Book.nations":  decidedInside(),
 	"orders.Book.revision": withheld("only tells vision to look again"),
 	"orders.list.nation":   withheld("internal ID. The view is that of the nation"),
@@ -168,6 +170,17 @@ var decisions = map[string]decision{
 	"orders.Entry.Rule":            sentAs("TrainWorkersRule.province", "TrainWorkersRule.level", "TrainWorkersRule.count"),
 	"orders.Entry.Outcome":         sentAs("StandingRule.outcome"),
 	"orders.Entry.Since":           sentAs("StandingRule.since_tick"),
+	"orders.Entry.Offer":           sentAs("StandingRule.offer"), // Encrypted, as in OwnOffer.id.
+	"orders.Trade.Buy":             withheld("the kind of the rule says it"),
+	"orders.Trade.Good":            sentAs("TradeRule.good"),
+	"orders.Trade.Quantity":        sentAs("TradeRule.quantity"),
+	"orders.Trade.Price":           sentAs("TradeRule.price"),
+	"orders.Trade.Stock":           sentAs("TradeRule.stock"),
+	"orders.Build.Province":        sentAs("BuildRule.province"),
+	"orders.Build.Steps":           decidedInside(),
+	"orders.Step.Building":         sentAs("BuildStep.building"),
+	"orders.Step.Good":             sentAs("BuildStep.good"),
+	"orders.Step.Count":            sentAs("BuildStep.count"),
 	"orders.TrainWorkers.Province": sentAs("TrainWorkersRule.province"),
 	"orders.TrainWorkers.Level":    sentAs("TrainWorkersRule.level"),
 	"orders.TrainWorkers.Count":    sentAs("TrainWorkersRule.count"),
@@ -202,6 +215,7 @@ var decisions = map[string]decision{
 	"economy.work.id":       sentAs("Construction.id"),
 	"economy.work.done":     sentAs("Construction.done"),
 	"economy.work.escrow":   sentAs("Construction.paid", "Construction.wait"),
+	"economy.work.ruled":    withheld("whether a rule asked for it. It shows only in why it waits, see Construction.wait"),
 
 	"economy.run.option": withheld("what the building made shows it"),
 	"economy.run.level":  sentAs("Building.share", "ProvinceEconomy.labour_used"),

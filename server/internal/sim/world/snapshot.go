@@ -39,7 +39,9 @@ import (
 //
 // Version 9 added the wars, the truces and what gives a nation a cause for war, the reserves and standing orders of
 // nations, and which of the workers that wait a rule asked for.
-const SnapshotVersion = 9
+//
+// Version 10 added the open offers of standing orders, and which buildings in the queues they asked for.
+const SnapshotVersion = 10
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

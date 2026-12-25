@@ -2,3 +2,6 @@
 
 - key: standing_rules_max # standing order rules that a nation can have
   value: 50
+
+- key: standing_offer_pause_minutes # minutes for which a rule posts nothing after it has taken its offer back
+  value: 10

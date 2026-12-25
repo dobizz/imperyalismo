@@ -37,6 +37,11 @@ func TestStandingNumbersMatchTheProtocol(t *testing.T) {
 		orders.Hungry:       pb.RuleOutcome_RULE_OUTCOME_HUNGER,
 		orders.Insolvent:    pb.RuleOutcome_RULE_OUTCOME_INSOLVENT,
 		orders.NoWorkers:    pb.RuleOutcome_RULE_OUTCOME_NO_WORKERS,
+		orders.OfferOpen:    pb.RuleOutcome_RULE_OUTCOME_OFFER_OPEN,
+		orders.Withdrawn:    pb.RuleOutcome_RULE_OUTCOME_OFFER_WITHDRAWN,
+		orders.OfferLimit:   pb.RuleOutcome_RULE_OUTCOME_OFFER_LIMIT,
+		orders.InDebt:       pb.RuleOutcome_RULE_OUTCOME_IN_DEBT,
+		orders.NoSite:       pb.RuleOutcome_RULE_OUTCOME_NO_SITE,
 	} {
 		if pb.RuleOutcome(outcome) != sent {
 			t.Errorf("outcome %d is %v", outcome, sent)
@@ -64,6 +69,14 @@ func TestStandingInViews(t *testing.T) {
 		rules: map[world.NationID][]orders.Entry{a: {{
 			Number: 4, On: true, Outcome: orders.Done, Since: 300,
 			Rule: &orders.TrainWorkers{Province: n.Capital, Level: economy.Masters, Count: 2},
+		}, {
+			Number: 5, Offer: 7, Rule: &orders.Trade{Buy: true, Good: "wool", Quantity: 1000, Price: 2, Stock: 3},
+		}, {
+			Number: 6, Rule: &orders.Trade{Good: "iron", Quantity: 2000, Price: 3, Stock: 4},
+		}, {
+			Number: 7, Rule: &orders.Build{Province: n.Capital, Steps: [orders.MaxSteps]orders.Step{
+				{Building: "road", Count: 2}, {Building: "mine", Good: "gold", Count: 1},
+			}},
 		}}},
 	}
 	m.books.Standing = books
@@ -76,6 +89,15 @@ func TestStandingInViews(t *testing.T) {
 			Kind: &pb.StandingRule_TrainWorkers{TrainWorkers: &pb.TrainWorkersRule{
 				Province: capital.Key, Level: pb.WorkerLevel_WORKER_LEVEL_MASTER, Count: 2,
 			}},
+		}, {
+			Rule: 5, Offer: m.v.issuer.id(a, 7|offerBit),
+			Kind: &pb.StandingRule_Buy{Buy: &pb.TradeRule{Good: "wool", Quantity: 1000, Price: 2, Stock: 3}},
+		}, {
+			Rule: 6, Kind: &pb.StandingRule_Sell{Sell: &pb.TradeRule{Good: "iron", Quantity: 2000, Price: 3, Stock: 4}},
+		}, {
+			Rule: 7, Kind: &pb.StandingRule_Build{Build: &pb.BuildRule{Province: capital.Key, Steps: []*pb.BuildStep{
+				{Building: "road", Count: 2}, {Building: "mine", Good: "gold", Count: 1},
+			}}},
 		}},
 	}
 	if !proto.Equal(view.GetStandingOrders(), want) {
