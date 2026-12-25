@@ -190,6 +190,20 @@ The numbers of the ships that carry, and how many, are public content.
 - **A transfer** changes the owner of a province. Others learn that as they learn any new owner: when they see the province.
 - An attack on a unit of a nation at peace is refused as not possible, because the player sees whose it is. A unit out of sight, a missing one and one's own give the same answer as before.
 
+### What pacts, notices and calls show
+
+A pact, a notice and a call are told only to the two nations concerned. The war that follows is public. The target of a declaration learns of it as soon as the notice is given, and everybody else when the war starts.
+
+- **The declarer** gets the same answer whether the target has partners or not. It learns that the target has some when they join.
+- **The caller** is not told whether a call binds, because that would tell of a pact with the enemy. When a call is gone, it can still conclude something. If their pact ended, the partner refused. If the pact goes on and the caller had a cause, the partner either joins with a notice or has a pact with the enemy too. A partner that is not called has a truce or a war with the enemy, which the war list may show, or is bankrupt.
+- **The enemy** learns nothing of a call. A notice does not say whether it was given for a partner. Since most who declare war start at once, a notice says no more than what the pact between the two did.
+- **Who broke a pact** sees until when it still owes notice. The other nation is not told that time.
+- **An answer** to a call that is not there gives `INVALID_TARGET`, whatever the reason: a nation that does not exist, one that did not call, or a call that has lapsed.
+- **The land of an ally** counts as the nation last saw it. If the ally has lost a town out of sight, units still draw supply, rest and flee there as if it had not, so nothing tells of the loss. The ally's coast supplies and repairs ships whether or not it has a port, because the nation may not know that.
+- **What others can see:** units that stay supplied far from home, rally or flee to the town of another nation, or slow a siege hint at an alliance of their owner. This follows from units and towns that the player sees, and we accept it.
+
+The non-interference test gives rivals pacts, notices and calls, also a call against the player.
+
 ### What standing orders show
 
 Reserves, rules and their outcomes are sent only to their nation. Nobody else learns that a rule exists. An outcome says nothing that the nation does not see in its own part of the view. A command about a rule or province that is not the player's own, or does not exist, gives `INVALID_TARGET`.
