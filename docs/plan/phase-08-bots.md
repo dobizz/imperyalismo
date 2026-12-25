@@ -38,7 +38,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-05: Diplomacy planner
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-01, P6-08, P6-09
 - **Files:** `server/internal/bots`
 - **Do:** Value treaties, answer offers, form coalitions against a leader, and court minor nations.

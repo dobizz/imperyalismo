@@ -416,7 +416,7 @@ A **subsidy** is an amount of ducats per hour, up to 200, that a player sets wit
 
 **End:** a minor nation without provinces is gone, with its offers, garrison, favour, subsidies and wars. Its ID stays. If it was conquered, the money and goods that it still had are lost to everybody.
 
-Bots do not court or attack minor nations yet. They trade with them like with anyone. The numbers are in `content/balance/diplomacy.yaml`, as `minor_*`.
+Bots court minor nations near their land if they can afford it, trade with them like with anyone, and never attack them. The numbers are in `content/balance/diplomacy.yaml`, as `minor_*`.
 
 ### Vassals and annexation
 
