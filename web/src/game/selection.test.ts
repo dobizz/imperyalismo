@@ -46,6 +46,8 @@ function view(...units: Unit[]): View {
     peaceTalks: null,
     relations: new Map(),
     minorNations: new Map(),
+    vassals: new Map(),
+    annexed: new Map(),
     treaties: [],
   };
 }

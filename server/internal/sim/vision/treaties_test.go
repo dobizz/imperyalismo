@@ -106,6 +106,7 @@ func TestTreatiesInViews(t *testing.T) {
 		diplomacy.NewSubsidy(diplomacy.Recipient, economy.Money, 7, 3, 4), diplomacy.NewSubsidy(diplomacy.Proposer, "grain", 8, 1, 2),
 		diplomacy.NewLoan(diplomacy.Recipient, 100, 110, 5, 6), diplomacy.NewPeace(),
 		diplomacy.NewPact(diplomacy.PactNonAggression, 27), diplomacy.NewPact(diplomacy.PactDefensive, 28), diplomacy.NewPact(diplomacy.PactAlliance, 29),
+		&diplomacy.Vassalage{Vassal: diplomacy.Recipient, Tribute: 12}, &diplomacy.Annexation{Vassal: diplomacy.Proposer},
 	}
 	paper := func(other world.NationID, own diplomacy.Side) diplomacy.Paper {
 		p := diplomacy.Paper{Other: other, Number: 3, Own: own, Signed: true, Breakable: true}
@@ -152,6 +153,7 @@ func TestTreatiesInViews(t *testing.T) {
 			`subsidy { payer: ` + own + ` good { good: "grain" amount: 8 } every_hours: 1 times: 2 }`,
 			`loan { lender: ` + other + ` amount: 100 repayment: 110 every_hours: 5 instalments: 6 }`,
 			`peace {}`, `non_aggression_pact { hours: 27 }`, `defensive_pact { hours: 28 }`, `alliance { hours: 29 }`,
+			`vassalage { vassal: ` + other + ` tribute_percent: 12 }`, `annexation { vassal: ` + own + ` }`,
 		}
 	}
 	wantTerms := func(treaty *pb.Treaty, texts []string) {

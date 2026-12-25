@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
@@ -129,5 +130,14 @@ func (s *State) annex(tick kernel.Tick, vassal, heir world.NationID) error {
 	}
 	return s.Ledger.Check()
 }
+
+// vassalBook shows vision who is whose vassal, and who was annexed.
+type vassalBook struct{ state *State }
+
+func (b vassalBook) Vassals() []diplomacy.Vassal          { return b.state.Treaties.Vassals() }
+func (b vassalBook) Annexed() iter.Seq[diplomacy.Annexed] { return b.state.Annals.All() }
+
+// Revision needs no more than that of the treaties: each annexation takes one, and signing it ends others.
+func (b vassalBook) Revision() uint64 { return b.state.Treaties.PaperRevision() }
 
 var _ diplomacy.Realm = realm{}

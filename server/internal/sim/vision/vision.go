@@ -90,6 +90,9 @@ type Vision struct {
 	peaceRevision uint64
 	// minorRevision is the same for minor nations.
 	minorRevision uint64
+	// vassalages is what all views say about vassals, or nil if there are none, and vassalRevision like the others.
+	vassalages     *pb.Vassalages
+	vassalRevision uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -359,6 +362,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readRelations()
 	v.readTreaties()
 	v.readPeace()
+	v.readVassals()
 }
 
 // look works out what everybody sees in a new state. It first finds what each nation sees by its own eyes, and then

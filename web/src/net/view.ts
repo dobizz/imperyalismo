@@ -5,6 +5,7 @@
  */
 import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
 import type {
+  AnnexedNation,
   Cargo,
   ContractDelta,
   ContractKey,
@@ -55,6 +56,8 @@ import type {
   UnitOrder,
   UnitTerms,
   UnknownTechnology,
+  Vassal,
+  Vassalages,
   ViewDelta,
   ViewSnapshot,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -241,6 +244,10 @@ export interface View {
    * player's nation, and what became of them. None ever goes.
    */
   readonly minorNations: ReadonlyMap<string, Readonly<MinorNation>>;
+  /** Who is whose vassal, by the key of the vassal. It is public. */
+  readonly vassals: ReadonlyMap<string, Readonly<Vassal>>;
+  /** The nations that agreed to become a part of another, by their keys. It is public, and none ever goes. */
+  readonly annexed: ReadonlyMap<string, Readonly<AnnexedNation>>;
   /** The treaties and open proposals of the player's nation, by the other nation and number. */
   readonly treaties: readonly Readonly<Treaty>[];
 }
@@ -274,6 +281,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     peaceTalks: snapshot.peaceTalks ?? null,
     relations: new Map(snapshot.relations.map((relation) => [relation.nation, relation])),
     minorNations: new Map(snapshot.minorNations.map((minor) => [minor.nation, minor])),
+    ...newVassalages(snapshot.vassalages),
     treaties: snapshot.treaties?.treaties ?? [],
   });
   draft.addHexes(snapshot.hexes);
@@ -367,6 +375,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
     view.minorNations,
     delta.minorNations.map((minor) => [minor.nation, minor]),
   );
+  if (delta.vassalages) {
+    Object.assign(draft.view, newVassalages(delta.vassalages)); // It replaces the part.
+  }
   if (delta.treaties) {
     draft.view.treaties = delta.treaties.treaties; // It replaces the part.
   }
@@ -561,6 +572,13 @@ function changeSieges(old: View["sieges"], delta: SiegeDelta | undefined): View[
 }
 
 /** A delta carries all of it, and an empty one says that nothing is left. */
+function newVassalages(sent?: Vassalages): Pick<View, "vassals" | "annexed"> {
+  return {
+    vassals: new Map(sent?.vassals.map((one) => [one.nation, one])),
+    annexed: new Map(sent?.annexed.map((one) => [one.nation, one])),
+  };
+}
+
 function newWarfare(sent: SentWarfare): View["warfare"] {
   return sent.wars.length + sent.truces.length + sent.causes.length > 0 ? sent : null;
 }

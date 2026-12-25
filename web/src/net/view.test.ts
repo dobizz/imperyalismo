@@ -176,6 +176,8 @@ test("an empty delta changes only the tick", () => {
     "peaceTalks",
     "relations",
     "minorNations",
+    "vassals",
+    "annexed",
     "treaties",
   ] as const) {
     expect(after[part]).toBe(before[part]);
@@ -977,6 +979,17 @@ test("relations change one by one, and treaties all together", () => {
   expect(after.relations.get("ming")).toBe(before.relations.get("ming"));
   expect(after.treaties).toMatchObject([{ number: 2, signed: true }]);
   expect(applyDelta(after, delta({ treaties: {} })).treaties).toEqual([]);
+});
+
+test("a delta replaces the vassals and the annexed nations", () => {
+  const mali = { nation: "mali", overlord: "france", sinceTick: 5, annexableTick: 9 };
+  const before = fromSnapshot(create(ViewSnapshotSchema, { vassalages: { vassals: [mali] } }));
+  expect(before.vassals.get("mali")).toMatchObject(mali);
+  expect(before.annexed.size).toBe(0);
+  const gone = { nation: "mali", by: "france", tick: 10, vassalSinceTick: 5 };
+  const after = applyDelta(before, delta({ vassalages: { annexed: [gone] } }));
+  expect(after.vassals.size).toBe(0);
+  expect(after.annexed.get("mali")).toMatchObject(gone);
 });
 
 test("minor nations change one by one", () => {
