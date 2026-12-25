@@ -70,6 +70,7 @@ func build(config Config, decode decoder) (*Match, error) {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
 	s.meetMinors()
+	m.vision.Vision().Follow(s.books()) // Now that they know each other, the first view tells of them.
 	return m, nil
 }
 

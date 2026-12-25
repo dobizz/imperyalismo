@@ -824,3 +824,26 @@ func TestRandomPlayWithMinorNations(t *testing.T) {
 		})
 	}
 }
+
+// Venice sees land of Hungary from its own, so the first view tells of Hungary and nothing of it is news in a tick.
+func TestFirstViewTellsOfMinorNeighbours(t *testing.T) {
+	t.Parallel()
+	m, err := New(Config{Content: eventContent(t, "embargo", withMinors), Seed: bytes.Repeat([]byte{7}, 32), Seats: map[kernel.Seat]string{1: "venice", 2: "ming_china"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, _ := m.View(1)
+	var known []string
+	for _, n := range view.GetMinorNations() {
+		known = append(known, n.GetNation())
+	}
+	if !slices.Contains(known, "hungary") || slices.Contains(known, "kilwa") {
+		t.Errorf("Venice knows %v at the start", known)
+	}
+	if !slices.ContainsFunc(view.GetRelations(), func(r *pb.Relation) bool { return r.GetNation() == "hungary" }) {
+		t.Error("the relation with Hungary is missing")
+	}
+	if !slices.ContainsFunc(view.GetMarket().GetPartners(), func(p *pb.TradePartner) bool { return p.GetNation() == "hungary" }) {
+		t.Error("Hungary is no trade partner")
+	}
+}
