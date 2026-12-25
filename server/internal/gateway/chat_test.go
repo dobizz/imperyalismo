@@ -129,6 +129,7 @@ func line(m *pb.ChatMessage) string {
 func (p *player) chatUntil(n int) (got heard) {
 	p.t.Helper()
 	if n == 0 {
+		synctest.Wait() // Whatever is under way, such as the history, comes before the pong.
 		p.say(ping(99))
 	}
 	for {
