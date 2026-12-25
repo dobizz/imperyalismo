@@ -1,3 +1,4 @@
+import { create } from "@bufbuild/protobuf";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Profiler, StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -5,11 +6,12 @@ import { EventBridge } from "../../game/bridge";
 import { ApiError, request } from "../../net/api";
 import {
   CommandResultCode,
+  ContractSchema,
   OfferSide,
   SolvencyStage,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { CommandOutcome } from "../../net/matchStore";
-import type { Economy, Market } from "../../net/view";
+import type { Economy, Market, View } from "../../net/view";
 import { EconomyPanel } from "../economy/EconomyPanel";
 import { economy, FakeStore, sentCatalogue } from "../economy/testEconomy";
 import { usePanels } from "../panel/usePanels";
@@ -261,6 +263,28 @@ test("says that a nation with a debt cannot buy, and what a good cost last", asy
   expect(text()).toMatch("No price is known");
   tick("Sell");
   expect(text()).toMatch("You have 0 silk.");
+});
+
+test("says that a nation in default on a loan cannot buy", async () => {
+  await open(market(), "New offer");
+  tick("Buy");
+  const note = "Your nation is in default on a loan.";
+  const contract = (pays: boolean, defaulted: boolean) => {
+    const { view } = fake.store.getState();
+    const sent = create(ContractSchema, { nation: "mali", loan: true, pays, defaulted });
+    act(() => fake.set({ view: { ...(view as View), contracts: new Map([["", sent]]) } }));
+  };
+  for (const [pays, defaulted] of [
+    [false, true], // Mali is in default.
+    [true, false],
+  ] as const) {
+    contract(pays, defaulted);
+    expect(text()).not.toMatch(note);
+  }
+  contract(true, true);
+  expect(text()).toMatch(note);
+  tick("Sell");
+  expect(text()).not.toMatch(note);
 });
 
 test("lists the nation's own offers, and cancels one", async () => {

@@ -32,6 +32,9 @@ export function MarketPanel({
     store.subscribe,
     () => store.getState().view?.economy ?? null,
   );
+  const inDefault = useSyncExternalStore(store.subscribe, () =>
+    [...(store.getState().view?.contracts.values() ?? [])].some((c) => c.pays && c.defaulted),
+  );
   const trading = useTrading(store);
   const button = useRef<HTMLButtonElement>(null);
   if (!market || !economy) {
@@ -46,7 +49,7 @@ export function MarketPanel({
   return (
     <>
       <PanelButton name={NAME} panels={panels} button={button} />
-      {open && <Pages {...{ store, bridge, market, economy, trading, close }} />}
+      {open && <Pages {...{ store, bridge, market, economy, inDefault, trading, close }} />}
       {/* The answer to an order can come after the panel has closed. */}
       {!open && trading.problem && <span role="alert">{trading.problem}</span>}
     </>
@@ -58,6 +61,7 @@ function Pages({
   bridge,
   market,
   economy,
+  inDefault,
   trading,
   close,
 }: {
@@ -65,6 +69,7 @@ function Pages({
   bridge: EventBridge;
   market: Market;
   economy: Economy;
+  inDefault: boolean;
   trading: Trading;
   close: () => void;
 }) {
@@ -84,7 +89,7 @@ function Pages({
     <Panel {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names, problem }}>
       {page === "Offers" && <OffersPage {...shared} good={good} setGood={setGood} />}
       {page === "Your offers" && <OwnPage {...shared} store={store} />}
-      {page === "New offer" && <OfferForm {...shared} economy={economy} />}
+      {page === "New offer" && <OfferForm {...shared} {...{ economy, inDefault }} />}
       {page === "Prices" && <PricesPage {...shared} good={good} setGood={setGood} store={store} />}
       {page === "Partners" && <PartnersPage {...shared} store={store} />}
     </Panel>

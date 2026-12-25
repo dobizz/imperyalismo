@@ -143,7 +143,7 @@ The numbers are in `content/balance/economy.yaml`.
 
 - An offer is for whole units of one good. Its limit price is in thousandths of a ducat per unit. A nation has at most 20 open offers. They do not expire.
 - Cancelling gives back what is left. What a buyer does not have to pay comes back with each trade.
-- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. A nation that is bankrupt or has no province does not trade: all its offers are cancelled.
+- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. The same goes for a nation in [default on a loan](#loans-and-subsidies). A nation that is bankrupt or has no province does not trade: all its offers are cancelled.
 
 **Matching** comes after production, food and upkeep, and before recruiting. For each good:
 
@@ -300,6 +300,7 @@ The numbers are in `content/balance/diplomacy.yaml`.
 - **Order:** of all instalments that are due, the one that became due first is paid first. Those of the same hour go by the order in which their treaties were proposed, and then of their terms.
 - **A subsidy** that is late for 24 hours breaks the treaty, in the name of the payer, with all that a broken treaty means.
 - **A loan** that is late for 24 hours is in **default**, which happens once to a loan and costs the borrower relation and reputation. All that is left is due at once, and each governance tick takes what the treasury holds above 0 until it is paid. The other terms of the treaty end at once, as when it is broken, but other loans in it go on.
+- **No credit after a default:** until all of the loan in default is paid, the borrower cannot post an offer to buy, promise money in a treaty, at once or in instalments, lend or borrow. Its open offers to buy and its open proposals of that kind end, and the money that comes back is there for the lender. It can still sell, give goods, receive gifts, build, train and make peace. If a proposal asks a nation in default for money or offers it a loan, only that nation is told that it cannot accept.
 - **Breaking** a treaty forgives what is left of the loans that the breaker lent. Those that the breaker borrowed are due at once: each governance tick takes what there is, and after 24 hours late they are in default too. An instalment that was late already keeps its time. A treaty of which only such a debt is left cannot be broken again, so no command frees a nation from a debt.
 - **Trust:** a subsidy or loan of 24 hours or more that is paid to its end earns its payer trust, at most once in 24 hours, and not if the two nations had one the other way round at the same time. So paying each other in circles, or many small coins that come back, does not build a reputation. A treaty in which a loan was due at once earns nobody trust.
 - **Bankruptcy:** the treaties of a bankrupt nation end without blame. What was set aside goes back, and its loans are forgiven, both those it owes and those it lent. Proposals to it lapse as usual.

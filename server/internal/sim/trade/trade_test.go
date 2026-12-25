@@ -540,6 +540,30 @@ func (g *game) ruin(id world.NationID) {
 	}
 }
 
+func TestNoBuyingInDefault(t *testing.T) {
+	g := newRichGame(t)
+	g.post(1, 1, Buy, 2, 1000)
+	g.post(1, 1, Sell, 2, 1000)
+	g.post(1, 2, Buy, 2, 900)
+	money := g.has(1, economy.Money)
+	failed := true
+	g.InDefault = func(id world.NationID) bool { return failed && id == 1 }
+	if g.try(2, 1, Buy, "grain", 1, 1) != kernel.NotAble || g.try(2, 1, Sell, "grain", 1, 5000) != kernel.Accepted {
+		t.Error("a nation in default may only sell")
+	}
+	g.run(minute)
+	for _, o := range g.x.offers {
+		if o.nation == 1 && o.side == Buy {
+			t.Error("the offer to buy is still open")
+		}
+	}
+	if got := g.has(1, economy.Money) - money; got != 2000 || len(g.x.offers) != 3 {
+		t.Errorf("%d came back, and %d offers are left", got, len(g.x.offers))
+	}
+	failed = false
+	g.post(minute+1, 1, Buy, 1, 1)
+}
+
 func TestDebtsComeFirst(t *testing.T) {
 	g := ruined(t)
 	g.post(1, 1, Buy, 2, 1000)

@@ -83,7 +83,7 @@ func (r *rules) sensible(t *Terms) bool {
 // Post opens an offer and sets aside what the nation gives. The result is Malformed for terms that make no
 // sense with this content, InvalidTarget for a partner that is not in the match or is the nation itself, and
 // NotAble if the nation lacks what it offers, has too many offers, is out of the game or, for an offer to
-// buy, has a debt.
+// buy, has a debt or is in default on a loan.
 func (x *Market) Post(m Match, tick kernel.Tick, nation world.NationID, t Terms) (kernel.Result, error) {
 	if !x.rules.sensible(&t) {
 		return kernel.Malformed, nil
@@ -104,7 +104,7 @@ func (x *Market) Post(m Match, tick kernel.Tick, nation world.NationID, t Terms)
 		}
 	}
 	if open >= x.rules.perNation || x.lastOffer >= lastEscrow || x.homes(m)[at] == 0 ||
-		t.Side == Buy && m.Economy.Finances(m.Ledger, nation).Stage != economy.Solvent {
+		t.Side == Buy && (m.Economy.Finances(m.Ledger, nation).Stage != economy.Solvent || m.inDefault(nation)) {
 		return kernel.NotAble, nil
 	}
 	o := offer{
@@ -160,6 +160,10 @@ func (x *Market) Cancel(l *economy.Ledger, nation world.NationID, serial uint64)
 	return kernel.Accepted, nil
 }
 
+func (m *Match) inDefault(nation world.NationID) bool {
+	return m.InDefault != nil && m.InDefault(nation)
+}
+
 // release gives back what is set aside.
 func (o *offer) release(l *economy.Ledger) error {
 	asset, amount := o.held()
@@ -168,14 +172,16 @@ func (o *offer) release(l *economy.Ledger) error {
 	})
 }
 
-// withdraw cancels the offers to buy of nations that are insolvent, so that their money goes to their debts,
+// withdraw cancels the offers to buy of nations that are insolvent or in default on a loan, so that their money
+// goes to their debts,
 // and every offer of a nation that is out of the game.
 func (x *Market) withdraw(m Match, homes []world.ProvinceID) error {
 	kept := x.offers[:0]
 	for i := range x.offers {
 		o := x.offers[i]
 		at, _ := x.position(o.nation)
-		if homes[at] != 0 && (o.side == Sell || m.Economy.Finances(m.Ledger, o.nation).Stage < economy.Insolvent) {
+		if homes[at] != 0 && (o.side == Sell ||
+			m.Economy.Finances(m.Ledger, o.nation).Stage < economy.Insolvent && !m.inDefault(o.nation)) {
 			kept = append(kept, o)
 			continue
 		}

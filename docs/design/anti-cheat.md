@@ -245,7 +245,7 @@ One account may hold one seat per match. Trades far from the market price are fl
 Some of what is public in the market follows from hidden things, and a careful observer can draw conclusions:
 
 - When a public offer shrinks and the public volume does not grow, its owner traded with an offer that was not open to everyone.
-- A public offer to buy that vanishes was cancelled, filled, or its owner became insolvent. The game does not say which.
+- A public offer to buy that vanishes was cancelled, filled, or its owner became insolvent or fell into default on a loan. The game does not say which.
 - Which of two public offers with the same price was filled first can depend on the relation or the tariffs between two other nations.
 - The arrival tick of cargo tells roughly how far away the seller's capital is.
 

@@ -180,6 +180,67 @@ func TestLoanDefaults(t *testing.T) {
 	}
 }
 
+// While a loan is in default its borrower can neither promise money nor borrow, so all it has goes to the lender.
+func TestNoCreditInDefault(t *testing.T) {
+	b := newTable(t)
+	money := func(payer Side) Term { return &Payment{Payer: payer, Asset: economy.Money, Amount: 10, Hours: 168} }
+	grain := &Payment{Payer: Proposer, Asset: "grain", Amount: 5}
+	b.signed(0, alice, bruno, NewLoan(Proposer, 300, 400, 1, 1))
+	b.spend(bruno, 100)
+	last := kernel.Tick(0) // When it has fallen into default.
+	var promise, borrow, gift uint32
+	for tick := hour; !b.InDefault(bruno); tick += hour {
+		if tick > 30*hour {
+			t.Fatal("no default")
+		}
+		b.run(tick)
+		if tick == 24*hour { // Until the default it can still do all of that.
+			if b.InDefault(bruno) {
+				t.Fatal("in default too early")
+			}
+			promise = b.propose(tick, bruno, clara, money(Proposer))
+			borrow = b.propose(tick, bruno, clara, NewLoan(Recipient, 10, 10, 1, 1))
+			gift = b.propose(tick, bruno, clara, grain)
+		}
+		last = tick
+	}
+	for name, number := range map[string]uint32{"a promise of money": promise, "a loan": borrow} {
+		if _, ok := b.Get(bruno, clara, number); ok || number == 0 {
+			t.Errorf("%s is still proposed", name)
+		}
+	}
+	if _, ok := b.Get(bruno, clara, gift); !ok || b.money(bruno) != 100 {
+		t.Errorf("grain is not proposed any more, or the money %d is not back", b.money(bruno))
+	}
+	if b.InDefault(alice) || b.InDefault(clara) {
+		t.Error("others are in default as well")
+	}
+
+	for name, term := range map[string]Term{
+		"money": money(Proposer), "instalments": NewSubsidy(Proposer, economy.Money, 1, 1, 1),
+		"lending": NewLoan(Proposer, 10, 10, 1, 1), "borrowing": NewLoan(Recipient, 10, 10, 1, 1),
+	} {
+		b.Log(name)
+		b.refused(ErrCredit, bruno, clara, term)
+	}
+	for _, term := range []Term{money(Recipient), grain, NewSubsidy(Proposer, "grain", 1, 1, 1), NewSubsidy(Recipient, economy.Money, 1, 1, 1)} {
+		b.propose(last, bruno, clara, term)
+	}
+	// Others may ask, and only bruno learns why it cannot agree.
+	asked := b.propose(last, clara, bruno, money(Recipient))
+	lent := b.propose(last, clara, bruno, NewLoan(Proposer, 10, 10, 1, 1))
+	for _, number := range []uint32{asked, lent} {
+		b.unchanged(ErrCredit, func() error { return b.Accept(last, b.ledger, b.relations, bruno, clara, number) })
+	}
+	given := b.propose(last, clara, bruno, &Payment{Payer: Proposer, Asset: economy.Money, Amount: 500})
+	b.must(b.Accept(last, b.ledger, b.relations, bruno, clara, given))
+	b.run(last + hour) // The gift pays the loan.
+	if b.InDefault(bruno) || b.money(alice) != 1100 {
+		t.Errorf("still in default, or the lender has %d", b.money(alice))
+	}
+	b.propose(last+hour, bruno, clara, money(Proposer))
+}
+
 func TestSubsidy(t *testing.T) {
 	b := newTable(t)
 	number := b.signed(0, alice, bruno, NewSubsidy(Recipient, "grain", 200, 10, 4))

@@ -18,7 +18,7 @@ func (s *State) tradeMatch() trade.Match {
 	return trade.Match{
 		World: s.World, Ledger: s.Ledger, Economy: s.Economy, Relations: s.Relations,
 		TariffIncome: s.Economy.TariffIncomePercent,
-		Agreement:    s.Treaties.TradeAgreed, Closed: s.tradeClosed,
+		Agreement:    s.Treaties.TradeAgreed, Closed: s.tradeClosed, InDefault: s.Treaties.InDefault,
 	}
 }
 
