@@ -51,7 +51,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
 | `server/internal/gateway` | Sockets and rate limits | Read world state directly |
 | `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
-| `server/internal/bots/planner` | The brain of all levels: the economy planner | The same as `bots` |
+| `server/internal/bots/planner` | The brain of all levels: the economy and the army | The same as `bots` |
 | `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
 | `server/internal/bots/trial` | Matches with bots in step with the ticks, for tests and tools | Have a clock, goroutines or I/O, or show a bot more than its view |
 | `server/internal/store` | All SQL | Contain game rules |
@@ -178,11 +178,11 @@ A bot never holds up a tick. In the goroutine of the match it only keeps the res
 
 ### The planner
 
-All levels play with the brain in `internal/bots/planner` until P8-06 tells them apart. Since the economy moves once a minute, it decides once for each economy tick and is silent in between, however often its level is asked.
+All levels play with the brain in `internal/bots/planner` until P8-06 tells them apart. Since the economy moves once a minute, it decides about that, recruits included, once for each economy tick. Units get orders at every turn, but only if something has to change, so a nation at peace is silent in between.
 
 - **One summary, many parts.** A decision starts with one summary of the view: what is in stock, what each good gains in a minute once everything ordered is built, the labour and slots that are left, and the administrative load once the people have grown until they eat all the food. The parts of the planner go through it in turn and add what they order. Each is in a file of its own, so other planners can join the list.
-- **One budget.** The order of the parts is the order of spending: food, solvency, materials, administrative capacity, connections, growth, research, trade. A part that cannot pay yet takes its price out of the budget all the same, so that no later part spends what it is saving for. Money for an hour of upkeep and some timber stay as a reserve, which only food may touch.
-- **Nothing important is remembered.** Queues, training, surveys, research and offers are read from the view. The memory holds only the minute of the last decision, when offers were posted, and which orders were refused. A refused order waits 10 minutes, and twice as long after each further refusal, up to a day. A refused offer to buy stops all of them, because a debt or a loan in default stops them all.
+- **One budget.** The order of the parts is the order of spending: food, solvency, recruits if an enemy is near, materials, administrative capacity, connections, growth, research, recruits otherwise, trade. A part that cannot pay yet takes its price out of the budget all the same, so that no later part spends what it is saving for. Money for an hour of upkeep and some timber stay as a reserve, which only food may touch.
+- **Nothing important is remembered.** Queues, training, surveys, research and offers are read from the view. The memory holds only the minute of the last decision, when offers were posted, which orders were refused, and for the army the last order of each unit, its target and when a town was last threatened. A refused order waits 10 minutes, and twice as long after each further refusal, up to a day. A refused offer to buy stops all of them, because a debt or a loan in default stops them all.
 - **Food:** if less is made than eaten, it builds farms wherever there are hands, before everything else, and buys food if any is for sale. Otherwise it makes 12% more than is eaten, so that births are never held back, but only as far as it can govern the people whom that feeds.
 - **Solvency:** in debt, or with a loss and nothing beyond the reserve, it takes back what is not paid and orders nothing but food. If insolvent, it also takes back what is paid.
 - **Materials:** it looks for the fewest buildings that lead to a good, such as a sheep farm, a weaving shop and a paper mill, and builds no workshop whose inputs would run out. A nation that has lost every place for a logging camp uses its last timber for farms, then for one sawmill and seats, and buys more if it can.
@@ -191,9 +191,30 @@ All levels play with the brain in `internal/bots/planner` until P8-06 tells them
 - **Trade:** it buys what it lacks for up to 1.3 times its worth, food for up to 3 times, and sells what is beyond its own stock. The worth of a good comes from the labour and goods in it, or from the prices of the last 48 hours within limits. It never counts on an answer.
 - **Not yet:** the view does not show events that wait for a choice, so the default applies. It does not use where deposits can be, which is in the game data but not in the public catalogue.
 
+#### Units
+
+The army has files of its own in the same package and a second summary: the own units, the hostile ones, and all known towns with their holders. It knows only what the view says. Terrain that has been seen is kept, with the ways over it, but would come back with the next view.
+
+- **Unseen enemies:** a unit that went out of sight counts in full for 10 minutes where it was last seen, then less and less, and is forgotten after an hour. A unit of the same kind in sight again stands for it. An unseen garrison is taken for 2 units of the simplest infantry, or 4 in a capital. A siege by nobody in sight counts too.
+- **Odds:** one function compares two groups by strength, morale, supply and the matchups of their classes, with the cover of the terrain, forts and town walls. It returns the power of the attackers in percent of that of the defenders. All limits below are such odds. It simulates no battle.
+- **Threats:** an enemy counts for the town that it can reach first, if within 15 minutes, and for others that it can reach within 5. Sieges come first, and those with the least time left before others. Nations at peace are only a reason for a garrison.
+- **Garrison:** one unit at the capital, then one at each town within 6 hexes of the land of a nation without a pact. People and upkeep of the army are limited to a share of the population and the income: 4% and 10% at peace, 8% and 20% with a cause for war against a neighbour, 15% and 35% with an enemy within 15 hexes, 25% and 50% when a town is threatened or lost. It recruits the best kind that it can pay and supply, at most 3 orders a minute, and nobody while there is hunger or debt. At peace 25 lumber stay for a governor's seat. Only when a town is threatened or lost may recruits use half of the money reserve, because a young nation has little else. If insolvent, it takes back recruits and dismisses units, unless an enemy is near.
+- **Defence:** the nearest units come until the odds of the enemy are down to 67. They meet at a town nearby and go on together. If the odds stay above 100 with all who can come, nobody else comes, and above 130 those who are there leave for the nearest safe town. A fort or the capital holds out up to 160, since that slows the siege. The defenders stay for 5 minutes after the last threat.
+- **Attack:** one target at a time, within supply: the near ones first, and the nation's own lost towns and capitals before others. An army goes with odds of 150, or 200 against a fort, and leaves one unit in five, at least one, at home. It keeps its target until the odds fall below 90 or the siege stands still for 15 minutes. If it knows no town of the enemy, one unit looks for it at the edge of the known land.
+- **War of its own choice:** only with a cause, against a nation whose land it can reach by land within supply, without any pact, notice or truce, at peace with all others, with 300 ducats, and with odds of 200 over all that the other is known or assumed to have.
+- **Retreat and supply:** units that lose, have nothing to do or are short of supply go back to the nearest safe town of the nation or an ally. It sets no standing orders.
+- **Ships:** those that the nation has drive off warships within 6 hexes of its harbours with odds of 130, and flee from stronger ones. It builds none and lands nobody; that would belong in `navy.go`.
+- **Few orders:** a group gets one command. The same order is repeated to a unit after 2 minutes at the soonest, and another one follows after 10 seconds. Orders to units use what the economy leaves of the 50 commands.
+
+The thresholds are constants of the planner and not balance numbers, because they are how it plays and not a rule of the game.
+
+**Cost:** for 16 insane bots, 8 of them at war with some 16 units each, a decision takes 9 to 29 µs on average at war and 1 to 3 µs at peace, and 0.6 ms at the longest. Measured once.
+
 ### Trials
 
-`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, for information.
+`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information.
+
+The normal tests play short wars with real content: a scripted attack that takes the town of a nation without a brain and is beaten by the planner, attackers and targets that are too strong, a war that it wins, and two bots at war for hours, twice with the same seed.
 
 ## Lobby API
 

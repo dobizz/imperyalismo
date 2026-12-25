@@ -30,7 +30,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-04: Military planner
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-01, P5-08, P5-07
 - **Files:** `server/internal/bots`
 - **Do:** Estimate threats, garrison, attack, retreat and supply.
