@@ -388,11 +388,13 @@ A view has a `Market` part, made by `sim/vision` from a report of `sim/trade`. [
 
 ### Standing orders
 
-`SetReserve`, `PutRule`, `MoveRule` and `RemoveRule` take the nation from the seat. A rule is named by its number in the nation's own list, and its kind is a `oneof`. A good, building or unit that does not exist, and a number beyond the limits, such as those of the market for an offer, is `MALFORMED`, a full list `NOT_ABLE`, and a rule or province that is missing or foreign `INVALID_TARGET`.
+`SetReserve`, `PutRule`, `MoveRule` and `RemoveRule` take the nation from the seat. A rule is named by its number in the nation's own list, and its kind is a `oneof`. A good, building or unit that does not exist, a kind of term that is unknown or named twice, and a number beyond the limits, such as those of the market for an offer, is `MALFORMED`, a full list `NOT_ABLE`, and a rule or province that is missing or foreign, a nation that is not in the match, and oneself `INVALID_TARGET`.
 
 `sim/orders` holds the book of reserves and rules. A kind of rule implements one interface: it checks its parameters, says in which ticks it runs, and answers that there is nothing to do, why it cannot act, or one action with everything that it costs. It reaches the match only through `orders.World`, which `sim/state` fills in with the same functions that commands use. The engine compares the cost with the stock above the reserves before it acts. `sim/economy` asks for the reserves again when it pays for what a rule ordered. A rule that trades has the number of its open offer in the book, and the engine takes that offer back in the first run after the rule was changed or turned off.
 
 Rules about units keep nothing between runs. `sim/military` answers what they ask in `standing.go`, and plans the way back in `fallback.go` with the search of routed units and within the planning budget of the nation. A rule to fall back is looked at in every round of combat and ends at once if no unit was hit.
+
+Rules that answer proposals and calls to arms keep nothing between runs either. `sim/state` tells them which kinds of terms a proposal has and whether it asks the nation for anything. It counts every term that it does not know as asking, so that no new kind of term is accepted by an old rule. The engine remembers within a run which proposals and calls a rule has decided about. After each answer it reads anew what is open, and it forgets who was a neighbour, an ally or hostile.
 
 A view has the nation's own reserves and rules in `standing_orders`. A delta replaces the whole part when anything in it changed.
 

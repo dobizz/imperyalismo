@@ -252,11 +252,13 @@ Rules about units use only what their nation sees or last saw. A border is one t
 
 - An army that leaves a battle as soon as its strength has fallen to a round percentage, time after time, probably has a rule to fall back. Who has found out the percentage can use it to drive the army off, and where it goes hints at the nearest town that its owner holds to be safe.
 - A new unit of the same type in the same town after each one that marched off hints at a rule that recruits.
+- A treaty that is signed, or a call that is answered, on the first whole minute after it was made hints at a rule, though a command can land there too. Whoever proposes again and again can find out roughly from which relation on, and with which terms, a nation accepts or declines by itself. Whoever tries that can be answered by hand, or by a rule for one nation only.
+- Whoever proposes learns only whether the proposal is signed, gone or still open. A proposal that a rule declines looks like one that the player declined. One that stays open may be left for the player, fit no rule, or be one that the other side cannot sign. No reason is ever sent. In the same way a caller sees only the war, the notice, or the call that is gone.
 - A stance is never sent to others. Units that go after enemies by themselves show it, whether or not a rule set it.
 
 None of this tells whether the owner is connected, because rules run all the same. Who does not want to show it can post offers by hand.
 
-The non-interference test gives a rival reserves and rules of every kind that the player must not notice. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
+The non-interference test gives a rival reserves and rules of every kind that the player must not notice. One of them signs an embassy with another rival. The rule about calls only leaves them, because wars and reputations are public. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
 
 ### The key test: non-interference
 
