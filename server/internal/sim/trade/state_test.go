@@ -195,7 +195,7 @@ func TestBrokenStateGivesErrors(t *testing.T) {
 			steal(g)
 			g.World = emptyWorld(t)
 		}, func(g *game) error { return g.x.Run(g.Match, 2*minute) }},
-		"relations of other nations": {func(g *game) { g.x.nations[23] = 99 }, func(g *game) error {
+		"relations of other nations": {func(g *game) { g.x.nations[len(g.x.nations)-1] = 99 }, func(g *game) error {
 			_, err := g.x.SetEmbargo(g.Relations, 1, 1, 99, true)
 			return err
 		}},

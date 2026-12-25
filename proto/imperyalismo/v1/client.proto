@@ -19,6 +19,7 @@ message ClientMessage {
     Ping ping = 4;
     SendChat send_chat = 5;
     MuteNation mute_nation = 6;
+    PreviewOrders preview_orders = 7;
   }
 }
 
@@ -45,6 +46,20 @@ message MuteNation {
   bool muted = 3;
 }
 
+// PreviewOrders asks what the standing orders of the player would do if they ran now. The answer is an OrdersPreview. It
+// is not a command: it changes nothing and is not saved.
+message PreviewOrders {
+  // Chosen by the client and returned with the answer.
+  uint32 nonce = 1;
+  // A rule as if the player had put it, on top of the list as it is. It may be left out.
+  PutRule draft = 2;
+  // The place of the draft in the list, as in MoveRule. Without it a new rule is the last, and another one stays where
+  // it is. It must not be there without a draft.
+  optional uint32 position = 3;
+  // Reserves as if the player had set them. Each good may be there once, and money too.
+  repeated SetReserve reserves = 4;
+}
+
 // Hello is the first message on a socket. The ticket that opened the socket identifies the player.
 message Hello {
   uint32 protocol_version = 1;
@@ -66,6 +81,10 @@ message Command {
     CloseTreatyProposal close_treaty_proposal = 23;
     BreakTreaty break_treaty = 24;
     DeclareWar declare_war = 25;
+    OpenConference open_conference = 26;
+    SetDemands set_demands = 27;
+    AnswerConference answer_conference = 28;
+    SubsidizeMinorNation subsidize_minor_nation = 29;
     ChooseEvent choose_event = 30;
     QueueBuilding queue_building = 40;
     MoveConstruction move_construction = 41;
@@ -166,6 +185,44 @@ message AnswerCall {
 message DeclareWar {
   // The key of the other nation.
   string nation = 1;
+}
+
+// OpenConference opens a peace conference on a nation that the sender is at war with. The war must have lasted for a
+// while, and the sender must have more points in it than the other side: see PeaceTalks in the view.
+message OpenConference {
+  // The key of the other nation.
+  string nation = 1;
+}
+
+// SetDemands replaces all demands of the sender in the conference on a nation. A nation that is at war with that one
+// takes part from its first demands on, which may be none. They may not cost more than the balance of the sender.
+message SetDemands {
+  // The key of the nation that the conference is on.
+  string nation = 1;
+  // The keys of the provinces, the most important first: what no longer fits in the end is dropped from the last on.
+  // The sender must know them as provinces of that nation.
+  repeated string provinces = 2;
+  // In thousandths of a ducat, or 0 for none. It is dropped before any province.
+  int64 money = 3;
+}
+
+// AnswerConference ends the conference on the sender itself.
+message AnswerConference {
+  // Accepting carries out all that is demanded and makes peace with all who take part. Refusing ends the conference
+  // and nothing else.
+  bool accept = 1;
+  // The revision of the conference that the player saw, needed to accept. The answer is refused if the demands have
+  // changed since, as if there were no conference.
+  uint32 revision = 2;
+}
+
+// SubsidizeMinorNation sets what the sender pays a minor nation in every hour from now on. It ends when the sender
+// cannot pay it, when there is war between the two, and when the minor nation is no more.
+message SubsidizeMinorNation {
+  // The key of the minor nation.
+  string nation = 1;
+  // Whole ducats per hour, or 0 to end the subsidy. The most is a number of the content.
+  uint32 ducats = 2;
 }
 
 // QueueBuilding adds a building to the end of the construction queue of the player's own province. The

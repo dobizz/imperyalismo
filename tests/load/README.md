@@ -41,4 +41,13 @@ Since P5-10 nations can be at war, so units fight, besiege towns and look for en
 | Every nation fights every other in one place | 3.5 ms | 12 ms | 48 ms | 10 ms |
 | Every unit enters a hex each second | 1.3 ms | 1.8 ms | 17 ms | 11 ms |
 
+Since P7-05 a player can ask what the standing orders would do. The match waits only for the copy, and the rest runs beside it. Recorded on 25 December 2026 on the same computer with `-ticks 1500`, the slowest of 16 nations:
+
+| Scenario | Copy for a preview | Whole preview |
+| --- | --- | --- |
+| Every unit at rest is sent nearby | 2.0 ms | 24 ms |
+| Every nation sends all its units far away | 3.4 ms | 29 ms |
+| Every nation fights every other in one place | 2.3 ms | 36 ms |
+| Every unit enters a hex each second | 1.1 ms | 24 ms |
+
 The first 3,000 ticks of the battle are the hardest: their p99 is close to 20 ms. Record a new row when a rule adds to the tick.

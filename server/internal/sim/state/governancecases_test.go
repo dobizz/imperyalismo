@@ -211,7 +211,7 @@ func makeGovernanceCase(t *testing.T, s scenario) governanceCase {
 
 func makeGovernanceCases(t *testing.T) governanceCases {
 	t.Helper()
-	set := realContent()
+	set := playersOnly()
 	want := governanceCases{Rules: map[string]int64{}}
 	for _, key := range []string{
 		"load_per_province", "load_per_population", "load_distance_hexes", "load_new_province",

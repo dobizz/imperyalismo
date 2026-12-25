@@ -36,7 +36,7 @@ func (g *game) hidden() (world.NationID, world.ProvinceID, world.Deposit) {
 	g.Helper()
 	for d := range g.w.Deposits() {
 		p, _ := g.w.Province(g.w.Tile(d.Hex).Province)
-		if d.Hidden && p.Owner != 0 {
+		if d.Hidden && g.w.IsPlayer(p.Owner) {
 			return p.Owner, p.ID, d
 		}
 	}

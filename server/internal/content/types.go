@@ -231,6 +231,8 @@ type Nation struct {
 	Historical
 	// Culture is the main culture of the nation, a value of [Province.Culture].
 	Culture string `content:"culture"`
+	// Minor marks a nation that no player can have. All of them are in every match.
+	Minor bool `content:"minor,optional"`
 	// Rulers lists who ruled at the start. There are several if they ruled together or if one
 	// playable nation stands for several realms, and none if no single ruler is known.
 	Rulers []Ruler `content:"rulers,optional"`
@@ -248,6 +250,18 @@ func (n Nation) validate() []violation {
 	out := n.Historical.validate()
 	if (n.Capital != "" || len(n.Provinces) > 0) && !slices.Contains(n.Provinces, n.Capital) {
 		out = append(out, violation{"capital", "must be one of the nation's provinces"})
+	}
+	if !n.Minor {
+		return out
+	}
+	if n.Capital == "" {
+		out = append(out, violation{"capital", "a minor nation needs one"})
+	}
+	if n.HeadStart != "" {
+		out = append(out, violation{"head_start", "a minor nation does no research"})
+	}
+	if len(n.Regional) > 0 {
+		out = append(out, violation{"regional", "a minor nation does no research"})
 	}
 	return out
 }

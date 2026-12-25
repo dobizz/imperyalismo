@@ -2,16 +2,21 @@ import type { Embassy, Relation } from "../../net/gen/imperyalismo/v1/server_pb"
 import type { View } from "../../net/view";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { useFallbackFocus } from "../market/shared";
-import { atWar } from "../units/orders";
 import { Calls } from "./CallsPage";
+import { Minor, MinorNations } from "./MinorPage";
+import { OnUs, War } from "./PeacePage";
 import { ProposalList } from "./ProposalsPage";
-import { Causes, othersOf, type PageProps, timeTo } from "./shared";
-import { pactName, relationWord, reputationWord, signed, withNumber } from "./words";
+import { Causes, othersOf, type PageProps } from "./shared";
+import { isWarWith, relationOf, stateOf } from "./standing";
+import { reputationWord, withNumber } from "./words";
 
 /** All nations of the match, or one of them in full. */
 export function NationsPage(props: PageProps) {
   const chosen = props.relations.get(props.diplomacy.nation);
-  return chosen ? (
+  const minor = props.minorNations.get(props.diplomacy.nation);
+  return minor ? (
+    <Minor key={minor.nation} {...props} minor={minor} />
+  ) : chosen ? (
     <Nation key={chosen.nation} {...props} chosen={chosen} />
   ) : (
     <Overview {...props} />
@@ -20,80 +25,60 @@ export function NationsPage(props: PageProps) {
 
 const reputationOf = ({ reputation }: Relation, { catalogue }: PageProps) =>
   withNumber(reputationWord(reputation, catalogue.diplomacy), String(reputation));
-const relationOf = ({ relation }: Relation, { catalogue }: PageProps) =>
-  withNumber(relationWord(relation, catalogue.diplomacy), signed(relation));
 
 function Overview(props: PageProps) {
   const { relations, own, diplomacy, nationName } = props;
   const { heading, around } = useFallbackFocus();
   const mine = relations.get(own);
   return (
-    <section aria-label="Nations" {...around}>
-      <h3 ref={heading} tabIndex={-1}>
-        Nations
-      </h3>
-      {mine && (
-        <div>
-          <p>Your reputation: {reputationOf(mine, props)}. Every nation sees it.</p>
-          <Causes title="Why your reputation is so" causes={mine.reputationCauses} />
-        </div>
-      )}
-      <ul className="entries">
-        {othersOf(props).map((relation) => {
-          const { nation } = relation;
-          const state = stateOf(nation, props);
-          const open = openWith(nation, props);
-          return (
-            <li key={nation}>
-              <button type="button" className="link" onClick={() => diplomacy.setNation(nation)}>
-                {nationName(nation)}
-              </button>
-              <p>
-                Relation: {relationOf(relation, props)}. Reputation: {reputationOf(relation, props)}
-                .
-              </p>
-              {state && <p className={state.threat ? "blocked" : undefined}>{state.words}</p>}
-              {open && <p>{open}</p>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <>
+      <OnUs {...props} />
+      <section aria-label="Nations" {...around}>
+        <h3 ref={heading} tabIndex={-1}>
+          Nations
+        </h3>
+        {mine && (
+          <div>
+            <p>Your reputation: {reputationOf(mine, props)}. Every nation sees it.</p>
+            <Causes title="Why your reputation is so" causes={mine.reputationCauses} />
+          </div>
+        )}
+        <ul className="entries">
+          {othersOf(props).map((relation) => {
+            const { nation } = relation;
+            const state = stateOf(nation, props);
+            const open = openWith(nation, props);
+            return (
+              <li key={nation}>
+                <button type="button" className="link" onClick={() => diplomacy.setNation(nation)}>
+                  {nationName(nation)}
+                </button>
+                <p>
+                  Relation: {relationOf(relation, props)}. Reputation:{" "}
+                  {reputationOf(relation, props)}.
+                </p>
+                {state && <p className={state.threat ? "blocked" : undefined}>{state.words}</p>}
+                {open && <p>{open}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <MinorNations {...props} />
+    </>
   );
 }
 
-const isWarWith = (nation: string, { warfare, own }: PageProps) =>
-  atWar({ warfare, nation: own }, nation);
-
-/** War, truce, notice or pact with a nation, in a sentence. */
-function stateOf(nation: string, props: PageProps): { words: string; threat: boolean } | undefined {
-  const { warfare, obligations, minute } = props;
-  if (isWarWith(nation, props)) {
-    return { words: "You are at war.", threat: true };
-  }
-  const notice = obligations?.notices.find((one) => one.nation === nation);
-  if (notice) {
-    const who = notice.given ? "You have" : "They have";
-    const words = `${who} given notice: war starts in ${timeTo(notice.startTick, minute)}.`;
-    return { words, threat: true };
-  }
-  const pact = pactName(obligations?.pacts.find((one) => one.nation === nation)?.kind ?? 0);
-  const truce = warfare?.truces.find((one) => one.nation === nation);
-  const words = [
-    pact && `${pact}.`,
-    truce && `Truce for another ${timeTo(truce.untilTick, minute)}.`,
-  ].filter(Boolean);
-  return words.length > 0 ? { words: words.join(" "), threat: false } : undefined;
-}
-
 /** What is open with a nation, in a sentence, or nothing. */
-function openWith(nation: string, { treaties, obligations }: PageProps): string {
+function openWith(nation: string, { treaties, obligations, peaceTalks }: PageProps): string {
   const proposals = treaties.filter((one) => one.nation === nation && !one.signed);
   const received = proposals.filter(({ proposed }) => !proposed).length;
   const sent = proposals.length - received;
   const called = obligations?.calls.some((one) => one.received && one.nation === nation);
   const count = (n: number) => (n === 1 ? "a proposal" : `${n} proposals`);
   return [
+    peaceTalks?.conferences.some((one) => one.nation === nation) &&
+      "A peace conference on them is open.",
     called && "They call you to war.",
     received > 0 && `They wait for your answer to ${count(received)}.`,
     sent > 0 && `You have sent them ${count(sent)}.`,
@@ -110,6 +95,7 @@ function Nation({ chosen, ...props }: PageProps & { chosen: Relation }) {
   return (
     <>
       <Standing {...props} chosen={chosen} />
+      {isWarWith(nation, props) && <War {...props} nation={nation} />}
       {calls.length > 0 && <Calls {...props} calls={calls} />}
       <ProposalList
         {...props}

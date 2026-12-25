@@ -3,11 +3,12 @@ import type { EventBridge } from "../../game/bridge";
 import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
+import { foreignProvinces } from "../espionage/provinces";
 import { useNations } from "../lobby/useNations";
 import { WarDialog } from "../military/WarDialog";
 import { Panel, PanelButton } from "../panel/Panel";
 import type { Panels } from "../panel/usePanels";
-import { TICKS_PER_MINUTE } from "../technology/time";
+import { type Parts, useParts } from "../panel/useParts";
 import { BuilderPage } from "./BuilderPage";
 import { CallsPage } from "./CallsPage";
 import { MessagesPage } from "./MessagesPage";
@@ -20,24 +21,8 @@ const NAME = "Diplomacy";
 
 const PARTS = [
   ...(["nation", "relations", "treaties", "contracts", "obligations", "warfare"] as const),
-  ...(["embassies", "economy", "technology"] as const),
+  ...(["embassies", "economy", "technology", "peaceTalks", "occupations", "minorNations"] as const),
 ] as const;
-
-type Parts = Pick<View, (typeof PARTS)[number]> & { readonly minute: number };
-
-/** What the pages show of the view. It stays the same object in most of the five views a second. */
-function useParts(store: MatchStore): Parts | null {
-  const last = useRef<Parts>(null);
-  return useSyncExternalStore(store.subscribe, () => {
-    const { view } = store.getState();
-    const minute = Math.floor((view?.tick ?? 0) / TICKS_PER_MINUTE);
-    const old = last.current;
-    if (view && (minute !== old?.minute || PARTS.some((part) => view[part] !== old[part]))) {
-      last.current = { ...view, minute };
-    }
-    return view && last.current;
-  });
-}
 
 /** A button that opens relations, treaties, calls to arms and messages over the map. */
 export function DiplomacyPanel({
@@ -49,7 +34,7 @@ export function DiplomacyPanel({
   bridge: EventBridge;
   panels: Panels;
 }) {
-  const parts = useParts(store);
+  const parts = useParts(store, PARTS);
   const diplomacy = useDiplomacy(store);
   const button = useRef<HTMLButtonElement>(null);
   if (!parts?.relations.size) {
@@ -80,7 +65,7 @@ function Pages({
 }: {
   store: MatchStore;
   bridge: EventBridge;
-  parts: Parts;
+  parts: Parts<(typeof PARTS)[number]>;
   diplomacy: Diplomacy;
   close: () => void;
 }) {
@@ -92,7 +77,13 @@ function Pages({
       bridge.emit("inputEnabled", false); // The dialog has given the map its input back.
     }
   }, [bridge, enemy]);
-  const props: PageProps = { ...parts, own: parts.nation, catalogue, nationName, diplomacy };
+  const provincesOf = (nation: string) =>
+    foreignProvinces((store.getState().view as View).hexes, parts.nation)
+      .filter(({ owner }) => owner === nation)
+      .map(({ province }) => province);
+  const props: PageProps = {
+    ...{ ...parts, own: parts.nation, catalogue, nationName, diplomacy, provincesOf },
+  };
   return (
     <Panel
       {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}

@@ -566,10 +566,7 @@ func (t *Treaties) Accept(
 	if !peace {
 		return nil
 	}
-	if err := t.wars.End(tick, nation, other); err != nil {
-		return err
-	}
-	return t.dropPeace(ledger, nation, other)
+	return t.endWar(tick, ledger, nation, other)
 }
 
 // open records what the signature of the agreements means for relations.

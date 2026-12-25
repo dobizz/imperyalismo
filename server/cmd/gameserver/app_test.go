@@ -7,14 +7,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/config"
-	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
@@ -145,12 +145,14 @@ func TestRunStopsWhenAsked(t *testing.T) {
 }
 
 func TestLobbyConfig(t *testing.T) {
-	set, err := content.Load(fstest.MapFS{"nations/a.yaml": {Data: []byte("- {key: venice, name: Venice, culture: a, sources: [A book]}\n- {key: ming, name: Ming, culture: b, sources: [A book]}\n")}})
+	set, err := loadContent(filepath.Join("..", "..", "..", "content"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := lobbyConfig(set)
-	if !slices.Equal(cfg.Nations, []string{"ming", "venice"}) || !bytes.Equal(cfg.ContentHash, set.Hash[:]) || cfg.RulesetVersion == "" || cfg.NationNames["ming"] != "Ming" {
+	minor := slices.IndexFunc(cfg.Minor, func(n lobby.Nation) bool { return n.Key == "scotland" && n.Name != "" })
+	if len(cfg.Nations)+len(cfg.Minor) != set.Nations.Len() || minor < 0 || slices.Contains(cfg.Nations, "scotland") ||
+		!bytes.Equal(cfg.ContentHash, set.Hash[:]) || cfg.RulesetVersion == "" || cfg.NationNames["ming_china"] == "" {
 		t.Errorf("lobbyConfig() = %+v", cfg)
 	}
 }

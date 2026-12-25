@@ -42,6 +42,10 @@ type Books struct {
 	Armies Armies
 	// Duties may be nil, and then no view has pacts, notices or calls.
 	Duties Duties
+	// Peace may be nil, and then no view has war points or peace conferences.
+	Peace Peace
+	// Minors may be nil, and then no view says anything about a minor nation, not even that there is a war with it.
+	Minors Minors
 	// Relations may be nil, and then no view says how the nations stand.
 	Relations Relations
 	// Treaties may be nil, and then no view has treaties or proposals.
@@ -63,8 +67,10 @@ func (v *Vision) Follow(books Books) {
 	v.readWarfare()
 	v.readOccupations()
 	v.readObligations()
+	v.readMinors() // Before the relations.
 	v.readRelations()
 	v.readTreaties()
+	v.readPeace()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 }
@@ -89,7 +95,7 @@ func (v *Vision) readBooks() {
 		v.armiesRevision = v.books.Armies.Revision()
 	}
 	for id, s := range v.nations {
-		if s != nil {
+		if s != nil && !s.minor {
 			nation := world.NationID(id) //nolint:gosec // An index.
 			now := v.viewEconomy(v.books.Economy.Report(v.world, v.books.Ledger, nation))
 			v.viewRecruits(now, nation)

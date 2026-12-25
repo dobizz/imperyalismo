@@ -436,7 +436,7 @@ code {
   }
 }
 
-@media (min-width: 90rem) {
+@media (min-width: 110rem) {
   .panel {
     top: 4.75rem;
   }
@@ -679,8 +679,16 @@ caption h3 {
 }
 
 /* A list in an entry is a part of it, and not more entries. */
-.entries .summary li {
+.entries :is(.summary, .risks) li {
   display: list-item;
   padding: 0;
   border: 0;
+}
+
+/* What a rule can lead to. */
+.risks {
+  margin: 0;
+  padding: 0 0 0 0.75rem;
+  border-left: 3px solid var(--error);
+  list-style: none;
 }

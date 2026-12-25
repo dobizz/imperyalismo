@@ -41,7 +41,7 @@ func (v *Vision) readContracts() {
 	}
 	v.contractRevision = v.contractsNow()
 	for id, s := range v.nations {
-		if s != nil {
+		if s != nil && !s.minor {
 			now := v.viewContracts(v.books.Contracts.Contracts(world.NationID(id))) //nolint:gosec // An index.
 			if contractDelta(s.contracts, now) != nil {
 				s.contracts = now

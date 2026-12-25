@@ -51,6 +51,9 @@ type Military struct {
 	// follows from what the nation has and knows, and is kept only to save work. See [Military.area].
 	areas [][2]supplyArea
 
+	// felled is what the last round of combat brought down, until [Military.TakeFelled]. It is not part of the state.
+	felled []Felled
+
 	// revision is not part of the state. See [Military.Revision].
 	revision uint64
 
@@ -192,6 +195,22 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 	}
 	m.bury(u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
+}
+
+// Dismiss removes every unit of a nation that is gone. Nobody takes their people in.
+func (m *Military) Dismiss(w *world.World, nation world.NationID) error {
+	var units []world.UnitID
+	for u := range w.Units() {
+		if u.Owner == nation {
+			units = append(units, u.ID)
+		}
+	}
+	for _, id := range units {
+		if err := m.remove(w, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // homeOf returns the province in which the people of a unit settle, or 0 if its nation has none. An occupied

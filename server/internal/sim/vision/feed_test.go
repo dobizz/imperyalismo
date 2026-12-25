@@ -40,7 +40,9 @@ type client struct {
 	espionage   *clientEspionage
 	reach       *pb.SupplyReach
 	obligations *pb.Obligations
-	relations   []*pb.Relation // By nation.
+	peace       *pb.PeaceTalks
+	minors      []*pb.MinorNation // By nation.
+	relations   []*pb.Relation    // By nation.
 	treaties    *pb.Treaties
 }
 
@@ -211,7 +213,8 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			hexes: map[uint32]clientHex{}, towns: map[uint32]bool{},
 			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{}, sieges: map[string]string{},
 			warfare: view.GetWarfare(), occupations: map[string]*pb.Occupation{},
-			reach: view.GetSupplyReach(), obligations: view.GetObligations(),
+			reach: view.GetSupplyReach(), obligations: view.GetObligations(), peace: view.GetPeaceTalks(),
+			minors:    slices.Clone(view.GetMinorNations()),
 			relations: slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
 		}
 		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
@@ -332,12 +335,37 @@ func (c *client) apply(message *pb.ServerMessage) error {
 		}
 		c.obligations = o
 	}
-	for _, r := range delta.GetRelations() {
-		i := slices.IndexFunc(c.relations, func(old *pb.Relation) bool { return old.GetNation() == r.GetNation() })
-		if i < 0 || proto.Equal(c.relations[i], r) {
-			return fmt.Errorf("the entry of %s is new or did not change", r.GetNation())
+	if o := delta.GetPeaceTalks(); o != nil {
+		// An empty message says that nothing is left.
+		if proto.Size(o) == 0 {
+			o = nil
 		}
-		c.relations[i] = r
+		if proto.Equal(c.peace, o) {
+			return errors.New("the peace talks did not change")
+		}
+		c.peace = o
+	}
+	for _, n := range delta.GetMinorNations() {
+		i, known := slices.BinarySearchFunc(c.minors, n, compareMinors)
+		switch {
+		case !known:
+			c.minors = slices.Insert(c.minors, i, n)
+		case proto.Equal(c.minors[i], n):
+			return fmt.Errorf("%s did not change", n.GetNation())
+		default:
+			c.minors[i] = n
+		}
+	}
+	for _, r := range delta.GetRelations() {
+		i, known := slices.BinarySearchFunc(c.relations, r, compareRelations)
+		switch {
+		case !known: // The nation has met a minor one.
+			c.relations = slices.Insert(c.relations, i, r)
+		case proto.Equal(c.relations[i], r):
+			return fmt.Errorf("the entry of %s did not change", r.GetNation())
+		default:
+			c.relations[i] = r
+		}
 	}
 	if t := delta.GetTreaties(); t != nil {
 		// An empty message says that nothing is left.
@@ -668,8 +696,8 @@ func (c *client) same(d *client) bool {
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
 		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage) &&
 		proto.Equal(c.warfare, d.warfare) && proto.Equal(c.reach, d.reach) &&
-		proto.Equal(c.obligations, d.obligations) && proto.Equal(c.treaties, d.treaties) &&
-		slices.EqualFunc(c.relations, d.relations, equalRelations) &&
+		proto.Equal(c.obligations, d.obligations) && proto.Equal(c.peace, d.peace) && proto.Equal(c.treaties, d.treaties) &&
+		slices.EqualFunc(c.relations, d.relations, equalRelations) && slices.EqualFunc(c.minors, d.minors, equalMinors) &&
 		maps.EqualFunc(c.occupations, d.occupations, func(a, b *pb.Occupation) bool { return proto.Equal(a, b) })
 }
 

@@ -44,3 +44,33 @@ func (p *province) uses(d world.DepositID) bool {
 	return slices.ContainsFunc(p.buildings, func(b building) bool { return b.deposit == d }) ||
 		slices.ContainsFunc(p.queue, func(w work) bool { return w.building.deposit == d })
 }
+
+// Yields returns the goods that the land of a province suits, as everybody who sees the land knows it: what needs no
+// deposit, and the visible deposits. Hidden ones are left out, whoever has found them.
+func (e *Economy) Yields(w *world.World, id world.ProvinceID) []Asset {
+	p := e.province(id)
+	if p == nil {
+		return nil
+	}
+	seen := map[Asset]bool{} // For lookup only.
+	for d := range w.Deposits() {
+		if !d.Hidden && w.Tile(d.Hex).Province == id {
+			seen[Asset(d.Good)] = true
+		}
+	}
+	var list []Asset
+	for i := range e.rules.buildings {
+		rule := &e.rules.buildings[i]
+		for _, o := range rule.options {
+			if !rule.extracts {
+				continue
+			}
+			good := o.outputs[0].asset
+			if (o.deposit && seen[good] || !o.deposit && e.rules.suits(int(id)-1, rule)) && !slices.Contains(list, good) {
+				list = append(list, good)
+			}
+		}
+	}
+	slices.Sort(list)
+	return list
+}

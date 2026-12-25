@@ -327,7 +327,7 @@ func TestReadsVersion4(t *testing.T) {
 		t.Fatal(got)
 	}
 	steps(t, m, 310)
-	restored, err := Restore(oldSnapshot(t, m, 4), realContent())
+	restored, err := Restore(oldSnapshot(t, m, 4), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

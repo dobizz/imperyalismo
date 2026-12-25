@@ -119,3 +119,105 @@
   value: 168
 - key: war_without_cause_unrest # points of unrest in each province of a nation that declares war without a cause
   value: 10
+
+# War points, see "Peace conferences" in docs/design/gameplay.md. Each side of a war has some. First guesses for tuning.
+- key: war_points_maximum # points that a nation can have against another in a war
+  value: 100
+- key: war_points_unit_ducats # ducats of the price of a destroyed unit that count as one point, rounded up
+  value: 100
+- key: war_points_unit_maximum # points, the most for one unit
+  value: 5
+- key: war_points_town # points for a town of the enemy, while it is held
+  value: 10
+- key: war_points_capital # points for the capital of the enemy, while it is held
+  value: 30
+
+# Peace conferences. A demand costs points of the balance: the own points less those of the enemy.
+- key: conference_war_hours # hours that a war must have lasted before one can be opened
+  value: 12
+- key: conference_balance_minimum # points, the least balance that opens one
+  value: 10
+- key: conference_hours # hours that one lasts
+  value: 24
+- key: conference_refused_hours # hours after a refusal in which nobody can open another on the same nation
+  value: 24
+- key: conference_provinces_maximum # provinces that one nation can demand
+  value: 10
+- key: conference_cost_province # points
+  value: 20
+- key: conference_cost_capital # points
+  value: 60
+- key: conference_cost_held_percent # percent of the cost, for a province that the demander occupies or owned at the start
+  value: 50
+- key: conference_money_ducats # ducats that cost one point, rounded up
+  value: 100
+
+# Minor nations: see the design in docs/design/gameplay.md.
+- key: minor_favour_joins # points of favour, the most that a minor nation has for another, and at which it joins it
+  value: 100
+- key: minor_favour_subsidy_ducats # ducats that a minor nation gets in an hour for a point
+  value: 50
+- key: minor_favour_subsidy_maximum # points in an hour from a subsidy. A subsidy of more is not possible.
+  value: 4
+- key: minor_favour_trade_ducats # ducats of goods that the two traded for a point, at most one an hour
+  value: 100
+- key: minor_favour_decay # points that are lost in an hour in which it did not rise
+  value: 1
+- key: minor_favour_conquest # points that a conqueror of a minor nation loses with every other one
+  value: 20
+- key: minor_suitor_reputation # points, the least reputation of a nation that one joins
+  value: 40
+
+- key: minor_garrison_province # units of the cheapest infantry for each province, at the start and at most
+  value: 2
+- key: minor_garrison_hours # hours between two units that replace lost ones
+  value: 8
+
+- key: minor_start_money # ducats
+  value: 500
+- key: minor_trade_hours # hours between two times that a minor nation renews its offers
+  value: 1
+- key: minor_trade_yield # units of each good that suits a province, each of these times
+  value: 10
+- key: minor_trade_stock # units of a good, from which on it takes no more from the land
+  value: 60
+- key: minor_trade_wants # units of each good that has a want, each of these times
+  value: 15
+
+# What a minor nation asks for the goods of its land. It sells none that is not here.
+- key: minor_price_grain # thousandths of a ducat per unit
+  value: 200
+- key: minor_price_fish # thousandths of a ducat per unit
+  value: 250
+- key: minor_price_livestock # thousandths of a ducat per unit
+  value: 250
+- key: minor_price_timber # thousandths of a ducat per unit
+  value: 250
+- key: minor_price_wool # thousandths of a ducat per unit
+  value: 250
+- key: minor_price_cotton # thousandths of a ducat per unit
+  value: 250
+- key: minor_price_horses # thousandths of a ducat per unit
+  value: 1000
+- key: minor_price_spices # thousandths of a ducat per unit
+  value: 500
+- key: minor_price_sugar # thousandths of a ducat per unit
+  value: 250
+- key: minor_price_tea # thousandths of a ducat per unit
+  value: 500
+- key: minor_price_coffee # thousandths of a ducat per unit
+  value: 500
+- key: minor_price_cacao # thousandths of a ducat per unit
+  value: 500
+- key: minor_price_tobacco # thousandths of a ducat per unit
+  value: 500
+- key: minor_price_silk # thousandths of a ducat per unit
+  value: 1000
+- key: minor_price_furs # thousandths of a ducat per unit
+  value: 500
+
+# What it pays for the goods that it wants, and uses up.
+- key: minor_want_tools # thousandths of a ducat per unit
+  value: 3500
+- key: minor_want_clothing # thousandths of a ducat per unit
+  value: 4000

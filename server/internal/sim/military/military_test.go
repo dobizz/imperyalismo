@@ -53,7 +53,7 @@ type game struct {
 func newLab(t *testing.T) *game {
 	t.Helper()
 	var nations []string
-	for key := range realContent().Nations.All() {
+	for key := range realContent().Playable() {
 		nations = append(nations, key)
 	}
 	g := &game{T: t, l: economy.NewLedger(realContent())}

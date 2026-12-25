@@ -252,7 +252,11 @@ function MissionForm({
   const [tech, setTech] = useState("");
   const hexes = useSyncExternalStore(store.subscribe, () => store.getState().view?.hexes ?? NO_MAP);
   const own = useSyncExternalStore(store.subscribe, () => store.getState().view?.nation);
-  const foreign = useMemo(() => foreignProvinces(hexes, own), [hexes, own]);
+  const minors = useSyncExternalStore(store.subscribe, () => store.getState().view?.minorNations);
+  const foreign = useMemo(
+    () => foreignProvinces(hexes, own).filter(({ owner }) => !minors?.has(owner)),
+    [hexes, own, minors],
+  );
 
   const free = [...espionage.spies.values()].filter(isFree).sort((a, b) => a.id - b.id);
   const spy = free.find(({ id }) => id === chosen) ?? free[0];

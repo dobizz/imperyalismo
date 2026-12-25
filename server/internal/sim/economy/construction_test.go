@@ -217,7 +217,7 @@ func TestHiddenDepositLooksLikeNone(t *testing.T) {
 		}
 	}
 	for p := range g.w.Provinces() {
-		if p.Owner == 0 {
+		if !g.w.IsPlayer(p.Owner) {
 			continue
 		}
 		for _, o := range g.e.rules.buildings[g.kind("mine")].options {
@@ -234,7 +234,7 @@ func TestVisibleDepositHasRoomForOne(t *testing.T) {
 	g := newLab(t)
 	for d := range g.w.Deposits() {
 		p, _ := g.w.Province(g.w.Tile(d.Hex).Province)
-		if d.Good != "silk" || p.Owner == 0 {
+		if d.Good != "silk" || !g.w.IsPlayer(p.Owner) {
 			continue
 		}
 		g.queue(p.Owner, p.ID, "cash_crop_farm", "silk")
@@ -346,7 +346,7 @@ func TestRandomConstructionConserves(t *testing.T) {
 	g := newGame(t, someSeed)
 	var owned []world.Province
 	for p := range g.w.Provinces() {
-		if p.Owner != 0 {
+		if g.w.IsPlayer(p.Owner) {
 			owned = append(owned, p)
 		}
 	}

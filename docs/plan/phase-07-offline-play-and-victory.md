@@ -38,9 +38,9 @@ A match that runs for days and ends fairly.
 
 ## P7-05: Standing order screens
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-02, P7-03, P7-04, P3-08
-- **Files:** `web/src/features/orders`
+- **Files:** `web/src/features/orders`, `server/internal/sim/state/standing_preview.go`
 - **Do:** Rule builder with plain sentences, order and a preview of what would happen now.
 - **Verify:** The preview equals the result of the next evaluation.
 

@@ -76,7 +76,7 @@ var (
 //
 // Goroutines: run waits for the end and cleans up. read handles what the client sends, submit gives its
 // commands to the match one after the other, chat saves what the player says, write sends, and two more look
-// after the session and the connection. View runs in the goroutine of the match. None of them waits for a slow
+// after the session and the connection. A preview of the standing orders has one of its own while it lasts. View runs in the goroutine of the match. None of them waits for a slow
 // client but write.
 type socket struct {
 	gateway *Gateway
@@ -266,7 +266,7 @@ func parse(kind websocket.MessageType, data []byte) (*pb.ClientMessage, error) {
 	return message, nil
 }
 
-// drop handles a message for which the seat had no token. Only a command and chat are answered, so that the
+// drop handles a message for which the seat had no token. Only a command, chat and a preview are answered, so that the
 // client knows to send them again. What is malformed stays so.
 func (s *socket) drop(message *pb.ClientMessage) error {
 	switch m := message.GetMessage().(type) {
@@ -294,6 +294,8 @@ func (s *socket) drop(message *pb.ClientMessage) error {
 		return s.refuseChat(m.SendChat.GetNonce())
 	case *pb.ClientMessage_MuteNation:
 		return s.refuseChat(m.MuteNation.GetNonce())
+	case *pb.ClientMessage_PreviewOrders:
+		return s.refusePreview(m.PreviewOrders.GetNonce())
 	}
 	return errMalformed
 }
@@ -352,6 +354,8 @@ func (s *socket) receive(message *pb.ClientMessage) error {
 		return s.hear(talk{nonce: m.SendChat.GetNonce(), say: m.SendChat})
 	case *pb.ClientMessage_MuteNation:
 		return s.hear(talk{nonce: m.MuteNation.GetNonce(), mute: m.MuteNation})
+	case *pb.ClientMessage_PreviewOrders:
+		return s.preview(m.PreviewOrders)
 	}
 	return errMalformed // Also a second Hello, and a kind that is unknown here.
 }

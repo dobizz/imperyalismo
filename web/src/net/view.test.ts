@@ -173,7 +173,9 @@ test("an empty delta changes only the tick", () => {
     "warfare",
     "occupations",
     "obligations",
+    "peaceTalks",
     "relations",
+    "minorNations",
     "treaties",
   ] as const) {
     expect(after[part]).toBe(before[part]);
@@ -871,6 +873,17 @@ test("pacts, notices and calls come in a snapshot, and a delta replaces or clear
   expect(applyDelta(before, delta({ obligations: {} })).obligations).toBeNull();
 });
 
+test("points and conferences come in a snapshot, and a delta replaces or clears them", () => {
+  const points = [{ nation: "mali", own: 10, openTick: 9 }];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { peaceTalks: { points } }));
+  expect(before.peaceTalks?.points[0]?.own).toBe(10);
+  expect(fromSnapshot(create(ViewSnapshotSchema)).peaceTalks).toBeNull();
+  const conferences = [{ nation: "mali", endTick: 90 }];
+  const after = applyDelta(before, delta({ peaceTalks: { points, conferences } }));
+  expect(after.peaceTalks?.conferences).toHaveLength(1);
+  expect(applyDelta(after, delta({ peaceTalks: {} })).peaceTalks).toBeNull();
+});
+
 test("a snapshot may have occupations, and a delta changes and removes them", () => {
   const paris = { province: "paris", nation: "england", occupying: false, transferTick: 100 };
   const before = fromSnapshot(
@@ -964,4 +977,14 @@ test("relations change one by one, and treaties all together", () => {
   expect(after.relations.get("ming")).toBe(before.relations.get("ming"));
   expect(after.treaties).toMatchObject([{ number: 2, signed: true }]);
   expect(applyDelta(after, delta({ treaties: {} })).treaties).toEqual([]);
+});
+
+test("minor nations change one by one", () => {
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { minorNations: [{ nation: "brunei" }, { nation: "kilwa" }] }),
+  );
+  const change = delta({ minorNations: [{ nation: "kilwa", favour: 4, change: 4 }] });
+  const after = applyDelta(before, change);
+  expect(after.minorNations.get("kilwa")).toMatchObject({ favour: 4, change: 4 });
+  expect(after.minorNations.get("brunei")).toBe(before.minorNations.get("brunei"));
 });

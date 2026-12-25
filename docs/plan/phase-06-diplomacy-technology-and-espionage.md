@@ -62,7 +62,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-08: Peace conferences
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-10, P6-02
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** War contribution, demands with cost, and a timed settlement.
@@ -70,7 +70,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-09: Minor nations
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-01, P4-05
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Simple behaviour, trade, courting, joining and defending.

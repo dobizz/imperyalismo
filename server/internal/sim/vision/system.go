@@ -94,6 +94,10 @@ func (s *System) State(c *kernel.Coder) {
 	c.Bytes(&memory)
 }
 
+// Load makes the system carry on from memory that [Vision.AppendMemory] or [Vision.AppendMemoryOf] wrote, once it is
+// attached. It is for a copy of a match without a loop.
+func (s *System) Load(memory []byte) { s.saved = memory }
+
 func (s *System) run(_ *world.World, tick kernel.Tick, _ *kernel.Stream) error {
 	if s.vision == nil {
 		return ErrNotAttached

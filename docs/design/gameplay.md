@@ -231,7 +231,7 @@ Population adds load, so a nation that only grows slowly becomes overextended. A
 
 Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training and survey. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it. A new owner ends the [occupation](#occupation) of a province and every [siege](#sieges) of its town.
 
-A province changes owner after 48 hours of [occupation](#occupation). Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, and raids by minor nations on such provinces wait for minor nations (P6-09). Spies who incite unrest are a later addition.
+A province changes owner after 48 hours of [occupation](#occupation). Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, raids by minor nations on such provinces, and spies who incite unrest are later additions.
 
 **Balance check:** a bot that expands as fast as possible must score worse at the end than one that keeps overextension under 25%. This is automated in task P8-08.
 
@@ -270,8 +270,8 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - A **non-aggression pact**, a **defensive pact** and an **alliance** are mutual and last like an embassy. See [Pacts and alliances](#pacts-and-alliances).
 - [War](#war-and-peace) needs a cause (border dispute, broken treaty, claim, defence of an ally). War without one costs reputation and stability.
 - **Messages:** players can write to everyone in the match or to one nation, up to 500 characters, and mute a nation. See [Chat](architecture.md#chat).
-- **Peace conferences** divide gains by war contribution, so a war is settled by negotiation.
-- **Minor nations** are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
+- [**Peace conferences**](#peace-conferences) divide gains by war contribution, so a war is settled by negotiation.
+- [**Minor nations**](#minor-nations) are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
 - **Congress:** every 25 game years, nations vote on a resolution such as an embargo, recognition of a claim or condemnation. Votes depend on reputation and relations.
 
 ### Pacts and alliances
@@ -328,6 +328,95 @@ War is between two nations and mutual. A nation declares it, and it counts from 
 - **Bankruptcy:** a bankrupt nation cannot declare war or sign a treaty, so its wars go on until it is eliminated. It can be attacked. It gains no land: when its occupation of a province has lasted long enough, the occupation ends instead.
 
 The numbers are in `content/balance/diplomacy.yaml`.
+
+### Peace conferences
+
+A conference lets those who are winning a war against one nation settle it together, each in proportion to what it did. The losing nation can agree, refuse or stay silent. The fighting goes on meanwhile. A peace by treaty between two nations stays possible at any time.
+
+**War points:** each war between two nations keeps two numbers, what each side has achieved against the other, from 0 to 100. The **balance** of a side is its own points less those of the other.
+
+- A **unit** that is destroyed in a fight gives 1 point for each 100 ducats of its public price, or part of them, and at most 5. Every nation that struck it in the round in which it fell gets all of these points, if the owner of the unit could see who struck. Units aboard a ship that sinks, and those that starve or are disbanded, give none.
+- A **town** that falls gives 10, and the capital 30. The points go back when the nation no longer holds the town. After the [transfer](#occupation) they stay, unless the enemy itself takes the town back. A nation that takes a province of its own back that it had lost by a transfer gets points like for any other town. Freeing an occupied town gives none.
+- What goes beyond 100 is lost. The points end with the war.
+
+**Opening:** a nation can open a conference on an enemy when their war has lasted 12 hours, its balance is at least 10, and none on that enemy is open or was refused in the last 24 hours. It lasts 24 hours. All who are at war with the enemy are told. Each of them with a positive balance can take part by making demands, also with an empty list. The nation that opened it takes part in any case.
+
+**Demands:** each participant has one list, which it can replace as a whole until the end: at most 10 provinces that it knows as the enemy's, and an amount of money. The list may not cost more than its balance.
+
+| Demand | Points |
+| --- | --- |
+| A province | 20 |
+| The capital | 60 |
+| Either, if the participant occupies it now or owned it at the start of the match | half |
+| Money | 1 for each 100 ducats or part of them |
+
+- **Several want the same province:** it goes to the one that occupies it, else to the one with the higher balance, else to the one that comes first in the match. Who does not get it pays nothing for it at the end, but the list must fit the balance with it.
+- All participants, those who could join and the enemy see all demands, their cost and who would get what.
+
+**The answer** of the losing nation:
+
+- **Accept:** everything happens at once. The provinces change owner, the money is paid, and it has peace with each participant as by a treaty. It accepts the demands that it saw: if they have changed since, the answer is refused. If it cannot pay, or is in default on a loan, nothing happens, and only it is told.
+- **Refuse:** the conference ends without a result and the war goes on. Nobody can open another on this nation for 24 hours.
+- **Silence** until the end has a fixed meaning: it has peace with every participant, and only the demanded provinces that the participant occupies at that moment change owner. No money is paid.
+
+**The settlement** looks at the balances, owners and wars of its own moment:
+
+- A participant that has made its own peace or is bankrupt falls out. If nobody is left, the conference lapses and the wars go on.
+- A demand for a province that is no longer the enemy's falls away. Then the demands of a participant are dropped from the last one on until the rest fits its balance. Money counts as the last, and is dropped as a whole.
+- The enemy keeps one province. If it would lose all, the last demand of the participant with the lowest balance is dropped, and of equal ones that of the nation that comes last in the match.
+- The peace returns all other occupied land in both directions. A nation at war that did not take part stays at war, but if it occupies a province that is given away, that occupation ends.
+- Relations change as after a peace by treaty. Reputation does not. Unrest and load follow the rules for [changing hands](#changing-hands). Provinces lost by silence are a cause for a later war like those lost to an occupation. Those that were signed away are one only if the nation owned them at the start of the match.
+
+A bankrupt nation cannot open, demand or answer. A conference on it goes on, and its silence counts.
+
+The numbers are in `content/balance/diplomacy.yaml`.
+
+### Minor nations
+
+A minor nation has land in 1500 but no seat. Every minor nation of the content is in every match, at most 47. Nobody can choose, play, rank or write to one, and it counts as a player nowhere. A match that was saved before there were any goes on without them.
+
+**Knowing one:** a minor nation exists for a player once the player knows any land of it, and from then on. Until then, every command that names it gets the same answer as for a nation that is not there.
+
+**Its land** has farms and roads, so that a new owner takes it over in a sound state, but nothing happens on it: no population rounds, production, governance, unrest, hunger, technology, expenses or bankruptcy. It takes no standing orders. No spy can be sent to it.
+
+**Trade:**
+
+- It starts with 500 ducats. Once an hour, each at its own minute, it takes its open offers back, uses up what it has bought, and posts new ones.
+- **It sells** what its land suits: goods that need no deposit, by the terrain, and those of deposits that everybody who sees the land can see. Each free province gives 10 units of each such good an hour, until the nation has 60. An occupied province gives nothing.
+- **It buys** up to 15 tools and 15 pieces of clothing an hour, as far as its money goes.
+- **Prices** are fixed for each good. There is no base price in the market, so they follow what the bots take goods to be worth.
+- Its offers are open to every player nation that knew it when they were posted, and to no other minor nation. Transport, tariffs, embargoes and war count as for any nation.
+
+**Favour:** each minor nation has a favour for each player nation, from 0 to 100. It changes once an hour, at the governance tick.
+
+| What | Favour |
+| --- | --- |
+| Subsidy | 1 for each 50 ducats in the hour, at most 4 |
+| Trade | 1 for each 100 ducats of goods that the two traded, at most 1 an hour; what is left over counts later, up to one more point |
+| An hour in which it did not rise | -1 |
+| Taking the first province from another minor nation | -20 with every other one |
+| War between the two | It is 0 |
+
+A **subsidy** is an amount of ducats per hour, up to 200, that a player sets with one command and ends with 0. It is paid every hour from what the treasury holds above 0. If that does not cover it in full, nothing is paid, the subsidy ends and the player is told. A war between the two ends it too. It is no treaty: ending it breaks nothing.
+
+**Joining** is checked once an hour after the payments, one minor nation after the other in order of their IDs.
+
+- It joins a nation whose favour has reached 100 and that is **fit**: not bankrupt, with a reputation of at least 40 and a relation with it that is not negative.
+- Among those that are fit, the highest favour counts. If two have the same, it waits, so rivals can delay each other with subsidies. A nation that is not fit delays nobody.
+- It joins nobody while it is in any war or one of its provinces is occupied.
+- All its provinces [change hands](#changing-hands), and its money and goods go to the new owner. Its garrison goes home, its offers are cancelled and all subsidies to it end. Nobody loses reputation, and no relation with a third nation changes.
+
+**Defence:** it starts with 2 units of the cheapest infantry of 1500 for each province, spread over its towns. They hold their place, fight what the rules of [combat](#combat) let them see, and never leave. While units are missing, a new one comes every 8 hours, in the town with the fewest, but not in one that is occupied or besieged.
+
+**War:**
+
+- It never declares war, joins no pact and is never called. An ally that does not know it is not called against it.
+- Declaring war on it works as on any other nation. Whoever takes a province from it by occupation loses relation and reputation for a conquered minor nation, once for each minor nation.
+- It accepts at once a proposal that holds peace and nothing else, and declines any other at once. In a [peace conference](#peace-conferences) it stays silent.
+
+**End:** a minor nation without provinces is gone, with its offers, garrison, favour, subsidies and wars. Its ID stays. If it was conquered, the money and goods that it still had are lost to everybody.
+
+Bots do not court or attack minor nations yet. They trade with them like with anyone. The numbers are in `content/balance/diplomacy.yaml`, as `minor_*`.
 
 ### Loans and subsidies
 
@@ -609,6 +698,11 @@ So far a nation can set reserves, and train workers, trade, build, recruit, set 
   - A rule that refuses pays the usual price for each call that binds: relation, reputation and the pact.
   - A good relation can be made on purpose, for example with an embassy. A rule for one nation is safer than one for anybody.
 - **Outcome:** each rule keeps the outcome of its last run and since when it has had it: done, nothing to do, stopped by a reserve, not enough stock, province lost, occupied, hungry, insolvent, nobody to train, offer open, offer taken back, no free offer, not allowed to buy because of a debt, building not possible here, or not possible now, unit not possible here, or no safe town. A rule for a lost province stays and says so. It can still be turned off.
+- **Preview:** before a player saves a rule or a reserve, and for the list as it is, the game says what each rule would do if all of them ran now.
+  - It runs every kind of rule at once, whatever minute it is, from top to bottom. So later rules see what earlier ones did, and a rule that is off does nothing. It says what each would order and what that costs, or why nothing happens.
+  - It is exact for that moment: if nobody did anything else, the next run would do the same. What others do until then is not known, and the screen says so.
+  - Nothing changes by a preview, and nobody else learns of it.
+  - A weak army whose way back must wait until other units have theirs gets no answer yet.
 
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
 

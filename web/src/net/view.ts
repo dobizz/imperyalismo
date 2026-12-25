@@ -17,6 +17,7 @@ import type {
   HexRun,
   MarketDelta,
   MarketPrice,
+  MinorNation,
   OccupationDelta,
   Offer,
   OwnOffer,
@@ -30,6 +31,7 @@ import type {
   Market as SentMarket,
   Obligations as SentObligations,
   Occupation as SentOccupation,
+  PeaceTalks as SentPeaceTalks,
   Siege as SentSiege,
   StandingOrders as SentStandingOrders,
   Technology as SentTechnology,
@@ -225,10 +227,20 @@ export interface View {
    */
   readonly obligations: Readonly<SentObligations> | null;
   /**
+   * What both sides have achieved in each war of the player's nation, and the peace conferences on it and on its
+   * enemies. Null without a war.
+   */
+  readonly peaceTalks: Readonly<SentPeaceTalks> | null;
+  /**
    * How every nation of the match stands, by its key and with the player's own among them: its relation with the
    * player's nation, and its reputation. Empty if the server sends none.
    */
   readonly relations: ReadonlyMap<string, Readonly<Relation>>;
+  /**
+   * The nations that no player has, as far as the player knows them, by their keys: what favour they have for the
+   * player's nation, and what became of them. None ever goes.
+   */
+  readonly minorNations: ReadonlyMap<string, Readonly<MinorNation>>;
   /** The treaties and open proposals of the player's nation, by the other nation and number. */
   readonly treaties: readonly Readonly<Treaty>[];
 }
@@ -259,7 +271,9 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     standingOrders: snapshot.standingOrders ?? null,
     supplyReach: snapshot.supplyReach ?? null,
     obligations: snapshot.obligations ?? null,
+    peaceTalks: snapshot.peaceTalks ?? null,
     relations: new Map(snapshot.relations.map((relation) => [relation.nation, relation])),
+    minorNations: new Map(snapshot.minorNations.map((minor) => [minor.nation, minor])),
     treaties: snapshot.treaties?.treaties ?? [],
   });
   draft.addHexes(snapshot.hexes);
@@ -341,9 +355,17 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   if (delta.obligations) {
     draft.view.obligations = newObligations(delta.obligations);
   }
+  if (delta.peaceTalks) {
+    // The same as for the wars. There are no conferences without points.
+    draft.view.peaceTalks = delta.peaceTalks.points.length > 0 ? delta.peaceTalks : null;
+  }
   draft.view.relations = changeMap(
     view.relations,
     delta.relations.map((relation) => [relation.nation, relation]),
+  );
+  draft.view.minorNations = changeMap(
+    view.minorNations,
+    delta.minorNations.map((minor) => [minor.nation, minor]),
   );
   if (delta.treaties) {
     draft.view.treaties = delta.treaties.treaties; // It replaces the part.

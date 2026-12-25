@@ -3,13 +3,19 @@
  * docs/design/architecture.md. It knows nothing of React or Phaser: both subscribe to it.
  */
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import { Answers } from "./answers";
 import { ApiError, request } from "./api";
 import { ChatLine, type ChatLog, type ChatOutcome } from "./chat";
-import { ClientMessageSchema, type CommandSchema } from "./gen/imperyalismo/v1/client_pb";
+import {
+  ClientMessageSchema,
+  type CommandSchema,
+  type PreviewOrdersSchema,
+} from "./gen/imperyalismo/v1/client_pb";
 import {
   ChatResultCode,
   type CommandResult,
   CommandResultCode,
+  type OrdersPreview,
   type ServerMessage,
   ServerMessageSchema,
 } from "./gen/imperyalismo/v1/server_pb";
@@ -67,6 +73,15 @@ export type CommandOutcome =
   | { readonly status: "unanswered" }
   /** It never left: the store is not open, too many commands wait, or it is too large to read. */
   | { readonly status: "not-sent"; readonly reason: "closed" | "queue-full" | "too-large" };
+
+/** What to look at besides the standing orders as they are: a rule, its place, and reserves. */
+export type PreviewRequest = Omit<
+  Exclude<MessageInitShape<typeof PreviewOrdersSchema>, { $typeName: string }>,
+  "nonce"
+>;
+
+/** The answer of the server, or that there was none. It is only a look, so it can be asked for again. */
+export type PreviewOutcome = Readonly<OrdersPreview> | "unanswered" | "not-sent";
 
 export interface PendingCommand {
   readonly id: string;
@@ -145,6 +160,7 @@ export class MatchStore {
 
   #commands: Command[] = [];
   readonly #chat = new ChatLine();
+  readonly #previews = new Answers<OrdersPreview>();
   /** No command is sent before this time. */
   #holdUntil = 0;
   #hold?: ReturnType<typeof setTimeout>;
@@ -221,6 +237,14 @@ export class MatchStore {
   /** Hides what a nation says from now on, and what it has said, or shows it again. */
   mute(nation: string, muted: boolean): Promise<ChatOutcome> {
     return this.#talk((nonce) => ({ case: "muteNation", value: { nonce, nation, muted } }));
+  }
+
+  /** Asks what the standing orders would do now. Nothing changes by it. */
+  preview(request: PreviewRequest): Promise<PreviewOutcome> {
+    return this.#previews.ask((nonce) => {
+      const bytes = encode({ case: "previewOrders", value: { ...request, nonce } });
+      return this.#sequence !== undefined && bytes.length <= LARGEST_MESSAGE && this.#write(bytes);
+    });
   }
 
   #talk(message: (nonce: number) => FromClient): Promise<ChatOutcome> {
@@ -350,6 +374,7 @@ export class MatchStore {
       socket.close();
     }
     this.#chat.drop();
+    this.#previews.drop();
     this.#sequence = undefined;
     this.#liveSince = undefined;
     for (const command of this.#commands) {
@@ -396,6 +421,8 @@ export class MatchStore {
     this.#heard = Date.now();
     if (message.case === "commandResult") {
       this.#answer(message.value);
+    } else if (message.case === "ordersPreview") {
+      this.#previews.answer(message.value.nonce, message.value);
     } else if (view) {
       this.#show(view);
     }

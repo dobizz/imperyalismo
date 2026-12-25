@@ -71,7 +71,7 @@ func New(w *world.World) (*Book, error) {
 		return nil, fmt.Errorf("%w: %s must be from 0 to %d", ErrBalance, balancePause, pauseLimit)
 	}
 	b := &Book{assets: assets(set), most: int(p.Value), pause: kernel.Tick(pause.Value) * kernel.Tick(kernel.Economy)}
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		b.nations = append(b.nations, list{nation: n.ID})
 	}
 	return b, nil
@@ -248,38 +248,66 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 		return nil
 	}
 	for n := range b.nations {
-		l := &b.nations[n]
-		now := &shift{nation: l.nation, tick: tick, pause: b.pause}
-		for i := range l.rules {
-			e := &l.rules[i]
-			if err := b.tidy(w, now, e); err != nil {
-				return err
-			}
-			if !e.On || tick%e.Rule.period() != 0 {
-				continue
-			}
-			budget := Budget{shift: now, w: w, book: b}
-			a := e.Rule.evaluate(w, turn{now, e}, budget)
-			outcome := a.outcome
-			switch {
-			case a.act == nil:
-			case !budget.covers(a.cost):
-				outcome = Reserved
-			default:
-				result, err := a.act()
-				if err != nil {
-					return fmt.Errorf("nation %d, rule %d: %w", l.nation, e.Number, err)
-				}
-				outcome, now.counted = cmp.Or(a.outcome, Done), false
-				if result != kernel.Accepted {
-					outcome = cmp.Or(a.refused, NotPossible)
-				}
-			}
-			if outcome != e.Outcome {
-				e.Outcome, e.Since = outcome, tick
-				b.revision++
-			}
+		if err := b.run(w, &b.nations[n], tick, false, nil); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+// RunNow evaluates the rules of one nation as if all kinds were due at a tick, and otherwise like [Book.Run]. It calls
+// ran after each rule, also after one that is off, with what the rule has become. It is for a copy of a match, to find
+// out what the rules would do.
+func (b *Book) RunNow(w World, nation world.NationID, tick kernel.Tick, ran func(Entry)) error {
+	l := b.of(nation)
+	if l == nil {
+		return nil
+	}
+	return b.run(w, l, tick, true, ran)
+}
+
+// run evaluates the rules of a nation that are due, or all that are on. ran may be nil.
+func (b *Book) run(w World, l *list, tick kernel.Tick, all bool, ran func(Entry)) error {
+	now := &shift{nation: l.nation, tick: tick, pause: b.pause, all: all}
+	for i := range l.rules {
+		e := &l.rules[i]
+		if err := b.evaluate(w, now, e); err != nil {
+			return err
+		}
+		if ran != nil {
+			ran(*e)
+		}
+	}
+	return nil
+}
+
+func (b *Book) evaluate(w World, now *shift, e *Entry) error {
+	if err := b.tidy(w, now, e); err != nil {
+		return err
+	}
+	if !e.On || !now.due(e.Rule.period()) {
+		return nil
+	}
+	budget := Budget{shift: now, w: w, book: b}
+	a := e.Rule.evaluate(w, turn{now, e}, budget)
+	outcome := a.outcome
+	switch {
+	case a.act == nil:
+	case !budget.covers(a.cost):
+		outcome = Reserved
+	default:
+		result, err := a.act()
+		if err != nil {
+			return fmt.Errorf("nation %d, rule %d: %w", now.nation, e.Number, err)
+		}
+		outcome, now.counted = cmp.Or(a.outcome, Done), false
+		if result != kernel.Accepted {
+			outcome = cmp.Or(a.refused, NotPossible)
+		}
+	}
+	if outcome != e.Outcome {
+		e.Outcome, e.Since = outcome, now.tick
+		b.revision++
 	}
 	return nil
 }
@@ -287,7 +315,7 @@ func (b *Book) Run(w World, tick kernel.Tick) error {
 // tidy forgets the offer of a rule if it is gone: traded, or cancelled by the player or the market. It takes the
 // offer back if the rule was changed or turned off after it had posted it.
 func (b *Book) tidy(w World, s *shift, e *Entry) error {
-	due := s.tick%tradePeriod == 0 || e.On && s.tick%e.Rule.period() == 0 // Before the new rule runs.
+	due := s.due(tradePeriod) || e.On && s.due(e.Rule.period()) // Before the new rule runs.
 	if e.Offer == 0 || !due {
 		return nil
 	}

@@ -87,6 +87,7 @@ type shift struct {
 	nation world.NationID
 	tick   kernel.Tick
 	pause  kernel.Tick // See Book.pause.
+	all    bool        // Every kind is due, see [Book.RunNow].
 	// cargo is what is on its way to the nation, once asked is set. No rule changes it.
 	cargo []economy.Amount
 	asked bool
@@ -105,6 +106,9 @@ type shift struct {
 	proposals []Proposal
 	calls     []Call
 }
+
+// due reports whether rules with a period are evaluated at this tick.
+func (s *shift) due(period kernel.Tick) bool { return s.all || s.tick%period == 0 }
 
 // ordered returns what the nation has ordered and not yet paid for.
 func (s *shift) ordered(w World) []economy.Amount {

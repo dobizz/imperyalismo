@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -175,6 +176,13 @@ func (g testGame) Hash() (kernel.Hash, error) { return kernel.HashState(g.Loop) 
 func (g testGame) Capture() (func() ([]byte, error), error) { return world.CaptureSnapshot(g.Loop) }
 
 func (g testGame) Feed(seat kernel.Seat) (*vision.Feed, bool) { return testFeed(g.Loop, seat) }
+
+func (g testGame) PreviewOrders(seat kernel.Seat, request *pb.PreviewOrders) (func() (*pb.OrdersPreview, error), bool, error) {
+	tick := uint32(g.Tick()) //nolint:gosec // A test is short.
+	return func() (*pb.OrdersPreview, error) {
+		return &pb.OrdersPreview{Nonce: request.GetNonce(), Tick: tick}, nil
+	}, seat <= 2, nil
+}
 
 func testGames(t *testing.T) Rules {
 	return Rules{

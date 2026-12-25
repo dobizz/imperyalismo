@@ -84,7 +84,7 @@ func TestTechnologyOfABusyMatch(t *testing.T) {
 			}
 		}
 		if m.tick%25 == 0 {
-			for n := range m.w.Nations() {
+			for n := range m.w.Players() {
 				if !proto.Equal(m.v.nations[n.ID].technology, m.technology(n.ID)) {
 					t.Fatalf("tick %d: %s has an old view of its technology", m.tick, n.Key)
 				}
@@ -103,7 +103,7 @@ func TestTechnologyOfOthersIsNotSent(t *testing.T) {
 	stranger, other := world.NationID(0), world.NationID(1)
 	// A technology that nobody knows and a nation can learn, so that only one discount can change.
 	key := content.TechRef("volley_fire")
-	for n := range m.w.Nations() {
+	for n := range m.w.Players() {
 		if n.ID != other && !m.touch(n.ID, other) {
 			stranger = n.ID
 		}

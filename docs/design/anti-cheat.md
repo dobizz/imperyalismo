@@ -97,6 +97,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Tariffs and embargoes between others reveal their relations | A nation sees only its own and those against it |
 | A refused offer reveals a stock | Only the nation itself learns that it lacks something |
 | Travel time reveals borders, units or blockades | It depends only on the terrain between two towns |
+| War points or demands in a peace conference reveal hidden units or land | Points count only what both sides can know. A conference is told only to the sides of the war, see [below](#what-war-points-and-a-peace-conference-show) |
 | Scores reveal army size | Broad bands, 6 hours old |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
 | Online status | Never shown to rivals |
@@ -213,6 +214,39 @@ The numbers of the ships that carry, and how many, are public content.
 - **A transfer** changes the owner of a province. Others learn that as they learn any new owner: when they see the province.
 - An attack on a unit of a nation at peace is refused as not possible, because the player sees whose it is. A unit out of sight, a missing one and one's own give the same answer as before.
 
+### What minor nations tell
+
+A [minor nation](gameplay.md#minor-nations) is a nation like any other for the fog of war. Its garrison, stock and money are as hidden as those of a player. No view lists one that the player has not met. Relations, partners, offers and wars with it are left out until then, and naming it gives the answer for a missing nation.
+
+- **Favour:** a player is told its own favour, what the last hour changed it by, and its own subsidy. It never learns the favour, the subsidy or the name of others.
+- **Ahead, equal or behind** compares its favour with the best one of all others. That tells whether somebody courts the nation more, and with one's own favour a limit on how much. Whoever changes its own favour on purpose can narrow it down. We accept that, because without it nobody could tell why a minor nation waits. It does not tell who or how many the others are, nor whether they are fit to be joined.
+- **A minor nation that does not join** a fit nation with 100 and the lead is in a war, which is public, or has an occupied province.
+- **Joining:** the new owner is told so. Those that had favour or paid a subsidy learn that it joined another nation, and not which. For all others it is just gone, as after a conquest. Who has the land shows as after any other transfer.
+- **Offers** tell what a minor nation has to sell. They follow from the terrain and the visible deposits of its whole land, so a player who knows a corner of it learns something of the rest. Hidden deposits never count, even if somebody has found them. A smaller offer tells that others have bought, or that a province is occupied. What it asks for tells how much money it has, up to its limit.
+- **Public prices** count its trades like all others. A cheaper good can thus tell that some other nation has met a minor one that sells it.
+
+The non-interference test lets a rival court all minor nations in both matches, so that the player is behind. In one match a second rival courts them as well. Garrisons, stocks of goods that are never offered and hidden deposits of minor nations differ too. `TestPlantedLeaksAreFound` shows the favour for others.
+
+### What war points and a peace conference show
+
+**War points** are told only to the two nations of a war, as two sums. They count units destroyed and towns that fell, which both know of. They follow from the public price of a unit, never from its strength or from damage. Little remains:
+
+- A nation that struck a unit learns that it fell, and not that it withdrew from sight or went aboard.
+- A nation that destroys a unit and gets no points learns that the owner did not see who struck. The owner gets no hint, since the points of its enemy do not change.
+- Whether others struck the same unit shows to nobody: each gets all points.
+- After a transfer the points of a town stay, so the old owner does not learn when the new one loses the province to somebody else.
+
+**A conference** is told to the nation that it is on and to those at war with that nation. Nobody else learns of it. The transfers and the peace that follow are public like any other.
+
+- **Demands** can name only provinces that the nation knows as the enemy's. Any other gives `INVALID_TARGET`, whether it does not exist, is not known or has another owner.
+- **What participants see** of who would get what takes every province as the enemy's, and not as its last. So it does not tell who owns a province now. The enemy sees what would really happen. The revision goes to the enemy alone, because it also changes with what only the enemy knows.
+- **Who demands, tells something of itself:** the others learn the name of the province, also if they have never seen it, and from half the cost that the nation occupies it now or had it at the start. The order in which a province is given shows whose balance is higher, and a demand that no longer fits shows that its balance fell. All of this is about provinces that the nation chose to name, and the conference needs it to be fair.
+- **A refusal** shows to all enemies of the nation as a later time at which a conference can be opened, also to one that declares war afterwards.
+- **After the settlement** a participant that did not get a province learns that it was no longer the enemy's, was its last one or no longer fitted.
+- **A nation that cannot pay** is told so alone. The others see a conference that is still open.
+
+The non-interference test gives rivals points and a conference in a war that both matches have.
+
 ### What pacts, notices and calls show
 
 A pact, a notice and a call are told only to the two nations concerned. The war that follows is public. The target of a declaration learns of it as soon as the notice is given, and everybody else when the war starts.
@@ -280,7 +314,15 @@ Rules about units use only what their nation sees or last saw. A border is one t
 
 None of this tells whether the owner is connected, because rules run all the same. Who does not want to show it can post offers by hand.
 
-The non-interference test gives a rival reserves and rules of every kind that the player must not notice. One of them signs an embassy with another rival. The rule about calls only leaves them, because wars and reputations are public. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player.
+**A preview** is free and can be repeated, so it must not tell more than putting the rule and letting it run would.
+
+- It runs on a copy that holds the whole state, on the server. Only the outcomes, effects and costs of the player's own rules leave it, in fields made for that. Errors are logged and never sent.
+- Rules use only what their nation sees or remembers, so the preview does too. Only the player's own rules run on the copy. What other nations would do at the same time plays no part in it, and nothing hints that they have rules.
+- A draft gets the same refusals as the command `PutRule`: a province that is foreign and one that does not exist are both `INVALID_TARGET`.
+- **What remains:** a player can learn without any cost whether an open proposal could be signed now, and what the treasury would be left with. Accepting it by hand tells the same, but then it is signed. A way back can be asked about before a rule for it exists. It uses only what the nation knows, like any order to move.
+- `BUSY` can come from the previews of others, so it hints at how busy the server is. It names nobody.
+
+The non-interference test gives a rival reserves and rules of every kind that the player must not notice. One of them signs an embassy with another rival. The rule about calls only leaves them, because wars and reputations are public. Those that trade post nothing there, because everyone sees offers, and those about units are for places far from all that the player sees. `TestOfferOfARuleLooksLikeAnyOther` compares an offer of a rule with one of a player. In every 20th pair the player also asks for previews with drafts of several kinds, and the answers must be the same in both matches.
 
 ### The key test: non-interference
 

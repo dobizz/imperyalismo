@@ -1,3 +1,4 @@
+import { create } from "@bufbuild/protobuf";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -5,6 +6,7 @@ import { EventBridge } from "../../game/bridge";
 import { request } from "../../net/api";
 import {
   CommandResultCode,
+  MinorNationSchema,
   SpyMission,
   SpyOutcome,
   WaitReason,
@@ -314,6 +316,15 @@ test("plans a theft with price, length and chances, and sends it", async () => {
   await click("Send on the mission");
   await answer();
   expect((screen.getByLabelText("Mission") as HTMLSelectElement).value).toBe("");
+});
+
+test("offers neither a minor nation nor its land to a spy", async () => {
+  const minor = create(MinorNationSchema, { nation: "mali" });
+  await open({ ...knowledgeView(), minorNations: new Map([["mali", minor]]) }, "Spies");
+  select("Mission", String(SpyMission.SCOUT));
+  expect(options("Province")).toEqual(["Choose a province", "Vienna (Japan)"]);
+  select("Mission", String(SpyMission.STEAL_TECHNOLOGY));
+  expect(options("Nation").slice(1)).toEqual(["Japan"]);
 });
 
 test("aims at provinces of others as they were last seen", async () => {

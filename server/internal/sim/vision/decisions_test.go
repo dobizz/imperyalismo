@@ -44,7 +44,8 @@ var roots = []reflect.Type{
 	reflect.TypeFor[diplomacy.Treaties](), reflect.TypeFor[calendar.Calendar](), reflect.TypeFor[events.Events](),
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
 	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](), reflect.TypeFor[diplomacy.Wars](),
-	reflect.TypeFor[diplomacy.Duties](),
+	reflect.TypeFor[diplomacy.Duties](), reflect.TypeFor[diplomacy.Conferences](),
+	reflect.TypeFor[diplomacy.Courts](),
 	// The kinds of rule are behind an interface, so each is a root of its own.
 	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
 	reflect.TypeFor[orders.Trade](), reflect.TypeFor[orders.Build](),
@@ -71,8 +72,10 @@ var decisions = map[string]decision{
 	"world.Tile.Terrain":  sentAs("HexRun.terrain"),
 	"world.Tile.Province": sentAs("HexRun.province"),
 
-	"world.Nation.ID":      withheld("internal ID. The view has the key"),
-	"world.Nation.Key":     sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation"),
+	"world.Nation.ID":  withheld("internal ID. The view has the key"),
+	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation"),
+	// Which nations are minor ones is in the content, and which of them are in a match is known from that too.
+	"world.Nation.Minor":   withheld("the content says it"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
@@ -316,6 +319,7 @@ var decisions = map[string]decision{
 
 	"trade.Market.rules":        withheld("the rules, which are in the content, and the map"),
 	"trade.Market.nations":      withheld("internal IDs"),
+	"trade.Market.minor":        withheld("the content says it"),
 	"trade.Market.offers":       decidedInside(),
 	"trade.Market.lastOffer":    withheld("tells how much all nations offer"),
 	"trade.Market.issued":       withheld("only for the rules"),
@@ -481,6 +485,76 @@ var decisions = map[string]decision{
 	"diplomacy.claim.claimant":    withheld("internal ID. The view goes to that nation"),
 	"diplomacy.claim.province":    withheld("only whether there is a cause is told"),
 	"diplomacy.claim.holder":      sentAs("Warfare.causes"),
+
+	// Only to the two sides of each war, see "What war points show" in anti-cheat.md.
+	"diplomacy.Wars.points":           decidedInside(),
+	"diplomacy.pointRules.most":       withheld("the rules, which are in the content"),
+	"diplomacy.pointRules.unitDucats": withheld("the same"),
+	"diplomacy.pointRules.unitMost":   withheld("the same"),
+	"diplomacy.pointRules.town":       withheld("the same"),
+	"diplomacy.pointRules.capital":    withheld("the same"),
+	"diplomacy.Wars.scores":           decidedInside(),
+	"diplomacy.score.nation":          withheld("internal ID. The view goes to both nations of the war"),
+	"diplomacy.score.enemy":           sentAs("WarPoints.nation"),
+	"diplomacy.score.points":          sentAs("WarPoints.own", "WarPoints.other"),
+	"diplomacy.Wars.prizes":           decidedInside(),
+	"diplomacy.prize.nation":          withheld("internal ID. The view goes to both nations of the war"),
+	"diplomacy.prize.enemy":           sentAs("WarPoints.nation"),
+	"diplomacy.prize.province":        withheld("only the sum is told"),
+	"diplomacy.prize.points":          sentAs("WarPoints.own", "WarPoints.other"),
+	"diplomacy.prize.won":             withheld("only for the rules"),
+	"military.Military.felled":        withheld("empty after each tick. What counts of it is in the points"),
+
+	// Only to a nation about itself, and only for minor nations whose land it has seen, see "What minor nations tell" in
+	// docs/design/anti-cheat.md.
+	"diplomacy.Courts.rules":    withheld("the rules, which are in the content"),
+	"diplomacy.Courts.players":  withheld("internal IDs"),
+	"diplomacy.Courts.list":     decidedInside(),
+	"diplomacy.Courts.revision": withheld("only tells vision to look again"),
+	"diplomacy.court.minor":     sentAs("MinorNation.nation"),
+	"diplomacy.court.lands":     withheld("only for the rules, from the content"),
+	"diplomacy.court.fate":      sentAs("MinorNation.fate"),
+	"diplomacy.court.heir":      sentAs("MinorNation.fate"), // Only whether it is the viewer.
+	"diplomacy.court.met":       withheld("a nation gets only the minor ones that it knows, and not who else does"),
+	"diplomacy.court.suitors":   sentAs("MinorNation.courted"),
+	"diplomacy.court.suits":     decidedInside(),
+	"diplomacy.suit.favour":     sentAs("MinorNation.favour", "MinorNation.rank"),
+	"diplomacy.suit.change":     sentAs("MinorNation.change"),
+	"diplomacy.suit.last":       withheld("only for the change"),
+	"diplomacy.suit.subsidy":    sentAs("MinorNation.subsidy"),
+	"diplomacy.suit.unpaid":     sentAs("MinorNation.unpaid"),
+	"diplomacy.suit.traded":     withheld("only for the rules. The nation knows its trade"),
+	"diplomacy.suit.conquered":  withheld("only for the rules"),
+
+	// Only to the nation that a conference is on, and to those at war with it, see "What a peace conference shows" in
+	// anti-cheat.md.
+	"diplomacy.Conferences.war":       sentAs("WarPoints.open_tick"),
+	"diplomacy.Conferences.length":    withheld("the rules, which are in the content"),
+	"diplomacy.Conferences.pause":     withheld("the same"),
+	"diplomacy.Conferences.least":     withheld("the same"),
+	"diplomacy.Conferences.provinces": withheld("the same"),
+	"diplomacy.Conferences.province":  sentAs("ProvinceDemand.cost"),
+	"diplomacy.Conferences.capital":   sentAs("ProvinceDemand.cost"),
+	"diplomacy.Conferences.share":     sentAs("ProvinceDemand.cost"),
+	"diplomacy.Conferences.ducats":    sentAs("ConferenceParty.money_cost"),
+	"diplomacy.Conferences.revision":  withheld("only tells vision to look again"),
+	"diplomacy.Conferences.list":      decidedInside(),
+	"diplomacy.conference.enemy":      sentAs("PeaceConference.nation"),
+	"diplomacy.conference.end":        sentAs("PeaceConference.end_tick"),
+	// Only to the enemy: it also changes with what only the enemy knows.
+	"diplomacy.conference.changed": sentAs("PeaceConference.revision"),
+	"diplomacy.conference.parties": decidedInside(),
+	"diplomacy.party.nation":       sentAs("ConferenceParty.nation"),
+	"diplomacy.party.demands":      decidedInside(),
+	"diplomacy.Demands.Provinces":  sentAs("ProvinceDemand.province"),
+	"diplomacy.Demands.Money":      sentAs("ConferenceParty.money"),
+	// The first two only to the enemy, and the third to all others.
+	"diplomacy.party.agreed":         sentAs("ProvinceDemand.granted", "ConferenceParty.money_granted"),
+	"diplomacy.party.silent":         sentAs("ProvinceDemand.granted_by_silence"),
+	"diplomacy.party.shown":          sentAs("ProvinceDemand.granted", "ConferenceParty.money_granted"),
+	"diplomacy.Conferences.refusals": decidedInside(),
+	"diplomacy.refusal.enemy":        withheld("internal ID. The view has the key"),
+	"diplomacy.refusal.until":        sentAs("WarPoints.open_tick"),
 
 	"diplomacy.Treaties.knowledge": withheld("the technology of all nations, which package tech holds"),
 

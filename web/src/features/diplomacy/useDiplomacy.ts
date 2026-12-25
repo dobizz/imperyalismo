@@ -1,11 +1,23 @@
+import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
-import type { TreatyTerm } from "../../net/gen/imperyalismo/v1/treaty_pb";
+import { type TreatyTerm, TreatyTermSchema } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
 import { treatyKey } from "../military/treatyAlerts";
 import { counterDraft, EMPTY_DRAFT, type TreatyDraft } from "./drafts";
 import { useMessages } from "./useMessages";
 import { describeDiplomacyProblem } from "./words";
+
+/** The demands that the player writes for a peace conference. The most important province is the first. */
+export interface DemandsDraft {
+  /** The nation that the conference is on. */
+  readonly nation: string;
+  readonly provinces: readonly string[];
+  /** Ducats as typed. */
+  readonly money: string;
+}
+
+const PEACE = create(TreatyTermSchema, { term: { case: "peace", value: {} } });
 
 export const PAGES = ["Nations", "Proposals", "Write a treaty", "Calls", "Messages"] as const;
 export type Page = (typeof PAGES)[number];
@@ -25,6 +37,8 @@ export function useDiplomacy(store: MatchStore) {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   /** The nation that the player is asked about before a declaration of war, or empty. */
   const [enemy, setEnemy] = useState("");
+  /** Undefined while the player has changed nothing. */
+  const [demands, setDemands] = useState<DemandsDraft>();
   const messages = useMessages(store);
   function send(intention: Parameters<typeof orders.send>[0]) {
     messages.forget();
@@ -89,6 +103,32 @@ export function useDiplomacy(store: MatchStore) {
     answerCall: (caller: string, enemy: string, join: boolean) =>
       send({ case: "answerCall", value: { caller, enemy, join } }),
     answering: orders.pending("answerCall").map(({ caller, enemy }) => `${caller} ${enemy}`),
+    openConference: (nation: string) => send({ case: "openConference", value: { nation } }),
+    opening: orders.pending("openConference").length > 0,
+    demands,
+    setDemands(next: DemandsDraft) {
+      orders.forget();
+      setDemands(next);
+    },
+    async demand(nation: string, provinces: readonly string[], money: bigint) {
+      const value = { nation, provinces: [...provinces], money };
+      if (await send({ case: "setDemands", value })) {
+        // What the player has changed since stays.
+        setDemands((now) => (now === demands ? undefined : now));
+      }
+    },
+    demanding: orders.pending("setDemands").length > 0,
+    /** Answers the conference on the player's nation, with the revision that the player has seen. */
+    answerConference: (accept: boolean, revision: number) =>
+      send({ case: "answerConference", value: { accept, revision } }),
+    answeringConference: orders.pending("answerConference").length > 0,
+    /** Sets what the player's nation pays a minor one in every hour, or ends that with 0. */
+    subsidize: (nation: string, ducats: number) =>
+      send({ case: "subsidizeMinorNation", value: { nation, ducats } }),
+    subsidizing: orders.pending("subsidizeMinorNation").length > 0,
+    /** Proposes nothing but peace, which a minor nation accepts at once. */
+    offerPeace: (nation: string) =>
+      send({ case: "proposeTreaty", value: { nation, terms: [PEACE] } }),
     enemy,
     askWar(nation: string) {
       orders.forget();

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -65,6 +66,9 @@ type Config struct {
 	// Feed may be nil, and then nobody can watch the match. It returns the start of a feed with what a
 	// seat may see, and whether the seat has a nation.
 	Feed func(seat kernel.Seat) (*vision.Feed, bool)
+	// Preview may be nil. It copies the state and returns what works out, in any goroutine, what the standing orders of a
+	// seat would do now, and whether the seat has a nation.
+	Preview func(seat kernel.Seat, request *pb.PreviewOrders) (run func() (*pb.OrdersPreview, error), ok bool, err error)
 	// OnTick may be nil. It is called after every tick with the results of the commands that ran. It
 	// runs in the goroutine of the match, so it must be quick and must not call methods of the Match.
 	// An error stops the match.

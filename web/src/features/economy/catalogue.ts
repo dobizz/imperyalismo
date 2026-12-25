@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { request } from "../../net/api";
-import type { DiplomacyRules, SentDiplomacy } from "../diplomacy/catalogue";
+import {
+  type ConferenceData,
+  type DiplomacyRules,
+  type MinorRules,
+  newConferenceData,
+  type SentConference,
+  type SentDiplomacy,
+  type SentMinor,
+} from "../diplomacy/catalogue";
 import { type GovernanceData, newGovernanceData, type SentRules } from "../governance/rules";
 import { type MilitaryData, newMilitaryData, type SentMilitary } from "../military/catalogue";
 import { type Knowledge, newKnowledge, type SentKnowledge } from "../technology/catalogue";
@@ -26,9 +34,11 @@ export interface SentAmount {
 export interface SentCatalogue extends SentKnowledge, SentMilitary {
   goods: Named[];
   provinces: (Named & { culture?: string })[];
-  nations?: { key: string; culture: string }[];
+  nations?: { key: string; culture: string; capital?: string; provinces?: string[] }[];
   governance?: SentRules;
   diplomacy?: SentDiplomacy;
+  conference?: SentConference;
+  minor?: SentMinor;
   buildings: (Named & {
     cost: SentAmount[];
     minutes: number;
@@ -61,6 +71,8 @@ export interface BuildingInfo {
 export interface Catalogue {
   /** The keys of all goods, or none until the data has loaded. */
   readonly goods: readonly string[];
+  /** The same for buildings. */
+  readonly buildings: readonly string[];
   readonly good: (key: string) => string;
   readonly building: (key: string) => string;
   readonly province: (key: string) => string;
@@ -79,6 +91,10 @@ export interface Catalogue {
   readonly military: MilitaryData;
   /** The limits of treaties and relations. */
   readonly diplomacy: DiplomacyRules;
+  /** War points and what demands cost. Undefined until the data has loaded. */
+  readonly conference: ConferenceData | undefined;
+  /** What makes minor nations join a nation. */
+  readonly minor: MinorRules;
 }
 
 export const amounts = (list: readonly SentAmount[]): Amount[] =>
@@ -107,6 +123,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
   );
   return {
     goods: sent?.goods.map(({ key }) => key) ?? [],
+    buildings: [...buildings.keys()],
     good: names(sent?.goods),
     building: names(sent?.buildings),
     province: names(sent?.provinces),
@@ -119,6 +136,8 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     governance: newGovernanceData(sent),
     military: newMilitaryData(sent),
     diplomacy: sent?.diplomacy,
+    conference: newConferenceData(sent),
+    minor: sent?.minor,
   };
 }
 

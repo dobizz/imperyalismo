@@ -225,7 +225,7 @@ func TestVoyage(t *testing.T) {
 	if order := c.unit(1, ship).GetOrder(); order.GetKind() != pb.OrderKind_ORDER_KIND_DISEMBARK || len(order.GetHexes()) != 1 {
 		t.Errorf("the order is %v", order)
 	}
-	restored, err := Restore(snapshot(t, c.m), realContent())
+	restored, err := Restore(snapshot(t, c.m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

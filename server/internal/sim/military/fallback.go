@@ -122,7 +122,8 @@ func (p *Planner) Refuge(nation world.NationID, armies [][]Troop) *Flight {
 
 // FallBack gives the armies of a flight a plain order to move, on the way that was found for them. If the town is
 // full, some stop at the nearest free hexes. The nation pays for the search with its budget for planning ways.
-func (p *Planner) FallBack(f *Flight) {
+// It returns how many units leave.
+func (p *Planner) FallBack(f *Flight) (leaving int) {
 	t := p.turn
 	danger, known := t.dangers(f.nation), t.known(f.nation)
 	for _, a := range f.armies {
@@ -149,7 +150,9 @@ func (p *Planner) FallBack(f *Flight) {
 			x.kind, x.goal, x.post = world.OrderMove, goal, goal
 			t.start(x, moves, path[1:])
 			t.count(x, u, 1)
+			leaving++
 		}
 	}
 	t.ready[f.nation-1] = t.tick + kernel.Tick(max(1, (f.spent+searchBudget-1)/searchBudget))
+	return leaving
 }

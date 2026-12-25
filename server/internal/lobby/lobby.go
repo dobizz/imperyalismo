@@ -59,7 +59,9 @@ type Config struct {
 	// Nations are the keys of the nations that players can get, in any order.
 	Nations []string
 	// NationNames holds the name of each nation by its key.
-	NationNames    map[string]string
+	NationNames map[string]string
+	// Minor has the nations that are in every match and that no player can get.
+	Minor          []Nation
 	ContentHash    []byte
 	RulesetVersion string
 }

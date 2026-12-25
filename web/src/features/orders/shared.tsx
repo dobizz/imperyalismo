@@ -1,0 +1,215 @@
+import { type ReactNode, useId } from "react";
+import type {
+  RulePreview,
+  StandingOrders,
+  StandingRule,
+} from "../../net/gen/imperyalismo/v1/server_pb";
+import type { Economy, View } from "../../net/view";
+import { formatMinutes, TICKS_PER_MINUTE } from "../technology/time";
+import type { Preview } from "./usePreview";
+import type { Orders } from "./useStandingOrders";
+import { describePreview, type Names, risksOf } from "./words";
+
+/** What every page about standing orders gets. */
+export interface PageProps extends Names, Pick<View, "relations" | "minorNations"> {
+  readonly standing: Readonly<StandingOrders>;
+  readonly economy: Economy;
+  /** The key of the player's nation. */
+  readonly own: string;
+  readonly minute: number;
+  readonly orders: Orders;
+}
+
+/** What a preview depends on in the orders as they are. It leaves out what came of the last run. */
+export const settingsOf = ({ rules, reserves }: StandingOrders) => [
+  rules.map(({ rule, on, kind }) => [rule, on, kind]),
+  reserves,
+];
+
+/** Says how old a preview is, why there is none, and lets the player ask again. */
+export function PreviewStatus({ preview, minute }: { preview: Preview; minute: number }) {
+  const { tick, working, problem, again } = preview;
+  const age = tick === undefined ? 0 : minute - Math.floor(tick / TICKS_PER_MINUTE);
+  const old = `This preview is ${formatMinutes(age)} old. The rules have run since then.`;
+  return (
+    <div className="row">
+      <div role="status" className="grow">
+        {working && <span className="hint">Working out what the rules would do now…</span>}
+        {problem && <span className="blocked">{problem}</span>}
+        {!working && !problem && age > 0 && <span>{old}</span>}
+        {!working && !problem && age <= 0 && tick !== undefined && (
+          <span className="hint">The preview is up to date.</span>
+        )}
+      </div>
+      <button
+        type="button"
+        className="button quiet"
+        aria-disabled={working}
+        onClick={working ? undefined : again}
+      >
+        Look again
+      </button>
+    </div>
+  );
+}
+
+export function PreviewNote() {
+  return (
+    <p className="hint">
+      The server works out what your rules would do if all of them ran at this moment. It cannot say
+      what others do before the next run, so that can turn out differently.
+    </p>
+  );
+}
+
+/** What one rule would do now. */
+export function Now({
+  shown,
+  names,
+  title = "Now",
+}: {
+  shown: RulePreview;
+  names: Names;
+  title?: string;
+}) {
+  return (
+    <p>
+      <strong>{title}:</strong> {describePreview(shown, names)}
+    </p>
+  );
+}
+
+export function Risks({ kind }: { kind: StandingRule["kind"] }) {
+  const risks = risksOf(kind);
+  return (
+    risks.length > 0 && (
+      <ul className="risks" aria-label="What this rule risks">
+        {risks.map((risk) => (
+          <li key={risk}>{risk}</li>
+        ))}
+      </ul>
+    )
+  );
+}
+
+/** A label with an input for a number, and below it what is wrong or a hint. */
+export function NumberField({
+  label,
+  value,
+  wrong,
+  hint,
+  set,
+}: {
+  label: string;
+  value: string;
+  /** What is wrong with the value, or nothing. */
+  wrong: string | undefined;
+  hint?: string;
+  set: (text: string) => void;
+}) {
+  const id = useId();
+  const shown = value.trim() ? wrong : undefined; // The browser asks for a field that is empty.
+  return (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        required
+        inputMode="decimal"
+        autoComplete="off"
+        value={value}
+        aria-invalid={shown !== undefined}
+        aria-describedby={`${id}-hint`}
+        onChange={(event) => set(event.target.value)}
+      />
+      <p id={`${id}-hint`} className={shown ? "blocked" : "hint"}>
+        {shown ?? hint}
+      </p>
+    </div>
+  );
+}
+
+/** Names with keys, by name. */
+export type Option = readonly [key: string, name: string];
+
+export const optionsOf = (keys: Iterable<string>, name: (key: string) => string): Option[] =>
+  [...new Set(keys)]
+    .map((key): Option => [key, name(key)])
+    .sort(([, a], [, b]) => a.localeCompare(b));
+
+export function SelectField({
+  label,
+  value,
+  set,
+  options,
+  groups = [],
+  none,
+  hint,
+}: {
+  label: string;
+  value: string;
+  set: (value: string) => void;
+  options: readonly Option[];
+  /** More options below a heading. */
+  groups?: readonly { readonly title: string; readonly options: readonly Option[] }[];
+  /** What it says when nothing is chosen. */
+  none?: string;
+  hint?: ReactNode;
+}) {
+  const id = useId();
+  const all = [...options, ...groups.flatMap((group) => group.options)];
+  const known = !value || all.some(([key]) => key === value);
+  return (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        required={none !== undefined}
+        value={value}
+        onChange={(event) => set(event.target.value)}
+      >
+        {none !== undefined && <option value="">{none}</option>}
+        {!known && <option value={value}>{value.replaceAll("_", " ")} (gone)</option>}
+        <Options options={options} />
+        {groups.map((group) => (
+          <optgroup key={group.title} label={group.title}>
+            <Options options={group.options} />
+          </optgroup>
+        ))}
+      </select>
+      {hint && <p className="hint">{hint}</p>}
+    </div>
+  );
+}
+
+const Options = ({ options }: { options: readonly Option[] }) =>
+  options.map(([key, name]) => (
+    <option key={key} value={key}>
+      {name}
+    </option>
+  ));
+
+export function RadioField<Value extends string | number | boolean>({
+  legend,
+  value,
+  options,
+  set,
+}: {
+  legend: string;
+  value: Value;
+  options: readonly (readonly [Value, string])[];
+  set: (value: Value) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset>
+      <legend>{legend}</legend>
+      {options.map(([option, name]) => (
+        <label key={String(option)} className="choice">
+          <input type="radio" name={id} checked={option === value} onChange={() => set(option)} />
+          {name}
+        </label>
+      ))}
+    </fieldset>
+  );
+}

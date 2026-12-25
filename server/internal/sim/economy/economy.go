@@ -90,8 +90,9 @@ func New(w *world.World) (*Economy, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Minor nations have provinces, but no economy. Their land stands still until it gets another owner.
 	e := &Economy{rules: rules, provinces: make([]province, size)}
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		e.nations = append(e.nations, nation{id: n.ID, rules: rules})
 	}
 	return e, nil

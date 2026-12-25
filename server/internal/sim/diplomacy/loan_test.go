@@ -223,6 +223,10 @@ func TestNoCreditInDefault(t *testing.T) {
 		b.Log(name)
 		b.refused(ErrCredit, bruno, clara, term)
 	}
+	b.unchanged(ErrCredit, func() error {
+		return b.PayForPeace(b.ledger, Settlement{Enemy: bruno, Awards: []Award{award(clara, 10)}})
+	})
+	b.must(b.PayForPeace(b.ledger, Settlement{Enemy: bruno, Awards: []Award{award(clara, 0)}}))
 	for _, term := range []Term{money(Recipient), grain, NewSubsidy(Proposer, "grain", 1, 1, 1), NewSubsidy(Recipient, economy.Money, 1, 1, 1)} {
 		b.propose(last, bruno, clara, term)
 	}

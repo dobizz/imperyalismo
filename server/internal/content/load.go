@@ -50,6 +50,7 @@ func Load(fsys fs.FS) (*Set, error) {
 	for _, k := range set.kinds() {
 		k.table.sort()
 	}
+	l.checkNations(set)
 	l.checkEconomy(set)
 	l.checkDeposits(set)
 	l.checkRivers(set)

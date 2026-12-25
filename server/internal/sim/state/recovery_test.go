@@ -67,8 +67,9 @@ func serve(ctx context.Context, t *testing.T, s *store.Store, id store.MatchID, 
 	stopped := make(chan struct{})
 	go func() { host.Run(ctx); close(stopped) }()
 	config := fullMatch()
-	nations := slices.Sorted(maps.Values(config.Seats)) // Unit n belongs to nation n.
-	waiting := time.Now()                               //nolint:forbidigo // As above.
+	nations := slices.Sorted(maps.Values(config.Seats)) // Their units are in this order.
+	first := uint32(firstUnit(newTestMatch(t)))
+	waiting := time.Now() //nolint:forbidigo // As above.
 	var err error
 	for n := 0; n < orders && ctx.Err() == nil; {
 		if time.Since(waiting) > 15*time.Second { //nolint:forbidigo // As above.
@@ -80,8 +81,8 @@ func serve(ctx context.Context, t *testing.T, s *store.Store, id store.MatchID, 
 			<-time.After(time.Millisecond) //nolint:forbidigo // As above.
 			continue
 		}
-		seat := kernel.Seat(n%kernel.MaxSeats + 1)                    //nolint:gosec // At most 16.
-		unit := uint32(slices.Index(nations, config.Seats[seat]) + 1) //nolint:gosec // At most 16.
+		seat := kernel.Seat(n%kernel.MaxSeats + 1)                        //nolint:gosec // At most 16.
+		unit := first + uint32(slices.Index(nations, config.Seats[seat])) //nolint:gosec // At most 16.
 		order := kernel.CommandID{}
 		_, _ = rand.Read(order[:])
 		_, err = running.Submit(ctx, seat, store.SourceBot, order, binary.BigEndian.AppendUint32(nil, unit))

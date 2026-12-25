@@ -225,7 +225,7 @@ func TestPeaceAndRestart(t *testing.T) {
 	); !slices.Equal(got, []kernel.Result{kernel.Accepted, kernel.NotAble, kernel.Accepted}) {
 		t.Fatal(got)
 	}
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

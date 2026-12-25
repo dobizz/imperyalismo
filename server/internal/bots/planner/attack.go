@@ -256,10 +256,11 @@ func (f *front) edge(p place) bool {
 	return slices.ContainsFunc(p.around(), func(x place) bool { return f.memory.atlas.at(x) == pb.Terrain_TERRAIN_UNSPECIFIED })
 }
 
-// causes returns the nations on which this one might declare war: it has a cause, no pact and no truce.
+// causes returns the nations on which this one might declare war: it has a cause, no pact and no truce. Bots leave minor
+// nations alone.
 func (f *front) causes() []string {
 	return slices.DeleteFunc(slices.Clone(f.view.GetWarfare().GetCauses()), func(n string) bool {
-		return slices.Contains(f.pacts, n) || slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
+		return f.rules.minor(n) || slices.Contains(f.pacts, n) || slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
 			return t.GetNation() == n && int64(t.GetUntilTick()) > f.tick
 		}) || !f.memory.allows("declare "+n, f.tick/ticksPerMinute)
 	})

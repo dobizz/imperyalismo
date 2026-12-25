@@ -169,6 +169,7 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 	if err != nil {
 		return err
 	}
+	m.felled = t.felled(strikes, lost, foes)
 	slices.SortFunc(strikes, func(a, b strike) int { return cmp.Compare(a.at.ID, b.at.ID) })
 	strikes = slices.CompactFunc(strikes, func(a, b strike) bool { return a.at.ID == b.at.ID })
 	for _, s := range strikes {
@@ -177,6 +178,53 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 		}
 	}
 	return nil
+}
+
+// Felled is a unit that fell in a round, and one nation that struck it then. If several did, there is one for each.
+type Felled struct {
+	Unit world.UnitID
+	// Type and Owner are those of the unit.
+	Type  string
+	Owner world.NationID
+	By    world.NationID
+}
+
+// TakeFelled returns the units that fell since the last call, by unit and then the nation that struck, and forgets them.
+// It leaves out a nation if the owner of the unit saw nothing of what struck for it, so that nobody can learn from it
+// who that was.
+func (m *Military) TakeFelled() []Felled {
+	list := m.felled
+	m.felled = nil
+	return list
+}
+
+// felled returns who brings down which unit in a round.
+func (t *turn) felled(strikes []strike, lost map[world.UnitID]kernel.Quantity, foes [][]foe) []Felled {
+	var list []Felled
+	for _, s := range strikes {
+		if lost[s.at.ID] >= s.at.Strength && t.witnessed(s, foes[s.at.Owner-1]) {
+			list = append(list, Felled{s.at.ID, s.at.Type, s.at.Owner, s.from.Owner})
+		}
+	}
+	slices.SortFunc(list, func(a, b Felled) int { return cmp.Or(cmp.Compare(a.Unit, b.Unit), cmp.Compare(a.By, b.By)) })
+	return slices.Compact(list)
+}
+
+// witnessed reports whether the owner of a unit knows whose strike it is: it sees the unit that strikes, among the
+// foes that it sees, or knows who holds the town of the fort.
+func (t *turn) witnessed(s strike, seen []foe) bool {
+	if !s.fort {
+		return slices.ContainsFunc(seen, func(f foe) bool { return f.unit == s.from })
+	}
+	if t.sight.Owner == nil || t.sight.Occupier == nil {
+		return false
+	}
+	province := t.w.Tile(s.from.Hex).Province
+	holder := t.sight.Occupier(s.at.Owner, province)
+	if holder == 0 {
+		holder, _ = t.sight.Owner(s.at.Owner, province)
+	}
+	return holder == s.from.Owner
 }
 
 // harm takes strength and morale from a unit. One that has no strength left is gone, and its people with it.

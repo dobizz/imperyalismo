@@ -39,7 +39,8 @@ func (e *Error) report(format string, args ...any) {
 }
 
 // New builds the world at the start of a match. The set comes from [content.Load], and nations holds
-// the keys of the nations that take part, in any order. Land of other nations has no owner.
+// the keys of the nations that have a seat, in any order. All minor nations of the content take part too, and
+// come after them. Land of other nations has no owner.
 //
 // It checks what Load cannot see in a single entry and returns an [*Error] with every problem:
 //
@@ -47,7 +48,8 @@ func (e *Error) report(format string, args ...any) {
 //   - no province has two owners and nations own only land. This covers all nations in the content,
 //     so that a mistake shows in every match;
 //   - each nation that takes part exists, is listed once and has a capital, because a nation
-//     without provinces is out of the game.
+//     without provinces is out of the game;
+//   - no minor nation has a seat.
 func New(set *content.Set, nations []string) (*World, error) {
 	w := &World{content: set}
 	problems := &Error{}
@@ -133,8 +135,10 @@ func (w *World) stretches(row, start, end int) []stretch {
 
 func (w *World) addNations(keys []string, problems *Error) {
 	for i, key := range keys {
-		if _, ok := w.content.Nations.Get(key); !ok {
+		if n, ok := w.content.Nations.Get(key); !ok {
 			problems.report("nation %q is not in the content", key)
+		} else if n.Minor {
+			problems.report("nation %q is a minor one, which nobody can play", key)
 		} else if slices.Contains(keys[:i], key) {
 			problems.report("nation %q takes part more than once", key)
 		}
@@ -146,11 +150,11 @@ func (w *World) addNations(keys []string, problems *Error) {
 	}
 	owners := make([]string, len(w.provinces.rows)+1) // By province ID, including absent nations.
 	var nations []Nation
-	for key, n := range w.content.Nations.All() {
+	add := func(key string, n content.Nation, takesPart bool) {
 		var id NationID
-		if slices.Contains(keys, key) {
+		if takesPart {
 			id = NationID(len(nations) + 1) //nolint:gosec // Far fewer than 2^32 fit in memory.
-			nations = append(nations, Nation{ID: id, Key: key, Capital: provinceIDs[string(n.Capital)]})
+			nations = append(nations, Nation{ID: id, Key: key, Capital: provinceIDs[string(n.Capital)], Minor: n.Minor})
 			if n.Capital == "" {
 				problems.report("nation %q takes part but has no capital", key)
 			}
@@ -165,6 +169,14 @@ func (w *World) addNations(keys []string, problems *Error) {
 			}
 			owners[province.ID] = key
 			province.Owner = id
+		}
+	}
+	for key, n := range w.content.Playable() {
+		add(key, n, slices.Contains(keys, key))
+	}
+	for key, n := range w.content.Nations.All() {
+		if n.Minor {
+			add(key, n, true)
 		}
 	}
 	w.nations = newTable(nations)

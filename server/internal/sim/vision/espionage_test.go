@@ -77,7 +77,7 @@ func TestEspionageOfABusyMatch(t *testing.T) {
 		connections = append(connections, connect(t, m.v, world.NationID(i%nations+1))) //nolint:gosec // At most 3.
 	}
 	var capitals []world.ProvinceID
-	for n := range m.w.Nations() {
+	for n := range m.w.Players() {
 		capitals = append(capitals, n.Capital)
 	}
 	reports, lost, dropped, caught, seen := 0, 0, 0, 0, 0
@@ -129,7 +129,7 @@ func TestEspionageOfABusyMatch(t *testing.T) {
 				}
 			}
 		}
-		for n := range m.w.Nations() {
+		for n := range m.w.Players() {
 			if !proto.Equal(m.v.nations[n.ID].espionage, m.view(n.ID)) {
 				t.Fatalf("tick %d: %s has an old view of its spies", m.tick, n.Key)
 			}

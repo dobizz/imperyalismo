@@ -22,7 +22,7 @@ var (
 	ErrTruce = errors.New("the two nations have a truce")
 )
 
-// mostNations is the most nations that the masks of Wars have room for.
+// mostNations is the most nations that the masks of Wars and Courts have room for.
 const mostNations = 63
 
 // War is a war between two nations. It is mutual, and public.
@@ -84,6 +84,9 @@ type Wars struct {
 	truces   []truce // By pair.
 	wrongs   []wrong // By victim and offender.
 	claims   []claim // By claimant and province.
+	points   pointRules
+	scores   []score // By nation and enemy. See points.go.
+	prizes   []prize // By nation, enemy and province.
 	revision uint64
 }
 
@@ -105,6 +108,7 @@ func NewWars(w *world.World) (*Wars, error) {
 		memory:     hours(positive("war_cause_hours", mostHours)),
 		transfer:   hours(positive("occupation_transfer_hours", mostHours)),
 		unrest:     int(positive("war_without_cause_unrest", 100)),
+		points:     newPointRules(&r),
 	}
 	provinces := map[string]world.ProvinceID{} // For lookup only.
 	for p := range w.Provinces() {
@@ -132,7 +136,7 @@ func (x *Wars) TransferAfter() kernel.Tick { return x.transfer }
 // Unrest is what a war without a cause adds to the unrest of each province of the aggressor.
 func (x *Wars) Unrest() int { return x.unrest }
 
-// Revision changes whenever a war or a truce does. It is not part of the state.
+// Revision changes whenever a war, a truce or the points of a war do. It is not part of the state.
 func (x *Wars) Revision() uint64 { return x.revision }
 
 // Any reports whether there is a war anywhere.
@@ -233,6 +237,7 @@ func (x *Wars) End(tick kernel.Tick, a, b world.NationID) error {
 	}
 	x.wars = slices.Delete(x.wars, i, i+1)
 	x.set(a, b, false)
+	x.forgetPoints(a, b)
 	j, ok := x.truce(a, b)
 	if !ok {
 		x.truces = slices.Insert(x.truces, j, truce{low: min(a, b), high: max(a, b)})
@@ -240,6 +245,20 @@ func (x *Wars) End(tick kernel.Tick, a, b world.NationID) error {
 	x.truces[j].until = tick + x.truceTicks
 	x.revision++
 	return nil
+}
+
+// Finish ends all wars and truces of a nation that is gone. No truce follows.
+func (x *Wars) Finish(nation world.NationID) {
+	x.wars = slices.DeleteFunc(x.wars, func(w War) bool {
+		if w.Aggressor != nation && w.Defender != nation {
+			return false
+		}
+		x.set(w.Aggressor, w.Defender, false)
+		x.forgetPoints(w.Aggressor, w.Defender)
+		return true
+	})
+	x.truces = slices.DeleteFunc(x.truces, func(t truce) bool { return t.low == nation || t.high == nation })
+	x.revision++
 }
 
 func compareWrongs(a, b wrong) int {

@@ -266,3 +266,15 @@ func findHarbours(w *world.World) []harbour {
 	}
 	return harbours
 }
+
+// CheapestInfantry returns the type of the infantry that costs the least money of all that need no technology, or
+// nothing if there is none.
+func (m *Military) CheapestInfantry() string {
+	best := unitRule{}
+	for _, u := range m.rules.units { // By key.
+		if u.class == content.ClassInfantry && !u.locked && (best.key == "" || u.cost[0].amount < best.cost[0].amount) {
+			best = u
+		}
+	}
+	return best.key
+}

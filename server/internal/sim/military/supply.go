@@ -323,6 +323,9 @@ func (m *Military) supply(
 	var drawing []world.UnitID // The units within reach, in the order of their IDs.
 	for u := range w.Units() {
 		x, ok := rules.rations[u.Type]
+		if w.IsMinor(u.Owner) { // Its garrison lives off the land, and never leaves it.
+			continue
+		}
 		// A unit aboard draws where its ship does, by sea.
 		if !ok || !s.inRange(u, m.rules.movers[u.Type].naval || u.Carrier != 0) {
 			continue
@@ -345,7 +348,7 @@ func (m *Military) supply(
 		for len(drawing) > 0 && drawing[0] < u.ID {
 			drawing = drawing[1:]
 		}
-		if !m.rules.movers[u.Type].fights {
+		if !m.rules.movers[u.Type].fights || w.IsMinor(u.Owner) {
 			continue // Merchant ships and civilians do not suffer.
 		}
 		near := len(drawing) > 0 && drawing[0] == u.ID

@@ -420,6 +420,10 @@ func TestWarDecisions(t *testing.T) {
 			add(v, "japan", "pikemen", 1, 1, 0)
 			add(v, "kongo", "pikemen", 9, 0, 0)
 		}, []string{"declare war on japan"}},
+		"a cause against a minor nation": {[]string{"kongo", "kilwa*"}, func(v *pb.ViewSnapshot) {
+			v.Warfare = &pb.Warfare{Causes: []string{"kilwa"}}
+			add(v, "kongo", "pikemen", 9, 0, 0)
+		}, nil},
 		"no cause": {[]string{"kongo", "japan*"}, func(v *pb.ViewSnapshot) {
 			v.Warfare = &pb.Warfare{}
 			v.Embassies = []*pb.Embassy{{Nation: "japan", Soldiers: 2}}

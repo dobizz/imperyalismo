@@ -118,6 +118,16 @@ const (
 //     in ID order, its ID and serial number;
 //   - the number of occupied towns remembered, and for each, by hex, the index of the hex and the occupier.
 func (v *Vision) AppendMemory(data []byte) []byte {
+	return v.appendMemory(data, func(world.NationID) bool { return true })
+}
+
+// AppendMemoryOf is like [Vision.AppendMemory], but as if no nation but one remembered anything. That takes a fraction of
+// the time, and is enough for a copy of the match in which only this nation looks at the map.
+func (v *Vision) AppendMemoryOf(data []byte, nation world.NationID) []byte {
+	return v.appendMemory(data, func(id world.NationID) bool { return id == nation })
+}
+
+func (v *Vision) appendMemory(data []byte, whole func(world.NationID) bool) []byte {
 	number := func(n uint64) { data = binary.AppendUvarint(data, n) }
 	data = append(data, memoryVersion)
 	data = append(data, v.secret[:]...)
@@ -127,7 +137,15 @@ func (v *Vision) AppendMemory(data []byte) []byte {
 		if s == nil {
 			continue
 		}
-		number(uint64(id)) //nolint:gosec // An index.
+		number(uint64(id))              //nolint:gosec // An index.
+		if !whole(world.NationID(id)) { //nolint:gosec // An index.
+			number(hexCount)
+			number(markUnexplored)
+			for range 4 { // No units, numbers and towns.
+				number(0)
+			}
+			continue
+		}
 		for i := int32(0); i < hexCount; {
 			mark, owner := s.mark(i), s.lastOwner[i]
 			start := i

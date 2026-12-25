@@ -172,6 +172,26 @@ func TestChatLimit(t *testing.T) {
 	}
 }
 
+func TestPreviewLimit(t *testing.T) {
+	t.Parallel()
+	l, pass := testLimits()
+	for i := range previewBurst {
+		if !l.Preview(matchID, 1) {
+			t.Fatalf("preview %d has no token", i+1)
+		}
+	}
+	if l.Preview(matchID, 1) {
+		t.Error("one too many")
+	}
+	if !l.Preview(matchID, 2) || !l.Preview("match-2", 1) || !l.Chat(matchID, 1) {
+		t.Error("another bucket is empty too")
+	}
+	pass(previewEvery)
+	if !l.Preview(matchID, 1) || l.Preview(matchID, 1) {
+		t.Error("want exactly one more")
+	}
+}
+
 func TestTicketLimit(t *testing.T) {
 	t.Parallel()
 	l, pass := testLimits()

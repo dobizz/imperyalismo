@@ -103,7 +103,7 @@ func TestProspect(t *testing.T) {
 	}
 	found := map[bool]int{}
 	for x := range g.w.Provinces() {
-		if x.Owner == 0 {
+		if !g.w.IsPlayer(x.Owner) {
 			continue
 		}
 		for _, rule := range g.e.rules.buildings {

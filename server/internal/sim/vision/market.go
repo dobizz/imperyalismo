@@ -47,7 +47,7 @@ func (v *Vision) readMarket() {
 	}
 	v.marketRevision = v.books.Market.Revision()
 	for id, s := range v.nations {
-		if s != nil {
+		if s != nil && !s.minor {
 			nation := world.NationID(id) //nolint:gosec // An index.
 			now := v.viewMarket(nation, v.books.Market.Report(nation))
 			if s.market == nil || marketDelta(s.market, now) != nil {

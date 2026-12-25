@@ -11,6 +11,7 @@ import { EconomyPanel } from "../economy/EconomyPanel";
 import { useNations } from "../lobby/useNations";
 import { MarketPanel } from "../market/MarketPanel";
 import { Events } from "../military/Events";
+import { OrdersPanel } from "../orders/OrdersPanel";
 import { usePanels } from "../panel/usePanels";
 import { KnowledgePanel } from "../technology/KnowledgePanel";
 import { UnitPanel } from "../units/UnitPanel";
@@ -39,6 +40,7 @@ export function MatchScreen({ id }: { id?: string }) {
             <EconomyPanel store={store} bridge={bridge} panels={panels} />
             <MarketPanel store={store} bridge={bridge} panels={panels} />
             <DiplomacyPanel store={store} bridge={bridge} panels={panels} />
+            <OrdersPanel store={store} bridge={bridge} panels={panels} />
             <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
             <SoundControls />
           </header>

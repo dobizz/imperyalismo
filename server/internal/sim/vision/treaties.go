@@ -58,10 +58,10 @@ func (v *Vision) readRelations() {
 	}
 	v.relationRevision = v.books.Relations.Revision() + 1
 	for id, s := range v.nations {
-		if s == nil {
+		if s == nil || s.minor {
 			continue
 		}
-		now := v.viewRelations(v.books.Relations.Standings(world.NationID(id))) //nolint:gosec // An index.
+		now := v.viewRelations(world.NationID(id), v.books.Relations.Standings(world.NationID(id))) //nolint:gosec // An index.
 		if relationsDelta(s.relations, now) != nil {
 			s.relations = now
 		}
@@ -69,9 +69,12 @@ func (v *Vision) readRelations() {
 }
 
 //nolint:gosec // Relations and reputations are at most a few hundred points.
-func (v *Vision) viewRelations(standings []diplomacy.Standing) []*pb.Relation {
+func (v *Vision) viewRelations(viewer world.NationID, standings []diplomacy.Standing) []*pb.Relation {
 	list := make([]*pb.Relation, 0, len(standings))
 	for _, s := range standings {
+		if v.hides(viewer, s.Nation) {
+			continue
+		}
 		list = append(list, &pb.Relation{
 			Nation: v.nationKey(s.Nation), Relation: int32(s.Relation), Causes: viewPoints(s.Causes),
 			Reputation: uint32(s.Reputation), ReputationCauses: viewPoints(s.ReputationCauses),
@@ -109,7 +112,7 @@ func (v *Vision) readTreaties() {
 	}
 	v.treatyRevision = v.books.Treaties.PaperRevision() + 1
 	for id, s := range v.nations {
-		if s == nil {
+		if s == nil || s.minor {
 			continue
 		}
 		now := v.viewTreaties(v.books.Treaties.Papers(world.NationID(id))) //nolint:gosec // An index.

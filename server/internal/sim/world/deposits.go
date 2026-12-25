@@ -25,8 +25,8 @@ var ErrDepositsPlaced = errors.New("deposits are already placed")
 //
 // It works in this order:
 //
-//  1. Each nation that cannot extract a staple on its own land gets a deposit of it there.
-//  2. Each nation gets one deposit of a speciality on its own land, or else on free land in its reach.
+//  1. Each nation with a seat that cannot extract a staple on its own land gets a deposit of it there.
+//  2. Each of them gets one deposit of a speciality on its own land, or else on free land in its reach.
 //  3. Each region is filled up to its minimum.
 //  4. The rest of each good, up to its number in the balance content, goes to regions by weight.
 //
@@ -60,7 +60,7 @@ func (w *World) PlaceDeposits(random *kernel.Stream) error {
 	return nil
 }
 
-// CheckStarts checks that each nation in the match has the staples on its own land, and at least one
+// CheckStarts checks that each nation with a seat has the staples on its own land, and at least one
 // speciality within its reach. It returns an [*Error] with every problem.
 func (w *World) CheckStarts() error {
 	problems := &Error{}
@@ -81,7 +81,7 @@ func (w *World) checkStarts(problems *Error) {
 		at[d.Hex] = d.Good
 	}
 	land := w.landByProvince()
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		own, free := w.reach(n, land)
 		near := slices.Concat(own, free)
 		for _, staple := range goods.staples {
@@ -297,7 +297,7 @@ func (p *placer) placeStarts() {
 		return
 	}
 	isSpeciality := func(r *depositRegion) bool { return goods.specialities[string(r.Good)] }
-	for n := range p.world.Nations() {
+	for n := range p.world.Players() {
 		own, free := p.world.reach(n, p.land)
 		for _, staple := range goods.staples {
 			// Nobody can build on free land, so what grows there does not count.

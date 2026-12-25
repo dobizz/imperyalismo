@@ -14,6 +14,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -107,7 +108,7 @@ type walker struct {
 func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 	seed := []byte("the seed of the load benchmark")
 	seats := map[kernel.Seat]string{}
-	for key := range set.Nations.All() {
+	for key := range set.Playable() {
 		if len(seats) < kernel.MaxSeats {
 			seats[kernel.Seat(len(seats)+1)] = key //nolint:gosec // At most 16.
 		}
@@ -145,7 +146,7 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 			return nil, err
 		}
 	}
-	for n := range w.Nations() {
+	for n := range w.Players() {
 		for i := range unitsPerNation {
 			kind := kinds[i%len(kinds)]
 			at, err := c.draw(len(land[n.ID]))
@@ -171,7 +172,7 @@ func newCrowd(set *content.Set, s scenario) (*crowd, error) {
 func battlefield(s *state.State, land map[world.NationID][]world.Hex) (map[world.NationID][]world.Hex, error) {
 	var nations []world.NationID
 	var middle world.Hex
-	for n := range s.World.Nations() {
+	for n := range s.World.Players() {
 		if len(nations) == 0 {
 			capital, _ := s.World.Province(n.Capital)
 			town, _ := s.World.Town(capital.Town)
@@ -372,7 +373,9 @@ func (c *crowd) plan(from world.Hex) ([]world.Hex, error) {
 // result holds how long things took.
 type result struct {
 	ticks, copies []time.Duration
-	plans         int
+	// held and total are how long a preview of standing orders held the match up, and took in all.
+	held, total []time.Duration
+	plans       int
 	// marching is how many units had a way to go by the rules when the scenario ended.
 	marching int
 }
@@ -411,10 +414,34 @@ func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 		r.ticks = append(r.ticks, time.Since(start))
 	}
 	r.plans = c.plans
+	if err := r.preview(c); err != nil {
+		return r, err
+	}
 	for range c.State().Military.Marches() {
 		r.marching++
 	}
 	return r, nil
+}
+
+// preview measures previews of a rule that looks at all land units, for each nation one.
+func (r *result) preview(c *crowd) error {
+	draft := &pb.PreviewOrders{Draft: &pb.PutRule{On: true, Kind: &pb.PutRule_FallBack{FallBack: &pb.FallBackRule{
+		Scope:           &pb.UnitScope{Units: &pb.UnitScope_Branch{Branch: pb.UnitBranch_UNIT_BRANCH_LAND}},
+		StrengthPercent: orders.MaxFallBack,
+	}}}}
+	for seat := range kernel.Seat(kernel.MaxSeats) {
+		start := time.Now()
+		run, ok, err := c.PreviewOrders(seat+1, draft)
+		if err != nil || !ok {
+			return errors.Join(err, fmt.Errorf("no preview for seat %d", seat+1))
+		}
+		r.held = append(r.held, time.Since(start))
+		if _, err := run(); err != nil {
+			return err
+		}
+		r.total = append(r.total, time.Since(start))
+	}
+	return nil
 }
 
 func (r result) String() string {
@@ -430,6 +457,9 @@ func (r result) String() string {
 	text := line("tick p50", percentile(r.ticks, 50)) + line("tick p99", p99) + line("tick max", r.ticks[len(r.ticks)-1])
 	if len(r.copies) > 0 {
 		text += line("copy for a snapshot", slices.Max(r.copies))
+	}
+	if len(r.held) > 0 {
+		text += line("copy for a preview", slices.Max(r.held)) + line("whole preview", slices.Max(r.total))
 	}
 	if r.plans > 0 {
 		text += fmt.Sprintf("  %-20s %8d\n", "paths planned", r.plans)

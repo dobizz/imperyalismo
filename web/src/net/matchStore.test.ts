@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CommandResultCode, NoticeCode } from "./gen/imperyalismo/v1/server_pb";
+import { CommandResultCode, NoticeCode, PreviewResultCode } from "./gen/imperyalismo/v1/server_pb";
 import { type CommandOutcome, type Intention, MatchStore } from "./matchStore";
 import { delta, FakeSocket, snapshot } from "./testSocket";
 
@@ -610,4 +610,36 @@ test("keeps a command that the socket could not take yet", async () => {
   await pass(500);
   welcome();
   expect(last().commandIds).toHaveLength(1);
+});
+
+test("a preview gets the answer with its number, and none after the connection is gone", async () => {
+  const store = await opened();
+  await expect(store.preview({})).resolves.toBe("not-sent"); // No view yet.
+  welcome();
+  const [first, second] = [
+    store.preview({ reserves: [{ good: "", amount: 5n }] }),
+    store.preview({}),
+  ];
+  const asked = last().sent.flatMap((m) => (m.case === "previewOrders" ? [m.value] : []));
+  expect(asked[0]?.reserves[0]?.amount).toBe(5n);
+  const nonces = asked.map(({ nonce }) => nonce);
+  const { DONE, BUSY } = PreviewResultCode;
+  last().receive({ case: "ordersPreview", value: { nonce: nonces[1] as number, code: BUSY } });
+  last().receive({
+    case: "ordersPreview",
+    value: { nonce: nonces[0] as number, code: DONE, tick: 9 },
+  });
+  last().receive({ case: "ordersPreview", value: { nonce: 99, code: DONE } }); // Nobody asked.
+  await expect(first).resolves.toMatchObject({ code: DONE, tick: 9 });
+  await expect(second).resolves.toMatchObject({ code: BUSY });
+
+  const reserves = Array.from({ length: 300 }, () => ({
+    good: "a_good_with_a_long_name",
+    amount: 1n,
+  }));
+  await expect(store.preview({ reserves })).resolves.toBe("not-sent");
+
+  const lost = store.preview({});
+  last().drop(1006);
+  await expect(lost).resolves.toBe("unanswered");
 });

@@ -253,7 +253,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -275,6 +275,11 @@ type pair struct {
 	partners []world.NationID
 	// alliance is about the partner that is an ally too, if there is one.
 	alliance alliance
+	// attackers are at war with a rival in both matches. In the second they have points and a conference on it.
+	attackers []world.NationID
+	attacked  world.NationID
+	// suitors court the minor nations: the first in both matches, and the second in the second match only.
+	suitors []world.NationID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -292,13 +297,15 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		warRNG:    rand.New(rand.NewPCG(seed, 11)), //nolint:gosec // The same.
 		pactRNG:   rand.New(rand.NewPCG(seed, 12)), //nolint:gosec // The same.
 		allyRNG:   rand.New(rand.NewPCG(seed, 13)), //nolint:gosec // The same.
+		talksRNG:  rand.New(rand.NewPCG(seed, 14)), //nolint:gosec // The same.
+		minorRNG:  rand.New(rand.NewPCG(seed, 15)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
 	config := Config{Content: set, Seed: make([]byte, 16), Seats: map[kernel.Seat]string{}, Days: pick(p.rng, []int64{0, 7, 14, 30})}
 	binary.BigEndian.PutUint64(config.Seed, p.rng.Uint64())
 	binary.BigEndian.PutUint64(config.Seed[8:], p.rng.Uint64())
-	nations := slices.Collect(maps.Keys(maps.Collect(set.Nations.All())))
+	nations := slices.Collect(maps.Keys(maps.Collect(set.Playable())))
 	slices.Sort(nations)
 	p.rng.Shuffle(len(nations), func(i, j int) { nations[i], nations[j] = nations[j], nations[i] })
 	for i, key := range nations[:kernel.MaxSeats] {
@@ -335,6 +342,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.arm(p.other, p.player)
 	p.hirePlayer()
 	p.openMarket()
+	p.courtMinors()
 	p.placeUnits(p.plain, nil, nil)
 	p.unite(p.plain)
 	p.findFar()
@@ -644,6 +652,8 @@ var hiddenChanges = []hiddenChange{
 	{"grudges and truces of others", (*pair).secretGrudges},
 	{"pacts, notices and calls of others", (*pair).secretPacts},
 	{alliesChange, func(p *pair) { p.alliance.secret = p.alliance.nation != 0 }}, // See uniteOther and planAllies.
+	{talksChange, (*pair).planTalks},                                             // See talkSecretly.
+	{minorsChange, (*pair).courtSecretly},
 }
 
 // secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
@@ -786,6 +796,11 @@ func (p *pair) sameWars() {
 				p.t.Fatal(err)
 			}
 		}
+		for _, attacker := range p.attackers {
+			if err := s.State().Wars.Declare(0, attacker, p.attacked, true); err != nil {
+				p.t.Fatal(err)
+			}
+		}
 		s.State().Market.Touch() // As a declaration does: war closes trade.
 	}
 }
@@ -869,6 +884,117 @@ func (p *pair) secretPacts() {
 	if done {
 		p.used["pacts, notices and calls of others"] = true
 	}
+}
+
+const talksChange = "points and conferences of others"
+
+// planTalks chooses rivals that will be at war with another in both matches, see sameWars. Neither side has to do with
+// the player, nor a war, a pact or a notice of its own, which would not fit.
+func (p *pair) planTalks() {
+	s := p.other.State()
+	busy := slices.Concat(p.partners, p.traders[:], p.other.feud[:], p.other.siege[:], []world.NationID{p.foe, p.target})
+	free := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		return slices.Contains(busy, id) || len(s.Treaties.Bonds(id))+len(s.Duties.Notices(id)) > 0
+	})
+	p.talksRNG.Shuffle(len(free), func(i, j int) { free[i], free[j] = free[j], free[i] })
+	if len(free) < 3 {
+		return
+	}
+	p.attacked = free[0]
+	for _, attacker := range free[1 : 2+p.talksRNG.IntN(2)] {
+		if s.Wars.MayDeclare(0, attacker, p.attacked) == nil { // Not with a truce of secretGrudges.
+			p.attackers = append(p.attackers, attacker)
+		}
+	}
+}
+
+// talkSecretly gives the attackers points in the second match, and a conference that is open or refused. It does not end
+// during the pair: what it settles is public.
+func (p *pair) talkSecretly() {
+	if len(p.attackers) == 0 {
+		return
+	}
+	s, enemy := p.other.State(), p.attacked
+	for _, attacker := range p.attackers {
+		for range 20 + p.talksRNG.IntN(60) {
+			s.Wars.Felled(attacker, enemy, 1)
+		}
+		s.Wars.Felled(enemy, attacker, kernel.Quantity(p.talksRNG.Int64N(1_000_000)))
+	}
+	from := s.Conferences.OpenFrom(s.Wars, p.attackers[0], enemy)
+	if err := s.Conferences.Open(from, s.Wars, p.attackers[0], enemy); err != nil {
+		p.t.Fatal(err)
+	}
+	p.used[talksChange] = true
+	if p.talksRNG.IntN(4) == 0 {
+		if err := s.Conferences.Close(from, enemy, true); err != nil {
+			p.t.Fatal(err)
+		}
+		return
+	}
+	n, _ := s.World.Nation(enemy)
+	for _, attacker := range p.attackers {
+		demands := diplomacy.Demands{Money: kernel.Quantity(p.talksRNG.Int64N(1_000_000))}
+		for x := range s.World.Provinces() {
+			if x.Owner == enemy && x.ID != n.Capital && len(demands.Provinces) == 0 {
+				demands.Provinces = append(demands.Provinces, x.ID)
+			}
+		}
+		err := s.Conferences.Demand(from, s.World, s.Wars, attacker, enemy, demands)
+		if err != nil && !errors.Is(err, diplomacy.ErrDemands) {
+			p.t.Fatal(err)
+		}
+	}
+}
+
+const minorsChange = "favour, subsidies, garrisons and stocks of minor nations"
+
+// courtMinors lets a rival court all minor nations in both matches, so that the player is behind somebody.
+func (p *pair) courtMinors() {
+	quiet := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		return id == p.foe || id == p.target || slices.Contains(p.traders[:], id) || slices.Contains(p.partners, id)
+	})
+	if len(quiet) < 2 {
+		return
+	}
+	p.minorRNG.Shuffle(len(quiet), func(i, j int) { quiet[i], quiet[j] = quiet[j], quiet[i] })
+	p.suitors = quiet[:2]
+	p.court(p.plain.Match, p.suitors[0], 50, 1)
+	p.court(p.other.Match, p.suitors[0], 50, 1)
+}
+
+func (p *pair) court(m *Match, suitor world.NationID, ducats int64, hours int) {
+	s := m.State()
+	give(p.t, m, suitor, economy.Money, 1_000_000_000)
+	s.Courts.Introduce(func(nation world.NationID, id world.ProvinceID) (world.NationID, bool) {
+		province, _ := s.World.Province(id)
+		return province.Owner, nation == suitor // Nobody can court whom it has not met.
+	})
+	for n := range s.World.Minors() {
+		if err := s.Courts.SetSubsidy(suitor, n.ID, ducats); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	for range hours {
+		if err := s.Courts.Hour(s.Ledger, s.Wars.AtWar); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+}
+
+// courtSecretly has another rival court all minor nations better in the second match, where they also have other units
+// and goods. The player is still behind the best suitor, which is all that it may know. The goods are none that minor
+// nations sell, because everybody who knows a nation sees its offers.
+func (p *pair) courtSecretly() {
+	if len(p.suitors) == 0 {
+		return
+	}
+	p.court(p.other.Match, p.suitors[1], 50*(1+p.minorRNG.Int64N(4)), 1+p.minorRNG.IntN(20))
+	for n := range p.other.State().World.Minors() {
+		p.late = append(p.late, unitPlan{n.ID, "pikemen", pick(p.minorRNG, p.far)})
+		give(p.t, p.other.Match, n.ID, "gunpowder", 1+kernel.Quantity(p.minorRNG.Int64N(1_000_000)))
+	}
+	p.used[minorsChange] = true
 }
 
 // stir gives provinces of others, far from all that the player sees, some unrest.
@@ -1113,6 +1239,11 @@ func (p *pair) openMarket() {
 	p.traders = [2]world.NationID(others[:2])
 	units, price := 1+p.rng.Int64N(9), 500+p.rng.Int64N(500)
 	for _, s := range []*side{p.plain, p.other} {
+		// Public prices tell what the traders pay, so in both matches they can buy from the same minor nations.
+		s.State().Courts.Introduce(func(nation world.NationID, id world.ProvinceID) (world.NationID, bool) {
+			province, _ := s.State().World.Province(id)
+			return province.Owner, slices.Contains(p.traders[:], nation)
+		})
 		p.offer(s, p.player, trade.Sell, "timber", 1, 10_000_000)
 		p.offer(s, p.target, trade.Sell, "silk", 5, price)
 		p.offer(s, p.traders[0], trade.Sell, "wool", units, price)
@@ -1703,6 +1834,8 @@ func (p *pair) changeDeposits() {
 		province, _ := w.Province(w.Tile(rows[i].Hex).Province)
 		if rows[i].Hidden && province.Owner != p.player && p.rng.IntN(2) == 0 {
 			rows[i].Good, rows[i].Hidden = pick(p.rng, all), p.rng.IntN(2) == 0
+			// A minor nation sells what its visible deposits give, and its offers are open. Hidden ones must not matter.
+			rows[i].Hidden = rows[i].Hidden || w.IsMinor(province.Owner)
 			p.used["deposits"] = true
 		}
 	}
@@ -1924,7 +2057,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -1938,6 +2071,7 @@ func (p *pair) change() {
 	p.placeOther()
 	p.uniteOther()
 	p.sameWars()
+	p.talkSecretly()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.
 		p.enrich()
 	}
@@ -2158,10 +2292,47 @@ func (p *pair) findings() (count int) {
 	return count
 }
 
+// previewEvery is how many pairs there are for one in which the player also asks for previews. Each takes about as long
+// as a few hundred ticks.
+const previewEvery = 20
+
+// previews has the player try rules in both matches that could find out something: who holds the land and the towns
+// around, who comes near its units, and what its proposals and calls lead to. It returns how the answers differ. ok is false
+// if the changes made a match that could not be saved, for they do some things that no command can. Such a match cannot be
+// copied either.
+func (p *pair) previews() (difference string, ok bool) {
+	p.t.Helper()
+	for _, draft := range []*pb.PutRule{
+		fallBackKind(landScope(), 90), fallBackKind(seaScope(), 90), bordersKind("pikemen", 100), stanceKind(landScope(), pb.Stance_STANCE_HOLD),
+		proposalsKind("", accepts, -200, 1, 2, 3, 4, 5, 6), callsKind("", accepts, -200, false), buyKind("grain", 1, 1000, 1_000_000),
+		recruitKind(p.keys[p.target], "pikemen", 1), // No province has the key of a nation.
+	} {
+		var answers [2][]byte
+		for i, s := range []*side{p.plain, p.other} {
+			run, seated, err := s.PreviewOrders(p.seat, &pb.PreviewOrders{Draft: onRule(draft)})
+			if err != nil || !seated {
+				p.t.Fatal(err, seated)
+			}
+			said, err := run()
+			if errors.Is(err, kernel.ErrEncoding) {
+				return "", false
+			}
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			answers[i] = p.encode(said)
+		}
+		if !bytes.Equal(answers[0], answers[1]) {
+			return fmt.Sprintf("the preview of %v", draft), true
+		}
+	}
+	return "", true
+}
+
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, withMinors)
 	var mu sync.Mutex
 	uses := map[string]int{}
 	ran, acted := 0, 0
@@ -2171,6 +2342,7 @@ func TestNonInterference(t *testing.T) {
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	spied := map[string]int{}    // Pairs in which a mission of the player succeeded, by mission.
 	found := 0                   // Pairs in which the survey of the player found something.
+	previews := 0                // Pairs in which the player asked for previews.
 	signed := 0                  // Pairs in which a rule of another nation signed a treaty.
 	former, running := 0, 0      // Pairs with hidden changes after the end of an alliance, and during one.
 	t.Run("pairs", func(t *testing.T) {
@@ -2182,6 +2354,10 @@ func TestNonInterference(t *testing.T) {
 					last = kernel.Tick(kernel.Governance) + 310
 				}
 				p, difference := runPair(t, set, uint64(n), last, nil) //nolint:gosec // Not negative.
+				asked := false
+				if difference == "" && n%previewEvery == 0 {
+					difference, asked = p.previews()
+				}
 				if difference != "" {
 					t.Errorf("%s can tell what is hidden: %s. Changes: %v", p.keys[p.player], difference, slices.Sorted(maps.Keys(p.used)))
 				}
@@ -2191,6 +2367,9 @@ func TestNonInterference(t *testing.T) {
 					uses[name]++
 				}
 				ran++
+				if asked {
+					previews++
+				}
 				if p.own > 0 {
 					acted++
 				}
@@ -2274,6 +2453,10 @@ func TestNonInterference(t *testing.T) {
 	if former < minUses || running < minUses/2 {
 		t.Errorf("a former ally hid something in only %d pairs, or an ally in only %d", former, running)
 	}
+	t.Logf("the player asked for previews in %d pairs", previews)
+	if previews < pairCount/previewEvery/2 {
+		t.Errorf("the player asked for previews in only %d pairs", previews)
+	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {
 		t.Errorf("the player found something in only %d pairs", found)
@@ -2344,6 +2527,29 @@ var leaks = map[string]leak{
 				}
 			}
 			view.Obligations = o
+		})
+	},
+	"the favour that a minor nation has for others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, rival := range p.rivals {
+				for _, x := range s.State().Courts.Suits(rival) {
+					view.MinorNations = append(view.MinorNations, &pb.MinorNation{Favour: uint32(x.Favour)}) //nolint:gosec // Small.
+				}
+			}
+		})
+	},
+	"the points and conferences of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			book, talks := peaceBook{s.State()}, &pb.PeaceTalks{}
+			for _, rival := range p.rivals {
+				for _, x := range book.Scores(rival) {
+					talks.Points = append(talks.Points, &pb.WarPoints{Nation: p.keys[rival], Own: uint32(x.Own)}) //nolint:gosec // Small.
+				}
+				for _, x := range book.Sheets(rival) {
+					talks.Conferences = append(talks.Conferences, &pb.PeaceConference{Nation: p.keys[x.Enemy]})
+				}
+			}
+			view.PeaceTalks = talks
 		})
 	},
 	"a message when others act": func(p *pair, s *side, batch []delivery) []delivery {
@@ -2692,7 +2898,7 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, withMinors)
 	for name, planted := range leaks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

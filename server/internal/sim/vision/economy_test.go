@@ -52,7 +52,7 @@ func newMarket(tb testing.TB) *market {
 	tb.Helper()
 	m := &market{TB: tb}
 	var nations []string
-	for key := range realContent().Nations.All() {
+	for key := range realContent().Playable() {
 		nations = append(nations, key)
 	}
 	var err error
@@ -84,7 +84,7 @@ func newMarket(tb testing.TB) *market {
 		tb.Fatal(err)
 	}
 	var ids []world.NationID
-	for n := range m.w.Nations() {
+	for n := range m.w.Players() {
 		ids = append(ids, n.ID)
 	}
 	if m.relations, err = diplomacy.NewRelations(realContent(), ids); err != nil {
@@ -195,7 +195,7 @@ func TestEconomyOfABusyMatch(t *testing.T) {
 		if quiet && m.tick%25 != 0 || random.IntN(2) == 0 {
 			continue
 		}
-		for n := range m.w.Nations() {
+		for n := range m.w.Players() {
 			fresh := m.v.viewEconomy(m.books.Economy.Report(m.w, m.books.Ledger, n.ID))
 			if !proto.Equal(m.v.nations[n.ID].economy, fresh) {
 				t.Fatalf("tick %d: %s has an old view of its economy", m.tick, n.Key)
@@ -398,7 +398,7 @@ func TestEconomyValuesMatch(t *testing.T) {
 func BenchmarkEconomy(b *testing.B) {
 	m := newMarket(b)
 	var feeds []*Feed
-	for n := range m.w.Nations() {
+	for n := range m.w.Players() {
 		for _, p := range m.own(n.ID) {
 			for range 3 {
 				m.queue(p, "grain_farm", "grain")

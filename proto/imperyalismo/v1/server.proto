@@ -21,6 +21,7 @@ message ServerMessage {
     ChatHistory chat_history = 7;
     ChatMessage chat_message = 8;
     ChatResult chat_result = 9;
+    OrdersPreview orders_preview = 10;
   }
 }
 
@@ -120,6 +121,10 @@ message ViewSnapshot {
   repeated Relation relations = 31;
   // The treaties and open proposals of the nation. Not set if there are none.
   Treaties treaties = 32;
+  // How the wars of the nation stand, and the peace conferences that it has a part in. Not set if it has no war.
+  PeaceTalks peace_talks = 33;
+  // How the minor nations that the nation knows of stand to it, by nation. Others are never named in any part.
+  repeated MinorNation minor_nations = 34;
 }
 
 // Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
@@ -253,6 +258,65 @@ message CallToWar {
   uint32 until_tick = 4;
   // Only for the nation that was called: refusing costs relation, reputation and the pact.
   bool binding = 5;
+}
+
+// PeaceTalks is what a nation may know of the points in its own wars and of peace conferences. Others learn of none
+// of it.
+message PeaceTalks {
+  // By nation.
+  repeated WarPoints points = 1;
+  // The conference on the nation itself and those on its enemies, by nation.
+  repeated PeaceConference conferences = 2;
+}
+
+// WarPoints is what each side of a war has achieved against the other.
+message WarPoints {
+  // The key of the other nation.
+  string nation = 1;
+  uint32 own = 2;
+  uint32 other = 3;
+  // The first tick at which the nation can open a conference on the other, as far as time goes. Later than the war
+  // alone would make it if the other has refused one a short while ago.
+  uint32 open_tick = 4;
+}
+
+// PeaceConference is a settlement of the wars with one nation.
+message PeaceConference {
+  // The key of the nation that it is on.
+  string nation = 1;
+  // The tick at which it ends. Silence counts then.
+  uint32 end_tick = 2;
+  // What AnswerConference names. Only for the nation that it is on, and 0 for others.
+  uint32 revision = 3;
+  // Those who take part, by nation.
+  repeated ConferenceParty parties = 4;
+}
+
+// ConferenceParty is a nation that takes part in a conference, with what it demands.
+message ConferenceParty {
+  // The key of the nation.
+  string nation = 1;
+  // In the order of the demands.
+  repeated ProvinceDemand provinces = 2;
+  // In thousandths of a ducat, or 0 for none.
+  int64 money = 3;
+  // The points that the money costs.
+  uint32 money_cost = 4;
+  // Whether the party would get the money if the other nation accepted.
+  bool money_granted = 5;
+}
+
+// ProvinceDemand is a demand for a province.
+message ProvinceDemand {
+  // The key of the province.
+  string province = 1;
+  // The points that it costs.
+  uint32 cost = 2;
+  // Whether the party would get it if the other nation accepted. Those who take part are told what holds if the
+  // province belongs to that nation and is not its last. The nation itself is told what would happen.
+  bool granted = 3;
+  // Whether the party would get it if the other nation said nothing until the end. Only for that nation.
+  bool granted_by_silence = 4;
 }
 
 // Warfare says who is at war. Wars are public. Truces and causes are those of the nation that gets the view.
@@ -593,6 +657,49 @@ message ViewDelta {
   repeated Relation relations = 31;
   // All of it anew, in place of the last. Not set if it is the same.
   Treaties treaties = 32;
+  // All of it anew, in place of the last. Not set if it is the same.
+  PeaceTalks peace_talks = 33;
+  // The entries that changed, which replace those of the same nation. None ever goes.
+  repeated MinorNation minor_nations = 34;
+}
+
+// MinorNation is a nation that no player has, as the viewer may know it.
+message MinorNation {
+  // The key of the minor nation.
+  string nation = 1;
+  MinorFate fate = 2;
+  // Whether the viewer had favour with it or paid it a subsidy when it joined a nation.
+  bool courted = 3;
+  // The favour that it has for the viewer, and what the last hour changed that by.
+  uint32 favour = 4;
+  sint32 change = 5;
+  // What the viewer pays it, in ducats per hour.
+  uint32 subsidy = 6;
+  // Whether a subsidy of the viewer ended because the viewer could not pay it. A new one clears this.
+  bool unpaid = 7;
+  // Its favour for the viewer next to the highest that it has for any other nation. Not set once it is no more.
+  SuitorRank rank = 8;
+}
+
+// MinorFate says what became of a minor nation, whoever knows about its land.
+enum MinorFate {
+  // It has land of its own.
+  MINOR_FATE_UNSPECIFIED = 0;
+  // It joined the viewer.
+  MINOR_FATE_JOINED_VIEWER = 1;
+  // It joined another nation. Only those that courted it are told, and never which nation it was.
+  MINOR_FATE_JOINED_OTHER = 2;
+  // It is no more. This does not say why.
+  MINOR_FATE_GONE = 3;
+}
+
+// SuitorRank compares the favour of a nation with that of the best other one.
+enum SuitorRank {
+  SUITOR_RANK_UNSPECIFIED = 0;
+  SUITOR_RANK_BEHIND = 1;
+  // The best other one has as much, which may be none.
+  SUITOR_RANK_EQUAL = 2;
+  SUITOR_RANK_AHEAD = 3;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.
@@ -1312,6 +1419,120 @@ message StandingRule {
   // The ID of the offer that the rule has posted, as in OwnOffer, or 0. It stays until the next economy tick
   // after the offer is gone.
   uint64 offer = 5;
+}
+
+// OrdersPreview answers a PreviewOrders: what the standing orders would do if all of them ran in the next tick and nobody
+// else did anything before.
+message OrdersPreview {
+  uint32 nonce = 1;
+  PreviewResultCode code = 2;
+  // The tick after which the match was looked at.
+  uint32 tick = 3;
+  // All rules in their order, if the code is DONE.
+  repeated RulePreview rules = 4;
+}
+
+// PreviewResultCode says whether there is a preview. A draft gets the same answer as its command would.
+enum PreviewResultCode {
+  PREVIEW_RESULT_CODE_UNSPECIFIED = 0;
+  PREVIEW_RESULT_CODE_DONE = 1;
+  // Too many previews at once, of this player or of all. The client may try again a second later.
+  PREVIEW_RESULT_CODE_BUSY = 2;
+  PREVIEW_RESULT_CODE_MALFORMED = 3;
+  PREVIEW_RESULT_CODE_INVALID_TARGET = 4;
+  PREVIEW_RESULT_CODE_NOT_ABLE = 5;
+  // Something went wrong on the server.
+  PREVIEW_RESULT_CODE_FAILED = 6;
+}
+
+// RulePreview is what one rule would do.
+message RulePreview {
+  // The number of the rule, or 0 for a new one.
+  uint32 rule = 1;
+  // Whether it is the draft.
+  bool draft = 2;
+  // A rule that is off does nothing and has no outcome. It can still take back an offer that it posted when it was on.
+  bool on = 3;
+  // Unspecified also for a rule that cannot look for a way to fall back yet, because other units of the nation wait for
+  // theirs.
+  RuleOutcome outcome = 4;
+  repeated RuleEffect effects = 5;
+  // What the effects cost, by good. Money has no good. A rule that sells sets aside what it offers.
+  repeated Stock costs = 6;
+}
+
+// RuleEffect is one thing that a rule would do.
+message RuleEffect {
+  oneof effect {
+    WorkersOrdered workers = 1;
+    // An offer to everyone.
+    OfferPosted offer = 2;
+    // The rule cancels its open offer.
+    OfferTakenBack taken_back = 3;
+    BuildingOrdered building = 4;
+    UnitsOrdered units = 5;
+    StanceGiven stance = 6;
+    UnitsFallBack fall_back = 7;
+    ProposalAnswered proposal = 8;
+    CallAnswered call = 9;
+  }
+}
+
+message WorkersOrdered {
+  // The key of the province.
+  string province = 1;
+  WorkerLevel level = 2;
+  uint32 count = 3;
+}
+
+message OfferPosted {
+  bool buy = 1;
+  string good = 2;
+  // In thousandths.
+  int64 quantity = 3;
+  // For one unit, in thousandths of a ducat.
+  int64 price = 4;
+}
+
+message OfferTakenBack {}
+
+message BuildingOrdered {
+  string province = 1;
+  string building = 2;
+  // The good that it extracts, as in QueueBuilding.
+  string good = 3;
+}
+
+message UnitsOrdered {
+  string province = 1;
+  string unit = 2;
+  uint32 count = 3;
+}
+
+message StanceGiven {
+  Stance stance = 1;
+  // How many units get it.
+  uint32 units = 2;
+}
+
+message UnitsFallBack {
+  // How many units leave.
+  uint32 units = 1;
+}
+
+message ProposalAnswered {
+  // The key of the nation that proposed.
+  string nation = 1;
+  // As in TreatyProposal.
+  uint32 number = 2;
+  bool accepted = 3;
+}
+
+message CallAnswered {
+  // The keys of the nations.
+  string caller = 1;
+  string enemy = 2;
+  bool joined = 3;
 }
 
 // TradeRule keeps at most one open offer to everyone on the market. A rule to buy posts one while the stock, with

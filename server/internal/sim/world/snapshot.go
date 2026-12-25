@@ -43,7 +43,10 @@ import (
 // Version 10 added the open offers of standing orders, and which buildings in the queues they asked for.
 //
 // Version 11 added who broke a pact a short while ago, the notices of war and the calls to arms.
-const SnapshotVersion = 11
+//
+// Version 12 added the points of both sides of a war, the peace conferences, and the minor nations with the favour
+// that they have for others.
+const SnapshotVersion = 12
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

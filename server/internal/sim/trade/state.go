@@ -111,7 +111,8 @@ func (x *Market) validateOffers() error {
 		}
 		for j, serial := range o.serials {
 			sees := j == at || o.admits(x.nations[j])
-			if sees != (serial != 0) || sees && (serial <= last[j] || serial > x.issued[j]) {
+			// One of a minor nation has none for those that did not know it.
+			if serial != 0 && !sees || serial == 0 && sees && (!x.minor[at] || j == at) || serial != 0 && (serial <= last[j] || serial > x.issued[j]) {
 				return errors.New("an offer has a wrong number")
 			}
 			last[j] = max(last[j], serial)

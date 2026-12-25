@@ -35,6 +35,10 @@ type State struct {
 	Wars *diplomacy.Wars
 	// Duties holds the notices of war and the calls to arms.
 	Duties *diplomacy.Duties
+	// Conferences holds the peace conferences.
+	Conferences *diplomacy.Conferences
+	// Courts holds the favour and the fate of the minor nations.
+	Courts *diplomacy.Courts
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -72,7 +76,8 @@ func (s *State) books() vision.Books {
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
-		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties,
+		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties, Peace: peaceBook{s},
+		Minors: s.Courts,
 	}
 }
 
@@ -255,6 +260,12 @@ func (s *State) State(c *kernel.Coder) {
 		if s.Duties, err = diplomacy.NewDuties(s.World.Content()); err != nil {
 			c.Fail("duties: %v", err)
 		}
+		if s.Conferences, err = diplomacy.NewConferences(s.World.Content()); err != nil {
+			c.Fail("peace conferences: %v", err)
+		}
+		if s.Courts, err = diplomacy.NewCourts(s.World); err != nil {
+			c.Fail("minor nations: %v", err)
+		}
 		if s.Standing, err = orders.New(s.World); err != nil {
 			c.Fail("standing orders: %v", err)
 		}
@@ -272,6 +283,11 @@ func (s *State) State(c *kernel.Coder) {
 		s.Treaties.StatePacts(c)
 		s.Duties.State(c)
 		s.Military.StateRuled(c)
+	}
+	if c.Err() == nil && c.Since(12) {
+		s.Wars.StatePoints(c)
+		s.Conferences.State(c)
+		s.Courts.State(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
@@ -340,13 +356,19 @@ func (s *State) check(c *kernel.Coder) {
 	if err := s.Duties.Validate(s.Wars, s.Treaties); err != nil {
 		c.Fail("%v", err)
 	}
+	if err := s.Conferences.Validate(s.World, s.Wars); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Courts.Validate(s.World, s.Wars); err != nil {
+		c.Fail("%v", err)
+	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Market.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
 	}
-	for n := range s.World.Nations() {
+	for n := range s.World.Players() {
 		for _, e := range s.Standing.Rules(n.ID) {
 			if e.Offer > s.Market.Issued(n.ID) { // Otherwise the rule could get an offer that it did not post.
 				c.Fail("a rule of nation %d has an offer that never was", n.ID)
@@ -361,19 +383,19 @@ func (s *State) check(c *kernel.Coder) {
 	}
 }
 
-// checkSeats checks that each nation has exactly one seat.
+// checkSeats checks that each nation has exactly one seat, and a minor one none.
 func (s *State) checkSeats() error {
 	taken := map[world.NationID]bool{} // For lookup only.
 	for i, id := range s.seats {
 		if id == 0 {
 			continue
 		}
-		if _, ok := s.World.Nation(id); !ok || taken[id] {
+		if !s.World.IsPlayer(id) || taken[id] {
 			return fmt.Errorf("%w: seat %d", ErrSeats, i+1)
 		}
 		taken[id] = true
 	}
-	for n := range s.World.Nations() {
+	for n := range s.World.Players() {
 		if !taken[n.ID] {
 			return fmt.Errorf("%w: nation %d has none", ErrSeats, n.ID)
 		}

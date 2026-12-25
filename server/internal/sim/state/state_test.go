@@ -59,7 +59,7 @@ var realContent = sync.OnceValue(func() *content.Set {
 func fullMatch() Config {
 	c := Config{Content: realContent(), Seed: []byte("sixteen byte seed"), Seats: map[kernel.Seat]string{}}
 	seat := kernel.Seat(kernel.MaxSeats)
-	for key := range c.Content.Nations.All() {
+	for key := range c.Content.Playable() {
 		if seat < 1 {
 			break
 		}
@@ -124,7 +124,7 @@ func newTestMatch(t testing.TB) *Match {
 	for key := range realContent().Units.All() {
 		unitType = key
 	}
-	for n := range m.State().World.Nations() {
+	for n := range m.State().World.Players() {
 		capital, _ := m.State().World.Province(n.Capital)
 		town, _ := m.State().World.Town(capital.Town)
 		if _, err := m.State().World.AddUnit(n.ID, unitType, town.Hex); err != nil {
@@ -153,6 +153,17 @@ func TestNewMatchCanBeRestoredAtOnce(t *testing.T) {
 	}
 }
 
+// firstUnit returns the unit that newTestMatch gave to the first nation. Those of the others follow in order. The ones
+// before it are garrisons of minor nations.
+func firstUnit(m *Match) world.UnitID {
+	for u := range m.State().World.Units() {
+		if u.Owner == 1 {
+			return u.ID
+		}
+	}
+	return 0
+}
+
 // play runs ticks up to and including the last one. Every third tick one seat orders its unit about.
 func play(t testing.TB, m *Match, last kernel.Tick) {
 	t.Helper()
@@ -162,7 +173,7 @@ func play(t testing.TB, m *Match, last kernel.Tick) {
 			nation, _ := m.State().Nation(seat)
 			id := kernel.CommandID{}
 			binary.BigEndian.PutUint64(id[:], uint64(tick)) //nolint:gosec // Not negative.
-			r, err := m.Submit(seat, id, binary.BigEndian.AppendUint32(nil, uint32(nation)))
+			r, err := m.Submit(seat, id, binary.BigEndian.AppendUint32(nil, uint32(firstUnit(m)+world.UnitID(nation)-1)))
 			if err != nil || r.Result != kernel.Waiting {
 				t.Fatalf("Submit() = %+v, %v", r, err)
 			}
@@ -226,7 +237,7 @@ func TestRestoredMatchCarriesOn(t *testing.T) {
 	// The match had something in every part, or this would prove little.
 	s := straight.State()
 	value, _ := s.Relations.Relation(1, 2)
-	if len(s.Ledger.Accounts()) != kernel.MaxSeats || value == 0 || len(slices.Collect(s.World.Deposits())) == 0 {
+	if len(s.Ledger.Accounts()) < kernel.MaxSeats || value == 0 || len(slices.Collect(s.World.Deposits())) == 0 {
 		t.Errorf("%d accounts, relation %d", len(s.Ledger.Accounts()), value)
 	}
 }
@@ -375,6 +386,8 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		"research_queue_limit":    tech.ErrBalance,
 		"spy_maximum":             espionage.ErrBalance,
 		"call_answer_hours":       diplomacy.ErrBalance,
+		"conference_hours":        diplomacy.ErrBalance,
+		"war_points_town":         diplomacy.ErrBalance,
 	} {
 		files := fstest.MapFS{}
 		root := os.DirFS("../../../../content")
@@ -505,7 +518,10 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"State.atWar",  // Only for tests, see its comment.
 		"World.occupied", "Treaties.wars",
 		"Wars.truceTicks", "Wars.memory", "Wars.transfer", "Wars.unrest", "Wars.homelands", // Follow from the content.
-		"Wars.foes", "Wars.revision", // Follow from the wars.
+		"Wars.foes", "Wars.revision", "Wars.points", // Follow from the wars and the content.
+		"Conferences.war", "Conferences.length", "Conferences.pause", "Conferences.least", "Conferences.provinces",
+		"Conferences.province", "Conferences.capital", "Conferences.share", "Conferences.ducats", // From the content.
+		"Conferences.revision", "Military.felled", // Only for vision, and nothing between two ticks.
 		"Espionage.revision",
 		"Duties.answer", "Duties.revision", // From the content, and only tells vision to look again.
 		"Ledger.revision", "Economy.revision", "Tech.revision", "Military.revision", // They only tell vision to look again.
@@ -514,6 +530,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Clause.Term",                            // An interface. The tests of sim/diplomacy check every kind of term.
 		"Entry.Rule",                             // The same. The tests of sim/orders check every kind of rule.
 		"Book.assets", "Book.most", "Book.pause", // From the content.
+		"Courts.rules", "Courts.players", "Courts.revision", "court.minor", "court.lands", "Market.minor", // The same.
 		"list.nation",     // The nations of the world, in order.
 		"Book.revision",   // Only tells vision to look again.
 		"Economy.reserve", // How the parts are connected.

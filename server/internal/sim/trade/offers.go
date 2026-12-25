@@ -35,7 +35,8 @@ type offer struct {
 	// partners are the only nations that may take part, in ascending order. If there are none, all may.
 	partners []world.NationID
 	// serials has the number of the offer for each nation that may see it, by position, and 0 for others. Each
-	// nation counts only the offers that it may see, so its number says nothing about others.
+	// nation counts only the offers that it may see, so its number says nothing about others. An offer of a minor
+	// nation has 0 for whoever did not know that nation then, and never reaches them.
 	serials []uint64
 }
 
@@ -122,7 +123,7 @@ func (x *Market) Post(m Match, tick kernel.Tick, nation world.NationID, t Terms)
 		return 0, err
 	}
 	for i, id := range x.nations {
-		if id == nation || o.admits(id) {
+		if id == nation || o.admits(id) && x.reaches(m, at, i) {
 			x.issued[i]++
 			o.serials[i] = x.issued[i]
 		}
@@ -131,6 +132,12 @@ func (x *Market) Post(m Match, tick kernel.Tick, nation world.NationID, t Terms)
 	x.offers = append(x.offers, o)
 	x.revision++
 	return kernel.Accepted, nil
+}
+
+// reaches reports whether a new offer of the nation at a position reaches that at another. Minor nations trade only
+// with nations that have a seat and know them.
+func (x *Market) reaches(m Match, from, to int) bool {
+	return !x.minor[from] || !x.minor[to] && (m.Met == nil || m.Met(x.nations[to], x.nations[from]))
 }
 
 // find returns the place of the offer of a nation that the nation knows by a serial number, or -1.
@@ -158,6 +165,24 @@ func (x *Market) Cancel(l *economy.Ledger, nation world.NationID, serial uint64)
 	x.offers = slices.Delete(x.offers, i, i+1)
 	x.revision++
 	return kernel.Accepted, nil
+}
+
+// CancelAll takes back every offer of a nation.
+func (x *Market) CancelAll(l *economy.Ledger, nation world.NationID) error {
+	kept := x.offers[:0]
+	for i := range x.offers {
+		o := x.offers[i]
+		if o.nation != nation {
+			kept = append(kept, o)
+			continue
+		}
+		if err := o.release(l); err != nil {
+			return err
+		}
+		x.revision++
+	}
+	x.keep(kept)
+	return nil
 }
 
 func (m *Match) inDefault(nation world.NationID) bool {

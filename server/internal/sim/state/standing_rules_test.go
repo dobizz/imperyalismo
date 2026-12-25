@@ -398,8 +398,8 @@ func TestReadsVersion9(t *testing.T) {
 		queueCommand(capitalOf(t, m, england).Key, "road", ""))
 	data := encoded(t, m.State())
 	old := slices.Concat(data[:len(data)-chanceSize-addedIn10(t, m.State())], data[len(data)-chanceSize:])
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(9, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(9, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) || len(s.Standing.Rules(england)) != 1 {
@@ -421,7 +421,7 @@ func TestOffersOfRulesAreSaved(t *testing.T) {
 	if n := len(marketOf(t, m, 1).GetOwnOffers()); n != 2 {
 		t.Fatalf("%d offers", n)
 	}
-	saved, err := Restore(snapshot(t, m), realContent())
+	saved, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -454,7 +454,7 @@ func TestRestoreRefusesOffersThatNeverWere(t *testing.T) {
 		t.Fatal("no offer in the state")
 	}
 	data[at+i] = 100
-	if _, err := kernel.DecodeState(data, blank(realContent())); err == nil || !strings.Contains(err.Error(), "never was") {
+	if _, err := kernel.DecodeState(data, blank(playersOnly())); err == nil || !strings.Contains(err.Error(), "never was") {
 		t.Errorf("DecodeState() = %v", err)
 	}
 }

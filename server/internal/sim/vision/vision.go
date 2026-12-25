@@ -86,6 +86,10 @@ type Vision struct {
 	dutyRevision uint64
 	// relationRevision and treatyRevision are the same for relations and for treaties.
 	relationRevision, treatyRevision uint64
+	// peaceRevision is the same for the points of wars and the conferences.
+	peaceRevision uint64
+	// minorRevision is the same for minor nations.
+	minorRevision uint64
 }
 
 // state is the part of a world that vision depends on.
@@ -136,6 +140,8 @@ func (u *source) seen() seenUnit { return seenUnit{u.Owner, u.Type} }
 
 // sight is what one nation sees and has seen.
 type sight struct {
+	// minor is set for a minor nation. It fights by what it sees, but no part of a view besides the map is made for it.
+	minor bool
 	// eyes counts the units, provinces and towns of the nation that see each hex. It is what allies share.
 	eyes []uint32
 	// lit and unlit list the hexes that this update adds to those that the nation sees by its eyes, and takes away.
@@ -193,6 +199,10 @@ type sight struct {
 	// relations is the same for how all nations stand, by key, and treaties for its treaties and proposals.
 	relations []*pb.Relation
 	treaties  *pb.Treaties
+	// peace is the same for the points in its wars and the peace conferences that it may know of.
+	peace *pb.PeaceTalks
+	// minors is the same for the minor nations that it knows of, by key.
+	minors []*pb.MinorNation
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
@@ -229,6 +239,7 @@ func newVision(w *world.World, params Params, secret Secret) *Vision {
 			v.nations = append(v.nations, nil)
 		}
 		v.nations[n.ID] = &sight{
+			minor:        n.Minor,
 			eyes:         make([]uint32, hexCount),
 			sources:      make([]uint32, hexCount),
 			lastSeen:     make([]uint32, hexCount),
@@ -344,8 +355,10 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readWarfare()
 	v.readOccupations()
 	v.readObligations()
+	v.readMinors() // Before the relations.
 	v.readRelations()
 	v.readTreaties()
+	v.readPeace()
 }
 
 // look works out what everybody sees in a new state. It first finds what each nation sees by its own eyes, and then

@@ -184,7 +184,8 @@ func (s *session) appendPairs(pairs []pairing, buys, sells []bid, i int) []pairi
 			continue
 		}
 		landed := (sell.price*100 + 99 - t.tariff) / (100 - t.tariff) // Rounded up, for the seller.
-		if landed > buy.price || !buy.admits(sell.nation) || !sell.admits(buy.nation) {
+		if landed > buy.price || !buy.admits(sell.nation) || !sell.admits(buy.nation) ||
+			buy.serials[sell.at] == 0 || sell.serials[buy.at] == 0 {
 			continue
 		}
 		pairs = append(pairs, pairing{
@@ -286,6 +287,9 @@ func (s *session) settle(buy, sell bid, p *pairing) error {
 	}
 	if len(buy.partners)+len(sell.partners) == 0 {
 		s.note(sell.good, s.rules.hour(s.tick), p.units, int64(gross))
+	}
+	if s.m.Traded != nil {
+		s.m.Traded(buy.nation, sell.nation, gross)
 	}
 	s.revision++
 	return s.m.Ledger.Move(transfers...)

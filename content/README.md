@@ -64,10 +64,13 @@ Land: `p` plains, `a` farmland, `f` forest, `j` jungle, `h` hills, `m` mountains
   regional: [other_tech]       # also known at the start, shared with neighbours
   capital: example_province    # one of the provinces
   provinces: [example_province]
+  minor: false                 # true for a nation that no player can have; leave out otherwise
 ```
 
 - List several rulers if they ruled together, or if one nation stands for several realms. `from` is the year in which the reign began, and `circa` marks an uncertain year.
 - A province belongs to at most one nation. Give it to the nation that governed its town, itself or through a local ruler who was its vassal or tributary. Leave out other lands: they belong to minor nations.
+- A **minor nation** has `minor: true`. It needs a capital and provinces, and has no head start or regional technologies. Leave out its rulers if no source gives their years. There can be at most 47. No event can have one as an actor, because it decides nothing. See [Minor nations](../docs/design/gameplay.md#minor-nations).
+- Land of a minor nation is no longer free for the player nations nearby. `TestContentNationsAreViable` checks that each of them still has within reach what the [start](../docs/design/gameplay.md#start) promises.
 - Every playable nation needs a head start. See [Technologies](#technologies) for the rules.
 - Every playable nation needs a ruler and a source other than Wikipedia. Give the revision of each Wikipedia page.
 

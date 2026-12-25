@@ -272,7 +272,7 @@ func TestContractsInSnapshot(t *testing.T) {
 	if got := send(t, m, 2, acceptFrom("england", 1)); got != kernel.Accepted {
 		t.Fatal(got)
 	}
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

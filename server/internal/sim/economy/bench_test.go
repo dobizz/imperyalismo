@@ -47,7 +47,7 @@ func fill(b *testing.B, w *world.World, l *Ledger, e *Economy) {
 		}
 	}
 	for p := range w.Provinces() {
-		if p.Sea || p.Owner == 0 {
+		if p.Sea || !w.IsPlayer(p.Owner) {
 			continue
 		}
 		at := e.province(p.ID)

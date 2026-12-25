@@ -51,6 +51,7 @@ func marketOf(t *testing.T, m *Match, seat kernel.Seat) *pb.Market {
 func newDuel(t *testing.T) *Match {
 	t.Helper()
 	config := fullMatch()
+	config.Content = playersOnly()
 	config.Seats = map[kernel.Seat]string{1: "england", 2: "france", 3: "venice"}
 	m, err := New(config)
 	if err != nil {
@@ -148,7 +149,7 @@ func TestTradeOutlivesARestart(t *testing.T) {
 	if len(france.GetCargo()) != 1 || len(france.GetPrices()) != 1 || len(marketOf(t, m, 1).GetCargo()) != 0 {
 		t.Fatalf("France sees %v", france)
 	}
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,10 +242,25 @@ func (x bonds) State(c *kernel.Coder) {
 	x.s.Military.StateRuled(c)
 }
 
-// addedIn11 returns how many bytes of the state came with version 11.
+// addedIn11 returns how many bytes of the state came with version 11 and after it.
 func addedIn11(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, bonds{s})) - len(encoded(t, nothing{}))
+	return len(encoded(t, bonds{s})) - len(encoded(t, nothing{})) + addedIn12(t, s)
+}
+
+// peaces codes the points of wars, the conferences and the minor nations, which version 12 added.
+type peaces struct{ s *State }
+
+func (x peaces) State(c *kernel.Coder) {
+	x.s.Wars.StatePoints(c)
+	x.s.Conferences.State(c)
+	x.s.Courts.State(c)
+}
+
+// addedIn12 returns how many bytes of the state came with version 12.
+func addedIn12(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, peaces{s})) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.
@@ -297,15 +313,15 @@ func TestReadsVersion3(t *testing.T) {
 	m := newDuel(t)
 	data := encoded(t, m.State())
 	old := data[:len(data)-addedSince(t, m, 3)]
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(3, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(3, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	s.Military.SetChanceFrom(chanceOf(t, data))
 	if string(encoded(t, s)) != string(data) {
 		t.Error("the state differs")
 	}
-	if _, err := kernel.DecodeState(old, blank(realContent())); !errors.Is(err, kernel.ErrEncoding) {
+	if _, err := kernel.DecodeState(old, blank(playersOnly())); !errors.Is(err, kernel.ErrEncoding) {
 		t.Errorf("read as the newest version: %v", err)
 	}
 }
@@ -322,7 +338,7 @@ func TestBrokenMarketStopsTheMatch(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Restore(snapshot(t, m), realContent()); !errors.Is(err, kernel.ErrEncoding) {
+	if _, err := Restore(snapshot(t, m), playersOnly()); !errors.Is(err, kernel.ErrEncoding) {
 		t.Errorf("Restore() = %v, want ErrEncoding", err)
 	}
 	if err := runEconomy(m.State(), 300, nil); err == nil || !strings.Contains(err.Error(), "market") {

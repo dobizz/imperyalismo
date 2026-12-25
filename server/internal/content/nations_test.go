@@ -1,14 +1,18 @@
 package content_test
 
 import (
+	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
+	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 )
 
 // playable lists the nations that docs/design/world-and-history.md offers to players.
@@ -139,7 +143,128 @@ func TestRepositoryWorld(t *testing.T) {
 			t.Errorf("the capital of %s is %+v", n.Key, capital)
 		}
 	}
-	if count != 24 {
-		t.Errorf("%d nations take part, want 24", count)
+	if want := len(playable) + len(minor); count != want {
+		t.Errorf("%d nations take part, want %d", count, want)
+	}
+}
+
+// minor lists the minor nations of the content.
+var minor = []string{"brunei", "hungary", "kilwa", "scotland"}
+
+// TestRepositoryMinorNations checks what the rules of Load do not.
+func TestRepositoryMinorNations(t *testing.T) {
+	set := repositoryContent(t)
+	var got, seats []string
+	for key, n := range set.Nations.All() {
+		if !n.Minor {
+			continue
+		}
+		got = append(got, key)
+		if !slices.ContainsFunc(n.Sources, func(s string) bool { return !strings.HasPrefix(s, "Wikipedia") }) {
+			t.Errorf("%s cites only Wikipedia", key)
+		}
+		for _, s := range n.Sources {
+			if !strings.Contains(s, "(revision ") {
+				t.Errorf("%s: no revision in %s", key, s)
+			}
+		}
+		for _, r := range n.Rulers {
+			if r.From > 1500 {
+				t.Errorf("%s: %s ruled only from %d", key, r.Name, r.From)
+			}
+		}
+		for _, ref := range n.Provinces {
+			if p, _ := set.Map.Get(string(ref)); p.Culture != n.Culture {
+				t.Logf("%s has %s, whose main culture is %s", key, ref, p.Culture)
+			}
+		}
+	}
+	for key := range set.Playable() {
+		seats = append(seats, key)
+	}
+	if !slices.Equal(got, minor) || !slices.Equal(seats, playable) {
+		t.Errorf("minor nations %v and playable ones %v", got, seats)
+	}
+}
+
+func minorNation(key, provinces, more string) string {
+	return "- {key: " + key + ", name: N, culture: test, sources: [\"Test fixture, not a real source\"], minor: true, provinces: [" +
+		provinces + "]" + more + "}\n"
+}
+
+func TestMinorNationRules(t *testing.T) {
+	const free, alsoFree, taken = "province_2_2", "province_3_2", "province_1_0"
+	for name, tt := range map[string]struct {
+		yaml string
+		want []string
+	}{
+		"valid":       {minorNation("small", free, ", capital: "+free), nil},
+		"no capital":  {minorNation("small", "", ""), []string{"a minor nation needs one"}},
+		"has a start": {minorNation("small", free, ", capital: "+free+", head_start: wheel, regional: [wheel]"), []string{"head_start: a minor", "regional: a minor"}},
+		"land of a player": {
+			minorNation("small", free+", "+taken, ", capital: "+free), []string{`provinces[1]: "province_1_0" belongs to "nation_b"`},
+		},
+		"land of another": {
+			minorNation("small", free, ", capital: "+free) + minorNation("tiny", alsoFree+", "+free, ", capital: "+alsoFree),
+			[]string{`provinces[1]: "province_2_2" belongs to "small"`},
+		},
+	} {
+		files := worldtest.Files()
+		files["nations/minor.yaml"] = &fstest.MapFile{Data: []byte(tt.yaml)}
+		_, err := content.Load(files)
+		if (err == nil) != (tt.want == nil) {
+			t.Errorf("%s: %v", name, err)
+		}
+		for _, want := range tt.want {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: %v, want %q", name, err, want)
+			}
+		}
+	}
+}
+
+func TestMostMinorNations(t *testing.T) {
+	load := func(count int) error {
+		var b strings.Builder
+		for i := range count {
+			// All in one province, which is another problem than their number.
+			b.WriteString(minorNation(fmt.Sprintf("small_%c%c", 'a'+i/26, 'a'+i%26), "province_2_2", ", capital: province_2_2"))
+		}
+		files := worldtest.Files()
+		files["nations/minor.yaml"] = &fstest.MapFile{Data: []byte(b.String())}
+		_, err := content.Load(files)
+		return err
+	}
+	const problem = "at most 47 minor nations"
+	if err := load(content.MostMinorNations); strings.Contains(err.Error(), problem) {
+		t.Error(err)
+	}
+	if err := load(content.MostMinorNations + 1); !strings.Contains(err.Error(), problem) {
+		t.Error(err)
+	}
+}
+
+func TestEventsHaveNoMinorActors(t *testing.T) {
+	files := fstest.MapFS{}
+	if err := fs.WalkDir(os.DirFS("../../../content"), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile("../../../content/" + name) //nolint:gosec // A file of the repository.
+		files[name] = &fstest.MapFile{Data: data}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	files["events/test.yaml"] = &fstest.MapFile{Data: []byte(`- key: test_event
+  name: Test
+  sources: ["Test fixture, not a real source"]
+  text: Test
+  window: {from: 1500, to: 1500}
+  actors: [venice, kilwa]
+  effects: [{kind: transfer_money, nation: venice, other: kilwa, money: 100}]
+`)}
+	if _, err := content.Load(files); err == nil || !strings.Contains(err.Error(), `actors[1]: "kilwa" is a minor nation`) {
+		t.Errorf("Load() = %v", err)
 	}
 }

@@ -126,7 +126,7 @@ func TestMoveAndStopCommands(t *testing.T) {
 	if got := sendAll(t, m, 1, marchCommand(goal, own...)); got[0] != ok {
 		t.Fatal(got)
 	}
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

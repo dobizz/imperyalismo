@@ -12,6 +12,7 @@ export interface PageProps
   extends Pick<
     View,
     | "relations"
+    | "minorNations"
     | "treaties"
     | "contracts"
     | "obligations"
@@ -19,6 +20,8 @@ export interface PageProps
     | "embassies"
     | "economy"
     | "technology"
+    | "peaceTalks"
+    | "occupations"
   > {
   catalogue: Catalogue;
   nationName: (key: string) => string;
@@ -27,6 +30,8 @@ export interface PageProps
   /** The minute of the match, so that the pages are drawn once a minute and not with every view. */
   minute: number;
   diplomacy: Diplomacy;
+  /** The provinces that the player knows as those of a nation, now. */
+  provincesOf: (nation: string) => string[];
 }
 
 /** How long it is from a minute of the match to a tick: "2 h 5 min". */
@@ -34,14 +39,15 @@ export function timeTo(tick: number, minute: number): string {
   return formatMinutes(Math.max(1, Math.ceil(tick / TICKS_PER_MINUTE) - minute));
 }
 
-/** The other nations, by name. */
+/** The other nations that players have, by name. */
 export function othersOf({
   relations,
+  minorNations,
   own,
   nationName,
-}: Pick<PageProps, "relations" | "own" | "nationName">): Readonly<Relation>[] {
+}: Pick<PageProps, "relations" | "minorNations" | "own" | "nationName">): Readonly<Relation>[] {
   return [...relations.values()]
-    .filter(({ nation }) => nation !== own)
+    .filter(({ nation }) => nation !== own && !minorNations.has(nation))
     .sort((a, b) => nationName(a.nation).localeCompare(nationName(b.nation)));
 }
 

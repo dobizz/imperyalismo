@@ -38,7 +38,7 @@ func newSite(t *testing.T, nations ...string) *site {
 	s.store = store.New(s.pool)
 	logger := telemetry.NewLogger(s.log)
 	gate := auth.New(auth.Config{PublicURL: testOrigin}, s.store, logger)
-	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1", NationNames: map[string]string{"france": "France"}})
+	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1", NationNames: map[string]string{"france": "France"}, Minor: []lobby.Nation{{Key: "kilwa", Name: "Kilwa"}}})
 	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger)))
 	return s
 }
@@ -309,5 +309,5 @@ func TestListNations(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, "france")
 	s.signIn("alice")
-	s.equal("nations", s.want(http.StatusOK, "alice", get, "/api/nations", ""), `{"nations":[{"key":"france","name":"France"}]}`)
+	s.equal("nations", s.want(http.StatusOK, "alice", get, "/api/nations", ""), `{"minor":[{"key":"kilwa","name":"Kilwa"}],"nations":[{"key":"france","name":"France"}]}`)
 }

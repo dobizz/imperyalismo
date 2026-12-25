@@ -138,7 +138,10 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 		}
 	}
 	for u := range w.Units() {
-		n, _ := e.position(u.Owner)
+		n, ok := e.position(u.Owner)
+		if !ok { // Nobody pays for the garrisons of minor nations.
+			continue
+		}
 		to := &costs[n]
 		if e.rules.soldiers[u.Type] {
 			to = &army[n]

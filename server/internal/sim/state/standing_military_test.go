@@ -230,7 +230,7 @@ func TestAttackedArmyWithdraws(t *testing.T) {
 	if !ok {
 		t.Fatal("no feed")
 	}
-	restored, err := Restore(snapshot(t, alone.Match), realContent())
+	restored, err := Restore(snapshot(t, alone.Match), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -527,7 +527,7 @@ func TestMilitaryRulesKeepReserves(t *testing.T) {
 	if len(slices.Collect(s.World.Units())) == 0 {
 		t.Error("nobody was recruited")
 	}
-	saved, err := Restore(snapshot(t, m), realContent())
+	saved, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,6 +40,10 @@ func (m *benchMatch) Submit(context.Context, kernel.Seat, store.Source, kernel.C
 	return kernel.Receipt{}, match.ErrStopped
 }
 
+func (m *benchMatch) Preview(context.Context, kernel.Seat, *pb.PreviewOrders) (*pb.OrdersPreview, error) {
+	return nil, match.ErrNoView
+}
+
 func (m *benchMatch) Seats() []store.Seat   { return m.seats }
 func (m *benchMatch) Tick() kernel.Tick     { return 0 }
 func (m *benchMatch) Done() <-chan struct{} { return nil }
@@ -64,7 +68,7 @@ func benchmarkSockets(b *testing.B, every int) {
 	m := &benchMatch{viewers: make(chan match.Viewer, 1), feeds: make(chan *vision.Feed, 1)}
 	seats := map[kernel.Seat]string{}
 	tickets := &fakeStore{tickets: map[string]store.SocketTicket{}}
-	for key := range set.Nations.All() {
+	for key := range set.Playable() {
 		if no := len(seats) + 1; no <= kernel.MaxSeats {
 			seats[kernel.Seat(no)] = key //nolint:gosec // At most 16.
 			m.seats = append(m.seats, store.Seat{No: no, User: store.UserID(key), Controller: store.ControllerHuman})

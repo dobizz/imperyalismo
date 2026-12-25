@@ -127,7 +127,7 @@ func TestRebellionNeitherMakesNorDestroys(t *testing.T) {
 	if q := m.State().Military.Queue(land.ID); len(q) != 1 || q[0].People == 0 {
 		t.Fatalf("the recruits are not under way: %+v", q)
 	}
-	other, err := Restore(snapshot(t, m), realContent())
+	other, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func seaZone(t *testing.T, w *world.World) world.ProvinceID {
 
 func mustRestore(t *testing.T, data []byte) *Match {
 	t.Helper()
-	m, err := Restore(data, realContent())
+	m, err := Restore(data, playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func TestReadsVersion5(t *testing.T) {
 	added := len(encoded(t, governance{s.Economy})) + len(encoded(t, embassies{s.Treaties})) +
 		len(encoded(t, shortages{s.Military})) - 3*len(encoded(t, nothing{})) + addedIn8(t, s)
 	chance := len(state) - chanceSize
-	old := slices.Concat(state[:chance-added], state[chance:])
+	old := beforeMinors(s, slices.Concat(state[:chance-added], state[chance:]))
 	sum := sha256.Sum256(old)
 	packed := bytes.NewBuffer(append([]byte{'I', 'M', 'P', 'Y', 0, 5}, sum[:]...))
 	w, err := flate.NewWriter(packed, flate.BestSpeed)

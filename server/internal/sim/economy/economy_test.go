@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -62,7 +63,7 @@ func newGame(t *testing.T, seed string) *game {
 func newWorld(t testing.TB, seed string) *world.World {
 	t.Helper()
 	var nations []string
-	for key := range realContent().Nations.All() {
+	for key := range realContent().Playable() {
 		nations = append(nations, key)
 	}
 	w, err := world.New(realContent(), nations)
@@ -295,7 +296,7 @@ func TestStartIsViable(t *testing.T) {
 		g := newGame(t, seed)
 		g.check()
 		food := map[world.NationID]kernel.Quantity{}
-		for n := range g.w.Nations() {
+		for n := range g.w.Players() {
 			for _, f := range g.e.rules.food {
 				food[n.ID] -= g.has(n.ID, f)
 			}
@@ -304,7 +305,7 @@ func TestStartIsViable(t *testing.T) {
 			}
 		}
 		g.produce()
-		for n := range g.w.Nations() {
+		for n := range g.w.Players() {
 			var eats kernel.Quantity
 			camps := 0
 			for p := range g.w.Provinces() {
@@ -442,7 +443,7 @@ func TestRandomEconomiesConserve(t *testing.T) {
 	g.raise(debtor, 1000)
 	for round := range 20 {
 		for p := range g.w.Provinces() {
-			if p.Sea {
+			if p.Sea || g.w.IsMinor(p.Owner) {
 				continue
 			}
 			at := g.e.province(p.ID)
@@ -467,7 +468,7 @@ func TestRandomEconomiesConserve(t *testing.T) {
 				at.buildings = append(at.buildings, b)
 			}
 		}
-		for n := range g.w.Nations() {
+		for n := range g.w.Players() {
 			for _, a := range g.l.Assets() {
 				if q := random.Int64N(9000) - 4000; q > 0 {
 					g.give(n.ID, a, kernel.Quantity(q))
@@ -657,5 +658,72 @@ func TestNewRefuses(t *testing.T) {
 `)}
 	if err := build(files); !errors.Is(err, ErrContent) {
 		t.Errorf("a farm with a workshop: %v", err)
+	}
+}
+
+// Minor nations have farms for whoever gets their land, but nothing happens on it until then.
+func TestLandOfMinorNationsStandsStill(t *testing.T) {
+	g := newGame(t, someSeed)
+	var land []world.Province
+	for p := range g.w.Provinces() {
+		if g.w.IsMinor(p.Owner) {
+			land = append(land, p)
+		}
+	}
+	people := map[world.ProvinceID]People{}
+	for _, p := range land {
+		people[p.ID] = g.e.People(p.ID)
+		if len(g.e.Buildings(p.ID)) == 0 || g.e.Population(p.ID) == 0 {
+			t.Errorf("%s has no farms or no people", p.Key)
+		}
+		if goods := g.e.Yields(g.w, p.ID); len(goods) == 0 || !slices.IsSorted(goods) {
+			t.Errorf("%s yields %v", p.Key, goods)
+		}
+	}
+	if len(land) != 8 {
+		t.Errorf("%d provinces", len(land))
+	}
+	for tick := range kernel.Tick(120) {
+		if err := errors.Join(g.e.Run(g.w, g.l, tick*300), g.l.Check()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := g.e.Govern(g.w, g.l, goodName); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range land {
+		if g.e.People(p.ID) != people[p.ID] {
+			t.Errorf("the people of %s changed from %+v to %+v", p.Key, people[p.ID], g.e.People(p.ID))
+		}
+	}
+	for n := range g.w.Minors() {
+		if len(maps.Collect(g.l.Balances(NationAccount(n.ID)))) != 0 {
+			t.Errorf("%s has goods", n.Key)
+		}
+	}
+	if g.e.Yields(g.w, 0) != nil {
+		t.Error("no province yields something")
+	}
+}
+
+// A hidden deposit must not show in what a province yields.
+func TestYieldsKeepDepositsHidden(t *testing.T) {
+	g := newGame(t, someSeed)
+	hidden := 0
+	for d := range g.w.Deposits() {
+		if !d.Hidden {
+			continue
+		}
+		hidden++
+		at := g.w.Tile(d.Hex).Province
+		seen := slices.ContainsFunc(slices.Collect(g.w.Deposits()), func(o world.Deposit) bool {
+			return !o.Hidden && o.Good == d.Good && g.w.Tile(o.Hex).Province == at
+		})
+		if got := slices.Contains(g.e.Yields(g.w, at), Asset(d.Good)); got != seen {
+			t.Errorf("province %d yields %s: %t, want %t", at, d.Good, got, seen)
+		}
+	}
+	if hidden == 0 {
+		t.Error("no hidden deposit")
 	}
 }

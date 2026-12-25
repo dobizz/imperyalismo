@@ -22,12 +22,15 @@ func decodeDeclareWar(m *pb.DeclareWar) (order, error) {
 
 // owns gives the same answer for a nation that is not in the match and for oneself.
 func (o declareWar) owns(s *State, nation world.NationID) bool {
-	other, ok := s.nationByKey(o.other)
+	other, ok := s.nationByKey(nation, o.other)
 	return ok && other != nation
 }
 
 func (o declareWar) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	other, _ := s.nationByKey(o.other)
+	other, _ := s.nationByKey(nation, o.other)
+	if s.World.IsMinor(other) && s.Courts.Fate(other) != diplomacy.Free { // Everybody who knows it is told that.
+		return kernel.NotAble, nil
+	}
 	// A bankrupt nation is out of the game. Whether the other one is bankrupt is not asked, which would tell.
 	if s.bankrupt(nation) || s.Wars.MayDeclare(tick, nation, other) != nil || s.Duties.Notified(nation, other) {
 		return kernel.NotAble, nil
@@ -64,6 +67,7 @@ func (s *State) startWar(tick kernel.Tick, nation, other world.NationID, defence
 	if err := s.Wars.Declare(tick, nation, other, caused); err != nil {
 		return fmt.Errorf("declare war: %w", err)
 	}
+	s.Courts.Offend(nation, other)
 	cause := diplomacy.WarDeclared
 	if !caused {
 		cause = diplomacy.WarWithoutCause
@@ -132,7 +136,9 @@ func (s *State) transferOccupied(tick kernel.Tick) error {
 			}
 			continue
 		}
-		s.Wars.Conquered(p.Owner, p.Occupier, id)
+		if err := s.conquered(p.Owner, p.Occupier, id); err != nil {
+			return fmt.Errorf("transfer: %w", err)
+		}
 		if err := s.Cede(id, p.Occupier, tick); err != nil {
 			return fmt.Errorf("transfer: %w", err)
 		}
@@ -140,6 +146,9 @@ func (s *State) transferOccupied(tick kernel.Tick) error {
 	}
 	if !ceded {
 		return nil
+	}
+	if err := s.endMinors(tick); err != nil {
+		return err
 	}
 	return s.Ledger.Check()
 }

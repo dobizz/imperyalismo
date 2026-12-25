@@ -204,11 +204,14 @@ type nationView struct {
 }
 
 func (h *Matches) nations(w http.ResponseWriter, _ *http.Request, _ store.User) {
-	views := []nationView{}
-	for _, n := range h.lobby.Nations() {
-		views = append(views, nationView(n))
+	list := func(nations []lobby.Nation) []nationView {
+		views := []nationView{}
+		for _, n := range nations {
+			views = append(views, nationView(n))
+		}
+		return views
 	}
-	sendJSON(w, http.StatusOK, map[string][]nationView{"nations": views})
+	sendJSON(w, http.StatusOK, map[string][]nationView{"nations": list(h.lobby.Nations()), "minor": list(h.lobby.MinorNations())})
 }
 
 func (h *Matches) pickNation(w http.ResponseWriter, r *http.Request, user store.User) {

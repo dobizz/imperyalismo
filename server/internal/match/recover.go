@@ -9,6 +9,7 @@ import (
 	"math"
 	"time"
 
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -37,6 +38,9 @@ type Game interface {
 	Feed(seat kernel.Seat) (*vision.Feed, bool)
 	// Capture copies the game quickly. pack makes a snapshot of the copy, in any goroutine.
 	Capture() (pack func() ([]byte, error), err error)
+	// PreviewOrders copies the game quickly. run says what the standing orders of a seat would do now, in any
+	// goroutine. ok is false for a seat without a nation.
+	PreviewOrders(seat kernel.Seat, request *pb.PreviewOrders) (run func() (*pb.OrdersPreview, error), ok bool, err error)
 }
 
 // Setup is what a new game depends on besides the rules and the game data.

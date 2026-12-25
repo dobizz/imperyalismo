@@ -38,6 +38,7 @@ func disbandCommand(unit uint64) *pb.Command {
 func duel(t *testing.T) *Match {
 	t.Helper()
 	config := fullMatch()
+	config.Content = playersOnly()
 	config.Seats = map[kernel.Seat]string{1: "england", 2: "france"}
 	m, err := New(config)
 	if err != nil {
@@ -296,7 +297,7 @@ func TestInsolventArmy(t *testing.T) {
 	if insolvent == 0 || first.done < 2 || first.done > 14 || first.morale != world.FullMorale-1 {
 		t.Fatalf("insolvent at tick %d with %+v", insolvent, first)
 	}
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

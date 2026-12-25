@@ -82,7 +82,7 @@ func TestCombatInAMatch(t *testing.T) {
 		}
 	}
 
-	restored, err := Restore(snapshot(t, m), realContent())
+	restored, err := Restore(snapshot(t, m), playersOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestUnitsOfVersion4(t *testing.T) {
 	nation := nationAt(t, m, 1)
 	var tech string
 	percent := int64(0)
-	for key, x := range realContent().Techs.All() {
+	for key, x := range playersOnly().Techs.All() {
 		for _, e := range x.Effects {
 			if e.Stat == content.StatStrength && e.Class == content.ClassInfantry {
 				tech, percent = key, e.Percent
@@ -138,8 +138,8 @@ func TestUnitsOfVersion4(t *testing.T) {
 	}
 	const length = 3 + 3 // The strength, and the full strength of more than 8,191.
 	old := slices.Delete(slices.Clone(data[:len(data)-addedSince(t, m, 4)]), start, start+length)
-	s := blank(realContent())
-	if _, err := kernel.DecodeOldState(4, old, s); err != nil {
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(4, beforeMinors(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	want := kernel.Quantity(10_000 * (100 + percent) / 100)

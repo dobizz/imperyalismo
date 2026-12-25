@@ -33,7 +33,7 @@ func (v *Vision) readEmbassies() {
 	}
 	v.embassyRevision = v.books.Embassies.Revision()
 	for id, s := range v.nations {
-		if s != nil {
+		if s != nil && !s.minor {
 			now := v.viewEmbassies(v.books.Embassies.Sightings(world.NationID(id))) //nolint:gosec // An index.
 			if embassyDelta(s.embassies, now) != nil {
 				s.embassies = now

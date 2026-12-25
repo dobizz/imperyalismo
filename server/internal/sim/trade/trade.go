@@ -42,6 +42,11 @@ type Match struct {
 	// TariffIncome returns what a nation gets for each 100 of its tariffs, from its technologies. What is above
 	// 100 is new money, which the income of the nation limits, and less than 100 counts as 100.
 	TariffIncome func(world.NationID) int64
+	// Met reports whether a nation knows that a minor one exists. The offers of a minor nation reach only those
+	// that knew it when it posted them.
+	Met func(nation, minor world.NationID) bool
+	// Traded is told what a sale between two nations was worth, with the tariff.
+	Traded func(buyer, seller world.NationID, value kernel.Quantity)
 }
 
 // Market holds the offers, tariffs, embargoes, shipments and recent prices of a match. Create it with [New].
@@ -51,6 +56,7 @@ type Match struct {
 type Market struct {
 	rules   rules
 	nations []world.NationID // In ascending order. It never changes. A position is one in this list.
+	minor   []bool           // By position, whether the nation is a minor one. It never changes.
 
 	offers    []offer // By id.
 	lastOffer uint32
@@ -100,7 +106,7 @@ func New(w *world.World) (*Market, error) {
 	}
 	m := &Market{rules: rules}
 	for n := range w.Nations() {
-		m.nations = append(m.nations, n.ID)
+		m.nations, m.minor = append(m.nations, n.ID), append(m.minor, n.Minor)
 	}
 	m.issued = make([]uint64, len(m.nations))
 	m.policies = make([]policy, len(m.nations)*len(m.nations))
