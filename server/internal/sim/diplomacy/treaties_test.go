@@ -379,6 +379,7 @@ func TestNewTreatiesErrors(t *testing.T) {
 		"treaty_schedule_interval_hours_maximum": 1, "treaty_schedule_instalments_maximum": 1,
 		"treaty_schedule_hours_maximum": 1, "treaty_loan_repayment_percent_maximum": 100, "treaty_loans_maximum": 1,
 		"treaty_late_hours": 1, "treaty_contract_trust_hours": 1,
+		"war_notice_hours": 1,
 	}
 	if _, err := NewTreaties(testRules(t, numbers)); err != nil {
 		t.Error(err)
@@ -406,7 +407,7 @@ func TestTreatyFieldsAreEncoded(t *testing.T) {
 	b := newTable(t)
 	b.propose(3, alice, bruno, grain(Recipient, 1, 2))
 	for _, path := range kerneltest.Unencoded(b.Treaties, func() []byte { return save(t, b.Treaties) }, "Treaties.rules", "Treaties.knowledge", "Treaties.revision", "Treaties.reports", "Treaties.contracts", "Treaties.trusted",
-		"Treaties.bank", "Treaties.wars", "Clause.Term") {
+		"Treaties.bank", "Treaties.wars", "Treaties.partings", "Treaties.pacts", "Clause.Term") {
 		t.Errorf("%s is not encoded", path)
 	}
 	term := b.list[0].Clauses[0].Term.(*Payment)

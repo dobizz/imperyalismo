@@ -68,6 +68,62 @@ message ViewSnapshot {
   StandingOrders standing_orders = 28;
   // Where the supply of the nation itself reaches. There is never anything here about that of another.
   SupplyReach supply_reach = 29;
+  // The pacts of the nation, and the notices and calls to war that it has a part in. Not set if there are none.
+  Obligations obligations = 30;
+}
+
+// Obligations is what the pacts of a nation mean for it. Others learn of none of it.
+message Obligations {
+  // By nation.
+  repeated Pact pacts = 1;
+  // By nation, those received first.
+  repeated WarNotice notices = 2;
+  // By nation and enemy, those sent first.
+  repeated CallToWar calls = 3;
+}
+
+// Pact says that a declaration of war on another nation gives notice, and what else binds the two.
+message Pact {
+  // The key of the other nation.
+  string nation = 1;
+  // The closest pact in force between the two. Unspecified if none is, but the nation has broken one a short while
+  // ago.
+  PactKind kind = 2;
+  // How many ticks after a declaration the war starts, while a pact is in force, and 0 otherwise.
+  uint32 notice_ticks = 3;
+  // Until when a declaration gives notice because the nation broke a pact, or 0. The war starts at that tick.
+  uint32 until_tick = 4;
+}
+
+// Each kind of pact includes those before it.
+enum PactKind {
+  PACT_KIND_UNSPECIFIED = 0;
+  PACT_KIND_NON_AGGRESSION = 1;
+  PACT_KIND_DEFENSIVE = 2;
+  PACT_KIND_ALLIANCE = 3;
+}
+
+// WarNotice is a war that will start by itself.
+message WarNotice {
+  // The key of the other nation.
+  string nation = 1;
+  // Whether this nation gave the notice, and otherwise it received it.
+  bool given = 2;
+  // The tick at which the war starts.
+  uint32 start_tick = 3;
+}
+
+// CallToWar is a call to join a war that nobody has answered yet.
+message CallToWar {
+  // The key of the other nation: the caller if the call was received, and otherwise the one that was called.
+  string nation = 1;
+  // The key of the nation that the caller is at war with.
+  string enemy = 2;
+  bool received = 3;
+  // The tick at which silence becomes a refusal.
+  uint32 until_tick = 4;
+  // Only for the nation that was called: refusing costs relation, reputation and the pact.
+  bool binding = 5;
 }
 
 // Warfare says who is at war. Wars are public. Truces and causes are those of the nation that gets the view.
@@ -402,6 +458,8 @@ message ViewDelta {
   StandingOrders standing_orders = 28;
   // Not set if the supply of the nation reaches as far as before. Otherwise it replaces the part.
   SupplyReach supply_reach = 29;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Obligations obligations = 30;
 }
 
 // HexChange gives several hexes the same new state. Their terrain and province never change.

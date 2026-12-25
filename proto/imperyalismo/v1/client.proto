@@ -32,7 +32,7 @@ message Command {
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
   // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
   // 50 to 59 and 70 to 79 for the
-  // military, 60 to 69 for technology and espionage, and 80 to 89 for standing orders.
+  // military, 60 to 69 for technology and espionage, and 80 to 83 for standing orders. 84 is for diplomacy.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -74,6 +74,7 @@ message Command {
     PutRule put_rule = 81;
     MoveRule move_rule = 82;
     RemoveRule remove_rule = 83;
+    AnswerCall answer_call = 84;
   }
 }
 
@@ -120,10 +121,14 @@ message ChooseEvent {
 
 // TreatyTerm is one part of a treaty. Later tasks add kinds.
 //
-// An embassy, a trade agreement and an embargo last the whole hours that they name, from the signature, and
-// then end by themselves. A command is MALFORMED if the hours are outside the limits of the game. It is
+// An embassy, a trade agreement, an embargo and a pact last the whole hours that they name, from the signature,
+// and then end by themselves. A command is MALFORMED if the hours are outside the limits of the game. It is
 // NOT_ABLE if it asks for an embassy or a trade agreement that the two nations have, or for a trade agreement
 // or an embargo without an embassy between them, neither in force nor in the same terms.
+//
+// The pacts are the non-aggression pact, the defensive pact and the alliance. Each includes those before it. A
+// treaty has at most one. A command is NOT_ABLE if it asks for one that the two nations have, or that is included
+// in one that they have.
 message TreatyTerm {
   oneof term {
     TreatyPayment payment = 1;
@@ -134,11 +139,45 @@ message TreatyTerm {
     TreatySubsidy subsidy = 6;
     TreatyLoan loan = 7;
     TreatyPeace peace = 8;
+    TreatyNonAggressionPact non_aggression_pact = 9;
+    TreatyDefensivePact defensive_pact = 10;
+    TreatyAlliance alliance = 11;
   }
+}
+
+// TreatyNonAggressionPact makes a declaration of war between the two give notice first.
+message TreatyNonAggressionPact {
+  uint32 hours = 1;
+}
+
+// TreatyDefensivePact makes each of the two call the other when a nation starts a war against it.
+message TreatyDefensivePact {
+  uint32 hours = 1;
+}
+
+// TreatyAlliance makes each of the two call the other in every war. The units of each are at home with the other.
+message TreatyAlliance {
+  uint32 hours = 1;
+}
+
+// AnswerCall joins the war of a partner that has called the sender, or refuses. The result is INVALID_TARGET if
+// there is no such call, whatever the reason. Joining starts a war with the enemy, with a cause, or gives it notice
+// if the sender has a pact with it. Refusing a call that binds costs relation and reputation, and ends the
+// defensive pact or alliance with the caller.
+message AnswerCall {
+  // The key of the nation that called.
+  string caller = 1;
+  // The key of the nation that it called against.
+  string enemy = 2;
+  bool join = 3;
 }
 
 // DeclareWar starts a war with a nation, which is mutual. It ends all treaties between the two as broken by
 // the sender. It is refused during a war or a truce.
+//
+// If the two have a pact, or the sender broke one a short while ago, the war starts only after a notice, and all
+// else that a declaration does happens then. The notice ends the pacts between them at once. It cannot be taken
+// back, and a second one is refused. The view says beforehand whether there would be a notice, see Obligations.
 message DeclareWar {
   // The key of the other nation.
   string nation = 1;
