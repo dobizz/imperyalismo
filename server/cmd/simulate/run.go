@@ -23,6 +23,9 @@ import (
 type options struct {
 	simulate.Options
 	profile string
+	// compare has the lower and the higher level, or nothing. The higher one must win at least so many percent.
+	compare []string
+	least   float64
 }
 
 func run(ctx context.Context, contentDir string, args []string, out, info io.Writer) (err error) {
@@ -61,11 +64,32 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 		return err
 	}
 	_, _ = fmt.Fprintf(info, "%d matches, %d at a time: %.2f days, %s\n", done, o.Parallel, days(ticks), speed(ticks, time.Since(began)))
+	results := struct {
+		Matches    []simulate.Match     `json:"matches"`
+		Comparison *simulate.Comparison `json:"comparison,omitempty"`
+	}{Matches: matches}
+	if o.compare != nil {
+		c := simulate.Compare(matches, o.compare[0], o.compare[1])
+		results.Comparison = &c
+		describe(info, &c)
+		if err == nil && c.Rate < o.least {
+			err = fmt.Errorf("%w: %s beat %s in %v%% of the matches, at least %v%% are needed", errRate, c.High.Level, c.Low.Level, c.Rate, o.least)
+		}
+	}
 	encoder := json.NewEncoder(out)
 	encoder.SetIndent("", "  ")
-	return errors.Join(err, encoder.Encode(struct {
-		Matches []simulate.Match `json:"matches"`
-	}{matches}))
+	return errors.Join(err, encoder.Encode(results))
+}
+
+var errRate = errors.New("the higher level is not good enough")
+
+func describe(info io.Writer, c *simulate.Comparison) {
+	_, _ = fmt.Fprintf(info, "%s beat %s in %v of %d matches: %v%%, from %v%% to %v%% with a confidence of 95%%\n",
+		c.High.Level, c.Low.Level, c.High.Wins, c.Matches, c.Rate, c.Least, c.Most)
+	for _, s := range []simulate.Side{c.High, c.Low} {
+		_, _ = fmt.Fprintf(info, "%-6s  place %.1f, first in %d, score %.0f = economy %.0f + diplomacy %.0f + military %.0f, %d lost, %.0f orders a match, %.0f refused\n",
+			s.Level, s.Place, s.Winners, s.Total, s.Economy, s.Diplomacy, s.Military, s.Lost, s.Orders, s.Refused)
+	}
 }
 
 func days(ticks kernel.Tick) float64 { return float64(ticks) / float64(simulate.TicksPerDay) }
@@ -85,6 +109,8 @@ func parse(args []string, info io.Writer) (options, error) {
 	seats := flags.String("seats", "", "nation:level for each seat, separated by commas; without the nation it is drawn, as in france:hard,:easy")
 	nations := flags.Int("nations", kernel.MaxSeats, "number of nations, drawn from the seed; not together with -seats")
 	levels := flags.String("levels", "medium", "levels of the drawn nations, separated by commas and repeated: easy, medium, hard, insane")
+	compare := flags.String("compare", "", "two levels, the lower one first, as in easy,medium: half of the nations get each, every seed is played twice with the levels swapped, and the results say who is better; instead of -levels and -seats")
+	flags.Float64Var(&o.least, "least", 0, "fail if the higher level of -compare wins a smaller part of the matches, in percent")
 	flags.IntVar(&o.Parallel, "parallel", max(1, runtime.NumCPU()/2), "matches at a time; they give the same results whatever it is")
 	flags.StringVar(&o.profile, "cpuprofile", "", "write a CPU profile to this file")
 	if err := flags.Parse(args); err != nil {
@@ -97,6 +123,14 @@ func parse(args []string, info io.Writer) (options, error) {
 	flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	if given["seats"] && (given["nations"] || given["levels"]) {
 		return o, errors.New("-seats cannot go together with -nations or -levels")
+	}
+	if given["compare"] {
+		if o.compare = strings.Split(strings.ReplaceAll(*compare, " ", ""), ","); len(o.compare) != 2 || o.compare[0] == o.compare[1] || given["seats"] || given["levels"] {
+			return o, errors.New("-compare needs two different levels, without -seats and -levels")
+		}
+		o.Mirrored, *levels = true, *compare
+	} else if given["least"] {
+		return o, errors.New("-least needs -compare")
 	}
 	if given["hours"] {
 		end := math.Round(*hours * float64(kernel.Governance))

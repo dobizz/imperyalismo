@@ -70,26 +70,59 @@ func TestSeatsThatAreDrawn(t *testing.T) {
 	}
 }
 
+func TestTwoLevelsAreCompared(t *testing.T) {
+	t.Parallel()
+	args := strings.Fields("-seed 4 -matches 2 -nations 4 -hours 0.05 -compare easy,medium -least")
+	var out, info strings.Builder
+	if err := run(t.Context(), contentDir, append(args, "0"), &out, &info); err != nil {
+		t.Fatal(err)
+	}
+	var results struct {
+		Matches    []simulate.Match
+		Comparison simulate.Comparison
+	}
+	if err := json.Unmarshal([]byte(out.String()), &results); err != nil {
+		t.Fatal(err)
+	}
+	m, c := results.Matches, results.Comparison
+	if len(m) != 2 || m[0].Seed != 4 || m[1].Seed != 4 || !m[1].Mirrored || m[0].Seats[0].Level != "easy" || m[1].Seats[0].Level != "medium" ||
+		c.Matches != 2 || c.Low.Level != "easy" || c.High.Level != "medium" || c.Low.Wins+c.High.Wins != 2 {
+		t.Errorf("results %+v", results)
+	}
+	if !strings.Contains(info.String(), "medium beat easy in ") || !strings.Contains(info.String(), "\neasy    place ") {
+		t.Errorf("it says\n%s", &info)
+	}
+	out.Reset()
+	if err := run(t.Context(), contentDir, append(args, "100.5"), &out, &info); !errors.Is(err, errRate) || !strings.Contains(out.String(), "comparison") {
+		t.Errorf("error %v, printed %q", err, &out)
+	}
+}
+
 func TestWhatRunRefuses(t *testing.T) {
 	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "missing", "cpu.out")
 	for args, want := range map[string]string{
-		"-speed 3":                   "not defined",
-		"now":                        `"now" is not a flag`,
-		"-matches 0":                 "0 matches",
-		"-parallel 0":                "0 matches at a time",
-		"-days 8":                    "7, 14 or 30",
-		"-hours 0":                   "more than 0 and at most 168 hours",
-		"-hours NaN":                 "more than 0",
-		"-days 14 -hours 337":        "at most 336 hours",
-		"-nations 17":                "from 1 to 16",
-		"-levels divine":             `no level "divine", there are [easy medium hard insane]`,
-		"-seats kongo":               `"kongo" is not like nation:level`,
-		"-seats atlantis:easy":       `no nation "atlantis"`,
-		"-seats kongo:easy -levels":  "flag needs an argument",
-		"-seats :easy -nations 3":    "cannot go together",
-		"-cpuprofile " + missing:     "missing",
-		"-hours 0.01 -matches -1000": "-1000 matches",
+		"-speed 3":                        "not defined",
+		"now":                             `"now" is not a flag`,
+		"-matches 0":                      "0 matches",
+		"-parallel 0":                     "0 matches at a time",
+		"-days 8":                         "7, 14 or 30",
+		"-hours 0":                        "more than 0 and at most 168 hours",
+		"-hours NaN":                      "more than 0",
+		"-days 14 -hours 337":             "at most 336 hours",
+		"-nations 17":                     "from 1 to 16",
+		"-levels divine":                  `no level "divine", there are [easy medium hard insane]`,
+		"-seats kongo":                    `"kongo" is not like nation:level`,
+		"-seats atlantis:easy":            `no nation "atlantis"`,
+		"-seats kongo:easy -levels":       "flag needs an argument",
+		"-seats :easy -nations 3":         "cannot go together",
+		"-compare easy":                   "two different levels",
+		"-compare easy,easy":              "two different levels",
+		"-compare easy,hard -levels easy": "without -seats and -levels",
+		"-least 65":                       "-least needs -compare",
+		"-compare easy,hard":              "1 mirrored matches",
+		"-cpuprofile " + missing:          "missing",
+		"-hours 0.01 -matches -1000":      "-1000 matches",
 	} {
 		var out strings.Builder
 		err := run(t.Context(), contentDir, strings.Fields(args), &out, &strings.Builder{})
