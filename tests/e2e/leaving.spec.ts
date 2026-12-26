@@ -41,7 +41,7 @@ test("a player leaves a match for good and another one joins it late", async ({
   await expect(carol.getByRole("alertdialog")).toHaveCount(0);
   await carol.getByRole("button", { name: "Leave match…" }).click();
   await carol.getByRole("button", { name: "Yes, leave" }).click();
-  await patiently(carol.getByRole("heading", { name: "Matches" })).toBeVisible();
+  await patiently(carol.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
   await patiently(carol.getByRole("heading", { name: "Open matches" })).toBeVisible();
   await expect(carol.getByText(name)).toHaveCount(0);
 
