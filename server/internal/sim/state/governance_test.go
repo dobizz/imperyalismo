@@ -269,6 +269,7 @@ func TestReadsVersion5(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored := mustRestore(t, packed.Bytes())
+	forgetTaxes(t, m)
 	if hash(t, restored) != hash(t, m) {
 		t.Error("the matches differ")
 	}

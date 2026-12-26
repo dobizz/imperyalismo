@@ -121,6 +121,8 @@ type treatyRules struct {
 	shortest     int64             // The fewest hours that an agreement lasts.
 	longest      int64             // And the most.
 	notice       kernel.Tick       // How long before a war a nation with a pact gives notice.
+	tribute      int64             // The highest tribute of a vassal, in percent.
+	annexation   kernel.Tick       // How long a nation must be a vassal before it can be annexed.
 
 	// Of subsidies and loans.
 	interval, instalments, scheduleHours int64 // The most hours between two, instalments, and hours in all.
@@ -153,6 +155,7 @@ type Treaties struct {
 	trusted   []trusted    // By nation.
 	bank      Bank         // See UseBank.
 	wars      Belligerents // See UseWars.
+	realm     Realm        // See UseRealm.
 	partings  []parting    // By breaker and other. See pacts.go.
 	pacts     pactTable    // Follows from the list.
 	revision  uint64       // See Revision.
@@ -183,7 +186,7 @@ func NewTreaties(set *content.Set) (*Treaties, error) {
 		mostHours = 100_000 // Far longer than a match.
 		mostItems = 100     // Keeps the state small.
 	)
-	t := &Treaties{knowledge: noKnowledge{}, bank: noBank{}, wars: noWar{}, rules: treatyRules{
+	t := &Treaties{knowledge: noKnowledge{}, bank: noBank{}, wars: noWar{}, realm: noRealm{}, rules: treatyRules{
 		assets:       economy.NewLedger(set).Assets(),
 		proposal:     hours(positive("treaty_proposal_hours", mostHours)),
 		kept:         hours(positive("treaty_kept_hours", mostHours)),
@@ -194,6 +197,8 @@ func NewTreaties(set *content.Set) (*Treaties, error) {
 		shortest:     positive("treaty_agreement_hours_minimum", mostHours),
 		longest:      positive("treaty_agreement_hours_maximum", mostHours),
 		notice:       hours(positive("war_notice_hours", mostHours)),
+		tribute:      positive("vassal_tribute_percent_maximum", 100),
+		annexation:   hours(positive("vassal_annexation_hours", mostHours)),
 
 		interval:         positive("treaty_schedule_interval_hours_maximum", mostHours),
 		instalments:      positive("treaty_schedule_instalments_maximum", mostItems),
@@ -261,8 +266,9 @@ func (t *Treaties) Bound(nation, target world.NationID) bool {
 }
 
 // permitted checks what a treaty needs of the two together, which both know: no second embassy or trade
-// agreement, no pact that is included in one that they have, and an embassy for the agreements that need one.
-func (t *Treaties) permitted(treaty *Treaty) error {
+// agreement, no pact that is included in one that they have, an embassy for the agreements that need one,
+// and what is public about vassals.
+func (t *Treaties) permitted(tick kernel.Tick, treaty *Treaty) error {
 	// Between two nations at war only a treaty with peace in it makes sense, and only between them does peace.
 	switch war := t.wars.AtWar(treaty.Proposer, treaty.Recipient); {
 	case war && !treaty.makesPeace():
@@ -289,6 +295,17 @@ func (t *Treaties) permitted(treaty *Treaty) error {
 		case *Pact:
 			if term.Level <= t.Pact(treaty.Proposer, treaty.Recipient) {
 				return ErrDuplicate
+			}
+			if term.Level >= PactDefensive && (t.Overlord(treaty.Proposer) != 0 || t.Overlord(treaty.Recipient) != 0) {
+				return ErrVassal
+			}
+		case *Vassalage:
+			if err := t.mayRule(treaty.nation(term.Vassal), treaty.nation(term.Vassal.Opposite())); err != nil {
+				return err
+			}
+		case *Annexation:
+			if err := t.mayAnnex(tick, treaty.nation(term.Vassal), treaty.nation(term.Vassal.Opposite())); err != nil {
+				return err
 			}
 		}
 	}
@@ -386,7 +403,7 @@ func (t *Treaties) propose(
 	if !t.sensible(&treaty) {
 		return 0, ErrTerms
 	}
-	if err := t.permitted(&treaty); err != nil {
+	if err := t.permitted(tick, &treaty); err != nil {
 		return 0, err
 	}
 	if !t.consents(tick, &treaty, Proposer) {
@@ -394,6 +411,9 @@ func (t *Treaties) propose(
 	}
 	if t.bankrupt(ledger, proposer) {
 		return 0, ErrCannotPay
+	}
+	if err := t.able(ledger, &treaty, Proposer); err != nil {
+		return 0, err
 	}
 	if t.discredited(&treaty, Proposer) {
 		return 0, ErrCredit
@@ -456,8 +476,12 @@ func (t *Treaties) sensible(treaty *Treaty) bool {
 			trades++
 		case *Peace:
 			peaces++
-		case *Pact:
+		case *Pact, *Vassalage: // A vassalage takes the place of a pact.
 			pacts++
+		case *Annexation:
+			if len(treaty.Clauses) > 1 {
+				return false
+			}
 		case *Embargo:
 			if slices.Contains(targets, term.Target) || treaty.Side(term.Target) != noSide {
 				return false
@@ -528,7 +552,7 @@ func (t *Treaties) Accept(
 	if lasting && signed >= t.rules.perPair {
 		return ErrLimit
 	}
-	if err := t.permitted(treaty); err != nil {
+	if err := t.permitted(tick, treaty); err != nil {
 		return err
 	}
 	// The proposer consented with the proposal, and what it knew then it still knows.
@@ -537,6 +561,12 @@ func (t *Treaties) Accept(
 	}
 	if t.bankrupt(ledger, nation) {
 		return ErrCannotPay
+	}
+	if err := t.able(ledger, treaty, Recipient); err != nil {
+		return err
+	}
+	if t.able(ledger, treaty, Proposer) != nil {
+		return ErrNoTreaty // As when the proposal has lapsed, which the next Run makes it do. It must not say why.
 	}
 	if t.discredited(treaty, Recipient) {
 		return ErrCredit
@@ -560,8 +590,17 @@ func (t *Treaties) Accept(
 	}
 	t.revision++
 	peace := treaty.makesPeace()
+	var vassal world.NationID
+	if _, term := treaty.vassalage(); term != nil {
+		vassal = treaty.nation(term.Vassal)
+	}
 	if !lasting {
 		t.remove(treaty.id)
+	}
+	if vassal != 0 {
+		if err := t.submit(tick, relations, vassal); err != nil {
+			return err
+		}
 	}
 	if !peace {
 		return nil
@@ -671,11 +710,15 @@ func (t *Treaties) remove(id uint32) {
 	t.list = slices.DeleteFunc(t.list, func(treaty Treaty) bool { return treaty.id == id })
 }
 
-// Run ends the proposals that nobody answered in time, or whose proposer has lost its credit, and carries out the terms that are due, with the
+// Run ends the proposals that nobody answered in time, or whose proposer has lost its credit or can no longer do
+// its part, and the vassalages whose overlord has no land. It carries out the terms that are due, with the
 // instalments of subsidies and loans on the hour. Call it at the economy cadence. A nation that has met a long
 // obligation by the end of its treaty is trusted more.
 func (t *Treaties) Run(tick kernel.Tick, ledger *economy.Ledger, relations *Relations) error {
 	if err := t.dropBankrupt(ledger); err != nil {
+		return err
+	}
+	if err := t.freeLandless(tick, relations); err != nil {
 		return err
 	}
 	if tick%kernel.Tick(kernel.Governance) == 0 {
@@ -685,7 +728,8 @@ func (t *Treaties) Run(tick kernel.Tick, ledger *economy.Ledger, relations *Rela
 	}
 	for i := 0; i < len(t.list); {
 		treaty := &t.list[i]
-		if t.expired(*treaty, tick) || !treaty.Signed && t.discredited(treaty, Proposer) {
+		if t.expired(*treaty, tick) ||
+			!treaty.Signed && (t.discredited(treaty, Proposer) || t.able(ledger, treaty, Proposer) != nil) {
 			if err := t.drop(ledger, treaty); err != nil {
 				return err
 			}
@@ -745,6 +789,9 @@ func (t *Treaties) Check(ledger *economy.Ledger, relations *Relations) error {
 		if _, ok := relations.Relation(p.breaker, p.other); !ok {
 			return fmt.Errorf("%w: a broken pact with a missing nation", ErrTreaties)
 		}
+	}
+	if err := t.checkVassals(); err != nil {
+		return err
 	}
 	covered := map[economy.Account]bool{} // For lookup only.
 	for i := range t.list {

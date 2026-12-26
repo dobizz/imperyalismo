@@ -52,7 +52,8 @@ func (o treatyOrder) apply(
 		return kernel.InvalidTarget, nil
 	case errors.Is(err, diplomacy.ErrLimit), errors.Is(err, diplomacy.ErrCannotPay), errors.Is(err, diplomacy.ErrCredit),
 		errors.Is(err, diplomacy.ErrKnowledge), errors.Is(err, diplomacy.ErrEmbassy),
-		errors.Is(err, diplomacy.ErrDuplicate), errors.Is(err, diplomacy.ErrAtWar), errors.Is(err, diplomacy.ErrAtPeace):
+		errors.Is(err, diplomacy.ErrDuplicate), errors.Is(err, diplomacy.ErrAtWar), errors.Is(err, diplomacy.ErrAtPeace),
+		errors.Is(err, diplomacy.ErrVassal), errors.Is(err, diplomacy.ErrAnnexation):
 		return kernel.NotAble, nil
 	}
 	return 0, err
@@ -86,7 +87,7 @@ func decodePropose(m *pb.ProposeTreaty) (order, error) {
 	return treatyOrder{m.GetNation(), 0, terms.thirds, func(
 		s *State, tick kernel.Tick, nation, other world.NationID, _ uint32,
 	) error {
-		if s.World.IsMinor(other) && s.Courts.Fate(other) != diplomacy.Free {
+		if s.ended(nation) || s.ended(other) {
 			return diplomacy.ErrNoTreaty
 		}
 		number, err := s.Treaties.Propose(tick, s.Ledger, nation, other, terms.in(s))
@@ -213,6 +214,14 @@ func decodeTerms(list []*pb.TreatyTerm) (sentTerms, error) {
 			term = diplomacy.NewPact(diplomacy.PactDefensive, int64(kind.DefensivePact.GetHours()))
 		case *pb.TreatyTerm_Alliance:
 			term = diplomacy.NewPact(diplomacy.PactAlliance, int64(kind.Alliance.GetHours()))
+		case *pb.TreatyTerm_Vassalage:
+			var vassal diplomacy.Side
+			vassal, err = decodeSide(kind.Vassalage.GetVassal())
+			term = &diplomacy.Vassalage{Vassal: vassal, Tribute: int64(kind.Vassalage.GetTributePercent())}
+		case *pb.TreatyTerm_Annexation:
+			var vassal diplomacy.Side
+			vassal, err = decodeSide(kind.Annexation.GetVassal())
+			term = &diplomacy.Annexation{Vassal: vassal}
 		default:
 			err = errTerm
 		}

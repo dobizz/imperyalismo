@@ -331,8 +331,9 @@ func TestReadsVersion4(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored.State().Military.SetChanceFrom(kernel.Hash{1}) // The only thing that nobody can know any more.
+	restored.State().Military.SetChanceFrom(kernel.Hash{1}) // Nobody can know this any more.
 	m.State().Military.SetChanceFrom(kernel.Hash{1})
+	forgetTaxes(t, m) // Nor this.
 	if hash(t, m) != hash(t, restored) {
 		t.Error("the restored match differs from one that had spies all along")
 	}

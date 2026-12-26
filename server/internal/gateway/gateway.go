@@ -34,7 +34,7 @@ const (
 	storeTimeout = 5 * time.Second
 )
 
-// Store is where tickets, sessions and the chat are kept. [store.Store] implements it.
+// Store is where tickets, sessions, the chat and the visits are kept. [store.Store] implements it.
 type Store interface {
 	IssueTicket(ctx context.Context, ticketHash, session []byte, match store.MatchID, lasts time.Duration) error
 	RedeemTicket(ctx context.Context, ticketHash []byte) (store.SocketTicket, error)
@@ -42,6 +42,9 @@ type Store interface {
 	SaveChat(ctx context.Context, match store.MatchID, user store.UserID, recipient int, body string) (store.ChatMessage, store.UserID, error)
 	Chat(ctx context.Context, match store.MatchID, user store.UserID, most int) (store.Chat, error)
 	MuteChat(ctx context.Context, match store.MatchID, user store.UserID, seat int, muted bool) error
+	// LastVisit returns the last tick at which the player was connected, or 0 before the first visit.
+	LastVisit(ctx context.Context, match store.MatchID, user store.UserID) (int64, error)
+	SaveVisit(ctx context.Context, match store.MatchID, user store.UserID, tick int64) error
 }
 
 // Match is a match that runs on this server, such as [match.Running].
@@ -49,6 +52,7 @@ type Match interface {
 	Attach(ctx context.Context, seat kernel.Seat, v match.Viewer) (detach func(), err error)
 	Submit(ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
 	Preview(ctx context.Context, seat kernel.Seat, request *pb.PreviewOrders) (*pb.OrdersPreview, error)
+	AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, lastVisit kernel.Tick) (*pb.AwayReport, error)
 	Seats() []store.Seat
 	Tick() kernel.Tick
 	Done() <-chan struct{}

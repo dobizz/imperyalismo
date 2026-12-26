@@ -49,6 +49,7 @@ type fakeStore struct {
 	ended   map[store.UserID]bool         // Whose session is over.
 	err     error
 	chat    fakeChat
+	visits  fakeVisits
 }
 
 func (f *fakeStore) set(change func()) {
@@ -191,7 +192,7 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	running, err := match.Start(ctx, match.Config{Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders})
+	running, err := match.Start(ctx, match.Config{Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders, Journal: s.game.Journal})
 	if err != nil {
 		t.Fatal(err)
 	}

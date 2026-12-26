@@ -217,34 +217,19 @@ func (s *State) troubled(minor world.NationID) bool {
 func (s *State) suits(nation, minor world.NationID) bool {
 	reputation, _ := s.Relations.Reputation(nation)
 	relation, _ := s.Relations.Relation(nation, minor)
-	return !s.bankrupt(nation) && reputation >= s.Courts.SuitorReputation() && relation >= 0
+	return !s.bankrupt(nation) && !s.Annals.Has(nation) && reputation >= s.Courts.SuitorReputation() && relation >= 0
 }
 
 // join makes a minor nation a part of another one, which gets its land, its money and its goods. Its garrison goes
 // home.
 func (s *State) join(tick kernel.Tick, minor, heir world.NationID) error {
-	var land []world.ProvinceID
-	for p := range s.World.Provinces() {
-		if p.Owner == minor {
-			land = append(land, p.ID)
-		}
-	}
 	if err := s.Market.CancelAll(s.Ledger, minor); err != nil { // What they hold goes to the heir too.
 		return err
 	}
-	for _, id := range land {
-		if err := s.Cede(id, heir, tick); err != nil {
-			return err
-		}
+	if err := s.cedeAll(tick, minor, heir); err != nil {
+		return err
 	}
-	from := economy.NationAccount(minor)
-	var estate []economy.Transfer
-	for asset, amount := range s.Ledger.Balances(from) {
-		estate = append(estate, economy.Transfer{
-			From: from, To: economy.NationAccount(heir), Asset: asset, Amount: amount, Reason: economy.Annexation,
-		})
-	}
-	if err := s.Ledger.Move(estate...); err != nil {
+	if err := s.bequeath(minor, heir); err != nil {
 		return err
 	}
 	return s.endMinor(tick, minor, heir)

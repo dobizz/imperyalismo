@@ -1,6 +1,7 @@
 package military
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
@@ -54,4 +55,52 @@ func (g *war) unitsOf(owner world.NationID) (list []world.UnitID) {
 		}
 	}
 	return list
+}
+
+// Nation 0 of the armies ends and nation 1 gets its units, one of them routed and one aboard a ship.
+func TestInheritUnits(t *testing.T) {
+	g := newWar(t)
+	gone, heir, third := g.armies[0], g.armies[1], g.armies[2]
+	besieger := g.at(gone, "pikemen", g.plain, 0)
+	broken := g.at(gone, "pikemen", g.plain, 1)
+	hunter := g.at(heir, "pikemen", g.walled, 0)
+	other := g.at(third, "pikemen", g.walled, 1)
+	guard := g.at(third, "pikemen", g.capital, 2)
+	g.tickSieges(5)
+	if !g.m.Besieged(g.plain) {
+		t.Fatal("no siege")
+	}
+	if err := g.w.SetMorale(broken.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	g.m.obtain(besieger).kind = world.OrderMove
+	for _, u := range []world.Unit{hunter, other} {
+		x := g.m.obtain(u)
+		x.kind, x.enemy, x.enemyOwner = world.OrderAttack, 7, gone
+	}
+	x := g.m.obtain(guard)
+	x.kind, x.enemy, x.enemyOwner = world.OrderAttack, 8, heir
+	if err := g.m.Inherit(g.w, gone, heir); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.unitsOf(gone)) != 0 || len(g.unitsOf(heir)) != 3 || g.m.Besieged(g.plain) {
+		t.Error("the units or the siege are left")
+	}
+	if g.m.find(besieger.ID) != nil || g.m.find(hunter.ID) != nil {
+		t.Error("an order is left")
+	}
+	if x := g.m.find(broken.ID); x == nil || !x.routed || x.owner != heir {
+		t.Errorf("the broken unit has %+v", x)
+	}
+	for _, u := range []world.Unit{other, guard} {
+		if x := g.m.find(u.ID); x == nil || x.enemyOwner != heir {
+			t.Errorf("unit %d has %+v", u.ID, x)
+		}
+	}
+	if err := g.m.validateMarches(g.w); err != nil {
+		t.Error(err)
+	}
+	if err := g.m.Inherit(g.w, heir, 99); !errors.Is(err, world.ErrNoNation) {
+		t.Errorf("to nobody: %v", err)
+	}
 }

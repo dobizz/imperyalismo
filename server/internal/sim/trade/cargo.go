@@ -86,6 +86,26 @@ func (x *Market) finish(l *economy.Ledger, i int, to economy.Account, reason eco
 	return nil
 }
 
+// Inherit gives the cargo on its way to a nation that is gone to its heir, whose land its towns are now. What the heir
+// itself had sold to that nation comes back to it at once, for nobody trades with itself.
+func (x *Market) Inherit(l *economy.Ledger, nation, heir world.NationID) error {
+	for i := 0; i < len(x.shipments); {
+		s := &x.shipments[i]
+		if s.buyer == nation && s.seller == heir {
+			if err := x.finish(l, i, economy.NationAccount(heir), economy.Shipment); err != nil {
+				return err
+			}
+			continue
+		}
+		if s.buyer == nation {
+			s.buyer = heir
+		}
+		i++
+	}
+	x.revision++
+	return nil
+}
+
 // Capture ends a shipment and gives its goods to the nation that has intercepted it. Whether that can happen
 // is for the caller to decide: task P5-09 does.
 func (x *Market) Capture(l *economy.Ledger, id uint32, captor world.NationID) error {

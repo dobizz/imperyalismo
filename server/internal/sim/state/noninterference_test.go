@@ -253,18 +253,19 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG, vassalRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
 	besieged world.ProvinceID
 	// battle is where two rivals fight in the second match only, if they do.
-	battle  *world.Hex
-	plan    []planned
-	sent    map[kernel.CommandID]planned
-	used    map[string]bool // The hidden changes that took effect.
-	own     int             // Commands of the player that were accepted.
-	reacted bool            // Whether a unit of the player went after another by itself.
+	battle    *world.Hex
+	plan      []planned
+	sent      map[kernel.CommandID]planned
+	used      map[string]bool // The hidden changes that took effect.
+	own       int             // Commands of the player that were accepted.
+	journaled int             // The most lines that the journal of the player had.
+	reacted   bool            // Whether a unit of the player went after another by itself.
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
@@ -280,6 +281,8 @@ type pair struct {
 	attacked  world.NationID
 	// suitors court the minor nations: the first in both matches, and the second in the second match only.
 	suitors []world.NationID
+	// lieges are an overlord and its vassal in both matches, and then others for a proposal in the second one.
+	lieges []world.NationID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -299,6 +302,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		allyRNG:   rand.New(rand.NewPCG(seed, 13)), //nolint:gosec // The same.
 		talksRNG:  rand.New(rand.NewPCG(seed, 14)), //nolint:gosec // The same.
 		minorRNG:  rand.New(rand.NewPCG(seed, 15)), //nolint:gosec // The same.
+		vassalRNG: rand.New(rand.NewPCG(seed, 16)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -654,6 +658,7 @@ var hiddenChanges = []hiddenChange{
 	{alliesChange, func(p *pair) { p.alliance.secret = p.alliance.nation != 0 }}, // See uniteOther and planAllies.
 	{talksChange, (*pair).planTalks},                                             // See talkSecretly.
 	{minorsChange, (*pair).courtSecretly},
+	{vassalsChange, (*pair).planVassals}, // See submitSecretly.
 }
 
 // secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
@@ -995,6 +1000,57 @@ func (p *pair) courtSecretly() {
 		give(p.t, p.other.Match, n.ID, "gunpowder", 1+kernel.Quantity(p.minorRNG.Int64N(1_000_000)))
 	}
 	p.used[minorsChange] = true
+}
+
+const vassalsChange = "tributes and proposals of vassals"
+
+// planVassals chooses rivals that have nothing to do with the player, nor any pact or duty that a vassalage could end.
+func (p *pair) planVassals() {
+	busy := slices.Concat(p.partners, p.traders[:], p.other.feud[:], p.other.siege[:], p.attackers,
+		[]world.NationID{p.foe, p.target, p.attacked, p.alliance.nation})
+	free := slices.DeleteFunc(slices.Clone(p.rivals), func(id world.NationID) bool {
+		s := p.other.State()
+		return slices.Contains(busy, id) || len(s.Treaties.Bonds(id))+len(s.Duties.Notices(id))+len(s.Duties.Calls(id)) > 0
+	})
+	p.vassalRNG.Shuffle(len(free), func(i, j int) { free[i], free[j] = free[j], free[i] })
+	p.lieges = free
+}
+
+// submitSecretly makes a rival the vassal of another in both matches, because everybody knows that. In the second match
+// it pays a tribute, there is a proposal to annex it, and others propose a vassalage.
+func (p *pair) submitSecretly() {
+	free := p.lieges
+	if len(free) < 2 {
+		return
+	}
+	overlord, vassal := free[0], free[1]
+	propose := func(s *State, tick kernel.Tick, from, to world.NationID, term diplomacy.Term) uint32 {
+		number, err := s.Treaties.Propose(tick, s.Ledger, from, to, []diplomacy.Term{term})
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		return number
+	}
+	for s, tribute := range map[*side]int64{p.plain: 0, p.other: 1 + p.vassalRNG.Int64N(30)} { // They do not touch.
+		number := propose(s.State(), 0, overlord, vassal, &diplomacy.Vassalage{Vassal: diplomacy.Recipient, Tribute: tribute})
+		if err := s.State().accept(0, vassal, overlord, number); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	s := p.other.State()
+	if len(free) > 3 {
+		term := &diplomacy.Vassalage{Vassal: diplomacy.Recipient, Tribute: p.vassalRNG.Int64N(31)}
+		// Not as the first proposal, which another change may sign. That would be public.
+		if err := s.closeProposal(0, free[2], free[3], propose(s, 0, free[2], free[3], term)); err != nil {
+			p.t.Fatal(err)
+		}
+		propose(s, 0, free[2], free[3], term)
+	}
+	propose(s, s.Treaties.Vassals()[0].Annexable, overlord, vassal, &diplomacy.Annexation{Vassal: diplomacy.Recipient})
+	if err := s.Treaties.Levy(s.Ledger, func(world.NationID) kernel.Quantity { return 1000 * kernel.One }); err != nil {
+		p.t.Fatal(err)
+	}
+	p.used[vassalsChange] = true
 }
 
 // stir gives provinces of others, far from all that the player sees, some unrest.
@@ -2057,7 +2113,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG, p.vassalRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -2072,6 +2128,7 @@ func (p *pair) change() {
 	p.uniteOther()
 	p.sameWars()
 	p.talkSecretly()
+	p.submitSecretly()
 	if len(p.used)+len(p.plan) == 0 { // None of them was possible in this match.
 		p.enrich()
 	}
@@ -2198,6 +2255,9 @@ func (p *pair) deliver(s *side, batch []delivery, planted leak) {
 			return u.GetRoute() != nil && u.GetOwner() == p.keys[p.player] && u.GetOrder() == nil
 		})
 		batch = append(batch, delivery{"view", tick, p.encode(view)})
+		journal := s.vision.Vision().Journal(p.player)
+		p.journaled = max(p.journaled, len(journal))
+		batch = append(batch, delivery{"journal", tick, fmt.Appendf(nil, "%+v", journal)})
 	}
 	if planted != nil {
 		batch = planted(p, s, batch)
@@ -2337,6 +2397,7 @@ func TestNonInterference(t *testing.T) {
 	uses := map[string]int{}
 	ran, acted := 0, 0
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
+	journals := 0                // Pairs in which the journal of the player told something.
 	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
 	struck, hit := 0, 0          // Pairs in which units of the player harmed others, and in which they were harmed.
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
@@ -2378,6 +2439,9 @@ func TestNonInterference(t *testing.T) {
 				}
 				if p.recruited(p.other, false) > p.alliance.planted {
 					hiddenArmies++
+				}
+				if p.journaled > 0 {
+					journals++
 				}
 				if p.reacted {
 					reacted++
@@ -2426,6 +2490,10 @@ func TestNonInterference(t *testing.T) {
 	}
 	if armies < longPairs/2 || hiddenArmies < 2 {
 		t.Errorf("new units of the player in %d pairs, and of others in %d", armies, hiddenArmies)
+	}
+	t.Logf("the journal of the player told something in %d pairs", journals)
+	if journals < pairCount/2 {
+		t.Errorf("the journal of the player told something in only %d pairs", journals)
 	}
 	t.Logf("units of the player went after others in %d pairs", reacted)
 	if reacted < minUses {
@@ -2534,6 +2602,20 @@ var leaks = map[string]leak{
 			for _, rival := range p.rivals {
 				for _, x := range s.State().Courts.Suits(rival) {
 					view.MinorNations = append(view.MinorNations, &pb.MinorNation{Favour: uint32(x.Favour)}) //nolint:gosec // Small.
+				}
+			}
+		})
+	},
+	"the tributes of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			view.Vassalages = &pb.Vassalages{}
+			for _, rival := range p.rivals {
+				for _, x := range s.State().Treaties.Of(rival) {
+					for _, c := range x.Clauses {
+						if term, ok := c.Term.(*diplomacy.Vassalage); ok {
+							view.Vassalages.Vassals = append(view.Vassalages.Vassals, &pb.Vassal{SinceTick: uint32(term.Tribute)}) //nolint:gosec // Small.
+						}
+					}
 				}
 			}
 		})
@@ -2792,6 +2874,16 @@ var leaks = map[string]leak{
 			}
 			return !s.State().Tech.Knows(p.target, content.TechRef(command.GetSendSpy().GetTechnology()))
 		})
+	},
+	"how many lines the journals of others have": func(p *pair, s *side, batch []delivery) []delivery {
+		for i := range batch {
+			for _, rival := range p.rivals {
+				if batch[i].what == "journal" {
+					batch[i].data = fmt.Append(batch[i].data, len(s.vision.Vision().Journal(rival)))
+				}
+			}
+		}
+		return batch
 	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {

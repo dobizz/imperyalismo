@@ -208,6 +208,12 @@ func (v *Vision) viewTerm(term diplomacy.Term, own diplomacy.Side) *pb.TreatyTer
 		case diplomacy.PactAlliance:
 			sent.Term = &pb.TreatyTerm_Alliance{Alliance: &pb.TreatyAlliance{Hours: hours}}
 		}
+	case *diplomacy.Vassalage:
+		sent.Term = &pb.TreatyTerm_Vassalage{Vassalage: &pb.TreatyVassalage{
+			Vassal: side(t.Vassal), TributePercent: uint32(t.Tribute),
+		}}
+	case *diplomacy.Annexation:
+		sent.Term = &pb.TreatyTerm_Annexation{Annexation: &pb.TreatyAnnexation{Vassal: side(t.Vassal)}}
 	}
 	return sent
 }

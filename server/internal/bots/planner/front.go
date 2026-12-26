@@ -43,12 +43,13 @@ type town struct {
 // front is the summary of a view for war. It is made again in each turn in which there is something to do, and the
 // parts of the plan add their orders to it.
 type front struct {
-	rules  *rules
-	view   *pb.ViewSnapshot
-	memory *memory
-	nation string
-	tick   int64
-	room   int // How many commands may still be given.
+	rules   *rules
+	view    *pb.ViewSnapshot
+	memory  *memory
+	nation  string
+	tick    int64
+	mandate mandate
+	room    int // How many commands may still be given.
 
 	enemies []string // The nations at war with this one.
 	allies  []string

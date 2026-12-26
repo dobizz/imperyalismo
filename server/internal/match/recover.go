@@ -36,6 +36,8 @@ type Game interface {
 	Hash() (kernel.Hash, error)
 	// Feed returns the start of a feed with what a seat may see, and whether the seat has a nation.
 	Feed(seat kernel.Seat) (*vision.Feed, bool)
+	// Journal returns a copy of what a seat may read about the last days, and whether the seat has a nation.
+	Journal(seat kernel.Seat) ([]vision.Entry, bool)
 	// Capture copies the game quickly. pack makes a snapshot of the copy, in any goroutine.
 	Capture() (pack func() ([]byte, error), err error)
 	// PreviewOrders copies the game quickly. run says what the standing orders of a seat would do now, in any

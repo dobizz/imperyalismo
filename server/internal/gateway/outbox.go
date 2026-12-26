@@ -36,8 +36,10 @@ type outbox struct {
 	mu      sync.Mutex
 	replies []*pb.ServerMessage // Everything but views.
 	views   []*pb.ServerMessage
-	missed  int           // Views in a row that were not made.
-	filled  chan struct{} // Has a value if there may be something to send.
+	later   []*pb.ServerMessage // What has to wait for the first view.
+	begun   bool                // The first view was shown.
+	missed  int                 // Views in a row that were not made.
+	filled  chan struct{}       // Has a value if there may be something to send.
 }
 
 func newOutbox() outbox { return outbox{filled: make(chan struct{}, 1)} }
@@ -73,7 +75,21 @@ func (o *outbox) step() pace {
 func (o *outbox) show(view *pb.ServerMessage) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.views = append(o.views, view)
+	o.views = append(append(o.views, view), o.later...)
+	o.later, o.begun = nil, true
+	o.signal()
+}
+
+// follow adds a message that must not overtake the views before it, of which there is at least one. It is for the few
+// that come once.
+func (o *outbox) follow(message *pb.ServerMessage) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.begun {
+		o.later = append(o.later, message)
+		return
+	}
+	o.views = append(o.views, message)
 	o.signal()
 }
 

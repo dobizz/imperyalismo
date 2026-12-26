@@ -523,9 +523,8 @@ export function UnitPanel({
       {problem && <span role="alert">{problem}</span>}
       {war && (
         <WarDialog
-          {...{ view, bridge }}
+          {...{ view, bridge, nationName }}
           nation={war.nation}
-          name={nationName(war.nation)}
           costs={military.war}
           attacks={war.attack !== undefined}
           busy={declaring}

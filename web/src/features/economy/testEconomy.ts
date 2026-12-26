@@ -145,6 +145,7 @@ export class FakeStore {
     stale: false,
     pending: [],
     chat: null,
+    report: null,
   };
   #listeners = new Set<() => void>();
   #answers: ((outcome: CommandOutcome) => void)[] = [];

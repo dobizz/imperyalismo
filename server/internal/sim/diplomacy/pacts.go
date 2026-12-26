@@ -69,6 +69,13 @@ func (t *Treaty) pact() (int, PactLevel) {
 	return 0, NoPact
 }
 
+// bars reports whether a treaty in force makes a declaration of war between its nations give notice.
+func (t *Treaty) bars() bool {
+	_, level := t.pact()
+	_, vassalage := t.vassalage()
+	return level != NoPact || vassalage != nil
+}
+
 // parting remembers that a nation broke a pact with another. Until its tick the nation still has to give notice of
 // war, so that nobody can break first and strike at once.
 type parting struct {
@@ -105,6 +112,10 @@ func (t *Treaties) pruneParting(tick kernel.Tick) {
 type pactTable struct {
 	bound [PactAlliance + 1][mostNations + 1]uint64
 	any   bool // Whether there is an alliance.
+	// overlord is that of each vassal, since the tick in since, and vassals has a bit for each nation that has one.
+	overlord [mostNations + 1]world.NationID
+	since    [mostNations + 1]kernel.Tick
+	vassals  uint64
 	// revision is that of the treaties that it was made from, once read is set.
 	revision uint64
 	read     bool
@@ -118,9 +129,15 @@ func (t *Treaties) pactsNow() *pactTable {
 	*table = pactTable{revision: t.revision, read: true}
 	for i := range t.list {
 		x := &t.list[i]
-		_, level := x.pact()
-		if level == NoPact || max(x.Proposer, x.Recipient) > mostNations {
+		if max(x.Proposer, x.Recipient) > mostNations {
 			continue
+		}
+		_, level := x.pact()
+		if _, term := x.vassalage(); term != nil {
+			vassal, overlord := x.nation(term.Vassal), x.nation(term.Vassal.Opposite())
+			table.overlord[vassal], table.since[vassal] = overlord, x.Since
+			table.vassals |= 1 << overlord
+			level = max(level, PactNonAggression)
 		}
 		for l := PactNonAggression; l <= level; l++ {
 			table.bound[l][x.Proposer] |= 1 << x.Recipient
@@ -131,7 +148,7 @@ func (t *Treaties) pactsNow() *pactTable {
 	return table
 }
 
-// Pact returns the closest pact in force between two nations.
+// Pact returns the closest pact in force between two nations. A vassal has a non-aggression pact with its overlord.
 func (t *Treaties) Pact(a, b world.NationID) PactLevel {
 	if max(a, b) <= mostNations {
 		table := t.pactsNow()
@@ -172,12 +189,16 @@ func (t *Treaties) NoticeUntil(tick kernel.Tick, nation, other world.NationID) (
 }
 
 // GiveNotice ends the pacts between two nations, for the war of which nation gives notice to other. A treaty with a
-// defensive pact or an alliance ends as broken by nation, whose reputation suffers once for all of them. A
+// defensive pact, an alliance or a vassalage ends as broken by nation, whose reputation suffers once for all of them. A
 // non-aggression pact ends without blame, and the rest of its treaty goes on.
 func (t *Treaties) GiveNotice(
 	tick kernel.Tick, ledger *economy.Ledger, relations *Relations, nation, other world.NationID,
 ) error {
-	broken := t.select2(nation, other, func(x *Treaty) bool { _, level := x.pact(); return level >= PactDefensive })
+	broken := t.select2(nation, other, func(x *Treaty) bool {
+		_, level := x.pact()
+		_, vassalage := x.vassalage()
+		return level >= PactDefensive || vassalage != nil
+	})
 	if err := t.breakAll(tick, ledger, relations, nation, other, broken); err != nil {
 		return err
 	}
@@ -185,8 +206,13 @@ func (t *Treaties) GiveNotice(
 }
 
 // Refuse ends the defensive pacts and alliances of a nation with the partner whose call it refuses. The rest of
-// their treaties goes on.
+// their treaties goes on. An overlord that refuses to protect its vassal loses it.
 func (t *Treaties) Refuse(tick kernel.Tick, relations *Relations, nation, caller world.NationID) error {
+	if t.protects(nation, caller) {
+		if err := t.Release(tick, relations, nation, caller); err != nil {
+			return err
+		}
+	}
 	return t.leave(tick, relations, nation, caller, PactDefensive)
 }
 
@@ -199,16 +225,10 @@ func (t *Treaties) leave(
 		treaty := t.byID(id)
 		at, _ := treaty.pact()
 		treaty.Clauses[at].Term.(*Pact).Ended = true
-		treaty.Clauses[at].Done = true
 		t.part(tick, nation, other)
-		if slices.ContainsFunc(treaty.Clauses, func(c Clause) bool { return !c.Done }) {
-			continue
-		}
-		if err := t.reward(tick, relations, treaty); err != nil {
+		if err := t.conclude(tick, relations, treaty, at); err != nil {
 			return err
 		}
-		t.remove(id)
-		t.forget()
 	}
 	return nil
 }

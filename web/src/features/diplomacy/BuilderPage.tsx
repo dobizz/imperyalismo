@@ -19,12 +19,13 @@ import {
   setAside,
   type TermDraft,
 } from "./drafts";
-import { othersOf, type PageProps, Terms } from "./shared";
+import { othersOf, type PageProps, Question, Terms } from "./shared";
+import { hiddenDebts, warningOf } from "./vassals";
 import type { Direction } from "./words";
 
 /** Writes a proposal, or the answer to one. */
 export function BuilderPage(props: PageProps) {
-  const { catalogue, nationName, diplomacy, economy, treaties } = props;
+  const { catalogue, nationName, diplomacy, economy, treaties, annexed } = props;
   const { draft, setDraft, proposing } = diplomacy;
   const { nation, answers, terms } = draft;
   const rules = catalogue.diplomacy;
@@ -32,6 +33,8 @@ export function BuilderPage(props: PageProps) {
   const { heading, around } = useFallbackFocus();
   /** Mistakes show once the player has tried to send, in the terms before this one. */
   const [tried, setTried] = useState(0);
+  /** The draft that the player is asked about. Changing it takes the question back. */
+  const [asked, setAsked] = useState<typeof draft>();
   const read = terms.map((term) => readTerm(term, rules));
   const right = read.flatMap(({ term }) => (term ? [term] : []));
   const complete = right.length === terms.length && terms.length > 0 && nation !== "";
@@ -41,6 +44,7 @@ export function BuilderPage(props: PageProps) {
   );
   const name = nationName(nation);
 
+  const warning = warningOf(right, name);
   const mistaken =
     !nation || terms.length === 0 || terms.some(({ id }, i) => id < tried && read[i]?.problems);
 
@@ -50,7 +54,9 @@ export function BuilderPage(props: PageProps) {
       return;
     }
     setTried(complete ? 0 : draft.next);
-    if (complete) {
+    if (complete && warning) {
+      setAsked(draft);
+    } else if (complete) {
       diplomacy.propose(right);
     }
   };
@@ -75,7 +81,9 @@ export function BuilderPage(props: PageProps) {
             value={nation}
             problem={tried > 0 && !nation ? "Choose a nation." : ""}
             set={(key) => setDraft(changeNation(draft, key))}
-            options={othersOf(props).map((one) => [one.nation, nationName(one.nation)])}
+            options={othersOf(props)
+              .filter((one) => !annexed.has(one.nation))
+              .map((one) => [one.nation, nationName(one.nation)])}
           />
         ) : (
           <p className="notice">
@@ -89,6 +97,9 @@ export function BuilderPage(props: PageProps) {
           {column("get", "You get")}
           {column("both", "Both of you")}
         </div>
+        {terms.some(({ kind }) => kind === "annexation") && (
+          <p className="hint">An annexation is the only term of its treaty.</p>
+        )}
         {full && <p className="hint">A treaty has at most {rules.terms_maximum} terms.</p>}
         {right.length > 0 && <Meaning {...{ props, terms: right, economy }} />}
         {tried > 0 && mistaken && (
@@ -97,6 +108,22 @@ export function BuilderPage(props: PageProps) {
               ? "Add at least one term."
               : "Something is missing. Look at the fields above."}
           </p>
+        )}
+        {warning && complete && asked === draft && !proposing && (
+          <Question
+            title={warning.title}
+            yes={warning.yes}
+            no={warning.no}
+            danger
+            onYes={() => {
+              setAsked(undefined);
+              diplomacy.propose(right);
+            }}
+            onNo={() => setAsked(undefined)}
+          >
+            <p className="blocked">{warning.words}</p>
+            <p>This is so as soon as {name} signs your proposal. You are not asked again.</p>
+          </Question>
         )}
         <div className="row">
           <button type="submit" className="button" aria-disabled={proposing}>
@@ -134,10 +161,12 @@ function Meaning({
   const rules = catalogue.diplomacy;
   const needs = setAside(terms);
   const { nation } = diplomacy.draft;
+  const debts = hiddenDebts(terms, nation ? nationName(nation) : "the other nation");
   return (
     <section aria-label="What it means" className="notice">
       <h4>If {nation ? nationName(nation) : "they"} sign this</h4>
       <Terms {...{ terms, catalogue, nationName }} />
+      {debts && <p className="blocked">{debts}</p>}
       <p>
         {needs.length > 0
           ? `Sending it sets aside ${listAmounts(needs, catalogue)} at once. You get that back if it is declined, withdrawn or lapses.`
@@ -167,7 +196,7 @@ function Column({
   const { draft, setDraft } = diplomacy;
   const kinds = kindsFor(who, draft.terms);
   const [wanted, setWanted] = useState<Kind>();
-  const kind = kinds.find((one) => one === wanted) ?? (kinds[0] as Kind); // An embargo always fits.
+  const kind = kinds.find((one) => one === wanted) ?? (kinds[0] as Kind); // Nothing fits only if no list is shown.
   const added = useRef(0);
   return (
     <fieldset className={who === "both" ? "stack wide" : "stack"}>
@@ -179,7 +208,7 @@ function Column({
           isNew={term.id === added.current}
         />
       ))}
-      {!full && (
+      {!full && kinds.length > 0 && (
         <div className="row">
           <label className="unseen" htmlFor={id}>
             Kind of term: {title}
@@ -250,6 +279,7 @@ function Term({
           catalogue,
         )}.`
       : "";
+  const them = draft.nation ? nationName(draft.nation) : "the other nation";
   const asset = (
     <>
       <Select
@@ -319,6 +349,27 @@ function Term({
     peace: <p className="hint">The war between you ends with the signature.</p>,
     nonAggressionPact: <Hours hint="War needs a notice first." {...field("hours")} />,
     defensivePact: <Hours hint="Each calls the other when attacked." {...field("hours")} />,
+    vassalage: (
+      <>
+        <p className="hint">
+          {who === "give"
+            ? `You become the vassal of ${them}`
+            : `${upper(them)} becomes your vassal`}
+          , without an end date.{" "}
+          {who === "give"
+            ? "You keep your nation, but cannot declare war or sign closer pacts, and those that you have end."
+            : "You are called to every war that somebody declares on them. If you refuse, they are free."}
+        </p>
+        <Text label="Tribute, in percent of the taxes" {...field("tribute")} />
+      </>
+    ),
+    annexation: (
+      <p className={who === "give" ? "blocked" : "hint"}>
+        {who === "give"
+          ? `Your nation ends. All its provinces, goods, money and units go to ${them}.`
+          : `${upper(them)} ends as a nation, and all it has goes to you, its debts too. Only a vassal can be annexed.`}
+      </p>
+    ),
     alliance: (
       <Hours
         hint="Each calls the other to every war, and sees what they see."
@@ -342,6 +393,8 @@ function Term({
     </fieldset>
   );
 }
+
+const upper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What the player can teach, or what they could learn next. Whether the others know it is not told. */
 function technologies(

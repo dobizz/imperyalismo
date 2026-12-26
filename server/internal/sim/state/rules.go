@@ -105,6 +105,10 @@ func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 }
 
 func runGovernance(s *State, tick kernel.Tick, _ *kernel.Stream) error {
+	// Before the interest, of what the taxes of the hour have brought in.
+	if err := s.Treaties.Levy(s.Ledger, s.Economy.Taxed); err != nil {
+		return err
+	}
 	err := s.Economy.Govern(s.World, s.Ledger, func(id world.NationID) int64 {
 		reputation, _ := s.Relations.Reputation(id)
 		return reputation

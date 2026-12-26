@@ -42,6 +42,14 @@ func (e *Economy) State(c *kernel.Coder) {
 	}
 }
 
+// StateTaxed codes what the nations took in taxes in this hour, which version 13 of snapshots added. It is apart from
+// [Economy.State], so that the parts before it keep their places.
+func (e *Economy) StateTaxed(c *kernel.Coder) {
+	for i := range e.nations {
+		kernel.CodeInt(c, &e.nations[i].taxed)
+	}
+}
+
 func (n *nation) state(c *kernel.Coder) {
 	id := n.id
 	kernel.CodeInt(c, &n.id)
@@ -102,7 +110,7 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 		if !n.transport.valid() {
 			return fmt.Errorf("%w: nation %d carried what it cannot", ErrState, n.id)
 		}
-		if min(n.debt, n.earned, n.income, n.limit, n.foodBefore, kernel.Quantity(n.insolventSince)) < 0 {
+		if min(n.debt, n.earned, n.taxed, n.income, n.limit, n.foodBefore, kernel.Quantity(n.insolventSince)) < 0 {
 			return fmt.Errorf("%w: nation %d has an amount below zero", ErrState, n.id)
 		}
 	}

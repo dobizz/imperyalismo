@@ -172,7 +172,8 @@ const OUTCOMES: Partial<Record<RuleOutcome, string>> = {
   [RuleOutcome.NO_REFUGE]: "there is no safe town to fall back to, so the units hold",
 };
 
-const outcomeWords = (outcome: RuleOutcome) => OUTCOMES[outcome] ?? "it cannot act now";
+/** What came of a rule, as the end of a sentence. */
+export const outcomeWords = (outcome: RuleOutcome) => OUTCOMES[outcome] ?? "it cannot act now";
 
 /** What came of the last evaluation of a rule, and for how long that has been so. */
 export function describeOutcome(

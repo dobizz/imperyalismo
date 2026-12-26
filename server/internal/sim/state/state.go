@@ -39,6 +39,8 @@ type State struct {
 	Conferences *diplomacy.Conferences
 	// Courts holds the favour and the fate of the minor nations.
 	Courts *diplomacy.Courts
+	// Annals remembers the nations that were annexed.
+	Annals *diplomacy.Annals
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -77,9 +79,16 @@ func (s *State) books() vision.Books {
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
 		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties, Peace: peaceBook{s},
-		Minors: s.Courts,
+		Minors: s.Courts, Vassals: vassalBook{s}, News: newsBook{s},
 	}
 }
+
+// newsBook hands over to the journals what happened in a tick. Reading it forgets it.
+type newsBook struct{ state *State }
+
+func (b newsBook) Acts() []orders.Act        { return b.state.Standing.TakeActs() }
+func (b newsBook) Deals() []trade.Deal       { return b.state.Market.TakeDeals() }
+func (b newsBook) Disbanded() []world.UnitID { return b.state.Military.TakeDisbanded() }
 
 // armyBook shows vision what a nation recruits and where its supply reaches.
 type armyBook struct{ state *State }
@@ -108,6 +117,7 @@ func (s *State) connect() {
 	s.Treaties.UseBank(s.Economy)
 	s.Economy.Keep(s.Standing.Reserve)
 	s.Treaties.UseWars(s.Wars)
+	s.Treaties.UseRealm(realm{s})
 	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
 		s.Economy.SetEffects(nation, fx)
 		s.Military.SetEffects(s.World, nation, fx)
@@ -266,6 +276,7 @@ func (s *State) State(c *kernel.Coder) {
 		if s.Courts, err = diplomacy.NewCourts(s.World); err != nil {
 			c.Fail("minor nations: %v", err)
 		}
+		s.Annals = new(diplomacy.Annals)
 		if s.Standing, err = orders.New(s.World); err != nil {
 			c.Fail("standing orders: %v", err)
 		}
@@ -288,6 +299,10 @@ func (s *State) State(c *kernel.Coder) {
 		s.Wars.StatePoints(c)
 		s.Conferences.State(c)
 		s.Courts.State(c)
+	}
+	if c.Err() == nil && c.Since(13) {
+		s.Economy.StateTaxed(c)
+		s.Annals.State(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
@@ -360,6 +375,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Courts.Validate(s.World, s.Wars); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Annals.Validate(s.World); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {

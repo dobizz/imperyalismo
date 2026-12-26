@@ -29,6 +29,7 @@ type OrderCase =
   | "acceptTreaty"
   | "closeTreatyProposal"
   | "breakTreaty"
+  | "releaseVassal"
   | "declareWar"
   | "answerCall"
   | "openConference"

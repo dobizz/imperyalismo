@@ -130,6 +130,16 @@ func (e *Espionage) Watches() iter.Seq[world.Watch] {
 	}
 }
 
+// Withdraw ends all spies of a nation that is gone, and what it sees through them. Its reports stay.
+func (e *Espionage) Withdraw(id world.NationID) {
+	for i := range e.nations {
+		if n := &e.nations[i]; n.id == id {
+			n.spies, n.sights = nil, nil
+			e.revision++
+		}
+	}
+}
+
 // Has reports whether a nation has a spy with this number.
 func (e *Espionage) Has(id world.NationID, number uint32) bool {
 	_, s := e.find(id, number)

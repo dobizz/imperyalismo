@@ -12,6 +12,7 @@ import {
   type PreviewOrdersSchema,
 } from "./gen/imperyalismo/v1/client_pb";
 import {
+  type AwayReport,
   ChatResultCode,
   type CommandResult,
   CommandResultCode,
@@ -98,6 +99,8 @@ export interface MatchState {
   readonly pending: readonly PendingCommand[];
   /** What the players say, or null before the server has told it. */
   readonly chat: ChatLog | null;
+  /** What happened before this visit, or null if the server has told nothing. It stays until the store closes. */
+  readonly report: AwayReport | null;
 }
 
 interface Command extends PendingCommand {
@@ -136,6 +139,7 @@ const IDLE: MatchState = {
   stale: false,
   pending: [],
   chat: null,
+  report: null,
 };
 
 export class MatchStore {
@@ -423,8 +427,17 @@ export class MatchStore {
       this.#answer(message.value);
     } else if (message.case === "ordersPreview") {
       this.#previews.answer(message.value.nonce, message.value);
+    } else if (message.case === "awayReport") {
+      this.#report(message.value);
     } else if (view) {
       this.#show(view);
+    }
+  }
+
+  /** A new connection of the same visit brings the report again, which is no news. */
+  #report(report: AwayReport) {
+    if (!report.again || this.#state.report === null) {
+      this.#set({ report });
     }
   }
 

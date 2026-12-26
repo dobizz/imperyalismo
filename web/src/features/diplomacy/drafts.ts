@@ -18,7 +18,15 @@ export type Kind = NonNullable<TreatyTerm["term"]["case"]>;
 
 /** What is typed or chosen in a term. */
 export type Field =
-  "good" | "amount" | "hours" | "every" | "times" | "repayment" | "technology" | "nation";
+  | "good"
+  | "amount"
+  | "hours"
+  | "every"
+  | "times"
+  | "repayment"
+  | "technology"
+  | "nation"
+  | "tribute";
 
 /** One term as the player has it. A kind uses only some of the fields. */
 export type TermDraft = Readonly<Record<Field, string>> & {
@@ -53,6 +61,8 @@ const NAMES: Readonly<Record<Kind, string>> = {
   nonAggressionPact: "Non-aggression pact",
   defensivePact: "Defensive pact",
   alliance: "Alliance",
+  vassalage: "Vassalage",
+  annexation: "Annexation",
 };
 export const kindName = (kind: Kind) => NAMES[kind];
 
@@ -60,21 +70,30 @@ const PACTS: readonly Kind[] = ["nonAggressionPact", "defensivePact", "alliance"
 const ONE_SIDED: readonly Kind[] = ["payment", "technology", "subsidy", "loan", "embargo"];
 const MUTUAL: readonly Kind[] = ["embassy", "tradeAgreement", "peace", ...PACTS, "embargo"];
 
-/** The kinds that can be added to a column. Of most mutual ones a treaty has one, and of the pacts too. */
+/**
+ * The kinds that can be added to a column. Of most mutual ones a treaty has one, and of the pacts too, of which a
+ * vassalage takes the place. An annexation stands alone, so nothing can be added to one.
+ */
 export function kindsFor(who: Direction, terms: readonly TermDraft[]): readonly Kind[] {
-  if (who !== "both") {
-    return ONE_SIDED;
-  }
   const has = (kind: Kind) => terms.some((term) => term.kind === kind);
-  return MUTUAL.filter(
-    (kind) => kind === "embargo" || !(PACTS.includes(kind) ? PACTS.some(has) : has(kind)),
-  );
+  if (has("annexation")) {
+    return [];
+  }
+  const bound = [...PACTS, "vassalage" as const].some(has);
+  if (who !== "both") {
+    const alone: readonly Kind[] = terms.length === 0 ? ["annexation"] : [];
+    return [...ONE_SIDED, ...(bound ? [] : ["vassalage" as const]), ...alone];
+  }
+  return MUTUAL.filter((kind) => kind === "embargo" || !(PACTS.includes(kind) ? bound : has(kind)));
 }
 
 const BLANK: Readonly<Record<Field, string>> = {
   ...{ good: "", amount: "", hours: "", every: "", times: "", repayment: "" },
-  ...{ technology: "", nation: "" },
+  ...{ technology: "", nation: "", tribute: "" },
 };
+
+/** In percent. */
+const USUAL_TRIBUTE = "10";
 
 /** Adds a term with what is usual for it. */
 export function addTerm(
@@ -84,7 +103,8 @@ export function addTerm(
   rules: DiplomacyRules,
 ): TreatyDraft {
   const hours = kind === "payment" ? "0" : String(rules?.agreement_hours_minimum ?? "");
-  const term: TermDraft = { ...BLANK, id: draft.next, kind, who, hours };
+  const tribute = kind === "vassalage" ? USUAL_TRIBUTE : "";
+  const term: TermDraft = { ...BLANK, id: draft.next, kind, who, hours, tribute };
   return { ...draft, terms: [...draft.terms, term], next: draft.next + 1 };
 }
 
@@ -162,6 +182,12 @@ function fromTerm({ term }: TreatyTerm, id: number): TermDraft[] {
     }
     case "peace":
       return make(term.case, "both", {});
+    case "vassalage": {
+      const { vassal, tributePercent } = term.value;
+      return make(term.case, sideOf(vassal), { tribute: String(tributePercent) });
+    }
+    case "annexation":
+      return make(term.case, sideOf(term.value.vassal), {});
     default:
       return make(term.case, "both", { hours: String(term.value.hours) });
   }
@@ -185,7 +211,11 @@ export function readTerm(draft: TermDraft, rules: DiplomacyRules): ReadTerm {
     }
     return typed.amount;
   };
-  const whole = (field: "hours" | "every" | "times", least: number, most = 2 ** 32 - 1) => {
+  const whole = (
+    field: "hours" | "every" | "times" | "tribute",
+    least: number,
+    most = 2 ** 32 - 1,
+  ) => {
     const text = draft[field].trim();
     const value = /^\d{1,10}$/.test(text) ? Number(text) : Number.NaN;
     if (!(value >= least && value <= most)) {
@@ -249,6 +279,12 @@ export function readTerm(draft: TermDraft, rules: DiplomacyRules): ReadTerm {
       }
       case "peace":
         return { case: kind, value: {} };
+      case "vassalage": {
+        const tributePercent = whole("tribute", 0, rules?.tribute_percent_maximum ?? 100);
+        return { case: kind, value: { vassal: side, tributePercent } };
+      }
+      case "annexation":
+        return { case: kind, value: { vassal: side } };
       default:
         return { case: kind, value: { hours: lasting() } };
     }

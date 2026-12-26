@@ -44,6 +44,10 @@ func (m *benchMatch) Preview(context.Context, kernel.Seat, *pb.PreviewOrders) (*
 	return nil, match.ErrNoView
 }
 
+func (m *benchMatch) AwayReport(context.Context, kernel.Seat, store.UserID, kernel.Tick) (*pb.AwayReport, error) {
+	return nil, nil //nolint:nilnil // As in a match that has just begun.
+}
+
 func (m *benchMatch) Seats() []store.Seat   { return m.seats }
 func (m *benchMatch) Tick() kernel.Tick     { return 0 }
 func (m *benchMatch) Done() <-chan struct{} { return nil }

@@ -657,7 +657,7 @@ func TestRefusedOrdersToUnits(t *testing.T) {
 		{Intention: &pb.Command_CancelRecruitment{CancelRecruitment: &pb.CancelRecruitment{Province: "p0"}}},
 		{Intention: &pb.Command_DisbandUnit{DisbandUnit: &pb.DisbandUnit{Unit: 1}}},
 	} {
-		m := newMemory()
+		m := newMemory(0)
 		m.learn([]bots.Result{{Command: c, Result: &pb.CommandResult{Code: pb.CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE}}}, 1)
 		if m.allows(orderKey(c), 2) || !m.allows("other", 2) {
 			t.Errorf("%v is not remembered by itself", c)
@@ -679,7 +679,7 @@ func TestNoTimeForUnits(t *testing.T) {
 // There is only so much room in one answer.
 func TestTooManyOrders(t *testing.T) {
 	r := brainOf(t).rules
-	m := newMemory()
+	m := newMemory(0)
 	f := newFront(r, &m, realm("kongo"), 1)
 	f.survey()
 	u := func(id uint64) force { return force{{id: id, at: 0, kind: r.guess}} }

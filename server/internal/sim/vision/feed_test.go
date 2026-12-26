@@ -42,7 +42,8 @@ type client struct {
 	obligations *pb.Obligations
 	peace       *pb.PeaceTalks
 	minors      []*pb.MinorNation // By nation.
-	relations   []*pb.Relation    // By nation.
+	vassalages  *pb.Vassalages
+	relations   []*pb.Relation // By nation.
 	treaties    *pb.Treaties
 }
 
@@ -214,8 +215,9 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			units: map[uint64]clientUnit{}, lastSeen: map[uint32][]clientUnit{}, sieges: map[string]string{},
 			warfare: view.GetWarfare(), occupations: map[string]*pb.Occupation{},
 			reach: view.GetSupplyReach(), obligations: view.GetObligations(), peace: view.GetPeaceTalks(),
-			minors:    slices.Clone(view.GetMinorNations()),
-			relations: slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
+			minors:     slices.Clone(view.GetMinorNations()),
+			vassalages: view.GetVassalages(),
+			relations:  slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
 		}
 		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
 			return err
@@ -344,6 +346,15 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("the peace talks did not change")
 		}
 		c.peace = o
+	}
+	if o := delta.GetVassalages(); o != nil {
+		if proto.Size(o) == 0 { // Nothing is left.
+			o = nil
+		}
+		if proto.Equal(c.vassalages, o) {
+			return errors.New("the vassals did not change")
+		}
+		c.vassalages = o
 	}
 	for _, n := range delta.GetMinorNations() {
 		i, known := slices.BinarySearchFunc(c.minors, n, compareMinors)
@@ -696,7 +707,7 @@ func (c *client) same(d *client) bool {
 		maps.EqualFunc(c.lastSeen, d.lastSeen, slices.Equal[[]clientUnit]) && c.economy.same(d.economy) &&
 		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage) &&
 		proto.Equal(c.warfare, d.warfare) && proto.Equal(c.reach, d.reach) &&
-		proto.Equal(c.obligations, d.obligations) && proto.Equal(c.peace, d.peace) && proto.Equal(c.treaties, d.treaties) &&
+		proto.Equal(c.obligations, d.obligations) && proto.Equal(c.peace, d.peace) && proto.Equal(c.vassalages, d.vassalages) && proto.Equal(c.treaties, d.treaties) &&
 		slices.EqualFunc(c.relations, d.relations, equalRelations) && slices.EqualFunc(c.minors, d.minors, equalMinors) &&
 		maps.EqualFunc(c.occupations, d.occupations, func(a, b *pb.Occupation) bool { return proto.Equal(a, b) })
 }

@@ -25,13 +25,14 @@ const mostCommands = 50
 
 // Planner is a brain that runs a nation.
 type Planner struct {
-	rules  *rules
-	memory memory
+	rules   *rules
+	mandate mandate
+	memory  memory
 }
 
 // New starts a planner with an empty memory. It is a [bots.New].
 func New(game bots.Game) bots.Brain {
-	return &Planner{rules: newRules(game.Content), memory: newMemory()}
+	return &Planner{rules: newRules(game.Content), mandate: fullMandate, memory: newMemory(game.Seed)}
 }
 
 // parts are what a decision goes through, the most important first.
@@ -39,6 +40,7 @@ var parts = []func(*plan){
 	(*plan).tidy,
 	(*plan).feed,
 	(*plan).staySolvent,
+	(*plan).negotiate,
 	(*plan).arm,
 	(*plan).supply,
 	(*plan).administer,
@@ -49,38 +51,51 @@ var parts = []func(*plan){
 	(*plan).trade,
 }
 
-// Decide implements [bots.Brain]. The economy moves once a minute, so what it needs is decided once for each. Units get
-// their orders in every turn, but at peace also only once a minute.
+// Decide implements [bots.Brain]. The economy moves once a minute, so what it needs is decided once for each. Diplomacy
+// has a round a minute too, at a moment of its own. Units get their orders in every turn, but at peace also only once a
+// minute.
 func (p *Planner) Decide(ctx context.Context, turn bots.Turn) []*pb.Command {
 	minute := int64(turn.View.GetTick()) / ticksPerMinute
 	p.memory.learn(turn.Results, minute)
-	fresh := minute != p.memory.minute
+	fresh, talk := minute != p.memory.minute, p.memory.due(int64(turn.View.GetTick()))
 	f := newFront(p.rules, &p.memory, turn.View, mostCommands)
-	if !fresh && len(f.enemies) == 0 {
+	f.mandate = p.mandate
+	if !fresh && !talk && len(f.enemies) == 0 {
 		return nil
 	}
 	p.memory.minute = minute
 	f.survey()
 	var commands []*pb.Command
 	// Before the first minute nobody knows what the nation makes.
-	if fresh && len(turn.View.GetEconomy().GetFlows()) > 0 {
-		commands = p.manage(ctx, turn.View, f)
+	if (fresh || talk) && len(turn.View.GetEconomy().GetFlows()) > 0 {
+		commands = p.manage(ctx, turn.View, f, fresh, talk)
 	}
 	f.room -= len(commands)
-	if ctx.Err() == nil && turn.View.GetEconomy().GetFinances().GetStage() != pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT {
+	if (fresh || len(f.enemies) > 0) && ctx.Err() == nil && turn.View.GetEconomy().GetFinances().GetStage() != pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT {
 		f.command(fresh)
 	}
 	return append(commands, f.commands...)
 }
 
-// manage runs the parts of the economy.
-func (p *Planner) manage(ctx context.Context, view *pb.ViewSnapshot, f *front) []*pb.Command {
+// manage runs the parts of the economy, or only diplomacy if it has its round between two minutes. A nation whose land is
+// all occupied has no economy, but still something to negotiate.
+func (p *Planner) manage(ctx context.Context, view *pb.ViewSnapshot, f *front, economy, talk bool) []*pb.Command {
 	t := newPlan(p.rules.summarise(view), &p.memory)
-	if t.stage == pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT || len(t.provinces) == 0 {
+	if t.stage == pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT {
 		return nil
 	}
-	t.front, t.alert = f, f.alert()
-	for _, part := range parts {
+	t.front, t.alert, t.talk = f, f.alert(), talk
+	t.frozen = t.mustSave()
+	run := parts
+	if economy = economy && len(t.provinces) > 0; !economy {
+		run = []func(*plan){(*plan).negotiate}
+	}
+	defer func() {
+		if economy {
+			p.memory.lack(t.wanted, t.minute)
+		}
+	}()
+	for _, part := range run {
 		if ctx.Err() != nil {
 			break // What is done so far is the most important.
 		}
@@ -98,6 +113,7 @@ type plan struct {
 	// front is the summary for war, and alert how much of the nation it needs.
 	front *front
 	alert alert
+	talk  bool // Diplomacy has its round.
 	// frozen is set while the nation must save money. Then it orders nothing but food.
 	frozen bool
 	// hurry is set while the nation needs food now. Then a farm may displace other work and queues.
@@ -114,7 +130,9 @@ func newPlan(n *nation, m *memory) *plan {
 	for good, amount := range n.stock {
 		t.budget.have[good] = amount
 	}
-	for _, p := range n.provinces { // What is ordered and not paid yet will be, before anything new.
+	hourly, _ := n.commitments()
+	t.budget.keep[money] += 2 * hourly // An instalment that is late costs more than it is worth.
+	for _, p := range n.provinces {    // What is ordered and not paid yet will be, before anything new.
 		for i, q := range p.view.GetQueue() {
 			if kind := n.rules.byKey[q.GetBuilding()]; kind != nil && !q.GetPaid() && i == 0 {
 				t.budget.spend(kind.cost, true)

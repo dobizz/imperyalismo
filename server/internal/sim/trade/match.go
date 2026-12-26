@@ -291,6 +291,8 @@ func (s *session) settle(buy, sell bid, p *pairing) error {
 	if s.m.Traded != nil {
 		s.m.Traded(buy.nation, sell.nation, gross)
 	}
+	units := kernel.Quantity(p.units) * kernel.One
+	s.deals = append(s.deals, Deal{buy.nation, true, sell.good, units}, Deal{sell.nation, false, sell.good, units})
 	s.revision++
 	return s.m.Ledger.Move(transfers...)
 }

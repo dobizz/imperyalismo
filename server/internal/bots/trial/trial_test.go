@@ -413,8 +413,9 @@ func TestAllSeatsForADay(t *testing.T) {
 	trialDays(t)
 	set := load(t)
 	config := trial.Config{Content: set, Seed: seed(1), Days: 7}
+	var r record
 	for i, nation := range nations(set)[:kernel.MaxSeats] {
-		config.Seats = append(config.Seats, trial.Seat{Nation: nation, Brain: planner.New, Level: levels[i%len(levels)]})
+		config.Seats = append(config.Seats, trial.Seat{Nation: nation, Brain: r.listen(planner.New), Level: levels[i%len(levels)]})
 	}
 	m := start(t, config)
 	began := time.Now()
@@ -434,5 +435,5 @@ func TestAllSeatsForADay(t *testing.T) {
 	for i := range list {
 		table.WriteString("\n" + list[i].String())
 	}
-	progress("16 bots for a day in %s\n%s%s", time.Since(began).Round(time.Second), heading, table.String())
+	progress("16 bots for a day in %s\n%s%s\n%v\njoined: %v", time.Since(began).Round(time.Second), heading, table.String(), &r, arena{m, t}.joined())
 }

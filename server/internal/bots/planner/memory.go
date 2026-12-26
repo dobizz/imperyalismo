@@ -31,12 +31,14 @@ type memory struct {
 	moved  int64
 	// scout is the unit that looks for the towns of others.
 	scout uint64
+
+	dealings
 }
 
 type refusal struct{ until, pause int64 }
 
-func newMemory() memory {
-	return memory{minute: -1, refused: map[string]refusal{}, posted: map[string]int64{}, sent: map[uint64]sent{}, alarm: map[string]int64{}}
+func newMemory(seed uint64) memory {
+	return memory{dealings: newDealings(seed), minute: -1, refused: map[string]refusal{}, posted: map[string]int64{}, sent: map[uint64]sent{}, alarm: map[string]int64{}}
 }
 
 // learn takes the results of earlier commands.
@@ -103,6 +105,24 @@ func orderKey(c *pb.Command) string {
 		return "declare " + o.DeclareWar.GetNation()
 	case *pb.Command_MoveUnits:
 		return "march " + placeAt(o.MoveUnits.GetColumn(), o.MoveUnits.GetRow()).key()
+	case *pb.Command_ProposeTreaty:
+		return "propose " + o.ProposeTreaty.GetNation()
+	case *pb.Command_CounterTreaty: // If it is refused, the nation signs or declines instead.
+		return "propose " + o.CounterTreaty.GetNation()
+	case *pb.Command_AcceptTreaty:
+		return "sign " + treatyKey(o.AcceptTreaty.GetNation(), o.AcceptTreaty.GetNumber())
+	case *pb.Command_CloseTreatyProposal:
+		return "close " + treatyKey(o.CloseTreatyProposal.GetNation(), o.CloseTreatyProposal.GetNumber())
+	case *pb.Command_AnswerCall:
+		return "call " + o.AnswerCall.GetCaller() + " " + o.AnswerCall.GetEnemy()
+	case *pb.Command_OpenConference:
+		return "open " + o.OpenConference.GetNation()
+	case *pb.Command_SetDemands:
+		return "demand " + o.SetDemands.GetNation()
+	case *pb.Command_AnswerConference:
+		return "conference"
+	case *pb.Command_SubsidizeMinorNation:
+		return "court " + o.SubsidizeMinorNation.GetNation()
 	}
 	return "other"
 }

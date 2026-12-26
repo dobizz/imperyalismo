@@ -99,6 +99,8 @@ type (
 		LoansMaximum            int64 `json:"loans_maximum"`
 		LateHours               int64 `json:"late_hours"`
 		TruceHours              int64 `json:"truce_hours"`
+		TributePercentMaximum   int64 `json:"tribute_percent_maximum"`
+		AnnexationHours         int64 `json:"annexation_hours"`
 		RelationCallRefused     int64 `json:"relation_call_refused"`
 		ReputationCallRefused   int64 `json:"reputation_call_refused"`
 		RelationCallHonoured    int64 `json:"relation_call_honoured"`
@@ -369,6 +371,8 @@ func newDiplomacyView(set *content.Set) diplomacyView {
 		LoansMaximum:            number("treaty_loans_maximum"),
 		LateHours:               number("treaty_late_hours"),
 		TruceHours:              number("truce_hours"),
+		TributePercentMaximum:   number("vassal_tribute_percent_maximum"),
+		AnnexationHours:         number("vassal_annexation_hours"),
 		RelationCallRefused:     number("relation_call_refused"),
 		ReputationCallRefused:   number("reputation_call_refused"),
 		RelationCallHonoured:    number("relation_call_honoured"),

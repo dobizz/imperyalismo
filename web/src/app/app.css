@@ -174,6 +174,16 @@ legend {
   border-radius: 0.375rem;
 }
 
+/* Inside the frame, because a title of two lines would leave a hole in it. */
+fieldset.notice > legend {
+  float: left;
+  width: 100%;
+}
+
+fieldset.notice > legend + * {
+  clear: both;
+}
+
 .matches {
   margin: 0;
   padding: 0;
@@ -413,6 +423,81 @@ code {
 
 :where(.dialog, .units-bar) :where(h2, p, dl) {
   margin: 0;
+}
+
+/* What happened while the player was away. It leaves the alerts on the right free where there is room. */
+.report {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: min(54rem, 100%);
+  max-height: 100%;
+  height: fit-content;
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--page);
+}
+
+/* As wide as the alerts, which stay readable beside it. */
+@media (min-width: 76rem) {
+  .report {
+    right: 21rem;
+  }
+}
+
+/* The heading and the button are always there. Only the lines between them scroll, if they have to. */
+.report > .ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.report :where(h2, p) {
+  margin: 0;
+}
+
+.report .lines {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.report li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.125rem 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.report .mark {
+  flex: 0 0 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.report [data-level="Critical"] .mark {
+  color: var(--error);
+}
+
+.report li .link {
+  min-height: 1.75rem;
+}
+
+.report li small {
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 /* A panel over the map: beside it on a large screen, and all of a small one. */

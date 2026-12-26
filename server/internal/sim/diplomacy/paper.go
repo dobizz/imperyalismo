@@ -56,7 +56,7 @@ type PaperClause struct {
 	Term Term // The caller must not modify it.
 	Done bool
 	// Due is when a term in force is paid or ends. It is 0 if it is done, in a proposal, and for what is paid in
-	// instalments, of which [Treaties.Contracts] says more.
+	// instalments, of which [Treaties.Contracts] says more, or has no end.
 	Due kernel.Tick
 }
 
@@ -73,7 +73,7 @@ func (t *Treaties) Papers(nation world.NationID) []Paper {
 		}
 		for _, c := range treaty.Clauses {
 			clause := PaperClause{Term: c.Term, Done: c.Done}
-			if _, paidLater := c.Term.(scheduled); treaty.Signed && !c.Done && !paidLater {
+			if _, paidLater := c.Term.(scheduled); treaty.Signed && !c.Done && !paidLater && c.Term.length() != forever {
 				clause.Due = treaty.Since + c.Term.length()
 			}
 			p.Clauses = append(p.Clauses, clause)

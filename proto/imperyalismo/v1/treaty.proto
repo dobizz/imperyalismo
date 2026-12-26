@@ -27,6 +27,8 @@ message TreatyTerm {
     TreatyNonAggressionPact non_aggression_pact = 9;
     TreatyDefensivePact defensive_pact = 10;
     TreatyAlliance alliance = 11;
+    TreatyVassalage vassalage = 12;
+    TreatyAnnexation annexation = 13;
   }
 }
 
@@ -43,6 +45,29 @@ message TreatyDefensivePact {
 // TreatyAlliance makes each of the two call the other in every war. The units of each are at home with the other.
 message TreatyAlliance {
   uint32 hours = 1;
+}
+
+// TreatyVassalage makes one of the two the vassal of the other, until something ends it. It takes the place of a pact:
+// a treaty has at most one of them, and the two have a non-aggression pact while it lasts.
+//
+// A command is NOT_ABLE if one of the two is a vassal already, if the vassal would have vassals of its own, or if the
+// sender has no land. If only the other nation has no land, only the other nation is told.
+message TreatyVassalage {
+  // Who becomes the vassal.
+  TreatySide vassal = 1;
+  // The share of its taxes that the vassal pays every hour. The most is a number of the content.
+  uint32 tribute_percent = 2;
+}
+
+// TreatyAnnexation ends the vassal with the signature: all its provinces, money, goods, debts and units go to its
+// overlord. It must be the only term of its treaty.
+//
+// A command is NOT_ABLE unless the two are vassal and overlord and have been for as long as the content says, or if the
+// vassal is in a war that the sender knows of. It is also NOT_ABLE if the sender is the vassal and has an occupied
+// province or owes a loan to a third nation. If that is so for the other nation, only the other nation is told.
+message TreatyAnnexation {
+  // Who ends.
+  TreatySide vassal = 1;
 }
 
 // TreatyPeace ends the war between the two nations with the signature. A treaty between two nations at war

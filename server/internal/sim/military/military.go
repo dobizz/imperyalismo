@@ -53,6 +53,8 @@ type Military struct {
 
 	// felled is what the last round of combat brought down, until [Military.TakeFelled]. It is not part of the state.
 	felled []Felled
+	// disbanded is the same for the units that a command sent home, until [Military.TakeDisbanded].
+	disbanded []world.UnitID
 
 	// revision is not part of the state. See [Military.Revision].
 	revision uint64
@@ -194,7 +196,15 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 		return 0, err
 	}
 	m.bury(u.ID)
+	m.disbanded = append(m.disbanded, u.ID)
 	return kernel.Accepted, w.RemoveUnit(u.ID)
+}
+
+// TakeDisbanded returns the units that their nations have disbanded since the last call, and forgets them.
+func (m *Military) TakeDisbanded() []world.UnitID {
+	list := m.disbanded
+	m.disbanded = nil
+	return list
 }
 
 // Dismiss removes every unit of a nation that is gone. Nobody takes their people in.
@@ -210,6 +220,40 @@ func (m *Military) Dismiss(w *world.World, nation world.NationID) error {
 			return err
 		}
 	}
+	return nil
+}
+
+// Inherit gives every unit of a nation that is gone to its heir. They stay where they are, with those aboard, and lose
+// their orders. Who goes after one of them goes after a unit of the heir now.
+func (m *Military) Inherit(w *world.World, nation, heir world.NationID) error {
+	var units []world.UnitID
+	for u := range w.Units() {
+		if u.Owner == nation {
+			units = append(units, u.ID)
+		}
+	}
+	for _, id := range units {
+		m.forget(id)
+		if err := w.SetUnitOwner(id, heir); err != nil {
+			return err
+		}
+		u, _ := w.Unit(id)
+		m.rout(u) // One without morale goes on fleeing.
+	}
+	var own []world.UnitID
+	for i := range m.marches {
+		if x := &m.marches[i]; x.enemyOwner == nation {
+			if x.owner == heir {
+				own = append(own, x.unit)
+			} else {
+				x.enemyOwner = heir
+			}
+		}
+	}
+	for _, id := range own {
+		m.Halt(id)
+	}
+	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool { return s.besieger == nation })
 	return nil
 }
 

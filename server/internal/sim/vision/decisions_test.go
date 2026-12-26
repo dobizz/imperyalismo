@@ -45,7 +45,7 @@ var roots = []reflect.Type{
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
 	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](), reflect.TypeFor[diplomacy.Wars](),
 	reflect.TypeFor[diplomacy.Duties](), reflect.TypeFor[diplomacy.Conferences](),
-	reflect.TypeFor[diplomacy.Courts](),
+	reflect.TypeFor[diplomacy.Courts](), reflect.TypeFor[diplomacy.Annals](),
 	// The kinds of rule are behind an interface, so each is a root of its own.
 	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
 	reflect.TypeFor[orders.Trade](), reflect.TypeFor[orders.Build](),
@@ -73,7 +73,7 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":  withheld("internal ID. The view has the key"),
-	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation"),
+	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation", "Vassal.nation", "Vassal.overlord", "AnnexedNation.nation", "AnnexedNation.by"),
 	// Which nations are minor ones is in the content, and which of them are in a match is known from that too.
 	"world.Nation.Minor":   withheld("the content says it"),
 	"world.Nation.Capital": withheld("no design says who may know it"),
@@ -141,6 +141,7 @@ var decisions = map[string]decision{
 	"economy.nation.rules":  withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
 	"economy.nation.debt":   sentAs("Finances.debt", "Finances.stage"),
 	"economy.nation.earned": withheld("the income shows it after the next hour"),
+	"economy.nation.taxed":  withheld("the flows of the nation show its taxes. An overlord gets only the tribute"),
 	"economy.nation.income": sentAs("Finances.income"),
 	"economy.nation.limit":  sentAs("Finances.credit_limit"),
 	// The lender of a loan is also told that the borrower is insolvent.
@@ -166,6 +167,7 @@ var decisions = map[string]decision{
 	"orders.Book.most":     withheld("from the content"),
 	"orders.Book.pause":    withheld("from the content"),
 	"orders.Book.nations":  decidedInside(),
+	"orders.Book.acts":     withheld("empty after each tick. The journal of the nation has its own"),
 	"orders.Book.revision": withheld("only tells vision to look again"),
 	"orders.list.nation":   withheld("internal ID. The view is that of the nation"),
 	"orders.list.reserves": decidedInside(),
@@ -328,6 +330,7 @@ var decisions = map[string]decision{
 	"trade.Market.lastShipment": withheld("tells how much all nations trade"),
 	"trade.Market.prices":       decidedInside(),
 	"trade.Market.revision":     withheld("tells how much all nations trade"),
+	"trade.Market.deals":        withheld("empty after each tick. The journal of each side has its own"),
 	"trade.Market.ways":         withheld("working memory. The arrival tick says how long the way is"),
 
 	// Only offers that the nation may take part in, and its own.
@@ -380,7 +383,7 @@ var decisions = map[string]decision{
 	"diplomacy.Treaties.list":    decidedInside(),
 	"diplomacy.Treaty.id":        withheld("tells how much all nations negotiate. The view has the number of the pair"),
 	"diplomacy.Treaty.Number":    sentAs("Treaty.number"),
-	"diplomacy.Treaty.Proposer":  sentAs("Treaty.proposed", "TreatyPayment.payer", "TreatyTechnology.giver", "TreatySubsidy.payer", "TreatyLoan.lender", "TreatyEmbargo.sender", "TreatyEmbargo.other"),
+	"diplomacy.Treaty.Proposer":  sentAs("Treaty.proposed", "TreatyPayment.payer", "TreatyTechnology.giver", "TreatySubsidy.payer", "TreatyLoan.lender", "TreatyEmbargo.sender", "TreatyEmbargo.other", "TreatyVassalage.vassal", "TreatyAnnexation.vassal"),
 	"diplomacy.Treaty.Recipient": sentAs("Treaty.proposed"),
 	"diplomacy.Treaty.Signed":    sentAs("Treaty.signed", "Treaty.breakable"),
 	"diplomacy.Treaty.Since":     sentAs("Treaty.lapse_tick", "TreatyClause.due_tick"),
@@ -393,6 +396,7 @@ var decisions = map[string]decision{
 		"TreatySubsidy.money", "TreatySubsidy.every_hours", "TreatySubsidy.times",
 		"TreatyLoan.amount", "TreatyLoan.repayment", "TreatyLoan.every_hours", "TreatyLoan.instalments",
 		"TreatyNonAggressionPact.hours", "TreatyDefensivePact.hours", "TreatyAlliance.hours",
+		"TreatyVassalage.tribute_percent",
 	),
 	"diplomacy.Treaties.drafts":  withheld("tells how much all nations negotiate"),
 	"diplomacy.Treaties.numbers": withheld("tells how much two nations negotiate. Each treaty has its own number"),
@@ -424,11 +428,21 @@ var decisions = map[string]decision{
 	"diplomacy.Figures.Soldiers":      sentAs("Embassy.soldiers"),
 	"diplomacy.Figures.Warships":      sentAs("Embassy.warships"),
 
-	"diplomacy.Treaties.wars": withheld("how the parts are connected"),
+	"diplomacy.Treaties.wars":  withheld("how the parts are connected"),
+	"diplomacy.Treaties.realm": withheld("the same"),
 
 	// Only to the two nations of each pact, and what is left of a broken one only to the nation that broke it.
-	"diplomacy.Treaties.pacts":     decidedInside(),
-	"diplomacy.pactTable.bound":    sentAs("Pact.kind", "Pact.notice_ticks"),
+	"diplomacy.Treaties.pacts":  decidedInside(),
+	"diplomacy.pactTable.bound": sentAs("Pact.kind", "Pact.notice_ticks"),
+	// To everybody, see "What a vassalage shows" in anti-cheat.md. The tribute is only in the treaty.
+	"diplomacy.pactTable.overlord": sentAs("Vassal.overlord"),
+	"diplomacy.pactTable.since":    sentAs("Vassal.since_tick", "Vassal.annexable_tick"),
+	"diplomacy.pactTable.vassals":  withheld("follows from the overlords"),
+	"diplomacy.Annals.list":        decidedInside(),
+	"diplomacy.Annexed.Nation":     sentAs("AnnexedNation.nation"),
+	"diplomacy.Annexed.By":         sentAs("AnnexedNation.by"),
+	"diplomacy.Annexed.Tick":       sentAs("AnnexedNation.tick"),
+	"diplomacy.Annexed.Since":      sentAs("AnnexedNation.vassal_since_tick"),
 	"diplomacy.pactTable.any":      withheld("tells of the alliances of others"),
 	"diplomacy.pactTable.revision": withheld("only tells when to work the table out again"),
 	"diplomacy.pactTable.read":     withheld("the same"),
@@ -503,6 +517,7 @@ var decisions = map[string]decision{
 	"diplomacy.prize.province":        withheld("only the sum is told"),
 	"diplomacy.prize.points":          sentAs("WarPoints.own", "WarPoints.other"),
 	"diplomacy.prize.won":             withheld("only for the rules"),
+	"military.Military.disbanded":     withheld("empty after each tick. The journal of the owner leaves them out"),
 	"military.Military.felled":        withheld("empty after each tick. What counts of it is in the points"),
 
 	// Only to a nation about itself, and only for minor nations whose land it has seen, see "What minor nations tell" in

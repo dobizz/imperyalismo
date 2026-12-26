@@ -46,7 +46,9 @@ import (
 //
 // Version 12 added the points of both sides of a war, the peace conferences, and the minor nations with the favour
 // that they have for others.
-const SnapshotVersion = 12
+//
+// Version 13 added what nations took in taxes in the hour, and the nations that were annexed.
+const SnapshotVersion = 13
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

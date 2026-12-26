@@ -46,10 +46,14 @@ type Books struct {
 	Peace Peace
 	// Minors may be nil, and then no view says anything about a minor nation, not even that there is a war with it.
 	Minors Minors
+	// Vassals has the vassals and the annexed nations.
+	Vassals Vassals
 	// Relations may be nil, and then no view says how the nations stand.
 	Relations Relations
 	// Treaties may be nil, and then no view has treaties or proposals.
 	Treaties Treaties
+	// News may be nil, and then the journals miss what the rules did, trades, and that a unit was disbanded.
+	News News
 }
 
 // Follow makes the vision show each nation its own economy, from now on in every update. Without it no
@@ -71,8 +75,10 @@ func (v *Vision) Follow(books Books) {
 	v.readRelations()
 	v.readTreaties()
 	v.readPeace()
+	v.readVassals()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
+	v.openJournals()
 }
 
 // updateEconomy looks at the economy again if anything in it, or the owner of a province, has changed.

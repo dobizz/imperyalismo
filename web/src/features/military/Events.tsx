@@ -8,6 +8,7 @@ import type { TreatyKey } from "../diplomacy/useDiplomacy";
 import { useCatalogue } from "../economy/catalogue";
 import { Swatch } from "../governance/Legend";
 import { useMapOverlay } from "../match/useMapOverlay";
+import { AWAY_TICKS } from "../report/away";
 import { type Alert, describeAlert, dismiss, messageAlerts, NO_ALERTS, nextAlerts } from "./alerts";
 import { CampaignState } from "./SiegeSection";
 import { campaignsOf, describeCampaign, marksOf } from "./sieges";
@@ -150,7 +151,9 @@ function useAlerts(store: MatchStore) {
         }
       }
       if (view && before && view !== before) {
-        const [old, now] = [before, view];
+        // After a long absence the report says what happened, and only what is over goes.
+        const old = view.tick - before.tick < AWAY_TICKS ? before : view;
+        const now = view;
         const [gone, ended] = [new Set(disbanded), new Set(closed)];
         setAlerts((alerts) => nextAlerts(alerts, old, now, gone, ended));
       }

@@ -87,9 +87,9 @@ func (s *sight) darkWithUnits() []int32 { return slices.Sorted(maps.Keys(s.lastU
 var ErrMemory = errors.New("vision memory does not fit the world")
 
 // memoryVersion is the first byte of saved memory. Change it when the format changes, and keep reading the one
-// before. Version 3 added the occupiers of towns that nations remember.
+// before. Version 3 added the occupiers of towns that nations remember, and version 4 the journals.
 const (
-	memoryVersion = 3
+	memoryVersion = 4
 	oldestMemory  = 2
 )
 
@@ -116,18 +116,19 @@ const (
 //     hex, the owner, and the type as its length and bytes;
 //   - the last serial number given to a unit, the number of units that the nation sees, and for each,
 //     in ID order, its ID and serial number;
-//   - the number of occupied towns remembered, and for each, by hex, the index of the hex and the occupier.
+//   - the number of occupied towns remembered, and for each, by hex, the index of the hex and the occupier;
+//   - its journal, see [journal.append].
 func (v *Vision) AppendMemory(data []byte) []byte {
-	return v.appendMemory(data, func(world.NationID) bool { return true })
+	return v.appendMemory(data, true, func(world.NationID) bool { return true })
 }
 
 // AppendMemoryOf is like [Vision.AppendMemory], but as if no nation but one remembered anything. That takes a fraction of
-// the time, and is enough for a copy of the match in which only this nation looks at the map.
+// the time, and is enough for a copy of the match in which only this nation looks at the map. The copy has no journals.
 func (v *Vision) AppendMemoryOf(data []byte, nation world.NationID) []byte {
-	return v.appendMemory(data, func(id world.NationID) bool { return id == nation })
+	return v.appendMemory(data, false, func(id world.NationID) bool { return id == nation })
 }
 
-func (v *Vision) appendMemory(data []byte, whole func(world.NationID) bool) []byte {
+func (v *Vision) appendMemory(data []byte, journals bool, whole func(world.NationID) bool) []byte {
 	number := func(n uint64) { data = binary.AppendUvarint(data, n) }
 	data = append(data, memoryVersion)
 	data = append(data, v.secret[:]...)
@@ -141,7 +142,7 @@ func (v *Vision) appendMemory(data []byte, whole func(world.NationID) bool) []by
 		if !whole(world.NationID(id)) { //nolint:gosec // An index.
 			number(hexCount)
 			number(markUnexplored)
-			for range 4 { // No units, numbers and towns.
+			for range 5 { // No units, numbers, towns and entries.
 				number(0)
 			}
 			continue
@@ -190,6 +191,11 @@ func (v *Vision) appendMemory(data []byte, whole func(world.NationID) bool) []by
 		for _, i := range slices.Sorted(maps.Keys(s.lastOccupier)) {
 			number(uint64(i)) //nolint:gosec // An index.
 			number(uint64(s.lastOccupier[i]))
+		}
+		if journals {
+			data = s.journal.append(data, v.names)
+		} else {
+			number(0)
 		}
 	}
 	return data
@@ -245,6 +251,9 @@ func Restore(w *world.World, params Params, data []byte) (*Vision, error) {
 		r.serials(s, current.units)
 		if version >= 3 {
 			r.occupations(s, v.nations, v.townAt)
+		}
+		if version >= 4 {
+			s.journal = r.journal(tick, v.names)
 		}
 	}
 	if r.failed || len(r.data) > 0 {

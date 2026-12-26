@@ -73,7 +73,8 @@ message Command {
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
   // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
   // 50 to 59 and 70 to 79 for the
-  // military, 60 to 69 for technology and espionage, and 80 to 83 for standing orders. 84 is for diplomacy.
+  // military, 60 to 69 for technology and espionage, and 80 to 83 for standing orders. 84 and 85 are for
+  // diplomacy.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
     CounterTreaty counter_treaty = 21;
@@ -120,6 +121,7 @@ message Command {
     MoveRule move_rule = 82;
     RemoveRule remove_rule = 83;
     AnswerCall answer_call = 84;
+    ReleaseVassal release_vassal = 85;
   }
 }
 
@@ -214,6 +216,13 @@ message AnswerConference {
   // The revision of the conference that the player saw, needed to accept. The answer is refused if the demands have
   // changed since, as if there were no conference.
   uint32 revision = 2;
+}
+
+// ReleaseVassal ends the vassalage of a nation under the sender, at no cost to either. The rest of their treaty goes
+// on. The target is invalid if that nation is not a vassal of the sender. A vassal breaks away with BreakTreaty.
+message ReleaseVassal {
+  // The key of the vassal.
+  string nation = 1;
 }
 
 // SubsidizeMinorNation sets what the sender pays a minor nation in every hour from now on. It ends when the sender

@@ -90,6 +90,7 @@ func newPlayed(t *testing.T) *played {
 	p.exec(t, `
 		INSERT INTO match_results (match_id, seat_no, rank, economy_score, diplomacy_score, military_score)
 		VALUES ($1, 1, 1, 700, 20, 1), ($1, 2, 2, 600, 5, 5)`, p.matches["Old war"])
+	p.exec(t, "UPDATE match_seats SET last_seen_tick = 40 + seat_no")
 	p.exec(t, "UPDATE match_seats SET eliminated_tick = 4, elimination = 'military' WHERE match_id = $1 AND seat_no = 1", p.matches["His pause"])
 	return p
 }
@@ -154,6 +155,12 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 		if got := p.tablesHolding(t, text); len(got) != 0 {
 			t.Errorf("after: %q is still in %v", text, got)
 		}
+	}
+	var hers, his int // Also in the matches in which no bot took her seat.
+	if err := p.pool.QueryRow(t.Context(), `
+		SELECT count(last_seen_tick) FILTER (WHERE seat_no = 1), count(last_seen_tick) FILTER (WHERE seat_no = 2)
+		FROM match_seats`).Scan(&hers, &his); err != nil || hers != 0 || his != 5 {
+		t.Errorf("the last visit is known of %d of her seats and %d of his, %v", hers, his, err)
 	}
 	if got := p.tablesHolding(t, "Magellan"); len(got) != 2 {
 		t.Errorf("the other player is in %v", got)
@@ -300,7 +307,8 @@ func TestExportUser(t *testing.T) {
 			Name string
 			Host bool
 			Seat struct {
-				Nation string `json:"nation_key"`
+				Nation   string `json:"nation_key"`
+				LastSeen int    `json:"last_seen_tick"`
 			}
 			Result       *struct{ Rank int }
 			ChatMessages []struct{ Body string } `json:"chat_messages"`
@@ -319,7 +327,7 @@ func TestExportUser(t *testing.T) {
 		len(got.Purchases) != 1 || got.Purchases[0].Product != "flag" {
 		t.Errorf("sales = %+v, %+v, %+v", got.Checkouts, got.Subscriptions, got.Purchases)
 	}
-	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Result == nil || m.Result.Rank != 1 ||
+	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Seat.LastSeen != 41 || m.Result == nil || m.Result.Rank != 1 ||
 		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" ||
 		!slices.Equal(m.MutedSeats, []int{2}) {
 		t.Errorf("finished match = %+v", m)

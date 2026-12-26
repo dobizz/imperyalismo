@@ -230,6 +230,7 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 		Simulation: game, Commands: game, Log: matchLog{h.config.Store, lease}, Clock: h.config.Clock, Logger: logger,
 		Feed:          game.Feed,
 		Preview:       game.PreviewOrders,
+		Journal:       game.Journal,
 		SnapshotEvery: h.config.SnapshotEvery,
 		Capture: func() (func(context.Context) error, error) {
 			pack, err := r.capture(game)

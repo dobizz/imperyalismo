@@ -70,6 +70,22 @@ type Market struct {
 
 	revision uint64 // See Revision.
 	ways     ways
+	deals    []Deal // See TakeDeals.
+}
+
+// Deal is one side of a trade between two nations.
+type Deal struct {
+	Nation   world.NationID
+	Bought   bool
+	Good     economy.Asset
+	Quantity kernel.Quantity
+}
+
+// TakeDeals returns the trades since the last call, and forgets them. It is not part of the state.
+func (x *Market) TakeDeals() []Deal {
+	list := x.deals
+	x.deals = nil
+	return list
 }
 
 // rules is what the content says. It never changes.

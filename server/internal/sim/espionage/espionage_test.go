@@ -907,3 +907,25 @@ func TestRunReportsErrors(t *testing.T) {
 		t.Errorf("relations of others: %v", err)
 	}
 }
+
+func TestWithdraw(t *testing.T) {
+	g := newGame(t)
+	g.always(true, false)
+	g.recruit(thief)
+	g.recruit(third)
+	g.tick = 300
+	r, err := g.e.Send(g.Match, 450, thief, 1, Plan{Mission: Scout, Target: victim, Province: g.capital(victim)})
+	g.want("Send()", r, err, kernel.Accepted)
+	g.until(300 + g.e.rules.end(Scout, 0))
+	if len(slices.Collect(g.e.Watches())) != 1 {
+		t.Fatal("no sight")
+	}
+	revision := g.e.Revision()
+	g.e.Withdraw(thief)
+	if x := g.e.Report(thief); len(x.Spies) != 0 || len(x.Entries) != 1 || g.e.Revision() == revision {
+		t.Errorf("left: %+v", x)
+	}
+	if len(slices.Collect(g.e.Watches())) != 0 || !g.e.Has(third, 1) {
+		t.Error("the wrong spies are gone")
+	}
+}
