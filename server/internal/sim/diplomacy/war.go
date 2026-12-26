@@ -87,6 +87,7 @@ type Wars struct {
 	points   pointRules
 	scores   []score // By nation and enemy. See points.go.
 	prizes   []prize // By nation, enemy and province.
+	earned   []int64 // The points of each nation in its wars that are over, at the position ID - 1.
 	revision uint64
 }
 
@@ -126,7 +127,7 @@ func NewWars(w *world.World) (*Wars, error) {
 			x.homelands = append(x.homelands, homeland{n.ID, provinces[string(ref)]})
 		}
 	}
-	x.foes = make([]uint64, nations)
+	x.foes, x.earned = make([]uint64, nations), make([]int64, nations)
 	return x, errors.Join(r.problems...)
 }
 

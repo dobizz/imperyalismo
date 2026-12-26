@@ -119,6 +119,9 @@ func newState(config Config) (*State, error) {
 	}
 	s.Annals = new(diplomacy.Annals)
 	s.Roll = new(victory.Roll)
+	if s.Board, err = newBoard(config.Content); err != nil {
+		return nil, err
+	}
 	if s.Calendar, err = calendar.New(config.Days); err != nil {
 		return nil, err
 	}

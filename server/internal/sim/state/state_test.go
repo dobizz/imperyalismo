@@ -29,6 +29,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
@@ -389,6 +390,7 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		"congress_years":          diplomacy.ErrBalance,
 		"conference_hours":        diplomacy.ErrBalance,
 		"war_points_town":         diplomacy.ErrBalance,
+		"score_delay_hours":       victory.ErrBalance,
 	} {
 		files := fstest.MapFS{}
 		root := os.DirFS("../../../../content")
@@ -525,6 +527,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Conferences.revision", "Conferences.recognised", "Conferences.claim", "Military.felled", // Only for vision, and nothing between two ticks.
 		"Military.disbanded", "Market.deals", "Book.acts", // The same, see journalOf in journal_test.go.
 		"Congress.every", "Congress.voting", "Congress.end", "Congress.nations", "Congress.least", "Congress.revision", // The same.
+		"Board.rules", // Follow from the content.
 		"Espionage.revision",
 		"Duties.answer", "Duties.revision", // From the content, and only tells vision to look again.
 		"Ledger.revision", "Economy.revision", "Tech.revision", "Military.revision", // They only tell vision to look again.

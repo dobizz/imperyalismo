@@ -317,7 +317,21 @@ func (x blockades) State(c *kernel.Coder) {
 // addedIn16 returns how many bytes of the state came with version 16.
 func addedIn16(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, blockades{s})) - len(encoded(t, nothing{}))
+	return len(encoded(t, blockades{s})) - len(encoded(t, nothing{})) + addedIn17(t, s)
+}
+
+// scoring codes what version 17 added.
+type scoring struct{ s *State }
+
+func (x scoring) State(c *kernel.Coder) {
+	x.s.Wars.StateEarned(c)
+	x.s.Board.State(c)
+}
+
+// addedIn17 returns how many bytes of the state came with version 17.
+func addedIn17(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, scoring{s})) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.

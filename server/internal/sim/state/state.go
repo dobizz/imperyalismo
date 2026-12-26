@@ -46,6 +46,8 @@ type State struct {
 	Annals *diplomacy.Annals
 	// Roll remembers the nations that have lost the game, and the end of the match.
 	Roll *victory.Roll
+	// Board holds the bands of the scores until players may see them.
+	Board *victory.Board
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -84,7 +86,8 @@ func (s *State) books() vision.Books {
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
 		Contracts: s.Treaties, Sieges: s.Military, Blockades: blockadeBook{s}, Standing: s.Standing, Wars: s.Wars,
 		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties, Peace: peaceBook{s},
-		Minors: s.Courts, Vassals: vassalBook{s}, Eliminations: s.Roll, Congress: congressBook{s}, News: newsBook{s},
+		Minors: s.Courts, Vassals: vassalBook{s}, Eliminations: s.Roll, Congress: congressBook{s},
+		Scoreboard: s.Board, News: newsBook{s},
 	}
 }
 
@@ -289,6 +292,9 @@ func (s *State) State(c *kernel.Coder) {
 		}
 		s.Annals = new(diplomacy.Annals)
 		s.Roll = new(victory.Roll)
+		if s.Board, err = newBoard(s.World.Content()); err != nil {
+			c.Fail("scores: %v", err)
+		}
 		if s.Standing, err = orders.New(s.World); err != nil {
 			c.Fail("standing orders: %v", err)
 		}
@@ -327,6 +333,10 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(16) {
 		s.Military.StateBlockades(c)
 		s.Market.StateRaids(c)
+	}
+	if c.Err() == nil && c.Since(17) {
+		s.Wars.StateEarned(c)
+		s.Board.State(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
@@ -408,6 +418,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.checkRoll(); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Board.Validate(s.World); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
