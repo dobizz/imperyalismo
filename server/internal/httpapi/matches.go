@@ -38,6 +38,7 @@ func (h *Matches) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/matches", h.gate.RequireUser(h.list))
 	mux.HandleFunc("POST /api/matches", h.gate.RequireUser(h.create))
 	mux.HandleFunc("GET /api/matches/{id}", h.gate.RequireUser(h.get))
+	mux.HandleFunc("GET /api/matches/{id}/results", h.gate.RequireUser(h.results))
 	mux.HandleFunc("POST /api/matches/{id}/join", h.gate.RequireUser(h.join))
 	mux.HandleFunc("POST /api/matches/join", h.gate.RequireUser(h.joinByCode))
 	mux.HandleFunc("DELETE /api/matches/{id}/seat", h.gate.RequireUser(h.leave))
@@ -67,6 +68,8 @@ type matchDetails struct {
 	Seats []seatView `json:"seats"`
 	// Winner is the number of the seat that has won, or null.
 	Winner *int `json:"winner"`
+	// EndedBy says why the match is over: "time", "last_nation", "nobody", or null while it goes on.
+	EndedBy *string `json:"ended_by"`
 	// InviteCode is only for the host of a private match.
 	InviteCode string `json:"invite_code,omitempty"`
 }
@@ -122,7 +125,7 @@ func summarizeAll(matches []store.Match, viewer store.UserID) []matchSummary {
 }
 
 func details(m store.Match, viewer store.UserID) matchDetails {
-	view := matchDetails{matchSummary: summarize(m, viewer), Seats: make([]seatView, 0, len(m.Seats)), Winner: orNull(m.WinnerSeat)}
+	view := matchDetails{matchSummary: summarize(m, viewer), Seats: make([]seatView, 0, len(m.Seats)), Winner: orNull(m.WinnerSeat), EndedBy: orNull(m.EndedBy)}
 	if view.IsHost {
 		view.InviteCode = m.InviteCode
 	}
@@ -141,13 +144,13 @@ func details(m store.Match, viewer store.UserID) matchDetails {
 }
 
 func (h *Matches) list(w http.ResponseWriter, r *http.Request, user store.User) {
-	open, mine, err := h.lobby.List(r.Context(), user.ID)
+	open, mine, finished, err := h.lobby.List(r.Context(), user.ID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	sendJSON(w, http.StatusOK, map[string][]matchSummary{
-		"open": summarizeAll(open, user.ID), "mine": summarizeAll(mine, user.ID),
+		"open": summarizeAll(open, user.ID), "mine": summarizeAll(mine, user.ID), "finished": summarizeAll(finished, user.ID),
 	})
 }
 

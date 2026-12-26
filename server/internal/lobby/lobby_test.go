@@ -378,7 +378,7 @@ func TestMatchAndList(t *testing.T) {
 
 	check := func(what string, user store.UserID, wantOpen, wantMine []store.Match) {
 		t.Helper()
-		open, mine, err := c.List(t.Context(), user)
+		open, mine, _, err := c.List(t.Context(), user)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -460,7 +460,7 @@ func TestSimultaneousJoinsRespectTheActiveMatchLimit(t *testing.T) {
 	if got[nil] != 2 || got[ErrTooManyMatches] != 18 {
 		t.Errorf("results = %v, want 2 successes and 18 refusals", got)
 	}
-	if _, mine, err := c.List(t.Context(), user); err != nil || len(mine) != 2 {
+	if _, mine, _, err := c.List(t.Context(), user); err != nil || len(mine) != 2 {
 		t.Errorf("the player is in %d matches, %v; want 2", len(mine), err)
 	}
 }
@@ -516,8 +516,10 @@ func TestFailuresAreReported(t *testing.T) {
 	wantErr(t, "join by code", err, context.Canceled)
 	_, err = c.Match(ctx, host, string(m.ID))
 	wantErr(t, "match", err, context.Canceled)
-	_, _, err = c.List(ctx, host)
+	_, _, _, err = c.List(ctx, host)
 	wantErr(t, "list", err, context.Canceled)
+	_, _, err = c.Results(ctx, host, string(m.ID))
+	wantErr(t, "results", err, context.Canceled)
 }
 
 func TestLeave(t *testing.T) {
@@ -570,7 +572,7 @@ func TestLeave(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, user := range []store.UserID{alice, bob, eve} {
-		if _, mine, err := c.List(t.Context(), user); err != nil || len(mine) != 0 {
+		if _, mine, _, err := c.List(t.Context(), user); err != nil || len(mine) != 0 {
 			t.Errorf("active matches = %+v, %v, want none", mine, err)
 		}
 	}
@@ -641,7 +643,7 @@ func TestLosersStayOut(t *testing.T) {
 	if err := c.join(loser, third); err != nil { // The lost match does not count.
 		t.Errorf("no place for another match: %v", err)
 	}
-	if _, mine, err := c.List(t.Context(), loser); err != nil || len(mine) != 2 || mine[0].ID != third.ID || mine[1].ID != second.ID {
+	if _, mine, _, err := c.List(t.Context(), loser); err != nil || len(mine) != 2 || mine[0].ID != third.ID || mine[1].ID != second.ID {
 		t.Errorf("mine = %+v, %v", mine, err)
 	}
 }

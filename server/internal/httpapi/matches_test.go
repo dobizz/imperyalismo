@@ -119,6 +119,7 @@ func TestMatchesNeedASessionAndTheOrigin(t *testing.T) {
 		{get, matchesPath},
 		{post, matchesPath},
 		{get, missingMatch},
+		{get, missingMatch + "/results"},
 		{post, missingMatch + "/join"},
 		{post, matchesPath + "/join"},
 		{http.MethodPut, missingMatch + "/nation"},
@@ -151,14 +152,15 @@ func TestCreateListAndJoin(t *testing.T) {
 	id, code := fmt.Sprint(created["id"]), fmt.Sprint(created["invite_code"])
 	at, _ := json.Marshal(created["created_at"])
 	common := `"created_at":` + string(at) + `,"duration_days":7,"host":"alice","id":"` + id + `",`
+	detailed := strings.Replace(common, `"host"`, `"ended_by":null,"host"`, 1)
 	aliceSeat := `{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"alice","seat_no":1,"you":%t},`
 	botSeat := `{"bot_level":"hard","controller":"bot","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
-	s.equal("created", created, `{"bots":1,`+common+`"invite_code":"`+code+
+	s.equal("created", created, `{"bots":1,`+detailed+`"invite_code":"`+code+
 		`","is_host":true,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, true)+botSeat+
 		`],"seats_taken":2,"status":"lobby","winner":null}`)
 
 	path := matchesPath + "/" + id
-	s.equal("bob's list", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"mine":[],"open":[]}`)
+	s.equal("bob's list", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"finished":[],"mine":[],"open":[]}`)
 	// A private match and one that does not exist answer the same, byte for byte.
 	for _, body := range []string{`{}`, `{"invite_code":"wrong"}`} {
 		private, missing := s.do("bob", post, path+"/join", body), s.do("bob", post, missingMatch+"/join", body)
@@ -170,11 +172,11 @@ func TestCreateListAndJoin(t *testing.T) {
 	s.refuse(http.StatusNotFound, "not_found", "bob", get, matchesPath+"/nonsense", "")
 
 	joined := s.want(http.StatusOK, "bob", post, path+"/join", `{"invite_code":"`+code+`"}`)
-	s.equal("joined", joined, `{"bots":1,`+common+
+	s.equal("joined", joined, `{"bots":1,`+detailed+
 		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, false)+botSeat+
 		`,{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby","winner":null}`)
 	s.equal("seen again", s.want(http.StatusOK, "bob", get, path, ""), func() string { b, _ := json.Marshal(joined); return string(b) }())
-	s.equal("bob's list after joining", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"mine":[{"bots":1,`+common+
+	s.equal("bob's list after joining", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"finished":[],"mine":[{"bots":1,`+common+
 		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby"}],"open":[]}`)
 
 	if log := s.log.String(); strings.Contains(log, code) || !strings.Contains(log, `"/api/matches/{id}/join"`) {
