@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"runtime/debug"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/dobizz/imperyalismo/server/internal/bots"
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/gateway"
@@ -39,6 +37,7 @@ type Player struct {
 	brain  bots.Brain // Is nil until it is needed, and after a crash.
 	mirror mirror
 	view   *pb.ViewSnapshot
+	copies copies
 	// sent holds the commands without a result, by ID.
 	sent    map[kernel.CommandID]*pb.Command
 	results []bots.Result // For the next turn.
@@ -66,16 +65,14 @@ func (p *Player) See(view *pb.ViewSnapshot, changes *pb.ViewDelta) {
 func (p *Player) Think(ctx context.Context) (answer []*pb.Command, err error) {
 	defer func() {
 		if reason := recover(); reason != nil {
-			p.brain, p.results = nil, nil
+			p.brain, p.results, p.copies = nil, nil, copies{}
 			clear(p.sent)
 			// The value of the panic may hold what the brain saw, so only its type is told.
 			answer, err = nil, fmt.Errorf("%w: %T\n%s", ErrPanic, reason, debug.Stack())
 		}
 	}()
-	// Parts of the view are shared with the match, so the brain gets a copy. The hexes are left out of it,
-	// because the mirror has them all.
-	p.view.Hexes = nil
-	view := proto.CloneOf(p.view)
+	p.view.Hexes = nil // The mirror has them all.
+	view := p.copies.of(p.view)
 	view.Hexes = p.mirror.runs()
 	if p.brain == nil {
 		p.brain = p.config.Brain(bots.Game{

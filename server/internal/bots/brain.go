@@ -22,7 +22,8 @@ type Game struct {
 
 // Turn is what a brain gets to decide on.
 type Turn struct {
-	// View is what the nation knows now. It belongs to the brain.
+	// View is what the nation knows now. The brain may keep it, but must not change it: the views of later turns share
+	// what is still the same.
 	View *pb.ViewSnapshot
 	// Results holds the commands of the brain whose fate is known since its last turn.
 	Results []Result
