@@ -69,6 +69,7 @@ type Rules struct {
 	// limits are the points from which each band but the lowest begins.
 	limits [bandCount - 1]int64
 	delay  kernel.Tick
+	season kernel.Tick
 	supply int64 // Hours.
 }
 
@@ -119,7 +120,11 @@ func NewRules(set *content.Set) (*Rules, error) {
 			weight{func(m *Measures) int64 { return m.Borders }, percent("military_borders")},
 		),
 		delay:  kernel.Tick(number("score_delay_hours", 1, mostHours)) * hour,
+		season: kernel.Tick(number("score_season_days", 1, 365)) * Day,
 		supply: number("score_supply_hours", 1, mostHours),
+	}
+	if r.delay >= r.season { // Then two seasons would wait at once, and the board has no room for that.
+		problems = append(problems, fmt.Errorf("%w: score_season_days must be longer than score_delay_hours", ErrBalance))
 	}
 	last := int64(0)
 	for i, name := range []string{"weak", "average", "strong", "leading"} {

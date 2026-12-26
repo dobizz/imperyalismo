@@ -39,3 +39,7 @@
   value: 600
 - key: score_band_leading # points from which a category is leading
   value: 800
+
+# In a match without an end, the places of the nations are taken at the end of each season, and shown as late as the rest.
+- key: score_season_days # days of 24 hours
+  value: 30

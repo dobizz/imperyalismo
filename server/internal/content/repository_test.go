@@ -178,6 +178,7 @@ func TestRepositoryBalance(t *testing.T) {
 		"score_band_average":                400,
 		"score_band_strong":                 600,
 		"score_band_leading":                800,
+		"score_season_days":                 30,
 	} {
 		if p, ok := set.Balance.Get(key); !ok || p.Value != want {
 			t.Errorf("%s = %d (exists: %v), want %d", key, p.Value, ok, want)
