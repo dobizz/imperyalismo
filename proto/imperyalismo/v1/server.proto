@@ -42,6 +42,8 @@ message GameOver {
   bool won = 4;
   // The key of the nation that has won, once the match is over. Empty if none has.
   string winner = 5;
+  // Whether the match is over because its time was up. Otherwise it is over because at most one nation was left.
+  bool time_up = 6;
 }
 
 // EliminationRoute says how a nation lost the game. Only its own player learns of it.

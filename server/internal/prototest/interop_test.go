@@ -126,7 +126,7 @@ var messages = map[string]proto.Message{
 	}},
 	"server.game_over": &pb.ServerMessage{Message: &pb.ServerMessage_GameOver{
 		GameOver: &pb.GameOver{
-			Route: pb.EliminationRoute_ELIMINATION_ROUTE_ECONOMIC, Tick: 432_000, MatchOver: true, Won: true, Winner: "france",
+			Route: pb.EliminationRoute_ELIMINATION_ROUTE_ECONOMIC, Tick: 432_000, MatchOver: true, Won: true, Winner: "france", TimeUp: true,
 		},
 	}},
 	"server.pong": &pb.ServerMessage{Message: &pb.ServerMessage_Pong{

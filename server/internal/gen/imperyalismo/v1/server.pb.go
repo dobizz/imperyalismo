@@ -2529,7 +2529,9 @@ type GameOver struct {
 	// Whether the player has won. Only one nation wins a match.
 	Won bool `protobuf:"varint,4,opt,name=won,proto3" json:"won,omitempty"`
 	// The key of the nation that has won, once the match is over. Empty if none has.
-	Winner        string `protobuf:"bytes,5,opt,name=winner,proto3" json:"winner,omitempty"`
+	Winner string `protobuf:"bytes,5,opt,name=winner,proto3" json:"winner,omitempty"`
+	// Whether the match is over because its time was up. Otherwise it is over because at most one nation was left.
+	TimeUp        bool `protobuf:"varint,6,opt,name=time_up,json=timeUp,proto3" json:"time_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2597,6 +2599,13 @@ func (x *GameOver) GetWinner() string {
 		return x.Winner
 	}
 	return ""
+}
+
+func (x *GameOver) GetTimeUp() bool {
+	if x != nil {
+		return x.TimeUp
+	}
+	return false
 }
 
 // EliminatedNation is a nation that has lost the game. That is public, and how it lost is not. If it had land left, it is
@@ -12150,14 +12159,15 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\vaway_report\x18\v \x01(\v2\x1b.imperyalismo.v1.AwayReportH\x00R\n" +
 	"awayReport\x128\n" +
 	"\tgame_over\x18\f \x01(\v2\x19.imperyalismo.v1.GameOverH\x00R\bgameOverB\t\n" +
-	"\amessage\"\xa0\x01\n" +
+	"\amessage\"\xb9\x01\n" +
 	"\bGameOver\x127\n" +
 	"\x05route\x18\x01 \x01(\x0e2!.imperyalismo.v1.EliminationRouteR\x05route\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\x12\x1d\n" +
 	"\n" +
 	"match_over\x18\x03 \x01(\bR\tmatchOver\x12\x10\n" +
 	"\x03won\x18\x04 \x01(\bR\x03won\x12\x16\n" +
-	"\x06winner\x18\x05 \x01(\tR\x06winner\">\n" +
+	"\x06winner\x18\x05 \x01(\tR\x06winner\x12\x17\n" +
+	"\atime_up\x18\x06 \x01(\bR\x06timeUp\">\n" +
 	"\x10EliminatedNation\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\"]\n" +
