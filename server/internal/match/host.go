@@ -62,6 +62,8 @@ type Running struct {
 	seats atomic.Pointer[[]store.Seat]
 	// fell has a value if somebody has lost since the last time that the database heard of it.
 	fell chan struct{}
+	// reading is held while the seats are read, so that an older answer never replaces a newer one.
+	reading sync.Mutex
 
 	mu     sync.Mutex
 	stored []store.Seat // As in the database.
@@ -70,8 +72,8 @@ type Running struct {
 }
 
 // Seats returns who controls each taken seat, as of a few seconds ago at most, but whose nation has lost at once. A seat keeps its nation for
-// the whole match, but a bot takes over from a player who deletes the account or leaves. The rules never
-// notice, so it plays no part in the state. Whoever sends commands for a seat must look here first. The
+// the whole match, but a bot takes over from a player who deletes the account or leaves, and a player who joins late from
+// a bot. The rules never notice, so it plays no part in the state. Whoever sends commands for a seat must look here first. The
 // slice must not be changed.
 func (r *Running) Seats() []store.Seat { return *r.seats.Load() }
 
@@ -91,6 +93,21 @@ func (h *Host) Match(id store.MatchID) (*Running, bool) {
 	defer h.mu.Unlock()
 	r, ok := h.running[id]
 	return r, ok
+}
+
+// SeatsChanged reads the seats of a match now, if it runs here, so that a change in the lobby holds at once. It works without:
+// the seats are read with every renewal of the lease, which is how a match on another server hears of the change.
+func (h *Host) SeatsChanged(ctx context.Context, id store.MatchID) {
+	running, ok := h.Match(id)
+	if !ok {
+		return
+	}
+	// The change is made, so it must be heard of even if whoever made it is gone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), renewTimeout)
+	defer cancel()
+	if _, err := h.readSeats(ctx, id, running); err != nil {
+		h.config.Logger.Warn("seats not read", "match", string(id), "error", err)
+	}
 }
 
 // Matches returns all matches that are running here. The map belongs to the caller.
@@ -307,6 +324,8 @@ func (h *Host) publish(id store.MatchID, running *Running) {
 
 // readSeats reads the match from the database and notes who has its seats.
 func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running) (store.Match, error) {
+	running.reading.Lock()
+	defer running.reading.Unlock()
 	m, err := h.config.Store.Match(ctx, id)
 	if err != nil {
 		return m, errors.Join(errStorage, err)

@@ -657,6 +657,54 @@ func TestSeatsFollowTheDatabase(t *testing.T) {
 	})
 }
 
+// The lobby says when a seat has passed on, and then nobody has to wait for the next renewal.
+func TestSeatsChangeAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startServer(t, s, nil)
+		swap := func(user store.UserID, controller, level string) {
+			s.set(func() {
+				s.match.Seats = slices.Clone(s.match.Seats)
+				s.match.Seats[1].User, s.match.Seats[1].Controller, s.match.Seats[1].BotLevel = user, controller, level
+			})
+		}
+		swap("dora", store.ControllerHuman, "")
+		if got := v.running(t).Seats()[1]; got.User != "" {
+			t.Errorf("seat %+v before anybody was told", got)
+		}
+		gone, cancel := context.WithCancel(t.Context())
+		cancel()
+		v.SeatsChanged(gone, matchID) // The player who asked has closed the page.
+		if got := v.running(t).Seats()[1]; got.User != "dora" || got.Controller != store.ControllerHuman {
+			t.Errorf("seat %+v", got)
+		}
+		v.SeatsChanged(t.Context(), "another match")
+
+		// The match may have the answer of the database that is older for a moment, but not for longer.
+		var both sync.WaitGroup
+		swap("", store.ControllerBot, "medium")
+		for range 10 {
+			both.Go(func() { v.SeatsChanged(t.Context(), matchID) })
+		}
+		both.Wait()
+		if got := v.running(t).Seats()[1]; got.Controller != store.ControllerBot {
+			t.Errorf("seat %+v", got)
+		}
+		s.set(func() { s.fail = func(string) error { return errDatabase } })
+		v.SeatsChanged(t.Context(), matchID)
+		v.wantLog(t, "seats not read")
+		s.set(func() { s.fail = nil })
+		v.stop()
+		// Whoever recovers the match takes the seats of the database.
+		swap("eve", store.ControllerHuman, "")
+		v = startServer(t, s, nil)
+		if got := v.running(t).Seats()[1]; got.User != "eve" {
+			t.Errorf("seat %+v after a restart", got)
+		}
+		v.stop()
+	})
+}
+
 func TestSnapshotFailures(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newMemory()
