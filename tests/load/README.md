@@ -50,4 +50,13 @@ Since P7-05 a player can ask what the standing orders would do. The match waits 
 | Every nation fights every other in one place | 2.3 ms | 36 ms |
 | Every unit enters a hex each second | 1.1 ms | 24 ms |
 
+Since P7-06 every nation has a journal of what happened to it. That costs about 0.03 ms a tick. Recorded on 26 December 2026 on the same computer:
+
+| Scenario | p50 | p99 | Slowest tick | Longest copy for a snapshot |
+| --- | --- | --- | --- | --- |
+| Every unit at rest is sent nearby | 0.90 ms | 4.9 ms | 17 ms | 9.3 ms |
+| Every nation sends all its units far away | 2.0 ms | 6.3 ms | 25 ms | 12 ms |
+| Every nation fights every other in one place | 3.6 ms | 12 ms | 29 ms | 11 ms |
+| Every unit enters a hex each second | 1.4 ms | 1.8 ms | 18 ms | 12 ms |
+
 The first 3,000 ticks of the battle are the hardest: their p99 is close to 20 ms. Record a new row when a rule adds to the tick.
