@@ -36,7 +36,7 @@ func (v *Vision) snapshot(nation world.NationID, list func(*sight) []int32) (*pb
 		Tick:           uint32(v.tick), //nolint:gosec // 32 bits last 27 years.
 		Nation:         v.nationKey(nation),
 		Hexes:          v.viewHexes(s, list(s)),
-		Towns:          v.viewTowns(func(i int32) bool { return s.level(i) != Unexplored }),
+		Towns:          v.knownTowns(s),
 		Units:          v.viewUnits(nation, v.appendVisible(nil, s, nation)),
 		LastSeenUnits:  v.viewLastSeenUnits(s),
 		Economy:        s.economy,
@@ -130,6 +130,15 @@ func (v *Vision) viewHexes(s *sight, hexes []int32) []*pb.HexRun {
 		run.Terrain = append(run.Terrain, pb.Terrain(tile.Terrain)) // The numbers are the same.
 	}
 	return runs
+}
+
+// knownTowns returns the towns that a nation knows. Hexes are never forgotten and towns stay where they are, so the list
+// is the same until the nation knows more hexes.
+func (v *Vision) knownTowns(s *sight) []*pb.Town {
+	if s.towns == nil || s.townsKnown != s.known {
+		s.towns, s.townsKnown = v.viewTowns(func(i int32) bool { return s.level(i) != Unexplored }), s.known
+	}
+	return s.towns
 }
 
 // viewTowns returns the towns on the hexes for which shown is true.

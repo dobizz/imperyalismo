@@ -538,17 +538,15 @@ var decisions = map[string]decision{
 	"diplomacy.truce.until": sentAs("Truce.until_tick"),
 	// What gives a nation a cause is all about itself. Only that nation is told that it has one, by name of the
 	// other, and only from what it knows, see "What war shows" in anti-cheat.md.
-	"diplomacy.Wars.homelands":    decidedInside(),
-	"diplomacy.homeland.nation":   withheld("in the content"),
-	"diplomacy.homeland.province": withheld("in the content"),
-	"diplomacy.Wars.wrongs":       decidedInside(),
-	"diplomacy.wrong.victim":      withheld("internal ID. The view goes to that nation"),
-	"diplomacy.wrong.offender":    sentAs("Warfare.causes"),
-	"diplomacy.wrong.tick":        withheld("only whether the cause still holds is told"),
-	"diplomacy.Wars.claims":       decidedInside(),
-	"diplomacy.claim.claimant":    withheld("internal ID. The view goes to that nation"),
-	"diplomacy.claim.province":    withheld("only whether there is a cause is told"),
-	"diplomacy.claim.holder":      sentAs("Warfare.causes"),
+	"diplomacy.Wars.homelands": withheld("in the content"),
+	"diplomacy.Wars.wrongs":    decidedInside(),
+	"diplomacy.wrong.victim":   withheld("internal ID. The view goes to that nation"),
+	"diplomacy.wrong.offender": sentAs("Warfare.causes"),
+	"diplomacy.wrong.tick":     withheld("only whether the cause still holds is told"),
+	"diplomacy.Wars.claims":    decidedInside(),
+	"diplomacy.claim.claimant": withheld("internal ID. The view goes to that nation"),
+	"diplomacy.claim.province": withheld("only whether there is a cause is told"),
+	"diplomacy.claim.holder":   sentAs("Warfare.causes"),
 
 	// Only to the two sides of each war, see "What war points show" in anti-cheat.md.
 	"diplomacy.Wars.points":           decidedInside(),
