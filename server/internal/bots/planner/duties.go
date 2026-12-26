@@ -113,7 +113,10 @@ func (t *talks) demands(p *power, balance int64, number func(string) int64) (pro
 		if x.capital {
 			cost = number("conference_cost_capital")
 		}
-		if x.holder == t.self.nation || home[x.province] {
+		switch {
+		case t.recognised(x.province):
+			cost = (cost*min(number("congress_claim_percent"), number("conference_cost_held_percent")) + 99) / 100
+		case x.holder == t.self.nation || home[x.province]:
 			cost = (cost*number("conference_cost_held_percent") + 99) / 100
 		}
 		if cost > left || int64(len(provinces)) >= number("conference_provinces_maximum") || !t.governs(int64(len(provinces)+1), badlyOver) {

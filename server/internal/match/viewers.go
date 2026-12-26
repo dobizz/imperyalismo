@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 )
@@ -21,6 +22,9 @@ type Viewer interface {
 	// It runs in the goroutine of the match, which waits for it. So it must be quick, never wait for
 	// anything, and not call methods of the Match. Only there may the feed be used.
 	View(feed *vision.Feed, ran []Ran)
+	// Over is called instead of View once the game is over for the seat, and is the last call. It is called in Attach if
+	// that is so already. The same rules hold for it.
+	Over(over *pb.GameOver, ran []Ran)
 }
 
 // Ran is a command that has run.
@@ -39,13 +43,20 @@ type viewer struct {
 
 // Attach lets a viewer watch from a seat, which must come from the session of the player, until detach is
 // called or the match ends. Once detach returns, View is not called any more. Like View itself, it must not
-// be called from View.
+// be called from View. If the game is over for the seat, Attach returns ErrGameOver.
 func (m *Match) Attach(ctx context.Context, seat kernel.Seat, v Viewer) (detach func(), err error) {
 	if m.config.Feed == nil {
 		return nil, ErrNoView
 	}
 	watching := &viewer{Viewer: v, seat: seat}
 	if callErr := m.call(ctx, func() {
+		if m.config.Over != nil {
+			if over := m.config.Over(seat); over != nil {
+				v.Over(over, nil)
+				err = ErrGameOver
+				return
+			}
+		}
 		var ok bool
 		if watching.feed, ok = m.config.Feed(seat); !ok {
 			err = ErrNoView

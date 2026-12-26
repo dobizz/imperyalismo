@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package imperyalismo.v1;
+
+option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
+
+// Congress is the vote that the nations with a seat hold every 25 game years. All of it is public, except the vote of the
+// viewer, what its silence means and its claims. The votes of others are never here before the result.
+message Congress {
+  // The number of the next Congress, or of the one that votes now, from 1. 0 if none follows before the match ends.
+  uint32 session = 1;
+  // The last tick at which proposals count, after which the vote begins, and the last one at which votes count.
+  uint32 vote_tick = 2;
+  uint32 decide_tick = 3;
+  // The open proposals. The first is the one that would come to a vote if it began now.
+  repeated Resolution proposals = 4;
+  // What is voted on now. Not set if nothing is.
+  Resolution motion = 5;
+  // Whether the viewer may vote on it, which its proposer and its target may not: their votes are fixed.
+  bool may_vote = 6;
+  // The vote of the viewer. Not set if it has not voted.
+  optional bool favour = 7;
+  // What counts for the viewer if it does not vote.
+  bool silent_favour = 8;
+  // The nations that can vote, by nation.
+  repeated Delegate delegates = 9;
+  // What became of the last resolution that came to a vote. Not set if there was none.
+  ResolutionResult last = 10;
+  // The embargo or the claim that is in force, and the first tick at which it no longer is. Not set if none is.
+  Resolution in_force = 11;
+  uint32 until_tick = 12;
+  // What the viewer can ask a Congress to recognise, by province.
+  repeated CongressClaim claims = 13;
+}
+
+// Resolution is what a nation asks a Congress to decide.
+message Resolution {
+  ResolutionKind kind = 1;
+  // The keys of the nation that proposes it and of the one that it is about. For a claim that is the holder of the province
+  // as far as the proposer knew.
+  string proposer = 2;
+  string nation = 3;
+  // The key of the province of a claim.
+  string province = 4;
+}
+
+// Delegate is a nation that can vote.
+message Delegate {
+  string nation = 1;
+  // How many votes it has now, which follows from its reputation.
+  uint32 votes = 2;
+  // How many of its resolutions were adopted.
+  uint32 wins = 3;
+}
+
+// ResolutionResult is how a vote ended.
+message ResolutionResult {
+  uint32 session = 1;
+  Resolution resolution = 2;
+  ResolutionVerdict verdict = 3;
+  uint32 tick = 4;
+  // Who voted how, by nation. Whether a nation voted itself or was silent is not told. Empty for one that lapsed.
+  repeated DelegateVote votes = 5;
+}
+
+enum ResolutionVerdict {
+  RESOLUTION_VERDICT_UNSPECIFIED = 0;
+  // It takes effect with the tick after.
+  RESOLUTION_VERDICT_ADOPTED = 1;
+  RESOLUTION_VERDICT_REJECTED = 2;
+  // Its proposer or its target lost the game, or too few nations were left.
+  RESOLUTION_VERDICT_LAPSED = 3;
+}
+
+// DelegateVote is the vote of one nation.
+message DelegateVote {
+  string nation = 1;
+  uint32 votes = 2;
+  bool favour = 3;
+}
+
+// CongressClaim is a province to which the viewer has a claim.
+message CongressClaim {
+  // The key of the province, and of the nation that holds it as far as the viewer knows.
+  string province = 1;
+  string nation = 2;
+}
+
+// ResolutionKind is what a resolution of a Congress does.
+enum ResolutionKind {
+  RESOLUTION_KIND_UNSPECIFIED = 0;
+  // Every nation with a seat closes its trade with the nation until the next Congress has voted.
+  RESOLUTION_KIND_EMBARGO = 1;
+  // The province costs the proposer less in a peace conference until the next Congress has voted.
+  RESOLUTION_KIND_CLAIM = 2;
+  // The nation loses reputation, once.
+  RESOLUTION_KIND_CONDEMNATION = 3;
+}

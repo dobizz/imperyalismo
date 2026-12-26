@@ -62,7 +62,7 @@ func (o treatyOrder) apply(
 // nationByKey returns the nation that a nation means by a key. A minor nation that it does not know is not there.
 func (s *State) nationByKey(nation world.NationID, key string) (world.NationID, bool) {
 	for n := range s.World.Nations() {
-		if n.Key == key && (!n.Minor || s.Courts.Met(nation, n.ID)) {
+		if n.Key == key && (!s.World.IsMinor(n.ID) || s.Courts.Met(nation, n.ID)) {
 			return n.ID, true
 		}
 	}

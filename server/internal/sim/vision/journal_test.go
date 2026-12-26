@@ -266,13 +266,15 @@ func TestImportanceOfKinds(t *testing.T) {
 	t.Parallel()
 	for kind, want := range map[EntryKind]Importance{
 		WarDeclared: Critical, LoanDefault: Critical, TownBesieged: Important, RuleFailed: Important,
-		ThirdAnnexed: Normal, UnitsAttacked: Normal, BuildingFinished: Minor, RuleActed: Minor,
+		CongressAccused: Critical, CongressAgainst: Critical, CongressVote: Important, CongressDecided: Important, CongressEmbargoOver: Normal,
+		PortBlockaded: Important, CargoLost: Important, CargoCaptured: Normal,
+		Liquidated: Critical, NationEliminated: Important, ThirdAnnexed: Normal, UnitsAttacked: Normal, BuildingFinished: Minor, RuleActed: Minor,
 	} {
 		if kind.Importance() != want {
 			t.Errorf("kind %d has importance %d", kind, kind.Importance())
 		}
 	}
-	if RuleActed != entryKinds {
-		t.Errorf("there are %d kinds, and the last is %d", entryKinds, RuleActed)
+	if CargoCaptured != entryKinds {
+		t.Errorf("there are %d kinds, and the last is %d", entryKinds, CargoCaptured)
 	}
 }

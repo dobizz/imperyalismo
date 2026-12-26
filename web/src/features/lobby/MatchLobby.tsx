@@ -29,7 +29,8 @@ export function MatchLobby({ id }: { id: string }) {
   const { nations, nationName } = useNations();
   const latest = useWhatHappened(match, nationName);
 
-  const inMatch = match?.seats.some((seat) => seat.you) ?? false;
+  const own = match?.seats.find((seat) => seat.you);
+  const inMatch = own !== undefined;
   useEffect(() => {
     if (inMatch && readInvite()?.id === id) {
       forgetInvite();
@@ -59,7 +60,10 @@ export function MatchLobby({ id }: { id: string }) {
       {match.status === "finished" && <p className="notice">This match is over.</p>}
       {isUnderWay(match.status) && (
         <p className="notice">
-          This match has started. <Link to={mapPage(id)}>Open the map</Link>
+          {own?.eliminated ? "You have lost this match. " : "This match has started. "}
+          <Link to={mapPage(id)}>
+            {own?.eliminated ? "See how it ended for you" : "Open the map"}
+          </Link>
         </p>
       )}
       <Seats match={match} nationName={nationName} />
@@ -120,6 +124,8 @@ function Seats({ match, nationName }: { match: Details; nationName: (key: string
           <li key={seat.seat_no} value={seat.seat_no}>
             <strong>{seatName(seat)}</strong>
             {seat.you && " (you)"} <span className="hint">{nationText(seat.nation)}</span>
+            {seat.eliminated && " Has lost"}
+            {seat.seat_no === match.winner && " Has won"}
           </li>
         ))}
       </ol>

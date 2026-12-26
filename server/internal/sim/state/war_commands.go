@@ -34,8 +34,8 @@ func (o declareWar) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation w
 	if overlord := s.Treaties.Overlord(nation); overlord != 0 && overlord != other { // Everybody knows whose vassal it is.
 		return kernel.NotAble, nil
 	}
-	// A bankrupt nation is out of the game. Whether the other one is bankrupt is not asked, which would tell.
-	if s.bankrupt(nation) || s.Wars.MayDeclare(tick, nation, other) != nil || s.Duties.Notified(nation, other) {
+	// A nation that is out of the game declares no war. Whether the other one is bankrupt is not asked, which would tell.
+	if s.out(nation) || s.Wars.MayDeclare(tick, nation, other) != nil || s.Duties.Notified(nation, other) {
 		return kernel.NotAble, nil
 	}
 	return kernel.Accepted, s.openWar(tick, nation, other, 0)
@@ -49,9 +49,11 @@ func (s *State) hostile(nation, other world.NationID) bool {
 	return s.Wars.AtWar(nation, other)
 }
 
-// tradeClosed reports whether a treaty or a war closes the trade of a nation with another.
+// tradeClosed reports whether a treaty, a war or an embargo of a Congress closes the trade of a nation with another. Minor
+// nations have no part in a Congress, so it does not bind them.
 func (s *State) tradeClosed(nation, partner world.NationID) bool {
-	return s.Treaties.Bound(nation, partner) || s.Wars.AtWar(nation, partner)
+	return s.Treaties.Bound(nation, partner) || s.Wars.AtWar(nation, partner) ||
+		s.Congress.Embargoed(nation, partner) && !s.World.IsMinor(nation)
 }
 
 // hasCause reports whether a nation has a cause for war against another, from what it knows itself.
@@ -130,7 +132,7 @@ func (s *State) settlePeace(a, b world.NationID) error {
 }
 
 // transferOccupied gives each province that has been occupied long enough to its occupier, in the order of
-// their IDs. A bankrupt nation gains no land: its occupation ends instead.
+// their IDs. One that is out of the game gains no land: its occupation ends instead.
 func (s *State) transferOccupied(tick kernel.Tick) error {
 	ceded := false
 	for _, id := range s.World.Occupied() {
@@ -138,7 +140,7 @@ func (s *State) transferOccupied(tick kernel.Tick) error {
 		if tick-p.Since < s.Wars.TransferAfter() {
 			continue
 		}
-		if s.bankrupt(p.Occupier) {
+		if s.out(p.Occupier) {
 			if err := s.World.Occupy(id, 0, 0); err != nil {
 				return err
 			}

@@ -72,6 +72,10 @@
   value: -50
 - key: reputation_minor_conquered # points
   value: -10
+- key: relation_condemned # points. It is the act of a Congress, so no single relation changes
+  value: 0
+- key: reputation_condemned # points
+  value: -20
 
 # Treaties
 - key: treaty_proposal_hours # hours that a proposal stays open
@@ -157,6 +161,18 @@
   value: 50
 - key: conference_money_ducats # ducats that cost one point, rounded up
   value: 100
+
+# The Congress, see "Congress" in docs/design/gameplay.md. Its times follow the calendar. First guesses for tuning.
+- key: congress_years # game years from one Congress to the next, and for which a resolution is in force
+  value: 25
+- key: congress_vote_years # game years of these in which the nations vote. Before that they make proposals.
+  value: 15
+- key: congress_nations_minimum # nations with a seat in the game, without which there is no vote
+  value: 3
+- key: congress_weight_minimum # votes of a nation with a lower reputation. Otherwise its votes are its reputation
+  value: 10
+- key: congress_claim_percent # percent of the cost of a province in a peace conference, for whoever has a recognised claim to it
+  value: 25
 
 # Minor nations: see the design in docs/design/gameplay.md.
 - key: minor_favour_joins # points of favour, the most that a minor nation has for another, and at which it joins it

@@ -68,7 +68,7 @@ func (x *Market) Validate(w *world.World, l *economy.Ledger) error {
 		return fmt.Errorf("%w: the last offer is out of range", ErrState)
 	}
 	for _, check := range []func() error{
-		x.validateOffers, x.validatePolicies, func() error { return x.validateShipments(w) }, x.validatePrices,
+		x.validateOffers, x.validatePolicies, func() error { return x.validateShipments(w) }, x.validatePrices, x.validateRaids,
 	} {
 		if err := check(); err != nil {
 			return fmt.Errorf("%w: %w", ErrState, err)

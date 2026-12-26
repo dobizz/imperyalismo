@@ -386,6 +386,7 @@ func TestNewNeedsTheBalance(t *testing.T) {
 		"research_queue_limit":    tech.ErrBalance,
 		"spy_maximum":             espionage.ErrBalance,
 		"call_answer_hours":       diplomacy.ErrBalance,
+		"congress_years":          diplomacy.ErrBalance,
 		"conference_hours":        diplomacy.ErrBalance,
 		"war_points_town":         diplomacy.ErrBalance,
 	} {
@@ -521,8 +522,9 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Wars.foes", "Wars.revision", "Wars.points", // Follow from the wars and the content.
 		"Conferences.war", "Conferences.length", "Conferences.pause", "Conferences.least", "Conferences.provinces",
 		"Conferences.province", "Conferences.capital", "Conferences.share", "Conferences.ducats", // From the content.
-		"Conferences.revision", "Military.felled", // Only for vision, and nothing between two ticks.
+		"Conferences.revision", "Conferences.recognised", "Conferences.claim", "Military.felled", // Only for vision, and nothing between two ticks.
 		"Military.disbanded", "Market.deals", "Book.acts", // The same, see journalOf in journal_test.go.
+		"Congress.every", "Congress.voting", "Congress.end", "Congress.nations", "Congress.least", "Congress.revision", // The same.
 		"Espionage.revision",
 		"Duties.answer", "Duties.revision", // From the content, and only tells vision to look again.
 		"Ledger.revision", "Economy.revision", "Tech.revision", "Military.revision", // They only tell vision to look again.

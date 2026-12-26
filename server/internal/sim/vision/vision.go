@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -94,6 +95,10 @@ type Vision struct {
 	// vassalages is what all views say about vassals, or nil if there are none, and vassalRevision like the others.
 	vassalages     *pb.Vassalages
 	vassalRevision uint64
+	// congressRevision is the same for the Congress.
+	congressRevision uint64
+	// eliminated is what all views say about those that have lost the game.
+	eliminated []*pb.EliminatedNation
 }
 
 // state is the part of a world that vision depends on.
@@ -192,6 +197,7 @@ type sight struct {
 	embassies  []*pb.Embassy      // And for what its embassies show, by the key of the host.
 	contracts  []*pb.Contract     // And for its subsidies and loans.
 	sieges     []*pb.Siege        // And for the sieges that it has a part in.
+	blockades  *pb.Blockades      // And for the blockades that it has a part in, or nil.
 	standing   *pb.StandingOrders // And for its standing orders.
 	// warfare is the same for wars, truces and causes, and was made from warStamp once warfareRead is set.
 	warfare     *pb.Warfare
@@ -207,6 +213,9 @@ type sight struct {
 	peace *pb.PeaceTalks
 	// minors is the same for the minor nations that it knows of, by key.
 	minors []*pb.MinorNation
+	// congress is the same for the Congress, with the claims in it that the nation has.
+	congress *pb.Congress
+	claims   []diplomacy.Claim
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
@@ -248,7 +257,7 @@ func newVision(w *world.World, params Params, secret Secret) *Vision {
 			v.nations = append(v.nations, nil)
 		}
 		v.nations[n.ID] = &sight{
-			minor:        n.Minor,
+			minor:        w.IsMinor(n.ID),
 			eyes:         make([]uint32, hexCount),
 			sources:      make([]uint32, hexCount),
 			lastSeen:     make([]uint32, hexCount),
@@ -354,6 +363,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	}
 	v.look(tick, next)
 	v.number()
+	v.dropFallen()
 	v.updateEconomy(newOwners)
 	v.updateMarket()
 	v.updateEspionage()
@@ -361,6 +371,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.updateContracts()
 	v.updateStanding()
 	v.readSieges()
+	v.readBlockades()
 	v.readWarfare()
 	v.readOccupations()
 	v.readObligations()
@@ -369,6 +380,8 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readTreaties()
 	v.readPeace()
 	v.readVassals()
+	v.readEliminations()
+	v.readCongress()
 	v.writeJournals()
 }
 

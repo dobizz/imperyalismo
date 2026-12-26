@@ -8,6 +8,9 @@ import type { Unit, View } from "../../net/view";
 import { townsOf } from "../governance/model";
 import { TICKS_PER_MINUTE } from "../technology/time";
 import { atWar, hexOf } from "../units/orders";
+import { type CongressAlertKind, congressEvents } from "./congressAlerts";
+import { type FallAlertKind, fallEvents } from "./fallAlerts";
+import { type FleetAlertKind, fleetEvents } from "./fleetAlerts";
 import { type MinorAlertKind, minorEvents } from "./minorAlerts";
 import { type TalksAlertKind, talksEvents } from "./talksAlerts";
 import { isNewWar, type TreatyAlertKind, treatyEvents } from "./treatyAlerts";
@@ -30,7 +33,10 @@ export type AlertKind =
   | TreatyAlertKind
   | TalksAlertKind
   | MinorAlertKind
-  | VassalAlertKind;
+  | VassalAlertKind
+  | FallAlertKind
+  | CongressAlertKind
+  | FleetAlertKind;
 
 interface Event {
   readonly kind: AlertKind;
@@ -131,7 +137,8 @@ const EACH_TIME: ReadonlySet<AlertKind> = new Set<AlertKind>([
   ...(["closed", "broken", "call", "talks", "talksJoin", "talksDemands"] as const),
   ...(["talksPeace", "talksMissed", "talksRefused", "talksLapsed", "unpaid"] as const),
   ...(["becameVassal", "gotVassal", "freed", "vassalLost", "unprotected"] as const),
-  ...(["brokeAway", "notProtected"] as const),
+  ...(["brokeAway", "notProtected", "sold", "vote", "accused", "adopted"] as const),
+  ...(["adoptedAgainst", "rejected", "voteLapsed", "embargoOver"] as const),
 ]);
 
 /** Whether something is more of what an alert says already. */
@@ -162,6 +169,7 @@ function eventsOf(
     ...unitEvents(before, now, gone),
     ...siegeEvents(before, now),
     ...townEvents(before, now),
+    ...fleetEvents(before, now).map((event) => ({ ...event, units: [] })),
     ...provinceEvents(before, now),
     ...noticeEvents(before, now),
     ...warEvents(before, now),
@@ -170,6 +178,8 @@ function eventsOf(
     ...minorEvents(before, now).map((event) => ({ ...event, units: [] })),
     ...treatyEvents(before, now, closed).map((event) => ({ ...event, units: [] })),
     ...vassals,
+    ...fallEvents(before, now).map((event) => ({ ...event, units: [] })),
+    ...congressEvents(before, now).map((event) => ({ ...event, units: [] })),
   ];
 }
 
@@ -314,6 +324,12 @@ export function describeAlert(
         : `You have lost ${units.length} units${near}.`;
     case "siege":
       return `${who} besieges ${place}.`;
+    case "blockade":
+      return `${who} blockades the port of ${place}.`;
+    case "cargoLost":
+      return `${nation ? who : "An unknown fleet"} has captured cargo on its way to you.`;
+    case "cargoCaptured":
+      return "Your ships have captured cargo.";
     case "townTaken":
       return `${place}: the town has fallen to you.`;
     case "townLost":
@@ -370,6 +386,26 @@ export function describeAlert(
       return `${who} has joined your nation.`;
     case "minorLost":
       return `${who}, which you courted, has joined another nation.`;
+    case "sold":
+      return "Your goods were sold to avert a bankruptcy.";
+    case "lost":
+      return `${who} has lost the game.`;
+    case "lostToMinor":
+      return `${who} has lost the game. It is a minor nation now.`;
+    case "vote":
+      return `The Congress votes on a resolution against ${who}, and waits for your vote.`;
+    case "accused":
+      return "The Congress votes on a resolution against you.";
+    case "adopted":
+      return `The Congress has adopted the resolution against ${who}.`;
+    case "adoptedAgainst":
+      return "The Congress has adopted the resolution against you.";
+    case "rejected":
+      return `The Congress has rejected the resolution against ${nation ? who : "you"}.`;
+    case "voteLapsed":
+      return "The vote of the Congress has ended without a result.";
+    case "embargoOver":
+      return "The embargo of the Congress on you is over.";
     case "becameVassal":
       return `Your nation is the vassal of ${who} now.`;
     case "gotVassal":

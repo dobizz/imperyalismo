@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import {
   AwayEvent,
   AwayImportance,
@@ -32,6 +33,14 @@ const bavaria = { subjects: [{ nation: "bavaria" }] };
 const both = { subjects: [{ nation: "bavaria" }, { nation: "mali" }] };
 const graz = { subjects: [{ nation: "bavaria", province: "graz" }] };
 const twoHours = { lastedTicks: 2 * HOUR };
+
+const moved = { subjects: [{ nation: "mali", enemy: "bavaria" }] };
+const claimed = {
+  resolution: ResolutionKind.CLAIM,
+  subjects: [{ nation: "mali", enemy: "bavaria", province: "graz" }],
+};
+const embargo = { ...moved, resolution: ResolutionKind.EMBARGO };
+const shame = { ...moved, resolution: ResolutionKind.CONDEMNATION };
 
 const cases: [AwayEvent, SentLine, string][] = [
   [E.WAR_DECLARED, both, "War declared on you by BAVARIA and MALI"],
@@ -96,6 +105,12 @@ const cases: [AwayEvent, SentLine, string][] = [
   [E.TOWN_LEFT, graz, "1 town that you occupy no more: Graz (of BAVARIA)"],
   [E.PROVINCE_GAINED, graz, "1 province gained: Graz"],
   [E.MINOR_JOINED, both, "2 minor nations joined you: BAVARIA and MALI"],
+  [
+    E.LIQUIDATED,
+    { subjects: [{ amount: 1_500_000n }] },
+    "Your goods were sold to avert a bankruptcy, for 1,500 ducats",
+  ],
+  [E.NATION_ELIMINATED, both, "Lost the game: BAVARIA and MALI"],
   [E.MINOR_LOST, bavaria, "1 minor nation joined another nation: BAVARIA"],
   [E.PEACE_MADE, bavaria, "Peace with BAVARIA"],
   [E.TREATY_SIGNED, both, "2 treaties signed: BAVARIA and MALI"],
@@ -205,6 +220,32 @@ const cases: [AwayEvent, SentLine, string][] = [
     { ...bavaria, mission: SpyMission.STEAL_TECHNOLOGY, spyOutcome: SpyOutcome.FAILURE },
     "Spies: stealing a technology failed: BAVARIA",
   ],
+  [
+    E.PORT_BLOCKADED,
+    { ...graz, ...twoHours, going: true },
+    "Port blockaded for 2 h now: Graz (by BAVARIA)",
+  ],
+  [
+    E.PORT_BLOCKADED,
+    { ...twoHours, subjects: [{ province: "graz" }, { province: "linz" }] },
+    "Ports blockaded for 2 h, but no longer: Graz and Linz",
+  ],
+  [
+    E.CARGO_LOST,
+    {
+      times: 2,
+      subjects: [
+        { thing: "silk", amount: 1_500n, nation: "bavaria" },
+        { thing: "grain", amount: 2_000n },
+      ],
+    },
+    "Cargo on its way to you captured 2 times: 1.5 silk (to BAVARIA) and 2 grain",
+  ],
+  [
+    E.CARGO_CAPTURED,
+    { subjects: [{ thing: "grain", amount: 12_000n }] },
+    "Your ships captured cargo: 12 grain",
+  ],
   [E.UNITS_ATTACKED, graz, "Your units were attacked near Graz"],
   [
     E.BUILDING_FINISHED,
@@ -247,6 +288,35 @@ const cases: [AwayEvent, SentLine, string][] = [
     { ...bavaria, rule: 8, ruleKind: AwayRuleKind.ANSWER_PROPOSALS },
     "Your rule 8 (Answer treaty proposals) acted once",
   ],
+  [
+    E.CONGRESS_VOTE,
+    embargo,
+    "The Congress waits for your vote: an embargo on MALI, brought by BAVARIA",
+  ],
+  [
+    E.CONGRESS_VOTE,
+    claimed,
+    "The Congress waits for your vote: the claim of BAVARIA to Graz, against MALI",
+  ],
+  [E.CONGRESS_ACCUSED, embargo, "The Congress voted on an embargo on you, brought by BAVARIA"],
+  [E.CONGRESS_AGAINST, claimed, "The Congress adopted the claim of BAVARIA to Graz"],
+  [E.CONGRESS_AGAINST, shame, "The Congress adopted a condemnation of you, brought by BAVARIA"],
+  [
+    E.CONGRESS_DECIDED,
+    { ...shame, reason: AwayReason.ADOPTED },
+    "Vote of the Congress adopted: a condemnation of MALI, brought by BAVARIA",
+  ],
+  [
+    E.CONGRESS_DECIDED,
+    { ...embargo, reason: AwayReason.REJECTED },
+    "Vote of the Congress rejected: an embargo on MALI, brought by BAVARIA",
+  ],
+  [
+    E.CONGRESS_DECIDED,
+    { ...embargo, reason: AwayReason.VOTE_LAPSED },
+    "Vote of the Congress ended without a result: an embargo on MALI, brought by BAVARIA",
+  ],
+  [E.CONGRESS_EMBARGO_OVER, {}, "The embargo of the Congress on you ended"],
   [E.UNSPECIFIED, {}, "Something that this page does not know. Reload the page to see it."],
 ];
 

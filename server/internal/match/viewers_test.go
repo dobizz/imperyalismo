@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -24,6 +25,7 @@ type eye struct {
 	nations []string // Of the snapshots.
 	views   int
 	ran     []Ran
+	over    []*pb.GameOver
 }
 
 func (e *eye) View(feed *vision.Feed, ran []Ran) {
@@ -31,6 +33,11 @@ func (e *eye) View(feed *vision.Feed, ran []Ran) {
 		e.nations = append(e.nations, snapshot.GetNation())
 	}
 	e.views++
+	e.ran = append(e.ran, ran...)
+}
+
+func (e *eye) Over(over *pb.GameOver, ran []Ran) {
+	e.over = append(e.over, over)
 	e.ran = append(e.ran, ran...)
 }
 

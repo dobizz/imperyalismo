@@ -510,6 +510,7 @@ func TestConferencesAreSaved(t *testing.T) {
 	rules := []string{
 		"Conferences.war", "Conferences.length", "Conferences.pause", "Conferences.least", "Conferences.provinces",
 		"Conferences.province", "Conferences.capital", "Conferences.share", "Conferences.ducats", "Conferences.revision",
+		"Conferences.claim", "Conferences.recognised", // The Congress has the state of the latter.
 	}
 	for _, path := range kerneltest.Unencoded(x.x, func() []byte { return encode(x.x) }, rules...) {
 		t.Errorf("%s is not encoded", path)

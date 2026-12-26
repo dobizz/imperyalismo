@@ -9,10 +9,16 @@ const PANELS: ReadonlyMap<AwayEvent, string> = new Map([
   ...[
     AwayEvent.INSOLVENCY,
     AwayEvent.BANKRUPTCY,
+    AwayEvent.LIQUIDATED,
     AwayEvent.WORKERS_TRAINED,
     AwayEvent.BUILDING_FINISHED,
   ].map((event) => [event, "Economy"] as const),
-  ...[AwayEvent.GOODS_BOUGHT, AwayEvent.GOODS_SOLD].map((event) => [event, "Market"] as const),
+  ...[
+    AwayEvent.GOODS_BOUGHT,
+    AwayEvent.GOODS_SOLD,
+    AwayEvent.CARGO_LOST,
+    AwayEvent.CARGO_CAPTURED,
+  ].map((event) => [event, "Market"] as const),
   ...[AwayEvent.RULE_FAILED, AwayEvent.RULE_ACTED].map(
     (event) => [event, "Standing orders"] as const,
   ),
@@ -22,9 +28,16 @@ const PANELS: ReadonlyMap<AwayEvent, string> = new Map([
     AwayEvent.SPY_LOST,
     AwayEvent.MISSION_DONE,
   ].map((event) => [event, "Knowledge"] as const),
-  ...[AwayEvent.CONFERENCE_OPENED, AwayEvent.DEMANDS_CHANGED, AwayEvent.CONFERENCE_LOST].map(
-    (event) => [event, "Diplomacy"] as const,
-  ),
+  ...[
+    AwayEvent.CONFERENCE_OPENED,
+    AwayEvent.DEMANDS_CHANGED,
+    AwayEvent.CONFERENCE_LOST,
+    AwayEvent.CONGRESS_VOTE,
+    AwayEvent.CONGRESS_ACCUSED,
+    AwayEvent.CONGRESS_AGAINST,
+    AwayEvent.CONGRESS_DECIDED,
+    AwayEvent.CONGRESS_EMBARGO_OVER,
+  ].map((event) => [event, "Diplomacy"] as const),
 ]);
 
 /**

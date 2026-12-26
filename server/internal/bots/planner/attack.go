@@ -273,7 +273,7 @@ func (f *front) causes() []string {
 		return nil
 	}
 	return slices.DeleteFunc(slices.Clone(f.view.GetWarfare().GetCauses()), func(n string) bool {
-		return f.rules.minor(n) || f.overlord(n) == f.nation || slices.Contains(f.pacts, n) || slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
+		return f.rules.minor(f.view, n) || f.overlord(n) == f.nation || slices.Contains(f.pacts, n) || slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
 			return t.GetNation() == n && int64(t.GetUntilTick()) > f.tick
 		}) || !f.memory.allows("declare "+n, f.tick/ticksPerMinute)
 	})

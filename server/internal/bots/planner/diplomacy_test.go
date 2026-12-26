@@ -42,6 +42,12 @@ func minorOf(v *pb.ViewSnapshot, favour, subsidy uint32, rank pb.SuitorRank) *pb
 	return m
 }
 
+// falls makes a nation one that has lost the game.
+func falls(v *pb.ViewSnapshot, nation string) {
+	v.Eliminated = append(v.Eliminated, &pb.EliminatedNation{Nation: nation, Tick: 1})
+	v.MinorNations = append(v.MinorNations, &pb.MinorNation{Nation: nation})
+}
+
 func TestDiplomacy(t *testing.T) {
 	const ahead, behind, equal = pb.SuitorRank_SUITOR_RANK_AHEAD, pb.SuitorRank_SUITOR_RANK_BEHIND, pb.SuitorRank_SUITOR_RANK_EQUAL
 	kongo := func(others ...string) []string { return append([]string{"kongo", "kongo", "kongo"}, others...) }
@@ -287,6 +293,18 @@ func TestDiplomacy(t *testing.T) {
 			setMoney(v, 40)
 			minorOf(v, 40, 200, ahead)
 		}, 0, []string{"pay brunei 0"}},
+
+		// A neighbour that has lost the game is a minor nation.
+		"a fallen neighbour": {kongo("japan"), func(v *pb.ViewSnapshot) { falls(v, "japan") }, 0, nil},
+		"at war with a fallen neighbour": {kongo("japan"), func(v *pb.ViewSnapshot) {
+			falls(v, "japan")
+			atWar(v, "japan")
+		}, 0, []string{"propose to japan: Peace"}},
+		"about to take a town of a fallen neighbour": {kongo("japan"), func(v *pb.ViewSnapshot) {
+			falls(v, "japan")
+			atWar(v, "japan")
+			v.Occupations = []*pb.Occupation{{Province: "p3", Nation: "japan", Occupying: true}}
+		}, 0, nil},
 
 		// Who has no say any more.
 		"annexed": {kongo("japan"), func(v *pb.ViewSnapshot) {

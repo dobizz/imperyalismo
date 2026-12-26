@@ -33,9 +33,11 @@ export const treatyKey = ({ nation, number }: Pick<Treaty, "nation" | "number">)
 export const isNewWar = (before: View, now: View, nation: string) =>
   atWar(now, nation) && !atWar(before, nation);
 
-/** A war and an annexation end all proposals with a nation, and are news themselves. */
+/** A war, an annexation and a lost game end all proposals with a nation, and are news themselves. */
 const endsAll = (before: View, now: View, nation: string) =>
-  isNewWar(before, now, nation) || (now.annexed.has(nation) && !before.annexed.has(nation));
+  isNewWar(before, now, nation) ||
+  (now.annexed.has(nation) && !before.annexed.has(nation)) ||
+  (now.eliminated.has(nation) && !before.eliminated.has(nation));
 
 /** `closed` are the proposals that the player withdraws or declines. */
 export function treatyEvents(before: View, now: View, closed: ReadonlySet<string>): TreatyEvent[] {

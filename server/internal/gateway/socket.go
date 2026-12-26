@@ -9,6 +9,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -68,6 +69,7 @@ var (
 	errMatchStopped = closing{4007, "match stopped"}
 	errNoAnswer     = closing{4008, "no answer to a ping"}
 	errFlooding     = closing{4009, "too many messages"}
+	errGameOver     = closing{4010, "game over"}
 	// errGone means that the connection has ended already, so nobody gets the code.
 	errGone = closing{websocket.StatusNormalClosure, "closed by the client"}
 )
@@ -102,6 +104,9 @@ type socket struct {
 	// unanswered holds the commands of this socket without a result.
 	unanswered map[kernel.CommandID]bool
 
+	// over is set once GameOver is on its way. Then the end of the match is no reason to close before that has left.
+	over atomic.Bool
+
 	room *room // Set before anything uses it, when the socket joins.
 	talk chan talk
 }
@@ -131,6 +136,12 @@ func (s *socket) run() {
 	select {
 	case <-s.ctx.Done():
 	case <-s.match.Done():
+		if s.over.Load() {
+			select {
+			case <-s.ctx.Done():
+			case <-time.After(writeTimeout):
+			}
+		}
 		s.end(errMatchStopped)
 	}
 	reason := s.reason()
@@ -176,7 +187,7 @@ func (s *socket) start(part func() error) {
 				s.end(fmt.Errorf("panic: %v\n%s", reason, debug.Stack()))
 			}
 		}()
-		if err := part(); err != nil {
+		if err := part(); err != nil && (!errors.Is(err, errMatchStopped) || !s.over.Load()) {
 			s.end(err)
 		}
 	})
@@ -319,6 +330,9 @@ func (s *socket) join() (detach func(), err error) {
 	}})
 	detach, err = s.match.Attach(s.ctx, s.seat, s)
 	switch {
+	case errors.Is(err, match.ErrGameOver): // All that is left is to say so.
+		s.start(s.write)
+		return func() {}, nil
 	case errors.Is(err, match.ErrStopped):
 		return nil, errMatchStopped
 	case s.ctx.Err() != nil && err != nil:
@@ -476,6 +490,15 @@ func (s *socket) View(feed *vision.Feed, ran []match.Ran) {
 	}
 }
 
+// Over implements [match.Viewer]. The writer closes the socket once the client has been told.
+func (s *socket) Over(over *pb.GameOver, ran []match.Ran) {
+	s.over.Store(true)
+	for _, r := range ran {
+		s.answer(r.ID, r.Result, r.Tick)
+	}
+	s.out.finish(&pb.ServerMessage{Message: &pb.ServerMessage_GameOver{GameOver: over}})
+}
+
 // controlsSeat reports whether the player still controls the seat.
 func (s *socket) controlsSeat() bool {
 	seat, ok := seatOf(s.match.Seats(), s.ticket.User)
@@ -490,6 +513,9 @@ func (s *socket) write() error {
 		}
 		if err := s.send(message); err != nil {
 			return err
+		}
+		if message.GetGameOver() != nil {
+			return errGameOver
 		}
 	}
 }

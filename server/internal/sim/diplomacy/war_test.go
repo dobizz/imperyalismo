@@ -191,6 +191,52 @@ func TestCauses(t *testing.T) {
 	}
 }
 
+func TestClaims(t *testing.T) {
+	x, w := newWars(t), warWorld(t)
+	home, second, foreign := provincesOf(w, alice)[0], provincesOf(w, alice)[1], provincesOf(w, bruno)[0]
+	x.Conquered(alice, bruno, foreign) // It was hers for a while.
+	x.Conquered(clara, bruno, foreign) // The claim of another is not hers.
+	for name, tt := range map[string]struct {
+		owners map[world.ProvinceID]world.NationID // What she knows.
+		want   []Claim
+	}{
+		"unknown":            {nil, []Claim{{foreign, bruno}}},
+		"what she knew then": {map[world.ProvinceID]world.NationID{home: alice, second: alice, foreign: alice}, []Claim{{foreign, bruno}}},
+		"held by the taker":  {map[world.ProvinceID]world.NationID{foreign: bruno}, []Claim{{foreign, bruno}}},
+		"held by another":    {map[world.ProvinceID]world.NationID{foreign: clara}, nil},
+		"homes, by province": {map[world.ProvinceID]world.NationID{home: clara, second: bruno, foreign: clara}, []Claim{{home, clara}, {second, bruno}}},
+		"held by a minor":    {map[world.ProvinceID]world.NationID{home: minorOf(t, w), foreign: clara}, []Claim{{home, minorOf(t, w)}}},
+	} {
+		want := slices.Clone(tt.want)
+		slices.SortFunc(want, func(a, b Claim) int { return int(a.Province) - int(b.Province) })
+		got := x.Claims(alice, func(id world.ProvinceID) (world.NationID, bool) { n, ok := tt.owners[id]; return n, ok })
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	x.Regained(alice, foreign)
+	if got := x.Claims(alice, func(world.ProvinceID) (world.NationID, bool) { return alice, true }); len(got) != 0 {
+		t.Errorf("all is hers, and she claims %v", got)
+	}
+	x.Conquered(alice, bruno, foreign)
+	// What is lost twice is one claim.
+	x.Conquered(alice, bruno, home)
+	if got := x.Claims(alice, func(id world.ProvinceID) (world.NationID, bool) { return bruno, id == home }); len(got) != 2 {
+		t.Errorf("claims = %v", got)
+	}
+}
+
+func minorOf(t *testing.T, w *world.World) world.NationID {
+	t.Helper()
+	for p := range w.Provinces() {
+		if p.Owner != 0 && !w.WasSeated(p.Owner) {
+			return p.Owner
+		}
+	}
+	t.Fatal("no minor nation")
+	return 0
+}
+
 func TestSavedWars(t *testing.T) {
 	x := newWars(t)
 	if err := x.Declare(3, alice, bruno, true); err != nil {

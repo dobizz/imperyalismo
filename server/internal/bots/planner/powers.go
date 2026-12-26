@@ -77,7 +77,7 @@ func newPowers(t *plan) *powers {
 		gone[a.GetNation()] = a.GetBy()
 	}
 	for _, r := range view.GetRelations() {
-		if t.rules.minor(r.GetNation()) || gone[r.GetNation()] != "" {
+		if t.rules.minor(view, r.GetNation()) || gone[r.GetNation()] != "" {
 			continue
 		}
 		p := &power{nation: r.GetNation(), relation: int64(r.GetRelation()), reputation: int64(r.GetReputation()), apart: nowhere, embargoes: map[string]bool{}}

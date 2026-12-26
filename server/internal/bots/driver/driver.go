@@ -105,7 +105,7 @@ func (d *Driver) sync(ctx context.Context, running map[seatKey]*bot) {
 	wanted := map[seatKey]*bot{}
 	for id, m := range d.config.Matches() {
 		for _, s := range m.Seats() {
-			if s.Controller != store.ControllerBot {
+			if s.Controller != store.ControllerBot || s.Elimination != "" {
 				continue
 			}
 			seat := kernel.Seat(s.No) //nolint:gosec // The database allows 1 to 16.
@@ -177,6 +177,9 @@ func (b *bot) View(feed *vision.Feed, ran []match.Ran) {
 	b.due <- sight{view, changes}
 }
 
+// Over implements [match.Viewer]. A bot that has lost or won has nothing left to do.
+func (b *bot) Over(*pb.GameOver, []match.Ran) { b.stop() }
+
 func (b *bot) logger() *slog.Logger {
 	return b.driver.config.Logger.With("match", string(b.id), "seat", int(b.seat))
 }
@@ -188,7 +191,7 @@ func (b *bot) run(ctx context.Context) {
 	})
 	detach, err := b.match.Attach(ctx, b.seat, b)
 	if err != nil {
-		if ctx.Err() == nil && !errors.Is(err, match.ErrStopped) {
+		if ctx.Err() == nil && !errors.Is(err, match.ErrStopped) && !errors.Is(err, match.ErrGameOver) {
 			b.logger().Error("bot does not start", "error", err)
 		}
 		return

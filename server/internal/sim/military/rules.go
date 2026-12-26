@@ -51,6 +51,8 @@ type rules struct {
 	combat                                       combatRules
 	supply                                       supplyRules
 	siege                                        siegeRules
+	// blockade is how long a fleet must have command of the water before the harbour is closed.
+	blockade kernel.Tick
 	// fort holds the matchup of a fort with each type of unit, by its position in units, in percent.
 	fort []int64
 	// towns holds the towns on and next to each hex. It is for lookup only.
@@ -144,6 +146,7 @@ func newRules(w *world.World) (*rules, error) {
 	r.combat = newCombatRules(number)
 	r.supply = newSupplyRules(number)
 	r.siege = newSiegeRules(number)
+	r.blockade = kernel.Tick(number("blockade_ticks", RoundTicks, int64(kernel.Governance)))
 	var err error
 	if r.land, r.sea, err = TerrainCosts(set); err != nil {
 		problems = append(problems, err)

@@ -31,8 +31,8 @@ func battlefield(t *testing.T) (*Match, [2]world.UnitID) {
 
 func nationAt(t *testing.T, m *Match, seat kernel.Seat) world.NationID {
 	t.Helper()
-	nation, ok := m.State().Nation(seat)
-	if !ok {
+	nation := m.State().seats[seat-1] // It may have lost.
+	if nation == 0 {
 		t.Fatalf("no nation in seat %d", seat)
 	}
 	return nation

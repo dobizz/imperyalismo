@@ -6,6 +6,7 @@ import { EventBridge } from "../../game/bridge";
 import { request } from "../../net/api";
 import {
   CommandResultCode,
+  EliminatedNationSchema,
   MinorNationSchema,
   SpyMission,
   SpyOutcome,
@@ -466,4 +467,11 @@ test("tells the reports in words, newest first, also those it does not know", as
   ]);
   expect(region("Reports").textContent).toContain("Just now");
   expect(region("Reports").textContent).toContain("1 h 40 min ago");
+});
+
+test("offers no nation that has lost the game to a spy", async () => {
+  const lost = create(EliminatedNationSchema, { nation: "mali" });
+  await open({ ...knowledgeView(), eliminated: new Map([["mali", lost]]) }, "Spies");
+  select("Mission", String(SpyMission.STEAL_TECHNOLOGY));
+  expect(options("Nation").slice(1)).toEqual(["Japan"]);
 });

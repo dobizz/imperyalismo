@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures";
 import { another, call, player } from "./players";
 
 // Portugal proposes a treaty, Japan answers with other terms, Portugal signs those and pays. Then they write to
-// each other. Each has a browser of its own. Not with alice, whom the other tests give all the matches she may have.
+// each other, and Portugal proposes a resolution to the Congress, whose vote is hours away. Each has a browser of its own. Not with alice, whom the other tests give all the matches she may have.
 
 const SECOND = 1000;
 /** Two browsers draw maps at once, which a busy machine does slowly. */
@@ -154,5 +154,19 @@ test("two players bargain over a treaty and write to each other", async ({
   await patiently(panel(bob)).toContainText("You have muted");
   await expect(log).toContainText("There are no messages.");
   await shot(bob, "muted-large");
+
+  // What a nation proposes to the Congress is public.
+  await open(carol, "Congress");
+  const proposed = (page: Page) => panel(page).getByRole("region", { name: "Resolutions" });
+  await proposed(carol).getByLabel("A condemnation of a nation").check();
+  await proposed(carol).getByLabel("Which nation").selectOption("japan");
+  await button(carol, "Propose it").click();
+  await patiently(button(carol, "Withdraw your resolution")).toBeVisible();
+  await shot(carol, "congress-small");
+  await open(bob, "Congress");
+  await patiently(proposed(bob)).toContainText(/proposed by .*Portugal/);
+  await shot(bob, "congress-large");
+  await button(carol, "Withdraw your resolution").click();
+  await patiently(proposed(bob)).toContainText("Nobody has proposed anything yet.");
   await other.close();
 });

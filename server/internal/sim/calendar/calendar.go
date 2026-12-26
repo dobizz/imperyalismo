@@ -44,6 +44,9 @@ func (c Calendar) YearLength() kernel.Tick {
 	return kernel.Tick(days) * ticksPerDay / yearsPerMatch
 }
 
+// End returns the tick at which the last year of a match is over, or 0 for one without an end.
+func (c Calendar) End() kernel.Tick { return kernel.Tick(c.days) * ticksPerDay }
+
 // Year returns the game year at a tick. An infinite match goes on past 1800.
 func (c Calendar) Year(tick kernel.Tick) int64 {
 	return content.FirstYear + int64(tick/c.YearLength())

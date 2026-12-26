@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package imperyalismo.v1;
 
+import "imperyalismo/v1/congress.proto";
 import "imperyalismo/v1/treaty.proto";
 
 option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
@@ -23,7 +24,45 @@ message ServerMessage {
     ChatResult chat_result = 9;
     OrdersPreview orders_preview = 10;
     AwayReport away_report = 11;
+    GameOver game_over = 12;
   }
+}
+
+// GameOver is the last message of a connection: the player has lost, or the match is over. The server closes the socket
+// after it, and the player gets no view of the match any more.
+message GameOver {
+  // How the nation of the player lost. Unspecified if it did not.
+  EliminationRoute route = 1;
+  // The tick at which that happened, or at which the match was over.
+  uint32 tick = 2;
+  // Whether the match is over. Otherwise it goes on without the player.
+  bool match_over = 3;
+  // Whether the player has won. Only one nation wins a match.
+  bool won = 4;
+  // The key of the nation that has won, once the match is over. Empty if none has.
+  string winner = 5;
+}
+
+// EliminationRoute says how a nation lost the game. Only its own player learns of it.
+enum EliminationRoute {
+  ELIMINATION_ROUTE_UNSPECIFIED = 0;
+  // It lost its last province.
+  ELIMINATION_ROUTE_MILITARY = 1;
+  // It went bankrupt, and all its goods could not pay its debt.
+  ELIMINATION_ROUTE_ECONOMIC = 2;
+  // It agreed to become a part of its overlord.
+  ELIMINATION_ROUTE_DIPLOMATIC = 3;
+  // Its player gave up.
+  ELIMINATION_ROUTE_RESIGNED = 4;
+}
+
+// EliminatedNation is a nation that has lost the game. That is public, and how it lost is not. If it had land left, it is
+// one of the minor nations of the view now.
+message EliminatedNation {
+  // The key of the nation.
+  string nation = 1;
+  // The tick at which it lost.
+  uint32 tick = 2;
 }
 
 // ChatHistory has what the player may read of the chat. It comes once after the connection, and again when the player
@@ -128,6 +167,12 @@ message ViewSnapshot {
   repeated MinorNation minor_nations = 34;
   // Who is whose vassal, and which nations were annexed. Not set if there are none.
   Vassalages vassalages = 35;
+  // The nations that have lost the game, in the order in which they did.
+  repeated EliminatedNation eliminated = 36;
+  // The Congress of the nations with a seat.
+  Congress congress = 37;
+  // The blockades of the ports of the nation, and its own of others.
+  Blockades blockades = 38;
 }
 
 // Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
@@ -173,6 +218,8 @@ enum DiplomaticCause {
   DIPLOMATIC_CAUSE_WAR_DECLARED = 17;
   DIPLOMATIC_CAUSE_WAR_WITHOUT_CAUSE = 18;
   DIPLOMATIC_CAUSE_MINOR_CONQUERED = 19;
+  // A Congress condemned the nation.
+  DIPLOMATIC_CAUSE_CONDEMNED = 20;
 }
 
 // Treaties holds the treaties in force and the open proposals of a nation, by the other nation and number.
@@ -392,6 +439,21 @@ message SiegeDelta {
   repeated Siege sieges = 1;
   // Those that are over, with the province and the besieger only.
   repeated Siege removed = 2;
+}
+
+// Blockades holds blockades by province and then blockader.
+message Blockades {
+  repeated Blockade blockades = 1;
+}
+
+// Blockade is the blockade of a harbour by one nation. Only the owner of the province and that nation are told of it,
+// and the owner only if it has a port there. That a nation is told that it blockades a harbour does not say that there
+// is a port.
+message Blockade {
+  // The key of the province.
+  string province = 1;
+  // The key of the nation whose fleet it is.
+  string blockader = 2;
 }
 
 // Contract is what a nation knows of one of its subsidies or loans. Both nations of it get the same facts, but
@@ -666,6 +728,12 @@ message ViewDelta {
   repeated MinorNation minor_nations = 34;
   // All of it anew, in place of the last. Not set if it is the same.
   Vassalages vassalages = 35;
+  // Only those that have lost since the last message, in the same order.
+  repeated EliminatedNation eliminated = 36;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Congress congress = 37;
+  // All of it anew, in place of the last, and empty if the last one is over. Not set if it is the same.
+  Blockades blockades = 38;
 }
 
 // Vassalages is public, like the wars. What a vassal pays is only in the treaty, which the two have.
@@ -696,7 +764,7 @@ message AnnexedNation {
   uint32 vassal_since_tick = 4;
 }
 
-// MinorNation is a nation that no player has, as the viewer may know it.
+// MinorNation is a nation that no player has, or no longer, as the viewer may know it.
 message MinorNation {
   // The key of the minor nation.
   string nation = 1;
@@ -795,6 +863,8 @@ message Market {
   repeated TradePartner partners = 4;
   // By good and hour, for the last 48 hours.
   repeated MarketPrice prices = 5;
+  // The latest raids that took cargo of the nation, and its own, oldest first.
+  repeated Raid raids = 6;
 }
 
 // MarketDelta holds the parts of a Market that changed. Each entry replaces the one with the same name or is
@@ -809,6 +879,10 @@ message MarketDelta {
   repeated TradePartner partners = 5;
   // A price is named by its good and hour. One without a quantity is too old now.
   repeated MarketPrice prices = 6;
+  // New raids.
+  repeated Raid raids = 7;
+  // The numbers of raids that are no longer kept.
+  repeated uint32 removed_raids = 8;
 }
 
 enum OfferSide {
@@ -849,6 +923,19 @@ message Cargo {
   // The nation that sold it.
   string partner = 3;
   uint32 arrival_tick = 4;
+}
+
+// Raid is a shipment that a fleet captured. Where it was is not said.
+message Raid {
+  // Counts the raids that the nation was told of.
+  uint32 number = 1;
+  uint32 tick = 2;
+  string good = 3;
+  int64 amount = 4;
+  // Whether the nation had bought the goods. Otherwise it took them, and is not told whose they were.
+  bool lost = 5;
+  // The nation that took them. Set only if the nation lost them and saw one of the ships.
+  string raider = 6;
 }
 
 // TradePartner says how trade with another nation stands.
@@ -1015,6 +1102,9 @@ enum FlowReason {
   FLOW_REASON_ANNEXATION = 24;
   FLOW_REASON_BORROWING = 25;
   FLOW_REASON_REPAYMENT = 26;
+  // Goods that were sold to avert a bankruptcy, and the money for them.
+  FLOW_REASON_LIQUIDATED = 27;
+  FLOW_REASON_LIQUIDATION = 28;
 }
 
 // ProvinceEconomy is the economy of a province that the player owns.
@@ -1791,6 +1881,8 @@ message AwayLine {
   SpyMission mission = 14;
   SpyOutcome spy_outcome = 15;
   WorkerLevel level = 16;
+  // What a resolution of a Congress asks for.
+  ResolutionKind resolution = 17;
 }
 
 // AwaySubject is what an event happened to. What the event does not need or the player did not know is empty.
@@ -1902,6 +1994,29 @@ enum AwayEvent {
   AWAY_EVENT_WORKERS_TRAINED = 55;
   // What a rule did. The nations are those that it answered.
   AWAY_EVENT_RULE_ACTED = 56;
+  // Goods of the player were sold to avert a bankruptcy. The amount is the money, in thousandths of a ducat.
+  AWAY_EVENT_LIQUIDATED = 57;
+  // The nation of the subject has lost the game.
+  AWAY_EVENT_NATION_ELIMINATED = 58;
+  // These are about a resolution of a Congress: the line says of which kind. The nation of the subject is the one that it is
+  // about, the enemy the one that proposed it, and the province that of a claim.
+  // A vote waits for that of the player.
+  AWAY_EVENT_CONGRESS_VOTE = 59;
+  // A Congress votes on something about the player.
+  AWAY_EVENT_CONGRESS_ACCUSED = 60;
+  // A resolution about the player was adopted.
+  AWAY_EVENT_CONGRESS_AGAINST = 61;
+  // Any other result.
+  AWAY_EVENT_CONGRESS_DECIDED = 62;
+  // The embargo of a Congress on the player ended.
+  AWAY_EVENT_CONGRESS_EMBARGO_OVER = 63;
+  // The nation of the subject blockades a port of the player.
+  AWAY_EVENT_PORT_BLOCKADED = 64;
+  // Cargo of the player was captured. The nation of the subject is the raider, or empty if the player did not see it. The
+  // amount is in thousandths of a unit, as with the next.
+  AWAY_EVENT_CARGO_LOST = 65;
+  // The player captured cargo.
+  AWAY_EVENT_CARGO_CAPTURED = 66;
 }
 
 enum AwayReason {
@@ -1921,6 +2036,10 @@ enum AwayReason {
   AWAY_REASON_UNPROTECTED = 9;
   // The proposal answers one of the player.
   AWAY_REASON_COUNTER = 10;
+  // What a Congress decided. The last says that the vote ended without a result.
+  AWAY_REASON_ADOPTED = 11;
+  AWAY_REASON_REJECTED = 12;
+  AWAY_REASON_VOTE_LAPSED = 13;
 }
 
 enum AwayRuleKind {

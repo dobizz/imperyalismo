@@ -151,11 +151,11 @@ func TestCreateListAndJoin(t *testing.T) {
 	id, code := fmt.Sprint(created["id"]), fmt.Sprint(created["invite_code"])
 	at, _ := json.Marshal(created["created_at"])
 	common := `"created_at":` + string(at) + `,"duration_days":7,"host":"alice","id":"` + id + `",`
-	aliceSeat := `{"bot_level":null,"controller":"human","nation":null,"picked":false,"player":"alice","seat_no":1,"you":%t},`
-	botSeat := `{"bot_level":"hard","controller":"bot","nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
+	aliceSeat := `{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"alice","seat_no":1,"you":%t},`
+	botSeat := `{"bot_level":"hard","controller":"bot","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
 	s.equal("created", created, `{"bots":1,`+common+`"invite_code":"`+code+
 		`","is_host":true,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, true)+botSeat+
-		`],"seats_taken":2,"status":"lobby"}`)
+		`],"seats_taken":2,"status":"lobby","winner":null}`)
 
 	path := matchesPath + "/" + id
 	s.equal("bob's list", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"mine":[],"open":[]}`)
@@ -172,7 +172,7 @@ func TestCreateListAndJoin(t *testing.T) {
 	joined := s.want(http.StatusOK, "bob", post, path+"/join", `{"invite_code":"`+code+`"}`)
 	s.equal("joined", joined, `{"bots":1,`+common+
 		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, false)+botSeat+
-		`,{"bot_level":null,"controller":"human","nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby"}`)
+		`,{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby","winner":null}`)
 	s.equal("seen again", s.want(http.StatusOK, "bob", get, path, ""), func() string { b, _ := json.Marshal(joined); return string(b) }())
 	s.equal("bob's list after joining", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"mine":[{"bots":1,`+common+
 		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby"}],"open":[]}`)
@@ -180,6 +180,38 @@ func TestCreateListAndJoin(t *testing.T) {
 	if log := s.log.String(); strings.Contains(log, code) || !strings.Contains(log, `"/api/matches/{id}/join"`) {
 		t.Errorf("want an access log without the invite code, got:\n%s", log)
 	}
+}
+
+// Everybody in a match learns who has lost and won, but only the loser how.
+func TestEliminatedPlayers(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "ming", "venice")
+	s.signIn("alice")
+	bob := s.signIn("bob")
+	created := s.want(http.StatusCreated, "alice", post, matchesPath, `{"name":"Friday game","duration_days":7,"max_seats":2}`)
+	path := matchesPath + "/" + fmt.Sprint(created["id"])
+	s.want(http.StatusOK, "bob", post, path+"/join", `{}`)
+	for _, sql := range []string{
+		"UPDATE matches SET status = 'finished', winner_seat = 1",
+		"UPDATE match_seats SET eliminated_tick = 1234, elimination = 'economic' WHERE user_id = '" + string(bob) + "'",
+	} {
+		if _, err := s.pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for player, want := range map[string]string{
+		"alice": `[false,true,null,null]`, "bob": `[false,true,"economic",1234]`,
+	} {
+		m := s.want(http.StatusOK, player, get, path, "")
+		if m["winner"] != 1.0 || m["status"] != "finished" {
+			t.Errorf("%s sees %v", player, m)
+		}
+		seats, _ := m["seats"].([]any)
+		first, _ := seats[0].(map[string]any)
+		second, _ := seats[1].(map[string]any)
+		s.equal(player, []any{first["eliminated"], second["eliminated"], second["elimination"], second["eliminated_tick"]}, want)
+	}
+	s.refuse(http.StatusConflict, "eliminated", "bob", post, path+"/join", `{}`)
 }
 
 func TestJoinByCode(t *testing.T) {

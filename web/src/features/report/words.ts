@@ -1,4 +1,5 @@
 /** Says in plain words what happened while the player was away. All words of the report are here. */
+import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import {
   type AwayCount,
   AwayEvent,
@@ -13,7 +14,7 @@ import {
   WorkerLevel,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Names } from "../diplomacy/words";
-import { formatAmount } from "../economy/amounts";
+import { formatAmount, formatMoney } from "../economy/amounts";
 import { joined } from "../economy/catalogue";
 import { KIND_NAMES, outcomeWords } from "../orders/words";
 import { formatMinutes, formatTicks, TICKS_PER_MINUTE } from "../technology/time";
@@ -96,6 +97,11 @@ const CONFERENCE_ENDS: Partial<Record<AwayReason, string>> = {
   [AwayReason.REFUSED]: "ended, because the demands were refused",
 };
 
+const CONGRESS_ENDS: Partial<Record<AwayReason, string>> = {
+  [AwayReason.ADOPTED]: "adopted",
+  [AwayReason.REJECTED]: "rejected",
+};
+
 /** One line of the report as a sentence. */
 export function describeLine(line: AwayLine, { catalogue, nationName }: Names): string {
   const { times, going, rule, reason, subjects, subjectCount } = line;
@@ -113,8 +119,8 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
   /** "farm (3) and mill (2)" */
   const things = (name: (key: string) => string) =>
     list((s) => `${name(s.thing).toLowerCase()} (${s.times})`);
-  const traded = () =>
-    list((s) => `${formatAmount(s.amount)} ${catalogue.good(s.thing).toLowerCase()}`);
+  const goods = (more: (subject: AwaySubject) => string = () => "") =>
+    list((s) => `${formatAmount(s.amount)} ${catalogue.good(s.thing).toLowerCase()}${more(s)}`);
   const calls = () => list((s) => `${nation(s.nation)} against ${nation(s.enemy)}`);
   const near = () =>
     list((s) => `${province(s.province)}${subjectCount > 1 ? ` (${s.times})` : ""}`);
@@ -122,6 +128,26 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
     going
       ? `for ${duration(line.lastedTicks)} now`
       : `for ${duration(line.lastedTicks)}, but no longer`;
+  /** "an embargo on Mali, brought by France" */
+  const resolutions = () =>
+    list((s) => {
+      const [whom, by] = [nation(s.nation), nation(s.enemy)];
+      switch (line.resolution) {
+        case ResolutionKind.CLAIM:
+          return `the claim of ${by} to ${province(s.province)}, against ${whom}`;
+        case ResolutionKind.EMBARGO:
+          return `an embargo on ${whom}, brought by ${by}`;
+        default:
+          return `a condemnation of ${whom}, brought by ${by}`;
+      }
+    });
+  /** The same about the player. */
+  const against = () =>
+    list((s) =>
+      line.resolution === ResolutionKind.CLAIM
+        ? `the claim of ${nation(s.enemy)} to ${province(s.province)}`
+        : `${line.resolution === ResolutionKind.EMBARGO ? "an embargo on you" : "a condemnation of you"}, brought by ${nation(s.enemy)}`,
+    );
   const often = times > 1 ? ` ${times} times` : "";
   const single = subjectCount === 1;
 
@@ -150,6 +176,12 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
       return `Your nation insolvent ${lasted()}`;
     case AwayEvent.BANKRUPTCY:
       return `Your nation bankrupt ${lasted()}`;
+    case AwayEvent.LIQUIDATED:
+      return `Your goods were sold${often} to avert a bankruptcy, for ${formatMoney(
+        subjects.reduce((sum, s) => sum + s.amount, 0n),
+      )}`;
+    case AwayEvent.NATION_ELIMINATED:
+      return `Lost the game: ${nations()}`;
     case AwayEvent.CONFERENCE_OPENED:
       return "Your enemies opened a peace conference on you";
     case AwayEvent.DEMANDS_CHANGED:
@@ -166,6 +198,14 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
         : `Loans from you in default: ${nations()}`;
     case AwayEvent.TOWN_BESIEGED:
       return `${single ? "Town" : "Towns"} under siege ${lasted()}: ${places("by")}`;
+    case AwayEvent.PORT_BLOCKADED:
+      return `${single ? "Port" : "Ports"} blockaded ${lasted()}: ${places("by")}`;
+    case AwayEvent.CARGO_LOST: {
+      const by = (s: AwaySubject) => (s.nation ? ` (to ${nation(s.nation)})` : "");
+      return `Cargo on its way to you captured${often}: ${goods(by)}`;
+    }
+    case AwayEvent.CARGO_CAPTURED:
+      return `Your ships captured cargo${often}: ${goods()}`;
     case AwayEvent.TOWN_TAKEN:
       return `${count(times, "town")} taken: ${places("from")}`;
     case AwayEvent.TOWN_BACK:
@@ -253,9 +293,9 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
     case AwayEvent.UNITS_RAISED:
       return `${count(times, "unit")} recruited: ${things(catalogue.knowledge.unit)}`;
     case AwayEvent.GOODS_BOUGHT:
-      return `Bought: ${traded()}`;
+      return `Bought: ${goods()}`;
     case AwayEvent.GOODS_SOLD:
-      return `Sold: ${traded()}`;
+      return `Sold: ${goods()}`;
     case AwayEvent.WORKERS_TRAINED: {
       const level = line.level === WorkerLevel.MASTER ? "master" : "artisan";
       return `${count(
@@ -267,6 +307,16 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
       const about = subjects.map((s) => aboutRule(s, catalogue)).find(Boolean) ?? "";
       return `Your rule ${rule} (${RULES[line.ruleKind]}${about}) acted${often || " once"}`;
     }
+    case AwayEvent.CONGRESS_VOTE:
+      return `The Congress waits for your vote: ${resolutions()}`;
+    case AwayEvent.CONGRESS_ACCUSED:
+      return `The Congress voted on ${against()}`;
+    case AwayEvent.CONGRESS_AGAINST:
+      return `The Congress adopted ${against()}`;
+    case AwayEvent.CONGRESS_DECIDED:
+      return `Vote of the Congress ${CONGRESS_ENDS[reason] ?? "ended without a result"}: ${resolutions()}`;
+    case AwayEvent.CONGRESS_EMBARGO_OVER:
+      return "The embargo of the Congress on you ended";
     default:
       return "Something that this page does not know. Reload the page to see it.";
   }
@@ -298,6 +348,13 @@ const COUNTS: Readonly<Record<AwayEvent, readonly [one: string, many: string]>> 
   [AwayEvent.CAPITAL_BESIEGED]: ["siege of your capital", "sieges of your capital"],
   [AwayEvent.INSOLVENCY]: ["insolvency", "insolvencies"],
   [AwayEvent.BANKRUPTCY]: ["bankruptcy", "bankruptcies"],
+  [AwayEvent.LIQUIDATED]: ["sale of your goods for debts", "sales of your goods for debts"],
+  [AwayEvent.NATION_ELIMINATED]: ["nation that lost the game", "nations that lost the game"],
+  [AwayEvent.CONGRESS_VOTE]: ["vote that waits for you", "votes that wait for you"],
+  [AwayEvent.CONGRESS_ACCUSED]: ["vote on you", "votes on you"],
+  [AwayEvent.CONGRESS_AGAINST]: ["resolution against you", "resolutions against you"],
+  [AwayEvent.CONGRESS_DECIDED]: ["vote of the Congress", "votes of the Congress"],
+  [AwayEvent.CONGRESS_EMBARGO_OVER]: ["end of an embargo on you", "ends of embargoes on you"],
   [AwayEvent.CONFERENCE_OPENED]: ["peace conference on you", "peace conferences on you"],
   [AwayEvent.DEMANDS_CHANGED]: ["change of the demands on you", "changes of the demands on you"],
   [AwayEvent.CONFERENCE_LOST]: ["peace that was forced on you", "peaces that were forced on you"],
@@ -305,6 +362,9 @@ const COUNTS: Readonly<Record<AwayEvent, readonly [one: string, many: string]>> 
   [AwayEvent.WAS_ANNEXED]: ["annexation of your nation", "annexations of your nation"],
   [AwayEvent.LOAN_DEFAULT]: ["loan in default", "loans in default"],
   [AwayEvent.TOWN_BESIEGED]: ["siege of a town", "sieges of towns"],
+  [AwayEvent.PORT_BLOCKADED]: ["blockade of a port", "blockades of ports"],
+  [AwayEvent.CARGO_LOST]: ["shipment lost to a fleet", "shipments lost to fleets"],
+  [AwayEvent.CARGO_CAPTURED]: ["shipment captured", "shipments captured"],
   [AwayEvent.TOWN_TAKEN]: ["town taken", "towns taken"],
   [AwayEvent.TOWN_BACK]: ["town freed", "towns freed"],
   [AwayEvent.TOWN_LEFT]: ["town no longer occupied", "towns no longer occupied"],

@@ -45,6 +45,7 @@ const isCI = Boolean(process.env.CI);
 const QUICK = [
   "diplomacy.spec.ts",
   "economy.spec.ts",
+  "elimination.spec.ts",
   "governance.spec.ts",
   "knowledge.spec.ts",
   "market.spec.ts",

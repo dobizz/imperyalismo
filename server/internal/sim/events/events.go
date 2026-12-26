@@ -207,11 +207,11 @@ func province(m Match, key content.ProvinceRef) world.Province {
 }
 
 // present reports whether all actors are in the match and still own land. A nation without any is out of
-// the game.
+// the game, and so is one that has become a minor nation.
 func present(m Match, event content.Event) bool {
 	return !slices.ContainsFunc(event.Actors, func(key content.NationRef) bool {
 		id, ok := nationByKey(m, key)
-		if !ok {
+		if nation, _ := m.World.Nation(id); !ok || nation.Fallen {
 			return true
 		}
 		for p := range m.World.Provinces() {

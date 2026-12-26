@@ -130,6 +130,7 @@ func TestRepositoryCauses(t *testing.T) {
 		{WarDeclared, -80, 0},
 		{WarWithoutCause, -100, -15},
 		{MinorConquered, -50, -10},
+		{Condemned, 0, -20},
 	}
 	tested := make([]Cause, 0, len(tests))
 	for _, tt := range tests {
@@ -141,7 +142,11 @@ func TestRepositoryCauses(t *testing.T) {
 			wantValues(t, r, 3, 2, tt.relation, 70)
 			wantValues(t, r, 1, 2, 0, 70)
 			wantValues(t, r, 1, 3, 0, 70)
-			if got, want := r.RelationCauses(2, 3), []Points{{tt.cause, tt.relation}}; !slices.Equal(got, want) {
+			want := []Points{{tt.cause, tt.relation}}
+			if tt.relation == 0 {
+				want = nil
+			}
+			if got := r.RelationCauses(2, 3); !slices.Equal(got, want) {
 				t.Errorf("causes = %v, want %v", got, want)
 			}
 		})

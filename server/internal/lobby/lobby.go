@@ -47,6 +47,7 @@ const (
 	ErrNationTaken     Refusal = "nation_taken"
 	ErrNotHost         Refusal = "not_host"
 	ErrTooFewPlayers   Refusal = "too_few_players"
+	ErrEliminated      Refusal = "eliminated" // the player has lost in the match, and can never come back
 )
 
 // Entitlements says what a player has paid for.
@@ -179,7 +180,7 @@ func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.
 }
 
 // Join gives the player a seat. A player who already has one keeps it, so a repeated request does no
-// harm. A private match needs its invite code; without it the answer is store.ErrNotFound, the same
+// harm, unless its nation has lost: then the answer is ErrEliminated for good. A private match needs its invite code; without it the answer is store.ErrNotFound, the same
 // as for a match that does not exist.
 func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode string) (store.Match, error) {
 	if !validID(id) {
@@ -191,8 +192,10 @@ func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode stri
 	}
 	const alreadyIn = Refusal("already_in")
 	err = l.store.JoinMatch(ctx, store.MatchID(id), user, func(m store.Match, active int) error {
-		_, member := m.SeatOf(user)
+		seat, member := m.SeatOf(user)
 		switch {
+		case member && seat.Elimination != "":
+			return ErrEliminated
 		case member:
 			return alreadyIn
 		case m.Private && subtle.ConstantTimeCompare([]byte(inviteCode), []byte(m.InviteCode)) != 1:

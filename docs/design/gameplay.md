@@ -82,7 +82,7 @@ Minerals are hidden until a nation **surveys** the province. The numbers are in 
 
 ### Transport
 
-Goods count only when they reach the national stockpile, which is in the capital. Capacity comes from wagons and merchant ships. Blockades and raids cut it, so an overseas colony depends on a navy.
+Goods count only when they reach the national stockpile, which is in the capital. Capacity comes from wagons and merchant ships. A [blockade](#blockade) closes the way through a port, so an overseas colony depends on a navy.
 
 A nation uses only the provinces that it owns and that are not [occupied](#occupation). Two of them are linked in one of three ways:
 
@@ -105,7 +105,7 @@ Every road and port of the nation counts, also one that is cut off or blockaded,
 - The inputs of workshops, food for people, building materials and taxes are not carried.
 - Provinces have no stores. What cannot be carried is not made, so nothing is lost.
 - Capacity goes first to food, then to other extraction, then to workshops. Within one of these steps, if it is short, every building that needs a pool gets the same share of it.
-- A blockade stops everything through the port of a province. The rules of war set and lift it. No command of a player does.
+- A [blockade](#blockade) stops everything through the port of a province. The rules of war set and lift it. No command of a player does.
 
 ### Labour and population
 
@@ -134,7 +134,7 @@ A world market matches buy and sell offers once per economy tick. Offers carry g
 
 - Goods or money are **escrowed when the offer is posted**, so nobody can sell what they lack.
 - Best price wins. Ties go to the better trade relation, then the older offer.
-- Goods then physically travel. An intercepted cargo is lost to the raider.
+- Goods then physically travel. At sea an enemy can [capture](#raiding) them.
 - Embargoes and tariffs apply per partner.
 
 The numbers are in `content/balance/economy.yaml`.
@@ -143,7 +143,7 @@ The numbers are in `content/balance/economy.yaml`.
 
 - An offer is for whole units of one good. Its limit price is in thousandths of a ducat per unit. A nation has at most 20 open offers. They do not expire.
 - Cancelling gives back what is left. What a buyer does not have to pay comes back with each trade.
-- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. The same goes for a nation in [default on a loan](#loans-and-subsidies). A nation that is bankrupt or has no province does not trade: all its offers are cancelled.
+- A nation in debt cannot post an offer to buy. When it becomes insolvent, its offers to buy are cancelled and the money comes back. The same goes for a nation in [default on a loan](#loans-and-subsidies). A nation that has no province or is [bankrupt](#solvency) does not trade: all its offers are cancelled.
 
 **Matching** comes after production, food and upkeep, and before recruiting. For each good:
 
@@ -161,9 +161,10 @@ The price is halfway between the buyer's limit and the least that gives the sell
 
 - Goods go from capital to capital by the quickest way: 1 hex of land or 4 hexes of sea a minute, rounded up to whole minutes. Between capitals of 1500 that is 3 to 70 minutes. Only the terrain counts, not borders, units or roads, so the time tells nothing that is hidden. It uses no transport capacity.
 - A nation that has lost its capital trades from the first of its provinces.
+- At sea an enemy of the buyer can [capture](#raiding) the cargo. The seller keeps the payment and the buyer loses the goods.
 - If the buyer is out of the game when its cargo arrives, the goods are lost.
 
-**What players see:** offers that they may take part in, with good, side, quantity, price and nation. Their own offers, cargo, tariffs and embargoes, and those of others against them. The average price and the volume of each good per hour for 48 hours, counting only trades between two offers that were open to everyone. An offer for certain partners is shown to them alone, and they do not learn who the others are.
+**What players see:** offers that they may take part in, with good, side, quantity, price and nation. Their own offers, cargo, tariffs and embargoes, and those of others against them. The latest 20 raids that took their cargo or that they made. The average price and the volume of each good per hour for 48 hours, counting only trades between two offers that were open to everyone. An offer for certain partners is shown to them alone, and they do not learn who the others are.
 
 **Changing an offer** cancels it and posts a new one, so it loses its place among offers with the same price. If the new one is refused, the old one is gone all the same, and the screen says so.
 
@@ -174,7 +175,7 @@ The price is halfway between the buyer's limit and the least that gives the sell
 | Solvent | Treasury at or above 0 | None |
 | In debt | Below 0, within the credit limit | Interest each governance tick |
 | Insolvent | Credit limit exceeded | No recruiting or building, morale falls, creditors are told |
-| Bankrupt | Insolvent for 24 hours without a break | The nation is eliminated |
+| Bankrupt | Insolvent for 24 hours without a break | [Liquidation](#liquidation), and elimination if that is not enough |
 
 Credit limit is 24 hours of average income, adjusted by reputation. Exits from insolvency: sell provinces, take a bailout, cut the army, or [become a vassal](#vassals-and-annexation) of a nation that pays for it.
 
@@ -185,7 +186,22 @@ A **bailout** is any payment, subsidy or [loan](#loans-and-subsidies) from anoth
 - Average income moves by a 24th towards the income of each new hour. It counts taxes and coins, not loans and gifts.
 - The credit limit changes by 1% for each point of reputation above or below 70, where every nation starts.
 - Work on buildings rests while a nation is insolvent, and its [offers to buy](#market) are cancelled.
-- Interest is rounded up. A bankrupt nation neither earns nor pays until it is eliminated.
+- Interest is rounded up.
+
+#### Liquidation
+
+In the economy tick in which a nation goes bankrupt, what it has is sold by itself, before anything else can happen to it:
+
+1. All its open offers are cancelled, so what was set aside for them comes back. Money that comes back pays debt.
+2. The goods in its national stock are sold at the market price until the debt is paid: first everything that nobody eats, then food, each in the order of the keys of the goods. Only whole units are sold, no more than it takes, and the nation gets no more money than it owes.
+3. If the debt is paid, the nation goes on at a treasury of 0 as a solvent one, and the 24 hours start anew the next time. If not, its goods are gone, the rest of the debt is written off, and the nation is [eliminated](#elimination).
+
+- **The price** is the average of the last hour in which the good was traded between offers that were open to everyone. If nobody has traded it yet, a reference price counts, which is about what the good costs to make. No more than 300% of the reference price counts, or one unit that two friends trade at a fantastic price would pay any debt.
+- **Not sold** are land, buildings, units, and what is set aside for construction, recruits, training and proposals. The [reserves](#offline-play-standing-orders) of the nation do not bind the liquidation.
+- The goods leave the match and the money comes from outside it. No other nation buys them, and the price does not move.
+- The player gets an alert and a line in the [report](#while-you-were-away). The budget shows the time until it happens and warns of it.
+
+The numbers are in `content/balance/liquidation.yaml`.
 
 ## Governance: the brake on fast expansion
 
@@ -272,7 +288,7 @@ Relations run from -200 to +200 per pair. **Reputation**, 0 to 100, is public an
 - **Messages:** players can write to everyone in the match or to one nation, up to 500 characters, and mute a nation. See [Chat](architecture.md#chat).
 - [**Peace conferences**](#peace-conferences) divide gains by war contribution, so a war is settled by negotiation.
 - [**Minor nations**](#minor-nations) are computer-run. They can be courted with trade and subsidies until they join peacefully, or conquered at a reputation cost.
-- **Congress:** every 25 game years, nations vote on a resolution such as an embargo, recognition of a claim or condemnation. Votes depend on reputation and relations.
+- [**Congress:**](#congress) every 25 game years, the nations of players vote on an embargo, a claim or a condemnation. Votes depend on reputation and relations.
 
 ### Pacts and alliances
 
@@ -281,7 +297,7 @@ There are three pacts: a **non-aggression pact**, a **defensive pact** and an **
 #### Notice
 
 - A declaration of war on a nation with which one has any of the three only gives notice. The war starts by itself 12 hours later. Both sides see the notice and its end, and nobody else does.
-- A notice cannot be taken back or given twice. It lapses when the two sign a pact, are at war for another reason, or make peace, and when the nation that gave it is bankrupt at the end.
+- A notice cannot be taken back or given twice. It lapses when the two sign a pact, are at war for another reason, or make peace, and when one of the two is [eliminated](#elimination).
 - The notice ends the pacts between the two at once. A non-aggression pact ends honourably, and the rest of its treaty goes on. A treaty with a defensive pact or an alliance counts as broken by the one who gave notice, with one penalty for all of them together.
 - Whoever breaks a treaty with a pact by command, or loses a pact by refusing a call, still owes notice for 12 hours from then. A declaration in that time starts the war when the 12 hours are over. The other side owes none.
 - Everything else that a declaration does happens when the war starts. Whether there is a cause is judged then too.
@@ -289,7 +305,7 @@ There are three pacts: a **non-aggression pact**, a **defensive pact** and an **
 #### Calls to arms
 
 - When a war starts, the nation that was attacked calls all its partners with a defensive pact or an alliance. Then the attacker calls its allies.
-- Nobody is called that is bankrupt, is at war with the enemy already or has a truce with it.
+- Nobody is called that is eliminated, is at war with the enemy already or has a truce with it.
 - A called nation has 24 hours to join or refuse. Silence is a refusal.
 - **Joining** starts a war with the enemy at once, like a declaration. The defence of an ally is a cause, so the war costs no reputation and no unrest, and an honoured call earns trust. If the nation has a pact with the enemy, it gives notice instead, and the call counts as honoured right away. Such a notice lapses when the war of every partner that it was given for is over.
 - **Refusing** costs relation and reputation, and ends the defensive pact or alliance with the caller. The rest of the treaty goes on, and nothing counts as broken on top.
@@ -325,7 +341,7 @@ War is between two nations and mutual. A nation declares it, and it counts from 
 - **Trade:** nations at war do not trade with each other, like an embargo from both sides. Their own settings stay as they are.
 - **Proposals:** between nations at war, only a treaty with **peace** in it can be proposed or accepted. Peace can be combined with other terms, such as a payment, and appears at most once in a treaty. It is refused between nations that are not at war.
 - **Peace** ends the war with the signature. It ends every occupation of the one by the other, so the land goes back to its owner, every siege between them and their orders to attack each other. A **truce** of 48 hours follows, in which neither can declare war on the other. Other open offers of peace between them lapse. A promised instalment follows the usual rules.
-- **Bankruptcy:** a bankrupt nation cannot declare war or sign a treaty, so its wars go on until it is eliminated. It can be attacked. It gains no land: when its occupation of a province has lasted long enough, the occupation ends instead.
+- **Elimination:** the wars that others have with a nation that is [eliminated](#elimination) with land left go on, and it accepts peace like any minor nation. Without land they end.
 
 The numbers are in `content/balance/diplomacy.yaml`.
 
@@ -348,6 +364,7 @@ A conference lets those who are winning a war against one nation settle it toget
 | A province | 20 |
 | The capital | 60 |
 | Either, if the participant occupies it now or owned it at the start of the match | half |
+| Either, if a [Congress](#congress) has recognised the claim of the participant to it | a quarter, rounded up |
 | Money | 1 for each 100 ducats or part of them |
 
 - **Several want the same province:** it goes to the one that occupies it, else to the one with the higher balance, else to the one that comes first in the match. Who does not get it pays nothing for it at the end, but the list must fit the balance with it.
@@ -361,21 +378,21 @@ A conference lets those who are winning a war against one nation settle it toget
 
 **The settlement** looks at the balances, owners and wars of its own moment:
 
-- A participant that has made its own peace or is bankrupt falls out. If nobody is left, the conference lapses and the wars go on.
+- A participant that has made its own peace or is eliminated falls out. If nobody is left, the conference lapses and the wars go on.
 - A demand for a province that is no longer the enemy's falls away. Then the demands of a participant are dropped from the last one on until the rest fits its balance. Money counts as the last, and is dropped as a whole.
 - The enemy keeps one province. If it would lose all, the last demand of the participant with the lowest balance is dropped, and of equal ones that of the nation that comes last in the match.
 - The peace returns all other occupied land in both directions. A nation at war that did not take part stays at war, but if it occupies a province that is given away, that occupation ends.
 - Relations change as after a peace by treaty. Reputation does not. Unrest and load follow the rules for [changing hands](#changing-hands). Provinces lost by silence are a cause for a later war like those lost to an occupation. Those that were signed away are one only if the nation owned them at the start of the match.
 
-A bankrupt nation cannot open, demand or answer. A conference on it goes on, and its silence counts.
+If the losing nation is [eliminated](#elimination) with land left, a conference on it goes on, and its silence counts. Without land, it ends with the wars.
 
 The numbers are in `content/balance/diplomacy.yaml`.
 
 ### Minor nations
 
-A minor nation has land in 1500 but no seat. Every minor nation of the content is in every match, at most 47. Nobody can choose, play, rank or write to one, and it counts as a player nowhere. A match that was saved before there were any goes on without them.
+A minor nation has land but no player. Most have had none since 1500: every minor nation of the content is in every match, at most 47. A nation that is [eliminated](#elimination) with land left becomes one too, with some differences that are [below](#a-nation-without-its-player). Nobody can choose, play, rank or write to one, and it counts as a player nowhere. A match that was saved before there were any goes on without them.
 
-**Knowing one:** a minor nation exists for a player once the player knows any land of it, and from then on. Until then, every command that names it gets the same answer as for a nation that is not there.
+**Knowing one:** a minor nation of 1500 exists for a player once the player knows any land of it, and from then on. Until then, every command that names it gets the same answer as for a nation that is not there.
 
 **Its land** has farms and roads, so that a new owner takes it over in a sound state, but nothing happens on it: no population rounds, production, governance, unrest, hunger, technology, expenses or bankruptcy. It takes no standing orders. No spy can be sent to it.
 
@@ -401,7 +418,7 @@ A **subsidy** is an amount of ducats per hour, up to 200, that a player sets wit
 
 **Joining** is checked once an hour after the payments, one minor nation after the other in order of their IDs.
 
-- It joins a nation whose favour has reached 100 and that is **fit**: not bankrupt, with a reputation of at least 40 and a relation with it that is not negative.
+- It joins a nation whose favour has reached 100 and that is **fit**: still in the game, with a reputation of at least 40 and a relation with it that is not negative.
 - Among those that are fit, the highest favour counts. If two have the same, it waits, so rivals can delay each other with subsidies. A nation that is not fit delays nobody.
 - It joins nobody while it is in any war or one of its provinces is occupied.
 - All its provinces [change hands](#changing-hands), and its money and goods go to the new owner. Its garrison goes home, its offers are cancelled and all subsidies to it end. Nobody loses reputation, and no relation with a third nation changes.
@@ -425,20 +442,20 @@ A nation can put itself under another for protection, and later become a part of
 #### Vassalage
 
 - **The term** says which of the two becomes the vassal, and the tribute, from 0 to 30 percent. It has no end date. It can stand with other terms, such as a payment, or with peace in a war between the two, but not with a pact, whose place it takes.
-- **Who:** a nation has at most one overlord. A vassal has no vassals, and an overlord has no overlord, but it can have several vassals. Both need land. A bankrupt nation can be neither. An insolvent one can become a vassal, which with a payment in the same treaty is a way out of [insolvency](#solvency).
+- **Who:** a nation has at most one overlord. A vassal has no vassals, and an overlord has no overlord, but it can have several vassals. Both need land. An insolvent one can become a vassal, which with a payment in the same treaty is a way out of [insolvency](#solvency).
 - **Tribute:** once an hour the vassal pays that share of the taxes that it really took in during the hour, rounded down, and at most what is in its treasury. What it cannot pay is not owed later, so tribute never makes a debt. The hour in which the vassalage begins counts in full.
 - **Protection:** when somebody declares war on the vassal, its overlord is [called](#calls-to-arms), and the call always binds. An overlord that refuses or stays silent pays the usual price, and the vassal is free at once. The vassal is not called to the wars of its overlord. Nobody is called to a war that the vassal was in before, and an overlord with a truce with the attacker is not called, as with any partner.
 - **Between the two** a declaration of war needs [notice](#notice), as with a pact. The notice breaks the vassalage.
 - **What a vassal cannot do:** declare war on anybody but its overlord, or sign a defensive pact, an alliance or another vassalage. Those that it has end when it becomes a vassal, at no cost to anybody and without earning trust. All else stays its own: economy, trade, research, army, embassies, non-aggression pacts and peace.
 - **Release:** the overlord can let the vassal go at any time, at no cost to either. The rest of the treaty goes on. The overlord still owes notice for 12 hours, so that it cannot release a vassal to strike it.
 - **Breaking away:** the vassal can break the treaty like any other, at the price of a broken treaty. The overlord gets a cause for war, and the vassal owes notice for 12 hours.
-- The vassalage also ends when the overlord is bankrupt or loses its last province, and when the two are at war.
+- The vassalage also ends when one of the two is [eliminated](#elimination), and when the two are at war.
 - **Public:** everybody knows who is whose vassal and since when, like the wars, so an attacker knows whom it provokes. Only the two know the tribute.
 
 #### Annexation
 
 - **The term** stands alone in its treaty. Either of the two can propose it, once the nation has been the vassal of that overlord for 72 hours without a break. The proposal and the acceptance are the consent, and there is no other way.
-- **It is refused** as not possible if one of the two is bankrupt or has no land, or if the vassal is at war, has an occupied province or owes a loan to a third nation, whose lender would lose it. All of this is checked with the proposal and again with the acceptance. A proposer is told only what it can know. If the reason lies hidden with the other nation, the proposal stays open and only the other nation is told that it cannot sign.
+- **It is refused** as not possible if one of the two has no land, or if the vassal is at war, has an occupied province or owes a loan to a third nation, whose lender would lose it. All of this is checked with the proposal and again with the acceptance. A proposer is told only what it can know. If the reason lies hidden with the other nation, the proposal stays open and only the other nation is told that it cannot sign.
 - **What happens,** all in one tick or not at all:
   1. The standing orders, market offers, open proposals and treaties of the vassal end, at no cost to its partners. What was set aside comes back. Loans that others owe it end too.
   2. All its provinces [change hands](#changing-hands). What is in the queues is cancelled with its usual refund.
@@ -447,10 +464,48 @@ A nation can put itself under another for protection, and later become a part of
   5. Its spies end.
 - **Technology** is not passed on.
 - **Everybody is told** who was annexed by whom and when. The match keeps that with the time as a vassal, for the end of the match.
-- The nation stays in the match without land until it is [eliminated](#elimination). It signs no treaties and has no wars any more, so nothing can become its own again.
+- The nation is [eliminated](#elimination) in the same tick.
 - **The client asks** before a player becomes a vassal or gives up the nation, also when it is the player that proposes it. The safe answer has the focus. It warns an overlord that it takes over debts that it cannot see.
 
 The numbers are in `content/balance/diplomacy.yaml`.
+
+### Congress
+
+Every 25 game years the nations vote on **one** resolution. It is a way to act together against a nation, or with one, without a war.
+
+| Match | Proposals | Vote | Together |
+| --- | --- | --- | --- |
+| 7 days | 5.6 hours | 8.4 hours | 14 hours |
+| 14 days | 11.2 hours | 16.8 hours | 28 hours |
+| 30 days and infinite | 24 hours | 36 hours | 60 hours |
+
+The first 10 of the 25 years are for proposals and the other 15 for the vote, so that players who are away for a night can still vote. A timed match has 11 votes, the last in 1775: the one that would end with the match does not take place. An infinite match goes on with them.
+
+**Resolutions:**
+
+| Kind | Effect if adopted |
+| --- | --- |
+| Embargo on a nation | No nation with a seat trades with it, and it with none, for 25 years |
+| Claim to a province | For 25 years, the province costs the claimant a quarter of its points in a [peace conference](#peace-conferences), whoever holds it then. It does not change hands by itself |
+| Condemnation of a nation | Its reputation falls by 20, once |
+
+- **Who:** every nation with a seat that is still in the game can propose and vote, a vassal too, and as it likes. [Minor nations](#minor-nations) have no part: they do not vote, no resolution is about them, and an embargo does not bind them.
+- **A proposal** is about another nation with a seat. Each nation has at most one, which it can replace or withdraw until the vote begins. Everybody sees all proposals and who made them.
+- **A claim** is to a province that the nation owned at the start of the match or lost by an occupation, and that the nation of another player holds, as far as the claimant knows.
+- **Which one comes to a vote:** that of the nation that has brought the fewest resolutions to a vote before, then of the one with the highest reputation, then of the one that comes first in the match. The others are dropped. Without a proposal there is no vote this time.
+- **Votes:** a nation has as many votes as reputation at the moment of the result, and at least 10. It votes for or against, and can change that until the result. The proposer is always for, and the nation that it is about always against.
+- **Silence** has a fixed meaning: the nation is for the resolution if its relation with the proposer is higher than that with the nation that it is about, and otherwise against. The game says beforehand which of the two it is.
+- **Result:** it is adopted with more votes for than against. **A tie rejects it.** Everybody then sees how each nation voted, and with how many votes. Until then votes are secret.
+- **When:** the vote is counted at the end of a tick, after the [eliminations](#elimination) of that tick. What was adopted takes effect at the start of the next, before any command.
+- **At least 3 nations** with a seat must be in the game when the vote begins and when it is counted. Otherwise there is no vote, or it lapses.
+
+**The embargo** works like one that each nation sets [itself](#market): it closes offers in both directions, and cargo on its way arrives. It breaks no treaty and costs nobody relation or reputation, because nobody chose it alone. What a nation has set itself stays as it is and counts again afterwards. Trade agreements go on, and count again too. It ends when the next Congress has voted, whatever that decides, so the same embargo can follow without a gap.
+
+**If a nation loses the game,** its proposal and those about it are gone, and a vote on a resolution of it or about it lapses. An embargo on it ends, and so does its recognised claim. An embargo that it had proposed stays, since the others decided it too. Nothing is voted on after the end of the match.
+
+**A win** is a resolution of one's own that was adopted. The game counts them for the [score](#score).
+
+No standing order votes or proposes, since silence has a meaning of its own. Bots do both. The numbers are in `content/balance/diplomacy.yaml`, as `congress_*`.
 
 ### Loans and subsidies
 
@@ -465,7 +520,7 @@ The numbers are in `content/balance/diplomacy.yaml`.
 - **No credit after a default:** until all of the loan in default is paid, the borrower cannot post an offer to buy, promise money in a treaty, at once or in instalments, lend or borrow. Its open offers to buy and its open proposals of that kind end, and the money that comes back is there for the lender. It can still sell, give goods, receive gifts, build, train and make peace. If a proposal asks a nation in default for money or offers it a loan, only that nation is told that it cannot accept.
 - **Breaking** a treaty forgives what is left of the loans that the breaker lent. Those that the breaker borrowed are due at once: each governance tick takes what there is, and after 24 hours late they are in default too. An instalment that was late already keeps its time. A treaty of which only such a debt is left cannot be broken again, so no command frees a nation from a debt.
 - **Trust:** a subsidy or loan of 24 hours or more that is paid to its end earns its payer trust, at most once in 24 hours, and not if the two nations had one the other way round at the same time. So paying each other in circles, or many small coins that come back, does not build a reputation. A treaty in which a loan was due at once earns nobody trust.
-- **Bankruptcy:** the treaties of a bankrupt nation end without blame. What was set aside goes back, and its loans are forgiven, both those it owes and those it lent. Proposals to it lapse as usual.
+- **Elimination:** the treaties of a nation that is [eliminated](#elimination) end without blame, and so do the proposals to and from it. What was set aside goes back, and its loans are forgiven, both those it owes and those it lent. A [liquidation](#liquidation) that pays the debt ends no treaty.
 
 The limits are in `content/balance/diplomacy.yaml`.
 
@@ -619,6 +674,45 @@ Ships move on water like land units on land, and never leave it. No order, chase
 
 **Repair:** a ship that has no order, was not hit a short while ago and lies on water next to a province of its nation with a [connected](#transport) port that is not blockaded, or next to a coast that it last saw an ally hold, gets 1% of its full strength back every economy tick. All of its strength costs half the money price of the ship, in proportion to what comes back. Nothing is on credit: a nation that is insolvent repairs nothing, and one with too little money for all of its ships repairs each by the same share. Ships that are short of supply are repaired too. Land units do not get strength back.
 
+### Blockade
+
+No command starts or ends a blockade. A fleet blockades by presence, as an army [besieges](#sieges).
+
+**Command of the water** decides who blockades and who [raids](#raiding). A nation has it around a sea hex if its warships there are stronger than all that are hostile to it there together.
+
+- What counts are warships on the hex or next to it that are not routed, also those with units aboard. Merchant ships do not count. Strength is counted in quarters, so a fresh ship of any type counts 4.
+- It takes more than the enemies have: with equal fleets nobody has command. Nations that are not at [war](#war-and-peace) with each other each count alone, allies too, and do not take it from each other. So several nations can have command of the same water.
+- It is decided once a second, after [combat](#combat). It does not matter who sees whom.
+
+**A blockade** is laid by a nation at war with the owner of a province that has had command of the water at its harbour for 60 seconds without a break. The harbour is the sea hex where new [ships](#recruitment) of the province appear, so every coastal province has one, with or without a port.
+
+- **It ends** within a second when command is lost, for example because the fleet leaves, is beaten or meets a relief as strong as itself, and at once with peace, when the province changes its owner, or when either nation is annexed or out of the game. The next one takes the 60 seconds again. That goes for the heir of an annexed nation too.
+- **Several nations** can blockade a harbour at the same time, each with its own 60 seconds. The port is open once the last of them is gone.
+- **Sieges** are a matter of land units, and a blockade is no part of one. Who [occupies](#occupation) the town does not blockade it. An occupation by another nation changes nothing about a blockade, but an occupied port is closed to its owner anyway.
+- **What it does:** while a port is blockaded,
+  - no goods go [through it](#transport), in neither direction. A province without another way is cut off, its extraction and workshops stop, and nothing is lost;
+  - it is no source of [supply](#supply) for ships, and a province that is cut off is none for land units;
+  - no ship is [repaired](#navy) by it;
+  - the [distance](#governance-the-brake-on-fast-expansion) of a province that is cut off is measured in a straight line, so its load rises.
+- **What it does not do:** it does not close the [market](#market). Offers match and cargo leaves as before, because trade goes from capital to capital and not through a certain port. Only raiding harms it. Ships can still be recruited, and they can sail out and in.
+- A blockade of a harbour without a port does nothing. If a port is finished there, it is closed from the start.
+
+The time is `blockade_ticks` in `content/balance/military.yaml`.
+
+### Raiding
+
+A fleet captures the cargo of the [market](#market) that comes near it. This needs no command either.
+
+- **Where cargo is** follows from its way and the time since it left. That is the quickest way between the two capitals, which nobody is shown.
+- **Who captures it:** a nation at war with the **buyer** that has [command of the water](#blockade) around the hex of the cargo. This is looked at once a second. Of several such nations the strongest there takes it, and of equal ones the one that comes first in the match.
+- **Whose cargo:** the goods belong to the buyer from the match on. So goods that an enemy has sold to a neutral nation are safe, also those from a blockaded port, and goods that a neutral nation has sold to an enemy are not.
+- **On land** cargo is safe.
+- **Escort:** warships of the buyer near the cargo, or of anybody else at war with the raider, count against its command. If they are at least as strong, it takes nothing.
+- **The goods** all go to the raider at once, into its national stock, wherever that is and also without a capital. Nothing is created or lost.
+- **The money** does not move: the seller keeps the payment, the treasury of the buyer keeps the tariff, and the buyer bears the loss.
+- Subsidies, loans, tribute and other payments of treaties do not travel, so nobody can raid them. Neither can the goods within a nation, which only a blockade stops.
+- **What is told:** the buyer learns that cargo was captured, which goods and how much, and by whom if it sees a warship of the raider that was near enough. The raider learns what it got, but not whose it was. The seller learns nothing. The market panel lists the latest 20 raids of a nation (`raid_reports` in `content/balance/economy.yaml`).
+
 ## Technology and espionage
 
 About 60 technologies in five branches: agriculture, industry, seafaring, warfare, statecraft. Each has a historical year before which nobody can unlock it. They are in `content/techs`.
@@ -692,20 +786,20 @@ So far a nation can set reserves, and train workers, trade, build, recruit, set 
 
 Whoever comes back to a match that went on for at least 10 minutes without them gets a report. After a shorter time, or if the match was paused, there is none.
 
-- **What it tells:** what changed for the nation since the last visit, at most 7 days back, and nothing that the player could not have seen by watching. What is told in one visit is not told again in the next. What still goes on, such as a siege, is, for the new time only.
+- **What it tells:** what changed for the nation since the last visit, at most 7 days back, and nothing that the player could not have seen by watching. What is told in one visit is not told again in the next. What still goes on, such as a siege or a blockade, is, for the new time only.
 - **Importance:** every kind of event has one of four levels.
 
 | Level | Events |
 | --- | --- |
-| Critical | War declared or noticed, a war joined, a call to arms that waits or was missed, a town or province lost, the capital besieged, insolvency and bankruptcy, a peace conference on the nation, its demands and its result, the nation becoming a vassal or annexed, a loan in default |
-| Important | A town besieged, taken, freed or left, a province or minor nation gained, a minor nation lost to another, peace, treaties signed, broken or ended, proposals that wait or were missed, declined, lapsed or closed, other peace conferences, a vassal or overlord lost or a vassal gained, a nation annexed, units lost, hunger, high unrest, a subsidy that stopped, a rule that failed |
-| Normal | An annexation by others, a technology learned, a find of a survey, a spy caught or lost, a mission done, units attacked |
+| Critical | War declared or noticed, a war joined, a call to arms that waits or was missed, a town or province lost, the capital besieged, insolvency and bankruptcy, goods sold to avert a bankruptcy, a peace conference on the nation, its demands and its result, the nation becoming a vassal or annexed, a loan in default, a vote of a [Congress](#congress) on the nation, or a resolution adopted against it |
+| Important | A town besieged, taken, freed or left, a port blockaded, cargo captured by an enemy, a province or minor nation gained, a minor nation lost to another, peace, treaties signed, broken or ended, proposals that wait or were missed, declined, lapsed or closed, other peace conferences, a vassal or overlord lost or a vassal gained, a nation annexed, a nation that lost the game, units lost, hunger, high unrest, a subsidy that stopped, a rule that failed, a vote of a Congress that waits or was missed, and other results of one |
+| Normal | An annexation by others, the end of an embargo of a Congress on the nation, a technology learned, a find of a survey, a spy caught or lost, a mission done, units attacked, cargo captured from an enemy |
 | Minor | Buildings finished, units recruited, goods bought and sold, workers trained, what the rules did |
 
 - **At most 12 lines**, however much happened. Similar events share one: "3 provinces lost: Kent, Essex, York". The more important come first, then what still goes on, then what happened to more places or nations, then the newest. At most 4 lines are about rules. The rest is counted by kind.
 - **Rules:** one that failed is told with what stopped it, for how long, and whether it still does. What a rule did is summed up for each rule. A treaty that a rule signed or a war that it joined names the rule.
 
-Not told are events of the world, because no view shows them yet, and chat, which has its own history. If a proposal of only gifts or payments at once is gone, the view does not say how, so the report says only that it is closed.
+Not told are events of the world, because no view shows them yet, chat, which has its own history, and the blockades that the nation itself lays. If a proposal of only gifts or payments at once is gone, the view does not say how, so the report says only that it is closed.
 
 - **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
 - **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).
@@ -789,7 +883,7 @@ An occupied province keeps its owner, people, buildings and queues, but gives it
 - It is no source of supply, no town to rout to and no home for [morale](#upkeep-and-morale).
 - Its governor's seats do not count, its load does, and the owner still pays for its buildings. It does not rebel.
 
-**Transfer:** a province that the same nation has occupied for 48 hours without a break becomes its own, at exactly that tick, also if it is the capital, also during a siege and whether or not anybody is there. See [changing hands](#changing-hands). Commands of that tick count first, so a peace in it still returns the province. A nation that loses its last province stays in the match until [elimination](#elimination) exists.
+**Transfer:** a province that the same nation has occupied for 48 hours without a break becomes its own, at exactly that tick, also if it is the capital, also during a siege and whether or not anybody is there. See [changing hands](#changing-hands). Commands of that tick count first, so a peace in it still returns the province. A nation that loses its last province is [eliminated](#elimination).
 
 - A nation that takes an occupied town from its occupier but is not at war with the owner gives the province back to its owner. Otherwise it becomes the occupier, and the 48 hours start anew.
 - An occupied province that falls to nobody is no longer occupied.
@@ -801,13 +895,49 @@ The occupier gets no goods and no sight. The town is a source of land supply for
 
 ### Elimination
 
+A nation that a person or a bot plays can lose the game in four ways:
+
 | Route | Condition |
 | --- | --- |
 | Military | No provinces left |
-| Economic | Bankrupt |
+| Economic | [Bankrupt](#solvency), and the [liquidation](#liquidation) does not pay the debt |
 | Diplomatic | Peacefully [annexed](#vassals-and-annexation) after at least 72 hours as a vassal, by treaty |
+| Resignation | The player gives up, with a command that the client asks about first. The safe answer has the focus |
 
-A bankrupt nation's provinces become minor nations. The last nation standing wins at once, in any match type.
+Whether a nation loses is decided once, at the end of each tick, for all nations together. If several routes apply, the first of these counts: diplomatic, resignation, economic, military.
+
+**The player** is out of this match for good:
+
+- The seat stays theirs, so they cannot take it or another one of the match again. All other commands are refused, and a bot of the seat stops.
+- They are told how they lost, and see nothing of the match from then on: no map, no chat, no report. Whoever opens the match again sees how it ended for them, and who has won once somebody has.
+- The seat no longer counts towards the [active matches](monetization.md) of the player.
+
+**The nation** loses all that needs a player, in the same tick:
+
+- Its standing orders, offers, research, queues, spies, subsidies, notices and calls end, with the usual refunds. Its treaties and proposals end without blame for anybody, vassalages too.
+- Its army and navy are dismissed. Its sieges and its occupations of others end, so that land is free at once.
+- If it has no land, its wars end as well, and what it still had is lost to everybody. Nothing of it is left.
+
+#### A nation without its player
+
+If the nation has land, which happens after a bankruptcy or a resignation, it goes on as **one** [minor nation](#minor-nations) with the same name, provinces and buildings. It follows all rules for those, and these besides:
+
+- **Everybody knows it**, because everybody knew the nation. So it is in the list of each player at once, with a favour of 0.
+- **It keeps** its money and goods, which go to whoever it joins. Its debt is written off.
+- **Its garrison** is new, as many units for each province as with any other. What it sells follows its land at that moment.
+- **Trade is open:** tariffs and embargoes between it and others are gone.
+- **Wars** that players have with it go on, so that nobody loses what it has fought for. Those with other minor nations end. It accepts peace at once. Whoever is at war with it at that moment and then takes land from it pays no penalty for a conquered minor nation.
+- **Occupied land** stays occupied, and a [peace conference](#peace-conferences) on it goes on.
+- Spies who are at work in it finish their mission. New ones cannot be sent.
+- It never becomes a player nation again. It does not count for the last nation standing.
+
+#### The last nation standing
+
+As soon as only one nation with a seat is left, it wins and the match is over, in any match type. There is **one winner**: allies do not win together, and minor nations do not count.
+
+- **Several in one tick** all lose together. If that would leave nobody, the best of them wins instead of losing: one that has land goes before one that has none, then one that did not resign, then the one with more provinces, then with the higher reputation, then the one that comes first in the match.
+- **A match with one nation**, as in development, is not won by being alone. It is over, without a winner, when that nation loses.
+- After the end no command runs and no tick follows.
 
 ### Score
 

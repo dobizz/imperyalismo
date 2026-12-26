@@ -48,7 +48,14 @@ import (
 // that they have for others.
 //
 // Version 13 added what nations took in taxes in the hour, and the nations that were annexed.
-const SnapshotVersion = 13
+//
+// Version 14 added which nations lost the game, how, and which of them are minor nations now, the land of those at that
+// time, the debts that were written off, and how the match ended.
+//
+// Version 15 added the Congress: its proposals, vote, ballots and last result, what is in force, and what each nation won.
+//
+// Version 16 added the blockades of harbours, and the raids on cargo that nations were told of.
+const SnapshotVersion = 16
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

@@ -37,6 +37,7 @@ test("numbers have a sign and, once the limits are known, a word", () => {
   expect(relationWord(5, undefined) + reputationWord(5, undefined)).toBe("");
   expect([withNumber("Close", "+100"), withNumber("", "+100")]).toEqual(["Close (+100)", "+100"]);
   expect(describeCause(DiplomaticCause.GIFT)).toBe("Gift");
+  expect(describeCause(DiplomaticCause.CONDEMNED)).toBe("Condemned by the Congress");
   expect(describeCause(99 as DiplomaticCause)).toBe("Something else");
   expect([1, 36, 24, 48].map(describeHours)).toEqual(["1 hour", "36 hours", "24 hours", "2 days"]);
 });

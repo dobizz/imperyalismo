@@ -65,7 +65,7 @@ func (a *Annals) State(c *kernel.Coder) {
 // Validate checks what was read against the world: an annexed nation has no land and no units.
 func (a *Annals) Validate(w *world.World) error {
 	for i, x := range a.list {
-		if !w.IsPlayer(x.Nation) || !w.IsPlayer(x.By) || x.Nation == x.By || x.Since < 0 || x.Tick < x.Since ||
+		if !w.WasSeated(x.Nation) || !w.WasSeated(x.By) || x.Nation == x.By || x.Since < 0 || x.Tick < x.Since ||
 			i > 0 && a.list[i-1].Nation >= x.Nation {
 			return ErrAnnexed
 		}

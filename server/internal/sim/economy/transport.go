@@ -147,7 +147,7 @@ type network struct {
 }
 
 func (e *Economy) node(id int, owner world.NationID) node {
-	n := node{owner: owner, blockaded: e.provinces[id].blockaded}
+	n := node{owner: owner}
 	for at, b := range e.provinces[id].buildings {
 		if e.provinces[id].isBroken(at) {
 			continue
@@ -155,6 +155,7 @@ func (e *Economy) node(id int, owner world.NationID) node {
 		rule := &e.rules.buildings[b.kind]
 		n.road, n.port = n.road || rule.road, n.port || rule.port
 	}
+	n.blockaded = n.port && e.provinces[id].blockaded // Without a port it changes nothing.
 	return n
 }
 
@@ -300,6 +301,12 @@ func (e *Economy) SetBlockade(w *world.World, id world.ProvinceID, blockaded boo
 		e.revision++
 	}
 	return true
+}
+
+// HasPort reports whether a province has a port, also one that is sabotaged or blockaded.
+func (e *Economy) HasPort(id world.ProvinceID) bool {
+	p := e.province(id)
+	return p != nil && slices.ContainsFunc(p.buildings, func(b building) bool { return e.rules.buildings[b.kind].port })
 }
 
 // refill sets what every nation can carry in an economy tick, with nothing carried yet.

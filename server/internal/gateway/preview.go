@@ -24,8 +24,8 @@ func (s *socket) preview(request *pb.PreviewOrders) error {
 		}
 		preview, err := s.match.Preview(s.ctx, s.seat, request)
 		switch {
-		case s.ctx.Err() != nil:
-			return nil // The player is gone, and the answer with them.
+		case s.ctx.Err() != nil || errors.Is(err, match.ErrNoView):
+			return nil // The player is gone or has lost, and the answer with them.
 		case errors.Is(err, match.ErrStopped):
 			return errMatchStopped
 		case err != nil:

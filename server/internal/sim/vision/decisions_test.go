@@ -19,6 +19,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -45,7 +46,7 @@ var roots = []reflect.Type{
 	reflect.TypeFor[economy.Economy](), reflect.TypeFor[military.Military](), reflect.TypeFor[trade.Market](),
 	reflect.TypeFor[tech.Tech](), reflect.TypeFor[espionage.Espionage](), reflect.TypeFor[diplomacy.Wars](),
 	reflect.TypeFor[diplomacy.Duties](), reflect.TypeFor[diplomacy.Conferences](),
-	reflect.TypeFor[diplomacy.Courts](), reflect.TypeFor[diplomacy.Annals](),
+	reflect.TypeFor[diplomacy.Courts](), reflect.TypeFor[diplomacy.Annals](), reflect.TypeFor[diplomacy.Congress](), reflect.TypeFor[victory.Roll](),
 	// The kinds of rule are behind an interface, so each is a root of its own.
 	reflect.TypeFor[orders.Book](), reflect.TypeFor[orders.TrainWorkers](),
 	reflect.TypeFor[orders.Trade](), reflect.TypeFor[orders.Build](),
@@ -73,13 +74,14 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":  withheld("internal ID. The view has the key"),
-	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation", "Vassal.nation", "Vassal.overlord", "AnnexedNation.nation", "AnnexedNation.by"),
+	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation", "Vassal.nation", "Vassal.overlord", "AnnexedNation.nation", "AnnexedNation.by", "EliminatedNation.nation", "Resolution.proposer", "Resolution.nation", "Delegate.nation", "DelegateVote.nation", "CongressClaim.nation"),
 	// Which nations are minor ones is in the content, and which of them are in a match is known from that too.
 	"world.Nation.Minor":   withheld("the content says it"),
+	"world.Nation.Fallen":  sentAs("MinorNation.nation"), // To everybody, see "What an elimination shows" in anti-cheat.md.
 	"world.Nation.Capital": withheld("no design says who may know it"),
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
-	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces", "Siege.province", "Occupation.province", "OccupationDelta.removed"),
+	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces", "Siege.province", "Occupation.province", "OccupationDelta.removed", "Resolution.province", "CongressClaim.province"),
 	"world.Province.Sea":   withheld("the terrain shows it"),
 	"world.Province.Owner": sentAs("HexRun.owner", "HexChange.owner"),
 	// Only on the hex of the town, to whoever sees it, and remembered like the owner.
@@ -131,12 +133,14 @@ var decisions = map[string]decision{
 	"economy.Economy.provinces": decidedInside(),
 
 	"economy.Economy.nations":      decidedInside(),
+	"economy.Economy.writtenOff":   withheld("tells that somebody went bankrupt"),
 	"economy.Economy.ticksPerYear": withheld("the pace of the match, which the lobby shows"),
 	"economy.Economy.lastEscrow":   withheld("tells how much all nations have built"),
 
 	"economy.Economy.revision": withheld("tells how much all nations do"),
 	"economy.Economy.network":  sentAs("ProvinceEconomy.connection", "ProvinceEconomy.load_distance"),
 
+	"economy.nation.gone":   withheld("the list of nations that have lost says it"),
 	"economy.nation.id":     withheld("internal ID"),
 	"economy.nation.rules":  withheld("the rules with what the technologies of the nation change. The numbers of its economy show it"),
 	"economy.nation.debt":   sentAs("Finances.debt", "Finances.stage"),
@@ -258,14 +262,19 @@ var decisions = map[string]decision{
 	"military.Military.shortages": decidedInside(),
 	// All of a siege goes only to the holder of its town and to the besieger, see "What a siege shows" in
 	// anti-cheat.md.
-	"military.Military.sieges":   decidedInside(),
-	"military.siege.province":    sentAs("Siege.province"),
-	"military.siege.besieger":    sentAs("Siege.besieger"),
-	"military.siege.progress":    sentAs("Siege.progress"),
-	"military.siege.needed":      sentAs("Siege.needed"),
-	"military.siege.pace":        sentAs("Siege.pace"),
-	"military.Military.areas":    decidedInside(),
-	"military.Military.revision": withheld("only tells vision to look again"),
+	"military.Military.sieges": decidedInside(),
+	"military.siege.province":  sentAs("Siege.province"),
+	"military.siege.besieger":  sentAs("Siege.besieger"),
+	"military.siege.progress":  sentAs("Siege.progress"),
+	"military.siege.needed":    sentAs("Siege.needed"),
+	"military.siege.pace":      sentAs("Siege.pace"),
+	// Only to the owner of a port and to the blockader, see "What a blockade and a raid show" in anti-cheat.md.
+	"military.Military.blockades": decidedInside(),
+	"military.blockade.province":  sentAs("Blockade.province"),
+	"military.blockade.blockader": sentAs("Blockade.blockader"),
+	"military.blockade.held":      withheld("neither is told of one that has not held long enough. The fleet itself can be seen"),
+	"military.Military.areas":     decidedInside(),
+	"military.Military.revision":  withheld("only tells vision to look again"),
 	// Only to the nation itself. It follows from what the nation has and knows.
 	"military.supplyArea.reached":    sentAs("SupplyReach.land", "SupplyReach.sea"),
 	"military.supplyArea.sources":    withheld("only saves work. The nation knows its provinces and ports"),
@@ -321,7 +330,7 @@ var decisions = map[string]decision{
 
 	"trade.Market.rules":        withheld("the rules, which are in the content, and the map"),
 	"trade.Market.nations":      withheld("internal IDs"),
-	"trade.Market.minor":        withheld("the content says it"),
+	"trade.Market.minor":        withheld("the content says it, and the list of minor nations for one that has fallen"),
 	"trade.Market.offers":       decidedInside(),
 	"trade.Market.lastOffer":    withheld("tells how much all nations offer"),
 	"trade.Market.issued":       withheld("only for the rules"),
@@ -329,6 +338,7 @@ var decisions = map[string]decision{
 	"trade.Market.shipments":    decidedInside(),
 	"trade.Market.lastShipment": withheld("tells how much all nations trade"),
 	"trade.Market.prices":       decidedInside(),
+	"trade.Market.raids":        decidedInside(),
 	"trade.Market.revision":     withheld("tells how much all nations trade"),
 	"trade.Market.deals":        withheld("empty after each tick. The journal of each side has its own"),
 	"trade.Market.ways":         withheld("working memory. The arrival tick says how long the way is"),
@@ -357,10 +367,18 @@ var decisions = map[string]decision{
 	"trade.shipment.buyer":    withheld("internal ID. Each nation gets only its own cargo"),
 	"trade.shipment.good":     sentAs("Cargo.good"),
 	"trade.shipment.units":    sentAs("Cargo.amount"),
-	"trade.shipment.from":     withheld("the way is for raiders, task P5-09"),
+	"trade.shipment.from":     withheld("nobody is told where cargo is, not even its owner or who raids it"),
 	"trade.shipment.to":       withheld("the same"),
 	"trade.shipment.departed": withheld("the same"),
 	"trade.shipment.due":      sentAs("Cargo.arrival_tick"),
+
+	// Each only to the nation that it was told to.
+	"trade.Raid.Number":   sentAs("Raid.number", "MarketDelta.removed_raids"),
+	"trade.Raid.Tick":     sentAs("Raid.tick"),
+	"trade.Raid.Good":     sentAs("Raid.good"),
+	"trade.Raid.Quantity": sentAs("Raid.amount"),
+	"trade.Raid.Lost":     sentAs("Raid.lost"),
+	"trade.Raid.Raider":   sentAs("Raid.raider"), // 0 if the nation did not see it.
 
 	// Public, because only trades between offers that are open to everyone count.
 	"trade.record.good":  sentAs("MarketPrice.good"),
@@ -438,6 +456,14 @@ var decisions = map[string]decision{
 	"diplomacy.pactTable.overlord": sentAs("Vassal.overlord"),
 	"diplomacy.pactTable.since":    sentAs("Vassal.since_tick", "Vassal.annexable_tick"),
 	"diplomacy.pactTable.vassals":  withheld("follows from the overlords"),
+	// To everybody, but how a nation lost only to itself when it is over, see "What an elimination shows".
+	"victory.Roll.falls":           decidedInside(),
+	"victory.Roll.resigning":       withheld("nobody learns that a nation resigned"),
+	"victory.Roll.end":             withheld("the match itself tells its players"),
+	"victory.Roll.winner":          withheld("the match itself tells its players"),
+	"victory.Fall.Nation":          sentAs("EliminatedNation.nation"),
+	"victory.Fall.Route":           withheld("a bankruptcy and a resignation are secret"),
+	"victory.Fall.Tick":            sentAs("EliminatedNation.tick"),
 	"diplomacy.Annals.list":        decidedInside(),
 	"diplomacy.Annexed.Nation":     sentAs("AnnexedNation.nation"),
 	"diplomacy.Annexed.By":         sentAs("AnnexedNation.by"),
@@ -527,7 +553,8 @@ var decisions = map[string]decision{
 	"diplomacy.Courts.list":     decidedInside(),
 	"diplomacy.Courts.revision": withheld("only tells vision to look again"),
 	"diplomacy.court.minor":     sentAs("MinorNation.nation"),
-	"diplomacy.court.lands":     withheld("only for the rules, from the content"),
+	"diplomacy.court.lands":     withheld("only for the rules, from the content or the fall of the nation"),
+	"diplomacy.court.fallen":    withheld("the list of nations that have lost says it"),
 	"diplomacy.court.fate":      sentAs("MinorNation.fate"),
 	"diplomacy.court.heir":      sentAs("MinorNation.fate"), // Only whether it is the viewer.
 	"diplomacy.court.met":       withheld("a nation gets only the minor ones that it knows, and not who else does"),
@@ -570,6 +597,43 @@ var decisions = map[string]decision{
 	"diplomacy.Conferences.refusals": decidedInside(),
 	"diplomacy.refusal.enemy":        withheld("internal ID. The view has the key"),
 	"diplomacy.refusal.until":        sentAs("WarPoints.open_tick"),
+
+	"diplomacy.Conferences.recognised": withheld("how the parts are connected"),
+	"diplomacy.Conferences.claim":      sentAs("ProvinceDemand.cost"),
+
+	// To everybody, but the votes only once they are counted, see "What a Congress shows" in anti-cheat.md.
+	"diplomacy.Congress.every":     withheld("the rules, which are in the content"),
+	"diplomacy.Congress.voting":    withheld("the same"),
+	"diplomacy.Congress.end":       withheld("the length of the match, which the lobby shows"),
+	"diplomacy.Congress.nations":   withheld("the rules, which are in the content"),
+	"diplomacy.Congress.least":     sentAs("Delegate.votes"),
+	"diplomacy.Congress.revision":  withheld("tells that somebody voted"),
+	"diplomacy.Congress.proposals": decidedInside(),
+	"diplomacy.Congress.motion":    decidedInside(),
+	"diplomacy.Congress.ballots":   decidedInside(),
+	"diplomacy.Congress.delegates": decidedInside(),
+	"diplomacy.Congress.last":      decidedInside(),
+	"diplomacy.Congress.pending":   withheld("the result says it"),
+	"diplomacy.Congress.force":     decidedInside(),
+	"diplomacy.Congress.until":     sentAs("Congress.until_tick"),
+	"diplomacy.Resolution.Kind":    sentAs("Resolution.kind"),
+	// Whether the viewer may vote follows from them.
+	"diplomacy.Resolution.Proposer": sentAs("Resolution.proposer", "Congress.may_vote"),
+	"diplomacy.Resolution.Target":   sentAs("Resolution.nation", "Congress.may_vote"),
+	"diplomacy.Resolution.Province": sentAs("Resolution.province"),
+	"diplomacy.ballot.nation":       withheld("tells who has voted. The view of each nation has its own vote"),
+	"diplomacy.ballot.favour":       sentAs("Congress.favour"), // Only to the nation itself.
+	"diplomacy.delegate.nation":     sentAs("Delegate.nation"),
+	"diplomacy.delegate.brought":    withheld("the order of the proposals follows from it"),
+	"diplomacy.delegate.wins":       sentAs("Delegate.wins"),
+	"diplomacy.Outcome.Resolution":  decidedInside(),
+	"diplomacy.Outcome.Session":     sentAs("ResolutionResult.session"),
+	"diplomacy.Outcome.Verdict":     sentAs("ResolutionResult.verdict"),
+	"diplomacy.Outcome.Tick":        sentAs("ResolutionResult.tick"),
+	"diplomacy.Outcome.Votes":       decidedInside(),
+	"diplomacy.Vote.Nation":         sentAs("DelegateVote.nation"),
+	"diplomacy.Vote.Weight":         sentAs("DelegateVote.votes"),
+	"diplomacy.Vote.Favour":         sentAs("DelegateVote.favour"),
 
 	"diplomacy.Treaties.knowledge": withheld("the technology of all nations, which package tech holds"),
 
@@ -646,6 +710,8 @@ var ownFields = []string{
 	"Governance.army_upkeep_percent",
 	"Recruitment.wait", "ProvinceEconomy.harbour", "UnitTerms.unit", "UnitTerms.minutes", "UnitTerms.people",
 	"UnitTerms.strength", "UnitTerms.locked",
+	// From the calendar, which is public, and from the nation's own relations.
+	"Congress.session", "Congress.vote_tick", "Congress.decide_tick", "Congress.silent_favour",
 }
 
 // This is the check that task P3-02 asks for.

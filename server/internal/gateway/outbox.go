@@ -93,6 +93,14 @@ func (o *outbox) follow(message *pb.ServerMessage) {
 	o.signal()
 }
 
+// finish makes a message the last one. The views that wait would show a game that is over, so they are dropped.
+func (o *outbox) finish(message *pb.ServerMessage) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.views, o.later = []*pb.ServerMessage{message}, nil
+	o.signal()
+}
+
 func (o *outbox) signal() {
 	select {
 	case o.filled <- struct{}{}:

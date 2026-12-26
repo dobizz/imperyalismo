@@ -21,7 +21,7 @@ export function lookAt(bridge: EventBridge, hex: number) {
   bridge.emit("centreOn", { x: (x / WORLD_WIDTH) % 1, y: (y - WORLD_TOP) / WORLD_HEIGHT });
 }
 
-/** Beside the map: what has just happened, the sieges and occupations, and the switch for supply. */
+/** Beside the map: what has just happened, the sieges, occupations and blockades, and the switch for supply. */
 export function Events({
   store,
   bridge,
@@ -81,7 +81,7 @@ export function Events({
         </section>
       )}
       {campaigns.length > 0 && (
-        <section aria-label="Sieges and occupations">
+        <section aria-label="Sieges, occupations and blockades">
           <ul>
             {campaigns.map((campaign) => {
               const { key, hex } = campaign;
@@ -163,7 +163,7 @@ function useAlerts(store: MatchStore) {
   return [alerts, setAlerts] as const;
 }
 
-/** Shows the sieges and occupations at their towns, also on a map that has just loaded. */
+/** Shows the sieges, occupations and blockades at their towns, also on a map that has just loaded. */
 function useMarks(bridge: EventBridge, view: View | null) {
   const marks = view ? marksOf(campaignsOf(view)) : [];
   // Most views change nothing here, and a new list would be drawn again.

@@ -28,7 +28,8 @@ type Chat struct {
 
 // SaveChat stores a message of a player to a seat, or to everyone if recipient is 0. It also returns which account
 // may read a private message: that of the player in the seat now, or none if a bot has it. It returns ErrNotFound if
-// the match is not running, the player controls no seat in it, or there is no such other seat.
+// the match is not running, the player controls no seat in it, or there is no such other seat. A seat whose nation has
+// lost counts as none.
 func (s *Store) SaveChat(ctx context.Context, match MatchID, user UserID, recipient int, body string) (ChatMessage, UserID, error) {
 	m := ChatMessage{Recipient: recipient, Body: body}
 	var reader UserID
@@ -36,8 +37,9 @@ func (s *Store) SaveChat(ctx context.Context, match MatchID, user UserID, recipi
 		INSERT INTO chat_messages (match_id, sender_seat, sender_user_id, recipient_seat, recipient_user_id, body)
 		SELECT m.id, s.seat_no, s.user_id, r.seat_no, CASE WHEN r.controller = 'human' THEN r.user_id END, $4
 		FROM matches m
-		JOIN match_seats s ON s.match_id = m.id AND s.user_id = $2 AND s.controller = 'human'
+		JOIN match_seats s ON s.match_id = m.id AND s.user_id = $2 AND s.controller = 'human' AND s.eliminated_tick IS NULL
 		LEFT JOIN match_seats r ON r.match_id = m.id AND r.seat_no = $3 AND r.seat_no <> s.seat_no
+			AND r.eliminated_tick IS NULL
 		WHERE m.id = $1 AND m.status = 'running' AND ($3 = 0 OR r.seat_no IS NOT NULL)
 		RETURNING sender_seat, created_at, coalesce(recipient_user_id::text, '')`,
 		match, user, recipient, body).Scan(&m.Sender, &m.SentAt, &reader)

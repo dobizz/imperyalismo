@@ -4,6 +4,7 @@ import { staticGeography } from "../../game/mapSource";
 import { MatchMap } from "../../game/matchMap";
 import { ApiError, request } from "../../net/api";
 import { MatchStore } from "../../net/matchStore";
+import { FakeSocket } from "../../net/testSocket";
 import { ID, match, seat } from "../lobby/testMatch";
 import { MatchScreen } from "./MatchScreen";
 
@@ -91,4 +92,45 @@ test("connects once the match runs, and disconnects when the player leaves", asy
   expect(close).not.toHaveBeenCalled();
   view.unmount();
   expect(close).toHaveBeenCalledTimes(1);
+});
+
+test("a player who has lost sees why, and nothing of the match", async () => {
+  vi.useFakeTimers();
+  const open = vi.spyOn(MatchStore.prototype, "open").mockImplementation(() => {});
+  const lost = seat(1, { you: true, nation: "ming", eliminated: true, elimination: "military" });
+  vi.mocked(request).mockImplementation(async (_, path) =>
+    path === "/api/nations"
+      ? { nations: [] }
+      : match({ status: "running", seats: [lost, seat(2)] }),
+  );
+  render(<MatchScreen id={ID} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("heading", { name: "You have lost" })).toBeTruthy();
+  expect(document.body.textContent).toContain("Your nation lost its last province.");
+  expect(document.querySelector(".over-map")).toBeNull();
+  expect(open).not.toHaveBeenCalled();
+});
+
+test("asks the lobby soon how it ended when the socket has not said it", async () => {
+  vi.useFakeTimers();
+  FakeSocket.all = [];
+  vi.stubGlobal("WebSocket", FakeSocket);
+  let seats = [seat(1, { you: true, nation: "ming" })];
+  vi.mocked(request).mockImplementation(async (_, path) => {
+    if (path.endsWith("/ticket")) {
+      return { ticket: "t" };
+    }
+    return path === "/api/nations" ? { nations: [] } : match({ status: "running", seats });
+  });
+  const page = render(<MatchScreen id={ID} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  act(() => FakeSocket.all[0]?.open());
+  act(() => FakeSocket.all[0]?.drop(4010));
+  expect(screen.getByRole("heading", { name: "The match is over for you" })).toBeTruthy();
+  seats = [seat(1, { you: true, nation: "ming", eliminated: true, elimination: "resigned" })];
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(screen.getByRole("heading", { name: "You have lost" })).toBeTruthy();
+  expect(FakeSocket.all).toHaveLength(1);
+  page.unmount();
+  vi.unstubAllGlobals();
 });

@@ -34,6 +34,8 @@ type Books struct {
 	Contracts Contracts
 	// Sieges may be nil, and then no view has a siege.
 	Sieges Sieges
+	// Blockades may be nil, and then no view has a blockade.
+	Blockades Blockades
 	// Standing may be nil, and then no view has standing orders.
 	Standing Standing
 	// Wars may be nil, and then no view says anything about wars or occupations.
@@ -48,6 +50,10 @@ type Books struct {
 	Minors Minors
 	// Vassals has the vassals and the annexed nations.
 	Vassals Vassals
+	// Eliminations may be nil, and then no view says who has lost.
+	Eliminations Eliminations
+	// Congress may be nil, and then no view has one.
+	Congress Congress
 	// Relations may be nil, and then no view says how the nations stand.
 	Relations Relations
 	// Treaties may be nil, and then no view has treaties or proposals.
@@ -67,6 +73,7 @@ func (v *Vision) Follow(books Books) {
 	v.readEmbassies()
 	v.readContracts()
 	v.readSieges()
+	v.readBlockades()
 	v.readStanding()
 	v.readWarfare()
 	v.readOccupations()
@@ -76,6 +83,8 @@ func (v *Vision) Follow(books Books) {
 	v.readTreaties()
 	v.readPeace()
 	v.readVassals()
+	v.readEliminations()
+	v.readCongress()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 	v.openJournals()

@@ -71,6 +71,15 @@ type Conferences struct {
 	list                                       []conference // By enemy.
 	refusals                                   []refusal    // By enemy.
 	revision                                   uint64
+	// recognised says whether a Congress recognised the claim of a nation to a province, or is nil. claim is the percentage
+	// of the cost that such a province has.
+	recognised func(world.NationID, world.ProvinceID) bool
+	claim      int64
+}
+
+// UseCongress sets who has a claim that a Congress recognised. Until then nobody has.
+func (x *Conferences) UseCongress(recognised func(nation world.NationID, province world.ProvinceID) bool) {
+	x.recognised = recognised
 }
 
 // NewConferences returns no conferences, with the rules in the balance numbers of the content.
@@ -83,6 +92,7 @@ func NewConferences(set *content.Set) (*Conferences, error) {
 		provinces: r.within("conference_provinces_maximum", mostProvinces),
 		province:  r.within("conference_cost_province", most), capital: r.within("conference_cost_capital", most),
 		share: r.within("conference_cost_held_percent", 100), ducats: r.within("conference_money_ducats", 1_000_000),
+		claim: r.within("congress_claim_percent", 100),
 	}, errors.Join(r.problems...)
 }
 
@@ -175,6 +185,9 @@ func (x *Conferences) Cost(w *world.World, wars *Wars, nation, enemy world.Natio
 	cost := x.province
 	if n, _ := w.Nation(enemy); n.Capital == id {
 		cost = x.capital
+	}
+	if x.recognised != nil && x.recognised(nation, id) {
+		return (cost*min(x.claim, x.share) + 99) / 100
 	}
 	if at, _ := w.Province(id); at.Holder() == nation || slices.Contains(wars.homelands, homeland{nation, id}) {
 		cost = (cost*x.share + 99) / 100

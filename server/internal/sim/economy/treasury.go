@@ -13,7 +13,7 @@ import (
 //
 // The ledger holds no balance below zero, so a treasury below zero is an empty account and a debt. Lending
 // creates the money for the reason Borrowing, and paying back destroys it for the reason Repayment. The
-// debts of all nations are therefore always what was borrowed less what was paid back.
+// debts of all nations are therefore always what was borrowed less what was paid back and what was written off.
 type nation struct {
 	id world.NationID // It never changes.
 	// rules are those of the economy with what the technologies of the nation change. They are not part of
@@ -27,7 +27,9 @@ type nation struct {
 	limit kernel.Quantity // The largest debt before the nation is insolvent.
 	// insolventSince is the economy tick at which the nation became insolvent, or 0 if it is not.
 	insolventSince kernel.Tick
-	bankrupt       bool // For good.
+	bankrupt       bool // Until the end of the tick, see [Economy.Liquidate].
+	// gone says that the nation has lost the game, for good. It has no economy any more, like a minor nation.
+	gone bool
 	// foodBefore is the stock of food at the last governance tick.
 	foodBefore kernel.Quantity
 	// transport is what the nation could carry in the last economy tick, and what it did.
@@ -43,7 +45,8 @@ const (
 	InDebt
 	// Insolvent nations cannot build, recruit or train.
 	Insolvent
-	// Bankrupt nations are out of the game. Task P7-08 removes them. Until then they neither earn nor pay.
+	// Bankrupt nations lose the game at the end of the tick, if [Economy.Liquidate] does not save them. Until then
+	// they neither earn nor pay.
 	Bankrupt
 )
 
@@ -74,9 +77,10 @@ func (e *Economy) nationAt(id world.NationID) int {
 	return i
 }
 
-// position returns the place of a nation in nations, and whether it is there.
+// position returns the place of a nation in nations, and whether it has an economy.
 func (e *Economy) position(id world.NationID) (int, bool) {
-	return slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
+	i, ok := slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
+	return i, ok && !e.nations[i].gone
 }
 
 // Finances describes the money of a nation, in thousandths of a ducat.
@@ -186,7 +190,7 @@ func (e *Economy) settle(w *world.World, l *Ledger, tick kernel.Tick) error {
 	}
 	for i := range e.nations {
 		n := &e.nations[i]
-		if n.bankrupt {
+		if n.bankrupt || n.gone {
 			continue
 		}
 		if err := cmp.Or(army[i].err, taxes[i].err); err != nil {
@@ -242,11 +246,7 @@ func (e *Economy) settleNation(l *Ledger, n *nation, taxes, costs sum) error {
 	if err := n.pay(l, costs.total, Upkeep); err != nil {
 		return err
 	}
-	if back := min(n.debt, l.Balance(account, Money)); back > 0 {
-		n.debt -= back
-		return l.Move(Transfer{account, Outside, Money, back, Repayment})
-	}
-	return nil
+	return n.repay(l)
 }
 
 // pay destroys money for a reason that the nation cannot avoid, and borrows what is missing. There is no
@@ -290,7 +290,7 @@ func (e *Economy) Govern(w *world.World, l *Ledger, reputation func(world.Nation
 	for i := range e.nations {
 		n := &e.nations[i]
 		n.taxed = 0
-		if n.bankrupt {
+		if n.bankrupt || n.gone {
 			continue
 		}
 		if err := e.governNation(l, n, reputation(n.id)); err != nil {
@@ -317,12 +317,13 @@ func (e *Economy) governNation(l *Ledger, n *nation, reputation int64) error {
 	return err
 }
 
-// checkDebts proves that the debts are what was lent and not paid back.
+// checkDebts proves that the debts are what was lent and neither paid back nor written off.
 func (e *Economy) checkDebts(l *Ledger) error {
 	var debts sum
 	for _, n := range e.nations {
 		debts.add(n.debt, nil)
 	}
+	debts.add(e.writtenOff, nil)
 	if debts.err != nil {
 		return debts.err
 	}

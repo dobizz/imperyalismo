@@ -4,12 +4,15 @@
  * same objects as before, so whoever draws them can tell by identity what to draw again.
  */
 import { MAP_COLUMNS, MAP_ROWS } from "../game/worldMap";
+import type { Congress } from "./gen/imperyalismo/v1/congress_pb";
 import type {
   AnnexedNation,
+  Blockade,
   Cargo,
   ContractDelta,
   ContractKey,
   EconomyDelta,
+  EliminatedNation,
   EmbassyDelta,
   EspionageDelta,
   Finances,
@@ -23,6 +26,7 @@ import type {
   Offer,
   OwnOffer,
   ProvinceEconomy,
+  Raid,
   Relation,
   Research,
   Contract as SentContract,
@@ -161,6 +165,8 @@ export interface Market {
   readonly partners: ReadonlyMap<string, Readonly<TradePartner>>;
   /** By good and hour. */
   readonly prices: ReadonlyMap<string, Readonly<MarketPrice>>;
+  /** The latest shipments that the nation lost to a fleet or captured, by number, oldest first. */
+  readonly raids: ReadonlyMap<number, Readonly<Raid>>;
 }
 
 /** What the player's own nation knows and researches. Technologies are named by their keys. */
@@ -214,6 +220,11 @@ export interface View {
   /** The sieges of towns that the player's nation holds, and its own of others, see {@link siegeKey}. */
   readonly sieges: ReadonlyMap<string, Siege>;
   /**
+   * The blockades of the ports of the player's nation, and its own of others. Of these it is not known whether there is
+   * a port at all.
+   */
+  readonly blockades: readonly Readonly<Blockade>[];
+  /**
    * All wars, and the player's truces and the nations against which it has a cause for war. Null if
    * there is none of these.
    */
@@ -248,6 +259,16 @@ export interface View {
   readonly vassals: ReadonlyMap<string, Readonly<Vassal>>;
   /** The nations that agreed to become a part of another, by their keys. It is public, and none ever goes. */
   readonly annexed: ReadonlyMap<string, Readonly<AnnexedNation>>;
+  /**
+   * The nations that have lost the game, by their keys. It is public, how they lost is not, and none ever goes. One that
+   * had land left is among the minor nations now.
+   */
+  readonly eliminated: ReadonlyMap<string, Readonly<EliminatedNation>>;
+  /**
+   * The Congress: its proposals, its vote and what it decided, with the vote and the claims of the player's nation. Null if
+   * the server sends none.
+   */
+  readonly congress: Readonly<Congress> | null;
   /** The treaties and open proposals of the player's nation, by the other nation and number. */
   readonly treaties: readonly Readonly<Treaty>[];
 }
@@ -273,6 +294,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     embassies: new Map(snapshot.embassies.map((embassy) => [embassy.nation, embassy])),
     contracts: new Map(snapshot.contracts.map((contract) => [contractKey(contract), contract])),
     sieges: new Map(snapshot.sieges.map((siege) => [siegeKey(siege), siege])),
+    blockades: snapshot.blockades?.blockades ?? [],
     warfare: snapshot.warfare ?? null,
     occupations: new Map(snapshot.occupations.map((entry) => [entry.province, entry])),
     standingOrders: snapshot.standingOrders ?? null,
@@ -282,6 +304,8 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     relations: new Map(snapshot.relations.map((relation) => [relation.nation, relation])),
     minorNations: new Map(snapshot.minorNations.map((minor) => [minor.nation, minor])),
     ...newVassalages(snapshot.vassalages),
+    eliminated: new Map(snapshot.eliminated.map((one) => [one.nation, one])),
+    congress: snapshot.congress ?? null,
     treaties: snapshot.treaties?.treaties ?? [],
   });
   draft.addHexes(snapshot.hexes);
@@ -348,6 +372,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
     draft.view.contracts = changeContracts(view.contracts, delta.contracts);
   }
   draft.view.sieges = changeSieges(view.sieges, delta.sieges);
+  if (delta.blockades) {
+    draft.view.blockades = delta.blockades.blockades; // It replaces the part.
+  }
   if (delta.warfare) {
     draft.view.warfare = newWarfare(delta.warfare);
   }
@@ -375,8 +402,15 @@ export function applyDelta(view: View, delta: ViewDelta): View {
     view.minorNations,
     delta.minorNations.map((minor) => [minor.nation, minor]),
   );
+  draft.view.eliminated = changeMap(
+    view.eliminated,
+    delta.eliminated.map((one) => [one.nation, one]),
+  );
   if (delta.vassalages) {
     Object.assign(draft.view, newVassalages(delta.vassalages)); // It replaces the part.
+  }
+  if (delta.congress) {
+    draft.view.congress = delta.congress; // It replaces the part.
   }
   if (delta.treaties) {
     draft.view.treaties = delta.treaties.treaties; // It replaces the part.
@@ -440,13 +474,14 @@ function changeEconomy(old: Economy | null, delta: EconomyDelta): Economy {
 const cargoKey = ({ good, partner, arrivalTick }: Cargo) => `${arrivalTick} ${good} ${partner}`;
 const priceKey = ({ good, hourTick }: MarketPrice) => `${hourTick} ${good}`;
 
-function newMarket({ offers, ownOffers, cargo, partners, prices }: SentMarket): Market {
+function newMarket({ offers, ownOffers, cargo, partners, prices, raids }: SentMarket): Market {
   return {
     offers: new Map(offers.map((offer) => [offer.id, offer])),
     ownOffers: new Map(ownOffers.map((offer) => [offer.id, offer])),
     cargo: new Map(cargo.map((load) => [cargoKey(load), load])),
     partners: new Map(partners.map((partner) => [partner.nation, partner])),
     prices: new Map(prices.map((price) => [priceKey(price), price])),
+    raids: new Map(raids.map((raid) => [raid.number, raid])),
   };
 }
 
@@ -477,6 +512,10 @@ function changeMarket(old: Market | null, delta: MarketDelta): Market {
       old.prices,
       delta.prices.map((price) => [priceKey(price), price.quantity ? price : undefined]),
     ),
+    raids: changeMap(old.raids, [
+      ...delta.removedRaids.map((number): [number, undefined] => [number, undefined]),
+      ...delta.raids.map((raid): [number, Raid] => [raid.number, raid]),
+    ]),
   };
 }
 

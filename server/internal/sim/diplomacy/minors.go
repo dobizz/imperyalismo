@@ -1,6 +1,7 @@
 package diplomacy
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -100,9 +101,11 @@ func (r *reader) prices(prefix string) []GoodPrice {
 // court is one minor nation.
 type court struct {
 	minor world.NationID
-	lands []world.ProvinceID // What it had at the start, which follows from the content.
-	fate  Fate
-	heir  world.NationID // If it joined one.
+	lands []world.ProvinceID // What it had at the start, which follows from the content, or when it fell.
+	// fallen marks one that had a seat and lost the game.
+	fallen bool
+	fate   Fate
+	heir   world.NationID // If it joined one.
 	// met has a bit for each nation that knows it, and suitors for each that courted it when it joined one.
 	met, suitors uint64
 	suits        []suit // By position in Courts.players.
@@ -122,7 +125,7 @@ type suit struct {
 // use.
 type Courts struct {
 	rules    courtRules
-	players  []world.NationID // In ascending order.
+	players  []world.NationID // Those that had a seat at the start, in ascending order.
 	list     []court          // By minor nation.
 	revision uint64
 }
@@ -149,7 +152,7 @@ func NewCourts(w *world.World) (*Courts, error) {
 	for p := range w.Provinces() {
 		provinces[p.Key] = p.ID
 	}
-	for n := range w.Players() {
+	for n := range w.Seated() {
 		x.players = append(x.players, n.ID)
 	}
 	for n := range w.Minors() {
@@ -157,7 +160,7 @@ func NewCourts(w *world.World) (*Courts, error) {
 			r.problems = append(r.problems, fmt.Errorf("%w: more than %d nations", ErrNation, mostNations))
 			break
 		}
-		c := court{minor: n.ID, suits: make([]suit, len(x.players))}
+		c := court{minor: n.ID, fallen: n.Fallen, suits: make([]suit, len(x.players))}
 		entry, _ := w.Content().Nations.Get(n.Key)
 		for _, ref := range entry.Provinces {
 			c.lands = append(c.lands, provinces[string(ref)])
@@ -357,6 +360,21 @@ func (x *Courts) Choice(minor world.NationID, fit func(world.NationID) bool) (wo
 	return best, best != 0
 }
 
+// Fall adds a nation that lost the game to the minor ones, with the land that it has then. Everybody has known it all
+// along. It keeps nothing against those that are at war with it now: they did not attack a minor nation.
+func (x *Courts) Fall(nation world.NationID, lands []world.ProvinceID, atWar func(a, b world.NationID) bool) {
+	c := court{minor: nation, lands: lands, fallen: true, suits: make([]suit, len(x.players))}
+	for i, id := range x.players {
+		if id != nation {
+			c.met |= 1 << id
+			c.suits[i].conquered = atWar(id, nation)
+		}
+	}
+	at, _ := slices.BinarySearchFunc(x.list, nation, func(c court, id world.NationID) int { return cmp.Compare(c.minor, id) })
+	x.list = slices.Insert(x.list, at, c)
+	x.revision++
+}
+
 // SuitorReputation is the least reputation of a nation that a minor one joins.
 func (x *Courts) SuitorReputation() int64 { return x.rules.reputation }
 
@@ -461,6 +479,15 @@ func (x *Courts) State(c *kernel.Coder) {
 	}
 }
 
+// StateLands codes what the nations had that lost the game with land left, which version 14 of snapshots added.
+func (x *Courts) StateLands(c *kernel.Coder) {
+	for i := range x.list {
+		if x.list[i].fallen {
+			kernel.CodeList(c, &x.list[i].lands, func(c *kernel.Coder, id *world.ProvinceID) { kernel.CodeInt(c, id) })
+		}
+	}
+}
+
 // ErrCourts reports minor nations whose favour or fate cannot be.
 var ErrCourts = errors.New("invalid minor nations")
 
@@ -476,6 +503,11 @@ func (x *Courts) Validate(w *world.World, wars *Wars) error {
 	}
 	for i := range x.list {
 		c := &x.list[i]
+		for j, id := range c.lands {
+			if p, ok := w.Province(id); !ok || p.Sea || j > 0 && c.lands[j-1] >= id {
+				return fmt.Errorf("%w: nation %d had land that is none", ErrCourts, c.minor)
+			}
+		}
 		if err := x.validate(c, players, land[c.minor], wars); err != nil {
 			return fmt.Errorf("%w: nation %d: %w", ErrCourts, c.minor, err)
 		}

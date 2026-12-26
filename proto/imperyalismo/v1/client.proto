@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package imperyalismo.v1;
 
+import "imperyalismo/v1/congress.proto";
 import "imperyalismo/v1/server.proto";
 import "imperyalismo/v1/treaty.proto";
 
@@ -73,7 +74,7 @@ message Command {
   // What to do. A target that is missing, hidden or not the player's own gives the same result.
   // Numbers 20 to 29 are for diplomacy, 30 to 39 for events, 40 to 49 for the economy,
   // 50 to 59 and 70 to 79 for the
-  // military, 60 to 69 for technology and espionage, and 80 to 83 for standing orders. 84 and 85 are for
+  // military, 60 to 69 for technology and espionage, and 80 to 83 for standing orders. 84 to 89 are for
   // diplomacy.
   oneof intention {
     ProposeTreaty propose_treaty = 20;
@@ -122,6 +123,10 @@ message Command {
     RemoveRule remove_rule = 83;
     AnswerCall answer_call = 84;
     ReleaseVassal release_vassal = 85;
+    Resign resign = 86;
+    ProposeResolution propose_resolution = 87;
+    WithdrawResolution withdraw_resolution = 88;
+    CastVote cast_vote = 89;
   }
 }
 
@@ -223,6 +228,30 @@ message AnswerConference {
 message ReleaseVassal {
   // The key of the vassal.
   string nation = 1;
+}
+
+// Resign gives up the match for good. The nation loses at the end of the tick, and becomes a minor nation if it has land.
+// The player can never join the match again. Nothing asks once more, so the client has to.
+message Resign {}
+
+// ProposeResolution asks the next Congress to vote on something, in place of what the sender proposed before. Everybody sees
+// it. It is refused during a vote.
+message ProposeResolution {
+  ResolutionKind kind = 1;
+  // The key of the nation that an embargo or a condemnation is on. For a claim it is empty: the server knows the holder.
+  string nation = 2;
+  // The key of the province of a claim, one of those that the view lists. Empty for the other kinds.
+  string province = 3;
+}
+
+// WithdrawResolution takes the proposal of the sender back.
+message WithdrawResolution {}
+
+// CastVote votes on the resolution of a Congress, or changes the vote of the sender. Nobody else sees it before the result.
+message CastVote {
+  // The number of the Congress in the view, so that a late vote never counts for another resolution.
+  uint32 session = 1;
+  bool favour = 2;
 }
 
 // SubsidizeMinorNation sets what the sender pays a minor nation in every hour from now on. It ends when the sender

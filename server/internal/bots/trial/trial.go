@@ -127,13 +127,20 @@ func (t *Trial) Step() error {
 		}
 	}
 	for i := range t.seats {
-		if s := &t.seats[i]; s.player != nil && s.turns.Due(t.Tick()) {
+		if s := &t.seats[i]; s.player != nil && s.turns.Due(t.Tick()) && t.plays(number(i)) {
 			if err := t.decide(s, number(i)); err != nil {
 				return fmt.Errorf("the bot of %s at tick %d: %w", s.nation, t.Tick(), err)
 			}
 		}
 	}
 	return nil
+}
+
+// plays reports whether the game goes on for a seat.
+func (t *Trial) plays(seat kernel.Seat) bool {
+	_, lost := t.Fall(seat)
+	_, over := t.Over()
+	return !lost && !over
 }
 
 func (t *Trial) decide(s *seat, seat kernel.Seat) error {

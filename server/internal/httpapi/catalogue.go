@@ -47,6 +47,8 @@ type (
 		Diplomacy diplomacyView `json:"diplomacy"`
 		// Conference is what war points give, and what demands in a peace conference cost.
 		Conference conferenceView `json:"conference"`
+		// Congress is how the nations vote, and what a resolution does.
+		Congress congressView `json:"congress"`
 		// Minor is what makes minor nations join a nation.
 		Minor minorView `json:"minor"`
 		// Carries is how many land units each type of ship takes aboard, for those that take any.
@@ -125,6 +127,20 @@ type (
 		// MoneyPerPoint is in thousandths of a ducat.
 		MoneyPerPoint int64 `json:"money_per_point"`
 	}
+	// congressView has the numbers of content/balance/diplomacy.yaml about the Congress. The view of the match has the ticks
+	// of the next one.
+	congressView struct {
+		Years     int64 `json:"years"`
+		VoteYears int64 `json:"vote_years"`
+		// NationsMinimum is how many nations have to be left, and VotesMinimum how many votes even a hated nation has.
+		NationsMinimum int64 `json:"nations_minimum"`
+		VotesMinimum   int64 `json:"votes_minimum"`
+		// ClaimPercent is the part of its cost in a peace conference that a recognised claim costs.
+		ClaimPercent int64 `json:"claim_percent"`
+		// Condemned is what a condemnation changes the reputation by.
+		Condemned int64 `json:"reputation_condemned"`
+	}
+
 	// minorView has the numbers of content/balance/diplomacy.yaml about the favour of minor nations, in points or
 	// ducats. Joins is the favour at which one joins, and the favour rises by a point for each SubsidyPerPoint that a
 	// nation pays in an hour, up to SubsidyMaximum.
@@ -298,6 +314,7 @@ func newCatalogueView(set *content.Set) catalogueView {
 	view.War = newWarView(set)
 	view.Diplomacy = newDiplomacyView(set)
 	view.Conference = newConferenceView(set)
+	view.Congress = newCongressView(set)
 	view.Minor = newMinorView(set)
 	view.Techs = newTechViews(set)
 	view.Calendar = newCalendarView()
@@ -395,6 +412,18 @@ func newConferenceView(set *content.Set) conferenceView {
 		CostCapital:      number("conference_cost_capital"),
 		CostHeldPercent:  number("conference_cost_held_percent"),
 		MoneyPerPoint:    number("conference_money_ducats") * 1000,
+	}
+}
+
+func newCongressView(set *content.Set) congressView {
+	number := numbersOf(set)
+	return congressView{
+		Years:          number("congress_years"),
+		VoteYears:      number("congress_vote_years"),
+		NationsMinimum: number("congress_nations_minimum"),
+		VotesMinimum:   number("congress_weight_minimum"),
+		ClaimPercent:   number("congress_claim_percent"),
+		Condemned:      number("reputation_condemned"),
 	}
 }
 

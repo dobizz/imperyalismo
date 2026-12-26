@@ -8,6 +8,7 @@ import {
 import type { Unit, View } from "../../net/view";
 import { economy, province } from "../economy/testEconomy";
 import { governedView, hexOf } from "../governance/testGovernance";
+import { market } from "../market/testMarket";
 import {
   type Alert,
   type Alerts,
@@ -17,7 +18,7 @@ import {
   NO_ALERTS,
   nextAlerts,
 } from "./alerts";
-import { occupation, siege } from "./testMilitary";
+import { blockade, occupation, siege } from "./testMilitary";
 
 const NOBODY = new Set<bigint>();
 const base: View = { ...governedView(), tick: 100 };
@@ -110,6 +111,29 @@ test("tells of sieges of the player's towns, not of the player's own sieges", ()
   const alerts = after([{ sieges }, { sieges: new Map(sieges) }]);
   expect(words(alerts)).toEqual(["BAVARIA besieges Graz."]);
   expect(alerts.list[0]?.hex).toBe(hexOf("graz"));
+});
+
+test("tells of blockades of the player's ports, not of the player's own", () => {
+  const blockades = [blockade("graz", "bavaria"), blockade("linz", "austria")];
+  const alerts = after([{ blockades }, { blockades: [...blockades] }, { blockades: [] }]);
+  expect(words(alerts)).toEqual(["BAVARIA blockades the port of Graz."]);
+  expect(alerts.list[0]).toMatchObject({ hex: hexOf("graz"), province: "graz" });
+});
+
+test("tells of cargo that is captured, once for each raid", () => {
+  const raid = (number: number, more = {}) => ({ number, good: "tea", amount: 1n, ...more });
+  const old = raid(1, { lost: true, raider: "mali" });
+  const quiet = market({ raids: [old] });
+  expect(after([{ market: quiet }])).toBe(NO_ALERTS); // There was no market to compare with.
+  const now = market({
+    raids: [old, raid(2, { lost: true, raider: "bavaria" }), raid(3, { lost: true }), raid(4)],
+  });
+  expect(words(after([{ market: quiet }, { market: now }, { market: { ...now } }]))).toEqual([
+    "BAVARIA has captured cargo on its way to you.",
+    "An unknown fleet has captured cargo on its way to you.",
+    "Your ships have captured cargo.",
+  ]);
+  expect(words(after([{ market: market() }, { market: quiet }]))).toHaveLength(1);
 });
 
 test("tells of towns that fall and of those that are free again", () => {

@@ -11,6 +11,7 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
@@ -40,6 +41,10 @@ type Game interface {
 	Journal(seat kernel.Seat) ([]vision.Entry, bool)
 	// Capture copies the game quickly. pack makes a snapshot of the copy, in any goroutine.
 	Capture() (pack func() ([]byte, error), err error)
+	// Fall returns how the nation of a seat has lost the game, and whether it has.
+	Fall(seat kernel.Seat) (victory.Fall, bool)
+	// Over returns how the match ended, and whether it did. Then no more steps are needed.
+	Over() (victory.End, bool)
 	// PreviewOrders copies the game quickly. run says what the standing orders of a seat would do now, in any
 	// goroutine. ok is false for a seat without a nation.
 	PreviewOrders(seat kernel.Seat, request *pb.PreviewOrders) (run func() (*pb.OrdersPreview, error), ok bool, err error)
@@ -77,6 +82,8 @@ type Store interface {
 	CommandsAfter(ctx context.Context, id store.MatchID, sequence int64) ([]store.Command, error)
 	BeginMatch(ctx context.Context, lease store.Lease, first store.Snapshot) error
 	SaveSnapshot(ctx context.Context, lease store.Lease, snapshot store.Snapshot) error
+	SaveEliminations(ctx context.Context, lease store.Lease, list []store.Elimination) error
+	FinishMatch(ctx context.Context, lease store.Lease, tick int64, winner int) error
 	SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error)
 }
 
@@ -228,6 +235,9 @@ func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) er
 		reached = max(reached, kernel.Tick(c.Tick))
 	}
 	for game.Tick() < reached {
+		if _, over := game.Over(); over { // Commands that came too late to run.
+			return nil
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

@@ -16,6 +16,7 @@ import {
   ChatResultCode,
   type CommandResult,
   CommandResultCode,
+  type GameOver,
   type OrdersPreview,
   type ServerMessage,
   ServerMessageSchema,
@@ -53,6 +54,8 @@ const MOST_RETRIES = 5;
 export type EndReason =
   | "signed-out"
   | "no-seat"
+  /** The player has lost, or the match is over. There is nothing left to see. */
+  | "over"
   | "not-running"
   | "refused"
   | "seat-taken"
@@ -101,6 +104,8 @@ export interface MatchState {
   readonly chat: ChatLog | null;
   /** What happened before this visit, or null if the server has told nothing. It stays until the store closes. */
   readonly report: AwayReport | null;
+  /** How the match ended for the player, or null if it did not, or if the server could not say it here. */
+  readonly over: GameOver | null;
 }
 
 interface Command extends PendingCommand {
@@ -116,6 +121,8 @@ const REFUSALS = new Map<string, EndReason>([
   ["not_signed_in", "signed-out"],
   ["not_found", "no-seat"],
   ["match_not_running", "not-running"],
+  ["eliminated", "over"],
+  ["match_over", "over"],
   ["foreign_origin", "refused"],
 ]);
 
@@ -127,6 +134,7 @@ const FINAL_CODES = new Map<number, EndReason>([
   [4003, "signed-out"],
   [4004, "seat-taken"],
   [4005, "replaced"],
+  [4010, "over"],
 ]);
 
 /** Codes after which each wait is longer than the last, even if a view arrived in between. */
@@ -140,6 +148,7 @@ const IDLE: MatchState = {
   pending: [],
   chat: null,
   report: null,
+  over: null,
 };
 
 export class MatchStore {
@@ -393,12 +402,14 @@ export class MatchStore {
     window.removeEventListener("online", this.#online);
   }
 
-  #end(reason: EndReason) {
+  #end(reason: EndReason, over: GameOver | null = null) {
     this.#stop();
     const settled = this.#takeCommands();
     this.#set({
+      // What the player knew of the match goes with the seat.
+      ...(reason === "over" && { view: null, chat: null, report: null, over }),
       connection: { phase: "ended", reason },
-      stale: this.#state.view !== null,
+      stale: reason !== "over" && this.#state.view !== null,
       pending: [],
     });
     settle(settled, { status: "unanswered" });
@@ -413,6 +424,10 @@ export class MatchStore {
     } catch {
       // Never guess. A new connection starts with a new snapshot.
       this.#again(0, "trouble");
+      return;
+    }
+    if (message.case === "gameOver") {
+      this.#end("over", message.value); // It may come instead of the first view.
       return;
     }
     const chat = this.#chat.next(this.#state.chat, message);

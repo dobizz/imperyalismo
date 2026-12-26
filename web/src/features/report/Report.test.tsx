@@ -145,6 +145,9 @@ test("knows where each kind of line leads", () => {
     hex: 77,
   });
   expect(lead(AwayEvent.PROPOSAL_WAITING, { nation: "mali" })).toEqual({ panel: "Diplomacy" });
+  expect(lead(AwayEvent.CONGRESS_DECIDED, { province: "graz" })).toEqual({ panel: "Diplomacy" });
   expect(lead(AwayEvent.GOODS_SOLD)).toEqual({ panel: "Market" });
+  expect(lead(AwayEvent.CARGO_LOST, { nation: "mali" })).toEqual({ panel: "Market" });
+  expect(lead(AwayEvent.PORT_BLOCKADED, { province: "graz" })).toEqual({ hex: 77 });
   expect(lead(AwayEvent.HUNGER, { province: "nowhere" })).toBeUndefined();
 });

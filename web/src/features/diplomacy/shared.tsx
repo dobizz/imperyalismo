@@ -24,6 +24,8 @@ export interface PageProps
     | "occupations"
     | "vassals"
     | "annexed"
+    | "eliminated"
+    | "congress"
   > {
   catalogue: Catalogue;
   nationName: (key: string) => string;

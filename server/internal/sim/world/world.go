@@ -45,9 +45,13 @@ type Nation struct {
 	// Key is the key of its [content.Nation].
 	Key     string
 	Capital ProvinceID
-	// Minor marks a nation that has no seat, see [content.Nation].
+	// Minor marks a nation that never had a seat, see [content.Nation].
 	Minor bool
+	// Fallen marks one that had a seat, lost the game with land left, and is a minor nation since then.
+	Fallen bool
 }
+
+func (n Nation) isMinor() bool { return n.Minor || n.Fallen }
 
 // Province is an area of land, or a sea zone.
 type Province struct {
@@ -151,16 +155,24 @@ func (w *World) Nation(id NationID) (Nation, bool) { return w.nations.get(id) }
 // Nations iterates over the nations.
 func (w *World) Nations() iter.Seq[Nation] { return w.nations.all() }
 
-// Players iterates over the nations that have a seat.
-func (w *World) Players() iter.Seq[Nation] { return w.nationsThat(false) }
+// Players iterates over the nations that have a seat and did not become minor ones.
+func (w *World) Players() iter.Seq[Nation] {
+	return w.nationsThat(func(n Nation) bool { return !n.isMinor() })
+}
 
-// Minors iterates over the minor nations.
-func (w *World) Minors() iter.Seq[Nation] { return w.nationsThat(true) }
+// Minors iterates over the minor nations, with those that became one.
+func (w *World) Minors() iter.Seq[Nation] { return w.nationsThat(Nation.isMinor) }
 
-func (w *World) nationsThat(areMinor bool) iter.Seq[Nation] {
+// Seated iterates over the nations that had a seat at the start. They stay the same for the whole match, so what is
+// kept for each player is kept by them.
+func (w *World) Seated() iter.Seq[Nation] {
+	return w.nationsThat(func(n Nation) bool { return !n.Minor })
+}
+
+func (w *World) nationsThat(are func(Nation) bool) iter.Seq[Nation] {
 	return func(yield func(Nation) bool) {
 		for _, n := range w.nations.rows {
-			if n.Minor == areMinor && !yield(n) {
+			if are(n) && !yield(n) {
 				return
 			}
 		}
@@ -170,13 +182,30 @@ func (w *World) nationsThat(areMinor bool) iter.Seq[Nation] {
 // IsMinor reports whether a nation exists and is a minor one.
 func (w *World) IsMinor(id NationID) bool {
 	n, ok := w.nations.get(id)
-	return ok && n.Minor
+	return ok && n.isMinor()
 }
 
-// IsPlayer reports whether a nation exists and has a seat.
+// IsPlayer reports whether a nation exists, has a seat and is no minor nation.
 func (w *World) IsPlayer(id NationID) bool {
 	n, ok := w.nations.get(id)
+	return ok && !n.isMinor()
+}
+
+// WasSeated reports whether a nation exists and had a seat at the start.
+func (w *World) WasSeated(id NationID) bool {
+	n, ok := w.nations.get(id)
 	return ok && !n.Minor
+}
+
+// Fall makes a nation with a seat a minor one, for good. What follows from that is for the rules: use State.fall in
+// package state.
+func (w *World) Fall(id NationID) error {
+	i, ok := w.nations.find(id)
+	if !ok || w.nations.rows[i].isMinor() {
+		return fmt.Errorf("fall of nation %d: %w", id, ErrNoNation)
+	}
+	w.nations.rows[i].Fallen = true
+	return nil
 }
 
 // Province returns a province, and whether it exists.

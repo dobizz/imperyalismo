@@ -107,6 +107,32 @@ const (
 	// RuleActed has the kind of the rule as its topic.
 	RuleActed
 
+	// Liquidated is a sale of goods to avert a bankruptcy, with the money as its amount.
+	Liquidated
+	// NationEliminated is Nation, which has lost the game.
+	NationEliminated
+
+	// These are about a resolution of a Congress on Nation, brought by Enemy, about Province if it is a claim. Its kind is
+	// the topic.
+
+	// CongressVote is one on which the nation has not voted yet. It waits.
+	CongressVote
+	// CongressAccused is one about the nation itself that comes to a vote.
+	CongressAccused
+	// CongressAgainst is one about the nation itself that was adopted.
+	CongressAgainst
+	// CongressDecided is any other result, which is the reason.
+	CongressDecided
+	// CongressEmbargoOver is the end of an embargo on the nation itself, without a topic.
+	CongressEmbargoOver
+
+	// PortBlockaded by Nation. It lasts.
+	PortBlockaded
+	// CargoLost to Nation, which is empty if nobody saw it, with the units as its amount.
+	CargoLost
+	// CargoCaptured from others. The view does not say from whom.
+	CargoCaptured
+
 	entryKinds = iota
 )
 
@@ -124,6 +150,12 @@ const (
 // Importance of all entries of a kind.
 func (k EntryKind) Importance() Importance {
 	switch {
+	case k == Liquidated, k == CongressAccused, k == CongressAgainst:
+		return Critical
+	case k == NationEliminated, k == CongressVote, k == CongressDecided, k == PortBlockaded, k == CargoLost:
+		return Important
+	case k == CongressEmbargoOver, k == CargoCaptured:
+		return Normal
 	case k <= LoanDefault:
 		return Critical
 	case k <= RuleFailed:
@@ -137,13 +169,13 @@ func (k EntryKind) Importance() Importance {
 // Lasts reports whether a kind has a beginning and an end.
 func (k EntryKind) Lasts() bool {
 	switch k {
-	case CapitalBesieged, Insolvency, Bankruptcy, TownBesieged, Hunger, Unrest, RuleFailed:
+	case CapitalBesieged, Insolvency, Bankruptcy, TownBesieged, Hunger, Unrest, RuleFailed, PortBlockaded:
 		return true
 	}
 	return k.waits()
 }
 
-func (k EntryKind) waits() bool { return k == CallWaiting || k == ProposalWaiting }
+func (k EntryKind) waits() bool { return k == CallWaiting || k == ProposalWaiting || k == CongressVote }
 
 // The reasons of entries, by kind. That of RuleFailed is a [orders.Outcome], and that of MissionDone one of the numbers
 // of pb.SpyOutcome.

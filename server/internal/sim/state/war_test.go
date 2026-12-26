@@ -488,36 +488,6 @@ func TestOccupationWithThree(t *testing.T) {
 	}
 }
 
-// A nation without a province can be at war, make peace and declare war. Its last province goes like any other.
-func TestNationWithoutProvinces(t *testing.T) {
-	t.Parallel()
-	m, _ := frontier(t)
-	s := m.State()
-	france := nationAt(t, m, 2)
-	for p := range s.World.Provinces() {
-		if p.Owner == france {
-			if err := s.Cede(p.ID, 0, m.Tick()); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	if got := send(t, m, 2, warCommand("england")); got != kernel.Accepted {
-		t.Fatal(got)
-	}
-	steps(t, m, m.Tick()+kernel.Tick(kernel.Governance)+1)
-	number := proposePeace(t, m, 2, 1)
-	if got := send(t, m, 1, acceptFrom("france", number)); got != kernel.Accepted {
-		t.Fatal(got)
-	}
-	if got := send(t, m, 2, warCommand("venice")); got != kernel.Accepted {
-		t.Fatal(got)
-	}
-	steps(t, m, m.Tick()+2*kernel.Tick(kernel.Economy))
-	if _, err := restore(snapshot(t, m), s.World.Content(), decode); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // makeBankrupt runs the economy of a nation that cannot pay its army, at ticks far apart, until it is bankrupt.
 func makeBankrupt(t *testing.T, m *Match, seat kernel.Seat) {
 	t.Helper()

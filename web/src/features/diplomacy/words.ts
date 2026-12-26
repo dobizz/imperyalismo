@@ -1,4 +1,5 @@
 /** Says in plain words how nations stand and what treaties mean. */
+import { type Resolution, ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import {
   CommandResultCode,
   type Contract,
@@ -78,6 +79,7 @@ const CAUSES: Partial<Record<DiplomaticCause, string>> = {
   [DiplomaticCause.WAR_DECLARED]: "War declared",
   [DiplomaticCause.WAR_WITHOUT_CAUSE]: "War without a cause",
   [DiplomaticCause.MINOR_CONQUERED]: "Minor nation conquered",
+  [DiplomaticCause.CONDEMNED]: "Condemned by the Congress",
 };
 
 export const describeCause = (cause: DiplomaticCause) => CAUSES[cause] ?? "Something else";
@@ -190,6 +192,27 @@ export function describeTerm({ term }: TreatyTerm, { catalogue, nationName }: Na
   }
 }
 
+/** What a resolution of a Congress asks for: "an embargo on Mali". */
+export function describeResolution(
+  { kind, proposer, nation, province }: Resolution,
+  { catalogue, nationName }: Names,
+  own: string,
+): string {
+  const whom = nation === own ? "you" : nationName(nation);
+  switch (kind) {
+    case ResolutionKind.EMBARGO:
+      return `an embargo on ${whom}`;
+    case ResolutionKind.CLAIM: {
+      const whose = proposer === own ? "your claim" : `the claim of ${nationName(proposer)}`;
+      return `${whose} to ${catalogue.province(province)}, against ${whom}`;
+    }
+    case ResolutionKind.CONDEMNATION:
+      return `a condemnation of ${whom}`;
+    default:
+      return "something that this version of the game does not know";
+  }
+}
+
 /** How a subsidy or a loan in force stands. `wait` is the time to its next instalment, in words. */
 export function describeContract(contract: Contract, wait: string, catalogue: Catalogue): string {
   const { good, left, instalments, lateSinceTick, defaulted, debtorInsolvent } = contract;
@@ -259,6 +282,14 @@ const REFUSALS: Partial<Record<string, Partial<Record<CommandResultCode, string>
     [INVALID_TARGET]:
       "Nothing was answered. The demands have just changed, or the conference has ended.",
   },
+  proposeResolution: {
+    [NOT_ABLE]:
+      "Nothing was proposed. The Congress votes now, or none follows before the match ends.",
+    [INVALID_TARGET]:
+      "Nothing was proposed. That nation has lost the game, or you have no claim to that province any more as far as you know.",
+  },
+  withdrawResolution: { [NOT_ABLE]: "Nothing was withdrawn. The vote has begun." },
+  castVote: { [NOT_ABLE]: "Your vote did not count. That vote is over." },
   answerCall: {
     [INVALID_TARGET]: "The call is gone. You have answered it, or it has lapsed.",
     [NOT_ABLE]: "You cannot join that war now.",

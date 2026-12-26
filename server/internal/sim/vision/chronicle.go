@@ -45,12 +45,16 @@ type pages struct {
 	peace       *pb.PeaceTalks
 	minors      []*pb.MinorNation
 	vassalages  *pb.Vassalages
+	eliminated  []*pb.EliminatedNation
+	congress    *pb.Congress
+	blockades   *pb.Blockades
+	market      *pb.Market
 }
 
 func (v *Vision) pages(s *sight) pages {
 	return pages{
 		s.economy, s.technology, s.espionage, s.contracts, s.sieges, s.standing, s.warfare, s.occupations,
-		s.obligations, s.relations, s.treaties, s.peace, s.minors, v.vassalages,
+		s.obligations, s.relations, s.treaties, s.peace, s.minors, v.vassalages, v.eliminated, s.congress, s.blockades, s.market,
 	}
 }
 
@@ -112,10 +116,13 @@ type chronicle struct {
 func (c *chronicle) note(about About) { c.s.journal.note(c.v.tick, about, 0, 0) }
 
 func (c *chronicle) write(deals []trade.Deal) {
+	c.eliminations()
 	c.economy()
 	c.technology()
 	c.spies()
 	c.sieges()
+	c.blockades()
+	c.raids()
 	c.towns()
 	c.contracts()
 	c.rules()
@@ -125,6 +132,7 @@ func (c *chronicle) write(deals []trade.Deal) {
 	c.talks()
 	c.treaties()
 	c.vassals()
+	c.congress()
 	for _, d := range deals {
 		about := About{Kind: GoodsSold, Thing: string(d.Good)}
 		if d.Bought {
@@ -157,6 +165,10 @@ func (c *chronicle) economy() {
 	stage(Insolvency, pb.SolvencyStage_SOLVENCY_STAGE_INSOLVENT)
 	stage(Bankruptcy, pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT)
 
+	if raised := liquidated(now); raised > 0 && liquidated(old) == 0 { // The flows of a minute are there for a minute.
+		c.s.journal.note(c.v.tick, About{Kind: Liquidated}, 0, raised)
+	}
+
 	had, has := old.GetProvinces(), now.GetProvinces()
 	for len(had)+len(has) > 0 {
 		switch {
@@ -173,6 +185,25 @@ func (c *chronicle) economy() {
 				c.works(had[0], has[0])
 			}
 			had, has = had[1:], has[1:]
+		}
+	}
+}
+
+// liquidated returns the money that the last minute brought from a liquidation.
+func liquidated(e *pb.Economy) int64 {
+	for _, f := range e.GetFlows() {
+		if f.GetReason() == pb.FlowReason_FLOW_REASON_LIQUIDATION {
+			return f.GetGained()
+		}
+	}
+	return 0
+}
+
+// eliminations are public. An annexation has its own entry.
+func (c *chronicle) eliminations() {
+	for _, x := range c.now.eliminated[len(c.old.eliminated):] {
+		if nation := x.GetNation(); nation != c.own && !c.annexedNow(nation) {
+			c.note(About{Kind: NationEliminated, Nation: nation})
 		}
 	}
 }
@@ -272,6 +303,46 @@ func (c *chronicle) sieges() {
 		if x.GetBesieger() != c.own {
 			c.last(false, true, c.siege(x))
 		}
+	}
+}
+
+// blockades writes about those of its own ports.
+func (c *chronicle) blockades() {
+	if c.old.blockades == c.now.blockades {
+		return
+	}
+	begun, ended := changes(c.old.blockades.GetBlockades(), c.now.blockades.GetBlockades(), compareBlockades, equalBlockades)
+	about := func(x *pb.Blockade) About {
+		return About{Kind: PortBlockaded, Nation: x.GetBlockader(), Province: x.GetProvince()}
+	}
+	for _, x := range ended {
+		c.last(true, false, about(x))
+	}
+	for _, x := range begun {
+		if x.GetBlockader() != c.own {
+			c.last(false, true, about(x))
+		}
+	}
+}
+
+// raids writes about the new ones, whose numbers only go up.
+func (c *chronicle) raids() {
+	if c.old.market == c.now.market || c.old.market == nil {
+		return
+	}
+	last := uint32(0)
+	for _, r := range c.old.market.GetRaids() {
+		last = max(last, r.GetNumber())
+	}
+	for _, r := range c.now.market.GetRaids() {
+		if r.GetNumber() <= last {
+			continue
+		}
+		about := About{Kind: CargoCaptured, Thing: r.GetGood()}
+		if r.GetLost() {
+			about.Kind, about.Nation = CargoLost, r.GetRaider()
+		}
+		c.s.journal.note(c.v.tick, about, 0, r.GetAmount())
 	}
 }
 

@@ -49,6 +49,7 @@ var viewCauses = map[diplomacy.Cause]pb.DiplomaticCause{ // For lookup only.
 	diplomacy.WarDeclared:       pb.DiplomaticCause_DIPLOMATIC_CAUSE_WAR_DECLARED,
 	diplomacy.WarWithoutCause:   pb.DiplomaticCause_DIPLOMATIC_CAUSE_WAR_WITHOUT_CAUSE,
 	diplomacy.MinorConquered:    pb.DiplomaticCause_DIPLOMATIC_CAUSE_MINOR_CONQUERED,
+	diplomacy.Condemned:         pb.DiplomaticCause_DIPLOMATIC_CAUSE_CONDEMNED,
 }
 
 // readRelations makes the part about relations and reputations of every view, if one of them has changed.

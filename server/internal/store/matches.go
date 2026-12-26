@@ -40,6 +40,8 @@ type Match struct {
 	// InviteCode is empty for a public match. It is secret: only the host may see it.
 	InviteCode string
 	CreatedAt  time.Time
+	// WinnerSeat is 0 as long as nobody has won.
+	WinnerSeat int
 	// Seats are the taken seats in order of their number.
 	Seats []Seat `db:"-"`
 }
@@ -68,6 +70,9 @@ type Seat struct {
 	Nation string
 	// Picked says that the player reserved the nation.
 	Picked bool
+	// Elimination is how the nation lost the game, and empty while it plays. EliminatedTick is when.
+	Elimination    string
+	EliminatedTick int64
 }
 
 // NewMatch is what a match is created with. The host takes seat 1 and the bots the seats after it.
@@ -123,7 +128,8 @@ func (s *Store) CreateMatch(ctx context.Context, m NewMatch, allow func(active i
 // error. Neither can change in between, so allow can safely decide about limits.
 //
 // Do not join a match in which the player already has a seat or which is full: allow must refuse.
-// JoinMatch returns ErrNotFound if there is no such match or the player has no active account.
+// JoinMatch returns ErrNotFound if there is no such match or the player has no active account, and
+// ErrEliminated, whatever allow says, if the player has lost in the match.
 func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow func(m Match, active int) error) error {
 	return wrap("join match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Every transaction locks the player before the match, so two cannot wait for each other.
@@ -137,6 +143,9 @@ func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow fu
 		}
 		if err := allow(m, active); err != nil {
 			return err
+		}
+		if seat, ok := m.SeatOf(user); ok && seat.Elimination != "" {
+			return ErrEliminated
 		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO match_seats (match_id, seat_no, user_id, controller)
@@ -232,7 +241,8 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.name, coalesce(m.host_user_id::text, '') AS host, m.status,
 			coalesce(m.duration_days, 0) AS duration_days, m.max_seats, m.is_private AS private,
-			coalesce(m.invite_code, '') AS invite_code, m.created_at
+			coalesce(m.invite_code, '') AS invite_code, m.created_at,
+			coalesce(m.winner_seat, 0) AS winner_seat
 		FROM matches m `+rest, args...)
 	if err != nil {
 		return nil, err
@@ -248,7 +258,8 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 	}
 	rows, err = q.Query(ctx, `
 		SELECT s.match_id, s.seat_no, coalesce(s.user_id::text, ''), coalesce(u.display_name, ''),
-			s.controller, coalesce(s.bot_level, ''), coalesce(s.nation_key, ''), s.picked
+			s.controller, coalesce(s.bot_level, ''), coalesce(s.nation_key, ''), s.picked,
+			coalesce(s.elimination, ''), coalesce(s.eliminated_tick, 0)
 		FROM match_seats s LEFT JOIN users u ON u.id = s.user_id
 		WHERE s.match_id = ANY($1)
 		ORDER BY s.match_id, s.seat_no`, ids)
@@ -259,6 +270,7 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 	var seat Seat
 	_, err = pgx.ForEachRow(rows, []any{
 		&id, &seat.No, &seat.User, &seat.PlayerName, &seat.Controller, &seat.BotLevel, &seat.Nation, &seat.Picked,
+		&seat.Elimination, &seat.EliminatedTick,
 	}, func() error {
 		m := &matches[index[id]]
 		m.Seats = append(m.Seats, seat)
@@ -328,7 +340,7 @@ func (s *Store) StartMatch(ctx context.Context, id MatchID, rulesetVersion strin
 // LeaveMatch takes the player's seat in a match away. It first calls allow with the match, which
 // cannot change in between, and changes nothing if that returns an error. If allow returns true the
 // match is cancelled instead, and keeps its seats as a record. LeaveMatch returns ErrNotFound if
-// there is no such match.
+// there is no such match, and ErrEliminated if the player has lost in it, because that seat stays.
 func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow func(Match) (cancel bool, err error)) error {
 	return wrap("leave match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		m, err := lockMatch(ctx, tx, id)
@@ -338,6 +350,9 @@ func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow f
 		cancel, err := allow(m)
 		if err != nil {
 			return err
+		}
+		if seat, ok := m.SeatOf(user); ok && seat.Elimination != "" {
+			return ErrEliminated
 		}
 		if cancel {
 			_, err = tx.Exec(ctx, `UPDATE matches SET status = 'cancelled' WHERE id = $1`, id)

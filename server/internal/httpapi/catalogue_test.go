@@ -125,6 +125,9 @@ func TestCatalogue(t *testing.T) {
 	if got.Conference != (conferenceView{100, 10, 30, 10, 24, 24, 10, 20, 60, 50, 100_000}) {
 		t.Errorf("conference = %+v", got.Conference)
 	}
+	if got.Congress != (congressView{25, 15, 3, 10, 25, -20}) {
+		t.Errorf("congress = %+v", got.Congress)
+	}
 	if got.Minor != (minorView{100, 50, 200, 100, 1, 20, 40}) {
 		t.Errorf("minor = %+v", got.Minor)
 	}

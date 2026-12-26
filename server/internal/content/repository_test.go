@@ -121,49 +121,69 @@ func TestRepositoryNeedsNoRareGoods(t *testing.T) {
 func TestRepositoryBalance(t *testing.T) {
 	set := mustLoad(t, repositoryFS(t))
 	for key, want := range map[string]int64{
-		"province_building_slots":          8,
-		"food_per_population":              1000,
-		"labour_per_laborer":               1000,
-		"labour_per_artisan":               2000,
-		"labour_per_master":                4000,
-		"credit_limit_hours":               24,
-		"bankruptcy_hours":                 24,
-		"population_minimum":               1000,
-		"recruitment_queue_limit":          8,
-		"morale_loss_unpaid":               1,
-		"morale_recovery_home":             100,
-		"morale_recovery_away":             34,
-		"morale_rest":                      1,
-		"morale_rally":                     300,
-		"rout_look_ticks":                  150,
-		"combat_spread":                    30,
-		"combat_least_strength":            50,
-		"combat_least_morale":              50,
-		"combat_morale_loss":               150,
-		"combat_cover_hills":               75,
-		"stack_limit_land":                 10,
-		"stack_limit_sea":                  6,
-		"engage_distance":                  3,
-		"leash_distance":                   6,
-		"guard_distance":                   2,
-		"load_per_province":                10,
-		"load_per_population":              1,
-		"load_distance_hexes":              5,
-		"load_sea_distance_percent":        50,
-		"load_new_province":                10,
-		"load_new_province_hours":          24,
-		"load_foreign_culture":             5,
-		"capacity_base":                    100,
-		"unrest_decay_per_hour":            5,
-		"capacity_per_governor_seat":       25,
-		"tax_efficiency_minimum_percent":   20,
-		"overextension_per_unrest":         10,
-		"overextension_per_upkeep_percent": 2,
-		"unrest_rebellion":                 100,
+		"province_building_slots":           8,
+		"food_per_population":               1000,
+		"labour_per_laborer":                1000,
+		"labour_per_artisan":                2000,
+		"labour_per_master":                 4000,
+		"credit_limit_hours":                24,
+		"bankruptcy_hours":                  24,
+		"liquidation_price_maximum_percent": 300,
+		"population_minimum":                1000,
+		"recruitment_queue_limit":           8,
+		"morale_loss_unpaid":                1,
+		"morale_recovery_home":              100,
+		"morale_recovery_away":              34,
+		"morale_rest":                       1,
+		"morale_rally":                      300,
+		"rout_look_ticks":                   150,
+		"combat_spread":                     30,
+		"combat_least_strength":             50,
+		"combat_least_morale":               50,
+		"combat_morale_loss":                150,
+		"combat_cover_hills":                75,
+		"stack_limit_land":                  10,
+		"stack_limit_sea":                   6,
+		"engage_distance":                   3,
+		"leash_distance":                    6,
+		"guard_distance":                    2,
+		"load_per_province":                 10,
+		"load_per_population":               1,
+		"load_distance_hexes":               5,
+		"load_sea_distance_percent":         50,
+		"load_new_province":                 10,
+		"load_new_province_hours":           24,
+		"load_foreign_culture":              5,
+		"capacity_base":                     100,
+		"unrest_decay_per_hour":             5,
+		"capacity_per_governor_seat":        25,
+		"tax_efficiency_minimum_percent":    20,
+		"overextension_per_unrest":          10,
+		"overextension_per_upkeep_percent":  2,
+		"unrest_rebellion":                  100,
 	} {
 		if p, ok := set.Balance.Get(key); !ok || p.Value != want {
 			t.Errorf("%s = %d (exists: %v), want %d", key, p.Value, ok, want)
 		}
+	}
+}
+
+// TestRepositoryLiquidationPrices checks that a bankrupt nation can sell every good, and that there is no price for more.
+func TestRepositoryLiquidationPrices(t *testing.T) {
+	set := mustLoad(t, repositoryFS(t))
+	prices := 0
+	for key := range set.Balance.All() {
+		if strings.HasPrefix(key, "liquidation_price_") {
+			prices++
+		}
+	}
+	for key := range set.Goods.All() {
+		if p, ok := set.Balance.Get("liquidation_price_" + key); !ok || p.Value <= 0 {
+			t.Errorf("%s has no price", key)
+		}
+	}
+	if prices != set.Goods.Len()+1 { // And the limit.
+		t.Errorf("%d numbers for %d goods", prices, set.Goods.Len())
 	}
 }
 

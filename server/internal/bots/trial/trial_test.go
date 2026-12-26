@@ -245,6 +245,25 @@ func TestTheSameSeedGivesTheSameMatch(t *testing.T) {
 	}
 }
 
+// A bot gives no more orders once its nation has lost.
+func TestLosersOfATrialStop(t *testing.T) {
+	t.Parallel()
+	turns := map[string]int{}
+	resigns := func(g bots.Game) bots.Brain {
+		return think(func(context.Context, bots.Turn) []*pb.Command {
+			turns[g.Nation]++
+			return []*pb.Command{{Intention: &pb.Command_Resign{Resign: &pb.Resign{}}}}
+		})
+	}
+	m := start(t, trial.Config{Content: load(t), Seed: seed(1), Days: 7, Seats: []trial.Seat{
+		{Nation: "portugal", Brain: resigns, Level: "insane"}, {Nation: "japan"}, {Nation: "austria"},
+	}})
+	run(t, m, 200)
+	if _, lost := m.Fall(1); !lost || turns["portugal"] != 1 {
+		t.Errorf("lost: %t, turns %v", lost, turns)
+	}
+}
+
 func TestResultsReachTheBrain(t *testing.T) {
 	var codes []pb.CommandResultCode
 	turns := 0

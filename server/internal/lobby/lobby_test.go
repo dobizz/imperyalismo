@@ -609,6 +609,43 @@ func TestCannotLeaveAStartedMatch(t *testing.T) {
 	}
 }
 
+// Who has lost in a match cannot come back, whatever the match is doing, and may join another one instead.
+func TestLosersStayOut(t *testing.T) {
+	t.Parallel()
+	c := newClub(t)
+	host, loser := c.player("host"), c.player("loser")
+	m := c.create(host, func(s *Settings) { s.Private = true })
+	if _, err := c.JoinByCode(t.Context(), loser, m.InviteCode); err != nil {
+		t.Fatal(err)
+	}
+	second := c.create(loser, nil)
+	third := c.create(host, nil)
+	wantErr(t, "a third match", c.join(loser, third), ErrTooManyMatches)
+	c.exec("UPDATE match_seats SET eliminated_tick = 70, elimination = 'resigned' WHERE user_id = $1 AND match_id = $2", loser, m.ID)
+	for _, status := range []string{"running", "finished", "lobby"} { // The last one cannot happen, but it must not matter.
+		c.exec("UPDATE matches SET status = $1 WHERE id = $2", status, m.ID)
+		_, err := c.JoinByCode(t.Context(), loser, m.InviteCode)
+		wantErr(t, status+": by code", err, ErrEliminated)
+		_, err = c.Join(t.Context(), loser, string(m.ID), "")
+		wantErr(t, status+": by ID", err, ErrEliminated)
+		if err := c.Leave(t.Context(), loser, string(m.ID)); err == nil {
+			t.Errorf("%s: the seat of a loser is free", status)
+		}
+		if seat, ok := c.reload(m).SeatOf(loser); !ok || seat.EliminatedTick != 70 {
+			t.Errorf("%s: seat %+v, %t", status, seat, ok)
+		}
+	}
+	if got, err := c.Match(t.Context(), loser, string(m.ID)); err != nil || got.ID != m.ID {
+		t.Errorf("the loser cannot look at the match: %v", err)
+	}
+	if err := c.join(loser, third); err != nil { // The lost match does not count.
+		t.Errorf("no place for another match: %v", err)
+	}
+	if _, mine, err := c.List(t.Context(), loser); err != nil || len(mine) != 2 || mine[0].ID != third.ID || mine[1].ID != second.ID {
+		t.Errorf("mine = %+v, %v", mine, err)
+	}
+}
+
 func TestNations(t *testing.T) {
 	t.Parallel()
 	l := New(nil, nil, Config{Nations: []string{"b", "a", "b"}, NationNames: map[string]string{"a": "Aland", "b": "Borneo"}})

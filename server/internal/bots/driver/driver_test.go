@@ -113,6 +113,8 @@ func newTable(t *testing.T) *table {
 	start := time.Now()
 	b.Match, err = match.Start(context.Background(), match.Config{
 		Simulation: b.game, Commands: b.game, Log: b, Feed: b.game.Feed,
+		Over:  func(seat kernel.Seat) *pb.GameOver { return match.GameOver(b.game, seat) },
+		Ended: func() bool { _, over := b.game.Over(); return over },
 		OnTick: func(tick kernel.Tick, _ []kernel.Outcome) error {
 			if time.Since(start) != time.Duration(tick)*match.TickLength {
 				b.late = append(b.late, tick)
@@ -644,6 +646,44 @@ func TestASeatWithoutANationHasNoBot(t *testing.T) {
 		b.close(t)
 		synctest.Wait()
 		s.stop()
+	})
+}
+
+// A bot whose nation has lost stops, and is not started again, whether the driver learns it from the match or the seats.
+func TestABotThatHasLostStops(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newTable(t)
+		b.sit("insane", 1, 2)
+		turns := 0
+		s := serve(t, b, func(c *Config) {
+			c.Brain = func(g bots.Game) bots.Brain {
+				return think(func(context.Context, bots.Turn) []*pb.Command {
+					if g.Nation != b.nations[0] {
+						return nil
+					}
+					turns++
+					return []*pb.Command{{Intention: &pb.Command_Resign{Resign: &pb.Resign{}}}}
+				})
+			}
+		})
+		run(20 * time.Second)
+		s.want(t, map[string]int{"bots_running": 0}) // The other one has won, which ends the match.
+		if fall, lost := b.game.Fall(1); !lost || turns != 1 {
+			t.Errorf("%+v, %t after %d turns", fall, lost, turns)
+		}
+		s.stop()
+		b.close(t)
+
+		b = newTable(t)
+		b.seats.Store(&[]store.Seat{{No: 1, Controller: store.ControllerBot, BotLevel: "easy", Elimination: store.EliminationMilitary}})
+		s = serve(t, b, nil)
+		run(3 * time.Second)
+		s.want(t, map[string]int{"bots_running": 0})
+		b.close(t)
+		s.stop()
+		if got := s.logs.String(); got != "" {
+			t.Errorf("logs: %s", got)
+		}
 	})
 }
 

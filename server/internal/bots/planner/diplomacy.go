@@ -90,6 +90,7 @@ func (t *plan) negotiate() {
 	x.remember()
 	x.answerCalls()
 	x.confer()
+	x.attend()
 	x.answer()
 	x.withdraw()
 	x.propose()

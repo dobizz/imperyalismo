@@ -47,9 +47,17 @@ const (
 	Borrowing // A source: money lent to a nation that cannot pay its upkeep or interest.
 	Repayment // A sink: money that pays back a debt.
 
+	// Liquidation of a nation that would go bankrupt. Both are only for [Economy.Liquidate].
+
+	Liquidated  // A sink: goods sold to pay a debt.
+	Liquidation // A source: the money for them.
+
 	// reasonCount is the number of values above, for tables indexed by Reason.
 	reasonCount = iota
 )
+
+// oldReasons is how many reasons a ledger had before version 14 of snapshots, which added those after it.
+const oldReasons = int(Liquidated)
 
 // flow is the effect of a reason on the total in the match.
 type flow uint8
@@ -105,6 +113,9 @@ var reasonRules = [reasonCount]reasonRule{
 
 	Borrowing: {"borrowing", creates, onlyMoney},
 	Repayment: {"repayment", destroys, onlyMoney},
+
+	Liquidated:  {"liquidated", destroys, onlyGoods},
+	Liquidation: {"liquidation", creates, onlyMoney},
 }
 
 func (r Reason) known() bool { return r > noReason && r < reasonCount }

@@ -17,45 +17,73 @@ import { Report } from "../report/Report";
 import { KnowledgePanel } from "../technology/KnowledgePanel";
 import { UnitPanel } from "../units/UnitPanel";
 import { MatchBar } from "./MatchBar";
+import { OverScreen } from "./OverScreen";
+import { Resign } from "./Resign";
+import { useMatch } from "./useMatch";
 
 /** The map of a match. Without an ID it is only the map of the world, in silence. */
 export function MatchScreen({ id }: { id?: string }) {
   const [bridge] = useState(() => new EventBridge());
-  // The app gives each match a screen of its own. MatchBar opens the store once the match runs.
-  const [store] = useState(() => new MatchStore(id ?? ""));
+  return id ? (
+    <PlayedMatch id={id} bridge={bridge} />
+  ) : (
+    <main style={FILL}>
+      <GameView bridge={bridge} source={staticGeography} />
+    </main>
+  );
+}
+
+const FILL = { position: "fixed", inset: 0 } as const;
+
+function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
+  // The app gives each match a screen of its own. The store opens once the match runs.
+  const [store] = useState(() => new MatchStore(id));
   const [map] = useState(() => new MatchMap(store));
+  const state = useMatch(id, store, map);
+  const { nationName } = useNations();
   const panels = usePanels();
+  const { match, outcome } = state;
+  const over = outcome !== undefined;
   useEffect(() => {
-    if (id) {
+    if (!over) {
       sound.playMusic("music.voyage");
       return () => sound.playMusic(undefined);
     }
-  }, [id]);
+  }, [over]);
+  if (outcome) {
+    return <OverScreen {...{ id, outcome, nationName }} name={match?.name} />;
+  }
   return (
-    <main style={{ position: "fixed", inset: 0 }}>
-      <GameView bridge={bridge} source={id ? map.source : staticGeography} />
-      {id && (
-        <div className="over-map">
-          <header className="match-bar">
-            <MatchBar id={id} store={store} map={map} />
-            <EconomyPanel store={store} bridge={bridge} panels={panels} />
-            <MarketPanel store={store} bridge={bridge} panels={panels} />
-            <DiplomacyPanel store={store} bridge={bridge} panels={panels} />
-            <OrdersPanel store={store} bridge={bridge} panels={panels} />
-            <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
-            <Report store={store} bridge={bridge} panels={panels} />
-            <SoundControls />
-          </header>
-          <Army store={store} bridge={bridge} />
-        </div>
-      )}
+    <main style={FILL}>
+      <GameView bridge={bridge} source={map.source} />
+      <div className="over-map">
+        <header className="match-bar">
+          <MatchBar {...{ id, store, state, nationName }} />
+          <EconomyPanel store={store} bridge={bridge} panels={panels} />
+          <MarketPanel store={store} bridge={bridge} panels={panels} />
+          <DiplomacyPanel store={store} bridge={bridge} panels={panels} />
+          <OrdersPanel store={store} bridge={bridge} panels={panels} />
+          <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
+          <Report store={store} bridge={bridge} panels={panels} />
+          <SoundControls />
+          <Resign {...{ store, bridge, nationName }} />
+        </header>
+        <Army store={store} bridge={bridge} nationName={nationName} />
+      </div>
     </main>
   );
 }
 
 /** The units of the player and what happens to them. */
-function Army({ store, bridge }: { store: MatchStore; bridge: EventBridge }) {
-  const { nationName } = useNations();
+function Army({
+  store,
+  bridge,
+  nationName,
+}: {
+  store: MatchStore;
+  bridge: EventBridge;
+  nationName: (key: string) => string;
+}) {
   return (
     <>
       <Events store={store} bridge={bridge} nationName={nationName} />

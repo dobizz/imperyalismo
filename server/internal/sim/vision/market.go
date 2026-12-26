@@ -99,6 +99,13 @@ func (v *Vision) viewMarket(nation world.NationID, r trade.Report) *pb.Market {
 			Good: string(p.Good), HourTick: uint32(p.Start), Price: p.Average, Quantity: int64(p.Quantity),
 		})
 	}
+	for _, r := range r.Raids {
+		raid := &pb.Raid{Number: r.Number, Tick: uint32(r.Tick), Good: string(r.Good), Amount: int64(r.Quantity), Lost: r.Lost}
+		if r.Raider != 0 {
+			raid.Raider = v.nationKey(r.Raider)
+		}
+		m.Raids = append(m.Raids, raid)
+	}
 	slices.SortFunc(m.Offers, compareOffers)
 	slices.SortFunc(m.OwnOffers, compareOwnOffers)
 	slices.SortFunc(m.Cargo, compareCargo)
@@ -110,6 +117,8 @@ func (v *Vision) viewMarket(nation world.NationID, r trade.Report) *pb.Market {
 func compareOffers(a, b *pb.Offer) int          { return cmp.Compare(a.GetId(), b.GetId()) }
 func compareOwnOffers(a, b *pb.OwnOffer) int    { return cmp.Compare(a.GetId(), b.GetId()) }
 func comparePartners(a, b *pb.TradePartner) int { return cmp.Compare(a.GetNation(), b.GetNation()) }
+
+func compareRaids(a, b *pb.Raid) int { return cmp.Compare(a.GetNumber(), b.GetNumber()) }
 
 func compareCargo(a, b *pb.Cargo) int {
 	return cmp.Or(
@@ -148,6 +157,11 @@ func equalPrices(a, b *pb.MarketPrice) bool {
 	return comparePrices(a, b) == 0 && a.GetPrice() == b.GetPrice() && a.GetQuantity() == b.GetQuantity()
 }
 
+func equalRaids(a, b *pb.Raid) bool {
+	return compareRaids(a, b) == 0 && a.GetTick() == b.GetTick() && a.GetGood() == b.GetGood() && a.GetAmount() == b.GetAmount() &&
+		a.GetLost() == b.GetLost() && a.GetRaider() == b.GetRaider()
+}
+
 // marketDelta returns what turns one market into another, or nil if they are the same.
 func marketDelta(before, now *pb.Market) *pb.MarketDelta {
 	if before == now {
@@ -175,6 +189,11 @@ func marketDelta(before, now *pb.Market) *pb.MarketDelta {
 	for _, p := range old {
 		d.Prices = append(d.Prices, &pb.MarketPrice{Good: p.GetGood(), HourTick: p.GetHourTick()})
 	}
+	var dropped []*pb.Raid
+	d.Raids, dropped = changes(before.GetRaids(), now.GetRaids(), compareRaids, equalRaids)
+	for _, r := range dropped {
+		d.RemovedRaids = append(d.RemovedRaids, r.GetNumber())
+	}
 	if proto.Size(d) == 0 {
 		return nil
 	}
@@ -187,8 +206,8 @@ func onlyGoneMarket(d *pb.MarketDelta) *pb.MarketDelta {
 		return nil
 	}
 	return &pb.MarketDelta{
-		RemovedOffers: d.GetRemovedOffers(),
-		Cargo:         slices.DeleteFunc(slices.Clone(d.GetCargo()), func(c *pb.Cargo) bool { return c.GetAmount() != 0 }),
-		Prices:        slices.DeleteFunc(slices.Clone(d.GetPrices()), func(p *pb.MarketPrice) bool { return p.GetQuantity() != 0 }),
+		RemovedOffers: d.GetRemovedOffers(), RemovedRaids: d.GetRemovedRaids(),
+		Cargo:  slices.DeleteFunc(slices.Clone(d.GetCargo()), func(c *pb.Cargo) bool { return c.GetAmount() != 0 }),
+		Prices: slices.DeleteFunc(slices.Clone(d.GetPrices()), func(p *pb.MarketPrice) bool { return p.GetQuantity() != 0 }),
 	}
 }

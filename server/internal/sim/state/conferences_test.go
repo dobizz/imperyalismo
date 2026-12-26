@@ -488,7 +488,7 @@ func TestConferencesConserve(t *testing.T) {
 			}
 		}
 		setMoney(t, s.m, s.france, kernel.Quantity(rng.IntN(4)*2_000_000))
-		state.Conferences.Update(hour, state.World, state.Wars, state.bankrupt)
+		state.Conferences.Update(hour, state.World, state.Wars, state.out)
 		sheet := state.Conferences.Sheets(state.World, state.Wars, s.france)[0]
 		owners, treasury := map[world.ProvinceID]world.NationID{}, map[world.NationID]kernel.Quantity{}
 		for p := range state.World.Provinces() {

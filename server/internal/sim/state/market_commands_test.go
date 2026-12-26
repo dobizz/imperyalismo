@@ -282,7 +282,42 @@ func forgetTaxes(t *testing.T, m *Match) {
 // addedIn13 returns how many bytes of the state came with version 13.
 func addedIn13(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, vassals{s})) - len(encoded(t, nothing{}))
+	return len(encoded(t, vassals{s})) - len(encoded(t, nothing{})) + addedIn14(t, s)
+}
+
+// losses codes who has lost, the closed economies and the land that nations had when they fell, which version 14 added.
+type losses struct{ s *State }
+
+func (x losses) State(c *kernel.Coder) {
+	x.s.Roll.State(c)
+	x.s.Economy.StateClosed(c)
+	x.s.Courts.StateLands(c)
+}
+
+// addedIn14 returns how many bytes of the state came with version 14.
+func addedIn14(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, losses{s})) - len(encoded(t, nothing{})) + addedIn15(t, s)
+}
+
+// addedIn15 returns how many bytes of the state came with version 15.
+func addedIn15(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, s.Congress)) - len(encoded(t, nothing{})) + addedIn16(t, s)
+}
+
+// blockades codes what version 16 added.
+type blockades struct{ s *State }
+
+func (x blockades) State(c *kernel.Coder) {
+	x.s.Military.StateBlockades(c)
+	x.s.Market.StateRaids(c)
+}
+
+// addedIn16 returns how many bytes of the state came with version 16.
+func addedIn16(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, blockades{s})) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.

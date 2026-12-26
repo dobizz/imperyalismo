@@ -65,6 +65,8 @@ type matchSummary struct {
 type matchDetails struct {
 	matchSummary
 	Seats []seatView `json:"seats"`
+	// Winner is the number of the seat that has won, or null.
+	Winner *int `json:"winner"`
 	// InviteCode is only for the host of a private match.
 	InviteCode string `json:"invite_code,omitempty"`
 }
@@ -79,6 +81,11 @@ type seatView struct {
 	Nation     *string `json:"nation"`
 	// Picked says that the player reserved the nation.
 	Picked bool `json:"picked"`
+	// Eliminated says that the nation has lost the game, which everybody in the match may know.
+	Eliminated bool `json:"eliminated"`
+	// Elimination and EliminatedTick are how and when it lost. They are only for its own player, and null for others.
+	Elimination    *string `json:"elimination"`
+	EliminatedTick *int64  `json:"eliminated_tick"`
 }
 
 // orNull turns a zero value into null.
@@ -115,15 +122,20 @@ func summarizeAll(matches []store.Match, viewer store.UserID) []matchSummary {
 }
 
 func details(m store.Match, viewer store.UserID) matchDetails {
-	view := matchDetails{matchSummary: summarize(m, viewer), Seats: make([]seatView, 0, len(m.Seats))}
+	view := matchDetails{matchSummary: summarize(m, viewer), Seats: make([]seatView, 0, len(m.Seats)), Winner: orNull(m.WinnerSeat)}
 	if view.IsHost {
 		view.InviteCode = m.InviteCode
 	}
 	for _, seat := range m.Seats {
-		view.Seats = append(view.Seats, seatView{
+		one := seatView{
 			No: seat.No, Player: orNull(seat.PlayerName), You: seat.User == viewer, Controller: seat.Controller,
 			BotLevel: orNull(seat.BotLevel), Nation: orNull(seat.Nation), Picked: seat.Picked,
-		})
+			Eliminated: seat.Elimination != "",
+		}
+		if one.You {
+			one.Elimination, one.EliminatedTick = orNull(seat.Elimination), orNull(seat.EliminatedTick)
+		}
+		view.Seats = append(view.Seats, one)
 	}
 	return view
 }

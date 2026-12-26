@@ -88,6 +88,7 @@ type Feed struct {
 	embassies  []*pb.Embassy      // And this.
 	contracts  []*pb.Contract     // And this.
 	sieges     []*pb.Siege        // And this.
+	blockades  *pb.Blockades      // And this.
 	standing   *pb.StandingOrders // And this.
 	warfare    *pb.Warfare        // And this.
 	// occupations is that of the last message, like economy.
@@ -99,6 +100,8 @@ type Feed struct {
 	peace       *pb.PeaceTalks    // The same.
 	minors      []*pb.MinorNation // The same.
 	vassalages  *pb.Vassalages    // The same.
+	congress    *pb.Congress      // The same.
+	eliminated  int               // How many nations the client knows to have lost.
 	spare       []visibleUnit     // Only its memory is used again.
 }
 
@@ -139,7 +142,8 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.reach, f.obligations = f.vision.reach(f.nation, f.sight), f.sight.obligations
 	f.relations, f.treaties = f.sight.relations, f.sight.treaties
 	f.peace, f.minors = f.sight.peace, f.sight.minors
-	f.vassalages = f.vision.vassalages
+	f.vassalages, f.eliminated = f.vision.vassalages, len(f.vision.eliminated)
+	f.congress, f.blockades = f.sight.congress, f.sight.blockades
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -192,6 +196,11 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	delta.PeaceTalks = peaceDelta(f.peace, f.sight.peace)
 	delta.MinorNations = minorsDelta(f.minors, f.sight.minors)
 	delta.Vassalages = vassalDelta(f.vassalages, f.vision.vassalages)
+	if f.sight.congress != f.congress { // It is never gone again.
+		delta.Congress = f.sight.congress
+	}
+	delta.Blockades = blockadesDelta(f.blockades, f.sight.blockades)
+	delta.Eliminated = f.vision.eliminated[f.eliminated:]
 	return delta
 }
 

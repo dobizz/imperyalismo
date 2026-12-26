@@ -253,7 +253,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG, vassalRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG, vassalRNG, voteRNG, fleetRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -283,6 +283,8 @@ type pair struct {
 	suitors []world.NationID
 	// lieges are an overlord and its vassal in both matches, and then others for a proposal in the second one.
 	lieges []world.NationID
+	// voters are the rivals that can vote in a Congress, if there is a vote.
+	voters []world.NationID
 }
 
 func pick[T any](rng *rand.Rand, list []T) T { return list[rng.IntN(len(list))] }
@@ -303,6 +305,8 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 		talksRNG:  rand.New(rand.NewPCG(seed, 14)), //nolint:gosec // The same.
 		minorRNG:  rand.New(rand.NewPCG(seed, 15)), //nolint:gosec // The same.
 		vassalRNG: rand.New(rand.NewPCG(seed, 16)), //nolint:gosec // The same.
+		voteRNG:   rand.New(rand.NewPCG(seed, 17)), //nolint:gosec // The same.
+		fleetRNG:  rand.New(rand.NewPCG(seed, 18)), //nolint:gosec // The same.
 		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
@@ -347,6 +351,7 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	p.hirePlayer()
 	p.openMarket()
 	p.courtMinors()
+	p.callVote()
 	p.placeUnits(p.plain, nil, nil)
 	p.unite(p.plain)
 	p.findFar()
@@ -659,6 +664,8 @@ var hiddenChanges = []hiddenChange{
 	{talksChange, (*pair).planTalks},                                             // See talkSecretly.
 	{minorsChange, (*pair).courtSecretly},
 	{vassalsChange, (*pair).planVassals}, // See submitSecretly.
+	{votesChange, (*pair).voteSecretly},
+	{fleetsChange, (*pair).secretFleets}, // Counted in countFleets.
 }
 
 // secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
@@ -1051,6 +1058,59 @@ func (p *pair) submitSecretly() {
 		p.t.Fatal(err)
 	}
 	p.used[vassalsChange] = true
+}
+
+const votesChange = "the votes of others in a Congress"
+
+// callVote brings a resolution of one rival against another to a vote in both matches, because everybody knows that. In some
+// pairs there is none, so that the player can propose something. The result, which is public, comes long after the pair.
+func (p *pair) callVote() {
+	if p.voteRNG.IntN(4) == 0 {
+		return
+	}
+	p.voters = slices.Clone(p.rivals)
+	p.voteRNG.Shuffle(len(p.voters), func(i, j int) { p.voters[i], p.voters[j] = p.voters[j], p.voters[i] })
+	r := diplomacy.Resolution{Kind: diplomacy.EmbargoResolution, Proposer: p.voters[0], Target: p.voters[1]}
+	p.voters = p.voters[2:]
+	for _, s := range []*State{p.plain.State(), p.other.State()} {
+		_, vote, _ := s.Congress.Session(1)
+		if err := s.Congress.Propose(1, r); err != nil {
+			p.t.Fatal(err)
+		}
+		s.Congress.Run(vote, s.Relations, s.delegates())
+	}
+}
+
+// voteSecretly has other rivals vote in the second match.
+func (p *pair) voteSecretly() {
+	if len(p.voters) == 0 {
+		return
+	}
+	for _, rival := range p.voters[:1+p.voteRNG.IntN(len(p.voters))] {
+		if err := p.other.State().Congress.Cast(1, 1, rival, p.voteRNG.IntN(2) == 0); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	p.used[votesChange] = true
+}
+
+// planCongress lets the player vote, or propose something if there is no vote, and try what it may not.
+func (p *pair) planCongress() {
+	send := func(tick kernel.Tick, want kernel.Result, command *pb.Command) {
+		p.plan = append(p.plan, planned{tick: tick, seat: p.seat, payload: p.pack(command), want: want})
+	}
+	const refused = kernel.InvalidTarget
+	send(20, refused, resolutionOn(claims, "", p.province(p.target)))
+	send(21, refused, resolutionOn(claims, "", "atlantis"))
+	send(22, refused, resolutionOn(embargoes, "atlantis", ""))
+	send(23, refused, resolutionOn(embargoes, minorNation(p.t, p.plain.Match).Key, ""))
+	if len(p.voters) > 0 {
+		send(24, kernel.Accepted, voteCommand(1, true))
+		send(25, kernel.NotAble, withdrawCommand())
+		return
+	}
+	send(24, kernel.NotAble, voteCommand(1, true))
+	send(25, kernel.Accepted, resolutionOn(condemns, p.keys[p.target], ""))
 }
 
 // stir gives provinces of others, far from all that the player sees, some unrest.
@@ -1721,6 +1781,7 @@ func (p *pair) relink() {
 	}
 }
 
+// blockade closes ports of others by hand, until the first round, in which the fleets decide. See secretFleets for those.
 func (p *pair) blockade() {
 	s := p.other.State()
 	rival := pick(p.rng, p.rivals)
@@ -2113,7 +2174,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG, p.vassalRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG, p.vassalRNG, p.voteRNG, p.fleetRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {
@@ -2134,6 +2195,7 @@ func (p *pair) change() {
 	}
 	p.planPlayer(p.hiddenUnit())
 	p.planAllies()
+	p.planCongress()
 	slices.SortStableFunc(p.plan, func(a, b planned) int { return int(a.tick - b.tick) })
 }
 
@@ -2310,6 +2372,7 @@ func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, plan
 			p.used["sieges and occupations of others"] = true
 		}
 	}
+	p.countFleets()
 	if hash(t, p.plain.Match) == hash(t, p.other.Match) {
 		t.Error("the matches are the same, so this proves nothing")
 	}
@@ -2392,7 +2455,7 @@ func (p *pair) previews() (difference string, ok bool) {
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, withMinors)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, quickFleets, withMinors)
 	var mu sync.Mutex
 	uses := map[string]int{}
 	ran, acted := 0, 0
@@ -2484,6 +2547,10 @@ func TestNonInterference(t *testing.T) {
 		if uses[change.name] < minUses {
 			t.Errorf("only %d pairs had other %s, want %d", uses[change.name], change.name, minUses)
 		}
+	}
+	t.Logf("cargo of others was raided in %d pairs, and their ports closed in %d", uses[raidsChange], uses[portsChange])
+	if uses[raidsChange] < minUses/2 || uses[portsChange] < minUses/4 {
+		t.Errorf("cargo of others was raided in only %d pairs, or their ports closed in only %d", uses[raidsChange], uses[portsChange])
 	}
 	if acted < pairCount*9/10 {
 		t.Errorf("the player did something in only %d pairs", acted)
@@ -2632,6 +2699,15 @@ var leaks = map[string]leak{
 				}
 			}
 			view.PeaceTalks = talks
+		})
+	},
+	votesChange: func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, rival := range p.rivals {
+				if favour, cast := s.State().Congress.Ballot(rival); cast {
+					view.Congress.Last = &pb.ResolutionResult{Votes: []*pb.DelegateVote{{Nation: p.keys[rival], Favour: favour}}}
+				}
+			}
 		})
 	},
 	"a message when others act": func(p *pair, s *side, batch []delivery) []delivery {
@@ -2990,7 +3066,7 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
-	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, withMinors)
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, quickFleets, withMinors)
 	for name, planted := range leaks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -3,10 +3,11 @@ import { OfferSide, type OwnOffer } from "../../net/gen/imperyalismo/v1/server_p
 import type { MatchStore } from "../../net/matchStore";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { joined } from "../economy/catalogue";
+import { formatTicks } from "../technology/time";
 import { toText } from "./offers";
 import { describeTime, type PageProps, TICKS_PER_MINUTE, useFallbackFocus } from "./shared";
 
-/** The offers of the player's nation, and what it has bought and not received yet. */
+/** The offers of the player's nation, what it has bought and not received yet, and what fleets captured. */
 export function OwnPage(props: PageProps & { store: MatchStore }) {
   const { market, catalogue, nationName, trading } = props;
   const { heading, around } = useFallbackFocus();
@@ -90,15 +91,19 @@ export function OwnPage(props: PageProps & { store: MatchStore }) {
         )}
       </section>
       <CargoSection {...props} />
+      {market.raids.size > 0 && <RaidSection {...props} />}
     </>
   );
 }
 
-function CargoSection({ market, catalogue, nationName, store }: PageProps & { store: MatchStore }) {
-  // In whole minutes, so that it is drawn once a minute and not with every view.
-  const minute = useSyncExternalStore(store.subscribe, () =>
+/** The time in whole minutes, so that whoever shows it is drawn once a minute and not with every view. */
+const useMinute = (store: MatchStore) =>
+  useSyncExternalStore(store.subscribe, () =>
     Math.floor((store.getState().view?.tick ?? 0) / TICKS_PER_MINUTE),
   );
+
+function CargoSection({ market, catalogue, nationName, store }: PageProps & { store: MatchStore }) {
+  const minute = useMinute(store);
   const cargo = [...market.cargo].sort(([, a], [, b]) => a.arrivalTick - b.arrivalTick);
   return (
     <section aria-label="Cargo">
@@ -116,6 +121,36 @@ function CargoSection({ market, catalogue, nationName, store }: PageProps & { st
             </span>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The latest cargo that fleets took from the player's nation, and that its own took from others. */
+function RaidSection({ market, catalogue, nationName, store }: PageProps & { store: MatchStore }) {
+  const minute = useMinute(store);
+  return (
+    <section aria-label="Captured at sea">
+      <h3>Captured at sea</h3>
+      <ul className="entries">
+        {[...market.raids.values()]
+          .reverse()
+          .map(({ number, tick, good, amount, lost, raider }) => {
+            const minutes = minute - Math.floor(tick / TICKS_PER_MINUTE);
+            return (
+              <li key={number} className={lost ? "blocked" : undefined}>
+                <strong>
+                  {formatAmount(amount)} {catalogue.good(good).toLowerCase()}
+                </strong>
+                <span>
+                  {lost
+                    ? `Lost to ${raider ? nationName(raider) : "a fleet that you did not see"}`
+                    : "Captured by your ships"}
+                  , {minutes < 1 ? "just now" : `${formatTicks(minutes * TICKS_PER_MINUTE)} ago`}.
+                </span>
+              </li>
+            );
+          })}
       </ul>
     </section>
   );

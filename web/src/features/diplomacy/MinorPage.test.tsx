@@ -253,3 +253,29 @@ test("without the numbers of the game it still shows what the view says", async 
   type("60");
   expect(part("Subsidy").textContent).toContain("That costs 1,440 ducats a day. It ends");
 });
+
+test("a nation whose player lost with land left is a minor nation", async () => {
+  await open(see([{ nation: "mali" }], { eliminated: [{ nation: "mali", tick: 5 }] }));
+  const minors = screen.getByRole("region", { name: "Minor nations" });
+  expect(minors.textContent).toContain("Minor nation, since its player lost the game");
+  expect(screen.getByRole("region", { name: "Nations" }).textContent).not.toContain("Mali");
+  await click("Mali");
+  expect(screen.getByRole("region", { name: "Mali" }).textContent).toContain(
+    "Minor nation, since its player lost the game",
+  );
+  expect(screen.queryByRole("button", { name: "Propose a treaty" })).toBeNull();
+});
+
+test("nothing is left to do with a nation that lost without land", async () => {
+  await open(see([], { eliminated: [{ nation: "mali", tick: 5 }] }));
+  expect(screen.getByRole("region", { name: "Nations" }).textContent).toContain(
+    "Mali Has lost the game",
+  );
+  await click("Mali");
+  for (const name of ["Propose a treaty", "Declare war", "Messages"]) {
+    const region = within(screen.getByRole("region", { name: "Mali" }));
+    expect(region.queryByRole("button", { name })).toBeNull();
+  }
+  await click("Write a treaty");
+  expect([...(screen.getByLabelText("With") as HTMLSelectElement).options]).toHaveLength(1);
+});

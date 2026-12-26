@@ -80,16 +80,20 @@ func (o releaseVassal) apply(s *State, tick kernel.Tick, _ *kernel.Stream, natio
 	return kernel.Accepted, nil
 }
 
-// ended reports whether a nation is a part of another one now, or a minor one that has ended. Everybody who knows it is
+// ended reports whether a nation is a part of another one now, has no land any more, or is a minor one that has ended. Everybody who knows it is
 // told that. It signs no treaty and has no war any more, so that nothing can become its own again.
 func (s *State) ended(nation world.NationID) bool {
-	return s.Annals.Has(nation) || s.World.IsMinor(nation) && s.Courts.Fate(nation) != diplomacy.Free
+	if s.World.IsMinor(nation) {
+		return s.Courts.Fate(nation) != diplomacy.Free
+	}
+	_, lost := s.Roll.Fall(nation)
+	return lost || s.Annals.Has(nation) // It loses at the end of the tick in which it is annexed.
 }
 
 // annex makes a vassal a part of its overlord, after both have signed that. All that the vassal has goes over in this
 // one step, and what it has begun ends. An error stops the match, so nothing is ever left half done.
 //
-// The nation stays in the match without land.
+// The nation stays in the match without land, and loses at the end of the tick.
 func (s *State) annex(tick kernel.Tick, vassal, heir world.NationID) error {
 	list := s.Treaties.Vassals()
 	at := slices.IndexFunc(list, func(v diplomacy.Vassal) bool { return v.Nation == vassal && v.Overlord == heir })

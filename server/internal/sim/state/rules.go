@@ -29,7 +29,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 	}
 	m := &Match{queue: queue, vision: vision.NewSystem(params)}
 	return m, []kernel.System[*State]{
-		queue.System(),
+		enforcing(queue.System()),
 		{Slot: kernel.SlotOrders, Cadence: kernel.Base, Run: runStanding, NoRandom: true},
 		{Slot: kernel.SlotMovement, Cadence: kernel.Base, Run: runMovement, NoRandom: true},
 		// Its luck comes from a secret of the match and not from a stream, see military.SetChance.
@@ -41,8 +41,22 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 		{Slot: kernel.SlotDiplomacy, Cadence: kernel.Governance, Run: runDiplomacy},
 		{Slot: kernel.SlotTech, Cadence: kernel.Economy, Run: runTech, NoRandom: true},
 		{Slot: kernel.SlotEvents, Cadence: kernel.Economy, Run: runEvents},
+		{Slot: kernel.SlotVictory, Cadence: kernel.Base, Run: runEnd, NoRandom: true},
 		seeing(m.vision.Kernel()),
 	}, nil
+}
+
+// enforcing makes the system of the commands first carry out what a Congress decided in the last tick, so that every
+// command of the tick meets it.
+func enforcing(system kernel.System[*State]) kernel.System[*State] {
+	run := system.Run
+	system.Run = func(s *State, tick kernel.Tick, random *kernel.Stream) error {
+		if err := s.enforceCongress(tick); err != nil {
+			return err
+		}
+		return run(s, tick, random)
+	}
+	return system
 }
 
 // seeing makes the system of vision, which needs only the world, run on the whole state. What the nations see for the
@@ -64,6 +78,9 @@ func seeing(system kernel.System[*world.World]) kernel.System[*State] {
 // it is saved.
 func runEconomy(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if err := s.Economy.Run(s.World, s.Ledger, tick); err != nil {
+		return err
+	}
+	if err := s.liquidate(); err != nil {
 		return err
 	}
 	if err := s.tradeOfMinors(tick); err != nil {
@@ -101,7 +118,7 @@ func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 		return err
 	}
 	s.Wars.CountTowns(s.World, tick)
-	return nil
+	return s.blockade(sight, tick)
 }
 
 func runGovernance(s *State, tick kernel.Tick, _ *kernel.Stream) error {

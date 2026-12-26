@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
@@ -59,9 +60,16 @@ type Host struct {
 type Running struct {
 	*Match
 	seats atomic.Pointer[[]store.Seat]
+	// fell has a value if somebody has lost since the last time that the database heard of it.
+	fell chan struct{}
+
+	mu     sync.Mutex
+	stored []store.Seat // As in the database.
+	losers []store.Elimination
+	saved  int // How many of the losers the database has.
 }
 
-// Seats returns who controls each taken seat, as of a few seconds ago at most. A seat keeps its nation for
+// Seats returns who controls each taken seat, as of a few seconds ago at most, but whose nation has lost at once. A seat keeps its nation for
 // the whole match, but a bot takes over from a player who deletes the account or leaves. The rules never
 // notice, so it plays no part in the state. Whoever sends commands for a seat must look here first. The
 // slice must not be changed.
@@ -141,7 +149,7 @@ func (h *Host) untouchable() []store.MatchID {
 func (h *Host) host(ctx context.Context, lease store.Lease, claimed time.Time) {
 	logger := h.config.Logger.With("match", string(lease.Match), "token", lease.Token)
 	owning, lose := context.WithCancelCause(ctx)
-	running := &Running{}
+	running := &Running{fell: make(chan struct{}, 1)}
 	var renewals sync.WaitGroup
 	renewals.Go(func() { h.keep(owning, lease, claimed, running, lose, logger) })
 	err := guard(func() error { return h.run(owning, lease, running, logger) })
@@ -173,11 +181,16 @@ func (h *Host) keep(
 ) {
 	pause := h.config.LeaseTime / renewalsPerLease
 	next := pause
+	due := h.config.Clock.After(next)
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-h.config.Clock.After(next):
+		case <-running.fell:
+			// If this fails, the next renewal tries again.
+			h.trySaveLosers(ctx, lease, running, logger)
+			continue
+		case <-due:
 		}
 		now := h.config.Clock.Now()
 		err := h.renew(ctx, lease, running, logger)
@@ -189,6 +202,7 @@ func (h *Host) keep(
 			return
 		case err == nil:
 			renewed, next = now, pause
+			due = h.config.Clock.After(next)
 			continue
 		}
 		logger.Warn("lease not renewed", "error", err)
@@ -197,6 +211,15 @@ func (h *Host) keep(
 			lose(fmt.Errorf("%w, or may do so: %w", store.ErrLeaseLost, err))
 			return
 		}
+		due = h.config.Clock.After(next)
+	}
+}
+
+func (h *Host) trySaveLosers(ctx context.Context, lease store.Lease, running *Running, logger *slog.Logger) {
+	ctx, cancel := context.WithTimeout(ctx, renewTimeout)
+	defer cancel()
+	if err := h.saveLosers(ctx, lease, running); err != nil && ctx.Err() == nil {
+		logger.Warn("eliminations not saved", "error", err)
 	}
 }
 
@@ -213,6 +236,7 @@ func (h *Host) renew(ctx context.Context, lease store.Lease, running *Running, l
 	if err := h.readSeats(ctx, lease.Match, running); err != nil && ctx.Err() == nil {
 		logger.Warn("seats not read", "error", err)
 	}
+	h.trySaveLosers(ctx, lease, running, logger)
 	return nil
 }
 
@@ -225,13 +249,20 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	if err := h.readSeats(ctx, lease.Match, running); err != nil {
 		return err
 	}
-	tick := game.Tick() // The match owns the game from here on.
+	running.lost(losers(game)) // The server before may have stopped before it could save them.
+	tick := game.Tick()        // The match owns the game from here on.
 	running.Match, err = Start(ctx, Config{
 		Simulation: game, Commands: game, Log: matchLog{h.config.Store, lease}, Clock: h.config.Clock, Logger: logger,
 		Feed:          game.Feed,
 		Preview:       game.PreviewOrders,
 		Journal:       game.Journal,
 		SnapshotEvery: h.config.SnapshotEvery,
+		Over:          func(seat kernel.Seat) *pb.GameOver { return GameOver(game, seat) },
+		Ended:         func() bool { _, over := game.Over(); return over },
+		OnTick: func(kernel.Tick, []kernel.Outcome) error {
+			running.lost(losers(game))
+			return nil
+		},
 		Capture: func() (func(context.Context) error, error) {
 			pack, err := r.capture(game)
 			return func(ctx context.Context) error {
@@ -250,7 +281,10 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	defer h.publish(lease.Match, nil)
 	logger.Info("match runs", "tick", tick)
 	<-running.Done()
-	return running.Err()
+	if err := running.Err(); err != nil {
+		return err
+	}
+	return h.finish(ctx, lease, running, game) // The match is done with the game.
 }
 
 func (h *Host) publish(id store.MatchID, running *Running) {
@@ -268,7 +302,7 @@ func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running
 	if err != nil {
 		return errors.Join(errStorage, err)
 	}
-	running.seats.Store(&m.Seats)
+	running.read(m.Seats)
 	return nil
 }
 

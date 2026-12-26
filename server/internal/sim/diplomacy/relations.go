@@ -174,6 +174,17 @@ func (r *Relations) Record(cause Cause, actor, other world.NationID) error {
 	return nil
 }
 
+// Condemn takes the reputation from a nation that a condemnation costs. No relation changes.
+func (r *Relations) Condemn(id world.NationID) error {
+	i, ok := slices.BinarySearch(r.nations, id)
+	if !ok {
+		return fmt.Errorf("%w: %d", ErrNation, id)
+	}
+	r.trust[i] = r.reputation.add(r.trust[i], slices.Index(causes, Condemned))
+	r.revision++
+	return nil
+}
+
 // Drift takes one point from every cause when a step is due. Call it at the governance cadence. The
 // tick decides which steps are due, so it needs no state of its own.
 func (r *Relations) Drift(tick kernel.Tick) {

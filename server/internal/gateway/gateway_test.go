@@ -186,13 +186,17 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 	}
 	var err error
 	s.game, err = state.New(state.Config{
-		Content: set, Seed: []byte("sixteen byte seed"), Seats: map[kernel.Seat]string{1: "venice", 2: "ming_china"},
+		Content: set, Seed: []byte("sixteen byte seed"), Seats: map[kernel.Seat]string{1: "venice", 2: "ming_china", 3: "ottoman_empire"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	running, err := match.Start(ctx, match.Config{Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders, Journal: s.game.Journal})
+	running, err := match.Start(ctx, match.Config{
+		Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders, Journal: s.game.Journal,
+		Over:  func(seat kernel.Seat) *pb.GameOver { return match.GameOver(s.game, seat) },
+		Ended: func() bool { _, over := s.game.Over(); return over },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

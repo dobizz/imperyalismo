@@ -22,8 +22,10 @@ type Economy struct {
 	lastEscrow uint32
 	// ticksPerYear is how long a game year lasts, which depends on the length of the match.
 	ticksPerYear int64
-	revision     uint64 // See Revision.
-	network      network
+	// writtenOff is what nations owed that lost the game.
+	writtenOff kernel.Quantity
+	revision   uint64 // See Revision.
+	network    network
 	// reserve is what [Economy.Keep] was told. It is not part of the state.
 	reserve func(world.NationID, Asset) kernel.Quantity
 }
@@ -92,7 +94,7 @@ func New(w *world.World) (*Economy, error) {
 	}
 	// Minor nations have provinces, but no economy. Their land stands still until it gets another owner.
 	e := &Economy{rules: rules, provinces: make([]province, size)}
-	for n := range w.Players() {
+	for n := range w.Seated() {
 		e.nations = append(e.nations, nation{id: n.ID, rules: rules})
 	}
 	return e, nil

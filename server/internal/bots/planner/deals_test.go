@@ -388,6 +388,12 @@ func sayTalk(c *pb.Command) string {
 		return fmt.Sprintf("call of %s against %s: %t", o.AnswerCall.Caller, o.AnswerCall.Enemy, o.AnswerCall.Join)
 	case *pb.Command_OpenConference:
 		return "open conference on " + o.OpenConference.Nation
+	case *pb.Command_CastVote:
+		return fmt.Sprintf("vote %d: %t", o.CastVote.Session, o.CastVote.Favour)
+	case *pb.Command_WithdrawResolution:
+		return "withdraw the resolution"
+	case *pb.Command_ProposeResolution:
+		return fmt.Sprintf("resolve %d on %s%s", o.ProposeResolution.Kind, o.ProposeResolution.Nation, o.ProposeResolution.Province)
 	case *pb.Command_SetDemands:
 		return fmt.Sprintf("demand of %s: %v and %d", o.SetDemands.Nation, o.SetDemands.Provinces, o.SetDemands.Money/unit)
 	case *pb.Command_AnswerConference:

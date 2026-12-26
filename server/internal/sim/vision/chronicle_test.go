@@ -1,8 +1,12 @@
 package vision
 
 import (
+	"cmp"
 	"slices"
+	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
@@ -329,6 +333,30 @@ func TestWhatAJournalTells(t *testing.T) { //nolint:maintidx // A table.
 		},
 		{name: "we annex", old: pages{vassalages: vassals("b", "a")}, after: pages{vassalages: annexed("b", "a")}, want: []About{{Kind: NationAnnexed, Nation: "nation_b"}}},
 		{name: "a third nation is annexed", after: pages{vassalages: annexed("b", "c")}, want: []About{{Kind: ThirdAnnexed, Nation: "nation_b", Enemy: "nation_c"}}},
+		{name: "a vote", old: congress(""), after: congress("on b"), want: []About{{Kind: CongressVote, Nation: "nation_b", Enemy: "nation_c", Topic: 1}}},
+		{name: "a vote on us", old: congress(""), after: congress("on a"), want: []About{{Kind: CongressAccused, Nation: "nation_a", Enemy: "nation_c", Topic: 1}}},
+		{name: "we voted before", old: congress("voted on b"), after: congress("voted on b")},
+		{
+			name: "a result", old: congress("on b"), after: congress("b"),
+			want: []About{{Kind: CongressDecided, Nation: "nation_b", Enemy: "nation_c", Topic: 1, Reason: uint8(diplomacy.Adopted)}},
+		},
+		{
+			name: "a result against us", old: congress("on a"), after: congress("a"),
+			want: []About{{Kind: CongressAgainst, Nation: "nation_a", Enemy: "nation_c", Topic: 1, Reason: uint8(diplomacy.Adopted)}},
+		},
+		{name: "the end of an embargo on us", old: congress("a"), after: congress("lifted a"), want: []About{{Kind: CongressEmbargoOver}}},
+		{name: "a blockade", after: blockaded("home_a", "b"), want: []About{{Kind: PortBlockaded, Nation: "nation_b", Province: "home_a"}}},
+		{name: "our own blockade", after: blockaded("home_b", "a")},
+		{name: "a second blockader", old: blockaded("home_a", "b"), after: blockaded("home_a", "b", "c"), want: []About{{Kind: PortBlockaded, Nation: "nation_c", Province: "home_a"}}},
+		{
+			name: "raids", old: raided(&pb.Raid{Number: 1, Good: "grain", Lost: true}),
+			after: raided(
+				&pb.Raid{Number: 1, Good: "grain", Lost: true}, &pb.Raid{Number: 2, Good: "wool", Lost: true},
+				&pb.Raid{Number: 3, Good: "wool", Lost: true, Raider: "nation_c"}, &pb.Raid{Number: 4, Good: "coal"},
+			),
+			want: []About{{Kind: CargoLost, Thing: "wool"}, {Kind: CargoLost, Thing: "wool", Nation: "nation_c"}, {Kind: CargoCaptured, Thing: "coal"}},
+		},
+		{name: "the end of an embargo on another", old: congress("b"), after: congress("lifted b")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			v := *v // The tick is its own.
@@ -339,7 +367,7 @@ func TestWhatAJournalTells(t *testing.T) { //nolint:maintidx // A table.
 					t.Errorf("the entry is %+v", e)
 				}
 			}
-			order := func(a, b About) int { return int(a.Kind) - int(b.Kind) }
+			order := func(a, b About) int { return cmp.Or(int(a.Kind)-int(b.Kind), cmp.Compare(a.Nation, b.Nation)) }
 			slices.SortFunc(got, order)
 			slices.SortFunc(tt.want, order)
 			if !slices.Equal(got, tt.want) {
@@ -347,6 +375,39 @@ func TestWhatAJournalTells(t *testing.T) { //nolint:maintidx // A table.
 			}
 		})
 	}
+}
+
+func blockaded(province string, by ...string) pages {
+	list := &pb.Blockades{}
+	for _, nation := range by {
+		list.Blockades = append(list.Blockades, &pb.Blockade{Province: province, Blockader: "nation_" + nation})
+	}
+	return pages{blockades: list}
+}
+
+func raided(raids ...*pb.Raid) pages { return pages{market: &pb.Market{Raids: raids}} }
+
+// congress returns a page with a resolution of nation C: "on b" is a vote on nation B, in which we have not voted yet unless
+// it is "voted on b", "b" is an embargo on it that is in force, and "lifted b" one that no longer is.
+func congress(what string) pages {
+	c := &pb.Congress{}
+	if what == "" {
+		return pages{congress: c}
+	}
+	nation := "nation_" + what[len(what)-1:]
+	r := &pb.Resolution{Kind: pb.ResolutionKind_RESOLUTION_KIND_EMBARGO, Proposer: "nation_c", Nation: nation}
+	if strings.Contains(what, "on ") {
+		c.Motion, c.MayVote = r, nation != "nation_a"
+		if strings.HasPrefix(what, "voted") {
+			c.Favour = proto.Bool(true)
+		}
+		return pages{congress: c}
+	}
+	c.Last = &pb.ResolutionResult{Resolution: r, Verdict: pb.ResolutionVerdict_RESOLUTION_VERDICT_ADOPTED, Tick: 7}
+	if !strings.HasPrefix(what, "lifted") {
+		c.InForce = r
+	}
+	return pages{congress: c}
 }
 
 // What lasts ends in the journal once the view does not show it any more.
@@ -358,6 +419,7 @@ func TestWhatIsOver(t *testing.T) {
 			{Province: "home_a", Hunger: pb.HungerStage_HUNGER_STAGE_STARVING, Unrest: 90},
 		}},
 		sieges:      []*pb.Siege{{Province: "home_a", Besieger: "nation_b"}},
+		blockades:   blockaded("home_a", "b").blockades,
 		standing:    rules(rule(1, orders.Reserved), rule(2, orders.NoStock)),
 		treaties:    treaties(proposal("nation_b", 1, false, 9000)),
 		obligations: &pb.Obligations{Calls: []*pb.CallToWar{{Nation: "nation_b", Enemy: "nation_c", Received: true, UntilTick: 9000}}},
@@ -371,11 +433,11 @@ func TestWhatIsOver(t *testing.T) {
 		v.tick += 50
 	}
 	step(calm, bad)
-	if len(s.journal) != 7 { // Rule 2 failed before, so it began in no update.
+	if len(s.journal) != 8 { // Rule 2 failed before, so it began in no update.
 		t.Fatalf("the journal is %+v", s.journal)
 	}
 	step(bad, calm)
-	if len(s.journal) != 5 {
+	if len(s.journal) != 6 {
 		t.Fatalf("the journal is %+v", s.journal)
 	}
 	for _, e := range s.journal {

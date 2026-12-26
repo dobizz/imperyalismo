@@ -14,15 +14,19 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 )
 
-// beforeMinors takes out of the state of a world what version 12 says about each nation: that it is not a minor one.
-func beforeMinors(w *world.World, data []byte) []byte {
+// beforeMinors takes out of a state without minor nations what versions 12 and 14 say about each nation: that it is none.
+func beforeMinors(w *world.World, data []byte) []byte { return withoutStatus(w, data, 0) }
+
+// withoutStatus takes out the bytes about the status of each nation, except for the first ones.
+func withoutStatus(w *world.World, data []byte, keep int) []byte {
+	const status = 2 // Whether it is a minor nation, and whether it has fallen.
 	data = slices.Clone(data)
 	at := 0
 	for n := range w.Nations() {
 		key := append([]byte{byte(len(n.Key))}, n.Key...) //nolint:gosec // Keys are short.
 		at += bytes.Index(data[at:], key) + len(key)
 		_, size := binary.Uvarint(data[at:]) // The capital.
-		data = slices.Delete(data, at+size, at+size+1)
+		data = slices.Delete(data, at+size+keep, at+size+status)
 	}
 	return data
 }

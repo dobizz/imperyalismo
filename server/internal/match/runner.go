@@ -72,6 +72,10 @@ type Config struct {
 	Preview func(seat kernel.Seat, request *pb.PreviewOrders) (run func() (*pb.OrdersPreview, error), ok bool, err error)
 	// Journal may be nil. It returns a copy of what a seat may read about the last days, and whether the seat has a nation.
 	Journal func(seat kernel.Seat) ([]vision.Entry, bool)
+	// Over may be nil. It returns how the game is over for a seat, or nil while its nation plays.
+	Over func(seat kernel.Seat) *pb.GameOver
+	// Ended may be nil. It reports whether the whole match is over, which stops it like Stop does.
+	Ended func() bool
 	// OnTick may be nil. It is called after every tick with the results of the commands that ran. It
 	// runs in the goroutine of the match, so it must be quick and must not call methods of the Match.
 	// An error stops the match.
@@ -105,7 +109,7 @@ type Match struct {
 }
 
 // Start begins to run a match. The first tick is due after one TickLength. The match runs until Stop is
-// called, the context ends or the simulation fails. If store.ErrLeaseLost is the cause of the end of the
+// called, the context ends, the match is over or the simulation fails. If store.ErrLeaseLost is the cause of the end of the
 // context, the match belongs to somebody else and stops without a last snapshot.
 func Start(ctx context.Context, config Config) (*Match, error) {
 	if config.Simulation == nil || config.Commands == nil || config.Log == nil {
@@ -229,7 +233,7 @@ func guard(f func() error) (err error) {
 }
 
 func (m *Match) loop(ctx context.Context) error {
-	for {
+	for !m.ended() {
 		var err error
 		select {
 		case <-ctx.Done():
@@ -255,6 +259,7 @@ func (m *Match) loop(ctx context.Context) error {
 			return err
 		}
 	}
+	return nil
 }
 
 // schedule makes the next tick due one TickLength from now.
@@ -291,6 +296,10 @@ func (m *Match) catchUp(ctx context.Context) error {
 			if err := m.config.OnTick(tick, m.config.Commands.Outcomes()); err != nil {
 				return fmt.Errorf("after tick %d: %w", tick, err)
 			}
+		}
+		m.dismiss()
+		if m.ended() {
+			return nil
 		}
 		if tick >= m.nextSnapshot && !m.snapshotting {
 			if err := m.startSnapshot(tick); err != nil {
