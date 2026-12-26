@@ -44,6 +44,7 @@ type client struct {
 	minors      []*pb.MinorNation // By nation.
 	vassalages  *pb.Vassalages
 	congress    *pb.Congress
+	scoreboard  *pb.Scoreboard
 	blockades   *pb.Blockades
 	relations   []*pb.Relation // By nation.
 	treaties    *pb.Treaties
@@ -220,7 +221,8 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			reach: view.GetSupplyReach(), obligations: view.GetObligations(), peace: view.GetPeaceTalks(),
 			minors:     slices.Clone(view.GetMinorNations()),
 			vassalages: view.GetVassalages(), congress: view.GetCongress(), blockades: view.GetBlockades(),
-			relations: slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
+			scoreboard: view.GetScoreboard(),
+			relations:  slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
 		}
 		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
 			return err
@@ -364,6 +366,12 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("the Congress did not change")
 		}
 		c.congress = o
+	}
+	if o := delta.GetScoreboard(); o != nil {
+		if proto.Equal(c.scoreboard, o) {
+			return errors.New("the scoreboard did not change")
+		}
+		c.scoreboard = o
 	}
 	if o := delta.GetBlockades(); o != nil {
 		if proto.Size(o) == 0 { // The last one is over.
@@ -761,6 +769,7 @@ func (c *client) same(d *client) bool {
 		proto.Equal(c.warfare, d.warfare) && proto.Equal(c.reach, d.reach) &&
 		proto.Equal(c.obligations, d.obligations) && proto.Equal(c.peace, d.peace) && proto.Equal(c.vassalages, d.vassalages) && proto.Equal(c.treaties, d.treaties) &&
 		proto.Equal(c.congress, d.congress) && proto.Equal(c.blockades, d.blockades) &&
+		proto.Equal(c.scoreboard, d.scoreboard) &&
 		slices.EqualFunc(c.relations, d.relations, equalRelations) && slices.EqualFunc(c.minors, d.minors, equalMinors) &&
 		maps.EqualFunc(c.occupations, d.occupations, func(a, b *pb.Occupation) bool { return proto.Equal(a, b) })
 }
