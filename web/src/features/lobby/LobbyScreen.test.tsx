@@ -11,7 +11,7 @@ vi.mock("../../net/api", async (original) => ({
 }));
 
 let lists: { open: Summary[]; mine: Summary[]; finished?: Summary[] } | Error;
-let joining: Error | undefined;
+let joining: Error | Summary | undefined;
 
 beforeEach(() => {
   lists = { open: [], mine: [] };
@@ -96,6 +96,21 @@ test("joins an open match, or says why not", async () => {
   await settle();
   expect(request).toHaveBeenLastCalledWith("POST", `/api/matches/${ID}/join`, {});
   expect(window.location.pathname).toBe(`/lobby/${ID}`);
+});
+
+test("a match in progress says what joining it means, and joining leads to the map", async () => {
+  const running = match({ is_host: false, status: "running", late_join: true });
+  lists = { mine: [{ ...running, id: "2" }], open: [running] };
+  joining = running;
+  render(<LobbyScreen />);
+  await settle();
+  expect(part("Open matches").getByRole("listitem").textContent).toMatch(
+    "In progress, you take over a nation of a computer player",
+  );
+  expect(part("Your matches").getByRole("listitem").textContent).toMatch(/· Started/);
+  fireEvent.click(screen.getByRole("button", { name: "Join Friday game" }));
+  await settle();
+  expect(window.location.pathname).toBe(`/match/${ID}`);
 });
 
 test("joins with a code, or says why not", async () => {

@@ -33,6 +33,7 @@ export function match(changes: Partial<Details> = {}): Details {
     seats_taken: seats.length,
     bots: 0,
     private: false,
+    late_join: false,
     winner: null,
     ended_by: null,
     ...changes,

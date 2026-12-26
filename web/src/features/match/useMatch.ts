@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { navigate } from "../../app/usePath";
 import type { MatchMap } from "../../game/matchMap";
 import type { MatchStore } from "../../net/matchStore";
-import { type Details, matchApi } from "../lobby/lobby";
+import { type Details, lobbyPage, matchApi } from "../lobby/lobby";
 import { usePolled } from "../lobby/usePolled";
 import { type Outcome, outcomeOf } from "./outcome";
 
@@ -32,9 +33,16 @@ export function useMatch(id: string, store: MatchStore, map: MatchMap): Match {
   useEffect(() => setPause(soon ? SHORT_PAUSE : PAUSE), [soon]);
   // Once the match has run, the socket says what happens to it, so it stays open.
   const [started, setStarted] = useState(false);
-  if (match?.status === "running" && !outcome && !started) {
+  // Who can still join it sees that it runs, but has no map of it.
+  const outside = match?.late_join && !match.seats.some((seat) => seat.you);
+  if (match?.status === "running" && !outside && !outcome && !started) {
     setStarted(true);
   }
+  useEffect(() => {
+    if (outside) {
+      navigate(lobbyPage(id));
+    }
+  }, [outside, id]);
   // Before the effect that opens the store, because the first view needs the colours of the seats.
   const seats = match?.seats;
   useEffect(() => map.setSeats(seats ?? []), [map, seats]);

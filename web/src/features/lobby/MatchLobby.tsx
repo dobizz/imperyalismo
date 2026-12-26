@@ -32,6 +32,7 @@ export function MatchLobby({ id }: { id: string }) {
 
   const own = match?.seats.find((seat) => seat.you);
   const inMatch = own !== undefined;
+  const canJoinLate = match?.late_join && !inMatch;
   useEffect(() => {
     if (inMatch && readInvite()?.id === id) {
       forgetInvite();
@@ -64,7 +65,13 @@ export function MatchLobby({ id }: { id: string }) {
           {inMatch && match.ended_by && <Link to={resultsPage(id)}>See the results</Link>}
         </p>
       )}
-      {isUnderWay(match.status) && (
+      {canJoinLate && (
+        <p className="notice">
+          This match is in progress. If you join, you take over a nation of a computer player as it
+          is. The game chooses which one.
+        </p>
+      )}
+      {isUnderWay(match.status) && !canJoinLate && (
         <p className="notice">
           {own?.eliminated ? "You have lost this match. " : "This match has started. "}
           <Link to={mapPage(id)}>
@@ -72,8 +79,11 @@ export function MatchLobby({ id }: { id: string }) {
           </Link>
         </p>
       )}
-      <Seats match={match} nationName={nationName} />
-      {match.status === "lobby" && !inMatch && <JoinButton id={id} onJoined={update} />}
+      {!canJoinLate && <Seats match={match} nationName={nationName} />}
+      {(match.status === "lobby" ? !inMatch : canJoinLate) && (
+        <JoinButton id={id} onJoined={update} />
+      )}
+      {match.late_join && inMatch && <InviteLink match={match} />}
       {match.status === "lobby" && inMatch && (
         <>
           <NationPicker match={match} nations={nations} onChange={update} />
@@ -145,9 +155,15 @@ function JoinButton({ id, onJoined }: { id: string; onJoined: (match: Details) =
   const enter = () =>
     run(async () => {
       try {
-        onJoined(await join(id, invite?.id === id ? invite.code : undefined));
+        const joined = await join(id, invite?.id === id ? invite.code : undefined);
+        if (isUnderWay(joined.status)) {
+          forgetInvite();
+          navigate(mapPage(id));
+        } else {
+          onJoined(joined);
+        }
       } catch (error) {
-        if (isRefusal(error, "not_found") || isRefusal(error, "match_closed")) {
+        if (["not_found", "match_closed", "left_match"].some((code) => isRefusal(error, code))) {
           forgetInvite();
         }
         throw error;

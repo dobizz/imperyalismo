@@ -147,7 +147,7 @@ test("a guest leaves", async () => {
   answers[`DELETE ${API}/seat`] = new ApiError("match_closed");
   await open();
   await click("Leave the match");
-  expect(alerts()).toMatch("already started");
+  expect(alerts()).toMatch("too late");
   answers[`DELETE ${API}/seat`] = undefined;
   await click("Leave the match");
   expect(window.location.pathname).toBe("/");
@@ -254,7 +254,7 @@ test("an invitation that no longer works is forgotten", async () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   await click("Join this match");
-  expect(alerts()).toMatch("already started or was cancelled");
+  expect(alerts()).toMatch("too late");
   expect(window.location.hash).toBe("");
 });
 
@@ -318,4 +318,32 @@ test("says who has lost and who has won", async () => {
   answers[`GET ${API}`] = match({ status: "finished", seats, winner: 2 });
   await nextLook();
   expect(screen.getAllByRole("listitem")[1]?.textContent).toMatch(/Has won$/);
+});
+
+test("a match in progress can be joined late, without a look at who plays", async () => {
+  window.history.replaceState(null, "", `/lobby/${ID}#CODE`);
+  answers[`GET ${API}`] = match({ is_host: false, status: "running", late_join: true, seats: [] });
+  answers[`POST ${API}/join`] = new ApiError("left_match");
+  await open();
+  expect(screen.getByText(/take over a nation of a computer player/)).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Players" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open the map" })).toBeNull();
+  await click("Join this match");
+  expect(alerts()).toBe("You have left this match, so you cannot join it again.");
+  expect(window.location.hash).toBe("");
+  answers[`POST ${API}/join`] = guest({ status: "running" });
+  await click("Join this match");
+  expect(window.location.pathname).toBe(`/match/${ID}`);
+});
+
+test("the players of a match in progress can still invite others", async () => {
+  const running = { status: "running", late_join: true, private: true } as const;
+  answers[`GET ${API}`] = match({ ...running, invite_code: "CODE" });
+  await open();
+  expect(screen.getByText("CODE")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open the map" })).toBeTruthy();
+  expect(button("Join this match")).toBeNull();
+  answers[`GET ${API}`] = match({ ...running, late_join: false, invite_code: "CODE" });
+  await nextLook();
+  expect(button("Copy link")).toBeNull();
 });

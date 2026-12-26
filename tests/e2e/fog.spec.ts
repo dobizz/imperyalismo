@@ -73,7 +73,10 @@ function pointsOn({ column, row }: Place, view: View) {
 async function hexesInView(page: Page, view: View): Promise<Place[]> {
   const places: Place[] = [];
   const covered = await Promise.all(
-    ["Units", "Supply"].map((name) => page.getByRole("region", { name }).boundingBox()),
+    [
+      page.locator(".match-bar"),
+      ...["Units", "Supply"].map((name) => page.getByRole("region", { name })),
+    ].map((bar) => bar.boundingBox()),
   );
   for (let row = 0; row < MAP_ROWS; row++) {
     for (let column = 0; column < MAP_COLUMNS; column++) {
@@ -81,7 +84,7 @@ async function hexesInView(page: Page, view: View): Promise<Place[]> {
         ({ x, y }) =>
           x > 0 &&
           x < screen.width &&
-          y > 80 &&
+          y > 0 &&
           y < screen.height &&
           (x < MINIMAP.left - 4 || y < MINIMAP.top - 4) &&
           covered.every(

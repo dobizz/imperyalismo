@@ -31,6 +31,7 @@ test("says which nation the player has", async () => {
       : match({ status: "starting", seats }),
   );
   render(<MatchScreen id={ID} />);
+  expect(screen.queryByRole("button", { name: "Leave match…" })).toBeNull();
   expect(await screen.findByText("You play Ming")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Players" }).getAttribute("href")).toBe(`/lobby/${ID}`);
 });
@@ -133,4 +134,28 @@ test("asks the lobby soon how it ended when the socket has not said it", async (
   expect(FakeSocket.all).toHaveLength(1);
   page.unmount();
   vi.unstubAllGlobals();
+});
+
+test("who can still join a match goes to where they can", async () => {
+  const open = vi.spyOn(MatchStore.prototype, "open").mockImplementation(() => {});
+  vi.mocked(request).mockImplementation(async (_, path) =>
+    path === "/api/nations"
+      ? { nations: [] }
+      : match({ status: "running", late_join: true, seats: [] }),
+  );
+  render(<MatchScreen id={ID} />);
+  await act(async () => {});
+  expect(window.location.pathname).toBe(`/lobby/${ID}`);
+  expect(open).not.toHaveBeenCalled();
+  window.history.replaceState(null, "", "/");
+});
+
+test("a match that runs can be left", async () => {
+  vi.spyOn(MatchStore.prototype, "open").mockImplementation(() => {});
+  const seats = [seat(1, { you: true, nation: "ming" }), seat(2)];
+  vi.mocked(request).mockImplementation(async (_, path) =>
+    path === "/api/nations" ? { nations: [] } : match({ status: "running", seats }),
+  );
+  render(<MatchScreen id={ID} />);
+  expect(await screen.findByRole("button", { name: "Leave match…" })).toBeTruthy();
 });

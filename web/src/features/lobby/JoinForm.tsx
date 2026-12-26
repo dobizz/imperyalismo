@@ -1,7 +1,7 @@
 import type { FormEvent } from "react";
 import { navigate } from "../../app/usePath";
 import { joinWith } from "./invite";
-import { lobbyPage } from "./lobby";
+import { matchPage } from "./lobby";
 import { useAction } from "./useAction";
 
 /** Joins a match with an invite link or code. */
@@ -11,8 +11,7 @@ export function JoinForm() {
     event.preventDefault();
     const text = String(new FormData(event.currentTarget).get("invite"));
     run(async () => {
-      const { id } = await joinWith(text);
-      navigate(lobbyPage(id));
+      navigate(matchPage(await joinWith(text)));
     });
   }
   return (

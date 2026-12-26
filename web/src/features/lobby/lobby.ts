@@ -16,6 +16,8 @@ export interface Summary {
   seats_taken: number;
   bots: number;
   private: boolean;
+  /** It runs, and a player can still take over a nation of a computer player. */
+  late_join: boolean;
 }
 
 /** How a nation lost the game. */
@@ -54,6 +56,10 @@ export const matchApi = (id: string) => `${MATCHES}/${id}`;
 export const lobbyPage = (id: string) => `/lobby/${id}`;
 export const mapPage = (id: string) => `/match/${id}`;
 
+/** Where a player goes who has just joined. */
+export const matchPage = ({ id, status }: Summary) =>
+  (isUnderWay(status) ? mapPage : lobbyPage)(id);
+
 /** Whether the match has a map to open. */
 export function isUnderWay(status: MatchStatus): boolean {
   return status === "starting" || status === "running" || status === "paused";
@@ -82,12 +88,13 @@ const refusals = new Map([
   ["premium_required", "That is a premium feature, which your account does not have."],
   ["not_host", "Only the host can start the match."],
   ["not_found", "No such match was found. The invite code may be wrong or the match may be gone."],
-  ["match_closed", "This match has already started or was cancelled."],
+  ["match_closed", "It is too late for that: the match has started or was cancelled."],
   ["eliminated", "You have lost this match, so you cannot join it again."],
+  ["left_match", "You have left this match, so you cannot join it again."],
   ["match_full", "This match has no free seat left."],
   [
     "too_many_matches",
-    "You are in as many active matches as your account allows. Leave one that has not started, or wait until one ends.",
+    "You are in as many active matches as your account allows. Leave one, or wait until one ends.",
   ],
   ["nation_taken", "Another player has just reserved that nation. Choose a different one."],
   ["too_few_players", "A match needs at least 2 players. Bots count too."],
