@@ -98,6 +98,35 @@ func TestWhatLasts(t *testing.T) {
 	}
 }
 
+// Nothing that happened before a tick may be in the part that belongs to the time from it on, not even as a number.
+func TestFromLeavesOutWhatWasBefore(t *testing.T) {
+	t.Parallel()
+	over := Entry{About: fight, Spans: []Span{{10, 10, 1, 5}, {20, 40, 7, 9}, {50, 50, 2, 3}}}
+	hunger := Entry{About: About{Kind: Hunger}, Going: true, Spans: []Span{{10, 30, 2, 15}, {35, 35, 4, 0}}}
+	for name, tt := range map[string]struct {
+		entry Entry
+		tick  kernel.Tick
+		want  []Span
+	}{
+		"all":                  {over, 10, over.Spans},
+		"on both sides":        {over, 30, []Span{{50, 50, 2, 3}}},
+		"at the tick":          {over, 50, []Span{{50, 50, 2, 3}}},
+		"nothing":              {over, 51, nil},
+		"it goes on":           {hunger, 100, []Span{{100, 100, 1, 0}}},
+		"it went on and stops": {Entry{About: hunger.About, Spans: hunger.Spans}, 100, nil},
+		"it began later":       {hunger, 35, []Span{{35, 35, 4, 0}}},
+	} {
+		got, ok := tt.entry.From(tt.tick)
+		if !slices.Equal(got.Spans, tt.want) || ok != (len(tt.want) > 0) || got.About != tt.entry.About {
+			t.Errorf("%s: %+v, %t, want %+v", name, got, ok, tt.want)
+		}
+	}
+	own, _ := hunger.From(100)
+	if part, ok := own.Since(100, 160); !ok || !slices.Equal(part.Spans, []Span{{100, 160, 1, 60}}) {
+		t.Errorf("what goes on is told as %+v", part)
+	}
+}
+
 func TestWhatWaitsLeavesNoTrace(t *testing.T) {
 	t.Parallel()
 	var j journal

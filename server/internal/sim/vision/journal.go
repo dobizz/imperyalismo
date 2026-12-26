@@ -414,3 +414,21 @@ func (e Entry) Since(tick, now kernel.Tick) (Entry, bool) {
 	e.Spans = spans
 	return e, len(spans) > 0
 }
+
+// From returns the part of an entry that surely belongs to the time from a tick on, and whether there is any. Unlike Since it
+// never counts anything from before: a span on both sides of the tick is left out, unless it still goes on, and then it
+// begins at the tick.
+func (e Entry) From(tick kernel.Tick) (Entry, bool) {
+	var spans []Span
+	for i, s := range e.Spans {
+		if s.From < tick {
+			if !e.Going || i < len(e.Spans)-1 {
+				continue
+			}
+			s = Span{From: tick, To: tick, Count: 1} // Since works out the rest of what goes on.
+		}
+		spans = append(spans, s)
+	}
+	e.Spans = spans
+	return e, len(spans) > 0
+}
