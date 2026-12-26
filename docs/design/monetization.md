@@ -35,7 +35,7 @@ Later options: supporter packs, scenario packs in which only the host needs to p
 
 1. The player pays on the provider's hosted page. No card data reaches our servers.
 2. The provider calls our webhook. We verify the signature, store the event once, read the current state from the provider, and update `entitlements`. A regular check finds lost calls. Coming back from the payment page proves nothing.
-3. The game checks `entitlements` at the moment of use: picking, hosting, or connecting an agent.
+3. The game checks `entitlements` at the moment of use: picking, hosting, or connecting an agent. Hosting an infinite match is checked twice: when it is created and when the host starts it. If the entitlement is over by then, the match stays in the lobby. Joining one is never checked.
 
 **PayPal** is the first provider, behind an interface in `billing` that leaves room for others such as Stripe or crypto. PayPal is not a merchant of record, so sales tax and VAT are our responsibility. [Decision 0001](../decisions/0001-payment-provider.md) has the reasons and the design rules, and [the payments runbook](../runbooks/payments.md) the setup. Prices and plans come from the server's configuration.
 

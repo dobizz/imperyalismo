@@ -386,11 +386,21 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | --- | --- |
 | Snapshots, running match | Newest 12 plus one per day |
 | Commands and final snapshot | 90 days after the end, longer if a report is open |
-| Commands, infinite match | Older than 90 days are removed once a newer snapshot exists |
+| Commands, infinite match | 90 days after they were stored, and as long as one of the newest 12 snapshots lacks them. See [below](#old-commands-of-an-infinite-match) |
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end |
 | Results with their timeline | As long as the match. They are written only when it ends |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
+
+### Old commands of an infinite match
+
+The server that runs a match without an end looks once an hour for commands to remove. `store.PruneCommands` does it in statements that remove 5,000 at most and need the lease, like every write to a match. One of them takes about 10 ms with a million commands in the log, because it follows the primary key from the lowest `seq`.
+
+- **A command goes** if its `received_at` is more than 90 days ago **and** each of the newest 12 snapshots includes it (`seq <= last_seq`). With fewer than 12 snapshots nothing goes. So a recovery still works if it has to fall back to the oldest of these.
+- **A snapshot that lacks a removed command goes too**, in the same statement. These are daily ones from about 90 days ago and before. A match that went on from there would run without the missing commands and silently become another one. Without them recovery reports `ErrNoSnapshot`, and the match stays as it is until somebody looks at it.
+- **Numbers are never used twice.** The next `seq` follows the highest that the snapshot or the log knows, and every snapshot that is left includes all removed commands.
+- **An ID can be used again** once the log has forgotten it and the seat has had 256 newer results. It then counts as a new command. That is harmless: a client repeats a command within seconds, only for its own seat, and could send the same order with a new ID anyway.
+- **A timed match** keeps all its commands until 90 days after its end.
 
 Deleting an account removes the row in `users`, and with it the identities, sessions, email, name and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
 

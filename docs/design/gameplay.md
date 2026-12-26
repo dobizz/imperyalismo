@@ -1008,7 +1008,17 @@ Ties are broken by the higher lowest category, then reputation, and then the nat
 
 A player sees its own nation in the same way and no better, because the exact share would tell how strong the hidden army or treasury of the leader is. There is no total and no order within a word. A nation that has lost is left out at once. The weights, the limits and the hours are in `content/balance/score.yaml`.
 
-Infinite matches end only with a last nation standing. They publish a season ranking every 30 days.
+### Seasons
+
+A match without an end is over only when one nation is left. So that there is something to win before, it has seasons of 30 days, counted in ticks like the length of a match.
+
+- **At the last tick of a season**, after everything else in it, the nations with a seat that are still in the game are put in order by their [scores](#score) of that moment, with the same rules for ties. So each has a place of its own.
+- **The ranking shows 6 hours later**, like the words above, and is the same for everybody. Until then nothing says that it is there.
+- **Only places are published**: no points, no words and no distance between two places.
+- **A nation that has lost**, before or after the ranking shows, is left out of all of them. The others keep their places, so a gap stays: 1, 3, 4.
+- **The newest 12 seasons** stay visible.
+
+A place gives nothing in the match, and the next season starts from where the last one ended. A timed match has no seasons, because its [results](#results) rank it. The length of a season is in `content/balance/score.yaml` too.
 
 ## Bots
 

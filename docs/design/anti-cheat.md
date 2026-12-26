@@ -331,6 +331,24 @@ The [score](gameplay.md#score) of a nation follows from its army, its treasury a
 
 The non-interference test runs its pairs for less than six hours, so they must show no scoreboard at all. Further pairs go on for longer. A hidden army or treasury changes nothing in the view for six hours, then only the scoreboard, and nothing at all if every nation stays in its band. Planted leaks are the words of this moment, the exact scores of others, the exact score of the player, its own words without the delay, and who leads.
 
+### What a season ranking shows
+
+A match without an end publishes the [places](gameplay.md#seasons) of the nations every 30 days. They follow from the exact scores, so:
+
+- **Only the order leaves the server.** The state keeps no score with it, so no mistake can send one.
+- **Six hours late.** The order is worked out when the season ends and waits in `victory.Board`, which hands it out only once it is old enough. Until then the views are the same as if there was none. The oldest season also goes only when the new one shows.
+- **The same for everybody**, in the scoreboard.
+- **A nation that has lost** is left out, and its place stays empty. The gap tells the place that it had. It is out of the match, and that it has lost is public.
+
+**What others can conclude**, and we accept:
+
+- Who was ahead of whom in total, once a month and about six hours before. The words never tell that. Together with them it can narrow the categories down: of two nations with the same three words, the one ahead has more points in at least one category, or won a tie. It does not tell in which, nor by how much.
+- That the leader is a worthwhile target. That is the price of having a ranking.
+- A player knows most of what its own score is made of, but not what the best nation has, by which it is measured. So its own place tells roughly how it compares, and no number of anybody.
+- Everybody knows when a season ends, so a nation can prepare for that moment, for example by hoarding or by signing treaties. The final score of a timed match has the same weakness.
+
+`TestSeasonsShowNothingEarly` runs pairs of matches over the end of a season, in which a rival gets a hidden army and treasury right before it. The views are identical for six hours. After that only the scoreboard differs. Among the planted leaks are the ranking before its time and the exact totals in it.
+
 ### What the results show
 
 Once a match is over, its secrets can no longer help anybody in it. Everybody who has a seat, also a player who lost early, gets the [results](gameplay.md#results): the exact scores, how each nation lost, public events, and the total of each nation after each day. They contain no map, no stocks, no units and no treaties, and an event is only what everybody was told when it happened.
