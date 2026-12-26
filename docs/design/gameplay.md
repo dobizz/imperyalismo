@@ -937,11 +937,32 @@ As soon as only one nation with a seat is left, it wins and the match is over, i
 
 - **Several in one tick** all lose together. If that would leave nobody, the best of them wins instead of losing: one that has land goes before one that has none, then one that did not resign, then the one with more provinces, then with the higher reputation, then the one that comes first in the match.
 - **A match with one nation**, as in development, is not won by being alone. It is over, without a winner, when that nation loses.
+- **It goes before the time.** If the last rival loses in the last tick of a timed match, the match ends with a last nation standing.
 - After the end no command runs and no tick follows.
+
+#### When the time is up
+
+A match of 7, 14 or 30 days ends with its last tick, however many nations are left. The time is counted in ticks, so a pause does not shorten a match.
+
+- **The last tick is a whole one.** Commands in it run, and nations lose in it as in any other. Only after all of that the scores of those that are left are worked out, exactly and for this moment.
+- **The winner** is the nation with the best [score](#score). There is always exactly one, because ties are broken.
+- **A match with one nation** has no winner then either.
+- A match that a server finds past its last tick ends with the next one.
+
+### Results
+
+Once a match is over, everybody who had a seat in it can read the results, also those who lost early:
+
+- **The ranking.** Nations that are still in the game come first, in the order of their scores. Below them are those that lost: whoever held out longer is ahead. Nations that lost in the same tick share a rank, and the next one is as much lower as there are nations ahead of it: 1, 2, 2, 4.
+- **The exact scores** in each category and their sum. A nation that has lost has 0 in all of them, because only nations in the game are measured. The scores of a last nation standing compare it with nobody but itself: it has full points in each measure in which it has anything at all. They say nothing about how close the match was.
+- **How each nation lost**, and when.
+- **A timeline** of what was public when it happened, which is losses, annexations and the resolutions that the Congress adopted, and of the total score of each nation after each day of 24 hours. The newest 60 days and the newest 60 resolutions are kept.
+
+Nobody sees any of this before the match is over. See [what the results show](anti-cheat.md#what-the-results-show).
 
 ### Score
 
-When a timed match ends, the highest total wins. Each category gives 0 to 1,000 points, and the total is their sum.
+When the time of a match [is up](#when-the-time-is-up), the highest total wins. Each category gives 0 to 1,000 points, and the total is their sum.
 
 | Category | Made of |
 | --- | --- |

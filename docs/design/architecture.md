@@ -144,7 +144,7 @@ The match never waits for the database. One write runs at a time and holds every
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that.
 
-A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 9 added wars, truces and what gives a nation a cause for war, reserves and standing orders, and which of the workers in training a rule asked for; an older match has none. Version 10 added the open offers of standing orders, and which buildings in the queues a rule asked for; the rules of an older match have no offer. Version 11 added notices of war, calls to arms, who broke a pact a short while ago, and which recruits in the queues a rule asked for; an older match has none. Version 12 added war points and peace conferences; the wars of an older match start with no points. Version 13 added vassalages, the taxes of the hour that tribute is taken from, and the nations that were annexed; an older match has none. Version 14 added who has lost the game, who has won it, and what became of the economy and the land of those who lost; in an older match nobody has lost, and a nation that is bankrupt or without land in it is judged when it goes on. Version 15 added the Congress; an older match has no proposals and no result, and goes on with the next vote of its calendar. Version 16 added blockades and the reports of raids; an older match has none, and its fleets begin to hold harbours when it goes on. Version 17 added the war points of wars that are over and the bands of the last scores; an older match starts with none of either. Only copying the state holds up the tick loop; compressing and storing happen beside it.
+A snapshot is written every 5 minutes of play and on graceful shutdown. It holds the whole state and the commands that still wait, up to `last_seq`. Its format has a version and a checksum, and the server refuses a version it does not know. A new field in the state raises the version. `Coder.Since` then lets the field start empty when an older snapshot is read, so version 1 still loads. What cannot be empty is worked out: version 4 added technology, and nations of an older match know what they started with. Version 5 added strength, and older units have all of it; the secret for the luck of combat then comes from the hash of the state. It also added spies and sabotage, and in an older match nobody has spies. Version 6 added routs, and units of an older match that have no morale left rout when it is read. It also added unrest and new provinces, and an older match has neither. Version 7 added embassies, trade agreements and embargoes in treaties, and the figures that embassies show; an older match has none. It also added supply, and units of an older match are all supplied. Version 8 added how far subsidies and loans are, who is aboard a ship, occupations and sieges; an older match has none. Version 9 added wars, truces and what gives a nation a cause for war, reserves and standing orders, and which of the workers in training a rule asked for; an older match has none. Version 10 added the open offers of standing orders, and which buildings in the queues a rule asked for; the rules of an older match have no offer. Version 11 added notices of war, calls to arms, who broke a pact a short while ago, and which recruits in the queues a rule asked for; an older match has none. Version 12 added war points and peace conferences; the wars of an older match start with no points. Version 13 added vassalages, the taxes of the hour that tribute is taken from, and the nations that were annexed; an older match has none. Version 14 added who has lost the game, who has won it, and what became of the economy and the land of those who lost; in an older match nobody has lost, and a nation that is bankrupt or without land in it is judged when it goes on. Version 15 added the Congress; an older match has no proposals and no result, and goes on with the next vote of its calendar. Version 16 added blockades and the reports of raids; an older match has none, and its fleets begin to hold harbours when it goes on. Version 17 added the war points of wars that are over and the bands of the last scores; an older match starts with none of either. Version 18 added what the timeline of the results needs, daily totals and adopted resolutions; that of an older match starts when it goes on. The last tick of a match is not in the snapshot: like the seed, it comes from `matches` whenever a match starts or is recovered. Only copying the state holds up the tick loop; compressing and storing happen beside it.
 
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
@@ -154,7 +154,10 @@ Recovery loads the newest snapshot, checks its state hash, and tries the one bef
 
 - The state is the source of truth. `eliminated_tick` and `elimination` of the seat, and `status`, `finished_at` and `winner_seat` of the match, are written from it at once, under the same fencing token as every other write. If that fails, it is tried again with each renewal of the lease, and once more after a recovery, so a crash in between loses nothing. Writing twice changes nothing.
 - The lobby, the tickets and the bots read the database. Until it knows of a loss, the match itself refuses the seat.
-- A match that is over writes its last snapshot and becomes `finished`. The results come with P7-10.
+- **The time** is up at the end of the tick `end_tick`, after everything else in that tick. `sim/state` decides this from the number that it got with the match, so a replay ends at the same tick. A match that is past it ends with its next tick.
+- **The order at the end:** the loop stops, the last snapshot is saved, then the players get `GameOver`, and then the results are written. If the snapshot cannot be saved, nobody is told that the match is over, because after a recovery its last ticks run again. The sockets close with 4007 then.
+- **The results are written exactly once.** `store.FinishMatch` is one SQL statement. It makes a `running` match `finished`, and the winner, the losers, `match_results`, `match_events` and `match_daily_scores` all hang on that change. So there is all of it or nothing, and a second attempt finds a finished match and changes nothing. The fencing token keeps out a server that has lost the match.
+- **After a crash** another server finds the match still `running` and recovers it. From the last snapshot, or from an older one and the command log, it comes to the same end, since the results depend on nothing but the state. `TestResultsAreWrittenExactlyOnce` lets a server die at each of these moments.
 
 A match that fails for any other reason than the database is left alone until the server restarts, because it would fail again in the same way.
 
@@ -252,9 +255,10 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 
 | Request | Body | Success |
 | --- | --- | --- |
-| `GET /api/matches` | None | 200 `{"open": [summary], "mine": [summary]}` |
+| `GET /api/matches` | None | 200 `{"open": [summary], "mine": [summary], "finished": [summary]}` |
 | `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
 | `GET /api/matches/{id}` | None | 200 details |
+| `GET /api/matches/{id}/results` | None | 200 [results](#results-of-a-match). 409 `no_results` before the end |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
 | `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
 | `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
@@ -265,9 +269,9 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
 
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
-- `open` holds the newest 100 public matches that the player can join. `mine` holds the player's active matches.
+- `open` holds the newest 100 public matches that the player can join. `mine` holds the player's active matches, and `finished` the last 20 that are over.
 - A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private` and `created_at`.
-- **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked` and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null.
+- **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked` and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null, and `ended_by`: `time`, `last_nation`, `nobody`, or null while the match goes on.
 - The host takes seat 1. Joining twice changes nothing and succeeds.
 - A player who has [lost](gameplay.md#elimination) keeps the seat and can still see the details. Joining again is refused with 409 `eliminated`, by ID and by code. The match is no longer in `mine` and does not count as active.
 - Leaving is possible only in the lobby. It frees the seat and a reserved nation.
@@ -383,10 +387,21 @@ An error is `{"error": "<code>"}`:
 | 401 | `not_signed_in` |
 | 403 | `foreign_origin`, `premium_required`, `not_host` |
 | 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. So does asking for a ticket without controlling a seat. |
-| 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match) |
+| 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match), `no_results` (the match is not over, or it ended before there were results) |
 | 413 | `too_large` |
 | 429 | `rate_limited`: only for a ticket, see [rate limits](#rate-limits). The header `Retry-After` says in whole seconds, at least 1, when to ask again |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
+
+### Results of a match
+
+Everybody with a seat in a match gets its [results](gameplay.md#results) once it is `finished`. What they may contain is in [anti-cheat](anti-cheat.md#what-the-results-show).
+
+- **The match:** `id`, `name`, `duration_days`, `ended_by`, `end_tick` (the tick in which it ended) and `winner`, a `seat_no` or null.
+- **`ranking`**, the best first: `rank`, `seat_no`, `player`, `you`, `controller`, `bot_level`, `nation`, `economy`, `diplomacy`, `military`, `total`, `elimination` and `eliminated_tick`. A bot and a deleted account have no `player`, as in the details.
+- **`events`**, the oldest first: `tick`, `kind` (`annexation`, `embargo`, `claim` or `condemnation`), `seat_no` (was annexed, or brought the resolution), `other_seat` and `province`, which is null except for a claim. How nations lost is only in the ranking.
+- **`days`**, the oldest first: `tick` and `totals`, with `seat_no` and `total` of each nation that was in the game.
+
+`web/src/features/results` shows them at `/results/{id}`, from the screen at the end of a match and from the list of finished matches. The results are written a moment after `GameOver`, so the page asks again every second, 30 times at most, and then offers to try again.
 
 ## Network protocol
 
@@ -577,7 +592,7 @@ The server refuses a handshake with a status that a page cannot read: 401 `inval
 | 4009 | Too many messages | A bug or a flood. Reconnect, waiting longer each time |
 | 4010 | The game is over for the player, after a `GameOver` | Show how it ended |
 
-**Game over:** when the player has lost or the match has ended, the server sends the results of commands that it still owes, then `GameOver` with the route, the tick and the winner if there is one, and closes with 4010. No view follows. A ticket is refused with 409 `eliminated` for a player who has lost, and `match_over` for others once the match is finished. A socket that opens before the database knows of the loss gets `Welcome` and `GameOver`.
+**Game over:** when the player has lost or the match has ended, the server sends the results of commands that it still owes, then `GameOver` with the route, the tick, the winner if there is one and whether the time was up, and closes with 4010. No view follows. A ticket is refused with 409 `eliminated` for a player who has lost, and `match_over` for others once the match is finished. A socket that opens before the database knows of the loss gets `Welcome` and `GameOver`.
 
 A client that takes nothing gets no code either, and sees 1006.
 

@@ -78,7 +78,7 @@ A match that runs for days and ends fairly.
 
 ## P7-10: Match end and results
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-09, P2-11
 - **Files:** `server/internal/match`, `web/src/features/results`
 - **Do:** End at the exact tick, save results, and show a ranked summary with a timeline.

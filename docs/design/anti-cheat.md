@@ -315,10 +315,10 @@ The non-interference test gives others secret votes in a Congress. `TestPlantedL
 
 ### What the scores show
 
-The [score](gameplay.md#score) of a nation follows from its army, its treasury and its stocks, which are secret, and from those of the leader. So the exact scores never leave the server. Everybody in the match gets the same scoreboard:
+The [score](gameplay.md#score) of a nation follows from its army, its treasury and its stocks, which are secret, and from those of the leader. So the exact scores do not leave the server as long as the match goes on. [Afterwards](#what-the-results-show) they do. Everybody in the match gets the same scoreboard:
 
 - **One of five words** for each of the three categories of each nation, and the tick that they are from. No number, no total, and the nations in the order of their keys, so that nothing says who is ahead within a word.
-- **Six hours old.** The state keeps the words of the last hours and only hands out the newest that is old enough. It keeps no exact score. What a nation does now shows nowhere before.
+- **Six hours old.** The state keeps the words of the last hours and only hands out the newest that is old enough. It keeps no exact score there. What a nation does now shows nowhere before.
 - **The own nation like any other.** A player knows its own army. Its exact share would tell it that of the leader, and at once if it were not old.
 - **A nation that has lost** is left out, also of samples from before. That it has lost is public anyway.
 - **In the first hours** there is no scoreboard, and a match from before there were scores starts with none.
@@ -330,6 +330,19 @@ The [score](gameplay.md#score) of a nation follows from its army, its treasury a
 - A word that changes says that something crossed a limit in one hour, six hours ago. It can be the nation itself, or the leader that it is compared with. A player who changes its own army on purpose to find a limit gets one answer an hour, about a state that is long gone.
 
 The non-interference test runs its pairs for less than six hours, so they must show no scoreboard at all. Further pairs go on for longer. A hidden army or treasury changes nothing in the view for six hours, then only the scoreboard, and nothing at all if every nation stays in its band. Planted leaks are the words of this moment, the exact scores of others, the exact score of the player, its own words without the delay, and who leads.
+
+### What the results show
+
+Once a match is over, its secrets can no longer help anybody in it. Everybody who has a seat, also a player who lost early, gets the [results](gameplay.md#results): the exact scores, how each nation lost, public events, and the total of each nation after each day. They contain no map, no stocks, no units and no treaties, and an event is only what everybody was told when it happened.
+
+**Before the end nobody gets any of it**, and nothing tells that it is there:
+
+- **The daily totals are kept in the state while the match runs**, because they cannot be worked out later. They are exact, so they are not on the scoreboard, whose words are made to be shown, but in the `victory.Archive`. `state` never hands the archive to `sim/vision`, so no view can hold it. The adopted resolutions beside them are public anyway.
+- **Nothing goes to the database before the end.** The rows of the results are written in the same statement that makes the match `finished`.
+- **One answer for all.** `GET /api/matches/{id}/results` answers 409 `no_results` for every match that is not over, whatever happens in it, and does not look for results at all then. Whoever has no seat gets the same 404 as for a match that does not exist, also while a public match is still in the lobby.
+- **The end is told once it is certain.** Players hear who has won only after the last snapshot is saved. Otherwise a crash could run the last ticks again, with other commands, and somebody else would win.
+
+Somebody in two matches learns nothing about the one that goes on, because each has scores of its own. The non-interference test has the daily totals among its planted leaks, and another test runs a match over the end of a day and checks that no view changes with them.
 
 ### What an alliance shows
 
