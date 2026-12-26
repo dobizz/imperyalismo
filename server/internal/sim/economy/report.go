@@ -99,15 +99,40 @@ type TrainingReport struct {
 // It holds nothing about other nations. A province that has changed hands shows its new owner neither the
 // orders of the old one nor what its buildings made for it.
 func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
-	n := e.nation(id)
-	if n == nil {
-		return Report{}
+	return e.Reporter(w, l)(id)
+}
+
+// Reporter returns [Economy.Report] for the state as it is now. What the reports of all nations need is worked out only
+// once, so use it for several nations, and before anything changes.
+func (e *Economy) Reporter(w *world.World, l *Ledger) func(world.NationID) Report {
+	governance, loads := e.administration(w) // It works out the links too.
+	deposits := make([][]world.Deposit, len(e.provinces))
+	for d := range w.Deposits() {
+		at := w.Tile(d.Hex).Province - 1
+		deposits[at] = append(deposits[at], d)
 	}
+	provinces := make([][]world.Province, len(e.nations)) // By position in Economy.nations.
+	for p := range w.Provinces() {
+		if at, ok := e.position(p.Owner); ok {
+			provinces[at] = append(provinces[at], p)
+		}
+	}
+	return func(id world.NationID) Report {
+		at, ok := e.position(id)
+		if !ok {
+			return Report{}
+		}
+		return e.report(l, id, governance[at], provinces[at], loads, deposits)
+	}
+}
+
+// report is Report with the provinces of the nation, and with the loads and deposits of all provinces, by position.
+func (e *Economy) report(l *Ledger, id world.NationID, g Governance, provinces []world.Province, loads []Load, deposits [][]world.Deposit) Report {
+	n := e.nation(id)
 	account := NationAccount(id)
 	r := Report{Money: l.Balance(account, Money), Debt: n.debt, Finances: e.Finances(l, id), Flows: l.LastFlows(id), Transport: n.transport}
-	governance, loads := e.administration(w) // It works out the links too.
 	links := e.network.links
-	r.Governance = governance[e.nationAt(id)]
+	r.Governance = g
 	if n.stage() == Insolvent {
 		r.BankruptAt = n.insolventSince + e.rules.balance.bankruptcy
 	}
@@ -116,25 +141,18 @@ func (e *Economy) Report(w *world.World, l *Ledger, id world.NationID) Report {
 			r.Stock = append(r.Stock, Amount{asset, amount})
 		}
 	}
-	deposits := make([][]world.Deposit, len(e.provinces))
-	for d := range w.Deposits() {
-		at := w.Tile(d.Hex).Province - 1
-		deposits[at] = append(deposits[at], d)
-	}
-	for p := range w.Provinces() {
-		if p.Owner == id {
-			province := e.reportProvince(l, id, p, deposits[p.ID-1])
-			province.Connection, province.Load = links[p.ID-1], loads[p.ID-1]
-			province.Unrest = int(e.provinces[p.ID-1].unrest)
-			if rate := n.rules.balance.unrestRate(r.Governance); p.Occupier != 0 {
-				province.UnrestPerHour = 0
-			} else if rate > 0 {
-				province.UnrestPerHour = int(rate)
-			} else {
-				province.UnrestPerHour = -int(min(n.rules.balance.unrestDecay, int64(province.Unrest)))
-			}
-			r.Provinces = append(r.Provinces, province)
+	for _, p := range provinces {
+		province := e.reportProvince(l, id, p, deposits[p.ID-1])
+		province.Connection, province.Load = links[p.ID-1], loads[p.ID-1]
+		province.Unrest = int(e.provinces[p.ID-1].unrest)
+		if rate := n.rules.balance.unrestRate(r.Governance); p.Occupier != 0 {
+			province.UnrestPerHour = 0
+		} else if rate > 0 {
+			province.UnrestPerHour = int(rate)
+		} else {
+			province.UnrestPerHour = -int(min(n.rules.balance.unrestDecay, int64(province.Unrest)))
 		}
+		r.Provinces = append(r.Provinces, province)
 	}
 	return r
 }
