@@ -178,7 +178,7 @@ func TestDemandsCost(t *testing.T) {
 	// Half for what one occupies or owned at the start.
 	occupy(t, x.w, capital, 2, 5)
 	x.must(x.x.Demand(opens, x.w, x.wars, 2, 1, Demands{Provinces: []world.ProvinceID{capital, a}}))
-	x.wars.homelands = append(x.wars.homelands, homeland{2, a})
+	x.wars.homelands[2] = append(x.wars.homelands[2], a)
 	x.must(x.demand(opens, 2, 2_000_000, capital, a))
 	if got := x.x.Cost(x.w, x.wars, 3, 1, a); got != 20 {
 		t.Errorf("for another it costs %d", got)

@@ -14,7 +14,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-02: Headless match tool
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-01, P7-10
 - **Files:** `server/cmd/simulate`
 - **Do:** Run bot matches at full speed and output results as JSON.
@@ -46,7 +46,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-06: Four difficulty levels
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-03, P8-04, P8-05, P8-02
 - **Files:** `server/internal/bots`, `content/balance`
 - **Do:** Set decision interval, planning depth and quality per level, with no bonuses.

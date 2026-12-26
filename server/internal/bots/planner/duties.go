@@ -69,7 +69,7 @@ func (t *talks) settle(p *power, x *pb.WarPoints, c *pb.PeaceConference) {
 	balance := int64(x.GetOwn()) - int64(x.GetOther())
 	number := func(key string) int64 { n, _ := t.rules.set.Balance.Get(key); return n.Value }
 	provinces, ducats := t.demands(p, balance, number)
-	done := t.front.memory.target == "" || balance >= enoughBalance || t.warMinutes(p) >= longWar
+	done := len(t.front.memory.campaigns) == 0 || balance >= enoughBalance || t.warMinutes(p) >= longWar
 	if c == nil {
 		if done && len(provinces)+int(ducats) > 0 && balance >= number("conference_balance_minimum") && x.GetOpenTick() <= t.view.GetTick() {
 			t.say(&pb.Command{Intention: &pb.Command_OpenConference{OpenConference: &pb.OpenConference{Nation: p.nation}}})
@@ -179,9 +179,7 @@ func (t *talks) answerConference(c *pb.PeaceConference) {
 }
 
 const (
-	// courtsAtOnce is how many minor nations are courted at a time, and hopelessMinutes for how long a rival may have
-	// more favour before the nation gives up.
-	courtsAtOnce    = 2
+	// hopelessMinutes is for how long a rival may have more favour before the nation gives up.
 	hopelessMinutes = 8 * 60
 	// courtAgain is for how long it leaves that minor nation alone then, and raiseMinutes how long lies between two looks
 	// at whether it could pay more.
@@ -200,7 +198,7 @@ func (t *talks) court() {
 	}
 	number := func(key string) int64 { n, _ := t.rules.set.Balance.Get(key); return n.Value }
 	point, most, full := number("minor_favour_subsidy_ducats"), number("minor_favour_subsidy_maximum"), number("minor_favour_joins")
-	courted, spare := 0, t.spare()
+	courted, spare := int64(0), t.spare()
 	// The patience differs between the bots, so of two who block each other one gives up first.
 	patience := hopelessMinutes + t.memory.seed
 	// affords returns the highest subsidy that the nation can pay for the whole way, half of it from what it will earn.
@@ -254,7 +252,7 @@ func (t *talks) court() {
 			choice, least = m, apart
 		}
 	}
-	if choice == nil || courted >= courtsAtOnce || len(t.self.wars) > 0 || t.self.reputation < number("minor_suitor_reputation") {
+	if choice == nil || courted >= t.rules.level.Courts || len(t.self.wars) > 0 || t.self.reputation < number("minor_suitor_reputation") {
 		return
 	}
 	for _, owner := range t.owners {

@@ -83,7 +83,7 @@ type talks struct {
 	*plan
 	*powers
 	left   int             // Commands that may still be given.
-	sent   int             // Open proposals of the nation.
+	sent   int64           // Open proposals of the nation.
 	open   map[string]bool // Nations with an open proposal, in either direction.
 	spoken map[string]bool // Nations with which something was agreed or proposed in this round.
 }
@@ -316,7 +316,7 @@ func (t *talks) weighTechnology(d *deal, p *power, x *pb.TreatyTechnology) {
 			}
 			tech, _ := t.rules.set.Techs.Get(u.GetTechnology())
 			worth := u.GetMoney() + u.GetPaper()*t.rules.worth[paper]/unit
-			if t.gain(tech)*payback < worth {
+			if t.gain(tech)*t.rules.payback() < worth {
 				worth /= 4 // It would not look for it, but it may be of use one day.
 			}
 			d.promise(worth)

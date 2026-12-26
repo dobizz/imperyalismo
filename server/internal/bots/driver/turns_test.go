@@ -1,15 +1,26 @@
 package driver
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
+	"github.com/dobizz/imperyalismo/server/internal/bots"
+	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 )
 
 // dueAt returns the ticks at which a seat decides, looking at every step-th tick.
-func dueAt(level string, seat kernel.Seat, from, to, step kernel.Tick) []kernel.Tick {
-	turns := NewTurns(level, seat)
+func dueAt(t *testing.T, level string, seat kernel.Seat, from, to, step kernel.Tick) []kernel.Tick {
+	t.Helper()
+	set, err := loadContent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	turns, err := NewTurns(set, level, seat)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var due []kernel.Tick
 	for tick := from; tick <= to; tick += step {
 		if turns.Due(tick) {
@@ -37,22 +48,37 @@ func TestTurns(t *testing.T) {
 		"ticks caught up":      {"insane", 1, 0, 21, 3, []kernel.Tick{6, 12, 15, 21}},
 		"first look on a turn": {"insane", 1, 5, 11, 1, []kernel.Tick{10}},
 	} {
-		if got := dueAt(tt.level, tt.seat, tt.from, tt.to, tt.step); !slices.Equal(got, tt.want) {
+		if got := dueAt(t, tt.level, tt.seat, tt.from, tt.to, tt.step); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: decides at %v, want %v", name, got, tt.want)
 		}
 	}
 }
 
 func TestTheSeatsOfAMatchAreSpreadOverTheInterval(t *testing.T) {
-	for level, interval := range intervals {
+	set, err := loadContent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, level := range bots.Levels {
+		how, err := bots.LevelOf(set, level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		interval := kernel.Tick(how.Interval)
 		most := map[kernel.Tick]int{}
 		for seat := kernel.Seat(1); seat <= kernel.MaxSeats; seat++ {
-			most[dueAt(level, seat, 0, interval, 1)[0]]++
+			most[dueAt(t, level, seat, 0, interval, 1)[0]]++
 		}
 		for tick, n := range most {
 			if allowed := (kernel.MaxSeats + int(interval) - 1) / int(interval); n > allowed {
 				t.Errorf("%s: %d bots decide at tick %d, want at most %d", level, n, tick, allowed)
 			}
 		}
+	}
+}
+
+func TestNoTurnsWithoutTheNumbers(t *testing.T) {
+	if _, err := NewTurns(&content.Set{}, "easy", 1); !errors.Is(err, bots.ErrLevels) {
+		t.Errorf("error %v", err)
 	}
 }

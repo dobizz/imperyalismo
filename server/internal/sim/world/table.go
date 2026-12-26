@@ -30,6 +30,10 @@ func newTable[K ~uint16 | ~uint32, E entity[K]](rows []E) table[K, E] {
 
 // find returns the position of the first row whose ID is not below id, and whether it has that ID.
 func (t *table[K, E]) find(id K) (int, bool) {
+	// This is where it is as long as no row before it was removed. Provinces, towns and nations never are.
+	if i := int(id) - 1; i >= 0 && i < len(t.rows) && t.rows[i].entityID() == id {
+		return i, true
+	}
 	return slices.BinarySearchFunc(t.rows, id, func(e E, id K) int { return cmp.Compare(e.entityID(), id) })
 }
 
@@ -65,17 +69,19 @@ func (t *table[K, E]) remove(id K) bool {
 func (t *table[K, E]) all() iter.Seq[E] {
 	return func(yield func(E) bool) {
 		end := t.last
-		for i := 0; i < len(t.rows) && t.rows[i].entityID() <= end; {
-			id := t.rows[i].entityID()
-			if !yield(t.rows[i]) {
+		for i := 0; i < len(t.rows); {
+			row := t.rows[i]
+			id := row.entityID()
+			if id > end || !yield(row) {
 				return
 			}
-			if i >= len(t.rows) || t.rows[i].entityID() != id {
-				i, _ = t.find(id) // Rows were removed, so this one moved or is gone.
+			if i >= len(t.rows) || t.rows[i].entityID() != id { // Rows were removed, so this one moved or is gone.
+				var found bool
+				if i, found = t.find(id); !found {
+					continue
+				}
 			}
-			if i < len(t.rows) && t.rows[i].entityID() == id {
-				i++
-			}
+			i++
 		}
 	}
 }

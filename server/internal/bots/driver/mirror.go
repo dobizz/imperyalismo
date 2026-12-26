@@ -10,6 +10,10 @@ import (
 // mirror is the map of a view, kept up to date from the changes. Hexes count from west to east, row by row.
 type mirror struct {
 	hexes []hex
+	// rows holds the runs of each row as they were last made, and all of them one after another. A row is nil when it
+	// has changed since, and so is all then.
+	rows  [][]*pb.HexRun
+	all   []*pb.HexRun
 	names []string // Province and nation keys. The first is the empty one.
 }
 
@@ -38,6 +42,7 @@ func (m *mirror) put(runs []*pb.HexRun) {
 			owner: m.name(r.GetOwner()), occupier: m.name(r.GetOccupier()),
 		}
 		start := int(r.GetRow())*content.MapWidth + int(r.GetColumn())
+		m.touch(int(r.GetRow()))
 		for i, terrain := range r.GetTerrain() {
 			h.terrain = uint8(terrain) //nolint:gosec // A dozen kinds.
 			m.hexes[start+i] = h
@@ -49,6 +54,7 @@ func (m *mirror) put(runs []*pb.HexRun) {
 func (m *mirror) update(view *pb.ViewSnapshot, changes *pb.ViewDelta) {
 	if changes == nil || m.hexes == nil {
 		m.hexes, m.names = make([]hex, content.MapWidth*content.MapHeight), []string{""}
+		m.rows, m.all = make([][]*pb.HexRun, content.MapHeight), nil
 		m.put(view.GetHexes())
 		return
 	}
@@ -65,6 +71,9 @@ func (m *mirror) update(view *pb.ViewSnapshot, changes *pb.ViewDelta) {
 		for i := 0; i+1 < len(stretches); i += 2 {
 			start := end + int(stretches[i])
 			end = start + int(stretches[i+1])
+			for row := start / content.MapWidth; row*content.MapWidth < end; row++ {
+				m.touch(row)
+			}
 			for at := start; at < end; at++ {
 				h := &m.hexes[at]
 				h.visible, h.lastSeen = c.GetVisible(), c.GetLastSeenTick()
@@ -79,22 +88,41 @@ func (m *mirror) update(view *pb.ViewSnapshot, changes *pb.ViewDelta) {
 	}
 }
 
-// runs returns the map as a snapshot has it.
+// touch notes that a row changes.
+func (m *mirror) touch(row int) { m.rows[row], m.all = nil, nil }
+
+// runs returns the map as a snapshot has it. Most of it is the same as the last time, so nobody may change it.
 func (m *mirror) runs() []*pb.HexRun {
-	var runs []*pb.HexRun
+	if m.all != nil {
+		return m.all
+	}
+	var all []*pb.HexRun
+	for row := range m.rows {
+		if m.rows[row] == nil {
+			m.rows[row] = m.row(row)
+		}
+		all = append(all, m.rows[row]...)
+	}
+	m.all = all
+	return all
+}
+
+// row returns the runs of a row, which is never nil.
+func (m *mirror) row(row int) []*pb.HexRun {
+	runs := []*pb.HexRun{}
 	var run *pb.HexRun
 	var last hex
-	for i, h := range m.hexes {
+	for column, h := range m.hexes[row*content.MapWidth : (row+1)*content.MapWidth] {
 		terrain := pb.Terrain(h.terrain)
 		if terrain == pb.Terrain_TERRAIN_UNSPECIFIED {
 			run = nil
 			continue
 		}
 		h.terrain = 0 // The terrain may differ within a run.
-		if column := i % content.MapWidth; run == nil || column == 0 || h != last {
+		if run == nil || h != last {
 			last = h
 			run = &pb.HexRun{
-				Column: uint32(column), Row: uint32(i / content.MapWidth), //nolint:gosec // Never negative.
+				Column: uint32(column), Row: uint32(row), //nolint:gosec // Never negative.
 				Province: m.names[h.province], Visible: h.visible, LastSeenTick: h.lastSeen,
 				Owner: m.names[h.owner], Occupier: m.names[h.occupier],
 			}

@@ -505,8 +505,8 @@ func TestOneSiegeAfterAnother(t *testing.T) {
 	step()
 	v.Tick += stalledTicks
 	step("attack [2 3] to p2+0") // It stands still for too long, so the army looks for another town.
-	if p.memory.target != "p2" {
-		t.Errorf("the target is %q", p.memory.target)
+	if c := p.memory.campaigns; len(c) != 1 || c[0].province != "p2" {
+		t.Errorf("the campaigns are %v", c)
 	}
 
 	// Peace.
@@ -524,8 +524,8 @@ func TestATownThatFellIsNoTarget(t *testing.T) {
 	setMoney(v, 0)
 	add(v, "kongo", "pikemen", 4, 0, 0)
 	p := brainOf(t)
-	p.memory.target = "p1"
-	if armyOrders(p, v); p.memory.target != "" {
+	p.memory.campaigns = []campaign{{"p1", 0}}
+	if armyOrders(p, v); len(p.memory.campaigns) > 0 {
 		t.Error("it still goes for the town")
 	}
 }

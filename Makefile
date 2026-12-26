@@ -127,6 +127,21 @@ cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
 bench: ## Measure the ticks of a full match, see tests/load/README.md
 	cd server && go run ./cmd/loadbench
 
+.PHONY: simulate
+# Built and then started, because `go run` does not wait for the results after Ctrl-C.
+simulate: ## Play matches of bots at full speed and print the results as JSON, for example ARGS="-matches 4 -nations 8 -levels medium,hard"
+	@cd server && go build -o bin/simulate ./cmd/simulate && exec bin/simulate $(ARGS)
+
+.PHONY: bot-levels
+# Few matches only show that the order is not turned around. The full check of the levels takes about 4 hours:
+# make bot-levels BOT_LEVELS_MATCHES=100 BOT_LEVELS_LEAST=65
+bot-levels: ## Let each level of bots play against the next higher one, which must win. Takes about 12 minutes
+	cd server && go build -o bin/simulate ./cmd/simulate
+	@cd server && for pair in easy,medium medium,hard hard,insane; do \
+		bin/simulate -compare $$pair -seed $(or $(BOT_LEVELS_SEED),1) -matches $(or $(BOT_LEVELS_MATCHES),4) -least $(or $(BOT_LEVELS_LEAST),50) \
+			> bin/levels-$$pair.json || exit 1; \
+	done
+
 .PHONY: bot-trial
 # The length has its default here and not in a variable, which would reach the tests of every other target.
 bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together for one, then time their decisions at war. Takes about 10 minutes

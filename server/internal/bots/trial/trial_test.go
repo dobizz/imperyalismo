@@ -177,7 +177,7 @@ func TestAloneForHalfADay(t *testing.T) {
 	for i, nation := range []string{"muscovy", "venice", "denmark", "ming_china", "kongo"} {
 		t.Run(nation, func(t *testing.T) {
 			t.Parallel()
-			early, late, err := alone(t.Context(), set, 100+i, nation, levels[i%3], planner.New, 7, day/2)
+			early, late, err := alone(t.Context(), set, 100+i, nation, levels[i%len(levels)], planner.New, 7, day/2)
 			t.Logf("\n%s\n%s\n%s", heading, &early, &late)
 			if err != nil {
 				t.Fatal(err)
@@ -381,7 +381,7 @@ func progress(format string, args ...any) {
 	_, _ = fmt.Fprintf(os.Stderr, "%s "+format+"\n", append([]any{time.Now().Format(time.TimeOnly)}, args...)...)
 }
 
-// BOT_TRIAL_NATIONS names those to play, or all if it is empty.
+// BOT_TRIAL_NATIONS names those to play, or all if it is empty. BOT_TRIAL_LEVEL is the level of all, which take turns otherwise.
 func TestAloneForAWholeMatch(t *testing.T) {
 	days, set := max(2, trialDays(t)), load(t)
 	list := nations(set)
@@ -404,15 +404,16 @@ func TestAloneForAWholeMatch(t *testing.T) {
 			}
 			began := time.Now()
 			number := slices.Index(nations(set), nation) + 1
-			early, late, err := alone(ctx, set, number, nation, levels[number%3], planner.New, 7, int(days)*day)
+			level := cmp.Or(os.Getenv("BOT_TRIAL_LEVEL"), levels[number%len(levels)])
+			early, late, err := alone(ctx, set, number, nation, level, planner.New, 7, int(days)*day)
 			results[i] = late
 			if err == nil && 2*late.people < 3*early.people { // It takes less than two days to grow so much.
 				err = errors.New("no growth")
 			}
-			progress("seed %d, %s: %v in %s\n%s", number, nation, cmp.Or(err, errors.New("passed")), time.Since(began).Round(time.Second), &late)
+			progress("seed %d, %s, %s: %v in %s\n%s", number, nation, level, cmp.Or(err, errors.New("passed")), time.Since(began).Round(time.Second), &late)
 			if err != nil && !errors.Is(err, context.Canceled) {
 				failures.Add(1)
-				t.Errorf("seed %d, %s: %v", number, nation, err)
+				t.Errorf("seed %d, %s, %s: %v", number, nation, level, err)
 				stop()
 			}
 		}()

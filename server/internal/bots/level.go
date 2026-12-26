@@ -1,0 +1,107 @@
+package bots
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+)
+
+// Levels are all levels of bots, from the weakest to the strongest.
+var Levels = []string{"easy", "medium", "hard", "insane"}
+
+// defaultLevel is used for a level that is not known.
+const defaultLevel = "medium"
+
+// Level says how well a bot plays. All of it is about what the brain thinks of and how often: no level sees more, has more
+// or may do more than another. What each number means is in content/balance/bots.yaml.
+type Level struct {
+	// Interval is how many ticks lie between two decisions.
+	Interval int64
+
+	ResearchPayback int64 // Hours.
+	Surveys         int64
+	Granary         int64 // Hours.
+	Luxuries        int64 // Hours.
+
+	ArmyPeace, ArmyCause, ArmyFull int64 // Percent of the people.
+	Garrisons                      int64
+
+	Embassies    int64 // Hexes.
+	Proposals    int64
+	Courts       int64
+	CongressLike int64 // Points of relation.
+
+	WarOdds  int64 // Percent, or 0 if it never starts a war.
+	WarCause int64 // 1 if it needs a cause.
+	WarName  int64 // The reputation that it needs without one.
+	Fronts   int64
+	WarChest int64 // Ducats.
+	Spies    int64
+}
+
+// ErrLevels reports balance numbers of bots that are missing or make no sense.
+var ErrLevels = errors.New("invalid balance of the bots")
+
+// Prefix is how the balance numbers of all levels begin. The name of the level and that of the number follow.
+const Prefix = "bot_"
+
+// number is one of the numbers of a level, with its limits.
+type number struct {
+	name        string
+	least, most int64
+	of          func(*Level) *int64
+}
+
+// Everywhere is a distance in hexes that means everybody, also those whose land the nation does not know.
+const Everywhere = 1000
+
+var numbers = []number{
+	{"interval_ticks", 1, 3000, func(l *Level) *int64 { return &l.Interval }},
+	{"research_payback_hours", 0, 720, func(l *Level) *int64 { return &l.ResearchPayback }},
+	{"surveys", 0, 1000, func(l *Level) *int64 { return &l.Surveys }},
+	{"granary_hours", 8, 72, func(l *Level) *int64 { return &l.Granary }},
+	{"luxury_hours", 0, 72, func(l *Level) *int64 { return &l.Luxuries }},
+	{"army_peace_percent", 0, 25, func(l *Level) *int64 { return &l.ArmyPeace }},
+	{"army_cause_percent", 0, 25, func(l *Level) *int64 { return &l.ArmyCause }},
+	{"army_full_percent", 0, 25, func(l *Level) *int64 { return &l.ArmyFull }},
+	{"garrisons", 0, 2, func(l *Level) *int64 { return &l.Garrisons }},
+	{"embassy_hexes", 0, Everywhere, func(l *Level) *int64 { return &l.Embassies }},
+	{"proposals", 1, 10, func(l *Level) *int64 { return &l.Proposals }},
+	{"courts", 0, 10, func(l *Level) *int64 { return &l.Courts }},
+	{"congress_relation", -1000, 1000, func(l *Level) *int64 { return &l.CongressLike }},
+	{"war_odds_percent", 0, 1000, func(l *Level) *int64 { return &l.WarOdds }},
+	{"war_cause", 0, 1, func(l *Level) *int64 { return &l.WarCause }},
+	{"war_reputation", 0, 100, func(l *Level) *int64 { return &l.WarName }},
+	{"war_fronts", 1, 5, func(l *Level) *int64 { return &l.Fronts }},
+	{"war_chest_ducats", 0, 1_000_000, func(l *Level) *int64 { return &l.WarChest }},
+	{"spies", 0, 4, func(l *Level) *int64 { return &l.Spies }},
+}
+
+// LevelOf returns how a level plays by the balance numbers of the content. One that is not known plays like medium.
+func LevelOf(set *content.Set, name string) (Level, error) {
+	if !slices.Contains(Levels, name) {
+		name = defaultLevel
+	}
+	var l Level
+	var problems []error
+	for _, n := range numbers {
+		key := Prefix + name + "_" + n.name
+		p, ok := set.Balance.Get(key)
+		if !ok || p.Value < n.least || p.Value > n.most {
+			problems = append(problems, fmt.Errorf("%w: %s must be from %d to %d", ErrLevels, key, n.least, n.most))
+		}
+		*n.of(&l) = p.Value
+	}
+	return l, errors.Join(problems...)
+}
+
+// CheckLevels returns an error if the balance numbers of any level are missing or make no sense.
+func CheckLevels(set *content.Set) error {
+	problems := make([]error, len(Levels))
+	for i, name := range Levels {
+		_, problems[i] = LevelOf(set, name)
+	}
+	return errors.Join(problems...)
+}

@@ -192,6 +192,10 @@ type sight struct {
 	// known counts the hexes that are visible or explored.
 	known int
 	log   changeLog
+	// towns are the ones on them, made when it knew townsKnown hexes. Views share it, so it never changes. Use
+	// [Vision.knownTowns].
+	towns      []*pb.Town
+	townsKnown int
 	// economy is the nation's own, or nil before Follow. Feeds and views share it, so it never changes.
 	economy *pb.Economy
 	market  *pb.Market // The same.
@@ -343,9 +347,7 @@ func observe(w *world.World, params Params, spare state) state {
 		})
 	}
 	s.owners, s.occupiers = append(s.owners, 0), append(s.occupiers, 0) // There is no province 0.
-	for p := range w.Provinces() {
-		s.owners, s.occupiers = append(s.owners, p.Owner), append(s.occupiers, p.Occupier)
-	}
+	s.owners, s.occupiers = w.Holders(s.owners, s.occupiers)
 	if params.Watched != nil {
 		s.watched = slices.AppendSeq(s.watched, params.Watched)
 	}

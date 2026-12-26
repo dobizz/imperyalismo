@@ -112,10 +112,11 @@ func (v *Vision) readBooks() {
 	if v.books.Armies != nil {
 		v.armiesRevision = v.books.Armies.Revision()
 	}
+	report := v.books.Economy.Reporter(v.world, v.books.Ledger)
 	for id, s := range v.nations {
 		if s != nil && !s.minor {
 			nation := world.NationID(id) //nolint:gosec // An index.
-			now := v.viewEconomy(v.books.Economy.Report(v.world, v.books.Ledger, nation))
+			now := v.viewEconomy(report(nation))
 			v.viewRecruits(now, nation)
 			s.economy = reuse(s.economy, now)
 		}

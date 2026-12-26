@@ -79,6 +79,9 @@ func (e *Economy) nationAt(id world.NationID) int {
 
 // position returns the place of a nation in nations, and whether it has an economy.
 func (e *Economy) position(id world.NationID) (int, bool) {
+	if i := int(id) - 1; i >= 0 && i < len(e.nations) && e.nations[i].id == id { // So it is as long as players come first.
+		return i, !e.nations[i].gone
+	}
 	i, ok := slices.BinarySearchFunc(e.nations, id, func(n nation, id world.NationID) int { return cmp.Compare(n.id, id) })
 	return i, ok && !e.nations[i].gone
 }

@@ -3,6 +3,7 @@ package planner
 import (
 	"slices"
 
+	"github.com/dobizz/imperyalismo/server/internal/bots"
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 )
@@ -55,6 +56,7 @@ func (b *building) does(good string) (work, bool) {
 // rules is what the planner needs of the game data, in lists whose order never changes.
 type rules struct {
 	warRules
+	level     bots.Level // How well the nation plays.
 	set       *content.Set
 	buildings []*building
 	byKey     map[string]*building
@@ -76,13 +78,14 @@ type rules struct {
 	mostOffers   int
 }
 
-func newRules(set *content.Set) *rules {
+func newRules(set *content.Set, level string) *rules {
 	number := func(key string) int64 {
 		n, _ := set.Balance.Get(key) // No match starts without them.
 		return n.Value
 	}
+	how, _ := bots.LevelOf(set, level) // Whoever starts a match has looked at the error.
 	r := &rules{
-		set: set, byKey: map[string]*building{}, food: map[string]bool{}, luxury: map[string]bool{},
+		level: how, set: set, byKey: map[string]*building{}, food: map[string]bool{}, luxury: map[string]bool{},
 		material: map[string]bool{},
 		coin:     map[string]int64{}, worth: map[string]int64{},
 		eats: number("food_per_population"), tax: number("tax_per_population"),

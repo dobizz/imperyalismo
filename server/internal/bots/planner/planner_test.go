@@ -133,7 +133,7 @@ func say(c *pb.Command) string {
 
 func brainOf(t testing.TB) *Planner {
 	t.Helper()
-	return New(bots.Game{Content: set(t), Nation: "kongo", Level: "easy"}).(*Planner)
+	return New(bots.Game{Content: set(t), Nation: "kongo", Level: "medium"}).(*Planner)
 }
 
 func decide(t testing.TB, view *pb.ViewSnapshot) []string {
@@ -662,12 +662,15 @@ func TestOrderKeys(t *testing.T) {
 		{Intention: &pb.Command_QueueResearch{QueueResearch: &pb.QueueResearch{Technology: "a"}}},
 		{Intention: &pb.Command_ProspectProvince{ProspectProvince: &pb.ProspectProvince{Province: "a"}}},
 		{Intention: &pb.Command_TrainWorkers{TrainWorkers: &pb.TrainWorkers{Province: "a"}}},
+		{Intention: &pb.Command_RecruitSpy{RecruitSpy: &pb.RecruitSpy{}}},
+		{Intention: &pb.Command_SendSpy{SendSpy: &pb.SendSpy{Nation: "a", Technology: "a"}}},
+		{Intention: &pb.Command_SendSpy{SendSpy: &pb.SendSpy{Nation: "b", Technology: "a"}}},
 		{Intention: &pb.Command_CancelOffer{CancelOffer: &pb.CancelOffer{}}},
 		{},
 	} {
 		keys[orderKey(c)] = true
 	}
-	if len(keys) != 8 {
+	if len(keys) != 11 {
 		t.Errorf("the keys are %v", keys)
 	}
 }
@@ -715,7 +718,7 @@ func TestTheSameViewGivesTheSameOrders(t *testing.T) {
 }
 
 func TestWhatGoodsAreWorth(t *testing.T) {
-	r := newRules(set(t))
+	r := newRules(set(t), "medium")
 	for _, good := range r.goods {
 		if r.worth[good] <= 0 || r.worth[good] > 50*unit {
 			t.Errorf("%s is worth %d", good, r.worth[good])

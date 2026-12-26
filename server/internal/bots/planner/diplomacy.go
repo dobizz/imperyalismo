@@ -10,9 +10,8 @@ import (
 )
 
 const (
-	// mostTalks is the most commands of diplomacy in one decision, and mostProposals the most open proposals of the
-	// nation. So nobody is flooded, and a person has time to read.
-	mostTalks, mostProposals = 3, 2
+	// mostTalks is the most commands of diplomacy in one decision. So nobody is flooded, and a person has time to read.
+	mostTalks = 3
 	// sameNation is how many minutes lie between two proposals to a nation, and afterRefusal how many after one that
 	// was declined, or to which nobody answered in that time. Then it is withdrawn.
 	sameNation, afterRefusal = 30, 6 * 60
@@ -209,7 +208,7 @@ const (
 // rest in money. It does so once, not to a known cheat, not for an agreement that it does not want at all, and not if
 // the proposal is itself an answer to one of its own.
 func (t *talks) counter(p *power, x *pb.Treaty, terms []*pb.TreatyTerm, d *deal, missing int64) bool {
-	if missing > max(smallSum, d.moved*smallChange/100) || t.sent >= mostProposals || t.memory.rests[p.nation] > 0 ||
+	if missing > max(smallSum, d.moved*smallChange/100) || t.sent >= t.rules.level.Proposals || t.memory.rests[p.nation] > 0 ||
 		p.trust() == 0 || d.soft < 0 && !d.vital {
 		return false
 	}

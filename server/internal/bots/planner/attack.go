@@ -106,43 +106,55 @@ func (f *front) field() force {
 	return slices.DeleteFunc(army, func(u *troop) bool { return !u.fit })
 }
 
-// attack leads the army against one town at a time.
+// campaign is a town that an army goes for, by its province, and the tick at which it last got on with it.
+type campaign struct {
+	province string
+	moved    int64
+}
+
+// attack leads armies against as many towns at a time as the level can think of, mostly one. What an earlier campaign has
+// taken is not free for a later one.
 func (f *front) attack() {
-	if f.memory.target != "" {
-		i := slices.IndexFunc(f.towns, func(t *town) bool { return t.province == f.memory.target })
-		if i < 0 || !f.hostile(f.towns[i]) {
-			f.memory.target = "" // It fell, or there is peace.
-		}
-	}
+	running := slices.DeleteFunc(f.memory.campaigns, func(c campaign) bool { // It fell, or there is peace.
+		i := slices.IndexFunc(f.towns, func(t *town) bool { return t.province == c.province })
+		return i < 0 || !f.hostile(f.towns[i])
+	})
+	f.memory.campaigns = running
 	army := f.field()
 	if len(army) == 0 {
 		return
 	}
 	targets := f.targets(f.enemies)
-	at := slices.IndexFunc(targets, func(x *target) bool { return x.town.province == f.memory.target })
-	if at < 0 { // Without its memory, it goes on with a siege.
-		at = slices.IndexFunc(targets, func(x *target) bool { return f.siege(x.town, f.nation) != nil })
-	}
-	if at >= 0 {
-		if x := targets[at]; f.goOn(x, army) {
-			f.memory.target = x.town.province
-			return
+	if len(running) == 0 { // Without its memory, it goes on with a siege.
+		if at := slices.IndexFunc(targets, func(x *target) bool { return f.siege(x.town, f.nation) != nil }); at >= 0 {
+			running = []campaign{{targets[at].town.province, f.tick}}
 		}
-		f.memory.pause(targetKey(targets[at].town), f.tick/ticksPerMinute)
 	}
-	f.memory.target = ""
-	for i, x := range targets {
-		if i == at {
+	f.memory.campaigns = nil
+	for _, c := range running {
+		at := slices.IndexFunc(targets, func(x *target) bool { return x.town.province == c.province })
+		if at < 0 {
 			continue
 		}
-		picked := f.pick(x, army)
-		if len(picked) >= smallest && f.rules.odds(picked, x.defenders, x.ground) >= x.needed {
-			f.memory.target, f.memory.moved = x.town.province, f.tick
-			f.march(x, picked)
-			return
+		x := targets[at]
+		targets = slices.Delete(targets, at, at+1)
+		if f.goOn(x, army.free(), &c) {
+			f.memory.campaigns = append(f.memory.campaigns, c)
+		} else {
+			f.memory.pause(targetKey(x.town), f.tick/ticksPerMinute)
 		}
 	}
-	if !f.pressed {
+	for _, x := range targets {
+		if int64(len(f.memory.campaigns)) >= f.rules.level.Fronts {
+			return
+		}
+		picked := f.pick(x, army.free())
+		if len(picked) >= smallest && f.rules.odds(picked, x.defenders, x.ground) >= x.needed {
+			f.memory.campaigns = append(f.memory.campaigns, campaign{x.town.province, f.tick})
+			f.march(x, picked)
+		}
+	}
+	if len(f.memory.campaigns) == 0 && !f.pressed {
 		f.scout(army, f.enemies)
 	}
 }
@@ -164,11 +176,11 @@ func (f *front) reinforce(x *target, picked, army force) force {
 	return picked
 }
 
-// goOn leads the army on to the target that it has, and returns false if it must give up.
-func (f *front) goOn(x *target, army force) bool {
+// goOn leads an army on to the target of its campaign, and returns false if it must give up.
+func (f *front) goOn(x *target, army force, c *campaign) bool {
 	if s := f.siege(x.town, f.nation); s == nil || s.GetPace() > 0 {
-		f.memory.moved = f.tick
-	} else if f.tick-f.memory.moved > stalledTicks {
+		c.moved = f.tick
+	} else if f.tick-c.moved > stalledTicks {
 		return false
 	}
 	// Whoever is there or on the way stays with the army, also if fewer would do.
@@ -266,42 +278,58 @@ func (f *front) overlord(nation string) string {
 	return ""
 }
 
-// causes returns the nations on which this one might declare war: it has a cause, no pact and no truce. A vassal cannot,
-// and nobody does on a vassal of its own. Bots leave minor nations alone.
+// causes returns the nations against which this one has a cause for war that it can use. A vassal can declare none.
 func (f *front) causes() []string {
 	if f.overlord(f.nation) != "" {
 		return nil
 	}
-	return slices.DeleteFunc(slices.Clone(f.view.GetWarfare().GetCauses()), func(n string) bool {
-		return f.rules.minor(f.view, n) || f.overlord(n) == f.nation || slices.Contains(f.pacts, n) || slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
-			return t.GetNation() == n && int64(t.GetUntilTick()) > f.tick
-		}) || !f.memory.allows("declare "+n, f.tick/ticksPerMinute)
-	})
+	return slices.DeleteFunc(slices.Clone(f.view.GetWarfare().GetCauses()), func(n string) bool { return !f.mayAttack(n) })
 }
 
-const (
-	// conquestOdds are those over all that the other nation is taken to have, without which this one starts no war.
-	conquestOdds = 200
-	// warChest is the money with which a war can be started.
-	warChest = 3 * reserveMoney
-)
+// mayAttack reports whether nothing binds the nation to be at peace with another one. Bots leave minor nations alone.
+func (f *front) mayAttack(n string) bool {
+	return !f.rules.minor(f.view, n) && f.overlord(n) != f.nation && !slices.Contains(f.pacts, n) &&
+		!slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
+			return t.GetNation() == n && int64(t.GetUntilTick()) > f.tick
+		}) && f.memory.allows("declare "+n, f.tick/ticksPerMinute)
+}
 
-// declare starts a war that the nation can win: with a cause, at peace with all others and with money, against a
-// neighbour whose town it can take and whose whole army it beats clearly.
+// prey returns the nations on which this one might declare war: those that it has a cause against, and at a level that
+// needs none all others that no pact, truce or vassalage protects, as long as its reputation is high enough. Each such war costs some of it.
+func (f *front) prey() []string {
+	list := f.causes()
+	if f.rules.level.WarCause > 0 || f.overlord(f.nation) != "" {
+		return list
+	}
+	for _, r := range f.view.GetRelations() {
+		if r.GetNation() == f.nation && int64(r.GetReputation()) < f.rules.level.WarName {
+			return list
+		}
+	}
+	for _, r := range f.view.GetRelations() {
+		if n := r.GetNation(); n != f.nation && !slices.Contains(list, n) && f.mayAttack(n) {
+			list = append(list, n)
+		}
+	}
+	return list
+}
+
+// declare starts a war that the nation can win: at peace with all others and with money, against a neighbour whose town it
+// can take and whose whole army it beats clearly.
 func (f *front) declare() {
-	if !f.mandate.war || len(f.enemies) > 0 || len(f.view.GetObligations().GetNotices()) > 0 || f.capital == nil {
+	if !f.mandate.war || f.rules.level.WarOdds == 0 || len(f.enemies) > 0 || len(f.view.GetObligations().GetNotices()) > 0 || f.capital == nil {
 		return
 	}
 	money := f.view.GetEconomy().GetFinances()
-	if money.GetStage() != pb.SolvencyStage_SOLVENCY_STAGE_SOLVENT || money.GetMoney() < warChest {
+	if money.GetStage() != pb.SolvencyStage_SOLVENCY_STAGE_SOLVENT || money.GetMoney() < f.rules.level.WarChest*unit {
 		return
 	}
-	causes := f.causes()
-	if len(causes) == 0 {
+	prey := f.prey()
+	if len(prey) == 0 {
 		return
 	}
 	army := f.field()
-	for _, x := range f.targets(causes) {
+	for _, x := range f.targets(prey) {
 		against := x.town.holder
 		if x.town.owner != against {
 			continue // Others are fighting for it.
@@ -311,14 +339,17 @@ func (f *front) declare() {
 		if friend := f.overlord(against); friend != "" { // It will come. Other pacts are not public.
 			all = append(all, f.host(friend)...)
 		}
-		if f.rules.odds(army.nearest(f.ways(x.town)), all, ground{cover: 100}) < conquestOdds ||
+		if f.rules.odds(army.nearest(f.ways(x.town)), all, ground{cover: 100}) < f.rules.level.WarOdds ||
 			f.rules.odds(army.nearest(f.ways(x.town)), x.defenders, x.ground) < x.needed {
 			continue
+		}
+		if f.spyOut(x.town) {
+			return
 		}
 		f.give(&pb.Command{Intention: &pb.Command_DeclareWar{DeclareWar: &pb.DeclareWar{Nation: against}}})
 		return
 	}
-	f.scout(army, causes)
+	f.scout(army, prey)
 }
 
 // strangers returns the land units of a nation at peace that are in sight.

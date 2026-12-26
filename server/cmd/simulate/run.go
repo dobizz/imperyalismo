@@ -1,0 +1,160 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"runtime"
+	"runtime/pprof"
+	"strings"
+	"time"
+
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/simulate"
+)
+
+// options are the flags.
+type options struct {
+	simulate.Options
+	profile string
+	// compare has the lower and the higher level, or nothing. The higher one must win at least so many percent.
+	compare []string
+	least   float64
+}
+
+func run(ctx context.Context, contentDir string, args []string, out, info io.Writer) (err error) {
+	o, err := parse(args, info)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(contentDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if o.Content, err = content.Load(root.FS()); err != nil {
+		return err
+	}
+	if o.profile != "" {
+		file, err := os.Create(o.profile)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = file.Close() }()
+		if err := pprof.StartCPUProfile(file); err != nil {
+			return err
+		}
+		defer pprof.StopCPUProfile()
+	}
+
+	began, done, ticks := time.Now(), 0, kernel.Tick(0)
+	o.Watch = func(m simulate.Match) {
+		done, ticks = done+1, ticks+m.Tick
+		_, _ = fmt.Fprintf(info, "%d of %d: seed %d, winner %s by %s after %.2f days, %s\n",
+			done, o.Matches, m.Seed, m.Winner, m.EndedBy, days(m.Tick), speed(m.Tick, m.Took))
+	}
+	matches, err := simulate.Run(ctx, o.Options)
+	if matches == nil { // Nothing has run.
+		return err
+	}
+	_, _ = fmt.Fprintf(info, "%d matches, %d at a time: %.2f days, %s\n", done, o.Parallel, days(ticks), speed(ticks, time.Since(began)))
+	results := struct {
+		Matches    []simulate.Match     `json:"matches"`
+		Comparison *simulate.Comparison `json:"comparison,omitempty"`
+	}{Matches: matches}
+	if o.compare != nil {
+		c := simulate.Compare(matches, o.compare[0], o.compare[1])
+		results.Comparison = &c
+		describe(info, &c)
+		if err == nil && c.Rate < o.least {
+			err = fmt.Errorf("%w: %s beat %s in %v%% of the matches, at least %v%% are needed", errRate, c.High.Level, c.Low.Level, c.Rate, o.least)
+		}
+	}
+	encoder := json.NewEncoder(out)
+	encoder.SetIndent("", "  ")
+	return errors.Join(err, encoder.Encode(results))
+}
+
+var errRate = errors.New("the higher level is not good enough")
+
+func describe(info io.Writer, c *simulate.Comparison) {
+	_, _ = fmt.Fprintf(info, "%s beat %s in %v of %d matches: %v%%, from %v%% to %v%% with a confidence of 95%%\n",
+		c.High.Level, c.Low.Level, c.High.Wins, c.Matches, c.Rate, c.Least, c.Most)
+	for _, s := range []simulate.Side{c.High, c.Low} {
+		_, _ = fmt.Fprintf(info, "%-6s  place %.1f, first in %d, score %.0f = economy %.0f + diplomacy %.0f + military %.0f, %d lost, %.0f orders a match, %.0f refused\n",
+			s.Level, s.Place, s.Winners, s.Total, s.Economy, s.Diplomacy, s.Military, s.Lost, s.Orders, s.Refused)
+	}
+}
+
+func days(ticks kernel.Tick) float64 { return float64(ticks) / float64(simulate.TicksPerDay) }
+
+func speed(ticks kernel.Tick, took time.Duration) string {
+	return fmt.Sprintf("%.1f days a minute in %s", days(ticks)/took.Minutes(), took.Round(time.Millisecond))
+}
+
+func parse(args []string, info io.Writer) (options, error) {
+	var o options
+	flags := flag.NewFlagSet("simulate", flag.ContinueOnError)
+	flags.SetOutput(info)
+	flags.Uint64Var(&o.Seed, "seed", 1, "seed of the first match; it counts up for the others")
+	flags.IntVar(&o.Matches, "matches", 1, "number of matches")
+	flags.Int64Var(&o.Days, "days", 7, "length of a match: 7, 14 or 30 days")
+	hours := flags.Float64("hours", 0, "end the matches after so many hours, at the pace of their length; 0 plays all of it")
+	seats := flags.String("seats", "", "nation:level for each seat, separated by commas; without the nation it is drawn, as in france:hard,:easy")
+	nations := flags.Int("nations", kernel.MaxSeats, "number of nations, drawn from the seed; not together with -seats")
+	levels := flags.String("levels", "medium", "levels of the drawn nations, separated by commas and repeated: easy, medium, hard, insane")
+	compare := flags.String("compare", "", "two levels, the lower one first, as in easy,medium: half of the nations get each, every seed is played twice with the levels swapped, and the results say who is better; instead of -levels and -seats")
+	flags.Float64Var(&o.least, "least", 0, "fail if the higher level of -compare wins a smaller part of the matches, in percent")
+	flags.IntVar(&o.Parallel, "parallel", max(1, runtime.NumCPU()/2), "matches at a time; they give the same results whatever it is")
+	flags.StringVar(&o.profile, "cpuprofile", "", "write a CPU profile to this file")
+	if err := flags.Parse(args); err != nil {
+		return o, err
+	}
+	if flags.NArg() > 0 {
+		return o, fmt.Errorf("%q is not a flag", flags.Arg(0))
+	}
+	given := map[string]bool{}
+	flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if given["seats"] && (given["nations"] || given["levels"]) {
+		return o, errors.New("-seats cannot go together with -nations or -levels")
+	}
+	if given["compare"] {
+		if o.compare = strings.Split(strings.ReplaceAll(*compare, " ", ""), ","); len(o.compare) != 2 || o.compare[0] == o.compare[1] || given["seats"] || given["levels"] {
+			return o, errors.New("-compare needs two different levels, without -seats and -levels")
+		}
+		o.Mirrored, *levels = true, *compare
+	} else if given["least"] {
+		return o, errors.New("-least needs -compare")
+	}
+	if given["hours"] {
+		end := math.Round(*hours * float64(kernel.Governance))
+		if !(end >= 1 && end <= float64(o.Days)*float64(simulate.TicksPerDay)) { // Not a number either.
+			return o, fmt.Errorf("-hours %v: a match of %d days ends after more than 0 and at most %d hours", *hours, o.Days, o.Days*24)
+		}
+		o.EndTick = kernel.Tick(end)
+	}
+	if given["seats"] {
+		for _, text := range strings.Split(*seats, ",") {
+			nation, level, ok := strings.Cut(strings.TrimSpace(text), ":")
+			if !ok {
+				return o, fmt.Errorf("-seats: %q is not like nation:level", text)
+			}
+			o.Seats = append(o.Seats, simulate.Seat{Nation: nation, Level: level})
+		}
+		return o, nil
+	}
+	if *nations < 1 || *nations > kernel.MaxSeats {
+		return o, fmt.Errorf("-nations %d: there can be from 1 to %d", *nations, kernel.MaxSeats)
+	}
+	list := strings.Split(*levels, ",")
+	for i := range *nations {
+		o.Seats = append(o.Seats, simulate.Seat{Level: strings.TrimSpace(list[i%len(list)])})
+	}
+	return o, nil
+}

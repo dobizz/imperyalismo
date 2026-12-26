@@ -74,10 +74,7 @@ func runVictory(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 
 // standings returns how the nations stand that are still in the game, by ID.
 func (s *State) standings(tick kernel.Tick) []victory.Standing {
-	lands := map[world.NationID]int{} // For lookup only.
-	for p := range s.World.Provinces() {
-		lands[p.Owner]++
-	}
+	lands := s.World.Lands()
 	// A match from before there was liquidation can have bankrupt nations. They get theirs in the next economy tick.
 	due := tick%kernel.Tick(kernel.Economy) == 0
 	var list []victory.Standing

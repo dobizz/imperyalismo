@@ -61,6 +61,8 @@ type front struct {
 	capital        *town // Is nil if the nation does not hold it.
 	// pressed is set while an enemy threatens a town.
 	pressed bool
+	// spied is set once a spy got an order in this decision.
+	spied bool
 
 	commands []*pb.Command
 }

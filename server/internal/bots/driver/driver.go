@@ -122,10 +122,14 @@ func (d *Driver) sync(ctx context.Context, running map[seatKey]*bot) {
 		if running[key] != nil {
 			continue // Also one that has ended with its match, which is not started again.
 		}
-		running[key] = b
+		turns, err := NewTurns(d.config.Content, b.level, b.seat)
+		if err != nil { // The server does not start with such content.
+			d.config.Logger.Error("a seat has no bot", "match", key.match, "seat", key.seat, "error", err)
+			continue
+		}
+		running[key], b.turns = b, turns
 		alive, stop := context.WithCancel(ctx)
 		b.stop = stop
-		b.turns = NewTurns(b.level, b.seat)
 		b.due = make(chan sight, 1)
 		d.work.Go(func() {
 			defer stop()

@@ -64,19 +64,13 @@ type claim struct {
 	holder   world.NationID
 }
 
-// homeland is a province that a nation owned at the start of the match.
-type homeland struct {
-	nation   world.NationID
-	province world.ProvinceID
-}
-
 // Wars holds who is at war with whom, the truces, and what gives a nation a cause for war. Create it with
 // [NewWars]. It is not safe for concurrent use.
 type Wars struct {
 	truceTicks, memory, transfer kernel.Tick
 	unrest                       int
-	// homelands are the provinces of the nations at the start, which follow from the content.
-	homelands []homeland
+	// homelands holds the provinces of each nation at the start, at the position of its ID. They follow from the content.
+	homelands [][]world.ProvinceID
 	// foes holds for each nation, at the position ID - 1, a bit for each nation that it is at war with. It
 	// follows from wars.
 	foes     []uint64
@@ -123,8 +117,11 @@ func NewWars(w *world.World) (*Wars, error) {
 		}
 		nations = max(nations, n.ID)
 		c, _ := set.Nations.Get(n.Key)
+		for int(n.ID) >= len(x.homelands) {
+			x.homelands = append(x.homelands, nil)
+		}
 		for _, ref := range c.Provinces {
-			x.homelands = append(x.homelands, homeland{n.ID, provinces[string(ref)]})
+			x.homelands[n.ID] = append(x.homelands[n.ID], provinces[string(ref)])
 		}
 	}
 	x.foes, x.earned = make([]uint64, nations), make([]int64, nations)
@@ -314,11 +311,8 @@ func (x *Wars) Causes(tick kernel.Tick, nation world.NationID, owner KnownOwner)
 			mark(w.offender)
 		}
 	}
-	for _, h := range x.homelands {
-		if h.nation != nation {
-			continue
-		}
-		if now, ok := owner(h.province); ok {
+	for _, id := range x.homelandsOf(nation) {
+		if now, ok := owner(id); ok {
 			mark(now)
 		}
 	}
@@ -333,6 +327,14 @@ func (x *Wars) Causes(tick kernel.Tick, nation world.NationID, owner KnownOwner)
 		}
 	}
 	return mask
+}
+
+// homelandsOf returns the provinces of a nation at the start.
+func (x *Wars) homelandsOf(nation world.NationID) []world.ProvinceID {
+	if int64(nation) >= int64(len(x.homelands)) {
+		return nil
+	}
+	return x.homelands[nation]
 }
 
 // Claim is a province that a nation has a claim to, and the nation that holds it as far as the claimant knows.
@@ -352,12 +354,9 @@ func (x *Wars) Claims(nation world.NationID, owner KnownOwner) []Claim {
 			list = slices.Insert(list, i, c)
 		}
 	}
-	for _, h := range x.homelands {
-		if h.nation != nation {
-			continue
-		}
-		if now, ok := owner(h.province); ok {
-			add(h.province, now)
+	for _, id := range x.homelandsOf(nation) {
+		if now, ok := owner(id); ok {
+			add(id, now)
 		}
 	}
 	for _, c := range x.claims {
