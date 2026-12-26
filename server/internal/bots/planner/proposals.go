@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/dobizz/imperyalismo/server/internal/bots"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 )
 
@@ -38,7 +39,7 @@ func (t *talks) withdraw() {
 
 // offer proposes terms to a nation, if that is possible, not too soon, and good for this one.
 func (t *talks) offer(p *power, terms ...*pb.TreatyTerm) bool {
-	if t.sent >= mostProposals || t.open[p.nation] || t.spoken[p.nation] || t.memory.rests[p.nation] > 0 {
+	if t.sent >= t.rules.level.Proposals || t.open[p.nation] || t.spoken[p.nation] || t.memory.rests[p.nation] > 0 {
 		return false
 	}
 	d := t.weigh(p, terms)
@@ -102,7 +103,7 @@ func (t *talks) propose() {
 		}
 	}
 	for _, p := range near {
-		if p.near() && !p.embassy {
+		if far := t.rules.level.Embassies; (int64(p.apart) <= far || far == bots.Everywhere) && !p.embassy {
 			t.offer(p, embassyTerm())
 		}
 	}

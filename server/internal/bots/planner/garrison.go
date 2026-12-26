@@ -17,8 +17,35 @@ const (
 	danger              // A town of the nation is threatened or lost.
 )
 
-// shares are the most that the army may take, in percent: of the people, and of the income for its upkeep.
-var shares = [...]struct{ people, income int64 }{peace: {4, 10}, cause: {8, 20}, war: {15, 35}, danger: {25, 50}}
+// share is the most that the army may take, in percent: of the people, and of the income for its upkeep.
+type share struct{ people, income int64 }
+
+// share depends on the level only as long as no enemy is near. A nation whose land is full of buildings cannot grow by
+// building any more, so it can have a larger army then.
+func (t *plan) share() share {
+	level := &t.rules.level
+	switch t.alert {
+	case danger:
+		return share{25, 50}
+	case war:
+		return share{max(15, level.ArmyFull), 35}
+	}
+	people := level.ArmyPeace
+	if t.alert == cause {
+		people = level.ArmyCause
+	}
+	if t.grown() {
+		people = max(people, level.ArmyFull)
+	}
+	return share{people, max(10, people*5/2)}
+}
+
+// What garrisons a level has.
+const (
+	capitalOnly = iota
+	nearOthers  // And the towns that are near the land of others.
+	everyTown
+)
 
 const (
 	// nearLand is how near land of others is to a town, in hexes, that needs a garrison for it. nearEnemy is how near
@@ -95,9 +122,19 @@ func (f *front) posts() (list []*town) {
 	if f.capital != nil {
 		list = append(list, f.capital)
 	}
+	if f.rules.level.Garrisons == capitalOnly {
+		return list
+	}
 	for _, b := range f.borders(nearLand, func(n string) bool { return !f.rules.minor(f.view, n) && !slices.Contains(f.pacts, n) }) {
 		if b.town != f.capital {
 			list = append(list, b.town)
+		}
+	}
+	if f.rules.level.Garrisons == everyTown {
+		for _, x := range f.towns {
+			if x.holder == f.nation && !slices.Contains(list, x) {
+				list = append(list, x)
+			}
 		}
 	}
 	return list
@@ -181,7 +218,7 @@ func (t *plan) recruit() {
 	if t.hungry || t.foodNow < t.eaten && (t.alert < war || t.foodLasts() < foodKept) {
 		return
 	}
-	share := shares[t.alert]
+	share := t.share()
 	if t.alert < war {
 		t.budget.keep[lumber] = lumberKept
 	}

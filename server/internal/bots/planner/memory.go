@@ -25,10 +25,10 @@ type memory struct {
 	// sent is the last order to each unit, by its ID in the view.
 	sent map[uint64]sent
 	// alarm is when a town was last threatened and defended, by province.
-	alarm map[string]int64
-	// target is the province that the army goes for, or empty, and moved the tick at which it last got on with it.
-	target string
-	moved  int64
+	alarm     map[string]int64
+	campaigns []campaign
+	// scouted is the minute at which a spy last set out for a province.
+	scouted map[string]int64
 	// scout is the unit that looks for the towns of others.
 	scout uint64
 
@@ -38,7 +38,7 @@ type memory struct {
 type refusal struct{ until, pause int64 }
 
 func newMemory(seed uint64) memory {
-	return memory{dealings: newDealings(seed), minute: -1, refused: map[string]refusal{}, posted: map[string]int64{}, sent: map[uint64]sent{}, alarm: map[string]int64{}}
+	return memory{dealings: newDealings(seed), minute: -1, refused: map[string]refusal{}, posted: map[string]int64{}, sent: map[uint64]sent{}, alarm: map[string]int64{}, scouted: map[string]int64{}}
 }
 
 // learn takes the results of earlier commands.
@@ -125,6 +125,10 @@ func orderKey(c *pb.Command) string {
 		return "vote"
 	case *pb.Command_ProposeResolution, *pb.Command_WithdrawResolution:
 		return "resolution"
+	case *pb.Command_RecruitSpy:
+		return "recruit spy"
+	case *pb.Command_SendSpy:
+		return "spy " + o.SendSpy.GetNation() + " " + o.SendSpy.GetTechnology() + o.SendSpy.GetProvince()
 	case *pb.Command_SubsidizeMinorNation:
 		return "court " + o.SubsidizeMinorNation.GetNation()
 	}

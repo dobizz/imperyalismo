@@ -8,7 +8,7 @@ import (
 )
 
 // payback is how many minutes a technology may take to earn back its price.
-const payback = 72 * 60
+func (r *rules) payback() int64 { return r.level.ResearchPayback * 60 }
 
 func (t *plan) cancelResearch(key string) {
 	t.order(&pb.Command{Intention: &pb.Command_CancelResearch{CancelResearch: &pb.CancelResearch{Technology: key}}})
@@ -39,7 +39,7 @@ func (t *plan) research() {
 			continue
 		}
 		price, first, ok := t.chain(key, unknown, year)
-		gain := t.gain(tech) * payback
+		gain := t.gain(tech) * t.rules.payback()
 		if !ok || gain < price || !t.memory.allows("research "+first.GetTechnology(), t.minute) {
 			continue
 		}

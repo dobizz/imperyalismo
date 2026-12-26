@@ -621,7 +621,7 @@ func TestInstalmentsAreKept(t *testing.T) {
 	}
 	treaty(v, "japan", 1, true, false, subsidy(sender, money, 100, 1, 4), loan(other, 600, 600, 10, 3))
 	minorOf(v, 0, 50, pb.SuitorRank_SUITOR_RANK_AHEAD)
-	hourly, all := newRules(set(t)).summarise(v).commitments()
+	hourly, all := newRules(set(t), "medium").summarise(v).commitments()
 	if hourly != 170*unit || all != 1000*unit {
 		t.Errorf("commitments() = %d, %d", hourly, all)
 	}

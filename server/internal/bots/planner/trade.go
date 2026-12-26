@@ -64,6 +64,7 @@ func (t *plan) trade() {
 		food := t.cheapestFood()
 		t.wanted[food] = missing + under[food] // The offer leaves out what is on its way.
 	}
+	t.wantLuxuries(under)
 	for _, good := range t.rules.goods {
 		o := open[good]
 		if o != nil && t.keepOffer(o, starving) {
@@ -78,6 +79,28 @@ func (t *plan) trade() {
 		}
 		if t.offer(good, under[good], starving) {
 			count++
+		}
+	}
+}
+
+// wantLuxuries adds the luxuries that the artisans of a grown nation should have. It takes any kind, a part of each.
+func (t *plan) wantLuxuries(under map[string]int64) {
+	_, want := t.artisans()
+	_, missing := t.luxuries()
+	missing = want*t.rules.level.Luxuries*60/unit*t.rules.artisanWants - missing
+	kinds := int64(0)
+	for _, good := range t.rules.goods {
+		if t.rules.luxury[good] {
+			missing -= under[good]
+			kinds++
+		}
+	}
+	if missing <= 0 {
+		return
+	}
+	for _, good := range t.rules.goods {
+		if t.rules.luxury[good] {
+			t.wanted[good] = max(t.wanted[good], missing/kinds+1+under[good])
 		}
 	}
 }
@@ -99,6 +122,9 @@ func (t *plan) keepOffer(o *pb.OwnOffer, starving bool) bool {
 func (t *plan) offer(good string, arriving int64, starving bool) bool {
 	o := &pb.PostOffer{Good: good}
 	if lack := t.wanted[good] - arriving; lack > 0 {
+		if t.rules.luxury[good] && lack < offerAtLeast {
+			return false
+		}
 		percent, left := int64(bidPercent), t.budget.have[money]-t.budget.keep[money]
 		if t.rules.food[good] {
 			percent, left = hungryPercent, t.money
@@ -133,10 +159,12 @@ func (t *plan) keeps(good string) int64 {
 	switch {
 	case t.rules.material[good]:
 		return materialKept
+	case t.rules.luxury[good] && t.rules.level.Luxuries > 0 && t.grown():
+		return max(stockKept, t.stock[good]) // Its artisans will use them.
 	case !t.rules.food[good]:
 		return stockKept
 	}
-	return max(0, 2*foodKept*t.eaten-(t.foodStock()-t.stock[good]))
+	return max(0, t.rules.level.Granary*60*t.eaten-(t.foodStock()-t.stock[good]))
 }
 
 func (t *plan) cheapestFood() string {

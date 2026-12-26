@@ -32,7 +32,7 @@ type Planner struct {
 
 // New starts a planner with an empty memory. It is a [bots.New].
 func New(game bots.Game) bots.Brain {
-	return &Planner{rules: newRules(game.Content), mandate: fullMandate, memory: newMemory(game.Seed)}
+	return &Planner{rules: newRules(game.Content, game.Level), mandate: fullMandate, memory: newMemory(game.Seed)}
 }
 
 // parts are what a decision goes through, the most important first.
@@ -48,6 +48,7 @@ var parts = []func(*plan){
 	(*plan).grow,
 	(*plan).research,
 	(*plan).garrison,
+	(*plan).spy,
 	(*plan).trade,
 }
 

@@ -262,6 +262,9 @@ func (n *nation) net() int64 { return n.income - n.upkeep }
 // a way to govern itself.
 func (n *nation) seatsHeld() int { return max(1, len(n.provinces)/4) }
 
+// grown reports whether the land of the nation is nearly full of buildings, so that it cannot grow much by building more.
+func (n *nation) grown() bool { return n.free <= 2*n.seatsHeld() }
+
 // luxuries returns what the stock of luxuries gains in a minute soon, and how much there is.
 func (n *nation) luxuries() (flow, stock int64) {
 	for _, good := range n.rules.goods {

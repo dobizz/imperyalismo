@@ -22,6 +22,7 @@ func (t *plan) grow() {
 	t.prospect()
 	t.addLuxury()
 	t.train()
+	t.educate()
 }
 
 // mine digs for the metals that become coins, the best first.
@@ -49,18 +50,20 @@ func (t *plan) mine() {
 // prospect surveys one province at a time, the one with the most room for a mine first.
 func (t *plan) prospect() {
 	var best *province
+	done := int64(0)
 	for _, p := range t.provinces {
 		if s := p.view.GetSurvey(); s != nil {
 			if !s.GetFinished() {
 				return
 			}
+			done++
 			continue
 		}
 		if p.linked && p.free > 0 && t.memory.allows("survey "+p.key, t.minute) && (best == nil || p.spare > best.spare) {
 			best = p
 		}
 	}
-	if best != nil && t.budget.spend([]amount{{money, t.rules.survey}}, false) {
+	if best != nil && done < t.rules.level.Surveys && t.budget.spend([]amount{{money, t.rules.survey}}, false) {
 		t.order(&pb.Command{Intention: &pb.Command_ProspectProvince{ProspectProvince: &pb.ProspectProvince{Province: best.key}}})
 	}
 }
@@ -133,6 +136,46 @@ func (t *plan) train() {
 			Province: p.key, Artisans: uint32(workers), //nolint:gosec // One or two.
 		}}})
 		return
+	}
+}
+
+// educated is how many of 100 people a grown nation wants to be artisans, and pupils how many it trains in a province at a
+// time.
+const educated, pupils = 20, 10
+
+// artisans returns how many artisans and masters there are, and how many a level with a taste for luxuries wants.
+func (t *plan) artisans() (have, want int64) {
+	for _, p := range t.provinces {
+		have += p.view.GetArtisans() + p.view.GetMasters() + int64(p.view.GetArtisanTraining().GetWorkers())*unit
+	}
+	if t.rules.level.Luxuries > 0 && t.grown() {
+		want = t.people * educated / 100
+	}
+	return have, want
+}
+
+// educate makes artisans out of what a grown nation has to spare, as far as its luxuries last for them for some hours.
+func (t *plan) educate() {
+	have, want := t.artisans()
+	_, stock := t.luxuries()
+	if want == 0 {
+		return
+	}
+	want = min(want, stock*unit/(t.rules.level.Luxuries*60*t.rules.artisanWants))
+	for _, p := range t.provinces {
+		workers := min(pupils, (want-have)/unit, p.view.GetLaborers()/(2*unit))
+		if workers <= 0 || p.view.GetArtisanTraining().GetWorkers() > 0 {
+			continue
+		}
+		if !t.budget.covers(times(t.rules.artisan, workers), false) {
+			return
+		}
+		t.budget.spend(times(t.rules.artisan, workers), false)
+		if t.order(&pb.Command{Intention: &pb.Command_TrainWorkers{TrainWorkers: &pb.TrainWorkers{
+			Province: p.key, Artisans: uint32(workers), //nolint:gosec // At most ten.
+		}}}) {
+			have += workers * unit
+		}
 	}
 }
 

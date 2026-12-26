@@ -7,8 +7,6 @@ import (
 const (
 	// What counts besides the relation when the nation takes sides in a Congress.
 	friendVote, enemyVote, leaderVote = 100, 200, 50
-	// hatred is the relation from which on it proposes something against a nation with which it is at peace.
-	hatred = -50
 )
 
 // attend votes in a Congress, or proposes something to the next one.
@@ -71,7 +69,7 @@ func (t *talks) resolve(c *pb.Congress) {
 		seats[d.GetNation()] = true
 	}
 	for _, p := range t.list {
-		if seats[p.nation] && !t.friend(p) && t.esteem(p) <= hatred && (worst == nil || t.esteem(p) < t.esteem(worst)) {
+		if seats[p.nation] && !t.friend(p) && t.esteem(p) <= t.rules.level.CongressLike && (worst == nil || t.esteem(p) < t.esteem(worst)) {
 			worst = p
 		}
 	}
