@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file imperyalismo/v1/score.proto.
  */
 export const file_imperyalismo_v1_score: GenFile = /*@__PURE__*/
-  fileDesc("ChtpbXBlcnlhbGlzbW8vdjEvc2NvcmUucHJvdG8SD2ltcGVyeWFsaXNtby52MSJJCgpTY29yZWJvYXJkEgwKBHRpY2sYASABKA0SLQoHbmF0aW9ucxgCIAMoCzIcLmltcGVyeWFsaXNtby52MS5OYXRpb25CYW5kcyKnAQoLTmF0aW9uQmFuZHMSDgoGbmF0aW9uGAEgASgJEisKB2Vjb25vbXkYAiABKA4yGi5pbXBlcnlhbGlzbW8udjEuU2NvcmVCYW5kEi0KCWRpcGxvbWFjeRgDIAEoDjIaLmltcGVyeWFsaXNtby52MS5TY29yZUJhbmQSLAoIbWlsaXRhcnkYBCABKA4yGi5pbXBlcnlhbGlzbW8udjEuU2NvcmVCYW5kKpwBCglTY29yZUJhbmQSGgoWU0NPUkVfQkFORF9VTlNQRUNJRklFRBAAEhcKE1NDT1JFX0JBTkRfVFJBSUxJTkcQARITCg9TQ09SRV9CQU5EX1dFQUsQAhIWChJTQ09SRV9CQU5EX0FWRVJBR0UQAxIVChFTQ09SRV9CQU5EX1NUUk9ORxAEEhYKElNDT1JFX0JBTkRfTEVBRElORxAFQlNaUWdpdGh1Yi5jb20vZG9iaXp6L2ltcGVyeWFsaXNtby9zZXJ2ZXIvaW50ZXJuYWwvZ2VuL2ltcGVyeWFsaXNtby92MTtpbXBlcnlhbGlzbW92MWIGcHJvdG8z");
+  fileDesc("ChtpbXBlcnlhbGlzbW8vdjEvc2NvcmUucHJvdG8SD2ltcGVyeWFsaXNtby52MSJzCgpTY29yZWJvYXJkEgwKBHRpY2sYASABKA0SLQoHbmF0aW9ucxgCIAMoCzIcLmltcGVyeWFsaXNtby52MS5OYXRpb25CYW5kcxIoCgdzZWFzb25zGAMgAygLMhcuaW1wZXJ5YWxpc21vLnYxLlNlYXNvbiJUCgZTZWFzb24SDgoGbnVtYmVyGAEgASgNEgwKBHRpY2sYAiABKA0SLAoGcGxhY2VzGAMgAygLMhwuaW1wZXJ5YWxpc21vLnYxLlNlYXNvblBsYWNlIiwKC1NlYXNvblBsYWNlEg0KBXBsYWNlGAEgASgNEg4KBm5hdGlvbhgCIAEoCSKnAQoLTmF0aW9uQmFuZHMSDgoGbmF0aW9uGAEgASgJEisKB2Vjb25vbXkYAiABKA4yGi5pbXBlcnlhbGlzbW8udjEuU2NvcmVCYW5kEi0KCWRpcGxvbWFjeRgDIAEoDjIaLmltcGVyeWFsaXNtby52MS5TY29yZUJhbmQSLAoIbWlsaXRhcnkYBCABKA4yGi5pbXBlcnlhbGlzbW8udjEuU2NvcmVCYW5kKpwBCglTY29yZUJhbmQSGgoWU0NPUkVfQkFORF9VTlNQRUNJRklFRBAAEhcKE1NDT1JFX0JBTkRfVFJBSUxJTkcQARITCg9TQ09SRV9CQU5EX1dFQUsQAhIWChJTQ09SRV9CQU5EX0FWRVJBR0UQAxIVChFTQ09SRV9CQU5EX1NUUk9ORxAEEhYKElNDT1JFX0JBTkRfTEVBRElORxAFQlNaUWdpdGh1Yi5jb20vZG9iaXp6L2ltcGVyeWFsaXNtby9zZXJ2ZXIvaW50ZXJuYWwvZ2VuL2ltcGVyeWFsaXNtby92MTtpbXBlcnlhbGlzbW92MWIGcHJvdG8z");
 
 /**
  * Scoreboard is how the nations with a seat do, roughly and hours ago. It is the same for every viewer: the viewer does
@@ -32,6 +32,14 @@ export type Scoreboard = Message<"imperyalismo.v1.Scoreboard"> & {
    * @generated from field: repeated imperyalismo.v1.NationBands nations = 2;
    */
   nations: NationBands[];
+
+  /**
+   * The newest seasons that everybody may see, the oldest first. Only a match without an end has any. As long as the places
+   * of a season are too fresh to show, nothing tells that they exist.
+   *
+   * @generated from field: repeated imperyalismo.v1.Season seasons = 3;
+   */
+  seasons: Season[];
 };
 
 /**
@@ -40,6 +48,69 @@ export type Scoreboard = Message<"imperyalismo.v1.Scoreboard"> & {
  */
 export const ScoreboardSchema: GenMessage<Scoreboard> = /*@__PURE__*/
   messageDesc(file_imperyalismo_v1_score, 0);
+
+/**
+ * Season is the ranking at the end of a season. It says nothing about points.
+ *
+ * @generated from message imperyalismo.v1.Season
+ */
+export type Season = Message<"imperyalismo.v1.Season"> & {
+  /**
+   * The first season of a match is 1.
+   *
+   * @generated from field: uint32 number = 1;
+   */
+  number: number;
+
+  /**
+   * The tick in which the season ended.
+   *
+   * @generated from field: uint32 tick = 2;
+   */
+  tick: number;
+
+  /**
+   * The best first. Nations that have lost since are not here, and leave their places empty.
+   *
+   * @generated from field: repeated imperyalismo.v1.SeasonPlace places = 3;
+   */
+  places: SeasonPlace[];
+};
+
+/**
+ * Describes the message imperyalismo.v1.Season.
+ * Use `create(SeasonSchema)` to create a new message.
+ */
+export const SeasonSchema: GenMessage<Season> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_score, 1);
+
+/**
+ * SeasonPlace is where one nation came in. No two share a place.
+ *
+ * @generated from message imperyalismo.v1.SeasonPlace
+ */
+export type SeasonPlace = Message<"imperyalismo.v1.SeasonPlace"> & {
+  /**
+   * From 1 for the best.
+   *
+   * @generated from field: uint32 place = 1;
+   */
+  place: number;
+
+  /**
+   * The key of the nation.
+   *
+   * @generated from field: string nation = 2;
+   */
+  nation: string;
+};
+
+/**
+ * Describes the message imperyalismo.v1.SeasonPlace.
+ * Use `create(SeasonPlaceSchema)` to create a new message.
+ */
+export const SeasonPlaceSchema: GenMessage<SeasonPlace> = /*@__PURE__*/
+  messageDesc(file_imperyalismo_v1_score, 2);
 
 /**
  * NationBands is how a nation does in the three categories of the score.
@@ -75,7 +146,7 @@ export type NationBands = Message<"imperyalismo.v1.NationBands"> & {
  * Use `create(NationBandsSchema)` to create a new message.
  */
 export const NationBandsSchema: GenMessage<NationBands> = /*@__PURE__*/
-  messageDesc(file_imperyalismo_v1_score, 1);
+  messageDesc(file_imperyalismo_v1_score, 3);
 
 /**
  * ScoreBand is a range of points, from the lowest to the highest.

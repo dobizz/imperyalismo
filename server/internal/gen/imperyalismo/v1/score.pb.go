@@ -87,7 +87,10 @@ type Scoreboard struct {
 	// The tick that the bands are from. They follow from what was true then and from nothing later.
 	Tick uint32 `protobuf:"varint,1,opt,name=tick,proto3" json:"tick,omitempty"`
 	// By nation, and never by score. Nations that have lost since are not here.
-	Nations       []*NationBands `protobuf:"bytes,2,rep,name=nations,proto3" json:"nations,omitempty"`
+	Nations []*NationBands `protobuf:"bytes,2,rep,name=nations,proto3" json:"nations,omitempty"`
+	// The newest seasons that everybody may see, the oldest first. Only a match without an end has any. As long as the places
+	// of a season are too fresh to show, nothing tells that they exist.
+	Seasons       []*Season `protobuf:"bytes,3,rep,name=seasons,proto3" json:"seasons,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -136,6 +139,132 @@ func (x *Scoreboard) GetNations() []*NationBands {
 	return nil
 }
 
+func (x *Scoreboard) GetSeasons() []*Season {
+	if x != nil {
+		return x.Seasons
+	}
+	return nil
+}
+
+// Season is the ranking at the end of a season. It says nothing about points.
+type Season struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first season of a match is 1.
+	Number uint32 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	// The tick in which the season ended.
+	Tick uint32 `protobuf:"varint,2,opt,name=tick,proto3" json:"tick,omitempty"`
+	// The best first. Nations that have lost since are not here, and leave their places empty.
+	Places        []*SeasonPlace `protobuf:"bytes,3,rep,name=places,proto3" json:"places,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Season) Reset() {
+	*x = Season{}
+	mi := &file_imperyalismo_v1_score_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Season) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Season) ProtoMessage() {}
+
+func (x *Season) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_score_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Season.ProtoReflect.Descriptor instead.
+func (*Season) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_score_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Season) GetNumber() uint32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *Season) GetTick() uint32 {
+	if x != nil {
+		return x.Tick
+	}
+	return 0
+}
+
+func (x *Season) GetPlaces() []*SeasonPlace {
+	if x != nil {
+		return x.Places
+	}
+	return nil
+}
+
+// SeasonPlace is where one nation came in. No two share a place.
+type SeasonPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// From 1 for the best.
+	Place uint32 `protobuf:"varint,1,opt,name=place,proto3" json:"place,omitempty"`
+	// The key of the nation.
+	Nation        string `protobuf:"bytes,2,opt,name=nation,proto3" json:"nation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SeasonPlace) Reset() {
+	*x = SeasonPlace{}
+	mi := &file_imperyalismo_v1_score_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SeasonPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SeasonPlace) ProtoMessage() {}
+
+func (x *SeasonPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_imperyalismo_v1_score_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SeasonPlace.ProtoReflect.Descriptor instead.
+func (*SeasonPlace) Descriptor() ([]byte, []int) {
+	return file_imperyalismo_v1_score_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SeasonPlace) GetPlace() uint32 {
+	if x != nil {
+		return x.Place
+	}
+	return 0
+}
+
+func (x *SeasonPlace) GetNation() string {
+	if x != nil {
+		return x.Nation
+	}
+	return ""
+}
+
 // NationBands is how a nation does in the three categories of the score.
 type NationBands struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -150,7 +279,7 @@ type NationBands struct {
 
 func (x *NationBands) Reset() {
 	*x = NationBands{}
-	mi := &file_imperyalismo_v1_score_proto_msgTypes[1]
+	mi := &file_imperyalismo_v1_score_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -162,7 +291,7 @@ func (x *NationBands) String() string {
 func (*NationBands) ProtoMessage() {}
 
 func (x *NationBands) ProtoReflect() protoreflect.Message {
-	mi := &file_imperyalismo_v1_score_proto_msgTypes[1]
+	mi := &file_imperyalismo_v1_score_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -175,7 +304,7 @@ func (x *NationBands) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NationBands.ProtoReflect.Descriptor instead.
 func (*NationBands) Descriptor() ([]byte, []int) {
-	return file_imperyalismo_v1_score_proto_rawDescGZIP(), []int{1}
+	return file_imperyalismo_v1_score_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *NationBands) GetNation() string {
@@ -210,11 +339,19 @@ var File_imperyalismo_v1_score_proto protoreflect.FileDescriptor
 
 const file_imperyalismo_v1_score_proto_rawDesc = "" +
 	"\n" +
-	"\x1bimperyalismo/v1/score.proto\x12\x0fimperyalismo.v1\"X\n" +
+	"\x1bimperyalismo/v1/score.proto\x12\x0fimperyalismo.v1\"\x8b\x01\n" +
 	"\n" +
 	"Scoreboard\x12\x12\n" +
 	"\x04tick\x18\x01 \x01(\rR\x04tick\x126\n" +
-	"\anations\x18\x02 \x03(\v2\x1c.imperyalismo.v1.NationBandsR\anations\"\xcd\x01\n" +
+	"\anations\x18\x02 \x03(\v2\x1c.imperyalismo.v1.NationBandsR\anations\x121\n" +
+	"\aseasons\x18\x03 \x03(\v2\x17.imperyalismo.v1.SeasonR\aseasons\"j\n" +
+	"\x06Season\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\rR\x06number\x12\x12\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick\x124\n" +
+	"\x06places\x18\x03 \x03(\v2\x1c.imperyalismo.v1.SeasonPlaceR\x06places\";\n" +
+	"\vSeasonPlace\x12\x14\n" +
+	"\x05place\x18\x01 \x01(\rR\x05place\x12\x16\n" +
+	"\x06nation\x18\x02 \x01(\tR\x06nation\"\xcd\x01\n" +
 	"\vNationBands\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x124\n" +
 	"\aeconomy\x18\x02 \x01(\x0e2\x1a.imperyalismo.v1.ScoreBandR\aeconomy\x128\n" +
@@ -241,22 +378,26 @@ func file_imperyalismo_v1_score_proto_rawDescGZIP() []byte {
 }
 
 var file_imperyalismo_v1_score_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_imperyalismo_v1_score_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_imperyalismo_v1_score_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_imperyalismo_v1_score_proto_goTypes = []any{
 	(ScoreBand)(0),      // 0: imperyalismo.v1.ScoreBand
 	(*Scoreboard)(nil),  // 1: imperyalismo.v1.Scoreboard
-	(*NationBands)(nil), // 2: imperyalismo.v1.NationBands
+	(*Season)(nil),      // 2: imperyalismo.v1.Season
+	(*SeasonPlace)(nil), // 3: imperyalismo.v1.SeasonPlace
+	(*NationBands)(nil), // 4: imperyalismo.v1.NationBands
 }
 var file_imperyalismo_v1_score_proto_depIdxs = []int32{
-	2, // 0: imperyalismo.v1.Scoreboard.nations:type_name -> imperyalismo.v1.NationBands
-	0, // 1: imperyalismo.v1.NationBands.economy:type_name -> imperyalismo.v1.ScoreBand
-	0, // 2: imperyalismo.v1.NationBands.diplomacy:type_name -> imperyalismo.v1.ScoreBand
-	0, // 3: imperyalismo.v1.NationBands.military:type_name -> imperyalismo.v1.ScoreBand
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	4, // 0: imperyalismo.v1.Scoreboard.nations:type_name -> imperyalismo.v1.NationBands
+	2, // 1: imperyalismo.v1.Scoreboard.seasons:type_name -> imperyalismo.v1.Season
+	3, // 2: imperyalismo.v1.Season.places:type_name -> imperyalismo.v1.SeasonPlace
+	0, // 3: imperyalismo.v1.NationBands.economy:type_name -> imperyalismo.v1.ScoreBand
+	0, // 4: imperyalismo.v1.NationBands.diplomacy:type_name -> imperyalismo.v1.ScoreBand
+	0, // 5: imperyalismo.v1.NationBands.military:type_name -> imperyalismo.v1.ScoreBand
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_score_proto_init() }
@@ -270,7 +411,7 @@ func file_imperyalismo_v1_score_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_imperyalismo_v1_score_proto_rawDesc), len(file_imperyalismo_v1_score_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -11,6 +11,27 @@ message Scoreboard {
   uint32 tick = 1;
   // By nation, and never by score. Nations that have lost since are not here.
   repeated NationBands nations = 2;
+  // The newest seasons that everybody may see, the oldest first. Only a match without an end has any. As long as the places
+  // of a season are too fresh to show, nothing tells that they exist.
+  repeated Season seasons = 3;
+}
+
+// Season is the ranking at the end of a season. It says nothing about points.
+message Season {
+  // The first season of a match is 1.
+  uint32 number = 1;
+  // The tick in which the season ended.
+  uint32 tick = 2;
+  // The best first. Nations that have lost since are not here, and leave their places empty.
+  repeated SeasonPlace places = 3;
+}
+
+// SeasonPlace is where one nation came in. No two share a place.
+message SeasonPlace {
+  // From 1 for the best.
+  uint32 place = 1;
+  // The key of the nation.
+  string nation = 2;
 }
 
 // NationBands is how a nation does in the three categories of the score.
