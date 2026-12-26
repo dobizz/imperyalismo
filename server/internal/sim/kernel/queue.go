@@ -226,6 +226,9 @@ func (q *Queue[W, C]) Last() Sequence { return q.last }
 // Enqueue adds a command that already has its place, such as one from the command log. Sequence
 // numbers must rise from call to call, but may skip some. The limit on waiting commands does not
 // apply, because the match has accepted the command before.
+//
+// An ID that the results remember is no error. Once the log has forgotten a command, a seat can use its ID again as soon as
+// the results have too. A recovery from a snapshot of before then adds the new command while they still remember the old one.
 func (q *Queue[W, C]) Enqueue(command Command) error {
 	if err := command.check(q.tick); err != nil {
 		return err
@@ -233,7 +236,7 @@ func (q *Queue[W, C]) Enqueue(command Command) error {
 	if command.Sequence <= q.last {
 		return fmt.Errorf("%w: sequence %d comes after %d", ErrCommand, command.Sequence, q.last)
 	}
-	if _, ok := q.find(command.Seat, command.ID); ok {
+	if _, ok := q.findWaiting(command.Seat, command.ID); ok {
 		return fmt.Errorf("%w: sequence %d repeats an ID", ErrCommand, command.Sequence)
 	}
 	command.Payload = bytes.Clone(command.Payload)
@@ -296,6 +299,10 @@ func (q *Queue[W, C]) find(seat Seat, id CommandID) (Receipt, bool) {
 			return Receipt{Result: r.result}, true
 		}
 	}
+	return q.findWaiting(seat, id)
+}
+
+func (q *Queue[W, C]) findWaiting(seat Seat, id CommandID) (Receipt, bool) {
 	for _, list := range [][]Command{q.waiting, q.reserved} {
 		for _, c := range list {
 			if c.Seat == seat && c.ID == id {
