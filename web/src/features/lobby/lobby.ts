@@ -43,6 +43,8 @@ export interface Details extends Summary {
   seats: Seat[];
   /** The number of the seat that has won, or null. */
   winner: number | null;
+  /** Why the match ended. Null while it goes on, and for a match from before there were results. */
+  ended_by: "time" | "last_nation" | "nobody" | null;
   /** Only for the host of a private match. */
   invite_code?: string;
 }
@@ -61,7 +63,7 @@ export function lengthText(days: number | null): string {
   return days === null ? "No end" : `${days} days`;
 }
 
-export function seatName(seat: Seat): string {
+export function seatName(seat: Pick<Seat, "controller" | "bot_level" | "player">): string {
   if (seat.controller === "bot") {
     return `Bot (${seat.bot_level})`;
   }

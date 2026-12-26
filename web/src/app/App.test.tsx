@@ -152,6 +152,14 @@ test("remembers an invitation while the player signs in", async () => {
   expect(screen.getByRole("link", { name: "Go to that match" })).toBeTruthy();
 });
 
+test("opens the results of a match", async () => {
+  answers[`/api/matches/${id}/results`] = new ApiError("not_found");
+  window.history.replaceState(null, "", `/results/${id}`);
+  render(<App />);
+  const heading = await screen.findByRole("heading", { name: "The results cannot be shown" });
+  expect(heading).toBeTruthy();
+});
+
 test("opens the form for a new match and the map of a match", async () => {
   answers[`/api/matches/${id}`] = new ApiError("not_found");
   render(<App />);
