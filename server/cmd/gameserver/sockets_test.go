@@ -6,7 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,10 +47,10 @@ func newBrowser(t *testing.T, data *store.Store, addr, name string) *browser {
 	return &browser{t: t, addr: addr, name: name, user: user.ID}
 }
 
-// ticket asks for a ticket as the page would.
-func (b *browser) ticket(id store.MatchID) string {
+// ask sends a request as the page would and returns the status and the answer.
+func (b *browser) ask(method, path, body string) (int, []byte) {
 	b.t.Helper()
-	r, err := http.NewRequestWithContext(b.t.Context(), http.MethodPost, "http://"+b.addr+"/api/matches/"+string(id)+"/ticket", nil)
+	r, err := http.NewRequestWithContext(b.t.Context(), method, "http://"+b.addr+"/api/matches"+path, strings.NewReader(body))
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -58,9 +61,19 @@ func (b *browser) ticket(id store.MatchID) string {
 		b.t.Fatal(err)
 	}
 	defer func() { _ = res.Body.Close() }()
+	answer, err := io.ReadAll(res.Body)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return res.StatusCode, answer
+}
+
+func (b *browser) ticket(id store.MatchID) string {
+	b.t.Helper()
+	status, body := b.ask(http.MethodPost, "/"+string(id)+"/ticket", "")
 	var answer struct{ Ticket string }
-	if err := json.NewDecoder(res.Body).Decode(&answer); err != nil || res.StatusCode != http.StatusCreated {
-		b.t.Fatalf("status %d, %v", res.StatusCode, err)
+	if err := json.Unmarshal(body, &answer); err != nil || status != http.StatusCreated {
+		b.t.Fatalf("status %d, %v", status, err)
 	}
 	return answer.Ticket
 }
@@ -68,20 +81,29 @@ func (b *browser) ticket(id store.MatchID) string {
 // join opens a socket and returns the first view.
 func (b *browser) join(id store.MatchID, ticket string) (*pb.ViewSnapshot, error) {
 	b.t.Helper()
-	conn, _, err := websocket.Dial(b.t.Context(), "ws://"+b.addr+"/ws/matches/"+string(id), &websocket.DialOptions{ //nolint:bodyclose // Dial closes it.
-		HTTPHeader: http.Header{"Origin": {testOrigin}}, Subprotocols: []string{"imperyalismo.v1", "ticket." + ticket},
-	})
-	if err != nil {
+	if err := b.open(id, ticket); err != nil {
 		return nil, err
 	}
-	conn.SetReadLimit(1 << 20)
-	b.conn = conn
-	b.t.Cleanup(func() { _ = conn.CloseNow() })
-	b.say(&pb.ClientMessage{Message: &pb.ClientMessage_Hello{Hello: &pb.Hello{ProtocolVersion: 1}}})
 	if m := b.next(); m.GetWelcome() == nil {
 		b.t.Fatalf("got %v, want a welcome", m)
 	}
 	return b.next().GetViewSnapshot(), nil
+}
+
+// open opens a socket and says hello.
+func (b *browser) open(id store.MatchID, ticket string) error {
+	b.t.Helper()
+	conn, _, err := websocket.Dial(b.t.Context(), "ws://"+b.addr+"/ws/matches/"+string(id), &websocket.DialOptions{ //nolint:bodyclose // Dial closes it.
+		HTTPHeader: http.Header{"Origin": {testOrigin}}, Subprotocols: []string{"imperyalismo.v1", "ticket." + ticket},
+	})
+	if err != nil {
+		return err
+	}
+	conn.SetReadLimit(1 << 20)
+	b.t.Cleanup(func() { _ = conn.CloseNow() })
+	b.conn = conn
+	b.say(&pb.ClientMessage{Message: &pb.ClientMessage_Hello{Hello: &pb.Hello{ProtocolVersion: 1}}})
+	return nil
 }
 
 func (b *browser) say(m *pb.ClientMessage) {
@@ -249,4 +271,107 @@ func TestPlayersConnectToARunningMatch(t *testing.T) {
 	if text := logs.String(); strings.Contains(text, ticket) || strings.Contains(text, "SECRET") || !strings.Contains(text, `"route":"/ws/matches/{id}"`) || !strings.Contains(text, `"status":101`) {
 		t.Errorf("want the handshake in the access log, but no ticket and no chat:\n%s", text)
 	}
+}
+
+// This is the check of task P7-12 with nothing replaced: a seat goes from a person to a computer player and on to another
+// person while the match runs.
+func TestASeatChangesHandsInARunningMatch(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	data := store.New(pool)
+	set, err := loadContent(testConfig().ContentDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, stop := withDatabase(t, pool, slog.New(slog.DiscardHandler))
+	defer stop()
+	addr := a.public.listener.Addr().String()
+	alice, bob, carol := newBrowser(t, data, addr, "alice"), newBrowser(t, data, addr, "bob"), newBrowser(t, data, addr, "carol")
+	rooms := lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set))
+	m, err := rooms.Create(t.Context(), alice.user, lobby.Settings{Name: "Test match", DurationDays: 7, Seats: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = rooms.Join(t.Context(), bob.user, string(m.ID), ""); err != nil {
+		t.Fatal(err)
+	}
+	if m, err = rooms.Start(t.Context(), alice.user, string(m.ID)); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the match to run", func() bool { _, ok := a.matches.Match(m.ID); return ok })
+	path, nation := "/"+string(m.ID), m.Seats[1].Nation
+	for _, b := range []*browser{alice, bob} {
+		if _, err := b.join(m.ID, b.ticket(m.ID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nonce := uint32(0)
+	say := func(to, body string) {
+		nonce++
+		alice.say(&pb.ClientMessage{Message: &pb.ClientMessage_SendChat{SendChat: &pb.SendChat{Nonce: nonce, Recipient: to, Body: body}}})
+	}
+	hear := func(b *browser, want string) {
+		t.Helper()
+		m := b.next()
+		for m.GetChatMessage() == nil {
+			m = b.next()
+		}
+		if got := m.GetChatMessage().GetBody(); got != want {
+			t.Errorf("%s reads %q, want %q", b.name, got, want)
+		}
+	}
+	say(nation, "SECRET for bob")
+	hear(bob, "SECRET for bob")
+	say("", "hello everybody")
+	hear(bob, "hello everybody")
+
+	unused := bob.ticket(m.ID)
+	if status, body := bob.ask(http.MethodDelete, path+"/seat", ""); status != http.StatusNoContent {
+		t.Fatalf("leaving: %d %s", status, body)
+	}
+	bob.wantClosed(4004)
+	if _, err := bob.join(m.ID, unused); err == nil {
+		t.Error("an old ticket let bob in again")
+	}
+	if status, body := bob.ask(http.MethodPost, path+"/ticket", ""); status != http.StatusNotFound {
+		t.Errorf("a new ticket for bob: %d %s", status, body)
+	}
+	eventually(t, "the bot to play", func() bool { return scrape(t, a, "bots_running 1") })
+	if status, body := bob.ask(http.MethodPost, path+"/join", "{}"); status != http.StatusConflict || !strings.Contains(string(body), "left_match") {
+		t.Errorf("bob comes back: %d %s", status, body)
+	}
+
+	if status, body := carol.ask(http.MethodPost, path+"/join", "{}"); status != http.StatusOK {
+		t.Fatalf("joining late: %d %s", status, body)
+	}
+	eventually(t, "the bot to stop", func() bool { return scrape(t, a, "bots_running 0") })
+	if err := carol.open(m.ID, carol.ticket(m.ID)); err != nil {
+		t.Fatal(err)
+	}
+	var old []string
+	var view *pb.ViewSnapshot
+	for heard := false; !heard || view == nil; {
+		m, err := carol.read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.GetViewSnapshot() != nil {
+			view = m.GetViewSnapshot()
+		}
+		if m.GetAwayReport() != nil {
+			t.Errorf("a report of the time of somebody else: %v", m)
+		}
+		if m.GetChatHistory() != nil {
+			heard = true
+			for _, said := range m.GetChatHistory().GetMessages() {
+				old = append(old, said.GetBody())
+			}
+		}
+	}
+	checkView(t, view, nation)
+	if !slices.Equal(old, []string{"hello everybody"}) {
+		t.Errorf("carol reads %q", old)
+	}
+	say(nation, "for carol")
+	hear(carol, "for carol")
 }

@@ -80,8 +80,10 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		ClientSecret: cfg.OIDCClientSecret.Reveal(),
 		PublicURL:    cfg.PublicURL,
 	}, data, logger)
-	rooms := lobby.New(data, billing.NewEntitlements(data), lobbyConfig(set))
 	host := match.NewHost(match.HostConfig{Store: data, Rules: matchRules(set), Logger: logger})
+	roomsConfig := lobbyConfig(set)
+	roomsConfig.SeatsChanged = host.SeatsChanged
+	rooms := lobby.New(data, billing.NewEntitlements(data), roomsConfig)
 	limits := gateway.NewLimits(nil) // Shared, because a bot has the limits of a player.
 	sockets := gateway.New(gateway.Config{
 		PublicURL: cfg.PublicURL, Store: data, Gate: login, Lobby: rooms, Running: runningOn(host), Logger: logger,
