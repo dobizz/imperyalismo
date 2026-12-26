@@ -233,7 +233,7 @@ func (h *Host) renew(ctx context.Context, lease store.Lease, running *Running, l
 	if err := h.config.Store.RenewLease(ctx, lease, h.config.LeaseTime, tick); err != nil {
 		return err
 	}
-	if err := h.readSeats(ctx, lease.Match, running); err != nil && ctx.Err() == nil {
+	if _, err := h.readSeats(ctx, lease.Match, running); err != nil && ctx.Err() == nil {
 		logger.Warn("seats not read", "error", err)
 	}
 	h.trySaveLosers(ctx, lease, running, logger)
@@ -246,7 +246,8 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	if err != nil {
 		return err
 	}
-	if err := h.readSeats(ctx, lease.Match, running); err != nil {
+	stored, err := h.readSeats(ctx, lease.Match, running)
+	if err != nil {
 		return err
 	}
 	running.lost(losers(game)) // The server before may have stopped before it could save them.
@@ -280,6 +281,13 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	h.publish(lease.Match, running)
 	defer h.publish(lease.Match, nil)
 	logger.Info("match runs", "tick", tick)
+	if stored.DurationDays == 0 {
+		var pruning sync.WaitGroup
+		playing, end := context.WithCancel(ctx)
+		pruning.Go(func() { h.prune(playing, lease, logger) })
+		defer pruning.Wait()
+		defer end()
+	}
 	<-running.Done()
 	if err := running.Err(); err != nil {
 		return err
@@ -297,13 +305,14 @@ func (h *Host) publish(id store.MatchID, running *Running) {
 	}
 }
 
-func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running) error {
+// readSeats reads the match from the database and notes who has its seats.
+func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running) (store.Match, error) {
 	m, err := h.config.Store.Match(ctx, id)
 	if err != nil {
-		return errors.Join(errStorage, err)
+		return m, errors.Join(errStorage, err)
 	}
 	running.read(m.Seats)
-	return nil
+	return m, nil
 }
 
 // matchLog is the command log of one match.

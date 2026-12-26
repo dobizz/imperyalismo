@@ -34,6 +34,9 @@ type memory struct {
 	// results are those that were stored, of which there must never be more than one.
 	results []store.Results
 	held    bool
+	// prunable is what each call of PruneCommands removes, and prunings how many calls there were.
+	prunable []int
+	prunings int
 	// fail returns an error for an operation that must not work.
 	fail func(operation string) error
 }
@@ -196,6 +199,19 @@ func (s *memory) SaveCommands(ctx context.Context, lease store.Lease, commands [
 		return nil, err
 	}
 	return s.fakeLog.SaveCommands(ctx, commands)
+}
+
+// PruneCommands removes one of the pieces that the test put there.
+func (s *memory) PruneCommands(_ context.Context, lease store.Lease) (int, error) {
+	end, err := s.write("prune", lease)
+	defer end()
+	s.prunings++
+	if err != nil || len(s.prunable) == 0 {
+		return 0, err
+	}
+	removed := s.prunable[0]
+	s.prunable = s.prunable[1:]
+	return removed, nil
 }
 
 // testGame is a small match with a snapshot format.
