@@ -70,7 +70,7 @@ A match that runs for days and ends fairly.
 
 ## P7-09: Scores
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-08, P6-10
 - **Files:** `server/internal/sim/victory`
 - **Do:** Compute the three categories and delayed public bands.

@@ -99,7 +99,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Travel time reveals borders, units or blockades | It depends only on the terrain between two towns. A blockade and a fleet in the way do not change it |
 | A blockade or raid reveals ships or ports out of sight | Only the two sides are told, and no more than what happened to them, see [below](#what-a-blockade-and-a-raid-show) |
 | War points or demands in a peace conference reveal hidden units or land | Points count only what both sides can know. A conference is told only to the sides of the war, see [below](#what-war-points-and-a-peace-conference-show) |
-| Scores reveal army size | Broad bands, 6 hours old |
+| Scores reveal army size | Broad bands, 6 hours old, also for the own nation, see [below](#what-the-scores-show) |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
 | Online status | Never shown to rivals |
 | Map seed | Never sent before the match ends; it would reveal all deposits |
@@ -312,6 +312,24 @@ The [Congress](gameplay.md#congress) is public: its dates, all proposals, what i
 - **Refusals:** a province that is unknown, does not exist, is held by a minor nation or to which the nation has no claim gives `INVALID_TARGET`, and so does any nation that has no seat in the game. All other refusals follow from what is public.
 
 The non-interference test gives others secret votes in a Congress. `TestPlantedLeaksAreFound` shows one of them.
+
+### What the scores show
+
+The [score](gameplay.md#score) of a nation follows from its army, its treasury and its stocks, which are secret, and from those of the leader. So the exact scores never leave the server. Everybody in the match gets the same scoreboard:
+
+- **One of five words** for each of the three categories of each nation, and the tick that they are from. No number, no total, and the nations in the order of their keys, so that nothing says who is ahead within a word.
+- **Six hours old.** The state keeps the words of the last hours and only hands out the newest that is old enough. It keeps no exact score. What a nation does now shows nowhere before.
+- **The own nation like any other.** A player knows its own army. Its exact share would tell it that of the leader, and at once if it were not old.
+- **A nation that has lost** is left out, also of samples from before. That it has lost is public anyway.
+- **In the first hours** there is no scoreboard, and a match from before there were scores starts with none.
+
+**What others can conclude**, and we accept:
+
+- Roughly who was strong or rich six hours ago. That is what the scoreboard is for.
+- A player who knows its own values can work out a range for the largest one. If its army is all that it has in the military category, for example, and it is weak there, then the largest army was between about 1.25 and 2.5 times its own. It does not learn whose that is. Every category mixes several measures with other leaders, so the range is wider in most cases. An [embassy](#what-an-embassy-shows) tells more, and says of whom.
+- A word that changes says that something crossed a limit in one hour, six hours ago. It can be the nation itself, or the leader that it is compared with. A player who changes its own army on purpose to find a limit gets one answer an hour, about a state that is long gone.
+
+The non-interference test runs its pairs for less than six hours, so they must show no scoreboard at all. Further pairs go on for longer. A hidden army or treasury changes nothing in the view for six hours, then only the scoreboard, and nothing at all if every nation stays in its band. Planted leaks are the words of this moment, the exact scores of others, the exact score of the player, its own words without the delay, and who leads.
 
 ### What an alliance shows
 
