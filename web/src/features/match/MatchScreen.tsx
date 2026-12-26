@@ -16,6 +16,7 @@ import { usePanels } from "../panel/usePanels";
 import { Report } from "../report/Report";
 import { KnowledgePanel } from "../technology/KnowledgePanel";
 import { UnitPanel } from "../units/UnitPanel";
+import { Leave } from "./Leave";
 import { MatchBar } from "./MatchBar";
 import { OverScreen } from "./OverScreen";
 import { Resign } from "./Resign";
@@ -66,6 +67,7 @@ function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
           <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
           <Report store={store} bridge={bridge} panels={panels} />
           <SoundControls />
+          <Leave {...{ match, bridge, nationName }} />
           <Resign {...{ store, bridge, nationName }} />
         </header>
         <Army store={store} bridge={bridge} nationName={nationName} />

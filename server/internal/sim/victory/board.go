@@ -53,11 +53,26 @@ type Sample struct {
 	Nations []Bands // By ID.
 }
 
-// Board remembers the bands of the last hours, because players see them only later. It keeps no exact score, so that none
-// can leave it. Create it with [NewBoard].
+// mostSeasons is how many of the newest seasons players see.
+const mostSeasons = 12
+
+// Season is the order in which the nations stood when a season ended.
+type Season struct {
+	Tick kernel.Tick
+	// Number counts the seasons of the match from 1. It follows from the tick.
+	Number int64
+	// Order has the best nation first. No two share a place.
+	Order []world.NationID
+}
+
+// Board remembers the bands of the last hours and the seasons, because players see them only later. It keeps no exact
+// score, so that none can leave it. Create it with [NewBoard].
 type Board struct {
 	rules   *Rules
 	samples []Sample // The oldest first. All are from full hours.
+	// seasons are the ones that players see and at most one that waits, the oldest first. The one that waits is secret, so
+	// only [Board.Seasons] hands them out.
+	seasons []Season
 }
 
 // NewBoard returns a board without samples.
@@ -77,6 +92,39 @@ func (b *Board) Record(tick kernel.Tick, scores []Score) {
 	if i := b.shown(tick); i > 0 {
 		b.samples = slices.Delete(b.samples, 0, i)
 	}
+	// Not when a season ends: that a season is gone would tell that a new one waits.
+	if extra := b.published(tick) - mostSeasons; extra > 0 {
+		b.seasons = slices.Delete(b.seasons, 0, extra)
+	}
+}
+
+// EndSeason keeps the order of the scores, which are given like that, if a season ends at the tick. It is for matches without
+// an end only.
+func (b *Board) EndSeason(tick kernel.Tick, scores []Score) {
+	if tick%b.rules.season != 0 {
+		return
+	}
+	order := make([]world.NationID, 0, len(scores))
+	for _, x := range scores {
+		order = append(order, x.Nation)
+	}
+	b.seasons = append(b.seasons, Season{Tick: tick, Number: int64(tick / b.rules.season), Order: order})
+}
+
+// published returns how many of the seasons are old enough at a tick.
+func (b *Board) published(tick kernel.Tick) int {
+	n := len(b.seasons)
+	for n > 0 && b.seasons[n-1].Tick > tick-b.rules.delay {
+		n--
+	}
+	return n
+}
+
+// Seasons returns the seasons that every player may see at a tick, the oldest first. Nothing in it tells that another one
+// waits. The caller must not modify it.
+func (b *Board) Seasons(tick kernel.Tick) []Season {
+	n := b.published(tick)
+	return b.seasons[max(0, n-mostSeasons):n:n]
 }
 
 // shown returns the position of the newest sample that is old enough at a tick, or -1.
@@ -112,6 +160,15 @@ func (b *Board) State(c *kernel.Coder) {
 	})
 }
 
+// StateSeasons codes what version 19 of snapshots added.
+func (b *Board) StateSeasons(c *kernel.Coder) {
+	kernel.CodeList(c, &b.seasons, func(c *kernel.Coder, s *Season) {
+		kernel.CodeInt(c, &s.Tick)
+		kernel.CodeInt(c, &s.Number)
+		kernel.CodeList(c, &s.Order, func(c *kernel.Coder, id *world.NationID) { kernel.CodeInt(c, id) })
+	})
+}
+
 // ErrBoard reports samples of scores that cannot be.
 var ErrBoard = errors.New("invalid scores")
 
@@ -129,6 +186,23 @@ func (b *Board) Validate(w *world.World) error {
 				if band == noBand || band >= bandEnd {
 					return ErrBoard
 				}
+			}
+		}
+	}
+	return b.validateSeasons(w)
+}
+
+func (b *Board) validateSeasons(w *world.World) error {
+	if len(b.seasons) > mostSeasons+1 {
+		return ErrBoard
+	}
+	for i, s := range b.seasons {
+		if s.Tick <= 0 || s.Tick != kernel.Tick(s.Number)*b.rules.season || i > 0 && b.seasons[i-1].Tick >= s.Tick {
+			return ErrBoard
+		}
+		for j, id := range s.Order {
+			if !w.WasSeated(id) || slices.Contains(s.Order[:j], id) {
+				return ErrBoard
 			}
 		}
 	}

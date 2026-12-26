@@ -1030,8 +1030,12 @@ test("a delta replaces the standings", () => {
   const before = fromSnapshot(create(ViewSnapshotSchema, { scoreboard: { tick: 5, nations } }));
   expect(before.scoreboard).toMatchObject({ tick: 5, nations });
   expect(applyDelta(before, delta({})).scoreboard).toBe(before.scoreboard);
-  const after = applyDelta(before, delta({ scoreboard: { tick: 6, nations: [nations[1] ?? {}] } }));
-  expect(after.scoreboard).toMatchObject({ tick: 6, nations: [nations[1]] });
+  const seasons = [{ number: 1, tick: 4, places: [{ place: 1, nation: "mali" }] }];
+  const after = applyDelta(
+    before,
+    delta({ scoreboard: { tick: 6, nations: [nations[1] ?? {}], seasons } }),
+  );
+  expect(after.scoreboard).toMatchObject({ tick: 6, nations: [nations[1]], seasons });
   expect(after.scoreboard?.nations).toHaveLength(1);
 });
 

@@ -41,7 +41,7 @@ const (
 	ErrPremiumRequired Refusal = "premium_required"
 	ErrTooManyMatches  Refusal = "too_many_matches"
 	ErrMatchFull       Refusal = "match_full"
-	ErrMatchClosed     Refusal = "match_closed" // it has left the lobby
+	ErrMatchClosed     Refusal = "match_closed" // it is too late for this, or the match is just starting
 	ErrTooFewNations   Refusal = "too_few_nations"
 	ErrUnknownNation   Refusal = "unknown_nation"
 	ErrNationTaken     Refusal = "nation_taken"
@@ -49,6 +49,7 @@ const (
 	ErrTooFewPlayers   Refusal = "too_few_players"
 	ErrNoResults       Refusal = "no_results" // the match goes on, or ended before there were results
 	ErrEliminated      Refusal = "eliminated" // the player has lost in the match, and can never come back
+	ErrLeft            Refusal = "left_match" // the player has left the match after its start, and can never come back
 )
 
 // Entitlements says what a player has paid for.
@@ -66,6 +67,9 @@ type Config struct {
 	Minor          []Nation
 	ContentHash    []byte
 	RulesetVersion string
+	// SeatsChanged may be nil. It is called after a seat of a match that has started has passed from a player to a bot or
+	// from a bot to a player, before the player gets the answer.
+	SeatsChanged func(context.Context, store.MatchID)
 }
 
 // Lobby creates matches and fills their seats. It is safe for concurrent use.
@@ -167,8 +171,11 @@ func (l *Lobby) List(ctx context.Context, user store.UserID) (open, mine, finish
 	return open, mine, finished, err
 }
 
-// Match returns a match that the player is in, or a public one that has not started. Any other
-// gives store.ErrNotFound, whether it exists or not.
+// Match returns a match that the player is in, or a public one that the player could join: one that has not started, or one
+// that has just started and still has a nation for somebody who comes late. Any other gives store.ErrNotFound, whether it
+// exists or not. Who has left a match does not get to see it either.
+//
+// The seats of a match that has started are not for somebody who is not in it.
 func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.Match, error) {
 	if !validID(id) {
 		return store.Match{}, store.ErrNotFound
@@ -177,8 +184,18 @@ func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.
 	if err != nil {
 		return store.Match{}, err
 	}
-	if _, member := m.SeatOf(user); !member && (m.Private || m.Status != store.StatusLobby) {
+	if _, member := m.SeatOf(user); member || !m.Private && m.Status == store.StatusLobby {
+		return m, nil
+	}
+	if m.Private || !m.TakesLateJoins() {
 		return store.Match{}, store.ErrNotFound
+	}
+	left, err := l.store.HasLeft(ctx, m.ID, user)
+	if err == nil && left {
+		err = store.ErrNotFound
+	}
+	if err != nil {
+		return store.Match{}, err
 	}
 	return m, nil
 }
@@ -190,7 +207,7 @@ func (l *Lobby) Results(ctx context.Context, user store.UserID, id string) (stor
 	if err != nil {
 		return store.Match{}, store.Results{}, err
 	}
-	if _, member := m.SeatOf(user); !member { // One that is still in the lobby.
+	if _, member := m.SeatOf(user); !member { // One that the player could join.
 		return store.Match{}, store.Results{}, store.ErrNotFound
 	}
 	if m.Status != store.StatusFinished {
@@ -203,9 +220,10 @@ func (l *Lobby) Results(ctx context.Context, user store.UserID, id string) (stor
 	return m, r, err
 }
 
-// Join gives the player a seat. A player who already has one keeps it, so a repeated request does no
-// harm, unless its nation has lost: then the answer is ErrEliminated for good. A private match needs its invite code; without it the answer is store.ErrNotFound, the same
-// as for a match that does not exist.
+// Join gives the player a seat. In the first tenth of a match that runs, this is the one of a bot, with its nation as it is,
+// and the server draws which. A player who already has a seat keeps it, so a repeated request does no harm, unless its nation
+// has lost: then the answer is ErrEliminated for good. Who has left the match after its start gets ErrLeft for good. A private
+// match needs its invite code; without it the answer is store.ErrNotFound, the same as for a match that does not exist.
 func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode string) (store.Match, error) {
 	if !validID(id) {
 		return store.Match{}, store.ErrNotFound
@@ -215,7 +233,9 @@ func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode stri
 		return store.Match{}, err
 	}
 	const alreadyIn = Refusal("already_in")
-	err = l.store.JoinMatch(ctx, store.MatchID(id), user, func(m store.Match, active int) error {
+	late := false
+	err = l.store.JoinMatch(ctx, store.MatchID(id), user, func(m store.Match, player store.Joiner) error {
+		late = m.Status != store.StatusLobby
 		seat, member := m.SeatOf(user)
 		switch {
 		case member && seat.Elimination != "":
@@ -224,19 +244,32 @@ func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode stri
 			return alreadyIn
 		case m.Private && subtle.ConstantTimeCompare([]byte(inviteCode), []byte(m.InviteCode)) != 1:
 			return store.ErrNotFound // First, so that no other answer gives the match away.
-		case m.Status != store.StatusLobby:
+		case player.Left:
+			return ErrLeft
+		case late && !m.Young:
 			return ErrMatchClosed
-		case len(m.Seats) >= m.MaxSeats:
+		case late && !m.TakesLateJoins() || !late && len(m.Seats) >= m.MaxSeats:
 			return ErrMatchFull
-		case active >= limit:
+		case player.Active >= limit:
 			return ErrTooManyMatches
 		}
 		return nil
 	})
-	if err != nil && !errors.Is(err, alreadyIn) {
+	switch {
+	case errors.Is(err, store.ErrNoBotSeat):
+		return store.Match{}, ErrMatchFull
+	case err != nil && !errors.Is(err, alreadyIn):
 		return store.Match{}, err
+	case err == nil && late:
+		l.seatsChanged(ctx, store.MatchID(id))
 	}
 	return l.store.Match(ctx, store.MatchID(id))
+}
+
+func (l *Lobby) seatsChanged(ctx context.Context, id store.MatchID) {
+	if l.cfg.SeatsChanged != nil {
+		l.cfg.SeatsChanged(ctx, id)
+	}
 }
 
 // JoinByCode is Join for a player who knows only the invite code. The code is as hard to guess as a
@@ -252,22 +285,37 @@ func (l *Lobby) JoinByCode(ctx context.Context, user store.UserID, inviteCode st
 	return l.Join(ctx, user, string(id), inviteCode)
 }
 
-// Leave gives up the player's seat, together with a nation they reserved. If the host leaves, the
-// match is cancelled for everyone. It works only in the lobby: a nation in a running match cannot
-// simply disappear. It returns store.ErrNotFound unless the player is in the match.
+// Leave gives up the player's seat. In the lobby it is free again, together with a nation that was reserved, and if the host
+// leaves, the match is cancelled for everyone.
+//
+// In a match that has started a bot takes the seat over, and the nation goes on as it is. The player can never come back, and
+// a match that loses its host goes on without one. A player who has lost cannot leave, which gives ErrEliminated. It returns
+// store.ErrNotFound unless the player is in the match.
 func (l *Lobby) Leave(ctx context.Context, user store.UserID, id string) error {
 	if !validID(id) {
 		return store.ErrNotFound
 	}
-	return l.store.LeaveMatch(ctx, store.MatchID(id), user, func(m store.Match) (cancel bool, err error) {
-		if _, member := m.SeatOf(user); !member {
+	started := false
+	err := l.store.LeaveMatch(ctx, store.MatchID(id), user, func(m store.Match) (cancel bool, err error) {
+		seat, member := m.SeatOf(user)
+		started = m.Status == store.StatusRunning || m.Status == store.StatusPaused
+		switch {
+		case !member:
 			return false, store.ErrNotFound
-		}
-		if m.Status != store.StatusLobby {
+		case started && seat.Elimination != "":
+			return false, ErrEliminated
+		case !started && m.Status != store.StatusLobby:
 			return false, ErrMatchClosed
 		}
-		return m.Host == user, nil
+		return !started && m.Host == user, nil
 	})
+	if errors.Is(err, store.ErrEliminated) { // Just now.
+		return ErrEliminated
+	}
+	if err == nil && started {
+		l.seatsChanged(ctx, store.MatchID(id))
+	}
+	return err
 }
 
 // require returns ErrPremiumRequired if the player lacks the entitlement now.

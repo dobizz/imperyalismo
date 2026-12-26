@@ -100,6 +100,7 @@ CREATE TABLE match_seats (
   eliminated_tick bigint,                                          -- when the nation lost; user_id stays, so nobody rejoins
   elimination     text CHECK (elimination IN ('military', 'economic', 'diplomatic', 'resigned')),
   last_seen_tick  bigint CHECK (last_seen_tick >= 0),              -- last connection of the player, NULL before the first
+  joined_tick     bigint CHECK (joined_tick >= 0),                 -- when the player took over from a bot, NULL if there from the start
   PRIMARY KEY (match_id, seat_no),
   UNIQUE (match_id, nation_key),                                   -- first come, first served
   UNIQUE (match_id, user_id),                                      -- one seat per account
@@ -108,6 +109,16 @@ CREATE TABLE match_seats (
   CHECK ((eliminated_tick IS NULL) = (elimination IS NULL))
 );
 CREATE INDEX match_seats_user_idx ON match_seats (user_id);
+
+-- Who has left a match that had started. They can never join it again.
+CREATE TABLE match_departures (
+  match_id   uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  left_tick  bigint NOT NULL CHECK (left_tick >= 0),
+  left_at    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, user_id)
+);
+CREATE INDEX match_departures_user_idx ON match_departures (user_id);
 
 CREATE TABLE match_leases (
   match_id       uuid PRIMARY KEY REFERENCES matches (id) ON DELETE CASCADE,
@@ -386,19 +397,30 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | --- | --- |
 | Snapshots, running match | Newest 12 plus one per day |
 | Commands and final snapshot | 90 days after the end, longer if a report is open |
-| Commands, infinite match | Older than 90 days are removed once a newer snapshot exists |
+| Commands, infinite match | 90 days after they were stored, and as long as one of the newest 12 snapshots lacks them. See [below](#old-commands-of-an-infinite-match) |
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end |
+| Who has left a match | As long as the match and the account |
 | Results with their timeline | As long as the match. They are written only when it ends |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
+
+### Old commands of an infinite match
+
+The server that runs a match without an end looks once an hour for commands to remove. `store.PruneCommands` does it in statements that remove 5,000 at most and need the lease, like every write to a match. One of them takes about 10 ms with a million commands in the log, because it follows the primary key from the lowest `seq`.
+
+- **A command goes** if its `received_at` is more than 90 days ago **and** each of the newest 12 snapshots includes it (`seq <= last_seq`). With fewer than 12 snapshots nothing goes. So a recovery still works if it has to fall back to the oldest of these.
+- **A snapshot that lacks a removed command goes too**, in the same statement. These are daily ones from about 90 days ago and before. A match that went on from there would run without the missing commands and silently become another one. Without them recovery reports `ErrNoSnapshot`, and the match stays as it is until somebody looks at it.
+- **Numbers are never used twice.** The next `seq` follows the highest that the snapshot or the log knows, and every snapshot that is left includes all removed commands.
+- **An ID can be used again** once the log has forgotten it and the seat has had 256 newer results. It then counts as a new command. That is harmless: a client repeats a command within seconds, only for its own seat, and could send the same order with a new ID anyway.
+- **A timed match** keeps all its commands until 90 days after its end.
 
 Deleting an account removes the row in `users`, and with it the identities, sessions, email, name and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
 
 - In a match that has not ended, the player's seat passes to a medium bot, so the other players' match continues. This includes a running match that the player hosts, which then has no host.
 - A match that the player hosts and that is still in the lobby is cancelled, because nobody else could start it.
-- A match that the player named after themselves is renamed.
-- When the player was last connected to a match is deleted, also for matches that have ended.
+- A match that the player named after themselves is renamed, also one that they have left.
+- When the player was last connected to a match, and when they took over a seat, is deleted, also for matches that have ended. So is which matches they have left.
 - The results of a match stay for the others. They name a seat and its nation, and no longer a player.
 - Chat messages stay for the time above, without the accounts of the sender and the recipient. What the player muted is deleted.
 
-A player can download the same data as JSON first, with the last visit to each match, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+A player can download the same data as JSON first, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

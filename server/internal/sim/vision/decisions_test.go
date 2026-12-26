@@ -74,7 +74,7 @@ var decisions = map[string]decision{
 	"world.Tile.Province": sentAs("HexRun.province"),
 
 	"world.Nation.ID":  withheld("internal ID. The view has the key"),
-	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation", "Vassal.nation", "Vassal.overlord", "AnnexedNation.nation", "AnnexedNation.by", "EliminatedNation.nation", "Resolution.proposer", "Resolution.nation", "Delegate.nation", "DelegateVote.nation", "CongressClaim.nation", "NationBands.nation"),
+	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation", "Vassal.nation", "Vassal.overlord", "AnnexedNation.nation", "AnnexedNation.by", "EliminatedNation.nation", "Resolution.proposer", "Resolution.nation", "Delegate.nation", "DelegateVote.nation", "CongressClaim.nation", "NationBands.nation", "SeasonPlace.nation"),
 	// Which nations are minor ones is in the content, and which of them are in a match is known from that too.
 	"world.Nation.Minor":   withheld("the content says it"),
 	"world.Nation.Fallen":  sentAs("MinorNation.nation"), // To everybody, see "What an elimination shows" in anti-cheat.md.
@@ -473,6 +473,11 @@ var decisions = map[string]decision{
 	"victory.Bands.Economy":   sentAs("NationBands.economy"),
 	"victory.Bands.Diplomacy": sentAs("NationBands.diplomacy"),
 	"victory.Bands.Military":  sentAs("NationBands.military"),
+	// To everybody, and as late as the bands. The board hands out no season before.
+	"victory.Board.seasons": decidedInside(),
+	"victory.Season.Tick":   sentAs("Season.tick"),
+	"victory.Season.Number": sentAs("Season.number"),
+	"victory.Season.Order":  sentAs("SeasonPlace.place"),
 	// Nobody gets any of it from here. The results tell it once the match is over, see "What the results show".
 	"victory.Archive.days":         decidedInside(),
 	"victory.Archive.adopted":      decidedInside(),

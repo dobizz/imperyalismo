@@ -536,9 +536,13 @@ func (s *socket) send(message *pb.ServerMessage) error {
 	return nil
 }
 
-// watchSession ends the socket soon after the session or the account does.
+// watchSession ends the socket soon after the session or the account does. View notices sooner when the player has lost the
+// seat, but not in a match that is paused.
 func (s *socket) watchSession() error {
 	return s.every(sessionEvery, func() error {
+		if !s.controlsSeat() {
+			return errSeatLost
+		}
 		ctx, cancel := context.WithTimeout(s.ctx, storeTimeout)
 		defer cancel()
 		_, err := s.gateway.config.Store.SessionUser(ctx, s.ticket.Session, time.Now())

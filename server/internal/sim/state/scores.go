@@ -35,7 +35,8 @@ func (s *State) Scores() ([]victory.Score, error) {
 	return s.Board.Rules().Score(list), nil
 }
 
-// runScores notes every hour how the nations do, after those who lost in this tick are out. Players see it hours later.
+// runScores notes every hour how the nations do, after those who lost in this tick are out, and in a match without an end
+// their places when a season is over. Players see it hours later.
 func runScores(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if _, over := s.Roll.Over(); over {
 		return nil
@@ -45,6 +46,9 @@ func runScores(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 		return err
 	}
 	s.Board.Record(tick, scores)
+	if s.endTick == 0 {
+		s.Board.EndSeason(tick, scores)
+	}
 	if tick%victory.Day == 0 {
 		s.Archive.Note(tick, scores)
 	}

@@ -46,7 +46,7 @@ type State struct {
 	Annals *diplomacy.Annals
 	// Roll remembers the nations that have lost the game, and the end of the match.
 	Roll *victory.Roll
-	// Board holds the bands of the scores until players may see them.
+	// Board holds the bands of the scores and the places of the seasons until players may see them.
 	Board *victory.Board
 	// Archive holds exact scores and what else the results of the match tell. It is secret until the match is over, so
 	// books does not give it to vision.
@@ -348,6 +348,9 @@ func (s *State) State(c *kernel.Coder) {
 	}
 	if c.Err() == nil && c.Since(18) {
 		s.Archive.State(c)
+	}
+	if c.Err() == nil && c.Since(19) {
+		s.Board.StateSeasons(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.

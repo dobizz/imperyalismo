@@ -203,6 +203,46 @@ func TestQueueMemoryIsBounded(t *testing.T) {
 	}
 }
 
+// A command log that forgets old commands takes an ID again that the results have forgotten. A replay from a snapshot in
+// which they had not yet must go the same way.
+func TestReplayOfAnIDThatWasForgotten(t *testing.T) {
+	t.Parallel()
+	live, liveLoop := newQueue(t)
+	submit(t, live, 1, 0, "1+1")
+	step(t, liveLoop, 2)
+	old, err := EncodeState(liveLoop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log []Command
+	for n := range MaxRemembered + 1 {
+		id := (n + 1) % (MaxRemembered + 1) // The last one is the first again.
+		receipt := submit(t, live, 1, id, "1+1")
+		if receipt.Result != Waiting {
+			t.Fatalf("command %d got %+v", n, receipt)
+		}
+		log = append(log, Command{receipt.Tick, receipt.Sequence, 1, testID(id), []byte("1+1")})
+		step(t, liveLoop, 2)
+	}
+	replay, err := NewQueue(registerRules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	loop, err := DecodeState(old, &register{}, replay.System())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range log {
+		if err := replay.Enqueue(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step(t, loop, 2*len(log))
+	if mustHash(t, loop) != mustHash(t, liveLoop) {
+		t.Error("the replay went differently")
+	}
+}
+
 func TestEnqueueRefuses(t *testing.T) {
 	t.Parallel()
 	queue, loop := newQueue(t)

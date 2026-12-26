@@ -194,7 +194,8 @@ func (s *socket) carryOut(ctx context.Context, t talk) error {
 	s.tell(message) // Whether others get it plays no part in when the sender does.
 	for other, muted := range s.room.readers {
 		mayRead := recipient == 0 || other.ticket.User == reader
-		if other != s && mayRead && !slices.Contains(muted, m.Sender) {
+		// The socket of somebody who has lost the seat may be open for one more moment.
+		if other != s && mayRead && other.controlsSeat() && !slices.Contains(muted, m.Sender) {
 			other.tell(message)
 		}
 	}

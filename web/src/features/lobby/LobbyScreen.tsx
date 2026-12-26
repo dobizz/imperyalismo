@@ -12,6 +12,7 @@ import {
   lobbyPage,
   MATCHES,
   mapPage,
+  matchPage,
   type Summary,
 } from "./lobby";
 import { PageHeading } from "./PageHeading";
@@ -19,6 +20,7 @@ import { useAction } from "./useAction";
 import { usePolled } from "./usePolled";
 
 const PAUSE = 10_000;
+const LATE_JOIN = "In progress, you take over a nation of a computer player";
 
 interface Lists {
   open: Summary[];
@@ -35,8 +37,7 @@ export function LobbyScreen() {
 
   const enter = (id: string) =>
     run(async () => {
-      await join(id);
-      navigate(lobbyPage(id));
+      navigate(matchPage(await join(id)));
     });
 
   return (
@@ -101,6 +102,7 @@ export function LobbyScreen() {
                   key={match.id}
                   match={match}
                   title={<Link to={lobbyPage(match.id)}>{match.name}</Link>}
+                  canJoin
                 >
                   <button
                     type="button"
@@ -136,13 +138,19 @@ function OpenLink({ match }: { match: Summary }) {
   );
 }
 
-function MatchItem(props: { match: Summary; title: ReactNode; children: ReactNode }) {
-  const { match, title, children } = props;
+function MatchItem(props: {
+  match: Summary;
+  title: ReactNode;
+  children: ReactNode;
+  /** The player is not in it yet. */
+  canJoin?: boolean;
+}) {
+  const { match, title, children, canJoin } = props;
   return (
     <li>
       <div>
         {title}
-        <p className="hint">{summary(match)}</p>
+        <p className="hint">{summary(match, canJoin ?? false)}</p>
       </div>
       {children}
     </li>
@@ -150,14 +158,14 @@ function MatchItem(props: { match: Summary; title: ReactNode; children: ReactNod
 }
 
 /** One line about a match. */
-function summary(match: Summary): string {
+function summary(match: Summary, canJoin: boolean): string {
   const bots = `${match.bots} ${match.bots === 1 ? "bot" : "bots"}`;
   return [
     match.is_host ? "You host" : `Host: ${match.host ?? "none"}`,
     lengthText(match.duration_days),
     `${match.seats_taken} of ${match.max_seats} seats taken${match.bots ? `, ${bots}` : ""}`,
     match.private && "Private",
-    isUnderWay(match.status) && "Started",
+    isUnderWay(match.status) && (canJoin ? LATE_JOIN : "Started"),
   ]
     .filter(Boolean)
     .join(" · ");

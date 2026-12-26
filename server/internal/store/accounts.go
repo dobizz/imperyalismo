@@ -37,6 +37,7 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 					'id', m.id, 'name', m.name, 'status', m.status, 'created_at', m.created_at,
 					'host', m.host_user_id IS NOT DISTINCT FROM u.id,
 					'seat', to_jsonb(p) - 'user_id' - 'match_id',
+					'left', to_jsonb(d) - 'user_id' - 'match_id',
 					'result', to_jsonb(r) - 'match_id' - 'seat_no',
 					'daily_scores', (
 						SELECT coalesce(jsonb_agg(jsonb_build_object('tick', d.tick, 'total_score', d.total_score) ORDER BY d.tick), '[]')
@@ -50,8 +51,9 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 				) ORDER BY m.created_at, m.id), '[]')
 				FROM matches m
 				LEFT JOIN match_seats p ON p.match_id = m.id AND p.user_id = u.id
+				LEFT JOIN match_departures d ON d.match_id = m.id AND d.user_id = u.id
 				LEFT JOIN match_results r ON r.match_id = p.match_id AND r.seat_no = p.seat_no
-				WHERE p.user_id = u.id OR m.host_user_id = u.id
+				WHERE p.user_id = u.id OR d.user_id = u.id OR m.host_user_id = u.id
 					OR EXISTS (SELECT FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id))
 		))
 		FROM users u WHERE u.id = $1`, id).Scan(&document)
@@ -77,10 +79,11 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 			UPDATE matches SET status = 'cancelled' WHERE host_user_id = $1 AND status = 'lobby'`, id); err != nil {
 			return err
 		}
-		// Hosts like to name a match after themselves.
+		// Hosts like to name a match after themselves. One who has left it is not its host any more.
 		if _, err := tx.Exec(ctx, `
 			UPDATE matches SET name = 'Renamed match'
-			WHERE host_user_id = $1 AND $2 <> '' AND strpos(lower(name), lower($2)) > 0`, id, user.DisplayName); err != nil {
+			WHERE (host_user_id = $1 OR EXISTS (SELECT FROM match_departures d WHERE d.match_id = id AND d.user_id = $1))
+				AND $2 <> '' AND strpos(lower(name), lower($2)) > 0`, id, user.DisplayName); err != nil {
 			return err
 		}
 		// In all matches, also those that have ended. It comes before the seats lose the player.
@@ -88,10 +91,10 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-			UPDATE match_seats s SET user_id = NULL, controller = 'bot', bot_level = 'medium'
+			UPDATE match_seats s SET user_id = NULL, controller = 'bot', bot_level = $2, joined_tick = NULL
 			FROM matches m
 			WHERE m.id = s.match_id AND s.user_id = $1 AND s.eliminated_tick IS NULL
-				AND m.status NOT IN ('finished', 'cancelled')`, id); err != nil {
+				AND m.status NOT IN ('finished', 'cancelled')`, id, levelAfterLeaving); err != nil {
 			return err
 		}
 		// Billing cancels subscriptions of deleted accounts at its next check, which is now due. The

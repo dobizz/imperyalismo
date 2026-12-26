@@ -181,6 +181,8 @@ func TestNewRulesChecksTheBalance(t *testing.T) {
 		"score_military_war must be from 0 to 100": {"score_military_war": "130"},
 		"score_delay_hours must be from 1":         {"score_delay_hours": "0"},
 		"score_supply_hours must be from 1":        {"score_supply_hours": "0"},
+		"score_season_days must be from 1":         {"score_season_days": "0"},
+		"score_season_days must be longer than":    {"score_season_days": "1", "score_delay_hours": "24"},
 		"score_band_strong must be from 401":       {"score_band_strong": "400"},
 		"score_band_leading must be from 601":      {"score_band_leading": "1001"},
 	} {

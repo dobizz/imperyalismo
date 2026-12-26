@@ -3,13 +3,20 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// ErrNationTaken reports a nation that another seat in the match has.
-var ErrNationTaken = errors.New("nation is taken")
+var (
+	// ErrNationTaken reports a nation that another seat in the match has.
+	ErrNationTaken = errors.New("nation is taken")
+	// ErrLeft reports a player who has left the match after its start. Such a player can never join it again.
+	ErrLeft = errors.New("the player has left this match")
+	// ErrNoBotSeat reports a running match in which no bot has a seat that a player could take over.
+	ErrNoBotSeat = errors.New("no bot has a seat to take over")
+)
 
 // MatchID identifies a match. It is a UUID.
 type MatchID string
@@ -22,6 +29,14 @@ const (
 	ControllerHuman = "human"
 	ControllerBot   = "bot"
 )
+
+// levelAfterLeaving is the level of the bot that takes over the seat of a player who left or deleted the account.
+const levelAfterLeaving = "medium"
+
+// handoverTicks is how much later than the last tick that the database knows a seat counts as taken over: 20 seconds. The
+// server that runs the match records its tick every few seconds, and stops if it cannot do so for the length of a lease.
+// So the match has not reached that tick yet, and nothing after it can be from before the player came.
+const handoverTicks = 100
 
 // maxOpenMatches is the longest list of open matches.
 const maxOpenMatches = 100
@@ -48,6 +63,8 @@ type Match struct {
 	// EndedBy is one of the EndedBy constants, and empty as long as the match goes on and for one from before there were
 	// results.
 	EndedBy string
+	// Young says that the match runs and has not yet lasted so long that nobody can join it any more.
+	Young bool
 	// Seats are the taken seats in order of their number.
 	Seats []Seat `db:"-"`
 }
@@ -60,6 +77,13 @@ func (m Match) SeatOf(user UserID) (Seat, bool) {
 		}
 	}
 	return Seat{}, false
+}
+
+// TakesLateJoins reports whether the match runs, is young enough to be joined, and has a seat that a player could take over.
+func (m Match) TakesLateJoins() bool {
+	return m.Young && slices.ContainsFunc(m.Seats, func(s Seat) bool {
+		return s.Controller == ControllerBot && s.Elimination == ""
+	})
 }
 
 // Seat is a taken seat in a match.
@@ -129,14 +153,24 @@ func (s *Store) CreateMatch(ctx context.Context, m NewMatch, allow func(active i
 	return id, wrap("create match", err)
 }
 
-// JoinMatch gives the player the free seat with the lowest number. It first calls allow with the
-// match and the number of active matches the player is in, and changes nothing if that returns an
-// error. Neither can change in between, so allow can safely decide about limits.
+// Joiner is what decides about a player who wants to join a match, besides the match itself.
+type Joiner struct {
+	// Active is the number of active matches the player is in.
+	Active int
+	// Left says that the player has left this match after its start.
+	Left bool
+}
+
+// JoinMatch gives the player a seat. Before the match starts this is the free one with the lowest number, and in a running
+// match that of a bot whose nation is still in the game, drawn at random. It first calls allow with the match and what is
+// known of the player, and changes nothing if that returns an error. Neither can change in between, so allow can safely
+// decide about limits.
 //
-// Do not join a match in which the player already has a seat or which is full: allow must refuse.
-// JoinMatch returns ErrNotFound if there is no such match or the player has no active account, and
-// ErrEliminated, whatever allow says, if the player has lost in the match.
-func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow func(m Match, active int) error) error {
+// Do not join a match in which the player already has a seat, which is full, or which is neither in the lobby nor young:
+// allow must refuse. JoinMatch returns ErrNotFound if there is no such match or the player has no active account,
+// ErrNoBotSeat if the last bot has just lost its nation, and, whatever allow says, ErrEliminated if the player has lost in
+// the match and ErrLeft if the player has left it.
+func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow func(m Match, player Joiner) error) error {
 	return wrap("join match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Every transaction locks the player before the match, so two cannot wait for each other.
 		active, err := lockPlayer(ctx, tx, user)
@@ -147,11 +181,21 @@ func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow fu
 		if err != nil {
 			return err
 		}
-		if err := allow(m, active); err != nil {
+		left, err := hasLeft(ctx, tx, id, user)
+		if err != nil {
+			return err
+		}
+		if err := allow(m, Joiner{active, left}); err != nil {
 			return err
 		}
 		if seat, ok := m.SeatOf(user); ok && seat.Elimination != "" {
 			return ErrEliminated
+		}
+		if left {
+			return ErrLeft
+		}
+		if m.Status != StatusLobby {
+			return takeOver(ctx, tx, id, user)
 		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO match_seats (match_id, seat_no, user_id, controller)
@@ -159,6 +203,35 @@ func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow fu
 			WHERE no NOT IN (SELECT seat_no FROM match_seats WHERE match_id = $1)`, id, user, m.MaxSeats)
 		return err
 	}))
+}
+
+// takeOver gives the player the seat of a bot. A bot that loses its nation while this
+// waits for its row is passed over.
+func takeOver(ctx context.Context, tx pgx.Tx, id MatchID, user UserID) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE match_seats s SET user_id = $2, controller = 'human', bot_level = NULL, picked = false, joined_at = now(),
+			joined_tick = m.current_tick + $3, last_seen_tick = m.current_tick + $3
+		FROM matches m
+		WHERE m.id = $1 AND s.match_id = m.id AND s.seat_no = (
+			SELECT seat_no FROM match_seats
+			WHERE match_id = $1 AND controller = 'bot' AND eliminated_tick IS NULL
+			ORDER BY random() LIMIT 1 FOR UPDATE)`, id, user, handoverTicks)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNoBotSeat
+	}
+	return err
+}
+
+// HasLeft reports whether a player has left a match after its start.
+func (s *Store) HasLeft(ctx context.Context, id MatchID, user UserID) (bool, error) {
+	left, err := hasLeft(ctx, s.pool, id, user)
+	return left, wrap("read departure", err)
+}
+
+func hasLeft(ctx context.Context, q querier, id MatchID, user UserID) (bool, error) {
+	rows, _ := q.Query(ctx, `
+		SELECT EXISTS (SELECT FROM match_departures WHERE match_id = $1 AND user_id = $2)`, id, user)
+	return pgx.CollectExactlyOneRow(rows, pgx.RowTo[bool])
 }
 
 // Match returns a match, or ErrNotFound. It does not judge who may see it.
@@ -177,11 +250,22 @@ func (s *Store) InvitedMatch(ctx context.Context, inviteCode string) (MatchID, e
 	return id, wrap("find invited match", err)
 }
 
-// OpenMatches lists the newest public matches that have a free seat and that the player is not in.
+// isYoung holds for a match m that runs and has not lasted for a tenth of its length. A match without an end counts as one of
+// 30 days, whose pace it has.
+const isYoung = `(m.status = 'running' AND m.current_tick * 10 < coalesce(m.end_tick, 30 * 24 * 60 * 60 * 5))`
+
+// OpenMatches lists the newest public matches that the player can join: those in the lobby with a free seat, and the young
+// ones in which a bot has a nation. Those that the player is in or has left are not among them, and neither is a match that
+// no server runs now.
 func (s *Store) OpenMatches(ctx context.Context, user UserID) ([]Match, error) {
 	matches, err := readMatches(ctx, s.pool, `
-		WHERE m.status = 'lobby' AND NOT m.is_private
-			AND m.max_seats > (SELECT count(*) FROM match_seats s WHERE s.match_id = m.id)
+		WHERE NOT m.is_private
+			AND (m.status = 'lobby' AND m.max_seats > (SELECT count(*) FROM match_seats s WHERE s.match_id = m.id)
+				OR `+isYoung+`
+					AND EXISTS (SELECT FROM match_leases l WHERE l.match_id = m.id AND l.expires_at > now())
+					AND EXISTS (SELECT FROM match_seats s
+						WHERE s.match_id = m.id AND s.controller = 'bot' AND s.eliminated_tick IS NULL)
+					AND NOT EXISTS (SELECT FROM match_departures d WHERE d.match_id = m.id AND d.user_id = $1))
 			AND NOT EXISTS (SELECT FROM match_seats s WHERE s.match_id = m.id AND s.user_id = $1)
 		ORDER BY m.created_at DESC, m.id DESC
 		LIMIT $2`, user, maxOpenMatches)
@@ -259,7 +343,7 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 		SELECT m.id, m.name, coalesce(m.host_user_id::text, '') AS host, m.status,
 			coalesce(m.duration_days, 0) AS duration_days, m.max_seats, m.is_private AS private,
 			coalesce(m.invite_code, '') AS invite_code, m.created_at,
-			coalesce(m.winner_seat, 0) AS winner_seat, coalesce(m.ended_by, '') AS ended_by
+			coalesce(m.winner_seat, 0) AS winner_seat, coalesce(m.ended_by, '') AS ended_by, `+isYoung+` AS young
 		FROM matches m `+rest, args...)
 	if err != nil {
 		return nil, err
@@ -354,12 +438,20 @@ func (s *Store) StartMatch(ctx context.Context, id MatchID, rulesetVersion strin
 	}))
 }
 
-// LeaveMatch takes the player's seat in a match away. It first calls allow with the match, which
-// cannot change in between, and changes nothing if that returns an error. If allow returns true the
-// match is cancelled instead, and keeps its seats as a record. LeaveMatch returns ErrNotFound if
-// there is no such match, and ErrEliminated if the player has lost in it, because that seat stays.
+// LeaveMatch takes the player's seat in a match away. It first calls allow with the match, which cannot change in between,
+// and changes nothing if that returns an error. If allow returns true the match is cancelled instead, and keeps its seats as
+// a record.
+//
+// In the lobby the seat is free afterwards. In a match that has started a bot takes it over, and the player can never come
+// back: the departure is kept, and everything that belonged to the player in this match and not to the nation is removed,
+// also the role of the host. Allow must refuse any other match. LeaveMatch returns ErrNotFound if there is no such match or
+// the player has no active account, and ErrEliminated if the player has lost in it, because that seat stays.
 func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow func(Match) (cancel bool, err error)) error {
 	return wrap("leave match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// The departure refers to the player, so the order of the locks matters here too. See JoinMatch.
+		if _, err := lockPlayer(ctx, tx, user); err != nil {
+			return err
+		}
 		m, err := lockMatch(ctx, tx, id)
 		if err != nil {
 			return err
@@ -371,11 +463,39 @@ func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow f
 		if seat, ok := m.SeatOf(user); ok && seat.Elimination != "" {
 			return ErrEliminated
 		}
-		if cancel {
+		switch {
+		case cancel:
 			_, err = tx.Exec(ctx, `UPDATE matches SET status = 'cancelled' WHERE id = $1`, id)
-		} else {
+		case m.Status == StatusLobby:
 			_, err = tx.Exec(ctx, `DELETE FROM match_seats WHERE match_id = $1 AND user_id = $2`, id, user)
+		default:
+			err = handToBot(ctx, tx, id, user)
 		}
 		return err
 	}))
+}
+
+// handToBot is what is left to do when a player leaves a match that has started.
+func handToBot(ctx context.Context, tx pgx.Tx, id MatchID, user UserID) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE match_seats SET user_id = NULL, controller = 'bot', bot_level = $3, last_seen_tick = NULL, joined_tick = NULL
+		WHERE match_id = $1 AND user_id = $2 AND eliminated_tick IS NULL`, id, user, levelAfterLeaving)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 { // It lost while this waited for the row.
+		return ErrEliminated
+	}
+	for _, sql := range []string{
+		`INSERT INTO match_departures (match_id, user_id, left_tick) SELECT id, $2, current_tick FROM matches WHERE id = $1`,
+		`UPDATE matches SET host_user_id = NULL WHERE id = $1 AND host_user_id = $2`,
+		`DELETE FROM chat_mutes WHERE match_id = $1 AND user_id = $2`,
+		`DELETE FROM socket_tickets t USING sessions s
+			WHERE t.match_id = $1 AND s.token_hash = t.session_hash AND s.user_id = $2`,
+	} {
+		if _, err := tx.Exec(ctx, sql, id, user); err != nil {
+			return err
+		}
+	}
+	return nil
 }

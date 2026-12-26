@@ -67,12 +67,22 @@ func (l *Lobby) PickNation(ctx context.Context, user store.UserID, id, nation st
 }
 
 // Start closes the lobby of a match and gives every seat a nation. Only the host may do it. Seats
-// that nobody took stay empty.
+// that nobody took stay empty. A match without an end needs the entitlement again here, because the one that it was made
+// with may be over by now.
 func (l *Lobby) Start(ctx context.Context, user store.UserID, id string) (store.Match, error) {
 	if !validID(id) {
 		return store.Match{}, store.ErrNotFound
 	}
-	err := l.store.StartMatch(ctx, store.MatchID(id), l.cfg.RulesetVersion, l.cfg.ContentHash,
+	before, err := l.store.Match(ctx, store.MatchID(id))
+	if err != nil {
+		return store.Match{}, err
+	}
+	// Asked before the transaction, which would hold a second connection meanwhile. Neither the host nor the length changes.
+	var refusal error
+	if before.DurationDays == 0 && before.Host == user {
+		refusal = l.require(ctx, user, billing.InfiniteMatch)
+	}
+	err = l.store.StartMatch(ctx, store.MatchID(id), l.cfg.RulesetVersion, l.cfg.ContentHash,
 		func(m store.Match, seed []byte) (map[int]string, error) {
 			_, member := m.SeatOf(user)
 			switch {
@@ -84,6 +94,8 @@ func (l *Lobby) Start(ctx context.Context, user store.UserID, id string) (store.
 				return nil, ErrMatchClosed
 			case len(m.Seats) < minPlayers:
 				return nil, ErrTooFewPlayers
+			case refusal != nil:
+				return nil, refusal
 			}
 			return assign(seed, l.cfg.Nations, m.Seats)
 		})

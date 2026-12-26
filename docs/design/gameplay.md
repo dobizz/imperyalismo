@@ -851,7 +851,7 @@ Not told are events of the world, because no view shows them yet, chat, which ha
   - Nothing changes by a preview, and nobody else learns of it.
   - A weak army whose way back must wait until other units have theirs gets no answer yet.
 
-After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once.
+After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once. However long a player is away, the seat stays theirs. Only [leaving](#joining-late-and-leaving) or deleting the account gives it up.
 
 ### Sieges
 
@@ -890,6 +890,26 @@ An occupied province keeps its owner, people, buildings and queues, but gives it
 - The hours are `occupation_transfer_hours` in `content/balance/military.yaml`.
 
 The occupier gets no goods and no sight. The town is a source of land supply for its units, which eat from its own stock, a town to rout to, and a place where morale comes back at the slow rate. A nation whose capital is occupied is not eliminated: it is treated like one that has lost its capital. Its trade goes from its first province that is not occupied.
+
+## Joining late and leaving
+
+**Joining late:** a person can take over the nation of a computer player while a match runs, but only early.
+
+- **When:** in the first tenth of its length, which is 16.8 hours, 33.6 hours or 3 days. A match without an end has the pace of one of 30 days, so it is open for 3 days too. A paused match takes nobody. Time is counted in ticks.
+- **Which seat:** the game draws one at random among the computer players whose nations are still in the game, for everybody alike. Nobody can choose, also not with premium. If there is none, the match is full.
+- **Who:** anybody for a public match, and with the invitation for a private one. The match counts towards the [active matches](monetization.md#what-is-sold). Nobody who has lost or left the match can join it again.
+- **What one gets:** the nation as it is, with its money, units, debts, treaties, wars, research, standing orders and queues. Nothing personal comes with it: no private messages that an earlier player got or sent, nothing that they muted, and no [report](#while-you-were-away) of the time before. Messages to everybody can be read.
+
+**Leaving:** a player can leave a match that runs or is paused, with a button that asks first. The safe answer has the focus.
+
+- **The nation** goes on at once with a computer player at medium level. Nothing else about it changes, and nobody is told. The list of players shows a computer player from then on.
+- **The player** can never come back to this match, not by its page, not with the invitation, and not to another seat. They see nothing of it any more, not even the results. The match no longer counts as active.
+- **The host** can leave too. The match then goes on without a host.
+- **A nation that has lost** has nothing to leave. While a match is starting, which takes a moment, nobody can leave.
+- **Before the start** leaving is no farewell: the seat is free, and whoever left can join again. If the host leaves then, the match is cancelled.
+- **Absence never costs the seat**, however long it lasts.
+
+**Leaving or resigning:** after leaving, the nation plays on with all it has. After [resigning](#elimination) it has lost: it dismisses its army and becomes a minor nation. The player is out for good either way, but whoever resigned can read the results.
 
 ## Winning
 
@@ -951,7 +971,7 @@ A match of 7, 14 or 30 days ends with its last tick, however many nations are le
 
 ### Results
 
-Once a match is over, everybody who had a seat in it can read the results, also those who lost early:
+Once a match is over, everybody who has a seat in it can read the results, also those who lost early. Those who [left](#joining-late-and-leaving) cannot, and those who joined late can:
 
 - **The ranking.** Nations that are still in the game come first, in the order of their scores. Below them are those that lost: whoever held out longer is ahead. Nations that lost in the same tick share a rank, and the next one is as much lower as there are nations ahead of it: 1, 2, 2, 4.
 - **The exact scores** in each category and their sum. A nation that has lost has 0 in all of them, because only nations in the game are measured. The scores of a last nation standing compare it with nobody but itself: it has full points in each measure in which it has anything at all. They say nothing about how close the match was.
@@ -1008,7 +1028,17 @@ Ties are broken by the higher lowest category, then reputation, and then the nat
 
 A player sees its own nation in the same way and no better, because the exact share would tell how strong the hidden army or treasury of the leader is. There is no total and no order within a word. A nation that has lost is left out at once. The weights, the limits and the hours are in `content/balance/score.yaml`.
 
-Infinite matches end only with a last nation standing. They publish a season ranking every 30 days.
+### Seasons
+
+A match without an end is over only when one nation is left. So that there is something to win before, it has seasons of 30 days, counted in ticks like the length of a match.
+
+- **At the last tick of a season**, after everything else in it, the nations with a seat that are still in the game are put in order by their [scores](#score) of that moment, with the same rules for ties. So each has a place of its own.
+- **The ranking shows 6 hours later**, like the words above, and is the same for everybody. Until then nothing says that it is there.
+- **Only places are published**: no points, no words and no distance between two places.
+- **A nation that has lost**, before or after the ranking shows, is left out of all of them. The others keep their places, so a gap stays: 1, 3, 4.
+- **The newest 12 seasons** stay visible.
+
+A place gives nothing in the match, and the next season starts from where the last one ended. A timed match has no seasons, because its [results](#results) rank it. The length of a season is in `content/balance/score.yaml` too.
 
 ## Bots
 

@@ -7,7 +7,6 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/match"
-	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -44,11 +43,11 @@ func (s *socket) visit() error {
 func (s *socket) report() error {
 	ctx, cancel := context.WithTimeout(s.ctx, storeTimeout)
 	defer cancel()
-	last, err := s.gateway.config.Store.LastVisit(ctx, s.ticket.Match, s.ticket.User)
+	visit, err := s.gateway.config.Store.LastVisit(ctx, s.ticket.Match, s.ticket.User)
 	if err != nil {
 		return err
 	}
-	report, err := s.match.AwayReport(ctx, s.seat, s.ticket.User, kernel.Tick(last))
+	report, err := s.match.AwayReport(ctx, s.seat, s.ticket.User, visit)
 	if err == nil && report != nil {
 		s.out.follow(&pb.ServerMessage{Message: &pb.ServerMessage_AwayReport{AwayReport: report}})
 	}

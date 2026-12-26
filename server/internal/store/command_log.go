@@ -4,6 +4,14 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"time"
+)
+
+const (
+	// commandsKept is how long the commands of a match without an end stay in the log at least.
+	commandsKept = 90 * 24 * time.Hour
+	// pruneBatch is how many commands one statement removes at most. The statement holds up the renewal of the lease.
+	pruneBatch = 5000
 )
 
 // Source is how a command reached the server.
@@ -70,4 +78,35 @@ func (s *Store) SaveCommands(ctx context.Context, lease Lease, commands []Comman
 		return nil, ErrLeaseLost
 	}
 	return saved, wrap("save commands", err)
+}
+
+// PruneCommands removes some of the oldest commands of a match without an end, and returns how many. Call it again until
+// there are none. It does nothing in a match with an end. It returns ErrLeaseLost if the lease is.
+//
+// A command goes once it was stored long enough ago and each of the newest snapshots includes it. A recovery that cannot use
+// some of these still finds every command that it needs, as long as there are recentSnapshots of them. An older snapshot that
+// lacks a removed command goes with it, in the same statement: a match that went on from there would silently be another one.
+func (s *Store) PruneCommands(ctx context.Context, lease Lease) (removed int, err error) {
+	held := false
+	// Commands are stored in the order of their numbers, so the lowest are the oldest. The statement looks at no others: to
+	// search the whole log for old ones would take long, and nearly always for nothing.
+	err = s.pool.QueryRow(ctx, heldLease+`, recent AS (
+			SELECT last_seq FROM match_snapshots WHERE match_id = $1 ORDER BY tick DESC LIMIT $3
+		), lowest AS (
+			SELECT seq, received_at FROM match_commands
+			WHERE match_id = (SELECT match_id FROM lease JOIN matches ON id = match_id WHERE end_tick IS NULL)
+				AND seq <= (SELECT min(last_seq) FROM recent HAVING count(*) = $3)
+			ORDER BY seq LIMIT $4
+		), removed AS (
+			DELETE FROM match_commands c USING lowest o
+			WHERE c.match_id = $1 AND c.seq = o.seq AND o.received_at < now() - $5::interval RETURNING c.seq
+		), useless AS (
+			DELETE FROM match_snapshots WHERE match_id = $1 AND last_seq < (SELECT max(seq) FROM removed)
+		)
+		SELECT EXISTS (SELECT FROM lease), (SELECT count(*) FROM removed)`,
+		lease.Match, lease.Token, recentSnapshots, pruneBatch, commandsKept).Scan(&held, &removed)
+	if err == nil && !held {
+		return 0, ErrLeaseLost
+	}
+	return removed, wrap("prune commands", err)
 }

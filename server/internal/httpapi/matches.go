@@ -55,16 +55,19 @@ type matchSummary struct {
 	IsHost bool    `json:"is_host"`
 	Status string  `json:"status"`
 	// DurationDays is null for a match without an end.
-	DurationDays *int      `json:"duration_days"`
-	MaxSeats     int       `json:"max_seats"`
-	SeatsTaken   int       `json:"seats_taken"`
-	Bots         int       `json:"bots"`
-	Private      bool      `json:"private"`
-	CreatedAt    time.Time `json:"created_at"`
+	DurationDays *int `json:"duration_days"`
+	MaxSeats     int  `json:"max_seats"`
+	SeatsTaken   int  `json:"seats_taken"`
+	Bots         int  `json:"bots"`
+	Private      bool `json:"private"`
+	// LateJoin says that the match runs, and that one can still join it and take over the nation of a bot.
+	LateJoin  bool      `json:"late_join"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type matchDetails struct {
 	matchSummary
+	// Seats is empty for somebody who could join a match that has started: who plays what is for those in it.
 	Seats []seatView `json:"seats"`
 	// Winner is the number of the seat that has won, or null.
 	Winner *int `json:"winner"`
@@ -103,7 +106,7 @@ func orNull[T comparable](value T) *T {
 func summarize(m store.Match, viewer store.UserID) matchSummary {
 	view := matchSummary{
 		ID: m.ID, Name: m.Name, IsHost: m.Host == viewer, Status: m.Status, DurationDays: orNull(m.DurationDays),
-		MaxSeats: m.MaxSeats, SeatsTaken: len(m.Seats), Private: m.Private, CreatedAt: m.CreatedAt,
+		MaxSeats: m.MaxSeats, SeatsTaken: len(m.Seats), Private: m.Private, LateJoin: m.TakesLateJoins(), CreatedAt: m.CreatedAt,
 	}
 	if host, ok := m.SeatOf(m.Host); ok && m.Host != "" {
 		view.Host = orNull(host.PlayerName)
@@ -128,6 +131,9 @@ func details(m store.Match, viewer store.UserID) matchDetails {
 	view := matchDetails{matchSummary: summarize(m, viewer), Seats: make([]seatView, 0, len(m.Seats)), Winner: orNull(m.WinnerSeat), EndedBy: orNull(m.EndedBy)}
 	if view.IsHost {
 		view.InviteCode = m.InviteCode
+	}
+	if _, member := m.SeatOf(viewer); !member && m.Status != store.StatusLobby {
+		return view
 	}
 	for _, seat := range m.Seats {
 		one := seatView{

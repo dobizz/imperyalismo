@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
+	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 const (
@@ -276,41 +277,77 @@ func TestAwayReport(t *testing.T) {
 			}
 		})
 		ctx := t.Context()
-		if r, err := g.AwayReport(ctx, 1, "alice", 0); r != nil || err != nil || asked != 0 {
+		if r, err := g.AwayReport(ctx, 1, "alice", store.Visit{Last: 0}); r != nil || err != nil || asked != 0 {
 			t.Errorf("a match that has just begun: %v, %v", r, err)
 		}
 		// A visit is in the past, so the time before the start stands for the time away.
-		if _, err := g.AwayReport(ctx, 1, "alice", -AwayTicks); !errors.Is(err, ErrPanic) {
+		if _, err := g.AwayReport(ctx, 1, "alice", store.Visit{Last: int64(-AwayTicks)}); !errors.Is(err, ErrPanic) {
 			t.Errorf("a journal that fails: %v", err)
 		}
-		if _, err := g.AwayReport(ctx, 9, "alice", -AwayTicks); !errors.Is(err, ErrNoView) {
+		if _, err := g.AwayReport(ctx, 9, "alice", store.Visit{Last: int64(-AwayTicks)}); !errors.Is(err, ErrNoView) {
 			t.Errorf("a seat without a nation: %v", err)
 		}
 		g.clock.advance(TickLength)
 		g.wantTick(t, 1)
-		first, err := g.AwayReport(ctx, 1, "alice", 1-AwayTicks)
+		first, err := g.AwayReport(ctx, 1, "alice", store.Visit{Last: int64(1 - AwayTicks)})
 		if err != nil || len(first.GetLines()) != 1 || first.GetAgain() || first.GetToTick() != 1 {
 			t.Fatalf("AwayReport() = %v, %v", first, err)
 		}
 		// The second time is as good as during the same visit, although it was not written down.
-		again, err := g.AwayReport(ctx, 1, "alice", 1-AwayTicks)
+		again, err := g.AwayReport(ctx, 1, "alice", store.Visit{Last: int64(1 - AwayTicks)})
 		if err != nil || !again.GetAgain() || first.GetAgain() || len(again.GetLines()) != 1 || asked != 3 {
 			t.Errorf("again: %v, %v after %d looks at the journal", again, err, asked)
 		}
-		if r, err := g.AwayReport(ctx, 1, "bob", 1); r != nil || err != nil {
+		if r, err := g.AwayReport(ctx, 1, "bob", store.Visit{Last: 1}); r != nil || err != nil {
 			t.Errorf("another player got the report: %v, %v", r, err)
 		}
-		if r, err := g.AwayReport(ctx, 2, "alice", 1); r != nil || err != nil {
+		if r, err := g.AwayReport(ctx, 2, "alice", store.Visit{Last: 1}); r != nil || err != nil {
 			t.Errorf("the report was given to another seat: %v, %v", r, err)
 		}
 		g.stop(t)
-		if _, err := g.AwayReport(ctx, 2, "bob", -AwayTicks); !errors.Is(err, ErrStopped) {
+		if _, err := g.AwayReport(ctx, 2, "bob", store.Visit{Last: int64(-AwayTicks)}); !errors.Is(err, ErrStopped) {
 			t.Errorf("after the end: %v", err)
 		}
 		blind := newGame(t, nil)
-		if _, err := blind.AwayReport(ctx, 1, "alice", -AwayTicks); !errors.Is(err, ErrNoView) {
+		if _, err := blind.AwayReport(ctx, 1, "alice", store.Visit{Last: int64(-AwayTicks)}); !errors.Is(err, ErrNoView) {
 			t.Errorf("a match without journals: %v", err)
 		}
 		blind.stop(t)
+	})
+}
+
+// Who takes a seat over hears nothing from before, whatever the last visit is.
+func TestAwayReportBeginsWithTheSeat(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const joined = 100
+		merged := once(10, vision.About{Kind: vision.UnitsAttacked, Province: "secret"})
+		merged.Spans[0].To, merged.Spans[0].Count = 2*joined, 50
+		g := newGame(t, func(c *Config) {
+			c.Journal = func(kernel.Seat) ([]vision.Entry, bool) {
+				return []vision.Entry{
+					once(joined-1, vision.About{Kind: vision.TownLost, Province: "secret"}), merged,
+					once(joined, vision.About{Kind: vision.TownTaken, Province: "known"}),
+				}, true
+			}
+		})
+		for range joined + 1 {
+			g.clock.advance(TickLength)
+			synctest.Wait()
+		}
+		for _, last := range []int64{joined, 0, int64(-AwayTicks)} { // The last ones cannot happen, but must not matter.
+			if r, err := g.AwayReport(t.Context(), 1, "dora", store.Visit{Last: last, Joined: joined}); r != nil || err != nil {
+				t.Errorf("right after joining: %v, %v", r, err)
+			}
+		}
+		before := g.Tick()
+		for g.Tick() < joined+AwayTicks {
+			g.clock.advance(MaxCatchUp * TickLength)
+			synctest.Wait()
+		}
+		r, err := g.AwayReport(t.Context(), 1, "dora", store.Visit{Last: joined - 50, Joined: joined})
+		if err != nil || len(r.GetLines()) != 0 || r.GetLastVisitTick() != joined || before >= g.Tick() {
+			t.Errorf("AwayReport() = %v, %v", r, err)
+		}
+		g.stop(t)
 	})
 }

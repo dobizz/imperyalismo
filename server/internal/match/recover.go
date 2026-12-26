@@ -89,6 +89,7 @@ type Store interface {
 	SaveEliminations(ctx context.Context, lease store.Lease, list []store.Elimination) error
 	FinishMatch(ctx context.Context, lease store.Lease, results store.Results) error
 	SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error)
+	PruneCommands(ctx context.Context, lease store.Lease) (removed int, err error)
 }
 
 // recovery brings one match back to where it was.

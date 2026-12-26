@@ -81,3 +81,46 @@ test("says that there are none in the first hours", async () => {
   expect(screen.queryByRole("list", { name: "Nations by name" })).toBeNull();
   expect(page().textContent).toMatch("Military: army and navy, points in wars");
 });
+
+test("shows the places of the seasons, the newest first, and says that points stay secret", async () => {
+  await open(
+    {
+      tick: 25_920_000,
+      seasons: [
+        {
+          number: 1,
+          tick: 12_960_000,
+          places: [
+            { place: 1, nation: "ming" },
+            { place: 3, nation: "japan" },
+          ],
+        },
+        {
+          number: 2,
+          tick: 25_920_000,
+          places: [
+            { place: 1, nation: "mali" },
+            { place: 2, nation: "ming" },
+          ],
+        },
+      ],
+    },
+    25_920_000 + 6 * 18_000,
+  );
+  expect(screen.getAllByRole("heading", { level: 5 }).map((x) => x.textContent)).toEqual([
+    "Season 2, ended 6 h ago",
+    expect.stringMatching(/^Season 1, ended .+ ago$/),
+  ]);
+  const places = (season: number) =>
+    within(screen.getByRole("list", { name: `Places of season ${season}` }))
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent);
+  expect(places(2)).toEqual(["Place 1: Mali", "Place 2: Ming (you)"]);
+  expect(places(1)).toEqual(["Place 1: Ming (you)", "Place 3: Japan"]); // The second has lost since.
+  expect(page().textContent).toMatch("the points stay secret");
+});
+
+test("says nothing of seasons as long as there is none", async () => {
+  await open({ tick: 18_000, nations: [{ nation: "mali" }] }, 7 * 18_000);
+  expect(page().textContent).not.toMatch(/season/i);
+});

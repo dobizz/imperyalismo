@@ -11,6 +11,8 @@ import (
 const (
 	StatusStarting = "starting"
 	StatusRunning  = "running"
+	// StatusPaused is for a match that has started and stands still. Nobody has to run it.
+	StatusPaused = "paused"
 	// StatusFinished is for a match that is over. It has its results since they are written together with this.
 	StatusFinished = "finished"
 )

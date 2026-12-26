@@ -16,19 +16,20 @@ import (
 // fakeVisits keeps the last visits to one match.
 type fakeVisits struct {
 	ticks   map[store.UserID]int64
+	joined  map[store.UserID]int64
 	saves   int
 	unknown bool // Nobody has a seat in the database.
 	readErr error
 	saveErr error
 }
 
-func (f *fakeStore) LastVisit(_ context.Context, _ store.MatchID, user store.UserID) (int64, error) {
+func (f *fakeStore) LastVisit(_ context.Context, _ store.MatchID, user store.UserID) (store.Visit, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.visits.unknown {
-		return 0, store.ErrNotFound
+		return store.Visit{}, store.ErrNotFound
 	}
-	return f.visits.ticks[user], f.visits.readErr
+	return store.Visit{Last: f.visits.ticks[user], Joined: f.visits.joined[user]}, f.visits.readErr
 }
 
 func (f *fakeStore) SaveVisit(_ context.Context, _ store.MatchID, user store.UserID, tick int64) error {
