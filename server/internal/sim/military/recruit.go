@@ -246,3 +246,19 @@ func (m *Military) finish(w *world.World, l *economy.Ledger, at world.Province, 
 	_, err := m.AddUnit(w, at.Owner, rule.key, hex)
 	return err
 }
+
+// Training returns the nation that recruits in a province, and the accounts with what it has paid for units that are not
+// ready.
+func (m *Military) Training(id world.ProvinceID) (world.NationID, []economy.Account) {
+	p := m.province(id)
+	if p == nil {
+		return 0, nil
+	}
+	var accounts []economy.Account
+	for _, r := range p.queue {
+		if r.escrow != 0 {
+			accounts = append(accounts, economy.RecruitmentAccount(r.escrow))
+		}
+	}
+	return p.recruiter, accounts
+}
