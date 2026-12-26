@@ -55,6 +55,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/bots/planner` | The brain of all levels: the economy and the army | The same as `bots` |
 | `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
 | `server/internal/bots/trial` | Matches with bots in step with the ticks, for tests and tools | Have a clock, goroutines or I/O, or show a bot more than its view |
+| `server/internal/simulate` | Many trials side by side, for `cmd/simulate` and for tests that need numbers from many matches | Change what happens in a match |
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim` |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
@@ -190,6 +191,7 @@ A bot decides every 300 (easy), 100 (medium), 25 (hard) or 5 (insane) ticks of t
 
 A bot never holds up a tick. In the goroutine of the match it only keeps the results of its commands and, when a decision is due and the last one is done, takes from its feed the view with only the changed hexes. The bot's own goroutine folds those into its map. So a slow bot piles up nothing: what it has not taken stays in the feed, which falls back to the whole map if it is too far behind.
 
+- The brain gets a copy of the view, so it cannot change the match. A part that is the same as the last time is copied only once, so a brain must not change its view either: a later one shares those parts.
 - A decision has 1 second, or the interval if that is shorter. An answer that comes later is thrown away. A bot has one decision at a time.
 - At most half as many brains as there are processors think at once on a server, at least one. A brain that never returns keeps its place.
 - A brain that panics starts afresh at its next turn. The log says which match and seat and where, but nothing of what the brain saw.
@@ -256,6 +258,18 @@ The thresholds are constants of the planner and not balance numbers, because the
 ### Trials
 
 `internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information, with the treaties, wars and refusals.
+
+`cmd/simulate` plays whole matches of bots to the end and prints their results as JSON: `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"`. The flag `-h` lists the others, such as named seats, the length and an earlier end at the same pace. For each match it gives the seed, the seats with their orders, how it ended, the ranking with the exact scores, how nations lost, and the hash. Matches run side by side, half as many as there are processors unless `-parallel` says otherwise, and do not depend on each other. So the output is the same for the same flags and code. Times go to standard error. If a match fails or somebody presses Ctrl-C, it prints the matches that are over and ends with an error. Tests get the same from `internal/simulate`.
+
+| Seats, for a match of 7 days | Days a minute, one match | Four side by side |
+| --- | --- | --- |
+| 16 medium | 4.1 | 14 |
+| 16 insane | 3.5 | 12 |
+| 8 medium | 6.5 | 23 |
+| 4 medium | 8.9 | 31 |
+| 16 of all levels, played to the end | 2.9 | 10 |
+
+Measured on 26 December 2026 on an Apple M1 Pro, on the first day of a match for one and the first two for four, except in the last row. Later days are slower. Most of the time goes to the views, which the bots need, and no hash is worked out before the end.
 
 The normal tests play short wars with real content: a scripted attack that takes the town of a nation without a brain and is beaten by the planner, attackers and targets that are too strong, a war that it wins, two bots at war for hours, twice with the same seed, and seven bots that sign treaties, end a war and win a minor nation. In the package of the planner, a table has deals with the expected answer, and a greedy player that keeps no promise proposes treaties for two weeks and must gain almost nothing.
 

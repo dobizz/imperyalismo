@@ -14,7 +14,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-02: Headless match tool
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-01, P7-10
 - **Files:** `server/cmd/simulate`
 - **Do:** Run bot matches at full speed and output results as JSON.
