@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package imperyalismo.v1;
+
+option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
+
+// Scoreboard is how the nations with a seat do, roughly and hours ago. It is the same for every viewer: the viewer does
+// not learn its own score any better than a rival does, because that would tell how strong the leader is.
+message Scoreboard {
+  // The tick that the bands are from. They follow from what was true then and from nothing later.
+  uint32 tick = 1;
+  // By nation, and never by score. Nations that have lost since are not here.
+  repeated NationBands nations = 2;
+}
+
+// NationBands is how a nation does in the three categories of the score.
+message NationBands {
+  // The key of the nation.
+  string nation = 1;
+  ScoreBand economy = 2;
+  ScoreBand diplomacy = 3;
+  ScoreBand military = 4;
+}
+
+// ScoreBand is a range of points, from the lowest to the highest.
+enum ScoreBand {
+  SCORE_BAND_UNSPECIFIED = 0;
+  SCORE_BAND_TRAILING = 1;
+  SCORE_BAND_WEAK = 2;
+  SCORE_BAND_AVERAGE = 3;
+  SCORE_BAND_STRONG = 4;
+  SCORE_BAND_LEADING = 5;
+}
