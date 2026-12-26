@@ -113,7 +113,7 @@ func (d *Driver) sync(ctx context.Context, running map[seatKey]*bot) {
 		}
 	}
 	for key, b := range running {
-		if w := wanted[key]; w == nil || w.match != b.match || w.level != b.level {
+		if w := wanted[key]; w == nil || w.match != b.match || w.level != b.level || b.unseated.Load() {
 			b.stop()
 			delete(running, key)
 		}
@@ -154,6 +154,10 @@ type bot struct {
 
 	player *Player     // Only the goroutine of the bot, or that of the brain while it thinks.
 	last   kernel.Tick // When the command before runs.
+
+	// unseated is set when the bot stops because a person has the seat. That person may leave before the driver looks again,
+	// and then the seat needs a new bot.
+	unseated atomic.Bool
 }
 
 type sight struct {
@@ -316,6 +320,7 @@ func (b *bot) submit(ctx context.Context, o Order) bool {
 		return true
 	}
 	if !b.controls() {
+		b.unseated.Store(true)
 		return false // A person has the seat now.
 	}
 	receipt, err := b.match.Submit(ctx, b.seat, store.SourceBot, o.ID, o.Payload)

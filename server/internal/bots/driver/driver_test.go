@@ -406,6 +406,34 @@ func TestASeatThatPassedToAPersonGetsNoCommand(t *testing.T) {
 	})
 }
 
+// A person takes the seat in the middle of a turn and leaves before the driver looks again.
+func TestASeatThatComesBackAtOnceGetsANewBot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newTable(t)
+		b.sit("insane", 1)
+		var brains, turns atomic.Int32
+		s := serve(t, b, func(c *Config) {
+			c.Brain = func(bots.Game) bots.Brain {
+				brains.Add(1)
+				return think(func(context.Context, bots.Turn) []*pb.Command {
+					if turns.Add(1) == 1 {
+						b.sit("insane")
+						time.AfterFunc(match.TickLength/10, func() { b.sit("insane", 1) })
+					}
+					return []*pb.Command{embargo(b.nations[1])}
+				})
+			}
+		})
+		run(10 * time.Second)
+		s.want(t, map[string]int{"bots_running": 1})
+		if brains.Load() != 2 || turns.Load() < 5 {
+			t.Errorf("%d brains had %d turns", brains.Load(), turns.Load())
+		}
+		s.stop()
+		b.close(t)
+	})
+}
+
 func TestAFloodingBotHasTheLimitsOfAPlayer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b := newTable(t)
