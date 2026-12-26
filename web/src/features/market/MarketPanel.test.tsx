@@ -4,6 +4,7 @@ import { Profiler, StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { EventBridge } from "../../game/bridge";
 import { ApiError, request } from "../../net/api";
+import { CongressSchema, ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import {
   CommandResultCode,
   ContractSchema,
@@ -458,6 +459,26 @@ test("shows what is on the way, and when it arrives", async () => {
   expect(screen.queryByRole("region")).toBeNull();
 });
 
+test("shows what fleets captured, newest first, and nothing without a raid", async () => {
+  const load = { good: "tea", amount: 5_000n };
+  await open(market(), "Your offers", economy(), 3_000);
+  expect(screen.queryByRole("region", { name: "Captured at sea" })).toBeNull();
+  const raids = [
+    { ...load, number: 1, tick: 100, lost: true, raider: "mali" },
+    { ...load, number: 2, tick: 1_500, lost: true },
+    { ...load, number: 3, tick: 3_000 },
+  ];
+  show(market({ raids }), 3_000);
+  const items = within(screen.getByRole("region", { name: "Captured at sea" })).getAllByRole(
+    "listitem",
+  );
+  expect(items.map((item) => item.textContent)).toEqual([
+    "5 teaCaptured by your ships, just now.",
+    "5 teaLost to a fleet that you did not see, 5 min ago.",
+    "5 teaLost to Mali, 10 min ago.",
+  ]);
+});
+
 test("shows the prices of a good as a chart with gaps, and as a table", async () => {
   const at = (hour: number, price: bigint, quantity: bigint) => ({
     ...{ good: "tea", hourTick: hour * TICKS_PER_HOUR },
@@ -539,6 +560,29 @@ test("lists each nation with both tariffs and who has closed trade", async () =>
   expect(entry("Ming").textContent).toMatch("trade stays closed while Ming keeps it closed");
   expect(entry("inca").textContent).toMatch("Opening does not mend the relation.");
   expect(screen.queryByLabelText("Find a nation")).toBeNull();
+});
+
+test("says that the Congress has closed trade, and with whom", async () => {
+  const partners = [
+    { ...partner, nation: "mali", embargo: true },
+    { ...partner, embargoAbroad: true },
+  ];
+  await open(market({ partners }), "Partners");
+  const law = async (nation: string, kind = ResolutionKind.EMBARGO) => {
+    const view = fake.store.getState().view as View;
+    const congress = create(CongressSchema, { inForce: { kind, nation } });
+    await act(async () => fake.set({ view: { ...view, congress } }));
+  };
+  await law("mali");
+  expect(entry("Mali").textContent).toMatch("TradeClosed by the Congress");
+  expect(entry("Mali").textContent).toMatch(
+    "The Congress keeps this trade closed, whatever you set.",
+  );
+  expect(entry("Japan").textContent).toMatch("TradeClosed by Japan");
+  await law(fake.store.getState().view?.nation as string);
+  expect(entry("Japan").textContent).toMatch("TradeClosed by the Congress");
+  await law("mali", ResolutionKind.CLAIM);
+  expect(entry("Mali").textContent).toMatch("TradeClosed by you");
 });
 
 test("finds a nation by name once there are many", async () => {

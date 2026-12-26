@@ -70,12 +70,28 @@ func peaceTerm() *pb.TreatyTerm {
 	return &pb.TreatyTerm{Term: &pb.TreatyTerm_Peace{Peace: &pb.TreatyPeace{}}}
 }
 
+// layDown ends the wars with nations that have lost the game, whose garrisons only defend themselves. They accept any
+// peace. The nation takes what it occupies first.
+func (t *talks) layDown() {
+	for _, nation := range t.front.enemies {
+		if !fallen(t.view, nation) || t.memory.rests[nation] > 0 || slices.ContainsFunc(t.view.GetOccupations(), func(o *pb.Occupation) bool {
+			return o.GetOccupying() && o.GetNation() == nation
+		}) {
+			continue
+		}
+		if t.say(&pb.Command{Intention: &pb.Command_ProposeTreaty{ProposeTreaty: &pb.ProposeTreaty{Nation: nation, Terms: []*pb.TreatyTerm{peaceTerm()}}}}) {
+			t.memory.rests[nation] = t.minute + sameNation
+		}
+	}
+}
+
 // propose offers treaties, the most urgent first. Of each kind the nearest nation comes first, so that the nation has
 // ties to its neighbours before others.
 func (t *talks) propose() {
 	near := slices.Clone(t.list)
 	slices.SortStableFunc(near, func(a, b *power) int { return cmp.Compare(a.apart, b.apart) })
 	t.sue(near)
+	t.layDown()
 	t.seekProtection(near)
 	if t.stage == pb.SolvencyStage_SOLVENCY_STAGE_INSOLVENT {
 		return

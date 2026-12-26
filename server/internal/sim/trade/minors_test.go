@@ -67,6 +67,38 @@ func TestOffersReachWhoKnewTheNationThen(t *testing.T) {
 	}
 }
 
+// A nation that loses the game trades like a minor nation from then on, and nothing that it decreed stays.
+func TestFall(t *testing.T) {
+	g, minor, _ := newBazaar(t)
+	g.Met = func(world.NationID, world.NationID) bool { return true }
+	g.tariffs(20)
+	g.post(1, minor, Sell, 5, 200)
+	if !seesOffer(g, 3, minor) {
+		t.Fatal("nation 3 does not see the offer")
+	}
+	g.x.Fall(3)
+	g.x.Fall(999) // Does no harm.
+	if seesOffer(g, 3, minor) {
+		t.Error("minor nations trade with each other")
+	}
+	three, _ := g.x.position(3)
+	for i := range g.x.nations {
+		if *g.x.policy(three, i) != (policy{}) || *g.x.policy(i, three) != (policy{}) {
+			t.Errorf("a policy of or for nation %d is left", g.x.nations[i])
+		}
+	}
+	one, _ := g.x.position(1)
+	two, _ := g.x.position(2)
+	if *g.x.policy(one, two) == (policy{}) {
+		t.Error("the policy of others is gone")
+	}
+	g.post(1, 3, Sell, 5, 200)
+	if !seesOffer(g, 1, 3) {
+		t.Error("players do not see its offers")
+	}
+	g.run(minute)
+}
+
 func TestCancelAll(t *testing.T) {
 	g, minor, _ := newBazaar(t)
 	balances := func(id world.NationID) map[economy.Asset]kernel.Quantity {

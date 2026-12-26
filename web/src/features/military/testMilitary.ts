@@ -1,6 +1,10 @@
-/** Sieges, occupations and the data about units for tests. */
+/** Sieges, occupations, blockades and the data about units for tests. */
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { OccupationSchema, SiegeSchema } from "../../net/gen/imperyalismo/v1/server_pb";
+import {
+  BlockadeSchema,
+  OccupationSchema,
+  SiegeSchema,
+} from "../../net/gen/imperyalismo/v1/server_pb";
 import type { SentCatalogue } from "../economy/catalogue";
 import { sentCatalogue } from "../economy/testEconomy";
 
@@ -9,6 +13,9 @@ export const siege = (changes: MessageInitShape<typeof SiegeSchema>) =>
 
 export const occupation = (changes: MessageInitShape<typeof OccupationSchema>) =>
   create(OccupationSchema, changes);
+
+export const blockade = (province: string, blockader: string) =>
+  create(BlockadeSchema, { province, blockader });
 
 export const sentMilitary: SentCatalogue = {
   ...sentCatalogue,

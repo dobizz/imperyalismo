@@ -154,3 +154,42 @@ func TestSiegesAreForTheirSides(t *testing.T) {
 		}
 	}
 }
+
+// The owner of a port and each blockader learn of a blockade, each blockader only of its own, whether there is a port or
+// not. Nobody else learns anything.
+func TestBlockadesAreForTheirSides(t *testing.T) {
+	w := worldtest.New()
+	id := w.Tile(at(0, 22)).Province // Of nation 2.
+	blockades := &fakeBlockades{
+		{Province: id, Blockader: 1, Port: true}, {Province: id, Blockader: 3, Port: true}, {Province: 60_000, Blockader: 1, Port: true},
+	}
+	v := start(w, ranges(1))
+	v.books.Blockades = blockades
+	blockaders := func(nation world.NationID) (list []string) {
+		v.readBlockades()
+		for _, b := range snapshot(t, v, nation).GetBlockades().GetBlockades() {
+			list = append(list, b.GetBlockader())
+		}
+		return list
+	}
+	for nation, want := range map[world.NationID][]string{1: {"nation_a"}, 2: {"nation_a", "nation_c"}, 3: {"nation_c"}, 4: nil} {
+		if got := blockaders(nation); !slices.Equal(got, want) {
+			t.Errorf("nation %d sees %v, want %v", nation, got, want)
+		}
+	}
+	*blockades = fakeBlockades{{Province: id, Blockader: 1}} // There is no port.
+	for nation, want := range map[world.NationID][]string{1: {"nation_a"}, 2: nil, 3: nil} {
+		if got := blockaders(nation); !slices.Equal(got, want) {
+			t.Errorf("without a port: nation %d sees %v, want %v", nation, got, want)
+		}
+	}
+	// The part is gone once it is empty, and a delta says so.
+	before := v.nations[1].blockades
+	*blockades = nil
+	if blockaders(1); v.nations[1].blockades != nil {
+		t.Error("an empty part stays")
+	}
+	if d := blockadesDelta(before, nil); d == nil || len(d.GetBlockades()) != 0 || blockadesDelta(before, before) != nil || blockadesDelta(nil, before) != before {
+		t.Errorf("the delta is %v", d)
+	}
+}

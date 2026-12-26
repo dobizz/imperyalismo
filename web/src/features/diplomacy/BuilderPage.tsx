@@ -25,7 +25,7 @@ import type { Direction } from "./words";
 
 /** Writes a proposal, or the answer to one. */
 export function BuilderPage(props: PageProps) {
-  const { catalogue, nationName, diplomacy, economy, treaties, annexed } = props;
+  const { catalogue, nationName, diplomacy, economy, treaties, annexed, eliminated } = props;
   const { draft, setDraft, proposing } = diplomacy;
   const { nation, answers, terms } = draft;
   const rules = catalogue.diplomacy;
@@ -82,7 +82,7 @@ export function BuilderPage(props: PageProps) {
             problem={tried > 0 && !nation ? "Choose a nation." : ""}
             set={(key) => setDraft(changeNation(draft, key))}
             options={othersOf(props)
-              .filter((one) => !annexed.has(one.nation))
+              .filter((one) => !annexed.has(one.nation) && !eliminated.has(one.nation))
               .map((one) => [one.nation, nationName(one.nation)])}
           />
         ) : (

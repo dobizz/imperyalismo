@@ -182,7 +182,7 @@ func (s *socket) carryOut(ctx context.Context, t talk) error {
 	recipient := 0
 	if key := t.say.GetRecipient(); key != "" {
 		var ok bool
-		if recipient, ok = seatWith(seats, key); !ok {
+		if recipient, ok = seatWith(seats, key); !ok || eliminated(seats, recipient) {
 			return store.ErrNotFound
 		}
 	}
@@ -215,6 +215,11 @@ func nationOf(seats []store.Seat, no int) string {
 		}
 	}
 	return ""
+}
+
+// eliminated reports whether the nation of a seat has lost the game. Nobody reads what is written to it.
+func eliminated(seats []store.Seat, no int) bool {
+	return slices.ContainsFunc(seats, func(s store.Seat) bool { return s.No == no && s.Elimination != "" })
 }
 
 func seatWith(seats []store.Seat, nation string) (no int, ok bool) {

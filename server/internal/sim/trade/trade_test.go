@@ -646,12 +646,14 @@ func TestCaptureAndLose(t *testing.T) {
 		}
 		last = here
 	}
-	for _, err := range []error{g.x.Capture(g.Ledger, 9, 3), g.x.Capture(g.Ledger, 1, 99), g.x.Lose(g.Ledger, 9)} {
+	for _, err := range []error{
+		g.x.Capture(g.Ledger, 0, 9, 3, true), g.x.Capture(g.Ledger, 0, 1, 99, true), g.x.Capture(g.Ledger, 0, 1, 2, true), g.x.Lose(g.Ledger, 9),
+	} {
 		if !errors.Is(err, ErrShipment) {
 			t.Errorf("%v, want ErrShipment", err)
 		}
 	}
-	if err := errors.Join(g.x.Capture(g.Ledger, 1, 3), g.x.Lose(g.Ledger, 2)); err != nil {
+	if err := errors.Join(g.x.Capture(g.Ledger, 70, 1, 3, true), g.x.Lose(g.Ledger, 2)); err != nil {
 		t.Fatal(err)
 	}
 	if g.has(3, "grain") != rich+4000 || g.Ledger.Flow(economy.Loss, "wool") != 4000 || len(g.x.shipments) != 0 {
@@ -739,6 +741,46 @@ func TestPrices(t *testing.T) {
 	g.run(48*hour + minute)
 	if got := g.x.Report(g.Match, 3).Prices; !slices.Equal(got, want[1:]) || g.x.Revision() == before {
 		t.Errorf("prices %+v, want only the second", got)
+	}
+}
+
+// Goods are worth what they last traded for, but not more than a limit, so that friends cannot save each other for nothing.
+func TestWorth(t *testing.T) {
+	g := newGame(t)
+	g.tariffs(0)
+	reference := g.x.rules.references[slices.Index(g.x.rules.goods, "grain")]
+	if reference <= 0 || g.x.Worth("grain") != reference || g.x.Worth("atlantis") != 0 {
+		t.Fatalf("worth %d, reference %d", g.x.Worth("grain"), reference)
+	}
+	at := kernel.Tick(0)
+	trade := func(units, price int64, partners ...world.NationID) {
+		g.post(at+minute-1, 1, Sell, units, price, partners...)
+		g.post(at+minute-1, 2, Buy, units, price)
+		g.run(at + minute)
+		at += minute
+	}
+	trade(5, reference*2)
+	trade(5, reference)
+	if got, want := g.x.Worth("grain"), (reference*2+reference)/2; got != want {
+		t.Errorf("worth %d, want the average %d", got, want)
+	}
+	at = hour
+	trade(1, 1)
+	trade(5, reference*2, 2) // Not open to everyone.
+	if got := g.x.Worth("grain"); got != 1 {
+		t.Errorf("worth %d, want the price of the last hour", got)
+	}
+	at = 2 * hour
+	trade(1, reference*1000)
+	if got, want := g.x.Worth("grain"), reference*3; got != want {
+		t.Errorf("worth %d, want the limit %d", got, want)
+	}
+	if g.x.Worth("wool") != g.x.rules.references[slices.Index(g.x.rules.goods, "wool")] {
+		t.Error("another good has its price")
+	}
+	g.run(100 * hour)
+	if g.x.Worth("grain") != reference {
+		t.Error("an old price is remembered")
 	}
 }
 

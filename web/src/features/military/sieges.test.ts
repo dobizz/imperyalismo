@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Siege, View } from "../../net/view";
 import { governedView, hexOf } from "../governance/testGovernance";
 import { campaignsOf, describeCampaign, describeTrend, marksOf } from "./sieges";
-import { occupation, siege } from "./testMilitary";
+import { blockade, occupation, siege } from "./testMilitary";
 
 const names = { nation: (key: string) => key.toUpperCase(), province: (key: string) => key };
 const about = (changes: Partial<View>) =>
@@ -52,4 +52,28 @@ test("says when an occupied province changes hands", () => {
       marks: [{ hex: hexOf("linz"), own: true, text: "0 s" }],
     },
   ]);
+});
+
+test("says which harbours are blockaded, and marks them unless more is going on there", () => {
+  const blockades = [
+    blockade("graz", "bavaria"),
+    blockade("graz", "mali"),
+    blockade("linz", "austria"),
+  ];
+  expect(about({ blockades })).toEqual([
+    {
+      name: "BAVARIA blockades the port of graz.",
+      trend: "Nothing passes through the port: no goods, no supply and no repairs.",
+      marks: [{ hex: hexOf("graz"), own: false, text: "Blockade" }],
+    },
+    expect.objectContaining({ name: "MALI blockades the port of graz." }),
+    {
+      name: "You blockade the harbour of linz.",
+      trend: "If there is a port, nothing passes through it.",
+      marks: [{ hex: hexOf("linz"), own: true, text: "Blockade" }],
+    },
+  ]);
+  const sieges = new Map([["1", siege({ province: "linz", besieger: "austria" })]]);
+  const marks = marksOf(campaignsOf({ ...governedView(), sieges, blockades }));
+  expect(marks.map(({ text }) => text)).toEqual(["0% holds", "Blockade"]);
 });

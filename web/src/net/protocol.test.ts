@@ -11,6 +11,7 @@ import {
   AwayRuleKind,
   ChatResultCode,
   CommandResultCode,
+  EliminationRoute,
   NoticeCode,
   PreviewResultCode,
   RuleAnswer,
@@ -123,6 +124,16 @@ const serverMessages: Record<string, ServerInit> = {
   "server.command_result": {
     case: "commandResult",
     value: { clientCommandId: commandId, code: CommandResultCode.INVALID_TARGET },
+  },
+  "server.game_over": {
+    case: "gameOver",
+    value: {
+      route: EliminationRoute.ECONOMIC,
+      tick: 432_000,
+      matchOver: true,
+      won: true,
+      winner: "france",
+    },
   },
   "server.notice": {
     case: "notice",

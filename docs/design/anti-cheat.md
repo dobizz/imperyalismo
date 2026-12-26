@@ -93,10 +93,11 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Market offers reveal location or wealth | Show only good, side, price, quantity and nation |
 | An offer for certain partners reveals a secret deal | Only the partners see it, and not who else may take part. Nothing says that it exists |
 | Public prices reveal secret trades | Only trades between two offers that were open to everyone count |
-| Cargo reveals who trades with whom | Only the buyer sees it. The seller sees its offer shrink and the money come in |
+| Cargo reveals who trades with whom | Only the buyer sees it. The seller sees its offer shrink and the money come in. Who captures it is not told whose it was, see [below](#what-a-blockade-and-a-raid-show) |
 | Tariffs and embargoes between others reveal their relations | A nation sees only its own and those against it |
 | A refused offer reveals a stock | Only the nation itself learns that it lacks something |
-| Travel time reveals borders, units or blockades | It depends only on the terrain between two towns |
+| Travel time reveals borders, units or blockades | It depends only on the terrain between two towns. A blockade and a fleet in the way do not change it |
+| A blockade or raid reveals ships or ports out of sight | Only the two sides are told, and no more than what happened to them, see [below](#what-a-blockade-and-a-raid-show) |
 | War points or demands in a peace conference reveal hidden units or land | Points count only what both sides can know. A conference is told only to the sides of the war, see [below](#what-war-points-and-a-peace-conference-show) |
 | Scores reveal army size | Broad bands, 6 hours old |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
@@ -169,9 +170,22 @@ Both nations of a subsidy or loan see the same facts of it: what is paid, what i
 - **A late instalment** tells that at that hour the free stock of the good, or the treasury less the debt, did not cover it. An instalment that is paid tells that it did. Neither tells the number.
 - **A debt that is due at once**, after a default or a broken treaty, is paid with whatever the treasury holds above 0 at each hour. So the lender sees exactly what was taken, which until the debt is paid is all that the borrower had then.
 - **Insolvency:** the lender of a loan is told while its borrower is insolvent, as creditors are. It learns nothing else of the treasury: not the debt, the income or the limit. The receiver of a subsidy is not told.
-- **Bankruptcy:** the contracts of a bankrupt nation disappear.
+- **Elimination:** the contracts of a nation that has [lost](#what-an-elimination-shows) disappear.
 
 A nation chooses to owe: it proposes or accepts each contract.
+
+### What an elimination shows
+
+Everybody in the match is told [which nations have lost](gameplay.md#elimination) and when, and which of them are minor nations now. Everybody knew these nations, so that tells of no new one.
+
+- **How it lost is told to its own player alone**, in the last message of the socket and later in the lobby API. No other player, view, alert or report says whether a nation went bankrupt or resigned.
+- **What others can conclude:** a nation that was annexed is public anyway. One that is no minor nation afterwards had no land. One that is had land, so it went bankrupt or resigned. A lender who knew that it was insolvent, or a player who has watched its public offers vanish, can guess which. We accept that.
+- **From the minor nation** others learn what any minor nation tells: what its land suits, by its offers. Its money, stock and garrison stay hidden, and so does the debt that was written off. Whoever it joins gets the rest of its money and goods, and sees them then.
+- **A liquidation that works is told to nobody else.** Offers that were open to others vanish, as they do for many other reasons, see [the limits we accept](#limits-we-accept). The sale is not in the volume or the price of the market. A lender sees that its borrower is no longer insolvent.
+- **The player who has lost** gets no view after that tick, no chat and no report, so nothing of the match can be passed on to those who still play. The server closes the socket and gives out no more tickets. The seat stays taken by the account, so it cannot come back through any seat. This is in the database and in the snapshot, so it survives a restart.
+- **The answers** to a ticket and to joining tell only the own loss.
+
+The non-interference test compares worlds in which nobody loses. The message about a nation that has lost has only its key and the tick, so it cannot tell how. The tests of the gateway check that nothing follows the last message to a player who has lost.
 
 ### What a fight shows
 
@@ -204,6 +218,19 @@ The numbers of the ships that carry, and how many, are public content.
 - The pace follows from the units on both sides of the town, of which a side may not see all. So it tells roughly how strong the other side is there, in the quarters of strength that [a fight shows](#what-a-fight-shows) anyway. A besieger may learn from it that a garrison or a fort that it does not see is there.
 - The time needed tells the besieger whether the town has a fort and whether it is a capital. Fort fire tells the same.
 
+### What a blockade and a raid show
+
+- **A blockade** is told to the owner of the port and to the blockader, once it is complete. Nobody else is told anything, nor is anybody told that one begins.
+- The owner learns who blockades it, also if it does not see the ships. Of a harbour without a port it is told nothing.
+- The blockader is told of every harbour that it holds, and that it is not known whether there is a port. So it does not learn where the ports are, unless it sees them.
+- **Command of the water** depends on ships that a side may not see. A nation whose fleet lies at a harbour and does not blockade it can conclude that hostile warships as strong as its own are within two or three hexes of its ships. Every warship sees 3 hexes over open water anyway.
+- **A raid** is told to the buyer and to the raider. A nation whose cargo is captured learns that a hostile fleet lies on the way, but not where. That is the point of a raid, and there is no way to hide it. It learns whose fleet only if it sees one of the ships near the cargo.
+- The raider learns that an enemy had bought the goods, how much, and roughly where the cargo was, from where its own fleets are. It is not told which enemy, or who sold them. With a single enemy it knows the first.
+- **Cargo is never on the map,** neither for its buyer nor for raiders. The buyer knows when it arrives.
+- The seller is not told that what it sold was captured, and nobody else is told of the raid. Public prices do not change by it.
+
+The non-interference test gives a rival fleets that blockade the ports of another and take its cargo, out of sight of the player. `TestPlantedLeaksAreFound` shows the blockades of others, and sends a message that tells how many raids there were.
+
 ### What war, peace and a transfer show
 
 - **Wars are public,** like reputation: every nation is told the two nations, who declared, since which tick and whether there was a cause. So a declaration tells its target that it is one, and everybody else too.
@@ -216,7 +243,7 @@ The numbers of the ships that carry, and how many, are public content.
 
 ### What minor nations tell
 
-A [minor nation](gameplay.md#minor-nations) is a nation like any other for the fog of war. Its garrison, stock and money are as hidden as those of a player. No view lists one that the player has not met. Relations, partners, offers and wars with it are left out until then, and naming it gives the answer for a missing nation.
+A [minor nation](gameplay.md#minor-nations) is a nation like any other for the fog of war. Its garrison, stock and money are as hidden as those of a player. No view lists one that the player has not met, except those that [lost their player](#what-an-elimination-shows), because everybody knew them. Relations, partners, offers and wars with it are left out until then, and naming it gives the answer for a missing nation.
 
 - **Favour:** a player is told its own favour, what the last hour changed it by, and its own subsidy. It never learns the favour, the subsidy or the name of others.
 - **Ahead, equal or behind** compares its favour with the best one of all others. That tells whether somebody courts the nation more, and with one's own favour a limit on how much. Whoever changes its own favour on purpose can narrow it down. We accept that, because without it nobody could tell why a minor nation waits. It does not tell who or how many the others are, nor whether they are fit to be joined.
@@ -252,7 +279,7 @@ The non-interference test gives rivals points and a conference in a war that bot
 A pact, a notice and a call are told only to the two nations concerned. The war that follows is public. The target of a declaration learns of it as soon as the notice is given, and everybody else when the war starts.
 
 - **The declarer** gets the same answer whether the target has partners or not. It learns that the target has some when they join.
-- **The caller** is not told whether a call binds, because that would tell of a pact with the enemy. When a call is gone, it can still conclude something. If their pact ended, the partner refused. If the pact goes on and the caller had a cause, the partner either joins with a notice or has a pact with the enemy too. A partner that is not called has a truce or a war with the enemy, which the war list may show, or is bankrupt.
+- **The caller** is not told whether a call binds, because that would tell of a pact with the enemy. When a call is gone, it can still conclude something. If their pact ended, the partner refused. If the pact goes on and the caller had a cause, the partner either joins with a notice or has a pact with the enemy too. A partner that is not called has a truce or a war with the enemy, which the war list may show, or has lost the game.
 - **The enemy** learns nothing of a call. A notice does not say whether it was given for a partner. Since most who declare war start at once, a notice says no more than what the pact between the two did.
 - **Who broke a pact** sees until when it still owes notice. The other nation is not told that time.
 - **An answer** to a call that is not there gives `INVALID_TARGET`, whatever the reason: a nation that does not exist, one that did not call, or a call that has lapsed.
@@ -267,12 +294,24 @@ Who is whose vassal, since when, and when an annexation becomes possible is told
 
 - **The tribute** is a term of the treaty, which only the two have. The overlord learns from what it gets how much its vassal takes in taxes. This is part of the bargain.
 - **A proposal** of either kind is told only to the two. It is refused for what the sender can know: the public vassalages, the time as a vassal, the wars that it sees, and what is so in its own nation. An unknown minor enemy of the vassal is not counted for the proposer.
-- **What only the other nation knows** stays hidden: a bankruptcy, a loan from a third nation, an occupied province or that it has no land. The proposal stays open, and only the one that tries to accept is told that it cannot.
+- **What only the other nation knows** stays hidden: a loan from a third nation, an occupied province or that it has no land. The proposal stays open, and only the one that tries to accept is told that it cannot.
 - **`ReleaseVassal`** gives `INVALID_TARGET` for any nation that is not a vassal of the sender, whether or not it exists.
 - **The debt** of a vassal is not shown to its overlord. The client warns of it before the overlord signs.
-- **After an annexation** the heir sees with the units and provinces that it got. The nation that is no more sees only what a nation without land sees. Its partners see that their treaties are gone, and everybody is told why.
+- **After an annexation** the heir sees with the units and provinces that it got. The player of the nation that is no more [sees nothing any more](#what-an-elimination-shows). Its partners see that their treaties are gone, and everybody is told why.
 
 The non-interference test gives others a tribute and open proposals of both kinds. `TestPlantedLeaksAreFound` shows the tributes of others.
+
+### What a Congress shows
+
+The [Congress](gameplay.md#congress) is public: its dates, all proposals, what is voted on, how many votes each nation has, the last result and what is in force. The votes are the reputations, which are public anyway. Only nations with a seat have a part in it, so no name in it is one that a player may not know.
+
+- **A vote is secret until the result.** Until then the view has only the nation's own vote, and what its own silence would mean, which follows from its own relations. Nothing says how many have voted. A changed vote changes no view but its own.
+- **The result names each nation's side and votes, but not whether it voted or stayed silent.** The side of a silent nation shows which of two nations it likes better, no more. Nobody can tell this from a vote, but may guess. We accept that, and a player who does not want it can vote.
+- **A claim** tells everybody the province and who holds it, as the claimant knows it. The claimant chooses to publish this, and the client says so. The nations are public; that one of them holds the province may be news to others.
+- **The provinces that a nation can claim** come from what it knows: a province that has changed hands unseen is offered with the holder that the nation last saw. Only that nation gets the list.
+- **Refusals:** a province that is unknown, does not exist, is held by a minor nation or to which the nation has no claim gives `INVALID_TARGET`, and so does any nation that has no seat in the game. All other refusals follow from what is public.
+
+The non-interference test gives others secret votes in a Congress. `TestPlantedLeaksAreFound` shows one of them.
 
 ### What an alliance shows
 
@@ -397,7 +436,7 @@ One account may hold one seat per match. Trades far from the market price are fl
 Some of what is public in the market follows from hidden things, and a careful observer can draw conclusions:
 
 - When a public offer shrinks and the public volume does not grow, its owner traded with an offer that was not open to everyone.
-- A public offer to buy that vanishes was cancelled, filled, or its owner became insolvent or fell into default on a loan. The game does not say which.
+- A public offer to buy that vanishes was cancelled, filled, or its owner became insolvent, fell into default on a loan, was liquidated or lost the game. The game does not say which.
 - Which of two public offers with the same price was filled first can depend on the relation or the tariffs between two other nations.
 - The arrival tick of cargo tells roughly how far away the seller's capital is.
 

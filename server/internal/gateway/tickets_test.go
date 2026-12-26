@@ -135,6 +135,14 @@ func TestIssueTicket(t *testing.T) {
 		t.Error("the ticket is in the log")
 	}
 
+	s.exec(t, "UPDATE matches SET status = 'finished'")
+	want("the match is over", "alice", id, http.StatusConflict, "match_over")
+	s.exec(t, "UPDATE match_seats SET eliminated_tick = 5, elimination = 'resigned' WHERE user_id IS NOT NULL")
+	want("lost, and the match is over", "alice", id, http.StatusConflict, "eliminated")
+	s.exec(t, "UPDATE matches SET status = 'running'")
+	want("lost", "alice", id, http.StatusConflict, "eliminated")
+	s.exec(t, "UPDATE match_seats SET eliminated_tick = NULL, elimination = NULL")
+
 	s.exec(t, "UPDATE match_seats SET controller = 'bot', bot_level = 'easy'")
 	want("a bot plays the seat", "alice", id, http.StatusNotFound, "not_found")
 	s.exec(t, "UPDATE match_seats SET controller = 'human', bot_level = NULL WHERE user_id IS NOT NULL")

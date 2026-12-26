@@ -72,7 +72,7 @@ func New(w *world.World) (*Book, error) {
 		return nil, fmt.Errorf("%w: %s must be from 0 to %d", ErrBalance, balancePause, pauseLimit)
 	}
 	b := &Book{assets: assets(set), most: int(p.Value), pause: kernel.Tick(pause.Value) * kernel.Tick(kernel.Economy)}
-	for n := range w.Players() {
+	for n := range w.Seated() {
 		b.nations = append(b.nations, list{nation: n.ID})
 	}
 	return b, nil

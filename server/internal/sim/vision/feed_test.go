@@ -43,6 +43,8 @@ type client struct {
 	peace       *pb.PeaceTalks
 	minors      []*pb.MinorNation // By nation.
 	vassalages  *pb.Vassalages
+	congress    *pb.Congress
+	blockades   *pb.Blockades
 	relations   []*pb.Relation // By nation.
 	treaties    *pb.Treaties
 }
@@ -142,6 +144,7 @@ type clientMarket struct {
 	cargo    map[string]int64
 	partners map[string]string
 	prices   map[string][2]int64
+	raids    map[uint32]*pb.Raid
 }
 
 type flowKey struct {
@@ -216,8 +219,8 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			warfare: view.GetWarfare(), occupations: map[string]*pb.Occupation{},
 			reach: view.GetSupplyReach(), obligations: view.GetObligations(), peace: view.GetPeaceTalks(),
 			minors:     slices.Clone(view.GetMinorNations()),
-			vassalages: view.GetVassalages(),
-			relations:  slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
+			vassalages: view.GetVassalages(), congress: view.GetCongress(), blockades: view.GetBlockades(),
+			relations: slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
 		}
 		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
 			return err
@@ -235,9 +238,9 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			}
 		}
 		if m := view.GetMarket(); m != nil {
-			c.market = &clientMarket{map[uint64]string{}, map[string]int64{}, map[string]string{}, map[string][2]int64{}}
+			c.market = &clientMarket{map[uint64]string{}, map[string]int64{}, map[string]string{}, map[string][2]int64{}, map[uint32]*pb.Raid{}}
 			if err := c.market.apply(&pb.MarketDelta{
-				Offers: m.GetOffers(), OwnOffers: m.GetOwnOffers(), Cargo: m.GetCargo(), Partners: m.GetPartners(), Prices: m.GetPrices(),
+				Offers: m.GetOffers(), OwnOffers: m.GetOwnOffers(), Cargo: m.GetCargo(), Partners: m.GetPartners(), Prices: m.GetPrices(), Raids: m.GetRaids(),
 			}); err != nil {
 				return err
 			}
@@ -355,6 +358,21 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("the vassals did not change")
 		}
 		c.vassalages = o
+	}
+	if o := delta.GetCongress(); o != nil {
+		if proto.Equal(c.congress, o) {
+			return errors.New("the Congress did not change")
+		}
+		c.congress = o
+	}
+	if o := delta.GetBlockades(); o != nil {
+		if proto.Size(o) == 0 { // The last one is over.
+			o = nil
+		}
+		if proto.Equal(c.blockades, o) {
+			return errors.New("the blockades did not change")
+		}
+		c.blockades = o
 	}
 	for _, n := range delta.GetMinorNations() {
 		i, known := slices.BinarySearchFunc(c.minors, n, compareMinors)
@@ -546,6 +564,18 @@ func (m *clientMarket) apply(delta *pb.MarketDelta) error {
 			delete(m.prices, key)
 		}
 	}
+	for _, r := range delta.GetRaids() {
+		if m.raids[r.GetNumber()] != nil {
+			return fmt.Errorf("raid %d is not new", r.GetNumber())
+		}
+		m.raids[r.GetNumber()] = r
+	}
+	for _, number := range delta.GetRemovedRaids() {
+		if m.raids[number] == nil {
+			return fmt.Errorf("unknown raid %d is gone", number)
+		}
+		delete(m.raids, number)
+	}
 	return nil
 }
 
@@ -554,7 +584,7 @@ func (m *clientMarket) same(n *clientMarket) bool {
 		return m == n
 	}
 	return maps.Equal(m.offers, n.offers) && maps.Equal(m.cargo, n.cargo) && maps.Equal(m.partners, n.partners) &&
-		maps.Equal(m.prices, n.prices)
+		maps.Equal(m.prices, n.prices) && maps.EqualFunc(m.raids, n.raids, sameMessage)
 }
 
 func (e *clientEconomy) same(f *clientEconomy) bool {
@@ -623,6 +653,28 @@ func (f *fakeSieges) change(random *rand.Rand, provinces []world.ProvinceID, nat
 		*f = slices.Delete(*f, i, i+1)
 	default:
 		(*f)[i] = x
+	}
+}
+
+// fakeBlockades is the same for blockades.
+type fakeBlockades []world.Blockade
+
+func (f *fakeBlockades) Blockades() iter.Seq[world.Blockade] { return slices.Values(*f) }
+
+func (f *fakeBlockades) change(random *rand.Rand, provinces []world.ProvinceID, nations int) {
+	x := world.Blockade{
+		Province: provinces[random.IntN(len(provinces))], Blockader: world.NationID(1 + random.IntN(nations)), Port: random.IntN(3) > 0, //nolint:gosec // Few.
+	}
+	i, found := slices.BinarySearchFunc(*f, x, func(a, b world.Blockade) int {
+		return cmp.Or(cmp.Compare(a.Province, b.Province), cmp.Compare(a.Blockader, b.Blockader))
+	})
+	if found {
+		*f = slices.Delete(*f, i, i+1)
+	} else {
+		*f = slices.Insert(*f, i, x)
+	}
+	if random.IntN(10) == 0 {
+		*f = nil
 	}
 }
 
@@ -708,6 +760,7 @@ func (c *client) same(d *client) bool {
 		c.market.same(d.market) && c.technology.same(d.technology) && c.espionage.same(d.espionage) &&
 		proto.Equal(c.warfare, d.warfare) && proto.Equal(c.reach, d.reach) &&
 		proto.Equal(c.obligations, d.obligations) && proto.Equal(c.peace, d.peace) && proto.Equal(c.vassalages, d.vassalages) && proto.Equal(c.treaties, d.treaties) &&
+		proto.Equal(c.congress, d.congress) && proto.Equal(c.blockades, d.blockades) &&
 		slices.EqualFunc(c.relations, d.relations, equalRelations) && slices.EqualFunc(c.minors, d.minors, equalMinors) &&
 		maps.EqualFunc(c.occupations, d.occupations, func(a, b *pb.Occupation) bool { return proto.Equal(a, b) })
 }
@@ -775,6 +828,8 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 	v.readMarket()
 	sieges := &fakeSieges{}
 	v.books.Sieges = sieges
+	blockades := &fakeBlockades{}
+	v.books.Blockades = blockades
 	var near []world.ProvinceID // The provinces around the units.
 	for q := -25; q < 25; q += 5 {
 		for r := 100; r < 150; r += 5 {
@@ -817,6 +872,9 @@ func TestDeltasEqualASnapshot(t *testing.T) {
 			}
 			if random.IntN(2) == 0 {
 				sieges.change(random, near, nations)
+			}
+			if random.IntN(4) == 0 {
+				blockades.change(random, near, nations)
 			}
 			if random.IntN(5) == 0 {
 				kind := []string{worldtest.UnitType, "another_type"}[random.IntN(2)]

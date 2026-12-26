@@ -18,6 +18,9 @@ export interface Summary {
   private: boolean;
 }
 
+/** How a nation lost the game. */
+export type Elimination = "military" | "economic" | "diplomatic" | "resigned";
+
 export interface Seat {
   seat_no: number;
   /** Null for a bot and for a deleted account. */
@@ -29,10 +32,17 @@ export interface Seat {
   nation: string | null;
   /** The player reserved the nation. */
   picked: boolean;
+  /** The nation has lost the game. */
+  eliminated: boolean;
+  /** How and when, in ticks. Null for the seats of others, too. */
+  elimination: Elimination | null;
+  eliminated_tick: number | null;
 }
 
 export interface Details extends Summary {
   seats: Seat[];
+  /** The number of the seat that has won, or null. */
+  winner: number | null;
   /** Only for the host of a private match. */
   invite_code?: string;
 }
@@ -71,6 +81,7 @@ const refusals = new Map([
   ["not_host", "Only the host can start the match."],
   ["not_found", "No such match was found. The invite code may be wrong or the match may be gone."],
   ["match_closed", "This match has already started or was cancelled."],
+  ["eliminated", "You have lost this match, so you cannot join it again."],
   ["match_full", "This match has no free seat left."],
   [
     "too_many_matches",

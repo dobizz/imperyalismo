@@ -69,6 +69,9 @@ func codeNation(c *kernel.Coder, n *Nation) {
 	if c.Since(12) {
 		c.Bool(&n.Minor)
 	}
+	if c.Since(14) {
+		c.Bool(&n.Fallen)
+	}
 }
 
 func codeProvince(c *kernel.Coder, p *Province) {
@@ -155,7 +158,7 @@ func (w *World) check(c *kernel.Coder) {
 	}
 	for _, n := range w.nations.rows {
 		kind, known := w.content.Nations.Get(n.Key)
-		if _, ok := w.provinces.get(n.Capital); !known || !ok || kind.Minor != n.Minor {
+		if _, ok := w.provinces.get(n.Capital); !known || !ok || kind.Minor != n.Minor || n.Minor && n.Fallen {
 			c.Fail("nation %d is not valid", n.ID)
 		}
 	}

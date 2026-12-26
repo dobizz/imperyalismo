@@ -45,6 +45,8 @@ type Military struct {
 	finder *world.Pathfinder
 	// sieges holds how far the sieges of towns have got, by province and then besieger.
 	sieges []siege
+	// blockades holds who has command of the water at which harbour, by province and then blockader.
+	blockades []blockade
 	// shortages holds the units that are short of supply or still recover from it, in the order of their IDs.
 	shortages []shortage
 	// areas holds for each nation, at the position ID - 1, how far its supply reaches by land and by sea. It
@@ -253,7 +255,7 @@ func (m *Military) Inherit(w *world.World, nation, heir world.NationID) error {
 	for _, id := range own {
 		m.Halt(id)
 	}
-	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool { return s.besieger == nation })
+	m.EndSiegesBy(nation)
 	return nil
 }
 
@@ -361,6 +363,9 @@ func (m *Military) Validate(w *world.World, l *economy.Ledger) error {
 		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	if err := m.validateSieges(w); err != nil {
+		return fmt.Errorf("%w: %w", ErrState, err)
+	}
+	if err := m.validateBlockades(w); err != nil {
 		return fmt.Errorf("%w: %w", ErrState, err)
 	}
 	return nil

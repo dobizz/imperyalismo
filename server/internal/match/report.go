@@ -246,6 +246,9 @@ func (l *line) explain(v *pb.AwayLine) {
 		reason = pb.AwayReason_AWAY_REASON_PEACE
 	case vision.VassalLost, vision.OverlordLost:
 		reason = pb.AwayReason_AWAY_REASON_RELEASED
+	case vision.CongressVote, vision.CongressAccused, vision.CongressAgainst, vision.CongressDecided:
+		v.Resolution = pb.ResolutionKind(l.topic)
+		reason = pb.AwayReason_AWAY_REASON_ADOPTED
 	case vision.ProposalWaiting:
 		reason = pb.AwayReason_AWAY_REASON_COUNTER
 	}

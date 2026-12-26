@@ -26,7 +26,7 @@ func (s *socket) visit() error {
 		if err == nil {
 			break
 		}
-		if errors.Is(err, store.ErrNotFound) || errors.Is(err, match.ErrStopped) || s.ctx.Err() != nil {
+		if errors.Is(err, store.ErrNotFound) || errors.Is(err, match.ErrStopped) || errors.Is(err, match.ErrNoView) || s.ctx.Err() != nil {
 			return nil // The socket is about to end, or has.
 		}
 		s.gateway.config.Logger.Error("no report of the time away", "match", string(s.ticket.Match), "error", err)

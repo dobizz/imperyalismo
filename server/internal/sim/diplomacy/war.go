@@ -334,6 +334,42 @@ func (x *Wars) Causes(tick kernel.Tick, nation world.NationID, owner KnownOwner)
 	return mask
 }
 
+// Claim is a province that a nation has a claim to, and the nation that holds it as far as the claimant knows.
+type Claim struct {
+	Province world.ProvinceID
+	Holder   world.NationID
+}
+
+// Claims returns what a nation has a claim to, by province: what it owned at the start or lost by occupation, and what
+// another nation owns now, as far as owner says. Those are the claims that give it a cause for war in [Wars.Causes].
+func (x *Wars) Claims(nation world.NationID, owner KnownOwner) []Claim {
+	var list []Claim
+	add := func(id world.ProvinceID, holder world.NationID) {
+		c := Claim{id, holder}
+		i, ok := slices.BinarySearchFunc(list, c, func(a, b Claim) int { return cmp.Compare(a.Province, b.Province) })
+		if !ok && holder != nation && x.has(holder) {
+			list = slices.Insert(list, i, c)
+		}
+	}
+	for _, h := range x.homelands {
+		if h.nation != nation {
+			continue
+		}
+		if now, ok := owner(h.province); ok {
+			add(h.province, now)
+		}
+	}
+	for _, c := range x.claims {
+		if c.claimant != nation {
+			continue
+		}
+		if now, ok := owner(c.province); !ok || now == c.holder || now == nation {
+			add(c.province, c.holder)
+		}
+	}
+	return list
+}
+
 // Prune drops the truces that are over and the wrongs that are forgotten.
 func (x *Wars) Prune(tick kernel.Tick) {
 	n := len(x.truces)

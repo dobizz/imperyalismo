@@ -121,6 +121,10 @@ func orderKey(c *pb.Command) string {
 		return "demand " + o.SetDemands.GetNation()
 	case *pb.Command_AnswerConference:
 		return "conference"
+	case *pb.Command_CastVote:
+		return "vote"
+	case *pb.Command_ProposeResolution, *pb.Command_WithdrawResolution:
+		return "resolution"
 	case *pb.Command_SubsidizeMinorNation:
 		return "court " + o.SubsidizeMinorNation.GetNation()
 	}

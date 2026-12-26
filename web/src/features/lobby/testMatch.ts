@@ -12,6 +12,9 @@ export function seat(seat_no: number, changes: Partial<Seat> = {}): Seat {
     bot_level: null,
     nation: null,
     picked: false,
+    eliminated: false,
+    elimination: null,
+    eliminated_tick: null,
     ...changes,
   };
 }
@@ -30,6 +33,7 @@ export function match(changes: Partial<Details> = {}): Details {
     seats_taken: seats.length,
     bots: 0,
     private: false,
+    winner: null,
     ...changes,
     seats,
   };

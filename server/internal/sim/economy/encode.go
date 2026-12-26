@@ -51,7 +51,7 @@ func (l *Ledger) AppendBinary(b []byte) ([]byte, error) {
 func (l *Ledger) MarshalBinary() ([]byte, error) { return l.AppendBinary(nil) }
 
 // UnmarshalBinary replaces the state of a ledger from [NewLedger] with saved data. It accepts only what
-// AppendBinary writes for the same goods, and checks that the data is conserved. On an error the ledger
+// AppendBinary writes for the same goods, now or before it knew the newest reasons, and checks that the data is conserved. On an error the ledger
 // is unchanged.
 func (l *Ledger) UnmarshalBinary(data []byte) error {
 	const size = 8
@@ -63,8 +63,12 @@ func (l *Ledger) UnmarshalBinary(data []byte) error {
 		words = append(words, binary.BigEndian.Uint64(word))
 	}
 	assets := len(l.assets)
-	head := 3 + reasonCount*assets
-	if len(words) < head || words[0] != uint64(assets) || words[1] != reasonCount {
+	reasons := reasonCount
+	if len(words) > 1 && words[1] == uint64(oldReasons) {
+		reasons = oldReasons
+	}
+	head := 3 + reasons*assets
+	if len(words) < head || words[0] != uint64(assets) || words[1] != uint64(reasons) {
 		return fmt.Errorf("%w: other goods or reasons", ErrEncoding)
 	}
 	count, rows := words[head-1], words[head:]
@@ -78,8 +82,8 @@ func (l *Ledger) UnmarshalBinary(data []byte) error {
 		}
 		return out
 	}
-	restored := Ledger{assets: l.assets}
-	for i := range restored.flows {
+	restored := Ledger{assets: l.assets, flows: l.noFlows()}
+	for i := range reasons {
 		restored.flows[i] = amounts(words[2+i*assets:][:assets])
 	}
 	for r := range slices.Chunk(rows, 2+assets) {

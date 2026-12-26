@@ -48,6 +48,8 @@ func decode(payload []byte) (order, error) {
 		return decodeAnswerCall(m.AnswerCall)
 	case *pb.Command_ReleaseVassal:
 		return decodeReleaseVassal(m.ReleaseVassal)
+	case *pb.Command_Resign:
+		return resign{}, nil
 	case *pb.Command_SubsidizeMinorNation:
 		return decodeSubsidize(m.SubsidizeMinorNation)
 	case *pb.Command_OpenConference:
@@ -56,6 +58,12 @@ func decode(payload []byte) (order, error) {
 		return decodeSetDemands(m.SetDemands)
 	case *pb.Command_AnswerConference:
 		return answerConference{m.AnswerConference.GetAccept(), kernel.Tick(m.AnswerConference.GetRevision())}, nil
+	case *pb.Command_ProposeResolution:
+		return decodeProposeResolution(m.ProposeResolution)
+	case *pb.Command_WithdrawResolution:
+		return withdrawResolution{}, nil
+	case *pb.Command_CastVote:
+		return castVote{int64(m.CastVote.GetSession()), m.CastVote.GetFavour()}, nil
 	case *pb.Command_ChooseEvent:
 		return decodeChooseEvent(m.ChooseEvent)
 	case *pb.Command_QueueBuilding:
@@ -133,7 +141,8 @@ func newQueue(decode decoder) (*queue, error) {
 		Decode: decode,
 		Owns: func(s *State, seat kernel.Seat, o order) bool {
 			nation, ok := s.Nation(seat)
-			return ok && o.owns(s, nation)
+			_, over := s.Roll.Over()
+			return ok && !over && !s.Roll.Resigning(nation) && o.owns(s, nation)
 		},
 		Apply: func(s *State, tick kernel.Tick, random *kernel.Stream, seat kernel.Seat, o order) (kernel.Result, error) {
 			nation, _ := s.Nation(seat)

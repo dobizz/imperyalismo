@@ -78,6 +78,7 @@ CREATE TABLE matches (
   created_at       timestamptz NOT NULL DEFAULT now(),
   started_at       timestamptz,
   finished_at      timestamptz,
+  winner_seat      smallint CHECK (winner_seat BETWEEN 1 AND 16),  -- NULL while the match goes on, or if nobody won
   CHECK ((duration_days IS NULL) = (end_tick IS NULL)),
   CHECK (is_private = (invite_code IS NOT NULL))
 );
@@ -92,7 +93,7 @@ CREATE TABLE match_seats (
   nation_key      text,                                            -- NULL until picked or assigned
   picked          boolean NOT NULL DEFAULT false,                  -- true for a premium reservation
   joined_at       timestamptz NOT NULL DEFAULT now(),
-  eliminated_tick bigint,
+  eliminated_tick bigint,                                          -- when the nation lost; user_id stays, so nobody rejoins
   elimination     text CHECK (elimination IN ('military', 'economic', 'diplomatic', 'resigned')),
   last_seen_tick  bigint CHECK (last_seen_tick >= 0),              -- last connection of the player, NULL before the first
   PRIMARY KEY (match_id, seat_no),

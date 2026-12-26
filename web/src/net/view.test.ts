@@ -170,6 +170,7 @@ test("an empty delta changes only the tick", () => {
     "espionage",
     "embassies",
     "contracts",
+    "blockades",
     "warfare",
     "occupations",
     "obligations",
@@ -178,6 +179,7 @@ test("an empty delta changes only the tick", () => {
     "minorNations",
     "vassals",
     "annexed",
+    "congress",
     "treaties",
   ] as const) {
     expect(after[part]).toBe(before[part]);
@@ -295,6 +297,10 @@ const trading = () =>
           { good: "silk", hourTick: 0, price: 7n, quantity: 1n },
           { good: "silk", hourTick: 18_000, price: 8n, quantity: 1n },
         ],
+        raids: [
+          { number: 1, good: "tea", amount: 1n, lost: true, raider: "mali" },
+          { number: 2, good: "tea", amount: 2n },
+        ],
       },
     }),
   );
@@ -314,6 +320,7 @@ test("a delta changes parts of the market, and the others stay the same objects"
   expect(closed.market?.ownOffers).toBe(old.ownOffers);
   expect(closed.market?.cargo).toBe(old.cargo);
   expect(closed.market?.prices).toBe(old.prices);
+  expect(closed.market?.raids).toBe(old.raids);
 
   const after = applyDelta(
     before,
@@ -329,6 +336,8 @@ test("a delta changes parts of the market, and the others stay the same objects"
         { good: "silk", hourTick: 0 },
         { good: "silk", hourTick: 18_000, price: 9n, quantity: 2n },
       ],
+      removedRaids: [1],
+      raids: [{ number: 3, good: "coal", amount: 3n }],
     }),
   ).market as Market;
   expect([...after.offers.keys()]).toEqual([4n]);
@@ -337,6 +346,7 @@ test("a delta changes parts of the market, and the others stay the same objects"
   ]);
   expect([...after.cargo.values()].map(({ arrivalTick }) => arrivalTick)).toEqual([900]);
   expect([...after.prices.values()].map(({ price }) => price)).toEqual([9n]);
+  expect([...after.raids.values()].map(({ amount }) => amount)).toEqual([2n, 3n]);
   expect(old.offers.size + old.ownOffers.size).toBe(3);
 });
 
@@ -344,6 +354,7 @@ test.each<[string, MessageInitShape<typeof MarketDeltaSchema>]>([
   ["an offer", { removedOffers: [9n] }],
   ["cargo", { cargo: [{ good: "tea", partner: "ming", arrivalTick: 600 }] }],
   ["a price", { prices: [{ good: "tea" }] }],
+  ["a raid", { removedRaids: [9] }],
 ])("refuses to take %s out of a market that does not have it", (_, changes) => {
   expect(() => applyDelta(trading(), marketDelta(changes))).toThrow(ViewError);
 });
@@ -992,6 +1003,26 @@ test("a delta replaces the vassals and the annexed nations", () => {
   expect(after.annexed.get("mali")).toMatchObject(gone);
 });
 
+test("a delta replaces the blockades, also with none", () => {
+  const graz = { province: "graz", blockader: "mali" };
+  const before = fromSnapshot(create(ViewSnapshotSchema, { blockades: { blockades: [graz] } }));
+  expect(before.blockades).toMatchObject([graz]);
+  expect(applyDelta(before, delta({})).blockades).toBe(before.blockades);
+  expect(applyDelta(before, delta({ blockades: {} })).blockades).toEqual([]);
+});
+
+test("a delta replaces the Congress", () => {
+  expect(fromSnapshot(create(ViewSnapshotSchema)).congress).toBeNull();
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { congress: { session: 1, favour: false } }),
+  );
+  expect(before.congress).toMatchObject({ session: 1, favour: false });
+  expect(applyDelta(before, delta({})).congress).toBe(before.congress);
+  const after = applyDelta(before, delta({ congress: { session: 2 } }));
+  expect(after.congress).toMatchObject({ session: 2 });
+  expect(after.congress?.favour).toBeUndefined();
+});
+
 test("minor nations change one by one", () => {
   const before = fromSnapshot(
     create(ViewSnapshotSchema, { minorNations: [{ nation: "brunei" }, { nation: "kilwa" }] }),
@@ -1000,4 +1031,16 @@ test("minor nations change one by one", () => {
   const after = applyDelta(before, change);
   expect(after.minorNations.get("kilwa")).toMatchObject({ favour: 4, change: 4 });
   expect(after.minorNations.get("brunei")).toBe(before.minorNations.get("brunei"));
+});
+
+test("nations that have lost are added and never go", () => {
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { eliminated: [{ nation: "kilwa", tick: 5 }] }),
+  );
+  expect(applyDelta(before, delta({})).eliminated).toBe(before.eliminated);
+  const after = applyDelta(before, delta({ eliminated: [{ nation: "mali", tick: 9 }] }));
+  expect([...after.eliminated].map(([nation, { tick }]) => [nation, tick])).toEqual([
+    ["kilwa", 5],
+    ["mali", 9],
+  ]);
 });

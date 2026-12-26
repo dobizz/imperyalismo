@@ -100,6 +100,8 @@
   value: 10000000
 - key: market_history_hours # hours for which prices are remembered
   value: 48
+- key: raid_reports # raids on cargo that a nation can read about, the latest ones
+  value: 20
 - key: embargo_change_hours # hours between two changes of an embargo on the same partner
   value: 12
 - key: cargo_speed_land # thousandths of a hex per economy tick, on any land

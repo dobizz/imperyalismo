@@ -12,7 +12,7 @@ import type { View } from "../../net/view";
 import { EconomyPanel } from "../economy/EconomyPanel";
 import { economy, FakeStore, province } from "../economy/testEconomy";
 import { usePanels } from "../panel/usePanels";
-import { occupation, sentMilitary, siege } from "./testMilitary";
+import { blockade, occupation, sentMilitary, siege } from "./testMilitary";
 
 vi.mock("../../net/api", async (original) => ({
   ...(await original<typeof import("../../net/api")>()),
@@ -156,6 +156,15 @@ test("what waits in training is among the shortages of a good", async () => {
   await click("Stock");
   expect(screen.getByRole("region", { name: "Economy" }).textContent).toContain(
     "training Archers in Vienna",
+  );
+});
+
+test("the page of a province tells of a blockade", async () => {
+  await open();
+  const view = { ...(fake.getState().view as View), blockades: [blockade("vienna", "bavaria")] };
+  await act(async () => fake.set({ view }));
+  expect(screen.getByRole("region", { name: "Blockade" }).textContent).toBe(
+    "BlockadeBavaria blockades the port of Vienna.Nothing passes through the port: no goods, no supply and no repairs.",
   );
 });
 

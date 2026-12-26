@@ -106,23 +106,36 @@ func (x *Market) Inherit(l *economy.Ledger, nation, heir world.NationID) error {
 	return nil
 }
 
-// Capture ends a shipment and gives its goods to the nation that has intercepted it. Whether that can happen
-// is for the caller to decide: task P5-09 does.
-func (x *Market) Capture(l *economy.Ledger, id uint32, captor world.NationID) error {
-	i, ok := x.shipment(id)
-	if _, exists := x.position(captor); !ok || !exists {
-		return fmt.Errorf("capture: %w: %d for nation %d", ErrShipment, id, captor)
+// Fall makes a nation that lost the game a minor one: its tariffs and embargoes end, and those of others for it,
+// and from now on its offers are those of a minor nation. Take back its open ones before. Cargo on its way arrives.
+func (x *Market) Fall(nation world.NationID) {
+	at, ok := x.position(nation)
+	if !ok {
+		return
 	}
-	return x.finish(l, i, economy.NationAccount(captor), economy.Capture)
+	x.minor[at] = true
+	for i := range x.nations {
+		*x.policy(at, i), *x.policy(i, at) = policy{}, policy{}
+	}
+	for i := range x.offers { // Minor nations do not trade with each other.
+		if from, _ := x.position(x.offers[i].nation); x.minor[from] {
+			x.offers[i].serials[at] = 0
+		}
+	}
+	x.revision++
 }
 
 // Lose ends a shipment whose goods are sunk, burnt or spoilt.
 func (x *Market) Lose(l *economy.Ledger, id uint32) error {
 	i, ok := x.shipment(id)
 	if !ok {
-		return fmt.Errorf("lose: %w: %d", ErrShipment, id)
+		return errShipment("lose", id)
 	}
 	return x.finish(l, i, economy.Outside, economy.Loss)
+}
+
+func errShipment(what string, id uint32) error {
+	return fmt.Errorf("%s: %w: %d", what, ErrShipment, id)
 }
 
 func (x *Market) shipment(id uint32) (int, bool) {

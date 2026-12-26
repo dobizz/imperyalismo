@@ -19,11 +19,17 @@ export function bondWith(nation: string, vassals: View["vassals"], own: string):
   return ours?.overlord === nation ? { vassal: ours, rules: false } : undefined;
 }
 
-/** What everybody knows of a nation: whose vassal or overlord it is, or what it is a part of now. Empty for nothing. */
-export function markOf(nation: string, { vassals, annexed, own, nationName }: PageProps): string {
+/** What everybody knows of a nation: whose vassal or overlord it is, or what became of it. Empty for nothing. */
+export function markOf(
+  nation: string,
+  { vassals, annexed, eliminated, own, nationName }: PageProps,
+): string {
   const heir = annexed.get(nation)?.by;
   if (heir) {
     return heir === own ? "Part of your nation" : `Part of ${nationName(heir)}`;
+  }
+  if (eliminated.has(nation)) {
+    return "Has lost the game";
   }
   const overlord = vassals.get(nation)?.overlord;
   if (overlord) {

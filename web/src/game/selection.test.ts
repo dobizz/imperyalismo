@@ -38,6 +38,7 @@ function view(...units: Unit[]): View {
     embassies: new Map(),
     contracts: new Map(),
     sieges: new Map(),
+    blockades: [],
     warfare: null,
     occupations: new Map(),
     standingOrders: null,
@@ -48,6 +49,8 @@ function view(...units: Unit[]): View {
     minorNations: new Map(),
     vassals: new Map(),
     annexed: new Map(),
+    eliminated: new Map(),
+    congress: null,
     treaties: [],
   };
 }

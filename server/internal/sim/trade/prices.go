@@ -42,3 +42,22 @@ func (x *Market) forget(tick kernel.Tick) {
 		x.revision++
 	}
 }
+
+// Worth returns what a unit of a good brings in a liquidation, in thousandths of a ducat: the average price of the last
+// hour in which anybody traded it openly, or the reference price of the content if nobody has for as long as prices are
+// remembered. A market price above the limit counts as the limit, because two nations can agree on any price.
+func (x *Market) Worth(good economy.Asset) int64 {
+	at, ok := slices.BinarySearch(x.rules.goods, good)
+	if !ok {
+		return 0
+	}
+	reference := x.rules.references[at]
+	next, _ := slices.BinarySearchFunc(x.prices, good, func(r record, good economy.Asset) int {
+		return cmp.Or(cmp.Compare(r.good, good), -1) // After all records of the good.
+	})
+	if next == 0 || x.prices[next-1].good != good {
+		return reference
+	}
+	last := x.prices[next-1]
+	return min(last.value/last.units, reference*x.rules.mostWorth/100)
+}

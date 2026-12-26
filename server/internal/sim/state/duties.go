@@ -38,7 +38,7 @@ func (o answerCall) owns(s *State, nation world.NationID) bool {
 }
 
 func (o answerCall) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	if o.join && s.bankrupt(nation) {
+	if o.join && s.out(nation) {
 		return kernel.NotAble, nil
 	}
 	caller, _ := s.nationByKey(nation, o.caller)
@@ -53,9 +53,10 @@ func (o answerCall) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation w
 	return kernel.Accepted, s.openWar(tick, nation, enemy, caller)
 }
 
-// bankrupt reports whether a nation is out of the game.
-func (s *State) bankrupt(nation world.NationID) bool {
-	return s.Economy.Finances(s.Ledger, nation).Stage == economy.Bankrupt
+// out reports whether a nation has lost the game, or does so at the end of the tick because it is bankrupt.
+func (s *State) out(nation world.NationID) bool {
+	_, lost := s.Roll.Fall(nation)
+	return lost || s.Economy.Finances(s.Ledger, nation).Stage == economy.Bankrupt
 }
 
 // openWar starts a war that may be declared, or gives notice of it if the nation owes that to the other one. The
@@ -95,7 +96,7 @@ func (s *State) call(tick kernel.Tick, caller, enemy world.NationID, aggressor, 
 		if s.World.IsMinor(enemy) && !s.Courts.Met(n.ID, enemy) {
 			continue
 		}
-		if !s.Treaties.Answers(caller, n.ID, aggressor) || s.Wars.MayDeclare(tick, n.ID, enemy) != nil || s.bankrupt(n.ID) {
+		if !s.Treaties.Answers(caller, n.ID, aggressor) || s.Wars.MayDeclare(tick, n.ID, enemy) != nil || s.out(n.ID) {
 			continue
 		}
 		torn := s.Treaties.Pact(n.ID, enemy) != diplomacy.NoPact
@@ -128,7 +129,7 @@ func runDuties(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 			break
 		}
 		// A truce or a pact would have ended the notice.
-		if s.bankrupt(notice.Nation) {
+		if s.out(notice.Nation) {
 			continue
 		}
 		if err := s.startWar(tick, notice.Nation, notice.Other, notice.Defends()); err != nil {

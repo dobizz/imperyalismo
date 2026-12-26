@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -39,8 +40,12 @@ type State struct {
 	Conferences *diplomacy.Conferences
 	// Courts holds the favour and the fate of the minor nations.
 	Courts *diplomacy.Courts
+	// Congress holds the votes of the nations.
+	Congress *diplomacy.Congress
 	// Annals remembers the nations that were annexed.
 	Annals *diplomacy.Annals
+	// Roll remembers the nations that have lost the game, and the end of the match.
+	Roll *victory.Roll
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -77,9 +82,9 @@ func (s *State) books() vision.Books {
 	return vision.Books{
 		Economy: s.Economy, Ledger: s.Ledger, Marches: s.Military, Orders: s.Military, Supplies: s.Military,
 		Market: marketBook{s}, Tech: s.Tech, Espionage: s.Espionage, Embassies: s.Treaties,
-		Contracts: s.Treaties, Sieges: s.Military, Standing: s.Standing, Wars: s.Wars,
+		Contracts: s.Treaties, Sieges: s.Military, Blockades: blockadeBook{s}, Standing: s.Standing, Wars: s.Wars,
 		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties, Peace: peaceBook{s},
-		Minors: s.Courts, Vassals: vassalBook{s}, News: newsBook{s},
+		Minors: s.Courts, Vassals: vassalBook{s}, Eliminations: s.Roll, Congress: congressBook{s}, News: newsBook{s},
 	}
 }
 
@@ -118,6 +123,7 @@ func (s *State) connect() {
 	s.Economy.Keep(s.Standing.Reserve)
 	s.Treaties.UseWars(s.Wars)
 	s.Treaties.UseRealm(realm{s})
+	s.Conferences.UseCongress(s.Congress.Recognised)
 	s.Tech.Follow(func(nation world.NationID, fx *effects.Effects) {
 		s.Economy.SetEffects(nation, fx)
 		s.Military.SetEffects(s.World, nation, fx)
@@ -155,13 +161,15 @@ func newRelations(w *world.World) (*diplomacy.Relations, error) {
 	return diplomacy.NewRelations(w.Content(), ids)
 }
 
-// Nation returns the nation that a seat plays, and whether there is one.
+// Nation returns the nation that a seat plays, and whether there is one. There is none any more once the nation has lost
+// the game, so the player sees and does nothing in the match from then on.
 func (s *State) Nation(seat kernel.Seat) (world.NationID, bool) {
 	if seat < 1 || seat > kernel.MaxSeats {
 		return 0, false
 	}
 	id := s.seats[seat-1]
-	return id, id != 0
+	_, lost := s.Roll.Fall(id)
+	return id, id != 0 && !lost
 }
 
 // State implements [kernel.Stateful].
@@ -276,7 +284,11 @@ func (s *State) State(c *kernel.Coder) {
 		if s.Courts, err = diplomacy.NewCourts(s.World); err != nil {
 			c.Fail("minor nations: %v", err)
 		}
+		if s.Congress, err = diplomacy.NewCongress(s.World.Content(), s.Calendar); err != nil {
+			c.Fail("congress: %v", err)
+		}
 		s.Annals = new(diplomacy.Annals)
+		s.Roll = new(victory.Roll)
 		if s.Standing, err = orders.New(s.World); err != nil {
 			c.Fail("standing orders: %v", err)
 		}
@@ -303,6 +315,18 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(13) {
 		s.Economy.StateTaxed(c)
 		s.Annals.State(c)
+	}
+	if c.Err() == nil && c.Since(14) {
+		s.Roll.State(c)
+		s.Economy.StateClosed(c)
+		s.Courts.StateLands(c)
+	}
+	if c.Err() == nil && c.Since(15) {
+		s.Congress.State(c)
+	}
+	if c.Err() == nil && c.Since(16) {
+		s.Military.StateBlockades(c)
+		s.Market.StateRaids(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
@@ -377,7 +401,13 @@ func (s *State) check(c *kernel.Coder) {
 	if err := s.Courts.Validate(s.World, s.Wars); err != nil {
 		c.Fail("%v", err)
 	}
+	if err := s.Congress.Validate(s.World, s.plays); err != nil {
+		c.Fail("%v", err)
+	}
 	if err := s.Annals.Validate(s.World); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.checkRoll(); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {
@@ -386,7 +416,7 @@ func (s *State) check(c *kernel.Coder) {
 	if err := s.Market.Validate(s.World, s.Ledger); err != nil {
 		c.Fail("%v", err)
 	}
-	for n := range s.World.Players() {
+	for n := range s.World.Seated() {
 		for _, e := range s.Standing.Rules(n.ID) {
 			if e.Offer > s.Market.Issued(n.ID) { // Otherwise the rule could get an offer that it did not post.
 				c.Fail("a rule of nation %d has an offer that never was", n.ID)
@@ -408,12 +438,12 @@ func (s *State) checkSeats() error {
 		if id == 0 {
 			continue
 		}
-		if !s.World.IsPlayer(id) || taken[id] {
+		if !s.World.WasSeated(id) || taken[id] {
 			return fmt.Errorf("%w: seat %d", ErrSeats, i+1)
 		}
 		taken[id] = true
 	}
-	for n := range s.World.Players() {
+	for n := range s.World.Seated() {
 		if !taken[n.ID] {
 			return fmt.Errorf("%w: nation %d has none", ErrSeats, n.ID)
 		}

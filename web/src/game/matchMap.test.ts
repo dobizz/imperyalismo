@@ -57,6 +57,7 @@ async function follow(first: Partial<MatchState> = {}) {
       pending: [],
       chat: null,
       report: null,
+      over: null,
     },
     ...first,
   };

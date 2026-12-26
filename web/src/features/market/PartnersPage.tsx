@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
+import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import type { TradePartner } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { RULES } from "./offers";
@@ -49,7 +50,25 @@ export function PartnersPage({
   );
 }
 
-function describeTrade({ embargo, embargoAbroad }: TradePartner, name: string): string {
+/** Whether an embargo of the Congress closes the trade with a nation, or that of the player's own nation. */
+function useCongressEmbargo(store: MatchStore, nation: string): boolean {
+  return useSyncExternalStore(store.subscribe, () => {
+    const { view } = store.getState();
+    const law = view?.congress?.inForce;
+    return (
+      law?.kind === ResolutionKind.EMBARGO && (law.nation === nation || law.nation === view?.nation)
+    );
+  });
+}
+
+function describeTrade(
+  { embargo, embargoAbroad }: TradePartner,
+  name: string,
+  byCongress: boolean,
+): string {
+  if (byCongress) {
+    return "Closed by the Congress";
+  }
   if (embargo) {
     return embargoAbroad ? `Closed by you and by ${name}` : "Closed by you";
   }
@@ -64,7 +83,8 @@ interface PartnerProps {
 }
 
 function Partner(props: PartnerProps) {
-  const { partner, name } = props;
+  const { partner, name, store } = props;
+  const byCongress = useCongressEmbargo(store, partner.nation);
   const { tariff, tariffAbroad, embargo, embargoAbroad } = partner;
   const id = useId();
   return (
@@ -77,7 +97,7 @@ function Partner(props: PartnerProps) {
         <dd>{tariffAbroad}% on what they buy from you</dd>
         <dt>Trade</dt>
         <dd className={embargo || embargoAbroad ? "blocked" : undefined}>
-          {describeTrade(partner, name)}
+          {describeTrade(partner, name, byCongress)}
         </dd>
       </dl>
       <details>
@@ -146,6 +166,7 @@ function Tariff({ partner: { nation }, name, trading }: PartnerProps) {
 function Embargo({ partner, name, trading, store }: PartnerProps) {
   const { nation, embargo, embargoAbroad, embargoChangeTick } = partner;
   const id = useId();
+  const byCongress = useCongressEmbargo(store, nation);
   const button = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
   // In whole minutes, so that it is drawn once a minute and not with every view.
@@ -189,6 +210,7 @@ function Embargo({ partner, name, trading, store }: PartnerProps) {
         {busy && <span className="hint">Sent…</span>}
       </div>
       <p id={`${id}-note`} className="hint">
+        {byCongress && "The Congress keeps this trade closed, whatever you set. "}
         {wait > 0 && `You can change this again ${describeTime(wait)}. `}
         {embargo &&
           `Opening does not mend the relation${embargoAbroad ? `, and trade stays closed while ${name} keeps it closed` : ""}.`}

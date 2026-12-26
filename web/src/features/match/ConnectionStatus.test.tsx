@@ -46,6 +46,7 @@ test("says how the connection is, and the tick", () => {
 test.each<[EndReason, RegExp]>([
   ["signed-out", /no longer signed in/],
   ["no-seat", /no seat/],
+  ["over", /over for you/],
   ["not-running", /no longer running/],
   ["refused", /does not accept/],
   ["seat-taken", /bot plays your seat/],

@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 )
 
 const (
@@ -173,8 +174,14 @@ func (r *rules) withRole(role string) *building {
 	return nil
 }
 
-// minor reports whether a nation is a minor one, which starts no war.
-func (r *rules) minor(nation string) bool {
+// minor reports whether a nation is a minor one, which starts no war, or is out of the game, which makes it one if it
+// still has land.
+func (r *rules) minor(view *pb.ViewSnapshot, nation string) bool {
 	n, _ := r.set.Nations.Get(nation)
-	return n.Minor
+	return n.Minor || fallen(view, nation)
+}
+
+// fallen reports whether a nation has lost the game.
+func fallen(view *pb.ViewSnapshot, nation string) bool {
+	return slices.ContainsFunc(view.GetEliminated(), func(x *pb.EliminatedNation) bool { return x.GetNation() == nation })
 }

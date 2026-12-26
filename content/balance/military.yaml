@@ -111,6 +111,10 @@
 - key: fort_strength # thousandths of strength
   value: 16000
 
+# Blockade, see "Blockade" in docs/design/gameplay.md.
+- key: blockade_ticks # ticks for which a fleet must have command of the water at a harbour to close it: 1 minute
+  value: 300
+
 # Occupation, see "Occupation" in docs/design/gameplay.md.
 - key: occupation_transfer_hours # hours of occupation without a break until the province goes to the occupier
   value: 48

@@ -110,7 +110,10 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 		if !n.transport.valid() {
 			return fmt.Errorf("%w: nation %d carried what it cannot", ErrState, n.id)
 		}
-		if min(n.debt, n.earned, n.taxed, n.income, n.limit, n.foodBefore, kernel.Quantity(n.insolventSince)) < 0 {
+		if n.gone && (n.bankrupt || max(n.debt, n.earned, n.taxed, n.income, n.limit, kernel.Quantity(n.insolventSince)) != 0) {
+			return fmt.Errorf("%w: nation %d has an economy after it lost", ErrState, n.id)
+		}
+		if min(n.debt, e.writtenOff, n.earned, n.taxed, n.income, n.limit, n.foodBefore, kernel.Quantity(n.insolventSince)) < 0 {
 			return fmt.Errorf("%w: nation %d has an amount below zero", ErrState, n.id)
 		}
 	}

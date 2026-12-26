@@ -78,7 +78,7 @@ Negotiation and knowledge as real ways to win.
 
 ## P6-10: Congress
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P6-04
 - **Files:** `server/internal/sim/diplomacy`
 - **Do:** Scheduled votes with resolutions and enforcement.

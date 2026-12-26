@@ -18,6 +18,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/tech"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -117,7 +118,11 @@ func newState(config Config) (*State, error) {
 		return nil, err
 	}
 	s.Annals = new(diplomacy.Annals)
+	s.Roll = new(victory.Roll)
 	if s.Calendar, err = calendar.New(config.Days); err != nil {
+		return nil, err
+	}
+	if s.Congress, err = diplomacy.NewCongress(config.Content, s.Calendar); err != nil {
 		return nil, err
 	}
 	if s.Events, err = events.New(config.Content); err != nil {
@@ -208,7 +213,32 @@ func (m *Match) Capture() (pack func() ([]byte, error), err error) {
 	return world.CaptureSnapshot(m.loop)
 }
 
-// View returns everything that the player in a seat may know, and whether the seat has a nation.
+// Fall returns how the nation of a seat lost the game, and whether it did.
+func (m *Match) Fall(seat kernel.Seat) (victory.Fall, bool) {
+	s := m.State()
+	if seat < 1 || seat > kernel.MaxSeats || s.seats[seat-1] == 0 {
+		return victory.Fall{}, false
+	}
+	return s.Roll.Fall(s.seats[seat-1])
+}
+
+// Over returns how the match ended, and whether it did. No command changes it any more then, and there is no use in more
+// steps.
+func (m *Match) Over() (victory.End, bool) {
+	s := m.State()
+	winner, over := s.Roll.Over()
+	if !over {
+		return victory.End{}, false
+	}
+	end := victory.End{Tick: s.Roll.End()}
+	if winner != 0 {
+		nation, _ := s.World.Nation(winner)
+		end.Winner, end.Nation = kernel.Seat(slices.Index(s.seats[:], winner)+1), nation.Key //nolint:gosec // At most 16.
+	}
+	return end, true
+}
+
+// View returns everything that the player in a seat may know, and whether the seat has a nation in the game.
 func (m *Match) View(seat kernel.Seat) (*pb.ViewSnapshot, bool) {
 	nation, ok := m.State().Nation(seat)
 	if !ok {

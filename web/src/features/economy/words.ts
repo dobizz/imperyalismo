@@ -45,6 +45,8 @@ const REASONS: Partial<Record<FlowReason, string>> = {
   [FlowReason.ANNEXATION]: "Annexation",
   [FlowReason.BORROWING]: "Borrowed",
   [FlowReason.REPAYMENT]: "Debt paid back",
+  [FlowReason.LIQUIDATED]: "Sold to avert a bankruptcy",
+  [FlowReason.LIQUIDATION]: "Goods sold to avert a bankruptcy",
 };
 
 export function describeReason(reason: FlowReason): string {

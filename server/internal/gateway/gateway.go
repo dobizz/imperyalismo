@@ -156,6 +156,12 @@ func (g *Gateway) issue(w http.ResponseWriter, r *http.Request, user store.User,
 	case errors.Is(err, store.ErrNotFound):
 		refuse(w, http.StatusNotFound, "not_found")
 		return
+	case err == nil && eliminated(m.Seats, int(seat)): // For good, so the client must not ask again.
+		refuse(w, http.StatusConflict, "eliminated")
+		return
+	case err == nil && m.Status == store.StatusFinished:
+		refuse(w, http.StatusConflict, "match_over")
+		return
 	case err == nil && m.Status != store.StatusRunning:
 		refuse(w, http.StatusConflict, "match_not_running")
 		return

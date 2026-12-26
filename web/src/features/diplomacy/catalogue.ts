@@ -54,6 +54,24 @@ export interface SentMinor {
 /** The numbers as the server sent them. Undefined until they have loaded. */
 export type MinorRules = Readonly<SentMinor> | undefined;
 
+/** The part of `GET /api/catalogue` about the Congress. */
+export interface SentCongress {
+  /** How many game years lie between two votes, and how many of them a vote lasts. */
+  years: number;
+  vote_years: number;
+  /** With fewer nations than this there is no vote. */
+  nations_minimum: number;
+  /** How many votes a nation has at least. */
+  votes_minimum: number;
+  /** What is left of the cost of a province in a peace conference, once a claim to it is recognised. */
+  claim_percent: number;
+  /** What a condemnation changes the reputation by. */
+  reputation_condemned: number;
+}
+
+/** The numbers as the server sent them. Undefined until they have loaded. */
+export type CongressRules = Readonly<SentCongress> | undefined;
+
 /** The part of `GET /api/catalogue` about war points and peace conferences. */
 export interface SentConference {
   points_maximum: number;

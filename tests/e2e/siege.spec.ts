@@ -97,7 +97,7 @@ test("a player besieges and takes a town of another, and both see it", async ({
 
   // Both see the siege and its time, on the screen and in the page of the province.
   for (const who of [page, other]) {
-    const sieges = who.getByRole("region", { name: "Sieges and occupations" });
+    const sieges = who.getByRole("region", { name: "Sieges, occupations and blockades" });
     await expect(sieges).toContainText(`${PLACE}.`, { timeout: PATIENCE });
     await expect(sieges).toContainText(/The town falls in \d+ s if nothing changes/);
   }

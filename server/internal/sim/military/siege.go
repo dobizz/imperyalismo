@@ -113,19 +113,30 @@ func (m *Military) Besieged(id world.ProvinceID) bool {
 	return slices.ContainsFunc(m.sieges, func(s siege) bool { return s.province == id })
 }
 
-// EndSieges forgets the sieges of a town.
+// EndSieges forgets the sieges of a town and the blockades of its harbour.
 func (m *Military) EndSieges(id world.ProvinceID) {
+	m.endBlockades(func(b blockade) bool { return b.province == id })
 	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool { return s.province == id })
 }
 
+// EndSiegesBy forgets the sieges and blockades that a nation lays, which has lost the game.
+func (m *Military) EndSiegesBy(nation world.NationID) {
+	m.endBlockades(func(b blockade) bool { return b.blockader == nation })
+	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool { return s.besieger == nation })
+}
+
 // EndHostilities ends what two nations that make peace do against each other: the sieges of the towns that
-// one of them holds by the other, and the orders to attack a unit of the other. Call it while the occupations of
+// one of them holds by the other, the blockades of its harbours, and the orders to attack a unit of the other. Call it while the occupations of
 // the war still are.
 func (m *Military) EndHostilities(w *world.World, a, b world.NationID) {
 	between := func(x, y world.NationID) bool { return x == a && y == b || x == b && y == a }
 	m.sieges = slices.DeleteFunc(m.sieges, func(s siege) bool {
 		p, _ := w.Province(s.province)
 		return between(s.besieger, p.Holder())
+	})
+	m.endBlockades(func(b blockade) bool {
+		p, _ := w.Province(b.province)
+		return between(b.blockader, p.Owner)
 	})
 	var units []world.UnitID
 	for i := range m.marches {

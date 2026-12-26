@@ -11,6 +11,8 @@ import (
 const (
 	StatusStarting = "starting"
 	StatusRunning  = "running"
+	// StatusFinished is for a match that somebody has won, or that nobody can win any more.
+	StatusFinished = "finished"
 )
 
 // recentSnapshots is how many of the newest snapshots are kept. Of the older ones only the first of each

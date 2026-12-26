@@ -267,10 +267,29 @@ func TestReadsVersion12(t *testing.T) {
 	data := encoded(t, m.State())
 	old := slices.Concat(data[:len(data)-chanceSize-addedIn13(t, m.State())], data[len(data)-chanceSize:])
 	s := blank(playersOnly())
-	if _, err := kernel.DecodeOldState(12, old, s); err != nil {
+	if _, err := kernel.DecodeOldState(12, beforeFalls(m.State(), old), s); err != nil {
 		t.Fatal(err)
 	}
 	if string(encoded(t, s)) != string(data) || len(s.Treaties.Vassals()) != 0 {
+		t.Error("the state differs")
+	}
+	if _, err := kernel.DecodeState(old, blank(playersOnly())); err == nil {
+		t.Error("read as the newest version")
+	}
+}
+
+// A match of version 13 had no losers, and fewer reasons for flows of goods.
+func TestReadsVersion13(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	steps(t, m, 300)
+	data := encoded(t, m.State())
+	old := slices.Concat(data[:len(data)-chanceSize-addedIn14(t, m.State())], data[len(data)-chanceSize:])
+	s := blank(playersOnly())
+	if _, err := kernel.DecodeOldState(13, beforeFalls(m.State(), old), s); err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded(t, s)) != string(data) || s.Roll.Len() != 0 {
 		t.Error("the state differs")
 	}
 	if _, err := kernel.DecodeState(old, blank(playersOnly())); err == nil {
@@ -334,6 +353,9 @@ func wantNothingLeft(t *testing.T, m *Match, gone world.NationID) {
 		t.Fatalf("%d of %s are left", amount, asset)
 	}
 	for _, seat := range []kernel.Seat{english, french, venetian, danish} {
+		if _, plays := s.Nation(seat); !plays {
+			continue
+		}
 		for _, o := range marketOf(t, m, seat).GetOffers() {
 			if n, _ := s.World.Nation(gone); o.GetNation() == n.Key {
 				t.Fatalf("an offer is left: %v", o)
@@ -538,7 +560,7 @@ func TestAnnexationMovesEverythingOnce(t *testing.T) {
 			refused(t, m, french, proposeTo("england", annexTerm(sender)), kernel.InvalidTarget)
 			refused(t, m, venetian, proposeTo("france", pays(sender, 5, 0)), kernel.InvalidTarget)
 			refused(t, m, venetian, warCommand("france"), kernel.NotAble)
-			refused(t, m, french, warCommand("venice"), kernel.NotAble)
+			refused(t, m, french, warCommand("venice"), kernel.InvalidTarget)
 			refused(t, m, english, releaseCommand("france"), kernel.InvalidTarget)
 			steps(t, m, m.Tick()+hour)
 			wantNothingLeft(t, m, france)

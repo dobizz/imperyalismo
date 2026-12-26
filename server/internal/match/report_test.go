@@ -219,13 +219,13 @@ func TestReportExplains(t *testing.T) {
 		vision.WarDeclared: pb.AwayEvent_AWAY_EVENT_WAR_DECLARED, vision.LoanDefault: pb.AwayEvent_AWAY_EVENT_LOAN_DEFAULT,
 		vision.TownBesieged: pb.AwayEvent_AWAY_EVENT_TOWN_BESIEGED, vision.ProposalClosed: pb.AwayEvent_AWAY_EVENT_PROPOSAL_CLOSED,
 		vision.RuleFailed: pb.AwayEvent_AWAY_EVENT_RULE_FAILED, vision.UnitsAttacked: pb.AwayEvent_AWAY_EVENT_UNITS_ATTACKED,
-		vision.RuleActed: pb.AwayEvent_AWAY_EVENT_RULE_ACTED,
+		vision.RuleActed: pb.AwayEvent_AWAY_EVENT_RULE_ACTED, vision.PortBlockaded: pb.AwayEvent_AWAY_EVENT_PORT_BLOCKADED,
 	} {
 		if pb.AwayEvent(kind) != want {
 			t.Errorf("kind %d is not %v", kind, want)
 		}
 	}
-	if len(pb.AwayEvent_name) != int(vision.RuleActed)+1 || len(pb.AwayRuleKind_name) != int(orders.KindAnswerCalls)+1 {
+	if len(pb.AwayEvent_name) != int(vision.CargoCaptured)+1 || len(pb.AwayRuleKind_name) != int(orders.KindAnswerCalls)+1 {
 		t.Error("a kind has no number in the protocol")
 	}
 	for _, tt := range []struct {
@@ -237,6 +237,13 @@ func TestReportExplains(t *testing.T) {
 		{vision.SubsidyStopped, 0, vision.OwnDebt, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_OWN_DEBT}},
 		{vision.ConferenceOver, 0, vision.OverWithPeace, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_PEACE}},
 		{vision.ConferenceOver, 0, vision.OverLapsed, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_LAPSED}},
+		{vision.CongressVote, 1, 0, &pb.AwayLine{Resolution: pb.ResolutionKind_RESOLUTION_KIND_EMBARGO}},
+		{vision.CongressAgainst, 3, 1, &pb.AwayLine{
+			Resolution: pb.ResolutionKind_RESOLUTION_KIND_CONDEMNATION, Reason: pb.AwayReason_AWAY_REASON_ADOPTED,
+		}},
+		{vision.CongressDecided, 2, 3, &pb.AwayLine{
+			Resolution: pb.ResolutionKind_RESOLUTION_KIND_CLAIM, Reason: pb.AwayReason_AWAY_REASON_VOTE_LAPSED,
+		}},
 		{vision.VassalLost, 0, vision.Released, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_RELEASED}},
 		{vision.OverlordLost, 0, vision.Unprotected, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_UNPROTECTED}},
 		{vision.ProposalWaiting, 0, vision.Counter, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_COUNTER}},

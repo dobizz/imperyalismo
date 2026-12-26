@@ -15,6 +15,7 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
@@ -67,7 +68,7 @@ func (s *memory) set(change func()) {
 func (s *memory) ClaimMatches(_ context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error) {
 	end, err := s.begin("claim")
 	defer end()
-	if err != nil || s.held || len(except) > 0 || owner == "" || lasts != leaseTime {
+	if err != nil || s.held || s.match.Status == store.StatusFinished || len(except) > 0 || owner == "" || lasts != leaseTime {
 		return nil, err
 	}
 	s.held = true
@@ -156,6 +157,31 @@ func (s *memory) SaveSnapshot(_ context.Context, lease store.Lease, snapshot sto
 	return err
 }
 
+func (s *memory) SaveEliminations(_ context.Context, lease store.Lease, list []store.Elimination) error {
+	end, err := s.write("losers", lease)
+	defer end()
+	if err != nil {
+		return err
+	}
+	seats := slices.Clone(s.match.Seats)
+	for _, e := range list {
+		if seat := &seats[e.Seat-1]; seat.Elimination == "" {
+			seat.Elimination, seat.EliminatedTick = e.Route, e.Tick
+		}
+	}
+	s.match.Seats = seats
+	return nil
+}
+
+func (s *memory) FinishMatch(_ context.Context, lease store.Lease, tick int64, winner int) error {
+	end, err := s.write("finish", lease)
+	defer end()
+	if err == nil {
+		s.match.Status, s.match.WinnerSeat, s.match.CurrentTick = store.StatusFinished, winner, tick
+	}
+	return err
+}
+
 func (s *memory) SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error) {
 	end, err := s.write("log", lease)
 	defer end()
@@ -169,6 +195,56 @@ func (s *memory) SaveCommands(ctx context.Context, lease store.Lease, commands [
 type testGame struct {
 	*kernel.Loop[testWorld]
 	*kernel.Queue[testWorld, string]
+	plot
+}
+
+// plot says when the nations of a test game lose. Both numbers are 0 if they do not.
+type plot struct {
+	// second is when seat 2 resigns, and first when seat 1 loses its land. If seat 2 loses, and then nobody else, seat 1
+	// goes on alone unless it wins.
+	second, first kernel.Tick
+	// wins says that the match is over once seat 2 has lost.
+	wins bool
+}
+
+func (g testGame) Fall(seat kernel.Seat) (victory.Fall, bool) {
+	at, route := g.first, victory.Military
+	if seat == 2 {
+		at, route = g.second, victory.Resigned
+	}
+	if seat > 2 || at == 0 || g.Tick() < at {
+		return victory.Fall{}, false
+	}
+	return victory.Fall{Nation: world.NationID(seat), Route: route, Tick: at}, true
+}
+
+func (g testGame) Over() (victory.End, bool) {
+	switch {
+	case g.wins && g.Tick() >= g.second:
+		return victory.End{Tick: g.second, Winner: 1, Nation: "nation_a"}, true
+	case g.first != 0 && g.Tick() >= max(g.first, g.second):
+		return victory.End{Tick: max(g.first, g.second)}, true
+	}
+	return victory.End{}, false
+}
+
+func (p plot) rules(t *testing.T) Rules {
+	rules := testGames(t)
+	begin, restore := rules.New, rules.Restore
+	with := func(g Game, err error) (Game, error) {
+		if err != nil {
+			return nil, err
+		}
+		game, ok := g.(testGame)
+		if !ok {
+			t.Fatal("another game")
+		}
+		game.plot = p
+		return game, nil
+	}
+	rules.New = func(s Setup) (Game, error) { return with(begin(s)) }
+	rules.Restore = func(data []byte) (Game, error) { return with(restore(data)) }
+	return rules
 }
 
 func (g testGame) Hash() (kernel.Hash, error) { return kernel.HashState(g.Loop) }
@@ -197,7 +273,7 @@ func testGames(t *testing.T) Rules {
 				t.Errorf("%d days with seed %q, want those of the match", setup.Days, setup.Seed)
 			}
 			queue, loop := newLoop(t)
-			return testGame{loop, queue}, nil
+			return testGame{Loop: loop, Queue: queue}, nil
 		},
 		Restore: func(snapshot []byte) (Game, error) {
 			queue, err := kernel.NewQueue(testRules())
@@ -205,7 +281,7 @@ func testGames(t *testing.T) Rules {
 				return nil, err
 			}
 			loop, err := world.DecodeSnapshot(snapshot, world.Blank(worldtest.Content()), queue.System())
-			return testGame{loop, queue}, err
+			return testGame{Loop: loop, Queue: queue}, err
 		},
 	}
 }

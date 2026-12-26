@@ -196,6 +196,7 @@ test("shows the budget, and counts down to bankruptcy in whole minutes", async (
   });
   show(ruined, 10);
   expect(text()).toContain("Bankrupt in 1 h 2 min");
+  expect(text()).toContain("If that is not enough, you lose the game.");
   expect(text()).toContain("construction and training stand still");
   show(ruined, 20_000);
   expect(text()).toContain("Bankrupt in 0 h 0 min");

@@ -100,6 +100,8 @@ func writes(ctx context.Context, s *store.Store, lease store.Lease) map[string]e
 		"snapshot": s.SaveSnapshot(ctx, lease, snapshotAt(9)),
 		"begin":    s.BeginMatch(ctx, lease, snapshotAt(8)),
 		"renew":    s.RenewLease(ctx, lease, time.Hour, 999),
+		"losers":   s.SaveEliminations(ctx, lease, []store.Elimination{{Seat: 1, Tick: 9, Route: store.EliminationMilitary}}),
+		"end":      s.FinishMatch(ctx, lease, 9, 1),
 	}
 }
 

@@ -56,7 +56,7 @@ type Match struct {
 type Market struct {
 	rules   rules
 	nations []world.NationID // In ascending order. It never changes. A position is one in this list.
-	minor   []bool           // By position, whether the nation is a minor one. It never changes.
+	minor   []bool           // By position, whether the nation is a minor one. It follows from the world.
 
 	offers    []offer // By id.
 	lastOffer uint32
@@ -67,6 +67,8 @@ type Market struct {
 	shipments    []shipment // By id.
 	lastShipment uint32
 	prices       []record // By good and hour.
+	// raids holds the latest raids that each nation was told of, by position, oldest first.
+	raids [][]Raid
 
 	revision uint64 // See Revision.
 	ways     ways
@@ -93,6 +95,7 @@ type rules struct {
 	goods       []economy.Asset // In key order.
 	perNation   int             // The most open offers of a nation.
 	mostUnits   int64           // In an offer.
+	raids       int             // The most raids that a nation is told of.
 	mostPrice   int64           // In thousandths of a ducat per unit.
 	tariff      int64           // Without a setting, in percent.
 	agreed      int64           // The most with a trade agreement.
@@ -100,6 +103,8 @@ type rules struct {
 	mostBonus   int64       // Percent of income for each 100% that technologies add to tariffs.
 	embargo     kernel.Tick // The shortest time between two changes.
 	history     int64       // Hours.
+	references  []int64     // Of each good, by position in goods: what it is worth in a liquidation. 0 for nothing.
+	mostWorth   int64       // Percent of the reference price that a market price counts for at most.
 	land, sea   uint16      // Ticks that cargo takes to enter a hex.
 	costs       world.Costs // The same by terrain.
 	governance  kernel.Tick
@@ -122,11 +127,16 @@ func New(w *world.World) (*Market, error) {
 	}
 	m := &Market{rules: rules}
 	for n := range w.Nations() {
-		m.nations, m.minor = append(m.nations, n.ID), append(m.minor, n.Minor)
+		m.nations, m.minor = append(m.nations, n.ID), append(m.minor, w.IsMinor(n.ID))
 	}
-	m.issued = make([]uint64, len(m.nations))
+	m.issued, m.raids = make([]uint64, len(m.nations)), make([][]Raid, len(m.nations))
 	m.policies = make([]policy, len(m.nations)*len(m.nations))
 	return m, nil
+}
+
+func hasNumber(set *content.Set, key string) bool {
+	_, ok := set.Balance.Get(key)
+	return ok
 }
 
 func newRules(set *content.Set) (rules, error) {
@@ -146,7 +156,16 @@ func newRules(set *content.Set) (rules, error) {
 	r.perNation = int(number("market_offers_maximum", 1, boundOffers))
 	r.mostUnits = number("market_quantity_maximum", 1000, boundUnits*int64(kernel.One)) / int64(kernel.One)
 	r.mostPrice = number("market_price_maximum", 1, boundPrice)
+	r.raids = int(number("raid_reports", 1, 1000))
 	r.history = number("market_history_hours", 1, 1000)
+	r.mostWorth = number("liquidation_price_maximum_percent", 1, 100_000)
+	for _, good := range r.goods {
+		price := int64(0)
+		if key := "liquidation_price_" + string(good); hasNumber(set, key) {
+			price = number(key, 1, boundPrice)
+		}
+		r.references = append(r.references, price)
+	}
 	r.mostTariff = number("tariff_maximum_percent", 0, 99)
 	r.mostBonus = number("tariff_bonus_income_percent", 0, 100)
 	r.tariff = number("tariff_default_percent", 0, r.mostTariff)

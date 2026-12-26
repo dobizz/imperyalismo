@@ -61,6 +61,14 @@ func (t *Tech) Cancel(id world.NationID, key content.TechRef) {
 	t.revision++
 }
 
+// Stop ends the research of a nation that has lost the game. It still knows what it knew.
+func (t *Tech) Stop(id world.NationID) {
+	if n := t.nation(id); n != nil {
+		n.queue, n.begun = nil, nil
+		t.revision++
+	}
+}
+
 // Run is the economy tick: it counts the contacts of all nations and then does the work of each. It comes
 // after the economy, the military and the treaties, so research gets what upkeep and all orders of the player have left.
 func (t *Tech) Run(

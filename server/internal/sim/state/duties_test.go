@@ -702,9 +702,13 @@ func TestTheLandOfAnAlly(t *testing.T) {
 	}
 	steps(t, m, m.Tick()+1)
 
-	// France loses all its land at one moment, and with it the sight of it. England remembers what nobody else shows it.
+	// France loses all its land but one province at one moment, and with it the sight of it. England remembers what nobody
+	// else shows it.
+	kept := false
 	for p := range s.World.Provinces() {
-		if p.Owner == france.ID {
+		if p.Owner == france.ID && !kept {
+			kept = true
+		} else if p.Owner == france.ID {
 			if err := s.Cede(p.ID, nationAt(t, m, venetian), m.Tick()); err != nil {
 				t.Fatal(err)
 			}

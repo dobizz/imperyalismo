@@ -32,7 +32,7 @@ func (o openConference) owns(s *State, nation world.NationID) bool {
 
 func (o openConference) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	enemy, _ := s.nationByKey(nation, o.enemy)
-	if s.bankrupt(nation) {
+	if s.out(nation) {
 		return kernel.NotAble, nil
 	}
 	return conferenceResult(s.Conferences.Open(tick, s.Wars, nation, enemy))
@@ -80,7 +80,7 @@ func (o setDemands) owns(s *State, nation world.NationID) bool {
 // apply looks only at what the nation knows of the provinces, or a refusal would tell who has them now.
 func (o setDemands) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	enemy, _ := s.nationByKey(nation, o.enemy)
-	if s.bankrupt(nation) {
+	if s.out(nation) {
 		return kernel.NotAble, nil
 	}
 	demands := diplomacy.Demands{Money: o.money}
@@ -104,13 +104,13 @@ type answerConference struct {
 func (answerConference) owns(*State, world.NationID) bool { return true }
 
 func (o answerConference) apply(s *State, tick kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
-	if s.bankrupt(nation) { // It can sign no treaty either.
+	if s.out(nation) { // It can sign no treaty either.
 		return kernel.NotAble, nil
 	}
 	if !o.accept {
 		return conferenceResult(s.Conferences.Close(tick, nation, true))
 	}
-	agreed, err := s.Conferences.Agreed(tick, s.World, s.Wars, s.bankrupt, nation, o.revision)
+	agreed, err := s.Conferences.Agreed(tick, s.World, s.Wars, s.out, nation, o.revision)
 	if err != nil {
 		return conferenceResult(err)
 	}
@@ -158,7 +158,7 @@ func (s *State) settle(tick kernel.Tick, x diplomacy.Settlement, conquered bool)
 // runConferences ends the conferences whose time is over, and brings the others up to date.
 func (s *State) runConferences(tick kernel.Tick) error {
 	for {
-		x, ok := s.Conferences.Due(tick, s.World, s.Wars, s.bankrupt)
+		x, ok := s.Conferences.Due(tick, s.World, s.Wars, s.out)
 		if !ok {
 			break
 		}
@@ -166,7 +166,7 @@ func (s *State) runConferences(tick kernel.Tick) error {
 			return err
 		}
 	}
-	s.Conferences.Update(tick, s.World, s.Wars, s.bankrupt)
+	s.Conferences.Update(tick, s.World, s.Wars, s.out)
 	return nil
 }
 

@@ -292,3 +292,19 @@ test("says so when the server cannot be reached, and recovers", async () => {
   expect(alerts()).toMatch("no longer signed in");
   expect(screen.getByRole("heading", { name: "Friday game" })).toBeTruthy();
 });
+
+test("says who has lost and who has won", async () => {
+  const seats = [
+    seat(1, { player: "Alice", you: true, eliminated: true, elimination: "economic" }),
+    seat(2),
+  ];
+  answers[`GET ${API}`] = match({ status: "running", seats });
+  await open();
+  expect(document.body.textContent).toContain("You have lost this match.");
+  const link = screen.getByRole("link", { name: "See how it ended for you" });
+  expect(link.getAttribute("href")).toBe(`/match/${ID}`);
+  expect(screen.getAllByRole("listitem")[0]?.textContent).toMatch(/Has lost$/);
+  answers[`GET ${API}`] = match({ status: "finished", seats, winner: 2 });
+  await nextLook();
+  expect(screen.getAllByRole("listitem")[1]?.textContent).toMatch(/Has won$/);
+});

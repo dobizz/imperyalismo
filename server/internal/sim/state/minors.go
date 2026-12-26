@@ -143,7 +143,9 @@ func (s *State) tradeOfMinor(tick kernel.Tick, minor world.NationID, rules *dipl
 		return err
 	}
 	for _, g := range rules.Sells {
-		if err := post(trade.Sell, g, int64(s.Ledger.Balance(account, g.Good)/kernel.One)); err != nil {
+		// One that had a seat before may have far more, which nobody needs to know.
+		units := min(s.Ledger.Balance(account, g.Good), rules.Stock) / kernel.One
+		if err := post(trade.Sell, g, int64(units)); err != nil {
 			return err
 		}
 	}
@@ -217,7 +219,7 @@ func (s *State) troubled(minor world.NationID) bool {
 func (s *State) suits(nation, minor world.NationID) bool {
 	reputation, _ := s.Relations.Reputation(nation)
 	relation, _ := s.Relations.Relation(nation, minor)
-	return !s.bankrupt(nation) && !s.Annals.Has(nation) && reputation >= s.Courts.SuitorReputation() && relation >= 0
+	return !s.out(nation) && !s.Annals.Has(nation) && reputation >= s.Courts.SuitorReputation() && relation >= 0
 }
 
 // join makes a minor nation a part of another one, which gets its land, its money and its goods. Its garrison goes
@@ -308,7 +310,7 @@ func (o subsidize) owns(s *State, nation world.NationID) bool {
 
 func (o subsidize) apply(s *State, _ kernel.Tick, _ *kernel.Stream, nation world.NationID) (kernel.Result, error) {
 	minor, _ := s.nationByKey(nation, o.minor)
-	if o.ducats > 0 && (s.bankrupt(nation) || s.Wars.AtWar(nation, minor)) {
+	if o.ducats > 0 && (s.out(nation) || s.Wars.AtWar(nation, minor)) {
 		return kernel.NotAble, nil
 	}
 	switch err := s.Courts.SetSubsidy(nation, minor, o.ducats); {

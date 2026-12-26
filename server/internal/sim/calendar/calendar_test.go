@@ -34,6 +34,9 @@ func TestYears(t *testing.T) {
 			}
 		}
 	}
+	if week, _ := New(7); week.End() != 3_024_000 || (Calendar{}).End() != 0 {
+		t.Error("a match ends at the wrong tick")
+	}
 	if (Calendar{}).YearLength() != 43_200 {
 		t.Error("the zero value is not an infinite match")
 	}

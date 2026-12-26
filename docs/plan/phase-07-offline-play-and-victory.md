@@ -62,7 +62,7 @@ A match that runs for days and ends fairly.
 
 ## P7-08: Elimination
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-10, P4-09, P6-06
 - **Files:** `server/internal/sim/victory`
 - **Do:** Three elimination routes, resignation, and last nation standing.

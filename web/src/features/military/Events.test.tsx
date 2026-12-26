@@ -157,7 +157,7 @@ test("lists sieges and occupations, and marks them on the map", async () => {
       ],
     ]),
   });
-  const list = screen.getByRole("region", { name: "Sieges and occupations" });
+  const list = screen.getByRole("region", { name: "Sieges, occupations and blockades" });
   expect(
     within(list)
       .getAllByRole("listitem")

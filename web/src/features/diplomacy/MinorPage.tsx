@@ -41,6 +41,9 @@ function rankOf({ rank, favour }: MinorNation): string {
   }
 }
 
+const describeKind = (nation: string, { eliminated }: PageProps) =>
+  eliminated.has(nation) ? "Minor nation, since its player lost the game" : "Minor nation";
+
 /** The minor nations that the player knows, in a group of their own. */
 export function MinorNations(props: PageProps) {
   const { minorNations, nationName, diplomacy } = props;
@@ -66,7 +69,7 @@ export function MinorNations(props: PageProps) {
               <button type="button" className="link" onClick={() => diplomacy.setNation(nation)}>
                 {nationName(nation)}
               </button>{" "}
-              <span className="hint">Minor nation</span>
+              <span className="hint">{describeKind(nation, props)}</span>
               {fate !== MinorFate.UNSPECIFIED ? (
                 <p>{FATES[fate]}</p>
               ) : (
@@ -102,7 +105,7 @@ export function Minor({ minor, ...props }: PageProps & { minor: MinorNation }) {
         <h3 ref={heading} tabIndex={-1}>
           {name}
         </h3>
-        <p className="hint">Minor nation</p>
+        <p className="hint">{describeKind(nation, props)}</p>
         <div className="row">
           <button type="button" className="button quiet" onClick={() => diplomacy.setNation("")}>
             All nations

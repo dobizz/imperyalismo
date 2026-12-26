@@ -1,0 +1,86 @@
+# The liquidation of a nation that would go bankrupt, see "Solvency" in docs/design/gameplay.md.
+
+# The market price of a good counts, but no more of it than this share of the reference price below. Otherwise one unit
+# that two friends trade at a fantastic price would pay any debt.
+- key: liquidation_price_maximum_percent # percent of the reference price
+  value: 300
+
+# The reference prices. They count alone while nobody has traded a good. Each is about what it costs to make a unit.
+- key: liquidation_price_arms # thousandths of a ducat per unit
+  value: 7000
+- key: liquidation_price_bronze # thousandths of a ducat per unit
+  value: 900
+- key: liquidation_price_cacao # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_cannon # thousandths of a ducat per unit
+  value: 4700
+- key: liquidation_price_clothing # thousandths of a ducat per unit
+  value: 4000
+- key: liquidation_price_coal # thousandths of a ducat per unit
+  value: 250
+- key: liquidation_price_coffee # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_copper # thousandths of a ducat per unit
+  value: 350
+- key: liquidation_price_cotton # thousandths of a ducat per unit
+  value: 250
+- key: liquidation_price_fabric # thousandths of a ducat per unit
+  value: 1500
+- key: liquidation_price_fish # thousandths of a ducat per unit
+  value: 250
+- key: liquidation_price_furniture # thousandths of a ducat per unit
+  value: 4000
+- key: liquidation_price_furs # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_gems # thousandths of a ducat per unit
+  value: 4000
+- key: liquidation_price_gold # thousandths of a ducat per unit
+  value: 20000
+- key: liquidation_price_grain # thousandths of a ducat per unit
+  value: 200
+- key: liquidation_price_gunpowder # thousandths of a ducat per unit
+  value: 900
+- key: liquidation_price_horses # thousandths of a ducat per unit
+  value: 1000
+- key: liquidation_price_iron # thousandths of a ducat per unit
+  value: 1600
+- key: liquidation_price_iron_ore # thousandths of a ducat per unit
+  value: 350
+- key: liquidation_price_livestock # thousandths of a ducat per unit
+  value: 250
+- key: liquidation_price_lumber # thousandths of a ducat per unit
+  value: 1500
+- key: liquidation_price_paper # thousandths of a ducat per unit
+  value: 1250
+- key: liquidation_price_porcelain # thousandths of a ducat per unit
+  value: 1900
+- key: liquidation_price_porcelain_clay # thousandths of a ducat per unit
+  value: 350
+- key: liquidation_price_refined_sugar # thousandths of a ducat per unit
+  value: 1500
+- key: liquidation_price_saltpeter # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_silk # thousandths of a ducat per unit
+  value: 1000
+- key: liquidation_price_silver # thousandths of a ducat per unit
+  value: 8000
+- key: liquidation_price_spices # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_steel # thousandths of a ducat per unit
+  value: 4400
+- key: liquidation_price_sugar # thousandths of a ducat per unit
+  value: 250
+- key: liquidation_price_sulfur # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_tea # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_timber # thousandths of a ducat per unit
+  value: 250
+- key: liquidation_price_tin # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_tobacco # thousandths of a ducat per unit
+  value: 500
+- key: liquidation_price_tools # thousandths of a ducat per unit
+  value: 3400
+- key: liquidation_price_wool # thousandths of a ducat per unit
+  value: 250

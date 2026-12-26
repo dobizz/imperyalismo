@@ -123,9 +123,9 @@ function Nation({ chosen, ...props }: PageProps & { chosen: Relation }) {
 
 function Standing({ chosen, ...props }: PageProps & { chosen: Relation }) {
   const { heading, around } = useFallbackFocus();
-  const { diplomacy, nationName, annexed, vassals, own } = props;
+  const { diplomacy, nationName, annexed, eliminated, vassals, own } = props;
   const { nation } = chosen;
-  const ended = annexed.has(nation) || annexed.has(own);
+  const ended = annexed.has(nation) || annexed.has(own) || eliminated.has(nation);
   const overlord = vassals.get(own)?.overlord ?? nation;
   const mark = markOf(nation, props);
   const name = nationName(nation);
@@ -144,9 +144,11 @@ function Standing({ chosen, ...props }: PageProps & { chosen: Relation }) {
             Propose a treaty
           </button>
         )}
-        <button type="button" className="button" onClick={() => diplomacy.writeTo(nation)}>
-          Messages
-        </button>
+        {!eliminated.has(nation) && (
+          <button type="button" className="button" onClick={() => diplomacy.writeTo(nation)}>
+            Messages
+          </button>
+        )}
         {!ended && overlord === nation && !isWarWith(nation, props) && (
           <button type="button" className="button danger" onClick={() => diplomacy.askWar(nation)}>
             Declare war

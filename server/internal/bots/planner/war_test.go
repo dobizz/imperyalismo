@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/dobizz/imperyalismo/server/internal/bots"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -584,8 +586,9 @@ func TestScouts(t *testing.T) {
 }
 
 func TestWarships(t *testing.T) {
+	lands := []string{"kongo", "kongo"}
 	coast := func(ships, foes int) (*pb.ViewSnapshot, *Planner) {
-		v := realm("kongo", "kongo")
+		v := realm(lands...)
 		atWar(v, "japan")
 		setMoney(v, 0)
 		for _, r := range v.Hexes { // Water in the south, two hexes from the towns, and to the edge of the land.
@@ -628,6 +631,34 @@ func TestWarships(t *testing.T) {
 	}
 	if got := p.Decide(t.Context(), bots.Turn{View: v}); len(got) > 0 {
 		t.Errorf("without a sea: %v", got)
+	}
+
+	// With nothing to do at home they blockade the enemy, unless it is stronger there.
+	lands = []string{"kongo", "venice", "japan"}
+	blockade := func(v *pb.ViewSnapshot, p *Planner) bool {
+		for _, c := range p.Decide(t.Context(), bots.Turn{View: v}) {
+			if m := c.GetMoveUnits(); m.GetAttack() {
+				return placeAt(m.GetColumn(), m.GetRow()).distance(placeAt(v.Towns[2].Column, v.Towns[2].Row)) <= 2
+			}
+		}
+		return false
+	}
+	if v, p = coast(2, 0); !blockade(v, p) {
+		t.Error("nobody blockades the enemy")
+	}
+	v, p = coast(2, 0)
+	for _, u := range v.Units {
+		u.Morale = proto.Uint32(1)
+	}
+	if blockade(v, p) {
+		t.Error("tired ships blockade")
+	}
+	v, p = coast(2, 0)
+	for _, u := range add(v, "japan", "galleys", 5, 2, 3) {
+		u.Row += 4
+	}
+	if blockade(v, p) {
+		t.Error("they blockade a stronger enemy")
 	}
 }
 

@@ -15,7 +15,7 @@ import { fromSnapshot, type View } from "../../net/view";
 import type { SentCatalogue } from "../economy/catalogue";
 import { economy } from "../economy/testEconomy";
 import { sentMilitary } from "../military/testMilitary";
-import type { SentConference, SentDiplomacy, SentMinor } from "./catalogue";
+import type { SentConference, SentCongress, SentDiplomacy, SentMinor } from "./catalogue";
 
 export const { SENDER, OTHER } = TreatySide;
 
@@ -39,6 +39,11 @@ export const sentConference: SentConference = {
   ...{ points_maximum: 100, points_town: 10, points_capital: 30, balance_minimum: 10 },
   ...{ hours: 24, refused_hours: 24, provinces_maximum: 2, cost_province: 20, cost_capital: 60 },
   ...{ cost_held_percent: 50, money_per_point: 100_000 },
+};
+
+export const sentCongress: SentCongress = {
+  ...{ years: 25, vote_years: 15, nations_minimum: 3, votes_minimum: 10 },
+  ...{ claim_percent: 25, reputation_condemned: -20 },
 };
 
 export const sentMinor: SentMinor = {

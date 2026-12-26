@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CommandResultCode, NoticeCode, PreviewResultCode } from "./gen/imperyalismo/v1/server_pb";
+import {
+  CommandResultCode,
+  EliminationRoute,
+  NoticeCode,
+  PreviewResultCode,
+} from "./gen/imperyalismo/v1/server_pb";
 import { type CommandOutcome, type Intention, MatchStore } from "./matchStore";
 import { delta, FakeSocket, snapshot } from "./testSocket";
 
@@ -289,12 +294,13 @@ test.each([
   [4003, "signed-out"],
   [4004, "seat-taken"],
   [4005, "replaced"],
+  [4010, "over"],
 ])("close code %i is final: %s", async (code, why) => {
   const store = await live();
   const outcome = track(store.send(train));
   last().drop(code);
   expect(reason(store)).toBe(why);
-  expect(store.getState()).toMatchObject({ stale: true, pending: [] });
+  expect(store.getState()).toMatchObject({ stale: why !== "over", pending: [] });
   await pass(120_000);
   window.dispatchEvent(new Event("online"));
   await pass(120_000);
@@ -326,6 +332,8 @@ test.each([
   [401, "not_signed_in", "signed-out"],
   [404, "not_found", "no-seat"],
   [409, "match_not_running", "not-running"],
+  [409, "eliminated", "over"],
+  [409, "match_over", "over"],
   [403, "foreign_origin", "refused"],
 ])("a ticket refused with %i %s is lasting", async (status, code, why) => {
   tickets.mockImplementation(refusal(status, code));
@@ -459,6 +467,7 @@ test.each(["connecting", "welcomed", "live", "waiting"])(
     store.close();
     expect(store.getState()).toEqual({
       connection: { phase: "idle" },
+      over: null,
       chat: null,
       report: null,
       view: null,
@@ -670,4 +679,28 @@ test("keeps the report of the time away until it closes", async () => {
   welcome();
   last().receive({ case: "awayReport", value: { toTick: 20_000, again: true } });
   expect(store.getState().report?.again).toBe(true);
+});
+
+test("forgets the world when the game is over for the player", async () => {
+  const store = await live();
+  last().receive({ case: "awayReport", value: { toTick: 9_000 } });
+  const waiting = track(store.send(train));
+  const resigned = { route: EliminationRoute.RESIGNED, tick: 12 };
+  last().receive({ case: "gameOver", value: resigned });
+  await settle();
+  expect(reason(store)).toBe("over");
+  expect(store.getState()).toMatchObject({ view: null, chat: null, report: null, stale: false });
+  expect(store.getState().over).toMatchObject(resigned);
+  expect(waiting.outcome).toEqual({ status: "unanswered" });
+  await pass(100_000);
+  expect(FakeSocket.all).toHaveLength(1);
+});
+
+test("the end may come instead of the first view", async () => {
+  const store = await opened();
+  last().open();
+  last().receive({ case: "welcome", value: { protocolVersion: 1, tick: 10 } });
+  last().receive({ case: "gameOver", value: { matchOver: true, won: true, winner: "ming" } });
+  expect(reason(store)).toBe("over");
+  expect(store.getState().over).toMatchObject({ matchOver: true, won: true, winner: "ming" });
 });

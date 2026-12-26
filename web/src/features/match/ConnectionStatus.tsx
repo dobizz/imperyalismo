@@ -4,6 +4,7 @@ import type { EndReason, MatchStore } from "../../net/matchStore";
 const ENDINGS: Record<EndReason, string> = {
   "signed-out": "You are no longer signed in. Reload the page.",
   "no-seat": "You have no seat in this match any more.",
+  over: "The match is over for you.",
   "not-running": "This match is no longer running.",
   refused: "The game was opened at an address that the server does not accept.",
   "seat-taken": "A bot plays your seat now.",

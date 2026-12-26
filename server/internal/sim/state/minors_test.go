@@ -44,15 +44,22 @@ var playersOnly = sync.OnceValue(func() *content.Set {
 	return set
 })
 
-// beforeMinors takes out of a state without minor nations what version 12 says about each nation: that it is none.
-func beforeMinors(s *State, data []byte) []byte {
+// beforeMinors takes out of a state without minor nations what versions 12 and 14 say about each nation: that it is none.
+func beforeMinors(s *State, data []byte) []byte { return withoutStatus(s, data, 0) }
+
+// beforeFalls takes out of a state what version 14 says about each nation: that it has not fallen.
+func beforeFalls(s *State, data []byte) []byte { return withoutStatus(s, data, 1) }
+
+// withoutStatus takes out the bytes about the status of each nation, except for the first ones.
+func withoutStatus(s *State, data []byte, keep int) []byte {
+	const status = 2 // Whether it is a minor nation, and whether it has fallen.
 	data = slices.Clone(data)
 	at := 0
 	for n := range s.World.Nations() {
 		key := append([]byte{byte(len(n.Key))}, n.Key...) //nolint:gosec // Keys are short.
 		at += bytes.Index(data[at:], key) + len(key)
 		_, size := binary.Uvarint(data[at:]) // The capital.
-		data = slices.Delete(data, at+size, at+size+1)
+		data = slices.Delete(data, at+size+keep, at+size+status)
 	}
 	return data
 }

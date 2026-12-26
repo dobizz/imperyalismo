@@ -53,6 +53,13 @@ func (f *fakeMarket) change() {
 		{Nation: other, Tariff: f.random.Int64N(3), EmbargoAbroad: f.random.IntN(2) == 0},
 		{Nation: other%3 + 1, TariffAbroad: f.random.Int64N(3), Embargo: true, Free: 7},
 	}
+	raid := trade.Raid{Number: uint32(f.serial), Tick: tick, Good: "wool", Quantity: kernel.One, Lost: f.random.IntN(2) == 0} //nolint:gosec // Small.
+	if raid.Lost && f.random.IntN(2) == 0 {
+		raid.Raider = other
+	}
+	if r.Raids = append(slices.Clone(r.Raids), raid); len(r.Raids) > 3 {
+		r.Raids = r.Raids[1:]
+	}
 	f.reports[nation] = r
 }
 
@@ -65,6 +72,11 @@ func TestMarketInTheView(t *testing.T) {
 		Arrivals: []trade.Arrival{{Good: "wool", Quantity: 2000, Seller: 3, Due: 600}, {Good: "coal", Quantity: 1000, Seller: 3, Due: 600}},
 		Partners: []trade.Partner{{Nation: 3, Tariff: 10, TariffAbroad: 5, Embargo: true, Free: 99}, {Nation: 2, EmbargoAbroad: true}},
 		Prices:   []trade.Price{{Good: "wool", Start: 18_000, Average: 800, Quantity: 4000}, {Good: "wool", Start: 0, Average: 750, Quantity: 1000}},
+		Raids: []trade.Raid{
+			{Number: 4, Tick: 50, Good: "wool", Quantity: 2000, Lost: true},
+			{Number: 5, Tick: 55, Good: "wool", Quantity: 1000, Lost: true, Raider: 2},
+			{Number: 6, Tick: 60, Good: "coal", Quantity: 3000},
+		},
 	}}}
 	w := worldtest.New()
 	v := start(w, ranges(2))
@@ -94,6 +106,11 @@ func TestMarketInTheView(t *testing.T) {
 			{Nation: key(3), Tariff: 10, TariffAbroad: 5, Embargo: true, EmbargoChangeTick: 99},
 		},
 		Prices: []*pb.MarketPrice{{Good: "wool", Price: 750, Quantity: 1000}, {Good: "wool", HourTick: 18_000, Price: 800, Quantity: 4000}},
+		Raids: []*pb.Raid{
+			{Number: 4, Tick: 50, Good: "wool", Amount: 2000, Lost: true},
+			{Number: 5, Tick: 55, Good: "wool", Amount: 1000, Lost: true, Raider: key(2)},
+			{Number: 6, Tick: 60, Good: "coal", Amount: 3000},
+		},
 	}
 	if !proto.Equal(m, want) {
 		t.Errorf("market %v, want %v", m, want)
@@ -132,7 +149,7 @@ func TestMarketInTheView(t *testing.T) {
 	v.Update(4)
 	got := c.receive(t).GetMarket()
 	gone := []uint64{theirs, own}
-	if !slices.Equal(got.GetRemovedOffers(), gone) || len(got.GetCargo()) != 2 || len(got.GetPrices()) != 2 || got.GetPartners() != nil {
+	if !slices.Equal(got.GetRemovedOffers(), gone) || len(got.GetCargo()) != 2 || len(got.GetPrices()) != 2 || !slices.Equal(got.GetRemovedRaids(), []uint32{4, 5, 6}) || got.GetPartners() != nil {
 		t.Errorf("delta %v", got)
 	}
 	if !proto.Equal(onlyGoneMarket(got), got) || proto.Size(onlyGoneMarket(marketDelta(nil, want))) != 0 {

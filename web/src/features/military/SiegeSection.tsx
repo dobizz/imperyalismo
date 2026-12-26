@@ -1,9 +1,15 @@
 import { useSyncExternalStore } from "react";
 import type { MatchStore } from "../../net/matchStore";
 import { useNations } from "../lobby/useNations";
-import { type Campaign, campaignsOf, describeCampaign, describeTrend } from "./sieges";
+import {
+  type Campaign,
+  campaignsOf,
+  describeCampaign,
+  describeTrend,
+  hasCampaigns,
+} from "./sieges";
 
-/** How a siege or an occupation stands, with a bar for a siege. */
+/** How a siege, an occupation or a blockade stands, with a bar for a siege. */
 export function CampaignState({ campaign, name }: { campaign: Campaign; name: string }) {
   return (
     <>
@@ -15,7 +21,7 @@ export function CampaignState({ campaign, name }: { campaign: Campaign; name: st
   );
 }
 
-/** What the page of a province says about sieges of its town and its occupation, if there are any. */
+/** What the page of a province says about sieges of its town, its occupation and blockades, if there are any. */
 export function SiegeSection({
   store,
   province,
@@ -28,7 +34,7 @@ export function SiegeSection({
   const view = useSyncExternalStore(store.subscribe, () => {
     const now = store.getState().view;
     // Without any, nothing is drawn again when the view changes.
-    return now && now.sieges.size + now.occupations.size > 0 ? now : null;
+    return now && hasCampaigns(now) ? now : null;
   });
   const campaigns = view ? campaignsOf(view).filter((one) => one.province === province) : [];
   return campaigns.length > 0 ? <Campaigns {...{ campaigns, provinceName }} /> : null;
@@ -42,9 +48,10 @@ function Campaigns({
   provinceName: (key: string) => string;
 }) {
   const { nationName } = useNations();
+  const title = campaigns.every(({ trend }) => trend === "blockaded") ? "Blockade" : "Siege";
   return (
-    <section aria-label="Siege">
-      <h3>Siege</h3>
+    <section aria-label={title}>
+      <h3>{title}</h3>
       <ul className="entries">
         {campaigns.map((campaign) => {
           const name = describeCampaign(campaign, { nation: nationName, province: provinceName });

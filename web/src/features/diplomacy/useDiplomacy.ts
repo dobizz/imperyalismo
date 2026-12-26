@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
+import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import { type TreatyTerm, TreatyTermSchema } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
@@ -17,9 +18,26 @@ export interface DemandsDraft {
   readonly money: string;
 }
 
+/** The resolution that the player writes for the next Congress. */
+export interface ResolutionDraft {
+  readonly kind: ResolutionKind;
+  /** The nation that it is about, or the province of a claim. Empty until the player has chosen. */
+  readonly nation: string;
+  readonly province: string;
+}
+
+const NO_RESOLUTION: ResolutionDraft = { kind: ResolutionKind.EMBARGO, nation: "", province: "" };
+
 const PEACE = create(TreatyTermSchema, { term: { case: "peace", value: {} } });
 
-export const PAGES = ["Nations", "Proposals", "Write a treaty", "Calls", "Messages"] as const;
+export const PAGES = [
+  "Nations",
+  "Proposals",
+  "Write a treaty",
+  "Calls",
+  "Congress",
+  "Messages",
+] as const;
 export type Page = (typeof PAGES)[number];
 
 /** Names a treaty or proposal of the player's nation: the other nation, and the number between the two. */
@@ -39,6 +57,7 @@ export function useDiplomacy(store: MatchStore) {
   const [enemy, setEnemy] = useState("");
   /** Undefined while the player has changed nothing. */
   const [demands, setDemands] = useState<DemandsDraft>();
+  const [resolution, setResolution] = useState(NO_RESOLUTION);
   const messages = useMessages(store);
   function send(intention: Parameters<typeof orders.send>[0]) {
     messages.forget();
@@ -125,6 +144,29 @@ export function useDiplomacy(store: MatchStore) {
     answerConference: (accept: boolean, revision: number) =>
       send({ case: "answerConference", value: { accept, revision } }),
     answeringConference: orders.pending("answerConference").length > 0,
+    resolution,
+    setResolution(next: ResolutionDraft) {
+      orders.forget();
+      setResolution(next);
+    },
+    /** Proposes the draft to the next Congress, in place of what the player proposed before. */
+    async proposeResolution() {
+      const { kind, nation, province } = resolution;
+      const value =
+        kind === ResolutionKind.CLAIM
+          ? { kind, nation: "", province }
+          : { kind, nation, province: "" };
+      if (await send({ case: "proposeResolution", value })) {
+        setResolution((now) => (now === resolution ? NO_RESOLUTION : now));
+      }
+    },
+    withdrawResolution: () => send({ case: "withdrawResolution", value: {} }),
+    resolving:
+      orders.pending("proposeResolution").length + orders.pending("withdrawResolution").length > 0,
+    /** Votes in a Congress, by the number that the player has seen. */
+    castVote: (session: number, favour: boolean) =>
+      send({ case: "castVote", value: { session, favour } }),
+    voting: orders.pending("castVote").length > 0,
     /** Sets what the player's nation pays a minor one in every hour, or ends that with 0. */
     subsidize: (nation: string, ducats: number) =>
       send({ case: "subsidizeMinorNation", value: { nation, ducats } }),

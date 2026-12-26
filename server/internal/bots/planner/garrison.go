@@ -95,7 +95,7 @@ func (f *front) posts() (list []*town) {
 	if f.capital != nil {
 		list = append(list, f.capital)
 	}
-	for _, b := range f.borders(nearLand, func(n string) bool { return !f.rules.minor(n) && !slices.Contains(f.pacts, n) }) {
+	for _, b := range f.borders(nearLand, func(n string) bool { return !f.rules.minor(f.view, n) && !slices.Contains(f.pacts, n) }) {
 		if b.town != f.capital {
 			list = append(list, b.town)
 		}

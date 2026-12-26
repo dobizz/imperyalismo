@@ -70,7 +70,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-09: Blockade and raiding
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-08, P4-11
 - **Files:** `server/internal/sim/military`, `server/internal/sim/economy`
 - **Do:** Block ports and capture cargo.

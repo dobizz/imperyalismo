@@ -1,4 +1,5 @@
 /** What a peace conference means for the player, worked out from what the server sent. It decides nothing. */
+import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import type { ConferenceParty, PeaceConference } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { ConferenceData } from "./catalogue";
 import type { PageProps } from "./shared";
@@ -11,7 +12,12 @@ export function costOf(
   province: string,
   sent: ConferenceParty | undefined,
   data: ConferenceData | undefined,
-  { own, occupations }: Pick<PageProps, "own" | "occupations">,
+  {
+    own,
+    occupations,
+    congress,
+    catalogue,
+  }: Pick<PageProps, "own" | "occupations" | "congress" | "catalogue">,
 ): number | undefined {
   const known = sent?.provinces.find((one) => one.province === province);
   if (known || !data) {
@@ -19,6 +25,15 @@ export function costOf(
   }
   const { rules, isCapital, hadAtStart } = data;
   const cost = isCapital(province) ? rules.cost_capital : rules.cost_province;
+  const claim = congress?.inForce;
+  if (
+    claim?.kind === ResolutionKind.CLAIM &&
+    claim.proposer === own &&
+    claim.province === province
+  ) {
+    const percent = catalogue.congress?.claim_percent ?? 100;
+    return Math.ceil((cost * Math.min(percent, rules.cost_held_percent)) / 100);
+  }
   const half = occupations.get(province)?.occupying || hadAtStart(own, province);
   return half ? Math.ceil((cost * rules.cost_held_percent) / 100) : cost;
 }

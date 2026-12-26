@@ -62,7 +62,8 @@ function Countdown({ store, until }: { store: MatchStore; until: number }) {
   return (
     <p>
       Bankrupt in {Math.floor(minutes / 60)} h {minutes % 60} min, unless the debt falls below the
-      credit limit.
+      credit limit. Then all your open offers are cancelled, and as many of your goods are sold as
+      it takes to pay the debt. If that is not enough, you lose the game.
     </p>
   );
 }

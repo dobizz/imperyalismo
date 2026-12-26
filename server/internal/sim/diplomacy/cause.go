@@ -47,6 +47,8 @@ const (
 	WarWithoutCause Cause = "war_without_cause"
 	// MinorConquered means that the actor conquered a minor nation.
 	MinorConquered Cause = "minor_conquered"
+	// Condemned means that a Congress condemned the nation. Only its reputation changes, see [Relations.Condemn].
+	Condemned Cause = "condemned"
 )
 
 // causes gives every cause its number in saved data, so add new causes at the end.
@@ -70,6 +72,7 @@ var causes = []Cause{
 	WarDeclared,
 	WarWithoutCause,
 	MinorConquered,
+	Condemned,
 }
 
 // AllCauses returns every cause, in a fixed order. The caller may change the slice.

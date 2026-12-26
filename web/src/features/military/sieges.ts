@@ -1,4 +1,4 @@
-/** The sieges and occupations that the player's nation has a part in, for the map, the bar and the panel. */
+/** The sieges, occupations and blockades that the player's nation has a part in, for the map, the bar and the panel. */
 import type { SiegeMark } from "../../game/bridge";
 import type { View } from "../../net/view";
 import { townsOf } from "../governance/model";
@@ -9,19 +9,23 @@ export interface Campaign {
   readonly province: string;
   /** The hex of the town, if the player knows it. */
   readonly hex: number | undefined;
-  /** The besieger, or the other nation of an occupation. */
+  /** The besieger or blockader, or the other nation of an occupation. */
   readonly nation: string;
   readonly own: boolean;
   /** Of a siege only: from 0 to 1. */
   readonly done?: number;
-  /** An occupation runs on. A siege rises, holds or fades. */
-  readonly trend: "occupied" | "rises" | "holds" | "fades";
+  /** An occupation runs on, and so does a blockade. A siege rises, holds or fades. */
+  readonly trend: "occupied" | "blockaded" | "rises" | "holds" | "fades";
   /** The ticks until the town falls at this pace or the province changes hands. Missing if neither is near. */
   readonly ticks?: number;
 }
 
+/** Whether there are any, which is quicker to say. */
+export const hasCampaigns = ({ sieges, occupations, blockades }: View) =>
+  sieges.size + occupations.size + blockades.length > 0;
+
 export function campaignsOf(view: View): Campaign[] {
-  if (view.sieges.size + view.occupations.size === 0) {
+  if (!hasCampaigns(view)) {
     return [];
   }
   const towns = townsOf(view);
@@ -44,7 +48,13 @@ export function campaignsOf(view: View): Campaign[] {
       ticks: Math.max(0, transferTick - view.tick),
     }),
   );
-  return [...sieges, ...occupations];
+  const blockades = view.blockades.map(
+    ({ province, blockader }): Campaign => ({
+      ...{ key: `blockaded ${province} ${blockader}`, province, hex: towns.get(province) },
+      ...{ nation: blockader, own: blockader === view.nation, trend: "blockaded" },
+    }),
+  );
+  return [...sieges, ...occupations, ...blockades];
 }
 
 const percent = (done = 0) => `${Math.floor(100 * done)}%`;
@@ -58,6 +68,11 @@ export function describeCampaign(
   if (trend === "occupied") {
     return own ? `You occupy ${place}.` : `${names.nation(nation)} occupies ${place}.`;
   }
+  if (trend === "blockaded") {
+    return own
+      ? `You blockade the harbour of ${place}.`
+      : `${names.nation(nation)} blockades the port of ${place}.`;
+  }
   return own ? `You besiege ${place}.` : `${names.nation(nation)} besieges ${place}.`;
 }
 
@@ -68,6 +83,10 @@ export function describeTrend({ own, trend, done, ticks = 0 }: Campaign): string
       return own
         ? `The province becomes yours in ${formatTicks(ticks)}.`
         : `You lose the province in ${formatTicks(ticks)}.`;
+    case "blockaded":
+      return own
+        ? "If there is a port, nothing passes through it."
+        : "Nothing passes through the port: no goods, no supply and no repairs.";
     case "rises":
       return `${percent(done)} done. The town falls in ${formatTicks(ticks)} if nothing changes.`;
     case "holds":
@@ -77,19 +96,22 @@ export function describeTrend({ own, trend, done, ticks = 0 }: Campaign): string
   }
 }
 
-/** What the map shows at the towns that the player knows. */
+/** What the map shows at the towns that the player knows. A blockade gives way to anything else at the same town. */
 export function marksOf(campaigns: readonly Campaign[]): SiegeMark[] {
-  return campaigns.flatMap(({ hex, own, done, trend, ticks = 0 }) =>
-    hex === undefined
+  return campaigns.flatMap(({ hex, own, done, trend, ticks = 0 }, i) =>
+    hex === undefined ||
+    (trend === "blockaded" && campaigns.findIndex((one) => one.hex === hex) < i)
       ? []
       : [
           {
             ...{ hex, own },
             ...(done !== undefined && { done }),
             text:
-              trend === "rises" || trend === "occupied"
-                ? formatTicks(ticks)
-                : `${percent(done)} ${trend}`,
+              trend === "blockaded"
+                ? "Blockade"
+                : trend === "rises" || trend === "occupied"
+                  ? formatTicks(ticks)
+                  : `${percent(done)} ${trend}`,
           },
         ],
   );

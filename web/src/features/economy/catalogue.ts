@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { request } from "../../net/api";
 import {
   type ConferenceData,
+  type CongressRules,
   type DiplomacyRules,
   type MinorRules,
   newConferenceData,
   type SentConference,
+  type SentCongress,
   type SentDiplomacy,
   type SentMinor,
 } from "../diplomacy/catalogue";
@@ -38,6 +40,7 @@ export interface SentCatalogue extends SentKnowledge, SentMilitary {
   governance?: SentRules;
   diplomacy?: SentDiplomacy;
   conference?: SentConference;
+  congress?: SentCongress;
   minor?: SentMinor;
   buildings: (Named & {
     cost: SentAmount[];
@@ -93,6 +96,8 @@ export interface Catalogue {
   readonly diplomacy: DiplomacyRules;
   /** War points and what demands cost. Undefined until the data has loaded. */
   readonly conference: ConferenceData | undefined;
+  /** How the nations vote in a Congress, and what that does. */
+  readonly congress: CongressRules;
   /** What makes minor nations join a nation. */
   readonly minor: MinorRules;
 }
@@ -137,6 +142,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     military: newMilitaryData(sent),
     diplomacy: sent?.diplomacy,
     conference: newConferenceData(sent),
+    congress: sent?.congress,
     minor: sent?.minor,
   };
 }

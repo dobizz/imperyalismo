@@ -16,6 +16,7 @@ type Report struct {
 	Arrivals []Arrival
 	Partners []Partner // Every other nation of the match, in the order of their IDs.
 	Prices   []Price   // By good and hour.
+	Raids    []Raid    // The latest, oldest first.
 }
 
 // Offer describes an open offer for one nation.
@@ -72,7 +73,7 @@ func (x *Market) Report(m Match, nation world.NationID) Report {
 	if !ok {
 		return Report{}
 	}
-	var r Report
+	r := Report{Raids: slices.Clone(x.raids[at])}
 	for i := range x.offers {
 		o := &x.offers[i]
 		seen := Offer{
