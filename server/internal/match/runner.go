@@ -214,7 +214,7 @@ func (m *Match) run(ctx context.Context) {
 		m.err = errors.Join(m.err, m.finishSnapshot(<-m.snapshots))
 	}
 	if m.err == nil {
-		m.err = guard(m.lastSnapshot)
+		m.err = guard(m.stop)
 	}
 	if m.err != nil {
 		m.config.Logger.Error("match failed", "tick", m.config.Simulation.Tick(), "error", m.err)
@@ -297,10 +297,10 @@ func (m *Match) catchUp(ctx context.Context) error {
 				return fmt.Errorf("after tick %d: %w", tick, err)
 			}
 		}
-		m.dismiss()
-		if m.ended() {
+		if m.ended() { // Those who lost in this tick too hear of it in stop.
 			return nil
 		}
+		m.dismiss()
 		if tick >= m.nextSnapshot && !m.snapshotting {
 			if err := m.startSnapshot(tick); err != nil {
 				return err

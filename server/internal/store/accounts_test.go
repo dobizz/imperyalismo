@@ -90,6 +90,11 @@ func newPlayed(t *testing.T) *played {
 	p.exec(t, `
 		INSERT INTO match_results (match_id, seat_no, rank, economy_score, diplomacy_score, military_score)
 		VALUES ($1, 1, 1, 700, 20, 1), ($1, 2, 2, 600, 5, 5)`, p.matches["Old war"])
+	p.exec(t, "UPDATE matches SET finished_tick = 90, ended_by = 'time', winner_seat = 1 WHERE id = $1", p.matches["Old war"])
+	p.exec(t, "INSERT INTO match_events (match_id, event_no, tick, kind, seat_no, other_seat) VALUES ($1, 1, 7, 'embargo', 1, 2)", p.matches["Old war"])
+	p.exec(t, `
+		INSERT INTO match_daily_scores (match_id, seat_no, tick, total_score)
+		VALUES ($1, 1, 90, 721), ($1, 1, 50, 700), ($1, 2, 50, 611)`, p.matches["Old war"])
 	p.exec(t, "UPDATE match_seats SET last_seen_tick = 40 + seat_no")
 	p.exec(t, "UPDATE match_seats SET eliminated_tick = 4, elimination = 'military' WHERE match_id = $1 AND seat_no = 1", p.matches["His pause"])
 	return p
@@ -176,6 +181,11 @@ func TestMatchesOutliveADeletedPlayer(t *testing.T) {
 	p := newPlayed(t)
 	if err := p.store.DeleteUser(t.Context(), p.alice.ID); err != nil {
 		t.Fatal(err)
+	}
+	// The other players keep the results.
+	if r, err := p.store.Results(t.Context(), store.MatchID(p.matches["Old war"])); err != nil || r.Winner != 1 || len(r.Ranking) != 2 ||
+		len(r.Events) != 1 || len(r.Days) != 3 {
+		t.Errorf("results %+v, %v", r, err)
 	}
 	const load = `
 		SELECT m.name, m.status, coalesce(m.host_user_id::text, ''), s.controller, coalesce(s.bot_level, ''), s.nation_key,
@@ -310,7 +320,11 @@ func TestExportUser(t *testing.T) {
 				Nation   string `json:"nation_key"`
 				LastSeen int    `json:"last_seen_tick"`
 			}
-			Result       *struct{ Rank int }
+			Result      *struct{ Rank int }
+			DailyScores []struct {
+				Tick  int
+				Total int `json:"total_score"`
+			} `json:"daily_scores"`
 			ChatMessages []struct{ Body string } `json:"chat_messages"`
 			MutedSeats   []int                   `json:"muted_seats"`
 		}
@@ -331,6 +345,10 @@ func TestExportUser(t *testing.T) {
 		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" ||
 		!slices.Equal(m.MutedSeats, []int{2}) {
 		t.Errorf("finished match = %+v", m)
+	}
+	// Those of her nation, and of no other.
+	if days := got.Matches[1].DailyScores; len(days) != 2 || days[0].Tick != 50 || days[0].Total != 700 || days[1].Total != 721 {
+		t.Errorf("daily scores = %+v", days)
 	}
 	if got.Matches[3].Host {
 		t.Error("she is said to host his lobby")

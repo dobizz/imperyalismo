@@ -45,6 +45,8 @@ type Game interface {
 	Fall(seat kernel.Seat) (victory.Fall, bool)
 	// Over returns how the match ended, and whether it did. Then no more steps are needed.
 	Over() (victory.End, bool)
+	// Results returns what is written down about a match that is over. It is secret before.
+	Results() (victory.Results, error)
 	// PreviewOrders copies the game quickly. run says what the standing orders of a seat would do now, in any
 	// goroutine. ok is false for a seat without a nation.
 	PreviewOrders(seat kernel.Seat, request *pb.PreviewOrders) (run func() (*pb.OrdersPreview, error), ok bool, err error)
@@ -58,6 +60,8 @@ type Setup struct {
 	Seats map[kernel.Seat]string
 	// Days is how long the match lasts in days of real time, or 0 if it has no end.
 	Days int64
+	// EndTick is the last tick of the match, or 0 if it has no end.
+	EndTick kernel.Tick
 }
 
 // Rules builds games.
@@ -67,8 +71,8 @@ type Rules struct {
 	ContentHash []byte
 	// New returns a game at tick 0.
 	New func(setup Setup) (Game, error)
-	// Restore returns the game from a snapshot.
-	Restore func(snapshot []byte) (Game, error)
+	// Restore returns the game from a snapshot. The last tick is not in there, and is the one that New got.
+	Restore func(snapshot []byte, endTick kernel.Tick) (Game, error)
 }
 
 // Store is where matches are kept. [store.Store] implements it.
@@ -83,7 +87,7 @@ type Store interface {
 	BeginMatch(ctx context.Context, lease store.Lease, first store.Snapshot) error
 	SaveSnapshot(ctx context.Context, lease store.Lease, snapshot store.Snapshot) error
 	SaveEliminations(ctx context.Context, lease store.Lease, list []store.Elimination) error
-	FinishMatch(ctx context.Context, lease store.Lease, tick int64, winner int) error
+	FinishMatch(ctx context.Context, lease store.Lease, results store.Results) error
 	SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error)
 }
 
@@ -108,7 +112,7 @@ func (r recovery) game(ctx context.Context) (Game, error) {
 	if m.Status == store.StatusStarting {
 		return r.begin(ctx, m)
 	}
-	game, err := r.restore(ctx)
+	game, err := r.restore(ctx, kernel.Tick(m.EndTick))
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +129,7 @@ func (r recovery) begin(ctx context.Context, m store.MatchToRun) (Game, error) {
 	for _, s := range m.Seats {
 		seats[kernel.Seat(s.No)] = s.Nation //nolint:gosec // The database allows 1 to 16.
 	}
-	game, err := r.rules.New(Setup{Seed: m.Seed, Seats: seats, Days: int64(m.DurationDays)})
+	game, err := r.rules.New(Setup{Seed: m.Seed, Seats: seats, Days: int64(m.DurationDays), EndTick: kernel.Tick(m.EndTick)})
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +168,7 @@ func (r recovery) capture(game Game) (func() (store.Snapshot, error), error) {
 }
 
 // restore returns the game from the newest snapshot that can be used.
-func (r recovery) restore(ctx context.Context) (Game, error) {
+func (r recovery) restore(ctx context.Context, endTick kernel.Tick) (Game, error) {
 	tick := int64(math.MaxInt64)
 	for {
 		snapshot, err := r.store.SnapshotBefore(ctx, r.lease.Match, tick)
@@ -174,7 +178,7 @@ func (r recovery) restore(ctx context.Context) (Game, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errStorage, err)
 		}
-		game, err := r.open(snapshot)
+		game, err := r.open(snapshot, endTick)
 		if err == nil {
 			return game, nil
 		}
@@ -183,11 +187,11 @@ func (r recovery) restore(ctx context.Context) (Game, error) {
 	}
 }
 
-func (r recovery) open(snapshot store.Snapshot) (game Game, err error) {
+func (r recovery) open(snapshot store.Snapshot, endTick kernel.Tick) (game Game, err error) {
 	if snapshot.RulesetVersion != r.rules.Version {
 		return nil, fmt.Errorf("%w: rules %s", ErrOtherRules, snapshot.RulesetVersion)
 	}
-	if err := guard(func() error { game, err = r.rules.Restore(snapshot.State); return err }); err != nil {
+	if err := guard(func() error { game, err = r.rules.Restore(snapshot.State, endTick); return err }); err != nil {
 		return nil, err
 	}
 	hash, err := game.Hash()

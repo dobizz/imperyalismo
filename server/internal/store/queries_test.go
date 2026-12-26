@@ -230,9 +230,21 @@ func TestMatchConstraints(t *testing.T) {
 	const command = `INSERT INTO match_commands (match_id, seq, tick, seat_no, source, client_command_id, payload, ruleset_version)
 		VALUES ('%s', %d, 1, %d, '%s', '%s', '', '1')`
 
+	event := func(values string) string {
+		return fmt.Sprintf(`INSERT INTO match_events (match_id, event_no, tick, kind, seat_no, other_seat, province_key) VALUES ('%s', %s)`, id, values)
+	}
+	day := func(values string) string {
+		return fmt.Sprintf(`INSERT INTO match_daily_scores (match_id, seat_no, tick, total_score) VALUES ('%s', %s)`, id, values)
+	}
+
 	const unique, check, foreign = "23505", "23514", "23503"
 	for _, c := range []struct{ name, sql, code string }{
 		{"infinite match", match("", ""), ""},
+		{"finished without an ending", match(", status", ", 'finished'"), ""}, // From before there were results.
+		{"finished", match(", status, finished_tick, ended_by", ", 'finished', 5, 'nobody'"), ""},
+		{"ended for no reason", match(", status, finished_tick", ", 'finished', 5"), check},
+		{"ended at no tick", match(", status, ended_by", ", 'finished', 'time'"), check},
+		{"ended while running", match(", status, finished_tick, ended_by", ", 'running', 5, 'time'"), check},
 		{"infinite match with an end", match(", end_tick", ", 5"), check},
 		{"timed match without an end", match(", duration_days", ", 7"), check},
 		{"unsupported length", match(", duration_days, end_tick", ", 8, 5"), check},
@@ -261,6 +273,17 @@ func TestMatchConstraints(t *testing.T) {
 		{"repeated command", fmt.Sprintf(command, id, 2, 1, "web", unknownUser), unique},
 		{"same command ID from another seat", fmt.Sprintf(command, id, 2, 2, "mcp", unknownUser), ""},
 		{"command from an empty seat", fmt.Sprintf(command, id, 3, 9, "web", unknownUser), foreign},
+		{"embargo", event("1, 5, 'embargo', 1, 2, NULL"), ""},
+		{"same event twice", event("1, 5, 'embargo', 1, 2, NULL"), unique},
+		{"embargo on a province", event("2, 5, 'embargo', 1, 2, 'luzon'"), check},
+		{"claim on nothing", event("2, 5, 'claim', 1, 2, NULL"), check},
+		{"event with oneself", event("2, 5, 'embargo', 1, 1, NULL"), check},
+		{"event with an empty seat", event("2, 5, 'embargo', 1, 9, NULL"), foreign},
+		{"secret event", event("2, 5, 'alliance', 1, 2, NULL"), check},
+		{"daily score", day("1, 5, 3000"), ""},
+		{"same day twice", day("1, 5, 1"), unique},
+		{"too high a score", day("1, 6, 3001"), check},
+		{"score of an empty seat", day("9, 5, 1"), foreign},
 		{"command from an unknown source", fmt.Sprintf(command, id, 3, 1, "email", unknownUser), check},
 	} {
 		_, err := pool.Exec(t.Context(), c.sql)

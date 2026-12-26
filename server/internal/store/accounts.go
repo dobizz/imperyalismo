@@ -38,6 +38,9 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 					'host', m.host_user_id IS NOT DISTINCT FROM u.id,
 					'seat', to_jsonb(p) - 'user_id' - 'match_id',
 					'result', to_jsonb(r) - 'match_id' - 'seat_no',
+					'daily_scores', (
+						SELECT coalesce(jsonb_agg(jsonb_build_object('tick', d.tick, 'total_score', d.total_score) ORDER BY d.tick), '[]')
+						FROM match_daily_scores d WHERE d.match_id = p.match_id AND d.seat_no = p.seat_no),
 					'chat_messages', (
 						SELECT coalesce(jsonb_agg(to_jsonb(c) - 'match_id' - 'sender_user_id' - 'recipient_user_id' ORDER BY c.id), '[]')
 						FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id),

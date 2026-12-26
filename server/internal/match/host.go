@@ -284,7 +284,7 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	if err := running.Err(); err != nil {
 		return err
 	}
-	return h.finish(ctx, lease, running, game) // The match is done with the game.
+	return h.finish(ctx, lease, game) // The match is done with the game.
 }
 
 func (h *Host) publish(id store.MatchID, running *Running) {

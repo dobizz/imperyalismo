@@ -26,10 +26,7 @@ type Elimination struct {
 
 // SaveEliminations records who has lost in a running match. What is recorded already stays, so it can be repeated.
 func (s *Store) SaveEliminations(ctx context.Context, lease Lease, list []Elimination) error {
-	seats, ticks, routes := make([]int, len(list)), make([]int64, len(list)), make([]string, len(list))
-	for i, e := range list {
-		seats[i], ticks[i], routes[i] = e.Seat, e.Tick, e.Route
-	}
+	seats, ticks, routes := losses(list)
 	return wrap("save eliminations", s.whileHeld(ctx, `, lost AS (
 			UPDATE match_seats s SET eliminated_tick = e.tick, elimination = e.route
 			FROM lease, unnest($3::integer[], $4::bigint[], $5::text[]) AS e (seat, tick, route)
@@ -37,13 +34,13 @@ func (s *Store) SaveEliminations(ctx context.Context, lease Lease, list []Elimin
 		)`, lease.Match, lease.Token, seats, ticks, routes))
 }
 
-// FinishMatch ends a running match that a seat has won, or nobody if it is 0. Nothing changes if it has ended already.
-func (s *Store) FinishMatch(ctx context.Context, lease Lease, tick int64, winner int) error {
-	return wrap("finish match", s.whileHeld(ctx, `, finished AS (
-			UPDATE matches m SET status = 'finished', finished_at = now(), winner_seat = nullif($4::integer, 0),
-				current_tick = greatest(m.current_tick, $3)
-			FROM lease WHERE m.id = lease.match_id AND m.status = 'running'
-		)`, lease.Match, lease.Token, tick, winner))
+// losses returns the columns of a list.
+func losses(list []Elimination) (seats []int, ticks []int64, routes []string) {
+	seats, ticks, routes = make([]int, len(list)), make([]int64, len(list)), make([]string, len(list))
+	for i, e := range list {
+		seats[i], ticks[i], routes[i] = e.Seat, e.Tick, e.Route
+	}
+	return seats, ticks, routes
 }
 
 // whileHeld runs a write that starts with [heldLease], and returns ErrLeaseLost if the lease has gone to somebody else.

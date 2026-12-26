@@ -11,7 +11,7 @@ import (
 const (
 	StatusStarting = "starting"
 	StatusRunning  = "running"
-	// StatusFinished is for a match that somebody has won, or that nobody can win any more.
+	// StatusFinished is for a match that is over. It has its results since they are written together with this.
 	StatusFinished = "finished"
 )
 
@@ -27,6 +27,8 @@ type MatchToRun struct {
 	Seed           []byte
 	// CurrentTick is a tick that the match has reached. It may be further by now.
 	CurrentTick int64
+	// EndTick is the last tick of the match, or 0 for one without an end. It never changes.
+	EndTick int64
 }
 
 // Snapshot is a saved state of a match. It is secret.
@@ -43,8 +45,8 @@ type Snapshot struct {
 func (s *Store) MatchToRun(ctx context.Context, id MatchID) (MatchToRun, error) {
 	m := MatchToRun{}
 	err := s.pool.QueryRow(ctx, `
-		SELECT ruleset_version, content_hash, seed, current_tick FROM matches WHERE id = $1`, id).
-		Scan(&m.RulesetVersion, &m.ContentHash, &m.Seed, &m.CurrentTick)
+		SELECT ruleset_version, content_hash, seed, current_tick, coalesce(end_tick, 0) FROM matches WHERE id = $1`, id).
+		Scan(&m.RulesetVersion, &m.ContentHash, &m.Seed, &m.CurrentTick, &m.EndTick)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, ErrNotFound
 	}

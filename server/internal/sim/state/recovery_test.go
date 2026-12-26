@@ -51,7 +51,7 @@ func marchRules(t *testing.T) match.Rules {
 			}
 			return newTestMatch(t), nil
 		},
-		Restore: func(snapshot []byte) (match.Game, error) { return restore(snapshot, set, decodeMarch) },
+		Restore: func(snapshot []byte, _ kernel.Tick) (match.Game, error) { return restore(snapshot, set, decodeMarch) },
 	}
 }
 
