@@ -1,0 +1,173 @@
+# How the bots play at each level, read by internal/bots of the server. See "Bots" in docs/design/gameplay.md and "Levels"
+# in docs/design/architecture.md. The comment gives the unit.
+#
+# The levels differ only in these numbers. None of them is a bonus: all bots have the same view, resources, commands and
+# limits as a person. The limits of the numbers are in server/internal/bots/level.go, and the server does not start with
+# others. After a change, run `make bot-levels` to see whether each level still beats the one below it.
+
+# How the bots of each level decide.
+# The economy moves once a minute, so what is shorter matters for units and for how fast it answers an enemy.
+- key: bot_easy_interval_ticks # ticks between two decisions
+  value: 300
+- key: bot_medium_interval_ticks # ticks between two decisions
+  value: 100
+- key: bot_hard_interval_ticks # ticks between two decisions
+  value: 25
+- key: bot_insane_interval_ticks # ticks between two decisions
+  value: 5
+
+# The economy.
+# The planning depth: the longer, the more research, for prices that come back later.
+- key: bot_easy_research_payback_hours # hours within which a technology must earn its price
+  value: 24
+- key: bot_medium_research_payback_hours # hours within which a technology must earn its price
+  value: 72
+- key: bot_hard_research_payback_hours # hours within which a technology must earn its price
+  value: 120
+- key: bot_insane_research_payback_hours # hours within which a technology must earn its price
+  value: 168
+- key: bot_easy_surveys # provinces that the nation surveys at most
+  value: 1
+- key: bot_medium_surveys # provinces that the nation surveys at most
+  value: 1000
+- key: bot_hard_surveys # provinces that the nation surveys at most
+  value: 1000
+- key: bot_insane_surveys # provinces that the nation surveys at most
+  value: 1000
+# The score counts a store of 24 hours.
+- key: bot_easy_granary_hours # hours that the food lasts which the nation does not sell
+  value: 8
+- key: bot_medium_granary_hours # hours that the food lasts which the nation does not sell
+  value: 8
+- key: bot_hard_granary_hours # hours that the food lasts which the nation does not sell
+  value: 24
+- key: bot_insane_granary_hours # hours that the food lasts which the nation does not sell
+  value: 26
+- key: bot_easy_luxury_hours # hours that the luxuries for artisans last which it collects once its land is full, 0 for none
+  value: 0
+- key: bot_medium_luxury_hours # hours that the luxuries for artisans last which it collects once its land is full, 0 for none
+  value: 0
+- key: bot_hard_luxury_hours # hours that the luxuries for artisans last which it collects once its land is full, 0 for none
+  value: 0
+- key: bot_insane_luxury_hours # hours that the luxuries for artisans last which it collects once its land is full, 0 for none
+  value: 24
+
+# The army. The shares grow by themselves in a war near the land, the same for all levels.
+- key: bot_easy_army_peace_percent # percent of the people who are soldiers at peace
+  value: 2
+- key: bot_medium_army_peace_percent # percent of the people who are soldiers at peace
+  value: 4
+- key: bot_hard_army_peace_percent # percent of the people who are soldiers at peace
+  value: 5
+- key: bot_insane_army_peace_percent # percent of the people who are soldiers at peace
+  value: 5
+- key: bot_easy_army_cause_percent # percent with a cause for war against a neighbour
+  value: 4
+- key: bot_medium_army_cause_percent # percent with a cause for war against a neighbour
+  value: 8
+- key: bot_hard_army_cause_percent # percent with a cause for war against a neighbour
+  value: 8
+- key: bot_insane_army_cause_percent # percent with a cause for war against a neighbour
+  value: 10
+# Then the nation cannot grow by building, and an army is the best use of what it earns.
+- key: bot_easy_army_full_percent # percent once the land is full of buildings, if that is more
+  value: 2
+- key: bot_medium_army_full_percent # percent once the land is full of buildings, if that is more
+  value: 4
+- key: bot_hard_army_full_percent # percent once the land is full of buildings, if that is more
+  value: 10
+- key: bot_insane_army_full_percent # percent once the land is full of buildings, if that is more
+  value: 20
+- key: bot_easy_garrisons # 0 for the capital only, 1 for the towns near the land of others too, 2 for every town
+  value: 0
+- key: bot_medium_garrisons # 0 for the capital only, 1 for the towns near the land of others too, 2 for every town
+  value: 1
+- key: bot_hard_garrisons # 0 for the capital only, 1 for the towns near the land of others too, 2 for every town
+  value: 2
+- key: bot_insane_garrisons # 0 for the capital only, 1 for the towns near the land of others too, 2 for every town
+  value: 2
+
+# Diplomacy.
+- key: bot_easy_embassy_hexes # hexes to the nations that get an offer of an embassy, 1000 for all nations
+  value: 0
+- key: bot_medium_embassy_hexes # hexes to the nations that get an offer of an embassy, 1000 for all nations
+  value: 15
+- key: bot_hard_embassy_hexes # hexes to the nations that get an offer of an embassy, 1000 for all nations
+  value: 1000
+- key: bot_insane_embassy_hexes # hexes to the nations that get an offer of an embassy, 1000 for all nations
+  value: 1000
+- key: bot_easy_proposals # open proposals of the nation
+  value: 1
+- key: bot_medium_proposals # open proposals of the nation
+  value: 2
+- key: bot_hard_proposals # open proposals of the nation
+  value: 4
+- key: bot_insane_proposals # open proposals of the nation
+  value: 6
+- key: bot_easy_courts # minor nations courted at a time
+  value: 0
+- key: bot_medium_courts # minor nations courted at a time
+  value: 2
+- key: bot_hard_courts # minor nations courted at a time
+  value: 3
+- key: bot_insane_courts # minor nations courted at a time
+  value: 4
+- key: bot_easy_congress_relation # points of relation or less with a nation against which it proposes a resolution, -1000 for never
+  value: -1000
+- key: bot_medium_congress_relation # points of relation or less with a nation against which it proposes a resolution, -1000 for never
+  value: -50
+- key: bot_hard_congress_relation # points of relation or less with a nation against which it proposes a resolution, -1000 for never
+  value: -20
+- key: bot_insane_congress_relation # points of relation or less with a nation against which it proposes a resolution, -1000 for never
+  value: -20
+
+# War of its own choice, and spies.
+- key: bot_easy_war_odds_percent # power in percent of the whole army of the other that it needs, 0 for never
+  value: 300
+- key: bot_medium_war_odds_percent # power in percent of the whole army of the other that it needs, 0 for never
+  value: 200
+- key: bot_hard_war_odds_percent # power in percent of the whole army of the other that it needs, 0 for never
+  value: 250
+- key: bot_insane_war_odds_percent # power in percent of the whole army of the other that it needs, 0 for never
+  value: 200
+# Each such war costs 15 points of reputation.
+- key: bot_easy_war_cause # 1 if it needs a cause, 0 if it also attacks weak neighbours without one
+  value: 1
+- key: bot_medium_war_cause # 1 if it needs a cause, 0 if it also attacks weak neighbours without one
+  value: 1
+- key: bot_hard_war_cause # 1 if it needs a cause, 0 if it also attacks weak neighbours without one
+  value: 0
+- key: bot_insane_war_cause # 1 if it needs a cause, 0 if it also attacks weak neighbours without one
+  value: 0
+- key: bot_easy_war_reputation # points of its own reputation that a war without a cause needs
+  value: 65
+- key: bot_medium_war_reputation # points of its own reputation that a war without a cause needs
+  value: 65
+- key: bot_hard_war_reputation # points of its own reputation that a war without a cause needs
+  value: 65
+- key: bot_insane_war_reputation # points of its own reputation that a war without a cause needs
+  value: 50
+- key: bot_easy_war_fronts # towns that it attacks at a time, in all wars
+  value: 1
+- key: bot_medium_war_fronts # towns that it attacks at a time, in all wars
+  value: 1
+- key: bot_hard_war_fronts # towns that it attacks at a time, in all wars
+  value: 1
+- key: bot_insane_war_fronts # towns that it attacks at a time, in all wars
+  value: 3
+- key: bot_easy_war_chest_ducats # ducats that it needs to begin a war
+  value: 300
+- key: bot_medium_war_chest_ducats # ducats that it needs to begin a war
+  value: 300
+- key: bot_hard_war_chest_ducats # ducats that it needs to begin a war
+  value: 5000
+- key: bot_insane_war_chest_ducats # ducats that it needs to begin a war
+  value: 2000
+- key: bot_easy_spies # spies that it keeps to steal technologies and to watch for others
+  value: 0
+- key: bot_medium_spies # spies that it keeps to steal technologies and to watch for others
+  value: 0
+- key: bot_hard_spies # spies that it keeps to steal technologies and to watch for others
+  value: 0
+- key: bot_insane_spies # spies that it keeps to steal technologies and to watch for others
+  value: 4

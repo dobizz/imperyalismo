@@ -26,7 +26,7 @@ type Seat struct {
 	Nation string
 	// Brain starts the bot of the seat. Without one nobody gives orders to the nation.
 	Brain bots.New
-	// Level is easy, medium, hard or insane. It decides how often the bot decides.
+	// Level is easy, medium, hard or insane. Another one plays like medium.
 	Level string
 }
 
@@ -95,7 +95,9 @@ func New(config Config) (*Trial, error) {
 		}
 		feed, _ := m.Feed(number(i)) // The seat has a nation.
 		t.seats[i].feed = feed
-		t.seats[i].turns = driver.NewTurns(s.Level, number(i))
+		if t.seats[i].turns, err = driver.NewTurns(config.Content, s.Level, number(i)); err != nil {
+			return nil, err
+		}
 		t.seats[i].player = driver.NewPlayer(driver.PlayerConfig{
 			Content: config.Content, Brain: s.Brain, Level: s.Level,
 			Seed:  uint64(seed), //nolint:gosec // Not negative.

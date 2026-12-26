@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/bots"
-	"github.com/dobizz/imperyalismo/server/internal/bots/driver"
 	"github.com/dobizz/imperyalismo/server/internal/bots/planner"
 	"github.com/dobizz/imperyalismo/server/internal/bots/trial"
 	"github.com/dobizz/imperyalismo/server/internal/content"
@@ -46,6 +45,9 @@ type Options struct {
 	// EndTick makes the matches end before that, at the same pace. 0 is the whole length.
 	EndTick kernel.Tick
 	Seats   []Seat
+	// Mirrored plays each seed twice in a row, the second time with the levels and brains of each two neighbouring seats
+	// swapped. The nations stay, so that both sides get all of them. Matches and Seats must be even.
+	Mirrored bool
 	// Parallel is how many matches run at a time.
 	Parallel int
 	// Watch is called after each match, never twice at a time, in the order in which they are over. It may be nil.
@@ -54,9 +56,11 @@ type Options struct {
 
 // Match is a match that is over. In JSON it is the same whenever and wherever it is played.
 type Match struct {
-	Seed    uint64      `json:"seed"`
-	Days    int64       `json:"days"`
-	EndTick kernel.Tick `json:"end_tick"`
+	Seed uint64 `json:"seed"`
+	// Mirrored marks the second match with a seed, see [Options].
+	Mirrored bool        `json:"mirrored,omitempty"`
+	Days     int64       `json:"days"`
+	EndTick  kernel.Tick `json:"end_tick"`
 	trial.Report
 	// Took is how long it took to work out.
 	Took time.Duration `json:"-"`
@@ -77,9 +81,9 @@ func Run(ctx context.Context, o Options) ([]Match, error) {
 	for range min(o.Parallel, o.Matches) {
 		workers.Go(func() {
 			for i := range next {
-				m, err := o.play(ctx, o.Seed+uint64(i)) //nolint:gosec // Not negative.
+				m, err := o.play(ctx, i)
 				if err != nil {
-					stop(fmt.Errorf("the match with seed %d: %w", o.Seed+uint64(i), err)) //nolint:gosec // The same.
+					stop(fmt.Errorf("the match with seed %d: %w", m.Seed, err))
 					return
 				}
 				mu.Lock()
@@ -113,13 +117,24 @@ deal:
 	return list, nil
 }
 
-func (o *Options) play(ctx context.Context, seed uint64) (Match, error) {
-	began := time.Now()
-	m := Match{Seed: seed, Days: o.Days, EndTick: o.end()}
+// play plays the match with a number from 0.
+func (o *Options) play(ctx context.Context, i int) (Match, error) {
+	began, mirrored := time.Now(), false
+	if o.Mirrored {
+		i, mirrored = i/2, i%2 == 1
+	}
+	seed := o.Seed + uint64(i) //nolint:gosec // Not negative.
+	m := Match{Seed: seed, Mirrored: mirrored, Days: o.Days, EndTick: o.end()}
 	secret := fmt.Appendf(nil, "simulated match %020d", seed)
 	seats, err := o.draw(secret)
 	if err != nil {
 		return m, err
+	}
+	if mirrored {
+		for i := 0; i < len(seats); i += 2 {
+			a, b := &seats[i], &seats[i+1]
+			a.Level, a.Brain, b.Level, b.Brain = b.Level, b.Brain, a.Level, a.Brain
+		}
 	}
 	t, err := trial.New(trial.Config{Content: o.Content, Seed: secret, Seats: seats, Days: o.Days, EndTick: m.EndTick})
 	if err != nil {
@@ -187,6 +202,8 @@ func (o *Options) check() error {
 		return bad("%d matches, at least 1 is needed", o.Matches)
 	case o.Seed+uint64(o.Matches-1) < o.Seed: //nolint:gosec // Not negative.
 		return bad("the seeds from %d on do not suffice for %d matches", o.Seed, o.Matches)
+	case o.Mirrored && (o.Matches%2 != 0 || len(o.Seats)%2 != 0):
+		return bad("%d mirrored matches with %d seats, both must be even", o.Matches, len(o.Seats))
 	case o.Parallel < 1:
 		return bad("%d matches at a time, at least 1 is needed", o.Parallel)
 	case !slices.Contains([]int64{7, 14, 30}, o.Days):
@@ -199,8 +216,8 @@ func (o *Options) check() error {
 	taken := map[string]bool{"": false}
 	for _, s := range o.Seats {
 		switch {
-		case !slices.Contains(driver.Levels, s.Level):
-			return bad("no level %q, there are %v", s.Level, driver.Levels)
+		case !slices.Contains(bots.Levels, s.Level):
+			return bad("no level %q, there are %v", s.Level, bots.Levels)
 		case s.Nation != "" && !slices.Contains(nations, s.Nation):
 			return bad("no nation %q, there are %v", s.Nation, nations)
 		case taken[s.Nation]:

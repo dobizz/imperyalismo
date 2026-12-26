@@ -15,6 +15,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/billing"
+	"github.com/dobizz/imperyalismo/server/internal/bots"
 	"github.com/dobizz/imperyalismo/server/internal/bots/driver"
 	"github.com/dobizz/imperyalismo/server/internal/bots/planner"
 	"github.com/dobizz/imperyalismo/server/internal/config"
@@ -64,6 +65,9 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, error) {
 	set, err := loadContent(cfg.ContentDir)
 	if err != nil {
+		return nil, fmt.Errorf("load CONTENT_DIR: %w", err)
+	}
+	if err := bots.CheckLevels(set); err != nil {
 		return nil, fmt.Errorf("load CONTENT_DIR: %w", err)
 	}
 	// This does not connect, so the server starts and stays alive without a

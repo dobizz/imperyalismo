@@ -130,6 +130,8 @@ func TestOptionsThatAreRefused(t *testing.T) {
 	for want, change := range map[string]func(*simulate.Options){
 		"0 matches":             func(o *simulate.Options) { o.Matches = 0 },
 		"the seeds from":        func(o *simulate.Options) { o.Seed, o.Matches = 1<<64-1, 2 },
+		"1 mirrored matches":    func(o *simulate.Options) { o.Mirrored = true },
+		"with 1 seats":          func(o *simulate.Options) { o.Mirrored, o.Matches = true, 2 },
 		"0 matches at a time":   func(o *simulate.Options) { o.Parallel = 0 },
 		"a length of 8 days":    func(o *simulate.Options) { o.Days = 8 },
 		"an end at tick -1":     func(o *simulate.Options) { o.EndTick = -1 },

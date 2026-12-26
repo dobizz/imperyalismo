@@ -1,15 +1,10 @@
 package driver
 
-import "github.com/dobizz/imperyalismo/server/internal/sim/kernel"
-
-// Levels are all levels of bots, from the weakest to the strongest.
-var Levels = []string{"easy", "medium", "hard", "insane"}
-
-// intervals is how many ticks lie between two decisions of a bot, at 5 ticks a second.
-var intervals = map[string]kernel.Tick{"easy": 300, "medium": 100, "hard": 25, "insane": 5}
-
-// defaultLevel is used for a level that is not known.
-const defaultLevel = "medium"
+import (
+	"github.com/dobizz/imperyalismo/server/internal/bots"
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+)
 
 // Turns says at which ticks the bot of a seat decides. It counts ticks of the match, not time.
 type Turns struct {
@@ -17,18 +12,18 @@ type Turns struct {
 	next            kernel.Tick // Is 0 before the first look.
 }
 
-// NewTurns returns the turns of a seat. The seats of a match are spread over the interval, so that their
-// bots do not all decide in the same tick.
-func NewTurns(level string, seat kernel.Seat) Turns {
-	interval, ok := intervals[level]
-	if !ok {
-		interval = intervals[defaultLevel]
+// NewTurns returns the turns of a seat, by the interval of the level of its bot. The seats of a match are spread over the
+// interval, so that their bots do not all decide in the same tick. An error is that of [bots.LevelOf].
+func NewTurns(set *content.Set, level string, seat kernel.Seat) (Turns, error) {
+	how, err := bots.LevelOf(set, level)
+	if err != nil {
+		return Turns{}, err
 	}
-	n := kernel.Tick(seat - 1)
+	interval, n := kernel.Tick(how.Interval), kernel.Tick(seat-1)
 	if interval >= kernel.MaxSeats {
-		return Turns{interval: interval, phase: n * interval / kernel.MaxSeats}
+		return Turns{interval: interval, phase: n * interval / kernel.MaxSeats}, nil
 	}
-	return Turns{interval: interval, phase: n % interval}
+	return Turns{interval: interval, phase: n % interval}, nil
 }
 
 // Due reports whether the bot decides now that the match is at this tick. Call it with every tick, or with
