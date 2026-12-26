@@ -2993,6 +2993,16 @@ var leaks = map[string]leak{
 			}
 		})
 	},
+	"the totals that are kept for the results": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			var archive victory.Archive
+			archive.Note(victory.Day, p.exactScores(s))
+			view.Scoreboard = &pb.Scoreboard{}
+			for _, x := range archive.Days()[0].Nations {
+				view.Scoreboard.Tick = view.Scoreboard.Tick*31 + uint32(x.Points) //nolint:gosec // At most 3,000.
+			}
+		})
+	},
 	"the score that only the player itself gets early": func(p *pair, s *side, batch []delivery) []delivery {
 		return p.changeView(batch, func(view *pb.ViewSnapshot) {
 			sample, _ := newestBoard(p.t, s.State()).Shown(6 * hour)

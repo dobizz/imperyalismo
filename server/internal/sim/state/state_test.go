@@ -517,8 +517,9 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Relations.revision", "Treaties.drafts",
 		"Treaties.revision",                             // Only tells vision to look again.
 		"nation.rules", "Military.nations", "nation.fx", // Follow from what the nations know.
-		"State.vision", // Its system saves it.
-		"State.atWar",  // Only for tests, see its comment.
+		"State.vision",  // Its system saves it.
+		"State.atWar",   // Only for tests, see its comment.
+		"State.endTick", // The server gives it, see its comment.
 		"World.occupied", "Treaties.wars",
 		"Wars.truceTicks", "Wars.memory", "Wars.transfer", "Wars.unrest", "Wars.homelands", // Follow from the content.
 		"Wars.foes", "Wars.revision", "Wars.points", // Follow from the wars and the content.

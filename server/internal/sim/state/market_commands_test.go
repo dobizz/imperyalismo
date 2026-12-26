@@ -331,7 +331,13 @@ func (x scoring) State(c *kernel.Coder) {
 // addedIn17 returns how many bytes of the state came with version 17.
 func addedIn17(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, scoring{s})) - len(encoded(t, nothing{}))
+	return len(encoded(t, scoring{s})) - len(encoded(t, nothing{})) + addedIn18(t, s)
+}
+
+// addedIn18 returns how many bytes of the state came with version 18.
+func addedIn18(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, s.Archive)) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.

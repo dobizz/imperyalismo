@@ -35,9 +35,14 @@ type Config struct {
 	// Seats holds the key of the nation of each seat. These nations take part, and all minor ones of the content.
 	Seats map[kernel.Seat]string
 	// Days is how long the match lasts in days of real time, or 0 if it has no end. It sets the pace of
-	// the calendar. The match itself does not stop.
+	// the calendar.
 	Days int64
+	// EndTick is the last tick of the match, or 0 if it has no end. See [Match.EndAt].
+	EndTick kernel.Tick
 }
+
+// ErrEndTick reports a last tick that cannot be.
+var ErrEndTick = errors.New("invalid last tick")
 
 // Match is a match with all its rules. Create it with [New] or [Restore]. It is not safe for concurrent
 // use.
@@ -64,6 +69,9 @@ func build(config Config, decode decoder) (*Match, error) {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
 	s.vision = m.vision
+	if s.endTick = config.EndTick; s.endTick < 0 {
+		return nil, fmt.Errorf("new match: %w: %d", ErrEndTick, s.endTick)
+	}
 	if m.loop, err = kernel.NewLoop(config.Seed, s, systems...); err != nil {
 		return nil, fmt.Errorf("new match: %w", err)
 	}
@@ -119,6 +127,7 @@ func newState(config Config) (*State, error) {
 	}
 	s.Annals = new(diplomacy.Annals)
 	s.Roll = new(victory.Roll)
+	s.Archive = new(victory.Archive)
 	if s.Board, err = newBoard(config.Content); err != nil {
 		return nil, err
 	}
@@ -164,7 +173,8 @@ func newState(config Config) (*State, error) {
 	return s, s.foundMinors()
 }
 
-// Restore returns the match that [Match.Snapshot] saved. The content must be the same. It returns an
+// Restore returns the match that [Match.Snapshot] saved. The content must be the same. The snapshot does not say when the
+// match ends, so call [Match.EndAt] if it does. It returns an
 // error that wraps one of world.ErrSnapshot, world.ErrSnapshotVersion, kernel.ErrEncoding and
 // vision.ErrMemory if the data is damaged or does not fit.
 func Restore(data []byte, set *content.Set) (*Match, error) { return restore(data, set, decode) }
@@ -193,6 +203,16 @@ func restore(data []byte, set *content.Set, decode decoder) (*Match, error) {
 		s.Military.SetChanceFrom(hash)
 	}
 	return m, nil
+}
+
+// EndAt sets the last tick of the match, or 0 for none. It must be the same whenever the match is restored, and before the
+// next step, because the match would go on differently. If the match is past that tick already, it ends with the next one.
+func (m *Match) EndAt(tick kernel.Tick) error {
+	if tick < 0 {
+		return fmt.Errorf("%w: %d", ErrEndTick, tick)
+	}
+	m.State().endTick = tick
+	return nil
 }
 
 // Step runs the next tick. An error means that the match cannot go on.
@@ -233,10 +253,11 @@ func (m *Match) Over() (victory.End, bool) {
 	if !over {
 		return victory.End{}, false
 	}
-	end := victory.End{Tick: s.Roll.End()}
+	left := len(s.delegates())
+	end := victory.End{Tick: s.Roll.End(), TimeUp: left > 1 || left == 1 && winner == 0}
 	if winner != 0 {
 		nation, _ := s.World.Nation(winner)
-		end.Winner, end.Nation = kernel.Seat(slices.Index(s.seats[:], winner)+1), nation.Key //nolint:gosec // At most 16.
+		end.Winner, end.Nation = s.seatOf(winner), nation.Key
 	}
 	return end, true
 }

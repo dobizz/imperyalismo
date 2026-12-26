@@ -2,6 +2,7 @@ package state
 
 import (
 	"maps"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -168,5 +170,37 @@ func TestScoresAreTheSameForAll(t *testing.T) {
 		if got := scoreboardOf(t, p.other.Match, seat); !proto.Equal(got, want) {
 			t.Errorf("%s sees %v", p.keys[nation], got)
 		}
+	}
+}
+
+// The exact totals of the days are for the time after the match. While it runs, no view and no journal has them, not even
+// long after the day.
+func TestDailyTotalsStaySecret(t *testing.T) {
+	t.Parallel()
+	const day = victory.Day / hour
+	p := twins(t, 3)
+	for n := kernel.Tick(1); n <= day+8; n++ {
+		if n == day {
+			p.enriches(p.rivals[0], 1_000_000, 200)
+		}
+		atHour(t, p.plain, n)
+		atHour(t, p.other, n)
+		plain, other := p.viewsNow()
+		if n < day+6 && !proto.Equal(plain, other) {
+			t.Fatalf("the views differ in hour %d", n)
+		}
+		plain.Scoreboard, other.Scoreboard = nil, nil // It has words only.
+		if !proto.Equal(plain, other) {
+			t.Errorf("more than the words differs in hour %d", n)
+		}
+		a, _ := p.plain.Journal(p.seat)
+		b, _ := p.other.Journal(p.seat)
+		if !reflect.DeepEqual(a, b) {
+			t.Errorf("the journals differ in hour %d", n)
+		}
+	}
+	a, b := p.plain.State().Archive.Days(), p.other.State().Archive.Days()
+	if len(a) != 1 || len(b) != 1 || slices.Equal(a[0].Nations, b[0].Nations) {
+		t.Errorf("the totals are %+v and %+v, so this proves nothing", a, b)
 	}
 }

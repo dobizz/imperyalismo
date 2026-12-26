@@ -48,6 +48,9 @@ type State struct {
 	Roll *victory.Roll
 	// Board holds the bands of the scores until players may see them.
 	Board *victory.Board
+	// Archive holds exact scores and what else the results of the match tell. It is secret until the match is over, so
+	// books does not give it to vision.
+	Archive *victory.Archive
 	// Standing holds the reserves and standing orders of the nations.
 	Standing *orders.Book
 	// Calendar says which game year it is. It never changes.
@@ -56,6 +59,10 @@ type State struct {
 
 	// seats holds the nation of each seat, from seat 1. An empty seat has nation 0.
 	seats [kernel.MaxSeats]world.NationID
+
+	// endTick is the last tick of a timed match, or 0. It is not coded: like the seats and the seed it is a fact about the
+	// match that the server knows and that never changes, and so snapshots from before it was needed have it too.
+	endTick kernel.Tick
 
 	// vision is that of the match, for commands that name a unit by the ID that the player sees. The system
 	// saves its own memory, so it is not coded here.
@@ -292,6 +299,7 @@ func (s *State) State(c *kernel.Coder) {
 		}
 		s.Annals = new(diplomacy.Annals)
 		s.Roll = new(victory.Roll)
+		s.Archive = new(victory.Archive)
 		if s.Board, err = newBoard(s.World.Content()); err != nil {
 			c.Fail("scores: %v", err)
 		}
@@ -337,6 +345,9 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(17) {
 		s.Wars.StateEarned(c)
 		s.Board.State(c)
+	}
+	if c.Err() == nil && c.Since(18) {
+		s.Archive.State(c)
 	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
@@ -421,6 +432,9 @@ func (s *State) check(c *kernel.Coder) {
 		c.Fail("%v", err)
 	}
 	if err := s.Board.Validate(s.World); err != nil {
+		c.Fail("%v", err)
+	}
+	if err := s.Archive.Validate(s.World); err != nil {
 		c.Fail("%v", err)
 	}
 	if err := s.Economy.Validate(s.World, s.Ledger); err != nil {

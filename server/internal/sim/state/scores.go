@@ -1,8 +1,10 @@
 package state
 
 import (
+	"cmp"
 	"math"
 	"math/big"
+	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
@@ -43,7 +45,67 @@ func runScores(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 		return err
 	}
 	s.Board.Record(tick, scores)
+	if tick%victory.Day == 0 {
+		s.Archive.Note(tick, scores)
+	}
 	return nil
+}
+
+// runTime ends a timed match at its last tick. The nation with the best score wins. A match from a server that did not end
+// matches yet can be past that tick.
+func (s *State) runTime(tick kernel.Tick) error {
+	if s.endTick == 0 || tick < s.endTick {
+		return nil
+	}
+	scores, err := s.Scores()
+	if err != nil {
+		return err
+	}
+	if tick%victory.Day == 0 { // No sample follows the end.
+		s.Archive.Note(tick, scores)
+	}
+	var winner world.NationID
+	if len(scores)+s.Roll.Len() > 1 { // Nobody wins by being alone.
+		winner = scores[0].Nation
+	}
+	s.Roll.TimeUp(tick, winner)
+	return nil
+}
+
+// Results returns how each seat did, and what happened in the match that everybody knew at that time. All of it follows
+// from the state in which the match ended, so it is the same whenever and wherever it is worked out. Before the end it is
+// secret.
+func (m *Match) Results() (victory.Results, error) {
+	s := m.State()
+	scores, err := s.Scores()
+	if err != nil {
+		return victory.Results{}, err
+	}
+	var r victory.Results
+	for _, p := range victory.Rank(scores, s.Roll.Falls()) {
+		r.Ranking = append(r.Ranking, victory.Result{
+			Seat: s.seatOf(p.Nation), Rank: p.Rank, Economy: p.Score.Economy, Diplomacy: p.Score.Diplomacy, Military: p.Score.Military,
+		})
+	}
+	for x := range s.Annals.All() {
+		r.Events = append(r.Events, victory.Event{Tick: x.Tick, Kind: victory.Annexation, Seat: s.seatOf(x.Nation), Other: s.seatOf(x.By)})
+	}
+	for _, x := range s.Archive.Adopted() {
+		province, _ := s.World.Province(x.Province) // None but for a claim.
+		r.Events = append(r.Events, x.Event(s.seatOf, province.Key))
+	}
+	slices.SortStableFunc(r.Events, func(a, b victory.Event) int { return cmp.Compare(a.Tick, b.Tick) })
+	for _, day := range s.Archive.Days() {
+		for _, x := range day.Nations {
+			r.Days = append(r.Days, victory.DayTotal{Tick: day.Tick, Seat: s.seatOf(x.Nation), Total: x.Points})
+		}
+	}
+	return r, nil
+}
+
+// seatOf returns the seat of a nation that has or had one.
+func (s *State) seatOf(nation world.NationID) kernel.Seat {
+	return kernel.Seat(slices.Index(s.seats[:], nation) + 1) //nolint:gosec // At most 16.
 }
 
 // measures returns what each nation is scored by that is still in the game, by ID.
