@@ -156,7 +156,7 @@ func TestCreateListAndJoin(t *testing.T) {
 	aliceSeat := `{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"alice","seat_no":1,"you":%t},`
 	botSeat := `{"bot_level":"hard","controller":"bot","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
 	s.equal("created", created, `{"bots":1,`+detailed+`"invite_code":"`+code+
-		`","is_host":true,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, true)+botSeat+
+		`","is_host":true,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, true)+botSeat+
 		`],"seats_taken":2,"status":"lobby","winner":null}`)
 
 	path := matchesPath + "/" + id
@@ -173,11 +173,11 @@ func TestCreateListAndJoin(t *testing.T) {
 
 	joined := s.want(http.StatusOK, "bob", post, path+"/join", `{"invite_code":"`+code+`"}`)
 	s.equal("joined", joined, `{"bots":1,`+detailed+
-		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, false)+botSeat+
+		`"is_host":false,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, false)+botSeat+
 		`,{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby","winner":null}`)
 	s.equal("seen again", s.want(http.StatusOK, "bob", get, path, ""), func() string { b, _ := json.Marshal(joined); return string(b) }())
 	s.equal("bob's list after joining", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"finished":[],"mine":[{"bots":1,`+common+
-		`"is_host":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby"}],"open":[]}`)
+		`"is_host":false,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby"}],"open":[]}`)
 
 	if log := s.log.String(); strings.Contains(log, code) || !strings.Contains(log, `"/api/matches/{id}/join"`) {
 		t.Errorf("want an access log without the invite code, got:\n%s", log)
@@ -337,6 +337,73 @@ func TestLeaveMatch(t *testing.T) {
 	}
 	s.refuse(http.StatusConflict, "match_closed", "alice", http.MethodDelete, path+"/seat", "")
 	s.equal("status", s.want(http.StatusOK, "alice", get, path, "")["status"], `"cancelled"`)
+}
+
+func TestJoinAndLeaveARunningMatch(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "england", "france", "mali")
+	for _, name := range []string{"alice", "bob", "carol"} {
+		s.signIn(name)
+	}
+	begin := func(settings string) (path, code string) {
+		m := s.want(http.StatusCreated, "alice", post, matchesPath, `{"name":"Test match","duration_days":7,`+settings+`}`)
+		path = fmt.Sprint(matchesPath, "/", m["id"])
+		s.want(http.StatusOK, "alice", post, path+"/start", "")
+		s.refuse(http.StatusConflict, "match_closed", "alice", http.MethodDelete, path+"/seat", "")
+		for _, sql := range []string{
+			"UPDATE matches SET status = 'running' WHERE status = 'starting'",
+			"INSERT INTO match_leases (match_id, owner, fencing_token, expires_at) SELECT id, 'server', 1, now() + interval '1 hour' FROM matches ON CONFLICT DO NOTHING",
+		} {
+			if _, err := s.pool.Exec(t.Context(), sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return path, fmt.Sprint(m["invite_code"])
+	}
+	leave := func(player, path string) {
+		t.Helper()
+		if rec := s.do(player, http.MethodDelete, path+"/seat", ""); rec.Code != http.StatusNoContent {
+			t.Errorf("%s leaves = %d %s, want 204", player, rec.Code, rec.Body)
+		}
+	}
+	path, _ := begin(`"max_seats":2,"bots":["easy"]`)
+
+	// A stranger learns that there is room and nothing about who plays what.
+	open, _ := s.want(http.StatusOK, "bob", get, matchesPath, "")["open"].([]any)
+	if len(open) != 1 || open[0].(map[string]any)["late_join"] != true || open[0].(map[string]any)["status"] != "running" {
+		t.Errorf("open = %v", open)
+	}
+	details := s.want(http.StatusOK, "bob", get, path, "")
+	s.equal("seats for a stranger", []any{details["late_join"], details["seats"]}, `[true,[]]`)
+
+	joined := s.want(http.StatusOK, "bob", post, path+"/join", "{}")
+	if seats, _ := joined["seats"].([]any); len(seats) != 2 || joined["late_join"] != false {
+		t.Errorf("joined = %v", joined)
+	}
+	s.refuse(http.StatusConflict, "match_full", "carol", post, path+"/join", "{}")
+	s.refuse(http.StatusNotFound, "not_found", "carol", get, path, "")
+	leave("bob", path)
+	s.refuse(http.StatusConflict, "left_match", "bob", post, path+"/join", "{}")
+	s.refuse(http.StatusNotFound, "not_found", "bob", get, path, "")
+	s.refuse(http.StatusNotFound, "not_found", "bob", get, path+"/results", "")
+	s.refuse(http.StatusNotFound, "not_found", "bob", http.MethodDelete, path+"/seat", "")
+	s.equal("lists of who left", s.want(http.StatusOK, "bob", get, matchesPath, "")["open"], `[]`)
+
+	secret, code := begin(`"max_seats":2,"bots":["easy"],"private":true`)
+	if m := s.want(http.StatusOK, "alice", get, secret, ""); m["invite_code"] != code || m["late_join"] != true {
+		t.Errorf("the host sees %v", m)
+	}
+	s.refuse(http.StatusNotFound, "not_found", "carol", post, secret+"/join", "{}")
+	invite := `{"invite_code":"` + code + `"}`
+	s.want(http.StatusOK, "carol", post, matchesPath+"/join", invite)
+	leave("carol", secret)
+	s.refuse(http.StatusNotFound, "not_found", "carol", post, secret+"/join", "{}")
+	s.refuse(http.StatusConflict, "left_match", "carol", post, matchesPath+"/join", invite)
+
+	if _, err := s.pool.Exec(t.Context(), "UPDATE match_seats SET eliminated_tick = 1, elimination = 'resigned' WHERE controller = 'human'"); err != nil {
+		t.Fatal(err)
+	}
+	s.refuse(http.StatusConflict, "eliminated", "alice", http.MethodDelete, path+"/seat", "")
 }
 
 func TestListNations(t *testing.T) {

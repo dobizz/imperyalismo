@@ -329,7 +329,7 @@ func TestJoin(t *testing.T) {
 	wantErr(t, "full", c.join(bob, m), ErrMatchFull)
 
 	other := c.create(host, nil)
-	c.exec("UPDATE matches SET status = 'running' WHERE id = $1", other.ID)
+	c.exec("UPDATE matches SET status = 'starting' WHERE id = $1", other.ID)
 	wantErr(t, "started", c.join(bob, other), ErrMatchClosed)
 	for _, id := range []string{unknownMatch, "", "nonsense", strings.ToUpper(string(m.ID)) + "0"} {
 		_, err := c.Join(t.Context(), bob, id, "")
@@ -348,7 +348,7 @@ func TestPrivateMatchLooksUnknown(t *testing.T) {
 	if err := c.join(c.player("guest"), full); err != nil {
 		t.Fatal(err)
 	}
-	c.exec("UPDATE matches SET status = 'running' WHERE id = $1", started.ID)
+	c.exec("UPDATE matches SET status = 'starting' WHERE id = $1", started.ID)
 	if len(open.InviteCode) < 26 || open.InviteCode == full.InviteCode {
 		t.Errorf("invite codes %q and %q", open.InviteCode, full.InviteCode)
 	}
@@ -633,7 +633,7 @@ func TestLeave(t *testing.T) {
 	}
 }
 
-func TestCannotLeaveAStartedMatch(t *testing.T) {
+func TestCannotLeaveAMatchThatIsStarting(t *testing.T) {
 	t.Parallel()
 	c := newClub(t)
 	alice := c.player("alice")

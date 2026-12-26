@@ -50,7 +50,7 @@ func TestEliminations(t *testing.T) {
 	}
 
 	// Whatever the callers allow, the player gets no other seat and keeps this one.
-	if err := c.store.JoinMatch(t.Context(), c.match, c.bob, func(store.Match, int) error { return nil }); !errors.Is(err, store.ErrEliminated) {
+	if err := c.store.JoinMatch(t.Context(), c.match, c.bob, allowJoin); !errors.Is(err, store.ErrEliminated) {
 		t.Errorf("JoinMatch() = %v", err)
 	}
 	if err := c.store.LeaveMatch(t.Context(), c.match, c.bob, func(store.Match) (bool, error) { return false, nil }); !errors.Is(err, store.ErrEliminated) {

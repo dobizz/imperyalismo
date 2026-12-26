@@ -13,8 +13,8 @@ import (
 
 var errRefused = errors.New("refused")
 
-func allowCreate(int) error            { return nil }
-func allowJoin(store.Match, int) error { return nil }
+func allowCreate(int) error                     { return nil }
+func allowJoin(store.Match, store.Joiner) error { return nil }
 
 func newMatch(host store.UserID) store.NewMatch {
 	return store.NewMatch{
@@ -101,9 +101,9 @@ func TestJoinMatchTakesTheLowestFreeSeat(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), "DELETE FROM match_seats WHERE seat_no = 2"); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, "refused", s.JoinMatch(t.Context(), id, carol, func(m store.Match, active int) error {
-		if m.ID != id || len(m.Seats) != 2 || active != 0 {
-			t.Errorf("asked about %+v with %d active matches", m, active)
+	wantErr(t, "refused", s.JoinMatch(t.Context(), id, carol, func(m store.Match, player store.Joiner) error {
+		if m.ID != id || len(m.Seats) != 2 || player != (store.Joiner{}) {
+			t.Errorf("asked about %+v with %+v", m, player)
 		}
 		return errRefused
 	}), errRefused)
