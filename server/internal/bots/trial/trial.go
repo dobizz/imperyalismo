@@ -37,15 +37,18 @@ type Config struct {
 	Seed []byte
 	// Seats are at most 16, in order from seat 1.
 	Seats []Seat
-	// Days is the length of the match, which sets the pace of the calendar. A trial does not stop by itself.
+	// Days is the length of the match, which sets the pace of the calendar.
 	Days int64
+	// EndTick is the last tick of the match, or 0 if it has no end. It can come before the days are over.
+	EndTick kernel.Tick
 }
 
 // Orders counts what became of the commands of a seat.
 type Orders struct {
-	Given, Refused int
+	Given   int `json:"given"`
+	Refused int `json:"refused"`
 	// Most is the most commands that one decision gave.
-	Most int
+	Most int `json:"most"`
 }
 
 // Trial is a match with bots. It is not safe for concurrent use, but several can run side by side.
@@ -55,12 +58,12 @@ type Trial struct {
 }
 
 type seat struct {
-	nation string
-	player *driver.Player // Is nil if nobody plays.
-	turns  driver.Turns
-	feed   *vision.Feed
-	orders Orders
-	view   *pb.ViewSnapshot
+	nation, level string
+	player        *driver.Player // Is nil if nobody plays.
+	turns         driver.Turns
+	feed          *vision.Feed
+	orders        Orders
+	view          *pb.ViewSnapshot
 }
 
 // New returns a trial at tick 0.
@@ -72,13 +75,13 @@ func New(config Config) (*Trial, error) {
 	for i, s := range config.Seats {
 		nations[number(i)] = s.Nation
 	}
-	m, err := state.New(state.Config{Content: config.Content, Seed: config.Seed, Seats: nations, Days: config.Days})
+	m, err := state.New(state.Config{Content: config.Content, Seed: config.Seed, Seats: nations, Days: config.Days, EndTick: config.EndTick})
 	if err != nil {
 		return nil, err
 	}
 	t := &Trial{Match: m, seats: make([]seat, len(config.Seats))}
 	for i, s := range config.Seats {
-		t.seats[i] = seat{nation: s.Nation}
+		t.seats[i] = seat{nation: s.Nation, level: s.Level}
 		if s.Brain == nil {
 			continue
 		}

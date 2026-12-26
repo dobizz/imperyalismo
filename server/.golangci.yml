@@ -91,6 +91,7 @@ linters:
             - github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1$
             - github.com/dobizz/imperyalismo/server/internal/sim/kernel$
             - github.com/dobizz/imperyalismo/server/internal/sim/state$
+            - github.com/dobizz/imperyalismo/server/internal/sim/victory$
             - github.com/dobizz/imperyalismo/server/internal/sim/vision$
     forbidigo:
       analyze-types: true

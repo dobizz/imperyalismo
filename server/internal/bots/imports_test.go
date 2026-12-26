@@ -15,7 +15,7 @@ import (
 var (
 	ours       = "github.com/dobizz/imperyalismo/server/internal/"
 	brainsMay  = []string{"cmp", "container/heap", "container/list", "context", "errors", "fmt", "iter", "maps", "math", "math/bits", "math/rand/v2", "slices", "sort", "strconv", "strings", "unicode", "unicode/utf8", "google.golang.org/protobuf/proto", ours + "bots", ours + "content", ours + "gen/imperyalismo/v1"}
-	trialsMay  = []string{ours + "bots", ours + "bots/driver", ours + "content", ours + "gen/imperyalismo/v1", ours + "sim/kernel", ours + "sim/state", ours + "sim/vision"}
+	trialsMay  = []string{ours + "bots", ours + "bots/driver", ours + "content", ours + "gen/imperyalismo/v1", ours + "sim/kernel", ours + "sim/state", ours + "sim/victory", ours + "sim/vision"}
 	driversMay = []string{"google.golang.org/protobuf/proto", ours + "bots", ours + "content", ours + "gateway", ours + "gen/imperyalismo/v1", ours + "match", ours + "sim/kernel", ours + "sim/vision", ours + "store", ours + "telemetry"}
 )
 
