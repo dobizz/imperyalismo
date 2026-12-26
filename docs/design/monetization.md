@@ -12,14 +12,14 @@ The game is free to play. Payments start only after the free game is stable and 
 | --- | --- | --- |
 | 7, 14 and 30 day matches | Yes | Yes |
 | Full map, all nations, all rules | Yes | Yes |
-| Nation | Random | May reserve one, first come, first served |
+| Nation | Random | May reserve one before the start, first come, first served |
 | Infinite match | May join | May host and join |
 | Active matches at once | 2 | 6 |
 | Match history and replays | 30 days | As long as retained |
 | MCP agent access | No | Separate add-on |
 | Cosmetics (flags, map styles, unit skins) | A few | Monthly item; others sold singly |
 
-A match is active for a player while they hold a seat in it, are not eliminated, and it is not finished or cancelled. A player counts as premium for this limit while they hold the `infinite_match` or the `nation_pick` entitlement, because the subscription gives both and nothing else gives either. `mcp_access` and `cosmetic` do not count.
+A match is active for a player while they hold a seat in it, are not eliminated, and it is not finished or cancelled. [Leaving](gameplay.md#joining-late-and-leaving) a match frees its place at once, and joining one late takes a place like any other. A player counts as premium for this limit while they hold the `infinite_match` or the `nation_pick` entitlement, because the subscription gives both and nothing else gives either. `mcp_access` and `cosmetic` do not count.
 
 Later options: supporter packs, scenario packs in which only the host needs to pay, private leagues, and school licenses.
 
@@ -35,7 +35,7 @@ Later options: supporter packs, scenario packs in which only the host needs to p
 
 1. The player pays on the provider's hosted page. No card data reaches our servers.
 2. The provider calls our webhook. We verify the signature, store the event once, read the current state from the provider, and update `entitlements`. A regular check finds lost calls. Coming back from the payment page proves nothing.
-3. The game checks `entitlements` at the moment of use: picking, hosting, or connecting an agent. Hosting an infinite match is checked twice: when it is created and when the host starts it. If the entitlement is over by then, the match stays in the lobby. Joining one is never checked.
+3. The game checks `entitlements` at the moment of use: picking, hosting, or connecting an agent. Hosting an infinite match is checked twice: when it is created and when the host starts it. If the entitlement is over by then, the match stays in the lobby. Joining one is never checked. Nobody can choose a nation when joining a match that has started: it is drawn at random for everybody.
 
 **PayPal** is the first provider, behind an interface in `billing` that leaves room for others such as Stripe or crypto. PayPal is not a merchant of record, so sales tax and VAT are our responsibility. [Decision 0001](../decisions/0001-payment-provider.md) has the reasons and the design rules, and [the payments runbook](../runbooks/payments.md) the setup. Prices and plans come from the server's configuration.
 

@@ -100,6 +100,7 @@ CREATE TABLE match_seats (
   eliminated_tick bigint,                                          -- when the nation lost; user_id stays, so nobody rejoins
   elimination     text CHECK (elimination IN ('military', 'economic', 'diplomatic', 'resigned')),
   last_seen_tick  bigint CHECK (last_seen_tick >= 0),              -- last connection of the player, NULL before the first
+  joined_tick     bigint CHECK (joined_tick >= 0),                 -- when the player took over from a bot, NULL if there from the start
   PRIMARY KEY (match_id, seat_no),
   UNIQUE (match_id, nation_key),                                   -- first come, first served
   UNIQUE (match_id, user_id),                                      -- one seat per account
@@ -108,6 +109,16 @@ CREATE TABLE match_seats (
   CHECK ((eliminated_tick IS NULL) = (elimination IS NULL))
 );
 CREATE INDEX match_seats_user_idx ON match_seats (user_id);
+
+-- Who has left a match that had started. They can never join it again.
+CREATE TABLE match_departures (
+  match_id   uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  left_tick  bigint NOT NULL CHECK (left_tick >= 0),
+  left_at    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, user_id)
+);
+CREATE INDEX match_departures_user_idx ON match_departures (user_id);
 
 CREATE TABLE match_leases (
   match_id       uuid PRIMARY KEY REFERENCES matches (id) ON DELETE CASCADE,
@@ -389,6 +400,7 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Commands, infinite match | 90 days after they were stored, and as long as one of the newest 12 snapshots lacks them. See [below](#old-commands-of-an-infinite-match) |
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end |
+| Who has left a match | As long as the match and the account |
 | Results with their timeline | As long as the match. They are written only when it ends |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
 
@@ -406,9 +418,9 @@ Deleting an account removes the row in `users`, and with it the identities, sess
 
 - In a match that has not ended, the player's seat passes to a medium bot, so the other players' match continues. This includes a running match that the player hosts, which then has no host.
 - A match that the player hosts and that is still in the lobby is cancelled, because nobody else could start it.
-- A match that the player named after themselves is renamed.
-- When the player was last connected to a match is deleted, also for matches that have ended.
+- A match that the player named after themselves is renamed, also one that they have left.
+- When the player was last connected to a match, and when they took over a seat, is deleted, also for matches that have ended. So is which matches they have left.
 - The results of a match stay for the others. They name a seat and its nation, and no longer a player.
 - Chat messages stay for the time above, without the accounts of the sender and the recipient. What the player muted is deleted.
 
-A player can download the same data as JSON first, with the last visit to each match, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+A player can download the same data as JSON first, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

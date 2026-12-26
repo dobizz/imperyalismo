@@ -165,7 +165,15 @@ A match that fails for any other reason than the database is left alone until th
 
 A server refuses a match that was started with another `content_hash` or `ruleset_version`, because it would go on differently. Rules can change between releases, and a replay never crosses versions: to carry a match over, a deploy must drain it, snapshot it, and start the new version from that snapshot. That last step does not exist yet. Each command records the `ruleset_version` that ran it.
 
-The simulation does not know who controls a seat: a seat keeps its nation for the whole match. If a player deletes the account or leaves, the lobby or `DeleteUser` turns the seat into a bot in `match_seats`. The server that runs the match reads the seats again with every renewal of its lease, and `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
+The simulation does not know who controls a seat: a seat keeps its nation for the whole match. Who does is in `match_seats` and nowhere else, so a recovered match goes by the database too. If a player deletes the account or leaves, `DeleteUser` or the lobby turns the seat into a bot, and joining late turns a bot into a person. `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
+
+**A seat that passes on** does so in this order:
+
+1. One transaction changes the seat. It locks the player first and then the match, like all others in the lobby, so two who join at once get two seats, or one of them `match_full`.
+2. The lobby calls `Host.SeatsChanged`, and the server reads the seats of that match at once. If another server runs the match, or the read fails, the seats are read with the next renewal of the lease, at most 5 seconds later. A deleted account always takes this way.
+3. From that moment the gateway and the bots refuse whoever had the seat. A bot that is thinking has its commands thrown away. The driver looks at the seats every second: it stops a bot whose seat a person has, and starts a new one, without a memory, for a seat that has none.
+
+So the old owner, a bot or a person, can give commands beside the new one for at most 5 seconds, and in the usual case for the moment that the read takes. After that a nation can have nobody for about a second, until its bot starts. Commands that were accepted before still run.
 
 One process owns a match through a row in `match_leases`. A lease lasts 15 seconds and is renewed every 5, which also records the tick that the match has reached. Each takeover increases a fencing token, and every command, snapshot and renewal checks it in its own SQL statement, while a lock on the row holds back a takeover. A process that lost its lease therefore cannot write. It stops the match without a snapshot as soon as a write is refused, or when it could not renew the lease in time. A server that shuts down gives its leases back at once; those of a server that died run out.
 
@@ -263,7 +271,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `GET /api/matches/{id}/results` | None | 200 [results](#results-of-a-match). 409 `no_results` before the end |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
 | `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
-| `DELETE /api/matches/{id}/seat` | None | 204. The player leaves; if it is the host, the match is cancelled |
+| `DELETE /api/matches/{id}/seat` | None | 204. The player [leaves](gameplay.md#joining-late-and-leaving). In the lobby the seat is free, and if it is the host, the match is cancelled. In a match that runs or is paused a bot takes over, for good |
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}], "minor": [{"key", "name"}]}`. Nobody can choose a nation in `minor`. |
 | `GET /api/catalogue` | None | 200 [game data to display](#game-data-to-display) |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
@@ -271,13 +279,14 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
 
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
-- `open` holds the newest 100 public matches that the player can join. `mine` holds the player's active matches, and `finished` the last 20 that are over.
-- A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private` and `created_at`.
+- `open` holds the newest 100 public matches that the player can join, also those that run and take [late joins](gameplay.md#joining-late-and-leaving), as long as a server runs them. `mine` holds the player's active matches, and `finished` the last 20 that are over.
+- A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private`, `created_at` and `late_join`: the match runs, is young enough and has a bot whose nation is in the game.
 - **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked` and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null, and `ended_by`: `time`, `last_nation`, `nobody`, or null while the match goes on.
 - The host takes seat 1. Joining twice changes nothing and succeeds.
 - A player who has [lost](gameplay.md#elimination) keeps the seat and can still see the details. Joining again is refused with 409 `eliminated`, by ID and by code. The match is no longer in `mine` and does not count as active.
-- Leaving is possible only in the lobby. It frees the seat and a reserved nation.
-- Only players in a match can see it once it leaves the lobby, or if it is private. The seed is never sent.
+- **Joining late** uses the same requests as joining in the lobby. The server judges by `current_tick` in the database, which a renewal of the lease writes, so it can be up to 5 seconds behind. The rules are checked in this order: lost, already in, private without the code, left, closed, full, too many matches.
+- **Leaving** in the lobby frees the seat and a reserved nation. A match that has started keeps who left in `match_departures`, and refuses them with 409 `left_match`, or 404 if it is private and they do not send the code. Leaving again gives 404, and while the match starts 409 `match_closed`.
+- Only players in a match can see it once it leaves the lobby, or if it is private. The exception is a public match with `late_join`, but not for those who have left it. Others get its details with no `seats`. The seed is never sent.
 - Reserving again replaces the earlier reservation. Only the host may start, with at least 2 seats taken. Seats that nobody took stay empty.
 - Starting pins the match to the current rules and game data. Nations are drawn from the stream `lobby/nations` of the match seed.
 - An invite link is `/lobby/{id}#<code>`. Browsers do not send the part after `#`, so the code stays out of access logs. The client keeps it in the tab's session storage during a sign-in, which would lose it.
@@ -389,7 +398,7 @@ An error is `{"error": "<code>"}`:
 | 401 | `not_signed_in` |
 | 403 | `foreign_origin`, `premium_required`, `not_host` |
 | 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. So does asking for a ticket without controlling a seat. |
-| 409 | `match_closed` (it left the lobby or was cancelled), `match_full`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match), `no_results` (the match is not over, or it ended before there were results) |
+| 409 | `match_closed` (it started too long ago, is starting, is over or was cancelled), `match_full` (no free seat, or no bot to take over from), `left_match` (this player has left it), `eliminated`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match), `no_results` (the match is not over, or it ended before there were results) |
 | 413 | `too_large` |
 | 429 | `rate_limited`: only for a ticket, see [rate limits](#rate-limits). The header `Retry-After` says in whole seconds, at least 1, when to ask again |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
@@ -575,7 +584,7 @@ The server refuses a handshake with a status that a page cannot read: 401 `inval
 
 **One socket for each seat:** the newest wins, and the older one closes. So a reconnect works at once, even if the server has not noticed yet that the old connection is dead.
 
-**Losing the right to play:** the server asks the database every 5 seconds whether the session and the account are still good. So a socket closes at most 5 seconds after signing out, a ban or a deletion. A seat that passes to a bot is noticed when the seats are read again, also every 5 seconds, and from then on no view is sent and no command taken. While the database is down nobody can know, but then the match stops when its lease runs out.
+**Losing the right to play:** the server asks the database every 5 seconds whether the session and the account are still good. So a socket closes at most 5 seconds after signing out, a ban or a deletion. A seat that [passes on](#match-lifecycle-and-persistence) is noticed when the seats are read again, at once after leaving and otherwise every 5 seconds, and from then on no view and no chat is sent and no command taken. While the database is down nobody can know, but then the match stops when its lease runs out.
 
 | Close code | Meaning | What the client does |
 | --- | --- | --- |
@@ -586,7 +595,7 @@ The server refuses a handshake with a status that a page cannot read: 401 `inval
 | 4001 | Unsupported protocol version, after a `Notice` | Reload the page |
 | 4002 | No `Hello` in time | Reconnect |
 | 4003 | The session or the account has ended | Sign in |
-| 4004 | A bot plays the seat now | Leave the match |
+| 4004 | Somebody else has the seat now, a bot or another player | Leave the match |
 | 4005 | Replaced by a newer socket | Wait until the player asks for it |
 | 4006 | Too slow | Reconnect, waiting longer each time |
 | 4007 | The match has stopped here: it ended, failed or moved to another server | Ask for a ticket, which says whether it still runs |
@@ -623,6 +632,7 @@ What a report tells, and how it is ordered, is in [gameplay.md](gameplay.md#whil
 - **Journal:** `sim/vision` keeps one for each player nation, in its memory. That is saved with snapshots, so recovery and replay bring it back as it was. It compares the parts of the views after each tick. A part that did not change is the same object, so most ticks cost next to nothing. Entries have kinds, keys and numbers, and no text.
 - **Merging:** more of the same about the same thing within an hour joins an entry, which keeps up to 4 times apart. So the part after a visit can be told. A nation has at most 300 entries, none older than 7 days. If there are too many, the oldest of the least important goes. A full journal takes at most about 23 KB in a snapshot, 375 KB for 16 nations, before it is compressed.
 - **Last visit:** `gateway` reads `last_seen_tick` of the seat when a socket opens, asks the match for the report, sends it after the first view, and only then writes the tick of now. It writes it again every minute and when the socket closes, also when the server stops. A crash loses at most a minute. If the database fails, it tries again every 5 seconds and writes nothing until the report was made, so nothing is lost.
+- **After a late join** `joined_tick` of the seat says from when on the journal belongs to the player. It is 20 seconds after the tick in the database, which can be behind, and stands for the last visit as well. `Entry.From` leaves out all from before, and an entry in which something before and after was merged, so the number in it cannot tell of the time before. Such a thing can therefore be missing from the first report. What still goes on is told from the takeover on.
 - **Report:** `match.Summarize` makes it from the journal and the two ticks, and depends on nothing else. The match only waits for a copy of the journal. It keeps the last report of each seat while it runs, and gives it again, marked `again`, to another connection of the same visit.
 - **Screen:** `web/src/features/report` has all the words. The dialog opens by itself unless the report is marked `again`, and later from the match bar. A click on a line looks at the place or opens the panel. If nothing happened, there is one line in the bar and no dialog. It is no modal dialog: alerts show beside it.
 

@@ -187,6 +187,17 @@ Everybody in the match is told [which nations have lost](gameplay.md#elimination
 
 The non-interference test compares worlds in which nobody loses. The message about a nation that has lost has only its key and the tick, so it cannot tell how. The tests of the gateway check that nothing follows the last message to a player who has lost.
 
+### What joining late and leaving show
+
+- **Nobody is told** when a player [leaves or joins late](gameplay.md#joining-late-and-leaving): no message, no event, no word in the report. The list of players shows who has which seat now, as it always does, so whoever compares it learns that a seat has passed on. That a nation suddenly plays like a computer player can be seen too. We accept both.
+- **Outsiders** learn of a public match that can be joined late what the list says of any open match, and that it is in progress. They see neither its tick nor who has which nation. The last moment to join tells roughly how old it is, and that nobody can join shows that no seat is left or that it is too late.
+- **A private match** gives everybody without the code the same 404 as a match that does not exist, also those who have left it.
+- **Having left** is told only to whoever left, by 409 `left_match`.
+- **The next owner** of a seat learns what the nation knows, which includes proposals and treaties that the earlier player signed. They get none of its private messages, whom it muted, when it was last there, results of its commands or what the report said about the time before.
+- **A player who has left** gets nothing more. The socket closes, tickets that were not used are void, and no new one is given out.
+
+**What we accept:** a player who has left knows secrets of a nation and can tell them to others, like any friend who looks at a screen. A second account can join where the first one has left; [detection](#detection) looks for those. The seat is drawn, so nobody can count on getting a certain nation, for example the one that a friend has just left with an order to help them.
+
 ### What a fight shows
 
 A player sees how many quarters of its strength a foreign unit in sight has left, rounded up. This is a small, intended disclosure, so that a player can tell a worn unit from a fresh one.
@@ -351,7 +362,7 @@ A match without an end publishes the [places](gameplay.md#seasons) of the nation
 
 ### What the results show
 
-Once a match is over, its secrets can no longer help anybody in it. Everybody who has a seat, also a player who lost early, gets the [results](gameplay.md#results): the exact scores, how each nation lost, public events, and the total of each nation after each day. They contain no map, no stocks, no units and no treaties, and an event is only what everybody was told when it happened.
+Once a match is over, its secrets can no longer help anybody in it. Everybody who has a seat, also a player who lost early or joined late but not one who left, gets the [results](gameplay.md#results): the exact scores, how each nation lost, public events, and the total of each nation after each day. They contain no map, no stocks, no units and no treaties, and an event is only what everybody was told when it happened.
 
 **Before the end nobody gets any of it**, and nothing tells that it is there:
 

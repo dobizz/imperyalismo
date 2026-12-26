@@ -94,7 +94,7 @@ A match that runs for days and ends fairly.
 
 ## P7-12: Late join and leaving
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-08, P1-11
 - **Files:** `server/internal/lobby`, `server/internal/match`
 - **Do:** Let a person take a bot seat during the first 10 percent, and hand abandoned seats to a bot.
