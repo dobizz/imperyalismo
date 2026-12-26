@@ -46,7 +46,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-06: Four difficulty levels
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-03, P8-04, P8-05, P8-02
 - **Files:** `server/internal/bots`, `content/balance`
 - **Do:** Set decision interval, planning depth and quality per level, with no bonuses.

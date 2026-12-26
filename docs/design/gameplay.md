@@ -1051,4 +1051,17 @@ A match has up to 16 seats, filled with any mix of people and bots.
 | Hard | 5 s | Plans trade and war together, scouts, exploits weak neighbours |
 | Insane | 1 s | Longer planning, coordinated fronts, active diplomacy and espionage |
 
+All levels play with the same brain and differ in how it plays, for example in these points. An unknown level and a nation that a person has left play like medium. The numbers are in `content/balance/bots.yaml`, as `bot_<level>_*`.
+
+| | Easy | Medium | Hard | Insane |
+| --- | --- | --- | --- | --- |
+| Research must pay within | 24 h | 72 h | 120 h | 168 h |
+| Soldiers at peace, and once the land is full of buildings | 2%, 2% | 4%, 4% | 5%, 10% | 5%, 20% |
+| Garrisons | Capital | And borders | Every town | Every town |
+| Offers embassies | To nobody | To neighbours | To all | To all |
+| Starts a war | With a cause and three times the power | With a cause and twice the power | Also without a cause, with 2.5 times the power | Also without a cause, with twice the power, and sooner again |
+| Towns attacked at a time | 1 | 1 | 1 | 3 |
+| Artisans and luxuries once the land is full | No | No | No | Yes |
+| Spies | 0 | 0 | 0 | 4 |
+
 **No level cheats.** All receive the same fog-filtered view and the same resources as a person.
