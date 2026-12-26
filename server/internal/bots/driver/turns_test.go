@@ -56,3 +56,16 @@ func TestTheSeatsOfAMatchAreSpreadOverTheInterval(t *testing.T) {
 		}
 	}
 }
+
+func TestLevelsAreTheOnesWithAnInterval(t *testing.T) {
+	last := kernel.Tick(1 << 30)
+	for _, level := range Levels {
+		if intervals[level] == 0 || intervals[level] >= last {
+			t.Errorf("%s decides every %d ticks, the level before it every %d", level, intervals[level], last)
+		}
+		last = intervals[level]
+	}
+	if len(Levels) != len(intervals) {
+		t.Errorf("%d levels and %d intervals", len(Levels), len(intervals))
+	}
+}

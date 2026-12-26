@@ -2,6 +2,9 @@ package driver
 
 import "github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 
+// Levels are all levels of bots, from the weakest to the strongest.
+var Levels = []string{"easy", "medium", "hard", "insane"}
+
 // intervals is how many ticks lie between two decisions of a bot, at 5 ticks a second.
 var intervals = map[string]kernel.Tick{"easy": 300, "medium": 100, "hard": 25, "insane": 5}
 
