@@ -127,6 +127,11 @@ cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
 bench: ## Measure the ticks of a full match, see tests/load/README.md
 	cd server && go run ./cmd/loadbench
 
+.PHONY: simulate
+# Built and then started, because `go run` does not wait for the results after Ctrl-C.
+simulate: ## Play matches of bots at full speed and print the results as JSON, for example ARGS="-matches 4 -nations 8 -levels medium,hard"
+	@cd server && go build -o bin/simulate ./cmd/simulate && exec bin/simulate $(ARGS)
+
 .PHONY: bot-trial
 # The length has its default here and not in a variable, which would reach the tests of every other target.
 bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together for one, then time their decisions at war. Takes about 10 minutes

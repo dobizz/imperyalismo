@@ -1,0 +1,110 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dobizz/imperyalismo/server/internal/simulate"
+)
+
+const contentDir = "../../../content"
+
+func TestRunPrintsTheSameResults(t *testing.T) {
+	t.Parallel()
+	profile := filepath.Join(t.TempDir(), "cpu.out")
+	var texts []string
+	for _, more := range []string{"-parallel=1", "-parallel=2", "-cpuprofile=" + profile} {
+		var out, info strings.Builder
+		err := run(t.Context(), contentDir, []string{"-seed", "3", "-matches", "2", "-hours", "0.05", "-seats", "japan:insane, :hard", more}, &out, &info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(info.String(), "2 of 2: seed ") || !strings.Contains(info.String(), "days a minute") || strings.Contains(out.String(), "minute") {
+			t.Errorf("the output is\n%s\nand besides\n%s", &out, &info)
+		}
+		texts = append(texts, out.String())
+	}
+	if texts[0] != texts[1] || texts[0] != texts[2] {
+		t.Error("the results differ")
+	}
+	if file, err := os.Stat(profile); err != nil || file.Size() == 0 {
+		t.Errorf("no profile: %v", err)
+	}
+	var results struct{ Matches []simulate.Match }
+	if err := json.Unmarshal([]byte(texts[0]), &results); err != nil {
+		t.Fatal(err)
+	}
+	if m := results.Matches; len(m) != 2 || m[0].Seed != 3 || m[1].Seed != 4 || m[0].Tick != 900 || m[0].Seats[0].Nation != "japan" || m[0].Hash == m[1].Hash {
+		t.Errorf("results %+v", m)
+	}
+}
+
+func TestAStopPrintsWhatThereIs(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	var out, info strings.Builder
+	if err := run(ctx, contentDir, nil, &out, &info); !errors.Is(err, context.Canceled) || strings.TrimSpace(out.String()) != "{\n  \"matches\": []\n}" {
+		t.Errorf("%v, printed %q", err, &out)
+	}
+}
+
+func TestSeatsThatAreDrawn(t *testing.T) {
+	t.Parallel()
+	o, err := parse([]string{"-nations", "5", "-levels", "easy, insane", "-days", "30", "-hours", "720"}, &strings.Builder{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	levels := ""
+	for _, s := range o.Seats {
+		levels += s.Nation + s.Level + " "
+	}
+	if levels != "easy insane easy insane easy " || o.EndTick != 30*simulate.TicksPerDay || o.Parallel < 1 {
+		t.Errorf("%s, %+v", levels, o)
+	}
+}
+
+func TestWhatRunRefuses(t *testing.T) {
+	t.Parallel()
+	missing := filepath.Join(t.TempDir(), "missing", "cpu.out")
+	for args, want := range map[string]string{
+		"-speed 3":                   "not defined",
+		"now":                        `"now" is not a flag`,
+		"-matches 0":                 "0 matches",
+		"-parallel 0":                "0 matches at a time",
+		"-days 8":                    "7, 14 or 30",
+		"-hours 0":                   "more than 0 and at most 168 hours",
+		"-hours NaN":                 "more than 0",
+		"-days 14 -hours 337":        "at most 336 hours",
+		"-nations 17":                "from 1 to 16",
+		"-levels divine":             `no level "divine", there are [easy medium hard insane]`,
+		"-seats kongo":               `"kongo" is not like nation:level`,
+		"-seats atlantis:easy":       `no nation "atlantis"`,
+		"-seats kongo:easy -levels":  "flag needs an argument",
+		"-seats :easy -nations 3":    "cannot go together",
+		"-cpuprofile " + missing:     "missing",
+		"-hours 0.01 -matches -1000": "-1000 matches",
+	} {
+		var out strings.Builder
+		err := run(t.Context(), contentDir, strings.Fields(args), &out, &strings.Builder{})
+		if err == nil || !strings.Contains(err.Error(), want) || out.Len() > 0 {
+			t.Errorf("%s: %v, printed %q", args, err, &out)
+		}
+	}
+	if err := run(t.Context(), "missing", nil, &strings.Builder{}, &strings.Builder{}); err == nil {
+		t.Error("it ran without game data")
+	}
+	if err := run(t.Context(), t.TempDir(), nil, &strings.Builder{}, &strings.Builder{}); err == nil {
+		t.Error("it ran with an empty directory")
+	}
+	var help strings.Builder
+	if err := run(t.Context(), contentDir, []string{"-h"}, &strings.Builder{}, &help); !errors.Is(err, flag.ErrHelp) || !strings.Contains(help.String(), "-parallel") {
+		t.Errorf("%v, help %q", err, &help)
+	}
+}
