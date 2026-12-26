@@ -33,8 +33,14 @@ type told struct {
 
 // AwayReport returns what happened since the last visit of a player, or nil if there is nothing to tell because the match
 // did not go on for AwayTicks. In that case the player gets the report of the same visit again, if there was one, marked
-// as such. The seat, the player and the visit must come from the server. The match only waits for a copy of the journal.
-func (m *Match) AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, lastVisit kernel.Tick) (*pb.AwayReport, error) {
+// as such. Nothing in it is from before the player had the seat, which somebody else may have had then. The seat, the player
+// and the visit must come from the server. The match only waits for a copy of the journal.
+func (m *Match) AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, visit store.Visit) (*pb.AwayReport, error) {
+	joined := kernel.Tick(visit.Joined)
+	lastVisit := kernel.Tick(visit.Last)
+	if joined > 0 {
+		lastVisit = max(lastVisit, joined)
+	}
 	m.toldTo.Lock()
 	defer m.toldTo.Unlock() // Other seats can wait, because it takes no longer than a tick.
 	before := m.told[seat]
@@ -74,9 +80,22 @@ func (m *Match) AwayReport(ctx context.Context, seat kernel.Seat, visitor store.
 	if !ok {
 		return nil, ErrNoView
 	}
+	if joined > 0 {
+		journal = ownPart(journal, joined)
+	}
 	report := Summarize(journal, lastVisit, now)
 	m.told[seat] = told{visitor, report}
 	return report, nil
+}
+
+// ownPart leaves out what happened to a nation before a player took it over.
+func ownPart(journal []vision.Entry, joined kernel.Tick) (own []vision.Entry) {
+	for _, e := range journal {
+		if e, ok := e.From(joined); ok {
+			own = append(own, e)
+		}
+	}
+	return own
 }
 
 // line is a line of a report that is being written.

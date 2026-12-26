@@ -12,8 +12,8 @@ func TestVisits(t *testing.T) {
 	c := newTalking(t)
 	last := func(user store.UserID, want int64) {
 		t.Helper()
-		if tick, err := c.store.LastVisit(t.Context(), c.match, user); err != nil || tick != want {
-			t.Errorf("LastVisit() = %d, %v, want %d", tick, err, want)
+		if visit, err := c.store.LastVisit(t.Context(), c.match, user); err != nil || visit != (store.Visit{Last: want}) {
+			t.Errorf("LastVisit() = %+v, %v, want %d", visit, err, want)
 		}
 	}
 	visit := func(user store.UserID, tick int64) {

@@ -42,8 +42,8 @@ type Store interface {
 	SaveChat(ctx context.Context, match store.MatchID, user store.UserID, recipient int, body string) (store.ChatMessage, store.UserID, error)
 	Chat(ctx context.Context, match store.MatchID, user store.UserID, most int) (store.Chat, error)
 	MuteChat(ctx context.Context, match store.MatchID, user store.UserID, seat int, muted bool) error
-	// LastVisit returns the last tick at which the player was connected, or 0 before the first visit.
-	LastVisit(ctx context.Context, match store.MatchID, user store.UserID) (int64, error)
+	// LastVisit returns when the player was connected last, and since when the seat is theirs.
+	LastVisit(ctx context.Context, match store.MatchID, user store.UserID) (store.Visit, error)
 	SaveVisit(ctx context.Context, match store.MatchID, user store.UserID, tick int64) error
 }
 
@@ -52,7 +52,7 @@ type Match interface {
 	Attach(ctx context.Context, seat kernel.Seat, v match.Viewer) (detach func(), err error)
 	Submit(ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
 	Preview(ctx context.Context, seat kernel.Seat, request *pb.PreviewOrders) (*pb.OrdersPreview, error)
-	AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, lastVisit kernel.Tick) (*pb.AwayReport, error)
+	AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, visit store.Visit) (*pb.AwayReport, error)
 	Seats() []store.Seat
 	Tick() kernel.Tick
 	Done() <-chan struct{}
@@ -254,12 +254,16 @@ func (g *Gateway) enter() (base context.Context, ok bool) {
 	return g.ctx, true
 }
 
-// replace makes a socket the only one of its seat. An older one closes.
+// replace makes a socket the only one of its seat. An older one closes, also that of a player who has just lost the seat.
 func (g *Gateway) replace(s *socket) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if older := g.newest[s.key()]; older != nil {
-		older.end(errReplaced)
+		if older.ticket.User == s.ticket.User {
+			older.end(errReplaced)
+		} else {
+			older.end(errSeatLost)
+		}
 	}
 	g.newest[s.key()] = s
 	s.room = g.enterRoom(s.ticket.Match)

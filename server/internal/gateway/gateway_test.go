@@ -401,14 +401,23 @@ func (p *player) wantResult(n int, code pb.CommandResultCode, tick uint32) {
 // wantClosed reads until the server closes, checks the reason and returns how long it took.
 func (p *player) wantClosed(want closing) time.Duration {
 	p.t.Helper()
+	took, _ := p.untilClosed(want)
+	return took
+}
+
+// untilClosed also returns everything that came before.
+func (p *player) untilClosed(want closing) (took time.Duration, before []*pb.ServerMessage) {
+	p.t.Helper()
 	start := time.Now()
 	for {
-		if _, err := p.read(); err != nil {
+		m, err := p.read()
+		if err != nil {
 			if got, ok := errors.AsType[websocket.CloseError](err); !ok || got.Code != want.code || got.Reason != want.text && want != errTooBig {
 				p.t.Errorf("closed with %v, want %d %s", err, want.code, want.text)
 			}
-			return time.Since(start)
+			return time.Since(start), before
 		}
+		before = append(before, m)
 	}
 }
 
@@ -905,6 +914,78 @@ func TestRightsEndWhileTheSocketIsOpen(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A paused match shows no views, which would notice it otherwise.
+func TestTheSeatIsLostInAPausedMatch(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		p, _ := s.join("alice")
+		if err := s.match.Pause(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		s.match.set(nil)
+		if took := p.wantClosed(errSeatLost); took > sessionEvery {
+			t.Errorf("closed after %v", took)
+		}
+	})
+}
+
+// Dora takes over the seat of alice while the socket of alice is still open.
+func TestANewOwnerMeetsTheSocketOfTheOldOne(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		bob, _ := s.join("bob")
+		say := func(body string) {
+			bob.say(sendChat(1, aliceNation, body))
+			synctest.Wait()
+		}
+		say("SECRET for alice")
+		if err := s.match.Pause(t.Context()); err != nil { // So that no view closes the old socket first.
+			t.Fatal(err)
+		}
+		seats := slices.Clone(s.match.Seats())
+		seats[0].User = "dora"
+		seats = seats[:3]
+		s.match.set(seats)
+		s.store.set(func() { s.store.visits.joined = map[store.UserID]int64{"dora": 1} })
+		bob.say(sendChat(2, toEverybody, "for those who play"))
+		synctest.Wait()
+		dora := s.connect("dora")
+		dora.say(hello(protocolVersion))
+		var read []string
+		until := func(done func(m *pb.ServerMessage) bool) {
+			for {
+				m, err := dora.read()
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, old := range m.GetChatHistory().GetMessages() {
+					read = append(read, old.GetBody())
+				}
+				if m.GetChatMessage() != nil {
+					read = append(read, m.GetChatMessage().GetBody())
+				}
+				if done(m) {
+					return
+				}
+			}
+		}
+		until(func(m *pb.ServerMessage) bool { return m.GetChatHistory() != nil })
+		say("for dora")
+		if err := s.match.Resume(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		_, before := alice.untilClosed(errSeatLost)
+		for _, m := range before {
+			if body := m.GetChatMessage().GetBody(); body != "" && body != "SECRET for alice" {
+				t.Errorf("alice still reads %q", body)
+			}
+		}
+		until(func(m *pb.ServerMessage) bool { return m.GetChatMessage() != nil })
+		if want := []string{"for those who play", "for dora"}; !slices.Equal(read, want) {
+			t.Errorf("dora reads %q, want %q", read, want)
+		}
+	})
 }
 
 // Even before the next view, a player who lost the seat gives no more orders.
