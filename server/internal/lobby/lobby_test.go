@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -225,6 +226,43 @@ func TestInfiniteMatchNeedsPremiumOnlyToHost(t *testing.T) {
 	c.now = func() time.Time { return time.Now().Add(-2 * time.Hour) }
 	_, err = c.Create(t.Context(), host, Settings{Name: "For ever", Seats: 2})
 	wantErr(t, "hosting before the entitlement starts", err, ErrPremiumRequired)
+}
+
+// Hosting is checked at the moment of use, and starting the match is one.
+func TestStartingAnInfiniteMatchNeedsPremium(t *testing.T) {
+	t.Parallel()
+	c := newClub(t)
+	host, guest := c.player("host"), c.player("guest")
+	c.grant(host, billing.InfiniteMatch)
+	m := c.create(host, func(s *Settings) { s.DurationDays = 0 })
+	_, err := c.Start(t.Context(), host, string(m.ID))
+	wantErr(t, "alone", err, ErrTooFewPlayers)
+	if err := c.join(guest, m); err != nil {
+		t.Fatal(err)
+	}
+	c.now = func() time.Time { return time.Now().Add(-2 * time.Hour) } // The entitlement does not hold then.
+	before := c.reload(m)
+	_, err = c.Start(t.Context(), host, string(m.ID))
+	wantErr(t, "without the entitlement", err, ErrPremiumRequired)
+	if after := c.reload(m); !reflect.DeepEqual(after, before) || after.Status != store.StatusLobby {
+		t.Errorf("the match changed from %+v to %+v", before, after)
+	}
+	_, err = c.Start(t.Context(), guest, string(m.ID))
+	wantErr(t, "a guest", err, ErrNotHost) // It does not hear what the host has paid for.
+	c.entitlements = brokenBilling{billing.InfiniteMatch}
+	_, err = c.Start(t.Context(), host, string(m.ID))
+	wantErr(t, "without billing", err, errBroken)
+
+	c.entitlements = c.billing
+	c.now = time.Now
+	if started, err := c.Start(t.Context(), host, string(m.ID)); err != nil || started.Status != store.StatusStarting {
+		t.Errorf("started %+v, %v", started, err)
+	}
+
+	timed := c.create(guest, func(s *Settings) { s.Bots = []string{"easy"} })
+	if _, err := c.Start(t.Context(), guest, string(timed.ID)); err != nil {
+		t.Errorf("a timed match: %v", err)
+	}
 }
 
 func TestActiveMatchLimit(t *testing.T) {
