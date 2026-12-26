@@ -27,6 +27,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
+	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
@@ -2961,6 +2962,62 @@ var leaks = map[string]leak{
 		}
 		return batch
 	},
+	"the bands of this moment": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			board := newestBoard(p.t, s.State())
+			sample, _ := board.Shown(6 * hour)
+			view.Scoreboard = &pb.Scoreboard{Tick: view.GetTick()}
+			for _, b := range sample.Nations {
+				view.Scoreboard.Nations = append(view.Scoreboard.Nations, &pb.NationBands{
+					Nation: p.keys[b.Nation], Economy: pb.ScoreBand(b.Economy), Diplomacy: pb.ScoreBand(b.Diplomacy), Military: pb.ScoreBand(b.Military),
+				})
+			}
+		})
+	},
+	"the exact scores of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			view.Scoreboard = &pb.Scoreboard{}
+			for _, x := range p.exactScores(s) {
+				if x.Nation != p.player {
+					view.Scoreboard.Tick = view.Scoreboard.Tick*31 + uint32(x.Total()) //nolint:gosec // At most 3,000.
+				}
+			}
+		})
+	},
+	"the exact score of the player": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			for _, x := range p.exactScores(s) {
+				if x.Nation == p.player {
+					view.Scoreboard = &pb.Scoreboard{Tick: uint32(x.Total())} //nolint:gosec // At most 3,000.
+				}
+			}
+		})
+	},
+	"the totals that are kept for the results": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			var archive victory.Archive
+			archive.Note(victory.Day, p.exactScores(s))
+			view.Scoreboard = &pb.Scoreboard{}
+			for _, x := range archive.Days()[0].Nations {
+				view.Scoreboard.Tick = view.Scoreboard.Tick*31 + uint32(x.Points) //nolint:gosec // At most 3,000.
+			}
+		})
+	},
+	"the score that only the player itself gets early": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			sample, _ := newestBoard(p.t, s.State()).Shown(6 * hour)
+			for _, b := range sample.Nations {
+				if b.Nation == p.player {
+					view.Scoreboard = &pb.Scoreboard{Nations: []*pb.NationBands{{Economy: pb.ScoreBand(b.Economy), Military: pb.ScoreBand(b.Military)}}}
+				}
+			}
+		})
+	},
+	"who leads": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			view.Scoreboard = &pb.Scoreboard{Nations: []*pb.NationBands{{Nation: p.keys[p.exactScores(s)[0].Nation]}}}
+		})
+	},
 	"the place of a command in the queue": func(_ *pair, s *side, batch []delivery) []delivery {
 		for i := range batch {
 			if batch[i].what == "result" {
@@ -3022,6 +3079,26 @@ func (p *pair) changeUnitsSeen(s *side, batch []delivery, change func(*pb.Unit, 
 // changeEconomy changes the economy in every whole view of a batch.
 func (p *pair) changeEconomy(batch []delivery, change func(*pb.Economy)) []delivery {
 	return p.changeView(batch, func(view *pb.ViewSnapshot) { change(view.GetEconomy()) })
+}
+
+// exactScores returns the scores of a match now, the best first.
+func (p *pair) exactScores(s *side) []victory.Score {
+	list, err := s.State().Scores()
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return list
+}
+
+// newestBoard returns a board with only the bands of now, as if they were of tick 0.
+func newestBoard(t *testing.T, s *State) *victory.Board {
+	board := victory.NewBoard(s.Board.Rules())
+	scores, err := s.Scores()
+	if err != nil {
+		t.Fatal(err)
+	}
+	board.Record(0, scores)
+	return board
 }
 
 // changeView changes every whole view of a batch.

@@ -50,6 +50,7 @@ func TestCreateAndDrop(t *testing.T) {
 	if err := run(t.Context(), []string{"premium", databaseURL, "nobody"}); err == nil {
 		t.Error("a player who is not there got something")
 	}
+	shortens(t, databaseURL, store.New(pool), user.ID)
 	for _, when := range []string{"while it is in use", "when it is gone"} {
 		if err := run(t.Context(), []string{"drop", databaseURL}); err != nil {
 			t.Errorf("dropping %s: %v", when, err)
@@ -57,6 +58,26 @@ func TestCreateAndDrop(t *testing.T) {
 	}
 	if err := pool.Ping(t.Context()); err == nil {
 		t.Error("the database still exists")
+	}
+}
+
+// shortens checks that a match that has not started can be made to end soon.
+func shortens(t *testing.T, databaseURL string, s *store.Store, host store.UserID) {
+	t.Helper()
+	id, err := s.CreateMatch(t.Context(), store.NewMatch{
+		Name: "Short", Host: host, DurationDays: 7, EndTick: 3_024_000, MaxSeats: 2, RulesetVersion: "1", ContentHash: []byte{1}, Seed: []byte("sixteen byte seed"),
+	}, func(int) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t.Context(), []string{"shorten", databaseURL, string(id), "150"}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := s.MatchToRun(t.Context(), id); err != nil || m.EndTick != 150 {
+		t.Errorf("the match ends at tick %d, %v", m.EndTick, err)
+	}
+	if err := run(t.Context(), []string{"shorten", databaseURL, string(id), "soon"}); err == nil {
+		t.Error("shortened to no number")
 	}
 }
 
@@ -78,6 +99,9 @@ func TestRefusals(t *testing.T) {
 	for _, url := range []string{nowhere + "imperyalismo", "postgres://host:bad/imperyalismo_e2e_a"} {
 		if err := run(t.Context(), []string{"premium", url, "someone"}); err == nil {
 			t.Errorf("premium in %q was accepted", url)
+		}
+		if err := run(t.Context(), []string{"shorten", url, "some match", "5"}); err == nil {
+			t.Errorf("shorten in %q was accepted", url)
 		}
 	}
 	if err := migrate(t.Context(), "postgres://host:bad"); err == nil {

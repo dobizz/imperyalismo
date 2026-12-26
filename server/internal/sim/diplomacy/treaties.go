@@ -241,6 +241,48 @@ func (t *Treaty) inForce(kind termKind) bool {
 	return t.Signed && slices.ContainsFunc(t.Clauses, func(c Clause) bool { return !c.Done && c.Term.kind() == kind })
 }
 
+// Partners returns a bit for each nation that a nation has an embassy, a trade agreement or a pact with. How many of these
+// the two have makes no difference.
+func (t *Treaties) Partners(nation world.NationID) uint64 {
+	var partners uint64
+	for _, treaty := range t.list {
+		side := treaty.Side(nation)
+		if side == noSide {
+			continue
+		}
+		if _, level := treaty.pact(); level != NoPact || treaty.inForce(kindEmbassy) || treaty.inForce(kindTrade) {
+			partners |= 1 << treaty.nation(side.Opposite())
+		}
+	}
+	return partners
+}
+
+// SetAside calls visit with all that nations have set aside in proposals and treaties, and would get back if these came to
+// nothing.
+func (t *Treaties) SetAside(visit func(world.NationID, economy.Asset, kernel.Quantity)) {
+	for _, treaty := range t.list {
+		sides := []Side{Proposer}
+		if treaty.Signed {
+			sides = []Side{Proposer, Recipient}
+		}
+		for _, side := range sides {
+			for _, back := range treaty.giveBack(side) {
+				visit(treaty.nation(side), back.Asset, back.Amount)
+			}
+		}
+	}
+}
+
+// Debts calls visit with what each nation still has to pay back on each of its loans.
+func (t *Treaties) Debts(visit func(debtor world.NationID, left kernel.Quantity)) {
+	for _, k := range t.contracts {
+		treaty, term := t.term(k)
+		if _, loan := term.(*Loan); loan && k.left(term) > 0 {
+			visit(treaty.nation(term.debtor()), k.left(term))
+		}
+	}
+}
+
 // between reports whether two nations have a treaty in force with a term of a kind.
 func (t *Treaties) between(a, b world.NationID, kind termKind) bool {
 	return a != b && slices.ContainsFunc(t.list, func(treaty Treaty) bool {

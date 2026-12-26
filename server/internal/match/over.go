@@ -26,7 +26,7 @@ func GameOver(game interface {
 	if !lost && !over {
 		return nil
 	}
-	told := &pb.GameOver{MatchOver: over, Won: over && end.Winner == seat, Winner: end.Nation, Tick: tick32(end.Tick)}
+	told := &pb.GameOver{MatchOver: over, Won: over && end.Winner == seat, Winner: end.Nation, TimeUp: end.TimeUp, Tick: tick32(end.Tick)}
 	if lost {
 		told.Route, told.Tick = pb.EliminationRoute(fall.Route), tick32(fall.Tick) // The numbers are the same.
 	}
@@ -119,20 +119,56 @@ func (h *Host) saveLosers(ctx context.Context, lease store.Lease, r *Running) er
 	return nil
 }
 
-// finish records the end of a match that is over. If that fails, the match is still running for the database, so a server
-// recovers it and tries again.
-func (h *Host) finish(ctx context.Context, lease store.Lease, r *Running, game Game) error {
+// events are the names of the events in the database.
+var events = map[victory.EventKind]string{
+	victory.Annexation: store.EventAnnexation, victory.Embargo: store.EventEmbargo, victory.Claim: store.EventClaim,
+	victory.Condemnation: store.EventCondemnation,
+}
+
+// results returns what is written down about a match that is over.
+func results(game Game, end victory.End) (store.Results, error) {
+	told, err := game.Results()
+	if err != nil {
+		return store.Results{}, err
+	}
+	r := store.Results{Tick: int64(end.Tick), Winner: int(end.Winner), EndedBy: store.EndedByLastNation, Losers: losers(game)}
+	switch {
+	case end.TimeUp:
+		r.EndedBy = store.EndedByTime
+	case end.Winner == 0:
+		r.EndedBy = store.EndedByNobody
+	}
+	for _, x := range told.Ranking {
+		r.Ranking = append(r.Ranking, store.Rank{
+			Seat: int(x.Seat), Rank: x.Rank, Economy: int(x.Economy), Diplomacy: int(x.Diplomacy), Military: int(x.Military),
+		})
+	}
+	for _, x := range told.Events {
+		r.Events = append(r.Events, store.Event{
+			Tick: int64(x.Tick), Kind: events[x.Kind], Seat: int(x.Seat), Other: int(x.Other), Province: x.Province,
+		})
+	}
+	for _, x := range told.Days {
+		r.Days = append(r.Days, store.DayScore{Tick: int64(x.Tick), Seat: int(x.Seat), Total: int(x.Total)})
+	}
+	return r, nil
+}
+
+// finish records the end of a match that is over, with its results. The store writes all of it or nothing, and only once.
+// If that fails, the match is still running for the database, so a server recovers it from its last snapshot, which gives
+// the same results, and tries again.
+func (h *Host) finish(ctx context.Context, lease store.Lease, game Game) error {
 	end, over := game.Over()
 	if !over {
 		return nil
 	}
+	r, err := results(game, end)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimTimeout)
 	defer cancel()
-	err := h.saveLosers(ctx, lease, r)
-	if err == nil {
-		err = h.config.Store.FinishMatch(ctx, lease, int64(end.Tick), int(end.Winner))
-	}
-	if err != nil {
+	if err := h.config.Store.FinishMatch(ctx, lease, r); err != nil {
 		return errors.Join(errStorage, err)
 	}
 	return nil

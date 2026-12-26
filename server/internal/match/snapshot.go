@@ -47,16 +47,24 @@ func (m *Match) finishSnapshot(err error) error {
 	return nil
 }
 
-// lastSnapshot saves the state in which the match stops.
-func (m *Match) lastSnapshot() error {
-	if m.config.Capture == nil {
-		return nil
+// stop saves the state in which the match stops. If the match is over, it then tells the viewers. Not before: from an older
+// snapshot the last ticks would run again, perhaps with other commands, and then somebody else could win. If the snapshot
+// could not be saved, the viewers only see that the match has stopped here, and ask again.
+func (m *Match) stop() error {
+	if m.config.Capture != nil {
+		save, err := m.config.Capture()
+		if err != nil {
+			return err
+		}
+		failed := saveSnapshot(save)
+		if err := m.finishSnapshot(failed); err != nil || failed != nil {
+			return err
+		}
 	}
-	save, err := m.config.Capture()
-	if err != nil {
-		return err
+	if m.ended() {
+		m.dismiss()
 	}
-	return m.finishSnapshot(saveSnapshot(save))
+	return nil
 }
 
 // saveSnapshot must not end with the match, so it has a time limit of its own.

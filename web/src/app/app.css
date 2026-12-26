@@ -701,6 +701,76 @@ caption h3 {
   color: var(--muted);
 }
 
+/* The results of a match. Its tables can be wider than a phone, and then scroll on their own. */
+.wide {
+  position: relative;
+  overflow-x: auto;
+}
+
+.wide table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.wide .ranking :is(th, td) {
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
+}
+
+.ranking :is(th, td).words {
+  max-width: 12rem;
+  text-align: left;
+  white-space: normal;
+}
+
+.ranking .own > * {
+  border-top: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+}
+
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+
+.totals {
+  margin: 0;
+}
+
+.chart .total {
+  fill: none;
+  stroke: var(--line);
+}
+
+.chart .end {
+  fill: var(--line);
+}
+
+.chart .winner .total {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.chart .winner .end {
+  fill: var(--text);
+}
+
+.chart .own .total {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.chart .own .end {
+  fill: var(--accent);
+}
+
 [role="alert"] {
   color: var(--error);
 }

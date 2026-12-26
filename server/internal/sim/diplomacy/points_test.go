@@ -154,9 +154,52 @@ func TestPointsForTownsStopAtTheMaximum(t *testing.T) {
 	wantPoints(t, x, "what counted goes back", 1, 2, 95, 0)
 }
 
+// What a nation earned in its wars stays when they end, in whichever way, and adds up.
+func TestEarnedPoints(t *testing.T) {
+	w := warWorld(t)
+	x, err := NewWars(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(what string, points ...int64) {
+		t.Helper()
+		for i, n := range points {
+			if got := x.Earned(world.NationID(i + 1)); got != n { //nolint:gosec // Few.
+				t.Errorf("%s: nation %d has %d, want %d", what, i+1, got, n)
+			}
+		}
+	}
+	want("in peace", 0, 0, 0)
+	startWar(t, x, 1, 2)
+	startWar(t, x, 3, 1)
+	x.Felled(1, 2, 300_000)
+	x.Felled(1, 3, 100_000)
+	x.Felled(2, 1, 200_000)
+	occupy(t, w, provincesOf(w, 2)[1], 1, 5)
+	x.CountTowns(w, 5)
+	want("in two wars", 3+1+10, 2, 0)
+	if err := x.End(6, 1, 2); err != nil {
+		t.Fatal(err)
+	}
+	want("after a peace", 14, 2, 0)
+	occupy(t, w, provincesOf(w, 2)[1], 0, 0)
+	x.CountTowns(w, 7)
+	want("after the town is given back in the peace", 14, 2, 0)
+	x.Finish(3)
+	want("after the end of an enemy", 14, 2, 0)
+	if x.Earned(0) != 0 || x.Earned(60) != 0 {
+		t.Error("nations that do not exist have points")
+	}
+	if err := x.Declare(1_000_000_000, 2, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	x.Felled(1, 2, 500_000)
+	want("in a second war", 19, 2, 0)
+}
+
 type savedPoints struct{ *Wars }
 
-func (s savedPoints) State(c *kernel.Coder) { s.Wars.State(c); s.StatePoints(c) }
+func (s savedPoints) State(c *kernel.Coder) { s.Wars.State(c); s.StatePoints(c); s.StateEarned(c) }
 
 func encodePoints(t *testing.T, x *Wars) []byte {
 	t.Helper()
@@ -177,6 +220,7 @@ func TestPointsAreSaved(t *testing.T) {
 		startWar(t, x, 1, 2)
 		x.scores = []score{{1, 2, 7}, {2, 1, 3}}
 		x.prizes = []prize{{1, 2, 4, 10, false}, {1, 2, 5, 30, true}}
+		x.earned[0] = 20
 		return x
 	}
 	x := full()
@@ -185,7 +229,7 @@ func TestPointsAreSaved(t *testing.T) {
 	if _, err := kernel.DecodeState(data, savedPoints{y}); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(data, encodePoints(t, y)) || y.Points(1, 2) != 47 || y.Points(2, 1) != 3 {
+	if !bytes.Equal(data, encodePoints(t, y)) || y.Points(1, 2) != 47 || y.Points(2, 1) != 3 || y.Earned(1) != 67 {
 		t.Error("the points differ")
 	}
 	for name, damage := range map[string]func(*Wars){
@@ -194,6 +238,8 @@ func TestPointsAreSaved(t *testing.T) {
 		"units twice":       func(x *Wars) { x.scores[1] = x.scores[0] },
 		"too many together": func(x *Wars) { x.scores[0].points = 61 },
 		"a town in peace":   func(x *Wars) { x.prizes[0].nation = 3 },
+		"a past debt":       func(x *Wars) { x.earned[1] = -1 },
+		"too much history":  func(x *Wars) { x.earned[1] = mostEarned + 1 },
 		"no town":           func(x *Wars) { x.prizes[0].province = 0 },
 		"towns out of order": func(x *Wars) {
 			x.prizes[0], x.prizes[1] = x.prizes[1], x.prizes[0]

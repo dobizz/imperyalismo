@@ -47,6 +47,7 @@ const (
 	ErrNationTaken     Refusal = "nation_taken"
 	ErrNotHost         Refusal = "not_host"
 	ErrTooFewPlayers   Refusal = "too_few_players"
+	ErrNoResults       Refusal = "no_results" // the match goes on, or ended before there were results
 	ErrEliminated      Refusal = "eliminated" // the player has lost in the match, and can never come back
 )
 
@@ -154,13 +155,16 @@ func (l *Lobby) Create(ctx context.Context, host store.UserID, s Settings) (stor
 	return l.store.Match(ctx, id)
 }
 
-// List returns the public matches that the player can join and the active matches they are in.
-func (l *Lobby) List(ctx context.Context, user store.UserID) (open, mine []store.Match, err error) {
+// List returns the public matches that the player can join, the active matches they are in, and the last ones that are over.
+func (l *Lobby) List(ctx context.Context, user store.UserID) (open, mine, finished []store.Match, err error) {
 	if open, err = l.store.OpenMatches(ctx, user); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	mine, err = l.store.ActiveMatches(ctx, user)
-	return open, mine, err
+	if mine, err = l.store.ActiveMatches(ctx, user); err != nil {
+		return nil, nil, nil, err
+	}
+	finished, err = l.store.FinishedMatches(ctx, user)
+	return open, mine, finished, err
 }
 
 // Match returns a match that the player is in, or a public one that has not started. Any other
@@ -177,6 +181,26 @@ func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.
 		return store.Match{}, store.ErrNotFound
 	}
 	return m, nil
+}
+
+// Results returns how a match ended, for everybody with a seat in it, also those who lost early. Anybody else gets
+// store.ErrNotFound. As long as the match is not over the answer is ErrNoResults, whatever happens in it.
+func (l *Lobby) Results(ctx context.Context, user store.UserID, id string) (store.Match, store.Results, error) {
+	m, err := l.Match(ctx, user, id)
+	if err != nil {
+		return store.Match{}, store.Results{}, err
+	}
+	if _, member := m.SeatOf(user); !member { // One that is still in the lobby.
+		return store.Match{}, store.Results{}, store.ErrNotFound
+	}
+	if m.Status != store.StatusFinished {
+		return store.Match{}, store.Results{}, ErrNoResults
+	}
+	r, err := l.store.Results(ctx, m.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		err = ErrNoResults
+	}
+	return m, r, err
 }
 
 // Join gives the player a seat. A player who already has one keeps it, so a repeated request does no

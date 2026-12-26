@@ -26,6 +26,7 @@ export interface PageProps
     | "annexed"
     | "eliminated"
     | "congress"
+    | "scoreboard"
   > {
   catalogue: Catalogue;
   nationName: (key: string) => string;

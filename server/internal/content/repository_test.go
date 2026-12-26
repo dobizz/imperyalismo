@@ -161,6 +161,23 @@ func TestRepositoryBalance(t *testing.T) {
 		"overextension_per_unrest":          10,
 		"overextension_per_upkeep_percent":  2,
 		"unrest_rebellion":                  100,
+		"score_economy_net_worth":           40,
+		"score_economy_income":              30,
+		"score_economy_food_security":       15,
+		"score_economy_luxury_supply":       15,
+		"score_diplomacy_reputation":        30,
+		"score_diplomacy_treaties":          30,
+		"score_diplomacy_vassals":           25,
+		"score_diplomacy_congress":          15,
+		"score_military_strength":           50,
+		"score_military_war":                30,
+		"score_military_borders":            20,
+		"score_supply_hours":                24,
+		"score_delay_hours":                 6,
+		"score_band_weak":                   200,
+		"score_band_average":                400,
+		"score_band_strong":                 600,
+		"score_band_leading":                800,
 	} {
 		if p, ok := set.Balance.Get(key); !ok || p.Value != want {
 			t.Errorf("%s = %d (exists: %v), want %d", key, p.Value, ok, want)

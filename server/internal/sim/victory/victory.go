@@ -39,6 +39,8 @@ type End struct {
 	// Winner is the seat that won, or 0 if none did, and Nation the key of its nation.
 	Winner kernel.Seat
 	Nation string
+	// TimeUp says that the match ran for its full length. Otherwise all nations but the winner have lost.
+	TimeUp bool
 }
 
 // Standing is how a nation that is still in the game stands at the end of a tick.
@@ -170,6 +172,14 @@ func (r *Roll) Judge(tick kernel.Tick, standings []Standing) []Fall {
 	return falls
 }
 
+// TimeUp ends the match because its time is over. The winner has the best score, or is 0 in a match of one nation. Nothing
+// changes if the match is over already, so the last nation standing goes first.
+func (r *Roll) TimeUp(tick kernel.Tick, winner world.NationID) {
+	if r.end == 0 {
+		r.end, r.winner = tick, winner
+	}
+}
+
 // State implements [kernel.Stateful]. When reading, call [Roll.Validate] once the world is there too.
 func (r *Roll) State(c *kernel.Coder) {
 	kernel.CodeList(c, &r.falls, func(c *kernel.Coder, f *Fall) {
@@ -207,7 +217,7 @@ func (r *Roll) Validate(w *world.World) error {
 			return ErrRoll
 		}
 	}
-	// Whoever is left when the match is over has won it, and somebody won unless there was only one nation.
+	// Somebody has won a match that is over, unless there was only one nation.
 	if r.end < 0 || r.winner != 0 && (r.end == 0 || !w.WasSeated(r.winner) || lost[r.winner]) ||
 		r.end != 0 && (r.winner == 0) != (seated == 1) {
 		return ErrRoll

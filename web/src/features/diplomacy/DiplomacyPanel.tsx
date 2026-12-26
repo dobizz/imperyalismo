@@ -15,6 +15,7 @@ import { CongressPage } from "./CongressPage";
 import { MessagesPage } from "./MessagesPage";
 import { NationsPage } from "./NationsPage";
 import { ProposalsPage } from "./ProposalsPage";
+import { StandingsPage } from "./StandingsPage";
 import type { PageProps } from "./shared";
 import { type Diplomacy, PAGES, useDiplomacy } from "./useDiplomacy";
 
@@ -23,7 +24,7 @@ const NAME = "Diplomacy";
 const PARTS = [
   ...(["nation", "relations", "treaties", "contracts", "obligations", "warfare"] as const),
   ...(["embassies", "economy", "technology", "peaceTalks", "occupations", "minorNations"] as const),
-  ...(["vassals", "annexed", "eliminated", "congress"] as const),
+  ...(["vassals", "annexed", "eliminated", "congress", "scoreboard"] as const),
 ] as const;
 
 /** A button that opens relations, treaties, calls to arms and messages over the map. */
@@ -96,6 +97,7 @@ function Pages({
       {page === "Write a treaty" && <BuilderPage {...props} />}
       {page === "Calls" && <CallsPage {...props} />}
       {page === "Congress" && <CongressPage {...props} />}
+      {page === "Standings" && <StandingsPage {...props} />}
       {page === "Messages" && <MessagesPage {...props} />}
       {enemy && (
         <War

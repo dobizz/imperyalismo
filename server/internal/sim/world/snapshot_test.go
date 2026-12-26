@@ -149,7 +149,10 @@ func TestDecodeSnapshotRefusesDamage(t *testing.T) {
 	for i := 0; i < len(good); i += 1 + i/40 {
 		bad := bytes.Clone(good)
 		bad[i] ^= 0x10
-		if err := try(bad); !errors.Is(err, world.ErrSnapshot) && !errors.Is(err, world.ErrSnapshotVersion) {
+		// The version itself can turn into an older one, for which the state then does not fit.
+		older := i == 5 && bad[i] > 0 && bad[i] < world.SnapshotVersion
+		if err := try(bad); !errors.Is(err, world.ErrSnapshot) && !errors.Is(err, world.ErrSnapshotVersion) &&
+			(!older || !errors.Is(err, kernel.ErrEncoding)) {
 			t.Errorf("byte %d changed: error = %v", i, err)
 		}
 		if err := try(good[:i]); !errors.Is(err, world.ErrSnapshot) {

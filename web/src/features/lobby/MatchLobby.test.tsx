@@ -131,6 +131,17 @@ test.each([
   expect(button("Leave the match")).toBeNull();
 });
 
+test("leads those who played to the results", async () => {
+  const results = () => screen.queryByRole("link", { name: "See the results" });
+  answers[`GET ${API}`] = guest({ status: "finished", ended_by: "time" });
+  await open();
+  expect(results()?.getAttribute("href")).toBe(`/results/${ID}`);
+  cleanup();
+  answers[`GET ${API}`] = guest({ status: "finished" }); // From before there were results.
+  await open();
+  expect(results()).toBeNull();
+});
+
 test("a guest leaves", async () => {
   answers[`GET ${API}`] = guest();
   answers[`DELETE ${API}/seat`] = new ApiError("match_closed");

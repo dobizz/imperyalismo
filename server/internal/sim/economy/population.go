@@ -88,17 +88,24 @@ func (e *Economy) labour(p *province) (kernel.Quantity, error) {
 	return part(labour.total, kernel.One-partUp(lost, p.unfed)), labour.err
 }
 
-// eat feeds the people of every nation from its stockpile, any food for anybody. If there is not enough,
-// all provinces get the same share of what they need. Luxuries work alike.
-func (e *Economy) eat(w *world.World, l *Ledger) error {
-	b := &e.rules.balance
-	food, luxuries := make([]sum, len(e.nations)), make([]sum, len(e.nations))
-	owners, occupied := e.owners(w), e.occupied(w)
-	for i := range e.provinces {
-		// The people of an occupied province get nothing from the stock of the owner, and stay as they are.
-		if occupied[i] {
+// providers returns the nation whose stock feeds each province, by position, and 0 for none. The people of an occupied
+// province get nothing from the stock of the owner, and stay as they are.
+func (e *Economy) providers(w *world.World) []world.NationID {
+	owners := e.owners(w)
+	for i, occupied := range e.occupied(w) {
+		if occupied {
 			owners[i] = 0
 		}
+	}
+	return owners
+}
+
+// needs returns the food and the luxuries that the people of each nation want in an economy tick, by what
+// providers returns.
+func (e *Economy) needs(owners []world.NationID) (food, luxuries []sum) {
+	b := &e.rules.balance
+	food, luxuries = make([]sum, len(e.nations)), make([]sum, len(e.nations))
+	for i := range e.provinces {
 		n, ok := e.position(owners[i])
 		if !ok {
 			continue
@@ -108,6 +115,14 @@ func (e *Economy) eat(w *world.World, l *Ledger) error {
 		luxuries[n].add(p.artisans.Mul(b.luxuriesPerArtisan))
 		luxuries[n].add(p.masters.Mul(b.luxuriesPerMaster))
 	}
+	return food, luxuries
+}
+
+// eat feeds the people of every nation from its stockpile, any food for anybody. If there is not enough,
+// all provinces get the same share of what they need. Luxuries work alike.
+func (e *Economy) eat(w *world.World, l *Ledger) error {
+	owners := e.providers(w)
+	food, luxuries := e.needs(owners)
 	unfed, wanting := make([]kernel.Quantity, len(e.nations)), make([]kernel.Quantity, len(e.nations))
 	for i := range e.nations {
 		account := NationAccount(e.nations[i].id)
@@ -124,9 +139,9 @@ func (e *Economy) eat(w *world.World, l *Ledger) error {
 			p := &e.provinces[i]
 			p.unfed, p.wanting = unfed[n], wanting[n]
 			if hunger := int64(p.hunger); p.unfed > 0 {
-				p.hunger = uint16(min(hunger+1, b.starveTicks)) //nolint:gosec // The rules limit starveTicks.
+				p.hunger = uint16(min(hunger+1, e.rules.balance.starveTicks)) //nolint:gosec // The rules limit starveTicks.
 			} else {
-				p.hunger = uint16(max(hunger-b.recovery, 0)) //nolint:gosec // At most what it was.
+				p.hunger = uint16(max(hunger-e.rules.balance.recovery, 0)) //nolint:gosec // At most what it was.
 			}
 		}
 	}

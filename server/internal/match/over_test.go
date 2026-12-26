@@ -2,6 +2,7 @@ package match
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 
@@ -113,6 +114,12 @@ func TestMatchEnds(t *testing.T) {
 			&pb.GameOver{Tick: 5, MatchOver: true, Won: true, Winner: "nation_a"},
 			&pb.GameOver{Tick: 5, MatchOver: true, Winner: "nation_a", Route: pb.EliminationRoute_ELIMINATION_ROUTE_RESIGNED},
 		},
+		"the time is up": {
+			plot{second: 3, timed: 5},
+			1,
+			&pb.GameOver{Tick: 5, MatchOver: true, Won: true, Winner: "nation_a", TimeUp: true},
+			&pb.GameOver{Tick: 3, Route: pb.EliminationRoute_ELIMINATION_ROUTE_RESIGNED}, // Told before that.
+		},
 		"nobody is left": {
 			plot{second: 5, first: 5},
 			0,
@@ -148,7 +155,7 @@ func TestMatchEnds(t *testing.T) {
 					if m.Tick() != 5 || m.Err() != nil {
 						t.Errorf("ended at tick %d with %v", m.Tick(), m.Err())
 					}
-					if fails != "" {
+					if fails == "finish" { // The losers are written together with the end, whatever happened before.
 						if s.match.Status != store.StatusRunning {
 							t.Errorf("status %s", s.match.Status)
 						}
@@ -159,7 +166,10 @@ func TestMatchEnds(t *testing.T) {
 					if s.match.Status != store.StatusFinished || s.match.WinnerSeat != tt.winner || s.newest() != 5 {
 						t.Errorf("stored %+v, snapshot at %d", s.match.Match, s.newest())
 					}
-					s.wantSeat(t, 2, store.EliminationResigned, 5)
+					s.wantSeat(t, 2, store.EliminationResigned, int64(tt.plot.second))
+					if len(s.results) != 1 {
+						t.Errorf("%d results", len(s.results))
+					}
 					if _, ok := v.Match(matchID); ok {
 						t.Error("it still runs")
 					}
@@ -182,6 +192,93 @@ func TestReplayStopsAtTheEnd(t *testing.T) {
 		v := startPlot(t, s, plot{second: 90, wins: true})
 		if s.match.Status != store.StatusFinished || s.match.CurrentTick != 90 || s.newest() != 90 {
 			t.Errorf("finished at tick %d, snapshot at %d\n%s", s.match.CurrentTick, s.newest(), &v.logs)
+		}
+		v.stop()
+	})
+}
+
+// What is written down is what the game says, in the words of the database.
+func TestResultsAreStored(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for _, tt := range []struct {
+			plot  plot
+			ended string
+		}{
+			{plot{second: 5, timed: 6}, store.EndedByTime},
+			{plot{second: 6, wins: true}, store.EndedByLastNation},
+			{plot{second: 6, first: 6}, store.EndedByNobody},
+		} {
+			s := newMemory()
+			v := startPlot(t, s, tt.plot)
+			v.ticks(8)
+			v.stop()
+			if len(s.results) != 1 {
+				t.Fatalf("%d results", len(s.results))
+			}
+			r := s.results[0]
+			if r.EndedBy != tt.ended || r.Tick != 6 || r.Losers[len(r.Losers)-1].Seat != 2 {
+				t.Errorf("results %+v, want them to end by %s", r, tt.ended)
+			}
+			if !slices.Equal(r.Ranking, []store.Rank{{Seat: 1, Rank: 1, Economy: 6, Diplomacy: 2, Military: 3}, {Seat: 2, Rank: 2}}) ||
+				!slices.Equal(r.Days, []store.DayScore{{Tick: 10, Seat: 1, Total: 700}}) ||
+				!slices.Equal(r.Events, []store.Event{
+					{Tick: 1, Kind: store.EventAnnexation, Seat: 2, Other: 1},
+					{Tick: 2, Kind: store.EventEmbargo, Seat: 1, Other: 2},
+					{Tick: 3, Kind: store.EventClaim, Seat: 1, Other: 2, Province: "sussex"},
+					{Tick: 4, Kind: store.EventCondemnation, Seat: 2, Other: 1},
+				}) {
+				t.Errorf("results %+v", r)
+			}
+		}
+	})
+}
+
+// Results that cannot be worked out are a mistake that another try does not mend, and nothing half done is written.
+func TestBrokenResultsAreNotStored(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startPlot(t, s, plot{second: 3, wins: true, broken: true})
+		v.ticks(20)
+		if s.match.Status != store.StatusRunning || len(s.results) != 0 || len(v.Matches()) != 0 {
+			t.Errorf("status %s, results %v", s.match.Status, s.results)
+		}
+		v.wantLog(t, errNoResults.Error())
+		v.stop()
+	})
+}
+
+// Nobody is told how the match ended before that is safe, because it could end in another way after a crash.
+func TestTheEndIsToldOnlyOnceItIsSaved(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startPlot(t, s, plot{second: 5, wins: true})
+		var early eye
+		if _, err := v.running(t).Attach(t.Context(), 1, &early); err != nil {
+			t.Fatal(err)
+		}
+		s.set(func() {
+			s.fail = func(operation string) error {
+				if operation == "save" || operation == "finish" {
+					return errDatabase
+				}
+				return nil
+			}
+		})
+		v.ticks(5)
+		if len(early.over) != 0 || s.newest() != 0 {
+			t.Errorf("told %v with a snapshot at %d", early.over, s.newest())
+		}
+		s.set(func() { s.fail = nil })
+		v.clock.advance(scanEvery)
+		synctest.Wait()
+		var again eye
+		if _, err := v.running(t).Attach(t.Context(), 1, &again); err != nil {
+			t.Fatal(err)
+		}
+		v.ticks(5)
+		again.wantOver(t, &pb.GameOver{Tick: 5, MatchOver: true, Won: true, Winner: "nation_a"})
+		if s.match.Status != store.StatusFinished || len(s.results) != 1 {
+			t.Errorf("status %s, results %v", s.match.Status, s.results)
 		}
 		v.stop()
 	})

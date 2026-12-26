@@ -55,7 +55,11 @@ import (
 // Version 15 added the Congress: its proposals, vote, ballots and last result, what is in force, and what each nation won.
 //
 // Version 16 added the blockades of harbours, and the raids on cargo that nations were told of.
-const SnapshotVersion = 16
+//
+// Version 17 added the points of the wars that are over, and the bands of the scores of the last hours.
+//
+// Version 18 added the total scores of the days and the adopted resolutions, for the results of the match.
+const SnapshotVersion = 18
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

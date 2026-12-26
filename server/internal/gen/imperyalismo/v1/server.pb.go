@@ -2529,7 +2529,9 @@ type GameOver struct {
 	// Whether the player has won. Only one nation wins a match.
 	Won bool `protobuf:"varint,4,opt,name=won,proto3" json:"won,omitempty"`
 	// The key of the nation that has won, once the match is over. Empty if none has.
-	Winner        string `protobuf:"bytes,5,opt,name=winner,proto3" json:"winner,omitempty"`
+	Winner string `protobuf:"bytes,5,opt,name=winner,proto3" json:"winner,omitempty"`
+	// Whether the match is over because its time was up. Otherwise it is over because at most one nation was left.
+	TimeUp        bool `protobuf:"varint,6,opt,name=time_up,json=timeUp,proto3" json:"time_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2597,6 +2599,13 @@ func (x *GameOver) GetWinner() string {
 		return x.Winner
 	}
 	return ""
+}
+
+func (x *GameOver) GetTimeUp() bool {
+	if x != nil {
+		return x.TimeUp
+	}
+	return false
 }
 
 // EliminatedNation is a nation that has lost the game. That is public, and how it lost is not. If it had land left, it is
@@ -2952,7 +2961,9 @@ type ViewSnapshot struct {
 	// The Congress of the nations with a seat.
 	Congress *Congress `protobuf:"bytes,37,opt,name=congress,proto3" json:"congress,omitempty"`
 	// The blockades of the ports of the nation, and its own of others.
-	Blockades     *Blockades `protobuf:"bytes,38,opt,name=blockades,proto3" json:"blockades,omitempty"`
+	Blockades *Blockades `protobuf:"bytes,38,opt,name=blockades,proto3" json:"blockades,omitempty"`
+	// How the nations did some hours ago. Not set in the first hours of a match.
+	Scoreboard    *Scoreboard `protobuf:"bytes,39,opt,name=scoreboard,proto3" json:"scoreboard,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3172,6 +3183,13 @@ func (x *ViewSnapshot) GetCongress() *Congress {
 func (x *ViewSnapshot) GetBlockades() *Blockades {
 	if x != nil {
 		return x.Blockades
+	}
+	return nil
+}
+
+func (x *ViewSnapshot) GetScoreboard() *Scoreboard {
+	if x != nil {
+		return x.Scoreboard
 	}
 	return nil
 }
@@ -5785,7 +5803,9 @@ type ViewDelta struct {
 	// All of it anew, in place of the last. Not set if it is the same.
 	Congress *Congress `protobuf:"bytes,37,opt,name=congress,proto3" json:"congress,omitempty"`
 	// All of it anew, in place of the last, and empty if the last one is over. Not set if it is the same.
-	Blockades     *Blockades `protobuf:"bytes,38,opt,name=blockades,proto3" json:"blockades,omitempty"`
+	Blockades *Blockades `protobuf:"bytes,38,opt,name=blockades,proto3" json:"blockades,omitempty"`
+	// All of it anew, in place of the last. Not set if it is the same.
+	Scoreboard    *Scoreboard `protobuf:"bytes,39,opt,name=scoreboard,proto3" json:"scoreboard,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6019,6 +6039,13 @@ func (x *ViewDelta) GetCongress() *Congress {
 func (x *ViewDelta) GetBlockades() *Blockades {
 	if x != nil {
 		return x.Blockades
+	}
+	return nil
+}
+
+func (x *ViewDelta) GetScoreboard() *Scoreboard {
+	if x != nil {
+		return x.Scoreboard
 	}
 	return nil
 }
@@ -12114,7 +12141,7 @@ var File_imperyalismo_v1_server_proto protoreflect.FileDescriptor
 
 const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\n" +
-	"\x1cimperyalismo/v1/server.proto\x12\x0fimperyalismo.v1\x1a\x1eimperyalismo/v1/congress.proto\x1a\x1cimperyalismo/v1/treaty.proto\"\x85\x06\n" +
+	"\x1cimperyalismo/v1/server.proto\x12\x0fimperyalismo.v1\x1a\x1eimperyalismo/v1/congress.proto\x1a\x1bimperyalismo/v1/score.proto\x1a\x1cimperyalismo/v1/treaty.proto\"\x85\x06\n" +
 	"\rServerMessage\x124\n" +
 	"\awelcome\x18\x01 \x01(\v2\x18.imperyalismo.v1.WelcomeH\x00R\awelcome\x12D\n" +
 	"\rview_snapshot\x18\x02 \x01(\v2\x1d.imperyalismo.v1.ViewSnapshotH\x00R\fviewSnapshot\x12;\n" +
@@ -12132,14 +12159,15 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\vaway_report\x18\v \x01(\v2\x1b.imperyalismo.v1.AwayReportH\x00R\n" +
 	"awayReport\x128\n" +
 	"\tgame_over\x18\f \x01(\v2\x19.imperyalismo.v1.GameOverH\x00R\bgameOverB\t\n" +
-	"\amessage\"\xa0\x01\n" +
+	"\amessage\"\xb9\x01\n" +
 	"\bGameOver\x127\n" +
 	"\x05route\x18\x01 \x01(\x0e2!.imperyalismo.v1.EliminationRouteR\x05route\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\x12\x1d\n" +
 	"\n" +
 	"match_over\x18\x03 \x01(\bR\tmatchOver\x12\x10\n" +
 	"\x03won\x18\x04 \x01(\bR\x03won\x12\x16\n" +
-	"\x06winner\x18\x05 \x01(\tR\x06winner\">\n" +
+	"\x06winner\x18\x05 \x01(\tR\x06winner\x12\x17\n" +
+	"\atime_up\x18\x06 \x01(\bR\x06timeUp\">\n" +
 	"\x10EliminatedNation\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\"]\n" +
@@ -12157,7 +12185,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x04code\x18\x02 \x01(\x0e2\x1f.imperyalismo.v1.ChatResultCodeR\x04code\"H\n" +
 	"\aWelcome\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x12\n" +
-	"\x04tick\x18\x02 \x01(\rR\x04tick\"\xbb\v\n" +
+	"\x04tick\x18\x02 \x01(\rR\x04tick\"\xf8\v\n" +
 	"\fViewSnapshot\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\x12\x16\n" +
@@ -12192,7 +12220,10 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"eliminated\x18$ \x03(\v2!.imperyalismo.v1.EliminatedNationR\n" +
 	"eliminated\x125\n" +
 	"\bcongress\x18% \x01(\v2\x19.imperyalismo.v1.CongressR\bcongress\x128\n" +
-	"\tblockades\x18& \x01(\v2\x1a.imperyalismo.v1.BlockadesR\tblockades\"\xdf\x01\n" +
+	"\tblockades\x18& \x01(\v2\x1a.imperyalismo.v1.BlockadesR\tblockades\x12;\n" +
+	"\n" +
+	"scoreboard\x18' \x01(\v2\x1b.imperyalismo.v1.ScoreboardR\n" +
+	"scoreboard\"\xdf\x01\n" +
 	"\bRelation\x12\x16\n" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x12\x1a\n" +
 	"\brelation\x18\x02 \x01(\x11R\brelation\x124\n" +
@@ -12386,7 +12417,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05hexes\x18\x01 \x03(\rR\x05hexes\"3\n" +
 	"\vSupplyReach\x12\x12\n" +
 	"\x04land\x18\x01 \x03(\rR\x04land\x12\x10\n" +
-	"\x03sea\x18\x02 \x03(\rR\x03sea\"\xf8\f\n" +
+	"\x03sea\x18\x02 \x03(\rR\x03sea\"\xb5\r\n" +
 	"\tViewDelta\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\rR\x04tick\x124\n" +
@@ -12425,7 +12456,10 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"eliminated\x18$ \x03(\v2!.imperyalismo.v1.EliminatedNationR\n" +
 	"eliminated\x125\n" +
 	"\bcongress\x18% \x01(\v2\x19.imperyalismo.v1.CongressR\bcongress\x128\n" +
-	"\tblockades\x18& \x01(\v2\x1a.imperyalismo.v1.BlockadesR\tblockades\"y\n" +
+	"\tblockades\x18& \x01(\v2\x1a.imperyalismo.v1.BlockadesR\tblockades\x12;\n" +
+	"\n" +
+	"scoreboard\x18' \x01(\v2\x1b.imperyalismo.v1.ScoreboardR\n" +
+	"scoreboard\"y\n" +
 	"\n" +
 	"Vassalages\x121\n" +
 	"\avassals\x18\x01 \x03(\v2\x17.imperyalismo.v1.VassalR\avassals\x128\n" +
@@ -13427,8 +13461,9 @@ var file_imperyalismo_v1_server_proto_goTypes = []any{
 	(*AwaySubject)(nil),         // 145: imperyalismo.v1.AwaySubject
 	(*AwayCount)(nil),           // 146: imperyalismo.v1.AwayCount
 	(*Congress)(nil),            // 147: imperyalismo.v1.Congress
-	(*TreatyTerm)(nil),          // 148: imperyalismo.v1.TreatyTerm
-	(ResolutionKind)(0),         // 149: imperyalismo.v1.ResolutionKind
+	(*Scoreboard)(nil),          // 148: imperyalismo.v1.Scoreboard
+	(*TreatyTerm)(nil),          // 149: imperyalismo.v1.TreatyTerm
+	(ResolutionKind)(0),         // 150: imperyalismo.v1.ResolutionKind
 }
 var file_imperyalismo_v1_server_proto_depIdxs = []int32{
 	37,  // 0: imperyalismo.v1.ServerMessage.welcome:type_name -> imperyalismo.v1.Welcome
@@ -13470,196 +13505,198 @@ var file_imperyalismo_v1_server_proto_depIdxs = []int32{
 	33,  // 36: imperyalismo.v1.ViewSnapshot.eliminated:type_name -> imperyalismo.v1.EliminatedNation
 	147, // 37: imperyalismo.v1.ViewSnapshot.congress:type_name -> imperyalismo.v1.Congress
 	60,  // 38: imperyalismo.v1.ViewSnapshot.blockades:type_name -> imperyalismo.v1.Blockades
-	40,  // 39: imperyalismo.v1.Relation.causes:type_name -> imperyalismo.v1.CausePoints
-	40,  // 40: imperyalismo.v1.Relation.reputation_causes:type_name -> imperyalismo.v1.CausePoints
-	2,   // 41: imperyalismo.v1.CausePoints.cause:type_name -> imperyalismo.v1.DiplomaticCause
-	42,  // 42: imperyalismo.v1.Treaties.treaties:type_name -> imperyalismo.v1.Treaty
-	43,  // 43: imperyalismo.v1.Treaty.clauses:type_name -> imperyalismo.v1.TreatyClause
-	148, // 44: imperyalismo.v1.TreatyClause.term:type_name -> imperyalismo.v1.TreatyTerm
-	45,  // 45: imperyalismo.v1.Obligations.pacts:type_name -> imperyalismo.v1.Pact
-	46,  // 46: imperyalismo.v1.Obligations.notices:type_name -> imperyalismo.v1.WarNotice
-	47,  // 47: imperyalismo.v1.Obligations.calls:type_name -> imperyalismo.v1.CallToWar
-	3,   // 48: imperyalismo.v1.Pact.kind:type_name -> imperyalismo.v1.PactKind
-	49,  // 49: imperyalismo.v1.PeaceTalks.points:type_name -> imperyalismo.v1.WarPoints
-	50,  // 50: imperyalismo.v1.PeaceTalks.conferences:type_name -> imperyalismo.v1.PeaceConference
-	51,  // 51: imperyalismo.v1.PeaceConference.parties:type_name -> imperyalismo.v1.ConferenceParty
-	52,  // 52: imperyalismo.v1.ConferenceParty.provinces:type_name -> imperyalismo.v1.ProvinceDemand
-	54,  // 53: imperyalismo.v1.Warfare.wars:type_name -> imperyalismo.v1.War
-	55,  // 54: imperyalismo.v1.Warfare.truces:type_name -> imperyalismo.v1.Truce
-	56,  // 55: imperyalismo.v1.OccupationDelta.occupations:type_name -> imperyalismo.v1.Occupation
-	58,  // 56: imperyalismo.v1.SiegeDelta.sieges:type_name -> imperyalismo.v1.Siege
-	58,  // 57: imperyalismo.v1.SiegeDelta.removed:type_name -> imperyalismo.v1.Siege
-	61,  // 58: imperyalismo.v1.Blockades.blockades:type_name -> imperyalismo.v1.Blockade
-	62,  // 59: imperyalismo.v1.ContractDelta.contracts:type_name -> imperyalismo.v1.Contract
-	63,  // 60: imperyalismo.v1.ContractDelta.removed:type_name -> imperyalismo.v1.ContractKey
-	65,  // 61: imperyalismo.v1.EmbassyDelta.embassies:type_name -> imperyalismo.v1.Embassy
-	4,   // 62: imperyalismo.v1.HexRun.terrain:type_name -> imperyalismo.v1.Terrain
-	71,  // 63: imperyalismo.v1.Unit.step:type_name -> imperyalismo.v1.UnitStep
-	72,  // 64: imperyalismo.v1.Unit.route:type_name -> imperyalismo.v1.UnitRoute
-	70,  // 65: imperyalismo.v1.Unit.order:type_name -> imperyalismo.v1.UnitOrder
-	6,   // 66: imperyalismo.v1.Unit.stance:type_name -> imperyalismo.v1.Stance
-	5,   // 67: imperyalismo.v1.Unit.supply:type_name -> imperyalismo.v1.SupplyStage
-	7,   // 68: imperyalismo.v1.UnitOrder.kind:type_name -> imperyalismo.v1.OrderKind
-	67,  // 69: imperyalismo.v1.ViewDelta.new_hexes:type_name -> imperyalismo.v1.HexRun
-	68,  // 70: imperyalismo.v1.ViewDelta.new_towns:type_name -> imperyalismo.v1.Town
-	79,  // 71: imperyalismo.v1.ViewDelta.changed_hexes:type_name -> imperyalismo.v1.HexChange
-	69,  // 72: imperyalismo.v1.ViewDelta.last_seen_units:type_name -> imperyalismo.v1.Unit
-	69,  // 73: imperyalismo.v1.ViewDelta.units:type_name -> imperyalismo.v1.Unit
-	80,  // 74: imperyalismo.v1.ViewDelta.moved_units:type_name -> imperyalismo.v1.UnitMove
-	93,  // 75: imperyalismo.v1.ViewDelta.economy:type_name -> imperyalismo.v1.EconomyDelta
-	82,  // 76: imperyalismo.v1.ViewDelta.market:type_name -> imperyalismo.v1.MarketDelta
-	108, // 77: imperyalismo.v1.ViewDelta.technology:type_name -> imperyalismo.v1.TechnologyDelta
-	115, // 78: imperyalismo.v1.ViewDelta.espionage:type_name -> imperyalismo.v1.EspionageDelta
-	66,  // 79: imperyalismo.v1.ViewDelta.embassies:type_name -> imperyalismo.v1.EmbassyDelta
-	59,  // 80: imperyalismo.v1.ViewDelta.sieges:type_name -> imperyalismo.v1.SiegeDelta
-	64,  // 81: imperyalismo.v1.ViewDelta.contracts:type_name -> imperyalismo.v1.ContractDelta
-	53,  // 82: imperyalismo.v1.ViewDelta.warfare:type_name -> imperyalismo.v1.Warfare
-	57,  // 83: imperyalismo.v1.ViewDelta.occupations:type_name -> imperyalismo.v1.OccupationDelta
-	119, // 84: imperyalismo.v1.ViewDelta.standing_orders:type_name -> imperyalismo.v1.StandingOrders
-	73,  // 85: imperyalismo.v1.ViewDelta.supply_reach:type_name -> imperyalismo.v1.SupplyReach
-	44,  // 86: imperyalismo.v1.ViewDelta.obligations:type_name -> imperyalismo.v1.Obligations
-	39,  // 87: imperyalismo.v1.ViewDelta.relations:type_name -> imperyalismo.v1.Relation
-	41,  // 88: imperyalismo.v1.ViewDelta.treaties:type_name -> imperyalismo.v1.Treaties
-	48,  // 89: imperyalismo.v1.ViewDelta.peace_talks:type_name -> imperyalismo.v1.PeaceTalks
-	78,  // 90: imperyalismo.v1.ViewDelta.minor_nations:type_name -> imperyalismo.v1.MinorNation
-	75,  // 91: imperyalismo.v1.ViewDelta.vassalages:type_name -> imperyalismo.v1.Vassalages
-	33,  // 92: imperyalismo.v1.ViewDelta.eliminated:type_name -> imperyalismo.v1.EliminatedNation
-	147, // 93: imperyalismo.v1.ViewDelta.congress:type_name -> imperyalismo.v1.Congress
-	60,  // 94: imperyalismo.v1.ViewDelta.blockades:type_name -> imperyalismo.v1.Blockades
-	76,  // 95: imperyalismo.v1.Vassalages.vassals:type_name -> imperyalismo.v1.Vassal
-	77,  // 96: imperyalismo.v1.Vassalages.annexed:type_name -> imperyalismo.v1.AnnexedNation
-	8,   // 97: imperyalismo.v1.MinorNation.fate:type_name -> imperyalismo.v1.MinorFate
-	9,   // 98: imperyalismo.v1.MinorNation.rank:type_name -> imperyalismo.v1.SuitorRank
-	71,  // 99: imperyalismo.v1.UnitMove.step:type_name -> imperyalismo.v1.UnitStep
-	72,  // 100: imperyalismo.v1.UnitMove.route:type_name -> imperyalismo.v1.UnitRoute
-	70,  // 101: imperyalismo.v1.UnitMove.order:type_name -> imperyalismo.v1.UnitOrder
-	6,   // 102: imperyalismo.v1.UnitMove.stance:type_name -> imperyalismo.v1.Stance
-	5,   // 103: imperyalismo.v1.UnitMove.supply:type_name -> imperyalismo.v1.SupplyStage
-	83,  // 104: imperyalismo.v1.Market.offers:type_name -> imperyalismo.v1.Offer
-	84,  // 105: imperyalismo.v1.Market.own_offers:type_name -> imperyalismo.v1.OwnOffer
-	85,  // 106: imperyalismo.v1.Market.cargo:type_name -> imperyalismo.v1.Cargo
-	87,  // 107: imperyalismo.v1.Market.partners:type_name -> imperyalismo.v1.TradePartner
-	88,  // 108: imperyalismo.v1.Market.prices:type_name -> imperyalismo.v1.MarketPrice
-	86,  // 109: imperyalismo.v1.Market.raids:type_name -> imperyalismo.v1.Raid
-	83,  // 110: imperyalismo.v1.MarketDelta.offers:type_name -> imperyalismo.v1.Offer
-	84,  // 111: imperyalismo.v1.MarketDelta.own_offers:type_name -> imperyalismo.v1.OwnOffer
-	85,  // 112: imperyalismo.v1.MarketDelta.cargo:type_name -> imperyalismo.v1.Cargo
-	87,  // 113: imperyalismo.v1.MarketDelta.partners:type_name -> imperyalismo.v1.TradePartner
-	88,  // 114: imperyalismo.v1.MarketDelta.prices:type_name -> imperyalismo.v1.MarketPrice
-	86,  // 115: imperyalismo.v1.MarketDelta.raids:type_name -> imperyalismo.v1.Raid
-	10,  // 116: imperyalismo.v1.Offer.side:type_name -> imperyalismo.v1.OfferSide
-	10,  // 117: imperyalismo.v1.OwnOffer.side:type_name -> imperyalismo.v1.OfferSide
-	94,  // 118: imperyalismo.v1.Economy.finances:type_name -> imperyalismo.v1.Finances
-	95,  // 119: imperyalismo.v1.Economy.stock:type_name -> imperyalismo.v1.Stock
-	96,  // 120: imperyalismo.v1.Economy.flows:type_name -> imperyalismo.v1.Flow
-	97,  // 121: imperyalismo.v1.Economy.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
-	92,  // 122: imperyalismo.v1.Economy.transport:type_name -> imperyalismo.v1.Transport
-	91,  // 123: imperyalismo.v1.Economy.governance:type_name -> imperyalismo.v1.Governance
-	90,  // 124: imperyalismo.v1.Economy.unit_terms:type_name -> imperyalismo.v1.UnitTerms
-	95,  // 125: imperyalismo.v1.UnitTerms.cost:type_name -> imperyalismo.v1.Stock
-	94,  // 126: imperyalismo.v1.EconomyDelta.finances:type_name -> imperyalismo.v1.Finances
-	95,  // 127: imperyalismo.v1.EconomyDelta.stock:type_name -> imperyalismo.v1.Stock
-	96,  // 128: imperyalismo.v1.EconomyDelta.flows:type_name -> imperyalismo.v1.Flow
-	97,  // 129: imperyalismo.v1.EconomyDelta.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
-	92,  // 130: imperyalismo.v1.EconomyDelta.transport:type_name -> imperyalismo.v1.Transport
-	91,  // 131: imperyalismo.v1.EconomyDelta.governance:type_name -> imperyalismo.v1.Governance
-	90,  // 132: imperyalismo.v1.EconomyDelta.unit_terms:type_name -> imperyalismo.v1.UnitTerms
-	11,  // 133: imperyalismo.v1.Finances.stage:type_name -> imperyalismo.v1.SolvencyStage
-	12,  // 134: imperyalismo.v1.Flow.reason:type_name -> imperyalismo.v1.FlowReason
-	101, // 135: imperyalismo.v1.ProvinceEconomy.buildings:type_name -> imperyalismo.v1.Building
-	102, // 136: imperyalismo.v1.ProvinceEconomy.queue:type_name -> imperyalismo.v1.Construction
-	104, // 137: imperyalismo.v1.ProvinceEconomy.can_build:type_name -> imperyalismo.v1.BuildingChoice
-	16,  // 138: imperyalismo.v1.ProvinceEconomy.hunger:type_name -> imperyalismo.v1.HungerStage
-	103, // 139: imperyalismo.v1.ProvinceEconomy.artisan_training:type_name -> imperyalismo.v1.Training
-	103, // 140: imperyalismo.v1.ProvinceEconomy.master_training:type_name -> imperyalismo.v1.Training
-	99,  // 141: imperyalismo.v1.ProvinceEconomy.survey:type_name -> imperyalismo.v1.Survey
-	100, // 142: imperyalismo.v1.ProvinceEconomy.deposits:type_name -> imperyalismo.v1.ProvinceDeposit
-	13,  // 143: imperyalismo.v1.ProvinceEconomy.connection:type_name -> imperyalismo.v1.Connection
-	98,  // 144: imperyalismo.v1.ProvinceEconomy.recruitment:type_name -> imperyalismo.v1.Recruitment
-	15,  // 145: imperyalismo.v1.Recruitment.wait:type_name -> imperyalismo.v1.WaitReason
-	95,  // 146: imperyalismo.v1.Recruitment.missing:type_name -> imperyalismo.v1.Stock
-	15,  // 147: imperyalismo.v1.Survey.wait:type_name -> imperyalismo.v1.WaitReason
-	95,  // 148: imperyalismo.v1.Survey.missing:type_name -> imperyalismo.v1.Stock
-	14,  // 149: imperyalismo.v1.Building.limit:type_name -> imperyalismo.v1.BuildingLimit
-	95,  // 150: imperyalismo.v1.Building.made:type_name -> imperyalismo.v1.Stock
-	15,  // 151: imperyalismo.v1.Construction.wait:type_name -> imperyalismo.v1.WaitReason
-	95,  // 152: imperyalismo.v1.Construction.missing:type_name -> imperyalismo.v1.Stock
-	15,  // 153: imperyalismo.v1.Training.wait:type_name -> imperyalismo.v1.WaitReason
-	95,  // 154: imperyalismo.v1.Training.missing:type_name -> imperyalismo.v1.Stock
-	106, // 155: imperyalismo.v1.Technology.queue:type_name -> imperyalismo.v1.Research
-	107, // 156: imperyalismo.v1.Technology.unknown:type_name -> imperyalismo.v1.UnknownTechnology
-	15,  // 157: imperyalismo.v1.Research.wait:type_name -> imperyalismo.v1.WaitReason
-	109, // 158: imperyalismo.v1.TechnologyDelta.queue:type_name -> imperyalismo.v1.ResearchQueue
-	107, // 159: imperyalismo.v1.TechnologyDelta.unknown:type_name -> imperyalismo.v1.UnknownTechnology
-	106, // 160: imperyalismo.v1.ResearchQueue.entries:type_name -> imperyalismo.v1.Research
-	112, // 161: imperyalismo.v1.Espionage.spies:type_name -> imperyalismo.v1.Spy
-	111, // 162: imperyalismo.v1.Espionage.missions:type_name -> imperyalismo.v1.SpyMissionTerms
-	114, // 163: imperyalismo.v1.Espionage.reports:type_name -> imperyalismo.v1.SpyReport
-	17,  // 164: imperyalismo.v1.SpyMissionTerms.mission:type_name -> imperyalismo.v1.SpyMission
-	17,  // 165: imperyalismo.v1.Spy.mission:type_name -> imperyalismo.v1.SpyMission
-	113, // 166: imperyalismo.v1.Spy.chances:type_name -> imperyalismo.v1.SpyChance
-	17,  // 167: imperyalismo.v1.SpyChance.mission:type_name -> imperyalismo.v1.SpyMission
-	18,  // 168: imperyalismo.v1.SpyReport.outcome:type_name -> imperyalismo.v1.SpyOutcome
-	17,  // 169: imperyalismo.v1.SpyReport.mission:type_name -> imperyalismo.v1.SpyMission
-	112, // 170: imperyalismo.v1.EspionageDelta.spies:type_name -> imperyalismo.v1.Spy
-	114, // 171: imperyalismo.v1.EspionageDelta.reports:type_name -> imperyalismo.v1.SpyReport
-	19,  // 172: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
-	20,  // 173: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
-	95,  // 174: imperyalismo.v1.StandingOrders.reserves:type_name -> imperyalismo.v1.Stock
-	120, // 175: imperyalismo.v1.StandingOrders.rules:type_name -> imperyalismo.v1.StandingRule
-	136, // 176: imperyalismo.v1.StandingRule.train_workers:type_name -> imperyalismo.v1.TrainWorkersRule
-	133, // 177: imperyalismo.v1.StandingRule.buy:type_name -> imperyalismo.v1.TradeRule
-	133, // 178: imperyalismo.v1.StandingRule.sell:type_name -> imperyalismo.v1.TradeRule
-	134, // 179: imperyalismo.v1.StandingRule.build:type_name -> imperyalismo.v1.BuildRule
-	137, // 180: imperyalismo.v1.StandingRule.recruit:type_name -> imperyalismo.v1.RecruitRule
-	139, // 181: imperyalismo.v1.StandingRule.stance:type_name -> imperyalismo.v1.StanceRule
-	140, // 182: imperyalismo.v1.StandingRule.fall_back:type_name -> imperyalismo.v1.FallBackRule
-	141, // 183: imperyalismo.v1.StandingRule.answer_proposals:type_name -> imperyalismo.v1.AnswerProposalsRule
-	142, // 184: imperyalismo.v1.StandingRule.answer_calls:type_name -> imperyalismo.v1.AnswerCallsRule
-	26,  // 185: imperyalismo.v1.StandingRule.outcome:type_name -> imperyalismo.v1.RuleOutcome
-	21,  // 186: imperyalismo.v1.OrdersPreview.code:type_name -> imperyalismo.v1.PreviewResultCode
-	122, // 187: imperyalismo.v1.OrdersPreview.rules:type_name -> imperyalismo.v1.RulePreview
-	26,  // 188: imperyalismo.v1.RulePreview.outcome:type_name -> imperyalismo.v1.RuleOutcome
-	123, // 189: imperyalismo.v1.RulePreview.effects:type_name -> imperyalismo.v1.RuleEffect
-	95,  // 190: imperyalismo.v1.RulePreview.costs:type_name -> imperyalismo.v1.Stock
-	124, // 191: imperyalismo.v1.RuleEffect.workers:type_name -> imperyalismo.v1.WorkersOrdered
-	125, // 192: imperyalismo.v1.RuleEffect.offer:type_name -> imperyalismo.v1.OfferPosted
-	126, // 193: imperyalismo.v1.RuleEffect.taken_back:type_name -> imperyalismo.v1.OfferTakenBack
-	127, // 194: imperyalismo.v1.RuleEffect.building:type_name -> imperyalismo.v1.BuildingOrdered
-	128, // 195: imperyalismo.v1.RuleEffect.units:type_name -> imperyalismo.v1.UnitsOrdered
-	129, // 196: imperyalismo.v1.RuleEffect.stance:type_name -> imperyalismo.v1.StanceGiven
-	130, // 197: imperyalismo.v1.RuleEffect.fall_back:type_name -> imperyalismo.v1.UnitsFallBack
-	131, // 198: imperyalismo.v1.RuleEffect.proposal:type_name -> imperyalismo.v1.ProposalAnswered
-	132, // 199: imperyalismo.v1.RuleEffect.call:type_name -> imperyalismo.v1.CallAnswered
-	25,  // 200: imperyalismo.v1.WorkersOrdered.level:type_name -> imperyalismo.v1.WorkerLevel
-	6,   // 201: imperyalismo.v1.StanceGiven.stance:type_name -> imperyalismo.v1.Stance
-	135, // 202: imperyalismo.v1.BuildRule.steps:type_name -> imperyalismo.v1.BuildStep
-	25,  // 203: imperyalismo.v1.TrainWorkersRule.level:type_name -> imperyalismo.v1.WorkerLevel
-	22,  // 204: imperyalismo.v1.UnitScope.branch:type_name -> imperyalismo.v1.UnitBranch
-	138, // 205: imperyalismo.v1.StanceRule.scope:type_name -> imperyalismo.v1.UnitScope
-	6,   // 206: imperyalismo.v1.StanceRule.stance:type_name -> imperyalismo.v1.Stance
-	138, // 207: imperyalismo.v1.FallBackRule.scope:type_name -> imperyalismo.v1.UnitScope
-	23,  // 208: imperyalismo.v1.AnswerProposalsRule.answer:type_name -> imperyalismo.v1.RuleAnswer
-	24,  // 209: imperyalismo.v1.AnswerProposalsRule.terms:type_name -> imperyalismo.v1.TreatyTermKind
-	23,  // 210: imperyalismo.v1.AnswerCallsRule.answer:type_name -> imperyalismo.v1.RuleAnswer
-	144, // 211: imperyalismo.v1.AwayReport.lines:type_name -> imperyalismo.v1.AwayLine
-	146, // 212: imperyalismo.v1.AwayReport.rest:type_name -> imperyalismo.v1.AwayCount
-	28,  // 213: imperyalismo.v1.AwayLine.event:type_name -> imperyalismo.v1.AwayEvent
-	27,  // 214: imperyalismo.v1.AwayLine.importance:type_name -> imperyalismo.v1.AwayImportance
-	145, // 215: imperyalismo.v1.AwayLine.subjects:type_name -> imperyalismo.v1.AwaySubject
-	30,  // 216: imperyalismo.v1.AwayLine.rule_kind:type_name -> imperyalismo.v1.AwayRuleKind
-	26,  // 217: imperyalismo.v1.AwayLine.outcome:type_name -> imperyalismo.v1.RuleOutcome
-	29,  // 218: imperyalismo.v1.AwayLine.reason:type_name -> imperyalismo.v1.AwayReason
-	17,  // 219: imperyalismo.v1.AwayLine.mission:type_name -> imperyalismo.v1.SpyMission
-	18,  // 220: imperyalismo.v1.AwayLine.spy_outcome:type_name -> imperyalismo.v1.SpyOutcome
-	25,  // 221: imperyalismo.v1.AwayLine.level:type_name -> imperyalismo.v1.WorkerLevel
-	149, // 222: imperyalismo.v1.AwayLine.resolution:type_name -> imperyalismo.v1.ResolutionKind
-	28,  // 223: imperyalismo.v1.AwayCount.event:type_name -> imperyalismo.v1.AwayEvent
-	224, // [224:224] is the sub-list for method output_type
-	224, // [224:224] is the sub-list for method input_type
-	224, // [224:224] is the sub-list for extension type_name
-	224, // [224:224] is the sub-list for extension extendee
-	0,   // [0:224] is the sub-list for field type_name
+	148, // 39: imperyalismo.v1.ViewSnapshot.scoreboard:type_name -> imperyalismo.v1.Scoreboard
+	40,  // 40: imperyalismo.v1.Relation.causes:type_name -> imperyalismo.v1.CausePoints
+	40,  // 41: imperyalismo.v1.Relation.reputation_causes:type_name -> imperyalismo.v1.CausePoints
+	2,   // 42: imperyalismo.v1.CausePoints.cause:type_name -> imperyalismo.v1.DiplomaticCause
+	42,  // 43: imperyalismo.v1.Treaties.treaties:type_name -> imperyalismo.v1.Treaty
+	43,  // 44: imperyalismo.v1.Treaty.clauses:type_name -> imperyalismo.v1.TreatyClause
+	149, // 45: imperyalismo.v1.TreatyClause.term:type_name -> imperyalismo.v1.TreatyTerm
+	45,  // 46: imperyalismo.v1.Obligations.pacts:type_name -> imperyalismo.v1.Pact
+	46,  // 47: imperyalismo.v1.Obligations.notices:type_name -> imperyalismo.v1.WarNotice
+	47,  // 48: imperyalismo.v1.Obligations.calls:type_name -> imperyalismo.v1.CallToWar
+	3,   // 49: imperyalismo.v1.Pact.kind:type_name -> imperyalismo.v1.PactKind
+	49,  // 50: imperyalismo.v1.PeaceTalks.points:type_name -> imperyalismo.v1.WarPoints
+	50,  // 51: imperyalismo.v1.PeaceTalks.conferences:type_name -> imperyalismo.v1.PeaceConference
+	51,  // 52: imperyalismo.v1.PeaceConference.parties:type_name -> imperyalismo.v1.ConferenceParty
+	52,  // 53: imperyalismo.v1.ConferenceParty.provinces:type_name -> imperyalismo.v1.ProvinceDemand
+	54,  // 54: imperyalismo.v1.Warfare.wars:type_name -> imperyalismo.v1.War
+	55,  // 55: imperyalismo.v1.Warfare.truces:type_name -> imperyalismo.v1.Truce
+	56,  // 56: imperyalismo.v1.OccupationDelta.occupations:type_name -> imperyalismo.v1.Occupation
+	58,  // 57: imperyalismo.v1.SiegeDelta.sieges:type_name -> imperyalismo.v1.Siege
+	58,  // 58: imperyalismo.v1.SiegeDelta.removed:type_name -> imperyalismo.v1.Siege
+	61,  // 59: imperyalismo.v1.Blockades.blockades:type_name -> imperyalismo.v1.Blockade
+	62,  // 60: imperyalismo.v1.ContractDelta.contracts:type_name -> imperyalismo.v1.Contract
+	63,  // 61: imperyalismo.v1.ContractDelta.removed:type_name -> imperyalismo.v1.ContractKey
+	65,  // 62: imperyalismo.v1.EmbassyDelta.embassies:type_name -> imperyalismo.v1.Embassy
+	4,   // 63: imperyalismo.v1.HexRun.terrain:type_name -> imperyalismo.v1.Terrain
+	71,  // 64: imperyalismo.v1.Unit.step:type_name -> imperyalismo.v1.UnitStep
+	72,  // 65: imperyalismo.v1.Unit.route:type_name -> imperyalismo.v1.UnitRoute
+	70,  // 66: imperyalismo.v1.Unit.order:type_name -> imperyalismo.v1.UnitOrder
+	6,   // 67: imperyalismo.v1.Unit.stance:type_name -> imperyalismo.v1.Stance
+	5,   // 68: imperyalismo.v1.Unit.supply:type_name -> imperyalismo.v1.SupplyStage
+	7,   // 69: imperyalismo.v1.UnitOrder.kind:type_name -> imperyalismo.v1.OrderKind
+	67,  // 70: imperyalismo.v1.ViewDelta.new_hexes:type_name -> imperyalismo.v1.HexRun
+	68,  // 71: imperyalismo.v1.ViewDelta.new_towns:type_name -> imperyalismo.v1.Town
+	79,  // 72: imperyalismo.v1.ViewDelta.changed_hexes:type_name -> imperyalismo.v1.HexChange
+	69,  // 73: imperyalismo.v1.ViewDelta.last_seen_units:type_name -> imperyalismo.v1.Unit
+	69,  // 74: imperyalismo.v1.ViewDelta.units:type_name -> imperyalismo.v1.Unit
+	80,  // 75: imperyalismo.v1.ViewDelta.moved_units:type_name -> imperyalismo.v1.UnitMove
+	93,  // 76: imperyalismo.v1.ViewDelta.economy:type_name -> imperyalismo.v1.EconomyDelta
+	82,  // 77: imperyalismo.v1.ViewDelta.market:type_name -> imperyalismo.v1.MarketDelta
+	108, // 78: imperyalismo.v1.ViewDelta.technology:type_name -> imperyalismo.v1.TechnologyDelta
+	115, // 79: imperyalismo.v1.ViewDelta.espionage:type_name -> imperyalismo.v1.EspionageDelta
+	66,  // 80: imperyalismo.v1.ViewDelta.embassies:type_name -> imperyalismo.v1.EmbassyDelta
+	59,  // 81: imperyalismo.v1.ViewDelta.sieges:type_name -> imperyalismo.v1.SiegeDelta
+	64,  // 82: imperyalismo.v1.ViewDelta.contracts:type_name -> imperyalismo.v1.ContractDelta
+	53,  // 83: imperyalismo.v1.ViewDelta.warfare:type_name -> imperyalismo.v1.Warfare
+	57,  // 84: imperyalismo.v1.ViewDelta.occupations:type_name -> imperyalismo.v1.OccupationDelta
+	119, // 85: imperyalismo.v1.ViewDelta.standing_orders:type_name -> imperyalismo.v1.StandingOrders
+	73,  // 86: imperyalismo.v1.ViewDelta.supply_reach:type_name -> imperyalismo.v1.SupplyReach
+	44,  // 87: imperyalismo.v1.ViewDelta.obligations:type_name -> imperyalismo.v1.Obligations
+	39,  // 88: imperyalismo.v1.ViewDelta.relations:type_name -> imperyalismo.v1.Relation
+	41,  // 89: imperyalismo.v1.ViewDelta.treaties:type_name -> imperyalismo.v1.Treaties
+	48,  // 90: imperyalismo.v1.ViewDelta.peace_talks:type_name -> imperyalismo.v1.PeaceTalks
+	78,  // 91: imperyalismo.v1.ViewDelta.minor_nations:type_name -> imperyalismo.v1.MinorNation
+	75,  // 92: imperyalismo.v1.ViewDelta.vassalages:type_name -> imperyalismo.v1.Vassalages
+	33,  // 93: imperyalismo.v1.ViewDelta.eliminated:type_name -> imperyalismo.v1.EliminatedNation
+	147, // 94: imperyalismo.v1.ViewDelta.congress:type_name -> imperyalismo.v1.Congress
+	60,  // 95: imperyalismo.v1.ViewDelta.blockades:type_name -> imperyalismo.v1.Blockades
+	148, // 96: imperyalismo.v1.ViewDelta.scoreboard:type_name -> imperyalismo.v1.Scoreboard
+	76,  // 97: imperyalismo.v1.Vassalages.vassals:type_name -> imperyalismo.v1.Vassal
+	77,  // 98: imperyalismo.v1.Vassalages.annexed:type_name -> imperyalismo.v1.AnnexedNation
+	8,   // 99: imperyalismo.v1.MinorNation.fate:type_name -> imperyalismo.v1.MinorFate
+	9,   // 100: imperyalismo.v1.MinorNation.rank:type_name -> imperyalismo.v1.SuitorRank
+	71,  // 101: imperyalismo.v1.UnitMove.step:type_name -> imperyalismo.v1.UnitStep
+	72,  // 102: imperyalismo.v1.UnitMove.route:type_name -> imperyalismo.v1.UnitRoute
+	70,  // 103: imperyalismo.v1.UnitMove.order:type_name -> imperyalismo.v1.UnitOrder
+	6,   // 104: imperyalismo.v1.UnitMove.stance:type_name -> imperyalismo.v1.Stance
+	5,   // 105: imperyalismo.v1.UnitMove.supply:type_name -> imperyalismo.v1.SupplyStage
+	83,  // 106: imperyalismo.v1.Market.offers:type_name -> imperyalismo.v1.Offer
+	84,  // 107: imperyalismo.v1.Market.own_offers:type_name -> imperyalismo.v1.OwnOffer
+	85,  // 108: imperyalismo.v1.Market.cargo:type_name -> imperyalismo.v1.Cargo
+	87,  // 109: imperyalismo.v1.Market.partners:type_name -> imperyalismo.v1.TradePartner
+	88,  // 110: imperyalismo.v1.Market.prices:type_name -> imperyalismo.v1.MarketPrice
+	86,  // 111: imperyalismo.v1.Market.raids:type_name -> imperyalismo.v1.Raid
+	83,  // 112: imperyalismo.v1.MarketDelta.offers:type_name -> imperyalismo.v1.Offer
+	84,  // 113: imperyalismo.v1.MarketDelta.own_offers:type_name -> imperyalismo.v1.OwnOffer
+	85,  // 114: imperyalismo.v1.MarketDelta.cargo:type_name -> imperyalismo.v1.Cargo
+	87,  // 115: imperyalismo.v1.MarketDelta.partners:type_name -> imperyalismo.v1.TradePartner
+	88,  // 116: imperyalismo.v1.MarketDelta.prices:type_name -> imperyalismo.v1.MarketPrice
+	86,  // 117: imperyalismo.v1.MarketDelta.raids:type_name -> imperyalismo.v1.Raid
+	10,  // 118: imperyalismo.v1.Offer.side:type_name -> imperyalismo.v1.OfferSide
+	10,  // 119: imperyalismo.v1.OwnOffer.side:type_name -> imperyalismo.v1.OfferSide
+	94,  // 120: imperyalismo.v1.Economy.finances:type_name -> imperyalismo.v1.Finances
+	95,  // 121: imperyalismo.v1.Economy.stock:type_name -> imperyalismo.v1.Stock
+	96,  // 122: imperyalismo.v1.Economy.flows:type_name -> imperyalismo.v1.Flow
+	97,  // 123: imperyalismo.v1.Economy.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
+	92,  // 124: imperyalismo.v1.Economy.transport:type_name -> imperyalismo.v1.Transport
+	91,  // 125: imperyalismo.v1.Economy.governance:type_name -> imperyalismo.v1.Governance
+	90,  // 126: imperyalismo.v1.Economy.unit_terms:type_name -> imperyalismo.v1.UnitTerms
+	95,  // 127: imperyalismo.v1.UnitTerms.cost:type_name -> imperyalismo.v1.Stock
+	94,  // 128: imperyalismo.v1.EconomyDelta.finances:type_name -> imperyalismo.v1.Finances
+	95,  // 129: imperyalismo.v1.EconomyDelta.stock:type_name -> imperyalismo.v1.Stock
+	96,  // 130: imperyalismo.v1.EconomyDelta.flows:type_name -> imperyalismo.v1.Flow
+	97,  // 131: imperyalismo.v1.EconomyDelta.provinces:type_name -> imperyalismo.v1.ProvinceEconomy
+	92,  // 132: imperyalismo.v1.EconomyDelta.transport:type_name -> imperyalismo.v1.Transport
+	91,  // 133: imperyalismo.v1.EconomyDelta.governance:type_name -> imperyalismo.v1.Governance
+	90,  // 134: imperyalismo.v1.EconomyDelta.unit_terms:type_name -> imperyalismo.v1.UnitTerms
+	11,  // 135: imperyalismo.v1.Finances.stage:type_name -> imperyalismo.v1.SolvencyStage
+	12,  // 136: imperyalismo.v1.Flow.reason:type_name -> imperyalismo.v1.FlowReason
+	101, // 137: imperyalismo.v1.ProvinceEconomy.buildings:type_name -> imperyalismo.v1.Building
+	102, // 138: imperyalismo.v1.ProvinceEconomy.queue:type_name -> imperyalismo.v1.Construction
+	104, // 139: imperyalismo.v1.ProvinceEconomy.can_build:type_name -> imperyalismo.v1.BuildingChoice
+	16,  // 140: imperyalismo.v1.ProvinceEconomy.hunger:type_name -> imperyalismo.v1.HungerStage
+	103, // 141: imperyalismo.v1.ProvinceEconomy.artisan_training:type_name -> imperyalismo.v1.Training
+	103, // 142: imperyalismo.v1.ProvinceEconomy.master_training:type_name -> imperyalismo.v1.Training
+	99,  // 143: imperyalismo.v1.ProvinceEconomy.survey:type_name -> imperyalismo.v1.Survey
+	100, // 144: imperyalismo.v1.ProvinceEconomy.deposits:type_name -> imperyalismo.v1.ProvinceDeposit
+	13,  // 145: imperyalismo.v1.ProvinceEconomy.connection:type_name -> imperyalismo.v1.Connection
+	98,  // 146: imperyalismo.v1.ProvinceEconomy.recruitment:type_name -> imperyalismo.v1.Recruitment
+	15,  // 147: imperyalismo.v1.Recruitment.wait:type_name -> imperyalismo.v1.WaitReason
+	95,  // 148: imperyalismo.v1.Recruitment.missing:type_name -> imperyalismo.v1.Stock
+	15,  // 149: imperyalismo.v1.Survey.wait:type_name -> imperyalismo.v1.WaitReason
+	95,  // 150: imperyalismo.v1.Survey.missing:type_name -> imperyalismo.v1.Stock
+	14,  // 151: imperyalismo.v1.Building.limit:type_name -> imperyalismo.v1.BuildingLimit
+	95,  // 152: imperyalismo.v1.Building.made:type_name -> imperyalismo.v1.Stock
+	15,  // 153: imperyalismo.v1.Construction.wait:type_name -> imperyalismo.v1.WaitReason
+	95,  // 154: imperyalismo.v1.Construction.missing:type_name -> imperyalismo.v1.Stock
+	15,  // 155: imperyalismo.v1.Training.wait:type_name -> imperyalismo.v1.WaitReason
+	95,  // 156: imperyalismo.v1.Training.missing:type_name -> imperyalismo.v1.Stock
+	106, // 157: imperyalismo.v1.Technology.queue:type_name -> imperyalismo.v1.Research
+	107, // 158: imperyalismo.v1.Technology.unknown:type_name -> imperyalismo.v1.UnknownTechnology
+	15,  // 159: imperyalismo.v1.Research.wait:type_name -> imperyalismo.v1.WaitReason
+	109, // 160: imperyalismo.v1.TechnologyDelta.queue:type_name -> imperyalismo.v1.ResearchQueue
+	107, // 161: imperyalismo.v1.TechnologyDelta.unknown:type_name -> imperyalismo.v1.UnknownTechnology
+	106, // 162: imperyalismo.v1.ResearchQueue.entries:type_name -> imperyalismo.v1.Research
+	112, // 163: imperyalismo.v1.Espionage.spies:type_name -> imperyalismo.v1.Spy
+	111, // 164: imperyalismo.v1.Espionage.missions:type_name -> imperyalismo.v1.SpyMissionTerms
+	114, // 165: imperyalismo.v1.Espionage.reports:type_name -> imperyalismo.v1.SpyReport
+	17,  // 166: imperyalismo.v1.SpyMissionTerms.mission:type_name -> imperyalismo.v1.SpyMission
+	17,  // 167: imperyalismo.v1.Spy.mission:type_name -> imperyalismo.v1.SpyMission
+	113, // 168: imperyalismo.v1.Spy.chances:type_name -> imperyalismo.v1.SpyChance
+	17,  // 169: imperyalismo.v1.SpyChance.mission:type_name -> imperyalismo.v1.SpyMission
+	18,  // 170: imperyalismo.v1.SpyReport.outcome:type_name -> imperyalismo.v1.SpyOutcome
+	17,  // 171: imperyalismo.v1.SpyReport.mission:type_name -> imperyalismo.v1.SpyMission
+	112, // 172: imperyalismo.v1.EspionageDelta.spies:type_name -> imperyalismo.v1.Spy
+	114, // 173: imperyalismo.v1.EspionageDelta.reports:type_name -> imperyalismo.v1.SpyReport
+	19,  // 174: imperyalismo.v1.CommandResult.code:type_name -> imperyalismo.v1.CommandResultCode
+	20,  // 175: imperyalismo.v1.Notice.code:type_name -> imperyalismo.v1.NoticeCode
+	95,  // 176: imperyalismo.v1.StandingOrders.reserves:type_name -> imperyalismo.v1.Stock
+	120, // 177: imperyalismo.v1.StandingOrders.rules:type_name -> imperyalismo.v1.StandingRule
+	136, // 178: imperyalismo.v1.StandingRule.train_workers:type_name -> imperyalismo.v1.TrainWorkersRule
+	133, // 179: imperyalismo.v1.StandingRule.buy:type_name -> imperyalismo.v1.TradeRule
+	133, // 180: imperyalismo.v1.StandingRule.sell:type_name -> imperyalismo.v1.TradeRule
+	134, // 181: imperyalismo.v1.StandingRule.build:type_name -> imperyalismo.v1.BuildRule
+	137, // 182: imperyalismo.v1.StandingRule.recruit:type_name -> imperyalismo.v1.RecruitRule
+	139, // 183: imperyalismo.v1.StandingRule.stance:type_name -> imperyalismo.v1.StanceRule
+	140, // 184: imperyalismo.v1.StandingRule.fall_back:type_name -> imperyalismo.v1.FallBackRule
+	141, // 185: imperyalismo.v1.StandingRule.answer_proposals:type_name -> imperyalismo.v1.AnswerProposalsRule
+	142, // 186: imperyalismo.v1.StandingRule.answer_calls:type_name -> imperyalismo.v1.AnswerCallsRule
+	26,  // 187: imperyalismo.v1.StandingRule.outcome:type_name -> imperyalismo.v1.RuleOutcome
+	21,  // 188: imperyalismo.v1.OrdersPreview.code:type_name -> imperyalismo.v1.PreviewResultCode
+	122, // 189: imperyalismo.v1.OrdersPreview.rules:type_name -> imperyalismo.v1.RulePreview
+	26,  // 190: imperyalismo.v1.RulePreview.outcome:type_name -> imperyalismo.v1.RuleOutcome
+	123, // 191: imperyalismo.v1.RulePreview.effects:type_name -> imperyalismo.v1.RuleEffect
+	95,  // 192: imperyalismo.v1.RulePreview.costs:type_name -> imperyalismo.v1.Stock
+	124, // 193: imperyalismo.v1.RuleEffect.workers:type_name -> imperyalismo.v1.WorkersOrdered
+	125, // 194: imperyalismo.v1.RuleEffect.offer:type_name -> imperyalismo.v1.OfferPosted
+	126, // 195: imperyalismo.v1.RuleEffect.taken_back:type_name -> imperyalismo.v1.OfferTakenBack
+	127, // 196: imperyalismo.v1.RuleEffect.building:type_name -> imperyalismo.v1.BuildingOrdered
+	128, // 197: imperyalismo.v1.RuleEffect.units:type_name -> imperyalismo.v1.UnitsOrdered
+	129, // 198: imperyalismo.v1.RuleEffect.stance:type_name -> imperyalismo.v1.StanceGiven
+	130, // 199: imperyalismo.v1.RuleEffect.fall_back:type_name -> imperyalismo.v1.UnitsFallBack
+	131, // 200: imperyalismo.v1.RuleEffect.proposal:type_name -> imperyalismo.v1.ProposalAnswered
+	132, // 201: imperyalismo.v1.RuleEffect.call:type_name -> imperyalismo.v1.CallAnswered
+	25,  // 202: imperyalismo.v1.WorkersOrdered.level:type_name -> imperyalismo.v1.WorkerLevel
+	6,   // 203: imperyalismo.v1.StanceGiven.stance:type_name -> imperyalismo.v1.Stance
+	135, // 204: imperyalismo.v1.BuildRule.steps:type_name -> imperyalismo.v1.BuildStep
+	25,  // 205: imperyalismo.v1.TrainWorkersRule.level:type_name -> imperyalismo.v1.WorkerLevel
+	22,  // 206: imperyalismo.v1.UnitScope.branch:type_name -> imperyalismo.v1.UnitBranch
+	138, // 207: imperyalismo.v1.StanceRule.scope:type_name -> imperyalismo.v1.UnitScope
+	6,   // 208: imperyalismo.v1.StanceRule.stance:type_name -> imperyalismo.v1.Stance
+	138, // 209: imperyalismo.v1.FallBackRule.scope:type_name -> imperyalismo.v1.UnitScope
+	23,  // 210: imperyalismo.v1.AnswerProposalsRule.answer:type_name -> imperyalismo.v1.RuleAnswer
+	24,  // 211: imperyalismo.v1.AnswerProposalsRule.terms:type_name -> imperyalismo.v1.TreatyTermKind
+	23,  // 212: imperyalismo.v1.AnswerCallsRule.answer:type_name -> imperyalismo.v1.RuleAnswer
+	144, // 213: imperyalismo.v1.AwayReport.lines:type_name -> imperyalismo.v1.AwayLine
+	146, // 214: imperyalismo.v1.AwayReport.rest:type_name -> imperyalismo.v1.AwayCount
+	28,  // 215: imperyalismo.v1.AwayLine.event:type_name -> imperyalismo.v1.AwayEvent
+	27,  // 216: imperyalismo.v1.AwayLine.importance:type_name -> imperyalismo.v1.AwayImportance
+	145, // 217: imperyalismo.v1.AwayLine.subjects:type_name -> imperyalismo.v1.AwaySubject
+	30,  // 218: imperyalismo.v1.AwayLine.rule_kind:type_name -> imperyalismo.v1.AwayRuleKind
+	26,  // 219: imperyalismo.v1.AwayLine.outcome:type_name -> imperyalismo.v1.RuleOutcome
+	29,  // 220: imperyalismo.v1.AwayLine.reason:type_name -> imperyalismo.v1.AwayReason
+	17,  // 221: imperyalismo.v1.AwayLine.mission:type_name -> imperyalismo.v1.SpyMission
+	18,  // 222: imperyalismo.v1.AwayLine.spy_outcome:type_name -> imperyalismo.v1.SpyOutcome
+	25,  // 223: imperyalismo.v1.AwayLine.level:type_name -> imperyalismo.v1.WorkerLevel
+	150, // 224: imperyalismo.v1.AwayLine.resolution:type_name -> imperyalismo.v1.ResolutionKind
+	28,  // 225: imperyalismo.v1.AwayCount.event:type_name -> imperyalismo.v1.AwayEvent
+	226, // [226:226] is the sub-list for method output_type
+	226, // [226:226] is the sub-list for method input_type
+	226, // [226:226] is the sub-list for extension type_name
+	226, // [226:226] is the sub-list for extension extendee
+	0,   // [0:226] is the sub-list for field type_name
 }
 
 func init() { file_imperyalismo_v1_server_proto_init() }
@@ -13668,6 +13705,7 @@ func file_imperyalismo_v1_server_proto_init() {
 		return
 	}
 	file_imperyalismo_v1_congress_proto_init()
+	file_imperyalismo_v1_score_proto_init()
 	file_imperyalismo_v1_treaty_proto_init()
 	file_imperyalismo_v1_server_proto_msgTypes[0].OneofWrappers = []any{
 		(*ServerMessage_Welcome)(nil),

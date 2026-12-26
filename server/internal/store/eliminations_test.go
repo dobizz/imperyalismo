@@ -3,7 +3,6 @@ package store_test
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
@@ -66,39 +65,5 @@ func TestEliminations(t *testing.T) {
 	}
 	if _, _, err := c.store.SaveChat(t.Context(), c.match, c.alice, 0, "Anyone?"); err != nil {
 		t.Error(err)
-	}
-}
-
-func TestFinishMatch(t *testing.T) {
-	t.Parallel()
-	for name, winner := range map[string]int{"won": 3, "won by nobody": 0} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			c := newTalking(t)
-			lease := claim(t, c.store, "server")[0]
-			for _, x := range []struct {
-				tick int64
-				seat int
-			}{{800, winner}, {900, 1}} { // The first one stays.
-				if err := c.store.FinishMatch(t.Context(), lease, x.tick, x.seat); err != nil {
-					t.Fatal(err)
-				}
-			}
-			m, err := c.store.Match(t.Context(), c.match)
-			if err != nil || m.Status != store.StatusFinished || m.WinnerSeat != winner {
-				t.Errorf("match %+v, %v", m, err)
-			}
-			var tick int64
-			var at *time.Time
-			if err := c.pool.QueryRow(t.Context(), "SELECT current_tick, finished_at FROM matches").Scan(&tick, &at); err != nil || tick != 800 || at == nil {
-				t.Errorf("tick %d, finished at %v, %v", tick, at, err)
-			}
-			if err := c.store.ReleaseLease(t.Context(), lease); err != nil {
-				t.Fatal(err)
-			}
-			if again := claim(t, c.store, "another"); len(again) != 0 {
-				t.Errorf("claimed %+v", again)
-			}
-		})
 	}
 }

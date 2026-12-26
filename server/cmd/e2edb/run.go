@@ -14,15 +14,19 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
-var errUsage = errors.New("usage: e2edb create|drop DATABASE_URL [DATABASE_URL], or e2edb premium DATABASE_URL USER_ID")
+var errUsage = errors.New("usage: e2edb create|drop DATABASE_URL [DATABASE_URL], e2edb premium DATABASE_URL USER_ID, " +
+	"or e2edb shorten DATABASE_URL MATCH_ID TICKS")
 
 // testName is the only kind of name accepted, so a mistake cannot touch a developer's data.
 var testName = regexp.MustCompile(`^imperyalismo_e2e_[a-z0-9_]+$`)
 
-// run creates and migrates, or drops, the database that each URL names, or lets a player pick a nation.
+// run creates and migrates, or drops, the database that each URL names, lets a player pick a nation, or makes a match short.
 func run(ctx context.Context, args []string) error {
 	if len(args) == 3 && args[0] == "premium" {
 		return premium(ctx, args[1], args[2])
+	}
+	if len(args) == 4 && args[0] == "shorten" {
+		return shorten(ctx, args[1], args[2], args[3])
 	}
 	if len(args) < 2 || (args[0] != "create" && args[0] != "drop") {
 		return errUsage
@@ -73,12 +77,21 @@ func premium(ctx context.Context, databaseURL, user string) error {
 	return err
 }
 
-func execute(ctx context.Context, databaseURL, sql string) error {
+// shorten makes a match of a test database that has not started end after some ticks. The shortest one lasts a week otherwise.
+func shorten(ctx context.Context, databaseURL, match, ticks string) error {
+	if _, err := testDatabase(databaseURL); err != nil {
+		return err
+	}
+	return execute(ctx, databaseURL,
+		"UPDATE matches SET end_tick = $1::text::bigint WHERE id = $2::text::uuid AND status = 'lobby' AND end_tick IS NOT NULL", ticks, match)
+}
+
+func execute(ctx context.Context, databaseURL, sql string, args ...any) error {
 	conn, err := pgx.Connect(ctx, databaseURL)
 	if err != nil {
 		return err
 	}
-	_, err = conn.Exec(ctx, sql)
+	_, err = conn.Exec(ctx, sql, args...)
 	return errors.Join(err, conn.Close(ctx))
 }
 

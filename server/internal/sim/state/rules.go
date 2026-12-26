@@ -42,6 +42,7 @@ func assemble(set *content.Set, decode decoder) (*Match, []kernel.System[*State]
 		{Slot: kernel.SlotTech, Cadence: kernel.Economy, Run: runTech, NoRandom: true},
 		{Slot: kernel.SlotEvents, Cadence: kernel.Economy, Run: runEvents},
 		{Slot: kernel.SlotVictory, Cadence: kernel.Base, Run: runEnd, NoRandom: true},
+		{Slot: kernel.SlotVictory, Cadence: kernel.Governance, Run: runScores, NoRandom: true},
 		seeing(m.vision.Kernel()),
 	}, nil
 }

@@ -101,7 +101,7 @@ func writes(ctx context.Context, s *store.Store, lease store.Lease) map[string]e
 		"begin":    s.BeginMatch(ctx, lease, snapshotAt(8)),
 		"renew":    s.RenewLease(ctx, lease, time.Hour, 999),
 		"losers":   s.SaveEliminations(ctx, lease, []store.Elimination{{Seat: 1, Tick: 9, Route: store.EliminationMilitary}}),
-		"end":      s.FinishMatch(ctx, lease, 9, 1),
+		"end":      s.FinishMatch(ctx, lease, someResults()),
 	}
 }
 
@@ -124,7 +124,7 @@ func TestOldOwnerCannotWrite(t *testing.T) {
 		t.Errorf("the old owner gave away the lease of the new one: %+v", got)
 	}
 	m, err := s.MatchToRun(t.Context(), old.Match)
-	if err != nil || m.Status != store.StatusStarting || m.CurrentTick != 0 || count(t, pool, "match_commands")+count(t, pool, "match_snapshots") != 0 {
+	if err != nil || m.Status != store.StatusStarting || m.CurrentTick != 0 || count(t, pool, "match_commands")+count(t, pool, "match_snapshots")+count(t, pool, "match_results") != 0 {
 		t.Errorf("the old owner changed something: %+v, %v", m, err)
 	}
 }

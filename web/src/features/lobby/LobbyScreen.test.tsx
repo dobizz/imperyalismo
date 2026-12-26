@@ -10,7 +10,7 @@ vi.mock("../../net/api", async (original) => ({
   request: vi.fn(),
 }));
 
-let lists: { open: Summary[]; mine: Summary[] } | Error;
+let lists: { open: Summary[]; mine: Summary[]; finished?: Summary[] } | Error;
 let joining: Error | undefined;
 
 beforeEach(() => {
@@ -67,6 +67,19 @@ test("lists matches with what a player wants to know", async () => {
   const open = part("Open matches").getAllByRole("listitem");
   expect(open[0]?.textContent).toMatch("Host: none · No end · 2 of 4 seats taken, 1 bot");
   expect(open[1]?.textContent).toMatch("2 bots");
+});
+
+test("leads to the results of finished matches", async () => {
+  lists = { open: [], mine: [], finished: [] };
+  const { unmount } = render(<LobbyScreen />);
+  await settle();
+  expect(screen.queryByRole("region", { name: "Finished matches" })).toBeNull();
+  unmount();
+  lists = { open: [], mine: [], finished: [match({ status: "finished" })] };
+  render(<LobbyScreen />);
+  await settle();
+  const link = part("Finished matches").getByRole("link", { name: "Results: Friday game" });
+  expect(link.getAttribute("href")).toBe(`/results/${ID}`);
 });
 
 test("joins an open match, or says why not", async () => {

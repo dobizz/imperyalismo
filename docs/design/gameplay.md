@@ -937,11 +937,32 @@ As soon as only one nation with a seat is left, it wins and the match is over, i
 
 - **Several in one tick** all lose together. If that would leave nobody, the best of them wins instead of losing: one that has land goes before one that has none, then one that did not resign, then the one with more provinces, then with the higher reputation, then the one that comes first in the match.
 - **A match with one nation**, as in development, is not won by being alone. It is over, without a winner, when that nation loses.
+- **It goes before the time.** If the last rival loses in the last tick of a timed match, the match ends with a last nation standing.
 - After the end no command runs and no tick follows.
+
+#### When the time is up
+
+A match of 7, 14 or 30 days ends with its last tick, however many nations are left. The time is counted in ticks, so a pause does not shorten a match.
+
+- **The last tick is a whole one.** Commands in it run, and nations lose in it as in any other. Only after all of that the scores of those that are left are worked out, exactly and for this moment.
+- **The winner** is the nation with the best [score](#score). There is always exactly one, because ties are broken.
+- **A match with one nation** has no winner then either.
+- A match that a server finds past its last tick ends with the next one.
+
+### Results
+
+Once a match is over, everybody who had a seat in it can read the results, also those who lost early:
+
+- **The ranking.** Nations that are still in the game come first, in the order of their scores. Below them are those that lost: whoever held out longer is ahead. Nations that lost in the same tick share a rank, and the next one is as much lower as there are nations ahead of it: 1, 2, 2, 4.
+- **The exact scores** in each category and their sum. A nation that has lost has 0 in all of them, because only nations in the game are measured. The scores of a last nation standing compare it with nobody but itself: it has full points in each measure in which it has anything at all. They say nothing about how close the match was.
+- **How each nation lost**, and when.
+- **A timeline** of what was public when it happened, which is losses, annexations and the resolutions that the Congress adopted, and of the total score of each nation after each day of 24 hours. The newest 60 days and the newest 60 resolutions are kept.
+
+Nobody sees any of this before the match is over. See [what the results show](anti-cheat.md#what-the-results-show).
 
 ### Score
 
-When a timed match ends, the highest total wins. Each category gives 0 to 1,000 points, as a share of the leading nation's value.
+When the time of a match [is up](#when-the-time-is-up), the highest total wins. Each category gives 0 to 1,000 points, and the total is their sum.
 
 | Category | Made of |
 | --- | --- |
@@ -949,7 +970,43 @@ When a timed match ends, the highest total wins. Each category gives 0 to 1,000 
 | Diplomacy | Reputation 30%, active treaties weighted by partner size 30%, vassals and annexations 25%, congress wins 15% |
 | Military | Army and navy strength 50%, war contribution 30%, defended borders 20% |
 
-Ties are broken by the higher lowest category, then reputation. Balanced nations are therefore favoured. During play, rivals' scores are shown in broad bands and are 6 hours old, so they do not reveal hidden armies.
+**How points are worked out:** for each measure in the table a nation gets the share that it has of the largest value of any nation, times the weight of the measure. So a nation with half of the largest net worth gets half of 40%, which is 200 points. A value below 0 counts as 0, and if nobody has more than 0, nobody gets anything for that measure. Each category is rounded down once, at its end. Only nations with a seat that are still in the game are scored and compared: no minor nations and none that has lost.
+
+**The measures:**
+
+| Measure | What counts |
+| --- | --- |
+| Net worth | Money less the debt, all goods, and what the finished buildings of its provinces cost |
+| Income | The average income per hour, which also sets the [credit limit](#solvency): taxes and coins, but no trade, gifts or loans |
+| Food security | How many hours the food in stock lasts for its people and units, up to 24 |
+| Luxury supply | The luxuries in stock, up to what its artisans and masters use in 24 hours |
+| Reputation | From 0 to 100 |
+| Active treaties | The people of each partner. A partner is another nation in the game with which it has an embassy, a trade agreement or a pact in force |
+| Vassals and annexations | One for each vassal that it has and for each nation that it has annexed |
+| Congress wins | One for each [win](#congress) |
+| Army and navy strength | The strength that its units on land and at sea have now, without merchant ships |
+| War contribution | Its [war points](#peace-conferences) in all wars of the match, those that are over and those that go on |
+| Defended borders | One for each of its provinces that borders on water or on land that is not its own, is not occupied, and has a fort or one of its land units in it |
+
+- **Goods have the reference price** that a [liquidation](#solvency) starts from, never a market price. Otherwise two friends could trade one unit at a fantastic price and be rich.
+- **What is set aside is still its own:** open offers, what it has promised in proposals and treaties until it is handed over, what it has paid for buildings, surveys and recruits that are not ready, and cargo on its way to it. The cost of units that are ready counts no more: they are in the military score.
+- **Borrowed money makes nobody richer.** All that is still to be repaid on loans is taken off, with the interest. The lender gets it back in its net worth only as it is paid.
+- **Several treaties with one partner count once.** Its own vassals count as vassals and not as partners. Payments, subsidies, loans and embargoes are no partnership.
+- **War points** follow the rules of peace conferences: at most 100 against one enemy in one war, and none for a town that was lost again. They stay when the war ends.
+
+Ties are broken by the higher lowest category, then reputation, and then the nation that comes first in the match. Balanced nations are therefore favoured.
+
+**During play** the server works out the scores every hour. Players see the result when it is 6 hours old, as a word for each category of each nation, and nothing in the first hours:
+
+| Word | Points |
+| --- | --- |
+| Trailing | Below 200 |
+| Weak | 200 to 399 |
+| Average | 400 to 599 |
+| Strong | 600 to 799 |
+| Leading | 800 and more |
+
+A player sees its own nation in the same way and no better, because the exact share would tell how strong the hidden army or treasury of the leader is. There is no total and no order within a word. A nation that has lost is left out at once. The weights, the limits and the hours are in `content/balance/score.yaml`.
 
 Infinite matches end only with a last nation standing. They publish a season ranking every 30 days.
 

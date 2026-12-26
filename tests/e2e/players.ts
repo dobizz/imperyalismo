@@ -14,8 +14,16 @@ export async function player(page: Page, username: "alice" | "bob" | "carol", na
   await chooseName(page, name);
   const { account } = await (await page.request.get("/api/account/export")).json();
   // The game would sell this. The test writes it into its own database, which the server reads.
-  const database = (JSON.parse(process.env.E2E_DATABASE_URLS ?? "") as string[]).at(-1) ?? "";
-  execFileSync(program, ["premium", database, account.id]);
+  execFileSync(program, ["premium", database(), account.id]);
+}
+
+/** Makes a match that has not started end after some ticks, of which there are 5 in a second. */
+export function shorten(match: string, ticks: number) {
+  execFileSync(program, ["shorten", database(), match, String(ticks)]);
+}
+
+function database(): string {
+  return (JSON.parse(process.env.E2E_DATABASE_URLS ?? "") as string[]).at(-1) ?? "";
 }
 
 export async function another(browser: Browser, baseURL: string) {

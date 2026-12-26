@@ -31,7 +31,9 @@ type memory struct {
 	match     store.MatchToRun
 	snapshots map[int64]store.Snapshot
 	token     int64
-	held      bool
+	// results are those that were stored, of which there must never be more than one.
+	results []store.Results
+	held    bool
 	// fail returns an error for an operation that must not work.
 	fail func(operation string) error
 }
@@ -43,7 +45,7 @@ func newMemory() *memory {
 				{No: 1, User: "alice", Controller: store.ControllerHuman, Nation: "nation_a"},
 				{No: 2, Controller: store.ControllerBot, BotLevel: "easy", Nation: "nation_b"},
 			}},
-			RulesetVersion: "1", ContentHash: []byte{1}, Seed: []byte("sixteen byte seed"),
+			RulesetVersion: "1", ContentHash: []byte{1}, Seed: []byte("sixteen byte seed"), EndTick: 3_024_000,
 		},
 		snapshots: map[int64]store.Snapshot{},
 	}
@@ -160,9 +162,13 @@ func (s *memory) SaveSnapshot(_ context.Context, lease store.Lease, snapshot sto
 func (s *memory) SaveEliminations(_ context.Context, lease store.Lease, list []store.Elimination) error {
 	end, err := s.write("losers", lease)
 	defer end()
-	if err != nil {
-		return err
+	if err == nil {
+		s.eliminate(list)
 	}
+	return err
+}
+
+func (s *memory) eliminate(list []store.Elimination) {
 	seats := slices.Clone(s.match.Seats)
 	for _, e := range list {
 		if seat := &seats[e.Seat-1]; seat.Elimination == "" {
@@ -170,14 +176,15 @@ func (s *memory) SaveEliminations(_ context.Context, lease store.Lease, list []s
 		}
 	}
 	s.match.Seats = seats
-	return nil
 }
 
-func (s *memory) FinishMatch(_ context.Context, lease store.Lease, tick int64, winner int) error {
+func (s *memory) FinishMatch(_ context.Context, lease store.Lease, r store.Results) error {
 	end, err := s.write("finish", lease)
 	defer end()
-	if err == nil {
-		s.match.Status, s.match.WinnerSeat, s.match.CurrentTick = store.StatusFinished, winner, tick
+	if err == nil && s.match.Status == store.StatusRunning {
+		s.match.Status, s.match.WinnerSeat, s.match.CurrentTick = store.StatusFinished, r.Winner, r.Tick
+		s.eliminate(r.Losers)
+		s.results = append(s.results, r)
 	}
 	return err
 }
@@ -205,6 +212,10 @@ type plot struct {
 	second, first kernel.Tick
 	// wins says that the match is over once seat 2 has lost.
 	wins bool
+	// timed is when seat 1 wins because the time is up, or 0.
+	timed kernel.Tick
+	// broken makes it impossible to work out the results.
+	broken bool
 }
 
 func (g testGame) Fall(seat kernel.Seat) (victory.Fall, bool) {
@@ -220,6 +231,8 @@ func (g testGame) Fall(seat kernel.Seat) (victory.Fall, bool) {
 
 func (g testGame) Over() (victory.End, bool) {
 	switch {
+	case g.timed != 0 && g.Tick() >= g.timed:
+		return victory.End{Tick: g.timed, Winner: 1, Nation: "nation_a", TimeUp: true}, true
 	case g.wins && g.Tick() >= g.second:
 		return victory.End{Tick: g.second, Winner: 1, Nation: "nation_a"}, true
 	case g.first != 0 && g.Tick() >= max(g.first, g.second):
@@ -227,6 +240,24 @@ func (g testGame) Over() (victory.End, bool) {
 	}
 	return victory.End{}, false
 }
+
+func (g testGame) Results() (victory.Results, error) {
+	if g.broken {
+		return victory.Results{}, errNoResults
+	}
+	return victory.Results{
+		Ranking: []victory.Result{{Seat: 1, Rank: 1, Economy: int64(g.Tick()), Diplomacy: 2, Military: 3}, {Seat: 2, Rank: 2}},
+		Events: []victory.Event{
+			{Tick: 1, Kind: victory.Annexation, Seat: 2, Other: 1},
+			{Tick: 2, Kind: victory.Embargo, Seat: 1, Other: 2},
+			{Tick: 3, Kind: victory.Claim, Seat: 1, Other: 2, Province: "sussex"},
+			{Tick: 4, Kind: victory.Condemnation, Seat: 2, Other: 1},
+		},
+		Days: []victory.DayTotal{{Tick: 10, Seat: 1, Total: 700}},
+	}, nil
+}
+
+var errNoResults = errors.New("no results")
 
 func (p plot) rules(t *testing.T) Rules {
 	rules := testGames(t)
@@ -243,7 +274,7 @@ func (p plot) rules(t *testing.T) Rules {
 		return game, nil
 	}
 	rules.New = func(s Setup) (Game, error) { return with(begin(s)) }
-	rules.Restore = func(data []byte) (Game, error) { return with(restore(data)) }
+	rules.Restore = func(data []byte, end kernel.Tick) (Game, error) { return with(restore(data, end)) }
 	return rules
 }
 
@@ -269,13 +300,16 @@ func testGames(t *testing.T) Rules {
 			if want := map[kernel.Seat]string{1: "nation_a", 2: "nation_b"}; !maps.Equal(setup.Seats, want) {
 				t.Errorf("seats = %v, want %v", setup.Seats, want)
 			}
-			if setup.Days != 7 || string(setup.Seed) != "sixteen byte seed" {
-				t.Errorf("%d days with seed %q, want those of the match", setup.Days, setup.Seed)
+			if setup.Days != 7 || setup.EndTick != 3_024_000 || string(setup.Seed) != "sixteen byte seed" {
+				t.Errorf("%d days up to tick %d with seed %q, want those of the match", setup.Days, setup.EndTick, setup.Seed)
 			}
 			queue, loop := newLoop(t)
 			return testGame{Loop: loop, Queue: queue}, nil
 		},
-		Restore: func(snapshot []byte) (Game, error) {
+		Restore: func(snapshot []byte, end kernel.Tick) (Game, error) {
+			if end != 3_024_000 {
+				t.Errorf("restored a match that ends at %d", end)
+			}
 			queue, err := kernel.NewQueue(testRules())
 			if err != nil {
 				return nil, err
@@ -490,7 +524,7 @@ func TestMatchesThatCannotRun(t *testing.T) {
 		"other content": {func(_ *memory, c *HostConfig) { c.Rules.ContentHash = []byte{2} }, ErrOtherRules.Error()},
 		"no snapshot":   {func(s *memory, _ *HostConfig) { clear(s.snapshots) }, ErrNoSnapshot.Error()},
 		"only damaged snapshots": {func(_ *memory, c *HostConfig) {
-			c.Rules.Restore = func([]byte) (Game, error) { panic("bug in a decoder") }
+			c.Rules.Restore = func([]byte, kernel.Tick) (Game, error) { panic("bug in a decoder") }
 		}, ErrNoSnapshot.Error()},
 		"commands out of order": {func(s *memory, _ *HostConfig) {
 			delete(s.snapshots, 80)
@@ -712,12 +746,12 @@ func TestFirstSnapshotFails(t *testing.T) {
 			broken.Game = game
 			return broken, err
 		}
-		rules.Restore = func([]byte) (Game, error) { return broken, nil }
+		rules.Restore = func([]byte, kernel.Tick) (Game, error) { return broken, nil }
 		r := recovery{store: newMemory(), rules: rules, logger: slog.New(slog.DiscardHandler), lease: store.Lease{Match: matchID}}
 		if _, err := r.game(t.Context()); !errors.Is(err, errBroken) {
 			t.Errorf("game() = %v", err)
 		}
-		if _, err := r.open(store.Snapshot{RulesetVersion: "1"}); err == nil {
+		if _, err := r.open(store.Snapshot{RulesetVersion: "1"}, 0); err == nil {
 			t.Error("a snapshot without a hash was accepted")
 		}
 	}
@@ -812,12 +846,12 @@ func TestLostLeaseStopsARecovery(t *testing.T) {
 		once := false
 		v := startServer(t, s, func(c *HostConfig) {
 			restore := c.Rules.Restore
-			c.Rules.Restore = func(snapshot []byte) (Game, error) {
+			c.Rules.Restore = func(snapshot []byte, end kernel.Tick) (Game, error) {
 				if !once {
 					once = true
 					<-slow
 				}
-				return restore(snapshot)
+				return restore(snapshot, end)
 			}
 		})
 		s.takeAway()

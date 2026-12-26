@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
@@ -37,15 +38,20 @@ func (s *State) liquidate() error {
 	return nil
 }
 
-// runEnd ends the tick. The Congress votes only once it is known who is still in the game, and not after the match.
+// runEnd ends the tick. The Congress votes only once it is known who is still in the game, and not after the match. The time
+// is up only after all of that, so everything that happened in the last tick counts.
 func runEnd(s *State, tick kernel.Tick, random *kernel.Stream) error {
 	if err := runVictory(s, tick, random); err != nil {
 		return err
 	}
-	if _, over := s.Roll.Over(); !over {
-		s.Congress.Run(tick, s.Relations, s.delegates())
+	if _, over := s.Roll.Over(); over {
+		return nil
 	}
-	return nil
+	s.Congress.Run(tick, s.Relations, s.delegates())
+	if o, ok := s.Congress.Last(); ok && o.Tick == tick && o.Verdict == diplomacy.Adopted {
+		s.Archive.Adopt(tick, o.Resolution)
+	}
+	return s.runTime(tick)
 }
 
 // runVictory ends the tick for those that have lost in it. All of them lose together, so the order in which that is

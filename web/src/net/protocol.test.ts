@@ -133,6 +133,7 @@ const serverMessages: Record<string, ServerInit> = {
       matchOver: true,
       won: true,
       winner: "france",
+      timeUp: true,
     },
   },
   "server.notice": {

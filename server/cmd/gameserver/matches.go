@@ -5,6 +5,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	"github.com/dobizz/imperyalismo/server/internal/gateway"
 	"github.com/dobizz/imperyalismo/server/internal/match"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
@@ -14,9 +15,15 @@ func matchRules(set *content.Set) match.Rules {
 	return match.Rules{
 		Version: rulesetVersion, ContentHash: set.Hash[:],
 		New: func(setup match.Setup) (match.Game, error) {
-			return state.New(state.Config{Content: set, Seed: setup.Seed, Seats: setup.Seats, Days: setup.Days})
+			return state.New(state.Config{Content: set, Seed: setup.Seed, Seats: setup.Seats, Days: setup.Days, EndTick: setup.EndTick})
 		},
-		Restore: func(snapshot []byte) (match.Game, error) { return state.Restore(snapshot, set) },
+		Restore: func(snapshot []byte, endTick kernel.Tick) (match.Game, error) {
+			m, err := state.Restore(snapshot, set)
+			if err != nil {
+				return nil, err
+			}
+			return m, m.EndAt(endTick)
+		},
 	}
 }
 

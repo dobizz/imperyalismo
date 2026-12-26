@@ -79,6 +79,10 @@ CREATE TABLE matches (
   started_at       timestamptz,
   finished_at      timestamptz,
   winner_seat      smallint CHECK (winner_seat BETWEEN 1 AND 16),  -- NULL while the match goes on, or if nobody won
+  finished_tick    bigint CHECK (finished_tick > 0),
+  ended_by         text CHECK (ended_by IN ('time', 'last_nation', 'nobody')),
+  CONSTRAINT matches_ending_check CHECK (  -- a match that ended before there were results has neither
+    (finished_tick IS NULL) = (ended_by IS NULL) AND (finished_tick IS NULL OR status = 'finished')),
   CHECK ((duration_days IS NULL) = (end_tick IS NULL)),
   CHECK (is_private = (invite_code IS NOT NULL))
 );
@@ -147,6 +151,31 @@ CREATE TABLE match_results (
   military_score   integer NOT NULL CHECK (military_score BETWEEN 0 AND 1000),
   total_score      integer GENERATED ALWAYS AS (economy_score + diplomacy_score + military_score) STORED,
   PRIMARY KEY (match_id, seat_no),
+  FOREIGN KEY (match_id, seat_no) REFERENCES match_seats (match_id, seat_no) ON DELETE CASCADE
+);
+
+-- The timeline of the results. What it leaves out is how nations lost, which is in match_seats. The seats say who is meant,
+-- so nothing here names a player.
+CREATE TABLE match_events (
+  match_id      uuid NOT NULL,
+  event_no      smallint NOT NULL CHECK (event_no >= 1),
+  tick          bigint NOT NULL CHECK (tick >= 0),
+  kind          text NOT NULL CHECK (kind IN ('annexation', 'embargo', 'claim', 'condemnation')),
+  seat_no       smallint NOT NULL,  -- was annexed, or brought the resolution
+  other_seat    smallint NOT NULL CHECK (other_seat <> seat_no),
+  province_key  text,               -- only for a claim
+  PRIMARY KEY (match_id, event_no),
+  FOREIGN KEY (match_id, seat_no) REFERENCES match_seats (match_id, seat_no) ON DELETE CASCADE,
+  FOREIGN KEY (match_id, other_seat) REFERENCES match_seats (match_id, seat_no) ON DELETE CASCADE,
+  CHECK ((kind = 'claim') = (province_key IS NOT NULL))
+);
+
+CREATE TABLE match_daily_scores (
+  match_id     uuid NOT NULL,
+  seat_no      smallint NOT NULL,
+  tick         bigint NOT NULL CHECK (tick > 0),
+  total_score  smallint NOT NULL CHECK (total_score BETWEEN 0 AND 3000),
+  PRIMARY KEY (match_id, seat_no, tick),
   FOREIGN KEY (match_id, seat_no) REFERENCES match_seats (match_id, seat_no) ON DELETE CASCADE
 );
 
@@ -360,6 +389,7 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Commands, infinite match | Older than 90 days are removed once a newer snapshot exists |
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end |
+| Results with their timeline | As long as the match. They are written only when it ends |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
 
 Deleting an account removes the row in `users`, and with it the identities, sessions, email, name and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
@@ -368,6 +398,7 @@ Deleting an account removes the row in `users`, and with it the identities, sess
 - A match that the player hosts and that is still in the lobby is cancelled, because nobody else could start it.
 - A match that the player named after themselves is renamed.
 - When the player was last connected to a match is deleted, also for matches that have ended.
+- The results of a match stay for the others. They name a seat and its nation, and no longer a player.
 - Chat messages stay for the time above, without the accounts of the sender and the recipient. What the player muted is deleted.
 
-A player can download the same data as JSON first, with the last visit to each match, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+A player can download the same data as JSON first, with the last visit to each match, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

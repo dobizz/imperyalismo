@@ -3,6 +3,7 @@ syntax = "proto3";
 package imperyalismo.v1;
 
 import "imperyalismo/v1/congress.proto";
+import "imperyalismo/v1/score.proto";
 import "imperyalismo/v1/treaty.proto";
 
 option go_package = "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1;imperyalismov1";
@@ -41,6 +42,8 @@ message GameOver {
   bool won = 4;
   // The key of the nation that has won, once the match is over. Empty if none has.
   string winner = 5;
+  // Whether the match is over because its time was up. Otherwise it is over because at most one nation was left.
+  bool time_up = 6;
 }
 
 // EliminationRoute says how a nation lost the game. Only its own player learns of it.
@@ -173,6 +176,8 @@ message ViewSnapshot {
   Congress congress = 37;
   // The blockades of the ports of the nation, and its own of others.
   Blockades blockades = 38;
+  // How the nations did some hours ago. Not set in the first hours of a match.
+  Scoreboard scoreboard = 39;
 }
 
 // Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
@@ -734,6 +739,8 @@ message ViewDelta {
   Congress congress = 37;
   // All of it anew, in place of the last, and empty if the last one is over. Not set if it is the same.
   Blockades blockades = 38;
+  // All of it anew, in place of the last. Not set if it is the same.
+  Scoreboard scoreboard = 39;
 }
 
 // Vassalages is public, like the wars. What a vassal pays is only in the treaty, which the two have.

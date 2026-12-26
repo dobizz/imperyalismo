@@ -10,7 +10,7 @@ import (
 )
 
 // This file is about war points: what each side of a war has achieved against the other. They count only what both sides
-// can know anyway, and end with the war. See "Peace conferences" in docs/design/gameplay.md.
+// can know anyway, and end with the war. Only their sum is kept, for the score. See "Peace conferences" in docs/design/gameplay.md.
 
 // pointRules are the balance numbers of war points.
 type pointRules struct {
@@ -161,8 +161,30 @@ func (x *Wars) CountTowns(w *world.World, tick kernel.Tick) {
 	}
 }
 
-// forgetPoints ends the points of a war.
+// Earned returns the points of a nation in all its wars, those that are over and those that go on. The points for a town
+// that it lost again before the end of a war are not among them. What it did in several wars with one enemy adds up.
+func (x *Wars) Earned(nation world.NationID) int64 {
+	if !x.has(nation) {
+		return 0
+	}
+	sum := x.earned[nation-1]
+	for _, s := range x.scores {
+		if s.nation == nation {
+			sum += s.points
+		}
+	}
+	for _, p := range x.prizes {
+		if p.nation == nation {
+			sum += p.points
+		}
+	}
+	return sum
+}
+
+// forgetPoints ends the points of a war. Both sides keep theirs for the score.
 func (x *Wars) forgetPoints(a, b world.NationID) {
+	x.earned[a-1] += x.Points(a, b)
+	x.earned[b-1] += x.Points(b, a)
 	between := func(m, n world.NationID) bool { return m == a && n == b || m == b && n == a }
 	x.scores = slices.DeleteFunc(x.scores, func(s score) bool { return between(s.nation, s.enemy) })
 	x.prizes = slices.DeleteFunc(x.prizes, func(p prize) bool { return between(p.nation, p.enemy) })
@@ -199,6 +221,19 @@ func (x *Wars) StatePoints(c *kernel.Coder) {
 		if !fits(p.nation, p.enemy, p.points) || p.province == 0 || i > 0 && comparePrizes(x.prizes[i-1], p) >= 0 {
 			c.Fail("the points for towns are not valid")
 			return
+		}
+	}
+}
+
+// mostEarned is far more than a nation can get in a match, and leaves room for what it gets after one is read.
+const mostEarned = 1 << 40
+
+// StateEarned codes the points of the wars that are over, which version 17 of snapshots added.
+func (x *Wars) StateEarned(c *kernel.Coder) {
+	for i := range x.earned {
+		kernel.CodeInt(c, &x.earned[i])
+		if c.Reading() && c.Err() == nil && (x.earned[i] < 0 || x.earned[i] > mostEarned) {
+			c.Fail("the points of past wars are not valid")
 		}
 	}
 }

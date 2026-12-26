@@ -99,6 +99,10 @@ type Vision struct {
 	congressRevision uint64
 	// eliminated is what all views say about those that have lost the game.
 	eliminated []*pb.EliminatedNation
+	// scoreboard is what all views say about the scores, or nil in the first hours, and scoreboardFalls how many nations
+	// had lost when it was made.
+	scoreboard      *pb.Scoreboard
+	scoreboardFalls int
 }
 
 // state is the part of a world that vision depends on.
@@ -381,6 +385,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readPeace()
 	v.readVassals()
 	v.readEliminations()
+	v.readScoreboard() // After the eliminations.
 	v.readCongress()
 	v.writeJournals()
 }

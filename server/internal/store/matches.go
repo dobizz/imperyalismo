@@ -26,6 +26,9 @@ const (
 // maxOpenMatches is the longest list of open matches.
 const maxOpenMatches = 100
 
+// maxFinishedMatches is the longest list of matches that are over.
+const maxFinishedMatches = 20
+
 // Match is a match as the lobby knows it. It leaves out the seed, which no player may learn.
 type Match struct {
 	ID   MatchID
@@ -42,6 +45,9 @@ type Match struct {
 	CreatedAt  time.Time
 	// WinnerSeat is 0 as long as nobody has won.
 	WinnerSeat int
+	// EndedBy is one of the EndedBy constants, and empty as long as the match goes on and for one from before there were
+	// results.
+	EndedBy string
 	// Seats are the taken seats in order of their number.
 	Seats []Seat `db:"-"`
 }
@@ -194,6 +200,17 @@ func (s *Store) ActiveMatches(ctx context.Context, user UserID) ([]Match, error)
 	return matches, wrap("list active matches", err)
 }
 
+// FinishedMatches lists the matches that are over and in which the player has a seat, the one that ended last first. An old
+// one falls off the list.
+func (s *Store) FinishedMatches(ctx context.Context, user UserID) ([]Match, error) {
+	matches, err := readMatches(ctx, s.pool, `
+		JOIN match_seats s ON s.match_id = m.id
+		WHERE s.user_id = $1 AND m.status = 'finished'
+		ORDER BY m.finished_at DESC NULLS LAST, m.id DESC
+		LIMIT $2`, user, maxFinishedMatches)
+	return matches, wrap("list finished matches", err)
+}
+
 // lockPlayer keeps other transactions from changing which matches the player is in, and returns the
 // number of active ones. Counting is a statement of its own so that it sees what others did while
 // this one waited for the lock.
@@ -242,7 +259,7 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 		SELECT m.id, m.name, coalesce(m.host_user_id::text, '') AS host, m.status,
 			coalesce(m.duration_days, 0) AS duration_days, m.max_seats, m.is_private AS private,
 			coalesce(m.invite_code, '') AS invite_code, m.created_at,
-			coalesce(m.winner_seat, 0) AS winner_seat
+			coalesce(m.winner_seat, 0) AS winner_seat, coalesce(m.ended_by, '') AS ended_by
 		FROM matches m `+rest, args...)
 	if err != nil {
 		return nil, err

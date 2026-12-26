@@ -752,6 +752,11 @@ func TestWorth(t *testing.T) {
 	if reference <= 0 || g.x.Worth("grain") != reference || g.x.Worth("atlantis") != 0 {
 		t.Fatalf("worth %d, reference %d", g.x.Worth("grain"), reference)
 	}
+	defer func() { // Whatever was paid.
+		if g.x.Reference("grain") != reference || g.x.Reference(economy.Money) != 0 {
+			t.Errorf("reference prices %d and %d", g.x.Reference("grain"), g.x.Reference(economy.Money))
+		}
+	}()
 	at := kernel.Tick(0)
 	trade := func(units, price int64, partners ...world.NationID) {
 		g.post(at+minute-1, 1, Sell, units, price, partners...)

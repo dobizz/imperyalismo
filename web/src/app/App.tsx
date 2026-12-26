@@ -9,6 +9,7 @@ import { keepInvite } from "../features/lobby/invite";
 import { LobbyScreen } from "../features/lobby/LobbyScreen";
 import { MatchLobby } from "../features/lobby/MatchLobby";
 import { MatchScreen } from "../features/match/MatchScreen";
+import { ResultsScreen } from "../features/results/ResultsScreen";
 import { request } from "../net/api";
 import { leave } from "../net/leave";
 import "./app.css";
@@ -18,6 +19,7 @@ import { usePath } from "./usePath";
 const uuid = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const MAP = new RegExp(`^/match(?:/(${uuid}))?$`);
 const LOBBY = new RegExp(`^/lobby/(${uuid})$`);
+const RESULTS = new RegExp(`^/results/(${uuid})$`);
 
 export function App() {
   const path = usePath();
@@ -93,6 +95,10 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
   }
   if (path === "/lobby/new") {
     return <CreateScreen playerName={user.display_name} />;
+  }
+  const [, over] = RESULTS.exec(path) ?? [];
+  if (over) {
+    return <ResultsScreen key={over} id={over} />;
   }
   const [, match] = LOBBY.exec(path) ?? [];
   return match ? <MatchLobby key={match} id={match} /> : <h2>There is no such page</h2>;
