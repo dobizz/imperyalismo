@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
+import { resultsPage } from "../results/results";
 import { join, useInvite } from "./invite";
 import { JoinForm } from "./JoinForm";
 import {
@@ -19,9 +20,16 @@ import { usePolled } from "./usePolled";
 
 const PAUSE = 10_000;
 
+interface Lists {
+  open: Summary[];
+  mine: Summary[];
+  /** The last ones that are over. Missing if the server is older than the client. */
+  finished?: Summary[];
+}
+
 /** The player's matches, the ones they can join, and the ways to start or find another. */
 export function LobbyScreen() {
-  const { data, error } = usePolled<{ open: Summary[]; mine: Summary[] }>(MATCHES, PAUSE);
+  const { data, error } = usePolled<Lists>(MATCHES, PAUSE);
   const { busy, problem, run } = useAction();
   const invite = useInvite();
 
@@ -64,6 +72,24 @@ export function LobbyScreen() {
               ))}
             </ul>
           </section>
+          {data.finished && data.finished.length > 0 && (
+            <section aria-labelledby="finished">
+              <h3 id="finished">Finished matches</h3>
+              <ul className="matches">
+                {data.finished.map((match) => (
+                  <MatchItem key={match.id} match={match} title={<strong>{match.name}</strong>}>
+                    <Link
+                      to={resultsPage(match.id)}
+                      className="button quiet"
+                      label={`Results: ${match.name}`}
+                    >
+                      Results
+                    </Link>
+                  </MatchItem>
+                ))}
+              </ul>
+            </section>
+          )}
           <section aria-labelledby="open">
             <h3 id="open">Open matches</h3>
             {data.open.length === 0 && (

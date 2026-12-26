@@ -2,6 +2,7 @@ import { Link } from "../../app/Link";
 import type { Elimination } from "../lobby/lobby";
 import { lobbyPage } from "../lobby/lobby";
 import { PageHeading } from "../lobby/PageHeading";
+import { resultsPage } from "../results/results";
 import type { Outcome } from "./outcome";
 
 const TITLES: Readonly<Record<Outcome["kind"], string>> = {
@@ -23,7 +24,7 @@ const REASONS: Readonly<Record<Elimination, string>> = {
 export function OverScreen({
   id,
   name,
-  outcome: { kind, route, finished, winner },
+  outcome: { kind, route, finished, winner, timeUp },
   nationName,
 }: {
   id: string;
@@ -37,7 +38,12 @@ export function OverScreen({
     <main className="shell">
       {name && <p>{name}</p>}
       <PageHeading>{TITLES[kind]}</PageHeading>
-      {kind === "won" && <p>Your nation is the last one standing.</p>}
+      {finished && timeUp && <p>The time of the match was up, so the scores decided.</p>}
+      {kind === "won" && (
+        <p>
+          {timeUp ? "Your nation has the highest score." : "Your nation is the last one standing."}
+        </p>
+      )}
       {kind === "lost" && route && <p>{REASONS[route]}</p>}
       {kind === "lost" && lives && (
         <p>If your nation had land left, it goes on as a minor nation, which no player leads.</p>
@@ -48,6 +54,11 @@ export function OverScreen({
         <p>
           {finished ? "The match is over." : "The match goes on without you."} You cannot join it
           again.
+        </p>
+      )}
+      {finished && (
+        <p>
+          <Link to={resultsPage(id)}>Results</Link>
         </p>
       )}
       <p>

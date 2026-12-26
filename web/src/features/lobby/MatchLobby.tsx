@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
 import { request } from "../../net/api";
+import { resultsPage } from "../results/results";
 import { forgetInvite, inviteLink, join, readInvite, useInvite } from "./invite";
 import { JoinForm } from "./JoinForm";
 import {
@@ -57,7 +58,12 @@ export function MatchLobby({ id }: { id: string }) {
       <p role="status">{latest}</p>
       {error !== undefined && <p role="alert">{problemText(error)}</p>}
       {match.status === "cancelled" && <p className="notice">This match was cancelled.</p>}
-      {match.status === "finished" && <p className="notice">This match is over.</p>}
+      {match.status === "finished" && (
+        <p className="notice">
+          This match is over.{" "}
+          {inMatch && match.ended_by && <Link to={resultsPage(id)}>See the results</Link>}
+        </p>
+      )}
       {isUnderWay(match.status) && (
         <p className="notice">
           {own?.eliminated ? "You have lost this match. " : "This match has started. "}

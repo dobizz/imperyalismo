@@ -11,6 +11,8 @@ export interface Outcome {
   readonly finished: boolean;
   /** The key of the nation that won, or empty. */
   readonly winner: string;
+  /** The match ended because its time was up, so the scores decided. */
+  readonly timeUp: boolean;
 }
 
 const ROUTES: Partial<Record<EliminationRoute, Elimination>> = {
@@ -29,7 +31,11 @@ export function outcomeOf(
   const own = match?.seats.find((seat) => seat.you);
   const first = match?.seats.find((seat) => seat.seat_no === match.winner);
   const finished = over?.matchOver === true || match?.status === "finished";
-  const rest = { finished, winner: over?.winner || (first?.nation ?? "") };
+  const rest = {
+    finished,
+    winner: over?.winner || (first?.nation ?? ""),
+    timeUp: over?.timeUp === true || match?.ended_by === "time",
+  };
   if (over?.won || first?.you) {
     return { kind: "won", ...rest };
   }
