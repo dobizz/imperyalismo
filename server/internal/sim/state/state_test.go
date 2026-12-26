@@ -522,6 +522,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Conferences.war", "Conferences.length", "Conferences.pause", "Conferences.least", "Conferences.provinces",
 		"Conferences.province", "Conferences.capital", "Conferences.share", "Conferences.ducats", // From the content.
 		"Conferences.revision", "Military.felled", // Only for vision, and nothing between two ticks.
+		"Military.disbanded", "Market.deals", "Book.acts", // The same, see journalOf in journal_test.go.
 		"Espionage.revision",
 		"Duties.answer", "Duties.revision", // From the content, and only tells vision to look again.
 		"Ledger.revision", "Economy.revision", "Tech.revision", "Military.revision", // They only tell vision to look again.

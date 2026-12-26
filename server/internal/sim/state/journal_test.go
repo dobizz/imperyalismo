@@ -13,8 +13,13 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 )
 
+// journalOf also checks that nothing waits for the journals between two ticks, because a snapshot would lose it.
 func journalOf(t *testing.T, m *Match, seat kernel.Seat) []vision.Entry {
 	t.Helper()
+	news := newsBook{m.State()}
+	if acts, deals, units := news.Acts(), news.Deals(), news.Disbanded(); len(acts)+len(deals)+len(units) > 0 {
+		t.Errorf("not yet in the journals: %v, %v and %v", acts, deals, units)
+	}
 	list, ok := m.Journal(seat)
 	if !ok {
 		t.Fatalf("seat %d has no journal", seat)
