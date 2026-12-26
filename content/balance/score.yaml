@@ -1,0 +1,41 @@
+# The scores of the nations, see "Score" in docs/design/gameplay.md.
+
+# How much each measure counts in its category. The numbers of a category add up to 100.
+- key: score_economy_net_worth # percent of the economy score
+  value: 40
+- key: score_economy_income # percent of the economy score
+  value: 30
+- key: score_economy_food_security # percent of the economy score
+  value: 15
+- key: score_economy_luxury_supply # percent of the economy score
+  value: 15
+- key: score_diplomacy_reputation # percent of the diplomacy score
+  value: 30
+- key: score_diplomacy_treaties # percent of the diplomacy score
+  value: 30
+- key: score_diplomacy_vassals # percent of the diplomacy score
+  value: 25
+- key: score_diplomacy_congress # percent of the diplomacy score
+  value: 15
+- key: score_military_strength # percent of the military score
+  value: 50
+- key: score_military_war # percent of the military score
+  value: 30
+- key: score_military_borders # percent of the military score
+  value: 20
+
+# Stocks of food and luxuries count up to what lasts this long. More of them is only net worth.
+- key: score_supply_hours # hours
+  value: 24
+
+# What players see during the match is this old, and only one of five bands: below the first number, and from each on.
+- key: score_delay_hours # hours
+  value: 6
+- key: score_band_weak # points from which a category is weak
+  value: 200
+- key: score_band_average # points from which a category is average
+  value: 400
+- key: score_band_strong # points from which a category is strong
+  value: 600
+- key: score_band_leading # points from which a category is leading
+  value: 800
