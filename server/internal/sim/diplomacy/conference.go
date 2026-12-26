@@ -189,7 +189,7 @@ func (x *Conferences) Cost(w *world.World, wars *Wars, nation, enemy world.Natio
 	if x.recognised != nil && x.recognised(nation, id) {
 		return (cost*min(x.claim, x.share) + 99) / 100
 	}
-	if at, _ := w.Province(id); at.Holder() == nation || slices.Contains(wars.homelands, homeland{nation, id}) {
+	if at, _ := w.Province(id); at.Holder() == nation || slices.Contains(wars.homelandsOf(nation), id) {
 		cost = (cost*x.share + 99) / 100
 	}
 	return cost
