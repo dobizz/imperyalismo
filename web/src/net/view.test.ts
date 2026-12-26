@@ -180,6 +180,7 @@ test("an empty delta changes only the tick", () => {
     "vassals",
     "annexed",
     "congress",
+    "scoreboard",
     "treaties",
   ] as const) {
     expect(after[part]).toBe(before[part]);
@@ -1021,6 +1022,17 @@ test("a delta replaces the Congress", () => {
   const after = applyDelta(before, delta({ congress: { session: 2 } }));
   expect(after.congress).toMatchObject({ session: 2 });
   expect(after.congress?.favour).toBeUndefined();
+});
+
+test("a delta replaces the standings", () => {
+  expect(fromSnapshot(create(ViewSnapshotSchema)).scoreboard).toBeNull();
+  const nations = [{ nation: "mali", economy: 1 }, { nation: "ming" }];
+  const before = fromSnapshot(create(ViewSnapshotSchema, { scoreboard: { tick: 5, nations } }));
+  expect(before.scoreboard).toMatchObject({ tick: 5, nations });
+  expect(applyDelta(before, delta({})).scoreboard).toBe(before.scoreboard);
+  const after = applyDelta(before, delta({ scoreboard: { tick: 6, nations: [nations[1] ?? {}] } }));
+  expect(after.scoreboard).toMatchObject({ tick: 6, nations: [nations[1]] });
+  expect(after.scoreboard?.nations).toHaveLength(1);
 });
 
 test("minor nations change one by one", () => {

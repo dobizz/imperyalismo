@@ -36,6 +36,7 @@ export const PAGES = [
   "Write a treaty",
   "Calls",
   "Congress",
+  "Standings",
   "Messages",
 ] as const;
 export type Page = (typeof PAGES)[number];

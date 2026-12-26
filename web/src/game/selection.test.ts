@@ -51,6 +51,7 @@ function view(...units: Unit[]): View {
     annexed: new Map(),
     eliminated: new Map(),
     congress: null,
+    scoreboard: null,
     treaties: [],
   };
 }
