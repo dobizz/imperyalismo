@@ -59,7 +59,9 @@ import (
 // Version 17 added the points of the wars that are over, and the bands of the scores of the last hours.
 //
 // Version 18 added the total scores of the days and the adopted resolutions, for the results of the match.
-const SnapshotVersion = 18
+//
+// Version 19 added the places of the nations at the end of the last seasons.
+const SnapshotVersion = 19
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

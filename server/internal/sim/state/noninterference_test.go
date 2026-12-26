@@ -3013,6 +3013,24 @@ var leaks = map[string]leak{
 			}
 		})
 	},
+	"the places of a season that waits to be shown": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			season := &pb.Season{Number: 1}
+			for i, nation := range p.seasonNow(s) {
+				season.Places = append(season.Places, &pb.SeasonPlace{Place: uint32(i + 1), Nation: p.keys[nation]}) //nolint:gosec // At most 16.
+			}
+			view.Scoreboard = &pb.Scoreboard{Seasons: []*pb.Season{season}}
+		})
+	},
+	"the exact totals in the places of a season": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeView(batch, func(view *pb.ViewSnapshot) {
+			season := &pb.Season{Number: 1}
+			for _, x := range p.exactScores(s) {
+				season.Places = append(season.Places, &pb.SeasonPlace{Place: uint32(x.Total())}) //nolint:gosec // At most 3,000.
+			}
+			view.Scoreboard = &pb.Scoreboard{Seasons: []*pb.Season{season}}
+		})
+	},
 	"who leads": func(p *pair, s *side, batch []delivery) []delivery {
 		return p.changeView(batch, func(view *pb.ViewSnapshot) {
 			view.Scoreboard = &pb.Scoreboard{Nations: []*pb.NationBands{{Nation: p.keys[p.exactScores(s)[0].Nation]}}}
@@ -3088,6 +3106,14 @@ func (p *pair) exactScores(s *side) []victory.Score {
 		p.t.Fatal(err)
 	}
 	return list
+}
+
+// seasonNow returns the order that a season has which ends now.
+func (p *pair) seasonNow(s *side) []world.NationID {
+	const season = 30 * victory.Day
+	board := victory.NewBoard(s.State().Board.Rules())
+	board.EndSeason(season, p.exactScores(s))
+	return board.Seasons(season + 6*hour)[0].Order
 }
 
 // newestBoard returns a board with only the bands of now, as if they were of tick 0.

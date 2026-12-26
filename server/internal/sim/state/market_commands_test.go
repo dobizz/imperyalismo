@@ -337,7 +337,18 @@ func addedIn17(t *testing.T, s *State) int {
 // addedIn18 returns how many bytes of the state came with version 18.
 func addedIn18(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, s.Archive)) - len(encoded(t, nothing{}))
+	return len(encoded(t, s.Archive)) - len(encoded(t, nothing{})) + addedIn19(t, s)
+}
+
+// seasons codes what version 19 added.
+type seasons struct{ s *State }
+
+func (x seasons) State(c *kernel.Coder) { x.s.Board.StateSeasons(c) }
+
+// addedIn19 returns how many bytes of the state came with version 19.
+func addedIn19(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, seasons{s})) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.
