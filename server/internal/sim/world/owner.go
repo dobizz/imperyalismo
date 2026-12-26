@@ -22,3 +22,22 @@ func (w *World) SetOwner(id ProvinceID, owner NationID) error {
 	w.provinces.rows[i].Owner = owner
 	return nil
 }
+
+// Holders appends the owner and the occupier of every province to two lists, by ID. It is for rules that look at all of
+// them in every tick, which takes far longer with [World.Provinces].
+func (w *World) Holders(owners, occupiers []NationID) (o, c []NationID) {
+	for i := range w.provinces.rows {
+		p := &w.provinces.rows[i]
+		owners, occupiers = append(owners, p.Owner), append(occupiers, p.Occupier)
+	}
+	return owners, occupiers
+}
+
+// Lands returns how many provinces each nation owns, by ID. At 0 are those that nobody owns.
+func (w *World) Lands() []int {
+	lands := make([]int, w.nations.last+1)
+	for i := range w.provinces.rows {
+		lands[w.provinces.rows[i].Owner]++
+	}
+	return lands
+}
