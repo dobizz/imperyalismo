@@ -1,4 +1,4 @@
-import { type NationBands, ScoreBand } from "../../net/gen/imperyalismo/v1/score_pb";
+import { type NationBands, ScoreBand, type Season } from "../../net/gen/imperyalismo/v1/score_pb";
 import { formatMinutes, TICKS_PER_MINUTE } from "../technology/time";
 import type { PageProps } from "./shared";
 
@@ -23,6 +23,28 @@ const CATEGORIES: readonly (readonly [string, (bands: NationBands) => ScoreBand,
 ];
 
 const wordOf = (band: ScoreBand) => WORDS.get(band) ?? "unknown";
+
+type SeasonProps = Pick<PageProps, "own" | "nationName" | "minute"> & { season: Season };
+
+function SeasonPlaces({ season, own, nationName, minute }: SeasonProps) {
+  const title = `Season ${season.number}`;
+  const age = Math.max(0, minute - Math.floor(season.tick / TICKS_PER_MINUTE));
+  return (
+    <>
+      <h5>
+        {title}, ended {formatMinutes(age)} ago
+      </h5>
+      <ol className="summary" aria-label={`Places of season ${season.number}`}>
+        {season.places.map(({ place, nation }) => (
+          <li key={nation}>
+            Place {place}: <strong>{nationName(nation)}</strong>
+            {nation === own && " (you)"}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
 /** How the nations did some hours ago, in words. The server says no more, not even about the player's own nation. */
 export function StandingsPage({ scoreboard, own, nationName, minute }: PageProps) {
@@ -58,6 +80,20 @@ export function StandingsPage({ scoreboard, own, nationName, minute }: PageProps
         </>
       ) : (
         <p>There are no standings yet. The first ones come some hours after the start.</p>
+      )}
+      {scoreboard && scoreboard.seasons.length > 0 && (
+        <>
+          <h4>Places at the end of each season</h4>
+          <p className="hint">
+            A match without an end has a ranking for each season. It shows some hours after the
+            season is over, and is the same for everybody. It tells who was ahead and not by how
+            much: the points stay secret. Nations that have lost since are left out, and the others
+            keep their places.
+          </p>
+          {scoreboard.seasons.toReversed().map((season) => (
+            <SeasonPlaces key={season.number} {...{ season, own, nationName, minute }} />
+          ))}
+        </>
       )}
       <h4>What the words mean</h4>
       <p className="hint">
