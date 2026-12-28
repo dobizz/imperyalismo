@@ -24,6 +24,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/match"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
@@ -70,6 +71,10 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 	if err := bots.CheckLevels(set); err != nil {
 		return nil, fmt.Errorf("load CONTENT_DIR: %w", err)
 	}
+	away, err := bots.CaretakerAfter(set)
+	if err != nil {
+		return nil, fmt.Errorf("load CONTENT_DIR: %w", err)
+	}
 	// This does not connect, so the server starts and stays alive without a
 	// database. /readyz reports whether the database can be reached.
 	db, err := store.OpenPool(ctx, cfg.DatabaseURL.Reveal())
@@ -84,7 +89,9 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		ClientSecret: cfg.OIDCClientSecret.Reveal(),
 		PublicURL:    cfg.PublicURL,
 	}, data, logger)
-	host := match.NewHost(match.HostConfig{Store: data, Rules: matchRules(set), Logger: logger})
+	host := match.NewHost(match.HostConfig{
+		Store: data, Rules: matchRules(set), CaretakerAfter: kernel.Tick(away) * kernel.Tick(kernel.Governance), Logger: logger,
+	})
 	roomsConfig := lobbyConfig(set)
 	roomsConfig.SeatsChanged = host.SeatsChanged
 	rooms := lobby.New(data, billing.NewEntitlements(data), roomsConfig)
@@ -94,7 +101,8 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		Limits: limits,
 	})
 	players := driver.New(driver.Config{
-		Matches: botMatches(host), Content: set, Limits: limits, Brain: planner.New, Metrics: metrics.Bots(), Logger: logger,
+		Matches: botMatches(host), Content: set, Limits: limits, Brain: planner.New,
+		Caretaker: planner.Caretaker, Metrics: metrics.Bots(), Logger: logger,
 	})
 	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), sockets}
 	payments, err := newPayments(cfg, data, logger)

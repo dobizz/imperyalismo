@@ -40,6 +40,9 @@ type Match interface {
 	Seats() []store.Seat
 	Tick() kernel.Tick
 	Done() <-chan struct{}
+	// Away and Caretake are for caretakers, as in [match.Match].
+	Away(seat kernel.Seat) bool
+	Caretake(ctx context.Context, seat kernel.Seat, v match.Viewer, dismissed func()) (*match.Care, error)
 }
 
 // Config describes a Driver. Matches, Content and Limits are required.
@@ -51,13 +54,15 @@ type Config struct {
 	Limits *gateway.Limits
 	// Brain starts the brain of a bot, or is nil for one that does nothing.
 	Brain bots.New
+	// Caretaker starts the brain of a bot that looks after the nation of a player who is away. If it is nil, nobody does.
+	Caretaker bots.New
 	// Thinkers is how many brains may think at the same time, or 0 for half of the processors.
 	Thinkers int
 	Metrics  *telemetry.Bots
 	Logger   *slog.Logger
 }
 
-// Driver runs a bot for each seat of a running match that a bot controls.
+// Driver runs a bot for each seat of a running match that a bot controls, and a caretaker for each whose player is away.
 type Driver struct {
 	config Config
 	// thinking has a value for each brain that thinks now.
@@ -105,15 +110,18 @@ func (d *Driver) sync(ctx context.Context, running map[seatKey]*bot) {
 	wanted := map[seatKey]*bot{}
 	for id, m := range d.config.Matches() {
 		for _, s := range m.Seats() {
-			if s.Controller != store.ControllerBot || s.Elimination != "" {
-				continue
-			}
 			seat := kernel.Seat(s.No) //nolint:gosec // The database allows 1 to 16.
-			wanted[seatKey{id, seat}] = &bot{driver: d, id: id, match: m, seat: seat, level: s.BotLevel}
+			switch {
+			case s.Elimination != "":
+			case s.Controller == store.ControllerBot:
+				wanted[seatKey{id, seat}] = &bot{driver: d, id: id, match: m, seat: seat, level: s.BotLevel}
+			case d.config.Caretaker != nil && m.Away(seat):
+				wanted[seatKey{id, seat}] = &bot{driver: d, id: id, match: m, seat: seat, level: bots.CaretakerLevel, caretaker: true}
+			}
 		}
 	}
 	for key, b := range running {
-		if w := wanted[key]; w == nil || w.match != b.match || w.level != b.level || b.unseated.Load() {
+		if w := wanted[key]; w == nil || w.match != b.match || w.level != b.level || w.caretaker != b.caretaker || b.unseated.Load() {
 			b.stop()
 			delete(running, key)
 		}
@@ -145,7 +153,10 @@ type bot struct {
 	match  Match
 	seat   kernel.Seat
 	level  string
-	stop   context.CancelFunc
+	// caretaker is set if the seat is that of a player who is away.
+	caretaker bool
+	care      *match.Care // Is nil for others.
+	stop      context.CancelFunc
 
 	turns Turns // Only View uses it.
 	// busy is set from the moment that View hands over a sight until the bot is done with it. So there is
@@ -159,7 +170,7 @@ type bot struct {
 	player *Player     // Only the goroutine of the bot, or that of the brain while it thinks.
 	last   kernel.Tick // When the command before runs.
 
-	// unseated is set when the bot stops because a person has the seat. That person may leave before the driver looks again,
+	// unseated is set when the bot stops because a person has the seat, or is back. That person may leave before the driver looks again,
 	// and then the seat needs a new bot.
 	unseated atomic.Bool
 }
@@ -189,17 +200,25 @@ func (b *bot) View(feed *vision.Feed, ran []match.Ran) {
 func (b *bot) Over(*pb.GameOver, []match.Ran) { b.stop() }
 
 func (b *bot) logger() *slog.Logger {
+	if b.caretaker { // Nobody may learn who is away, also not from the logs.
+		return b.driver.config.Logger
+	}
 	return b.driver.config.Logger.With("match", string(b.id), "seat", int(b.seat))
 }
 
 func (b *bot) run(ctx context.Context) {
+	brain := b.driver.config.Brain
+	if b.caretaker {
+		brain = b.driver.config.Caretaker
+	}
 	b.player = NewPlayer(PlayerConfig{
-		Content: b.driver.config.Content, Brain: b.driver.config.Brain, Level: b.level,
+		Content: b.driver.config.Content, Brain: brain, Level: b.level, Caretaker: b.caretaker,
 		Seed: newSeed(), NewID: newID,
 	})
-	detach, err := b.match.Attach(ctx, b.seat, b)
+	detach, err := b.attach(ctx)
 	if err != nil {
-		if ctx.Err() == nil && !errors.Is(err, match.ErrStopped) && !errors.Is(err, match.ErrGameOver) {
+		b.unseated.Store(errors.Is(err, match.ErrNotAway))
+		if ctx.Err() == nil && !errors.Is(err, match.ErrStopped) && !errors.Is(err, match.ErrGameOver) && !errors.Is(err, match.ErrNotAway) {
 			b.logger().Error("bot does not start", "error", err)
 		}
 		return
@@ -221,6 +240,21 @@ func (b *bot) run(ctx context.Context) {
 			b.busy.Store(false)
 		}
 	}
+}
+
+// attach lets the bot watch its seat.
+func (b *bot) attach(ctx context.Context) (detach func(), err error) {
+	if !b.caretaker {
+		return b.match.Attach(ctx, b.seat, b)
+	}
+	b.care, err = b.match.Caretake(ctx, b.seat, b, func() { // The player is back.
+		b.unseated.Store(true)
+		b.stop()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return b.care.End, nil
 }
 
 // turn lets the brain decide and gives its commands to the match. It returns false if the bot has to stop.
@@ -323,12 +357,18 @@ func (b *bot) submit(ctx context.Context, o Order) bool {
 		b.note(o.ID, kernel.RateLimited, 0)
 		return true
 	}
-	if !b.controls() {
+	give := b.give
+	if b.caretaker {
+		give = b.care.Submit // It asks the match itself whether the player is still away.
+	} else if !b.controls() {
 		b.unseated.Store(true)
 		return false // A person has the seat now.
 	}
-	receipt, err := b.match.Submit(ctx, b.seat, store.SourceBot, o.ID, o.Payload)
+	receipt, err := give(ctx, o.ID, o.Payload)
 	switch {
+	case errors.Is(err, match.ErrNotAway):
+		b.unseated.Store(true)
+		return false
 	case ctx.Err() != nil || errors.Is(err, match.ErrStopped):
 		return false
 	case errors.Is(err, match.ErrRefused):
@@ -341,6 +381,10 @@ func (b *bot) submit(ctx context.Context, o Order) bool {
 		b.last = receipt.Tick
 	}
 	return true
+}
+
+func (b *bot) give(ctx context.Context, id kernel.CommandID, payload []byte) (kernel.Receipt, error) {
+	return b.match.Submit(ctx, b.seat, store.SourceBot, id, payload)
 }
 
 // note records the result of a command of the bot, and counts those that did not run.

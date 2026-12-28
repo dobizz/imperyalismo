@@ -89,6 +89,9 @@ func (b *table) sit(level string, botSeats ...int) {
 	b.seats.Store(&seats)
 }
 
+// awayAfter is after how many ticks a caretaker comes at a table: two minutes, so that the tests do not take long.
+const awayAfter = 600
+
 // newTable starts a match of two seats that are people's. Call it inside a synctest bubble.
 func newTable(t *testing.T) *table {
 	t.Helper()
@@ -113,8 +116,12 @@ func newTable(t *testing.T) *table {
 	start := time.Now()
 	b.Match, err = match.Start(context.Background(), match.Config{
 		Simulation: b.game, Commands: b.game, Log: b, Feed: b.game.Feed,
-		Over:  func(seat kernel.Seat) *pb.GameOver { return match.GameOver(b.game, seat) },
-		Ended: func() bool { _, over := b.game.Over(); return over },
+		Over:           func(seat kernel.Seat) *pb.GameOver { return match.GameOver(b.game, seat) },
+		Ended:          func() bool { _, over := b.game.Over(); return over },
+		CaretakerAfter: awayAfter,
+		LastVisit: func(seat kernel.Seat) (kernel.Tick, bool) {
+			return 0, b.Seats()[seat-1].Controller == store.ControllerHuman
+		},
 		OnTick: func(tick kernel.Tick, _ []kernel.Outcome) error {
 			if time.Since(start) != time.Duration(tick)*match.TickLength {
 				b.late = append(b.late, tick)
