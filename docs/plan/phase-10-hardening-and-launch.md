@@ -30,7 +30,7 @@ Safe to open to the public.
 
 ## P10-04: Replay verifier
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P2-11
 - **Files:** `server/cmd/replay`
 - **Do:** Re-run a stored match, compare hashes and report the first difference.

@@ -482,7 +482,7 @@ The server's own computer players are held to the rules of a player, see [Bots](
 - Goods only appear from named sources (production, deposits) and vanish into named sinks (consumption, loss).
 - After every economy tick: total before + sources - sinks = total after. A mismatch pauses the match and alerts staff.
 - Nothing may go below zero except the treasury, down to the credit limit.
-- Any match can be replayed from its log. A state hash that differs shows tampering or a bug.
+- Any match can be replayed from its log. A state hash that differs shows tampering or a bug. `cmd/replay` does this and finds the first difference, see [verification](architecture.md#match-lifecycle-and-persistence).
 
 ## Detection
 

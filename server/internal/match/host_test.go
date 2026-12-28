@@ -823,7 +823,7 @@ func TestFirstSnapshotFails(t *testing.T) {
 		if _, err := r.game(t.Context()); !errors.Is(err, errBroken) {
 			t.Errorf("game() = %v", err)
 		}
-		if _, err := r.open(store.Snapshot{RulesetVersion: "1"}, 0); err == nil {
+		if _, err := rules.open(store.Snapshot{RulesetVersion: "1"}, 0); err == nil {
 			t.Error("a snapshot without a hash was accepted")
 		}
 	}

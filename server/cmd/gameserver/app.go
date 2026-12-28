@@ -24,16 +24,13 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/match"
+	"github.com/dobizz/imperyalismo/server/internal/match/ruleset"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
-const (
-	shutdownTimeout = 10 * time.Second
-	// rulesetVersion names the game rules that this program runs. A match never changes rules by itself.
-	rulesetVersion = "1"
-)
+const shutdownTimeout = 10 * time.Second
 
 // app is a server that has bound its addresses but does not answer requests yet.
 type app struct {
@@ -90,7 +87,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		PublicURL:    cfg.PublicURL,
 	}, data, logger)
 	host := match.NewHost(match.HostConfig{
-		Store: data, Rules: matchRules(set), CaretakerAfter: kernel.Tick(away) * kernel.Tick(kernel.Governance), Logger: logger,
+		Store: data, Rules: ruleset.New(set), CaretakerAfter: kernel.Tick(away) * kernel.Tick(kernel.Governance), Logger: logger,
 	})
 	roomsConfig := lobbyConfig(set)
 	roomsConfig.SeatsChanged = host.SeatsChanged
@@ -141,7 +138,7 @@ func loadContent(dir string) (*content.Set, error) {
 }
 
 func lobbyConfig(set *content.Set) lobby.Config {
-	cfg := lobby.Config{ContentHash: set.Hash[:], RulesetVersion: rulesetVersion, NationNames: map[string]string{}}
+	cfg := lobby.Config{ContentHash: set.Hash[:], RulesetVersion: ruleset.Version, NationNames: map[string]string{}}
 	for key, nation := range set.Playable() {
 		cfg.Nations = append(cfg.Nations, key)
 		cfg.NationNames[key] = nation.Name

@@ -75,6 +75,24 @@ type Rules struct {
 	Restore func(snapshot []byte, endTick kernel.Tick) (Game, error)
 }
 
+// fit returns ErrOtherRules if a match was started with other rules or game data.
+func (r Rules) fit(m store.MatchToRun) error {
+	if m.RulesetVersion != r.Version || !bytes.Equal(m.ContentHash, r.ContentHash) {
+		return fmt.Errorf("%w: rules %s with content %x, this program has %s with %x",
+			ErrOtherRules, m.RulesetVersion, m.ContentHash, r.Version, r.ContentHash)
+	}
+	return nil
+}
+
+// build returns a stored match at tick 0.
+func (r Rules) build(m store.MatchToRun) (Game, error) {
+	seats := map[kernel.Seat]string{}
+	for _, s := range m.Seats {
+		seats[kernel.Seat(s.No)] = s.Nation //nolint:gosec // The database allows 1 to 16.
+	}
+	return r.New(Setup{Seed: m.Seed, Seats: seats, Days: int64(m.DurationDays), EndTick: kernel.Tick(m.EndTick)})
+}
+
 // Store is where matches are kept. [store.Store] implements it.
 type Store interface {
 	ClaimMatches(ctx context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error)
@@ -107,9 +125,8 @@ func (r recovery) game(ctx context.Context) (Game, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errStorage, err)
 	}
-	if m.RulesetVersion != r.rules.Version || !bytes.Equal(m.ContentHash, r.rules.ContentHash) {
-		return nil, fmt.Errorf("%w: rules %s with content %x, this server has %s with %x",
-			ErrOtherRules, m.RulesetVersion, m.ContentHash, r.rules.Version, r.rules.ContentHash)
+	if err := r.rules.fit(m); err != nil {
+		return nil, err
 	}
 	if m.Status == store.StatusStarting {
 		return r.begin(ctx, m)
@@ -127,11 +144,7 @@ func (r recovery) game(ctx context.Context) (Game, error) {
 }
 
 func (r recovery) begin(ctx context.Context, m store.MatchToRun) (Game, error) {
-	seats := map[kernel.Seat]string{}
-	for _, s := range m.Seats {
-		seats[kernel.Seat(s.No)] = s.Nation //nolint:gosec // The database allows 1 to 16.
-	}
-	game, err := r.rules.New(Setup{Seed: m.Seed, Seats: seats, Days: int64(m.DurationDays), EndTick: kernel.Tick(m.EndTick)})
+	game, err := r.rules.build(m)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +193,7 @@ func (r recovery) restore(ctx context.Context, endTick kernel.Tick) (Game, error
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errStorage, err)
 		}
-		game, err := r.open(snapshot, endTick)
+		game, err := r.rules.open(snapshot, endTick)
 		if err == nil {
 			return game, nil
 		}
@@ -189,11 +202,12 @@ func (r recovery) restore(ctx context.Context, endTick kernel.Tick) (Game, error
 	}
 }
 
-func (r recovery) open(snapshot store.Snapshot, endTick kernel.Tick) (game Game, err error) {
-	if snapshot.RulesetVersion != r.rules.Version {
+// open returns the game from a snapshot, if its state is the one that was recorded.
+func (r Rules) open(snapshot store.Snapshot, endTick kernel.Tick) (game Game, err error) {
+	if snapshot.RulesetVersion != r.Version {
 		return nil, fmt.Errorf("%w: rules %s", ErrOtherRules, snapshot.RulesetVersion)
 	}
-	if err := guard(func() error { game, err = r.rules.Restore(snapshot.State, endTick); return err }); err != nil {
+	if err := guard(func() error { game, err = r.Restore(snapshot.State, endTick); return err }); err != nil {
 		return nil, err
 	}
 	hash, err := game.Hash()
@@ -232,10 +246,7 @@ func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) er
 		}
 	}
 	for _, c := range commands {
-		if err := game.Enqueue(kernel.Command{
-			Tick: kernel.Tick(c.Tick), Sequence: kernel.Sequence(c.Sequence),
-			Seat: kernel.Seat(c.Seat), ID: kernel.CommandID(c.ID), Payload: c.Payload, //nolint:gosec // The database allows 1 to 16.
-		}); err != nil {
+		if err := game.Enqueue(logged(c)); err != nil {
 			return fmt.Errorf("replay: %w", err)
 		}
 		reached = max(reached, kernel.Tick(c.Tick))
@@ -252,4 +263,12 @@ func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) er
 		}
 	}
 	return nil
+}
+
+// logged returns a command from the log as the game takes it.
+func logged(c store.Command) kernel.Command {
+	return kernel.Command{
+		Tick: kernel.Tick(c.Tick), Sequence: kernel.Sequence(c.Sequence),
+		Seat: kernel.Seat(c.Seat), ID: kernel.CommandID(c.ID), Payload: c.Payload, //nolint:gosec // The database allows 1 to 16.
+	}
 }

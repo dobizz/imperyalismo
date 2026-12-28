@@ -48,7 +48,8 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/sim/effects` | What the technologies of a nation change, for the other systems to read | Change after it is made |
 | `server/internal/sim/events` | Historical events, from the data in `content/events` | Hold the story of any event |
 | `server/internal/sim/vision` | Everything a player may see | Be bypassed |
-| `server/internal/match` | Ticking, persistence, recovery | Contain game rules |
+| `server/internal/match` | Ticking, persistence, recovery, verification | Contain game rules |
+| `server/internal/match/ruleset` | Which rules a program has, the same for `cmd/gameserver` and `cmd/replay` | Contain game rules, only name them |
 | `server/internal/gateway` | Sockets, rate limits and the [chat](#chat) | Read world state directly |
 | `server/internal/chat` | What the text of a chat message may be | Know who writes it |
 | `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
@@ -150,6 +151,14 @@ A snapshot is written every 5 minutes of play and on graceful shutdown. It holds
 Every second the server looks for matches in `starting` or `running` that nobody runs, so the lobby does not have to tell it about a new one. A starting match is built from its seats, seed and game data, and becomes `running` together with its first snapshot, at tick 0.
 
 Recovery loads the newest snapshot, checks its state hash, and tries the one before it if it is damaged. It then runs the later commands at full speed, up to the last tick that the database knows of, and resumes. A stored command that never had its turn, because it was too late for its tick, moves to a later tick first. Match length is counted in ticks, so downtime pauses a match and does not consume it.
+
+**Verification:** `cd server && go run ./cmd/replay MATCH_ID` plays a stored match again from its seed and command log, and compares it with the `state_hash` of every snapshot that is left. It uses `match.Verify`, which only reads and shares its code with recovery, so the match may still be running.
+
+- **The report** names the last equal hash, the first one that differs, and the commands that had their turn in between, but not what they say. The program ends with code 0 if all hashes are equal, 1 if there is a difference, and 2 if it cannot tell.
+- **How close it gets** depends on the snapshots: 5 minutes for the newest 12, and up to a day before that. If the replay cannot go on, it names the tick. If a command stands in the log for a tick before the match knew it, it names the command.
+- **What it cannot see:** a change that no longer shows in the state at the next hash, such as another payload in a command that is refused in the same way, or in one whose effect a later command replaced before then. It also cannot see anything after the newest snapshot, and says how many commands came after it. A finished match has a snapshot of its last tick.
+- **A match without an end** whose oldest commands are gone is checked from its oldest snapshot on.
+- **A difference is not yet proof of tampering.** It can also be a bug, or a program whose rules are not those that ran the match. Use the same release.
 
 A match without an end would fill the log for ever, so its server removes [old commands](database.md#old-commands-of-an-infinite-match) every hour, beside the tick loop. A failure is logged and does not stop the match. What is left is always enough to recover from any snapshot that is left.
 
