@@ -39,6 +39,8 @@ type HostConfig struct {
 	Logger *slog.Logger
 	// SnapshotEvery is the same as in Config.
 	SnapshotEvery kernel.Tick
+	// HashEvery is the same as in Config.
+	HashEvery kernel.Tick
 	// LeaseTime is how long a lease lasts without being renewed, or 0 for the usual time.
 	LeaseTime time.Duration
 	// CaretakerAfter is the same as in Config.
@@ -85,6 +87,7 @@ func NewHost(config HostConfig) *Host {
 	if config.Clock == nil {
 		config.Clock = SystemClock{}
 	}
+	config.HashEvery = cmp.Or(config.HashEvery, HashEvery)
 	config.LeaseTime = cmp.Or(config.LeaseTime, leaseTime)
 	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
 	return &Host{config: config, owner: rand.Text(), running: map[store.MatchID]*Running{}, taken: map[store.MatchID]bool{}}
@@ -261,7 +264,7 @@ func (h *Host) renew(ctx context.Context, lease store.Lease, running *Running, l
 }
 
 func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, logger *slog.Logger) error {
-	r := recovery{store: h.config.Store, rules: h.config.Rules, logger: logger, lease: lease}
+	r := recovery{store: h.config.Store, rules: h.config.Rules, logger: logger, lease: lease, hashEvery: h.config.HashEvery}
 	game, err := r.game(ctx)
 	if err != nil {
 		return err
@@ -271,13 +274,17 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 		return err
 	}
 	running.lost(losers(game)) // The server before may have stopped before it could save them.
-	tick := game.Tick()        // The match owns the game from here on.
+	game = &hashedGame{Game: game}
+	tick := game.Tick() // The match owns the game from here on.
 	running.Match, err = Start(ctx, Config{
 		Simulation: game, Commands: game, Log: matchLog{h.config.Store, lease}, Clock: h.config.Clock, Logger: logger,
 		Feed:          game.Feed,
 		Preview:       game.PreviewOrders,
 		Journal:       game.Journal,
 		SnapshotEvery: h.config.SnapshotEvery,
+		StateHash:     func() (store.StateHash, error) { return r.hash(game) },
+		SaveHashes:    r.saveHashes,
+		HashEvery:     h.config.HashEvery,
 		Over:          func(seat kernel.Seat) *pb.GameOver { return GameOver(game, seat) },
 		Ended:         func() bool { _, over := game.Over(); return over },
 

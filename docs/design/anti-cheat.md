@@ -104,6 +104,7 @@ Removing hidden units is not enough. Each leak below has a test in P3 or P10.
 | Online status | Never shown to rivals |
 | Map seed | Never sent before the match ends; it would reveal all deposits |
 | Replays | Available only after the match ends |
+| State hashes | They come from the whole hidden state, so they stay in the database and with the operator. No message or view has them |
 | Logs, metrics and debug endpoints | Not reachable by players; admins in a match cannot inspect it |
 | Message size or timing | Fixed send cadence; nothing is sent about changes in hidden places |
 
@@ -482,7 +483,7 @@ The server's own computer players are held to the rules of a player, see [Bots](
 - Goods only appear from named sources (production, deposits) and vanish into named sinks (consumption, loss).
 - After every economy tick: total before + sources - sinks = total after. A mismatch pauses the match and alerts staff.
 - Nothing may go below zero except the treasury, down to the credit limit.
-- Any match can be replayed from its log. A state hash that differs shows tampering or a bug. `cmd/replay` does this and finds the first difference, see [verification](architecture.md#match-lifecycle-and-persistence).
+- Any match can be replayed from its log. A state hash is recorded every minute, and one that differs shows tampering or a bug. `cmd/replay` does this and finds the minute of the first difference and the commands that can be the cause, see [verification](architecture.md#match-lifecycle-and-persistence).
 
 ## Detection
 

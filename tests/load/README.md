@@ -9,7 +9,7 @@
 | Every nation fights every other in one place | All 16 nations are at war with each other and keep sending their units to places within 10 hexes of one capital. Those that fall are replaced. No real match has a battle like that |
 | Every unit enters a hex each second | 640 units move in every tick, far more than in a real match. The benchmark moves them itself |
 
-The first three send real `MoveUnits` commands, so ways are planned and walked by the rules, within their budget of searches. Making the commands is not timed; carrying them out is. Every 1,500 ticks it also copies the state for a snapshot, which holds up a match in the same way. Each scenario runs 18,000 ticks, so economy and governance ticks are included.
+The first three send real `MoveUnits` commands, so ways are planned and walked by the rules, within their budget of searches. Making the commands is not timed; carrying them out is. Every 300 ticks it also works out the hash of the state, and every 1,500 ticks it copies the state for a snapshot, which hold up a match in the same way. Each scenario runs 18,000 ticks, so economy and governance ticks are included.
 
 ## Baseline
 
@@ -71,3 +71,16 @@ Since P5-09 fleets can blockade harbours and raid cargo, which is worked out onc
 | Every unit enters a hex each second | 1.4 ms | 1.9 ms | 18 ms | 11 ms |
 
 With 1,600 warships at sea, far more than in a real match, adding up the fleets and asking about 640 hexes takes 0.4 to 0.9 ms, once a second.
+
+Since issue #69 a match records a hash of its state every 300 ticks. Recorded on 29 December 2026 on the same computer, while other programs kept it busy, without and with the hash:
+
+| Scenario | p99 without | p99 with | Hash, p50 | Hash, longest |
+| --- | --- | --- | --- | --- |
+| Every unit at rest is sent nearby | 3.4 ms | 3.4 ms | 8.2 ms | 9.2 ms |
+| Every nation sends all its units far away | 5.8 ms | 5.9 ms | 9.2 ms | 10 ms |
+| Every nation fights every other in one place | 11 ms | 11 to 12 ms | 8.9 ms | 10 ms |
+| Every unit enters a hex each second | 2.0 ms | 2.0 ms | 9.5 ms | 11 ms |
+
+The slowest ticks took 23 to 33 ms without and 23 to 35 ms with it. They are those with a snapshot, which needed a hash before too and now shares it with the log. The copy for a snapshot is shorter than in the tables above, because the hash is no longer a part of it.
+
+A played match has fewer units. In one of 16 hard and medium bots, measured up to tick 2,808,000 of a match of 7 days, the hash took 6.2 ms at the start and 6.7 ms at most at p50 later, with 122 to 462 units. All but 0.2 ms of it is writing the state down, and the rest is SHA-256.

@@ -60,6 +60,12 @@ type Config struct {
 	Capture func() (save func(context.Context) error, err error)
 	// SnapshotEvery is how many ticks lie between two snapshots, or 0 for the usual number.
 	SnapshotEvery kernel.Tick
+	// StateHash may be nil. It returns the hash of the state, which must stay secret. It runs in the goroutine of the match.
+	StateHash func() (store.StateHash, error)
+	// SaveHashes stores what StateHash returned, in any goroutine. After an error it gets the same hashes again.
+	SaveHashes func(ctx context.Context, hashes []store.StateHash) error
+	// HashEvery is how many ticks lie between two hashes, or 0 for the usual number.
+	HashEvery kernel.Tick
 	// Clock is SystemClock if nil.
 	Clock Clock
 	// Logger may be nil. It gets the errors of the simulation, which players must not see.
@@ -118,6 +124,7 @@ type Match struct {
 	snapshots    chan error
 	snapshotting bool
 	nextSnapshot kernel.Tick
+	hashes       hashLog
 }
 
 // Start begins to run a match. The first tick is due after one TickLength. The match runs until Stop is
@@ -136,11 +143,15 @@ func Start(ctx context.Context, config Config) (*Match, error) {
 	if config.SnapshotEvery == 0 {
 		config.SnapshotEvery = snapshotEvery
 	}
+	if config.HashEvery == 0 {
+		config.HashEvery = HashEvery
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	m := &Match{
 		config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{}), log: newCommandLog(),
 		told: map[kernel.Seat]told{}, present: map[kernel.Seat]presence{},
 		snapshots: make(chan error, 1), nextSnapshot: config.Simulation.Tick() + config.SnapshotEvery,
+		hashes: hashLog{saved: make(chan error, 1)},
 	}
 	m.tick.Store(int64(config.Simulation.Tick()))
 	m.schedule()
@@ -225,6 +236,9 @@ func (m *Match) run(ctx context.Context) {
 	if m.snapshotting {
 		m.err = errors.Join(m.err, m.finishSnapshot(<-m.snapshots))
 	}
+	if m.hashes.writing > 0 {
+		m.err = errors.Join(m.err, m.finishHashes(<-m.hashes.saved))
+	}
 	if m.err == nil {
 		m.err = guard(m.stop)
 	}
@@ -263,6 +277,8 @@ func (m *Match) loop(ctx context.Context) error {
 			}
 		case result := <-m.snapshots:
 			err = m.finishSnapshot(result)
+		case result := <-m.hashes.saved:
+			err = m.finishHashes(result)
 		case <-m.log.retry:
 			m.log.retry = nil
 			m.save()
@@ -308,6 +324,9 @@ func (m *Match) catchUp(ctx context.Context) error {
 			if err := m.config.OnTick(tick, m.config.Commands.Outcomes()); err != nil {
 				return fmt.Errorf("after tick %d: %w", tick, err)
 			}
+		}
+		if err := m.recordHash(tick); err != nil {
+			return err
 		}
 		if m.ended() { // Those who lost in this tick too hear of it in stop.
 			return nil

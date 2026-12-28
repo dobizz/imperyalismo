@@ -245,12 +245,19 @@ func TestVerifyAfterPruning(t *testing.T) {
 	}
 	m.exec("UPDATE match_commands SET received_at = now() - interval '91 days'")
 	m.prune(9)
-	if got := check(); got.Rebuilt || got.From != 27 || got.Hashes != 12 || got.Tick != 60 || got.Difference != nil {
-		t.Errorf("after: %+v", got)
+	if got := check(); got.Rebuilt || got.From != 27 || got.Hashes != 23 || got.Tick != 60 || got.Difference != nil {
+		t.Errorf("after: %+v", got) // 12 from snapshots, 17 from the log, and 6 ticks have both.
+	}
+	if left, err := m.store.StateHashesAfter(t.Context(), m.recovery.lease.Match, -1); err != nil || len(left) != 17 || left[0].Tick != 28 {
+		t.Errorf("%d hashes are left, %v", len(left), err)
 	}
 	m.exec("UPDATE match_commands SET client_command_id = uuidv7() WHERE seq = 15")
-	if got := check(); got.Difference == nil || got.Difference.Tick != 45 || !slices.Equal(sequences(got.Difference.Suspects), []int64{15}) {
+	if got := check(); got.Difference == nil || got.Difference.Tick != 44 || !slices.Equal(sequences(got.Difference.Suspects), []int64{15}) {
 		t.Errorf("altered: %+v", got.Difference)
+	}
+	m.exec("DELETE FROM match_state_hashes") // As in a match from before there was a log of hashes.
+	if got := check(); got.Hashes != 6 || got.Difference == nil || got.Difference.Tick != 45 {
+		t.Errorf("with the hashes of the snapshots only: %+v", got)
 	}
 	m.exec("UPDATE match_snapshots SET state_hash = '1' WHERE tick = 27")
 	if got := check(); got.Hashes != 0 || got.Difference == nil || got.Difference.Tick != 27 || !errors.Is(got.Difference.Err, ErrNoSnapshot) {

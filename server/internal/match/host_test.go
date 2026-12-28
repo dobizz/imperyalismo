@@ -30,6 +30,7 @@ type memory struct {
 	fakeLog
 	match     store.MatchToRun
 	snapshots map[int64]store.Snapshot
+	hashes    map[int64]store.StateHash
 	token     int64
 	// results are those that were stored, of which there must never be more than one.
 	results []store.Results
@@ -52,7 +53,7 @@ func newMemory() *memory {
 			}},
 			RulesetVersion: "1", ContentHash: []byte{1}, Seed: []byte("sixteen byte seed"), EndTick: 3_024_000,
 		},
-		snapshots: map[int64]store.Snapshot{},
+		snapshots: map[int64]store.Snapshot{}, hashes: map[int64]store.StateHash{},
 	}
 }
 
@@ -168,6 +169,34 @@ func (s *memory) SaveSnapshot(_ context.Context, lease store.Lease, snapshot sto
 		s.match.CurrentTick = max(s.match.CurrentTick, snapshot.Tick)
 	}
 	return err
+}
+
+func (s *memory) SaveStateHashes(_ context.Context, lease store.Lease, hashes []store.StateHash) (differ []int64, err error) {
+	end, err := s.write("hash", lease)
+	defer end()
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range hashes {
+		if old, ok := s.hashes[h.Tick]; !ok {
+			s.hashes[h.Tick] = h
+		} else if !bytes.Equal(old.Hash, h.Hash) {
+			differ = append(differ, h.Tick)
+		}
+		s.match.CurrentTick = max(s.match.CurrentTick, h.Tick)
+	}
+	return differ, nil
+}
+
+func (s *memory) StateHashesAfter(_ context.Context, _ store.MatchID, tick int64) (after []store.StateHash, err error) {
+	end, err := s.begin("hashes")
+	defer end()
+	for _, at := range slices.Sorted(maps.Keys(s.hashes)) {
+		if at > tick {
+			after = append(after, s.hashes[at])
+		}
+	}
+	return after, err
 }
 
 func (s *memory) SaveEliminations(_ context.Context, lease store.Lease, list []store.Elimination) error {
@@ -483,8 +512,14 @@ func TestHostRunsAndResumesAMatch(t *testing.T) {
 // and commands at ticks 12, 52 and 92.
 func crash(t *testing.T) *memory {
 	t.Helper()
+	return crashWithHashes(t, 0) // The first would come at tick 300.
+}
+
+// crashWithHashes is crash for a match that records a hash more often than usual.
+func crashWithHashes(t *testing.T, every kernel.Tick) *memory {
+	t.Helper()
 	s := newMemory()
-	v := startServer(t, s, func(c *HostConfig) { c.SnapshotEvery = 40 })
+	v := startServer(t, s, func(c *HostConfig) { c.SnapshotEvery, c.HashEvery = 40, every })
 	for id := range byte(3) {
 		v.ticks(10 + 30*int(min(id, 1)))
 		v.order(t, id, "ok")
@@ -495,6 +530,9 @@ func crash(t *testing.T) *memory {
 	v.wantLog(t, "snapshot not saved")
 	s.fail, s.held = nil, false // The lease runs out.
 	s.match.CurrentTick = 80    // Whether the last renewal saw the last tick depends on the scheduler.
+	for tick := range s.hashes {
+		s.match.CurrentTick = max(s.match.CurrentTick, tick)
+	}
 	return s
 }
 
@@ -790,7 +828,7 @@ func TestRecoveryCanBeInterrupted(t *testing.T) {
 		s := crash(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		r := recovery{store: s, rules: testGames(t), logger: slog.New(slog.DiscardHandler), lease: store.Lease{Match: matchID}}
+		r := recovery{store: s, rules: testGames(t), logger: slog.New(slog.DiscardHandler), lease: store.Lease{Match: matchID}, hashEvery: HashEvery}
 		if _, err := r.game(ctx); !errors.Is(err, context.Canceled) {
 			t.Errorf("game() = %v", err)
 		}
@@ -819,7 +857,7 @@ func TestFirstSnapshotFails(t *testing.T) {
 			return broken, err
 		}
 		rules.Restore = func([]byte, kernel.Tick) (Game, error) { return broken, nil }
-		r := recovery{store: newMemory(), rules: rules, logger: slog.New(slog.DiscardHandler), lease: store.Lease{Match: matchID}}
+		r := recovery{store: newMemory(), rules: rules, logger: slog.New(slog.DiscardHandler), lease: store.Lease{Match: matchID}, hashEvery: HashEvery}
 		if _, err := r.game(t.Context()); !errors.Is(err, errBroken) {
 			t.Errorf("game() = %v", err)
 		}
@@ -850,11 +888,16 @@ func TestLostLeaseStopsTheMatch(t *testing.T) {
 				t.Errorf("a command got %v", err)
 			}
 		},
-		"snapshot": func(_ *testing.T, v *server) { v.ticks(20) },
+		"snapshot":   func(_ *testing.T, v *server) { v.ticks(20) },
+		"state hash": func(_ *testing.T, v *server) { v.ticks(5) },
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			s := newMemory()
-			v := startServer(t, s, func(c *HostConfig) { c.SnapshotEvery = 20 })
+			v := startServer(t, s, func(c *HostConfig) {
+				if c.SnapshotEvery = 20; name == "state hash" {
+					c.HashEvery = 15
+				}
+			})
 			v.ticks(10)
 			m := v.running(t)
 			s.takeAway()

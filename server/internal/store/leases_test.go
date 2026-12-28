@@ -95,8 +95,10 @@ func TestRenewLease(t *testing.T) {
 // writes is every way to write to a running match.
 func writes(ctx context.Context, s *store.Store, lease store.Lease) map[string]error {
 	_, commands := s.SaveCommands(ctx, lease, []store.Command{command(9, 9, 1, 9)})
+	_, hashes := s.SaveStateHashes(ctx, lease, []store.StateHash{hashAt(9)})
 	return map[string]error{
 		"commands": commands,
+		"hashes":   hashes,
 		"snapshot": s.SaveSnapshot(ctx, lease, snapshotAt(9)),
 		"begin":    s.BeginMatch(ctx, lease, snapshotAt(8)),
 		"renew":    s.RenewLease(ctx, lease, time.Hour, 999),

@@ -107,8 +107,11 @@ func TestRunningMatchReportsDatabaseErrors(t *testing.T) {
 		_, setup := s.MatchToRun(ctx, lease.Match)
 		_, snapshot := s.SnapshotBefore(ctx, lease.Match, 1)
 		_, commands := s.CommandsAfter(ctx, lease.Match, 0)
+		_, hashes := s.StateHashesAfter(ctx, lease.Match, 0)
+		_, hash := s.SaveStateHashes(ctx, lease, []store.StateHash{hashAt(1)})
 		for name, err := range map[string]error{
 			"claim": claim, "renew": s.RenewLease(ctx, lease, 0, 0), "release": s.ReleaseLease(ctx, lease), "setup": setup, "snapshot": snapshot, "commands": commands,
+			"hashes": hashes, "save hashes": hash,
 			"begin": s.BeginMatch(ctx, lease, snapshotAt(0)), "save": s.SaveSnapshot(ctx, lease, snapshotAt(0)),
 		} {
 			if err == nil || errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrLeaseLost) {

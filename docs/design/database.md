@@ -153,6 +153,16 @@ CREATE TABLE match_snapshots (
   PRIMARY KEY (match_id, tick)
 );
 
+-- The hash of the state every 300 ticks, for the verification of a match. Secret, like the state.
+CREATE TABLE match_state_hashes (
+  match_id         uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  tick             bigint NOT NULL CHECK (tick >= 0),
+  last_seq         bigint NOT NULL,                                -- newest command that the match knew at that tick
+  ruleset_version  text NOT NULL,
+  state_hash       bytea NOT NULL,                                 -- the first one stays, whatever a recovery gives
+  PRIMARY KEY (match_id, tick)
+);
+
 CREATE TABLE match_results (
   match_id         uuid NOT NULL,
   seat_no          smallint NOT NULL,
@@ -396,8 +406,9 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Data | Kept |
 | --- | --- |
 | Snapshots, running match | Newest 12 plus one per day |
-| Commands and final snapshot | 90 days after the end, longer if a report is open |
+| Commands, state hashes and final snapshot | 90 days after the end, longer if a report is open |
 | Commands, infinite match | 90 days after they were stored, and as long as one of the newest 12 snapshots lacks them. See [below](#old-commands-of-an-infinite-match) |
+| State hashes, infinite match | As long as the match can be replayed to them: until the oldest snapshot that is left is newer |
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end |
 | Who has left a match | As long as the match and the account |
@@ -410,9 +421,10 @@ The server that runs a match without an end looks once an hour for commands to r
 
 - **A command goes** if its `received_at` is more than 90 days ago **and** each of the newest 12 snapshots includes it (`seq <= last_seq`). With fewer than 12 snapshots nothing goes. So a recovery still works if it has to fall back to the oldest of these.
 - **A snapshot that lacks a removed command goes too**, in the same statement. These are daily ones from about 90 days ago and before. A match that went on from there would run without the missing commands and silently become another one. Without them recovery reports `ErrNoSnapshot`, and the match stays as it is until somebody looks at it.
+- **State hashes from before the oldest snapshot that is left go too**, in the same statement. A replay starts at that snapshot, so nothing can be compared with them any more. As long as no command was removed, all of them stay.
 - **Numbers are never used twice.** The next `seq` follows the highest that the snapshot or the log knows, and every snapshot that is left includes all removed commands.
 - **An ID can be used again** once the log has forgotten it and the seat has had 256 newer results. It then counts as a new command. That is harmless: a client repeats a command within seconds, only for its own seat, and could send the same order with a new ID anyway.
-- **A timed match** keeps all its commands until 90 days after its end.
+- **A timed match** keeps all its commands and state hashes until 90 days after its end.
 
 Deleting an account removes the row in `users`, and with it the identities, sessions, email, name and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
 

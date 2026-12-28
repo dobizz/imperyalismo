@@ -107,7 +107,7 @@ The same ruleset, content, seed and ordered command log must give the same state
 - Research comes after the economy, the armies and the treaties, so it gets what they have left. It counts the contacts of all nations before it does the work of any, so the order of the nations does not matter.
 - Movement runs in every tick, before vision, and needs no random numbers. A system says so with `NoRandom`, so it has no stream whose position would be saved.
 - Combat runs every fifth tick. Its luck does not come from a stream of its system either, because the draws of hidden fights would shift those that a player can notice. Each match has a secret, drawn from its seed. The strikes from one hex and nation to another in a tick get a new stream, seeded with that secret, the tick, the hexes and the nations.
-- A state hash is recorded every 300 ticks. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
+- A [state hash](#match-lifecycle-and-persistence) is recorded every 300 ticks, by the host of the match and not by the simulation. It covers everything except commands that still wait for their tick, because when those arrived depends on the clock. A replay therefore gives the same hashes.
 
 ## Hex grid
 
@@ -152,11 +152,19 @@ Every second the server looks for matches in `starting` or `running` that nobody
 
 Recovery loads the newest snapshot, checks its state hash, and tries the one before it if it is damaged. It then runs the later commands at full speed, up to the last tick that the database knows of, and resumes. A stored command that never had its turn, because it was too late for its tick, moves to a later tick first. Match length is counted in ticks, so downtime pauses a match and does not consume it.
 
-**Verification:** `cd server && go run ./cmd/replay MATCH_ID` plays a stored match again from its seed and command log, and compares it with the `state_hash` of every snapshot that is left. It uses `match.Verify`, which only reads and shares its code with recovery, so the match may still be running.
+**State hashes:** after every 300th tick `match` works out the hash of the state and stores it in `match_state_hashes`, beside the tick loop. They outlive the snapshots, see [how long they are kept](database.md#retention).
+
+- **A failed write** is logged and goes together with the next one, a minute later. Only a lost lease stops the match. What is not stored when the server stops is lost, unless a recovery comes through the same ticks again. Then the verification is less exact there, and nothing else changes.
+- **A recovery** works out the hashes of the ticks that it runs again and stores those that are missing. A hash that is there already stays. If the new one differs, the server logs an error with the ticks, and the match goes on: to stop it would take the game from all players, and it would fail in the same way at every start. The first hash is the evidence, so the verification finds the difference later.
+- **What players saw is kept.** Storing a hash also records its tick as reached, so a recovery never stops before it. And `last_seq` says which commands the match knew: one that is in the log for an earlier tick, but that the match did not know, was stored too late, and moves to a tick after the hash.
+- **They are secret.** A hash comes from the whole hidden state. Only recovery and verification read them, and no message or view has them. `cmd/replay` shows the two that differ to the operator who runs it.
+- **Cost:** 9 ms in the goroutine of the match with 3,200 units, and 6.5 ms late in a match of 16 bots, once a minute. Nearly all of it is writing the state down, which only that goroutine can do. That leaves the p99 of the [tick time](#performance-targets) as it was. A snapshot at the same tick uses the same hash. See the [load benchmark](../../tests/load/README.md). A match of 30 days stores 43,200 hashes, which take 6 MB.
+
+**Verification:** `cd server && go run ./cmd/replay MATCH_ID` plays a stored match again from its seed and command log, and compares it with every recorded state hash and with the `state_hash` of every snapshot that is left. It uses `match.Verify`, which only reads and shares its code with recovery, so the match may still be running.
 
 - **The report** names the last equal hash, the first one that differs, and the commands that had their turn in between, but not what they say. The program ends with code 0 if all hashes are equal, 1 if there is a difference, and 2 if it cannot tell.
-- **How close it gets** depends on the snapshots: 5 minutes for the newest 12, and up to a day before that. If the replay cannot go on, it names the tick. If a command stands in the log for a tick before the match knew it, it names the command.
-- **What it cannot see:** a change that no longer shows in the state at the next hash, such as another payload in a command that is refused in the same way, or in one whose effect a later command replaced before then. It also cannot see anything after the newest snapshot, and says how many commands came after it. A finished match has a snapshot of its last tick.
+- **How close it gets:** 300 ticks, which is 1 minute. A match, or a part of one, from before the hashes were recorded has only those of the snapshots: 5 minutes for the newest 12, and up to a day before that. If the replay cannot go on, it names the tick. If a command stands in the log for a tick before the match knew it, it names the command.
+- **What it cannot see:** a change that no longer shows in the state at the next hash, such as another payload in a command that is refused in the same way, or in one whose effect a later command replaced before then. It also cannot see anything after the newest hash, and says how many commands came after it. A finished match has a snapshot of its last tick.
 - **A match without an end** whose oldest commands are gone is checked from its oldest snapshot on.
 - **A difference is not yet proof of tampering.** It can also be a bug, or a program whose rules are not those that ran the match. Use the same release.
 

@@ -2,6 +2,7 @@ package match
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,9 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
+
+// logEvery is how many ticks a verification plays at least between two reports of its progress: 1 hour of the match.
+const logEvery = kernel.Tick(kernel.Governance)
 
 var (
 	// ErrPruned reports a match whose oldest commands were removed while they were read. Verify it again.
@@ -27,6 +31,7 @@ var (
 type Archive interface {
 	MatchToRun(ctx context.Context, id store.MatchID) (store.MatchToRun, error)
 	SnapshotBefore(ctx context.Context, id store.MatchID, tick int64) (store.Snapshot, error)
+	StateHashesAfter(ctx context.Context, id store.MatchID, tick int64) ([]store.StateHash, error)
 	CommandsAfter(ctx context.Context, id store.MatchID, sequence int64) ([]store.Command, error)
 }
 
@@ -36,7 +41,7 @@ type Verdict struct {
 	// before it are gone, and nothing is known about the time before.
 	Rebuilt bool
 	From    kernel.Tick
-	// Hashes is how many recorded hashes the replay gave too, and Tick when the last of them was recorded.
+	// Hashes is at how many ticks the replay gave the recorded hashes too, and Tick is the last of these.
 	Hashes int
 	Tick   kernel.Tick
 	// Uncovered is how many commands came after the last recorded hash. Nothing is known about them.
@@ -58,12 +63,13 @@ type Difference struct {
 	Suspects []store.Command
 }
 
-// Verify plays a stored match again, compares its state with every hash that was recorded with a snapshot, and stops at the
-// first difference. It changes nothing, and the match may still be running. The logger gets the progress.
+// Verify plays a stored match again, compares its state with every recorded hash, and stops at the first difference. These are
+// the hashes of the log, which come every minute, and those of the snapshots. A match from before there was a log of hashes has
+// only the latter. It changes nothing, and the match may still be running. The logger gets the progress.
 //
 // It cannot find a change whose effect is gone at the next hash, such as in an order that a later one replaced before then.
 //
-// It returns ErrOtherRules for a match that this program cannot replay, and ErrNoSnapshot for one without any hash.
+// It returns ErrOtherRules for a match that this program cannot replay, and ErrNoSnapshot for one without any snapshot.
 func Verify(ctx context.Context, archive Archive, rules Rules, id store.MatchID, logger *slog.Logger) (Verdict, error) {
 	m, err := archive.MatchToRun(ctx, id)
 	if err != nil {
@@ -72,15 +78,16 @@ func Verify(ctx context.Context, archive Archive, rules Rules, id store.MatchID,
 	if err := rules.fit(m); err != nil {
 		return Verdict{}, err
 	}
-	snapshots, commands, err := record(ctx, archive, rules, id)
+	first, hashes, commands, err := record(ctx, archive, rules, id)
 	if err != nil {
 		return Verdict{}, err
 	}
-	covered := through(commands, snapshots[len(snapshots)-1].LastSequence)
+	last := slices.MaxFunc(hashes, func(a, b store.StateHash) int { return cmp.Compare(a.LastSequence, b.LastSequence) })
+	covered := through(commands, last.LastSequence)
 	r := replayer{logger: logger, commands: commands[:covered], verdict: Verdict{Uncovered: len(commands) - covered}}
 
 	// The commands of a match with an end are never removed, so it can always start from its seed.
-	if first := snapshots[0]; m.EndTick != 0 || first.Tick == 0 {
+	if m.EndTick != 0 || first.Tick == 0 {
 		r.verdict.Rebuilt = true
 		if err := guard(func() error { r.game, err = rules.build(m); return err }); err != nil {
 			return Verdict{}, fmt.Errorf("build the match: %w", err)
@@ -93,8 +100,11 @@ func Verify(ctx context.Context, archive Archive, rules Rules, id store.MatchID,
 		}
 		r.next = through(r.commands, int64(r.game.Last()))
 	}
-	for _, snapshot := range snapshots {
-		r.verdict.Difference, err = r.reach(ctx, snapshot)
+	for _, hash := range hashes {
+		if hash.Tick < int64(r.verdict.From) {
+			continue
+		}
+		r.verdict.Difference, err = r.reach(ctx, hash)
 		if err != nil || r.verdict.Difference != nil {
 			return r.verdict, err
 		}
@@ -102,43 +112,53 @@ func Verify(ctx context.Context, archive Archive, rules Rules, id store.MatchID,
 	return r.verdict, nil
 }
 
-// record reads the snapshots of a match, of which there is at least one, and all commands, both from the oldest on. Only the
-// first snapshot has its state, because that takes much memory.
-func record(ctx context.Context, archive Archive, rules Rules, id store.MatchID) ([]store.Snapshot, []store.Command, error) {
-	var snapshots []store.Snapshot
-	for tick := int64(math.MaxInt64); ; {
+// record reads the oldest snapshot of a match, all recorded hashes and all commands, the last two from the oldest on. The
+// hashes include those of the snapshots, so there is at least one.
+func record(
+	ctx context.Context, archive Archive, rules Rules, id store.MatchID,
+) (oldest store.Snapshot, hashes []store.StateHash, commands []store.Command, err error) {
+	fail := func(err error) (store.Snapshot, []store.StateHash, []store.Command, error) {
+		return store.Snapshot{}, nil, nil, err
+	}
+	for tick := int64(math.MaxInt64); ; tick = oldest.Tick {
 		snapshot, err := archive.SnapshotBefore(ctx, id, tick)
 		if errors.Is(err, store.ErrNotFound) {
 			break
 		}
 		if err != nil {
-			return nil, nil, err
+			return fail(err)
 		}
-		if snapshot.RulesetVersion != rules.Version {
-			return nil, nil, fmt.Errorf("%w: rules %s at tick %d", ErrOtherRules, snapshot.RulesetVersion, snapshot.Tick)
-		}
-		if len(snapshots) > 0 {
-			snapshots[len(snapshots)-1].State = nil
-		}
-		snapshots, tick = append(snapshots, snapshot), snapshot.Tick
+		oldest = snapshot
+		hashes = append(hashes, store.StateHash{
+			Tick: snapshot.Tick, LastSequence: snapshot.LastSequence, RulesetVersion: snapshot.RulesetVersion, Hash: snapshot.Hash,
+		})
 	}
-	if len(snapshots) == 0 {
-		return nil, nil, ErrNoSnapshot
+	if len(hashes) == 0 {
+		return fail(ErrNoSnapshot)
 	}
-	slices.Reverse(snapshots)
-	// After the snapshots, so that no command is missing that one of them includes.
-	commands, err := archive.CommandsAfter(ctx, id, 0)
+	logged, err := archive.StateHashesAfter(ctx, id, -1)
 	if err != nil {
-		return nil, nil, err
+		return fail(err)
+	}
+	hashes = append(hashes, logged...)
+	slices.SortStableFunc(hashes, func(a, b store.StateHash) int { return cmp.Compare(a.Tick, b.Tick) })
+	for _, h := range hashes {
+		if h.RulesetVersion != rules.Version {
+			return fail(fmt.Errorf("%w: rules %s at tick %d", ErrOtherRules, h.RulesetVersion, h.Tick))
+		}
+	}
+	// After the hashes, so that no command is missing that the match knew at one of them.
+	commands, err = archive.CommandsAfter(ctx, id, 0)
+	if err != nil {
+		return fail(err)
 	}
 	// A snapshot goes together with the commands that it lacks.
-	oldest := snapshots[0].Tick
-	if again, err := archive.SnapshotBefore(ctx, id, oldest+1); errors.Is(err, store.ErrNotFound) || err == nil && again.Tick != oldest {
-		return nil, nil, ErrPruned
+	if again, err := archive.SnapshotBefore(ctx, id, oldest.Tick+1); errors.Is(err, store.ErrNotFound) || err == nil && again.Tick != oldest.Tick {
+		return fail(ErrPruned)
 	} else if err != nil {
-		return nil, nil, err
+		return fail(err)
 	}
-	return snapshots, commands, nil
+	return oldest, hashes, commands, nil
 }
 
 // through returns how many commands there are up to a sequence.
@@ -150,16 +170,18 @@ func through(commands []store.Command, sequence int64) int {
 type replayer struct {
 	logger   *slog.Logger
 	game     Game
-	commands []store.Command // Those that some snapshot includes.
+	commands []store.Command // Those that the match knew at some recorded hash.
 	next     int             // The first that the game does not have.
+	logged   kernel.Tick     // When the logger last heard of the progress.
 	verdict  Verdict
 }
 
-// reach plays up to a snapshot and compares the hashes.
-func (r *replayer) reach(ctx context.Context, snapshot store.Snapshot) (*Difference, error) {
-	known := through(r.commands, snapshot.LastSequence)
+// reach plays up to a recorded hash and compares it.
+func (r *replayer) reach(ctx context.Context, recorded store.StateHash) (*Difference, error) {
+	// A hash that was recorded while a recovery replayed the log knows of more commands than those after it.
+	known := max(through(r.commands, recorded.LastSequence), r.next)
 	differs := func(tick kernel.Tick, replayed []byte, err error) *Difference {
-		d := &Difference{Tick: tick, Recorded: snapshot.Hash, Replayed: replayed, Err: err}
+		d := &Difference{Tick: tick, Recorded: recorded.Hash, Replayed: replayed, Err: err}
 		for _, c := range r.commands[:known] {
 			if r.verdict.Hashes == 0 || c.Tick > int64(r.verdict.Tick) {
 				d.Suspects = append(d.Suspects, c)
@@ -167,7 +189,7 @@ func (r *replayer) reach(ctx context.Context, snapshot store.Snapshot) (*Differe
 		}
 		return d
 	}
-	at := kernel.Tick(snapshot.Tick)
+	at := kernel.Tick(recorded.Tick)
 	if failed, err := r.play(ctx, at, known); err != nil {
 		return nil, err
 	} else if failed != nil {
@@ -180,22 +202,27 @@ func (r *replayer) reach(ctx context.Context, snapshot store.Snapshot) (*Differe
 	if err != nil {
 		return nil, err
 	}
-	if !bytes.Equal(hash[:], snapshot.Hash) {
+	if !bytes.Equal(hash[:], recorded.Hash) {
 		return differs(at, hash[:], nil), nil
 	}
-	// The match placed each command after the last tick that had run, so the snapshot includes all of earlier ticks.
+	// The match placed each command after the last tick that had run, so it knew all of earlier ticks.
 	var misplaced []store.Command
 	for _, c := range r.commands[known:] {
-		if c.Tick <= snapshot.Tick {
+		if c.Tick <= recorded.Tick {
 			misplaced = append(misplaced, c)
 		}
 	}
 	if len(misplaced) > 0 {
-		return &Difference{Tick: at, Recorded: snapshot.Hash, Replayed: hash[:], Err: errMisplaced, Suspects: misplaced}, nil
+		return &Difference{Tick: at, Recorded: recorded.Hash, Replayed: hash[:], Err: errMisplaced, Suspects: misplaced}, nil
 	}
-	r.verdict.Hashes++
+	if r.verdict.Hashes == 0 || at > r.verdict.Tick { // A snapshot and the log can have the same tick.
+		r.verdict.Hashes++
+	}
 	r.verdict.Tick = at
-	r.logger.Info("hash confirmed", "tick", at)
+	if at == 0 || at >= r.logged+logEvery {
+		r.logged = at
+		r.logger.Info("hashes confirmed", "tick", at, "hashes", r.verdict.Hashes)
+	}
 	return nil, nil
 }
 

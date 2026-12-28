@@ -29,7 +29,7 @@ const contentDir = "../../../content"
 // fastClock makes a match tick 20 times as fast as in the game.
 type fastClock struct{ start time.Time }
 
-const speed = 20
+const speed = 50
 
 func (c fastClock) Now() time.Time { return c.start.Add(time.Since(c.start) * speed) }
 
@@ -45,8 +45,9 @@ func reserve(t *testing.T, amount int64) []byte {
 	return payload
 }
 
-// play stores a match of two nations with the real rules and data, runs it on a real host and gives it commands.
-func play(t *testing.T, s *store.Store, commands int) store.MatchID {
+// play stores a match of two nations with the real rules and data, runs it on a real host and gives it commands. Between two
+// of them pass some ticks, and between two snapshots and hashes as many as in config, or as in the game if that is 0.
+func play(t *testing.T, s *store.Store, commands int, pause kernel.Tick, config match.HostConfig) store.MatchID {
 	t.Helper()
 	set, err := content.Load(os.DirFS(contentDir))
 	if err != nil {
@@ -69,9 +70,8 @@ func play(t *testing.T, s *store.Store, commands int) store.MatchID {
 		t.Fatal(err)
 	}
 
-	host := match.NewHost(match.HostConfig{
-		Store: s, Rules: ruleset.New(set), Clock: fastClock{time.Now()}, SnapshotEvery: 10, LeaseTime: 10 * time.Minute,
-	})
+	config.Store, config.Rules, config.Clock, config.LeaseTime = s, ruleset.New(set), fastClock{time.Now()}, 10*time.Minute
+	host := match.NewHost(config)
 	ctx, cancel := context.WithCancel(t.Context())
 	stopped := make(chan struct{})
 	go func() { host.Run(ctx); close(stopped) }()
@@ -93,7 +93,7 @@ func play(t *testing.T, s *store.Store, commands int) store.MatchID {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wait("the command to run", func() bool { return running.Tick() >= receipt.Tick+5 })
+		wait("the command to run", func() bool { return running.Tick() >= receipt.Tick+pause })
 	}
 	return id
 }
@@ -103,7 +103,7 @@ func play(t *testing.T, s *store.Store, commands int) store.MatchID {
 func TestReplayFindsASingleAlteredCommand(t *testing.T) {
 	t.Parallel()
 	pool := storetest.New(t)
-	id := play(t, store.New(pool), 6)
+	id := play(t, store.New(pool), 6, 5, match.HostConfig{SnapshotEvery: 10})
 	replay := func() (string, error) {
 		var out bytes.Buffer
 		cfg := config.Config{ContentDir: contentDir, DatabaseURL: config.Secret(pool.Config().ConnString())}
@@ -138,6 +138,47 @@ func TestReplayFindsASingleAlteredCommand(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
+	}
+}
+
+// This is the case of issue #69. A later command sets the same reserve again before the next snapshot, so only the hash that
+// is recorded every 300 ticks shows that the first one was altered.
+func TestReplayFindsACommandThatALaterOneReplaced(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	// Commands 1 and 3 are from seat 1, a little more than 600 ticks apart. The match ends before a snapshot is due.
+	id := play(t, store.New(pool), 3, 310, match.HostConfig{})
+	replay := func() (string, error) {
+		var out bytes.Buffer
+		cfg := config.Config{ContentDir: contentDir, DatabaseURL: config.Secret(pool.Config().ConnString())}
+		err := run(t.Context(), []string{string(id)}, cfg, &out, slog.New(slog.DiscardHandler))
+		return out.String(), err
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if tag, err := pool.Exec(t.Context(), sql, args...); err != nil || tag.RowsAffected() == 0 {
+			t.Fatalf("%s: %d rows, %v", sql, tag.RowsAffected(), err)
+		}
+	}
+	if out, err := replay(); err != nil || !strings.Contains(out, "no difference\n") {
+		t.Fatalf("as it was: %v\n%s", err, out)
+	}
+	exec("UPDATE match_commands SET payload = $1 WHERE seq = 1", reserve(t, 2000))
+	out, err := replay()
+	if !errors.Is(err, errDiffers) {
+		t.Fatalf("altered: %v\n%s", err, out)
+	}
+	for _, want := range []string{
+		"the last at tick 0\n", "first difference: tick 300\n", "can be the cause: 1\n", "    command 1 for tick ",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	// Without these hashes, as in a match from before they were recorded, nothing shows it.
+	exec("DELETE FROM match_state_hashes")
+	if out, err := replay(); err != nil || !strings.Contains(out, "equal hashes: 2,") {
+		t.Errorf("with the snapshots only: %v\n%s", err, out)
 	}
 }
 
@@ -195,8 +236,8 @@ func TestCannotTell(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	match := play(t, store.New(pool), 1)
-	if err := run(t.Context(), []string{string(match)}, good, fullDisk{}, slog.New(slog.DiscardHandler)); !errors.Is(err, errFull) {
+	played := play(t, store.New(pool), 1, 5, match.HostConfig{SnapshotEvery: 10})
+	if err := run(t.Context(), []string{string(played)}, good, fullDisk{}, slog.New(slog.DiscardHandler)); !errors.Is(err, errFull) {
 		t.Errorf("a report that nobody gets: %v", err)
 	}
 }
