@@ -442,10 +442,19 @@ Each player nation has a journal, from which the ["while you were away" report](
 
 - **Only `sim/vision` writes it**, by comparing each part of the view of the nation with the one before. What the view hides cannot be in it. Other packages hand over only what the nation itself did or lost: acts of its rules, its trades, and which of its units it disbanded.
 - **It never learns later.** An entry keeps what was known in its tick. A nation or place that was unknown stays out, even if it is discovered the next minute.
-- **It does not depend on anybody being connected**, and is kept for the nations of bots too. So nothing in the match differs for a player who is away.
-- **The last visit** of a player is in the database with the seat, not in the simulation. Only the report of that player uses it. No answer of the server tells it to others.
+- **It does not depend on anybody being connected**, and is kept for the nations of bots too. So the report of nobody differs because somebody is away.
+- **The last visit** of a player is in the database with the seat, not in the simulation. Only the report of that player and the [caretaker](#what-a-caretaker-shows) use it. No answer of the server tells it to others.
 
 The journal is one of the deliveries that the non-interference test compares, and one of the planted leaks is in a journal.
+
+### What a caretaker shows
+
+After 72 hours without its player a nation gets a [caretaker](gameplay.md#the-caretaker). Whoever learns that can attack without an answer, so nobody is told.
+
+- **No message, list or answer changes:** the seat stays that of the player in the lobby, in the match and in the database. The server tells only the player, in the report. An attempt of the server to give a caretaker's command after the player is back is dropped and shows nowhere.
+- **Metrics and logs** name neither match nor nation. The number of running bots counts caretakers among all others, and only operators see it. A command has the source `bot` in the log, for a seat of a person. Only operators can read that, and they can read the last visit too.
+- **What others can conclude:** a nation that answers neither messages nor most proposals, joins no calls, does not grow or research any more, refuses each peace conference within half a minute and offers plain peace may have a caretaker. Offers to sell appear only when it is in debt. A player who does nothing for three days shows much the same before the caretaker comes. We accept that.
+- **What it gives nobody:** it pays nothing, sells only on the open market, and signs only peace and pacts of non-aggression. So a second account gains nothing by being left alone.
 
 ### The key test: non-interference
 
@@ -463,6 +472,7 @@ The server's own computer players are held to the rules of a player, see [Bots](
 - It can only give the commands of the protocol. They are checked, limited, logged and run like a player's, with the same resources.
 - A bot opens no socket and changes nothing that other players receive, so during a match they learn no more about who is a bot than before.
 - Metrics about bots name neither match nor nation, and nothing logs what a bot sees.
+- A bot plays for a person only if that person has been away for long. The match itself checks that for each command, at the moment in which it accepts it, and refuses all from the moment in which the player is back.
 
 ## Resource integrity
 

@@ -70,7 +70,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-09: Caretaker
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-06, P7-05
 - **Files:** `server/internal/bots`
 - **Do:** Take over after 72 hours within the limits in gameplay.md, and hand back at once.

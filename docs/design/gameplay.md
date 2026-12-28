@@ -851,7 +851,27 @@ Not told are events of the world, because no view shows them yet, chat, which ha
   - Nothing changes by a preview, and nobody else learns of it.
   - A weak army whose way back must wait until other units have theirs gets no answer yet.
 
+### The caretaker
+
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once. However long a player is away, the seat stays theirs. Only [leaving](#joining-late-and-leaving) or deleting the account gives it up.
+
+- **When it comes:** once the match has gone on for 72 hours since the player last had it open, on any device. For one who never came that is since the start, and for one who joined late since then. A pause does not count, and looking at the lobby or the page of the match is no contact. The number is `caretaker_after_hours` in `content/balance/bots.yaml`.
+- **When it goes:** as soon as the player opens the match, before they see it. What it was thinking about is thrown away. A command that it gave just before still runs, like any that is on its way: normally within half a second, and at most 7 seconds later. It needs another 72 hours to come back.
+- **The standing orders** run as always, whether it is there or not. It leaves the reserves in stock, orders nothing in a province where a rule builds, trades no good that a rule trades, and does not touch the rules. Only hunger may use the reserves.
+
+| | The caretaker does | It never does |
+| --- | --- | --- |
+| Food | Builds farms and buys food when too little is made. For that it moves farms forward and takes back what waits for goods, and food that is for sale | |
+| Order | Builds a governor's seat once the load is above the capacity | Grow: no other buildings, no research, surveys, training or spies |
+| Money | With a debt it sells what is beyond the stock that it keeps. From half of the credit limit on it takes back offers to buy, ends subsidies to minor nations, and sends one unit a minute home, the weakest first, until the income pays the debt back within a day. With an enemy near it does that only once the nation is insolvent, and then only as far as bankruptcy needs it. An insolvent nation also takes back what is paid for buildings, units, surveys and training | Give money or goods away, or spend them on what can wait |
+| Army | Defends the towns, takes back those that enemies hold, recruits while an enemy is near, and brings home who runs out of supply. Marches that the player ordered go on | Attack a town of others, or disband anybody but for a debt |
+| Treaties | Offers plain peace, and signs peace or a pact of non-aggression that costs nothing. It makes no peace while the nation holds more towns of the enemy than it has lost, and leaves alone what a rule tells to leave | Declare war, sign an alliance, a defensive pact or a vassalage, promise or pay anything, break a treaty, release a vassal, resign |
+| Demands | Refuses every [peace conference](#peace-conferences) on the nation at once, because silence would give away what the enemy occupies | Accept a demand |
+| Calls to arms | Nothing, and silence is a refusal. A rule of the player may still join | Join a war |
+
+All other proposals, such as trade agreements, embassies and loans, stay open until they lapse. It does not vote in the Congress, so there silence counts as for a player who is away. It opens and joins no conference on others. An enemy can still conquer a province by holding it for two days: the caretaker is no better at war than a medium bot, and it gives nothing up of its own will.
+
+The [report](#while-you-were-away) says that a caretaker looked after the nation and for how long. What it did is told there like anything else, and nobody else is told.
 
 ### Sieges
 

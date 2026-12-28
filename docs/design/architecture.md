@@ -185,7 +185,7 @@ A bot plays through the same two interfaces as a person. It has two halves.
 - A **brain** in `internal/bots` decides. It gets the game data that the public catalogue is made from, its own nation, the current view and the results of its earlier commands, the last two as the protobuf messages that a client gets, and returns commands as messages. It never sees a type of the simulation: a lint rule allows it only a short list of imports, and a test in the package checks the same list. It is repeatable: its answer depends only on its seed, its memory and what it is given. It reads no clock and no other source of chance.
 - The **driver** in `internal/bots/driver` connects brains to matches. It may use the match, the store, the rate limits and the feed of `sim/vision`, but not the world, the state or the rules.
 
-For each seat of a running match that a bot controls, one bot runs, from when the match starts or is recovered, or the seat passes to a bot, until the seat passes to a person, the nation loses, the match ends or the server shuts down. Its memory and seed are lost in a restart. The seed is its own and never that of the match, which would tell where the deposits are.
+For each seat of a running match that a bot controls, and for each whose player has been [away](#the-caretaker) for long, one bot runs, from when the match starts or is recovered, or the seat passes to a bot, until the seat passes to a person, the nation loses, the match ends or the server shuts down. Its memory and seed are lost in a restart. The seed is its own and never that of the match, which would tell where the deposits are.
 
 A bot decides every 300 (easy), 100 (medium), 25 (hard) or 5 (insane) ticks of the match, by the [level](#levels), so a paused match has no decisions. The bots of a match are spread over the interval.
 
@@ -250,11 +250,39 @@ Diplomacy has files of its own in the same package and a third summary, the powe
 - **Nations without a player:** one that has lost with land left is a minor nation to the brain, by what the view says. If the bot is at war with it, it proposes peace, unless it occupies a town there.
 - **Minor nations:** it courts at most 2, each within 15 hexes, at peace, if it can pay the whole way from its surplus and half of its earnings, can govern the land, and nobody is ahead. It looks every hour whether it can pay more. It stops when it is short of money, or behind or blocked for 8 hours, and a little longer for some bots, so that two do not block each other forever. It never attacks them.
 - **Memory:** when it last talked, what it has seen and proposed, whom it leaves alone until when, the favours of the last day, who has not paid, and since when a good is lacking or a rival ahead. If that is lost, it trusts a cheat again as soon as the world does.
-- **The mandate:** `mandate` in `powers.go` says whether a brain may go to war or give up land and independence. A caretaker will get one without both. The brain of the [balance suite](../../tests/balance/README.md) that expands without control has one that lets it take more land than it can govern. No level has that.
+- **The mandate:** `mandate` in `powers.go` says whether a brain may go to war or give up land and independence. A [caretaker](#the-caretaker) has neither, and `keep`, which leaves out all parts that are for growth and makes the others change as little as they can. The brain of the [balance suite](../../tests/balance/README.md) that expands without control has one that lets it take more land than it can govern. No level has that.
 
 The thresholds are constants of the planner and not balance numbers, because they are how it plays and not a rule of the game.
 
 **Cost:** for 16 insane bots, 8 of them at war with some 16 units each, a decision takes 9 to 29 µs on average at war and 1 to 3 µs at peace, and 0.6 ms at the longest. Measured once.
+
+### The caretaker
+
+What it does is in [gameplay.md](gameplay.md#the-caretaker). It is a bot like the others, with four differences.
+
+- **Who is away** is worked out by the match, from two things: the last visit that the database knows (`last_seen_tick`, or `joined_tick` after a late join, or the start), and who has been attached to the match since it runs here. The host reads the visits with the seats, when the match starts and with each renewal of the lease, so it holds after a restart and when another server takes the match over. If they cannot be read, what is known stays. The seat in the database never changes.
+- **One decision point:** `Match.Attach`, `Match.Caretake` and `Care.Submit` all run in the goroutine of the match, one after another. `Attach` notes that the player is here, takes the view away from the caretaker and cancels its context, all before the player gets the first view. `Care.Submit` asks in the same step in which the command gets its tick whether the player is still away. So no command of a caretaker is accepted after the player has come back, without any waiting or polling. One that was accepted before runs in its tick, which is at most 32 ticks later. The driver only looks once a second for seats that need a caretaker.
+- **Two fences:** the planner gets the mandate `keep`, and `caretakerMay` in the driver checks each command after the brain, by a list of what is allowed. All else is refused, so a mistake in the brain cannot break the promise, and neither can a new kind of command: a test fails until somebody decides about it. A treaty may be signed only if the view shows it with no terms but peace, non-aggression and gifts to the nation.
+- **Silence:** its logs name neither match nor seat, also when it crashes, and the metrics count it among the other bots.
+
+Its commands go through the limits of the seat into the log with source `bot`, so a replay needs to know nothing of it. The report of the time away works out from the last visit when it came, and nothing about it is stored. `caretaker_since_tick` tells the player.
+
+`make bot-caretaker` runs 50 matches in which a player leaves on the first day and stays away for 5 days: at peace, at war, with demands in conferences, with offers of vassalage and alliances, called to arms, with an army that the nation cannot pay, both at once, and with a player who never came. Each runs once with a caretaker and once with nobody. It fails if a caretaker declares a war, cedes land or becomes a vassal, or if the nations with one lose more land or go hungry for longer than those with nobody. The normal tests play each situation for one to three hours, which is too short for a conference.
+
+Measured on 28 December 2026, the sums of all 50 matches:
+
+| | With a caretaker | With nobody |
+| --- | --- | --- |
+| Wars it declared, times it became a vassal | 0 | 0 |
+| Provinces it ceded, by silence in a conference too | 0 | 39 |
+| Provinces it lost in all | 12 | 47 |
+| Minutes with hungry people | 2,704 | 25,988 |
+| Minutes insolvent | 1,440 | 3,608 |
+| Matches in which the nation lost the game | 1 | 2 |
+
+The hunger is that of one nation, Muscovy, whose player never came: after 72 hours with nobody it was too late. The insolvency is that of the nation that lost the game, Ming in a conference against a stronger army.
+
+A caretaker is not always the better choice for a nation that is losing a war. It refuses the demands in every conference, as it must, so the war goes on. With nobody there, silence may give away two provinces and bring peace. In an earlier run Poland-Lithuania survived that way, and lost the game with a caretaker.
 
 ### Levels
 
@@ -280,7 +308,7 @@ That was before the [leanings](#leanings), which both sides now have. With them,
 Each playable nation has one [leaning](world-and-history.md#leanings-of-the-bots) in `content/nations`: trade, expansion, caution, diplomacy or learning. It is a taste and not a strength. What a leaning does is in `content/balance/leanings.yaml`: small shifts of numbers that each level has already. The bot's brain adds them to those of its level, in `bots.LevelFor`, and knows no other difference.
 
 - **Limits:** a shifted number stays within the limits that hold for every level. What a level does not do at all, such as an easy bot that courts nobody, it does not learn from a leaning. The interval cannot be shifted. The server does not start if a leaning has no number, or a number shifts nothing.
-- **Whose:** only a bot plays by a leaning, also one that goes on for a person who has left the match. It changes nothing for a person who plays the nation. `planner.New` makes a brain with the leaning and `planner.Neutral` one without, which is what a caretaker should get, since it stands in for a person.
+- **Whose:** only a bot plays by a leaning, also one that goes on for a person who has left the match. It changes nothing for a person who plays the nation. `planner.New` makes a brain with the leaning and `planner.Neutral` one without. A caretaker, `planner.Caretaker`, has none either, since it stands in for a person.
 - **Who knows:** the leaning is public content, like the history of the nation. The catalogue leaves it out, because no screen shows it. A view says nothing about it, nor about who is a bot.
 
 **The same strength** means: a nation that a bot plays with its leaning wins neither clearly more nor clearly less than the same nation without it. It is measured in matches of 7 days with 16 nations, drawn from the seed, where each two seats in a row have the same level, all four levels in turn, and every other seat plays without its leaning. Each seed is played twice, the second time the other way round, so each nation plays both ways on the same seat among the same nations.
@@ -336,7 +364,7 @@ Of 20 cells one is beyond twice its standard error, which is what chance gives: 
 
 ### Trials
 
-`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information, with the treaties, wars and refusals.
+`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information, with the treaties, wars and refusals. For `make bot-caretaker` see [the caretaker](#the-caretaker).
 
 `cmd/simulate` plays whole matches of bots to the end and prints their results as JSON: `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"`. The flag `-h` lists the others, such as named seats, the length and an earlier end at the same pace. For each match it gives the seed, the seats with their orders, choices and growth by day, how it ended, the ranking with the exact scores, how nations lost, and the hash. Matches run side by side, half as many as there are processors unless `-parallel` says otherwise, and do not depend on each other. So the output is the same for the same flags and code. Times go to standard error. If a match fails or somebody presses Ctrl-C, it prints the matches that are over and ends with an error. Tests get the same from `internal/simulate`.
 
@@ -724,7 +752,7 @@ What a report tells, and how it is ordered, is in [gameplay.md](gameplay.md#whil
 
 - **Journal:** `sim/vision` keeps one for each player nation, in its memory. That is saved with snapshots, so recovery and replay bring it back as it was. It compares the parts of the views after each tick. A part that did not change is the same object, so most ticks cost next to nothing. Entries have kinds, keys and numbers, and no text.
 - **Merging:** more of the same about the same thing within an hour joins an entry, which keeps up to 4 times apart. So the part after a visit can be told. A nation has at most 300 entries, none older than 7 days. If there are too many, the oldest of the least important goes. A full journal takes at most about 23 KB in a snapshot, 375 KB for 16 nations, before it is compressed.
-- **Last visit:** `gateway` reads `last_seen_tick` of the seat when a socket opens, asks the match for the report, sends it after the first view, and only then writes the tick of now. It writes it again every minute and when the socket closes, also when the server stops. A crash loses at most a minute. If the database fails, it tries again every 5 seconds and writes nothing until the report was made, so nothing is lost.
+- **Last visit:** `gateway` reads `last_seen_tick` of the seat when a socket opens, asks the match for the report, sends it after the first view, and only then writes the tick of now. It writes it again every minute and when the socket closes, also when the server stops. A crash loses at most a minute. If the database fails, it tries again every 5 seconds and writes nothing until the report was made, so nothing is lost. The match uses the same number to know when a [caretaker](#the-caretaker) comes.
 - **After a late join** `joined_tick` of the seat says from when on the journal belongs to the player. It is 20 seconds after the tick in the database, which can be behind, and stands for the last visit as well. `Entry.From` leaves out all from before, and an entry in which something before and after was merged, so the number in it cannot tell of the time before. Such a thing can therefore be missing from the first report. What still goes on is told from the takeover on.
 - **Report:** `match.Summarize` makes it from the journal and the two ticks, and depends on nothing else. The match only waits for a copy of the journal. It keeps the last report of each seat while it runs, and gives it again, marked `again`, to another connection of the same visit.
 - **Screen:** `web/src/features/report` has all the words. The dialog opens by itself unless the report is marked `again`, and later from the match bar. A click on a line looks at the place or opens the panel. If nothing happened, there is one line in the bar and no dialog. It is no modal dialog: alerts show beside it.

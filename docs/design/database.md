@@ -99,7 +99,7 @@ CREATE TABLE match_seats (
   joined_at       timestamptz NOT NULL DEFAULT now(),
   eliminated_tick bigint,                                          -- when the nation lost; user_id stays, so nobody rejoins
   elimination     text CHECK (elimination IN ('military', 'economic', 'diplomatic', 'resigned')),
-  last_seen_tick  bigint CHECK (last_seen_tick >= 0),              -- last connection of the player, NULL before the first
+  last_seen_tick  bigint CHECK (last_seen_tick >= 0),              -- last connection of the player, NULL before the first; a caretaker comes long after it
   joined_tick     bigint CHECK (joined_tick >= 0),                 -- when the player took over from a bot, NULL if there from the start
   PRIMARY KEY (match_id, seat_no),
   UNIQUE (match_id, nation_key),                                   -- first come, first served
