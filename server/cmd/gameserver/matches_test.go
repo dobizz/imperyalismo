@@ -48,7 +48,13 @@ func withContent(t *testing.T, pool *pgxpool.Pool, logger *slog.Logger, dir stri
 
 func eventually(t *testing.T, what string, happened func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(30 * time.Second); !happened(); time.Sleep(10 * time.Millisecond) {
+	within(t, 30*time.Second, what, happened)
+}
+
+// within is eventually for something that takes long.
+func within(t *testing.T, limit time.Duration, what string, happened func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(limit); !happened(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("still waiting for %s", what)
 		}
