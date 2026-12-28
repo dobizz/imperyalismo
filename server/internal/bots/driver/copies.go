@@ -75,9 +75,20 @@ func list[M message](was, had, now []M) []M {
 		return had
 	}
 	copied := make([]M, len(now))
+	var places map[M]int // Of the old messages, once one is not where it was. For lookup only.
 	for i, m := range now {
 		if i < len(was) && m == was[i] {
 			copied[i] = had[i]
+			continue
+		}
+		if places == nil {
+			places = make(map[M]int, len(was))
+			for at, old := range was {
+				places[old] = at
+			}
+		}
+		if at, ok := places[m]; ok {
+			copied[i] = had[at]
 		} else {
 			copied[i] = proto.CloneOf(m)
 		}

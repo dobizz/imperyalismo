@@ -32,12 +32,17 @@ func (v *Vision) snapshot(nation world.NationID, list func(*sight) []int32) (*pb
 	if s == nil {
 		return nil, false
 	}
+	return v.snapshotWith(nation, s, list(s), v.viewUnits(nation, v.appendVisible(nil, s, nation))), true
+}
+
+// snapshotWith returns a snapshot with some hexes and units, which must be ones that the nation sees or knows now.
+func (v *Vision) snapshotWith(nation world.NationID, s *sight, hexes []int32, units []*pb.Unit) *pb.ViewSnapshot {
 	return &pb.ViewSnapshot{
 		Tick:           uint32(v.tick), //nolint:gosec // 32 bits last 27 years.
 		Nation:         v.nationKey(nation),
-		Hexes:          v.viewHexes(s, list(s)),
+		Hexes:          v.viewHexes(s, hexes),
 		Towns:          v.knownTowns(s),
-		Units:          v.viewUnits(nation, v.appendVisible(nil, s, nation)),
+		Units:          units,
 		LastSeenUnits:  v.viewLastSeenUnits(s),
 		Economy:        s.economy,
 		Market:         s.market,
@@ -60,7 +65,7 @@ func (v *Vision) snapshot(nation world.NationID, list func(*sight) []int32) (*pb
 		Congress:       s.congress,
 		Blockades:      s.blockades,
 		Scoreboard:     v.scoreboard,
-	}, true
+	}
 }
 
 // nationKey returns the content key of a nation, or nothing for 0.
@@ -192,34 +197,48 @@ func (v *Vision) appendVisible(list []visibleUnit, s *sight, nation world.Nation
 }
 
 func (v *Vision) viewUnits(nation world.NationID, units []visibleUnit) []*pb.Unit {
-	type named struct {
-		visibleUnit
-		id uint64
+	visible := make([]shownUnit, 0, len(units))
+	for i := range units {
+		visible = append(visible, v.show(nation, &units[i]))
 	}
-	visible := make([]named, 0, len(units))
-	for _, u := range units {
-		visible = append(visible, named{u, v.issuer.id(nation, u.serial)})
+	return inOrder(visible)
+}
+
+// shownUnit is a unit in a view, with what decides its place there.
+type shownUnit struct {
+	seenUnit
+	index int32
+	unit  *pb.Unit
+}
+
+// show turns a visible unit into what the viewer gets.
+func (v *Vision) show(nation world.NationID, u *visibleUnit) shownUnit {
+	unit := v.viewUnit(u.index, u.seenUnit)
+	unit.Id = v.issuer.id(nation, u.serial)
+	unit.Step, unit.Route = viewStep(u.leg), viewRoute(u.route)
+	unit.Order, unit.Stance = v.viewOrder(nation, &u.task), pb.Stance(u.task.stance)
+	unit.Routed = u.task.routed
+	unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
+	unit.Supply = pb.SupplyStage(u.force.supply)
+	unit.FullStrength, unit.LacksGoods = u.force.full, u.force.dry
+	if u.aboard != 0 {
+		unit.Aboard = v.issuer.id(nation, u.aboard)
 	}
-	// The order of server IDs or serial numbers would tell which of two equal units is older.
-	slices.SortFunc(visible, func(a, b named) int {
-		return cmp.Or(
-			cmp.Compare(a.index, b.index), compareSeen(a.seenUnit, b.seenUnit), cmp.Compare(a.id, b.id),
-		)
-	})
-	list := make([]*pb.Unit, 0, len(visible))
-	for _, u := range visible {
-		unit := v.viewUnit(u.index, u.seenUnit)
-		unit.Id = u.id
-		unit.Step, unit.Route = viewStep(u.leg), viewRoute(u.route)
-		unit.Order, unit.Stance = v.viewOrder(nation, &u.task), pb.Stance(u.task.stance)
-		unit.Routed = u.task.routed
-		unit.Strength, unit.Morale = u.force.strength, u.force.viewMorale()
-		unit.Supply = pb.SupplyStage(u.force.supply)
-		unit.FullStrength, unit.LacksGoods = u.force.full, u.force.dry
-		if u.aboard != 0 {
-			unit.Aboard = v.issuer.id(nation, u.aboard)
+	return shownUnit{u.seenUnit, u.index, unit}
+}
+
+// inOrder sorts units and returns their messages. The order of server IDs or serial numbers would tell which of two equal
+// units is older.
+func inOrder(units []shownUnit) []*pb.Unit {
+	slices.SortFunc(units, func(a, b shownUnit) int {
+		if a.index != b.index {
+			return cmp.Compare(a.index, b.index)
 		}
-		list = append(list, unit)
+		return cmp.Or(compareSeen(a.seenUnit, b.seenUnit), cmp.Compare(a.unit.GetId(), b.unit.GetId()))
+	})
+	list := make([]*pb.Unit, len(units))
+	for i := range units {
+		list[i] = units[i].unit
 	}
 	return list
 }

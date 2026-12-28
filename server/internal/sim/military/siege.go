@@ -169,17 +169,33 @@ type presence struct {
 	quarters, guns int64
 }
 
+func comparePresences(a, b presence) int {
+	if a.province != b.province {
+		return cmp.Compare(a.province, b.province)
+	}
+	return cmp.Compare(a.nation, b.nation)
+}
+
 // presences returns who stands at which town, by province and then nation. Routed units, ships and who is aboard
 // them do not count.
 func (m *Military) presences(w *world.World) []presence {
 	var list []presence
+	marches := m.marches // Those of the units that are still to come. Both are in the order of the IDs.
+	last, kind, ok := "", 0, false
 	for u := range w.Units() {
 		near := m.rules.towns[u.Hex]
 		if len(near) == 0 || u.Carrier != 0 {
 			continue
 		}
-		kind, ok := m.rules.find(u.Type)
-		if !ok || m.rules.units[kind].naval || !m.Obeys(u.ID) {
+		if u.Type != last { // Units of one type often follow each other.
+			last = u.Type
+			kind, ok = m.rules.find(u.Type)
+		}
+		for len(marches) > 0 && marches[0].unit < u.ID {
+			marches = marches[1:]
+		}
+		routed := len(marches) > 0 && marches[0].unit == u.ID && marches[0].routed
+		if !ok || m.rules.units[kind].naval || routed {
 			continue
 		}
 		quarters, guns := int64(u.Quarters()), int64(0)
@@ -187,22 +203,15 @@ func (m *Military) presences(w *world.World) []presence {
 			guns = quarters
 		}
 		for _, id := range near {
-			list = append(list, presence{id, u.Owner, quarters, guns})
+			at, found := slices.BinarySearchFunc(list, presence{province: id, nation: u.Owner}, comparePresences) // It stays short.
+			if !found {
+				list = slices.Insert(list, at, presence{province: id, nation: u.Owner})
+			}
+			list[at].quarters += quarters
+			list[at].guns += guns
 		}
 	}
-	slices.SortFunc(list, func(a, b presence) int {
-		return cmp.Or(cmp.Compare(a.province, b.province), cmp.Compare(a.nation, b.nation))
-	})
-	merged := list[:0]
-	for _, p := range list {
-		if n := len(merged); n > 0 && merged[n-1].province == p.province && merged[n-1].nation == p.nation {
-			merged[n-1].quarters += p.quarters
-			merged[n-1].guns += p.guns
-			continue
-		}
-		merged = append(merged, p)
-	}
-	return merged
+	return list
 }
 
 // fall is a town whose time is up.

@@ -195,8 +195,14 @@ func visionParams(set *content.Set) (vision.Params, error) {
 			units[key] = number("the vision of "+key, u.Vision, true)
 		}
 	}
+	last, radius := "", units[""] // Units of one type often follow each other, and this is asked for each unit in each tick.
 	params := vision.Params{
-		Unit: func(u world.Unit) int { return units[u.Type] },
+		Unit: func(u world.Unit) int {
+			if u.Type != last {
+				last, radius = u.Type, units[u.Type]
+			}
+			return radius
+		},
 		Town: balance("vision_town"), Province: balance("vision_province"),
 	}
 	return params, errors.Join(problems...)

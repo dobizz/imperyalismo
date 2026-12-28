@@ -72,6 +72,13 @@ func TestCopiesAreMadeOnlyOfWhatChanged(t *testing.T) {
 		second.GetMarket() == now.GetMarket() || second.GetRelations()[1] == now.GetRelations()[1] {
 		t.Error("the brain got a part of the match")
 	}
+
+	moved := full(t)
+	moved.Relations = []*pb.Relation{{Nation: "newest"}, now.GetRelations()[2]} // One is new and the other in another place.
+	third := c.of(moved)
+	if third.GetRelations()[0].GetNation() != "newest" || third.GetRelations()[1] != second.GetRelations()[2] {
+		t.Error("what only moved was copied again")
+	}
 }
 
 // A brain that breaks the rules harms only itself.

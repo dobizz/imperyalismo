@@ -104,6 +104,9 @@ type Feed struct {
 	scoreboard  *pb.Scoreboard    // The same.
 	eliminated  int               // How many nations the client knows to have lost.
 	spare       []visibleUnit     // Only its memory is used again.
+	// shown has the messages of units, in the same order, and list those in the order of a view. Only [Feed.Catch] uses them.
+	shown []shownUnit
+	list  []*pb.Unit
 }
 
 // Feed returns the start of a feed for a nation, and whether there is such a nation. Take the nation
