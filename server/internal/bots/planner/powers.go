@@ -17,6 +17,8 @@ type mandate struct {
 	// overreach makes it take land as fast as it can, from minor nations too and in two wars at a time, and never think of
 	// what it can govern. No level plays like that, see [Uncontrolled].
 	overreach bool
+	// keep makes it change nothing but what the nation needs to live, as a caretaker, see [Caretaker].
+	keep bool
 }
 
 // wars is in how many wars it may be after it has declared one.

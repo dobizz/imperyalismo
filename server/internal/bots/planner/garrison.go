@@ -198,6 +198,10 @@ func (t *plan) recruit() {
 	}
 	for _, p := range t.provinces {
 		for _, r := range p.view.GetRecruitment() {
+			if t.keeping() {
+				count(r.GetUnit()) // The player ordered it, see repair.
+				continue
+			}
 			waits := !r.GetPaid() && (r.GetWait() == pb.WaitReason_WAIT_REASON_RESOURCES || r.GetWait() == pb.WaitReason_WAIT_REASON_WORKERS)
 			if waits || t.frozen && !r.GetPaid() || t.stage == pb.SolvencyStage_SOLVENCY_STAGE_INSOLVENT {
 				t.memory.pause(recruitKey(p.key), t.minute)
@@ -210,8 +214,8 @@ func (t *plan) recruit() {
 		}
 	}
 	if t.frozen {
-		if t.stage == pb.SolvencyStage_SOLVENCY_STAGE_INSOLVENT && t.alert < war {
-			t.disband()
+		if t.stage == pb.SolvencyStage_SOLVENCY_STAGE_INSOLVENT && t.alert < war && !t.keeping() {
+			t.disband(t.front.troops)
 		}
 		return
 	}
@@ -224,7 +228,7 @@ func (t *plan) recruit() {
 	}
 	if t.alert == danger { // This is the bad hour that the reserve is for.
 		reserve := t.budget.keep[money]
-		t.budget.keep[money] = reserve / 2
+		t.budget.keep[money] = max(reserve/2, t.reserves[money])
 		defer func() { t.budget.keep[money] = reserve }()
 	}
 	for range recruitsAtOnce {
@@ -246,12 +250,12 @@ func (t *plan) recruit() {
 	}
 }
 
-// disband sends the weakest unit home.
-func (t *plan) disband() {
-	if len(t.front.troops) == 0 {
+// disband sends the weakest of some units home.
+func (t *plan) disband(units force) {
+	if len(units) == 0 {
 		return
 	}
-	u := slices.MinFunc(t.front.troops, func(a, b *troop) int { return cmp.Or(cmp.Compare(a.power, b.power), cmp.Compare(a.id, b.id)) })
+	u := slices.MinFunc(units, func(a, b *troop) int { return cmp.Or(cmp.Compare(a.power, b.power), cmp.Compare(a.id, b.id)) })
 	t.order(&pb.Command{Intention: &pb.Command_DisbandUnit{DisbandUnit: &pb.DisbandUnit{Unit: u.id}}})
 }
 

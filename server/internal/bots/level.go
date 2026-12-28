@@ -111,12 +111,13 @@ func LevelOf(set *content.Set, name string) (Level, error) {
 	return l, errors.Join(problems...)
 }
 
-// CheckLevels returns an error if the balance numbers of any level or leaning are missing or make no sense.
+// CheckLevels returns an error if the balance numbers of any level or leaning, or that of the caretaker, are missing or make no sense.
 func CheckLevels(set *content.Set) error {
-	problems := make([]error, len(Levels), len(Levels)+1)
+	problems := make([]error, len(Levels), len(Levels)+2)
 	for i, name := range Levels {
 		_, problems[i] = LevelOf(set, name)
 	}
-	problems = append(problems, checkLeanings(set))
+	_, away := CaretakerAfter(set)
+	problems = append(problems, checkLeanings(set), away)
 	return errors.Join(problems...)
 }

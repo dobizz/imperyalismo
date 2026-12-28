@@ -47,8 +47,10 @@ func (t *plan) trade() {
 	open := map[string]*pb.OwnOffer{}
 	count := 0
 	for _, o := range market.GetOwnOffers() {
-		open[o.GetGood()] = o
 		count++
+		if !t.keeping() || !t.memory.foreign[o.GetId()] {
+			open[o.GetGood()] = o
+		}
 	}
 	under := map[string]int64{} // Cargo on its way.
 	for _, c := range market.GetCargo() {
@@ -63,7 +65,11 @@ func (t *plan) trade() {
 		food := t.cheapestFood()
 		t.wanted[food] = missing + under[food] // The offer leaves out what is on its way.
 	}
-	t.wantLuxuries(under)
+	if t.keeping() {
+		t.stopFoodSales(starving)
+	} else {
+		t.wantLuxuries(under)
+	}
 	for _, good := range t.rules.goods {
 		o := open[good]
 		if o != nil && t.keepOffer(o, starving) {
@@ -75,6 +81,9 @@ func (t *plan) trade() {
 		}
 		if count >= t.rules.mostOffers {
 			return
+		}
+		if t.keeping() && !t.mayTrade(good, starving) {
+			continue
 		}
 		if t.offer(good, under[good], starving) {
 			count++
@@ -109,7 +118,7 @@ func (t *plan) keepOffer(o *pb.OwnOffer, starving bool) bool {
 	if o.GetSide() == pb.OfferSide_OFFER_SIDE_BUY {
 		return t.wanted[o.GetGood()] > 0
 	}
-	if starving && t.rules.food[o.GetGood()] || t.wanted[o.GetGood()] > 0 {
+	if starving && t.rules.food[o.GetGood()] || t.wanted[o.GetGood()] > 0 || t.keeping() && !t.frozen {
 		return false
 	}
 	ask := t.price(o.GetGood()) * t.rules.level.Ask / 100
@@ -154,7 +163,9 @@ func (t *plan) offer(good string, arriving int64, starving bool) bool {
 
 // keeps returns how much of a good the nation does not sell. Of food it is a share of what all kinds together
 // have to last.
-func (t *plan) keeps(good string) int64 {
+func (t *plan) keeps(good string) int64 { return max(t.usuallyKeeps(good), t.reserves[good]) }
+
+func (t *plan) usuallyKeeps(good string) int64 {
 	switch {
 	case t.rules.material[good]:
 		return materialKept

@@ -68,7 +68,9 @@ func (f *front) sail() {
 			f.send(near, foes[0].at, true)
 		}
 	}
-	f.blockade(harbours)
+	if !f.mandate.keep {
+		f.blockade(harbours)
+	}
 	for _, u := range f.ships.free() {
 		foes := f.foeShips.near(u.at, coastWatch)
 		danger := len(foes) > 0 && f.rules.odds(foes, f.ships.near(u.at, atTown), even) >= fleeOdds
@@ -78,7 +80,7 @@ func (f *front) sail() {
 				best, least = h, away
 			}
 		}
-		if best >= 0 && least > atTown && (danger || u.short || u.order == 0) {
+		if best >= 0 && least > atTown && (danger || u.short || u.order == 0 && !f.mandate.keep) {
 			f.send(force{u}, best, false)
 		}
 	}

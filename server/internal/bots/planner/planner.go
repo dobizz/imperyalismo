@@ -87,17 +87,22 @@ func (p *Planner) Decide(ctx context.Context, turn bots.Turn) []*pb.Command {
 	fresh, talk := minute != p.memory.minute, p.memory.due(int64(turn.View.GetTick()))
 	f := newFront(p.rules, &p.memory, turn.View, mostCommands)
 	f.mandate = p.mandate
+	var commands []*pb.Command
+	if p.mandate.keep {
+		commands = refuse(turn.View)
+		f.room -= len(commands)
+	}
 	if !fresh && !talk && len(f.enemies) == 0 {
-		return nil
+		return commands
 	}
 	p.memory.minute = minute
 	f.survey()
-	var commands []*pb.Command
 	// Before the first minute nobody knows what the nation makes.
 	if (fresh || talk) && len(turn.View.GetEconomy().GetFlows()) > 0 {
-		commands = p.manage(ctx, turn.View, f, fresh, talk)
+		managed := p.manage(ctx, turn.View, f, fresh, talk)
+		f.room -= len(managed)
+		commands = append(commands, managed...)
 	}
-	f.room -= len(commands)
 	if (fresh || len(f.enemies) > 0) && ctx.Err() == nil && turn.View.GetEconomy().GetFinances().GetStage() != pb.SolvencyStage_SOLVENCY_STAGE_BANKRUPT {
 		f.command(fresh)
 	}
@@ -114,6 +119,10 @@ func (p *Planner) manage(ctx context.Context, view *pb.ViewSnapshot, f *front, e
 	t.front, t.alert, t.talk = f, f.alert(), talk
 	t.frozen = t.mustSave()
 	run := parts
+	if p.mandate.keep {
+		run = caretakerParts
+		t.respect()
+	}
 	if economy = economy && len(t.provinces) > 0; !economy {
 		run = []func(*plan){(*plan).negotiate}
 	}
@@ -147,6 +156,9 @@ type plan struct {
 	hurry bool
 	// wanted is what the nation lacks and cannot make, for the market.
 	wanted map[string]int64
+	// reserves is what a caretaker keeps because the player said so, by good, and ruled the provinces where a rule builds.
+	reserves map[string]int64
+	ruled    map[string]bool
 }
 
 func newPlan(n *nation, m *memory) *plan {
@@ -231,6 +243,9 @@ type step struct {
 func (t *plan) site(kind *building, good string, labour int64) *province {
 	var best *province
 	for _, p := range t.provinces {
+		if t.ruled[p.key] && !t.hurry {
+			continue // The queue belongs to the rule.
+		}
 		left := p.spare
 		if t.hurry {
 			left = p.farming

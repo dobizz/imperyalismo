@@ -125,6 +125,9 @@ func (f *front) attack() {
 		return
 	}
 	targets := f.targets(f.enemies)
+	if f.mandate.keep {
+		targets = slices.DeleteFunc(targets, func(x *target) bool { return x.town.owner != f.nation })
+	}
 	if len(running) == 0 { // Without its memory, it goes on with a siege.
 		if at := slices.IndexFunc(targets, func(x *target) bool { return f.siege(x.town, f.nation) != nil }); at >= 0 {
 			running = []campaign{{targets[at].town.province, f.tick}}
@@ -154,7 +157,7 @@ func (f *front) attack() {
 			f.march(x, picked)
 		}
 	}
-	if len(f.memory.campaigns) == 0 && !f.pressed {
+	if len(f.memory.campaigns) == 0 && !f.pressed && !f.mandate.keep {
 		f.scout(army, f.enemies)
 	}
 }
