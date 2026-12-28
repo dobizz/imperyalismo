@@ -125,5 +125,5 @@ func wilson(wins, n float64) (rate, least, most float64) {
 	p := wins / n
 	middle := (p + z*z/(2*n)) / (1 + z*z/n)
 	half := z / (1 + z*z/n) * math.Sqrt(p*(1-p)/n+z*z/(4*n*n))
-	return round(100 * p), round(100 * (middle - half)), round(100 * (middle + half))
+	return round(100 * p), max(0, round(100*(middle-half))), min(100, round(100*(middle+half))) // Rounding can miss the ends.
 }

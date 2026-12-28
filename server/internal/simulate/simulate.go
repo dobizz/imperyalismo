@@ -34,6 +34,8 @@ type Seat struct {
 	Brain bots.New
 	// Neutral makes the planner play without the leaning of its nation.
 	Neutral bool
+	// Uncontrolled plays with [planner.Uncontrolled] and not with the planner.
+	Uncontrolled bool
 }
 
 // Options describe matches that differ only in their seed.
@@ -47,6 +49,8 @@ type Options struct {
 	// EndTick makes the matches end before that, at the same pace. 0 is the whole length.
 	EndTick kernel.Tick
 	Seats   []Seat
+	// InTurn has levels. The first match has the first one for all seats, the next one the second, and so on, whatever Seats says.
+	InTurn []string
 	// Mirrored plays each seed twice in a row, the second time with the levels, brains and leanings of each two neighbouring seats
 	// swapped. The nations stay, so that both sides get all of them. Matches and Seats must be even.
 	Mirrored bool
@@ -62,9 +66,11 @@ type Match struct {
 	// Mirrored marks the second match with a seed, see [Options].
 	Mirrored bool `json:"mirrored,omitempty"`
 	// Neutral has the nations that played without their leaning.
-	Neutral []string    `json:"neutral,omitempty"`
-	Days    int64       `json:"days"`
-	EndTick kernel.Tick `json:"end_tick"`
+	Neutral []string `json:"neutral,omitempty"`
+	// Uncontrolled has the nations that expanded without control.
+	Uncontrolled []string    `json:"uncontrolled,omitempty"`
+	Days         int64       `json:"days"`
+	EndTick      kernel.Tick `json:"end_tick"`
 	trial.Report
 	// Took is how long it took to work out.
 	Took time.Duration `json:"-"`
@@ -141,10 +147,18 @@ func (o *Options) play(ctx context.Context, i int) (Match, error) {
 			*a, *b = *b, *a
 		}
 	}
+	if len(o.InTurn) > 0 {
+		for at := range drawn {
+			drawn[at].Level = o.InTurn[i%len(o.InTurn)]
+		}
+	}
 	seats := make([]trial.Seat, len(drawn))
 	for i, s := range drawn {
 		seats[i] = trial.Seat{Nation: s.Nation, Level: s.Level, Brain: s.Brain}
 		switch {
+		case s.Uncontrolled:
+			seats[i].Brain = planner.Uncontrolled
+			m.Uncontrolled = append(m.Uncontrolled, s.Nation)
 		case s.Brain == nil && s.Neutral:
 			seats[i].Brain = planner.Neutral
 			m.Neutral = append(m.Neutral, s.Nation)
@@ -224,6 +238,11 @@ func (o *Options) check() error {
 		return bad("an end at tick %d of a match of %d days", o.EndTick, o.Days)
 	case len(o.Seats) < 1 || len(o.Seats) > min(kernel.MaxSeats, len(nations)):
 		return bad("%d seats, there can be from 1 to %d", len(o.Seats), min(kernel.MaxSeats, len(nations)))
+	}
+	for _, level := range o.InTurn {
+		if !slices.Contains(bots.Levels, level) {
+			return bad("no level %q, there are %v", level, bots.Levels)
+		}
 	}
 	taken := map[string]bool{"": false}
 	for _, s := range o.Seats {

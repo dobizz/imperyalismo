@@ -64,6 +64,7 @@ type seat struct {
 	feed          *vision.Feed
 	orders        Orders
 	choices       Choices
+	growth        Growth
 	view          *pb.ViewSnapshot
 }
 
@@ -159,6 +160,7 @@ func (t *Trial) decide(s *seat, seat kernel.Seat) error {
 	}
 	orders, refused := s.player.Orders(answer)
 	s.choices.see(view)
+	s.growth.see(view)
 	for _, c := range answer {
 		s.choices.order(c)
 	}
