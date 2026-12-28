@@ -81,15 +81,18 @@ test: test-server test-web ## Run all unit tests
 # package, where packages share few processors.
 RACE_TEST := go test -count=1 -race -timeout 25m
 
-test-server: ## Run Go tests with the race detector
-	cd server && $(RACE_TEST) ./...
+# In parts one after the other, so that each has the time limit and the processors to itself.
+test-server: test-server-state test-server-secrecy test-server-leaks test-server-sim test-server-other ## Run Go tests with the race detector
 
 # The parts of test-server, which CI runs side by side. The tests of sim/state take the longest by far,
-# most of that for two tests: that views give nothing away, and that planted leaks are found.
-# The first of them runs in halves here. Only cover-server and test-server, which run it whole, check its totals.
-.PHONY: test-server-state test-server-secrecy-even test-server-secrecy-odd test-server-leaks test-server-sim test-server-other
+# much of that for the test that views give nothing away. CI runs that one in halves. Only cover-server and
+# test-server, which run it whole, check its totals.
+.PHONY: test-server-state test-server-secrecy test-server-secrecy-even test-server-secrecy-odd test-server-leaks test-server-sim test-server-other
 test-server-state:
-	cd server && $(RACE_TEST) -skip '^(TestNonInterference|TestPlantedLeaksAreFound)$$' ./internal/sim/state
+	cd server && $(RACE_TEST) -skip '^(TestNonInterference$$|TestPlantedLeaks)' ./internal/sim/state
+
+test-server-secrecy:
+	cd server && $(RACE_TEST) -run '^TestNonInterference$$' ./internal/sim/state
 
 test-server-secrecy-even:
 	cd server && $(RACE_TEST) -run '^TestNonInterference$$/^pairs$$/[02468]$$' ./internal/sim/state
@@ -98,7 +101,7 @@ test-server-secrecy-odd:
 	cd server && $(RACE_TEST) -run '^TestNonInterference$$/^pairs$$/[13579]$$' ./internal/sim/state
 
 test-server-leaks:
-	cd server && $(RACE_TEST) -run '^TestPlantedLeaksAreFound$$' ./internal/sim/state
+	cd server && $(RACE_TEST) -run '^TestPlantedLeaks' ./internal/sim/state
 
 test-server-sim:
 	cd server && $(RACE_TEST) $$(go list ./internal/sim/... | grep -v '/internal/sim/state$$')

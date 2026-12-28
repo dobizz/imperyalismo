@@ -85,6 +85,8 @@ type side struct {
 	units []world.UnitID // Those that are in both matches, in the same order.
 	feed  *vision.Feed
 	got   []delivery
+	// leaked is what the player would have received instead with each planted leak.
+	leaked map[string][]delivery
 	// The player's nation takes all others for hostile, except its partners. The foe takes the player's for
 	// hostile, and those of the feud each other.
 	player, foe world.NationID
@@ -2205,7 +2207,8 @@ func (p *pair) change() {
 	slices.SortStableFunc(p.plan, func(a, b planned) int { return int(a.tick - b.tick) })
 }
 
-// leak changes what a player receives in one batch, as a mistake in the server would.
+// leak changes what a player receives in one batch, as a mistake in the server would. It gets its own copy of the batch,
+// and must not change the match, because all leaks look at the same one. See TestPlantedLeaksOnlyWatch.
 type leak func(p *pair, s *side, batch []delivery) []delivery
 
 // encourage keeps the units of others near the player from fleeing. A unit that routs goes where its own nation
@@ -2224,14 +2227,15 @@ func (p *pair) encourage(s *side) {
 	}
 }
 
-// play runs both matches up to a tick and collects what the player receives.
-func (p *pair) play(last kernel.Tick, planted leak) {
+// play runs both matches up to a tick and collects what the player receives, and would receive with each planted leak.
+func (p *pair) play(last kernel.Tick, planted map[string]leak) {
 	p.t.Helper()
 	for _, s := range []*side{p.plain, p.other} {
 		var ok bool
 		if s.feed, ok = s.Feed(p.seat); !ok {
 			p.t.Fatal("the player has no feed")
 		}
+		s.leaked = map[string][]delivery{}
 		p.deliver(s, nil, planted)
 		todo := p.plan
 		for number := uint64(1); s.Tick() < last; {
@@ -2290,7 +2294,7 @@ func (p *pair) encode(message proto.Message) []byte {
 
 // deliver collects everything that reaches the player after a tick: results, the next message of the feed,
 // and now and then the whole view.
-func (p *pair) deliver(s *side, batch []delivery, planted leak) {
+func (p *pair) deliver(s *side, batch []delivery, planted map[string]leak) {
 	tick := s.Tick()
 	if tick > 0 {
 		for _, o := range s.Outcomes() {
@@ -2327,10 +2331,19 @@ func (p *pair) deliver(s *side, batch []delivery, planted leak) {
 		p.journaled = max(p.journaled, len(journal))
 		batch = append(batch, delivery{"journal", tick, fmt.Appendf(nil, "%+v", journal)})
 	}
-	if planted != nil {
-		batch = planted(p, s, batch)
+	for name, change := range planted {
+		s.leaked[name] = append(s.leaked[name], change(p, s, copyOf(batch))...)
 	}
 	s.got = append(s.got, batch...)
+}
+
+// copyOf copies a batch and its data.
+func copyOf(batch []delivery) []delivery {
+	batch = slices.Clone(batch)
+	for i := range batch {
+		batch[i].data = bytes.Clone(batch[i].data)
+	}
+	return batch
 }
 
 // firstDifference says how two streams differ, or returns nothing if a player cannot tell them apart.
@@ -2361,8 +2374,8 @@ func (p *pair) recruited(s *side, byPlayer bool) int {
 	return count
 }
 
-// runPair returns a pair that has been played, and how the player could tell the matches apart.
-func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, planted leak) (*pair, string) {
+// runPair returns a pair that has been played, and how the player could tell the matches apart without the planted leaks.
+func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, planted map[string]leak) (*pair, string) {
 	t.Helper()
 	p := newPair(t, set, seed)
 	p.long = last > shortRun
@@ -3172,23 +3185,58 @@ func (p *pair) existsForRival(s *side, payload []byte) bool {
 	})
 }
 
+// All leaks are planted in the same pairs, because playing a pair takes far longer than looking at it once more. So
+// another leak adds little time. Run a single one with -run 'TestPlantedLeaksAreFound/^(pairs|who_leads)$'.
 func TestPlantedLeaksAreFound(t *testing.T) {
 	t.Parallel()
+	const pairs = 20
 	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, quickFleets, withMinors)
-	for name, planted := range leaks {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			const pairs = 20
-			found := 0
-			for seed := range uint64(pairs) {
-				if _, difference := runPair(t, set, seed, shortRun, planted); difference != "" {
-					found++
+	var mu sync.Mutex
+	ran, found := 0, map[string]int{}
+	t.Run("pairs", func(t *testing.T) {
+		for seed := range uint64(pairs) {
+			t.Run(fmt.Sprint(seed), func(t *testing.T) {
+				t.Parallel()
+				p, difference := runPair(t, set, seed, shortRun, leaks)
+				if difference != "" {
+					t.Errorf("the player can tell the matches apart without a leak: %s", difference)
 				}
-			}
-			t.Logf("found in %d of %d pairs", found, pairs)
-			if found == 0 {
+				mu.Lock()
+				defer mu.Unlock()
+				ran++
+				for name := range leaks {
+					if firstDifference(p.plain.leaked[name], p.other.leaked[name]) != "" {
+						found[name]++
+					}
+				}
+			})
+		}
+	})
+	if ran < pairs {
+		return // Only some were asked for, or one failed.
+	}
+	for _, name := range slices.Sorted(maps.Keys(leaks)) {
+		t.Run(name, func(t *testing.T) {
+			t.Logf("found in %d of %d pairs", found[name], pairs)
+			if found[name] == 0 {
 				t.Error("nobody noticed the leak")
 			}
 		})
+	}
+}
+
+// A leak that changed the match could make another one look found, or hide it.
+func TestPlantedLeaksOnlyWatch(t *testing.T) {
+	t.Parallel()
+	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, quickFleets, withMinors)
+	without, _ := runPair(t, set, 0, shortRun, nil)
+	with, _ := runPair(t, set, 0, shortRun, leaks)
+	for _, sides := range [][2]*side{{without.plain, with.plain}, {without.other, with.other}} {
+		if hash(t, sides[0].Match) != hash(t, sides[1].Match) {
+			t.Error("the leaks changed the match")
+		}
+		if difference := firstDifference(sides[0].got, sides[1].got); difference != "" {
+			t.Errorf("the leaks changed what the player receives without them: %s", difference)
+		}
 	}
 }
