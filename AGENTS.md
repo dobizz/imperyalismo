@@ -40,6 +40,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 
 - No clock, I/O, goroutines, floats or standard library random numbers. Use ticks, fixed-point integers and the match PRNG.
 - Never let map iteration order affect the result. Iterate over sorted IDs.
+- Raise `ruleset.Version` with every change after which a match could go on differently. See [when](docs/design/architecture.md#ruleset-version).
 
 ### The server keeps secrets
 
