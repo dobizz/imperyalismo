@@ -60,33 +60,39 @@ func FirstDifference[W kernel.Stateful](ticks int, build func() (*kernel.Loop[W]
 // State is a pointer. Unencoded changes each field, exported or not, and puts it back. It fills empty
 // slices, maps and pointers with one zero value to look inside them, and tries only the first and
 // last element of long ones. Fields named in skip, such as "World.content", are left out: list only
-// what can be derived from other state.
+// what can be derived from other state. Encode runs about once for each field, so leave out of it what no field
+// below state can change, if that takes long.
 func Unencoded(state any, encode func() []byte, skip ...string) []string {
-	w := &walker{encode: encode, skip: skip}
+	w := &walker{encode: encode, skip: skip, now: encode()}
 	v := reflect.ValueOf(state).Elem()
 	w.walk(v.Type().Name(), v, func() {})
+	if !bytes.Equal(w.now, encode()) { // Then the comparisons after the change prove nothing.
+		w.missing = append(w.missing, v.Type().Name()+" (was not put back)")
+	}
 	return w.missing
 }
 
 type walker struct {
 	encode  func() []byte
+	now     []byte // What encode returns while no field is changed.
 	skip    []string
 	missing []string
 }
 
 // try reports the path unless the encoding changes when v is replaced. The commit function makes a
-// change to v take effect where v is a copy, as in a map.
-func (w *walker) try(path string, v, replacement reflect.Value, commit func()) {
-	before := w.encode()
+// change to v take effect where v is a copy, as in a map. It returns the encoding with the replacement.
+func (w *walker) try(path string, v, replacement reflect.Value, commit func()) []byte {
 	old := reflect.New(v.Type()).Elem()
 	old.Set(v)
 	v.Set(replacement)
 	commit()
-	if bytes.Equal(before, w.encode()) {
+	changed := w.encode()
+	if bytes.Equal(w.now, changed) {
 		w.missing = append(w.missing, path)
 	}
 	v.Set(old)
 	commit()
+	return changed
 }
 
 func (w *walker) walk(path string, v reflect.Value, commit func()) {
@@ -150,7 +156,8 @@ func (w *walker) container(path string, v reflect.Value, commit func()) {
 		default:
 			filled.Set(reflect.New(v.Type().Elem()))
 		}
-		w.try(path, v, filled, commit)
+		empty := w.now
+		w.now = w.try(path, v, filled, commit)
 
 		old := reflect.New(v.Type()).Elem()
 		old.Set(v)
@@ -159,6 +166,7 @@ func (w *walker) container(path string, v reflect.Value, commit func()) {
 		defer func() {
 			v.Set(old)
 			commit()
+			w.now = empty
 		}()
 	}
 	switch v.Kind() {

@@ -1,9 +1,14 @@
 package state
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 
@@ -44,11 +49,51 @@ func eventContent(t *testing.T, cause string, edits ...func(fstest.MapFS)) *cont
 	for _, edit := range edits {
 		edit(files)
 	}
-	set, err := content.Load(files)
+	set, err := loadOnce(files)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return set
+}
+
+var (
+	loadedMu sync.Mutex
+	loaded   = map[[sha256.Size]byte]func() (*content.Set, error){}
+)
+
+// loadOnce loads content, or returns what it returned before for equal files. Reading the content takes longer than
+// many of the tests that need it. Nothing changes a set, so tests can share it, as they share realContent.
+func loadOnce(files fstest.MapFS) (*content.Set, error) {
+	h := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		_, _ = fmt.Fprintf(h, "%q %d\n%s", name, len(files[name].Data), files[name].Data) // A hash never fails.
+	}
+	key := [sha256.Size]byte(h.Sum(nil))
+	loadedMu.Lock()
+	load, ok := loaded[key]
+	if !ok {
+		load = sync.OnceValues(func() (*content.Set, error) { return content.Load(files) })
+		loaded[key] = load
+	}
+	loadedMu.Unlock()
+	return load()
+}
+
+func TestLoadOnce(t *testing.T) {
+	t.Parallel()
+	same, again := eventContent(t, "embargo"), eventContent(t, "embargo")
+	if same != again {
+		t.Error("equal files are loaded twice")
+	}
+	if other := eventContent(t, "embargo", withMinors); other == same || other.Hash == same.Hash {
+		t.Error("other files give the same content")
+	}
+	broken := fstest.MapFS{"units/broken.yaml": &fstest.MapFile{Data: []byte("- {")}}
+	for range 2 {
+		if _, err := loadOnce(broken); err == nil {
+			t.Error("broken content loads")
+		}
+	}
 }
 
 func TestEventCommands(t *testing.T) {

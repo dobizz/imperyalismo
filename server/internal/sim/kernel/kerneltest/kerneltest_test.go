@@ -174,3 +174,37 @@ func TestUnencodedFindsForgottenFields(t *testing.T) {
 		t.Error("the state was not put back")
 	}
 }
+
+func TestUnencodedEncodesOncePerField(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	s := &struct {
+		A, B int
+		C    []int
+	}{}
+	encode := func() []byte {
+		calls++
+		return fmt.Appendf(nil, "%v", s)
+	}
+	if got := kerneltest.Unencoded(s, encode); len(got) > 0 {
+		t.Errorf("got %q, want nothing", got)
+	}
+	// A, B, C with an element, that element, and the whole before and after.
+	if calls != 6 {
+		t.Errorf("encoded %d times, want 6", calls)
+	}
+}
+
+func TestUnencodedNoticesALastingChange(t *testing.T) {
+	t.Parallel()
+	s := &state{}
+	calls := 0
+	encode := func() []byte {
+		calls++
+		return fmt.Append(nil, calls)
+	}
+	got := kerneltest.Unencoded(s, encode, "state.Call", "state.Queue")
+	if want := []string{"state (was not put back)"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
