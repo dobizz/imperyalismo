@@ -13,6 +13,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
@@ -372,7 +373,7 @@ func (c *crowd) plan(from world.Hex) ([]world.Hex, error) {
 
 // result holds how long things took.
 type result struct {
-	ticks, copies []time.Duration
+	ticks, copies, hashes []time.Duration
 	// held and total are how long a preview of standing orders held the match up, and took in all.
 	held, total []time.Duration
 	plans       int
@@ -380,8 +381,8 @@ type result struct {
 	marching int
 }
 
-// measure runs ticks as a match does. The copy for a snapshot is a part of the tick that it follows,
-// because it holds up the match in the same way.
+// measure runs ticks as a match does. The copy for a snapshot and the hash for the log are parts of the tick that they
+// follow, because they hold up the match in the same way.
 func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 	r := result{ticks: make([]time.Duration, 0, ticks)}
 	move := c.move
@@ -402,11 +403,21 @@ func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 		if err := errors.Join(move(), c.Step()); err != nil {
 			return r, err
 		}
+		if c.Tick()%match.HashEvery == 0 {
+			hashing := time.Now()
+			if _, err := c.Hash(); err != nil {
+				return r, err
+			}
+			r.hashes = append(r.hashes, time.Since(hashing))
+		}
 		if int(c.Tick())%snapshotEvery == 0 {
 			copying := time.Now()
-			_, hashErr := c.Hash()
-			_, captureErr := c.Capture()
-			if err := errors.Join(hashErr, captureErr); err != nil {
+			if c.Tick()%match.HashEvery != 0 { // Otherwise the snapshot uses the hash from above.
+				if _, err := c.Hash(); err != nil {
+					return r, err
+				}
+			}
+			if _, err := c.Capture(); err != nil {
 				return r, err
 			}
 			r.copies = append(r.copies, time.Since(copying))
@@ -457,6 +468,10 @@ func (r result) String() string {
 	text := line("tick p50", percentile(r.ticks, 50)) + line("tick p99", p99) + line("tick max", r.ticks[len(r.ticks)-1])
 	if len(r.copies) > 0 {
 		text += line("copy for a snapshot", slices.Max(r.copies))
+	}
+	if len(r.hashes) > 0 {
+		slices.Sort(r.hashes)
+		text += line("hash p50", percentile(r.hashes, 50)) + line("hash max", r.hashes[len(r.hashes)-1])
 	}
 	if len(r.held) > 0 {
 		text += line("copy for a preview", slices.Max(r.held)) + line("whole preview", slices.Max(r.total))

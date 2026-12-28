@@ -79,6 +79,8 @@ func TestACaretakerLooksAfterASeat(t *testing.T) {
 	a, stop = withContent(t, pool, telemetry.NewLogger(&logs), dir)
 	defer func() { stop() }()
 	alice.addr, bob.addr = a.public.listener.Addr().String(), a.public.listener.Addr().String()
+	// The recovery plays an hour of the match and works out 60 hashes, which takes long with the race detector.
+	within(t, 3*time.Minute, "the match to recover", func() bool { _, ok := a.matches.Match(m.ID); return ok })
 	eventually(t, "the caretaker", func() bool { return scrape(t, a, "bots_running 1") })
 	running, _ := a.matches.Match(m.ID)
 	if running.Tick() < hour || running.Away(1) || !running.Away(2) {

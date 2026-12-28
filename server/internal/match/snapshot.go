@@ -64,7 +64,7 @@ func (m *Match) stop() error {
 	if m.ended() {
 		m.dismiss()
 	}
-	return nil
+	return m.flushHashes()
 }
 
 // saveSnapshot must not end with the match, so it has a time limit of its own.

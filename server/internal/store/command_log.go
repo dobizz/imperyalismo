@@ -86,6 +86,7 @@ func (s *Store) SaveCommands(ctx context.Context, lease Lease, commands []Comman
 // A command goes once it was stored long enough ago and each of the newest snapshots includes it. A recovery that cannot use
 // some of these still finds every command that it needs, as long as there are recentSnapshots of them. An older snapshot that
 // lacks a removed command goes with it, in the same statement: a match that went on from there would silently be another one.
+// So do the hashes from before the oldest snapshot that is left, because nothing can be replayed to them any more.
 func (s *Store) PruneCommands(ctx context.Context, lease Lease) (removed int, err error) {
 	held := false
 	// Commands are stored in the order of their numbers, so the lowest are the oldest. The statement looks at no others: to
@@ -102,6 +103,9 @@ func (s *Store) PruneCommands(ctx context.Context, lease Lease) (removed int, er
 			WHERE c.match_id = $1 AND c.seq = o.seq AND o.received_at < now() - $5::interval RETURNING c.seq
 		), useless AS (
 			DELETE FROM match_snapshots WHERE match_id = $1 AND last_seq < (SELECT max(seq) FROM removed)
+		), unreachable AS (
+			DELETE FROM match_state_hashes WHERE match_id = $1 AND tick < (
+				SELECT min(tick) FROM match_snapshots WHERE match_id = $1 AND last_seq >= (SELECT max(seq) FROM removed))
 		)
 		SELECT EXISTS (SELECT FROM lease), (SELECT count(*) FROM removed)`,
 		lease.Match, lease.Token, recentSnapshots, pruneBatch, commandsKept).Scan(&held, &removed)

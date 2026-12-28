@@ -102,6 +102,44 @@ func TestPruneCommands(t *testing.T) {
 	}
 }
 
+// Nothing can be replayed to a hash from before the oldest snapshot, so it goes with the commands. The others stay.
+func TestPruneStateHashes(t *testing.T) {
+	t.Parallel()
+	s, pool, lease := endless(t)
+	var hashes []store.StateHash
+	for _, tick := range []int64{5, 15, 50, 101, 102, 112} {
+		hashes = append(hashes, hashAt(tick))
+	}
+	if _, err := s.SaveStateHashes(t.Context(), lease, hashes); err != nil {
+		t.Fatal(err)
+	}
+	want := func(ticks ...int64) {
+		t.Helper()
+		var kept []int64
+		if err := pool.QueryRow(t.Context(), "SELECT array_agg(tick ORDER BY tick) FROM match_state_hashes").Scan(&kept); err != nil || !slices.Equal(kept, ticks) {
+			t.Errorf("hashes at %v, want %v, %v", kept, ticks, err)
+		}
+	}
+	for tick := int64(101); tick <= 109; tick++ {
+		saveWith(t, s, lease, tick, 80)
+	}
+	prune(t, s, lease, 10) // The snapshot at tick 10 needs none of them, so it stays.
+	want(15, 50, 101, 102, 112)
+	for tick := int64(110); tick <= 112; tick++ {
+		saveWith(t, s, lease, tick, 80)
+	}
+	run(t, pool, "UPDATE match_leases SET fencing_token = 2")
+	if _, err := s.PruneCommands(t.Context(), lease); !errors.Is(err, store.ErrLeaseLost) {
+		t.Errorf("without the lease: %v", err)
+	}
+	want(15, 50, 101, 102, 112)
+	lease.Token = 2
+	prune(t, s, lease, 50) // The oldest snapshot is the one at tick 101 now.
+	want(101, 102, 112)
+	prune(t, s, lease, 0)
+	want(101, 102, 112)
+}
+
 // Whatever the clock of the database did, a new command stays, and no snapshot is left that lacks a removed one.
 func TestPruneCommandsStoredOutOfOrder(t *testing.T) {
 	t.Parallel()

@@ -110,7 +110,7 @@ func newLongMatch(t *testing.T) *longMatch {
 	if err != nil || len(leases) != 1 || leases[0].Match != id {
 		t.Fatalf("leases %+v, %v", leases, err)
 	}
-	m.recovery = recovery{store: m.store, rules: endlessGames(t), logger: slog.New(slog.DiscardHandler), lease: leases[0]}
+	m.recovery = recovery{store: m.store, rules: endlessGames(t), logger: slog.New(slog.DiscardHandler), lease: leases[0], hashEvery: 2}
 	if m.game, err = m.recovery.game(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func (m *longMatch) exec(sql string, args ...any) {
 	}
 }
 
-// play runs some rounds of a command, three ticks and a snapshot.
+// play runs some rounds of a command, three ticks and a snapshot, with a hash every other tick.
 func (m *longMatch) play(rounds int) {
 	m.t.Helper()
 	for range rounds {
@@ -147,6 +147,16 @@ func (m *longMatch) play(rounds int) {
 		for range 3 {
 			if err := m.game.Step(); err != nil {
 				m.t.Fatal(err)
+			}
+			if m.game.Tick()%m.recovery.hashEvery != 0 {
+				continue
+			}
+			hash, err := m.recovery.hash(m.game)
+			if err != nil {
+				m.t.Fatal(err)
+			}
+			if differ, err := m.store.SaveStateHashes(m.t.Context(), m.recovery.lease, []store.StateHash{hash}); err != nil || len(differ) != 0 {
+				m.t.Fatalf("other hashes at %v, %v", differ, err)
 			}
 		}
 		m.save()

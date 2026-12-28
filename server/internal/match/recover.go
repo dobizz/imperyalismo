@@ -2,11 +2,13 @@ package match
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
@@ -105,6 +107,8 @@ type Store interface {
 	CommandsAfter(ctx context.Context, id store.MatchID, sequence int64) ([]store.Command, error)
 	BeginMatch(ctx context.Context, lease store.Lease, first store.Snapshot) error
 	SaveSnapshot(ctx context.Context, lease store.Lease, snapshot store.Snapshot) error
+	SaveStateHashes(ctx context.Context, lease store.Lease, hashes []store.StateHash) (differ []int64, err error)
+	StateHashesAfter(ctx context.Context, id store.MatchID, tick int64) ([]store.StateHash, error)
 	SaveEliminations(ctx context.Context, lease store.Lease, list []store.Elimination) error
 	FinishMatch(ctx context.Context, lease store.Lease, results store.Results) error
 	SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error)
@@ -117,6 +121,8 @@ type recovery struct {
 	rules  Rules
 	logger *slog.Logger
 	lease  store.Lease
+	// hashEvery is the same as HashEvery in Config, but must not be 0.
+	hashEvery kernel.Tick
 }
 
 // game returns the match, ready to run. A match that has not run before is built and stored first.
@@ -164,7 +170,7 @@ func (r recovery) begin(ctx context.Context, m store.MatchToRun) (Game, error) {
 
 // capture copies a game. The function that it returns makes the snapshot.
 func (r recovery) capture(game Game) (func() (store.Snapshot, error), error) {
-	hash, err := game.Hash()
+	hash, err := r.hash(game)
 	if err != nil {
 		return nil, err
 	}
@@ -172,14 +178,32 @@ func (r recovery) capture(game Game) (func() (store.Snapshot, error), error) {
 	if err != nil {
 		return nil, err
 	}
-	snapshot := store.Snapshot{
-		Tick: int64(game.Tick()), LastSequence: int64(game.Last()), RulesetVersion: r.rules.Version, Hash: hash[:],
-	}
+	snapshot := store.Snapshot{Tick: hash.Tick, LastSequence: hash.LastSequence, RulesetVersion: hash.RulesetVersion, Hash: hash.Hash}
 	return func() (store.Snapshot, error) {
 		var err error
 		snapshot.State, err = pack()
 		return snapshot, err
 	}, nil
+}
+
+// hash returns the hash of a game after its last tick, as it is stored.
+func (r recovery) hash(game Game) (store.StateHash, error) {
+	hash, err := game.Hash()
+	return store.StateHash{
+		Tick: int64(game.Tick()), LastSequence: int64(game.Last()), RulesetVersion: r.rules.Version, Hash: hash[:],
+	}, err
+}
+
+// saveHashes stores hashes. If a tick has another one already, the match is not the one that ran before: its log was changed,
+// or the program does not play it in the same way. Then the first hash stays, as the evidence for [Verify], and the match
+// goes on. To stop it would take the game from all players, and it could never start again.
+func (r recovery) saveHashes(ctx context.Context, hashes []store.StateHash) error {
+	differ, err := r.store.SaveStateHashes(ctx, r.lease, hashes)
+	if len(differ) > 0 {
+		r.logger.Error("the match is not the one whose hashes were recorded, verify it",
+			"first_tick", differ[0], "last_tick", differ[len(differ)-1], "hashes", len(differ))
+	}
+	return err
 }
 
 // restore returns the game from the newest snapshot that can be used.
@@ -227,15 +251,11 @@ func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) er
 	if err != nil {
 		return fmt.Errorf("%w: %w", errStorage, err)
 	}
-	// The snapshot ran past the tick of these without them, because they were stored too late and the
-	// server ended before it could move them.
-	var late []store.Command
-	for i := range commands {
-		if c := &commands[i]; c.Tick <= int64(game.Tick()) {
-			c.Tick = int64(game.Tick() + kernel.MinDelay)
-			late = append(late, *c)
-		}
+	hashes, err := r.store.StateHashesAfter(ctx, r.lease.Match, int64(game.Tick()))
+	if err != nil {
+		return fmt.Errorf("%w: %w", errStorage, err)
 	}
+	late := postpone(commands, hashes, int64(game.Tick()))
 	if len(late) > 0 {
 		saved, err := r.store.SaveCommands(ctx, r.lease, late)
 		if err != nil {
@@ -251,9 +271,10 @@ func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) er
 		}
 		reached = max(reached, kernel.Tick(c.Tick))
 	}
+	var replayed []store.StateHash
 	for game.Tick() < reached {
 		if _, over := game.Over(); over { // Commands that came too late to run.
-			return nil
+			break
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -261,8 +282,42 @@ func (r recovery) replay(ctx context.Context, game Game, reached kernel.Tick) er
 		if err := game.Step(); err != nil {
 			return fmt.Errorf("replay: %w", err)
 		}
+		if game.Tick()%r.hashEvery == 0 {
+			hash, err := r.hash(game)
+			if err != nil {
+				return fmt.Errorf("replay: %w", err)
+			}
+			replayed = append(replayed, hash)
+		}
+	}
+	if len(replayed) == 0 {
+		return nil
+	}
+	// The match before may have ended before it stored all of them.
+	if err := r.saveHashes(ctx, replayed); errors.Is(err, store.ErrLeaseLost) {
+		return err
+	} else if err != nil { // The match does not need them.
+		r.logger.Error("state hashes not saved", "hashes", len(replayed), "error", err)
 	}
 	return nil
+}
+
+// postpone gives a later tick to the commands whose tick the match had passed without them, because they were stored too late
+// and the server ended before it could move them. A snapshot at the tick ran, or a hash recorded after it, shows how far the
+// match came without a command. It returns the commands that it changed.
+func postpone(commands []store.Command, hashes []store.StateHash, ran int64) (late []store.Command) {
+	slices.SortFunc(hashes, func(a, b store.StateHash) int { return cmp.Compare(a.LastSequence, b.LastSequence) })
+	for i := range commands { // In the order of their sequence too.
+		c := &commands[i]
+		for ; len(hashes) > 0 && hashes[0].LastSequence < c.Sequence; hashes = hashes[1:] {
+			ran = max(ran, hashes[0].Tick)
+		}
+		if c.Tick <= ran {
+			c.Tick = ran + int64(kernel.MinDelay)
+			late = append(late, *c)
+		}
+	}
+	return late
 }
 
 // logged returns a command from the log as the game takes it.
