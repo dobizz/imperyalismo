@@ -72,7 +72,8 @@ A leaning describes what the government of a state did around 1500, never the ch
 - **Standard players** are assigned a random free nation when the match starts.
 - **Premium players** may reserve one in the lobby, first come, first served. A unique key on `(match_id, nation_key)` settles simultaneous claims.
 - Reservations are settled before random assignment, so a standard player never loses a nation already given.
-- Nations are balanced to a win rate within 3 percentage points of even in bot tests. Choice is a matter of taste, not power. The [balance suite](../../tests/balance/README.md) measures it.
+- The goal is that choice is a matter of taste, not power: in bot tests each nation wins within 3 percentage points of even, which is 6.25% with 16 nations.
+- **The nations are not balanced yet.** In 56 matches of 28 December 2026 Poland-Lithuania won 55% of its matches and Ming China 35%, both clearly beyond the limit. France, the Inca Empire, Castile and Aragon, the Ottoman Empire and Austria won 6 to 16%, and the other 17 none. That is accepted for now. The [balance suite](../../tests/balance/README.md) measures it again when the many minor nations of task P9-02 exist.
 
 ## Resource placement
 

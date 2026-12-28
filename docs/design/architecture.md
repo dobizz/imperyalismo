@@ -364,21 +364,29 @@ Of 20 cells one is beyond twice its standard error, which is what chance gives: 
 
 `make balance` measures how often each nation and each path wins, and whether expansion without control pays. It fails if a limit is broken. `make balance-short` does the same with few matches. The definitions, the limits and the latest results are in [tests/balance](../../tests/balance/README.md). `simulate.MeasureBalance` and `simulate.CompareExpansion` do the same in code.
 
+The nations are not balanced yet, so `make balance` fails, and task P8-08 is open until they are measured again with the minor nations of task P9-02. In the latest measurement of 28 December 2026, with 56 and 24 matches:
+
+- Poland-Lithuania won 55% of its matches (40 to 70) and Ming China 35% (21 to 52), where 6.25% ± 3 points is allowed. Nothing is proven for the other 22.
+- The military path has 48% of the victories (36 to 61), economy 38% and diplomacy 14%. That none has more than 45% is not proven.
+- Expansion without control costs 178 points (103 to 252), so the rule against it works.
+
+The measurement of the day before, with 200 matches, is from before minor nations that join in peace counted as vassals in the score.
+
 ### Trials
 
 `internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information, with the treaties, wars and refusals. For `make bot-caretaker` see [the caretaker](#the-caretaker).
 
-`cmd/simulate` plays whole matches of bots to the end and prints their results as JSON: `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"`. The flag `-h` lists the others, such as named seats, the length and an earlier end at the same pace. For each match it gives the seed, the seats with their orders, choices and growth by day, how it ended, the ranking with the exact scores, how nations lost, and the hash. Matches run side by side, half as many as there are processors unless `-parallel` says otherwise, and do not depend on each other. So the output is the same for the same flags and code. Times go to standard error. If a match fails or somebody presses Ctrl-C, it prints the matches that are over and ends with an error. Tests get the same from `internal/simulate`.
+`cmd/simulate` plays whole matches of bots to the end and prints their results as JSON: `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"`. The flag `-h` lists the others, such as named seats, the length and an earlier end at the same pace. For each match it gives the seed, the seats with their orders, choices and growth by day, how it ended, the ranking with the exact scores, how nations lost, and the hash. Matches run side by side, half as many as there are processors unless `-parallel` says otherwise, and do not depend on each other. So the output is the same for the same flags and code. Times go to standard error. If a match fails or somebody presses Ctrl-C, it prints the matches that are over and ends with an error. With `-results file` each match is also written to a file of JSON lines as soon as it is over, and the same command goes on from there. The first line has the options, the hash of the content and the hash of the program, and any difference is refused, because then the missing matches would not fit to the others. The output is that of a run without a stop. Tests get the same from `internal/simulate`.
 
 | Seats, for a match of 7 days | Days a minute, one match | Four side by side |
 | --- | --- | --- |
 | 16 medium | 4.1 | 14 |
-| 16 insane | 3.5 | 12 |
-| 8 medium | 6.5 | 23 |
-| 4 medium | 8.9 | 31 |
-| 16 of all levels, played to the end | 2.9 | 10 |
+| 16 insane | 3.3 | 12 |
+| 8 medium | 6.5 | 24 |
+| 4 medium | 8.9 | 32 |
+| 16 of all levels, played to the end | 1.9 | 7.1 |
 
-Measured on 26 December 2026 on an Apple M1 Pro, on the first day of a match for one and the first two for four, except in the last row. Later days are slower. Most of the time goes to the views, which the bots need, and no hash is worked out before the end.
+Measured on 28 December 2026 on an Apple M1 Pro, on the first day of a match, except in the last row. Later days are slower. Most of the time goes to the views, which the bots need, and no hash is worked out before the end. To keep that cheap, vision looks again only at units that moved and hexes that changed, and `Feed.Catch` gives a bot the same message again for a unit that looks the same.
 
 The normal tests play short wars with real content: a scripted attack that takes the town of a nation without a brain and is beaten by the planner, attackers and targets that are too strong, a war that it wins, two bots at war for hours, twice with the same seed, and seven bots that sign treaties, end a war and win a minor nation. In the package of the planner, a table has deals with the expected answer, and a greedy player that keeps no promise proposes treaties for two weeks and must gain almost nothing.
 
