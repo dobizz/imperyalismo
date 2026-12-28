@@ -140,7 +140,9 @@ func TestOptionsThatAreRefused(t *testing.T) {
 		"17 seats":              func(o *simulate.Options) { o.Seats = make([]simulate.Seat, 17) },
 		`no level "divine"`:     func(o *simulate.Options) { o.Seats[0].Level = "divine" },
 		`no nation "atlantis"`:  func(o *simulate.Options) { o.Seats[0].Nation = "atlantis" },
-		"has two seats":         func(o *simulate.Options) { o.Seats = []simulate.Seat{{"kongo", "easy", nil}, {"kongo", "hard", nil}} },
+		"has two seats": func(o *simulate.Options) {
+			o.Seats = []simulate.Seat{{Nation: "kongo", Level: "easy"}, {Nation: "kongo", Level: "hard"}}
+		},
 	} {
 		o := simulate.Options{Content: set, Seed: 1, Matches: 1, Days: 7, Parallel: 1, Seats: []simulate.Seat{{Level: "easy"}}}
 		change(&o)

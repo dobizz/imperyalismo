@@ -32,6 +32,8 @@ type Seat struct {
 	Level string
 	// Brain is the planner if it is nil.
 	Brain bots.New
+	// Neutral makes the planner play without the leaning of its nation.
+	Neutral bool
 }
 
 // Options describe matches that differ only in their seed.
@@ -45,7 +47,7 @@ type Options struct {
 	// EndTick makes the matches end before that, at the same pace. 0 is the whole length.
 	EndTick kernel.Tick
 	Seats   []Seat
-	// Mirrored plays each seed twice in a row, the second time with the levels and brains of each two neighbouring seats
+	// Mirrored plays each seed twice in a row, the second time with the levels, brains and leanings of each two neighbouring seats
 	// swapped. The nations stay, so that both sides get all of them. Matches and Seats must be even.
 	Mirrored bool
 	// Parallel is how many matches run at a time.
@@ -58,9 +60,11 @@ type Options struct {
 type Match struct {
 	Seed uint64 `json:"seed"`
 	// Mirrored marks the second match with a seed, see [Options].
-	Mirrored bool        `json:"mirrored,omitempty"`
-	Days     int64       `json:"days"`
-	EndTick  kernel.Tick `json:"end_tick"`
+	Mirrored bool `json:"mirrored,omitempty"`
+	// Neutral has the nations that played without their leaning.
+	Neutral []string    `json:"neutral,omitempty"`
+	Days    int64       `json:"days"`
+	EndTick kernel.Tick `json:"end_tick"`
 	trial.Report
 	// Took is how long it took to work out.
 	Took time.Duration `json:"-"`
@@ -126,14 +130,26 @@ func (o *Options) play(ctx context.Context, i int) (Match, error) {
 	seed := o.Seed + uint64(i) //nolint:gosec // Not negative.
 	m := Match{Seed: seed, Mirrored: mirrored, Days: o.Days, EndTick: o.end()}
 	secret := fmt.Appendf(nil, "simulated match %020d", seed)
-	seats, err := o.draw(secret)
+	drawn, err := o.draw(secret)
 	if err != nil {
 		return m, err
 	}
 	if mirrored {
-		for i := 0; i < len(seats); i += 2 {
-			a, b := &seats[i], &seats[i+1]
-			a.Level, a.Brain, b.Level, b.Brain = b.Level, b.Brain, a.Level, a.Brain
+		for i := 0; i < len(drawn); i += 2 {
+			a, b := &drawn[i], &drawn[i+1]
+			a.Nation, b.Nation = b.Nation, a.Nation
+			*a, *b = *b, *a
+		}
+	}
+	seats := make([]trial.Seat, len(drawn))
+	for i, s := range drawn {
+		seats[i] = trial.Seat{Nation: s.Nation, Level: s.Level, Brain: s.Brain}
+		switch {
+		case s.Brain == nil && s.Neutral:
+			seats[i].Brain = planner.Neutral
+			m.Neutral = append(m.Neutral, s.Nation)
+		case s.Brain == nil:
+			seats[i].Brain = planner.New
 		}
 	}
 	t, err := trial.New(trial.Config{Content: o.Content, Seed: secret, Seats: seats, Days: o.Days, EndTick: m.EndTick})
@@ -156,7 +172,7 @@ func (o *Options) end() kernel.Tick {
 }
 
 // draw returns the seats of a match, with a nation in each.
-func (o *Options) draw(seed []byte) ([]trial.Seat, error) {
+func (o *Options) draw(seed []byte) ([]Seat, error) {
 	random, err := kernel.NewStream(seed, "nations of the seats")
 	if err != nil {
 		return nil, err
@@ -164,12 +180,8 @@ func (o *Options) draw(seed []byte) ([]trial.Seat, error) {
 	free := slices.DeleteFunc(Nations(o.Content), func(nation string) bool {
 		return slices.ContainsFunc(o.Seats, func(s Seat) bool { return s.Nation == nation })
 	})
-	seats := make([]trial.Seat, len(o.Seats))
-	for i, s := range o.Seats {
-		seats[i] = trial.Seat{Nation: s.Nation, Level: s.Level, Brain: s.Brain}
-		if s.Brain == nil {
-			seats[i].Brain = planner.New
-		}
+	seats := slices.Clone(o.Seats)
+	for i, s := range seats {
 		if s.Nation == "" {
 			at, err := random.Int64N(int64(len(free)))
 			if err != nil {

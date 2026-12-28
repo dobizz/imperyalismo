@@ -25,6 +25,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Results of bot matches as JSON, `-h` lists the flags | `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"` |
 | Whole matches of bots, about 10 minutes | `make bot-trial` |
 | Whether each level of bots beats the one below, about 12 minutes | `make bot-levels` |
+| What the leanings of the nations change for bots, about 20 minutes | `make bot-leanings` |
 | After changing `proto/` | `make generate` |
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |
 | One web test | `pnpm --dir web exec vitest run src/app/App.test.tsx` |

@@ -142,6 +142,12 @@ bot-levels: ## Let each level of bots play against the next higher one, which mu
 			> bin/levels-$$pair.json || exit 1; \
 	done
 
+.PHONY: bot-leanings
+# The table in docs/design/architecture.md: make bot-leanings BOT_LEANINGS_SEED=82001 BOT_LEANINGS_MATCHES=180
+bot-leanings: ## Let bots play nations with and without their leaning, and say what it changes. Takes about 20 minutes
+	cd server && go build -o bin/simulate ./cmd/simulate
+	cd server && bin/simulate -leanings -levels easy,medium,hard,insane -seed $(or $(BOT_LEANINGS_SEED),1) -matches $(or $(BOT_LEANINGS_MATCHES),20) > bin/leanings.json
+
 .PHONY: bot-trial
 # The length has its default here and not in a variable, which would reach the tests of every other target.
 bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together for one, then time their decisions at war. Takes about 10 minutes

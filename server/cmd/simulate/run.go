@@ -26,6 +26,8 @@ type options struct {
 	// compare has the lower and the higher level, or nothing. The higher one must win at least so many percent.
 	compare []string
 	least   float64
+	// leanings compares nations with and without their leaning.
+	leanings bool
 }
 
 func run(ctx context.Context, contentDir string, args []string, out, info io.Writer) (err error) {
@@ -67,6 +69,7 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 	results := struct {
 		Matches    []simulate.Match     `json:"matches"`
 		Comparison *simulate.Comparison `json:"comparison,omitempty"`
+		Leanings   *simulate.Leanings   `json:"leanings,omitempty"`
 	}{Matches: matches}
 	if o.compare != nil {
 		c := simulate.Compare(matches, o.compare[0], o.compare[1])
@@ -75,6 +78,11 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 		if err == nil && c.Rate < o.least {
 			err = fmt.Errorf("%w: %s beat %s in %v%% of the matches, at least %v%% are needed", errRate, c.High.Level, c.Low.Level, c.Rate, o.least)
 		}
+	}
+	if o.leanings {
+		l := simulate.CompareLeanings(o.Content, matches)
+		results.Leanings = &l
+		describeLeanings(info, &l)
 	}
 	encoder := json.NewEncoder(out)
 	encoder.SetIndent("", "  ")
@@ -89,6 +97,25 @@ func describe(info io.Writer, c *simulate.Comparison) {
 	for _, s := range []simulate.Side{c.High, c.Low} {
 		_, _ = fmt.Fprintf(info, "%-6s  place %.1f, first in %d, score %.0f = economy %.0f + diplomacy %.0f + military %.0f, %d lost, %.0f orders a match, %.0f refused\n",
 			s.Level, s.Place, s.Winners, s.Total, s.Economy, s.Diplomacy, s.Military, s.Lost, s.Orders, s.Refused)
+	}
+}
+
+func describeLeanings(info io.Writer, l *simulate.Leanings) {
+	_, _ = fmt.Fprintf(info, "%d seeds, played twice: the nations with their leaning had the better average place in %v%% of the matches (%v to %v), and the winner in %v%% (%v to %v)\n",
+		l.Seeds, l.Rate.Value, l.Rate.Least, l.Rate.Most, l.Winners.Value, l.Winners.Least, l.Winners.Most)
+	for _, x := range append([]simulate.Leaning{l.All}, l.ByLeaning...) {
+		_, _ = fmt.Fprintf(info, "%-9s  %d pairs, better with it in %v%% (%v to %v), place %+.2f (%v to %v), score %+.0f (%.0f to %.0f) of %.0f\n", x.Kind, x.Pairs,
+			x.Rate.Value, x.Rate.Least, x.Rate.Most, x.Place.Change.Value, x.Place.Change.Least, x.Place.Change.Most,
+			x.Score.Change.Value, x.Score.Change.Least, x.Score.Change.Most, x.Score.Without)
+		for _, c := range x.Choices {
+			if c.Change.Least > 0 || c.Change.Most < 0 { // Beyond chance.
+				_, _ = fmt.Fprintf(info, "    %-12s  %v with it, %v without\n", c.Name, c.With, c.Without)
+			}
+		}
+	}
+	_, _ = fmt.Fprintf(info, "%-9s  %-6s  %5s  %13s  %6s  %14s  %7s  %s\n", "leaning", "level", "pairs", "score without", "change", "standard error", "percent", "first without and with")
+	for _, c := range l.Cells {
+		_, _ = fmt.Fprintf(info, "%-9s  %-6s  %5d  %13.0f  %+6.0f  %14.0f  %+7.1f  %d and %d\n", c.Kind, c.Level, c.Pairs, c.Without, c.Change, c.Error, c.Percent, c.FirstWithout, c.FirstWith)
 	}
 }
 
@@ -111,6 +138,7 @@ func parse(args []string, info io.Writer) (options, error) {
 	levels := flags.String("levels", "medium", "levels of the drawn nations, separated by commas and repeated: easy, medium, hard, insane")
 	compare := flags.String("compare", "", "two levels, the lower one first, as in easy,medium: half of the nations get each, every seed is played twice with the levels swapped, and the results say who is better; instead of -levels and -seats")
 	flags.Float64Var(&o.least, "least", 0, "fail if the higher level of -compare wins a smaller part of the matches, in percent")
+	flags.BoolVar(&o.leanings, "leanings", false, "let every other nation play without its leaning, play every seed twice with that swapped, and say what the leanings do; each two seats in a row have the same level")
 	flags.IntVar(&o.Parallel, "parallel", max(1, runtime.NumCPU()/2), "matches at a time; they give the same results whatever it is")
 	flags.StringVar(&o.profile, "cpuprofile", "", "write a CPU profile to this file")
 	if err := flags.Parse(args); err != nil {
@@ -131,6 +159,12 @@ func parse(args []string, info io.Writer) (options, error) {
 		o.Mirrored, *levels = true, *compare
 	} else if given["least"] {
 		return o, errors.New("-least needs -compare")
+	}
+	if o.leanings {
+		if given["compare"] || given["seats"] {
+			return o, errors.New("-leanings cannot go together with -compare or -seats")
+		}
+		o.Mirrored = true
 	}
 	if given["hours"] {
 		end := math.Round(*hours * float64(kernel.Governance))
@@ -154,6 +188,10 @@ func parse(args []string, info io.Writer) (options, error) {
 	}
 	list := strings.Split(*levels, ",")
 	for i := range *nations {
+		if o.leanings {
+			o.Seats = append(o.Seats, simulate.Seat{Level: strings.TrimSpace(list[i/2%len(list)]), Neutral: i%2 == 1})
+			continue
+		}
 		o.Seats = append(o.Seats, simulate.Seat{Level: strings.TrimSpace(list[i%len(list)])})
 	}
 	return o, nil

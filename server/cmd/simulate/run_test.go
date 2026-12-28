@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,6 +99,31 @@ func TestTwoLevelsAreCompared(t *testing.T) {
 	}
 }
 
+func TestLeaningsAreCompared(t *testing.T) {
+	t.Parallel()
+	var out, info strings.Builder
+	args := strings.Fields("-seed 4 -matches 2 -nations 8 -hours 0.1 -levels hard,insane -leanings")
+	if err := run(t.Context(), contentDir, args, &out, &info); err != nil {
+		t.Fatal(err)
+	}
+	var results struct {
+		Matches  []simulate.Match
+		Leanings simulate.Leanings
+	}
+	if err := json.Unmarshal([]byte(out.String()), &results); err != nil {
+		t.Fatal(err)
+	}
+	m, l := results.Matches, results.Leanings
+	if len(m) != 2 || len(m[0].Neutral) != 4 || len(m[1].Neutral) != 4 || slices.Contains(m[1].Neutral, m[0].Neutral[0]) ||
+		m[0].Seats[1].Level != "hard" || m[0].Seats[2].Level != "insane" || m[1].Seats[2].Level != "insane" {
+		t.Errorf("matches %+v", m)
+	}
+	if l.Seeds != 1 || l.All.Pairs != 8 || len(l.ByNation) != 8 || !strings.Contains(info.String(), "all        8 pairs, better with it in ") ||
+		len(l.Cells) < 5 || !strings.Contains(info.String(), "\nall        hard        4 ") {
+		t.Errorf("leanings %+v, it says\n%s", l, &info)
+	}
+}
+
 func TestWhatRunRefuses(t *testing.T) {
 	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "missing", "cpu.out")
@@ -121,6 +147,8 @@ func TestWhatRunRefuses(t *testing.T) {
 		"-compare easy,hard -levels easy": "without -seats and -levels",
 		"-least 65":                       "-least needs -compare",
 		"-compare easy,hard":              "1 mirrored matches",
+		"-leanings":                       "1 mirrored matches",
+		"-leanings -compare easy,hard":    "cannot go together",
 		"-cpuprofile " + missing:          "missing",
 		"-hours 0.01 -matches -1000":      "-1000 matches",
 	} {
