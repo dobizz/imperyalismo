@@ -28,6 +28,8 @@ type Seat struct {
 	Brain bots.New
 	// Level is easy, medium, hard or insane. Another one plays like medium.
 	Level string
+	// Caretaker is set for a bot with the limits of one that looks after the nation of a player who is away.
+	Caretaker bool
 }
 
 // Config describes a trial. The same one always gives the same match.
@@ -62,6 +64,8 @@ type seat struct {
 	player        *driver.Player // Is nil if nobody plays.
 	turns         driver.Turns
 	feed          *vision.Feed
+	newID         func() kernel.CommandID
+	seed          uint64
 	orders        Orders
 	choices       Choices
 	growth        Growth
@@ -83,10 +87,7 @@ func New(config Config) (*Trial, error) {
 	}
 	t := &Trial{Match: m, seats: make([]seat, len(config.Seats))}
 	for i, s := range config.Seats {
-		t.seats[i] = seat{nation: s.Nation, level: s.Level}
-		if s.Brain == nil {
-			continue
-		}
+		t.seats[i] = seat{nation: s.Nation, newID: newIDs(i)}
 		var seed int64
 		random, err := kernel.NewStream(config.Seed, fmt.Sprintf("trial bot %d", i+1))
 		if err == nil {
@@ -95,18 +96,33 @@ func New(config Config) (*Trial, error) {
 		if err != nil {
 			return nil, err
 		}
-		feed, _ := m.Feed(number(i)) // The seat has a nation.
-		t.seats[i].feed = feed
-		if t.seats[i].turns, err = driver.NewTurns(config.Content, s.Level, number(i)); err != nil {
+		t.seats[i].seed = uint64(seed) //nolint:gosec // Not negative.
+		if err := t.Pass(number(i), s); err != nil {
 			return nil, err
 		}
-		t.seats[i].player = driver.NewPlayer(driver.PlayerConfig{
-			Content: config.Content, Brain: s.Brain, Level: s.Level,
-			Seed:  uint64(seed), //nolint:gosec // Not negative.
-			NewID: newIDs(i),
-		})
 	}
 	return t, nil
+}
+
+// Pass gives a seat to another bot, which knows nothing of what the one before it did, or to nobody. The nation of the seat
+// stays the same, whatever next says.
+func (t *Trial) Pass(to kernel.Seat, next Seat) error {
+	s := &t.seats[to-1]
+	s.level, s.player, s.feed = next.Level, nil, nil
+	if next.Brain == nil {
+		return nil
+	}
+	set := t.State().World.Content()
+	turns, err := driver.NewTurns(set, next.Level, to)
+	if err != nil {
+		return err
+	}
+	feed, _ := t.Feed(to) // The seat has a nation.
+	s.turns, s.feed = turns, feed
+	s.player = driver.NewPlayer(driver.PlayerConfig{
+		Content: set, Brain: next.Brain, Level: next.Level, Caretaker: next.Caretaker, Seed: s.seed, NewID: s.newID,
+	})
+	return nil
 }
 
 func number(i int) kernel.Seat { return kernel.Seat(i + 1) } //nolint:gosec // At most 16.

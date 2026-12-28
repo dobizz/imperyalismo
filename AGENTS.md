@@ -27,6 +27,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Win rates by nation and path, and the test of expansion, 5 to 8 hours, or 30 minutes with `balance-short` | `make balance` |
 | Whether each level of bots beats the one below, about 12 minutes | `make bot-levels` |
 | What the leanings of the nations change for bots, about 20 minutes | `make bot-leanings` |
+| Whether a caretaker keeps its promises in 50 matches, about 35 minutes | `make bot-caretaker` |
 | After changing `proto/` | `make generate` |
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |
 | One web test | `pnpm --dir web exec vitest run src/app/App.test.tsx` |
