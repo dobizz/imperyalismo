@@ -680,8 +680,14 @@ func TestLandOfMinorNationsStandsStill(t *testing.T) {
 			t.Errorf("%s yields %v", p.Key, goods)
 		}
 	}
-	if len(land) != 8 {
-		t.Errorf("%d provinces", len(land))
+	want := 0
+	for _, n := range g.w.Content().Nations.All() {
+		if n.Minor {
+			want += len(n.Provinces)
+		}
+	}
+	if len(land) != want || want == 0 {
+		t.Errorf("%d provinces, want %d", len(land), want)
 	}
 	for tick := range kernel.Tick(120) {
 		if err := errors.Join(g.e.Run(g.w, g.l, tick*300), g.l.Check()); err != nil {

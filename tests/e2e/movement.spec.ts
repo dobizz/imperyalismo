@@ -18,12 +18,14 @@ const PATIENCE = 30 * SECOND;
 const COAST = TERRAINS.indexOf("coast");
 /** The zoom at which a match starts. */
 const ZOOM = 0.75;
+/** The nation whose unit moves. Others are in sight too, such as the garrisons of minor nations. */
+const MOVER = "portugal";
 
 /** What a player receives over the game socket, and the view that it adds up to. */
 function follow(page: Page) {
   const seen = {
     view: undefined as View | undefined,
-    /** Every state that each unit was in, as the messages say. */
+    /** Every state that each unit of the mover was in, as the messages say. */
     units: [] as Unit[],
     /** How many messages said something about a unit. */
     aboutUnits: 0,
@@ -44,7 +46,7 @@ function follow(page: Page) {
         return;
       }
       for (const unit of seen.view.units.values()) {
-        if (seen.units.at(-1) !== unit) {
+        if (unit.owner === MOVER && seen.units.at(-1) !== unit) {
           seen.units.push(unit);
         }
       }
@@ -149,7 +151,7 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
     max_seats: 3,
   });
   const nations = [
-    [page, "portugal"],
+    [page, MOVER],
     [neighbour.page, "castile_and_aragon"],
     [stranger.page, "japan"],
   ] as const;
@@ -200,7 +202,7 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
 
   const [id1] = [...(mover.view as View).units.keys()];
   const at = (view: View | undefined) => {
-    const [unit] = [...(view?.units.values() ?? [])];
+    const unit = [...(view?.units.values() ?? [])].find(({ owner }) => owner === MOVER);
     return unit && `${unit.column},${unit.row}${unit.step ? " marching" : ""}`;
   };
   await expect

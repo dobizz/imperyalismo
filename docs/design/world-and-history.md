@@ -46,7 +46,21 @@ Notes for the content author:
 - Japan was politically divided in 1500. It is one seat, with unrest at the start.
 - Isolated nations get enough local resources and an early exploration path to be viable.
 
-[Minor nations](gameplay.md#minor-nations) are computer-run. The content has Scotland, Hungary, Brunei and Kilwa so far. Examples: Maynila, Tondo, Sulu, Brunei, Malacca, Aceh, Benin, Kilwa, Hormuz, Genoa, Florence, Scotland, Hungary, the Maya states, the Mapuche.
+[Minor nations](gameplay.md#minor-nations) are computer-run. There are 44, in `content/nations/minor.yaml`:
+
+| Region | Minor nations |
+| --- | --- |
+| Europe | Scotland, Hungary, Florence, Genoa, Papal States, Naples, Swiss Confederacy, Teutonic Order, Moldavia, Wallachia |
+| Africa and West Asia | Tunis, Tlemcen, Benin, Mali, Bornu, Adal, Kilwa, Mutapa, Yemen, Hormuz, Kartli, Timurid Khorasan |
+| South Asia | Bengal, Gujarat, Bahmani Sultanate, Gajapati Empire, Mewar, Calicut, Kotte |
+| Southeast and East Asia | Đại Việt, Hanthawaddy, Malacca, Aceh, Brunei, Maynila and Tondo, Sulu, Ternate, Ryukyu |
+| Americas | Kʼicheʼ, Tutul-Xiu, Petén Itzá, Purépecha, Muisca, Mapuche |
+
+- **Everybody else:** every province without an owner names the people who live there and a source. A test checks that. Many states of the time are only on the map like this, such as Bohemia, Kano, Ava or Majapahit.
+- **Maynila and Tondo** lay on two banks of one river. A hex is too large to part them, so they are one nation.
+- **Genoa** had a French governor in 1500, and the **Mapuche** had no state. Both are marked `ahistorical`.
+- **Vassals:** Moldavia, Wallachia, the Teutonic Order, Aceh and perhaps Sulu owed tribute or service to a neighbour. They ruled themselves, so they are nations.
+- **Bohemia** also stays without an owner because Venice would otherwise find no speciality within reach.
 
 ### Leanings of the bots
 
@@ -73,7 +87,7 @@ A leaning describes what the government of a state did around 1500, never the ch
 - **Premium players** may reserve one in the lobby, first come, first served. A unique key on `(match_id, nation_key)` settles simultaneous claims.
 - Reservations are settled before random assignment, so a standard player never loses a nation already given.
 - The goal is that choice is a matter of taste, not power: in bot tests each nation wins within 3 percentage points of even, which is 6.25% with 16 nations.
-- **The nations are not balanced yet.** In 56 matches of 28 December 2026 Poland-Lithuania won 55% of its matches and Ming China 35%, both clearly beyond the limit. France, the Inca Empire, Castile and Aragon, the Ottoman Empire and Austria won 6 to 16%, and the other 17 none. That is accepted for now. The [balance suite](../../tests/balance/README.md) measures it again when the many minor nations of task P9-02 exist.
+- **The nations are not balanced yet.** In 56 matches of 28 December 2026 Poland-Lithuania won 55% of its matches and Ming China 35%, both clearly beyond the limit. France, the Inca Empire, Castile and Aragon, the Ottoman Empire and Austria won 6 to 16%, and the other 17 none. That is accepted for now. The many minor nations came after that, so the [balance suite](../../tests/balance/README.md) must measure it again.
 
 ## Resource placement
 

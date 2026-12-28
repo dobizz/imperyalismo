@@ -505,7 +505,7 @@ func TestStateRefusesDamage(t *testing.T) {
 		"falls back too soon": func(l *list) { l.rules[7].Rule.(*FallBack).Percent = 91 },
 		"no reply":            func(l *list) { l.rules[8].Rule.(*AnswerProposals).Reply = 0 },
 		"unknown term":        func(l *list) { l.rules[8].Rule.(*AnswerProposals).Terms = 1 << termKinds },
-		"unknown nation":      func(l *list) { l.rules[8].Rule.(*AnswerProposals).From = 9 },
+		"unknown nation":      func(l *list) { l.rules[8].Rule.(*AnswerProposals).From = 200 },
 		"unknown reply":       func(l *list) { l.rules[9].Rule.(*AnswerCalls).Reply = Leave + 1 },
 		"too good a relation": func(l *list) { l.rules[9].Rule.(*AnswerCalls).Relation = 201 },
 		"nothing to build":    func(l *list) { build(l).Steps[0].Count = 0 },

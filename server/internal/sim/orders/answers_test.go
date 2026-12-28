@@ -234,7 +234,7 @@ func TestAnswerParameters(t *testing.T) {
 			t.Errorf("%+v is valid", r)
 		}
 	}
-	for _, a := range []Attitude{{Agree, 9, 0}, {Agree, 0, 201}, {Agree, 0, -201}} {
+	for _, a := range []Attitude{{Agree, 200, 0}, {Agree, 0, 201}, {Agree, 0, -201}} {
 		if Fits(&AnswerProposals{Attitude: a}, w) || Fits(&AnswerCalls{Attitude: a}, w) {
 			t.Errorf("%+v fits", a)
 		}
