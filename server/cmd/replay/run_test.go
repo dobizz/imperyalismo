@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/dobizz/imperyalismo/server/internal/config"
@@ -98,12 +99,46 @@ func play(t *testing.T, s *store.Store, commands int, pause kernel.Tick, config 
 	return id
 }
 
+// never is a SnapshotEvery that no match reaches, so that it has only the snapshots of its start and its end.
+const never kernel.Tick = 1 << 40
+
+// around returns the tick of a command, that of the last recorded hash before it, and that of the first one that knows it. The
+// verifier uses the hashes of the snapshots and those of the log, and which of them comes first depends on how fast the match ran.
+func around(t *testing.T, pool *pgxpool.Pool, sequence int) (tick, before, first int64) {
+	t.Helper()
+	if err := pool.QueryRow(t.Context(), `
+		WITH hashes AS (SELECT tick FROM match_snapshots UNION SELECT tick FROM match_state_hashes)
+		SELECT tick, (SELECT max(tick) FROM hashes WHERE tick < c.tick), (SELECT min(tick) FROM hashes WHERE tick >= c.tick)
+		FROM match_commands c WHERE seq = $1`, sequence).Scan(&tick, &before, &first); err != nil {
+		t.Fatal(err)
+	}
+	return tick, before, first
+}
+
 // This is the check of task P10-04 with nothing replaced: in a match that a server has run and stored, one command is altered to
 // another that the rules accept just as well.
 func TestReplayFindsASingleAlteredCommand(t *testing.T) {
 	t.Parallel()
+	for name, tt := range map[string]struct {
+		pause  kernel.Tick
+		config match.HostConfig
+	}{
+		// Usually, because on a slow machine the match can come to tick 300, and then the log has a hash too.
+		"found by a snapshot": {5, match.HostConfig{SnapshotEvery: 10}},
+		// Always, because between any two commands the log has a hash and there is no snapshot, however slow the machine is.
+		"found by the log of hashes": {12, match.HostConfig{SnapshotEvery: never, HashEvery: 10}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			findAlteredCommand(t, tt.pause, tt.config)
+		})
+	}
+}
+
+func findAlteredCommand(t *testing.T, pause kernel.Tick, every match.HostConfig) {
+	t.Helper()
 	pool := storetest.New(t)
-	id := play(t, store.New(pool), 6, 5, match.HostConfig{SnapshotEvery: 10})
+	id := play(t, store.New(pool), 6, pause, every)
 	replay := func() (string, error) {
 		var out bytes.Buffer
 		cfg := config.Config{ContentDir: contentDir, DatabaseURL: config.Secret(pool.Config().ConnString())}
@@ -118,12 +153,7 @@ func TestReplayFindsASingleAlteredCommand(t *testing.T) {
 
 	// The last command of its seat: a later one would set the reserve again, perhaps before the next hash.
 	const altered = 5
-	var tick, before, first int64
-	if err := pool.QueryRow(t.Context(), `
-		SELECT tick, (SELECT max(tick) FROM match_snapshots WHERE tick < c.tick), (SELECT min(tick) FROM match_snapshots WHERE tick >= c.tick)
-		FROM match_commands c WHERE seq = $1`, altered).Scan(&tick, &before, &first); err != nil {
-		t.Fatal(err)
-	}
+	tick, before, first := around(t, pool, altered)
 	if tag, err := pool.Exec(t.Context(), "UPDATE match_commands SET payload = $1 WHERE seq = $2", reserve(t, 2000), altered); err != nil || tag.RowsAffected() != 1 {
 		t.Fatalf("altered %d commands, %v", tag.RowsAffected(), err)
 	}
@@ -146,8 +176,8 @@ func TestReplayFindsASingleAlteredCommand(t *testing.T) {
 func TestReplayFindsACommandThatALaterOneReplaced(t *testing.T) {
 	t.Parallel()
 	pool := storetest.New(t)
-	// Commands 1 and 3 are from seat 1, a little more than 600 ticks apart. The match ends before a snapshot is due.
-	id := play(t, store.New(pool), 3, 310, match.HostConfig{})
+	// Commands 1 and 3 are from seat 1, at least 620 ticks apart, so there is always a hash in between, and no snapshot.
+	id := play(t, store.New(pool), 3, 310, match.HostConfig{SnapshotEvery: never})
 	replay := func() (string, error) {
 		var out bytes.Buffer
 		cfg := config.Config{ContentDir: contentDir, DatabaseURL: config.Secret(pool.Config().ConnString())}
@@ -163,13 +193,16 @@ func TestReplayFindsACommandThatALaterOneReplaced(t *testing.T) {
 	if out, err := replay(); err != nil || !strings.Contains(out, "no difference\n") {
 		t.Fatalf("as it was: %v\n%s", err, out)
 	}
+	// Usually 0 and 300, but later if the match ran on for long before it got the command.
+	tick, before, first := around(t, pool, 1)
 	exec("UPDATE match_commands SET payload = $1 WHERE seq = 1", reserve(t, 2000))
 	out, err := replay()
 	if !errors.Is(err, errDiffers) {
 		t.Fatalf("altered: %v\n%s", err, out)
 	}
 	for _, want := range []string{
-		"the last at tick 0\n", "first difference: tick 300\n", "can be the cause: 1\n", "    command 1 for tick ",
+		fmt.Sprintf("the last at tick %d\n", before), fmt.Sprintf("first difference: tick %d\n", first),
+		"can be the cause: 1\n", fmt.Sprintf("    command 1 for tick %d from seat 1 ", tick),
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
