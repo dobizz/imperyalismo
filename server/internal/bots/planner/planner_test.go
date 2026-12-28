@@ -133,7 +133,7 @@ func say(c *pb.Command) string {
 
 func brainOf(t testing.TB) *Planner {
 	t.Helper()
-	return New(bots.Game{Content: set(t), Nation: "kongo", Level: "medium"}).(*Planner)
+	return Neutral(bots.Game{Content: set(t), Nation: "kongo", Level: "medium"}).(*Planner)
 }
 
 func decide(t testing.TB, view *pb.ViewSnapshot) []string {
@@ -718,7 +718,7 @@ func TestTheSameViewGivesTheSameOrders(t *testing.T) {
 }
 
 func TestWhatGoodsAreWorth(t *testing.T) {
-	r := newRules(set(t), "medium")
+	r := newRules(set(t), levelOf(t, "medium"))
 	for _, good := range r.goods {
 		if r.worth[good] <= 0 || r.worth[good] > 50*unit {
 			t.Errorf("%s is worth %d", good, r.worth[good])

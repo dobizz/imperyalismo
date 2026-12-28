@@ -171,3 +171,37 @@
   value: 0
 - key: bot_insane_spies # spies that it keeps to steal technologies and to watch for others
   value: 4
+
+# These are the same for all levels, but the leanings of the nations shift them: see leanings.yaml.
+- key: bot_easy_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_medium_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_hard_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_insane_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_easy_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_medium_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_hard_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_insane_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_easy_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_medium_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_hard_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_insane_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_easy_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100
+- key: bot_medium_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100
+- key: bot_hard_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100
+- key: bot_insane_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100

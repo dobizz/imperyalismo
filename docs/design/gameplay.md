@@ -1064,4 +1064,6 @@ All levels play with the same brain and differ in how it plays, for example in t
 | Artisans and luxuries once the land is full | No | No | No | Yes |
 | Spies | 0 | 0 | 0 | 4 |
 
+**Leanings.** A bot also has the taste of its nation, at every level: some sell more, some look for a war, some avoid one, some talk to more nations or study more. [Which nation has which](world-and-history.md#leanings-of-the-bots) comes from the policy of the state around 1500. A leaning shifts a few of the numbers above, in `content/balance/leanings.yaml`. For example, expansion attacks without a cause at every level, and caution asks for higher odds and a better reputation first. It is no bonus and does nothing for a person who plays the nation. It should make a nation neither stronger nor weaker, and [measurements](architecture.md#leanings) say how far that is true.
+
 **No level cheats.** All receive the same fog-filtered view and the same resources as a person.

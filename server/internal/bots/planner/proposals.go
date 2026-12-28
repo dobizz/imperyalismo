@@ -112,7 +112,7 @@ func (t *talks) propose() {
 		if shared || p.near() && p.might*2 > t.self.might*3 {
 			t.offer(p, defenceTerm())
 		}
-		if p.near() && p.might >= t.self.might {
+		if p.near() && p.might*100 >= t.self.might*t.rules.level.PactMight {
 			t.offer(p, calmTerm())
 		}
 	}

@@ -30,9 +30,21 @@ type Planner struct {
 	memory  memory
 }
 
-// New starts a planner with an empty memory. It is a [bots.New].
+// New starts a planner with an empty memory, which plays with the leaning of its nation. It is a [bots.New].
 func New(game bots.Game) bots.Brain {
-	return &Planner{rules: newRules(game.Content, game.Level), mandate: fullMandate, memory: newMemory(game.Seed)}
+	level, _ := bots.LevelFor(game.Content, game.Level, game.Nation) // Whoever starts a match has looked at the error.
+	return start(game, level)
+}
+
+// Neutral is like New, but plays without the leaning of its nation: for comparisons, and for whoever only looks after the
+// nation of a person.
+func Neutral(game bots.Game) bots.Brain {
+	level, _ := bots.LevelOf(game.Content, game.Level)
+	return start(game, level)
+}
+
+func start(game bots.Game, level bots.Level) bots.Brain {
+	return &Planner{rules: newRules(game.Content, level), mandate: fullMandate, memory: newMemory(game.Seed)}
 }
 
 // parts are what a decision goes through, the most important first.

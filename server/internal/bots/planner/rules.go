@@ -78,12 +78,11 @@ type rules struct {
 	mostOffers   int
 }
 
-func newRules(set *content.Set, level string) *rules {
+func newRules(set *content.Set, how bots.Level) *rules {
 	number := func(key string) int64 {
 		n, _ := set.Balance.Get(key) // No match starts without them.
 		return n.Value
 	}
-	how, _ := bots.LevelOf(set, level) // Whoever starts a match has looked at the error.
 	r := &rules{
 		level: how, set: set, byKey: map[string]*building{}, food: map[string]bool{}, luxury: map[string]bool{},
 		material: map[string]bool{},

@@ -7,14 +7,13 @@ import (
 )
 
 const (
-	stockKept = 60 * unit // Of every good that is neither food nor for building.
 	// materialKept is more than a nation starts with, so nobody sells the wood for its first buildings.
 	materialKept  = 150 * unit
-	offerAtLeast  = 10 * unit // A smaller surplus waits.
 	offerMinutes  = 6 * 60    // For so long an offer stays before its price is looked at again.
+	offerAtLeast  = 10 * unit // A smaller surplus waits.
 	hungerMinutes = 240       // For so many the nation buys food.
-	// What the nation asks for and pays, in percent of what a good is worth.
-	askPercent, bidPercent, hungryPercent = 100, 130, 300
+	// What the nation pays, in percent of what a good is worth. The level says what it asks for.
+	bidPercent, hungryPercent = 130, 300
 )
 
 func (t *plan) withdraw(o *pb.OwnOffer) {
@@ -113,7 +112,7 @@ func (t *plan) keepOffer(o *pb.OwnOffer, starving bool) bool {
 	if starving && t.rules.food[o.GetGood()] || t.wanted[o.GetGood()] > 0 {
 		return false
 	}
-	ask := t.price(o.GetGood()) * askPercent / 100
+	ask := t.price(o.GetGood()) * t.rules.level.Ask / 100
 	old := t.minute-t.memory.posted[o.GetGood()] >= offerMinutes
 	return !old || 10*o.GetPrice() >= 8*ask && 10*o.GetPrice() <= 12*ask
 }
@@ -140,7 +139,7 @@ func (t *plan) offer(good string, arriving int64, starving bool) bool {
 			return false
 		}
 		o.Side = pb.OfferSide_OFFER_SIDE_SELL
-		o.Price = max(1, t.price(good)*askPercent/100)
+		o.Price = max(1, t.price(good)*t.rules.level.Ask/100)
 		o.Quantity = (t.stock[good] - t.keeps(good)) / unit * unit
 		if o.Quantity < offerAtLeast {
 			return false
@@ -160,9 +159,9 @@ func (t *plan) keeps(good string) int64 {
 	case t.rules.material[good]:
 		return materialKept
 	case t.rules.luxury[good] && t.rules.level.Luxuries > 0 && t.grown():
-		return max(stockKept, t.stock[good]) // Its artisans will use them.
+		return max(t.rules.level.Stock*unit, t.stock[good]) // Its artisans will use them.
 	case !t.rules.food[good]:
-		return stockKept
+		return t.rules.level.Stock * unit
 	}
 	return max(0, t.rules.level.Granary*60*t.eaten-(t.foodStock()-t.stock[good]))
 }

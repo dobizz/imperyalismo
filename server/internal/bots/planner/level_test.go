@@ -160,6 +160,29 @@ func TestWhatTheNumbersOfALevelChange(t *testing.T) {
 			congressOf(v)
 			return v
 		}(), "resolve 3 on songhai", func(l *bots.Level) { l.CongressLike = 0 }, func(l *bots.Level) { l.CongressLike = -11 }},
+		"a small stock for sale": {func() *pb.ViewSnapshot {
+			v := calm()
+			stock(v, "wool", 45)
+			v.Market.Partners = []*pb.TradePartner{{Nation: "japan"}}
+			return v
+		}(), "sell 25 wool", func(l *bots.Level) { l.Stock = 20 }, func(l *bots.Level) { l.Stock = 40 }},
+		"a lower price": {func() *pb.ViewSnapshot {
+			v := calm()
+			stock(v, "wool", 100)
+			v.Market.Partners = []*pb.TradePartner{{Nation: "japan"}}
+			v.Market.Prices = []*pb.MarketPrice{{Good: "wool", Quantity: unit, Price: 500}}
+			return v
+		}(), "wool at 450", func(l *bots.Level) { l.Ask = 90 }, func(l *bots.Level) { l.Ask = 100 }},
+		"a technology that earns nothing": {func() *pb.ViewSnapshot {
+			v := calm()
+			v.Technology.Unknown = []*pb.UnknownTechnology{unknown("furusiyya", 100, 10)}
+			return v
+		}(), "research furusiyya", func(l *bots.Level) { l.Curiosity = 100 }, func(l *bots.Level) { l.Curiosity = 0 }},
+		"a pact with a weaker neighbour": {func() *pb.ViewSnapshot {
+			v := courtOf("kongo", "kongo", "kongo", "japan")
+			embassyWith(v, "japan", 2, 2, 100, 50)
+			return v
+		}(), "propose to japan", func(l *bots.Level) { l.PactMight = 20 }, func(l *bots.Level) { l.PactMight = 100 }},
 		"a spy": {spies(calm(), 0), "recruit a spy", func(l *bots.Level) { l.Spies = 1 }, func(l *bots.Level) { l.Spies = 0 }},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -303,4 +326,82 @@ func TestASpyLooksBeforeAnAttack(t *testing.T) {
 	if scouts, declares := next(); scouts || !declares { // Also if the spy failed.
 		t.Errorf("after that: it scouts %v, declares war %v", scouts, declares)
 	}
+}
+
+// Each leaning shows in an order that the same nation gives with it and not without it, or the other way round.
+func TestEachLeaningShowsInAnOrder(t *testing.T) {
+	weakJapan := func(soldiers uint32) *pb.ViewSnapshot {
+		v := courtOf("kongo", "japan*")
+		v.Embassies = []*pb.Embassy{{Nation: "japan", Soldiers: soldiers}}
+		add(v, "kongo", "pikemen", 9, 0, 0)
+		return v
+	}
+	for nation, c := range map[string]struct {
+		view    *pb.ViewSnapshot
+		order   string
+		without bool // The nation gives the order only without its leaning.
+	}{
+		"venice": {func() *pb.ViewSnapshot {
+			v := calm()
+			stock(v, "wool", 45)
+			v.Market.Partners = []*pb.TradePartner{{Nation: "japan"}}
+			return v
+		}(), "sell 25 wool", false},
+		"france": {weakJapan(2), "declare war on japan", false},
+		"england": {func() *pb.ViewSnapshot {
+			v := weakJapan(4)
+			v.Warfare = &pb.Warfare{Causes: []string{"japan"}}
+			return v
+		}(), "declare war on japan", true},
+		"austria": {func() *pb.ViewSnapshot {
+			v := courtOf("kongo", "kongo", "kongo", "japan")
+			embassyWith(v, "japan", 2, 2, 100, 50)
+			return v
+		}(), "propose to japan", false},
+		"songhai": {func() *pb.ViewSnapshot {
+			v := calm()
+			v.Technology.Unknown = []*pb.UnknownTechnology{unknown("furusiyya", 100, 10)}
+			return v
+		}(), "research furusiyya", false},
+	} {
+		kind, _ := set(t).Nations.Get(nation)
+		t.Run(kind.Leaning.Kind, func(t *testing.T) {
+			leaning, err := bots.LevelFor(set(t), "medium", nation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			with, without := orders(t, c.view, func(l *bots.Level) { *l = leaning }), orders(t, c.view, func(*bots.Level) {})
+			if c.without {
+				with, without = without, with
+			}
+			has := func(s string) bool { return strings.Contains(s, c.order) }
+			if !slices.ContainsFunc(with, has) || slices.ContainsFunc(without, has) {
+				t.Errorf("%q must be only in the first of\n%q\n%q", c.order, with, without)
+			}
+		})
+	}
+}
+
+// A new planner has the leaning of its nation, and a neutral one has not.
+func TestWhoPlaysWithALeaning(t *testing.T) {
+	game := bots.Game{Content: set(t), Nation: "venice", Level: "hard"}
+	leaning, err := bots.LevelFor(set(t), "hard", "venice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := New(game).(*Planner).rules.level; got != leaning {
+		t.Errorf("a planner plays like %+v", got)
+	}
+	if got := Neutral(game).(*Planner).rules.level; got != levelOf(t, "hard") {
+		t.Errorf("a neutral one plays like %+v", got)
+	}
+}
+
+func levelOf(t *testing.T, name string) bots.Level {
+	t.Helper()
+	l, err := bots.LevelOf(set(t), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
 }
