@@ -66,7 +66,7 @@ func (t *plan) addFarm() {
 	if enough || t.free <= t.seatsHeld() {
 		return
 	}
-	if s, makes := t.nextFarm(); s.at != nil && t.loadSoon()+makes/t.rules.eats <= capacity {
+	if s, makes := t.nextFarm(); s.at != nil && (t.reckless() || t.loadSoon()+makes/t.rules.eats <= capacity) {
 		t.build(s, false)
 	}
 }

@@ -261,7 +261,7 @@ func (t *talks) court() {
 		}
 	}
 	room := t.capacity + int64(max(0, t.free-t.seatsHeld()))*t.rules.seatCapacity/2 // Seats can be built until then.
-	if t.loadSoon()+provinces*provinceLoad > room {
+	if !t.reckless() && t.loadSoon()+provinces*provinceLoad > room {
 		return
 	}
 	if ducats := affords(choice); ducats > 0 {

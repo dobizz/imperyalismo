@@ -19,7 +19,7 @@ func (t *plan) farmRoom() int64 {
 // administer adds a governor's seat before the nation outgrows what it can govern. The people grow until they
 // eat all the food that is made, so what counts is the load that they will have then.
 func (t *plan) administer() {
-	if t.frozen || t.loadSoon()+t.joinsSoon()+t.farmRoom() <= t.capacity {
+	if t.frozen || t.reckless() || t.loadSoon()+t.joinsSoon()+t.farmRoom() <= t.capacity {
 		return
 	}
 	seat := t.rules.withRole(content.RoleGovernor)

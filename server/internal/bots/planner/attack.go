@@ -286,9 +286,10 @@ func (f *front) causes() []string {
 	return slices.DeleteFunc(slices.Clone(f.view.GetWarfare().GetCauses()), func(n string) bool { return !f.mayAttack(n) })
 }
 
-// mayAttack reports whether nothing binds the nation to be at peace with another one. Bots leave minor nations alone.
+// mayAttack reports whether nothing binds the nation to be at peace with another one. Bots leave minor nations alone,
+// but for one that overreaches.
 func (f *front) mayAttack(n string) bool {
-	return !f.rules.minor(f.view, n) && f.overlord(n) != f.nation && !slices.Contains(f.pacts, n) &&
+	return (f.mandate.overreach || !f.rules.minor(f.view, n)) && f.overlord(n) != f.nation && !slices.Contains(f.pacts, n) &&
 		!slices.ContainsFunc(f.view.GetWarfare().GetTruces(), func(t *pb.Truce) bool {
 			return t.GetNation() == n && int64(t.GetUntilTick()) > f.tick
 		}) && f.memory.allows("declare "+n, f.tick/ticksPerMinute)
@@ -314,17 +315,17 @@ func (f *front) prey() []string {
 	return list
 }
 
-// declare starts a war that the nation can win: at peace with all others and with money, against a neighbour whose town it
+// declare starts a war that the nation can win: at peace with all others, or in one war if it overreaches, and with money, against a neighbour whose town it
 // can take and whose whole army it beats clearly.
 func (f *front) declare() {
-	if !f.mandate.war || f.rules.level.WarOdds == 0 || len(f.enemies) > 0 || len(f.view.GetObligations().GetNotices()) > 0 || f.capital == nil {
+	if !f.mandate.war || f.rules.level.WarOdds == 0 || len(f.enemies) >= f.mandate.wars() || len(f.view.GetObligations().GetNotices()) > 0 || f.capital == nil {
 		return
 	}
 	money := f.view.GetEconomy().GetFinances()
 	if money.GetStage() != pb.SolvencyStage_SOLVENCY_STAGE_SOLVENT || money.GetMoney() < f.rules.level.WarChest*unit {
 		return
 	}
-	prey := f.prey()
+	prey := slices.DeleteFunc(f.prey(), f.isEnemy)
 	if len(prey) == 0 {
 		return
 	}

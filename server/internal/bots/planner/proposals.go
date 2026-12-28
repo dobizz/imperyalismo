@@ -137,7 +137,7 @@ func (t *talks) sue(near []*power) {
 		worth := t.peace(p)
 		lost, held, balance, _ := t.standing(p)
 		losing := lost > held || balance < 0
-		if worth <= 0 || !losing && len(t.self.wars) < 2 && t.warMinutes(p) < stalemate {
+		if worth <= 0 || !losing && t.reckless() || !losing && len(t.self.wars) < 2 && t.warMinutes(p) < stalemate {
 			continue
 		}
 		if pay := min(worth/2, t.spare()/2) / unit * unit; losing && pay > 0 {

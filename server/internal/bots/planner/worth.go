@@ -528,8 +528,11 @@ func (t *talks) weighAnnexation(d *deal, p *power, x *pb.TreatyAnnexation) {
 
 // governs reports whether the load stays below a percentage of the capacity with some more provinces.
 func (t *plan) governs(provinces, percent int64) bool {
-	return (t.load+provinces*provinceLoad)*100 <= t.capacity*percent
+	return t.reckless() || (t.load+provinces*provinceLoad)*100 <= t.capacity*percent
 }
+
+// reckless reports whether the nation never thinks of what it can govern.
+func (t *plan) reckless() bool { return t.front != nil && t.front.mandate.overreach }
 
 // possible reports whether the server would let the nation sign the terms, as far as the nation can know. Terms of a
 // kind that it does not know are never signed.

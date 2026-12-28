@@ -101,7 +101,8 @@ func (f *front) command(fresh bool) {
 	if len(f.enemies) > 0 {
 		f.defend()
 		f.attack()
-	} else {
+	}
+	if len(f.enemies) == 0 || f.mandate.overreach {
 		f.declare()
 	}
 	if fresh && len(f.borders(nearEnemy, f.isEnemy)) == 0 {

@@ -43,7 +43,21 @@ func Neutral(game bots.Game) bots.Brain {
 	return start(game, level)
 }
 
-func start(game bots.Game, level bots.Level) bots.Brain {
+// Uncontrolled starts a planner for the balance suite, which measures that growth without control does not pay. It plays like
+// the level of the game, but goes to war for land as soon as it is only a little stronger, recruits a quarter of the people for that,
+// courts all minor nations that it can pay, and builds farms without end and no governor's seats. Nobody meets it in a match. More
+// wars or a smaller advantage give it less land and not more, because its armies perish.
+func Uncontrolled(game bots.Game) bots.Brain {
+	level, _ := bots.LevelOf(game.Content, game.Level)
+	level.WarCause, level.WarName, level.WarChest, level.WarOdds = 0, 0, 0, 120
+	level.Fronts, level.Courts = 5, 10
+	level.ArmyPeace, level.ArmyCause, level.ArmyFull = 25, 25, 25
+	p := start(game, level)
+	p.mandate.overreach = true
+	return p
+}
+
+func start(game bots.Game, level bots.Level) *Planner {
 	return &Planner{rules: newRules(game.Content, level), mandate: fullMandate, memory: newMemory(game.Seed)}
 }
 
