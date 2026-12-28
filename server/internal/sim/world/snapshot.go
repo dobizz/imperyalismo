@@ -15,7 +15,7 @@ import (
 
 // SnapshotVersion is the version of the snapshot format. Raise it whenever the lines of a State method
 // change. Matches outlive a release, so that release must then still read the version before it: put what is
-// new behind [kernel.Coder.Since].
+// new behind [kernel.Coder.Since]. The lines are also what a state hash covers, so raise ruleset.Version with it.
 //
 // Version 2 added what buildings did in the last economy tick, the flows of goods and money, the morale of
 // units and the recruitment queues.

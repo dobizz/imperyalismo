@@ -179,9 +179,7 @@ A match without an end would fill the log for ever, so its server removes [old c
 - **The results are written exactly once.** `store.FinishMatch` is one SQL statement. It makes a `running` match `finished`, and the winner, the losers, `match_results`, `match_events` and `match_daily_scores` all hang on that change. So there is all of it or nothing, and a second attempt finds a finished match and changes nothing. The fencing token keeps out a server that has lost the match.
 - **After a crash** another server finds the match still `running` and recovers it. From the last snapshot, or from an older one and the command log, it comes to the same end, since the results depend on nothing but the state. `TestResultsAreWrittenExactlyOnce` lets a server die at each of these moments.
 
-A match that fails for any other reason than the database is left alone until the server restarts, because it would fail again in the same way.
-
-A server refuses a match that was started with another `content_hash` or `ruleset_version`, because it would go on differently. Rules can change between releases, and a replay never crosses versions: to carry a match over, a deploy must drain it, snapshot it, and start the new version from that snapshot. That last step does not exist yet. Each command records the `ruleset_version` that ran it.
+A match that fails for any other reason than the database is left alone until the server restarts, because it would fail again in the same way. That includes one with [other rules](#ruleset-version).
 
 The simulation does not know who controls a seat: a seat keeps its nation for the whole match. Who does is in `match_seats` and nowhere else, so a recovered match goes by the database too. If a player deletes the account or leaves, `DeleteUser` or the lobby turns the seat into a bot, and joining late turns a bot into a person. `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
 
@@ -194,6 +192,32 @@ The simulation does not know who controls a seat: a seat keeps its nation for th
 So the old owner, a bot or a person, can give commands beside the new one for at most 5 seconds, and in the usual case for the moment that the read takes. After that a nation can have nobody for about a second, until its bot starts. Commands that were accepted before still run.
 
 One process owns a match through a row in `match_leases`. A lease lasts 15 seconds and is renewed every 5, which also records the tick that the match has reached. Each takeover increases a fencing token, and every command, snapshot and renewal checks it in its own SQL statement, while a lock on the row holds back a takeover. A process that lost its lease therefore cannot write. It stops the match without a snapshot as soon as a write is refused, or when it could not renew the lease in time. A server that shuts down gives its leases back at once; those of a server that died run out.
+
+### Ruleset version
+
+A server refuses a match that was started with another `content_hash` or `ruleset_version`, because it would go on differently. Each command, snapshot and state hash records the `ruleset_version` that ran it, and a replay never crosses versions.
+
+**When to raise it:** `ruleset.Version` in `server/internal/match/ruleset` gets the next number in the same change as anything after which the same seed, content and command log could give another state or another state hash. When in doubt, raise it: a version too many only refuses matches, while one too few changes them and makes honest ones look altered.
+
+| Change | Raise it? |
+| --- | --- |
+| A rule in `server/internal/sim`: a formula, an order of steps, a draw of the PRNG, what a command does or when it is refused | Yes |
+| What the state holds or how it is written, so with every `SnapshotVersion` | Yes |
+| A bug fix or a faster way in `sim` that gives another state in at least one case | Yes |
+| The same that always gives the same state | No |
+| Only `content/` | No, the content hash refuses these matches already. But if the test below fails, follow it: the raise refuses no match that would have gone on |
+| Bots, the gateway, the client, the lobby | No. The commands of bots are in the log like those of players |
+
+**Beside the other two marks:**
+
+- `SnapshotVersion` says how to read the bytes of a snapshot, and most changes of rules leave it as it is. When it does change, the state hash of every match changes with it, so the ruleset version must too. That an older snapshot can still be read is not enough to go on from it: today only a server with the same ruleset version does. It is there for carrying matches over, below.
+- `content_hash` covers the game data by itself. It cannot see code.
+
+**What notices a forgotten raise:** `TestVersionIsRaisedWithTheRules` plays a match of six nations with a fixed script on the real map, with the real rules and numbers, and compares its state hashes with recorded ones. The version ends in the fingerprint of these hashes, as in `2-0123456789ab`, so neither can change without the other. If the test fails, it prints the new version and the new hashes. The hash of the game data is left out of that state, so that a corrected source or name changes nothing.
+
+**What it does not notice** is a rule that its match does not touch: peace conferences, annexation and the change of owner after an occupation, which take 12 hours or more, historical events, which `content/events` does not have yet, rebellion, seasons, most technologies, buildings and units, and rare cases of any rule. After such a change, raise the number by hand and leave the fingerprint. Every kind of command must be in the script or have a reason why not, or another test fails.
+
+**Matches that run when the version is raised** do not go on. A new server logs `ErrOtherRules` and leaves each as it is, `running` in the database, at the tick that it had reached. Nothing is lost, and a server of the old release can take it up again, but its players cannot enter until one does. The same holds for a change of `content/`. So a release with another version strands every running match, unless a server of the old release runs them to their end beside it. A match that is still in the lobby gets the version of the server that starts it. To carry a match over, a deploy would have to drain it, snapshot it, and start the new version from that snapshot. That last step [does not exist yet](https://github.com/dobizz/imperyalismo/issues/77).
 
 ## Bots
 
