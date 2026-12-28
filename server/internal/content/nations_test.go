@@ -36,6 +36,7 @@ func repositoryContent(t *testing.T) *content.Set {
 // each has a source is a rule of Load.
 func TestRepositoryNations(t *testing.T) {
 	set := repositoryContent(t)
+	leanings := map[string]int{}
 	for _, key := range playable {
 		n, ok := set.Nations.Get(key)
 		if !ok {
@@ -45,6 +46,7 @@ func TestRepositoryNations(t *testing.T) {
 		if len(n.Rulers) == 0 {
 			t.Errorf("%s has no ruler", key)
 		}
+		leanings[n.Leaning.Kind]++
 		for _, r := range n.Rulers {
 			if r.From > 1500 && !n.Ahistorical {
 				t.Errorf("%s: %s ruled only from %d, but nothing says that this is ahistorical", key, r.Name, r.From)
@@ -54,7 +56,7 @@ func TestRepositoryNations(t *testing.T) {
 		if !slices.ContainsFunc(n.Sources, func(s string) bool { return !strings.HasPrefix(s, "Wikipedia") }) {
 			t.Errorf("%s cites only Wikipedia", key)
 		}
-		for _, s := range n.Sources {
+		for _, s := range slices.Concat(n.Sources, n.Leaning.Sources) {
 			if strings.HasPrefix(s, "Wikipedia") && !strings.Contains(s, "(revision ") {
 				t.Errorf("%s: no revision in %s", key, s)
 			}
@@ -65,6 +67,11 @@ func TestRepositoryNations(t *testing.T) {
 			return p.Culture == n.Culture
 		}) {
 			t.Errorf("%s has the culture %q, but none of its provinces do", key, n.Culture)
+		}
+	}
+	for _, kind := range content.Leanings {
+		if leanings[kind] < 2 {
+			t.Errorf("%d nations have the leaning %s, want several", leanings[kind], kind)
 		}
 	}
 }
@@ -201,6 +208,9 @@ func TestMinorNationRules(t *testing.T) {
 		"valid":       {minorNation("small", free, ", capital: "+free), nil},
 		"no capital":  {minorNation("small", "", ""), []string{"a minor nation needs one"}},
 		"has a start": {minorNation("small", free, ", capital: "+free+", head_start: wheel, regional: [wheel]"), []string{"head_start: a minor", "regional: a minor"}},
+		"has a leaning": {
+			minorNation("small", free, ", capital: "+free+", leaning: {kind: trade, reason: R, sources: [B]}"), []string{"leaning: a minor nation has no bot"},
+		},
 		"land of a player": {
 			minorNation("small", free+", "+taken, ", capital: "+free), []string{`provinces[1]: "province_1_0" belongs to "nation_b"`},
 		},

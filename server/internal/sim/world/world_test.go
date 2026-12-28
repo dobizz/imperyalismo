@@ -314,7 +314,8 @@ func smallMap() string {
 }
 
 func nation(key, land string) string {
-	return "- key: " + key + "\n  name: Nation\n  culture: test\n  sources: [\"Test fixture, not a real source\"]\n" + land
+	return "- key: " + key + "\n  name: Nation\n  culture: test\n  sources: [\"Test fixture, not a real source\"]\n" +
+		"  leaning: {kind: trade, reason: Test fixture, sources: [\"Test fixture, not a real source\"]}\n" + land
 }
 
 func TestNewChecksContent(t *testing.T) {

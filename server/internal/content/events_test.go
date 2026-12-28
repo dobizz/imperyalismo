@@ -16,9 +16,9 @@ func eventFiles(event string) fstest.MapFS {
 - {key: lake, name: L, sources: [A], type: sea, tiles: [{row: 1, col: 2, terrain: c}]}
 `,
 		"nations/a.yaml", `
-- {key: one, name: O, sources: [A], culture: c}
-- {key: two, name: T, sources: [A], culture: c}
-- {key: three, name: T, sources: [A], culture: c}
+- {key: one, name: O, sources: [A], culture: c, leaning: {kind: trade, reason: R, sources: [B]}}
+- {key: two, name: T, sources: [A], culture: c, leaning: {kind: trade, reason: R, sources: [B]}}
+- {key: three, name: T, sources: [A], culture: c, leaning: {kind: trade, reason: R, sources: [B]}}
 `,
 		"units/a.yaml", "- {key: guard, name: G}\n- {key: ship, name: S}\n",
 		"balance/a.yaml", "- {key: relation_gift, value: 1}\n",

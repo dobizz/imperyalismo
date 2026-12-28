@@ -2,3 +2,7 @@
   name: Example Minor
   sources: ["Test fixture, not a real source"]
   culture: example
+  leaning:
+    kind: learning
+    reason: It exists only in tests.
+    sources: ["Test fixture, not a real source"]

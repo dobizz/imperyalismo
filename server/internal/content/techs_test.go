@@ -220,7 +220,7 @@ func TestStartRules(t *testing.T) {
 				if !strings.Contains(fields, "culture:") {
 					fields += ", culture: c"
 				}
-				fmt.Fprintf(&nations, "- {key: n%d, name: N, sources: [B], %s}\n", i+1, fields)
+				fmt.Fprintf(&nations, "- {key: n%d, name: N, sources: [B], leaning: {kind: trade, reason: R, sources: [B]}, %s}\n", i+1, fields)
 			}
 			fsys["nations/a.yaml"] = &fstest.MapFile{Data: []byte(nations.String())}
 			for tech, value := range tt.values {

@@ -48,6 +48,25 @@ Notes for the content author:
 
 [Minor nations](gameplay.md#minor-nations) are computer-run. The content has Scotland, Hungary, Brunei and Kilwa so far. Examples: Maynila, Tondo, Sulu, Brunei, Malacca, Aceh, Benin, Kilwa, Hormuz, Genoa, Florence, Scotland, Hungary, the Maya states, the Mapuche.
 
+### Leanings of the bots
+
+Each playable nation has one leaning, which a bot follows a little when it plays the nation. [Architecture](architecture.md#leanings) says how. A person who plays the nation is free of it.
+
+A leaning describes what the government of a state did around 1500, never the character of a people. Every state of the time traded, fought and negotiated, so it only says what stood out in the sources. The `reason` in `content/nations` names the rulers and deeds, and what speaks against it. The sources stand beside it.
+
+| Leaning | Nations |
+| --- | --- |
+| Trade | Portugal, Venice, Mamluk Sultanate, Japan, Ayutthaya, Vijayanagara |
+| Expansion | Castile and Aragon, France, Muscovy, Safavid Persia, Aztec Triple Alliance, Inca Empire |
+| Caution | England, Ottoman Empire, Ming China, Morocco |
+| Diplomacy | Austria, Poland-Lithuania, Denmark, Ethiopia, Kongo |
+| Learning | Songhai, Joseon Korea, Delhi Sultanate |
+
+- Conquest is told as conquest. That a leaning is called expansion is no praise, and it earns nothing.
+- **Morocco** has the thinnest evidence: a weak dynasty and one treaty. **Ayutthaya** also turned to its hinterland.
+- **Learning** is about the patronage of rulers. Songhai took slaves in its conquests, the Delhi Sultanate destroyed temples and made war, and the king of Joseon in 1500 persecuted scholars. Their reasons say so.
+- The leaning is a simplification for the game. The review of task P9-09 covers it too.
+
 ## Choosing a nation
 
 - **Standard players** are assigned a random free nation when the match starts.

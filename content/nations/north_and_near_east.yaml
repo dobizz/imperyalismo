@@ -16,7 +16,13 @@
   regional: [printing_press]
   capital: copenhagen
   provinces: [copenhagen, viborg, visby, oslo, bergen, trondheim, vardo, skalholt, torshavn]
-
+  leaning:
+    kind: diplomacy
+    reason: >-
+      King Hans wanted the union of the three Nordic crowns back. He allied with Moscow against
+      Sweden and negotiated with each council, before and beside his wars.
+    sources:
+      - "Wikipedia, \"Hans, King of Denmark\", https://en.wikipedia.org/wiki/Hans,_King_of_Denmark (revision 1361800799)"
 - key: ottoman_empire
   name: "Devlet-i ʿAlīye-i ʿOs̱mānīye (Ottoman Empire)"
   sources:
@@ -50,7 +56,13 @@
     - konya
     - amasya
     - trabzon
-
+  leaning:
+    kind: caution
+    reason: >-
+      Bayezid II mostly secured what his father had conquered. He feared a war on two sides and
+      made peace with the Mamluks without a gain. He did fight Venice from 1499.
+    sources:
+      - "Wikipedia, \"Bayezid II\", https://en.wikipedia.org/wiki/Bayezid_II (revision 1392794366)"
 - key: mamluk_sultanate
   name: "Dawlat al-Atrāk (Mamluk Sultanate)"
   sources:
@@ -70,7 +82,13 @@
   regional: [saharan_caravans]
   capital: cairo
   provinces: [cairo, alexandria, qus, jerusalem, damascus, aleppo, mecca, medina]
-
+  leaning:
+    kind: trade
+    reason: >-
+      The sultans lived on the spice route through the Red Sea. Barsbay had made that trade a
+      monopoly of the state in the 1420s and 1430s.
+    sources:
+      - "Wikipedia, \"Mamluk Sultanate\", https://en.wikipedia.org/wiki/Mamluk_Sultanate (revision 1387802160)"
 - key: safavid_persia
   name: "Mamâlek-e Mahruse-ye Irân (Safavid Persia)"
   sources:
@@ -96,3 +114,10 @@
   regional: [qanat_irrigation]
   capital: tabriz
   provinces: [tabriz, ardabil, qazvin, isfahan, shiraz, kerman, shushtar]
+  leaning:
+    kind: expansion
+    reason: >-
+      Ismail I conquered Shirvan and Tabriz in 1500 and 1501, and the rest of Iran within ten
+      years.
+    sources:
+      - "Wikipedia, \"Ismail I\", https://en.wikipedia.org/wiki/Ismail_I (revision 1389428113)"
