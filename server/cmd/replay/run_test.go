@@ -1,0 +1,202 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/content"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/match"
+	"github.com/dobizz/imperyalismo/server/internal/match/ruleset"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+)
+
+const contentDir = "../../../content"
+
+// fastClock makes a match tick 20 times as fast as in the game.
+type fastClock struct{ start time.Time }
+
+const speed = 20
+
+func (c fastClock) Now() time.Time { return c.start.Add(time.Since(c.start) * speed) }
+
+func (fastClock) After(d time.Duration) <-chan time.Time { return time.After(d / speed) }
+
+// reserve is a command that the match accepts whatever the amount is.
+func reserve(t *testing.T, amount int64) []byte {
+	t.Helper()
+	payload, err := proto.Marshal(&pb.Command{Intention: &pb.Command_SetReserve{SetReserve: &pb.SetReserve{Amount: amount}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return payload
+}
+
+// play stores a match of two nations with the real rules and data, runs it on a real host and gives it commands.
+func play(t *testing.T, s *store.Store, commands int) store.MatchID {
+	t.Helper()
+	set, err := content.Load(os.DirFS(contentDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	player, err := s.SignIn(t.Context(), store.Identity{Issuer: "test", Subject: "host"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.CreateMatch(t.Context(), store.NewMatch{
+		Name: "Test match", Host: player.ID, DurationDays: 7, EndTick: 3_024_000, MaxSeats: 2, RulesetVersion: ruleset.Version,
+		ContentHash: set.Hash[:], Seed: []byte("sixteen byte seed"), BotLevels: []string{"easy"},
+	}, func(int) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.StartMatch(t.Context(), id, ruleset.Version, set.Hash[:], func(store.Match, []byte) (map[int]string, error) {
+		return map[int]string{1: "venice", 2: "france"}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	host := match.NewHost(match.HostConfig{
+		Store: s, Rules: ruleset.New(set), Clock: fastClock{time.Now()}, SnapshotEvery: 10, LeaseTime: 10 * time.Minute,
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan struct{})
+	go func() { host.Run(ctx); close(stopped) }()
+	defer func() { cancel(); <-stopped }()
+	var running *match.Running
+	wait := func(what string, happened func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(time.Minute); !happened(); time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("still waiting for %s", what)
+			}
+		}
+	}
+	wait("the match to run", func() (ok bool) { running, ok = host.Match(id); return ok })
+	for n := range commands {
+		receipt, err := running.Submit(
+			t.Context(), kernel.Seat(n%2+1), store.SourceWeb, kernel.CommandID{byte(n + 1)}, reserve(t, int64(1000+n)), //nolint:gosec // Few.
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wait("the command to run", func() bool { return running.Tick() >= receipt.Tick+5 })
+	}
+	return id
+}
+
+// This is the check of task P10-04 with nothing replaced: in a match that a server has run and stored, one command is altered to
+// another that the rules accept just as well.
+func TestReplayFindsASingleAlteredCommand(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	id := play(t, store.New(pool), 6)
+	replay := func() (string, error) {
+		var out bytes.Buffer
+		cfg := config.Config{ContentDir: contentDir, DatabaseURL: config.Secret(pool.Config().ConnString())}
+		err := run(t.Context(), []string{string(id)}, cfg, &out, slog.New(slog.DiscardHandler))
+		return out.String(), err
+	}
+	out, err := replay()
+	if err != nil || !strings.Contains(out, "replayed from the seed\n") || !strings.Contains(out, "no difference\n") ||
+		strings.Contains(out, "not checked") {
+		t.Fatalf("as it was: %v\n%s", err, out)
+	}
+
+	// The last command of its seat: a later one would set the reserve again, perhaps before the next hash.
+	const altered = 5
+	var tick, before, first int64
+	if err := pool.QueryRow(t.Context(), `
+		SELECT tick, (SELECT max(tick) FROM match_snapshots WHERE tick < c.tick), (SELECT min(tick) FROM match_snapshots WHERE tick >= c.tick)
+		FROM match_commands c WHERE seq = $1`, altered).Scan(&tick, &before, &first); err != nil {
+		t.Fatal(err)
+	}
+	if tag, err := pool.Exec(t.Context(), "UPDATE match_commands SET payload = $1 WHERE seq = $2", reserve(t, 2000), altered); err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("altered %d commands, %v", tag.RowsAffected(), err)
+	}
+	out, err = replay()
+	if !errors.Is(err, errDiffers) {
+		t.Fatalf("altered: %v\n%s", err, out)
+	}
+	for _, want := range []string{
+		fmt.Sprintf("the last at tick %d\n", before), fmt.Sprintf("first difference: tick %d\n", first),
+		fmt.Sprintf("command %d for tick %d from seat 1 by web, ID 05000000-", altered, tick),
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestReport(t *testing.T) {
+	t.Parallel()
+	d := &match.Difference{
+		Tick: 40, Recorded: []byte{0xab}, Err: errors.New("a bug\nand its stack"),
+		Suspects: make([]store.Command, maxSuspects+7),
+	}
+	d.Suspects[0].Payload = []byte("SECRET")
+	got := report(match.Verdict{From: 30, Uncovered: 3, Difference: d})
+	for _, want := range []string{
+		"from the snapshot at tick 30", "equal hashes: none", "not checked: 3", "first difference: tick 40", "reason: a bug\n",
+		"recorded hash: ab\n", "can be the cause: 57\n", "and 7 more\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "stack") || strings.Contains(got, "SECRET") || strings.Contains(got, "replayed hash") {
+		t.Errorf("too much in:\n%s", got)
+	}
+}
+
+type fullDisk struct{}
+
+var errFull = errors.New("the disk is full")
+
+func (fullDisk) Write([]byte) (int, error) { return 0, errFull }
+
+func TestCannotTell(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	good := config.Config{ContentDir: contentDir, DatabaseURL: config.Secret(pool.Config().ConnString())}
+	noContent, emptyContent, noDatabase := good, good, good
+	noContent.ContentDir = "missing"
+	emptyContent.ContentDir = t.TempDir()
+	noDatabase.DatabaseURL = "postgres://host:bad"
+	const id = "00000000-0000-4000-8000-000000000000"
+	for name, tt := range map[string]struct {
+		args []string
+		cfg  config.Config
+		want error // Nil for any.
+	}{
+		"no match given":  {nil, good, errUsage},
+		"too much":        {[]string{id, id}, good, errUsage},
+		"no content":      {[]string{id}, noContent, os.ErrNotExist},
+		"empty content":   {[]string{id}, emptyContent, nil},
+		"bad database":    {[]string{id}, noDatabase, nil},
+		"no such match":   {[]string{id}, good, store.ErrNotFound},
+		"not even a UUID": {[]string{"x"}, good, nil},
+	} {
+		err := run(t.Context(), tt.args, tt.cfg, io.Discard, slog.New(slog.DiscardHandler))
+		if err == nil || errors.Is(err, errDiffers) || tt.want != nil && !errors.Is(err, tt.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	match := play(t, store.New(pool), 1)
+	if err := run(t.Context(), []string{string(match)}, good, fullDisk{}, slog.New(slog.DiscardHandler)); !errors.Is(err, errFull) {
+		t.Errorf("a report that nobody gets: %v", err)
+	}
+}

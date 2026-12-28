@@ -40,6 +40,8 @@ Keycloak reads `deploy/keycloak/realm-imperyalismo.json` only when the realm doe
 
 To give a player a premium feature locally, run `cd server && go run ./cmd/admin grant USER_ID nation_pick 30` for 30 days.
 
+To check a stored match against the hashes that were recorded while it ran, run `cd server && go run ./cmd/replay MATCH_ID`.
+
 To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
 
 To change a port or password, copy `.env.example` to `.env`.
