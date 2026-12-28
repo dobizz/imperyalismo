@@ -124,6 +124,56 @@ func TestLeaningsAreCompared(t *testing.T) {
 	}
 }
 
+func TestTheBalanceIsMeasured(t *testing.T) {
+	t.Parallel()
+	var out, info strings.Builder
+	args := strings.Fields("-seed 4 -matches 2 -nations 2 -hours 0.1 -levels easy,hard -one-level -balance")
+	if err := run(t.Context(), contentDir, args, &out, &info); err != nil {
+		t.Fatal(err)
+	}
+	var results struct {
+		Matches []simulate.Match
+		Balance simulate.Balance
+	}
+	if err := json.Unmarshal([]byte(out.String()), &results); err != nil {
+		t.Fatal(err)
+	}
+	m, b := results.Matches, results.Balance
+	if m[0].Seats[1].Level != "easy" || m[1].Seats[0].Level != "hard" || b.All.Matches != 2 || len(b.ByLevel) != 2 || len(b.All.Paths) != 3 || len(b.All.Nations) < 2 {
+		t.Errorf("balance %+v", b)
+	}
+	for _, text := range []string{"\nLevel all, 2 matches.", "\nLevel hard, 1 matches.", "| " + m[0].Winner + " | 1 | ", "\n| military | ", "\nNo limit is broken."} {
+		if !strings.Contains(info.String(), text) {
+			t.Errorf("%q is missing in\n%s", text, &info)
+		}
+	}
+}
+
+func TestExpansionIsMeasured(t *testing.T) {
+	t.Parallel()
+	for _, seats := range []string{"-nations 4 -levels hard", "-seats japan:hard,joseon_korea:hard,ming_china:hard,ayutthaya:hard"} {
+		var out, info strings.Builder
+		args := append(strings.Fields("-seed 4 -matches 2 -hours 0.1 -expansion"), strings.Fields(seats)...)
+		if err := run(t.Context(), contentDir, args, &out, &info); !errors.Is(err, errLimit) || !strings.Contains(err.Error(), "did not get more land") { // So soon nobody has.
+			t.Fatal(err)
+		}
+		var results struct {
+			Matches   []simulate.Match
+			Expansion simulate.Expansion
+		}
+		if err := json.Unmarshal([]byte(out.String()), &results); err != nil {
+			t.Fatal(err)
+		}
+		m, e := results.Matches, results.Expansion
+		if len(m) != 2 || len(m[0].Uncontrolled) != 2 || len(m[0].Neutral) != 2 || !slices.Contains(m[1].Uncontrolled, m[0].Neutral[0]) || e.Seeds != 1 || e.Uncontrolled.Nations != 4 {
+			t.Errorf("matches %+v", m)
+		}
+		if !strings.Contains(info.String(), "\n| uncontrolled | ") || !strings.Contains(info.String(), "\n| 1 | measured | ") || !strings.Contains(info.String(), "\nBroken limits:\n") {
+			t.Errorf("it says\n%s", &info)
+		}
+	}
+}
+
 func TestWhatRunRefuses(t *testing.T) {
 	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "missing", "cpu.out")
@@ -149,6 +199,10 @@ func TestWhatRunRefuses(t *testing.T) {
 		"-compare easy,hard":              "1 mirrored matches",
 		"-leanings":                       "1 mirrored matches",
 		"-leanings -compare easy,hard":    "cannot go together",
+		"-expansion":                      "1 mirrored matches",
+		"-expansion -balance":             "cannot go together",
+		"-one-level -seats :easy":         "cannot go together",
+		"-one-level -levels easy,divine":  `no level "divine"`,
 		"-cpuprofile " + missing:          "missing",
 		"-hours 0.01 -matches -1000":      "-1000 matches",
 	} {

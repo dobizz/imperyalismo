@@ -28,6 +28,9 @@ type options struct {
 	least   float64
 	// leanings compares nations with and without their leaning.
 	leanings bool
+	// balance counts victories by nation and path, and expansion compares growth with and without control. Both fail if a limit is
+	// broken.
+	balance, expansion bool
 }
 
 func run(ctx context.Context, contentDir string, args []string, out, info io.Writer) (err error) {
@@ -70,6 +73,8 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 		Matches    []simulate.Match     `json:"matches"`
 		Comparison *simulate.Comparison `json:"comparison,omitempty"`
 		Leanings   *simulate.Leanings   `json:"leanings,omitempty"`
+		Balance    *simulate.Balance    `json:"balance,omitempty"`
+		Expansion  *simulate.Expansion  `json:"expansion,omitempty"`
 	}{Matches: matches}
 	if o.compare != nil {
 		c := simulate.Compare(matches, o.compare[0], o.compare[1])
@@ -83,6 +88,18 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 		l := simulate.CompareLeanings(o.Content, matches)
 		results.Leanings = &l
 		describeLeanings(info, &l)
+	}
+	if o.balance {
+		b := simulate.MeasureBalance(matches)
+		results.Balance = &b
+		describeBalance(info, &b)
+		err = errors.Join(err, limits(b.Broken))
+	}
+	if o.expansion {
+		e := simulate.CompareExpansion(matches)
+		results.Expansion = &e
+		describeExpansion(info, &e)
+		err = errors.Join(err, limits(e.Broken))
 	}
 	encoder := json.NewEncoder(out)
 	encoder.SetIndent("", "  ")
@@ -139,6 +156,9 @@ func parse(args []string, info io.Writer) (options, error) {
 	compare := flags.String("compare", "", "two levels, the lower one first, as in easy,medium: half of the nations get each, every seed is played twice with the levels swapped, and the results say who is better; instead of -levels and -seats")
 	flags.Float64Var(&o.least, "least", 0, "fail if the higher level of -compare wins a smaller part of the matches, in percent")
 	flags.BoolVar(&o.leanings, "leanings", false, "let every other nation play without its leaning, play every seed twice with that swapped, and say what the leanings do; each two seats in a row have the same level")
+	oneLevel := flags.Bool("one-level", false, "give all nations of a match the same level: those of -levels in turn, from match to match")
+	flags.BoolVar(&o.balance, "balance", false, "say how often each nation and each path wins, and fail if a limit is broken, see tests/balance/README.md")
+	flags.BoolVar(&o.expansion, "expansion", false, "let every other nation expand without control, play every seed twice with that swapped, say how they do, and fail if that is better than measured growth")
 	flags.IntVar(&o.Parallel, "parallel", max(1, runtime.NumCPU()/2), "matches at a time; they give the same results whatever it is")
 	flags.StringVar(&o.profile, "cpuprofile", "", "write a CPU profile to this file")
 	if err := flags.Parse(args); err != nil {
@@ -166,6 +186,15 @@ func parse(args []string, info io.Writer) (options, error) {
 		}
 		o.Mirrored = true
 	}
+	if o.expansion {
+		if o.leanings || o.balance || given["compare"] {
+			return o, errors.New("-expansion cannot go together with -balance, -leanings or -compare")
+		}
+		o.Mirrored = true
+	}
+	if *oneLevel && (o.leanings || given["compare"] || given["seats"]) {
+		return o, errors.New("-one-level cannot go together with -leanings, -compare or -seats")
+	}
 	if given["hours"] {
 		end := math.Round(*hours * float64(kernel.Governance))
 		if !(end >= 1 && end <= float64(o.Days)*float64(simulate.TicksPerDay)) { // Not a number either.
@@ -174,12 +203,12 @@ func parse(args []string, info io.Writer) (options, error) {
 		o.EndTick = kernel.Tick(end)
 	}
 	if given["seats"] {
-		for _, text := range strings.Split(*seats, ",") {
+		for i, text := range strings.Split(*seats, ",") {
 			nation, level, ok := strings.Cut(strings.TrimSpace(text), ":")
 			if !ok {
 				return o, fmt.Errorf("-seats: %q is not like nation:level", text)
 			}
-			o.Seats = append(o.Seats, simulate.Seat{Nation: nation, Level: level})
+			o.Seats = append(o.Seats, simulate.Seat{Nation: nation, Level: level, Neutral: o.expansion, Uncontrolled: o.expansion && i%2 == 1})
 		}
 		return o, nil
 	}
@@ -187,12 +216,21 @@ func parse(args []string, info io.Writer) (options, error) {
 		return o, fmt.Errorf("-nations %d: there can be from 1 to %d", *nations, kernel.MaxSeats)
 	}
 	list := strings.Split(*levels, ",")
+	for i := range list {
+		list[i] = strings.TrimSpace(list[i])
+	}
 	for i := range *nations {
-		if o.leanings {
-			o.Seats = append(o.Seats, simulate.Seat{Level: strings.TrimSpace(list[i/2%len(list)]), Neutral: i%2 == 1})
-			continue
+		switch {
+		case o.leanings:
+			o.Seats = append(o.Seats, simulate.Seat{Level: list[i/2%len(list)], Neutral: i%2 == 1})
+		case o.expansion:
+			o.Seats = append(o.Seats, simulate.Seat{Level: list[i/2%len(list)], Neutral: true, Uncontrolled: i%2 == 1})
+		default:
+			o.Seats = append(o.Seats, simulate.Seat{Level: list[i%len(list)]})
 		}
-		o.Seats = append(o.Seats, simulate.Seat{Level: strings.TrimSpace(list[i%len(list)])})
+	}
+	if *oneLevel {
+		o.InTurn = list
 	}
 	return o, nil
 }

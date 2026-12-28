@@ -148,6 +148,21 @@ bot-leanings: ## Let bots play nations with and without their leaning, and say w
 	cd server && go build -o bin/simulate ./cmd/simulate
 	cd server && bin/simulate -leanings -levels easy,medium,hard,insane -seed $(or $(BOT_LEANINGS_SEED),1) -matches $(or $(BOT_LEANINGS_MATCHES),20) > bin/leanings.json
 
+.PHONY: balance balance-short
+BALANCE_LEVELS ?= hard,insane
+# Nations near each other, so that there is land to take. Every other one expands without control.
+EXPANSION_SEATS := france:hard,castile_and_aragon:hard,austria:hard,venice:hard,portugal:hard,england:hard,poland_lithuania:hard,muscovy:hard,ottoman_empire:hard,mamluk_sultanate:hard,denmark:hard,safavid_persia:hard
+# Both parts run, also if the first one breaks a limit. The results are in server/bin/balance.json and expansion.json.
+balance: ## Say how often each nation and path wins, and whether uncontrolled expansion pays. Fails if a limit is broken. Takes 5 to 8 hours
+	cd server && go build -o bin/simulate ./cmd/simulate
+	@cd server && code=0; \
+	bin/simulate -balance -one-level -levels $(BALANCE_LEVELS) -seed $(or $(BALANCE_SEED),1) -matches $(or $(BALANCE_MATCHES),200) > bin/balance.json || code=1; \
+	bin/simulate -expansion -seats $(EXPANSION_SEATS) -seed $(or $(BALANCE_SEED),1) -matches $(or $(EXPANSION_MATCHES),24) > bin/expansion.json || code=1; \
+	exit $$code
+
+balance-short: ## The same with few matches, which find only large faults. Takes about 30 minutes
+	@$(MAKE) balance BALANCE_MATCHES=12 EXPANSION_MATCHES=4
+
 .PHONY: bot-trial
 # The length has its default here and not in a variable, which would reach the tests of every other target.
 bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together for one, then time their decisions at war. Takes about 10 minutes
