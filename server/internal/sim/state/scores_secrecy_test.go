@@ -87,6 +87,58 @@ func TestScoresShowOnlyOldBands(t *testing.T) {
 	}
 }
 
+// joins lets a minor nation that the player does not know join a rival in the second match. It reports whether there is
+// one.
+func (p *pair) joins(tick kernel.Tick, rival world.NationID) bool {
+	p.t.Helper()
+	s := p.other.State()
+	for n := range s.World.Minors() {
+		if s.Courts.Met(p.player, n.ID) || p.plain.State().Courts.Met(p.player, n.ID) {
+			continue
+		}
+		if err := s.join(tick, n.ID, rival); err != nil {
+			p.t.Fatal(err)
+		}
+		return true
+	}
+	return false
+}
+
+// That a minor nation joined a rival counts for the score of the rival at once, but shows only in the bands and six hours
+// later. The player gets no name and no number.
+func TestJoinedMinorNationShowsOnlyInOldBands(t *testing.T) {
+	t.Parallel()
+	const change, delay = 3, 6
+	compared := 0
+	for seed := range uint64(6) {
+		p := twins(t, seed)
+		for n := kernel.Tick(1); n <= change+delay; n++ {
+			if n == change && !p.joins(n*hour, p.rivals[0]) {
+				break // The player knows them all.
+			}
+			atHour(t, p.plain, n)
+			atHour(t, p.other, n)
+			plain, other := p.viewsNow()
+			if n < change+delay {
+				if !proto.Equal(plain, other) {
+					t.Fatalf("seed %d: the views differ in hour %d", seed, n)
+				}
+				continue
+			}
+			if !proto.Equal(plain.GetScoreboard(), other.GetScoreboard()) {
+				compared++
+			}
+			plain.Scoreboard, other.Scoreboard = nil, nil // What is public.
+			if !proto.Equal(plain, other) {
+				t.Errorf("seed %d: more than the bands differs in hour %d", seed, n)
+			}
+		}
+	}
+	if compared == 0 {
+		t.Error("the bands never differ, so this proves nothing")
+	}
+}
+
 // The same for all the hidden changes of the other tests, which are there from the start.
 func TestScoresShowNothingElseThatIsHidden(t *testing.T) {
 	t.Parallel()

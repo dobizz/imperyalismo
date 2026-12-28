@@ -422,6 +422,7 @@ A **subsidy** is an amount of ducats per hour, up to 200, that a player sets wit
 - Among those that are fit, the highest favour counts. If two have the same, it waits, so rivals can delay each other with subsidies. A nation that is not fit delays nobody.
 - It joins nobody while it is in any war or one of its provinces is occupied.
 - All its provinces [change hands](#changing-hands), and its money and goods go to the new owner. Its garrison goes home, its offers are cancelled and all subsidies to it end. Nobody loses reputation, and no relation with a third nation changes.
+- For the diplomacy [score](#score) it counts for its new owner like an annexed nation, to the end of the match.
 
 **Defence:** it starts with 2 units of the cheapest infantry of 1500 for each province, spread over its towns. They hold their place, fight what the rules of [combat](#combat) let them see, and never leave. While units are missing, a new one comes every 8 hours, in the town with the fewest, but not in one that is occupied or besieged.
 
@@ -1007,7 +1008,7 @@ When the time of a match [is up](#when-the-time-is-up), the highest total wins. 
 | Category | Made of |
 | --- | --- |
 | Economy | Net worth 40%, income 30%, food security 15%, luxury supply 15% |
-| Diplomacy | Reputation 30%, active treaties weighted by partner size 30%, vassals and annexations 25%, congress wins 15% |
+| Diplomacy | Reputation 30%, active treaties weighted by partner size 30%, vassals, annexations and minor nations that joined 25%, congress wins 15% |
 | Military | Army and navy strength 50%, war contribution 30%, defended borders 20% |
 
 **How points are worked out:** for each measure in the table a nation gets the share that it has of the largest value of any nation, times the weight of the measure. So a nation with half of the largest net worth gets half of 40%, which is 200 points. A value below 0 counts as 0, and if nobody has more than 0, nobody gets anything for that measure. Each category is rounded down once, at its end. Only nations with a seat that are still in the game are scored and compared: no minor nations and none that has lost.
@@ -1022,7 +1023,7 @@ When the time of a match [is up](#when-the-time-is-up), the highest total wins. 
 | Luxury supply | The luxuries in stock, up to what its artisans and masters use in 24 hours |
 | Reputation | From 0 to 100 |
 | Active treaties | The people of each partner. A partner is another nation in the game with which it has an embassy, a trade agreement or a pact in force |
-| Vassals and annexations | One for each vassal that it has and for each nation that it has annexed |
+| Vassals, annexations and minor nations that joined | One for each vassal that it has, for each nation that it has annexed, and for each [minor nation](#minor-nations) that has joined it. A minor nation that lost its land to war counts for nobody |
 | Congress wins | One for each [win](#congress) |
 | Army and navy strength | The strength that its units on land and at sea have now, without merchant ships |
 | War contribution | Its [war points](#peace-conferences) in all wars of the match, those that are over and those that go on |

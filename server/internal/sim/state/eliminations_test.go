@@ -540,7 +540,8 @@ func TestFallenNationJoins(t *testing.T) {
 	if lostBy(p.m, 2) != victory.Resigned {
 		t.Error("the route changed")
 	}
-	p.reload()
+	p.vassals(p.m, 1, 1)
+	p.vassals(p.reload(), 1, 1)
 }
 
 // Damage to the end of a match is noticed when it is read.

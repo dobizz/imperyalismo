@@ -29,7 +29,8 @@ type Measures struct {
 
 	// Reputation also decides between equal scores.
 	Reputation int64
-	// Treaties is the size of the partners, Vassals counts vassals and annexations, and Congress won resolutions.
+	// Treaties is the size of the partners, Vassals counts vassals, annexations and minor
+	// nations that joined, and Congress won resolutions.
 	Treaties, Vassals, Congress int64
 
 	// Strength is that of all units, War the points of all wars, and Borders the provinces that are defended there.

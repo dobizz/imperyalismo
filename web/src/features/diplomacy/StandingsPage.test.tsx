@@ -78,6 +78,7 @@ test("shows the bands of every nation in words, by name, and how old they are", 
 test("says that there are none in the first hours", async () => {
   await open(undefined, 300);
   expect(page().textContent).toMatch("There are no standings yet.");
+  expect(page().textContent).toMatch("annexed nations and minor nations that joined");
   expect(screen.queryByRole("list", { name: "Nations by name" })).toBeNull();
   expect(page().textContent).toMatch("Military: army and navy, points in wars");
 });

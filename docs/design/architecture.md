@@ -301,7 +301,7 @@ A level **beats** another one in a match if its nations have the better place in
 
 Played on 27 December 2026, 4 hours and a quarter in all. The numbers were chosen with the seeds 90001 to 90008 and 90101 to 90105. No nation lost and no order was refused.
 
-That was before the [leanings](#leanings), which both sides now have. With them, medium beat easy in 20 of 20 matches (84% to 100%, seeds 83201 to 83210), hard beat medium in 19 of 20 (76% to 99%, seeds 83101 to 83110) and insane beat hard in 31 of 40 (62% to 88%, seeds 83001 to 83020). The order holds, but for insane against hard the interval goes below 65%.
+That was before the [leanings](#leanings), which both sides now have. With them, medium beat easy in 20 of 20 matches (84% to 100%, seeds 83201 to 83210), hard beat medium in 19 of 20 (76% to 99%, seeds 83101 to 83110) and insane beat hard in 31 of 40 (62% to 88%, seeds 83001 to 83020). The order holds, but for insane against hard the interval goes below 65%. Both are from before minor nations that joined counted for the score.
 
 ### Leanings
 
@@ -323,6 +323,8 @@ An estimate has to be within its limit. It is only proven if the whole 95% inter
 `make bot-leanings` plays such matches and says for each leaning how strong it is and which choices it changes beyond chance. Its last table has the cells: the change of the score with its standard error, and the first places. `make simulate ARGS="-leanings -matches 20"` does the same with other flags, and `simulate.CompareLeanings` in code. The results of every match have the `choices` of each seat: what it offered, sold, proposed, studied, recruited and declared, and what it had at the end. A test in the package of the planner checks for each leaning one order that the same nation does not give without it.
 
 180 matches, seeds 82001 to 82090, played on 27 December 2026 in 2 hours and a quarter. The numbers were chosen before, with other seeds. The brackets have the 95% intervals.
+
+**The tables below are from before two later changes** and were not measured again: the planner now keeps room for its next farm, which mostly matters for nations with much land, and minor nations that joined count for the diplomacy score. Run `make bot-leanings` for numbers of today.
 
 | What | Result | Limit |
 | --- | --- | --- |
@@ -355,7 +357,7 @@ Of 20 cells one is beyond twice its standard error, which is what chance gives: 
 
 - Diplomacy proposes more, but does not get clearly more treaties. At easy and medium, where nobody starts a war without the leaning to expansion, caution shows only in who gets an offer of a pact.
 - **An earlier try failed.** With larger shifts for caution and expansion, among them a larger army at peace, the averages over all levels were the same too (200 matches, seeds 80001 to 80100). But nations with their leaning won 80 matches and those without it 120: easy bots gained and insane ones lost. That is why victories, levels and cells are in the definition, which was changed before the measurement above.
-- **Growth could stop for good.** A nation builds no farm if the people whom it feeds are more than it can govern, and built no governor's seat as long as there was room for 5 points of load. When a better farm needed more than that, it waited forever. One match of Ming China with caution was looked at in detail and stood still like that, with a third of its usual army. In the earlier try, hard and insane bots ended so in 22 of 28 matches as Ming China with caution, and in none without. With the present numbers it is none of 38 both ways. Since task P8-08 the planner keeps room for its next farm, so this is over. The table is from before that.
+- **Growth could stop for good.** A nation builds no farm if the people whom it feeds are more than it can govern, and built no governor's seat as long as there was room for 5 points of load. When a better farm needed more than that, it waited forever. One match of Ming China with caution was looked at in detail and stood still like that, with a third of its usual army. In the earlier try, hard and insane bots ended so in 22 of 28 matches as Ming China with caution, and in none without. With the present numbers it is none of 38 both ways. Since task P8-08 the planner keeps room for its next farm, so this is over.
 - Victories are very uneven between nations: Ming China 47, Poland-Lithuania 32, Castile and Aragon 30, France 24, the Inca Empire 19, Austria 11, and all 18 others together 17. The [balance suite](#balance) is about that.
 
 ### Balance
@@ -642,7 +644,7 @@ A view has all of it in `congress`, and a delta replaces it. `ProposeResolution`
 
 ### Scores
 
-`sim/victory` turns measures into [scores](gameplay.md#score). `Rules.Score` is a pure function: it takes plain integers for each nation and returns the points of each category, the best nation first. It adds exact fractions and rounds once, so no value is too large for it. `sim/state` measures the nations in `scores.go`. `State.Scores` can be called at the end of any tick and changes nothing.
+`sim/victory` turns measures into [scores](gameplay.md#score). `Rules.Score` is a pure function: it takes plain integers for each nation and returns the points of each category, the best nation first. It adds exact fractions and rounds once, so no value is too large for it. `sim/state` measures the nations in `scores.go`. `State.Scores` can be called at the end of any tick and changes nothing. That a minor nation joined comes from `diplomacy.Courts`, which has kept its heir since there are minor nations, so older snapshots count it too.
 
 In the victory slot of each governance tick, after the eliminations and the Congress, the state gives the scores to `victory.Board`. That keeps only the bands: those that players see now, and those of the six hours since. A view has the visible ones in `scoreboard`, which all nations share, and a delta replaces it. In a match without an end the board also keeps the order of the nations when a [season](gameplay.md#seasons) ended, the newest 12 and at most one that waits. Its `Seasons` leaves out the one that waits, and `sim/vision` has no other way to it. Bots and MCP agents get the same view. What it tells is in [anti-cheat.md](anti-cheat.md#what-the-scores-show).
 
