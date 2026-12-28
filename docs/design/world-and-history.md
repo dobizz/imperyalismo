@@ -72,7 +72,7 @@ A leaning describes what the government of a state did around 1500, never the ch
 - **Standard players** are assigned a random free nation when the match starts.
 - **Premium players** may reserve one in the lobby, first come, first served. A unique key on `(match_id, nation_key)` settles simultaneous claims.
 - Reservations are settled before random assignment, so a standard player never loses a nation already given.
-- Nations are balanced to a win rate within 3 percentage points of even in bot tests. Choice is a matter of taste, not power.
+- Nations are balanced to a win rate within 3 percentage points of even in bot tests. Choice is a matter of taste, not power. The [balance suite](../../tests/balance/README.md) measures it.
 
 ## Resource placement
 
