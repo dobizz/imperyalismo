@@ -210,8 +210,8 @@ All levels play with the brain in `internal/bots/planner`. Where this text gives
 - **Solvency:** in debt, or with a loss and nothing beyond the reserve, it takes back what is not paid and orders nothing but food. If insolvent, it also takes back what is paid.
 - **Materials:** it looks for the fewest buildings that lead to a good, such as a sheep farm, a weaving shop and a paper mill, and builds no workshop whose inputs would run out. A nation that has lost every place for a logging camp uses its last timber for farms, then for one sawmill and seats, and buys more if it can.
 - **Administration:** a governor's seat comes before the people need it. A quarter as many slots as there are provinces, at least one, are kept for seats.
-- **Growth:** mines for gold and silver, farms, surveys of one province at a time, some luxuries, and artisans where hands are short and luxuries are there. **Research** takes one technology at a time, the one that earns most for its price, if it pays within 72 hours. Once nearly all slots of the land are used, insane also buys luxuries and trains up to a fifth of the people as artisans.
-- **Trade:** it buys what it lacks for up to 1.3 times its worth, food for up to 3 times, and sells what is beyond its own stock. The worth of a good comes from the labour and goods in it, or from the prices of the last 48 hours within limits. It never counts on an answer.
+- **Growth:** mines for gold and silver, farms, surveys of one province at a time, some luxuries, and artisans where hands are short and luxuries are there. **Research** takes one technology at a time, the one that earns most for its price, if it pays within 72 hours. The [leaning](#leanings) to learning lets it study others too. Once nearly all slots of the land are used, insane also buys luxuries and trains up to a fifth of the people as artisans.
+- **Trade:** it buys what it lacks for up to 1.3 times its worth, food for up to 3 times, and sells what is beyond its own stock, 60 units of most goods, for what it is worth. The [leaning](#leanings) to trade keeps less and asks for less. The worth of a good comes from the labour and goods in it, or from the prices of the last 48 hours within limits. It never counts on an answer.
 - **Spies:** only insane has any, and only with ten times their price to spare. They steal a technology if the money and time that this saves on average are worth more than the mission: first from nations that have it by their history, then from those that it likes least, never from partners, and not twice where there was nothing. The others watch for spies at home. One of them scouts a town that nobody sees before the nation declares war for it, and the declaration waits for that.
 - **Not yet:** the view does not show events that wait for a choice, so the default applies. It does not use where deposits can be, which is in the game data but not in the public catalogue.
 
@@ -225,7 +225,7 @@ The army has files of its own in the same package and a second summary: the own 
 - **Garrison:** one unit at the capital, then one at each town within 6 hexes of the land of a nation without a pact. People and upkeep of the army are limited to a share of the population and the income: 4% and 10% at peace, 8% and 20% with a cause for war against a neighbour, 15% and 35% with an enemy within 15 hexes, 25% and 50% when a town is threatened or lost. It recruits the best kind that it can pay and supply, at most 3 orders a minute, and nobody while there is hunger or debt. At peace 25 lumber stay for a governor's seat. Only when a town is threatened or lost may recruits use half of the money reserve, because a young nation has little else. If insolvent, it takes back recruits and dismisses units, unless an enemy is near.
 - **Defence:** the nearest units come until the odds of the enemy are down to 67. They meet at a town nearby and go on together. If the odds stay above 100 with all who can come, nobody else comes, and above 130 those who are there leave for the nearest safe town. A fort or the capital holds out up to 160, since that slows the siege. The defenders stay for 5 minutes after the last threat.
 - **Attack:** one target at a time, or three for insane if there are units left over for each, within supply: the near ones first, and the nation's own lost towns and capitals before others. An army goes with odds of 150, or 200 against a fort, and leaves one unit in five, at least one, at home. It keeps its target until the odds fall below 90 or the siege stands still for 15 minutes. If it knows no town of the enemy, one unit looks for it at the edge of the known land.
-- **War of its own choice:** only with a cause, or for hard and insane also without one while its reputation is at least 65 or 50, against a nation whose land it can reach by land within supply, without any pact, notice or truce, at peace with all others, with 300 ducats, and with odds of 200 over all that the other is known or assumed to have, and its overlord. The view does not show the pacts of others, so it cannot count those. It attacks no vassal of its own, and starts no war as a vassal.
+- **War of its own choice:** only with a cause, or for hard and insane also without one while its reputation is at least 65 or 50, against a nation whose land it can reach by land within supply, without any pact, notice or truce, at peace with all others, with 300 ducats, and with odds of 200 over all that the other is known or assumed to have, and its overlord. The view does not show the pacts of others, so it cannot count those. It attacks no vassal of its own, and starts no war as a vassal. The [leanings](#leanings) to expansion and caution change some of this: with the first, bots of all levels go to war without a cause and with somewhat lower odds, with the second they need higher odds and a better reputation.
 - **Retreat and supply:** units that lose, have nothing to do or are short of supply go back to the nearest safe town of the nation or an ally. It sets no standing orders.
 - **Ships:** those that the nation has drive off warships within 6 hexes of its harbours with odds of 130, and flee from stronger ones. If no hostile warship is near its harbours, they go to the nearest harbour of an enemy within 30 hexes, with odds of 130 over what is known to be there, and so [blockade](gameplay.md#blockade) it and raid on the way. It builds none and lands nobody; that would belong in `navy.go`.
 - **Few orders:** a group gets one command. The same order is repeated to a unit after 2 minutes at the soonest, and another one follows after 10 seconds. Orders to units use what the economy leaves of the 50 commands.
@@ -258,7 +258,7 @@ The thresholds are constants of the planner and not balance numbers, because the
 
 ### Levels
 
-What tells the levels apart is in `content/balance/bots.yaml`, and `bots.LevelOf` reads it. No part of the brain asks for the name of a level, only for its numbers: the interval, the planning depth of research, surveys, stores of food and luxuries, the size of the army and its garrisons, embassies, open proposals, courted minor nations, resolutions, and when, on how many fronts and with how many spies it goes against others. None is a bonus. The driver knows no other difference than the interval, and view, commands and limits are the same for all. The server does not start if a number is missing or outside its limits.
+What tells the levels apart is in `content/balance/bots.yaml`, and `bots.LevelOf` reads it. The last four numbers of a level are the same for all of them: only the [leanings](#leanings) change those. No part of the brain asks for the name of a level, only for its numbers: the interval, the planning depth of research, surveys, stores of food and luxuries, the size of the army and its garrisons, embassies, open proposals, courted minor nations, resolutions, when, on how many fronts and with how many spies it goes against others, and what it keeps, asks for, studies and wants a pact for. None is a bonus. The driver knows no other difference than the interval, and view, commands and limits are the same for all. The server does not start if a number is missing or outside its limits.
 
 A level **beats** another one in a match if its nations have the better place in the final ranking on average; the same average is half a win for both. Each match has 8 nations of each level in turn, drawn from its seed, and lasts 7 days. Each seed is played twice, the second time with the levels swapped, so both levels play each nation in the same neighbourhood. The average place counts all nations and not only the winner, who is often the largest one, and does not depend on how the scores are scaled. A level must beat the next lower one in at least 65% of 100 matches.
 
@@ -273,11 +273,68 @@ A level **beats** another one in a match if its nations have the better place in
 
 Played on 27 December 2026, 4 hours and a quarter in all. The numbers were chosen with the seeds 90001 to 90008 and 90101 to 90105. No nation lost and no order was refused.
 
+That was before the [leanings](#leanings), which both sides now have. With them, medium beat easy in 20 of 20 matches (84% to 100%, seeds 83201 to 83210), hard beat medium in 19 of 20 (76% to 99%, seeds 83101 to 83110) and insane beat hard in 31 of 40 (62% to 88%, seeds 83001 to 83020). The order holds, but for insane against hard the interval goes below 65%.
+
+### Leanings
+
+Each playable nation has one [leaning](world-and-history.md#leanings-of-the-bots) in `content/nations`: trade, expansion, caution, diplomacy or learning. It is a taste and not a strength. What a leaning does is in `content/balance/leanings.yaml`: small shifts of numbers that each level has already. The bot's brain adds them to those of its level, in `bots.LevelFor`, and knows no other difference.
+
+- **Limits:** a shifted number stays within the limits that hold for every level. What a level does not do at all, such as an easy bot that courts nobody, it does not learn from a leaning. The interval cannot be shifted. The server does not start if a leaning has no number, or a number shifts nothing.
+- **Whose:** only a bot plays by a leaning, also one that goes on for a person who has left the match. It changes nothing for a person who plays the nation. `planner.New` makes a brain with the leaning and `planner.Neutral` one without, which is what a caretaker should get, since it stands in for a person.
+- **Who knows:** the leaning is public content, like the history of the nation. The catalogue leaves it out, because no screen shows it. A view says nothing about it, nor about who is a bot.
+
+**The same strength** means: a nation that a bot plays with its leaning wins neither clearly more nor clearly less than the same nation without it. It is measured in matches of 7 days with 16 nations, drawn from the seed, where each two seats in a row have the same level, all four levels in turn, and every other seat plays without its leaning. Each seed is played twice, the second time the other way round, so each nation plays both ways on the same seat among the same nations.
+
+1. **Places:** the side with the leanings has the better average place in 50% of the matches, within 3 points. The same average is half a win.
+2. **Victories:** the best nation of a match has its leaning in 50% of the matches, within 3 points. Where the matches are too few for that, 50% must at least lie inside the 95% interval.
+3. **Scores:** the average total score with the leanings is within 3% of that without, for each level over all leanings and for each leaning over all levels. So neither levels nor leanings can cancel each other out.
+4. **Cells:** the scores for each leaning at each level are reported. None may differ by more than 5% and at the same time by more than twice its standard error.
+
+An estimate has to be within its limit. It is only proven if the whole 95% interval is. With n matches the first two have an interval of about ±98/√n points at most, so a few hundred matches cannot prove 3 points for them: that would need about 1000. The scores are sharper, because the same nation in the same neighbourhood is compared with itself. All intervals and standard errors take the seeds as independent and not the nations of a match.
+
+`make bot-leanings` plays such matches and says for each leaning how strong it is and which choices it changes beyond chance. Its last table has the cells: the change of the score with its standard error, and the first places. `make simulate ARGS="-leanings -matches 20"` does the same with other flags, and `simulate.CompareLeanings` in code. The results of every match have the `choices` of each seat: what it offered, sold, proposed, studied, recruited and declared, and what it had at the end. A test in the package of the planner checks for each leaning one order that the same nation does not give without it.
+
+180 matches, seeds 82001 to 82090, played on 27 December 2026 in 2 hours and a quarter. The numbers were chosen before, with other seeds. The brackets have the 95% intervals.
+
+| What | Result | Limit |
+| --- | --- | --- |
+| 1. Matches in which the leanings had the better average place | 51.4% (47.7 to 55.1) | Kept by the estimate, not proven |
+| 2. Matches in which the best nation had its leaning | 49.4% (44.9 to 54.0) | Kept by the estimate, not proven |
+| 3. Average score, for each level and each leaning | Between -0.2% and +1.0%, see below | Proven |
+| 4. Cells | The largest is -3.2% | Kept |
+
+The change of the average score with the leaning, with its standard error. In brackets, how often such a nation was the best without the leaning and with it.
+
+| Leaning | Easy | Medium | Hard | Insane | All levels |
+| --- | --- | --- | --- | --- | --- |
+| Trade | +3 ± 16 (0, 0) | -16 ± 15 (0, 0) | +13 ± 9 (0, 0) | +24 ± 15 (1, 1) | +6 ± 7 (1, 1) |
+| Expansion | -5 ± 16 (2, 3) | +20 ± 21 (1, 5) | +39 ± 20 (11, 13) | -6 ± 23 (23, 17) | +12 ± 10 (37, 38) |
+| Caution | +4 ± 9 (0, 0) | -13 ± 12 (0, 0) | +4 ± 17 (7, 8) | -9 ± 22 (23, 20) | -3 ± 8 (30, 28) |
+| Diplomacy | +20 ± 13 (0, 0) | -4 ± 16 (1, 0) | -23 ± 24 (7, 5) | +14 ± 23 (15, 16) | +3 ± 11 (23, 21) |
+| Learning | -29 ± 21 (0, 0) | +17 ± 16 (0, 0) | -16 ± 13 (0, 0) | +35 ± 15 (0, 1) | +3 ± 8 (0, 1) |
+| All | +2 ± 7 (2, 3) | 0 ± 8 (2, 5) | +8 ± 8 (25, 26) | +11 ± 9 (62, 55) | +5 ± 4 (91, 89) |
+| Score without | 949 | 1107 | 1354 | 1483 | 1223 |
+
+Of 20 cells one is beyond twice its standard error, which is what chance gives: insane with learning, at +2.7%. What the leanings change beyond chance:
+
+| Leaning | Pairs | Better place with it | Without it and with it |
+| --- | --- | --- | --- |
+| Trade | 369 | 52% (48 to 55) | Sales 872 and 1811 ducats |
+| Expansion | 372 | 52% (48 to 56) | Wars declared 0.13 and 0.29, army 10.0 and 10.7 units, provinces 9.0 and 9.3, pacts 0.38 and 0.26 |
+| Caution | 235 | 53% (49 to 57) | Wars declared 0.17 and 0.03, recruits 44 and 39 |
+| Diplomacy | 295 | 51% (46 to 55) | Proposals 8.4 and 10.6 |
+| Learning | 169 | 51% (46 to 57) | Technologies 30 and 52, research 3045 and 4895 ducats |
+
+- Diplomacy proposes more, but does not get clearly more treaties. At easy and medium, where nobody starts a war without the leaning to expansion, caution shows only in who gets an offer of a pact.
+- **An earlier try failed.** With larger shifts for caution and expansion, among them a larger army at peace, the averages over all levels were the same too (200 matches, seeds 80001 to 80100). But nations with their leaning won 80 matches and those without it 120: easy bots gained and insane ones lost. That is why victories, levels and cells are in the definition, which was changed before the measurement above.
+- **Growth can stop for good.** A nation builds no farm if the people whom it feeds are more than it can govern, and no governor's seat as long as there is room for 5 points of load. When a better farm needs more than that, it waits forever. One match of Ming China with caution was looked at in detail and stood still like that, with a third of its usual army. In the earlier try, hard and insane bots ended so in 22 of 28 matches as Ming China with caution, and in none without. With the present numbers it is none of 38 both ways. The gap itself is still in the planner and may catch other nations.
+- Victories are very uneven between nations: Ming China 47, Poland-Lithuania 32, Castile and Aragon 30, France 24, the Inca Empire 19, Austria 11, and all 18 others together 17. Task P8-08 is about that.
+
 ### Trials
 
 `internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information, with the treaties, wars and refusals.
 
-`cmd/simulate` plays whole matches of bots to the end and prints their results as JSON: `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"`. The flag `-h` lists the others, such as named seats, the length and an earlier end at the same pace. For each match it gives the seed, the seats with their orders, how it ended, the ranking with the exact scores, how nations lost, and the hash. Matches run side by side, half as many as there are processors unless `-parallel` says otherwise, and do not depend on each other. So the output is the same for the same flags and code. Times go to standard error. If a match fails or somebody presses Ctrl-C, it prints the matches that are over and ends with an error. Tests get the same from `internal/simulate`.
+`cmd/simulate` plays whole matches of bots to the end and prints their results as JSON: `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"`. The flag `-h` lists the others, such as named seats, the length and an earlier end at the same pace. For each match it gives the seed, the seats with their orders and choices, how it ended, the ranking with the exact scores, how nations lost, and the hash. Matches run side by side, half as many as there are processors unless `-parallel` says otherwise, and do not depend on each other. So the output is the same for the same flags and code. Times go to standard error. If a match fails or somebody presses Ctrl-C, it prints the matches that are over and ends with an error. Tests get the same from `internal/simulate`.
 
 | Seats, for a match of 7 days | Days a minute, one match | Four side by side |
 | --- | --- | --- |
