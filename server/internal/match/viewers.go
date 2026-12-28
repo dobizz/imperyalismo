@@ -42,28 +42,16 @@ type viewer struct {
 }
 
 // Attach lets a viewer watch from a seat, which must come from the session of the player, until detach is
-// called or the match ends. Once detach returns, View is not called any more. Like View itself, it must not
+// called or the match ends. It is for whoever controls the seat, who counts as present meanwhile: a caretaker of the seat has to
+// go before the first view, see [Match.Caretake]. Once detach returns, View is not called any more. Like View itself, it must not
 // be called from View. If the game is over for the seat, Attach returns ErrGameOver.
 func (m *Match) Attach(ctx context.Context, seat kernel.Seat, v Viewer) (detach func(), err error) {
-	if m.config.Feed == nil {
-		return nil, ErrNoView
-	}
-	watching := &viewer{Viewer: v, seat: seat}
+	var watching *viewer
 	if callErr := m.call(ctx, func() {
-		if m.config.Over != nil {
-			if over := m.config.Over(seat); over != nil {
-				v.Over(over, nil)
-				err = ErrGameOver
-				return
-			}
+		if watching, err = m.watch(seat, v); err == nil {
+			m.arrive(seat)
+			v.View(watching.feed, nil)
 		}
-		var ok bool
-		if watching.feed, ok = m.config.Feed(seat); !ok {
-			err = ErrNoView
-			return
-		}
-		m.viewers = append(m.viewers, watching)
-		v.View(watching.feed, nil)
 	}); callErr != nil {
 		return nil, callErr
 	}
@@ -73,9 +61,38 @@ func (m *Match) Attach(ctx context.Context, seat kernel.Seat, v Viewer) (detach 
 	return func() {
 		// An error means that the match has ended, and with it all calls.
 		_ = m.call(context.Background(), func() {
-			m.viewers = slices.DeleteFunc(m.viewers, func(o *viewer) bool { return o == watching })
+			if m.forget(watching) {
+				m.leave(seat)
+			}
 		})
 	}, nil
+}
+
+// watch adds a viewer, which has seen nothing yet. It runs in the goroutine of the match.
+func (m *Match) watch(seat kernel.Seat, v Viewer) (*viewer, error) {
+	if m.config.Feed == nil {
+		return nil, ErrNoView
+	}
+	if m.config.Over != nil {
+		if over := m.config.Over(seat); over != nil {
+			v.Over(over, nil)
+			return nil, ErrGameOver
+		}
+	}
+	feed, ok := m.config.Feed(seat)
+	if !ok {
+		return nil, ErrNoView
+	}
+	watching := &viewer{Viewer: v, seat: seat, feed: feed}
+	m.viewers = append(m.viewers, watching)
+	return watching, nil
+}
+
+// forget removes a viewer, and reports whether it was still there. It runs in the goroutine of the match.
+func (m *Match) forget(watching *viewer) bool {
+	before := len(m.viewers)
+	m.viewers = slices.DeleteFunc(m.viewers, func(o *viewer) bool { return o == watching })
+	return len(m.viewers) < before
 }
 
 // noteOutcomes keeps the results of a tick for the viewers that they belong to.

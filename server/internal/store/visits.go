@@ -38,3 +38,23 @@ func (s *Store) LastVisit(ctx context.Context, match MatchID, user UserID) (Visi
 	}
 	return v, wrap("read last visit", err)
 }
+
+// LastVisits returns the last contact of each player who controls a seat of a match, by seat: when the player was connected
+// last, or else the tick from which the seat is theirs, which is 0 for one who was there from the start. It decides when a
+// caretaker comes. Nobody may learn it.
+func (s *Store) LastVisits(ctx context.Context, match MatchID) (map[int]int64, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT seat_no, greatest(coalesce(last_seen_tick, 0), coalesce(joined_tick, 0)) FROM match_seats
+		WHERE match_id = $1 AND controller = 'human' AND user_id IS NOT NULL`, match)
+	if err != nil {
+		return nil, wrap("read last visits", err)
+	}
+	visits := map[int]int64{}
+	var seat int
+	var tick int64
+	_, err = pgx.ForEachRow(rows, []any{&seat, &tick}, func() error {
+		visits[seat] = tick
+		return nil
+	})
+	return visits, wrap("read last visits", err)
+}

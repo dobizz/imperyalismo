@@ -41,6 +41,8 @@ type HostConfig struct {
 	SnapshotEvery kernel.Tick
 	// LeaseTime is how long a lease lasts without being renewed, or 0 for the usual time.
 	LeaseTime time.Duration
+	// CaretakerAfter is the same as in Config.
+	CaretakerAfter kernel.Tick
 }
 
 // Host runs all matches that have started. It finds them in the database, so a match that starts in the
@@ -66,7 +68,8 @@ type Running struct {
 	reading sync.Mutex
 
 	mu     sync.Mutex
-	stored []store.Seat // As in the database.
+	stored []store.Seat  // As in the database.
+	visits map[int]int64 // As in the database, by seat. Nobody but the match may learn them.
 	losers []store.Elimination
 	saved  int // How many of the losers the database has.
 }
@@ -277,6 +280,8 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 		SnapshotEvery: h.config.SnapshotEvery,
 		Over:          func(seat kernel.Seat) *pb.GameOver { return GameOver(game, seat) },
 		Ended:         func() bool { _, over := game.Over(); return over },
+
+		CaretakerAfter: h.config.CaretakerAfter, LastVisit: running.lastVisit,
 		OnTick: func(kernel.Tick, []kernel.Outcome) error {
 			running.lost(losers(game))
 			return nil
@@ -330,7 +335,12 @@ func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running
 	if err != nil {
 		return m, errors.Join(errStorage, err)
 	}
-	running.read(m.Seats)
+	// After the seats: if a seat passes on in between, the visit of the new player is not older than that.
+	visits, err := h.config.Store.LastVisits(ctx, id)
+	if err != nil {
+		return m, errors.Join(errStorage, err)
+	}
+	running.read(m.Seats, visits)
 	return m, nil
 }
 

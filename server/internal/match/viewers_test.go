@@ -42,10 +42,12 @@ func (e *eye) Over(over *pb.GameOver, ran []Ran) {
 }
 
 func watchedGame(t *testing.T) *game {
-	return newGame(t, func(c *Config) {
-		loop := c.Simulation.(*kernel.Loop[testWorld])
-		c.Feed = func(seat kernel.Seat) (*vision.Feed, bool) { return testFeed(loop, seat) }
-	})
+	return newGame(t, feedAll)
+}
+
+func feedAll(c *Config) {
+	loop := c.Simulation.(*kernel.Loop[testWorld])
+	c.Feed = func(seat kernel.Seat) (*vision.Feed, bool) { return testFeed(loop, seat) }
 }
 
 func (g *game) attach(t *testing.T, seat kernel.Seat, v Viewer) (detach func()) {

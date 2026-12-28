@@ -76,9 +76,20 @@ func newCommandLog() commandLog {
 // learn what became of it.
 func (m *Match) Submit(
 	ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte,
+) (kernel.Receipt, error) {
+	return m.submit(ctx, seat, source, id, payload, func() error { return nil })
+}
+
+// submit is Submit, unless refuse returns an error. That is called in the goroutine of the match, right before the match takes
+// the command.
+func (m *Match) submit(
+	ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte, refuse func() error,
 ) (receipt kernel.Receipt, err error) {
 	var pending *pendingCommand
 	if callErr := m.call(ctx, func() {
+		if err = refuse(); err != nil {
+			return
+		}
 		var fresh bool
 		if receipt, fresh, err = m.config.Commands.Reserve(seat, id, payload); fresh {
 			m.log.pending[receipt.Sequence] = &pendingCommand{source: source, done: make(chan struct{})}
