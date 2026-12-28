@@ -2,6 +2,8 @@
 
 A free-to-play, real-time multiplayer strategy game in the browser. Up to 16 people and bots lead real nations from the year 1500 and win through trade, diplomacy or war.
 
+[![Imperyalismo trailer](https://img.youtube.com/vi/kGzC1-7GunE/maxresdefault.jpg)](https://www.youtube.com/watch?v=kGzC1-7GunE)
+
 > **Status:** early development. People can sign in, but the game is not built yet; see the [plan](docs/plan/README.md).
 
 ## What makes it different
