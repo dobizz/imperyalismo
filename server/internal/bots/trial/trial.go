@@ -63,6 +63,7 @@ type seat struct {
 	turns         driver.Turns
 	feed          *vision.Feed
 	orders        Orders
+	choices       Choices
 	view          *pb.ViewSnapshot
 }
 
@@ -157,6 +158,10 @@ func (t *Trial) decide(s *seat, seat kernel.Seat) error {
 		return err
 	}
 	orders, refused := s.player.Orders(answer)
+	s.choices.see(view)
+	for _, c := range answer {
+		s.choices.order(c)
+	}
 	s.orders.Given += len(orders) + refused
 	s.orders.Refused += refused
 	s.orders.Most = max(s.orders.Most, len(answer))
