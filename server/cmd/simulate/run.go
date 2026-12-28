@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -23,6 +25,8 @@ import (
 type options struct {
 	simulate.Options
 	profile string
+	// results is the file that keeps each match at once, or empty.
+	results string
 	// compare has the lower and the higher level, or nothing. The higher one must win at least so many percent.
 	compare []string
 	least   float64
@@ -59,6 +63,19 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 	}
 
 	began, done, ticks := time.Now(), 0, kernel.Tick(0)
+	if o.results != "" {
+		program, err := version()
+		if err != nil {
+			return err
+		}
+		if o.Results, err = simulate.OpenResults(o.results, program, &o.Options); err != nil {
+			return err
+		}
+		defer func() { err = errors.Join(err, o.Results.Close()) }()
+		done = o.Results.Done()
+		_, _ = fmt.Fprintf(info, "%d of %d matches are in %s already\n", done, o.Matches, o.results)
+	}
+	before := done
 	o.Watch = func(m simulate.Match) {
 		done, ticks = done+1, ticks+m.Tick
 		_, _ = fmt.Fprintf(info, "%d of %d: seed %d, winner %s by %s after %.2f days, %s\n",
@@ -68,7 +85,7 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 	if matches == nil { // Nothing has run.
 		return err
 	}
-	_, _ = fmt.Fprintf(info, "%d matches, %d at a time: %.2f days, %s\n", done, o.Parallel, days(ticks), speed(ticks, time.Since(began)))
+	_, _ = fmt.Fprintf(info, "%d matches, %d at a time: %.2f days, %s\n", done-before, o.Parallel, days(ticks), speed(ticks, time.Since(began)))
 	results := struct {
 		Matches    []simulate.Match     `json:"matches"`
 		Comparison *simulate.Comparison `json:"comparison,omitempty"`
@@ -104,6 +121,25 @@ func run(ctx context.Context, contentDir string, args []string, out, info io.Wri
 	encoder := json.NewEncoder(out)
 	encoder.SetIndent("", "  ")
 	return errors.Join(err, encoder.Encode(results))
+}
+
+// version names the code of this program: it is the hash of the file that runs, so that it also changes with code that is
+// not committed.
+func version() (string, error) {
+	path, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	file, err := os.Open(path) //nolint:gosec // This program.
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = file.Close() }()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 var errRate = errors.New("the higher level is not good enough")
@@ -160,6 +196,7 @@ func parse(args []string, info io.Writer) (options, error) {
 	flags.BoolVar(&o.balance, "balance", false, "say how often each nation and each path wins, and fail if a limit is broken, see tests/balance/README.md")
 	flags.BoolVar(&o.expansion, "expansion", false, "let every other nation expand without control, play every seed twice with that swapped, say how they do, and fail if that is better than measured growth")
 	flags.IntVar(&o.Parallel, "parallel", max(1, runtime.NumCPU()/2), "matches at a time; they give the same results whatever it is")
+	flags.StringVar(&o.results, "results", "", "keep each match in this file as soon as it is over, and do not play those that it has already; it must be from the same options, content and program")
 	flags.StringVar(&o.profile, "cpuprofile", "", "write a CPU profile to this file")
 	if err := flags.Parse(args); err != nil {
 		return o, err

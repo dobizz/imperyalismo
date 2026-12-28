@@ -223,3 +223,40 @@ func TestWhatRunRefuses(t *testing.T) {
 		t.Errorf("%v, help %q", err, &help)
 	}
 }
+
+func TestARunGoesOnFromItsFile(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	args := []string{"-seed", "3", "-matches", "4", "-hours", "0.05", "-nations", "2", "-levels", "easy,hard", "-one-level"}
+	var whole, out, info strings.Builder
+	if err := run(t.Context(), contentDir, args, &whole, &info); err != nil {
+		t.Fatal(err)
+	}
+	args = append(args, "-results", path)
+	if err := run(t.Context(), contentDir, args, &out, &info); err != nil || out.String() != whole.String() {
+		t.Fatalf("with a file: %v, the same results %t", err, out.String() == whole.String())
+	}
+	// Leave the first two matches, as if the run had been stopped there.
+	text, err := os.ReadFile(path) //nolint:gosec // Of this test.
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.SplitAfter(string(text), "\n")
+	if len(lines) != 6 {
+		t.Fatalf("the file has %d lines", len(lines)-1)
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines[:3], "")), 0o600); err != nil { //nolint:gosec // Of this test.
+		t.Fatal(err)
+	}
+	out.Reset()
+	info.Reset()
+	if err := run(t.Context(), contentDir, args, &out, &info); err != nil || out.String() != whole.String() {
+		t.Errorf("continued: %v, the same results %t", err, out.String() == whole.String())
+	}
+	if got := info.String(); !strings.HasPrefix(got, "2 of 4 matches are in ") || !strings.Contains(got, "\n4 of 4: seed ") || !strings.Contains(got, "\n2 matches, ") {
+		t.Errorf("printed\n%s", got)
+	}
+	if err := run(t.Context(), contentDir, append(args, "-seed", "4"), &out, &info); !errors.Is(err, simulate.ErrResults) {
+		t.Errorf("another seed: %v", err)
+	}
+}

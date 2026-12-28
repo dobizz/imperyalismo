@@ -56,7 +56,11 @@ type Options struct {
 	Mirrored bool
 	// Parallel is how many matches run at a time.
 	Parallel int
-	// Watch is called after each match, never twice at a time, in the order in which they are over. It may be nil.
+	// Results keeps each match as soon as it is over, and has those that are not played again. It is from [OpenResults] with the
+	// same options, or nil.
+	Results *Results
+	// Watch is called after each match, never twice at a time, in the order in which they are over, but not for those that Results had. It may
+	// be nil.
 	Watch func(Match)
 }
 
@@ -82,11 +86,30 @@ func Run(ctx context.Context, o Options) ([]Match, error) {
 	if err := o.check(); err != nil {
 		return nil, err
 	}
+	matches := make([]*Match, o.Matches)
+	if o.Results != nil {
+		for i, m := range o.Results.done { // Each has its own place.
+			matches[i] = &m
+		}
+	}
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	matches := make([]*Match, o.Matches)
 	next := make(chan int)
 	var mu sync.Mutex
+	finish := func(i int, m Match) error {
+		mu.Lock()
+		defer mu.Unlock()
+		matches[i] = &m
+		if o.Results != nil {
+			if err := o.Results.add(i, m); err != nil {
+				return err
+			}
+		}
+		if o.Watch != nil {
+			o.Watch(m)
+		}
+		return nil
+	}
 	var workers sync.WaitGroup
 	for range min(o.Parallel, o.Matches) {
 		workers.Go(func() {
@@ -96,17 +119,20 @@ func Run(ctx context.Context, o Options) ([]Match, error) {
 					stop(fmt.Errorf("the match with seed %d: %w", m.Seed, err))
 					return
 				}
-				mu.Lock()
-				matches[i] = &m
-				if o.Watch != nil {
-					o.Watch(m)
+				if err := finish(i, m); err != nil {
+					stop(fmt.Errorf("keep the match with seed %d: %w", m.Seed, err))
+					return
 				}
-				mu.Unlock()
 			}
 		})
 	}
 deal:
 	for i := range matches {
+		if o.Results != nil {
+			if _, done := o.Results.done[i]; done {
+				continue
+			}
+		}
 		select {
 		case next <- i:
 		case <-ctx.Done():
@@ -129,11 +155,8 @@ deal:
 
 // play plays the match with a number from 0.
 func (o *Options) play(ctx context.Context, i int) (Match, error) {
-	began, mirrored := time.Now(), false
-	if o.Mirrored {
-		i, mirrored = i/2, i%2 == 1
-	}
-	seed := o.Seed + uint64(i) //nolint:gosec // Not negative.
+	began := time.Now()
+	seed, mirrored := o.number(i)
 	m := Match{Seed: seed, Mirrored: mirrored, Days: o.Days, EndTick: o.end()}
 	secret := fmt.Appendf(nil, "simulated match %020d", seed)
 	drawn, err := o.draw(secret)
@@ -149,7 +172,7 @@ func (o *Options) play(ctx context.Context, i int) (Match, error) {
 	}
 	if len(o.InTurn) > 0 {
 		for at := range drawn {
-			drawn[at].Level = o.InTurn[i%len(o.InTurn)]
+			drawn[at].Level = o.InTurn[(seed-o.Seed)%uint64(len(o.InTurn))]
 		}
 	}
 	seats := make([]trial.Seat, len(drawn))
@@ -176,6 +199,14 @@ func (o *Options) play(ctx context.Context, i int) (Match, error) {
 	m.Report, err = t.Report()
 	m.Took = time.Since(began)
 	return m, err
+}
+
+// number returns the seed of the match with a number, and whether it is the second one with it.
+func (o *Options) number(i int) (seed uint64, mirrored bool) {
+	if o.Mirrored {
+		i, mirrored = i/2, i%2 == 1
+	}
+	return o.Seed + uint64(i), mirrored //nolint:gosec // Not negative.
 }
 
 func (o *Options) end() kernel.Tick {
