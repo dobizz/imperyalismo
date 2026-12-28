@@ -364,7 +364,7 @@ Of 20 cells one is beyond twice its standard error, which is what chance gives: 
 
 `make balance` measures how often each nation and each path wins, and whether expansion without control pays. It fails if a limit is broken. `make balance-short` does the same with few matches. The definitions, the limits and the latest results are in [tests/balance](../../tests/balance/README.md). `simulate.MeasureBalance` and `simulate.CompareExpansion` do the same in code.
 
-The nations are not balanced yet, so `make balance` fails, and task P8-08 is open until they are measured again with the minor nations of task P9-02. In the latest measurement of 28 December 2026, with 56 and 24 matches:
+The nations are not balanced yet, so `make balance` fails, and task P8-08 is open until they are measured again with the minor nations of task P9-02, which came after these results. In the latest measurement of 28 December 2026, with 56 and 24 matches:
 
 - Poland-Lithuania won 55% of its matches (40 to 70) and Ming China 35% (21 to 52), where 6.25% ± 3 points is allowed. Nothing is proven for the other 22.
 - The military path has 48% of the victories (36 to 61), economy 38% and diplomacy 14%. That none has more than 45% is not proven.

@@ -1,6 +1,8 @@
 # Minor nations in 1500, as on 1 January. No player can have one, and all of them are in every match. A
 # province belongs to one by the same rule as for the playable nations.
 
+# Europe
+
 - key: scotland
   name: "Kinrick o Scotland (Scotland)"
   sources:
@@ -34,6 +36,406 @@
   capital: buda
   provinces: [buda, kassa, kolozsvar, belgrade]
 
+- key: florence
+  name: "Repubblica Fiorentina (Florence)"
+  sources:
+    - "Wikipedia, \"Republic of Florence\", https://en.wikipedia.org/wiki/Republic_of_Florence (revision 1387762032)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 10, \"Florence (Italy)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Florence_(Italy) (revision 9567196)"
+  # The Medici had been driven out in 1494. The gonfaloniere, the head of the government, still changed every
+  # two months in 1500, so no ruler is listed.
+  culture: tuscan
+  minor: true
+  capital: florence
+  provinces: [florence]
+
+- key: genoa
+  name: "Repubblica di Genova (Genoa)"
+  sources:
+    - "Wikipedia, \"Republic of Genoa\", https://en.wikipedia.org/wiki/Republic_of_Genoa (revision 1393382724)"
+    - "Wikipedia, \"Louis XII\", https://en.wikipedia.org/wiki/Louis_XII (revision 1382266578)"
+    - "Wikipedia, \"Philip of Cleves, Lord of Ravenstein\", https://en.wikipedia.org/wiki/Philip_of_Cleves,_Lord_of_Ravenstein (revision 1386720928)" # the governor whom the city accepted
+    - "Wikipedia, \"Bank of Saint George\", https://en.wikipedia.org/wiki/Bank_of_Saint_George (revision 1390612754)" # governed Corsica for the republic
+    - "Wikipedia, \"Corsica\", https://en.wikipedia.org/wiki/Corsica (revision 1392498601)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 11, \"Genoa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Genoa (revision 13402716)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 7, \"Corsica\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Corsica (revision 10168155)"
+  ahistorical: true
+  explanation: >-
+    After Louis XII of France took Milan in 1499, Genoa accepted a French governor. The republic kept its own
+    institutions and its bank, so in the game it is a nation of its own.
+  culture: ligurian
+  minor: true
+  capital: genoa
+  provinces: [genoa, bastia]
+
+- key: papal_states
+  name: "Stato Pontificio (Papal States)"
+  sources:
+    - "Wikipedia, \"Papal States\", https://en.wikipedia.org/wiki/Papal_States (revision 1393595004)"
+    - "Wikipedia, \"Pope Alexander VI\", https://en.wikipedia.org/wiki/Pope_Alexander_VI (revision 1393027612)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Alexander (popes)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Alexander_(popes) (revision 11184525)"
+  culture: italian
+  minor: true
+  rulers:
+    - {name: Alexander VI, title: Pope, from: 1492}
+  capital: rome
+  provinces: [rome]
+
+- key: naples
+  name: "Regno di Napoli (Naples)"
+  sources:
+    - "Wikipedia, \"Kingdom of Naples\", https://en.wikipedia.org/wiki/Kingdom_of_Naples (revision 1393504567)"
+    - "Wikipedia, \"Frederick of Naples\", https://en.wikipedia.org/wiki/Frederick_of_Naples (revision 1380917050)"
+    - "Wikipedia, \"Bari\", https://en.wikipedia.org/wiki/Bari (revision 1378543451)"
+    - "Wikipedia, \"Isabella of Aragon, Duchess of Milan\", https://en.wikipedia.org/wiki/Isabella_of_Aragon,_Duchess_of_Milan (revision 1386085320)" # duchess of Bari from April 1500
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 19, \"Naples, Kingdom of\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Naples,_Kingdom_of (revision 12556623)"
+  # Bari was a duchy that the kings of Naples had granted to the Sforza.
+  culture: neapolitan
+  minor: true
+  rulers:
+    - {name: Frederick, title: King of Naples, from: 1496}
+  capital: naples
+  provinces: [naples, bari]
+
+- key: swiss_confederacy
+  name: "Eidgenossenschaft (Old Swiss Confederacy)"
+  sources:
+    - "Wikipedia, \"Old Swiss Confederacy\", https://en.wikipedia.org/wiki/Old_Swiss_Confederacy (revision 1393157377)"
+    - "Wikipedia, \"Tagsatzung\", https://en.wikipedia.org/wiki/Tagsatzung (revision 1343868376)" # the diet of the cantons, which met in varying places
+    - "Wikipedia, \"Bern\", https://en.wikipedia.org/wiki/Bern (revision 1393514263)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Switzerland/History\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Switzerland/History (revision 12776329)"
+  # A league of cantons without a ruler or a capital. Bern, one of them, stands for it because it has the town
+  # of the province.
+  culture: swiss
+  minor: true
+  capital: bern
+  provinces: [bern]
+
+- key: teutonic_order
+  name: "Deutscher Orden (State of the Teutonic Order)"
+  sources:
+    - "Wikipedia, \"State of the Teutonic Order\", https://en.wikipedia.org/wiki/State_of_the_Teutonic_Order (revision 1392673961)"
+    - "Wikipedia, \"Königsberg\", https://en.wikipedia.org/wiki/K%C3%B6nigsberg (revision 1391914437)" # seat of the grand master from 1457
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Teutonic Order, The\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Teutonic_Order,_The (revision 12142033)"
+  # It had held Prussia as a fief of Poland since 1466. Frederick was chosen in the hope of ending that. The
+  # Livonian branch went its own way, so its land is left out.
+  culture: german
+  minor: true
+  rulers:
+    - {name: Frederick of Saxony, title: Grand Master of the Teutonic Order, from: 1498}
+  capital: konigsberg
+  provinces: [konigsberg]
+
+- key: moldavia
+  name: "Țara Moldovei (Moldavia)"
+  sources:
+    - "Wikipedia, \"Moldavia\", https://en.wikipedia.org/wiki/Moldavia (revision 1392915446)"
+    - "Wikipedia, \"Stephen the Great\", https://en.wikipedia.org/wiki/Stephen_the_Great (revision 1386534496)"
+    - "Wikipedia, \"Suceava\", https://en.wikipedia.org/wiki/Suceava (revision 1390429068)" # the capital from 1388 to 1564
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 23, \"Rumania\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Rumania (revision 16295308)"
+  # It paid a yearly tribute to the Ottoman sultan from 1486, but kept its own prince and policy.
+  culture: romanian
+  minor: true
+  rulers:
+    - {name: Stephen III, title: Prince of Moldavia, from: 1457}
+  capital: suceava
+  provinces: [suceava]
+
+- key: wallachia
+  name: "Țara Românească (Wallachia)"
+  sources:
+    - "Wikipedia, \"Wallachia\", https://en.wikipedia.org/wiki/Wallachia (revision 1392250145)"
+    - "Wikipedia, \"Radu IV the Great\", https://en.wikipedia.org/wiki/Radu_IV_the_Great (revision 1360455682)"
+    - "Wikipedia, \"Târgoviște\", https://en.wikipedia.org/wiki/T%C3%A2rgovi%C8%99te (revision 1389576832)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 23, \"Rumania\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Rumania (revision 16295308)"
+  # Its princes had accepted the suzerainty of the Ottoman sultan, but ruled the land themselves.
+  culture: romanian
+  minor: true
+  rulers:
+    - {name: Radu IV, title: Voivode of Wallachia, from: 1495}
+  capital: targoviste
+  provinces: [targoviste]
+
+# Africa and West Asia
+
+- key: kilwa
+  name: "Usultani wa Kilwa (Kilwa)"
+  sources:
+    - "Wikipedia, \"Kilwa Sultanate\", https://en.wikipedia.org/wiki/Kilwa_Sultanate (revision 1376448338)"
+    - "Wikipedia, \"Kilwa Kisiwani\", https://en.wikipedia.org/wiki/Kilwa_Kisiwani (revision 1392129988)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Kilwa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Kilwa (revision 10383995)"
+  # The towns along the coast that once obeyed it, such as Sofala, no longer did after Emir Ibrahim took power
+  # from the sultan. He ruled when Portuguese ships came in 1500, but the sources give no year for his coup, so
+  # no ruler is listed.
+  culture: swahili
+  minor: true
+  capital: kilwa
+  provinces: [kilwa]
+
+- key: hafsid_sultanate
+  name: "Hafsid Sultanate (Tunis)"
+  sources:
+    - "Wikipedia, \"Hafsid dynasty\", https://en.wikipedia.org/wiki/Hafsid_dynasty (revision 1392713029)" # took Tripolitania in 1458
+    - "Wikipedia, \"Abu Abdallah Muhammad IV al-Mutawakkil\", https://en.wikipedia.org/wiki/Abu_Abdallah_Muhammad_IV_al-Mutawakkil (revision 1330157671)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Tunisia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Tunisia (revision 12699485)"
+  # No source found says how firmly it held Tripoli in 1500.
+  culture: tunisian_arab
+  minor: true
+  rulers:
+    - {name: Muhammad IV al-Mutawakkil, title: Caliph of the Hafsid Sultanate, from: 1494}
+  capital: tunis
+  provinces: [tunis, tripoli]
+
+- key: tlemcen
+  name: "Zayyanid Sultanate (Tlemcen)"
+  sources:
+    - "Wikipedia, \"Kingdom of Tlemcen\", https://en.wikipedia.org/wiki/Kingdom_of_Tlemcen (revision 1389005589)"
+    - "Wikipedia, \"Zayyanid dynasty\", https://en.wikipedia.org/wiki/Zayyanid_dynasty (revision 1384513990)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Tlemçen\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Tlem%C3%A7en (revision 13588994)"
+  # Its power had shrunk to the land around the town, so Algiers is left out.
+  culture: algerian_arab
+  minor: true
+  rulers:
+    - {name: Abu Abdallah IV, title: Sultan of Tlemcen, from: 1468}
+  capital: tlemcen
+  provinces: [tlemcen]
+
+- key: hormuz
+  name: "Hormuz (Kingdom of Hormuz)"
+  sources:
+    - "Wikipedia, \"Kingdom of Hormuz\", https://en.wikipedia.org/wiki/Kingdom_of_Hormuz (revision 1386264984)"
+    - "Wikipedia, \"Muscat\", https://en.wikipedia.org/wiki/Muscat (revision 1392031115)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Hormuz\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hormuz (revision 12558489)"
+  # Muscat was a dependency until the time of the Portuguese. The sources name no king for 1500.
+  culture: persian
+  minor: true
+  capital: hormuz
+  provinces: [hormuz, muscat]
+
+- key: tahirid_yemen
+  name: "Banū Ṭāhir (Tahirid Yemen)"
+  sources:
+    - "Wikipedia, \"Tahirid Sultanate\", https://en.wikipedia.org/wiki/Tahirid_Sultanate (revision 1391186153)"
+    - "Wikipedia, \"Aden\", https://en.wikipedia.org/wiki/Aden (revision 1393634960)"
+    - "Wikipedia, \"Zabid\", https://en.wikipedia.org/wiki/Zabid (revision 1386754883)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Aden\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Aden (revision 13272716)" # only for the port in the years after 1500
+  # Zabid was the winter capital. The Zaydi imams held Sanaa until 1504, so it is left out.
+  culture: yemeni_arab
+  minor: true
+  rulers:
+    - {name: az-Zafir Amir II, title: Sultan of Yemen, from: 1489}
+  capital: zabid
+  provinces: [zabid, aden]
+
+- key: kartli
+  name: "Kartlis samepo (Kingdom of Kartli)"
+  sources:
+    - "Wikipedia, \"Kingdom of Kartli\", https://en.wikipedia.org/wiki/Kingdom_of_Kartli (revision 1375678518)"
+    - "Wikipedia, \"Constantine II of Georgia\", https://en.wikipedia.org/wiki/Constantine_II_of_Georgia (revision 1390618902)"
+    - "Wikipedia, \"Tbilisi\", https://en.wikipedia.org/wiki/Tbilisi (revision 1392282819)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 11, \"Georgia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Georgia (revision 13009076)"
+  # He became king of all Georgia in 1478, and had to accept the other Georgian kingdoms in the early 1490s.
+  culture: georgian
+  minor: true
+  rulers:
+    - {name: Constantine II, title: King of Kartli, from: 1478}
+  capital: tbilisi
+  provinces: [tbilisi]
+
+- key: timurid_khorasan
+  name: "Timurid Khorasan (Herat)"
+  sources:
+    - "Wikipedia, \"Husayn Bayqara\", https://en.wikipedia.org/wiki/Husayn_Bayqara (revision 1389871653)"
+    - "Wikipedia, \"Badi' al-Zaman Mirza\", https://en.wikipedia.org/wiki/Badi'_al-Zaman_Mirza (revision 1358748837)"
+    - "Wikipedia, \"Balkh\", https://en.wikipedia.org/wiki/Balkh (revision 1390050144)"
+    - "Wikipedia, \"Merv\", https://en.wikipedia.org/wiki/Merv (revision 1391549217)" # Timurid until the Uzbeks took it in 1505
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Herat\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Herat (revision 9819359)"
+  # His son Badi' al-Zaman governed Balkh, and rose against him in the 1490s.
+  culture: persian
+  minor: true
+  rulers:
+    - {name: Husayn Bayqara, title: Sultan in Herat, from: 1469}
+  capital: herat
+  provinces: [herat, balkh, merv]
+
+- key: benin
+  name: "Edo (Benin)"
+  sources:
+    - "Wikipedia, \"Kingdom of Benin\", https://en.wikipedia.org/wiki/Kingdom_of_Benin (revision 1393605410)"
+    - "Wikipedia, \"Ozolua\", https://en.wikipedia.org/wiki/Ozolua (revision 1385164660)"
+    - "Wikipedia, \"Benin City\", https://en.wikipedia.org/wiki/Benin_City (revision 1393580579)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 3, \"Benin\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Benin (revision 14417046)"
+  culture: edo
+  minor: true
+  rulers:
+    - {name: Ozolua, title: Oba of Benin, from: 1483, circa: true}
+  capital: benin_city
+  provinces: [benin_city]
+
+- key: adal
+  name: "Adal (Adal Sultanate)"
+  sources:
+    - "Wikipedia, \"Adal Sultanate\", https://en.wikipedia.org/wiki/Adal_Sultanate (revision 1393205251)"
+    - "Wikipedia, \"Muhammad ibn Azhar ad-Din\", https://en.wikipedia.org/wiki/Muhammad_ibn_Azhar_ad-Din (revision 1358597224)"
+    - "Wikipedia, \"Harar\", https://en.wikipedia.org/wiki/Harar (revision 1393228908)"
+    - "Wikipedia, \"Zeila\", https://en.wikipedia.org/wiki/Zeila (revision 1391878651)"
+    - "Wikipedia, \"Berbera\", https://en.wikipedia.org/wiki/Berbera (revision 1385618386)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Harrar\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Harrar (revision 4790145)"
+  # The capital was Dakkar, probably very close to Harar. Much of the power was with emirs such as Mahfuz.
+  culture: somali
+  minor: true
+  rulers:
+    - {name: Muhammad ibn Azhar ad-Din, title: Sultan of Adal, from: 1488}
+  capital: harar
+  provinces: [harar, zeila, berbera]
+
+- key: bornu
+  name: "Bornu (Kanem–Bornu)"
+  sources:
+    - "Wikipedia, \"Kanem–Bornu Empire\", https://en.wikipedia.org/wiki/Kanem%E2%80%93Bornu_Empire (revision 1393632396)"
+    - "Wikipedia, \"Ngazargamu\", https://en.wikipedia.org/wiki/Ngazargamu (revision 1393468341)"
+    - "Wikipedia, \"Idris III Katagarmabe\", https://en.wikipedia.org/wiki/Idris_III_Katagarmabe (revision 1376438093)" # from about 1503
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 4, \"Bornu\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Bornu (revision 13472922)"
+  # The sources do not say for certain who ruled in 1500, between Ali Gaji and Idris Katagarmabe.
+  culture: kanuri
+  minor: true
+  capital: ngazargamu
+  provinces: [ngazargamu]
+
+- key: mali
+  name: "Manden (Mali)"
+  sources:
+    - "Wikipedia, \"Mali Empire\", https://en.wikipedia.org/wiki/Mali_Empire (revision 1391204714)"
+    - "Wikipedia, \"Kangaba\", https://en.wikipedia.org/wiki/Kangaba (revision 1384689591)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Mandingo\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Mandingo (revision 12615443)"
+  # By 1500 it had lost its north to Songhai. Kangaba lay in its heartland. The sources do not say where the
+  # capital was in 1500, nor when the reign of Mansa Mahmud, known from 1487, began.
+  culture: mandinka
+  minor: true
+  capital: kangaba
+  provinces: [kangaba]
+
+- key: mutapa
+  name: "Mwene we Mutapa (Mutapa)"
+  sources:
+    - "Wikipedia, \"Mutapa Empire\", https://en.wikipedia.org/wiki/Mutapa_Empire (revision 1392664557)"
+    - "Wikipedia, \"Zvongombe\", https://en.wikipedia.org/wiki/Zvongombe (revision 1337050693)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 18, \"Monomotapa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Monomotapa (revision 12261678)"
+  # The capital moved often. Zvongombe is the first that tradition names.
+  culture: shona
+  minor: true
+  rulers:
+    - {name: Chikuyo Chisamarengu, title: Mwenemutapa, from: 1494, circa: true}
+  capital: zvongombe
+  provinces: [zvongombe]
+
+# South Asia
+
+- key: bengal
+  name: "Bengal Sultanate (Bengal)"
+  sources:
+    - "Wikipedia, \"Bengal Sultanate\", https://en.wikipedia.org/wiki/Bengal_Sultanate (revision 1393280079)"
+    - "Wikipedia, \"Alauddin Husain Shah\", https://en.wikipedia.org/wiki/Alauddin_Husain_Shah (revision 1393231506)"
+    - "Wikipedia, \"Gauḍa (city)\", https://en.wikipedia.org/wiki/Gau%E1%B8%8Da_(city) (revision 1393286620)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 3, \"Bengal\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Bengal (revision 5194953)"
+  # Chittagong is left out: it was contested with Arakan, and Bengal took it between 1512 and 1516.
+  culture: bengali
+  minor: true
+  rulers:
+    - {name: Alauddin Husain Shah, title: Sultan of Bengal, from: 1494, circa: true}
+  capital: gaur
+  provinces: [gaur]
+
+- key: gujarat
+  name: "Gujarat Sultanate (Gujarat)"
+  sources:
+    - "Wikipedia, \"Gujarat Sultanate\", https://en.wikipedia.org/wiki/Gujarat_Sultanate (revision 1392808539)"
+    - "Wikipedia, \"Mahmud Begada\", https://en.wikipedia.org/wiki/Mahmud_Begada (revision 1386394772)" # conquered Junagadh from 1467 to 1470
+    - "Wikipedia, \"Ahmedabad\", https://en.wikipedia.org/wiki/Ahmedabad (revision 1393351390)"
+    - "Wikipedia, \"Junagadh\", https://en.wikipedia.org/wiki/Junagadh (revision 1386952812)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 12, \"Gujarat\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Gujarat (revision 9694294)"
+  culture: gujarati
+  minor: true
+  rulers:
+    - {name: Mahmud Begada, title: Sultan of Gujarat, from: 1459}
+  capital: ahmedabad
+  provinces: [ahmedabad, junagadh]
+
+- key: bahmani_sultanate
+  name: "Bahmani Sultanate (Deccan)"
+  sources:
+    - "Wikipedia, \"Bahmani Kingdom\", https://en.wikipedia.org/wiki/Bahmani_Kingdom (revision 1391374348)"
+    - "Wikipedia, \"Mahmood Shah Bahmani II\", https://en.wikipedia.org/wiki/Mahmood_Shah_Bahmani_II (revision 1358594071)"
+    - "Wikipedia, \"Bidar\", https://en.wikipedia.org/wiki/Bidar (revision 1388090537)"
+    - "Wikipedia, \"Warangal\", https://en.wikipedia.org/wiki/Warangal (revision 1391683608)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 14, \"India\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/India (revision 12089134)"
+  # The governors of the west and north had made themselves independent from 1490 on, but still acknowledged the
+  # sultan. Telangana broke away only in 1518.
+  culture: kannada
+  minor: true
+  rulers:
+    - {name: Mahmood Shah, title: Sultan of the Bahmani Sultanate, from: 1482}
+  capital: bidar
+  provinces: [bidar, warangal]
+
+- key: gajapati_empire
+  name: "Gajapati Empire (Odisha)"
+  sources:
+    - "Wikipedia, \"Gajapati Empire\", https://en.wikipedia.org/wiki/Gajapati_Empire (revision 1384717505)"
+    - "Wikipedia, \"Prataparudra Deva\", https://en.wikipedia.org/wiki/Prataparudra_Deva (revision 1387838051)"
+    - "Wikipedia, \"Cuttack\", https://en.wikipedia.org/wiki/Cuttack (revision 1392693220)"
+    - "Wikipedia, \"Rajahmundry\", https://en.wikipedia.org/wiki/Rajahmundry (revision 1391506677)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 20, \"Orissa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Orissa (revision 7023616)"
+  culture: odia
+  minor: true
+  rulers:
+    - {name: Prataparudra Deva, title: Gajapati, from: 1497}
+  capital: cuttack
+  provinces: [cuttack, rajahmundry]
+
+- key: mewar
+  name: "Mewar (Udaipur State)"
+  sources:
+    - "Wikipedia, \"Kingdom of Mewar\", https://en.wikipedia.org/wiki/Kingdom_of_Mewar (revision 1392763254)"
+    - "Wikipedia, \"Rana Raimal\", https://en.wikipedia.org/wiki/Rana_Raimal (revision 1379967397)"
+    - "Wikipedia, \"Chittor Fort\", https://en.wikipedia.org/wiki/Chittor_Fort (revision 1391424299)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Udaipur\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Udaipur (revision 12061182)"
+  culture: rajput
+  minor: true
+  rulers:
+    - {name: Raimal, title: Rana of Mewar, from: 1473}
+  capital: chittor
+  provinces: [chittor]
+
+- key: calicut
+  name: "Kozhikode (Calicut)"
+  sources:
+    - "Wikipedia, \"Calicut kingdom\", https://en.wikipedia.org/wiki/Calicut_kingdom (revision 1391012778)"
+    - "Wikipedia, \"Zamorin\", https://en.wikipedia.org/wiki/Zamorin (revision 1391134129)"
+    - "Wikipedia, \"Kozhikode\", https://en.wikipedia.org/wiki/Kozhikode (revision 1391132083)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 5, \"Calicut\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Calicut (revision 5345981)"
+  # Its rulers had the title Zamorin. The sources do not give the name and years of the one who met Vasco da
+  # Gama in 1498.
+  culture: malayali
+  minor: true
+  capital: calicut
+  provinces: [calicut]
+
+- key: kotte
+  name: "Kotte (Kingdom of Kotte)"
+  sources:
+    - "Wikipedia, \"Kingdom of Kotte\", https://en.wikipedia.org/wiki/Kingdom_of_Kotte (revision 1390327142)"
+    - "Wikipedia, \"Parakramabahu VIII\", https://en.wikipedia.org/wiki/Parakramabahu_VIII (revision 1358599135)"
+    - "Wikipedia, \"Sri Jayawardenepura Kotte\", https://en.wikipedia.org/wiki/Sri_Jayawardenepura_Kotte (revision 1376908641)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 5, \"Ceylon\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ceylon (revision 6224450)"
+  culture: sinhalese
+  minor: true
+  rulers:
+    - {name: Parakramabahu VIII, title: King of Kotte, from: 1484}
+  capital: kotte
+  provinces: [kotte]
+
+# Southeast and East Asia
+
 - key: brunei
   name: "Kesultanan Brunei (Brunei)"
   sources:
@@ -49,16 +451,199 @@
   capital: brunei
   provinces: [brunei]
 
-- key: kilwa
-  name: "Usultani wa Kilwa (Kilwa)"
+- key: dai_viet
+  name: "Đại Việt (Vietnam)"
   sources:
-    - "Wikipedia, \"Kilwa Sultanate\", https://en.wikipedia.org/wiki/Kilwa_Sultanate (revision 1376448338)"
-    - "Wikipedia, \"Kilwa Kisiwani\", https://en.wikipedia.org/wiki/Kilwa_Kisiwani (revision 1392129988)"
-    - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Kilwa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Kilwa (revision 10383995)"
-  # The towns along the coast that once obeyed it, such as Sofala, no longer did after Emir Ibrahim took power
-  # from the sultan. He ruled when Portuguese ships came in 1500, but the sources give no year for his coup, so
-  # no ruler is listed.
-  culture: swahili
+    - "Wikipedia, \"Đại Việt\", https://en.wikipedia.org/wiki/%C4%90%E1%BA%A1i_Vi%E1%BB%87t (revision 1393340052)"
+    - "Wikipedia, \"Lê Hiến Tông\", https://en.wikipedia.org/wiki/L%C3%AA_Hi%E1%BA%BFn_T%C3%B4ng (revision 1358808698)"
+    - "Wikipedia, \"Hanoi\", https://en.wikipedia.org/wiki/Hanoi (revision 1392864738)"
+    - "Wikipedia, \"Huế\", https://en.wikipedia.org/wiki/Hu%E1%BA%BF (revision 1391260215)" # in Thuận Hóa, which Champa ceded in 1306
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 2, \"Annam\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Annam (revision 13234758)"
+  culture: vietnamese
   minor: true
-  capital: kilwa
-  provinces: [kilwa]
+  rulers:
+    - {name: Lê Hiến Tông, title: Emperor of Đại Việt, from: 1497}
+  capital: hanoi
+  provinces: [hanoi, hue]
+
+- key: hanthawaddy
+  name: "Hanthawaddy (Pegu)"
+  sources:
+    - "Wikipedia, \"Hanthawaddy kingdom\", https://en.wikipedia.org/wiki/Hanthawaddy_kingdom (revision 1381579652)"
+    - "Wikipedia, \"Binnya Ran II\", https://en.wikipedia.org/wiki/Binnya_Ran_II (revision 1358513896)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Pegu\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Pegu (revision 6298905)"
+  culture: mon
+  minor: true
+  rulers:
+    - {name: Binnya Ran II, title: King of Hanthawaddy, from: 1492, circa: true}
+  capital: pegu
+  provinces: [pegu]
+
+- key: malacca
+  name: "Kesultanan Melaka (Malacca)"
+  sources:
+    - "Wikipedia, \"Malacca Sultanate\", https://en.wikipedia.org/wiki/Malacca_Sultanate (revision 1383926482)"
+    - "Wikipedia, \"Mahmud Shah of Malacca\", https://en.wikipedia.org/wiki/Mahmud_Shah_of_Malacca (revision 1388007458)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Malacca\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Malacca (revision 10389694)"
+  # It also had vassals on the peninsula and on Sumatra. The borders are uncertain, so it has only the land
+  # around its capital.
+  culture: malay
+  minor: true
+  rulers:
+    - {name: Mahmud Shah, title: Sultan of Malacca, from: 1488}
+  capital: malacca
+  provinces: [malacca]
+
+- key: aceh
+  name: "Acèh Darussalam (Aceh)"
+  sources:
+    - "Wikipedia, \"Aceh Sultanate\", https://en.wikipedia.org/wiki/Aceh_Sultanate (revision 1391867787)"
+    - "Wikipedia, \"Ali Mughayat Syah\", https://en.wikipedia.org/wiki/Ali_Mughayat_Syah (revision 1367982682)"
+    - "Wikipedia, \"Banda Aceh\", https://en.wikipedia.org/wiki/Banda_Aceh (revision 1393002692)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Achin\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Achin (revision 5170361)"
+  # In 1500 it was young and depended on its neighbour Pedir. The sources do not agree on when Ali Mughayat
+  # Syah, its first sultan, began to rule.
+  culture: acehnese
+  minor: true
+  capital: aceh
+  provinces: [aceh]
+
+- key: maynila_and_tondo
+  name: "Maynila at Tondo (Maynila and Tondo)"
+  sources:
+    - "Wikipedia, \"Maynila (historical polity)\", https://en.wikipedia.org/wiki/Maynila_(historical_polity) (revision 1392092834)"
+    - "Wikipedia, \"Tondo (historical polity)\", https://en.wikipedia.org/wiki/Tondo_(historical_polity) (revision 1393039502)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Manila\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Manila (revision 12089086)"
+  # Two polities on the two banks of the Pasig, too close to each other for two provinces. Tondo is known from
+  # the year 900. Maynila arose around 1500. The names and years of the rulers of that time are uncertain, so
+  # none is listed.
+  culture: tagalog
+  minor: true
+  capital: maynila
+  provinces: [maynila]
+
+- key: sulu
+  name: "Kasultanan sin Sūg (Sulu)"
+  sources:
+    - "Wikipedia, \"Sultanate of Sulu\", https://en.wikipedia.org/wiki/Sultanate_of_Sulu (revision 1391659782)"
+    - "Wikipedia, \"Jolo, Sulu\", https://en.wikipedia.org/wiki/Jolo,_Sulu (revision 1384365661)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Philippine Islands\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Philippine_Islands (revision 12089239)" # only for the Moros of Jolo
+  # Founded in the 15th century, and perhaps a vassal of Brunei. The sources name no sultan for 1500.
+  culture: tausug
+  minor: true
+  capital: jolo
+  provinces: [jolo]
+
+- key: ternate
+  name: "Kesultanan Ternate (Ternate)"
+  sources:
+    - "Wikipedia, \"Sultanate of Ternate\", https://en.wikipedia.org/wiki/Sultanate_of_Ternate (revision 1391109201)"
+    - "Wikipedia, \"Zainal Abidin of Ternate\", https://en.wikipedia.org/wiki/Zainal_Abidin_of_Ternate (revision 1390045753)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Ternate\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ternate (revision 11300490)"
+  # The traditional year of his death is 1500. Another account has about 1510.
+  culture: ternatean
+  minor: true
+  rulers:
+    - {name: Zainal Abidin, title: Sultan of Ternate, from: 1486, circa: true}
+  capital: ternate
+  provinces: [ternate]
+
+- key: ryukyu
+  name: "Ryūkyū (Ryukyu Kingdom)"
+  sources:
+    - "Wikipedia, \"Ryukyu Kingdom\", https://en.wikipedia.org/wiki/Ryukyu_Kingdom (revision 1393261078)"
+    - "Wikipedia, \"Shō Shin\", https://en.wikipedia.org/wiki/Sh%C5%8D_Shin (revision 1380027791)"
+    - "Wikipedia, \"Shuri, Okinawa\", https://en.wikipedia.org/wiki/Shuri,_Okinawa (revision 1389982219)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Luchu Archipelago\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Luchu_Archipelago (revision 13025173)"
+  culture: ryukyuan
+  minor: true
+  rulers:
+    - {name: Shō Shin, title: King of Ryūkyū, from: 1477}
+  capital: shuri
+  provinces: [shuri]
+
+# The Americas
+
+- key: kiche
+  name: "Qʼumarkaj (Kʼicheʼ Kingdom)"
+  sources:
+    - "Wikipedia, \"Kʼicheʼ kingdom of Qʼumarkaj\", https://en.wikipedia.org/wiki/K%CA%BCiche%CA%BC_kingdom_of_Q%CA%BCumarkaj (revision 1389526152)"
+    - "Wikipedia, \"Qʼumarkaj\", https://en.wikipedia.org/wiki/Q%CA%BCumarkaj (revision 1391549482)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 12, \"Guatemala\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guatemala (revision 10729370)"
+  # One of several Maya states in the highlands. All years of its rulers are approximate.
+  culture: kiche_maya
+  minor: true
+  rulers:
+    - {name: Vahxakʼ i-Kaam, title: Ajpop, from: 1475, circa: true}
+  capital: qumarkaj
+  provinces: [qumarkaj]
+
+- key: tutul_xiu
+  name: "Kuchkabal Tutul Xiu (Tutul-Xiu of Maní)"
+  sources:
+    - "Wikipedia, \"Tutul-Xiu\", https://en.wikipedia.org/wiki/Tutul-Xiu (revision 1389526528)"
+    - "Wikipedia, \"Maní, Yucatán\", https://en.wikipedia.org/wiki/Man%C3%AD,_Yucat%C3%A1n (revision 1376408495)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Maya\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Maya (revision 9912331)"
+  # One of the Maya states that followed the fall of Mayapan in 1441. The sources name no ruler for 1500.
+  culture: yucatec_maya
+  minor: true
+  capital: mani
+  provinces: [mani]
+
+- key: peten_itza
+  name: "Petén Itzá (Itza Kingdom)"
+  sources:
+    - "Wikipedia, \"Nojpetén\", https://en.wikipedia.org/wiki/Nojpet%C3%A9n (revision 1382613746)"
+    - "Wikipedia, \"Itza people\", https://en.wikipedia.org/wiki/Itza_people (revision 1385886636)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 12, \"Guatemala\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guatemala (revision 10729370)" # for the Itzas as a Maya people of Petén
+  # It stayed independent until 1697. The sources name no ruler for 1500.
+  culture: itza_maya
+  minor: true
+  capital: nojpeten
+  provinces: [nojpeten]
+
+- key: purepecha
+  name: "Iréchikwa Tzintzuntzani (Purépecha Empire)"
+  sources:
+    - "Wikipedia, \"Purépecha Empire\", https://en.wikipedia.org/wiki/Pur%C3%A9pecha_Empire (revision 1392861998)"
+    - "Wikipedia, \"Tzintzuntzan (Mesoamerican site)\", https://en.wikipedia.org/wiki/Tzintzuntzan_(Mesoamerican_site) (revision 1370142415)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 18, \"Mexico\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Mexico (revision 12265290)" # for the Tarascos, as the Spanish called them
+  # It had beaten back the Aztec Triple Alliance. The sources used give no years for its ruler in 1500.
+  culture: purepecha
+  minor: true
+  capital: tzintzuntzan
+  provinces: [tzintzuntzan]
+
+- key: muisca
+  name: "Muisca Confederation (Muisca)"
+  sources:
+    - "Wikipedia, \"Muisca confederations\", https://en.wikipedia.org/wiki/Muisca_confederations (revision 1389525629)"
+    - "Wikipedia, \"Nemequene\", https://en.wikipedia.org/wiki/Nemequene (revision 1358598204)"
+    - "Wikipedia, \"Quemuenchatocha\", https://en.wikipedia.org/wiki/Quemuenchatocha (revision 1340523922)"
+    - "Wikipedia, \"Funza\", https://en.wikipedia.org/wiki/Funza (revision 1375882686)" # the site of Bacatá
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 6, \"Colombia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Colombia (revision 11120697)"
+  # Several independent rulers, who fought each other. The two strongest are listed. Their years come from a
+  # chronicle of the 17th century.
+  culture: muisca
+  minor: true
+  rulers:
+    - {name: Nemequene, title: Zipa of Bacatá, from: 1490, circa: true}
+    - {name: Quemuenchatocha, title: Zaque of Hunza, from: 1490, circa: true}
+  capital: bacata
+  provinces: [bacata]
+
+- key: mapuche
+  name: "Mapuche (Mapuche of Araucanía)"
+  sources:
+    - "Wikipedia, \"Mapuche\", https://en.wikipedia.org/wiki/Mapuche (revision 1393381277)"
+    - "Wikipedia, \"Mapuche history\", https://en.wikipedia.org/wiki/Mapuche_history (revision 1393323046)"
+    - "Wikipedia, \"Arauco War\", https://en.wikipedia.org/wiki/Arauco_War (revision 1392679037)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 2, \"Araucanians\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Araucanians (revision 6237726)"
+  ahistorical: true
+  explanation: >-
+    The Mapuche had no state, ruler or capital. Families followed their own chiefs, and joined under a war
+    leader against invaders such as the Inca. The game needs one nation with a capital to let them act together.
+  culture: mapuche
+  minor: true
+  capital: puren
+  provinces: [puren]

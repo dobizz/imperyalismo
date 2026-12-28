@@ -20,7 +20,7 @@ type salon struct {
 	wars    *Wars
 	ledger  *economy.Ledger
 	x       *Courts
-	a, b, c world.NationID // The first minor nations: Brunei, Hungary and Kilwa.
+	a, b, c world.NationID // The minor nations Brunei, Hungary and Kilwa.
 }
 
 func newSalon(t *testing.T) *salon {
@@ -34,7 +34,14 @@ func newSalon(t *testing.T) *salon {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &salon{t, w, wars, economy.NewLedger(w.Content()), x, 4, 5, 6}
+	minors := map[string]world.NationID{}
+	for n := range w.Minors() {
+		minors[n.Key] = n.ID
+	}
+	s := &salon{t, w, wars, economy.NewLedger(w.Content()), x, minors["brunei"], minors["hungary"], minors["kilwa"]}
+	if s.a == 0 || s.b == 0 || s.c == 0 {
+		t.Fatalf("minor nations = %v", minors)
+	}
 	for n := range w.Players() {
 		s.must(s.ledger.Move(economy.Transfer{
 			From: economy.Outside, To: economy.NationAccount(n.ID), Asset: economy.Money, Amount: 1_000_000 * ducat, Reason: economy.Endowment,
@@ -463,7 +470,7 @@ func TestValidateCourts(t *testing.T) {
 		s.meet()
 		s.must(s.x.SetSubsidy(1, s.a, 50))
 		s.hours(1)
-		tt.damage(s, &s.x.list[0])
+		tt.damage(s, s.x.find(s.a))
 		err := s.x.Validate(s.w, s.wars)
 		if (err == nil) != (tt.want == "") || err != nil && (!errors.Is(err, ErrCourts) || !strings.Contains(err.Error(), tt.want)) {
 			t.Errorf("%s: %v, want %q", name, err, tt.want)

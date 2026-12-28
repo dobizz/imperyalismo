@@ -36,7 +36,7 @@ They were written down before the measurement. Do not change them, nor the limit
 
 ## Latest results
 
-**The nations are not balanced yet.** That is accepted for now. They are measured again when the many minor nations of task P9-02 exist, because they change who has whom as a neighbour. Until then the limits stay, `make balance` fails, and task P8-08 is open.
+**The nations are not balanced yet.** That is accepted for now. They must be measured again now that the many minor nations of task P9-02 exist, because they change who has whom as a neighbour. Until then the limits stay, `make balance` fails, and task P8-08 is open.
 
 Measured on 28 December 2026 with the present score: 56 matches, seeds 93001 to 93056, half of them on hard and half on insane, and 24 matches for expansion, seeds 94001 to 94012. The numbers of matches were set beforehand by what fits into an hour. They are few, so the intervals are wide: a nation without a victory in 40 matches may still win up to 9%.
 

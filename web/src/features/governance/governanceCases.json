@@ -802,24 +802,24 @@
         "town": 29424,
         "culture": "acehnese"
       },
-      "population": 4,
+      "population": 8,
       "added": {
         "base": 10,
-        "population": 4,
+        "population": 8,
         "distance": 0,
         "new": 10,
         "culture": 5
       },
       "after": {
-        "load": 190,
+        "load": 194,
         "capacity": 100,
-        "overextension": 90,
+        "overextension": 94,
         "tax_efficiency": 20,
-        "army_upkeep": 145,
+        "army_upkeep": 147,
         "unrest_per_hour": 9
       },
       "loads_after": {
-        "aceh": 29,
+        "aceh": 33,
         "dublin": 45,
         "exeter": 39,
         "norwich": 38,

@@ -61,13 +61,13 @@ func TestDeclareAndEnd(t *testing.T) {
 		t.Errorf("transfer %d, unrest %d", x.TransferAfter(), x.Unrest())
 	}
 	for name, tt := range map[string]struct{ a, b world.NationID }{
-		"oneself": {alice, alice}, "nobody": {0, bruno}, "unknown": {alice, 9},
+		"oneself": {alice, alice}, "nobody": {0, bruno}, "unknown": {alice, 200},
 	} {
 		if err := x.Declare(1, tt.a, tt.b, true); !errors.Is(err, ErrNation) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if x.Any() || x.AtWar(alice, bruno) || x.AtWar(0, alice) || x.AtWar(9, alice) || x.AtWar(alice, 200) {
+	if x.Any() || x.AtWar(alice, bruno) || x.AtWar(0, alice) || x.AtWar(200, alice) || x.AtWar(alice, 200) {
 		t.Error("there is a war already")
 	}
 	if err := x.End(1, alice, bruno); !errors.Is(err, ErrAtPeace) {
@@ -261,7 +261,7 @@ func TestSavedWars(t *testing.T) {
 
 	for name, damage := range map[string]func(*Wars){
 		"war with oneself":   func(x *Wars) { x.wars[0].Defender = x.wars[0].Aggressor },
-		"war with nobody":    func(x *Wars) { x.wars[0].Defender = 9 },
+		"war with nobody":    func(x *Wars) { x.wars[0].Defender = 200 },
 		"war before time":    func(x *Wars) { x.wars[0].Since = -1 },
 		"wars twice":         func(x *Wars) { x.wars = append(x.wars, x.wars[0]) },
 		"truce in war":       func(x *Wars) { x.truces[0] = truce{alice, bruno, 9} },

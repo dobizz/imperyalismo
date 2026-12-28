@@ -14,7 +14,7 @@ Replace test data with sourced history and improve the look and sound.
 
 ## P9-02: Minor nation data
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P9-01, P6-09
 - **Files:** `content/nations`
 - **Do:** Write at least 40 minor nations with sources, including those listed in world-and-history.md.

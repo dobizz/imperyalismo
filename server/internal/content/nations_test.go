@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -156,11 +157,46 @@ func TestRepositoryWorld(t *testing.T) {
 }
 
 // minor lists the minor nations of the content.
-var minor = []string{"brunei", "hungary", "kilwa", "scotland"}
+var minor = []string{
+	"aceh", "adal", "bahmani_sultanate", "bengal", "benin", "bornu", "brunei", "calicut", "dai_viet", "florence",
+	"gajapati_empire", "genoa", "gujarat", "hafsid_sultanate", "hanthawaddy", "hormuz", "hungary", "kartli", "kiche",
+	"kilwa", "kotte", "malacca", "mali", "mapuche", "maynila_and_tondo", "mewar", "moldavia", "muisca", "mutapa",
+	"naples", "papal_states", "peten_itza", "purepecha", "ryukyu", "scotland", "sulu", "swiss_confederacy",
+	"tahirid_yemen", "ternate", "teutonic_order", "timurid_khorasan", "tlemcen", "tutul_xiu", "wallachia",
+}
+
+// TestEveryProvinceHasPeople checks that no land counts as empty: a province has an owner, or a people that a
+// source names.
+func TestEveryProvinceHasPeople(t *testing.T) {
+	set := repositoryContent(t)
+	owned := map[content.ProvinceRef]bool{}
+	for _, n := range set.Nations.All() {
+		for _, ref := range n.Provinces {
+			owned[ref] = true
+		}
+	}
+	nobody := regexp.MustCompile(`^$|(^|_)(empty|nobody|none|unclaimed|uninhabited|unknown|wilderness)(_|$)`)
+	free := 0
+	for key, p := range set.Map.All() {
+		if p.Type != "land" || owned[content.ProvinceRef(key)] {
+			continue
+		}
+		free++
+		if nobody.MatchString(p.Culture) || len(p.Sources) == 0 {
+			t.Errorf("%s has no owner, and its people are %q by %d sources", key, p.Culture, len(p.Sources))
+		}
+	}
+	if free == 0 {
+		t.Error("every province has an owner, so this test checked nothing")
+	}
+}
 
 // TestRepositoryMinorNations checks what the rules of Load do not.
 func TestRepositoryMinorNations(t *testing.T) {
 	set := repositoryContent(t)
+	if len(minor) < 40 {
+		t.Errorf("%d minor nations, want at least 40", len(minor))
+	}
 	var got, seats []string
 	for key, n := range set.Nations.All() {
 		if !n.Minor {
@@ -180,10 +216,12 @@ func TestRepositoryMinorNations(t *testing.T) {
 				t.Errorf("%s: %s ruled only from %d", key, r.Name, r.From)
 			}
 		}
-		for _, ref := range n.Provinces {
-			if p, _ := set.Map.Get(string(ref)); p.Culture != n.Culture {
-				t.Logf("%s has %s, whose main culture is %s", key, ref, p.Culture)
-			}
+		// Its provinces may have other cultures too, but a culture that none of them has is misspelt.
+		if !slices.ContainsFunc(n.Provinces, func(ref content.ProvinceRef) bool {
+			p, _ := set.Map.Get(string(ref))
+			return p.Culture == n.Culture
+		}) {
+			t.Errorf("%s has the culture %q, but none of its provinces do", key, n.Culture)
 		}
 	}
 	for key := range set.Playable() {

@@ -298,7 +298,11 @@ func TestHigherBidFirst(t *testing.T) {
 // The unit that cannot be shared goes to another nation in every minute.
 func TestTheRestTakesTurns(t *testing.T) {
 	winners := map[world.NationID]bool{}
-	for n := range kernel.Tick(28) { // As many as there are nations.
+	nations := kernel.Tick(0)
+	for range newGame(t).World.Nations() {
+		nations++
+	}
+	for n := range nations {
 		g := newGame(t)
 		for id := world.NationID(1); id <= 3; id++ {
 			g.post(1, id, Sell, 1, 100)

@@ -1512,7 +1512,9 @@ func (p *pair) changeUnits() {
 		}
 	}
 	if p.disband {
-		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool { return !p.isFar[u.Hex] })
+		hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
+			return !p.isFar[u.Hex] || p.seats[u.Owner] == 0 // Minor nations give no orders.
+		})
 		if len(hidden) > 0 { // The view of one rival is enough, because views take long to make.
 			rival := pick(p.rng, hidden).Owner
 			view, _ := p.other.View(p.seats[rival])
@@ -1673,7 +1675,7 @@ func (s *plantedShortages) State(c *kernel.Coder) {
 func (p *pair) orderUnseen(change string, orders func(id uint64, at world.Hex) []*pb.Command) {
 	w := p.other.State().World
 	hidden := slices.DeleteFunc(slices.Collect(w.Units()), func(u world.Unit) bool {
-		return u.Owner == p.player || !p.isFar[u.Hex]
+		return u.Owner == p.player || !p.isFar[u.Hex] || p.seats[u.Owner] == 0 // Minor nations give no orders.
 	})
 	if len(hidden) == 0 {
 		return
@@ -1740,6 +1742,9 @@ func (p *pair) empty(rival world.NationID) {
 	for asset, amount := range ledger.Balances(account) {
 		if rival == p.foe && (asset == "grain" || asset == "gunpowder") {
 			continue // See newPair.
+		}
+		if len(p.suitors) > 0 && rival == p.suitors[0] && asset == economy.Money {
+			continue // The player sees that it is behind the best suitor, so that one can pay in both matches.
 		}
 		spent = append(spent, economy.Transfer{
 			From: account, To: economy.Outside, Asset: asset, Amount: amount, Reason: economy.Construction,
