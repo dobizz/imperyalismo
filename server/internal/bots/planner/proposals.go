@@ -112,7 +112,7 @@ func (t *talks) propose() {
 		if shared || p.near() && p.might*2 > t.self.might*3 {
 			t.offer(p, defenceTerm())
 		}
-		if p.near() && p.might >= t.self.might {
+		if p.near() && p.might*100 >= t.self.might*t.rules.level.PactMight {
 			t.offer(p, calmTerm())
 		}
 	}
@@ -137,7 +137,7 @@ func (t *talks) sue(near []*power) {
 		worth := t.peace(p)
 		lost, held, balance, _ := t.standing(p)
 		losing := lost > held || balance < 0
-		if worth <= 0 || !losing && len(t.self.wars) < 2 && t.warMinutes(p) < stalemate {
+		if worth <= 0 || !losing && t.reckless() || !losing && len(t.self.wars) < 2 && t.warMinutes(p) < stalemate {
 			continue
 		}
 		if pay := min(worth/2, t.spare()/2) / unit * unit; losing && pay > 0 {

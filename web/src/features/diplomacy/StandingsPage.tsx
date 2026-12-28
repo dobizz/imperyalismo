@@ -17,7 +17,7 @@ const CATEGORIES: readonly (readonly [string, (bands: NationBands) => ScoreBand,
   [
     "Diplomacy",
     ({ diplomacy }) => diplomacy,
-    "reputation, treaties, vassals and annexed nations, and votes won in the Congress",
+    "reputation, treaties, vassals, annexed nations and minor nations that joined, and votes won in the Congress",
   ],
   ["Military", ({ military }) => military, "army and navy, points in wars, and defended borders"],
 ];

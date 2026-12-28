@@ -76,6 +76,12 @@ type Config struct {
 	Over func(seat kernel.Seat) *pb.GameOver
 	// Ended may be nil. It reports whether the whole match is over, which stops it like Stop does.
 	Ended func() bool
+	// CaretakerAfter is how long the match must have gone on without the player of a seat before a caretaker may look after
+	// it, or 0 if none ever does. LastVisit returns the last tick at which the player is known to have been here, before this
+	// match ran on this server, and whether a player controls the seat. It is called in any goroutine, also in that of the
+	// match, so it must be quick. If it is nil, no caretaker comes.
+	CaretakerAfter kernel.Tick
+	LastVisit      func(seat kernel.Seat) (tick kernel.Tick, ok bool)
 	// OnTick may be nil. It is called after every tick with the results of the commands that ran. It
 	// runs in the goroutine of the match, so it must be quick and must not call methods of the Match.
 	// An error stops the match.
@@ -95,6 +101,10 @@ type Match struct {
 	// told holds the last report of each seat for as long as the match runs here.
 	told map[kernel.Seat]told
 
+	presenceLock sync.Mutex
+	// present holds the seats at which somebody was since the match runs here.
+	present map[kernel.Seat]presence
+
 	// Only the goroutine of the match uses these.
 	paused bool
 	due    time.Time        // When the next tick is due.
@@ -102,6 +112,8 @@ type Match struct {
 	log    commandLog
 	// viewers are in the order in which they came.
 	viewers []*viewer
+	// cares holds the caretakers, whose viewers are among the others.
+	cares cares
 	// snapshots holds the result of a save. It has room for the only one, so that the saver never waits.
 	snapshots    chan error
 	snapshotting bool
@@ -127,7 +139,7 @@ func Start(ctx context.Context, config Config) (*Match, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	m := &Match{
 		config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{}), log: newCommandLog(),
-		told:      map[kernel.Seat]told{},
+		told: map[kernel.Seat]told{}, present: map[kernel.Seat]presence{},
 		snapshots: make(chan error, 1), nextSnapshot: config.Simulation.Tick() + config.SnapshotEvery,
 	}
 	m.tick.Store(int64(config.Simulation.Tick()))

@@ -19,12 +19,15 @@ const maxCommands = 50
 // ErrPanic reports a brain that crashed. The error says where, but holds nothing of what the brain saw.
 var ErrPanic = errors.New("panic in a brain")
 
-// PlayerConfig describes a Player. All fields are required.
+// PlayerConfig describes a Player. All fields but Caretaker are required.
 type PlayerConfig struct {
 	Content *content.Set
 	Brain   bots.New
 	Level   string
 	Seed    uint64
+	// Caretaker is set for one that looks after the nation of a player who is away. All commands that a caretaker may not
+	// give are refused, whatever the brain is.
+	Caretaker bool
 	// NewID returns an ID that the seat has not used.
 	NewID func() kernel.CommandID
 }
@@ -85,7 +88,8 @@ func (p *Player) Think(ctx context.Context) (answer []*pb.Command, err error) {
 }
 
 // Orders gives the commands of a brain their IDs and encodes them as a player's are. It takes at most
-// maxCommands, and returns how many it refused. One that cannot be encoded gets its result at once.
+// maxCommands, and returns how many it refused. One that cannot be encoded, or that a caretaker may not give, gets its
+// result at once.
 func (p *Player) Orders(answer []*pb.Command) (orders []Order, refused int) {
 	if len(answer) > maxCommands {
 		refused, answer = len(answer)-maxCommands, answer[:maxCommands]
@@ -98,6 +102,11 @@ func (p *Player) Orders(answer []*pb.Command) (orders []Order, refused int) {
 		id := p.config.NewID()
 		command.ClientCommandId = gateway.FormatCommandID(id)
 		p.sent[id] = command
+		if p.config.Caretaker && !caretakerMay(p.view, command) {
+			refused++
+			p.Result(id, kernel.NotAble, 0)
+			continue
+		}
 		_, payload, err := gateway.EncodeCommand(command)
 		if err != nil {
 			refused++

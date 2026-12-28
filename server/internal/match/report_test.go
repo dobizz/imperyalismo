@@ -316,6 +316,32 @@ func TestAwayReport(t *testing.T) {
 	})
 }
 
+func TestAwayReportTellsOfTheCaretaker(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for after, want := range map[kernel.Tick]uint32{0: 0, AwayTicks + 1: 0, AwayTicks: 1, AwayTicks - 1: 1} {
+			g := newGame(t, func(c *Config) {
+				c.Journal = func(kernel.Seat) ([]vision.Entry, bool) { return nil, true }
+				c.CaretakerAfter = after
+			})
+			for g.Tick() < AwayTicks+1 {
+				g.clock.advance(MaxCatchUp * TickLength)
+				synctest.Wait()
+			}
+			last := g.Tick() - AwayTicks
+			if want > 0 {
+				want = uint32(last + after) //nolint:gosec // Small.
+			}
+			for _, again := range []bool{false, true} { // It also counts for the second time.
+				r, err := g.AwayReport(t.Context(), 1, "alice", store.Visit{Last: int64(last)})
+				if err != nil || r.GetCaretakerSinceTick() != want || r.GetAgain() != again {
+					t.Errorf("after %d: AwayReport() = %v, %v, want a caretaker since %d", after, r, err, want)
+				}
+			}
+			g.stop(t)
+		}
+	})
+}
+
 // Who takes a seat over hears nothing from before, whatever the last visit is.
 func TestAwayReportBeginsWithTheSeat(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

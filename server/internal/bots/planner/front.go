@@ -98,10 +98,18 @@ func newFront(r *rules, m *memory, view *pb.ViewSnapshot, room int) *front {
 
 // command gives the units their orders. What is urgent comes first, and each unit is a matter for only one part.
 func (f *front) command(fresh bool) {
+	if f.mandate.keep {
+		f.hold()
+		if fresh {
+			f.memory.forget(f.tick)
+		}
+		return
+	}
 	if len(f.enemies) > 0 {
 		f.defend()
 		f.attack()
-	} else {
+	}
+	if len(f.enemies) == 0 || f.mandate.overreach {
 		f.declare()
 	}
 	if fresh && len(f.borders(nearEnemy, f.isEnemy)) == 0 {
@@ -375,6 +383,9 @@ func (f *front) goHome() {
 	homes := map[*town]force{}
 	var order []*town
 	for _, t := range idle {
+		if f.mandate.keep && !f.stranded(t) {
+			continue
+		}
 		at := slices.IndexFunc(f.towns, func(x *town) bool { return x.refuge && !x.lost && x.at.distance(t.at) <= 2 })
 		if at >= 0 && t.order == pb.OrderKind_ORDER_KIND_UNSPECIFIED {
 			continue

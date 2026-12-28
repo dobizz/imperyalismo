@@ -2,6 +2,7 @@ package planner
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dobizz/imperyalismo/server/internal/bots"
@@ -554,8 +555,12 @@ func TestTheMandateOfACaretaker(t *testing.T) {
 		if got := say(c.change, fullMandate); !slices.Contains(got, c.what) {
 			t.Errorf("%s: %q", name, got)
 		}
-		if got := say(c.change, mandate{}); slices.Contains(got, c.what) {
+		got := say(c.change, caretakerMandate)
+		if slices.Contains(got, c.what) || slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "call") }) {
 			t.Errorf("%s: a caretaker says %q", name, got)
+		}
+		if name == "a conference" && strings.Count(strings.Join(got, "\n"), "conference 7: false") != 16 {
+			t.Errorf("a caretaker says %q, but silence gives the province away", got)
 		}
 	}
 }
@@ -621,7 +626,7 @@ func TestInstalmentsAreKept(t *testing.T) {
 	}
 	treaty(v, "japan", 1, true, false, subsidy(sender, money, 100, 1, 4), loan(other, 600, 600, 10, 3))
 	minorOf(v, 0, 50, pb.SuitorRank_SUITOR_RANK_AHEAD)
-	hourly, all := newRules(set(t), "medium").summarise(v).commitments()
+	hourly, all := newRules(set(t), levelOf(t, "medium")).summarise(v).commitments()
 	if hourly != 170*unit || all != 1000*unit {
 		t.Errorf("commitments() = %d, %d", hourly, all)
 	}

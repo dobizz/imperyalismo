@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
@@ -405,6 +406,18 @@ func (x *Courts) Fate(minor world.NationID) Fate {
 		return c.fate
 	}
 	return Gone
+}
+
+// Joined iterates over the minor nations that joined another of their own will, by ID, with the nation that they joined.
+// It is secret, also from the others that courted them.
+func (x *Courts) Joined() iter.Seq2[world.NationID, world.NationID] {
+	return func(yield func(minor, heir world.NationID) bool) {
+		for i := range x.list {
+			if c := &x.list[i]; c.fate == Joined && !yield(c.minor, c.heir) {
+				return
+			}
+		}
+	}
 }
 
 // Suits returns how the minor nations that a nation knows stand to it, in the order of their IDs. It says nothing of

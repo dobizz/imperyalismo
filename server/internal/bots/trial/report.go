@@ -27,10 +27,12 @@ type Report struct {
 
 // SeatReport is a seat with what became of its orders.
 type SeatReport struct {
-	Seat   kernel.Seat `json:"seat"`
-	Nation string      `json:"nation"`
-	Level  string      `json:"level"`
-	Orders Orders      `json:"orders"`
+	Seat    kernel.Seat `json:"seat"`
+	Nation  string      `json:"nation"`
+	Level   string      `json:"level"`
+	Orders  Orders      `json:"orders"`
+	Choices Choices     `json:"choices"`
+	Growth  Growth      `json:"growth"`
 }
 
 // Rank is the place of a nation and its exact scores, which are 0 for one that has lost. See "Results" in
@@ -98,7 +100,7 @@ func (t *Trial) Report() (Report, error) {
 		}
 	}
 	for i, s := range t.seats {
-		r.Seats = append(r.Seats, SeatReport{number(i), s.nation, s.level, s.orders})
+		r.Seats = append(r.Seats, SeatReport{number(i), s.nation, s.level, s.orders, s.choices, s.growth})
 		if fall, lost := t.Fall(number(i)); lost {
 			r.Losses = append(r.Losses, Loss{number(i), s.nation, routes[fall.Route], fall.Tick})
 		}

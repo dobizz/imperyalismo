@@ -422,6 +422,7 @@ A **subsidy** is an amount of ducats per hour, up to 200, that a player sets wit
 - Among those that are fit, the highest favour counts. If two have the same, it waits, so rivals can delay each other with subsidies. A nation that is not fit delays nobody.
 - It joins nobody while it is in any war or one of its provinces is occupied.
 - All its provinces [change hands](#changing-hands), and its money and goods go to the new owner. Its garrison goes home, its offers are cancelled and all subsidies to it end. Nobody loses reputation, and no relation with a third nation changes.
+- For the diplomacy [score](#score) it counts for its new owner like an annexed nation, to the end of the match.
 
 **Defence:** it starts with 2 units of the cheapest infantry of 1500 for each province, spread over its towns. They hold their place, fight what the rules of [combat](#combat) let them see, and never leave. While units are missing, a new one comes every 8 hours, in the town with the fewest, but not in one that is occupied or besieged.
 
@@ -851,7 +852,27 @@ Not told are events of the world, because no view shows them yet, chat, which ha
   - Nothing changes by a preview, and nobody else learns of it.
   - A weak army whose way back must wait until other units have theirs gets no answer yet.
 
+### The caretaker
+
 After 72 hours without contact a caretaker bot (Medium) follows the standing orders and keeps the nation solvent. It never declares war or cedes land, and it hands back control at once. However long a player is away, the seat stays theirs. Only [leaving](#joining-late-and-leaving) or deleting the account gives it up.
+
+- **When it comes:** once the match has gone on for 72 hours since the player last had it open, on any device. For one who never came that is since the start, and for one who joined late since then. A pause does not count, and looking at the lobby or the page of the match is no contact. The number is `caretaker_after_hours` in `content/balance/bots.yaml`.
+- **When it goes:** as soon as the player opens the match, before they see it. What it was thinking about is thrown away. A command that it gave just before still runs, like any that is on its way: normally within half a second, and at most 7 seconds later. It needs another 72 hours to come back.
+- **The standing orders** run as always, whether it is there or not. It leaves the reserves in stock, orders nothing in a province where a rule builds, trades no good that a rule trades, and does not touch the rules. Only hunger may use the reserves.
+
+| | The caretaker does | It never does |
+| --- | --- | --- |
+| Food | Builds farms and buys food when too little is made. For that it moves farms forward and takes back what waits for goods, and food that is for sale | |
+| Order | Builds a governor's seat once the load is above the capacity | Grow: no other buildings, no research, surveys, training or spies |
+| Money | With a debt it sells what is beyond the stock that it keeps. From half of the credit limit on it takes back offers to buy, ends subsidies to minor nations, and sends one unit a minute home, the weakest first, until the income pays the debt back within a day. With an enemy near it does that only once the nation is insolvent, and then only as far as bankruptcy needs it. An insolvent nation also takes back what is paid for buildings, units, surveys and training | Give money or goods away, or spend them on what can wait |
+| Army | Defends the towns, takes back those that enemies hold, recruits while an enemy is near, and brings home who runs out of supply. Marches that the player ordered go on | Attack a town of others, or disband anybody but for a debt |
+| Treaties | Offers plain peace, and signs peace or a pact of non-aggression that costs nothing. It makes no peace while the nation holds more towns of the enemy than it has lost, and leaves alone what a rule tells to leave | Declare war, sign an alliance, a defensive pact or a vassalage, promise or pay anything, break a treaty, release a vassal, resign |
+| Demands | Refuses every [peace conference](#peace-conferences) on the nation at once, because silence would give away what the enemy occupies | Accept a demand |
+| Calls to arms | Nothing, and silence is a refusal. A rule of the player may still join | Join a war |
+
+All other proposals, such as trade agreements, embassies and loans, stay open until they lapse. It does not vote in the Congress, so there silence counts as for a player who is away. It opens and joins no conference on others. An enemy can still conquer a province by holding it for two days: the caretaker is no better at war than a medium bot, and it gives nothing up of its own will.
+
+The [report](#while-you-were-away) says that a caretaker looked after the nation and for how long. What it did is told there like anything else, and nobody else is told.
 
 ### Sieges
 
@@ -987,7 +1008,7 @@ When the time of a match [is up](#when-the-time-is-up), the highest total wins. 
 | Category | Made of |
 | --- | --- |
 | Economy | Net worth 40%, income 30%, food security 15%, luxury supply 15% |
-| Diplomacy | Reputation 30%, active treaties weighted by partner size 30%, vassals and annexations 25%, congress wins 15% |
+| Diplomacy | Reputation 30%, active treaties weighted by partner size 30%, vassals, annexations and minor nations that joined 25%, congress wins 15% |
 | Military | Army and navy strength 50%, war contribution 30%, defended borders 20% |
 
 **How points are worked out:** for each measure in the table a nation gets the share that it has of the largest value of any nation, times the weight of the measure. So a nation with half of the largest net worth gets half of 40%, which is 200 points. A value below 0 counts as 0, and if nobody has more than 0, nobody gets anything for that measure. Each category is rounded down once, at its end. Only nations with a seat that are still in the game are scored and compared: no minor nations and none that has lost.
@@ -1002,7 +1023,7 @@ When the time of a match [is up](#when-the-time-is-up), the highest total wins. 
 | Luxury supply | The luxuries in stock, up to what its artisans and masters use in 24 hours |
 | Reputation | From 0 to 100 |
 | Active treaties | The people of each partner. A partner is another nation in the game with which it has an embassy, a trade agreement or a pact in force |
-| Vassals and annexations | One for each vassal that it has and for each nation that it has annexed |
+| Vassals, annexations and minor nations that joined | One for each vassal that it has, for each nation that it has annexed, and for each [minor nation](#minor-nations) that has joined it. A minor nation that lost its land to war counts for nobody |
 | Congress wins | One for each [win](#congress) |
 | Army and navy strength | The strength that its units on land and at sea have now, without merchant ships |
 | War contribution | Its [war points](#peace-conferences) in all wars of the match, those that are over and those that go on |
@@ -1063,5 +1084,7 @@ All levels play with the same brain and differ in how it plays, for example in t
 | Towns attacked at a time | 1 | 1 | 1 | 3 |
 | Artisans and luxuries once the land is full | No | No | No | Yes |
 | Spies | 0 | 0 | 0 | 4 |
+
+**Leanings.** A bot also has the taste of its nation, at every level: some sell more, some look for a war, some avoid one, some talk to more nations or study more. [Which nation has which](world-and-history.md#leanings-of-the-bots) comes from the policy of the state around 1500. A leaning shifts a few of the numbers above, in `content/balance/leanings.yaml`. For example, expansion attacks without a cause at every level, and caution asks for higher odds and a better reputation first. It is no bonus and does nothing for a person who plays the nation. It should make a nation neither stronger nor weaker, and [measurements](architecture.md#leanings) say how far that is true.
 
 **No level cheats.** All receive the same fog-filtered view and the same resources as a person.

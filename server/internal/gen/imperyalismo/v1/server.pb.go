@@ -11726,9 +11726,11 @@ type AwayReport struct {
 	// What is not in the lines, the most important first. There are at most 8.
 	Rest []*AwayCount `protobuf:"bytes,6,rep,name=rest,proto3" json:"rest,omitempty"`
 	// How many events are in neither.
-	Others        uint32 `protobuf:"varint,7,opt,name=others,proto3" json:"others,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Others uint32 `protobuf:"varint,7,opt,name=others,proto3" json:"others,omitempty"`
+	// The tick from which a caretaker looked after the nation until this visit, or 0 if none did.
+	CaretakerSinceTick uint32 `protobuf:"varint,8,opt,name=caretaker_since_tick,json=caretakerSinceTick,proto3" json:"caretaker_since_tick,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AwayReport) Reset() {
@@ -11806,6 +11808,13 @@ func (x *AwayReport) GetRest() []*AwayCount {
 func (x *AwayReport) GetOthers() uint32 {
 	if x != nil {
 		return x.Others
+	}
+	return 0
+}
+
+func (x *AwayReport) GetCaretakerSinceTick() uint32 {
+	if x != nil {
+		return x.CaretakerSinceTick
 	}
 	return 0
 }
@@ -12912,7 +12921,7 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x06nation\x18\x01 \x01(\tR\x06nation\x123\n" +
 	"\x06answer\x18\x02 \x01(\x0e2\x1b.imperyalismo.v1.RuleAnswerR\x06answer\x12\x1a\n" +
 	"\brelation\x18\x03 \x01(\x11R\brelation\x12\x1a\n" +
-	"\battacked\x18\x04 \x01(\bR\battacked\"\xf9\x01\n" +
+	"\battacked\x18\x04 \x01(\bR\battacked\"\xab\x02\n" +
 	"\n" +
 	"AwayReport\x12&\n" +
 	"\x0flast_visit_tick\x18\x01 \x01(\rR\rlastVisitTick\x12\x1b\n" +
@@ -12921,7 +12930,8 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x05again\x18\x04 \x01(\bR\x05again\x12/\n" +
 	"\x05lines\x18\x05 \x03(\v2\x19.imperyalismo.v1.AwayLineR\x05lines\x12.\n" +
 	"\x04rest\x18\x06 \x03(\v2\x1a.imperyalismo.v1.AwayCountR\x04rest\x12\x16\n" +
-	"\x06others\x18\a \x01(\rR\x06others\"\x8e\x06\n" +
+	"\x06others\x18\a \x01(\rR\x06others\x120\n" +
+	"\x14caretaker_since_tick\x18\b \x01(\rR\x12caretakerSinceTick\"\x8e\x06\n" +
 	"\bAwayLine\x120\n" +
 	"\x05event\x18\x01 \x01(\x0e2\x1a.imperyalismo.v1.AwayEventR\x05event\x12?\n" +
 	"\n" +

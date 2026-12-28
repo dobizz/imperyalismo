@@ -259,7 +259,7 @@ A [minor nation](gameplay.md#minor-nations) is a nation like any other for the f
 - **Favour:** a player is told its own favour, what the last hour changed it by, and its own subsidy. It never learns the favour, the subsidy or the name of others.
 - **Ahead, equal or behind** compares its favour with the best one of all others. That tells whether somebody courts the nation more, and with one's own favour a limit on how much. Whoever changes its own favour on purpose can narrow it down. We accept that, because without it nobody could tell why a minor nation waits. It does not tell who or how many the others are, nor whether they are fit to be joined.
 - **A minor nation that does not join** a fit nation with 100 and the lead is in a war, which is public, or has an occupied province.
-- **Joining:** the new owner is told so. Those that had favour or paid a subsidy learn that it joined another nation, and not which. For all others it is just gone, as after a conquest. Who has the land shows as after any other transfer.
+- **Joining:** the new owner is told so. Those that had favour or paid a subsidy learn that it joined another nation, and not which. For all others it is just gone, as after a conquest. Who has the land shows as after any other transfer. The [scores](#what-the-scores-show) can give a hint of who it was, hours later.
 - **Offers** tell what a minor nation has to sell. They follow from the terrain and the visible deposits of its whole land, so a player who knows a corner of it learns something of the rest. Hidden deposits never count, even if somebody has found them. A smaller offer tells that others have bought, or that a province is occupied. What it asks for tells how much money it has, up to its limit.
 - **Public prices** count its trades like all others. A cheaper good can thus tell that some other nation has met a minor one that sells it.
 
@@ -338,9 +338,10 @@ The [score](gameplay.md#score) of a nation follows from its army, its treasury a
 
 - Roughly who was strong or rich six hours ago. That is what the scoreboard is for.
 - A player who knows its own values can work out a range for the largest one. If its army is all that it has in the military category, for example, and it is weak there, then the largest army was between about 1.25 and 2.5 times its own. It does not learn whose that is. Every category mixes several measures with other leaders, so the range is wider in most cases. An [embassy](#what-an-embassy-shows) tells more, and says of whom.
+- A [minor nation that joins](#what-minor-nations-tell) somebody counts for the diplomacy score. While few nations have a vassal, an annexed nation or a joined one, the first can lift its word at once. So whoever lost a minor nation to another suitor, or notices that one is gone, can guess six hours later from a word that rises who has it, and a word that falls can mean that the leader now has more of them. No name and no number is told, and the transferred land shows its owner to all who see it anyway.
 - A word that changes says that something crossed a limit in one hour, six hours ago. It can be the nation itself, or the leader that it is compared with. A player who changes its own army on purpose to find a limit gets one answer an hour, about a state that is long gone.
 
-The non-interference test runs its pairs for less than six hours, so they must show no scoreboard at all. Further pairs go on for longer. A hidden army or treasury changes nothing in the view for six hours, then only the scoreboard, and nothing at all if every nation stays in its band. Planted leaks are the words of this moment, the exact scores of others, the exact score of the player, its own words without the delay, and who leads.
+The non-interference test runs its pairs for less than six hours, so they must show no scoreboard at all. Further pairs go on for longer. A hidden army or treasury changes nothing in the view for six hours, then only the scoreboard, and nothing at all if every nation stays in its band. So does a pair in which a minor nation that the player does not know joins a rival (`TestJoinedMinorNationShowsOnlyInOldBands`). Planted leaks are the words of this moment, the exact scores of others, the exact score of the player, its own words without the delay, and who leads.
 
 ### What a season ranking shows
 
@@ -442,10 +443,19 @@ Each player nation has a journal, from which the ["while you were away" report](
 
 - **Only `sim/vision` writes it**, by comparing each part of the view of the nation with the one before. What the view hides cannot be in it. Other packages hand over only what the nation itself did or lost: acts of its rules, its trades, and which of its units it disbanded.
 - **It never learns later.** An entry keeps what was known in its tick. A nation or place that was unknown stays out, even if it is discovered the next minute.
-- **It does not depend on anybody being connected**, and is kept for the nations of bots too. So nothing in the match differs for a player who is away.
-- **The last visit** of a player is in the database with the seat, not in the simulation. Only the report of that player uses it. No answer of the server tells it to others.
+- **It does not depend on anybody being connected**, and is kept for the nations of bots too. So the report of nobody differs because somebody is away.
+- **The last visit** of a player is in the database with the seat, not in the simulation. Only the report of that player and the [caretaker](#what-a-caretaker-shows) use it. No answer of the server tells it to others.
 
 The journal is one of the deliveries that the non-interference test compares, and one of the planted leaks is in a journal.
+
+### What a caretaker shows
+
+After 72 hours without its player a nation gets a [caretaker](gameplay.md#the-caretaker). Whoever learns that can attack without an answer, so nobody is told.
+
+- **No message, list or answer changes:** the seat stays that of the player in the lobby, in the match and in the database. The server tells only the player, in the report. An attempt of the server to give a caretaker's command after the player is back is dropped and shows nowhere.
+- **Metrics and logs** name neither match nor nation. The number of running bots counts caretakers among all others, and only operators see it. A command has the source `bot` in the log, for a seat of a person. Only operators can read that, and they can read the last visit too.
+- **What others can conclude:** a nation that answers neither messages nor most proposals, joins no calls, does not grow or research any more, refuses each peace conference within half a minute and offers plain peace may have a caretaker. Offers to sell appear only when it is in debt. A player who does nothing for three days shows much the same before the caretaker comes. We accept that.
+- **What it gives nobody:** it pays nothing, sells only on the open market, and signs only peace and pacts of non-aggression. So a second account gains nothing by being left alone.
 
 ### The key test: non-interference
 
@@ -463,6 +473,7 @@ The server's own computer players are held to the rules of a player, see [Bots](
 - It can only give the commands of the protocol. They are checked, limited, logged and run like a player's, with the same resources.
 - A bot opens no socket and changes nothing that other players receive, so during a match they learn no more about who is a bot than before.
 - Metrics about bots name neither match nor nation, and nothing logs what a bot sees.
+- A bot plays for a person only if that person has been away for long. The match itself checks that for each command, at the moment in which it accepts it, and refuses all from the moment in which the player is back.
 
 ## Resource integrity
 

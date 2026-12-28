@@ -54,7 +54,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-07: Personality by nation
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-06
 - **Files:** `content/nations`
 - **Do:** Historical leanings such as trade, expansion or caution.
@@ -70,7 +70,7 @@ Opponents at four levels that follow the same rules as people.
 
 ## P8-09: Caretaker
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P8-06, P7-05
 - **Files:** `server/internal/bots`
 - **Do:** Take over after 72 hours within the limits in gameplay.md, and hand back at once.

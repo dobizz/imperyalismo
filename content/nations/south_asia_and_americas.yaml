@@ -17,7 +17,13 @@
   head_start: crucible_steel
   capital: vijayanagara
   provinces: [vijayanagara, chandragiri, srirangapatna, bhatkal, madurai]
-
+  leaning:
+    kind: trade
+    reason: >-
+      The chronicle of Nuniz tells that the ruler before Narasa had horses brought from Hormuz
+      and Aden, and paid the merchants what they asked.
+    sources:
+      - "Robert Sewell, A Forgotten Empire (Vijayanagar), Project Gutenberg no. 3310, https://www.gutenberg.org/ebooks/3310"
 - key: delhi_sultanate
   name: "Salṭanat-i-Dehlī (Delhi Sultanate)"
   sources:
@@ -34,7 +40,13 @@
   head_start: persian_wheel_irrigation
   capital: delhi
   provinces: [delhi, agra, jaunpur, bihar_sharif, lahore]
-
+  leaning:
+    kind: learning
+    reason: >-
+      Sikandar Lodi was a poet and a patron of scholars and writers. He also made conquests, and
+      he destroyed Hindu temples.
+    sources:
+      - "Wikipedia, \"Sikandar Lodi\", https://en.wikipedia.org/wiki/Sikandar_Lodi (revision 1392848662)"
 - key: aztec_triple_alliance
   name: "Ēxcān Tlahtōlōyān (Aztec Triple Alliance)"
   sources:
@@ -55,7 +67,13 @@
   head_start: chinampa_farming
   capital: tenochtitlan
   provinces: [tenochtitlan, cempoala, tochpan, xoconochco, tepecoacuilco]
-
+  leaning:
+    kind: expansion
+    reason: >-
+      Ahuitzotl more than doubled the lands that paid tribute to the alliance, from the Pacific
+      coast to Guatemala.
+    sources:
+      - "Wikipedia, \"Ahuitzotl\", https://en.wikipedia.org/wiki/Ahuitzotl (revision 1383221944)"
 - key: inca_empire
   name: "Tawantinsuyu (Inca Empire)"
   sources:
@@ -104,3 +122,9 @@
     - quilmes
     - san_pedro_atacama
     - mapocho
+  leaning:
+    kind: expansion
+    reason: >-
+      Huayna Capac pushed the borders south into Chile and north beyond Quito.
+    sources:
+      - "Wikipedia, \"Huayna Capac\", https://en.wikipedia.org/wiki/Huayna_Capac (revision 1374158437)"

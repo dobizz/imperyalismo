@@ -19,6 +19,10 @@ type memory struct {
 	refused map[string]refusal
 	// posted is the minute in which an offer was last posted, by good.
 	posted map[string]int64
+	// foreign holds the offers that a caretaker has found and not posted. It is nil before the first look.
+	foreign map[uint64]bool
+	// repairing is set while a caretaker works off a debt.
+	repairing bool
 
 	// atlas saves working out ways again.
 	atlas atlas
@@ -145,6 +149,10 @@ func buildKey(province, building, good string) string {
 
 // forget drops what is too old to matter, such as orders to units that are gone.
 func (m *memory) forget(tick int64) {
-	maps.DeleteFunc(m.sent, func(_ uint64, s sent) bool { return tick-s.tick > sameAgain })
+	keep := int64(sameAgain)
+	if m.foreign != nil {
+		keep = forgetTicks // A caretaker has to know which marches are its own.
+	}
+	maps.DeleteFunc(m.sent, func(_ uint64, s sent) bool { return tick-s.tick > keep })
 	maps.DeleteFunc(m.alarm, func(_ string, at int64) bool { return tick-at > alarmTicks })
 }

@@ -17,7 +17,13 @@
   regional: [printing_press]
   capital: lisbon
   provinces: [lisbon, porto, evora, lagos_algarve, funchal, angra, arguin, ribeira_grande, sao_tome]
-
+  leaning:
+    kind: trade
+    reason: >-
+      King Manuel I paid for the voyages to India and set up the Casa da Índia, which managed
+      the trade monopolies of the crown.
+    sources:
+      - "Wikipedia, \"Manuel I of Portugal\", https://en.wikipedia.org/wiki/Manuel_I_of_Portugal (revision 1392373127)"
 - key: castile_and_aragon
   name: "Corona de Castilla y Corona de Aragón (Castile and Aragon)"
   sources:
@@ -53,7 +59,14 @@
     - palma
     - palermo
     - cagliari
-
+  leaning:
+    kind: expansion
+    reason: >-
+      The two crowns took Granada in 1492 and claimed new lands overseas. Ferdinand went on to
+      take Naples and Navarre. The treaty of Granada had promised the Muslims their religion,
+      and Ferdinand broke it in 1502.
+    sources:
+      - "Wikipedia, \"Ferdinand II of Aragon\", https://en.wikipedia.org/wiki/Ferdinand_II_of_Aragon (revision 1387857035)"
 - key: england
   name: "Kingdom of Engelond (England)"
   sources:
@@ -68,7 +81,13 @@
   regional: [printing_press]
   capital: london
   provinces: [london, norwich, york, exeter, dublin]
-
+  leaning:
+    kind: caution
+    reason: >-
+      Henry VII sought peace and full coffers after a long civil war, and ended his one war in
+      France with a treaty that paid him.
+    sources:
+      - "Wikipedia, \"Henry VII of England\", https://en.wikipedia.org/wiki/Henry_VII_of_England (revision 1391484318)"
 - key: france
   name: "Royaulme de France (France)"
   sources:
@@ -89,3 +108,9 @@
   regional: [printing_press]
   capital: paris
   provinces: [paris, rouen, rennes, bordeaux, toulouse, lyon, dijon, marseille, como]
+  leaning:
+    kind: expansion
+    reason: >-
+      Louis XII took Milan soon after he became king, and then went for Naples.
+    sources:
+      - "Wikipedia, \"Louis XII\", https://en.wikipedia.org/wiki/Louis_XII (revision 1382266578)"

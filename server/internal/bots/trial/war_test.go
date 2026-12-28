@@ -268,23 +268,31 @@ func TestItWinsAWar(t *testing.T) {
 	}
 }
 
-// Without a cause a strong nation leaves its weak neighbour alone. With one it goes to war and takes a town.
+// Without a cause a strong nation leaves its weak neighbour alone, unless it has a leaning to expansion. With one it goes
+// to war and takes a town.
 func TestItNeedsACauseForWar(t *testing.T) {
 	t.Parallel()
-	for name, wronged := range map[string]bool{"no cause": false, "a cause": true} {
+	for name, c := range map[string]struct {
+		brain        func(bots.Game) bots.Brain
+		wronged, war bool
+	}{
+		"no cause":               {planner.Neutral, false, false},
+		"a cause":                {planner.Neutral, true, true},
+		"no cause but expansion": {planner.New, false, true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a := fight(t, 4,
-				trial.Seat{Nation: "castile_and_aragon", Brain: planner.New, Level: "medium"}, trial.Seat{Nation: "portugal"},
+				trial.Seat{Nation: "castile_and_aragon", Brain: c.brain, Level: "medium"}, trial.Seat{Nation: "portugal"},
 			)
 			a.put("castile_and_aragon", "valladolid", "pikemen", 36)
-			if wronged {
+			if c.wronged {
 				a.State().Wars.Wronged(a.Tick(), a.id("portugal"), a.id("castile_and_aragon"))
 			}
 			run(t, a.Trial, 3*hour)
 			a.show("castile_and_aragon")
-			if a.State().Wars.AtWar(a.id("castile_and_aragon"), a.id("portugal")) != wronged {
-				t.Errorf("at war: %v", !wronged)
+			if a.State().Wars.AtWar(a.id("castile_and_aragon"), a.id("portugal")) != c.war {
+				t.Errorf("at war: %v", !c.war)
 			}
 			if a.Orders(1).Refused > 0 {
 				t.Errorf("%+v", a.Orders(1))

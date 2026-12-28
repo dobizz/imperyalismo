@@ -87,6 +87,10 @@ func (t *plan) negotiate() {
 	}
 	x := &talks{plan: t, powers: w, left: mostTalks, open: map[string]bool{}, spoken: map[string]bool{}}
 	x.remember()
+	if t.keeping() {
+		x.reconcile()
+		return
+	}
 	x.answerCalls()
 	x.confer()
 	x.attend()

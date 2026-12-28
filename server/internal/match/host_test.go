@@ -37,6 +37,8 @@ type memory struct {
 	// prunable is what each call of PruneCommands removes, and prunings how many calls there were.
 	prunable []int
 	prunings int
+	// visits holds the last visits, by seat.
+	visits map[int]int64
 	// fail returns an error for an operation that must not work.
 	fail func(operation string) error
 }
@@ -112,6 +114,12 @@ func (s *memory) Match(context.Context, store.MatchID) (store.Match, error) {
 	end, err := s.begin("seats")
 	defer end()
 	return s.match.Match, err
+}
+
+func (s *memory) LastVisits(context.Context, store.MatchID) (map[int]int64, error) {
+	end, err := s.begin("visits")
+	defer end()
+	return maps.Clone(s.visits), err
 }
 
 func (s *memory) MatchToRun(context.Context, store.MatchID) (store.MatchToRun, error) {

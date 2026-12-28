@@ -26,7 +26,13 @@ import (
 // withDatabase serves an app on the database of a test, until the returned function is called.
 func withDatabase(t *testing.T, pool *pgxpool.Pool, logger *slog.Logger) (a *app, stop func()) {
 	t.Helper()
+	return withContent(t, pool, logger, testConfig().ContentDir)
+}
+
+func withContent(t *testing.T, pool *pgxpool.Pool, logger *slog.Logger, dir string) (a *app, stop func()) {
+	t.Helper()
 	cfg := testConfig()
+	cfg.ContentDir = dir
 	cfg.DatabaseURL = config.Secret(pool.Config().ConnString())
 	ctx, cancel := context.WithCancel(t.Context())
 	a, err := newApp(ctx, cfg, logger)

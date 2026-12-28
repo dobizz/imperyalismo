@@ -21,7 +21,14 @@
   regional: [qanat_irrigation, saharan_caravans]
   capital: fez
   provinces: [fez, marrakesh, sijilmasa, taroudant]
-
+  leaning:
+    kind: caution
+    reason: >-
+      The Wattasid sultans were too weak to win back the ports that Portugal had taken. They
+      kept out of the war for Granada by a treaty with Spain in 1485. The evidence for a policy
+      is thin.
+    sources:
+      - "Wikipedia, \"Wattasid dynasty\", https://en.wikipedia.org/wiki/Wattasid_dynasty (revision 1387342297)"
 - key: songhai
   name: "Songhai (Songhai Empire)"
   sources:
@@ -42,7 +49,14 @@
   regional: [saharan_caravans]
   capital: gao
   provinces: [gao, timbuktu, djenne, walata, taghaza]
-
+  leaning:
+    kind: learning
+    reason: >-
+      Askia Muhammad took the counsel of the scholars of Timbuktu, whom his predecessor had
+      persecuted, and invited others from North Africa. He made conquests and took slaves in
+      them too.
+    sources:
+      - "Wikipedia, \"Askia Muhammad I\", https://en.wikipedia.org/wiki/Askia_Muhammad_I (revision 1379853381)"
 - key: ethiopia
   name: "Mängəśtä ʾItyop̣p̣ya (Ethiopia)"
   sources:
@@ -66,7 +80,14 @@
   head_start: highland_plough_farming
   capital: debre_berhan
   provinces: [debre_berhan, daga_estifanos, lalibela, aksum]
-
+  leaning:
+    kind: diplomacy
+    reason: >-
+      Queen Eleni, who had much say under Emperor Na'od, sought an understanding and trade with
+      the rival sultanate of Adal, and later sent an envoy to Portugal. There was also war with
+      Adal.
+    sources:
+      - "Wikipedia, \"Eleni of Ethiopia\", https://en.wikipedia.org/wiki/Eleni_of_Ethiopia (revision 1392752480)"
 - key: kongo
   name: "Kongo dya Ntotila (Kingdom of Kongo)"
   sources:
@@ -87,3 +108,10 @@
   head_start: raffia_cloth
   capital: mbanza_kongo
   provinces: [mbanza_kongo, soyo, nsundi, luanda_island]
+  leaning:
+    kind: diplomacy
+    reason: >-
+      Nzinga a Nkuwu sent a large mission to Portugal and took the baptismal name of its king in
+      1491.
+    sources:
+      - "Wikipedia, \"Kingdom of Kongo\", https://en.wikipedia.org/wiki/Kingdom_of_Kongo (revision 1389343562)"

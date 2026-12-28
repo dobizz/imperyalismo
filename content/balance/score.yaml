@@ -13,7 +13,7 @@
   value: 30
 - key: score_diplomacy_treaties # percent of the diplomacy score
   value: 30
-- key: score_diplomacy_vassals # percent of the diplomacy score
+- key: score_diplomacy_vassals # percent of the diplomacy score, for vassals, annexed nations and minor nations that joined
   value: 25
 - key: score_diplomacy_congress # percent of the diplomacy score
   value: 15

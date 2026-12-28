@@ -142,10 +142,37 @@ bot-levels: ## Let each level of bots play against the next higher one, which mu
 			> bin/levels-$$pair.json || exit 1; \
 	done
 
+.PHONY: bot-leanings
+# The table in docs/design/architecture.md: make bot-leanings BOT_LEANINGS_SEED=82001 BOT_LEANINGS_MATCHES=180
+bot-leanings: ## Let bots play nations with and without their leaning, and say what it changes. Takes about 20 minutes
+	cd server && go build -o bin/simulate ./cmd/simulate
+	cd server && bin/simulate -leanings -levels easy,medium,hard,insane -seed $(or $(BOT_LEANINGS_SEED),1) -matches $(or $(BOT_LEANINGS_MATCHES),20) > bin/leanings.json
+
+.PHONY: balance balance-short
+BALANCE_LEVELS ?= hard,insane
+# Nations near each other, so that there is land to take. Every other one expands without control.
+EXPANSION_SEATS := france:hard,castile_and_aragon:hard,austria:hard,venice:hard,portugal:hard,england:hard,poland_lithuania:hard,muscovy:hard,ottoman_empire:hard,mamluk_sultanate:hard,denmark:hard,safavid_persia:hard
+# Both parts run, also if the first one breaks a limit. The results are in server/bin/balance.json and expansion.json. Each
+# match is also in a .jsonl file there as soon as it is over: the same command goes on from it after a stop. It refuses the
+# file once the code, the content or the options are others. Then delete it.
+balance: ## Say how often each nation and path wins, and whether uncontrolled expansion pays. Fails if a limit is broken. Takes about an hour
+	cd server && go build -buildvcs=false -o bin/simulate ./cmd/simulate
+	@cd server && code=0; \
+	bin/simulate -balance -one-level -levels $(BALANCE_LEVELS) -parallel $(or $(BALANCE_PARALLEL),6) -seed $(or $(BALANCE_SEED),1) -matches $(or $(BALANCE_MATCHES),56) -results bin/balance$(BALANCE_NAME).jsonl > bin/balance$(BALANCE_NAME).json || code=1; \
+	bin/simulate -expansion -seats $(EXPANSION_SEATS) -parallel $(or $(BALANCE_PARALLEL),6) -seed $(or $(EXPANSION_SEED),$(BALANCE_SEED),1) -matches $(or $(EXPANSION_MATCHES),24) -results bin/expansion$(BALANCE_NAME).jsonl > bin/expansion$(BALANCE_NAME).json || code=1; \
+	exit $$code
+
+balance-short: ## The same with few matches, which find only large faults. Takes about 15 minutes
+	@$(MAKE) balance BALANCE_MATCHES=12 EXPANSION_MATCHES=4 BALANCE_NAME=-short
+
 .PHONY: bot-trial
 # The length has its default here and not in a variable, which would reach the tests of every other target.
 bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together for one, then time their decisions at war. Takes about 10 minutes
 	cd server && BOT_TRIAL_DAYS=$(or $(BOT_TRIAL_DAYS),7) go test -count=1 -v -timeout 2h -run '^(TestAloneForAWholeMatch|TestAllSeatsForADay|TestDecisionTimesAtWar)$$' ./internal/bots/trial
+
+.PHONY: bot-caretaker
+bot-caretaker: ## Leave 50 nations to a caretaker for 5 days, in peace, wars and debts, and compare with nobody. Takes about 35 minutes
+	cd server && BOT_CARETAKER_DAYS=$(or $(BOT_CARETAKER_DAYS),5) go test -count=1 -v -timeout 6h -run '^TestFiftyCaretakers$$' ./internal/bots/trial
 
 .PHONY: test-e2e lint-e2e
 E2E := pnpm --dir tests/e2e

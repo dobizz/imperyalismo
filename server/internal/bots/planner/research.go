@@ -39,7 +39,7 @@ func (t *plan) research() {
 			continue
 		}
 		price, first, ok := t.chain(key, unknown, year)
-		gain := t.gain(tech) * t.rules.payback()
+		gain := (t.gain(tech) + t.rules.level.Curiosity) * t.rules.payback()
 		if !ok || gain < price || !t.memory.allows("research "+first.GetTechnology(), t.minute) {
 			continue
 		}

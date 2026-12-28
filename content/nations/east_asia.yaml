@@ -36,7 +36,14 @@
     - ganzhou
     - ningxia
     - liaoyang
-
+  leaning:
+    kind: caution
+    reason: >-
+      The Hongzhi Emperor kept peace, with one larger campaign in his reign, and the state
+      fortified the Great Wall instead of attacking beyond it.
+    sources:
+      - "Wikipedia, \"Hongzhi Emperor\", https://en.wikipedia.org/wiki/Hongzhi_Emperor (revision 1389399903)"
+      - "Wikipedia, \"Ming dynasty\", https://en.wikipedia.org/wiki/Ming_dynasty (revision 1393182466)"
 - key: joseon_korea
   name: "Joseon (Korea)"
   sources:
@@ -55,7 +62,15 @@
   regional: [porcelain]
   capital: hanseong
   provinces: [hanseong, pyongyang, gyeongju, jeonju, hoeryong, jeju]
-
+  leaning:
+    kind: learning
+    reason: >-
+      King Seongjong, who died in 1494, enlarged the Hongmungwan, a royal library and research
+      office, and had many books published. His son, who ruled in 1500, persecuted scholars, so
+      the leaning is that of the institutions and not of the king.
+    sources:
+      - "Wikipedia, \"Seongjong of Joseon\", https://en.wikipedia.org/wiki/Seongjong_of_Joseon (revision 1385723111)"
+      - "Wikipedia, \"Joseon\", https://en.wikipedia.org/wiki/Joseon (revision 1392441109)"
 - key: japan
   name: "Nippon (Japan)"
   sources:
@@ -85,7 +100,15 @@
   head_start: tatara_steelmaking
   capital: kyoto
   provinces: [kyoto, edo, kasugayama, yamaguchi, hakata, kagoshima, hiraizumi]
-
+  leaning:
+    kind: trade
+    reason: >-
+      The Ashikaga shogunate cared more for trade than for control of the land around it. The
+      Ōuchi clan drew its power from trade with Korea and China. Other lords of the divided
+      country had other aims.
+    sources:
+      - "Wikipedia, \"Ashikaga shogunate\", https://en.wikipedia.org/wiki/Ashikaga_shogunate (revision 1379286344)"
+      - "Wikipedia, \"Ōuchi clan\", https://en.wikipedia.org/wiki/%C5%8Cuchi_clan (revision 1390198827)"
 - key: ayutthaya
   name: "Krung Thep Dvaravati Si Ayutthaya (Siam)"
   sources:
@@ -104,3 +127,11 @@
   regional: [terrace_farming]
   capital: ayutthaya
   provinces: [ayutthaya, phitsanulok, phetchaburi, nakhon_si_thammarat, tenasserim]
+  leaning:
+    kind: trade
+    reason: >-
+      The crown taxed a large foreign trade at its port, at rates that Tomé Pires wrote down in
+      the early 1500s, and soon let the Portuguese trade by treaty. It also turned more to the
+      land behind the port at this time.
+    sources:
+      - "Wikipedia, \"Ayutthaya Kingdom\", https://en.wikipedia.org/wiki/Ayutthaya_Kingdom (revision 1391945940)"

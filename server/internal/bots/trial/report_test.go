@@ -76,6 +76,43 @@ func TestReportOfATimedMatch(t *testing.T) {
 	}
 }
 
+// A report tells what a bot ordered and what it had, but not what a nation without a bot did.
+func TestReportOfTheChoices(t *testing.T) {
+	t.Parallel()
+	busy := func(bots.Game) bots.Brain {
+		done := false
+		return think(func(_ context.Context, turn bots.Turn) []*pb.Command {
+			if done || turn.View.GetTick() < uint32(kernel.Economy) {
+				return nil
+			}
+			done = true
+			return []*pb.Command{
+				{Intention: &pb.Command_PostOffer{PostOffer: &pb.PostOffer{Good: "timber", Side: pb.OfferSide_OFFER_SIDE_SELL, Quantity: 20000, Price: 900}}},
+				{Intention: &pb.Command_ProposeTreaty{ProposeTreaty: &pb.ProposeTreaty{Nation: "japan", Terms: []*pb.TreatyTerm{
+					{Term: &pb.TreatyTerm_Embassy{Embassy: &pb.TreatyEmbassy{Hours: 24}}},
+				}}}},
+				{Intention: &pb.Command_DeclareWar{DeclareWar: &pb.DeclareWar{Nation: "japan"}}},
+				{Intention: &pb.Command_SubsidizeMinorNation{SubsidizeMinorNation: &pb.SubsidizeMinorNation{Nation: "scotland"}}},
+				{Intention: &pb.Command_RecruitUnit{RecruitUnit: &pb.RecruitUnit{Province: "lisbon", Unit: "pikemen"}}},
+				{Intention: &pb.Command_QueueResearch{QueueResearch: &pb.QueueResearch{Technology: "printing_press"}}},
+			}
+		})
+	}
+	r := play(t, trial.Config{Content: load(t), Seed: seed(1), Days: 7, EndTick: 5 * kernel.Tick(kernel.Economy), Seats: []trial.Seat{
+		{Nation: "portugal", Brain: busy, Level: "insane"}, {Nation: "japan"},
+	}})
+	c := r.Seats[0].Choices
+	if c.Offers != 1 || c.Proposals != 1 || c.Wars != 1 || c.Payments != 1 || c.Recruits != 1 || c.Studies != 1 {
+		t.Errorf("orders %+v", c)
+	}
+	if c.Offered <= 5 || c.Offered >= 20 || c.Provinces == 0 || c.Technologies == 0 || c.Sales != 0 || c.Treaties != 0 {
+		t.Errorf("what it had %+v", c)
+	}
+	if r.Seats[1].Choices != (trial.Choices{}) {
+		t.Errorf("a nation without a bot chose %+v", r.Seats[1].Choices)
+	}
+}
+
 func TestReportOfALastNation(t *testing.T) {
 	t.Parallel()
 	set := load(t)

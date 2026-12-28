@@ -179,7 +179,7 @@ func (s *State) borders(p world.Province) bool {
 }
 
 // measureBonds measures treaties and vassals. A partner counts by its people, and once, however many treaties there are. A
-// vassal of the nation counts only as a vassal.
+// vassal of the nation counts only as a vassal. Nations that it annexed and minor nations that joined it count like one.
 func (s *State) measureBonds(of map[world.NationID]*victory.Measures) {
 	people := map[world.NationID]int64{} // For lookup only.
 	for p := range s.World.Provinces() {
@@ -202,6 +202,11 @@ func (s *State) measureBonds(of map[world.NationID]*victory.Measures) {
 	}
 	for x := range s.Annals.All() {
 		if m := of[x.By]; m != nil {
+			m.Vassals++
+		}
+	}
+	for _, heir := range s.Courts.Joined() {
+		if m := of[heir]; m != nil {
 			m.Vassals++
 		}
 	}

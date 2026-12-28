@@ -33,8 +33,9 @@ type told struct {
 
 // AwayReport returns what happened since the last visit of a player, or nil if there is nothing to tell because the match
 // did not go on for AwayTicks. In that case the player gets the report of the same visit again, if there was one, marked
-// as such. Nothing in it is from before the player had the seat, which somebody else may have had then. The seat, the player
-// and the visit must come from the server. The match only waits for a copy of the journal.
+// as such. It says whether a caretaker looked after the nation. Nothing in it is from before the player had the seat, which
+// somebody else may have had then. The seat, the player and the visit must come from the server. The match only waits for a
+// copy of the journal.
 func (m *Match) AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, visit store.Visit) (*pb.AwayReport, error) {
 	joined := kernel.Tick(visit.Joined)
 	lastVisit := kernel.Tick(visit.Last)
@@ -84,6 +85,9 @@ func (m *Match) AwayReport(ctx context.Context, seat kernel.Seat, visitor store.
 		journal = ownPart(journal, joined)
 	}
 	report := Summarize(journal, lastVisit, now)
+	if after := m.config.CaretakerAfter; after > 0 && now-lastVisit >= after {
+		report.CaretakerSinceTick = tick32(lastVisit + after)
+	}
 	m.told[seat] = told{visitor, report}
 	return report, nil
 }

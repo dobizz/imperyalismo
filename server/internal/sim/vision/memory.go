@@ -35,6 +35,9 @@ type standing struct {
 // that went out of sight or was destroyed stays in memory, and so does one that comes into view
 // again later: that it is the same unit is not for the nation to know.
 func (v *Vision) remember() {
+	if !slices.ContainsFunc(v.nations, func(s *sight) bool { return s != nil && len(s.dark) > 0 }) {
+		return
+	}
 	units, stand := v.state.units, &v.stand
 	if stand.first == nil {
 		stand.first = make([]int32, hexCount)

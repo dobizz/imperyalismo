@@ -81,11 +81,11 @@ func (r *Running) lost(list []store.Elimination) {
 	}
 }
 
-// read takes the seats as they are in the database.
-func (r *Running) read(seats []store.Seat) {
+// read takes the seats and the last visits of their players as they are in the database.
+func (r *Running) read(seats []store.Seat, visits map[int]int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.stored = seats
+	r.stored, r.visits = seats, visits
 	r.merge()
 }
 
@@ -100,6 +100,19 @@ func (r *Running) merge() {
 		}
 	}
 	r.seats.Store(&seats)
+}
+
+// lastVisit returns the last visit to a seat that the database knows, and whether a player controls the seat.
+func (r *Running) lastVisit(seat kernel.Seat) (kernel.Tick, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, s := range r.stored {
+		if s.No == int(seat) && s.Controller == store.ControllerHuman && s.User != "" {
+			tick, ok := r.visits[s.No]
+			return kernel.Tick(tick), ok
+		}
+	}
+	return 0, false
 }
 
 // saveLosers writes down who has lost, unless that is done.

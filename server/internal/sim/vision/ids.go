@@ -91,21 +91,31 @@ func (v *Vision) number() {
 		if s == nil {
 			continue
 		}
-		next, fresh := s.spareSerials[:0], v.fresh[:0]
-		for position := range units {
-			u := &units[position]
-			var serial uint64
-			// A nation always sees its own units, so the first condition is only a safeguard. Who is aboard a ship
-			// of another nation is not seen.
-			if int(u.Owner) == id || u.Carrier == 0 && s.sources[u.index] > 0 {
-				if u.previous >= 0 {
-					serial = s.serials[u.previous]
-				}
-				if serial == 0 {
-					fresh = append(fresh, int32(position)) //nolint:gosec // Far fewer than 2^31 fit in memory.
+		fresh := v.fresh[:0]
+		if v.settled && !s.shifted { // Only a unit that has moved can have come or gone.
+			for _, position := range v.moved {
+				if u := &units[position]; !s.shows(u, id) {
+					s.serials[position] = 0
+				} else if s.serials[position] == 0 {
+					fresh = append(fresh, position)
 				}
 			}
-			next = append(next, serial)
+		} else {
+			next := s.spareSerials[:0]
+			for position := range units {
+				u := &units[position]
+				var serial uint64
+				if s.shows(u, id) {
+					if u.previous >= 0 {
+						serial = s.serials[u.previous]
+					}
+					if serial == 0 {
+						fresh = append(fresh, int32(position)) //nolint:gosec // Far fewer than 2^31 fit in memory.
+					}
+				}
+				next = append(next, serial)
+			}
+			s.serials, s.spareSerials, s.shifted = next, s.serials, false
 		}
 		// The order follows what the nation sees, so that nothing hidden can change it. Server IDs only
 		// decide between units that look the same, so that every run does the same.
@@ -119,10 +129,16 @@ func (v *Vision) number() {
 		})
 		for _, position := range fresh {
 			s.issued++
-			next[position] = s.issued
+			s.serials[position] = s.issued
 		}
-		s.serials, s.spareSerials, v.fresh = next, s.serials, fresh
+		v.fresh = fresh
 	}
+}
+
+// shows reports whether the nation with an ID, whose sight this is, sees a unit. It always sees its own units, so the
+// first condition is only a safeguard. Who is aboard a ship of another nation is not seen.
+func (s *sight) shows(u *source, id int) bool {
+	return int(u.Owner) == id || u.Carrier == 0 && s.sources[u.index] > 0
 }
 
 // Unit returns the unit that a nation means by an ID from its view, and whether there is one. Take the

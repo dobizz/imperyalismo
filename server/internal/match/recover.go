@@ -81,6 +81,7 @@ type Store interface {
 	RenewLease(ctx context.Context, lease store.Lease, lasts time.Duration, tick int64) error
 	ReleaseLease(ctx context.Context, lease store.Lease) error
 	Match(ctx context.Context, id store.MatchID) (store.Match, error)
+	LastVisits(ctx context.Context, id store.MatchID) (map[int]int64, error)
 	MatchToRun(ctx context.Context, id store.MatchID) (store.MatchToRun, error)
 	SnapshotBefore(ctx context.Context, id store.MatchID, tick int64) (store.Snapshot, error)
 	CommandsAfter(ctx context.Context, id store.MatchID, sequence int64) ([]store.Command, error)

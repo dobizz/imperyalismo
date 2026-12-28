@@ -368,6 +368,19 @@ test("says how long the player was away and when something happened", () => {
   expect(describeAge(line(E.HUNGER, { going: true }), now)).toBe("now");
 });
 
+test("says that a caretaker looked after the nation, and for how long", () => {
+  const cared = report({ toTick: 100 * HOUR, caretakerSinceTick: 72 * HOUR });
+  const caretaker =
+    "A caretaker looked after your nation for the last 1 day 4 h, until you came back.";
+  expect(describeAbsence(cared)).toBe(`The match went on for 4 days 4 h. ${caretaker}`);
+  expect(describeAbsence({ ...cared, fromTick: 52 * HOUR })).toBe(
+    `The match went on for 4 days 4 h. ${caretaker} This is about the last 2 days.`,
+  );
+  expect(describeQuiet(cared)).toBe(
+    `Nothing happened while you were away (4 days 4 h). ${caretaker}`,
+  );
+});
+
 test("marks the importance without colour", () => {
   const levels = [
     AwayImportance.CRITICAL,

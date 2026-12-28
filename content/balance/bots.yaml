@@ -5,6 +5,11 @@
 # limits as a person. The limits of the numbers are in server/internal/bots/level.go, and the server does not start with
 # others. After a change, run `make bot-levels` to see whether each level still beats the one below it.
 
+# The caretaker, a medium bot that looks after the nation of a player who is away. See "The caretaker" in
+# docs/design/gameplay.md.
+- key: caretaker_after_hours # hours that the match must have gone on without the player before it comes
+  value: 72
+
 # How the bots of each level decide.
 # The economy moves once a minute, so what is shorter matters for units and for how fast it answers an enemy.
 - key: bot_easy_interval_ticks # ticks between two decisions
@@ -171,3 +176,37 @@
   value: 0
 - key: bot_insane_spies # spies that it keeps to steal technologies and to watch for others
   value: 4
+
+# These are the same for all levels, but the leanings of the nations shift them: see leanings.yaml.
+- key: bot_easy_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_medium_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_hard_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_insane_stock_units # units of a good that it does not sell, unless it is food or for building
+  value: 60
+- key: bot_easy_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_medium_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_hard_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_insane_ask_percent # percent of the worth of a good that it asks for
+  value: 100
+- key: bot_easy_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_medium_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_hard_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_insane_study_worth # thousandths of a ducat a minute that any technology is worth to it beside what it earns
+  value: 0
+- key: bot_easy_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100
+- key: bot_medium_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100
+- key: bot_hard_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100
+- key: bot_insane_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
+  value: 100

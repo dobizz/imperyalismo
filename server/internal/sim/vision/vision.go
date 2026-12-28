@@ -70,7 +70,11 @@ type Vision struct {
 	disc  []int32
 	stand standing
 	fresh []int32
-	diff  differ
+	// settled is set if each unit has the same position in the list as at the last update. Then moved has the positions of
+	// those with another hex, owner or carrier.
+	settled bool
+	moved   []int32
+	diff    differ
 
 	// books is empty until Follow. The revisions are those that the views were made from.
 	books                           Books
@@ -164,6 +168,8 @@ type sight struct {
 	// sources counts who shows each hex to the nation: its eyes, those of each ally, and each spy, all as one. A hex
 	// is visible while it is not 0.
 	sources []uint32
+	// shifted is set if other hexes are visible than when the units got their serial numbers.
+	shifted bool
 	// lastSeen is one more than the tick at which an explored hex was last visible. It is 0 for
 	// hexes that are visible or unexplored. Protocol messages have 32 bits for ticks as well.
 	lastSeen []uint32
@@ -432,6 +438,7 @@ func (v *Vision) openEyes(next state) {
 	}
 	v.gone = v.gone[:0]
 	old := v.state.units
+	v.settled, v.moved = len(old) == len(next.units), v.moved[:0]
 	for i := range next.units {
 		u := &next.units[i]
 		for len(old) > 0 && old[0].ID < u.ID {
@@ -443,11 +450,15 @@ func (v *Vision) openEyes(next state) {
 				old[0].next = u.index
 			}
 			u.previous = int32(len(v.state.units) - len(old)) //nolint:gosec // Far fewer than 2^31 fit in memory.
-			before := old[0]
-			old = old[1:]
-			if before.index == u.index && before.radius == u.radius && before.Owner == u.Owner {
+			if x := &old[0]; x.index != u.index || x.Owner != u.Owner || x.Carrier != u.Carrier {
+				v.moved = append(v.moved, int32(i)) //nolint:gosec // Far fewer than 2^31 fit in memory.
+			}
+			if x := &old[0]; x.index == u.index && x.radius == u.radius && x.Owner == u.Owner {
+				old = old[1:]
 				continue
 			}
+			before := old[0]
+			old = old[1:]
 			if before.Owner == u.Owner {
 				from := before.disc()
 				v.gone = append(v.gone, departure{before, u.disc(), true})
@@ -455,6 +466,8 @@ func (v *Vision) openEyes(next state) {
 				continue
 			}
 			v.gone = append(v.gone, departure{source: before})
+		} else {
+			v.settled = false
 		}
 		v.nations[u.Owner].open(v.around(u, nil))
 	}
@@ -523,6 +536,7 @@ func (s *sight) close(hexes []int32) {
 func (s *sight) see(hexes []int32) {
 	for _, i := range hexes {
 		if s.sources[i] == 0 {
+			s.shifted = true
 			s.outdate(s.provinceAt[i])
 			if s.lastSeen[i] != 0 {
 				s.log.add(i, hexState{s.lastSeen[i] - 1 + markExplored, s.lastOwner[i], s.lastOccupier[i]})
@@ -543,6 +557,7 @@ func (s *sight) unsee(hexes []int32) {
 	for _, i := range hexes {
 		s.sources[i]--
 		if s.sources[i] == 0 {
+			s.shifted = true
 			s.dark = append(s.dark, i)
 		}
 	}

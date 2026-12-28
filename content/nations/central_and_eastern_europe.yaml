@@ -15,7 +15,13 @@
   regional: [printing_press]
   capital: venice
   provinces: [venice, zara, candia, corfu, nicosia]
-
+  leaning:
+    kind: trade
+    reason: >-
+      The republic lived on the trade between east and west, and built its fleet, its laws and
+      its bases overseas around it.
+    sources:
+      - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Venice\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Venice (revision 11058361)"
 - key: austria
   name: "Erzherzogtum Österreich (Austria)"
   sources:
@@ -35,7 +41,13 @@
   regional: [printing_press]
   capital: vienna
   provinces: [vienna, graz, innsbruck, ljubljana]
-
+  leaning:
+    kind: diplomacy
+    reason: >-
+      Maximilian I won more by marriages than by war: that of his son in 1496 brought his family
+      the crowns of Spain.
+    sources:
+      - "Wikipedia, \"Maximilian I, Holy Roman Emperor\", https://en.wikipedia.org/wiki/Maximilian_I,_Holy_Roman_Emperor (revision 1392355682)"
 - key: poland_lithuania
   name: "Korona Królestwa Polskiego i Wielkie Księstwo Litewskie (Poland-Lithuania)"
   sources:
@@ -65,7 +77,15 @@
   regional: [printing_press]
   capital: krakow
   provinces: [krakow, warsaw, gdansk, lviv, vilnius, polotsk, kyiv, smolensk]
-
+  leaning:
+    kind: diplomacy
+    reason: >-
+      Alexander of Lithuania made peace with Moscow in 1494 and married the daughter of its
+      ruler to keep it. John I Albert of Poland allied with his brother in Hungary. Both fought
+      wars too.
+    sources:
+      - "Wikipedia, \"Alexander Jagiellon\", https://en.wikipedia.org/wiki/Alexander_Jagiellon (revision 1384471261)"
+      - "Wikipedia, \"John I Albert\", https://en.wikipedia.org/wiki/John_I_Albert (revision 1391948796)"
 - key: muscovy
   name: "Velikoye Knyazhestvo Moskovskoye (Muscovy)"
   sources:
@@ -93,3 +113,10 @@
     - cherdyn
     - kholmogory
     - pustozersk
+  leaning:
+    kind: expansion
+    reason: >-
+      Ivan III annexed Novgorod and brought the other Russian principalities under his rule. The
+      land of Moscow grew to three times its size.
+    sources:
+      - "Wikipedia, \"Ivan III of Russia\", https://en.wikipedia.org/wiki/Ivan_III_of_Russia (revision 1365168901)"

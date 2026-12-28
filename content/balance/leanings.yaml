@@ -1,0 +1,48 @@
+# What the leanings of the nations change for the bots that play them, read by internal/bots of the server. See "Leanings"
+# in docs/design/architecture.md. The leaning of each nation, with its sources, is in content/nations.
+#
+# Each number is added to that of the same name in bots.yaml, at every level. The comment gives the unit. The result stays
+# within the limits that hold for all bots, and what a level does not do at all it does not learn from a leaning. A leaning
+# is a preference and never a bonus, and a nation should win as often with it as without. After a change, run
+# `make bot-leanings` to see what the leanings do, and `make bot-levels`.
+
+# Trade sells more of what it has, and for less than others.
+- key: leaning_trade_stock_units # units of a good that it does not sell
+  value: -40
+- key: leaning_trade_ask_percent # percent of the worth of a good that it asks for
+  value: -15
+
+# Expansion looks for a war that it can win, and does not tie its hands with pacts. The odds still have to pay off.
+- key: leaning_expansion_war_odds_percent # power in percent of the whole army of the other that it needs
+  value: -25
+- key: leaning_expansion_war_cause # 0 if it also attacks weak neighbours without a cause
+  value: -1
+- key: leaning_expansion_war_reputation # points of its own reputation that a war without a cause needs
+  value: -5
+- key: leaning_expansion_war_chest_ducats # ducats that it needs to begin a war
+  value: -1000
+- key: leaning_expansion_pact_might_percent # might of a neighbour, in percent of its own, for a non-aggression pact
+  value: 100
+
+# Caution starts a war only when it is sure to win and has a good name, and wants pacts with weaker neighbours too. It gets
+# no larger army at peace: one more percent helped easy bots much, and held up the growth of strong ones.
+- key: leaning_caution_war_odds_percent # power in percent of the whole army of the other that it needs
+  value: 100
+- key: leaning_caution_war_reputation # points of its own reputation that a war without a cause needs
+  value: 10
+- key: leaning_caution_pact_might_percent # might of a neighbour, in percent of its own, for a non-aggression pact
+  value: -60
+
+# Diplomacy talks to more nations at a time and further away, and wants pacts with nearly all neighbours.
+- key: leaning_diplomacy_proposals # open proposals
+  value: 3
+- key: leaning_diplomacy_embassy_hexes # hexes to the nations that get an offer of an embassy
+  value: 20
+- key: leaning_diplomacy_pact_might_percent # might of a neighbour, in percent of its own, for a non-aggression pact
+  value: -90
+- key: leaning_diplomacy_courts # minor nations courted at a time
+  value: 1
+
+# Learning studies whatever is new, also what earns nothing.
+- key: leaning_learning_study_worth # thousandths of a ducat a minute that any technology is worth beside what it earns
+  value: 100

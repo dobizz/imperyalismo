@@ -182,6 +182,14 @@ func (p *parlour) reload() *Match {
 	return m
 }
 
+// vassals checks how many vassals a nation is scored by.
+func (p *parlour) vassals(m *Match, seat kernel.Seat, want int64) {
+	p.Helper()
+	if got := measured(p.T, m, seat).Vassals; got != want {
+		p.Errorf("seat %d counts %d vassals, want %d", seat, got, want)
+	}
+}
+
 func subsidyCommand(nation string, ducats uint32) *pb.Command {
 	return &pb.Command{Intention: &pb.Command_SubsidizeMinorNation{SubsidizeMinorNation: &pb.SubsidizeMinorNation{Nation: nation, Ducats: ducats}}}
 }
@@ -202,6 +210,7 @@ func TestMinorNationJoinsTheBestSuitor(t *testing.T) {
 		if p.state().Courts.Fate(p.minor) != diplomacy.Free {
 			t.Fatal("it joined too early")
 		}
+		p.vassals(p.m, 1, 0)
 	}
 	saved := p.reload() // In the middle.
 	steps(t, p.m, 3*hour-1)
@@ -230,6 +239,11 @@ func TestMinorNationJoinsTheBestSuitor(t *testing.T) {
 	}
 	if got := marketOf(t, p.m, 1).GetOffers(); len(got) != 0 {
 		t.Errorf("open offers: %v", got)
+	}
+	// It counts like a vassal for England only, however the match goes on.
+	for _, m := range []*Match{p.m, saved, p.reload()} {
+		p.vassals(m, 1, 1)
+		p.vassals(m, 2, 0)
 	}
 	// It costs England nothing in the eyes of others, and the land works from now on.
 	if reputation(t, p.m, 1) != reputation(t, p.m, 3) {
@@ -542,6 +556,7 @@ func TestConquestOfAMinorNation(t *testing.T) {
 	if s.Courts.Fate(p.minor) != diplomacy.Gone || s.Wars.AtWar(p.england, p.minor) || p.units() != 0 {
 		t.Errorf("Scotland is still there with %d units", p.units())
 	}
+	p.vassals(p.m, 1, 0) // Conquest is no vassal.
 	if name-reputation(t, p.m, 1) > lost {
 		t.Error("the second province costs reputation again")
 	}

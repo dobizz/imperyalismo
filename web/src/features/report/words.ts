@@ -40,16 +40,23 @@ function duration(ticks: number): string {
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function describeAbsence({ lastVisitTick, fromTick, toTick }: AwayReport): string {
-  const away = `The match went on for ${duration(toTick - lastVisitTick)}.`;
+/** Who looked after the nation meanwhile, if somebody did, with a space before it. */
+const describeCaretaker = ({ caretakerSinceTick, toTick }: AwayReport) =>
+  caretakerSinceTick > 0
+    ? ` A caretaker looked after your nation for the last ${duration(toTick - caretakerSinceTick)}, until you came back.`
+    : "";
+
+export function describeAbsence(report: AwayReport): string {
+  const { lastVisitTick, fromTick, toTick } = report;
+  const away = `The match went on for ${duration(toTick - lastVisitTick)}.${describeCaretaker(report)}`;
   return fromTick > lastVisitTick
     ? `${away} This is about the last ${duration(toTick - fromTick)}.`
     : away;
 }
 
 /** For a report without a line. */
-export const describeQuiet = ({ lastVisitTick, toTick }: AwayReport) =>
-  `Nothing happened while you were away (${duration(toTick - lastVisitTick)}).`;
+export const describeQuiet = (report: AwayReport) =>
+  `Nothing happened while you were away (${duration(report.toTick - report.lastVisitTick)}).${describeCaretaker(report)}`;
 
 /** The importance as a mark that needs no colour, and as a word. */
 export const IMPORTANCE: Readonly<Record<AwayImportance, readonly [mark: string, word: string]>> = {

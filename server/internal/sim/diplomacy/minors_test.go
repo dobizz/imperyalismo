@@ -2,6 +2,7 @@ package diplomacy
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -325,6 +326,16 @@ func TestEnd(t *testing.T) {
 	}
 	if s.x.Fate(s.a) != Joined || s.x.Fate(s.b) != Gone || s.x.Fate(s.c) != Free || s.x.Fate(1) != Gone {
 		t.Error("wrong fates")
+	}
+	if got := maps.Collect(s.x.Joined()); len(got) != 1 || got[s.a] != 1 {
+		t.Errorf("joined: %v", got)
+	}
+	s.x.End(s.c, 2)
+	for minor := range s.x.Joined() {
+		if minor != s.a {
+			t.Errorf("nation %d comes first", minor)
+		}
+		break
 	}
 	before := s.ledger.Balance(economy.NationAccount(s.a), economy.Money)
 	s.must(s.x.Hour(s.ledger, s.wars.AtWar))

@@ -1862,6 +1862,8 @@ message AwayReport {
   repeated AwayCount rest = 6;
   // How many events are in neither.
   uint32 others = 7;
+  // The tick from which a caretaker looked after the nation until this visit, or 0 if none did.
+  uint32 caretaker_since_tick = 8;
 }
 
 // AwayLine is one or several events of a kind.

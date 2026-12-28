@@ -91,6 +91,9 @@ func TestLoadValidSet(t *testing.T) {
 	} else if want := []Ruler{{"Example Ruler", "Queen", 1490, true}, {"Second Ruler", "King", 1495, false}}; !slices.Equal(nation.Rulers, want) {
 		t.Errorf("rulers = %+v, want %+v", nation.Rulers, want)
 	}
+	if nation, _ := set.Nations.Get("example_nation"); !reflect.DeepEqual(nation.Leaning, Leaning{"learning", "It exists only in tests.", sources}) {
+		t.Errorf("leaning = %+v", nation.Leaning)
+	}
 	mill, _ := set.Buildings.Get("sawmill")
 	recipes := []Recipe{{Inputs: []Ingredient{{"timber", 2000}}, Outputs: []Ingredient{{"lumber", 1000}}, Labour: 1500}}
 	if !reflect.DeepEqual(mill.Recipes, recipes) {
@@ -212,13 +215,13 @@ func TestInvalidEntries(t *testing.T) {
 		}},
 		{"invalid UTF-8", "units/a.yaml", "- {key: a, name: \xff}\n", []string{" file is not valid UTF-8"}},
 		{"UTF-16", "units/a.yaml", "\xff\xfe-\x00", []string{" file is not valid UTF-8"}},
-		{"no source", "nations/a.yaml", "- key: a\n  name: A\n  culture: c\n", []string{`1: missing field "sources"`}},
-		{"empty sources", "nations/a.yaml", "- key: a\n  name: A\n  sources: []\n  culture: c\n", []string{"3: sources: must have at least one item"}},
-		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n  culture: c\n", []string{"3: sources[1]: must not be blank"}},
+		{"no source", "nations/a.yaml", "- key: a\n  name: A\n  culture: c\n  leaning: {kind: trade, reason: R, sources: [B]}\n", []string{`1: missing field "sources"`}},
+		{"empty sources", "nations/a.yaml", "- key: a\n  name: A\n  sources: []\n  culture: c\n  leaning: {kind: trade, reason: R, sources: [B]}\n", []string{"3: sources: must have at least one item"}},
+		{"blank source", "nations/a.yaml", "- key: a\n  name: A\n  sources: [B, '']\n  culture: c\n  leaning: {kind: trade, reason: R, sources: [B]}\n", []string{"3: sources[1]: must not be blank"}},
 		{"unexplained ahistorical", "units/a.yaml", "- key: a\n  name: A\n  ahistorical: true\n", []string{
 			"3: ahistorical: an ahistorical entry needs an explanation",
 		}},
-		{"explanation without flag", "nations/a.yaml", "- key: a\n  name: A\n  explanation: B\n  culture: c\n  " + source, []string{
+		{"explanation without flag", "nations/a.yaml", "- key: a\n  name: A\n  explanation: B\n  culture: c\n  leaning: {kind: trade, reason: R, sources: [B]}\n  " + source, []string{
 			"3: explanation: only allowed when ahistorical is true",
 		}},
 		{"missing references", "techs/a.yaml", "- key: a\n  name: A\n  branch: warfare\n  available_from: 1\n  " + source +
@@ -369,7 +372,7 @@ func TestReadErrors(t *testing.T) {
 func TestAllProblemsAreReportedInOrder(t *testing.T) {
 	wantProblems(t, files(
 		"techs/b.yaml", "- key: t\n  name: T\n  available_from: 1.5\n  branch: warfare\n  extra: 1\n  prerequisites: [none]\n",
-		"nations/a.yaml", "- key: n\n  name: N\n  head_start: gone\n  culture: c\n  "+source,
+		"nations/a.yaml", "- key: n\n  name: N\n  head_start: gone\n  culture: c\n  leaning: {kind: trade, reason: R, sources: [B]}\n  "+source,
 		"units/b.yaml", "- {key: a, name: A}\n",
 		"units/a.yaml", "\n- {key: a, name: A}\n",
 	),
@@ -384,7 +387,7 @@ func TestAllProblemsAreReportedInOrder(t *testing.T) {
 
 // A key may be missing only because its file is broken, so references to that kind are not judged.
 func TestUnreadableEntriesDoNotCascade(t *testing.T) {
-	nation := "- key: n\n  name: N\n  head_start: t\n  culture: c\n  " + source
+	nation := "- key: n\n  name: N\n  head_start: t\n  culture: c\n  leaning: {kind: trade, reason: R, sources: [B]}\n  " + source
 	for name, tt := range map[string]struct{ data, want string }{
 		"unreadable file":  {"[]", "techs/a.yaml: file has no entries"},
 		"unreadable entry": {"- t", `techs/a.yaml:1: must be a set of named fields, not "t"`},
@@ -468,6 +471,7 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		{"nations/major.yaml", "\n  circa: true", "\n  circa: false"},
 		{"nations/major.yaml", "culture: example", "culture: other"},
 		{"nations/major.yaml", "from: 1495", "from: 1496"},
+		{"nations/major.yaml", "kind: learning", "kind: caution"},
 		{"nations/major.yaml", "1490, circa: true", "1490"},
 		{"nations/major.yaml", "  regional: [example_custom]\n", ""},
 		{"nations/major.yaml", "  head_start: example_tech\n", ""},
@@ -541,7 +545,7 @@ func TestHashEncoding(t *testing.T) {
 		t.Error("hash does not match the documented encoding")
 	}
 	// The hash of a running match is stored in the database, so it must not change by accident.
-	const golden = "31c963f57faff943f08c9f2db022850cc592c2ddb98b54a278c3d4f385107184"
+	const golden = "f58e90327fc11bf0de6263e53dc31e61f594ba7d25cde86ecdbe858a1c861d24"
 	if got := mustLoad(t, os.DirFS("testdata/valid")).Hash.String(); got != golden {
 		t.Errorf("fixture hash = %s, want %s: change hashVersion if the encoding changed", got, golden)
 	}

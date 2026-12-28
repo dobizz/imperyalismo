@@ -68,35 +68,48 @@ func TestProvinceRules(t *testing.T) {
 func TestNationCapital(t *testing.T) {
 	const (
 		places = "- key: a\n  name: A\n  " + source + "  type: sea\n  tiles: [{row: 1, col: 5, terrain: o}]\n"
-		nation = "- key: n\n  name: N\n  culture: c\n  " + source
+		nation = "- key: n\n  name: N\n  culture: c\n  leaning: {kind: trade, reason: R, sources: [B]}\n  " + source
 	)
 	const notOwned = "capital: must be one of the nation's provinces"
-	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  capital: a\n"), "nations/n.yaml:5: "+notOwned)
+	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  capital: a\n"), "nations/n.yaml:6: "+notOwned)
 	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  provinces: [a]\n"), "nations/n.yaml:1: "+notOwned)
 	wantProblems(t, files("map/a.yaml", places, "nations/n.yaml", nation+"  capital: b\n  provinces: [b]\n"),
-		`nations/n.yaml:5: capital: no entry "b" in map`, `nations/n.yaml:6: provinces[0]: no entry "b" in map`)
+		`nations/n.yaml:6: capital: no entry "b" in map`, `nations/n.yaml:7: provinces[0]: no entry "b" in map`)
 }
 
 func TestNationRules(t *testing.T) {
-	const head = "- key: n\n  name: N\n"
+	const (
+		start = "- key: n\n  name: N\n"
+		head  = "- key: n\n  name: N\n  leaning: {kind: trade, reason: R, sources: [B]}\n"
+	)
 	for _, tt := range []struct {
 		name, yaml string
 		want       []string
 	}{
-		{"nothing but a key and name", head, []string{
+		{"nothing but a key and name", start, []string{
+			"nations/n.yaml:1: leaning: a nation that a player can have needs one",
 			`nations/n.yaml:1: missing field "culture"`,
 			`nations/n.yaml:1: missing field "sources"`,
 		}},
-		{"no sources", head + "  culture: c\n  sources: []\n", []string{"nations/n.yaml:4: sources: must have at least one item"}},
+		{"no sources", head + "  culture: c\n  sources: []\n", []string{"nations/n.yaml:5: sources: must have at least one item"}},
 		{"empty ruler", head + "  culture: c\n  " + source + "  rulers: [{}]\n", []string{
-			`nations/n.yaml:5: missing field "rulers[0].from"`,
-			`nations/n.yaml:5: missing field "rulers[0].name"`,
-			`nations/n.yaml:5: missing field "rulers[0].title"`,
+			`nations/n.yaml:6: missing field "rulers[0].from"`,
+			`nations/n.yaml:6: missing field "rulers[0].name"`,
+			`nations/n.yaml:6: missing field "rulers[0].title"`,
 		}},
 		{
 			"bad year", head + "  culture: c\n  " + source + "  rulers:\n    - {name: R, title: King, from: 0}\n",
-			[]string{"nations/n.yaml:6: rulers[0].from: must be greater than 0"},
+			[]string{"nations/n.yaml:7: rulers[0].from: must be greater than 0"},
 		},
+		{"unknown leaning", start + "  culture: c\n  " + source + "  leaning: {kind: sloth, reason: R, sources: [B]}\n", []string{
+			"nations/n.yaml:5: leaning.kind: must be one of caution, diplomacy, expansion, learning, trade",
+		}},
+		{"leaning without a source", start + "  culture: c\n  " + source + "  leaning: {kind: trade, reason: R}\n", []string{
+			`nations/n.yaml:5: missing field "leaning.sources"`,
+		}},
+		{"leaning without a reason", start + "  culture: c\n  " + source + "  leaning: {kind: trade, sources: []}\n", []string{
+			"nations/n.yaml:5: leaning.sources: must have at least one item", `nations/n.yaml:5: missing field "leaning.reason"`,
+		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) { wantProblems(t, files("nations/n.yaml", tt.yaml), tt.want...) })
 	}

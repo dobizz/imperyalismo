@@ -244,10 +244,39 @@ type Nation struct {
 	Capital ProvinceRef `content:"capital,optional"`
 	// Provinces are the land provinces that the nation owns at the start.
 	Provinces []ProvinceRef `content:"provinces,optional"`
+	// Leaning is what a bot that plays the nation prefers. Every playable nation has one, and no minor nation.
+	Leaning Leaning `content:"leaning,optional"`
+}
+
+// Leaning is what the policy of a state leaned towards around 1500. It says nothing about the character of a people. What it
+// changes for a bot is in content/balance/leanings.yaml.
+type Leaning struct {
+	// Kind is one of [Leanings].
+	Kind string `content:"kind"`
+	// Reason is what the state did that shows the leaning.
+	Reason string `content:"reason"`
+	// Sources support the reason.
+	Sources []string `content:"sources"`
+}
+
+// Leanings are all kinds of [Leaning].
+var Leanings = []string{"caution", "diplomacy", "expansion", "learning", "trade"}
+
+func (l Leaning) validate() []violation {
+	if !slices.Contains(Leanings, l.Kind) {
+		return []violation{{"kind", fmt.Sprintf("must be one of %s", strings.Join(Leanings, ", "))}}
+	}
+	return nil
 }
 
 func (n Nation) validate() []violation {
 	out := n.Historical.validate()
+	switch missing := n.Leaning.Kind == ""; {
+	case missing && !n.Minor:
+		out = append(out, violation{"leaning", "a nation that a player can have needs one"})
+	case !missing && n.Minor:
+		out = append(out, violation{"leaning", "a minor nation has no bot"})
+	}
 	if (n.Capital != "" || len(n.Provinces) > 0) && !slices.Contains(n.Provinces, n.Capital) {
 		out = append(out, violation{"capital", "must be one of the nation's provinces"})
 	}

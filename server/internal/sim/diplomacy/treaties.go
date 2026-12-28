@@ -298,13 +298,20 @@ func (t *Treaties) TradeAgreed(a, b world.NationID) bool { return t.between(a, b
 
 // Bound reports whether a treaty makes a nation close its trade with a target.
 func (t *Treaties) Bound(nation, target world.NationID) bool {
-	return slices.ContainsFunc(t.list, func(treaty Treaty) bool {
+	for i := range t.list { // It is asked for each offer on the market, so nothing is copied.
+		treaty := &t.list[i]
 		side := treaty.Side(nation)
-		return side != noSide && treaty.Signed && slices.ContainsFunc(treaty.Clauses, func(c Clause) bool {
-			term, ok := c.Term.(*Embargo)
-			return ok && !c.Done && term.Target == target && term.binds(side)
-		})
-	})
+		if side == noSide || !treaty.Signed {
+			continue
+		}
+		for j := range treaty.Clauses {
+			c := &treaty.Clauses[j]
+			if term, ok := c.Term.(*Embargo); ok && !c.Done && term.Target == target && term.binds(side) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // permitted checks what a treaty needs of the two together, which both know: no second embassy or trade
