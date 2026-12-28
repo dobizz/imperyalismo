@@ -2,13 +2,24 @@ package planner
 
 import "github.com/dobizz/imperyalismo/server/internal/content"
 
-// roomKept is the administrative capacity that is kept free: what the people of one more farm need.
+// roomKept is the least administrative capacity that is kept free.
 const roomKept = 5
+
+// farmRoom is the capacity that is kept free: what the people of the next farm need. A good farm needs more than the least.
+// Without that much, the nation would build neither the farm nor a seat for it, and stop growing for good. The seat takes a
+// slot itself, so there is no use in it if none is left for the farm.
+func (t *plan) farmRoom() int64 {
+	if t.free <= t.seatsHeld()+1 {
+		return roomKept
+	}
+	_, makes := t.nextFarm()
+	return max(roomKept, makes/t.rules.eats)
+}
 
 // administer adds a governor's seat before the nation outgrows what it can govern. The people grow until they
 // eat all the food that is made, so what counts is the load that they will have then.
 func (t *plan) administer() {
-	if t.frozen || t.loadSoon()+t.joinsSoon()+roomKept <= t.capacity {
+	if t.frozen || t.loadSoon()+t.joinsSoon()+t.farmRoom() <= t.capacity {
 		return
 	}
 	seat := t.rules.withRole(content.RoleGovernor)

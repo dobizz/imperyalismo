@@ -291,6 +291,24 @@ func TestDecisions(t *testing.T) {
 		}, []string{"build a sawmill"}},
 
 		// Administration.
+		// The best farm feeds 8 people, there is room for 6, and more food is needed.
+		"the next farm needs more than there is room for": {func(v *pb.ViewSnapshot) {
+			for i := range v.Economy.Provinces {
+				v.Economy.Provinces[i].Buildings[0].Made = stocks("grain", 8)
+			}
+			v.Economy.Provinces[0].Buildings[1].Made = nil
+			v.Economy.Provinces[0].Laborers += 10 * unit
+			v.Economy.Governance.Load = 92
+		}, []string{"build b governor_seat", "build c grain_farm grain"}},
+		"the next farm needs more, but there is no slot for both": {func(v *pb.ViewSnapshot) {
+			for i, p := range v.Economy.Provinces {
+				p.Buildings[0].Made = stocks("grain", 8)
+				p.FreeSlots = uint32(i / 2) //nolint:gosec // 0 or 1.
+			}
+			v.Economy.Provinces[0].Buildings[1].Made = nil
+			v.Economy.Provinces[0].Laborers += 10 * unit
+			v.Economy.Governance.Load = 92
+		}, nil},
 		"the people will outgrow the capacity": {func(v *pb.ViewSnapshot) { v.Economy.Governance.Load = 95 }, []string{"build b governor_seat"}},
 		"a seat is ordered": {func(v *pb.ViewSnapshot) {
 			v.Economy.Governance.Load = 95

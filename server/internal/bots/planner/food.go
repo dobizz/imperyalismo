@@ -66,11 +66,15 @@ func (t *plan) addFarm() {
 	if enough || t.free <= t.seatsHeld() {
 		return
 	}
-	s, makes := t.farm(2 * unit)
-	if s.at == nil { // The people whom it feeds make good what it takes from other work.
-		s, makes = t.farm(-workFarm)
-	}
-	if s.at != nil && t.loadSoon()+makes/t.rules.eats <= capacity {
+	if s, makes := t.nextFarm(); s.at != nil && t.loadSoon()+makes/t.rules.eats <= capacity {
 		t.build(s, false)
 	}
+}
+
+// nextFarm returns the farm with which the nation grows, and what it would make.
+func (t *plan) nextFarm() (s step, makes int64) {
+	if s, makes = t.farm(2 * unit); s.at == nil { // The people whom it feeds make good what it takes from other work.
+		s, makes = t.farm(-workFarm)
+	}
+	return s, makes
 }
