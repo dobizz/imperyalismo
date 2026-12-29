@@ -65,6 +65,34 @@ test("greets a signed-in player, who can sign out", async () => {
   expect(leave).toHaveBeenCalledWith("/bye");
 });
 
+test("asks for nothing more while the player signs out", async () => {
+  // The matches never arrive, so the request for them is still under way.
+  const matches: (AbortSignal | undefined)[] = [];
+  const logout = Promise.withResolvers<{ redirect: string }>();
+  vi.mocked(request).mockImplementation((_, path, __, signal) => {
+    if (path === "/api/matches") {
+      matches.push(signal);
+      return new Promise(() => {});
+    }
+    return path === "/api/auth/logout" ? logout.promise : Promise.resolve(answers[path]);
+  });
+  render(<App />);
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Sign out" });
+  expect(matches.map((signal) => signal?.aborted)).toEqual([false]);
+  fireEvent.click(button);
+  expect(matches.map((signal) => signal?.aborted)).toEqual([true]);
+  expect(screen.getByRole("status").textContent).toBe("Signing out…");
+  expect(button.disabled).toBe(true);
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  await act(async () => logout.resolve({ redirect: "/bye" }));
+  expect(matches).toHaveLength(1);
+  // The browser may show this page again, if the player comes back to it.
+  expect(screen.getByRole("link", { name: "Continue with Google" })).toBeTruthy();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("asks a new player for a name first", async () => {
   answers["/api/auth/session"] = { user: { display_name: "", email: "" } };
   render(<App />);
@@ -97,6 +125,11 @@ test("says so when signing out fails", async () => {
   const problem = await screen.findByText(/Signing out did not work/);
   expect(problem.getAttribute("role")).toBe("alert");
   expect(leave).not.toHaveBeenCalled();
+  // The player is still signed in and can go on, or try again.
+  expect(screen.getByRole("heading", { name: "Matches" })).toBeTruthy();
+  answers["/api/auth/logout"] = { redirect: "/bye" };
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sign out" })));
+  expect(leave).toHaveBeenCalledWith("/bye");
 });
 
 test("recovers when the server comes back", async () => {

@@ -16,15 +16,14 @@ interface Answer {
 export function useNations(): { nations: Nation[]; nationName: (key: string) => string } {
   const [{ nations, minor = [] }, setAnswer] = useState<Answer>({ nations: [] });
   useEffect(() => {
-    let wanted = true;
-    request<Answer>("GET", "/api/nations").then(
-      (answer) => wanted && setAnswer(answer),
+    const controller = new AbortController();
+    const { signal } = controller;
+    request<Answer>("GET", "/api/nations", undefined, signal).then(
+      (answer) => !signal.aborted && setAnswer(answer),
       // Without the list a nation appears by its key, which is readable.
       () => {},
     );
-    return () => {
-      wanted = false;
-    };
+    return () => controller.abort();
   }, []);
   return {
     nations,

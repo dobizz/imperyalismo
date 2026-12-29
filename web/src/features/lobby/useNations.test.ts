@@ -22,3 +22,12 @@ test("names minor nations, and does not offer them", async () => {
     "hungary",
   ]);
 });
+
+test("cancels the request when the page goes", async () => {
+  vi.mocked(request).mockReturnValue(new Promise(() => {}));
+  const { unmount } = renderHook(useNations);
+  const signal = vi.mocked(request).mock.lastCall?.[3];
+  expect(signal?.aborted).toBe(false);
+  unmount();
+  expect(signal?.aborted).toBe(true);
+});

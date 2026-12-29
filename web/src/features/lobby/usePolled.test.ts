@@ -103,3 +103,27 @@ test("an update wins over a request that was already under way", async () => {
   await pass(1000);
   expect(result.current.data).toBe(2);
 });
+
+test("cancels a request that nobody waits for any more, and ignores its answer", async () => {
+  const signals: (AbortSignal | undefined)[] = [];
+  vi.mocked(request).mockImplementation((_, __, ___, signal) => {
+    signals.push(signal);
+    return new Promise((_, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason));
+    });
+  });
+  const aborted = () => signals.map((signal) => signal?.aborted);
+  const { result, unmount } = poll();
+  expect(aborted()).toEqual([false]);
+  await show(true);
+  expect(aborted()).toEqual([true, false]);
+  await act(async () => result.current.update(50));
+  expect(aborted()).toEqual([true, true]);
+  expect(result.current).toMatchObject({ data: 50 });
+  expect(result.current.error).toBeUndefined();
+  await pass(1000);
+  unmount();
+  expect(aborted()).toEqual([true, true, true]);
+  await pass(60_000);
+  expect(signals).toHaveLength(3);
+});

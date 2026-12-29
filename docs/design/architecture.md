@@ -853,6 +853,7 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 - A user is identified by `(issuer, subject)`. **Never by email**: Apple can hide it and addresses get reused.
 - Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page. If the provider is not set up there, Keycloak shows its own page instead. A fourth link always opens that page.
 - `GET /api/auth/session` says who is signed in. Being signed out is a normal answer, `{"user": null}`.
+- When a player signs out, the client first closes the page they are on, which cancels its requests and stops it asking again. A request that reaches the server after the session has ended gets 401, and the player should not see that. If signing out fails, the page comes back.
 - The local realm also accepts any port on `127.0.0.1`, for the browser tests. No other realm may do that.
 - At first login a player picks a display name of 3 to 24 characters: letters `a` to `z`, digits, and single spaces, hyphens or underscores between them. The server decides, with the words in `internal/auth/blocked_names.txt`; the database refuses a name that looks like a taken one.
 - Local development uses Keycloak's own users: `alice`, `bob`, `carol`, all with password `password`.
