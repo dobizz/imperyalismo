@@ -17,13 +17,20 @@ export async function player(page: Page, username: "alice" | "bob" | "carol", na
   execFileSync(program, ["premium", database(), account.id]);
 }
 
+/** Gives a signed-in player the tools of moderators, in the database of moderation.spec.ts. */
+export async function makeModerator(page: Page) {
+  const { account } = await (await page.request.get("/api/account/export")).json();
+  execFileSync(program, ["moderator", database("moderation"), account.id]);
+}
+
 /** Makes a match that has not started end after some ticks, of which there are 5 in a second. */
 export function shorten(match: string, ticks: number) {
   execFileSync(program, ["shorten", database(), match, String(ticks)]);
 }
 
-function database(): string {
-  return (JSON.parse(process.env.E2E_DATABASE_URLS ?? "") as string[]).at(-1) ?? "";
+function database(client = "economy"): string {
+  const urls: string[] = JSON.parse(process.env.E2E_DATABASE_URLS ?? "");
+  return urls.find((url) => new URL(url).pathname.endsWith(`_${client}`)) ?? "";
 }
 
 export async function another(browser: Browser, baseURL: string) {
