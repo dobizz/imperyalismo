@@ -292,7 +292,11 @@ func (h *Matches) fail(w http.ResponseWriter, r *http.Request, err error) {
 
 // readJSON reads the only JSON value in a request body. If that fails it answers and returns false.
 func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLobbyBody))
+	return readJSONUpTo(w, r, maxLobbyBody, into)
+}
+
+func readJSONUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	err := decoder.Decode(into)
 	if err == nil {

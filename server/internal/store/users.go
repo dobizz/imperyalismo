@@ -19,6 +19,12 @@ type UserID string
 // StatusActive is the status of an account in good standing. Any other status bars the player.
 const StatusActive = "active"
 
+// The status of an account while a sanction bars it. See standing.
+const (
+	StatusSuspended = "suspended"
+	StatusBanned    = "banned"
+)
+
 // Identity is how a login provider names a person. Email is not part of it, because providers can
 // hide or reuse addresses.
 type Identity struct {
@@ -32,14 +38,15 @@ type User struct {
 	// DisplayName is empty until the player chooses one.
 	DisplayName string
 	// Email is contact data only and may be empty.
-	Email     string
-	Locale    string
-	Role      string
+	Email  string
+	Locale string
+	Role   string
+	// Status is [StatusActive] unless a sanction bars the player now, or an operator has set another one.
 	Status    string
 	CreatedAt time.Time
 }
 
-const userColumns = `u.id, coalesce(u.display_name, ''), coalesce(u.email, ''), u.locale, u.role, u.status, u.created_at`
+const userColumns = `u.id, coalesce(u.display_name, ''), coalesce(u.email, ''), u.locale, u.role, ` + standing + `, u.created_at`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User

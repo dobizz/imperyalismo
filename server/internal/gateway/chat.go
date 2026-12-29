@@ -107,6 +107,8 @@ func (s *socket) chat() error {
 				code = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_TEXT
 			case errors.Is(err, store.ErrNotFound):
 				code = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION
+			case errors.Is(err, store.ErrMuted):
+				code = pb.ChatResultCode_CHAT_RESULT_CODE_FORBIDDEN
 			case err != nil:
 				code = pb.ChatResultCode_CHAT_RESULT_CODE_FAILED
 			}
@@ -124,7 +126,8 @@ func (s *socket) withRoom(do func(context.Context) error) error {
 	ctx, cancel := context.WithTimeout(s.ctx, storeTimeout)
 	defer cancel()
 	err := do(ctx)
-	if err != nil && s.ctx.Err() == nil && !errors.Is(err, chat.ErrText) && !errors.Is(err, store.ErrNotFound) {
+	expected := errors.Is(err, chat.ErrText) || errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrMuted)
+	if err != nil && s.ctx.Err() == nil && !expected {
 		s.gateway.config.Logger.Error("chat failed", "match", string(s.ticket.Match), "error", err)
 	}
 	return err

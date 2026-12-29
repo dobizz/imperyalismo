@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"time"
 
@@ -18,7 +19,8 @@ var errUsage = errors.New(`usage: admin COMMAND
     KEY   nation_pick, infinite_match or mcp_access
     DAYS  1 to 3650, or "forever"
   paused                   list the matches that a server paused, and why. This is secret
-  resume MATCH_ID          let a paused match go on, see docs/runbooks/paused-match.md`)
+  resume MATCH_ID          let a paused match go on, see docs/runbooks/paused-match.md
+  role USER_ID ROLE        make an account a player, a moderator or an admin, see docs/runbooks/moderation.md`)
 
 const maxDays = 3650
 
@@ -35,6 +37,8 @@ func run(ctx context.Context, args []string, out io.Writer, databaseURL string) 
 		command = func(s *store.Store) error { return paused(ctx, s, out) }
 	case len(args) == 2 && args[0] == "resume":
 		command = func(s *store.Store) error { return resume(ctx, s, args[1], out) }
+	case len(args) == 3 && args[0] == "role" && slices.Contains([]string{store.RolePlayer, store.RoleModerator, store.RoleAdmin}, args[2]):
+		command = func(s *store.Store) error { return setRole(ctx, s, store.UserID(args[1]), args[2], out) }
 	default:
 		return errUsage
 	}
@@ -87,5 +91,13 @@ func resume(ctx context.Context, s *store.Store, id string, out io.Writer) error
 		return err
 	}
 	_, err := fmt.Fprintf(out, "resumed %s\n", id)
+	return err
+}
+
+func setRole(ctx context.Context, s *store.Store, user store.UserID, role string, out io.Writer) error {
+	if err := s.SetRole(ctx, user, role); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintf(out, "%s has the role %s\n", user, role)
 	return err
 }

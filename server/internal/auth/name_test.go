@@ -56,7 +56,7 @@ func TestSetName(t *testing.T) {
 	bob.signIn()
 
 	alice.wantAnswer("valid", http.MethodPut, target, `{"name":" Lapu Lapu "}`, http.StatusNoContent, "")
-	alice.wantBody("after choosing", http.MethodGet, "/api/auth/session", `{"user":{"display_name":"Lapu Lapu","email":"alice@example.com"}}`)
+	alice.wantBody("after choosing", http.MethodGet, "/api/auth/session", `{"user":{"display_name":"Lapu Lapu","email":"alice@example.com","moderator":false}}`)
 	for _, c := range []struct {
 		name, body string
 		status     int

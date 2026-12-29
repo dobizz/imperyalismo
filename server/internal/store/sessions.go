@@ -28,11 +28,20 @@ func (s *Store) CreateSession(ctx context.Context, user UserID, tokenHash []byte
 // if the session is unknown, expired or revoked, or the account is not active. A ban therefore takes
 // effect at the next request, whoever calls this.
 func (s *Store) SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (User, error) {
+	user, err := s.SessionAccount(ctx, tokenHash, now)
+	if err == nil && user.Status != StatusActive {
+		return User{}, wrap("get session", ErrNotFound)
+	}
+	return user, err
+}
+
+// SessionAccount is SessionUser for the few things that a player who is barred may still do: to read why, to appeal, and to sign
+// out. Look at the status of the account before you allow anything else.
+func (s *Store) SessionAccount(ctx context.Context, tokenHash []byte, now time.Time) (User, error) {
 	user, err := scanUser(s.pool.QueryRow(ctx, `
 		SELECT `+userColumns+`
 		FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > $2 AND u.status = $3`,
-		tokenHash, now, StatusActive))
+		WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > $2`, tokenHash, now))
 	return user, wrap("get session", err)
 }
 

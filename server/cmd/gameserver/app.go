@@ -111,7 +111,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		Matches: botMatches(host), Content: set, Limits: limits, Brain: planner.New,
 		Caretaker: planner.Caretaker, Metrics: metrics.Bots(), Logger: logger,
 	})
-	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), sockets}
+	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), httpapi.NewModeration(data, login, logger), sockets}
 	payments, err := newPayments(cfg, data, logger)
 	if err != nil {
 		db.Close()

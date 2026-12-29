@@ -14,6 +14,8 @@ var (
 	ErrNationTaken = errors.New("nation is taken")
 	// ErrLeft reports a player who has left the match after its start. Such a player can never join it again.
 	ErrLeft = errors.New("the player has left this match")
+	// ErrInspected reports a moderator who has opened the case of somebody in the match. They can never join it.
+	ErrInspected = errors.New("the player has looked into this match as a moderator")
 	// ErrNoBotSeat reports a running match in which no bot has a seat that a player could take over.
 	ErrNoBotSeat = errors.New("no bot has a seat to take over")
 )
@@ -169,7 +171,7 @@ type Joiner struct {
 // Do not join a match in which the player already has a seat, which is full, or which is neither in the lobby nor young:
 // allow must refuse. JoinMatch returns ErrNotFound if there is no such match or the player has no active account,
 // ErrNoBotSeat if the last bot has just lost its nation, and, whatever allow says, ErrEliminated if the player has lost in
-// the match and ErrLeft if the player has left it.
+// the match, ErrLeft if the player has left it and ErrInspected if the player has looked into it as a moderator.
 func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow func(m Match, player Joiner) error) error {
 	return wrap("join match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Every transaction locks the player before the match, so two cannot wait for each other.
@@ -194,6 +196,9 @@ func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow fu
 		if left {
 			return ErrLeft
 		}
+		if err := notInspected(ctx, tx, id, user); err != nil {
+			return err
+		}
 		if m.Status != StatusLobby {
 			return takeOver(ctx, tx, id, user)
 		}
@@ -203,6 +208,16 @@ func (s *Store) JoinMatch(ctx context.Context, id MatchID, user UserID, allow fu
 			WHERE no NOT IN (SELECT seat_no FROM match_seats WHERE match_id = $1)`, id, user, m.MaxSeats)
 		return err
 	}))
+}
+
+// notInspected returns ErrInspected if the player has looked into the match as a moderator. The player must be locked.
+func notInspected(ctx context.Context, tx pgx.Tx, id MatchID, user UserID) error {
+	var inspected bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM match_inspections WHERE match_id = $1 AND user_id = $2)`, id, user).Scan(&inspected)
+	if err == nil && inspected {
+		return ErrInspected
+	}
+	return err
 }
 
 // takeOver gives the player the seat of a bot. A bot that loses its nation while this
@@ -255,8 +270,8 @@ func (s *Store) InvitedMatch(ctx context.Context, inviteCode string) (MatchID, e
 const isYoung = `(m.status = 'running' AND m.current_tick * 10 < coalesce(m.end_tick, 30 * 24 * 60 * 60 * 5))`
 
 // OpenMatches lists the newest public matches that the player can join: those in the lobby with a free seat, and the young
-// ones in which a bot has a nation. Those that the player is in or has left are not among them, and neither is a match that
-// no server runs now.
+// ones in which a bot has a nation. Those that the player is in, has left or has looked into as a moderator are not among them,
+// and neither is a match that no server runs now.
 func (s *Store) OpenMatches(ctx context.Context, user UserID) ([]Match, error) {
 	matches, err := readMatches(ctx, s.pool, `
 		WHERE NOT m.is_private
@@ -267,6 +282,7 @@ func (s *Store) OpenMatches(ctx context.Context, user UserID) ([]Match, error) {
 						WHERE s.match_id = m.id AND s.controller = 'bot' AND s.eliminated_tick IS NULL)
 					AND NOT EXISTS (SELECT FROM match_departures d WHERE d.match_id = m.id AND d.user_id = $1))
 			AND NOT EXISTS (SELECT FROM match_seats s WHERE s.match_id = m.id AND s.user_id = $1)
+			AND NOT EXISTS (SELECT FROM match_inspections i WHERE i.match_id = m.id AND i.user_id = $1)
 		ORDER BY m.created_at DESC, m.id DESC
 		LIMIT $2`, user, maxOpenMatches)
 	return matches, wrap("list open matches", err)
@@ -299,7 +315,7 @@ func (s *Store) FinishedMatches(ctx context.Context, user UserID) ([]Match, erro
 // number of active ones. Counting is a statement of its own so that it sees what others did while
 // this one waited for the lock.
 func lockPlayer(ctx context.Context, tx pgx.Tx, user UserID) (active int, err error) {
-	tag, err := tx.Exec(ctx, `SELECT FROM users WHERE id = $1 AND status = $2 FOR NO KEY UPDATE`, user, StatusActive)
+	tag, err := tx.Exec(ctx, `SELECT FROM users u WHERE u.id = $1 AND `+standing+` = $2 FOR NO KEY UPDATE`, user, StatusActive)
 	if err != nil {
 		return 0, err
 	}

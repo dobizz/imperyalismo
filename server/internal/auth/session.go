@@ -40,12 +40,45 @@ func (a *Auth) RequireSession(next SessionHandler) http.HandlerFunc {
 	}
 }
 
+// RequireAccount works like [Auth.RequireUser] and also lets a player through whom a sanction bars. Use it only for what such a
+// player may still do: read about the sanction and appeal. The status of the account says which of the two it is.
+func (a *Auth) RequireAccount(next UserHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, err := a.account(r)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			writeError(w, http.StatusUnauthorized, "not_signed_in")
+		case err != nil:
+			a.internalError(w, r, err)
+		default:
+			next(w, r, user)
+		}
+	}
+}
+
 func (a *Auth) user(r *http.Request) (store.User, error) {
+	user, err := a.account(r)
+	if err == nil && user.Status != store.StatusActive {
+		return store.User{}, store.ErrNotFound
+	}
+	return user, err
+}
+
+// account returns who is signed in, also if a sanction bars them.
+func (a *Auth) account(r *http.Request) (store.User, error) {
 	hash, ok := a.sessionHash(r)
 	if !ok {
 		return store.User{}, store.ErrNotFound
 	}
-	return a.store.SessionUser(r.Context(), hash, a.now())
+	user, err := a.store.SessionAccount(r.Context(), hash, a.now())
+	if err == nil && user.Status != store.StatusActive && !isBarred(user) {
+		return store.User{}, store.ErrNotFound
+	}
+	return user, err
+}
+
+func isBarred(user store.User) bool {
+	return user.Status == store.StatusSuspended || user.Status == store.StatusBanned
 }
 
 func (a *Auth) sessionHash(r *http.Request) ([]byte, bool) {
@@ -60,6 +93,8 @@ type userView struct {
 	// DisplayName is empty until the player has chosen one.
 	DisplayName string `json:"display_name"`
 	Email       string `json:"email"`
+	// Moderator says that the client can offer the tools of moderators. The server checks each request for itself.
+	Moderator bool `json:"moderator"`
 }
 
 // currentSession says who is signed in, if anyone. Being signed out is a normal answer here and
@@ -67,14 +102,19 @@ type userView struct {
 func (a *Auth) currentSession(w http.ResponseWriter, r *http.Request) {
 	var answer struct {
 		User *userView `json:"user"`
+		// Barred says that a sanction keeps the player from being signed in. They can read it and appeal.
+		Barred bool `json:"barred,omitempty"`
 	}
-	user, err := a.user(r)
+	user, err := a.account(r)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		a.internalError(w, r, err)
 		return
 	}
-	if err == nil {
-		answer.User = &userView{DisplayName: user.DisplayName, Email: user.Email}
+	switch {
+	case err == nil && isBarred(user):
+		answer.Barred = true
+	case err == nil:
+		answer.User = &userView{DisplayName: user.DisplayName, Email: user.Email, Moderator: user.IsModerator()}
 	}
 	writeJSON(w, answer)
 }
@@ -82,7 +122,7 @@ func (a *Auth) currentSession(w http.ResponseWriter, r *http.Request) {
 // logout ends the session. It succeeds without one too, so a client can always reach a clean state.
 // The answer says where to go next to sign out of the issuer as well.
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
-	user, err := a.user(r)
+	user, err := a.account(r)
 	if err == nil {
 		hash, _ := a.sessionHash(r)
 		err = a.store.RevokeSession(r.Context(), user.ID, hash, a.now())

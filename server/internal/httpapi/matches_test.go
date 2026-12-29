@@ -41,7 +41,7 @@ func newSite(t *testing.T, nations ...string) *site {
 	logger := telemetry.NewLogger(s.log)
 	gate := auth.New(auth.Config{PublicURL: testOrigin}, s.store, logger)
 	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1", NationNames: map[string]string{"france": "France"}, Minor: []lobby.Nation{{Key: "kilwa", Name: "Kilwa"}}})
-	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger)))
+	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger), NewModeration(s.store, gate, logger)))
 	return s
 }
 

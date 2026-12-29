@@ -39,7 +39,7 @@ func (s *Store) RedeemTicket(ctx context.Context, ticketHash []byte) (SocketTick
 		WITH used AS (DELETE FROM socket_tickets WHERE ticket_hash = $1 RETURNING *)
 		SELECT u.id, used.match_id, used.session_hash
 		FROM used JOIN sessions s ON s.token_hash = used.session_hash JOIN users u ON u.id = s.user_id
-		WHERE used.expires_at > now() AND s.revoked_at IS NULL AND s.expires_at > now() AND u.status = $2`,
+		WHERE used.expires_at > now() AND s.revoked_at IS NULL AND s.expires_at > now() AND `+standing+` = $2`,
 		ticketHash, StatusActive)
 	ticket, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[SocketTicket])
 	if errors.Is(err, pgx.ErrNoRows) {

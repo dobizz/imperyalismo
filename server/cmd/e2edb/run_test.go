@@ -50,6 +50,12 @@ func TestCreateAndDrop(t *testing.T) {
 	if err := run(t.Context(), []string{"premium", databaseURL, "nobody"}); err == nil {
 		t.Error("a player who is not there got something")
 	}
+	if err := run(t.Context(), []string{"moderator", databaseURL, string(user.ID)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.New(pool).User(t.Context(), user.ID); err != nil || !got.IsModerator() {
+		t.Errorf("the moderator is %+v, %v", got, err)
+	}
 	shortens(t, databaseURL, store.New(pool), user.ID)
 	for _, when := range []string{"while it is in use", "when it is gone"} {
 		if err := run(t.Context(), []string{"drop", databaseURL}); err != nil {
@@ -99,6 +105,9 @@ func TestRefusals(t *testing.T) {
 	for _, url := range []string{nowhere + "imperyalismo", "postgres://host:bad/imperyalismo_e2e_a"} {
 		if err := run(t.Context(), []string{"premium", url, "someone"}); err == nil {
 			t.Errorf("premium in %q was accepted", url)
+		}
+		if err := run(t.Context(), []string{"moderator", url, "someone"}); err == nil {
+			t.Errorf("moderator in %q was accepted", url)
 		}
 		if err := run(t.Context(), []string{"shorten", url, "some match", "5"}); err == nil {
 			t.Errorf("shorten in %q was accepted", url)

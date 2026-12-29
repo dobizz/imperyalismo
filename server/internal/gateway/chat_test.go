@@ -105,16 +105,17 @@ func (f *fakeStore) MuteChat(_ context.Context, _ store.MatchID, user store.User
 }
 
 const (
-	done         = pb.ChatResultCode_CHAT_RESULT_CODE_DONE
-	chatLimited  = pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED
-	badText      = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_TEXT
-	badNation    = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION
-	chatFailed   = pb.ChatResultCode_CHAT_RESULT_CODE_FAILED
-	aliceNation  = "venice"
-	bobNation    = "ming_china"
-	botNation    = "ottoman_empire"
-	toEverybody  = ""
-	secretInText = "SECRETPLAN"
+	done          = pb.ChatResultCode_CHAT_RESULT_CODE_DONE
+	chatLimited   = pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED
+	badText       = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_TEXT
+	badNation     = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION
+	chatForbidden = pb.ChatResultCode_CHAT_RESULT_CODE_FORBIDDEN
+	chatFailed    = pb.ChatResultCode_CHAT_RESULT_CODE_FAILED
+	aliceNation   = "venice"
+	bobNation     = "ming_china"
+	botNation     = "ottoman_empire"
+	toEverybody   = ""
+	secretInText  = "SECRETPLAN"
 )
 
 func sendChat(nonce uint32, recipient, body string) *pb.ClientMessage {
@@ -245,6 +246,11 @@ func TestChatRefusals(t *testing.T) {
 			}
 			rest(chatEvery, alice, bob)
 		}
+		// A moderator has forbidden alice to write.
+		s.store.set(func() { s.store.chat.err = store.ErrMuted })
+		alice.say(sendChat(2, toEverybody, secretInText))
+		alice.wantChat("the player learns it", 1, nil, chatForbidden)
+		bob.wantChat("nobody else does", 0, nil)
 		if logs := s.logs.String(); logs != "" {
 			t.Errorf("refusals are in the log:\n%s", logs)
 		}

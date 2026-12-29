@@ -25,8 +25,9 @@ type matchResults struct {
 }
 
 type rankView struct {
-	Rank int `json:"rank"`
-	No   int `json:"seat_no"`
+	// Rank is null for a player whom a sanction has taken out of the ranking. The others keep theirs.
+	Rank *int `json:"rank"`
+	No   int  `json:"seat_no"`
 	// Player is the display name, or null for a bot, a deleted account or a player who has none.
 	Player         *string `json:"player"`
 	You            bool    `json:"you"`
@@ -82,7 +83,7 @@ func viewResults(m store.Match, r store.Results, viewer store.UserID) matchResul
 	for _, x := range r.Ranking {
 		seat := seats[x.Seat]
 		view.Ranking = append(view.Ranking, rankView{
-			Rank: x.Rank, No: x.Seat, Player: orNull(seat.PlayerName), You: seat.User == viewer, Controller: seat.Controller,
+			Rank: orNull(x.Rank), No: x.Seat, Player: orNull(seat.PlayerName), You: seat.User == viewer, Controller: seat.Controller,
 			BotLevel: orNull(seat.BotLevel), Nation: orNull(seat.Nation), Economy: x.Economy, Diplomacy: x.Diplomacy,
 			Military: x.Military, Total: x.Economy + x.Diplomacy + x.Military,
 			Elimination: orNull(seat.Elimination), EliminatedTick: orNull(seat.EliminatedTick),

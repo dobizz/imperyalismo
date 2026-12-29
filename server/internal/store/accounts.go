@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"regexp"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -32,6 +33,11 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 			'purchases', (
 				SELECT coalesce(jsonb_agg(to_jsonb(b) - 'user_id' ORDER BY b.created_at, b.id), '[]')
 				FROM purchases b WHERE b.user_id = u.id),
+			'sanctions', (
+				SELECT coalesce(jsonb_agg(to_jsonb(x) - 'user_id' - 'issued_by' || jsonb_build_object('appeal', (
+					SELECT to_jsonb(a) - 'id' - 'sanction_id' - 'decided_by' FROM sanction_appeals a WHERE a.sanction_id = x.id
+				)) ORDER BY x.starts_at, x.id), '[]')
+				FROM sanctions x WHERE x.user_id = u.id),
 			'matches', (
 				SELECT coalesce(jsonb_agg(jsonb_build_object(
 					'id', m.id, 'name', m.name, 'status', m.status, 'created_at', m.created_at,
@@ -97,6 +103,9 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 				AND m.status NOT IN ('finished', 'cancelled')`, id, levelAfterLeaving); err != nil {
 			return err
 		}
+		if err := forgetInTexts(ctx, tx, user); err != nil {
+			return err
+		}
 		// Billing cancels subscriptions of deleted accounts at its next check, which is now due. The
 		// new version makes a check that is already running start over and notice.
 		if _, err := tx.Exec(ctx, `
@@ -107,4 +116,26 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 		_, err = tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, id)
 		return err
 	}))
+}
+
+// forgetInTexts removes the name and the email address of a player from what others have written about them to moderators, and the
+// account from the audit trail. The events stay. A name that is misspelled, or that the player had before, cannot be found.
+func forgetInTexts(ctx context.Context, tx pgx.Tx, user User) error {
+	for _, text := range []string{user.DisplayName, user.Email} {
+		if text == "" {
+			continue
+		}
+		// What replaces a short name can be longer than it, and a text has a limit.
+		for _, sql := range []string{
+			`UPDATE player_reports SET details = left(regexp_replace(details, $1, '[deleted]', 'gi'), $2) WHERE details ~* $1`,
+			`UPDATE sanctions SET reason = left(regexp_replace(reason, $1, '[deleted]', 'gi'), $2) WHERE reason ~* $1`,
+			`UPDATE sanction_appeals SET body = left(regexp_replace(body, $1, '[deleted]', 'gi'), $2) WHERE body ~* $1`,
+		} {
+			if _, err := tx.Exec(ctx, sql, regexp.QuoteMeta(text), MaxModerationText); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := tx.Exec(ctx, `UPDATE audit_events SET target = 'user:deleted' WHERE target = 'user:' || $1::text`, string(user.ID))
+	return err
 }
