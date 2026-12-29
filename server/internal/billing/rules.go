@@ -12,14 +12,13 @@ const (
 	payWithin = 72 * time.Hour
 	// watchFor is how long to look for a refund or dispute. 180 days to dispute is common.
 	watchFor = 181 * 24 * time.Hour
+	// grace is how long a subscription goes on after the paid period if the renewal failed.
+	grace = 7 * 24 * time.Hour
 )
 
 // settle decides what the state of a payment means for the player. It is the only place that maps
-// sales to entitlements, and it depends on nothing but its arguments.
-//
-// P11-04 belongs here: grace after a failed renewal, the 30 days of a host's infinite match, and any
-// plan that needs more than "the grants last as long as the paid period". Today a failed renewal has
-// no grace.
+// sales to entitlements, and it depends on nothing but its arguments. The rules are in
+// docs/design/monetization.md.
 func settle(p Product, c store.Checkout, st State, now time.Time) (result store.Settlement, problem string) {
 	result = store.Settlement{Checkout: c, Status: c.Status, ProviderStatus: st.Raw, ReadAt: now}
 	was := c.Status == store.CheckoutPaid
@@ -55,15 +54,24 @@ func settle(p Product, c store.Checkout, st State, now time.Time) (result store.
 		// It was final and is not any more, for example because the payment was reversed.
 		result.Status = store.CheckoutPaid
 		result.NextCheck = now.Add(24 * time.Hour)
-		if c.Plan != "" || problem != "" {
+		switch {
+		case problem != "" && st.Reversal != NotReversed && st.Checkout == c.ID:
+			// The newest payment is not what we sold, but it went back, and nothing else pays for now.
+		case c.Plan != "" || problem != "":
 			// The time already paid for stays. It ends by itself.
 			return result, problem
+		default:
+			st.Reversal = Disputed
 		}
-		st.Reversal = Disputed
 	}
 
 	for _, g := range p.Grants {
-		result.Grants = append(result.Grants, store.Grant{Key: string(g.Key), Item: g.Item})
+		grant := store.Grant{Key: string(g.Key), Item: g.Item}
+		// Agent access stops with the paid period, whatever the reason.
+		if c.Plan != "" && st.Status == PastDue && g.Key != MCPAccess {
+			grant.Grace = grace
+		}
+		result.Grants = append(result.Grants, grant)
 	}
 	result.Revoke = st.Reversal != NotReversed
 	if c.Plan != "" {

@@ -64,6 +64,10 @@ func (s *stub) Cancel(context.Context, billing.Ref) error {
 const stubProducts = `{"products": [
 	{"key": "sub", "title": "Premium", "price": {"minor": 599, "currency": "USD"}, "recurring": true,
 		"period": {"months": 1}, "grants": [{"key": "nation_pick"}], "providers": {"stub": "P-1", "switched_off": "x"}},
+	{"key": "premium", "title": "Premium", "price": {"minor": 599, "currency": "USD"}, "recurring": true,
+		"period": {"months": 1}, "grants": [{"key": "nation_pick"}, {"key": "infinite_match"}], "providers": {"stub": "P-2"}},
+	{"key": "agent", "title": "Agent access", "price": {"minor": 299, "currency": "USD"}, "recurring": true,
+		"period": {"months": 1}, "grants": [{"key": "mcp_access"}], "providers": {"stub": "P-3"}},
 	{"key": "pass", "title": "Pass", "price": {"minor": 500, "currency": "USD"},
 		"period": {"days": 30}, "grants": [{"key": "infinite_match"}], "providers": {"stub": ""}},
 	{"key": "flag", "title": "Flag", "price": {"minor": 100, "currency": "USD"},
