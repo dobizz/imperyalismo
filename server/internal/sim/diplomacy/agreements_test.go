@@ -331,3 +331,36 @@ func TestAKeptTradeAgreementBindsBoth(t *testing.T) {
 	// 5 and 10 for the signatures, and 5 for each side that kept each of the two treaties.
 	b.wantRelation(alice, bruno, 35)
 }
+
+// What the other nation has signed or proposed with a third one changes no answer to a proposal, nor its number.
+func TestRefusalsHideTreatiesWithOthers(t *testing.T) {
+	lone, busy := newTable(t), newTable(t)
+	busy.signed(0, bruno, clara, NewEmbassy(longest), NewTrade(longest), NewEmbargo(true, true, alice, longest))
+	busy.signed(0, clara, bruno, NewPact(PactNonAggression, 100))
+	busy.propose(0, bruno, clara, money(Proposer, 1, 0))
+	for name, terms := range map[string][]Term{
+		"embassy":               {NewEmbassy(shortest)},
+		"embassy and trade":     {NewEmbassy(shortest), NewTrade(shortest)},
+		"trade without embassy": {NewTrade(shortest)},
+		"embargo":               {NewEmbassy(shortest), NewEmbargo(true, true, clara, shortest)},
+		"non-aggression":        {NewPact(PactNonAggression, 100)},
+		"defence":               {NewPact(PactDefensive, 100)},
+		"alliance":              {NewPact(PactAlliance, 100)},
+		"payment":               {money(Recipient, 1000, 0)},
+	} {
+		want, wantErr := lone.Propose(1, lone.ledger, alice, bruno, terms)
+		got, err := busy.Propose(1, busy.ledger, alice, bruno, terms)
+		if got != want || !errors.Is(err, wantErr) {
+			t.Errorf("%s: number %d and %v, but %d and %v if bruno has no treaties", name, got, err, want, wantErr)
+		}
+		if wantErr != nil {
+			continue
+		}
+		for _, b := range []*table{lone, busy} { // There is a limit to open proposals.
+			b.must(b.Close(1, b.ledger, alice, bruno, want))
+		}
+	}
+	if !reflect.DeepEqual(lone.Of(alice), busy.Of(alice)) {
+		t.Errorf("alice has %v, and %v if bruno has no treaties", busy.Of(alice), lone.Of(alice))
+	}
+}

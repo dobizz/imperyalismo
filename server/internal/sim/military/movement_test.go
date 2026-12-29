@@ -430,6 +430,32 @@ func TestSearchBudget(t *testing.T) {
 	}
 }
 
+// Long searches of one nation delay nobody else, whichever of the two has its turn first.
+func TestSearchesOfOthersCostNothing(t *testing.T) {
+	t.Parallel()
+	for busy, quiet := range map[string]string{"france": "ottoman_empire", "ottoman_empire": "france"} {
+		t.Run(busy, func(t *testing.T) {
+			t.Parallel()
+			g := newLab(t)
+			_, japan := g.home("japan") // Out of reach, so the search visits the whole continent.
+			nation, capital := g.home(busy)
+			g.send(g.town(japan), g.add(nation, "pikemen", g.town(capital)))
+			other, home := g.home(quiet)
+			at := g.town(home)
+			land := slices.IndexFunc(at.Neighbours(), func(h world.Hex) bool { return !g.w.Tile(h).Terrain.IsSea() })
+			unit := g.add(other, "pikemen", at)
+			g.send(at.Neighbours()[land], unit)
+			g.advance(g.all)
+			if g.m.ready[nation-1] < g.tick+2 {
+				t.Fatal("the search was short, so this tests nothing")
+			}
+			if !slices.ContainsFunc(g.marches(), func(x world.March) bool { return x.Unit == unit.ID }) {
+				t.Errorf("the unit of %s waits for the searches of %s", quiet, busy)
+			}
+		})
+	}
+}
+
 func TestOrdersEndWithTheUnit(t *testing.T) {
 	t.Parallel()
 	g := newLab(t)

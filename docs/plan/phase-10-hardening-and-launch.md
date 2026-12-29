@@ -6,7 +6,7 @@ Safe to open to the public.
 
 ## P10-01: Side-channel tests
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-05, P6-13, P4-11
 - **Files:** `server/internal/sim/vision`
 - **Do:** Add one test for each row of the side-channel table in anti-cheat.md.

@@ -8,6 +8,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -199,4 +201,25 @@ func TestFollowWaitsForAView(t *testing.T) {
 			t.Errorf("message %d is out of order", i)
 		}
 	}
+}
+
+// Nobody hears that somebody else comes, stays or goes: what the others get is what they would get anyway.
+func TestNobodyHearsOfAVisit(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		quiet := func(when string) {
+			t.Helper()
+			for range 5 {
+				m := alice.next()
+				if d := m.GetViewDelta(); !proto.Equal(d, &pb.ViewDelta{Sequence: d.GetSequence(), Tick: d.GetTick()}) || d == nil {
+					t.Errorf("%s: %v", when, m)
+				}
+			}
+		}
+		quiet("alone")
+		bob, _ := s.join("bob")
+		quiet("bob has come")
+		_ = bob.conn.CloseNow()
+		quiet("bob has gone")
+	})
 }

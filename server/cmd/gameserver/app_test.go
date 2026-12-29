@@ -99,6 +99,9 @@ func TestServesWithoutDatabaseAndShutsDown(t *testing.T) {
 		{"no socket without the origin", public, "/ws/matches/1", http.StatusForbidden},
 		{"not ready while the database is down", public, "/readyz", http.StatusServiceUnavailable},
 		{"no metrics on the public port", public, "/metrics", http.StatusNotFound},
+		{"no profiles on the public port", public, "/debug/pprof/", http.StatusNotFound},
+		{"no variables on the public port", public, "/debug/vars", http.StatusNotFound},
+		{"no logs on the public port", public, "/logs", http.StatusNotFound},
 		{"metrics on the private port", private, "/metrics", http.StatusOK},
 		{"no API on the private port", private, "/healthz", http.StatusNotFound},
 	}

@@ -57,7 +57,7 @@ A player names a unit by an ID that belongs to that player alone.
 
 ### Side channels
 
-Removing hidden units is not enough. Each leak below has a test in P3 or P10.
+Removing hidden units is not enough. Each leak below has at least one test that fails when its rule is broken. They are listed by row in `server/internal/sim/vision/sidechannels_test.go`, where a check fails for a row without a test, so add both together.
 
 | Leak | Rule |
 | --- | --- |

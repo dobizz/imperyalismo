@@ -3,6 +3,8 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +20,7 @@ import (
 
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/content"
@@ -37,6 +40,8 @@ const (
 	origin  = "https://play.example"
 	matchID = store.MatchID("match-1")
 	step    = match.TickLength
+	// siteSeed is the seed of the match of a site.
+	siteSeed = "sixteen byte seed"
 )
 
 var errDatabase = errors.New("the database is gone")
@@ -187,7 +192,7 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 	}
 	var err error
 	s.game, err = state.New(state.Config{
-		Content: set, Seed: []byte("sixteen byte seed"), Seats: map[kernel.Seat]string{1: "venice", 2: "ming_china", 3: "ottoman_empire"},
+		Content: set, Seed: []byte(siteSeed), Seats: map[kernel.Seat]string{1: "venice", 2: "ming_china", 3: "ottoman_empire"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1102,5 +1107,68 @@ func TestParseID(t *testing.T) {
 		if id, ok := parseID(text); ok != want || ok && formatID(id) != text {
 			t.Errorf("parseID(%q) = %v, %v", text, id, ok)
 		}
+	}
+}
+
+// The seed and the hashes of the state would tell everything that is hidden, so no message has them, not even as a part.
+func TestNoMessageHasTheSeedOrAHash(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		secrets := map[string][]byte{"seed": []byte(siteSeed)}
+		hashNow := func() {
+			synctest.Wait() // The match does nothing before the next tick.
+			hash, err := s.game.Hash()
+			if err != nil {
+				t.Fatal(err)
+			}
+			secrets[fmt.Sprintf("hash of tick %d", s.game.Tick())] = hash[:]
+		}
+		hashNow()
+		var sent [][]byte
+		alice := s.connect("alice")
+		alice.say(hello(protocolVersion))
+		alice.say(ping(1))
+		alice.say(train(1, "venice"))
+		for len(sent) < 12 {
+			hashNow()
+			_, data, err := alice.conn.Read(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			sent = append(sent, data)
+		}
+		for name, secret := range secrets {
+			for _, form := range [][]byte{secret, []byte(hex.EncodeToString(secret)), []byte(base64.StdEncoding.EncodeToString(secret))} {
+				if slices.ContainsFunc(sent, func(data []byte) bool { return bytes.Contains(data, form) }) {
+					t.Errorf("a message has the %s", name)
+				}
+			}
+		}
+	})
+}
+
+// Nor may a field be made for them.
+func TestNoFieldForTheSeedOrAHash(t *testing.T) {
+	seen := map[protoreflect.FullName]bool{}
+	var look func(protoreflect.MessageDescriptor)
+	look = func(d protoreflect.MessageDescriptor) {
+		if seen[d.FullName()] {
+			return
+		}
+		seen[d.FullName()] = true
+		for i := range d.Fields().Len() {
+			f := d.Fields().Get(i)
+			for _, word := range strings.Split(string(f.Name()), "_") {
+				if slices.Contains([]string{"seed", "hash", "checksum", "digest"}, word) {
+					t.Errorf("%s is sent to players", f.FullName())
+				}
+			}
+			if f.Message() != nil {
+				look(f.Message())
+			}
+		}
+	}
+	look((&pb.ServerMessage{}).ProtoReflect().Descriptor())
+	if len(seen) < 50 {
+		t.Errorf("only %d messages, so this looks at too little", len(seen))
 	}
 }

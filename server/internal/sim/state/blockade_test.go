@@ -48,6 +48,12 @@ func channel(t *testing.T, edits ...func(fstest.MapFS)) (m *Match, port world.Pr
 	return m, port
 }
 
+// slowLand keeps ships the faster way for cargo in a match of quickFleets.
+func slowLand(files fstest.MapFS) {
+	file := files["balance/economy.yaml"]
+	file.Data = regexp.MustCompile(`(key: cargo_speed_land .*\n\s*value: )\d+`).ReplaceAll(file.Data, []byte("${1}25000"))
+}
+
 func blockadesOf(t *testing.T, m *Match, seat kernel.Seat) []*pb.Blockade {
 	t.Helper()
 	view, ok := m.View(seat)
@@ -139,10 +145,7 @@ func TestCedeEndsBlockades(t *testing.T) {
 // nation buys passes the same fleet.
 func TestCaptureInAMatch(t *testing.T) {
 	t.Parallel()
-	m, _ := channel(t, quickFleets, func(files fstest.MapFS) { // Ships stay the faster way.
-		file := files["balance/economy.yaml"]
-		file.Data = regexp.MustCompile(`(key: cargo_speed_land .*\n\s*value: )\d+`).ReplaceAll(file.Data, []byte("${1}25000"))
-	})
+	m, _ := channel(t, quickFleets, slowLand)
 	s := m.State()
 	england, france, portugal := nationAt(t, m, 1), nationAt(t, m, 2), nationAt(t, m, third)
 	give(t, m, france, economy.Money, 100_000_000)
