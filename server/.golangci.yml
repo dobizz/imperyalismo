@@ -42,6 +42,55 @@ linters:
             - github.com/dobizz/imperyalismo/server/internal/sim/kernel$
             - github.com/dobizz/imperyalismo/server/internal/sim/trade$
             - github.com/dobizz/imperyalismo/server/internal/store$
+        # Payment reaches a match only through the choice of a nation in the lobby, see "Fairness guard" in
+        # docs/design/monetization.md. internal/billing/imports_test.go has the same rules, also for what is imported indirectly,
+        # and internal/billing/lint_test.go proves that these here work.
+        payment-stays-out:
+          files:
+            - "!**/internal/billing/**"
+            - "!**/internal/lobby/**"
+            - "!**/cmd/admin/**"
+            - "!**/cmd/e2edb/**"
+            - "!**/cmd/gameserver/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/dobizz/imperyalismo/server/internal/billing", desc: "only the lobby and programs may ask what a player has paid for" }
+        # These two hold for tests as well.
+        sim-knows-no-payment:
+          files:
+            - "**/internal/sim/**"
+          deny:
+            - { pkg: "github.com/dobizz/imperyalismo/server/internal/billing", desc: "payment never changes a match" }
+        billing-knows-no-sim:
+          files:
+            - "**/internal/billing/**"
+          deny:
+            - { pkg: "github.com/dobizz/imperyalismo/server/internal/sim", desc: "payment never changes a match" }
+        # Allow lists, so that the two share no code and a new package is refused until somebody allows it. In particular the
+        # simulation cannot read entitlements from the store or ask the lobby.
+        sim-imports:
+          files:
+            - "**/internal/sim/**"
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - google.golang.org/protobuf
+            - github.com/dobizz/imperyalismo/server/internal/content$
+            - github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1$
+            - github.com/dobizz/imperyalismo/server/internal/sim/
+        billing-imports:
+          files:
+            - "**/internal/billing/**"
+            - "!**/internal/billing/billingtest/**"
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - golang.org/x/oauth2
+            - github.com/dobizz/imperyalismo/server/internal/auth$
+            - github.com/dobizz/imperyalismo/server/internal/billing
+            - github.com/dobizz/imperyalismo/server/internal/store$
         # A brain gets only messages of the protocol. These are allow lists, so that a new package is
         # refused until somebody allows it. internal/bots/imports_test.go has the same ones.
         bot-brains:
