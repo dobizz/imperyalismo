@@ -500,9 +500,24 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 	t.Parallel()
 	m := newTestMatch(t)
 	play(t, m, 60)
+	// The hash of a match also covers its systems. What they remember takes most of the time and is no field of the
+	// state, so this loop has none of them.
+	bare, err := kernel.NewLoop([]byte("sixteen byte seed"), m.State())
+	if err != nil {
+		t.Fatal(err)
+	}
 	encode := func() []byte {
-		h := hash(t, m)
+		h, err := kernel.HashState(bare)
+		if err != nil {
+			t.Fatal(err)
+		}
 		return h[:]
+	}
+	// The hash of the match covers the same state.
+	before, bareBefore := hash(t, m), encode()
+	give(t, m, 1, economy.Money, 1)
+	if hash(t, m) == before || bytes.Equal(encode(), bareBefore) {
+		t.Error("a change to the state does not change both hashes")
 	}
 	// The hash of the content covers these.
 	skip := []string{
