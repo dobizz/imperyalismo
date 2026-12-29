@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import { chooseName, expect, nextMinute, signIn, test } from "./fixtures";
 
 // The economy moves once a minute, and the server of this test builds a farm in one of them.
@@ -32,6 +32,46 @@ async function harvest(panel: Locator): Promise<number> {
   return Number(/Taken from the land \+([\d,.]+)/.exec(text)?.[1]?.replaceAll(",", "") ?? 0);
 }
 
+/**
+ * Stands between a page and its game socket, so that a test can keep back what the server sends after the result of a
+ * command. Views always come after it, but usually too soon to see what the page shows in between. Call it before the
+ * page opens a socket.
+ */
+async function lateViews(page: Page) {
+  const COMMAND_RESULT = 0x22; // How a ServerMessage with a command_result begins: field 4, with a length.
+  let answered: (() => void) | undefined;
+  let kept: (() => void)[] | undefined;
+  await page.routeWebSocket(/\/ws\/matches\//, (socket: WebSocketRoute) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      if (kept) {
+        kept.push(() => socket.send(message));
+        return;
+      }
+      socket.send(message);
+      if (answered && typeof message !== "string" && message[0] === COMMAND_RESULT) {
+        kept = [];
+        answered();
+        answered = undefined;
+      }
+    });
+  });
+  return {
+    /** Keeps back all that follows the next result. The promise that it returns ends with that result. */
+    afterResult: () =>
+      new Promise<void>((resolve) => {
+        answered = resolve;
+      }),
+    release() {
+      const messages = kept ?? [];
+      kept = undefined;
+      for (const send of messages) {
+        send();
+      }
+    },
+  };
+}
+
 async function expectNoSidewaysScroll(panel: Locator) {
   expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 }
@@ -42,6 +82,7 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await page.goto("/");
   await signIn(page, "alice");
   await chooseName(page, "Lapulapu");
+  const views = await lateViews(page);
   await page.goto(`/match/${await startMatch(page, baseURL ?? "")}`);
 
   await button(page, "Economy").click({ timeout: 30_000 });
@@ -144,7 +185,7 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await shot("stock-desktop");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await writeRule(page);
+  await writeRule(page, views);
   await button(page, "Economy").press("Enter");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
@@ -152,7 +193,7 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
 });
 
 /** Adds a standing order by hand. The server says what it would do before and after it is saved. */
-async function writeRule(page: Page) {
+async function writeRule(page: Page, views: Awaited<ReturnType<typeof lateViews>>) {
   await button(page, "Standing orders").click();
   const panel = page.getByRole("region", { name: "Standing orders" });
   await button(page, "Write a new rule").click();
@@ -167,10 +208,18 @@ async function writeRule(page: Page) {
   const rule = panel.getByRole("region", { name: "The rule" });
   await expect(rule).toContainText(words);
   await expect(rule).toContainText(does);
+  // Between the answer of the server and the view with the rule, the page must not look as if nothing was saved.
+  const answered = views.afterResult();
   await button(page, "Add the rule").click();
-  const entry = panel.getByRole("listitem");
+  await answered;
+  await button(page, "Rules").click();
+  await expect(panel).toContainText("Your new rule has been sent.");
+  await expect(panel.getByRole("listitem")).toHaveCount(0);
+  views.release();
+  const entry = panel.getByRole("listitem").filter({ hasText: words });
   await expect(entry).toContainText(words);
   await expect(entry).toContainText(does);
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
   await page.keyboard.press("Escape");
 }
 

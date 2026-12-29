@@ -49,7 +49,9 @@ export function ReservesPage({ store, ...props }: PageProps & { store: MatchStor
         Your rules never spend below these amounts. What you order yourself, food, upkeep, debts and
         treaty payments are not bound by them.
       </p>
-      {reserves.length === 0 && <p>There is no reserve yet. The rules may spend everything.</p>}
+      {reserves.length === 0 && keeping.length === 0 && (
+        <p>There is no reserve yet. The rules may spend everything.</p>
+      )}
       <ul className="entries">
         {[...reserves]
           .sort((a, b) => a.good.localeCompare(b.good))
@@ -114,6 +116,7 @@ export function ReservesPage({ store, ...props }: PageProps & { store: MatchStor
           <button type="submit" className="button" aria-disabled={busy}>
             {old ? "Change the reserve" : "Set the reserve"}
           </button>
+          {busy && !old && <span className="hint">Sent…</span>}
         </div>
       </form>
       {draft && rules.length > 0 && (

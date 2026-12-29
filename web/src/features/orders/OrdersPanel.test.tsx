@@ -331,6 +331,144 @@ test("what is typed while the server answers stays", async () => {
   expect(value("At least")).toBe("9");
 });
 
+/** The server accepts the oldest command at the tick after that of the view, which comes later. */
+const accepted = (tick = 301) => done({ status: "accepted", tick });
+
+test("the examples never show between the answer and the view with the first rule", async () => {
+  await open([]);
+  await click(TRAIN);
+  await click("Add the rule");
+  await accepted(302);
+  expect(screen.getByRole("heading", { name: "New rule" })).toBeDefined();
+  expect(text()).toContain("Sent…");
+  await click("Add the rule");
+  expect(fake.sent).toHaveLength(1);
+  await click("Rules");
+  const sent = "Your new rule has been sent.";
+  expect(text()).toContain(sent);
+  expect(text()).not.toContain("For example");
+  show(ordersView([], { tick: 301 })); // It was on its way already.
+  await pass();
+  expect(text()).toContain(sent);
+  show(ordersView([rule(1, train)], { tick: 302 }));
+  await pass();
+  expect(entries()).toHaveLength(1);
+  expect(entries()[0]?.textContent).toContain(TRAIN);
+  expect(text()).not.toContain(sent);
+  await click("Write a rule");
+  expect(value("At least")).toBe("");
+});
+
+test("the builder goes back to the list with the view that has the rule", async () => {
+  await open([]);
+  await click(TRAIN);
+  await click("Add the rule");
+  await accepted();
+  show(ordersView([rule(1, train)], { tick: 301 }));
+  await pass();
+  expect(screen.getByRole("heading", { name: "Your rules" })).toBeDefined();
+  expect(entries()).toHaveLength(1);
+});
+
+test("the examples come back if the server refuses the first rule", async () => {
+  await open([]);
+  await click(TRAIN);
+  await click("Add the rule");
+  await click("Rules");
+  expect(text()).not.toContain("For example");
+  await done(refused(CommandResultCode.NOT_ABLE));
+  expect(text()).toContain("For example");
+  expect(screen.getByRole("alert")).toBeDefined();
+});
+
+test.each<[string, () => Promise<void>, SentRule[]]>([
+  ["paused", () => click(`Turn off: ${TRAIN}`), [rule(3, train, { on: false }), rule(1, buy)]],
+  ["moved", () => click(`Down: ${TRAIN}`), [rule(1, buy), rule(3, train)]],
+  [
+    "removed",
+    async () => {
+      await click(`Remove: ${TRAIN}`);
+      await click("Remove it");
+    },
+    [rule(1, buy)],
+  ],
+])("a rule that is %s stays busy until the view shows it", async (_, order, after) => {
+  await open([rule(3, train), rule(1, buy)]);
+  await order();
+  await accepted();
+  expect(text()).toContain("Sent…");
+  await click(`Turn off: ${TRAIN}`); // Does nothing, because the list is out of date.
+  await click(`Change: ${TRAIN}`);
+  expect(fake.sent).toHaveLength(1);
+  show(ordersView(after, { tick: 301 }));
+  await pass();
+  expect(text()).not.toContain("Sent…");
+  expect(entries()).toHaveLength(after.length);
+});
+
+test("a changed rule shows in the list only as the view has it", async () => {
+  await open([rule(3, train)]);
+  await click(`Change: ${TRAIN}`);
+  type("At least", "9");
+  await click("Save the rule");
+  await accepted();
+  await click("Rules");
+  expect(entries()[0]?.textContent).toContain("Sent…");
+  const value = { province: "vienna", level: WorkerLevel.ARTISAN, count: 9 };
+  show(ordersView([rule(3, { case: "trainWorkers", value })], { tick: 301 }));
+  await pass();
+  expect(entries()[0]?.textContent).toContain("Keep at least 9 artisans");
+  expect(text()).not.toContain("Sent…");
+});
+
+test("the last rule stays until the view is without it", async () => {
+  await open([rule(3, train)]);
+  await click(`Remove: ${TRAIN}`);
+  await click("Remove it");
+  await accepted();
+  expect(entries()).toHaveLength(1);
+  expect(text()).toContain("Sent…");
+  show(ordersView([], { tick: 301 }));
+  await pass();
+  expect(text()).toContain("For example");
+});
+
+test("the first reserve is not missing between the answer and the view", async () => {
+  await open([], "Reserves");
+  type("Ducats to keep", "5");
+  await click("Set the reserve");
+  await accepted();
+  expect(text()).not.toContain("There is no reserve yet");
+  expect(text()).toContain("Sent…");
+  expect(value("Ducats to keep")).toBe("5");
+  const standingOrders = create(StandingOrdersSchema, { reserves: [{ amount: 5_000n }] });
+  show({ ...ordersView([], { tick: 301 }), standingOrders });
+  await pass();
+  expect(entries()[0]?.textContent).toContain("Keep 5 ducats.");
+  expect(value("Ducats to keep")).toBe("");
+  expect(text()).not.toContain("Sent…");
+});
+
+test("an answer without a tick waits for the next view", async () => {
+  await open([rule(3, train)]);
+  await click(`Turn off: ${TRAIN}`);
+  await accepted(0);
+  expect(text()).toContain("Sent…");
+  show(ordersView([rule(3, train, { on: false })], { tick: 301 }));
+  await pass();
+  expect(text()).not.toContain("Sent…");
+});
+
+test("nothing waits for a view once the connection has ended", async () => {
+  await open([rule(3, train)]);
+  await click(`Turn off: ${TRAIN}`);
+  await accepted();
+  expect(text()).toContain("Sent…");
+  await act(async () => fake.set({ connection: { phase: "ended", reason: "replaced" } }));
+  await pass();
+  expect(text()).not.toContain("Sent…");
+});
+
 test("a server that is busy is asked again, and then the player is told", async () => {
   await open([rule(3, train)]);
   await looked("unanswered");
