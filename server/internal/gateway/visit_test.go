@@ -57,15 +57,12 @@ func (p *player) reports() (list []*pb.AwayReport) {
 	synctest.Wait()
 	for range 3 { // The pong may overtake views, but not those of the ticks before.
 		p.say(ping(1))
-		for {
-			m := p.next()
+		p.until("a pong", func(m *pb.ServerMessage) bool {
 			if r := m.GetAwayReport(); r != nil {
 				list = append(list, r)
 			}
-			if m.GetPong() != nil {
-				break
-			}
-		}
+			return m.GetPong() != nil
+		})
 		time.Sleep(step)
 		synctest.Wait()
 	}

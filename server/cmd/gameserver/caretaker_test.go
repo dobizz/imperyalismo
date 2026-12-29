@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
@@ -101,18 +102,15 @@ func TestACaretakerLooksAfterASeat(t *testing.T) {
 		t.Fatal(err)
 	}
 	view := false
-	for {
-		got := bob.next()
+	report := bob.until("the report", func(got *pb.ServerMessage) bool {
 		view = view || got.GetViewSnapshot() != nil
 		if view && running.Away(2) {
 			t.Fatal("bob sees the match, and is still taken to be away")
 		}
-		if r := got.GetAwayReport(); r != nil {
-			if r.GetCaretakerSinceTick() != hour || r.GetLastVisitTick() != 0 {
-				t.Errorf("the report is %v", r)
-			}
-			break
-		}
+		return got.GetAwayReport() != nil
+	}).GetAwayReport()
+	if report.GetCaretakerSinceTick() != hour || report.GetLastVisitTick() != 0 {
+		t.Errorf("the report is %v", report)
 	}
 	eventually(t, "the caretaker to go", func() bool { return scrape(t, a, "bots_running 0") })
 	eventually(t, "the visit to be noted", func() bool {

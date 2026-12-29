@@ -21,6 +21,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/content"
+	"github.com/dobizz/imperyalismo/server/internal/gateway/sockettest"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
@@ -30,7 +31,7 @@ import (
 
 // Most tests run a real match on the real game data in a synctest bubble, over connections in memory. Time
 // passes only when every goroutine waits, so tests of time limits are exact and quick, and a goroutine that
-// outlives a test or a test that would wait for ever makes it fail.
+// outlives a test makes it fail. A wait for a message needs a limit even so, because the match goes on for ever.
 
 const (
 	origin  = "https://play.example"
@@ -357,8 +358,14 @@ func (p *player) write(kind websocket.MessageType, data []byte) {
 	}
 }
 
-func (p *player) read() (*pb.ServerMessage, error) {
-	_, data, err := p.conn.Read(p.t.Context())
+// patience is how long a client waits for a message, and patienceForEnd for the end of the socket.
+const (
+	patience       = 30 * time.Second
+	patienceForEnd = 3 * time.Minute
+)
+
+func (p *player) read(ctx context.Context) (*pb.ServerMessage, error) {
+	_, data, err := p.conn.Read(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -366,28 +373,25 @@ func (p *player) read() (*pb.ServerMessage, error) {
 	return m, proto.Unmarshal(data, m)
 }
 
+// until reads until found reports true, and returns the last message. It fails if that takes too long.
+func (p *player) until(what string, found func(*pb.ServerMessage) bool) (last *pb.ServerMessage) {
+	p.t.Helper()
+	if err := sockettest.Until(p.t.Context(), patience, what, p.read, func(m *pb.ServerMessage) bool { last = m; return found(m) }); err != nil {
+		p.t.Fatal(err)
+	}
+	return last
+}
+
 // next returns the next message, but skips the history of the chat, which may come at any time after the Welcome.
 func (p *player) next() *pb.ServerMessage {
 	p.t.Helper()
-	for {
-		m, err := p.read()
-		if err != nil {
-			p.t.Fatalf("read: %v", err)
-		}
-		if m.GetChatHistory() == nil {
-			return m
-		}
-	}
+	return p.until("the next message", func(m *pb.ServerMessage) bool { return m.GetChatHistory() == nil })
 }
 
 // result reads until the next result of a command.
 func (p *player) result() *pb.CommandResult {
 	p.t.Helper()
-	for {
-		if r := p.next().GetCommandResult(); r != nil {
-			return r
-		}
-	}
+	return p.until("the result of a command", func(m *pb.ServerMessage) bool { return m.GetCommandResult() != nil }).GetCommandResult()
 }
 
 func (p *player) wantResult(n int, code pb.CommandResultCode, tick uint32) {
@@ -409,16 +413,14 @@ func (p *player) wantClosed(want closing) time.Duration {
 func (p *player) untilClosed(want closing) (took time.Duration, before []*pb.ServerMessage) {
 	p.t.Helper()
 	start := time.Now()
-	for {
-		m, err := p.read()
-		if err != nil {
-			if got, ok := errors.AsType[websocket.CloseError](err); !ok || got.Code != want.code || got.Reason != want.text && want != errTooBig {
-				p.t.Errorf("closed with %v, want %d %s", err, want.code, want.text)
-			}
-			return time.Since(start), before
-		}
+	err := sockettest.Until(p.t.Context(), patienceForEnd, "the end", p.read, func(m *pb.ServerMessage) bool {
 		before = append(before, m)
+		return false
+	})
+	if got, ok := errors.AsType[websocket.CloseError](err); !ok || got.Code != want.code || got.Reason != want.text && want != errTooBig {
+		p.t.Errorf("closed with %v, want %d %s", err, want.code, want.text)
 	}
+	return time.Since(start), before
 }
 
 func (s *site) province(seat kernel.Seat) string {
@@ -701,11 +703,12 @@ func TestCommands(t *testing.T) {
 		bob.say(train(1, foreign))
 		bob.wantResult(1, accepted, tick+2)
 		bob.say(ping(1))
-		for m := bob.next(); m.GetPong() == nil; m = bob.next() {
+		bob.until("a pong", func(m *pb.ServerMessage) bool {
 			if m.GetCommandResult() != nil {
 				t.Errorf("bob got %v", m)
 			}
-		}
+			return m.GetPong() != nil
+		})
 		for _, c := range s.log.stored {
 			if c.Source != store.SourceWeb || c.Seat != 1 && c.Seat != 2 {
 				t.Errorf("stored %+v", c)
@@ -956,24 +959,18 @@ func TestANewOwnerMeetsTheSocketOfTheOldOne(t *testing.T) {
 		dora := s.connect("dora")
 		dora.say(hello(protocolVersion))
 		var read []string
-		until := func(done func(m *pb.ServerMessage) bool) {
-			for {
-				m, err := dora.read()
-				if err != nil {
-					t.Fatal(err)
-				}
+		until := func(what string, done func(m *pb.ServerMessage) bool) {
+			dora.until(what, func(m *pb.ServerMessage) bool {
 				for _, old := range m.GetChatHistory().GetMessages() {
 					read = append(read, old.GetBody())
 				}
 				if m.GetChatMessage() != nil {
 					read = append(read, m.GetChatMessage().GetBody())
 				}
-				if done(m) {
-					return
-				}
-			}
+				return done(m)
+			})
 		}
-		until(func(m *pb.ServerMessage) bool { return m.GetChatHistory() != nil })
+		until("the history", func(m *pb.ServerMessage) bool { return m.GetChatHistory() != nil })
 		say("for dora")
 		if err := s.match.Resume(t.Context()); err != nil {
 			t.Fatal(err)
@@ -984,7 +981,7 @@ func TestANewOwnerMeetsTheSocketOfTheOldOne(t *testing.T) {
 				t.Errorf("alice still reads %q", body)
 			}
 		}
-		until(func(m *pb.ServerMessage) bool { return m.GetChatMessage() != nil })
+		until("a message", func(m *pb.ServerMessage) bool { return m.GetChatMessage() != nil })
 		if want := []string{"for those who play", "for dora"}; !slices.Equal(read, want) {
 			t.Errorf("dora reads %q, want %q", read, want)
 		}

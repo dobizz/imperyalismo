@@ -26,18 +26,11 @@ func askPreview(nonce uint32) *pb.ClientMessage {
 
 func (p *player) wantPreview(nonce uint32, code pb.PreviewResultCode) *pb.OrdersPreview {
 	p.t.Helper()
-	for {
-		m, err := p.read()
-		if err != nil {
-			p.t.Fatal(err)
-		}
-		if got := m.GetOrdersPreview(); got != nil {
-			if got.GetNonce() != nonce || got.GetCode() != code {
-				p.t.Errorf("preview %v, want number %d with %v", got, nonce, code)
-			}
-			return got
-		}
+	got := p.until("a preview", func(m *pb.ServerMessage) bool { return m.GetOrdersPreview() != nil }).GetOrdersPreview()
+	if got.GetNonce() != nonce || got.GetCode() != code {
+		p.t.Errorf("preview %v, want number %d with %v", got, nonce, code)
 	}
+	return got
 }
 
 // slowPreviews is a match whose previews wait until hold is closed, or fail.

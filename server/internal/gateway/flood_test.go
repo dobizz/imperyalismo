@@ -33,9 +33,7 @@ func (p *player) send(n int, m *pb.ClientMessage) {
 // pong reads until the answer to a ping.
 func (p *player) pong(nonce uint32) {
 	p.t.Helper()
-	for got := uint32(0); got != nonce; {
-		got = p.next().GetPong().GetNonce()
-	}
+	p.until(fmt.Sprintf("pong %d", nonce), func(m *pb.ServerMessage) bool { return m.GetPong().GetNonce() == nonce })
 }
 
 func TestCommandsWithoutAToken(t *testing.T) {
@@ -66,17 +64,14 @@ func TestCommandsWithoutAToken(t *testing.T) {
 		time.Sleep(messageEvery) // The same ID may be sent again.
 		alice.say(train(1, s.province(1)))
 		alice.say(train(1, s.province(1))) // Has no token, but its result is to come, so it gets no other.
-		for {
-			m := alice.next()
+		result := alice.until("the result", func(m *pb.ServerMessage) bool {
 			if m.GetPong() != nil {
 				t.Errorf("a pong without a token: %v", m)
 			}
-			if r := m.GetCommandResult(); r != nil {
-				if r.GetCode() != accepted {
-					t.Errorf("result %v", r)
-				}
-				return
-			}
+			return m.GetCommandResult() != nil
+		}).GetCommandResult()
+		if result.GetCode() != accepted {
+			t.Errorf("result %v", result)
 		}
 	})
 }
