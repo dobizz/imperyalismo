@@ -30,12 +30,12 @@ import (
 // A change of the guard match itself also needs new ones, and so another version, which running matches do not survive. So make
 // it together with a change of the rules.
 var recorded = []checkpoint{
-	{300, "9512c0e1c23e0d838248fd19ee25bd8ac555979ba091c571de4c8102b0dc2992"},
-	{9000, "0668d24c0282d50ed3ab58fde5c1f636114d7db78cfe1e3f59927a427587afe5"},
-	{18000, "530c8ccedd254abdb88610f22e1581cc1241e3a275044bfc1a207df641d133a1"},
-	{27000, "9612e698f8419924e8e8125093cd1b061109bf0ed10554292afb79928eb671a2"},
-	{36000, "fcd311ac416fc820705f08174bd126a403292acfeb65a2b6ace80101c3e254bc"},
-	{37200, "c166e18912f0d77a8b26397c5776de4c6998ec0adadc6e5f441599397dd03d9e"},
+	{300, "07831e969ccdeccdc46efebbb80f19fa15fc9841e8fcb9804bfa6671bfdfb2ea"},
+	{9000, "ea7bb430133975d3ff76cb18496009ecb7accfa6c69c6ac13c2b8a63896be515"},
+	{18000, "316d70541947e143e68871af5fd92b7611d7cf6e4a1b95232fcbf40dd0ab206c"},
+	{27000, "a98bf5b464bc67532732f66298941d3a94cbac4a6c2153b20f25d3a33f65acde"},
+	{36000, "a0bb862da5a9f773823a0718a78f9f53b65d1e876e637ea6a5be4876c914db25"},
+	{37200, "5f54060d872cdd67a3bf6fcd7a5ce19eeb2b5baba6910bfa79d1437693e5a3e7"},
 }
 
 // checkpoint is the state hash of the guard match after a tick. Several of them show when the rules begin to differ.

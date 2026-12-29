@@ -1,13 +1,16 @@
+import { useSyncExternalStore } from "react";
 import type { ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import type { Economy } from "../../net/view";
 import { RecruitmentSection } from "../military/RecruitmentSection";
 import { SiegeSection } from "../military/SiegeSection";
 import { formatMoney, formatShare } from "./amounts";
+import { CapitalSection } from "./CapitalSection";
 import { ConstructionSection } from "./ConstructionSection";
 import { type Catalogue, listAmounts } from "./catalogue";
 import { ProspectingSection } from "./ProspectingSection";
 import { countBlocked } from "./shortages";
+import { useCapitalMove } from "./useCapitalMove";
 import type { Orders } from "./useOrders";
 import { WorkersSection } from "./WorkersSection";
 import {
@@ -36,6 +39,11 @@ export function ProvincePage({
   select: (province: string) => void;
   store: MatchStore;
 }) {
+  const move = useCapitalMove(store, orders);
+  const occupations = useSyncExternalStore(
+    store.subscribe,
+    () => store.getState().view?.occupations,
+  );
   const provinces = [...economy.provinces.values()]
     .map((province) => ({ province, name: catalogue.province(province.province) }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -44,6 +52,7 @@ export function ProvincePage({
     return <p>The nation has no provinces.</p>;
   }
   const key = shown.province;
+  const occupation = occupations?.get(key);
   return (
     <>
       <div>
@@ -80,6 +89,14 @@ export function ProvincePage({
         province={shown}
         catalogue={catalogue}
         orders={orders}
+      />
+      <CapitalSection
+        key={`capital ${key}`}
+        province={shown}
+        economy={economy}
+        catalogue={catalogue}
+        move={move}
+        occupied={occupation?.occupying === false}
       />
       <WorkersSection
         key={`workers ${key}`}

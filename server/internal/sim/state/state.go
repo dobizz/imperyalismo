@@ -352,6 +352,9 @@ func (s *State) State(c *kernel.Coder) {
 	if c.Err() == nil && c.Since(19) {
 		s.Board.StateSeasons(c)
 	}
+	if c.Err() == nil && c.Since(20) {
+		s.Economy.StateMoves(c)
+	}
 	if c.Err() == nil && c.Since(5) {
 		s.Military.CodeChance(c) // It stays the last thing.
 	}

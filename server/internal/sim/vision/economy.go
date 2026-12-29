@@ -233,6 +233,7 @@ func (v *Vision) viewProvince(r *economy.ProvinceReport) *pb.ProvinceEconomy {
 		ArtisanTraining: viewTraining(r.People.TrainArtisans, r.Artisans),
 		MasterTraining:  viewTraining(r.People.TrainMasters, r.Masters),
 		Survey:          viewSurvey(r.Survey),
+		CapitalMove:     viewCapitalMove(r.Move),
 		Deposits:        viewDeposits(r.Deposits),
 		Unrest:          uint32(r.Unrest), UnrestPerHour: int32(r.UnrestPerHour),
 		LoadBase: uint32(r.Load.Base), LoadPopulation: uint32(r.Load.Population),
@@ -351,7 +352,7 @@ func equalProvinces(a, b *pb.ProvinceEconomy) bool {
 		slices.EqualFunc(a.GetBuildings(), b.GetBuildings(), equalBuildings) &&
 		slices.EqualFunc(a.GetQueue(), b.GetQueue(), equalConstructions) &&
 		slices.EqualFunc(a.GetCanBuild(), b.GetCanBuild(), equalChoices) &&
-		equalSurvey(a.GetSurvey(), b.GetSurvey()) && a.GetHarbour() == b.GetHarbour() &&
+		equalSurvey(a.GetSurvey(), b.GetSurvey()) && equalCapitalMove(a.GetCapitalMove(), b.GetCapitalMove()) && a.GetHarbour() == b.GetHarbour() &&
 		slices.EqualFunc(a.GetRecruitment(), b.GetRecruitment(), equalRecruitments) &&
 		slices.EqualFunc(a.GetDeposits(), b.GetDeposits(), equalDeposits)
 }
@@ -375,6 +376,21 @@ func equalConstructions(a, b *pb.Construction) bool {
 
 func equalChoices(a, b *pb.BuildingChoice) bool {
 	return a.GetBuilding() == b.GetBuilding() && slices.Equal(a.GetGoods(), b.GetGoods())
+}
+
+// viewCapitalMove is for the owner of the province alone, like the rest of its economy.
+//
+//nolint:gosec // Ticks of work are small and never negative.
+func viewCapitalMove(r economy.MoveReport) *pb.CapitalMove {
+	if !r.Ordered {
+		return nil
+	}
+	return &pb.CapitalMove{Done: uint32(r.Done), Needed: uint32(r.Time), Wait: viewWaits[r.Wait], Missing: viewAmounts(r.Missing)}
+}
+
+func equalCapitalMove(a, b *pb.CapitalMove) bool {
+	return (a == nil) == (b == nil) && a.GetDone() == b.GetDone() && a.GetNeeded() == b.GetNeeded() &&
+		a.GetWait() == b.GetWait() && slices.EqualFunc(a.GetMissing(), b.GetMissing(), equalStock)
 }
 
 // economyDelta returns what turns one economy of a nation into another, or nil if they are the same.

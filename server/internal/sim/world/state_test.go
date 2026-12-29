@@ -214,3 +214,37 @@ func TestSetOwner(t *testing.T) {
 		t.Errorf("an unknown nation: %v", err)
 	}
 }
+
+func TestSetCapital(t *testing.T) {
+	w, err := world.New(worldtest.Content(), worldtest.Nations())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sea, land world.ProvinceID
+	n, _ := w.Nation(1)
+	for p := range w.Provinces() {
+		if p.Sea {
+			sea = p.ID
+		} else if p.ID != n.Capital {
+			land = p.ID
+		}
+	}
+	other, _ := w.Nation(2)
+	if err := w.SetCapital(1, land); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := w.Nation(1); n.Capital != land {
+		t.Errorf("the capital is %d, want %d", n.Capital, land)
+	}
+	if n, _ := w.Nation(2); n.Capital != other.Capital {
+		t.Error("another nation has another capital")
+	}
+	for name, got := range map[string]error{"a sea zone": w.SetCapital(1, sea), "nothing": w.SetCapital(1, 0)} {
+		if !errors.Is(got, world.ErrNoLand) {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if err := w.SetCapital(99, land); !errors.Is(err, world.ErrNoNation) {
+		t.Errorf("an unknown nation: %v", err)
+	}
+}

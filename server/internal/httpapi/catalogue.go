@@ -37,6 +37,9 @@ type (
 		// SurveyCost is what it takes to survey a province, and SurveyMinutes how long, in economy ticks.
 		SurveyCost    []amountView `json:"survey_cost"`
 		SurveyMinutes int64        `json:"survey_minutes"`
+		// CapitalMoveCost and CapitalMoveMinutes are the same for moving the capital.
+		CapitalMoveCost    []amountView `json:"capital_move_cost"`
+		CapitalMoveMinutes int64        `json:"capital_move_minutes"`
 		// Movement is what the client needs to show a way before it orders it.
 		Movement movementView `json:"movement"`
 		// Units are the unit types. What a nation pays for one is in its view, as technologies change it.
@@ -322,6 +325,8 @@ func newCatalogueView(set *content.Set) catalogueView {
 	view.ArtisanCost, view.MasterCost = viewCost(artisan), viewCost(master)
 	survey, minutes := economy.SurveyCost(set)
 	view.SurveyCost, view.SurveyMinutes = viewCost(survey), minutes
+	move, minutes := economy.CapitalMoveCost(set)
+	view.CapitalMoveCost, view.CapitalMoveMinutes = viewCost(move), minutes
 	return view
 }
 

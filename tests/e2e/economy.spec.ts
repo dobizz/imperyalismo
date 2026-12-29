@@ -77,7 +77,7 @@ async function expectNoSidewaysScroll(panel: Locator) {
 }
 
 test("a player builds a farm and sees its output rise", async ({ page, baseURL }, testInfo) => {
-  test.setTimeout(6 * MINUTE);
+  test.setTimeout(9 * MINUTE);
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   await page.goto("/");
   await signIn(page, "alice");
@@ -186,6 +186,7 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await writeRule(page, views);
+  await moveCapital(page, views, (name) => testInfo.outputPath(name));
   await button(page, "Economy").press("Enter");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
@@ -220,6 +221,59 @@ async function writeRule(page: Page, views: Awaited<ReturnType<typeof lateViews>
   await expect(entry).toContainText(words);
   await expect(entry).toContainText(does);
   await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+}
+
+/** Moves the capital to another province, after a move that is cancelled. */
+async function moveCapital(
+  page: Page,
+  views: Awaited<ReturnType<typeof lateViews>>,
+  path: (name: string) => string,
+) {
+  await button(page, "Economy").click();
+  await button(page, "Provinces").click();
+  const panel = page.getByRole("region", { name: "Economy" });
+  const capital = panel.getByRole("region", { name: "Capital", exact: true });
+  const production = panel.getByRole("region", { name: "Production" });
+  const province = panel.getByLabel("Province");
+  const start = button(page, "Move the capital here");
+  let old = "";
+  let next = "";
+  for (const { value } of await options(province)) {
+    await province.selectOption(value);
+    await expect(capital).toBeVisible();
+    if ((await start.count()) > 0) {
+      next = value;
+    } else {
+      old = value;
+    }
+  }
+  expect([old, next]).not.toContain("");
+  await province.selectOption(next);
+  await expect(capital).toContainText("It costs 500 ducats and takes 1 minute.");
+  await capital.screenshot({ path: path("capital-offered.png") });
+
+  // The next minute ends a move, so it begins right after a minute has begun. Between the answer of the server and the
+  // view with the move, the page must not look as if nothing had been ordered.
+  await nextMinute(page);
+  const answered = views.afterResult();
+  await start.click();
+  await answered;
+  await expect(capital).toContainText("Sent…");
+  views.release();
+  await expect(capital).toContainText("The capital is moving here: 0 of 1 min done.");
+  await capital.screenshot({ path: path("capital-moving.png") });
+  await button(page, "Cancel the move").click();
+  await expect(start).toBeVisible();
+  await start.click();
+  await expect(button(page, "Cancel the move")).toBeVisible();
+  await expect(capital).toContainText("This is the capital of your nation.", {
+    timeout: 1.5 * MINUTE,
+  });
+  await expect(production).toContainText("The capital: its goods need no transport.");
+  await province.selectOption(old);
+  await expect(start).toBeVisible();
+  await expect(production).not.toContainText("The capital: its goods need no transport.");
   await page.keyboard.press("Escape");
 }
 

@@ -241,6 +241,12 @@ function DemandsForm({ mine, ...props }: TalksProps & { mine: ConferenceParty | 
             </label>
           );
         })}
+        {all.length > 0 && (
+          <p className="hint">
+            These points take the capital for the one of the start. If {name} has moved it, the
+            server counts the capital of now.
+          </p>
+        )}
         {full && <p className="hint">You can demand no more provinces than these.</p>}
       </fieldset>
       <div>

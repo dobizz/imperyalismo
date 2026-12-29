@@ -34,6 +34,7 @@ type nation struct {
 	foodBefore kernel.Quantity
 	// transport is what the nation could carry in the last economy tick, and what it did.
 	transport Transport
+	move      relocation // Of its capital, see capital.go.
 }
 
 // Stage says how solvent a nation is.

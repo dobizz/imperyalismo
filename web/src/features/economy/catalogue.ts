@@ -52,6 +52,8 @@ export interface SentCatalogue extends SentKnowledge, SentMilitary {
   master_cost: SentAmount[];
   survey_cost: SentAmount[];
   survey_minutes: number;
+  capital_move_cost: SentAmount[];
+  capital_move_minutes: number;
 }
 
 export interface Work {
@@ -86,6 +88,9 @@ export interface Catalogue {
   /** What a survey of a province costs, and how long it takes. */
   readonly surveyCost: readonly Amount[];
   readonly surveyMinutes: number;
+  /** The same for moving the capital. */
+  readonly capitalMoveCost: readonly Amount[];
+  readonly capitalMoveMinutes: number;
   /** Technologies, unit names and the calendar. */
   readonly knowledge: Knowledge;
   /** Cultures and the numbers of governance. Undefined until the data has loaded. */
@@ -137,6 +142,8 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     masterCost: amounts(sent?.master_cost ?? []),
     surveyCost: amounts(sent?.survey_cost ?? []),
     surveyMinutes: sent?.survey_minutes ?? 0,
+    capitalMoveCost: amounts(sent?.capital_move_cost ?? []),
+    capitalMoveMinutes: sent?.capital_move_minutes ?? 0,
     knowledge: newKnowledge(sent),
     governance: newGovernanceData(sent),
     military: newMilitaryData(sent),

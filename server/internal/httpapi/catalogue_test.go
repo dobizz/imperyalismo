@@ -84,6 +84,11 @@ func TestCatalogue(t *testing.T) {
 	if !slices.Equal(got.SurveyCost, []amountView{{"", money.Value}}) || got.SurveyMinutes != ticks.Value {
 		t.Errorf("a survey costs %+v and takes %d minutes", got.SurveyCost, got.SurveyMinutes)
 	}
+	money, _ = set.Balance.Get("capital_move_money")
+	ticks, _ = set.Balance.Get("capital_move_ticks")
+	if !slices.Equal(got.CapitalMoveCost, []amountView{{"", money.Value}}) || got.CapitalMoveMinutes != ticks.Value {
+		t.Errorf("moving a capital costs %+v and takes %d minutes", got.CapitalMoveCost, got.CapitalMoveMinutes)
+	}
 	land := 0
 	for _, p := range set.Map.All() {
 		if p.Type == content.ProvinceLand {

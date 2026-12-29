@@ -13,6 +13,8 @@ type OrderCase =
   | "cancelRecruitment"
   | "prospectProvince"
   | "cancelProspecting"
+  | "moveCapital"
+  | "cancelCapitalMove"
   | "postOffer"
   | "cancelOffer"
   | "setTariff"
@@ -60,6 +62,26 @@ export interface Orders {
   readonly problem: string;
   /** Forgets the problem, once the player has seen it. */
   readonly forget: () => void;
+}
+
+/**
+ * Waits until the view shows what a command did that ran at a tick. The answer to a command comes before that view,
+ * and may overtake others that are on their way. It also ends when no view will come any more.
+ */
+export function untilShown(store: MatchStore, ran: number): Promise<void> {
+  // The answer to a command that was sent twice has no tick. The next view shows what it did.
+  const tick = ran || (store.getState().view?.tick ?? 0) + 1;
+  return new Promise((resolve) => {
+    const look = () => {
+      const { view, connection } = store.getState();
+      if (!view || view.tick >= tick || connection.phase === "ended") {
+        stop();
+        resolve();
+      }
+    };
+    const stop = store.subscribe(look);
+    look();
+  });
 }
 
 /** Gives orders to the server. What they change shows only once the server says so. */

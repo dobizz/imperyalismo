@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { StandingRule } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Intention, MatchStore } from "../../net/matchStore";
-import { useOrders } from "../economy/useOrders";
+import { untilShown, useOrders } from "../economy/useOrders";
 import { EMPTY_FORM, formOf, type RuleForm, type RuleKind } from "./rules";
 import { describeOrdersProblem } from "./words";
 
@@ -16,26 +16,6 @@ export interface ReserveForm {
 }
 
 export const EMPTY_RESERVE: ReserveForm = { good: "", amount: "" };
-
-/**
- * Waits until the view shows what a command did that ran at a tick. The answer to a command comes before that view,
- * and may overtake others that are on their way. It also ends when no view will come any more.
- */
-function shown(store: MatchStore, ran: number): Promise<void> {
-  // The answer to a command that was sent twice has no tick. The next view shows what it did.
-  const tick = ran || (store.getState().view?.tick ?? 0) + 1;
-  return new Promise((resolve) => {
-    const look = () => {
-      const { view, connection } = store.getState();
-      if (!view || view.tick >= tick || connection.phase === "ended") {
-        stop();
-        resolve();
-      }
-    };
-    const stop = store.subscribe(look);
-    look();
-  });
-}
 
 /** What the player does with standing orders. It outlives the panel, so that closing that loses no draft. */
 export function useStandingOrders(store: MatchStore) {
@@ -61,7 +41,7 @@ export function useStandingOrders(store: MatchStore) {
     const outcome = await orders.ask(intention, describeOrdersProblem);
     const accepted = outcome.status === "accepted";
     if (accepted) {
-      await shown(store, outcome.tick);
+      await untilShown(store, outcome.tick);
     }
     setWaiting((now) => now.filter((one) => one !== intention));
     return accepted;

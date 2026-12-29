@@ -49,6 +49,7 @@ type ProvinceReport struct {
 	// free slot.
 	CanBuild []Building
 	Survey   SurveyReport
+	Move     MoveReport      // Of the capital to this province.
 	Deposits []DepositReport // Those that the owner knows, in map order.
 }
 
@@ -244,6 +245,7 @@ func (e *Economy) reportProvince(l *Ledger, owner world.NationID, at world.Provi
 		return t
 	}
 	r.Survey = e.reportSurvey(l, owner, &p, rests)
+	r.Move = e.reportMove(l, e.nation(owner), id, rests)
 	r.Deposits = reportDeposits(owner, &p, deposits)
 	r.Artisans = training(p.newArtisans, p.ruledArtisans, p.laborers, rules.artisanCost)
 	r.Masters = training(p.newMasters, p.ruledMasters, p.artisans, rules.masterCost)

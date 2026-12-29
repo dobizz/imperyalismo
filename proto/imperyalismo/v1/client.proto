@@ -115,6 +115,8 @@ message Command {
     SendSpy send_spy = 64;
     RecallSpy recall_spy = 65;
     DismissSpy dismiss_spy = 66;
+    MoveCapital move_capital = 67;
+    CancelCapitalMove cancel_capital_move = 68;
     EmbarkUnits embark_units = 70;
     DisembarkShips disembark_ships = 71;
     SetReserve set_reserve = 80;
@@ -311,6 +313,16 @@ message CancelProspecting {
   // The key of a province with a survey that the player ordered.
   string province = 1;
 }
+
+// MoveCapital moves the capital of the player's nation to another province that it owns and that nobody occupies, also if
+// the old capital is lost. It waits until the nation can pay for it, and takes a while. There is one move at a time.
+message MoveCapital {
+  // The key of the province.
+  string province = 1;
+}
+
+// CancelCapitalMove ends the move of the capital and gives back the part of its cost for the work that is not done.
+message CancelCapitalMove {}
 
 // PostOffer puts an offer on the world market. The server sets aside the goods, or the quantity times the price
 // in money. The result is NOT_ABLE if the nation lacks that, has too many offers or, to buy, has a debt.

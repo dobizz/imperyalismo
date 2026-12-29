@@ -256,7 +256,7 @@ type pair struct {
 	// foe is a rival whose units strike those of the player. All that is different about it is far away.
 	foe world.NationID
 	// Each of these is for one of the last hiddenChanges alone, see change.
-	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG, vassalRNG, voteRNG, fleetRNG *rand.Rand
+	supplyRNG, loanRNG, aboardRNG, siegeRNG, ordersRNG, warRNG, pactRNG, allyRNG, talksRNG, minorRNG, vassalRNG, voteRNG, fleetRNG, capitalRNG *rand.Rand
 	// board puts units of others aboard their ships, also aboard those that the player sees.
 	board bool
 	// besieged is the province that a rival besieges in the second match only, or 0.
@@ -297,20 +297,21 @@ func newPair(t *testing.T, set *content.Set, seed uint64) *pair {
 	t.Helper()
 	p := &pair{
 		t: t, rng: rand.New(rand.NewPCG(seed, 5)), //nolint:gosec // A repeatable test.
-		supplyRNG: rand.New(rand.NewPCG(seed, 6)),  //nolint:gosec // The same.
-		loanRNG:   rand.New(rand.NewPCG(seed, 7)),  //nolint:gosec // The same.
-		aboardRNG: rand.New(rand.NewPCG(seed, 8)),  //nolint:gosec // The same.
-		siegeRNG:  rand.New(rand.NewPCG(seed, 9)),  //nolint:gosec // The same.
-		ordersRNG: rand.New(rand.NewPCG(seed, 10)), //nolint:gosec // The same.
-		warRNG:    rand.New(rand.NewPCG(seed, 11)), //nolint:gosec // The same.
-		pactRNG:   rand.New(rand.NewPCG(seed, 12)), //nolint:gosec // The same.
-		allyRNG:   rand.New(rand.NewPCG(seed, 13)), //nolint:gosec // The same.
-		talksRNG:  rand.New(rand.NewPCG(seed, 14)), //nolint:gosec // The same.
-		minorRNG:  rand.New(rand.NewPCG(seed, 15)), //nolint:gosec // The same.
-		vassalRNG: rand.New(rand.NewPCG(seed, 16)), //nolint:gosec // The same.
-		voteRNG:   rand.New(rand.NewPCG(seed, 17)), //nolint:gosec // The same.
-		fleetRNG:  rand.New(rand.NewPCG(seed, 18)), //nolint:gosec // The same.
-		seats:     map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
+		supplyRNG:  rand.New(rand.NewPCG(seed, 6)),  //nolint:gosec // The same.
+		loanRNG:    rand.New(rand.NewPCG(seed, 7)),  //nolint:gosec // The same.
+		aboardRNG:  rand.New(rand.NewPCG(seed, 8)),  //nolint:gosec // The same.
+		siegeRNG:   rand.New(rand.NewPCG(seed, 9)),  //nolint:gosec // The same.
+		ordersRNG:  rand.New(rand.NewPCG(seed, 10)), //nolint:gosec // The same.
+		warRNG:     rand.New(rand.NewPCG(seed, 11)), //nolint:gosec // The same.
+		pactRNG:    rand.New(rand.NewPCG(seed, 12)), //nolint:gosec // The same.
+		allyRNG:    rand.New(rand.NewPCG(seed, 13)), //nolint:gosec // The same.
+		talksRNG:   rand.New(rand.NewPCG(seed, 14)), //nolint:gosec // The same.
+		minorRNG:   rand.New(rand.NewPCG(seed, 15)), //nolint:gosec // The same.
+		vassalRNG:  rand.New(rand.NewPCG(seed, 16)), //nolint:gosec // The same.
+		voteRNG:    rand.New(rand.NewPCG(seed, 17)), //nolint:gosec // The same.
+		fleetRNG:   rand.New(rand.NewPCG(seed, 18)), //nolint:gosec // The same.
+		capitalRNG: rand.New(rand.NewPCG(seed, 19)), //nolint:gosec // The same.
+		seats:      map[world.NationID]kernel.Seat{}, keys: map[world.NationID]string{}, isFar: map[world.Hex]bool{},
 		sent: map[kernel.CommandID]planned{}, used: map[string]bool{},
 	}
 	config := Config{Content: set, Seed: make([]byte, 16), Seats: map[kernel.Seat]string{}, Days: pick(p.rng, []int64{0, 7, 14, 30})}
@@ -669,6 +670,7 @@ var hiddenChanges = []hiddenChange{
 	{vassalsChange, (*pair).planVassals}, // See submitSecretly.
 	{votesChange, (*pair).voteSecretly},
 	{fleetsChange, (*pair).secretFleets}, // Counted in countFleets.
+	{"capitals of others", (*pair).relocate},
 }
 
 // secretRules gives a rival a reserve and standing orders, of which one trains artisans in its capital. The rival
@@ -1789,6 +1791,33 @@ func (p *pair) relink() {
 	}
 }
 
+// relocate gives rivals another capital, and lets each order a move to one more province. None of them may trade with the
+// player, and no such town may be where the player can besiege it, because the time that cargo and sieges take tells where
+// a capital is: see "What a move of the capital shows" in docs/design/anti-cheat.md.
+func (p *pair) relocate() {
+	const change = "capitals of others"
+	w := p.other.State().World
+	for _, rival := range p.rivals {
+		if rival == p.foe || rival == p.target || slices.Contains(p.traders[:], rival) || slices.Contains(p.partners, rival) {
+			continue
+		}
+		n, _ := w.Nation(rival)
+		var others []world.Province
+		for x := range w.Provinces() {
+			if town, _ := w.Town(x.Town); x.Owner == rival && x.ID != n.Capital && p.isFar[town.Hex] {
+				others = append(others, x)
+			}
+		}
+		if len(others) < 2 || !p.isFar[p.town(rival)] {
+			continue
+		}
+		if err := w.SetCapital(rival, others[0].ID); err != nil {
+			p.t.Fatal(err)
+		}
+		p.commandAt(kernel.Tick(p.capitalRNG.IntN(100)), change, p.seats[rival], p.pack(moveCapitalCommand(others[1].Key)))
+	}
+}
+
 // blockade closes ports of others by hand, until the first round, in which the fleets decide. See secretFleets for those.
 func (p *pair) blockade() {
 	s := p.other.State()
@@ -2153,6 +2182,8 @@ func (p *pair) planSurveys(both func(kernel.Seat, kernel.Result, []byte)) {
 	both(p.seat, refused, p.pack(prospectCommand("atlantis")))
 	both(p.seat, refused, p.pack(cancelProspectCommand(p.province(rival))))
 	both(p.seat, refused, p.pack(cancelProspectCommand("atlantis")))
+	both(p.seat, refused, p.pack(moveCapitalCommand(p.province(rival))))
+	both(p.seat, refused, p.pack(moveCapitalCommand("atlantis")))
 	first := kernel.Tick(p.rng.IntN(200))
 	at(first, kernel.Accepted, prospectCommand(key(p.surveyed)))
 	at(first+1+kernel.Tick(p.rng.IntN(150)), refused, prospectCommand(key(p.surveyed)))
@@ -2182,7 +2213,7 @@ func (p *pair) hiddenUnit() uint64 {
 // change applies some hidden changes, at least one, and plans the commands.
 func (p *pair) change() {
 	// The last ones have draws of their own, so that the pairs are otherwise what they were without them.
-	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG, p.vassalRNG, p.voteRNG, p.fleetRNG}
+	own := []*rand.Rand{p.supplyRNG, p.loanRNG, p.aboardRNG, p.siegeRNG, p.ordersRNG, p.warRNG, p.pactRNG, p.allyRNG, p.talksRNG, p.minorRNG, p.vassalRNG, p.voteRNG, p.fleetRNG, p.capitalRNG}
 	supply := len(hiddenChanges) - len(own)
 	order := p.rng.Perm(supply)
 	for _, i := range order[:1+p.rng.IntN(len(order))] {

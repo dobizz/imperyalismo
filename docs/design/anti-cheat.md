@@ -99,6 +99,7 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | Travel time reveals borders, units or blockades | It depends only on the terrain between two towns. A blockade and a fleet in the way do not change it |
 | A blockade or raid reveals ships or ports out of sight | Only the two sides are told, and no more than what happened to them, see [below](#what-a-blockade-and-a-raid-show) |
 | War points or demands in a peace conference reveal hidden units or land | Points count only what both sides can know. A conference is told only to the sides of the war, see [below](#what-war-points-and-a-peace-conference-show) |
+| A move of the capital, or where it is now | Sent only to its nation. Others can conclude it only from a siege, a peace conference or cargo of their own, see [below](#what-a-move-of-the-capital-shows) |
 | Scores reveal army size | Broad bands, 6 hours old, also for the own nation, see [below](#what-the-scores-show) |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
 | Online status | Never shown to rivals |
@@ -229,6 +230,16 @@ The numbers of the ships that carry, and how many, are public content.
 - The holder therefore learns which nation besieges it, also if it sees none of those units: some see further than the town or the garrison does.
 - The pace follows from the units on both sides of the town, of which a side may not see all. So it tells roughly how strong the other side is there, in the quarters of strength that [a fight shows](#what-a-fight-shows) anyway. A besieger may learn from it that a garrison or a fort that it does not see is there.
 - The time needed tells the besieger whether the town has a fort and whether it is a capital. Fort fire tells the same.
+
+### What a move of the capital shows
+
+Where the capitals are at the start is public content. That a nation [moves](gameplay.md#moving-the-capital) its capital, and that it has done so, is told to nobody else. No message names the capital of another nation. We accept that three things follow from where it is now, all of them told only to those whose own business it is:
+
+- **A besieger** is told the time that its siege needs, which is longer for a capital, as [above](#what-a-siege-shows). When a capital moves during the siege, the time changes.
+- **An enemy in a war** gets more [points](gameplay.md#war-and-peace) for a capital that falls, and is told what each province that it demands costs, which is more for the capital.
+- **A buyer** is told when its cargo arrives, which says roughly how far the capital of the seller is.
+
+The refusal of an order to move is the same for a foreign, a free and a missing province. The non-interference test gives rivals another capital and a move under way, and the player gets the same bytes.
 
 ### What a blockade and a raid show
 

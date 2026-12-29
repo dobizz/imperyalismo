@@ -175,8 +175,8 @@ func (e *Economy) Agitate(w *world.World) []world.ProvinceID {
 }
 
 // HandOver ends what the economy holds for the owner of a land province that gets another one, or none with 0:
-// its queue, training and survey, whose cost goes back as when they are cancelled. The people and buildings
-// stay, and the new owner starts without unrest. The tick is the current one.
+// its queue, training and survey, and a move of its capital there. Their cost goes back as when they are cancelled. The
+// people and buildings stay, and the new owner starts without unrest. The tick is the current one.
 //
 // It does not change the owner in the world. Use State.Cede in package state, which does all of it.
 func (e *Economy) HandOver(l *Ledger, id world.ProvinceID, to world.NationID, tick kernel.Tick) error {
@@ -184,6 +184,13 @@ func (e *Economy) HandOver(l *Ledger, id world.ProvinceID, to world.NationID, ti
 	p := e.province(id)
 	if err := e.cancelOrders(l, p); err != nil {
 		return err
+	}
+	for i := range e.nations {
+		if e.nations[i].move.to == id {
+			if err := e.CancelCapitalMove(l, e.nations[i].id); err != nil {
+				return err
+			}
+		}
 	}
 	p.builder, p.runs, p.worker, p.unrest, p.acquired = 0, nil, 0, 0, 0
 	if to == 0 { // Nobody's stockpile has to feed them now.

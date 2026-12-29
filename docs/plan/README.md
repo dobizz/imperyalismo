@@ -92,7 +92,7 @@ Decided by the owner:
 | Repository | `github.com/dobizz/imperyalismo` |
 | Payment provider | PayPal first, replaceable: [decision 0001](../decisions/0001-payment-provider.md) |
 | Safavid Persia, which held little in 1500 | Starts with its conquests of the next ten years, marked `ahistorical` |
-| Moving the capital | Allowed, at a cost: task P5-13 |
+| Moving the capital | Allowed, at a cost: [the rules](../design/gameplay.md#moving-the-capital) |
 | Borders in peacetime | They stop no army |
 | Technologies that make units stronger | Only units made afterwards benefit. Existing units keep the strength they were made with |
 
