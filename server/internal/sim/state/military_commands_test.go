@@ -56,7 +56,7 @@ func steps(t *testing.T, m *Match, last kernel.Tick) {
 	}
 }
 
-func give(t *testing.T, m *Match, nation world.NationID, asset economy.Asset, q kernel.Quantity) {
+func give(t testing.TB, m *Match, nation world.NationID, asset economy.Asset, q kernel.Quantity) {
 	t.Helper()
 	if err := m.State().Ledger.Move(economy.Transfer{
 		From: economy.Outside, To: economy.NationAccount(nation), Asset: asset, Amount: q, Reason: economy.Endowment,
@@ -65,7 +65,7 @@ func give(t *testing.T, m *Match, nation world.NationID, asset economy.Asset, q 
 	}
 }
 
-func townOf(t *testing.T, m *Match, nation world.NationID) world.Hex {
+func townOf(t testing.TB, m *Match, nation world.NationID) world.Hex {
 	t.Helper()
 	w := m.State().World
 	n, _ := w.Nation(nation)

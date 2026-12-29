@@ -466,6 +466,8 @@ Take two worlds that are identical in everything nation A can know and different
 
 The test is `TestNonInterference` in `server/internal/sim/state/noninterference_test.go`, with 500 pairs. A task that adds state also adds a change to `hiddenChanges` there, and one that adds a kind of message adds it to `deliver`. `TestPlantedLeaksAreFound` proves that the test notices mistakes. Nothing makes notices during a match yet, so they are not covered.
 
+The [hostile client](../../tests/load/README.md#hostile-client) does the same with a player who sends forged commands all the time, and with a whole server between two matches and the player.
+
 ## Bots
 
 The server's own computer players are held to the rules of a player, see [Bots](architecture.md#bots).

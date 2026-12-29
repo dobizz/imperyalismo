@@ -185,6 +185,22 @@ bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together fo
 bot-caretaker: ## Leave 50 nations to a caretaker for 5 days, in peace, wars and debts, and compare with nobody. Takes about 35 minutes
 	cd server && BOT_CARETAKER_DAYS=$(or $(BOT_CARETAKER_DAYS),5) go test -count=1 -v -timeout 6h -run '^TestFiftyCaretakers$$' ./internal/bots/trial
 
+.PHONY: hostile
+# Not in `check`, which has the same attacks with few seeds. See tests/load/README.md. HOSTILE_SEED is the first seed, and
+# HOSTILE_ROUNDS multiplies how many there are. Like BOT_TRIAL_DAYS they have their defaults here. The last part has a real clock
+# and real connections, a process for each attack so that they can run side by side, and leaves out the two attacks that the
+# limits make last for more than a quarter of an hour.
+hostile: test-database ## Attack a server of its own on this computer with forged, broken, repeated and far too many messages. Takes about 15 minutes
+	cd server && go build ./... && go test -c -o bin/hostile.test ./cmd/gameserver
+	cd server && HOSTILE_ROUNDS=$(or $(HOSTILE_ROUNDS),20) go test -count=1 -v -timeout 2h -run '^TestHostile' ./internal/sim/state ./cmd/gameserver
+	cd server && go test -run '^$$' -fuzz '^FuzzClientMessage$$' -fuzztime $(or $(HOSTILE_FUZZ),2m) -fuzzminimizetime 5x ./internal/gateway
+	cd server && go test -run '^$$' -fuzz '^FuzzCommand$$' -fuzztime $(or $(HOSTILE_FUZZ),2m) -fuzzminimizetime 5x ./internal/sim/state
+	@cd server/cmd/gameserver && pids=; code=0; \
+	for attack in 'Client$$/^forged_identity$$' 'Client$$/^replay$$' 'Client$$/^message_flood$$' 'Client$$/^socket_flood$$' 'Client$$/^slow_client$$' 'ClientWhoResigned$$'; do \
+		HOSTILE_CLOCK=real HOSTILE_ROUNDS=1 ../../bin/hostile.test -test.v -test.timeout 20m -test.run "^TestHostile$$attack" & pids="$$pids $$!"; \
+	done; \
+	for pid in $$pids; do wait $$pid || code=1; done; exit $$code
+
 .PHONY: test-e2e lint-e2e
 E2E := pnpm --dir tests/e2e
 # Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".

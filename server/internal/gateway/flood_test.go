@@ -226,6 +226,29 @@ func TestRepeatedMalformedInputKeepsTheSeatOut(t *testing.T) {
 	})
 }
 
+// The same for a client that takes nothing, sends more than the limit and hangs up. The server cannot send a view then either,
+// and which of the two it notices first must not matter: every one of these sockets counts.
+func TestHangingUpAfterAnOversizedMessageDoesNotHelp(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		for range 10 {
+			for range strikeBurst {
+				p, _ := s.join("alice")
+				// The server never reads the end, so writing it does not end by itself. Meanwhile a view is due.
+				ctx, cancel := context.WithTimeout(t.Context(), step+step/2)
+				_ = p.conn.Write(ctx, websocket.MessageBinary, make([]byte, 2*maxMessage))
+				cancel()
+				_ = p.conn.CloseNow()
+				synctest.Wait()
+			}
+			// Not exactly a minute, because the clock went on while the messages were sent.
+			if s.gateway.config.Limits.openWait(seatKey{matchID, 1}) < strikeEvery/2 {
+				t.Fatal("the seat may open another socket")
+			}
+			time.Sleep(strikeBurst * strikeEvery)
+		}
+	})
+}
+
 func (g *Gateway) running() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()

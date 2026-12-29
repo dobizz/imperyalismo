@@ -57,6 +57,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
 | `server/internal/bots/trial` | Matches with bots in step with the ticks, for tests and tools | Have a clock, goroutines or I/O, or show a bot more than its view |
 | `server/internal/simulate` | Many trials side by side, for `cmd/simulate` and for tests that need numbers from many matches | Change what happens in a match |
+| `server/internal/hostile` | The messages of the [hostile client](../../tests/load/README.md#hostile-client), for tests | Be used by the server, or talk to anything but this computer |
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim` |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
@@ -860,6 +861,7 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 - **Why these numbers:** a player who clicks fast sends a few messages a second. After a reconnect a client sends up to 32 unanswered commands at once, which is a third of the bucket. A client is cut off only if it sends 300 messages beyond what has come back, for example at 60 a second for about 13 seconds, or all at once. Up to 40 a second it is only limited. A client should send `SetViewport` only a few times a second.
 - A preview costs a core for some hundredths of a second. So besides the bucket a seat has only one at a time, over all its connections, and a server works out two at once for all matches (`gateway/preview.go`). Whoever is beyond that gets `BUSY` too, and the client asks again after a second, four times at most. That can tell a player that others ask for previews, but not who, nor in which match.
 - A command that already waits for its result on the socket gets no `RATE_LIMITED`, because it was taken. What is malformed closes the socket at once, with a token or without.
+- A socket counts as closed for 4000 or 1009 as soon as the server notices the malformed input, whatever then ends the socket first. So a client that hangs up or reads nothing meanwhile gains nothing.
 - A socket is costly to open, because a full view is built for it. Ten at once let a client come back through a bad network. A page cannot read why a handshake was refused, so the request for a ticket also answers 429 when the seat could not open a socket now. The handshake checks this only after the ticket and the seat, so an invalid ticket is refused as ever.
 - The limit for tickets is checked before anything else about the match. All limits depend only on what that seat or player has sent, so they reveal nothing.
 - Only memory holds the buckets. Full ones are forgotten, and a restart forgets all. With several servers each counts for itself; only the one that runs a match knows the buckets of its seats.
