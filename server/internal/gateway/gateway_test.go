@@ -640,13 +640,16 @@ func TestReconnectGetsAFreshSnapshot(t *testing.T) {
 			p.next()
 		}
 		_ = p.conn.CloseNow() // The connection is lost.
-		time.Sleep(3 * step)
+		// She comes back between two ticks. At the very moment of one, nothing says whether it or she comes first.
+		time.Sleep(3*step + step/2)
 		p, second := s.join("alice")
 		if second.GetSequence() != 1 || second.GetTick() != 13 || len(second.GetHexes()) != len(first.GetHexes()) {
 			t.Errorf("snapshot %d of tick %d with %d hexes", second.GetSequence(), second.GetTick(), len(second.GetHexes()))
 		}
-		if d := p.next().GetViewDelta(); d.GetSequence() != 2 || d.GetTick() != 14 {
-			t.Errorf("then %v", d)
+		for n := range uint32(5) { // Every tick after the snapshot comes once.
+			if d, want := p.next().GetViewDelta(), (&pb.ViewDelta{Sequence: n + 2, Tick: n + 14}); !proto.Equal(d, want) {
+				t.Errorf("then %v, want %v", d, want)
+			}
 		}
 	})
 }
