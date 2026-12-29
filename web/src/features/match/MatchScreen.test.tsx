@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { staticGeography } from "../../game/mapSource";
 import { MatchMap } from "../../game/matchMap";
@@ -61,7 +61,8 @@ test("the map knows the seats before the store connects", async () => {
   );
   render(<MatchScreen id={ID} />);
   await screen.findByText("Friday game");
-  expect(calls).toEqual(["ming", "open"]);
+  // The effects can run just after the text appears. Calls are only added, so a wrong order stays wrong.
+  await waitFor(() => expect(calls).toEqual(["ming", "open"]));
 });
 
 test("says so when the player is not in the match", async () => {

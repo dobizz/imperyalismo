@@ -80,7 +80,8 @@ test("asks for nothing more while the player signs out", async () => {
   });
   render(<App />);
   const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Sign out" });
-  expect(matches.map((signal) => signal?.aborted)).toEqual([false]);
+  // The effect that asks for the matches can run just after the button appears.
+  await waitFor(() => expect(matches.map((signal) => signal?.aborted)).toEqual([false]));
   fireEvent.click(button);
   expect(matches.map((signal) => signal?.aborted)).toEqual([true]);
   expect(screen.getByRole("status").textContent).toBe("Signing out…");
