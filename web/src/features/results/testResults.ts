@@ -11,6 +11,8 @@ export const names: Names = {
     master_cost: [],
     survey_cost: [],
     survey_minutes: 0,
+    capital_move_cost: [],
+    capital_move_minutes: 0,
     calendar: { first_year: 1500, year_ticks: { "0": 43_200, "7": 10_080 } },
   }),
   nationName: (key) => key.toUpperCase(),

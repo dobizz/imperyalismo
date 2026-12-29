@@ -1,3 +1,4 @@
+import { create } from "@bufbuild/protobuf";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Profiler, StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -9,11 +10,12 @@ import {
   Connection,
   FlowReason,
   HungerStage,
+  OccupationSchema,
   SolvencyStage,
   WaitReason,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { CommandOutcome } from "../../net/matchStore";
-import type { Economy } from "../../net/view";
+import type { Economy, View } from "../../net/view";
 import { usePanels } from "../panel/usePanels";
 import { EconomyPanel } from "./EconomyPanel";
 import { economy, FakeStore, province, sentCatalogue } from "./testEconomy";
@@ -563,4 +565,104 @@ test("offers a survey while the costs are missing", async () => {
   vi.mocked(request).mockResolvedValue({ ...sentCatalogue, survey_minutes: 1 });
   await click("Try again");
   expect(text()).toContain("takes 1 minute.");
+});
+
+const twoProvinces = (graz: Parameters<typeof province>[0], vienna = {}) =>
+  economy({
+    provinces: [
+      province({ connection: Connection.CAPITAL, ...vienna }),
+      province({ province: "graz", connection: Connection.LAND, ...graz }),
+    ],
+  });
+const capital = () => screen.getByRole("region", { name: "Capital" });
+
+test("moves the capital, follows the move and cancels it", async () => {
+  await open(twoProvinces({}), "Provinces"); // Graz comes first.
+  expect(capital().textContent).toContain("It costs 500 ducats and takes 12 hours.");
+  button("Move the capital here").focus();
+  await click("Move the capital here");
+  await click("Move the capital here"); // Once is enough.
+  expect(fake.sent).toEqual([{ case: "moveCapital", value: { province: "graz" } }]);
+  expect(capital().textContent).toContain("Sent…");
+  await answer(refusal(CommandResultCode.INVALID_TARGET));
+  expect(screen.getByRole("alert").textContent).toContain("The capital does not move.");
+  expect(capital().textContent).not.toContain("Sent…");
+
+  // Between the answer and the view that shows the move, the page does not look as if nothing had been ordered.
+  await click("Move the capital here");
+  expect(fake.sent).toHaveLength(2);
+  await answer({ status: "accepted", tick: 11 });
+  expect(capital().textContent).toContain("Sent…");
+  await click("Move the capital here");
+  expect(fake.sent).toHaveLength(2);
+  await act(async () => fake.show(twoProvinces({ capitalMove: { done: 3, needed: 720 } }), 11));
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Capital" }));
+  expect(capital().textContent).toContain("moving here: 3 of 720 min done. Goes on.");
+  const bar = screen.getByRole("progressbar", {
+    name: "Progress of the move",
+  }) as HTMLProgressElement;
+  expect([bar.value, bar.max]).toEqual([3, 720]);
+  expect(screen.queryByRole("button", { name: "Move the capital here" })).toBeNull();
+
+  await click("Cancel the move");
+  await click("Cancel the move");
+  expect(fake.sent[2]).toEqual({ case: "cancelCapitalMove", value: {} });
+  expect(fake.sent).toHaveLength(3);
+  await answer({ status: "accepted", tick: 12 });
+  expect(capital().textContent).toContain("Cancelling…");
+  await act(async () => fake.show(twoProvinces({}), 12));
+  expect(capital().textContent).not.toContain("Cancelling…");
+  expect(button("Move the capital here").getAttribute("aria-disabled")).toBe("false");
+});
+
+test("says where the capital is and where it goes", async () => {
+  await open(twoProvinces({}), "Provinces");
+  change("Province", "vienna");
+  expect(capital().textContent).toBe("CapitalThis is the capital of your nation.");
+  show(
+    twoProvinces({
+      capitalMove: {
+        needed: 720,
+        wait: WaitReason.RESOURCES,
+        missing: [{ good: "", amount: 40_000n }],
+      },
+    }),
+  );
+  expect(capital().textContent).toContain("The capital is moving to Graz.");
+  change("Province", "graz");
+  expect(capital().textContent).toContain("0 of 720 min done. Waits: 40 ducats missing.");
+  expect((screen.getByLabelText("Province") as HTMLSelectElement).options[0]?.text).toBe(
+    "Graz (1 held up)",
+  );
+  await click("Budget");
+  expect(text()).toContain("Too little money for: moving the capital to Graz");
+});
+
+test("offers a move while the costs are missing", async () => {
+  vi.mocked(request).mockRejectedValue(new ApiError("internal"));
+  await open(twoProvinces({}), "Provinces");
+  expect(button("Move the capital here")).toBeTruthy();
+  expect(capital().textContent).not.toContain("It costs");
+  vi.mocked(request).mockResolvedValue({ ...sentCatalogue, capital_move_minutes: 1 });
+  await click("Try again");
+  expect(capital().textContent).toContain("takes 1 minute.");
+});
+
+test("does not offer a move to an occupied province", async () => {
+  await open(twoProvinces({}), "Provinces");
+  const view = fake.getState().view as View;
+  const occupied = (occupying: boolean) =>
+    act(() => {
+      const occupation = create(OccupationSchema, {
+        province: "graz",
+        nation: "venice",
+        occupying,
+      });
+      fake.set({ view: { ...view, occupations: new Map([["graz", occupation]]) } });
+    });
+  occupied(false);
+  expect(capital().textContent).toContain("while another nation occupies the province");
+  expect(screen.queryByRole("button", { name: "Move the capital here" })).toBeNull();
+  occupied(true); // By the own nation, as before the province changes hands.
+  expect(button("Move the capital here")).toBeTruthy();
 });

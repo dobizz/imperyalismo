@@ -183,6 +183,9 @@ const INVALID_TARGETS: Partial<Record<string, string>> = {
   prospectProvince:
     "No survey was ordered. The province is surveyed, one is ordered already, or it is no longer yours.",
   cancelProspecting: "Nothing was cancelled. The survey is finished, gone or no longer yours.",
+  moveCapital:
+    "The capital does not move. It is there or moving already, or the province is occupied or no longer yours.",
+  cancelCapitalMove: "Nothing was cancelled. The move is finished or cancelled already.",
   recruitUnit: "The unit was not ordered. The province is no longer yours.",
   moveRecruitment: "The order was not moved. The unit is trained, cancelled or no longer yours.",
   cancelRecruitment: "Nothing was cancelled. The unit is trained, gone or no longer yours.",
