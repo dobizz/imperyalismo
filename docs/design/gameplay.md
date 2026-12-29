@@ -90,7 +90,7 @@ A nation uses only the provinces that it owns and that are not [occupied](#occup
 - **River:** they follow each other on a navigable river or canal. No building is needed. The rivers are in `content/map/rivers/`.
 - **Port:** both have a port that is not blockaded, on the same body of water. A lake is a body of its own.
 
-A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital, or whose capital is occupied, has no connections. A nation may move its capital to another of its provinces, at a cost in ducats and time (P5-13).
+A province is **connected** if a chain of links leads to the capital. The capital needs a port, or a road or river to a province with one, to use the sea. Of several ways, one by land alone is preferred, then one by sea alone. A nation that has lost its capital, or whose capital is occupied, has no connections. A nation may [move its capital](#moving-the-capital).
 
 **Capacity** is one pool for land and one for sea, per nation and economy tick. The numbers are in `content/balance/economy.yaml`.
 
@@ -160,7 +160,7 @@ The price is halfway between the buyer's limit and the least that gives the sell
 **Cargo:** the seller is paid at the match, and the risk is the buyer's.
 
 - Goods go from capital to capital by the quickest way: 1 hex of land or 4 hexes of sea a minute, rounded up to whole minutes. Between capitals of 1500 that is 3 to 70 minutes. Only the terrain counts, not borders, units or roads, so the time tells nothing that is hidden. It uses no transport capacity.
-- A nation that has lost its capital trades from the first of its provinces.
+- A nation that has lost its capital trades from the first of its provinces. When a capital [moves](#moving-the-capital), cargo under way keeps its way and its time.
 - At sea an enemy of the buyer can [capture](#raiding) the cargo. The seller keeps the payment and the buyer loses the goods.
 - If the buyer is out of the game when its cargo arrives, the goods are lost.
 
@@ -243,9 +243,23 @@ These follow `tax = max(20, 100 - o)`, `unrest = o / 10` rounded down, and `upke
 
 Population adds load, so a nation that only grows slowly becomes overextended. A typical nation has room for about 30 game years of growth at the start and reaches 10%, where unrest begins, after about 60: about 18 and 36 hours of a 7-day match, if its food lasts.
 
+### Moving the capital
+
+A nation can move its capital to another of its provinces, also after the old one was lost or occupied. The numbers are in `content/balance/economy.yaml`.
+
+- **Cost:** 500 ducats, as much money as a governor's seat, and 12 hours, as long as the siege of a capital takes at the least. So moving is no quick way out of a siege.
+- **Payment:** like a building, the move waits until the nation has the whole cost, which is then set aside at once, and it rests while the nation is insolvent. The cost is charged one time, and counts as construction.
+- **Refused:** a province that the nation does not own, one that is [occupied](#occupation), and the present capital. There is one move at a time, so the same order again is refused and costs nothing. A province under siege is allowed.
+- **Cancelled:** by the nation at any time, and at once when the province is occupied or [changes hands](#changing-hands), whatever the reason. The nation gets back the part of the cost for the work that is not done, rounded down. Losing the old capital does not cancel a move.
+- **Until it ends nothing changes.** Then the new capital counts for everything: [connections](#transport), the distance in the administrative [load](#governance-the-brake-on-fast-expansion), [trade](#market), [supply](#supply), rebellion, the time of a [siege](#sieges), also one under way, and the price of a province in a [peace conference](#peace-conferences).
+- **The old capital** becomes a province like any other. It keeps its people and buildings, and does not become the capital again when the nation wins it back.
+- **Who knows:** nobody else is told of a move, nor where a capital is now. What others can still conclude is in [anti-cheat.md](anti-cheat.md#what-a-move-of-the-capital-shows).
+
+Bots never move their capital, and a [caretaker](#the-caretaker) neither starts nor cancels a move.
+
 ### Changing hands
 
-Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training and survey. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it. A new owner ends the [occupation](#occupation) of a province and every [siege](#sieges) of its town.
+Whatever makes a province change owner, the same happens. Its people and buildings stay, and so do the units there, unharmed. What the old owner ordered there is cancelled: construction, recruitment, training, survey and a [move of the capital](#moving-the-capital) there. What was set aside goes back to that nation as when it cancels, and recruits go home. The new owner starts without unrest, and the province is new to it. A province that falls to nobody has no hunger left, because no stockpile has to feed it. A new owner ends the [occupation](#occupation) of a province and every [siege](#sieges) of its town.
 
 A province changes owner after 48 hours of [occupation](#occupation). Borders, a garrison in proportion to visible neighbouring forces, whose lack adds unrest, raids by minor nations on such provinces, and spies who incite unrest are later additions.
 
@@ -800,7 +814,7 @@ Whoever comes back to a match that went on for at least 10 minutes without them 
 - **At most 12 lines**, however much happened. Similar events share one: "3 provinces lost: Kent, Essex, York". The more important come first, then what still goes on, then what happened to more places or nations, then the newest. At most 4 lines are about rules. The rest is counted by kind.
 - **Rules:** one that failed is told with what stopped it, for how long, and whether it still does. What a rule did is summed up for each rule. A treaty that a rule signed or a war that it joined names the rule.
 
-Not told are events of the world, because no view shows them yet, chat, which has its own history, and the blockades that the nation itself lays. If a proposal of only gifts or payments at once is gone, the view does not say how, so the report says only that it is closed.
+Not told are events of the world, because no view shows them yet, chat, which has its own history, the blockades that the nation itself lays, and the end of a [move of the capital](#moving-the-capital). If a proposal of only gifts or payments at once is gone, the view does not say how, so the report says only that it is closed.
 
 - **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
 - **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).

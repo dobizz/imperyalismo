@@ -102,7 +102,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-13: Move the capital
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-10, P4-10
 - **Files:** `server/internal/sim/economy`, `server/internal/sim/state`, `proto`, `web/src/features/economy`
 - **Do:** A command that moves the capital to another own province for ducats and time, also after the old one was lost, and a button for it in the province panel. Transport, distance to the capital and trade routes follow the new one.
