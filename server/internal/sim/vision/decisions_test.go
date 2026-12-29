@@ -77,8 +77,8 @@ var decisions = map[string]decision{
 	"world.Nation.Key": sentAs("ViewSnapshot.nation", "HexRun.owner", "HexChange.owner", "HexRun.occupier", "HexChange.occupier", "Unit.owner", "Embassy.nation", "EmbassyDelta.removed", "Siege.besieger", "Contract.nation", "ContractKey.nation", "War.aggressor", "War.defender", "Truce.nation", "Warfare.causes", "Occupation.nation", "Pact.nation", "WarNotice.nation", "CallToWar.nation", "CallToWar.enemy", "Relation.nation", "Treaty.nation", "TreatyEmbargo.nation", "MinorNation.nation", "Vassal.nation", "Vassal.overlord", "AnnexedNation.nation", "AnnexedNation.by", "EliminatedNation.nation", "Resolution.proposer", "Resolution.nation", "Delegate.nation", "DelegateVote.nation", "CongressClaim.nation", "NationBands.nation", "SeasonPlace.nation"),
 	// Which nations are minor ones is in the content, and which of them are in a match is known from that too.
 	"world.Nation.Minor":   withheld("the content says it"),
-	"world.Nation.Fallen":  sentAs("MinorNation.nation"), // To everybody, see "What an elimination shows" in anti-cheat.md.
-	"world.Nation.Capital": withheld("no design says who may know it"),
+	"world.Nation.Fallen":  sentAs("MinorNation.nation"),         // To everybody, see "What an elimination shows" in anti-cheat.md.
+	"world.Nation.Capital": sentAs("ProvinceEconomy.connection"), // To its own nation alone, see "Moving the capital" in gameplay.md.
 
 	"world.Province.ID":    withheld("internal ID. The view has the key"),
 	"world.Province.Key":   sentAs("HexRun.province", "ProvinceEconomy.province", "EconomyDelta.lost_provinces", "Siege.province", "Occupation.province", "OccupationDelta.removed", "Resolution.province", "CongressClaim.province"),
@@ -235,6 +235,12 @@ var decisions = map[string]decision{
 	"economy.survey.ordered":      sentAs("Survey.wait"), // And what is missing.
 	"economy.survey.done":         sentAs("Survey.done"),
 	"economy.survey.escrow":       sentAs("Survey.wait"),
+
+	// To the nation alone, in the province that the capital moves to.
+	"economy.nation.move":       decidedInside(),
+	"economy.relocation.to":     sentAs("ProvinceEconomy.province"), // Which has the move.
+	"economy.relocation.done":   sentAs("CapitalMove.done"),
+	"economy.relocation.escrow": sentAs("CapitalMove.wait"),
 
 	// Only to the owner, who is not told who did it, or how long it lasts.
 	"economy.province.broken": decidedInside(),
@@ -726,7 +732,7 @@ var ownFields = []string{
 	"SpyMissionTerms.minutes", "SpyChance.mission",
 	// Without the counter-spies of anybody, so it is the least that it can be.
 	"SpyChance.least_capture_percent",
-	"Construction.needed", "Survey.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
+	"Construction.needed", "Survey.needed", "CapitalMove.needed", "ProvinceEconomy.slots", "BuildingChoice.building",
 	// Worked out from the nation's own provinces, buildings and technologies, and from the content.
 	"ProvinceEconomy.load_base", "ProvinceEconomy.load_population", "ProvinceEconomy.load_culture",
 	"Governance.capacity", "Governance.overextension_percent", "Governance.tax_efficiency_percent",

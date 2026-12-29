@@ -57,9 +57,10 @@ var sideChannels = map[string][]string{
 	"Online status":                                                            {"httpapi TestNobodyLearnsWhoIsOnline", "gateway TestNobodyHearsOfAVisit"},
 	"Map seed":                                                                 {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
 	"Replays":                                                                  {"httpapi TestMatchResults"},
-	"State hashes":                                                             {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
-	"Logs, metrics and debug endpoints":                                        {"../cmd/gameserver TestServesWithoutDatabaseAndShutsDown"},
-	"Message size or timing":                                                   {"gateway TestViewsAtAFixedPace", "sim/vision TestHiddenThingsChangeNothing"},
+	"A move of the capital, or where it is now":                                {"sim/vision TestCapitalMoveShowsOnlyToItsNation", "sim/state TestCapitalCommands", "sim/state TestNonInterference"},
+	"State hashes":                      {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
+	"Logs, metrics and debug endpoints": {"../cmd/gameserver TestServesWithoutDatabaseAndShutsDown"},
+	"Message size or timing":            {"gateway TestViewsAtAFixedPace", "sim/vision TestHiddenThingsChangeNothing"},
 }
 
 // sideChannelRows returns the first cells of the first table under "Side channels".

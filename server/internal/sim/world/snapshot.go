@@ -61,7 +61,9 @@ import (
 // Version 18 added the total scores of the days and the adopted resolutions, for the results of the match.
 //
 // Version 19 added the places of the nations at the end of the last seasons.
-const SnapshotVersion = 19
+//
+// Version 20 added the moves of capitals that are under way.
+const SnapshotVersion = 20
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1

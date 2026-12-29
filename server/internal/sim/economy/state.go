@@ -106,7 +106,11 @@ func (e *Economy) Validate(w *world.World, l *Ledger) error {
 			return fmt.Errorf("%w: province %d: %w", ErrState, p.ID, err)
 		}
 	}
-	for _, n := range e.nations {
+	for i := range e.nations {
+		n := &e.nations[i]
+		if err := e.validateMove(w, l, n, paid); err != nil {
+			return fmt.Errorf("%w: nation %d: %w", ErrState, n.id, err)
+		}
 		if !n.transport.valid() {
 			return fmt.Errorf("%w: nation %d carried what it cannot", ErrState, n.id)
 		}

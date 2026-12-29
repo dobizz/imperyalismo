@@ -85,6 +85,8 @@ type balance struct {
 	startBuildingsLimit int
 	surveyCost          amount
 	surveyTicks         int64
+	moveCost            amount // Of moving a capital.
+	moveTicks           int64
 	wagonsBase          int64
 	wagonsPerRoad       int64
 	shipsPerPort        int64
@@ -309,9 +311,12 @@ func TrainingCosts(set *content.Set) (artisan, master []Amount) {
 
 func (r *balanceReader) balance() balance {
 	surveyCost, surveyTicks := r.survey()
+	moveCost, moveTicks := r.capitalMove()
 	return balance{
 		surveyCost:          surveyCost,
 		surveyTicks:         surveyTicks,
+		moveCost:            moveCost,
+		moveTicks:           moveTicks,
 		slots:               int(r.number("province_building_slots", 1, 100)),
 		labourPerLaborer:    r.amount("labour_per_laborer"),
 		labourPerArtisan:    r.amount("labour_per_artisan"),

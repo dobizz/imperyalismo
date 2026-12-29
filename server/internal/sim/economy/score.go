@@ -52,7 +52,7 @@ func (e *Economy) Built(id world.ProvinceID, visit func(Asset, kernel.Quantity))
 }
 
 // Unfinished returns the nation that has ordered work in a province, and the accounts with what it has paid for that: for
-// buildings and for a survey.
+// buildings and for a survey. What the owner has paid to move its capital there is in [Economy.CapitalFund].
 func (e *Economy) Unfinished(id world.ProvinceID) (world.NationID, []Account) {
 	p := e.province(id)
 	if p == nil {
@@ -68,6 +68,15 @@ func (e *Economy) Unfinished(id world.ProvinceID) (world.NationID, []Account) {
 		accounts = append(accounts, ConstructionAccount(p.survey.escrow))
 	}
 	return p.builder, accounts
+}
+
+// CapitalFund returns the account with what a nation has paid for the move of its capital, and whether there is one.
+func (e *Economy) CapitalFund(id world.NationID) (Account, bool) {
+	n := e.nation(id)
+	if n == nil || n.move.escrow == 0 {
+		return Account{}, false
+	}
+	return ConstructionAccount(n.move.escrow), true
 }
 
 // Coastal reports whether the land of a province touches water that ships can sail on.

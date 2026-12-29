@@ -646,7 +646,7 @@ func TestNewRefuses(t *testing.T) {
 	}
 	files := testFiles(t, "goods", "buildings", "balance")
 	data := files["balance/economy.yaml"].Data
-	hasty := bytes.Replace(data, []byte("value: 720"), []byte("value: 100"), 1)
+	hasty := bytes.Replace(data, []byte("until people die\n  value: 720"), []byte("until people die\n  value: 100"), 1)
 	files["balance/economy.yaml"] = &fstest.MapFile{Data: hasty}
 	if err := build(files); !errors.Is(err, ErrBalance) || !strings.Contains(err.Error(), "riot") {
 		t.Errorf("death before riots: %v", err)

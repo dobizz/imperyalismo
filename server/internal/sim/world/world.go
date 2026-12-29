@@ -43,7 +43,8 @@ type Tile struct {
 type Nation struct {
 	ID NationID
 	// Key is the key of its [content.Nation].
-	Key     string
+	Key string
+	// Capital can be a province that the nation has lost, until it has moved it.
 	Capital ProvinceID
 	// Minor marks a nation that never had a seat, see [content.Nation].
 	Minor bool
@@ -205,6 +206,19 @@ func (w *World) Fall(id NationID) error {
 		return fmt.Errorf("fall of nation %d: %w", id, ErrNoNation)
 	}
 	w.nations.rows[i].Fallen = true
+	return nil
+}
+
+// SetCapital makes a land province the capital of a nation. Whether it may be is for the rules: see economy.Economy.
+func (w *World) SetCapital(id NationID, capital ProvinceID) error {
+	i, ok := w.nations.find(id)
+	if !ok {
+		return fmt.Errorf("move the capital of nation %d: %w", id, ErrNoNation)
+	}
+	if p, ok := w.provinces.get(capital); !ok || p.Sea {
+		return fmt.Errorf("move the capital of nation %d to province %d: %w", id, capital, ErrNoLand)
+	}
+	w.nations.rows[i].Capital = capital
 	return nil
 }
 

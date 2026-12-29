@@ -1172,6 +1172,8 @@ message ProvinceEconomy {
   repeated Recruitment recruitment = 33;
   // Whether ships can be recruited here.
   bool harbour = 34;
+  // The move of the capital to this province. Not set if none is ordered.
+  CapitalMove capital_move = 35;
 }
 
 // Recruitment is an entry of the recruitment queue of a province.
@@ -1200,6 +1202,16 @@ message Survey {
   WaitReason wait = 4;
   // What the nation lacks of the cost, if it waits for RESOURCES.
   repeated Stock missing = 5;
+}
+
+// CapitalMove is the move of the capital of the nation to a province. Until it ends the capital stays where it is.
+message CapitalMove {
+  // Economy ticks of work, each of which is a minute.
+  uint32 done = 1;
+  uint32 needed = 2;
+  WaitReason wait = 3;
+  // What the nation lacks of the cost, if it waits for RESOURCES.
+  repeated Stock missing = 4;
 }
 
 // ProvinceDeposit is a deposit in a province of the player.

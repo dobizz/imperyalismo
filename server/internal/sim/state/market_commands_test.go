@@ -348,7 +348,18 @@ func (x seasons) State(c *kernel.Coder) { x.s.Board.StateSeasons(c) }
 // addedIn19 returns how many bytes of the state came with version 19.
 func addedIn19(t *testing.T, s *State) int {
 	t.Helper()
-	return len(encoded(t, seasons{s})) - len(encoded(t, nothing{}))
+	return len(encoded(t, seasons{s})) - len(encoded(t, nothing{})) + addedIn20(t, s)
+}
+
+// capitalMoves codes what version 20 added.
+type capitalMoves struct{ s *State }
+
+func (x capitalMoves) State(c *kernel.Coder) { x.s.Economy.StateMoves(c) }
+
+// addedIn20 returns how many bytes of the state came with version 20.
+func addedIn20(t *testing.T, s *State) int {
+	t.Helper()
+	return len(encoded(t, capitalMoves{s})) - len(encoded(t, nothing{}))
 }
 
 // addedIn10 returns how many bytes of the state came with version 10.

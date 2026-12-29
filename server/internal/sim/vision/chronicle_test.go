@@ -118,6 +118,8 @@ func TestWhatAJournalTells(t *testing.T) { //nolint:maintidx // A table.
 		return provinces(p)
 	}
 	same := func(*pb.ProvinceEconomy) {}
+	moved := func(p *pb.ProvinceEconomy) { p.Connection = pb.Connection_CONNECTION_LAND } // Its capital.
+	siegeOfHome := []*pb.Siege{{Province: "home_a", Besieger: "nation_b"}}
 	stage := func(s pb.SolvencyStage) *pb.Economy { return &pb.Economy{Finances: &pb.Finances{Stage: s}} }
 	call := func(until uint32) *pb.Obligations {
 		return &pb.Obligations{Calls: []*pb.CallToWar{
@@ -191,6 +193,17 @@ func TestWhatAJournalTells(t *testing.T) { //nolint:maintidx // A table.
 			after: pages{economy: home(same), sieges: []*pb.Siege{{Province: "home_a", Besieger: "nation_b"}, {Province: "home_b", Besieger: "nation_a"}}},
 			want:  []About{{Kind: CapitalBesieged, Province: "home_a", Nation: "nation_b"}},
 		},
+		{
+			name: "a siege goes on after the capital has moved away", old: pages{economy: home(same), sieges: siegeOfHome},
+			after: pages{economy: home(moved), sieges: siegeOfHome},
+			want:  []About{{Kind: TownBesieged, Province: "home_a", Nation: "nation_b"}},
+		},
+		{
+			name: "a siege goes on after the capital has moved there", old: pages{economy: home(moved), sieges: siegeOfHome},
+			after: pages{economy: home(same), sieges: siegeOfHome},
+			want:  []About{{Kind: CapitalBesieged, Province: "home_a", Nation: "nation_b"}},
+		},
+		{name: "a siege goes on in another economy", old: pages{economy: home(same), sieges: siegeOfHome}, after: pages{economy: home(same), sieges: siegeOfHome}},
 		{name: "a siege", after: pages{sieges: []*pb.Siege{{Province: "home_a", Besieger: "nation_b"}}}, want: []About{{Kind: TownBesieged, Province: "home_a", Nation: "nation_b"}}},
 
 		{
@@ -577,4 +590,37 @@ func TestJournalsInUpdates(t *testing.T) {
 	next()
 	kinds(1, About{Kind: WasAnnexed, Nation: m.v.nationKey(3)})
 	kinds(3, About{Kind: NationAnnexed, Nation: m.v.nationKey(1)})
+}
+
+// A siege that goes on while the capital moves away is no siege of the capital any more, and ends as one of a town.
+func TestSiegeWhileTheCapitalMoves(t *testing.T) {
+	t.Parallel()
+	v := start(worldtest.New(), ranges(1))
+	view := func(connection pb.Connection, besiegers ...string) pages {
+		p := pages{economy: provinces(&pb.ProvinceEconomy{Province: "home_a", Hunger: pb.HungerStage_HUNGER_STAGE_FED, Connection: connection})}
+		for _, nation := range besiegers {
+			p.sieges = append(p.sieges, &pb.Siege{Province: "home_a", Besieger: nation})
+		}
+		return p
+	}
+	s := &sight{}
+	v.tick = now
+	step := func(old, after pages) {
+		c := chronicle{v: v, s: s, own: "nation_a", old: &old, now: &after}
+		c.write(nil)
+		v.tick += 50
+	}
+	const capital, land = pb.Connection_CONNECTION_CAPITAL, pb.Connection_CONNECTION_LAND
+	step(view(capital), view(capital, "nation_b"))
+	step(view(capital, "nation_b"), view(land, "nation_b"))
+	step(view(land, "nation_b"), view(land))
+	for _, kind := range []EntryKind{CapitalBesieged, TownBesieged} {
+		at := slices.IndexFunc(s.journal, func(e Entry) bool { return e.Kind == kind })
+		if at < 0 || s.journal[at].Going || s.journal[at].last().Amount != 50 {
+			t.Errorf("kind %d: %+v", kind, s.journal)
+		}
+	}
+	if len(s.journal) != 2 {
+		t.Errorf("the journal is %+v", s.journal)
+	}
 }

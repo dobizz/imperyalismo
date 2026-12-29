@@ -280,6 +280,9 @@ func (s *State) measureWorth(of map[world.NationID]*victory.Measures) {
 			}
 		}
 		add(n.ID, economy.Money, s.Economy.Finances(s.Ledger, n.ID).Treasury) // Less its debt.
+		if fund, ok := s.Economy.CapitalFund(n.ID); ok {
+			account(n.ID, fund)
+		}
 	}
 	s.Market.SetAside(add)
 	s.Treaties.SetAside(add)

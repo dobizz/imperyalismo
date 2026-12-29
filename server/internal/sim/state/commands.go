@@ -78,6 +78,10 @@ func decode(payload []byte) (order, error) {
 		return decodeProspect(m.ProspectProvince)
 	case *pb.Command_CancelProspecting:
 		return decodeCancelProspecting(m.CancelProspecting)
+	case *pb.Command_MoveCapital:
+		return decodeMoveCapital(m.MoveCapital)
+	case *pb.Command_CancelCapitalMove:
+		return cancelCapitalMove{}, nil
 	case *pb.Command_PostOffer:
 		return decodePostOffer(m.PostOffer)
 	case *pb.Command_CancelOffer:

@@ -102,7 +102,7 @@ func runMovement(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 }
 
 // runCombat first hands over the provinces that have been occupied long enough. It runs the sieges after the
-// fighting, so that who falls no longer besieges.
+// fighting, so that who falls no longer besieges. A capital does not move to a town that fell.
 func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 	if err := s.transferOccupied(tick); err != nil {
 		return err
@@ -119,6 +119,9 @@ func runCombat(s *State, tick kernel.Tick, _ *kernel.Stream) error {
 		return err
 	}
 	s.Wars.CountTowns(s.World, tick)
+	if err := s.Economy.DropLostMoves(s.World, s.Ledger); err != nil {
+		return err
+	}
 	return s.blockade(sight, tick)
 }
 

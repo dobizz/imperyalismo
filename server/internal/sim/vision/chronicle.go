@@ -293,15 +293,25 @@ func (c *chronicle) spies() {
 	}
 }
 
-// sieges writes about those of others.
+// sieges writes about those of others. A siege goes on under another name if the capital moves meanwhile.
 func (c *chronicle) sieges() {
 	begun, ended := changes(c.old.sieges, c.now.sieges, compareViewSieges, func(_, _ *pb.Siege) bool { return true })
 	for _, x := range ended {
-		c.last(true, false, c.siege(x))
+		c.last(true, false, siegeOf(x, c.old.economy))
 	}
 	for _, x := range begun {
 		if x.GetBesieger() != c.own {
-			c.last(false, true, c.siege(x))
+			c.last(false, true, siegeOf(x, c.now.economy))
+		}
+	}
+	if c.old.economy == c.now.economy {
+		return
+	}
+	for _, x := range c.old.sieges {
+		was, is := siegeOf(x, c.old.economy), siegeOf(x, c.now.economy)
+		if _, goes := slices.BinarySearchFunc(c.now.sieges, x, compareViewSieges); goes && was != is && x.GetBesieger() != c.own {
+			c.last(true, false, was)
+			c.last(false, true, is)
 		}
 	}
 }
@@ -346,15 +356,15 @@ func (c *chronicle) raids() {
 	}
 }
 
-func (c *chronicle) siege(x *pb.Siege) About {
+// siegeOf returns what to write about a siege. The economy is that of the same view, which says whether the town is the
+// capital.
+func siegeOf(x *pb.Siege, e *pb.Economy) About {
 	about := About{Kind: TownBesieged, Nation: x.GetBesieger(), Province: x.GetProvince()}
-	for _, e := range []*pb.Economy{c.old.economy, c.now.economy} { // One that has fallen is no capital in the view.
-		at, ok := slices.BinarySearchFunc(e.GetProvinces(), about.Province, func(p *pb.ProvinceEconomy, key string) int {
-			return compareProvinces(p, &pb.ProvinceEconomy{Province: key})
-		})
-		if ok && e.GetProvinces()[at].GetConnection() == pb.Connection_CONNECTION_CAPITAL {
-			about.Kind = CapitalBesieged
-		}
+	at, ok := slices.BinarySearchFunc(e.GetProvinces(), about.Province, func(p *pb.ProvinceEconomy, key string) int {
+		return compareProvinces(p, &pb.ProvinceEconomy{Province: key})
+	})
+	if ok && e.GetProvinces()[at].GetConnection() == pb.Connection_CONNECTION_CAPITAL {
+		about.Kind = CapitalBesieged
 	}
 	return about
 }

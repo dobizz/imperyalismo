@@ -130,7 +130,7 @@ func (r *rules) describe(b building) Building {
 	return d
 }
 
-// Run is the economy tick: production, food, construction, training, surveys, then taxes and upkeep. Hunger therefore
+// Run is the economy tick: production, food, construction, training, surveys, moves of capitals, then taxes and upkeep. Hunger therefore
 // shows in the production of the next tick. It ends the minute of [Ledger.LastFlows].
 func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	e.revision++
@@ -150,6 +150,9 @@ func (e *Economy) Run(w *world.World, l *Ledger, tick kernel.Tick) error {
 	}
 	if err := e.prospect(w, l); err != nil {
 		return fmt.Errorf("surveys: %w", err)
+	}
+	if err := e.relocate(w, l); err != nil {
+		return fmt.Errorf("moves of capitals: %w", err)
 	}
 	if err := e.settle(w, l, tick); err != nil {
 		return fmt.Errorf("treasury: %w", err)
