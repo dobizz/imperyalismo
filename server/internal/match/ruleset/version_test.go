@@ -221,6 +221,9 @@ func (g guard) play() (played []checkpoint) {
 		if err := g.Step(); err != nil {
 			g.t.Fatal(err)
 		}
+		if g.Tick()%kernel.Tick(kernel.Economy) == 0 && len(g.Audit()) != 0 {
+			g.t.Fatalf("the ledger does not add up at tick %d: %+v", g.Tick(), g.Audit())
+		}
 		for _, o := range g.Outcomes() {
 			if o.Result != kernel.Accepted {
 				s := script[int(o.ID[0])<<8|int(o.ID[1])]

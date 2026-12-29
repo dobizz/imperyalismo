@@ -56,6 +56,8 @@ func TestUsage(t *testing.T) {
 		{"grant", "u", "nation_pick", "0"},
 		{"grant", "u", "nation_pick", "3651"},
 		{"grant", "u", "nation_pick", "soon"},
+		{"paused", "now"},
+		{"resume"},
 	} {
 		if err := run(t.Context(), args, nil, ""); !errors.Is(err, errUsage) {
 			t.Errorf("run(%q) = %v, want usage", args, err)
@@ -63,5 +65,41 @@ func TestUsage(t *testing.T) {
 	}
 	if err := run(t.Context(), []string{"grant", "u", "nation_pick", "1"}, nil, "postgres://host:bad"); err == nil {
 		t.Error("a bad database URL was accepted")
+	}
+}
+
+func TestPausedAndResume(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	admin := func(args ...string) string {
+		var out bytes.Buffer
+		if err := run(t.Context(), args, &out, pool.Config().ConnString()); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	if got := admin("paused"); got != "0 paused\n" {
+		t.Errorf("paused = %q", got)
+	}
+	const id = "00000000-0000-4000-8000-000000000001"
+	for _, sql := range []string{
+		`INSERT INTO matches (id, name, status, ruleset_version, content_hash, seed) VALUES ($1, 'Test', 'paused', '1', '', '0123456789abcdef')`,
+		`INSERT INTO match_pauses (match_id, tick, details) VALUES ($1, 600, '{"found": 1}')`,
+	} {
+		if _, err := pool.Exec(t.Context(), sql, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := admin("paused"); !strings.Contains(got, id+" paused at tick 600 on ") || !strings.HasSuffix(got, `: {"found": 1}`+"\n1 paused\n") {
+		t.Errorf("paused = %q", got)
+	}
+	if got := admin("resume", id); got != "resumed "+id+"\n" {
+		t.Errorf("resume = %q", got)
+	}
+	if got := admin("paused"); got != "0 paused\n" {
+		t.Errorf("then paused = %q", got)
+	}
+	if err := run(t.Context(), []string{"resume", id}, &bytes.Buffer{}, pool.Config().ConnString()); !errors.Is(err, store.ErrNotPaused) {
+		t.Errorf("a second resumption: %v", err)
 	}
 }

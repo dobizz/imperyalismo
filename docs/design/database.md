@@ -166,6 +166,18 @@ CREATE TABLE match_state_hashes (
   PRIMARY KEY (match_id, tick)
 );
 
+-- Why the server paused a match by itself, see "Ledger audit" in architecture.md. Secret, like the state.
+CREATE TABLE match_pauses (
+  id          uuid PRIMARY KEY DEFAULT uuidv7(),
+  match_id    uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  tick        bigint NOT NULL CHECK (tick > 0),                    -- the one that went wrong, which nobody saw
+  details     jsonb NOT NULL,                                      -- what does not add up. It names nations, never players
+  paused_at   timestamptz NOT NULL DEFAULT now(),
+  resumed_at  timestamptz                                          -- when an operator let the match go on
+);
+CREATE INDEX match_pauses_match_idx ON match_pauses (match_id);
+CREATE INDEX match_pauses_open_idx ON match_pauses (paused_at) WHERE resumed_at IS NULL;
+
 CREATE TABLE match_results (
   match_id         uuid NOT NULL,
   seat_no          smallint NOT NULL,
@@ -415,6 +427,7 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
 | Who has left a match | As long as the match and the account |
+| Why a match was paused | As long as the match. There are few |
 | Results with their timeline | As long as the match. They are written only when it ends |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
 

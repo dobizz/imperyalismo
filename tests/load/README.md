@@ -9,7 +9,7 @@
 | Every nation fights every other in one place | All 16 nations are at war with each other and keep sending their units to places within 10 hexes of one capital. Those that fall are replaced. No real match has a battle like that |
 | Every unit enters a hex each second | 640 units move in every tick, far more than in a real match. The benchmark moves them itself |
 
-The first three send real `MoveUnits` commands, so ways are planned and walked by the rules, within their budget of searches. Making the commands is not timed; carrying them out is. Every 300 ticks it also works out the hash of the state, and every 1,500 ticks it copies the state for a snapshot, which hold up a match in the same way. Each scenario runs 18,000 ticks, so economy and governance ticks are included.
+The first three send real `MoveUnits` commands, so ways are planned and walked by the rules, within their budget of searches. Making the commands is not timed; carrying them out is. Every 300 ticks it also audits the ledger and works out the hash of the state, and every 1,500 ticks it copies the state for a snapshot, which hold up a match in the same way. Each scenario runs 18,000 ticks, so economy and governance ticks are included.
 
 ## Baseline
 
@@ -84,3 +84,14 @@ Since issue #69 a match records a hash of its state every 300 ticks. Recorded on
 The slowest ticks took 23 to 33 ms without and 23 to 35 ms with it. They are those with a snapshot, which needed a hash before too and now shares it with the log. The copy for a snapshot is shorter than in the tables above, because the hash is no longer a part of it.
 
 A played match has fewer units. In one of 16 hard and medium bots, measured up to tick 2,808,000 of a match of 7 days, the hash took 6.2 ms at the start and 6.7 ms at most at p50 later, with 122 to 462 units. All but 0.2 ms of it is writing the state down, and the rest is SHA-256.
+
+Since P10-03 a match audits its ledger every 300 ticks. Recorded on 29 December 2026 on the same computer, while other programs kept it busy:
+
+| Scenario | p99 | Slowest tick | Audit, p50 | Audit, longest |
+| --- | --- | --- | --- | --- |
+| Every unit at rest is sent nearby | 3.5 ms | 24 ms | 0.02 ms | 0.07 ms |
+| Every nation sends all its units far away | 6.2 ms | 30 ms | 0.02 ms | 0.03 ms |
+| Every nation fights every other in one place | 12 ms | 34 ms | 0.02 ms | 0.03 ms |
+| Every unit enters a hex each second | 2.0 ms | 25 ms | 0.02 ms | 0.13 ms |
+
+The nations of these scenarios trade and build nothing. In a match of 16 bots over 7 days, with 340 to 400 accounts, the audit took 0.03 to 0.04 ms at p50 and 0.2 ms at most. `BenchmarkAudit` in `sim/economy` has 4,000 accounts more, and takes 0.34 ms.

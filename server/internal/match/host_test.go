@@ -14,6 +14,7 @@ import (
 	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
@@ -35,6 +36,8 @@ type memory struct {
 	// results are those that were stored, of which there must never be more than one.
 	results []store.Results
 	held    bool
+	// pauses are those that were stored.
+	pauses []store.Pause
 	// prunable is what each call of PruneCommands removes, and prunings how many calls there were.
 	prunable []int
 	prunings int
@@ -79,7 +82,7 @@ func (s *memory) set(change func()) {
 func (s *memory) ClaimMatches(_ context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error) {
 	end, err := s.begin("claim")
 	defer end()
-	if err != nil || s.held || s.match.Status == store.StatusFinished || len(except) > 0 || owner == "" || lasts != leaseTime {
+	if err != nil || s.held || s.match.Status == store.StatusFinished || s.match.Status == store.StatusPaused || len(except) > 0 || owner == "" || lasts != leaseTime {
 		return nil, err
 	}
 	s.held = true
@@ -232,6 +235,16 @@ func (s *memory) FinishMatch(_ context.Context, lease store.Lease, r store.Resul
 	return err
 }
 
+func (s *memory) PauseMatch(_ context.Context, lease store.Lease, pause store.Pause) error {
+	end, err := s.write("pause", lease)
+	defer end()
+	if err == nil && s.match.Status == store.StatusRunning {
+		s.match.Status, s.match.CurrentTick = store.StatusPaused, max(s.match.CurrentTick, pause.Tick-1)
+		s.pauses = append(s.pauses, pause)
+	}
+	return err
+}
+
 func (s *memory) SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error) {
 	end, err := s.write("log", lease)
 	defer end()
@@ -291,6 +304,25 @@ type plot struct {
 	timed kernel.Tick
 	// broken makes it impossible to work out the results.
 	broken bool
+	// audit says what does not add up after a tick, and step what goes wrong in one. Both may be nil.
+	audit func(kernel.Tick) []economy.Discrepancy
+	step  func(kernel.Tick) error
+}
+
+func (g testGame) Audit() []economy.Discrepancy {
+	if g.audit == nil {
+		return nil
+	}
+	return g.audit(g.Tick())
+}
+
+func (g testGame) Step() error {
+	if g.step != nil {
+		if err := g.step(g.Tick() + 1); err != nil {
+			return err
+		}
+	}
+	return g.Loop.Step()
 }
 
 func (g testGame) Fall(seat kernel.Seat) (victory.Fall, bool) {

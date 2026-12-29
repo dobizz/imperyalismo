@@ -57,6 +57,7 @@ export type EndReason =
   /** The player has lost, or the match is over. There is nothing left to see. */
   | "over"
   | "not-running"
+  | "paused"
   | "refused"
   | "seat-taken"
   | "replaced"
@@ -121,6 +122,7 @@ const REFUSALS = new Map<string, EndReason>([
   ["not_signed_in", "signed-out"],
   ["not_found", "no-seat"],
   ["match_not_running", "not-running"],
+  ["match_paused", "paused"],
   ["eliminated", "over"],
   ["match_over", "over"],
   ["foreign_origin", "refused"],

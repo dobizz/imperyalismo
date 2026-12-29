@@ -373,7 +373,7 @@ func (c *crowd) plan(from world.Hex) ([]world.Hex, error) {
 
 // result holds how long things took.
 type result struct {
-	ticks, copies, hashes []time.Duration
+	ticks, copies, hashes, audits []time.Duration
 	// held and total are how long a preview of standing orders held the match up, and took in all.
 	held, total []time.Duration
 	plans       int
@@ -381,8 +381,8 @@ type result struct {
 	marching int
 }
 
-// measure runs ticks as a match does. The copy for a snapshot and the hash for the log are parts of the tick that they
-// follow, because they hold up the match in the same way.
+// measure runs ticks as a match does. The audit of the ledger, the copy for a snapshot and the hash for the log are parts of
+// the tick that they follow, because they hold up the match in the same way.
 func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 	r := result{ticks: make([]time.Duration, 0, ticks)}
 	move := c.move
@@ -402,6 +402,13 @@ func measure(c *crowd, ticks, snapshotEvery int) (result, error) {
 		start := time.Now()
 		if err := errors.Join(move(), c.Step()); err != nil {
 			return r, err
+		}
+		if c.Tick()%kernel.Tick(kernel.Economy) == 0 {
+			auditing := time.Now()
+			if found := c.Audit(); len(found) > 0 {
+				return r, fmt.Errorf("the ledger does not add up at tick %d: %+v", c.Tick(), found)
+			}
+			r.audits = append(r.audits, time.Since(auditing))
 		}
 		if c.Tick()%match.HashEvery == 0 {
 			hashing := time.Now()
@@ -472,6 +479,10 @@ func (r result) String() string {
 	if len(r.hashes) > 0 {
 		slices.Sort(r.hashes)
 		text += line("hash p50", percentile(r.hashes, 50)) + line("hash max", r.hashes[len(r.hashes)-1])
+	}
+	if len(r.audits) > 0 {
+		slices.Sort(r.audits)
+		text += line("audit p50", percentile(r.audits, 50)) + line("audit max", r.audits[len(r.audits)-1])
 	}
 	if len(r.held) > 0 {
 		text += line("copy for a preview", slices.Max(r.held)) + line("whole preview", slices.Max(r.total))

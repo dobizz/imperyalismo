@@ -48,6 +48,7 @@ test.each<[EndReason, RegExp]>([
   ["no-seat", /no seat/],
   ["over", /over for you/],
   ["not-running", /no longer running/],
+  ["paused", /is paused/],
   ["refused", /does not accept/],
   ["seat-taken", /bot plays your seat/],
   ["replaced", /opened somewhere else/],

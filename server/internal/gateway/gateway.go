@@ -162,6 +162,9 @@ func (g *Gateway) issue(w http.ResponseWriter, r *http.Request, user store.User,
 	case err == nil && m.Status == store.StatusFinished:
 		refuse(w, http.StatusConflict, "match_over")
 		return
+	case err == nil && m.Status == store.StatusPaused: // Why is not for players.
+		refuse(w, http.StatusConflict, "match_paused")
+		return
 	case err == nil && m.Status != store.StatusRunning:
 		refuse(w, http.StatusConflict, "match_not_running")
 		return

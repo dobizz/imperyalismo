@@ -16,6 +16,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const (
@@ -45,6 +46,8 @@ type HostConfig struct {
 	LeaseTime time.Duration
 	// CaretakerAfter is the same as in Config.
 	CaretakerAfter kernel.Tick
+	// Metrics may be nil.
+	Metrics *telemetry.Matches
 }
 
 // Host runs all matches that have started. It finds them in the database, so a match that starts in the
@@ -90,6 +93,9 @@ func NewHost(config HostConfig) *Host {
 	config.HashEvery = cmp.Or(config.HashEvery, HashEvery)
 	config.LeaseTime = cmp.Or(config.LeaseTime, leaseTime)
 	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
+	if config.Metrics == nil {
+		config.Metrics = telemetry.NewMetrics().Matches()
+	}
 	return &Host{config: config, owner: rand.Text(), running: map[store.MatchID]*Running{}, taken: map[store.MatchID]bool{}}
 }
 
@@ -169,7 +175,8 @@ func (h *Host) untouchable() []store.MatchID {
 
 // host runs one match until it stops or the lease is lost, and gives the lease back. If the match is just
 // not ours any more, or the database was the problem, it can be claimed again. After any other error it
-// would only fail in the same way, so this host leaves it alone.
+// would only fail in the same way, so this host leaves it alone. A match whose ledger does not add up is paused instead, and
+// nobody claims it until it is resumed.
 func (h *Host) host(ctx context.Context, lease store.Lease, claimed time.Time) {
 	logger := h.config.Logger.With("match", string(lease.Match), "token", lease.Token)
 	owning, lose := context.WithCancelCause(ctx)
@@ -179,6 +186,8 @@ func (h *Host) host(ctx context.Context, lease store.Lease, claimed time.Time) {
 	err := guard(func() error { return h.run(owning, lease, running, logger) })
 	if cause := context.Cause(owning); errors.Is(cause, store.ErrLeaseLost) {
 		err = cause // Whatever else went wrong is a result of this.
+	} else if found, ok := errors.AsType[*mismatch](err); ok {
+		err = h.pause(owning, lease, found, logger) // The lease is still renewed.
 	}
 	lose(nil)
 	renewals.Wait()
@@ -311,6 +320,7 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	h.publish(lease.Match, running)
 	defer h.publish(lease.Match, nil)
 	logger.Info("match runs", "tick", tick)
+	h.config.Metrics.Runs(string(lease.Match))
 	if stored.DurationDays == 0 {
 		var pruning sync.WaitGroup
 		playing, end := context.WithCancel(ctx)
