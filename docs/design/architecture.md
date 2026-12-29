@@ -536,6 +536,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 - **Preview:** the client never works out what a rule would do. It asks the server when a page opens, after a pause of 0.6 s in typing, after a change of the rules, and by a button. Once the rules have run again, it says that the preview is old. It always says that the server cannot know what others do in between.
 - **Risks** stand at each rule that has them, as in the [rules of the game](gameplay.md#offline-play-standing-orders). Rules that accept pacts and others that join calls get a warning together.
 - **Order:** buttons move a rule up and down, and the focus stays on the button. Nothing needs dragging.
+- **Until it shows:** the answer to a command comes before the view with its effect. What the player did with a rule or a reserve stays "Sent…" until the view has reached the tick at which the command ran. Only then does the builder go back to the list. Meanwhile the list says that a new rule was sent, and never shows the examples for a nation without rules.
 - **Lost provinces:** the rule stays in the list and in the form, where the province is marked as gone.
 - **Limits:** the most workers, units, buildings and percent of a rule are not sent by the server. `LIMITS` in `rules.ts` has them to explain what is wrong at the field. The server alone decides.
 

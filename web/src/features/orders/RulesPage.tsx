@@ -16,15 +16,15 @@ export function RulesPage({ store, ...props }: PageProps & { store: MatchStore }
   const { heading, around } = useFallbackFocus();
   const settings = keyOf(settingsOf(standing));
   const preview = usePreview(store, rules.length > 0 ? {} : undefined, settings);
+  const adding = orders.isBusy(0);
   const chain = describeChain(rules.filter(({ on }) => on).map(({ kind }) => kind));
   return (
     <section aria-labelledby={id} {...around}>
       <h3 id={id} ref={heading} tabIndex={-1}>
         Your rules
       </h3>
-      {rules.length === 0 ? (
-        <Welcome {...props} />
-      ) : (
+      {rules.length === 0 && !adding && <Welcome {...props} />}
+      {rules.length > 0 && (
         <>
           <p>
             They run once a minute from top to bottom, also while you are away. The first one gets
@@ -45,6 +45,9 @@ export function RulesPage({ store, ...props }: PageProps & { store: MatchStore }
           </ol>
           <PreviewNote />
         </>
+      )}
+      {adding && (
+        <p className="hint">Your new rule has been sent. It shows here once it is saved.</p>
       )}
       <div className="row">
         <button type="button" className="button" onClick={() => orders.write(EMPTY_FORM)}>

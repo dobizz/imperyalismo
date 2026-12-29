@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Intention, MatchStore } from "../../net/matchStore";
+import type { CommandOutcome, Intention, MatchStore } from "../../net/matchStore";
 import { describeProblem } from "./words";
 
 /** The intentions of the panels that use this. */
@@ -51,6 +51,11 @@ export interface Orders {
   readonly pending: <Case extends OrderCase>(kind: Case) => Order<Case>[];
   /** Sends an order, and says whether the server accepted it. `describe` puts a refusal into words. */
   readonly send: (intention: Intention, describe?: typeof describeProblem) => Promise<boolean>;
+  /** Like `send`, but says all that the server answered. */
+  readonly ask: (
+    intention: Intention,
+    describe?: typeof describeProblem,
+  ) => Promise<CommandOutcome>;
   /** Why the last order did not work, or empty. */
   readonly problem: string;
   /** Forgets the problem, once the player has seen it. */
@@ -68,6 +73,14 @@ export function useOrders(store: MatchStore): Orders {
       mounted.current = false;
     };
   }, []);
+  async function ask(intention: Intention, describe = describeProblem) {
+    setProblem("");
+    const outcome = await store.send(intention);
+    if (mounted.current) {
+      setProblem(describe(intention, outcome));
+    }
+    return outcome;
+  }
   return {
     pending: <Case extends OrderCase>(kind: Case) =>
       commands.flatMap(({ intention }) =>
@@ -75,13 +88,7 @@ export function useOrders(store: MatchStore): Orders {
       ),
     problem,
     forget: () => setProblem(""),
-    async send(intention, describe = describeProblem) {
-      setProblem("");
-      const outcome = await store.send(intention);
-      if (mounted.current) {
-        setProblem(describe(intention, outcome));
-      }
-      return outcome.status === "accepted";
-    },
+    ask,
+    send: async (intention, describe) => (await ask(intention, describe)).status === "accepted",
   };
 }
