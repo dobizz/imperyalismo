@@ -55,6 +55,32 @@ CREATE TABLE sessions (
   revoked_at  timestamptz
 );
 CREATE INDEX sessions_user_idx ON sessions (user_id);
+
+-- Which alerts a player wants, and when. Without a row there are none.
+CREATE TABLE alert_settings (
+  user_id        uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  email_kinds    text[] NOT NULL DEFAULT '{}' CHECK (email_kinds <@ ARRAY['war', 'siege', 'insolvency', 'proposal']),
+  browser_kinds  text[] NOT NULL DEFAULT '{}' CHECK (browser_kinds <@ ARRAY['war', 'siege', 'insolvency', 'proposal']),
+  -- Minutes after midnight in the time zone of the player.
+  quiet_from     smallint CHECK (quiet_from BETWEEN 0 AND 1439),
+  quiet_until    smallint CHECK (quiet_until BETWEEN 0 AND 1439),
+  time_zone      text NOT NULL,
+  -- Secret. Whoever has it can only turn the emails off.
+  stop_token     text NOT NULL UNIQUE CHECK (char_length(stop_token) >= 26),
+  -- When emails were sent in the last 24 hours, for the limits.
+  emailed_at     timestamptz[] NOT NULL DEFAULT '{}',
+  CHECK ((quiet_from IS NULL) = (quiet_until IS NULL)),
+  CHECK (quiet_from <> quiet_until)
+);
+
+-- What happened in a match up to this tick makes no email any more.
+CREATE TABLE alert_marks (
+  user_id   uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  match_id  uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  tick      bigint NOT NULL CHECK (tick >= 0),
+  PRIMARY KEY (user_id, match_id)
+);
+CREATE INDEX alert_marks_match_idx ON alert_marks (match_id);
 ```
 
 ## Matches
@@ -458,6 +484,9 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Commands, state hashes and final snapshot | 90 days after the end, longer if a report is open. See [below](#what-goes-90-days-after-the-end) |
 | Commands, infinite match | 90 days after they were stored, and as long as one of the newest 12 snapshots lacks them. See [below](#old-commands-of-an-infinite-match) |
 | State hashes, infinite match | As long as the match can be replayed to them: until the oldest snapshot that is left is newer |
+| Choices of alerts, with the secret that stops them | As long as the account |
+| When emails with alerts were sent | 24 hours, and then until the next look, once an hour. What they said is not stored |
+| Up to which tick a player was told of a match | Until the match is over or the player leaves it, looked at once an hour |
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
 | Who has left a match | As long as the match and the account |
@@ -494,7 +523,7 @@ The server that runs a match without an end looks once an hour for commands to r
 - **An ID can be used again** once the log has forgotten it and the seat has had 256 newer results. It then counts as a new command. That is harmless: a client repeats a command within seconds, only for its own seat, and could send the same order with a new ID anyway.
 - **A timed match** keeps all its commands and state hashes until [90 days after its end](#what-goes-90-days-after-the-end).
 
-Deleting an account removes the row in `users`, and with it the identities, sessions, email, name and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
+Deleting an account removes the row in `users`, and with it the identities, sessions, email, name, choices of alerts and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
 
 - In a match that has not ended, the player's seat passes to a medium bot, so the other players' match continues. This includes a running match that the player hosts, which then has no host.
 - A match that the player hosts and that is still in the lobby is cancelled, because nobody else could start it.
@@ -505,4 +534,4 @@ Deleting an account removes the row in `users`, and with it the identities, sess
 
 Abuse signals about the player go with the account, and so do reports about them, their sanctions and appeals. A report that the player made stays, without saying who made it. In the texts of reports, sanctions and appeals of others, `store.DeleteUser` replaces the name and the email address of the player by `[deleted]`. A name counts only as a whole word, and only in texts about people who have been in a match with the player or in reports that the player made. Otherwise somebody could choose an ordinary word as a name and delete it from everybody's evidence. The email address goes from all texts. So a name that is written elsewhere or spelled in another way stays. Audit events have no texts.
 
-A player can download the same data as JSON first, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. The sanctions against them and their appeals are in it, without who decided. Signals, reports and audit events are not, because they are for operators only ([#105](https://github.com/dobizz/imperyalismo/issues/105)). Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+A player can download the same data as JSON first, with the choices of alerts and when emails were sent, but not the secret that stops them, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. The sanctions against them and their appeals are in it, without who decided. Signals, reports and audit events are not, because they are for operators only ([#105](https://github.com/dobizz/imperyalismo/issues/105)). Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

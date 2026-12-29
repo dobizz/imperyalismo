@@ -44,6 +44,12 @@ type Config struct {
 	PayPal PayPal
 	// BillingCatalogue is the path of a JSON file with everything for sale.
 	BillingCatalogue string
+	// SMTPAddr is the host and port of the mail server for alerts. Without it alerts by email are only logged.
+	SMTPAddr     string
+	SMTPUsername string
+	SMTPPassword Secret
+	// MailFrom is the sender of emails.
+	MailFrom string
 }
 
 // PayPal identifies an app in PayPal's developer dashboard. See docs/runbooks/payments.md.
@@ -79,6 +85,10 @@ func Load() Config {
 			MerchantID:   os.Getenv("PAYPAL_MERCHANT_ID"),
 		},
 		BillingCatalogue: os.Getenv("BILLING_CATALOGUE"),
+		SMTPAddr:         os.Getenv("SMTP_ADDR"),
+		SMTPUsername:     os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:     Secret(os.Getenv("SMTP_PASSWORD")),
+		MailFrom:         os.Getenv("MAIL_FROM"),
 	}
 }
 

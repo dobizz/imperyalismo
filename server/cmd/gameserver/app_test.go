@@ -98,6 +98,7 @@ func TestServesWithoutDatabaseAndShutsDown(t *testing.T) {
 		{"lobby needs a session", public, "/api/matches", http.StatusUnauthorized},
 		{"tools of moderators need a session", public, "/api/admin/cases", http.StatusUnauthorized},
 		{"sanctions of a player need a session", public, "/api/account/sanctions", http.StatusUnauthorized},
+		{"alerts of a player need a session", public, "/api/account/alerts", http.StatusUnauthorized},
 		{"no socket without the origin", public, "/ws/matches/1", http.StatusForbidden},
 		{"not ready while the database is down", public, "/readyz", http.StatusServiceUnavailable},
 		{"no metrics on the public port", public, "/metrics", http.StatusNotFound},
@@ -177,6 +178,8 @@ func TestStartupErrors(t *testing.T) {
 		{"public address in use", func(c *config.Config) { c.HTTPAddr = busy.Addr().String() }, "HTTP_ADDR"},
 		{"metrics address in use", func(c *config.Config) { c.MetricsAddr = busy.Addr().String() }, "METRICS_ADDR"},
 		{"invalid database URL", func(c *config.Config) { c.DatabaseURL = "postgres://a:hunter2@h:x/" }, "database URL"},
+		{"mail server without a port", func(c *config.Config) { c.SMTPAddr, c.SMTPPassword = "smtp.example", "hunter2" }, "SMTP_ADDR"},
+		{"no sender", func(c *config.Config) { c.SMTPAddr, c.SMTPPassword = "smtp.example:587", "hunter2" }, "MAIL_FROM"},
 		{"no game data", func(c *config.Config) { c.ContentDir = "missing" }, "CONTENT_DIR"},
 	}
 	for _, tt := range tests {
