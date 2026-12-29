@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import type { Request } from "@playwright/test";
 import { chooseName, expect, signIn, test, withoutProvider } from "./fixtures";
 
 test("alice signs in and out", async ({ page }) => {
@@ -17,6 +18,38 @@ test("alice signs in and out", async ({ page }) => {
   // Keycloak asks before it ends its own session.
   await page.getByRole("button", { name: "Logout" }).click();
   await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+});
+
+test("signing out while the page still asks for the matches leaves no failed request", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await signIn(page, "alice");
+  await chooseName(page, "Lapulapu");
+
+  // The server gets the request for the matches only once the session is over. The answer to signing
+  // out waits for that, because it takes the player to another page.
+  const held = Promise.withResolvers<void>();
+  const signedOut = Promise.withResolvers<void>();
+  const asked: Request[] = [];
+  await page.route("**/api/matches", async (route) => {
+    asked.push(route.request());
+    held.resolve();
+    await signedOut.promise;
+    await route.continue();
+  });
+  await page.route("**/api/auth/logout", async (route) => {
+    const response = await route.fetch();
+    signedOut.resolve();
+    // A request that the page has cancelled has no response.
+    await Promise.all(asked.map((request) => request.response()));
+    await route.fulfill({ response });
+  });
+  await page.reload();
+  await held.promise;
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Logout" }).click();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
 });
 

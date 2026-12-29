@@ -19,23 +19,25 @@ export interface Polled<T> {
 export function usePolled<T>(path: string, pause: number): Polled<T> {
   const [state, setState] = useState<{ data?: T; error?: unknown }>({});
   const timer = useRef<number>(undefined);
-  // Each request has a number. An answer counts only if nothing newer has happened.
-  const latest = useRef(0);
+  // The request under way. It is cancelled when something newer happens or the component goes, so its
+  // answer no longer counts. It could also be a refusal, if the player has just signed out.
+  const current = useRef<AbortController>(undefined);
 
   const ask = useCallback(async () => {
     window.clearTimeout(timer.current);
-    latest.current++;
-    const mine = latest.current;
+    current.current?.abort();
+    const mine = new AbortController();
+    current.current = mine;
     let again = true;
     let change: (old: { data?: T }) => { data?: T; error?: unknown };
     try {
-      const data = await request<T>("GET", path);
+      const data = await request<T>("GET", path, undefined, mine.signal);
       change = () => ({ data });
     } catch (error) {
       again = !isRefusal(error);
       change = (old) => ({ data: old.data, error });
     }
-    if (mine !== latest.current) {
+    if (mine.signal.aborted) {
       return;
     }
     setState(change);
@@ -57,14 +59,14 @@ export function usePolled<T>(path: string, pause: number): Polled<T> {
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearTimeout(timer.current);
-      latest.current++;
+      current.current?.abort();
     };
   }, [ask]);
 
   const update = useCallback(
     (data: T) => {
       window.clearTimeout(timer.current);
-      latest.current++;
+      current.current?.abort();
       setState({ data });
       timer.current = window.setTimeout(ask, pause);
     },

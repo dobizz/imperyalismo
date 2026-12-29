@@ -30,7 +30,8 @@ export function App() {
 
 /** The frame around every page except the match, and the choice of page. */
 function Shell({ path }: { path: string }) {
-  const { session, reload } = useSession();
+  const { session, reload, end } = useSession();
+  const [signingOut, setSigningOut] = useState(false);
   const [farewell, setFarewell] = useState("");
   // Before the player follows a link to sign in, and so leaves this address.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the path says when to look again.
@@ -50,7 +51,7 @@ function Shell({ path }: { path: string }) {
           <span>{session.user.display_name || "New player"}</span>
           <Link to="/">Home</Link>
           <Link to="/account">Account</Link>
-          <SignOut />
+          <SignOut busy={signingOut} onBusy={setSigningOut} onSignedOut={end} />
         </nav>
       )}
       <main>
@@ -66,7 +67,9 @@ function Shell({ path }: { path: string }) {
           </>
         )}
         {session.status === "signed-out" && <LoginScreen />}
-        {session.status === "signed-in" && (
+        {signingOut && <p role="status">Signing out…</p>}
+        {/* Without its page the client asks for nothing more that needs the session. */}
+        {session.status === "signed-in" && !signingOut && (
           <Page path={path} user={session.user} reload={reload} onDeleted={setFarewell} />
         )}
       </main>
@@ -104,19 +107,30 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
   return match ? <MatchLobby key={match} id={match} /> : <h2>There is no such page</h2>;
 }
 
-function SignOut() {
+interface SignOutProps {
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
+  onSignedOut: () => void;
+}
+
+function SignOut({ busy, onBusy, onSignedOut }: SignOutProps) {
   const [failed, setFailed] = useState(false);
   async function signOut() {
+    setFailed(false);
+    onBusy(true);
     try {
-      // The issuer has a session of its own, which ends at the address in the answer.
-      leave((await request<{ redirect: string }>("POST", "/api/auth/logout")).redirect);
+      const { redirect } = await request<{ redirect: string }>("POST", "/api/auth/logout");
+      onSignedOut();
+      // The issuer has a session of its own, which ends at this address.
+      leave(redirect);
     } catch {
       setFailed(true);
     }
+    onBusy(false);
   }
   return (
     <>
-      <button type="button" className="button quiet" onClick={signOut}>
+      <button type="button" className="button quiet" disabled={busy} onClick={signOut}>
         Sign out
       </button>
       {failed && <span role="alert">Signing out did not work. Please try again.</span>}
