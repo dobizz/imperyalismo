@@ -464,7 +464,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `GET /api/matches` | None | 200 `{"open": [summary], "mine": [summary], "finished": [summary]}` |
 | `POST /api/matches` | `name`, `duration_days`, `max_seats`, `private`, `bots` | 201 details |
 | `GET /api/matches/{id}` | None | 200 details |
-| `GET /api/matches/{id}/results` | None | 200 [results](#results-of-a-match). 409 `no_results` before the end |
+| `GET /api/matches/{id}/results` | None | 200 [results](#results-of-a-match). 409 `no_results` before the end, and 403 `premium_required` for a free player once the match has been over for 30 days |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
 | `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
 | `DELETE /api/matches/{id}/seat` | None | 204. The player [leaves](gameplay.md#joining-late-and-leaving). In the lobby the seat is free, and if it is the host, the match is cancelled. In a match that runs or is paused a bot takes over, for good |
@@ -475,7 +475,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
 
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
-- `open` holds the newest 100 public matches that the player can join, also those that run and take [late joins](gameplay.md#joining-late-and-leaving), as long as a server runs them. `mine` holds the player's active matches, and `finished` the last 20 that are over.
+- `open` holds the newest 100 public matches that the player can join, also those that run and take [late joins](gameplay.md#joining-late-and-leaving), as long as a server runs them. `mine` holds the player's active matches, and `finished` the last 20 that are over, for a free player only those of the last [30 days](monetization.md#what-is-sold).
 - A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private`, `created_at` and `late_join`: the match runs, is young enough and has a bot whose nation is in the game.
 - **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked` and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null, and `ended_by`: `time`, `last_nation`, `nobody`, or null while the match goes on.
 - The host takes seat 1. Joining twice changes nothing and succeeds.

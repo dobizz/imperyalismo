@@ -27,6 +27,7 @@ func TestSettle(t *testing.T) {
 		subscription string
 		until        time.Time
 		purchase     string
+		grace        time.Duration
 		revoke       bool
 		problem      bool
 	}{
@@ -52,11 +53,16 @@ func TestSettle(t *testing.T) {
 		{name: "subscribed, renewal unknown", plan: recurring, state: State{Status: Paid, PaidAt: paidAt}, status: "paid", next: day, subscription: "active", until: paidAt.AddDate(0, 1, 0)},
 		{name: "renews soon", plan: recurring, was: "paid", state: State{Status: Paid, PaidAt: paidAt, RenewsAt: now.Add(time.Hour)}, status: "paid", next: 2 * time.Hour, subscription: "active", until: now.Add(time.Hour)},
 		{name: "yearly", plan: recurring, was: "paid", state: State{Status: Paid, PaidAt: now.Add(-300 * day), RenewsAt: now.Add(65 * day)}, status: "paid", next: day, subscription: "active", until: now.Add(65 * day)},
-		{name: "renewal failed", plan: recurring, was: "paid", state: State{Status: PastDue, PaidAt: paidAt, RenewsAt: renews}, status: "paid", next: day, subscription: "past_due", until: paidAt.AddDate(0, 1, 0)},
+		{name: "renewal failed", plan: recurring, was: "paid", state: State{Status: PastDue, PaidAt: paidAt, RenewsAt: renews}, status: "paid", next: day, subscription: "past_due", until: paidAt.AddDate(0, 1, 0), grace: 7 * day},
 		{name: "cancelled", plan: recurring, was: "paid", state: State{Status: Canceled, PaidAt: paidAt}, status: "paid", next: day, subscription: "canceled", until: paidAt.AddDate(0, 1, 0)},
 		{name: "cancelled long ago", plan: recurring, was: "paid", state: State{Status: Canceled, PaidAt: now.Add(-182 * day)}, status: "paid", subscription: "canceled", until: now.Add(-182*day).AddDate(0, 1, 0)},
 		{name: "renewal refunded", plan: recurring, was: "paid", state: State{Status: Paid, Reversal: Refunded, PaidAt: paidAt, RenewsAt: renews}, status: "paid", next: day, subscription: "active", until: renews, revoke: true},
 		{name: "renewal pending", plan: recurring, was: "paid", state: State{Status: Pending}, status: "paid", next: day},
+
+		{name: "another plan, refunded", plan: recurring, was: "paid", state: State{Status: PastDue, Reversal: Refunded, PaidAt: paidAt}, change: func(s *State) { s.Plan = "cheap" }, status: "paid", next: day, subscription: "past_due", until: paidAt.AddDate(0, 1, 0), grace: 7 * day, revoke: true, problem: true},
+		{name: "cheaper, refunded", was: "paid", state: State{Status: Paid, Reversal: Refunded, PaidAt: paidAt}, change: func(s *State) { s.Amount.Minor-- }, status: "paid", next: day, purchase: "refunded", revoke: true, problem: true},
+		{name: "another checkout, refunded", was: "paid", state: State{Status: Paid, Reversal: Refunded, PaidAt: paidAt}, change: func(s *State) { s.Checkout = "other" }, status: "paid", next: day, problem: true},
+		{name: "never fitted, refunded", state: State{Status: Paid, Reversal: Refunded, PaidAt: paidAt}, change: func(s *State) { s.Amount.Minor-- }, status: "underpaid", next: day, problem: true},
 
 		{name: "too little", state: State{Status: Paid, PaidAt: paidAt}, change: func(s *State) { s.Amount.Minor-- }, status: "underpaid", next: day, problem: true},
 		{name: "with arrears", state: State{Status: Paid, PaidAt: paidAt}, change: func(s *State) { s.Amount.Minor *= 2 }, status: "paid", next: day, purchase: "paid"},
@@ -93,7 +99,7 @@ func TestSettle(t *testing.T) {
 			if c.subscription != "" || c.purchase != "" {
 				wantGrants = 2
 			}
-			if len(got.Grants) != wantGrants || wantGrants > 0 && got.Grants[1] != (store.Grant{Key: "cosmetic", Item: "flag"}) {
+			if len(got.Grants) != wantGrants || wantGrants > 0 && got.Grants[1] != (store.Grant{Key: "cosmetic", Item: "flag", Grace: c.grace}) {
 				t.Errorf("grants = %v, want %d", got.Grants, wantGrants)
 			}
 		})

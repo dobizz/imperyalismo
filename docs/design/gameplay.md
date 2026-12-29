@@ -1006,7 +1006,7 @@ A match of 7, 14 or 30 days ends with its last tick, however many nations are le
 
 ### Results
 
-Once a match is over, everybody who has a seat in it can read the results, also those who lost early. Those who [left](#joining-late-and-leaving) cannot, and those who joined late can:
+Once a match is over, everybody who has a seat in it can read the results, also those who lost early. Those who [left](#joining-late-and-leaving) cannot, and those who joined late can. A free account can do so for [30 days](monetization.md#what-is-sold):
 
 - **The ranking.** Nations that are still in the game come first, in the order of their scores. Below them are those that lost: whoever held out longer is ahead. Nations that lost in the same tick share a rank, and the next one is as much lower as there are nations ahead of it: 1, 2, 2, 4.
 - **The exact scores** in each category and their sum. A nation that has lost has 0 in all of them, because only nations in the game are measured. The scores of a last nation standing compare it with nobody but itself: it has full points in each measure in which it has anything at all. They say nothing about how close the match was.

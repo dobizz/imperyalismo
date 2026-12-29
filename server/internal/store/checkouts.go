@@ -174,6 +174,8 @@ type Grant struct {
 	Key string
 	// Item says which cosmetic, and is empty for every other key.
 	Item string
+	// Grace is how long it lasts after the end of what was paid for.
+	Grace time.Duration
 }
 
 // Settle stores a settlement and everything that follows from it, or nothing. It returns ErrStale
@@ -219,11 +221,15 @@ func settle(ctx context.Context, tx pgx.Tx, r Settlement) error {
 		return err
 	}
 	for _, g := range r.Grants {
+		until := ends
+		if ends != nil {
+			until = new(ends.Add(g.Grace))
+		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO entitlements (user_id, key, item_key, source, starts_at, ends_at)
 			VALUES ($1, $2, nullif($3, ''), $4, $5, $6)
 			ON CONFLICT (user_id, key, item_key, source) DO UPDATE
-			SET ends_at = excluded.ends_at, revoked_at = NULL`, c.User, g.Key, g.Item, source, starts, ends); err != nil {
+			SET ends_at = excluded.ends_at, revoked_at = NULL`, c.User, g.Key, g.Item, source, starts, until); err != nil {
 			return err
 		}
 	}

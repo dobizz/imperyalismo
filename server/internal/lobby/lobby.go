@@ -21,8 +21,11 @@ const (
 	minSeats, maxSeats           = 2, 16
 	// Active matches at once. See docs/design/monetization.md.
 	freeMatches, premiumMatches = 2, 6
-	ticksPerDay                 = 24 * 60 * 60 * 5
-	seedSize                    = 32
+	// freeHistory is how long after its end a free player can look back at a match. For premium players it stays as long as
+	// it is retained.
+	freeHistory = 30 * 24 * time.Hour
+	ticksPerDay = 24 * 60 * 60 * 5
+	seedSize    = 32
 )
 
 // Refusal is why the lobby turned a request down. Its text is the code that the client receives.
@@ -161,6 +164,7 @@ func (l *Lobby) Create(ctx context.Context, host store.UserID, s Settings) (stor
 }
 
 // List returns the public matches that the player can join, the active matches they are in, and the last ones that are over.
+// A free player gets only those that ended in the last 30 days.
 func (l *Lobby) List(ctx context.Context, user store.UserID) (open, mine, finished []store.Match, err error) {
 	if open, err = l.store.OpenMatches(ctx, user); err != nil {
 		return nil, nil, nil, err
@@ -168,7 +172,15 @@ func (l *Lobby) List(ctx context.Context, user store.UserID) (open, mine, finish
 	if mine, err = l.store.ActiveMatches(ctx, user); err != nil {
 		return nil, nil, nil, err
 	}
-	finished, err = l.store.FinishedMatches(ctx, user)
+	premium, err := l.isPremium(ctx, user)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var since time.Time
+	if !premium {
+		since = l.now().Add(-freeHistory)
+	}
+	finished, err = l.store.FinishedMatches(ctx, user, since)
 	return open, mine, finished, err
 }
 
@@ -202,7 +214,8 @@ func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.
 }
 
 // Results returns how a match ended, for everybody with a seat in it, also those who lost early. Anybody else gets
-// store.ErrNotFound. As long as the match is not over the answer is ErrNoResults, whatever happens in it.
+// store.ErrNotFound. As long as the match is not over the answer is ErrNoResults, whatever happens in it. A free player gets
+// ErrPremiumRequired once it has been over for 30 days.
 func (l *Lobby) Results(ctx context.Context, user store.UserID, id string) (store.Match, store.Results, error) {
 	m, err := l.Match(ctx, user, id)
 	if err != nil {
@@ -213,6 +226,15 @@ func (l *Lobby) Results(ctx context.Context, user store.UserID, id string) (stor
 	}
 	if m.Status != store.StatusFinished {
 		return store.Match{}, store.Results{}, ErrNoResults
+	}
+	if m.FinishedAt != nil && !m.FinishedAt.After(l.now().Add(-freeHistory)) {
+		premium, err := l.isPremium(ctx, user)
+		if err == nil && !premium {
+			err = ErrPremiumRequired
+		}
+		if err != nil {
+			return store.Match{}, store.Results{}, err
+		}
 	}
 	r, err := l.store.Results(ctx, m.ID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -331,19 +353,24 @@ func (l *Lobby) require(ctx context.Context, user store.UserID, key billing.Key)
 	return err
 }
 
-// matchLimit returns how many active matches the player may be in. The premium subscription gives
-// both keys below and nothing else does, so either one shows a premium player.
+// matchLimit returns how many active matches the player may be in.
 func (l *Lobby) matchLimit(ctx context.Context, user store.UserID) (int, error) {
+	premium, err := l.isPremium(ctx, user)
+	if premium {
+		return premiumMatches, err
+	}
+	return freeMatches, err
+}
+
+// isPremium reports whether the player has premium now. The premium subscription gives both keys below and nothing else
+// does, so either one shows a premium player.
+func (l *Lobby) isPremium(ctx context.Context, user store.UserID) (bool, error) {
 	for _, key := range []billing.Key{billing.InfiniteMatch, billing.NationPick} {
-		has, err := l.entitlements.Has(ctx, user, key, l.now())
-		if err != nil {
-			return 0, err
-		}
-		if has {
-			return premiumMatches, nil
+		if has, err := l.entitlements.Has(ctx, user, key, l.now()); has || err != nil {
+			return has, err
 		}
 	}
-	return freeMatches, nil
+	return false, nil
 }
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)

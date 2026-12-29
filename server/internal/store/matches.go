@@ -60,6 +60,8 @@ type Match struct {
 	// InviteCode is empty for a public match. It is secret: only the host may see it.
 	InviteCode string
 	CreatedAt  time.Time
+	// FinishedAt is nil as long as the match is not over.
+	FinishedAt *time.Time
 	// WinnerSeat is 0 as long as nobody has won.
 	WinnerSeat int
 	// EndedBy is one of the EndedBy constants, and empty as long as the match goes on and for one from before there were
@@ -301,13 +303,13 @@ func (s *Store) ActiveMatches(ctx context.Context, user UserID) ([]Match, error)
 }
 
 // FinishedMatches lists the matches that are over and in which the player has a seat, the one that ended last first. An old
-// one falls off the list.
-func (s *Store) FinishedMatches(ctx context.Context, user UserID) ([]Match, error) {
+// one falls off the list. It leaves out those that ended at since or before, unless since is the zero time.
+func (s *Store) FinishedMatches(ctx context.Context, user UserID, since time.Time) ([]Match, error) {
 	matches, err := readMatches(ctx, s.pool, `
 		JOIN match_seats s ON s.match_id = m.id
-		WHERE s.user_id = $1 AND m.status = 'finished'
+		WHERE s.user_id = $1 AND m.status = 'finished' AND ($3::timestamptz IS NULL OR m.finished_at IS NULL OR m.finished_at > $3)
 		ORDER BY m.finished_at DESC NULLS LAST, m.id DESC
-		LIMIT $2`, user, maxFinishedMatches)
+		LIMIT $2`, user, maxFinishedMatches, optional(since))
 	return matches, wrap("list finished matches", err)
 }
 
@@ -358,7 +360,7 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.name, coalesce(m.host_user_id::text, '') AS host, m.status,
 			coalesce(m.duration_days, 0) AS duration_days, m.max_seats, m.is_private AS private,
-			coalesce(m.invite_code, '') AS invite_code, m.created_at,
+			coalesce(m.invite_code, '') AS invite_code, m.created_at, m.finished_at,
 			coalesce(m.winner_seat, 0) AS winner_seat, coalesce(m.ended_by, '') AS ended_by, `+isYoung+` AS young
 		FROM matches m `+rest, args...)
 	if err != nil {
