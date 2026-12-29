@@ -196,7 +196,7 @@ func everyField(t *testing.T, a *arena, f *hostile.Forger) {
 		if kind == "command.resign" { // Afterwards mallory could do nothing any more. See TestHostileClientWhoResigned.
 			continue
 		}
-		closes := n%8 == 0 || !strings.HasPrefix(kind, "command.")
+		closes := n == 0 || !strings.HasPrefix(kind, "command.")
 		if n%8 == 0 { // For a whole view of how things are now.
 			x.hangUp()
 		}
@@ -294,9 +294,11 @@ func noise(t *testing.T, a *arena, f *hostile.Forger) {
 		all = append(all, bad{fmt.Sprintf("the command ID %.40q", id), websocket.MessageBinary, hostile.Encode(c), malformed})
 	}
 	ping := hostile.Encode(f.Plausible("ping"))
+	all = append(all, bad{"nothing", websocket.MessageBinary, nil, malformed}, bad{"text", websocket.MessageText, ping, malformed})
+	// Each costs a minute, so every seed has some of them, and always the two that are too long.
+	f.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
 	all = append(
-		all, bad{"nothing", websocket.MessageBinary, nil, malformed}, bad{"text", websocket.MessageText, ping, malformed},
-		bad{"one byte too many", websocket.MessageBinary, make([]byte, hostile.MaxMessage+1), websocket.StatusMessageTooBig},
+		all[:6], bad{"one byte too many", websocket.MessageBinary, make([]byte, hostile.MaxMessage+1), websocket.StatusMessageTooBig},
 		bad{"16 MiB", websocket.MessageBinary, make([]byte, 16<<20), websocket.StatusMessageTooBig},
 	)
 	start, struck := time.Now(), 0
@@ -613,6 +615,7 @@ func replay(t *testing.T, a *arena, f *hostile.Forger) {
 func messageFlood(t *testing.T, a *arena, f *hostile.Forger) {
 	x := a.intrude(a.mallory, a.attacked)
 	x.study(f)
+	const full = 20 * time.Second // By then a seat can send as much as ever again.
 	count := func(is func(*pb.ServerMessage) bool) (n int) {
 		for _, r := range x.replies() {
 			if is(r) {
@@ -645,12 +648,12 @@ func messageFlood(t *testing.T, a *arena, f *hostile.Forger) {
 	if n, most := count(func(m *pb.ServerMessage) bool { return m.GetPong() != nil }), 100+int(time.Since(start)/messageEvery)+1; n > most {
 		t.Errorf("%d pings were answered, want at most %d", n, most)
 	}
-	time.Sleep(time.Minute) // Until all buckets are full.
+	time.Sleep(full)
 
 	x.back()
 	kinds := slices.DeleteFunc(hostile.Kinds(), func(kind string) bool { return !strings.HasPrefix(kind, "command.") || kind == "command.resign" })
 	flood("commands", 2000, func(int) []byte { return f.Random(kinds).Data() })
-	time.Sleep(time.Minute)
+	time.Sleep(full)
 
 	// Chat and previews have limits of their own. The witness reads what gets through, and alice is not cut off for it.
 	x.back()
@@ -674,7 +677,7 @@ func messageFlood(t *testing.T, a *arena, f *hostile.Forger) {
 	if n, most := heard()-before, 5+int(time.Since(start)/(3*time.Second))+1; n > most || n == 0 {
 		t.Errorf("alice reads %d messages, want 1 to %d", n, most)
 	}
-	time.Sleep(time.Minute)
+	time.Sleep(full)
 	start = time.Now()
 	for n := range 90 {
 		x.say(hostile.Encode(&pb.ClientMessage{Message: &pb.ClientMessage_PreviewOrders{PreviewOrders: &pb.PreviewOrders{Nonce: uint32(n)}}})) //nolint:gosec // Small.

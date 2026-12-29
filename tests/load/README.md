@@ -109,7 +109,7 @@ cd server
 HOSTILE_SEED=7 go test -count=1 -v -run '^TestHostileClient$/^replay$/^7$' ./cmd/gameserver     # one attack with one seed
 ```
 
-`make check` runs the same attacks with few fixed seeds, which takes about a minute with the race detector. They need the PostgreSQL for tests. A failure names its attack and seed.
+`make check` runs the same attacks with few fixed seeds, which takes a little over a minute with the race detector for the server and half a minute for the rules, and several times as long on a small CI runner. They need the PostgreSQL for tests. A failure names its attack and seed.
 
 **It attacks only itself.** Each test starts its own server with its own database. There is no address to set, and the client refuses to dial anything but a loopback address (`hostile.CheckTarget`).
 

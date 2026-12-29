@@ -485,6 +485,9 @@ func name(m protoreflect.Message, id, province protoreflect.Value) (found bool) 
 	return found
 }
 
+// Shuffle puts n things in another order, as [rand.Shuffle] does.
+func (f *Forger) Shuffle(n int, swap func(i, j int)) { f.random.Shuffle(n, swap) }
+
 // Encode returns the bytes of a message.
 func Encode(message *pb.ClientMessage) []byte {
 	data, err := proto.MarshalOptions{Deterministic: true}.Marshal(message)

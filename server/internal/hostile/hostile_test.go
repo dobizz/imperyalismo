@@ -260,3 +260,14 @@ func TestTwins(t *testing.T) {
 		t.Errorf("only %d kinds name a thing", named)
 	}
 }
+
+func TestShuffle(t *testing.T) {
+	order := func(seed uint64) []int {
+		list := []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}
+		NewForger(seed, known()).Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] })
+		return list
+	}
+	if !slices.Equal(order(1), order(1)) || slices.Equal(order(1), order(2)) {
+		t.Errorf("%v, %v and %v", order(1), order(1), order(2))
+	}
+}
