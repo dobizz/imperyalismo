@@ -419,7 +419,7 @@ CREATE TABLE entitlements (
 );
 ```
 
-The provider is always asked for the current state, and `version` makes the newest answer win. A payment that is not final yet exists only as a checkout, so nothing is granted for it. The `entitlements.source` of a sale is `subscription:<id>` or `purchase:<id>`.
+The provider is always asked for the current state, and `version` makes the newest answer win. A payment that is not final yet exists only as a checkout, so nothing is granted for it. The `entitlements.source` of a sale is `subscription:<id>` or `purchase:<id>`. `subscriptions.current_period_end` is the end of what was paid for. After a failed renewal, `entitlements.ends_at` is up to 7 days later, which is the [grace](monetization.md#how-it-works).
 
 ## MCP agents
 

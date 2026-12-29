@@ -19,7 +19,11 @@ The game is free to play. Payments start only after the free game is stable and 
 | MCP agent access | No | Separate add-on |
 | Cosmetics (flags, map styles, unit skins) | A few | Monthly item; others sold singly |
 
-A match is active for a player while they hold a seat in it, are not eliminated, and it is not finished or cancelled. [Leaving](gameplay.md#joining-late-and-leaving) a match frees its place at once, and joining one late takes a place like any other. A player counts as premium for this limit while they hold the `infinite_match` or the `nation_pick` entitlement, because the subscription gives both and nothing else gives either. `mcp_access` and `cosmetic` do not count.
+A match is active for a player while they hold a seat in it, are not eliminated, and it is not finished or cancelled. [Leaving](gameplay.md#joining-late-and-leaving) a match frees its place at once, and joining one late takes a place like any other. A player counts as premium for this limit while they hold the `infinite_match` or the `nation_pick` entitlement, because the subscription gives both and nothing else gives either. `mcp_access` and `cosmetic` do not count. The same holds for the match history.
+
+**Match history** is the list of finished matches and their [results](gameplay.md#results). A free player no longer gets them from the moment at which a match has been over for 30 days, and gets them back with premium, because nothing is deleted. The [details](architecture.md#lobby-api) of such a match, which say who played and who won, stay for those who know its address. Players have no replays yet.
+
+The **monthly item** does not exist yet: [#115](https://github.com/dobizz/imperyalismo/issues/115).
 
 Later options: supporter packs, scenario packs in which only the host needs to pay, private leagues, and school licenses.
 
@@ -42,9 +46,22 @@ Later options: supporter packs, scenario packs in which only the host needs to p
 | Situation | Behaviour |
 | --- | --- |
 | Subscription ends mid-match | The nation and seat stay. Agent access stops when the paid period ends. |
-| Host of an infinite match stops paying | It runs 30 more days. Another premium player may take over as host; otherwise it ends and is ranked. |
+| Host of an infinite match stops paying | It runs 30 more days. Another premium player may take over as host; otherwise it ends and is ranked. **Not built yet:** the match runs on, see [#114](https://github.com/dobizz/imperyalismo/issues/114) |
 | Payment fails | 7 days of grace |
 | Refund or dispute | Matching entitlement is revoked; no effect on past matches |
+
+In detail, with all times in UTC and each deadline being the first moment without the entitlement:
+
+- **Grace** is for a subscription whose renewal failed. It ends 7 days after the paid period, whenever we hear of the failure. The paid period is one period from the last payment. A single payment is never renewed, so it has no grace.
+- **Agent access has no grace.** It stops when the paid period ends, whatever the reason.
+- **Between the end of a period and the news** that the renewal was paid or failed, there is no entitlement. The regular check looks an hour after the end.
+- **Paying late** gives a new period from the day of the payment, also after the grace.
+- **Cancelling** keeps what was paid for. During the grace nothing is paid for, so it ends at once.
+- **A refund or an open dispute** of the newest payment revokes at once everything that this sale gave, also during the grace and if the payment no longer fits the sale. What another sale or an operator gave stays. A prepaid period that follows a refunded one does not move forward.
+- **A dispute that we win** gives back what is left of the paid period. A later renewal that is paid counts as usual.
+- **Losing premium changes no match.** The player stays in all active matches, but cannot join or create another one while over the limit. A nation that was reserved in a lobby stays reserved, see [#116](https://github.com/dobizz/imperyalismo/issues/116).
+- **News can be late, repeated or out of order.** An event only makes us read the current state, so an old one changes nothing.
+- **Sanctions** do not touch payments and entitlements, see [sanctions](anti-cheat.md#sanctions).
 
 ## Before charging anyone
 
