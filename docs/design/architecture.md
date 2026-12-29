@@ -194,6 +194,27 @@ So the old owner, a bot or a person, can give commands beside the new one for at
 
 One process owns a match through a row in `match_leases`. A lease lasts 15 seconds and is renewed every 5, which also records the tick that the match has reached. Each takeover increases a fencing token, and every command, snapshot and renewal checks it in its own SQL statement, while a lock on the row holds back a takeover. A process that lost its lease therefore cannot write. It stops the match without a snapshot as soon as a write is refused, or when it could not renew the lease in time. A server that shuts down gives its leases back at once; those of a server that died run out.
 
+### Ledger audit
+
+After every economy tick the host proves that goods and money are conserved. The check is `Economy.Audit` in `sim/economy`. It only reads, so it changes neither the state nor the ruleset version.
+
+**What must hold**, for money and for each good, since the match began: everything created for a source, less everything destroyed for a sink, is the sum of all accounts. The accounts are the nations, escrow, cargo under way, buildings under construction and units in training. The ledger adds up each source and sink by itself, so this is the same as total before + sources - sinks = total after, but a mismatch can never be forgotten. In addition no account and no source or sink may be below zero, a transfer may create or destroy nothing, and all debts together must be what was lent and neither paid back nor written off.
+
+**When:** `match` does it within the step, after all systems have run, also for the ticks that a recovery runs again. So nothing of a tick that does not add up is shown, hashed or saved. The rules have checks of their own in the middle of some ticks. If one of those fails, the same happens at once.
+
+**On a mismatch:**
+
+- **The match stops**, and its status becomes `paused`, together with a row in `match_pauses`. Other matches on the server go on. If the database fails, the server keeps the lease and tries every second. If the server stops before that has worked, the next one runs the ticks since the last snapshot again and judges anew.
+- **Nobody claims a paused match**, so it stays paused after a restart. Its snapshots and log stay as they are, and it keeps the last tick that players saw.
+- **The record** has the tick, the last tick that was good, and for each thing that does not add up the asset, the expected and the actual amount, and the account or reason if it is a single one. It comes from the whole state, so it is secret: only the log and `cmd/admin` show it.
+- **The alert** is an error in the log, `the ledger does not add up, so the match is paused`, with `match`, `tick` and `details`, and two [metrics](#health-and-metrics).
+- **Players** are disconnected with 4007, and the next ticket is refused with 409 `match_paused`. They learn that the match is paused, and not why.
+- **An operator resumes it** with `cmd/admin resume MATCH_ID`, see the [runbook](../runbooks/paused-match.md). A server takes it within a second or so and recovers it from a snapshot of before the mismatch. If the rules or the log are the cause, the same tick fails again and the match is paused again.
+
+**What it cannot see:** goods that a rule moves to the wrong account, an amount that is wrong but was booked properly, and everything that is not in the ledger, such as people, buildings and units. The state hashes and the [verification](#match-lifecycle-and-persistence) are for that.
+
+**Cost:** 0.03 to 0.04 ms at p50 and at most 0.2 ms, once a minute, in a match of 16 bots with 340 to 400 accounts over 7 days. With 4,000 accounts more it is 0.34 ms. So the p99 of the [tick time](#performance-targets) stays as it was. See the [load benchmark](../../tests/load/README.md).
+
 ### Ruleset version
 
 A server refuses a match that was started with another `content_hash` or `ruleset_version`, because it would go on differently. Each command, snapshot and state hash records the `ruleset_version` that ran it, and a replay never crosses versions.
@@ -772,7 +793,7 @@ The server refuses a handshake with a status that a page cannot read: 401 `inval
 | 4004 | Somebody else has the seat now, a bot or another player | Leave the match |
 | 4005 | Replaced by a newer socket | Wait until the player asks for it |
 | 4006 | Too slow | Reconnect, waiting longer each time |
-| 4007 | The match has stopped here: it ended, failed or moved to another server | Ask for a ticket, which says whether it still runs |
+| 4007 | The match has stopped here: it ended, failed, was paused or moved to another server | Ask for a ticket, which says whether it still runs |
 | 4008 | No answer to a ping | Reconnect |
 | 4009 | Too many messages | A bug or a flood. Reconnect, waiting longer each time |
 | 4010 | The game is over for the player, after a `GameOver` | Show how it ended |
@@ -818,7 +839,7 @@ What a report tells, and how it is ordered, is in [gameplay.md](gameplay.md#whil
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.
-- **Lasting ends:** the ticket answers `not_signed_in`, `not_found`, `match_not_running`, `eliminated`, `match_over` and `foreign_origin`, and the close codes 1009, 4000, 4001, 4003, 4004, 4005 and 4010. When the game is over for the player, the store forgets the view, the chat and the report, and the page shows only how it ended. If the socket has not said that, the page asks the lobby API. After 4005 the player can ask to play here again.
+- **Lasting ends:** the ticket answers `not_signed_in`, `not_found`, `match_not_running`, `match_paused`, `eliminated`, `match_over` and `foreign_origin`, and the close codes 1009, 4000, 4001, 4003, 4004, 4005 and 4010. When the game is over for the player, the store forgets the view, the chat and the report, and the page shows only how it ended. If the socket has not said that, the page asks the lobby API. After 4005 the player can ask to play here again.
 - **Commands:** at most 32 are sent without a result and at most 128 are pending. Those without a result go again, in order and with the same IDs, after a new connection. A rate limited one goes again after 1, 2, 4, 8 and 16 s, and the ones not yet sent wait for it. When the connection ends for good, or the store is closed, pending commands settle as unanswered: they may or may not have run.
 
 ### Rate limits
@@ -879,6 +900,7 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 
 - `/healthz` says the process is alive. `/readyz` also needs the database.
 - Prometheus metrics are served only on `METRICS_ADDR`, which must stay private.
+- `match_ledger_mismatches_total` counts the matches that this server stopped because their [ledger](#ledger-audit) did not add up. Any increase needs a person. `match_ledger_mismatch_tick` has the ID of the match as `match` and the tick as its value, until the match runs there again or the server restarts. The database has it for longer.
 
 ## Security baseline
 

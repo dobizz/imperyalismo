@@ -105,6 +105,9 @@ func TestIssueTicket(t *testing.T) {
 	}
 	const missing = "00000000-0000-4000-8000-000000000000"
 	want("in the lobby", "alice", id, http.StatusConflict, "match_not_running")
+	s.exec(t, "UPDATE matches SET status = 'paused'")
+	want("paused", "alice", id, http.StatusConflict, "match_paused")
+	want("somebody else's paused match", "mallory", id, http.StatusNotFound, "not_found")
 	s.exec(t, "UPDATE matches SET status = 'running'")
 	want("signed out", "", id, http.StatusUnauthorized, "not_signed_in")
 	want("somebody else's match", "mallory", id, http.StatusNotFound, "not_found")

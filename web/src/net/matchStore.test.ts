@@ -332,6 +332,7 @@ test.each([
   [401, "not_signed_in", "signed-out"],
   [404, "not_found", "no-seat"],
   [409, "match_not_running", "not-running"],
+  [409, "match_paused", "paused"],
   [409, "eliminated", "over"],
   [409, "match_over", "over"],
   [403, "foreign_origin", "refused"],

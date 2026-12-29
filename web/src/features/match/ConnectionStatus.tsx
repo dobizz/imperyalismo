@@ -6,6 +6,7 @@ const ENDINGS: Record<EndReason, string> = {
   "no-seat": "You have no seat in this match any more.",
   over: "The match is over for you.",
   "not-running": "This match is no longer running.",
+  paused: "This match is paused. Reload the page later to see whether it goes on.",
   refused: "The game was opened at an address that the server does not accept.",
   "seat-taken": "A bot plays your seat now.",
   replaced: "This match was opened somewhere else.",

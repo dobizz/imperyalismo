@@ -481,7 +481,7 @@ The server's own computer players are held to the rules of a player, see [Bots](
 - One ledger function changes stock and money. It takes a source, a destination, an amount and a reason.
 - A reason is a source, a sink or a transfer. The ledger refuses a move that does not fit its reason, and a refused move changes nothing.
 - Goods only appear from named sources (production, deposits) and vanish into named sinks (consumption, loss).
-- After every economy tick: total before + sources - sinks = total after. A mismatch pauses the match and alerts staff.
+- After every economy tick: total before + sources - sinks = total after. A mismatch pauses the match and alerts staff, see [the audit](architecture.md#ledger-audit).
 - Nothing may go below zero except the treasury, down to the credit limit.
 - Any match can be replayed from its log. A state hash is recorded every minute, and one that differs shows tampering or a bug. `cmd/replay` does this and finds the minute of the first difference and the commands that can be the cause, see [verification](architecture.md#match-lifecycle-and-persistence).
 

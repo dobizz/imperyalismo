@@ -88,6 +88,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 	}, data, logger)
 	host := match.NewHost(match.HostConfig{
 		Store: data, Rules: ruleset.New(set), CaretakerAfter: kernel.Tick(away) * kernel.Tick(kernel.Governance), Logger: logger,
+		Metrics: metrics.Matches(),
 	})
 	roomsConfig := lobbyConfig(set)
 	roomsConfig.SeatsChanged = host.SeatsChanged

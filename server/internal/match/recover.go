@@ -12,6 +12,7 @@ import (
 	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
@@ -37,6 +38,8 @@ type Game interface {
 	// Last returns the newest command that the game has taken.
 	Last() kernel.Sequence
 	Hash() (kernel.Hash, error)
+	// Audit returns what does not add up in the goods, the money and the debts, or nothing. It is secret.
+	Audit() []economy.Discrepancy
 	// Feed returns the start of a feed with what a seat may see, and whether the seat has a nation.
 	Feed(seat kernel.Seat) (*vision.Feed, bool)
 	// Journal returns a copy of what a seat may read about the last days, and whether the seat has a nation.
@@ -112,6 +115,7 @@ type Store interface {
 	SaveEliminations(ctx context.Context, lease store.Lease, list []store.Elimination) error
 	FinishMatch(ctx context.Context, lease store.Lease, results store.Results) error
 	SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error)
+	PauseMatch(ctx context.Context, lease store.Lease, pause store.Pause) error
 	PruneCommands(ctx context.Context, lease store.Lease) (removed int, err error)
 	ExpiredMatches(ctx context.Context) ([]store.MatchID, error)
 	ClearMatch(ctx context.Context, id store.MatchID) (store.Cleared, error)
@@ -127,7 +131,8 @@ type recovery struct {
 	hashEvery kernel.Tick
 }
 
-// game returns the match, ready to run. A match that has not run before is built and stored first.
+// game returns the match, ready to run, with an audit of every economy tick, also of those that it runs again. A match that
+// has not run before is built and stored first.
 func (r recovery) game(ctx context.Context) (Game, error) {
 	m, err := r.store.MatchToRun(ctx, r.lease.Match)
 	if err != nil {
@@ -137,12 +142,17 @@ func (r recovery) game(ctx context.Context) (Game, error) {
 		return nil, err
 	}
 	if m.Status == store.StatusStarting {
-		return r.begin(ctx, m)
+		game, err := r.begin(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		return audited(game), nil
 	}
-	game, err := r.restore(ctx, kernel.Tick(m.EndTick))
+	restored, err := r.restore(ctx, kernel.Tick(m.EndTick))
 	if err != nil {
 		return nil, err
 	}
+	game := audited(restored)
 	from := game.Tick()
 	if err := r.replay(ctx, game, kernel.Tick(m.CurrentTick)); err != nil {
 		return nil, err

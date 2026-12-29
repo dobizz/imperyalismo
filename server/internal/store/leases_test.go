@@ -104,6 +104,7 @@ func writes(ctx context.Context, s *store.Store, lease store.Lease) map[string]e
 		"renew":    s.RenewLease(ctx, lease, time.Hour, 999),
 		"losers":   s.SaveEliminations(ctx, lease, []store.Elimination{{Seat: 1, Tick: 9, Route: store.EliminationMilitary}}),
 		"end":      s.FinishMatch(ctx, lease, someResults()),
+		"pause":    s.PauseMatch(ctx, lease, pauseAt(9)),
 	}
 }
 

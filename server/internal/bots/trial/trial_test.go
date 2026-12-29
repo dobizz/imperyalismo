@@ -52,10 +52,22 @@ func start(t *testing.T, config trial.Config) *trial.Trial {
 func run(t *testing.T, m *trial.Trial, ticks int) {
 	t.Helper()
 	for range ticks {
-		if err := m.Step(); err != nil {
+		if err := cmp.Or(m.Step(), audit(m)); err != nil {
 			t.Fatal(err)
 		}
 	}
+}
+
+// audit does what the server does after every tick of the economy. It must never find anything in an honest match, because the
+// server would pause it.
+func audit(m *trial.Trial) error {
+	if m.Tick()%kernel.Tick(kernel.Economy) != 0 {
+		return nil
+	}
+	if found := m.Audit(); len(found) != 0 {
+		return fmt.Errorf("the ledger does not add up at tick %d: %+v", m.Tick(), found)
+	}
+	return nil
 }
 
 // standing is how the nation of a seat does.
@@ -154,7 +166,7 @@ func alone(ctx context.Context, set *content.Set, number int, nation, level stri
 	}
 	late.nation = nation
 	for i := 1; i <= ticks; i++ {
-		if err := m.Step(); err != nil {
+		if err := cmp.Or(m.Step(), audit(m)); err != nil {
 			return early, late, err
 		}
 		if i%int(kernel.Economy) == 0 {
@@ -441,7 +453,7 @@ func TestAllSeatsForADay(t *testing.T) {
 	began := time.Now()
 	list := make([]standing, len(config.Seats))
 	for i := 1; i <= day; i++ {
-		if err := m.Step(); err != nil {
+		if err := cmp.Or(m.Step(), audit(m)); err != nil {
 			t.Fatal(err)
 		}
 		if i%int(kernel.Economy) == 0 {

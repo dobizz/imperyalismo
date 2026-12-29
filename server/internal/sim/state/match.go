@@ -224,6 +224,10 @@ func (m *Match) Tick() kernel.Tick { return m.loop.Tick() }
 // State returns the state that the rules work on. It is secret, and only for the server's own use.
 func (m *Match) State() *State { return m.loop.World() }
 
+// Audit returns what does not add up in the goods, the money and the debts of the match, or nothing. It is secret and changes
+// nothing.
+func (m *Match) Audit() []economy.Discrepancy { return m.State().Economy.Audit(m.State().Ledger) }
+
 // Hash returns the hash of the whole match after the last tick.
 func (m *Match) Hash() (kernel.Hash, error) { return kernel.HashState(m.loop) }
 

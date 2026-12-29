@@ -22,7 +22,7 @@ Safe to open to the public.
 
 ## P10-03: Ledger audit
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-02, P2-11
 - **Files:** `server/internal/match`
 - **Do:** Verify conservation every economy tick; pause and alert on a mismatch.
