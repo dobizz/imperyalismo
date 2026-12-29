@@ -4,7 +4,7 @@ The game is free to play. Payments start only after the free game is stable and 
 
 ## The promise
 
-**Money never buys resources, units, speed, vision, extra commands or score.** There are no loot boxes and no paid currency. `billing` and `sim` share no code, and a test enforces it.
+**Money never buys resources, units, speed, vision, extra commands or score.** There are no loot boxes and no paid currency. `billing` and `sim` share no code, and the [fairness guard](#fairness-guard) enforces it.
 
 ## What is sold
 
@@ -34,6 +34,23 @@ Later options: supporter packs, scenario packs in which only the host needs to p
 | Nation choice helps win | Balance nations within 3 points; publish win rates |
 | Agents play all day and are allowed in every match | One command budget per seat, shared with the browser; seats with an agent are labelled; win rates with and without agents are published and the budget adjusted if they drift apart |
 | More matches at once | No effect inside a match |
+
+## Fairness guard
+
+Payment reaches a match only through the lobby, as the nation that a seat has. These checks fail if it gets another way in:
+
+| Check | Refuses |
+| --- | --- |
+| Linter, `server/.golangci.yml` | A direct import between `billing` and `sim`, also in tests. Anything but `content`, the protocol and itself in `sim`. Anything but `auth`, `store` and itself in `billing`. An import of `billing` by anything but `lobby`, `cmd/gameserver`, `cmd/admin` and `cmd/e2edb` |
+| `TestPaymentAndMatchesShareNoCode` | The same through other packages, naming the chain. So `match`, `gateway` and `bots` cannot reach `billing` either, and nothing that `billing` uses is part of `sim`. `httpapi` may reach it through the lobby |
+| `TestOnlyBillingReadsPayments` | Use of the store's methods for payments outside `billing`, and SQL on their tables outside the files for payments and accounts |
+| `TestNothingAboutPaymentReachesAMatch` | A new field in the setup of a match or in its commands, until somebody has thought about it, and any name of a payment in what the host of a match uses |
+| `TestAPaidSeatPlaysTheSameMatch` | Any difference between two matches on the whole server, one with a host who has paid for everything, one with a host who has not |
+
+- **Tests may do more.** A test may import both through the API or the lobby, but no test of `sim` may reach `billing`, and no test of `billing` may import `sim` itself.
+- **The guard is checked too:** the lint job gives the linter a module with forbidden imports, and fails unless all of them are refused.
+- **`cmd/gameserver` knows both,** because it puts the server together. No import rule can see what it hands to a match. The last test does, because it runs that very server.
+- **Something new that must ask for an entitlement,** such as the connection of agents, has to be added to both lists, in `.golangci.yml` and `billing/imports_test.go`.
 
 ## How it works
 

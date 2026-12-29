@@ -54,7 +54,7 @@ Optional purchases that never affect fairness.
 
 ## P11-07: Fairness guard
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P11-04
 - **Files:** `server/.golangci.yml`, `server/internal/billing`
 - **Do:** Forbid imports between billing and simulation.

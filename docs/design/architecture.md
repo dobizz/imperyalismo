@@ -59,7 +59,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/simulate` | Many trials side by side, for `cmd/simulate` and for tests that need numbers from many matches | Change what happens in a match |
 | `server/internal/hostile` | The messages of the [hostile client](../../tests/load/README.md#hostile-client), for tests | Be used by the server, or talk to anything but this computer |
 | `server/internal/store` | All SQL | Contain game rules |
-| `server/internal/billing` | Purchases to entitlements | Touch `sim` |
+| `server/internal/billing` | Purchases to entitlements | Touch `sim`, or be imported by anything but `lobby` and programs, see [the guard](monetization.md#fairness-guard) |
 | `server/internal/anticheat` | [Signals](anti-cheat.md#detection) that a player may be cheating | Change a match or an account, be imported by anything but `cmd/gameserver`, or know `billing` |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
 | `web/src/features` | React screens | Talk to the socket except through `web/src/net` |

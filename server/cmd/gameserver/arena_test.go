@@ -302,6 +302,24 @@ func (a *arena) start(players []*player, bots ...string) store.Match {
 // startAs is start where the first players have picked these nations.
 func (a *arena) startAs(nations []string, players []*player, bots ...string) store.Match {
 	a.t.Helper()
+	return a.startWith(func(_ *lobby.Lobby, m store.Match) {
+		for i, nation := range nations {
+			a.reserve(m, players[i], nation)
+		}
+	}, players, bots...)
+}
+
+// reserve gives a player a nation without asking what the player has paid for.
+func (a *arena) reserve(m store.Match, p *player, nation string) {
+	a.t.Helper()
+	if err := a.data.ReserveNation(a.t.Context(), m.ID, p.user, nation, func(store.Match) error { return nil }); err != nil {
+		a.t.Fatal(err)
+	}
+}
+
+// startWith is start where something happens in the lobby once the players are there.
+func (a *arena) startWith(before func(rooms *lobby.Lobby, m store.Match), players []*player, bots ...string) store.Match {
+	a.t.Helper()
 	ctx := a.t.Context()
 	rooms := lobby.New(a.data, billing.NewEntitlements(a.data), lobbyConfig(a.set))
 	m, err := rooms.Create(ctx, players[0].user, lobby.Settings{Name: "Arena", DurationDays: 7, Seats: len(players) + len(bots), Bots: bots})
@@ -316,11 +334,7 @@ func (a *arena) startAs(nations []string, players []*player, bots ...string) sto
 			a.t.Fatal(err)
 		}
 	}
-	for i, nation := range nations {
-		if err := a.data.ReserveNation(ctx, m.ID, players[i].user, nation, func(store.Match) error { return nil }); err != nil {
-			a.t.Fatal(err)
-		}
-	}
+	before(rooms, m)
 	if m, err = rooms.Start(ctx, players[0].user, string(m.ID)); err != nil {
 		a.t.Fatal(err)
 	}

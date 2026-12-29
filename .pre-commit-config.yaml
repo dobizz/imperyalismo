@@ -43,10 +43,19 @@ repos:
       - id: golangci-lint
         name: golangci-lint (format and lint)
         language: golang
-        additional_dependencies:
+        additional_dependencies: &golangci-lint
           - github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
         entry: bash -c 'cd server && golangci-lint fmt && golangci-lint run'
         files: ^server/.*(\.go|go\.mod|go\.sum|\.golangci\.yml)$
+        pass_filenames: false
+
+      # Whether the linter would notice an import between billing and the simulation. The files are those that decide it.
+      - id: fairness-guard
+        name: golangci-lint refuses payment in a match
+        language: golang
+        additional_dependencies: *golangci-lint
+        entry: bash -c 'cd server && LINT_GUARD=required go test -count=1 -run "^TestLintRefusesPaymentInAMatch$" ./internal/billing'
+        files: ^(\.pre-commit-config\.yaml|server/\.golangci\.yml|server/internal/billing/(imports|lint)_test\.go)$
         pass_filenames: false
 
       - id: biome
