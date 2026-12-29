@@ -80,7 +80,7 @@ func TestResults(t *testing.T) {
 	cancel()
 	_, err = c.store.Results(ctx, c.match)
 	wantErr(t, "cancelled", err, context.Canceled)
-	_, err = c.store.FinishedMatches(ctx, c.alice)
+	_, err = c.store.FinishedMatches(ctx, c.alice, time.Time{})
 	wantErr(t, "cancelled", err, context.Canceled)
 
 	c.exec("DELETE FROM matches")
@@ -154,7 +154,7 @@ func TestFinishedMatches(t *testing.T) {
 		ids = append(ids, id)
 	}
 	createMatch(t, c.store, newMatch(c.alice))
-	list, err := c.store.FinishedMatches(t.Context(), c.alice)
+	list, err := c.store.FinishedMatches(t.Context(), c.alice, time.Time{})
 	if err != nil || len(list) != 20 {
 		t.Fatalf("%d matches, %v", len(list), err)
 	}
@@ -163,10 +163,20 @@ func TestFinishedMatches(t *testing.T) {
 			t.Errorf("match %d is %s, want %s", i, m.ID, want)
 		}
 	}
-	if list, err := c.store.FinishedMatches(t.Context(), c.bob); err != nil || len(list) != 1 || list[0].ID != c.match || len(list[0].Seats) != 4 {
+	if list, err := c.store.FinishedMatches(t.Context(), c.bob, time.Time{}); err != nil || len(list) != 1 || list[0].ID != c.match || len(list[0].Seats) != 4 {
 		t.Errorf("list of the other player %+v, %v", list, err)
 	}
-	if list, err := c.store.FinishedMatches(t.Context(), c.dora); err != nil || len(list) != 0 {
+	if list, err := c.store.FinishedMatches(t.Context(), c.dora, time.Time{}); err != nil || len(list) != 0 {
 		t.Errorf("list of an outsider %+v, %v", list, err)
+	}
+
+	// Two ended at a known time. The rest ended just now, and nobody knows when the oldest one did.
+	since := time.Now().Add(-30 * 24 * time.Hour).Truncate(time.Microsecond)
+	c.exec("UPDATE matches SET finished_at = $2 WHERE id = $1", ids[1], since)
+	c.exec("UPDATE matches SET finished_at = $2 WHERE id = $1", ids[2], since.Add(time.Microsecond))
+	c.exec("DELETE FROM matches WHERE id = ANY($1)", ids[3:])
+	list, err = c.store.FinishedMatches(t.Context(), c.alice, since)
+	if err != nil || len(list) != 2 || list[0].ID != ids[2] || list[1].ID != ids[0] {
+		t.Errorf("list since a time %+v, %v", list, err)
 	}
 }

@@ -149,12 +149,15 @@ test.each([
   expect(screen.getByRole("heading", { name: "Results of Friday game" })).toBeTruthy();
 });
 
-test("does not ask again when the player may not see them", async () => {
-  answer = new ApiError("not_found");
+test.each([
+  ["not_found", "Only those who played"],
+  ["premium_required", "for 30 days after its end"],
+])("does not ask again when the player may not see them: %s", async (code, text) => {
+  answer = new ApiError(code);
   await open();
   await wait(5000);
   expect(asked()).toHaveLength(1);
-  expect(screen.getByRole("alert").textContent).toContain("Only those who played");
+  expect(screen.getByRole("alert").textContent).toContain(text);
   expect(screen.queryByRole("button")).toBeNull();
 });
 

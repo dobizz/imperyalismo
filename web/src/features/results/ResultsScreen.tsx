@@ -33,7 +33,7 @@ export function ResultsScreen({ id }: { id: string }) {
     <>
       <PageHeading>The results cannot be shown</PageHeading>
       <p role="alert">{problem(error)}</p>
-      {!isRefusal(error, "not_found") && (
+      {!isRefusal(error, "not_found") && !isRefusal(error, "premium_required") && (
         <button type="button" className="button" onClick={again}>
           Try again
         </button>
@@ -50,6 +50,8 @@ function problem(error: unknown): string {
     ? explain(error, {
         no_results:
           "This match has no results. It still goes on, or it ended before the game kept any.",
+        premium_required:
+          "A free account can see the results of a match for 30 days after its end. A premium account can see them for longer.",
         not_found: "Only those who played in a match can see its results.",
       })
     : "The game server cannot be reached.";

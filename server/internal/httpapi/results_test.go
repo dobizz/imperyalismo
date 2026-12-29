@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -114,6 +115,23 @@ func TestMatchResults(t *testing.T) {
 			t.Errorf("%s has the list %v", player, list)
 		}
 	}
+}
+
+func TestOldResultsNeedPremium(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "ming", "venice")
+	alice := s.signIn("alice")
+	s.signIn("eve")
+	created := s.want(http.StatusCreated, "alice", post, matchesPath, `{"name":"Friday game","duration_days":7,"max_seats":2}`)
+	path := matchesPath + "/" + fmt.Sprint(created["id"])
+	s.exec("UPDATE matches SET status = 'finished', ended_by = 'nobody', finished_tick = 5, finished_at = now() - interval '30 days'")
+	s.refuse(http.StatusForbidden, "premium_required", "alice", get, path+"/results", "")
+	s.refuse(http.StatusNotFound, "not_found", "eve", get, path+"/results", "")
+	s.want(http.StatusOK, "alice", get, path, "")
+	if err := billing.NewEntitlements(s.store).Grant(t.Context(), alice, billing.NationPick, "test", time.Now().Add(-time.Hour), 0); err != nil {
+		t.Fatal(err)
+	}
+	s.want(http.StatusOK, "alice", get, path+"/results", "")
 }
 
 func TestResultsWithoutADatabase(t *testing.T) {
