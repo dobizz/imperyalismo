@@ -155,7 +155,8 @@ function isSame(alert: Alert, event: Event): boolean {
   );
 }
 
-function eventsOf(
+/** Everything that happened between two views. For `gone` and `closed` see nextAlerts. */
+export function eventsOf(
   before: View,
   now: View,
   gone: ReadonlySet<bigint>,

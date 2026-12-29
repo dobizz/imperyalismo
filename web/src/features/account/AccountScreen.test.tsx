@@ -13,6 +13,11 @@ vi.mock("../admin/OwnSanctions", () => ({
   OwnSanctions: ({ all }: { all?: boolean }) => (all ? "All decisions of the moderators" : ""),
 }));
 
+// The same.
+vi.mock("./AlertsForm", () => ({
+  AlertsForm: ({ email }: { email: string }) => `Alerts to ${email}`,
+}));
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -32,6 +37,7 @@ test("shows the account and offers the data", () => {
   render(<AccountScreen user={alice} onDeleted={vi.fn()} />);
   expect(screen.getByText(/Name: Lapulapu/).textContent).toMatch("Email: alice@example.com");
   expect(screen.getByText(/All decisions of the moderators/)).toBeTruthy();
+  expect(screen.getByText(/Alerts to alice@example.com/)).toBeTruthy();
   const link = screen.getByRole("link", { name: "Download my data" });
   expect(link.getAttribute("href")).toBe("/api/account/export");
 });
