@@ -1,12 +1,18 @@
 package testdb
 
 import (
+	"cmp"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/url"
+	"os"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -83,6 +89,86 @@ func TestDatabaseIsDropped(t *testing.T) {
 	f.cleanup()
 	if f.outcome != "error" {
 		t.Error("dropping twice was not reported")
+	}
+}
+
+func TestSweep(t *testing.T) {
+	own, err := url.Parse(New(t)) // Skips here if PostgreSQL is absent.
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminURL := cmp.Or(os.Getenv("TEST_DATABASE_URL"), defaultURL)
+	// A prefix of its own, so that neither this test nor the sweep of another program touches the other's.
+	prefix := "imperyalismo_sweep_" + strings.ToLower(rand.Text()) + "_"
+	now := time.Now()
+	old := now.Add(-staleAfter - time.Minute).Unix()
+	databases := []struct {
+		name string
+		kept bool
+	}{
+		{fmt.Sprintf("%s%d_a", prefix, old), false},
+		{fmt.Sprintf("%s%d_used", prefix, old), true},
+		{fmt.Sprintf("%s%d_new", prefix, now.Unix()), true},
+		{prefix + "notime", true},
+	}
+	databaseURL := func(name string) string {
+		u := *own
+		u.Path = "/" + name
+		return u.String()
+	}
+	for _, d := range databases {
+		if err := exec(adminURL, "CREATE DATABASE "+d.name); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := exec(adminURL, "DROP DATABASE IF EXISTS "+d.name+" WITH (FORCE)"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	user, err := pgx.Connect(t.Context(), databaseURL(databases[1].name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = user.Close(t.Context()) }()
+
+	if err := sweep(adminURL, prefix, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := user.Ping(t.Context()); err != nil {
+		t.Errorf("the sweep cut off a run that still works: %v", err)
+	}
+	for _, d := range databases {
+		if err := exec(databaseURL(d.name), "SELECT 1"); (err == nil) != d.kept {
+			t.Errorf("%s: connecting gives %v, want kept = %v", d.name, err, d.kept)
+		}
+	}
+}
+
+func TestSweepWithoutPostgreSQL(t *testing.T) {
+	if err := sweep(unreachableURL, namePrefix, time.Now()); err == nil {
+		t.Error("no error without a server")
+	}
+}
+
+func TestStale(t *testing.T) {
+	now := time.Unix(2_000_000_000, 0)
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{namePrefix + "1900000000_abc", true},
+		{namePrefix + "1999999000_abc", false},
+		{namePrefix + "2100000000_abc", false}, // From a clock that is ahead.
+		{namePrefix + "6lyx4lr57nhakzc4de7awwhg52", false},
+		{namePrefix + "1900000000_a;b", false},
+		{namePrefix + "1900000000", false},
+		{"imperyalismo", false},
+	}
+	for _, tt := range tests {
+		if got := stale(tt.name, namePrefix, now); got != tt.want {
+			t.Errorf("stale(%q) = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
 

@@ -33,6 +33,7 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 | Metrics | <http://localhost:9464/metrics> | |
 | Keycloak admin | <http://localhost:8081> | `admin` / `admin` |
 | PostgreSQL | `localhost:5432` | `imperyalismo` / `imperyalismo` |
+| PostgreSQL for tests | `localhost:5433` | `imperyalismo` / `imperyalismo` |
 
 Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. Every button on the login screen leads to Keycloak's own page until you set up a provider. All these passwords are for local use only.
 
@@ -43,6 +44,8 @@ To give a player a premium feature locally, run `cd server && go run ./cmd/admin
 To check a stored match against the hashes that were recorded while it ran, run `cd server && go run ./cmd/replay MATCH_ID`.
 
 To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
+
+Tests create and drop their databases on a PostgreSQL of their own, which keeps everything in memory and never syncs to disk. Your data is on the other one. `make up` starts both, and the test commands start the one for tests if it is missing. If your `.env` is older and sets `TEST_DATABASE_URL` to port 5432, change it to 5433. Databases that a killed run left there are dropped by a later run after 6 hours.
 
 To change a port or password, copy `.env.example` to `.env`.
 

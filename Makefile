@@ -28,10 +28,18 @@ setup: ## Install dependencies and git hooks
 	$(WEB) install --frozen-lockfile
 	pre-commit install
 
-up: ## Start PostgreSQL and Keycloak and wait until healthy
+up: ## Start PostgreSQL, the one for tests and Keycloak and wait until healthy
 	$(COMPOSE) up --detach --wait
 
-down: ## Stop the containers and keep their data
+# The tests that need a database call this, so that they do not skip where the containers are older than
+# postgres-test. It never replaces a running container, which another worktree may be using. The second try is
+# for two worktrees that create it at the same moment. Without Docker the tests skip, or fail in CI.
+.PHONY: test-database
+test-database:
+	@$(COMPOSE) up --detach --wait --no-recreate postgres-test || $(COMPOSE) up --detach --wait --no-recreate postgres-test || \
+		echo "The PostgreSQL for tests did not start. Tests that need it are skipped." >&2
+
+down: ## Stop the containers and keep their data, except that of tests
 	$(COMPOSE) down
 
 reset-data: ## Delete ALL local database and Keycloak data (asks first)
@@ -88,7 +96,7 @@ test-server: test-server-state test-server-secrecy test-server-leaks test-server
 # much of that for the test that views give nothing away. CI runs that one in halves. Only cover-server and
 # test-server, which run it whole, check its totals.
 .PHONY: test-server-state test-server-secrecy test-server-secrecy-even test-server-secrecy-odd test-server-leaks test-server-sim test-server-other
-test-server-state:
+test-server-state: test-database
 	cd server && $(RACE_TEST) -skip '^(TestNonInterference$$|TestPlantedLeaks)' ./internal/sim/state
 
 test-server-secrecy:
@@ -106,7 +114,7 @@ test-server-leaks:
 test-server-sim:
 	cd server && $(RACE_TEST) $$(go list ./internal/sim/... | grep -v '/internal/sim/state$$')
 
-test-server-other:
+test-server-other: test-database
 	cd server && $(RACE_TEST) $$(go list ./... | grep -v /internal/sim/)
 
 test-web: ## Run web client tests
@@ -117,7 +125,7 @@ cover: cover-server cover-web ## Run tests and fail if coverage is too low
 # Counts statements, leaving out generated code. A profile line ends in
 # "<statements> <times run>".
 # Runs without the race detector, which makes counting very slow. test-server covers races.
-cover-server: ## Go tests with a coverage minimum
+cover-server: test-database ## Go tests with a coverage minimum
 	cd server && go test -count=1 -coverprofile=coverage.out ./...
 	@awk -v min=$(COVER_MIN) 'NR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
 		END { if (!all) { print "No statements measured."; exit 1 } \
@@ -182,7 +190,7 @@ E2E := pnpm --dir tests/e2e
 # Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".
 E2E_ARGS ?=
 
-test-e2e: build ## Run the browser tests on free ports, beside anything already running. Needs `make up`
+test-e2e: build test-database ## Run the browser tests on free ports, beside anything already running. Needs `make up`
 	$(E2E) install --frozen-lockfile
 	$(E2E) exec playwright install --only-shell chromium
 	cd server && go build -o bin/e2edb ./cmd/e2edb
