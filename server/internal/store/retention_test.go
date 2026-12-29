@@ -24,6 +24,7 @@ func (c *talking) played(name string, days int) store.MatchID {
 	c.fill(id, 3)
 	c.exec("INSERT INTO chat_mutes VALUES ($1, $2, 2)", id, c.alice)
 	c.exec("INSERT INTO match_departures (match_id, user_id, left_tick) VALUES ($1, $2, 1)", id, c.bob)
+	c.exec("INSERT INTO alert_marks (user_id, match_id, tick) VALUES ($1, $2, 5)", c.alice, id)
 	c.exec("INSERT INTO match_leases VALUES ($1, 'somebody', 4, now())", id)
 	c.exec("INSERT INTO match_pauses (match_id, tick, details, resumed_at) VALUES ($1, 600, '{}', now())", id)
 	c.exec("INSERT INTO match_results SELECT match_id, seat_no, seat_no, 1, 2, 3 FROM match_seats WHERE match_id = $1", id)

@@ -38,6 +38,10 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 					SELECT to_jsonb(a) - 'id' - 'sanction_id' - 'decided_by' FROM sanction_appeals a WHERE a.sanction_id = x.id
 				)) ORDER BY x.starts_at, x.id), '[]')
 				FROM sanctions x WHERE x.user_id = u.id),
+			'alerts', (
+				SELECT to_jsonb(a) - 'user_id' - 'stop_token' || jsonb_build_object('matches', (
+					SELECT coalesce(jsonb_agg(to_jsonb(k) - 'user_id' ORDER BY k.match_id), '[]') FROM alert_marks k WHERE k.user_id = u.id))
+				FROM alert_settings a WHERE a.user_id = u.id),
 			'matches', (
 				SELECT coalesce(jsonb_agg(jsonb_build_object(
 					'id', m.id, 'name', m.name, 'status', m.status, 'created_at', m.created_at,
