@@ -88,7 +88,8 @@ func TestWhatACaretakerMayDo(t *testing.T) {
 	never := strings.Fields(`counter_treaty close_treaty_proposal break_treaty declare_war open_conference set_demands choose_event
 		prospect_province set_tariff set_embargo move_recruitment stop_units attack_unit patrol_units guard_units set_stance
 		queue_research move_research cancel_research recruit_spy send_spy recall_spy dismiss_spy embark_units disembark_ships
-		set_reserve put_rule move_rule remove_rule answer_call release_vassal resign propose_resolution withdraw_resolution cast_vote`)
+		set_reserve put_rule move_rule remove_rule answer_call release_vassal resign propose_resolution withdraw_resolution cast_vote
+		move_capital cancel_capital_move`)
 
 	decided := map[string]bool{}
 	check := func(name string, c *pb.Command, want bool) {
