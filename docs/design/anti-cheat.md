@@ -520,11 +520,80 @@ Prevention is absolute where possible. The rest produces signals for review.
 - **What gets lost:** a restart forgets what was counted in memory and not yet a signal. If the database is gone, 1,000 signals wait and the rest is dropped, which the server's log says without naming anybody.
 - **Bots:** `make bot-signals` lets 16 bots play two whole matches of 7 days as if each were a person at a browser. In the two matches together 1 of 32 raised `constant_pace` and 1 of 32 `no_rest`, which look for programs, as bots are. Nobody raised another one in 14,273 commands and 4,972 trades between seats. The test allows 2 of 16 for each of these two and none for the others, and the usual tests play an hour. Bots have no socket, so `malformed_messages` is checked only by there being no command that is malformed.
 
-**Signals are for operators only.** No view, answer, error or download of the own data tells that there are any, and only `cmd/gameserver` may import `internal/anticheat`, which a linter checks. They have no effect on a match. A signal comes from a match that may still go on: how much two players traded, or that somebody aims at what they cannot see, is hidden from the others. So a moderator with a seat in the match must not see it.
+**Signals are for operators only.** No view, answer, error or download of the own data tells that there are any, and only `cmd/gameserver` may import `internal/anticheat`, which a linter checks. They have no effect on a match. A signal comes from a match that may still go on: how much two players traded, or that somebody aims at what they cannot see, is hidden from the others. So a moderator with a seat in the match must not see it, see [the seat check](#the-seat-check).
 
-Signals never ban automatically. They build a case in `cheat_signals`. A person reviews it with the replay, acts, and the player can appeal. Actions: warning, removal from ranking, suspension, ban.
+Signals never ban automatically. They build a case in `cheat_signals`. A person reviews it with the replay, acts, and the player can appeal, see [moderation](#moderation).
 
 One account may hold one seat per match. Trades far from the market price are flagged. Allied feeding is to be limited by a gift cap, which does not exist yet ([#107](https://github.com/dobizz/imperyalismo/issues/107)). Trade at an agreed price creates no money: the one thing that does, a technology that adds to tariffs, is limited by what the nation earns without trade.
+
+## Moderation
+
+Players report each other, and moderators look at reports and signals, issue sanctions and decide about appeals. The addresses are in [architecture.md](architecture.md#moderation-api), the tables in [database.md](database.md#trust-and-safety), and what a person does in the [runbook](../runbooks/moderation.md).
+
+### Who is a moderator
+
+- `users.role` is `player`, `moderator` or `admin`. Only an operator changes it, with `cmd/admin role`, which writes an audit event. Keycloak knows nothing about it.
+- The server reads the role with the session at every request, and the store reads it again in the transaction of every call. So losing the role works at once.
+- Whoever is not a moderator gets the same 404 for everything under `/api/admin/`, whether or not there is something.
+- Nobody sees their own case. Only an admin sees the case of a moderator or an admin.
+
+### The seat check
+
+**A moderator learns nothing about a match that goes on and in which they have a seat.** Two conditions in `store/moderation.go`, `mayReview` and `mayShow`, decide this for all routes alike. Every call about an account goes through `onCase`, which uses the first one.
+
+- **An own match** is one in which the moderator has a seat, had one or has lost, until it is `finished` or `cancelled`. It counts from the lobby on, because what somebody learns there is still of use later.
+- **Everybody else in an own match is out of reach altogether,** and not only the match. Even a suspension tells that a nation has nobody, and a signal how much somebody trades. The case, its evidence and every decision answer 404, which is the same answer as for an account that does not exist. Lists, their counts and the search leave the account out.
+- **A report from the lobby** can be about somebody who has left before the start. The account can then be reviewed, but nothing in the case shows that match.
+- **Joining after looking** is refused: opening a case writes the unfinished matches of the account to `match_inspections`, and the moderator can never join these (409 `inspected_match`), also after losing the role. A lock on the row of the moderator puts opening and joining in an order.
+- **No state is shown.** A case never contains anything from the world of a match: only counts of commands, their first and last tick and time, the number of state hashes, and chat. There is no viewer of a live match. Whoever needs more replays the match with `cmd/replay`, which only an operator can.
+- `TestModeratorWithASeatCannotOpenTheMatch` in `httpapi` tries every route in every such situation, and compares the answers with those for a missing account. A new route has to be added to it, or it fails.
+
+### Reports
+
+- A player with a seat in a match reports the person in another seat, from the list of players, which the results link to. Bots cannot be reported.
+- The reasons are `cheating`, `abuse`, `name` and `other`, with up to 2,000 characters of text, which is cleaned like the chat.
+- At most one report about the same player in the same match in 24 hours, and 10 in all.
+- **The reporter learns only that the report was received.** The limits follow from their own acts alone, and stay the same whatever became of an earlier report.
+- The message has the name that the reporter saw, because a seat can pass to somebody else. If it has, nothing is stored (`seat_changed`).
+
+### What a case shows
+
+Reports, signals, sanctions with appeals, and the audit events about the account. For each match that a report or a signal names, a moderator can ask for the evidence: the numbers above, what the player wrote to everybody, and what they wrote privately to those who reported them in that match. Other private messages stay private, and the case says nothing of their number.
+
+### Sanctions
+
+| Kind | Length | Effect |
+| --- | --- | --- |
+| `warning` | None | The player is told |
+| `unranked` | 1 to 365 days, or until lifted | No rank in the results of matches that end while it is in force. The others keep their places, so there is a gap. Lifting it brings the rank back |
+| `chat_mute` | 1 to 365 days, or until lifted | Every chat message is refused (`FORBIDDEN`), which only the sender learns |
+| `suspension` | 1 to 365 days | The player cannot play |
+| `ban` | Until lifted | The player cannot play |
+
+- **The server enforces them** when it stores a chat message, reads results, or checks a session, a login, a ticket, a socket or a change of a match. A socket that is open closes within 5 seconds.
+- **They end by themselves,** because the time is compared at each use. No job has to run.
+- **A suspended or banned player can still sign in,** but only to read the decisions, appeal and sign out. They have to ask for their data or the deletion of the account by another way until then.
+- **A sanction never changes a match.** The seat stays, and a [caretaker](architecture.md#the-caretaker) comes after 72 hours as for everybody who is away. Nobody is told.
+- **The player is told** the kind, the reason, the dates and what became of the appeal, but not who decided. The home page shows what is in force, a warning for 30 days, and the account page shows all. The reason must not mention signals, reports or other players, which the form says.
+- **`unranked` can be seen** by those who played in the match, as "Not ranked" without a reason.
+- Payments and entitlements are not touched.
+
+### Appeals
+
+- A player can appeal once against each sanction while it is in force, with up to 2,000 characters.
+- Somebody else than the moderator who issued the sanction decides. A server with one moderator needs a second person for that.
+- Granting an appeal lifts the sanction, and lifting a sanction grants an open appeal. A rejection is final. The player learns the result without a text.
+
+### The audit trail
+
+Everything a moderator does through these tools is an event in `audit_events`, also looking: the list, a search, a case, evidence, and every decision. The event is written in the same transaction, so there is no act without its event. A refused attempt leaves none. A trigger refuses to change, delete or truncate events, except for forgetting an account that is deleted. Events name accounts, matches and rows by ID and never contain a text. A case shows the events about its account, without those that name an own match of the moderator.
+
+### What moderation does not do
+
+- **The list can hint.** Before opening a case, a moderator sees that somebody has reports or signals and since when, but not in which match, and may still join one. The moderator would have to guess.
+- **The absence can hint.** A moderator who knows that a player has an account and does not find it learns that they share a match, which the list of players says anyway.
+- **A new account** starts clean. A player who deletes theirs loses warnings and mutes with it. The game does not recognise the person, see [#106](https://github.com/dobizz/imperyalismo/issues/106).
+- **Chat goes after 90 days,** also with an open report.
 
 ## Limits we accept
 

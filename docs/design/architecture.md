@@ -51,7 +51,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/match` | Ticking, persistence, recovery, verification | Contain game rules |
 | `server/internal/match/ruleset` | Which rules a program has, the same for `cmd/gameserver` and `cmd/replay` | Contain game rules, only name them |
 | `server/internal/gateway` | Sockets, rate limits and the [chat](#chat) | Read world state directly |
-| `server/internal/chat` | What the text of a chat message may be | Know who writes it |
+| `server/internal/chat` | What the text of a chat message, a report or an appeal may be | Know who writes it |
 | `server/internal/bots` | The brains of computer players, see [Bots](#bots) | See a type of the simulation: only messages of the protocol |
 | `server/internal/bots/planner` | The brain of all levels: the economy and the army | The same as `bots` |
 | `server/internal/bots/driver` | Running a brain for each bot seat of a match | Use the world, the state or the rules |
@@ -595,17 +595,50 @@ An error is `{"error": "<code>"}`:
 | 401 | `not_signed_in` |
 | 403 | `foreign_origin`, `premium_required`, `not_host` |
 | 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. So does asking for a ticket without controlling a seat. |
-| 409 | `match_closed` (it started too long ago, is starting, is over or was cancelled), `match_full` (no free seat, or no bot to take over from), `left_match` (this player has left it), `eliminated`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match), `no_results` (the match is not over, or it ended before there were results) |
+| 409 | `match_closed` (it started too long ago, is starting, is over or was cancelled), `match_full` (no free seat, or no bot to take over from), `left_match` (this player has left it), `inspected_match` (this moderator has [opened the case](anti-cheat.md#the-seat-check) of somebody in it), `eliminated`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match), `no_results` (the match is not over, or it ended before there were results) |
 | 413 | `too_large` |
 | 429 | `rate_limited`: only for a ticket, see [rate limits](#rate-limits). The header `Retry-After` says in whole seconds, at least 1, when to ask again |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
+
+### Moderation API
+
+In `httpapi/moderation.go`. The rules are in [anti-cheat](anti-cheat.md#moderation). A body has at most 16 KiB where it has a text.
+
+| Request | Body | Success |
+| --- | --- | --- |
+| `POST /api/matches/{id}/reports` | `seat_no`, `player` (the name that the reporter saw), `reason`, `details` | 204 |
+| `GET /api/account/sanctions` | None | 200 `{"sanctions": [...]}`, the newest first: `id`, `kind`, `reason`, `starts_at`, `ends_at`, `lifted_at`, `in_force` and `appeal` (`open`, `granted`, `rejected` or null) |
+| `POST /api/account/sanctions/{id}/appeal` | `{"text": "..."}` | 204 |
+
+The rest is for moderators. Everybody else who is signed in gets 404 for all of `/api/admin/`.
+
+| Request | Body | Success |
+| --- | --- | --- |
+| `GET /api/admin/cases` | None | 200, up to 100 accounts with open reports, new signals or open appeals. Appeals come first, then reports, then the highest weight of signals |
+| `POST /api/admin/accounts/find` | `{"name": "..."}` | 200 `{"account": "<id>"}`. A `POST`, so that the name is in no log of addresses |
+| `GET /api/admin/cases/{account}` | None | 200, the case with up to 100 each of reports, signals and audit events, and all sanctions |
+| `GET /api/admin/cases/{account}/matches/{id}` | None | 200, the evidence from a match that a report or signal names, with the last 200 chat messages |
+| `POST /api/admin/cases/{account}/sanctions` | `kind`, `reason`, `days` or null | 204 |
+| `POST /api/admin/cases/{account}/sanctions/{id}/lift` | None | 204 |
+| `POST /api/admin/cases/{account}/reports/{id}/decision` | `{"actioned": true}` | 204 |
+| `POST /api/admin/cases/{account}/signals/review` | `{"signals": ["<id>"]}`, up to 100 | 204 |
+| `POST /api/admin/cases/{account}/appeals/{id}/decision` | `{"granted": true}` | 204 |
+
+| Status | Codes, beside those of the lobby |
+| --- | --- |
+| 404 | `not_found`: also for everything that this moderator may not see |
+| 409 | `already_reported`, `seat_changed`, `not_in_force`, `already_appealed`, `own_report`, `own_sanction`, `already_decided` |
+| 422 | `invalid_reason`, `invalid_text`, `invalid_sanction` |
+| 429 | `too_many_reports` |
+
+`web/src/features/admin` has the pages of moderators at `/admin` and `/admin/cases/{account}`, the form for a report and the decisions that a player sees. These pages load again only when somebody asks, because every look is in the audit trail.
 
 ### Results of a match
 
 Everybody with a seat in a match gets its [results](gameplay.md#results) once it is `finished`. What they may contain is in [anti-cheat](anti-cheat.md#what-the-results-show).
 
 - **The match:** `id`, `name`, `duration_days`, `ended_by`, `end_tick` (the tick in which it ended) and `winner`, a `seat_no` or null.
-- **`ranking`**, the best first: `rank`, `seat_no`, `player`, `you`, `controller`, `bot_level`, `nation`, `economy`, `diplomacy`, `military`, `total`, `elimination` and `eliminated_tick`. A bot and a deleted account have no `player`, as in the details.
+- **`ranking`**, the best first: `rank` (null for a player whom a [sanction](anti-cheat.md#sanctions) took out of the ranking; they come last), `seat_no`, `player`, `you`, `controller`, `bot_level`, `nation`, `economy`, `diplomacy`, `military`, `total`, `elimination` and `eliminated_tick`. A bot and a deleted account have no `player`, as in the details.
 - **`events`**, the oldest first: `tick`, `kind` (`annexation`, `embargo`, `claim` or `condemnation`), `seat_no` (was annexed, or brought the resolution), `other_seat` and `province`, which is null except for a claim. How nations lost is only in the ranking.
 - **`days`**, the oldest first: `tick` and `totals`, with `seat_no` and `total` of each nation that was in the game.
 
@@ -818,6 +851,7 @@ Players write to everyone in the match, or to one nation. The chat is outside th
 - **History:** after the connection the client gets a `ChatHistory` with the newest 100 messages that it may read and the nations that it has muted. If the database fails, the server tries again every 5 seconds. Older ones cannot be read yet.
 - **Mute:** `MuteNation` hides what a nation writes from one player in this match, old messages too, until the player undoes it. The server keeps it and does not send those messages at all. A new `ChatHistory` follows. Wars, proposals and other events still show.
 - **Who may read a private message:** the two accounts that had the seats when it was sent, as long as they have them. Whoever takes over a seat gets only what was for everyone.
+- **A muted player:** a [sanction](anti-cheat.md#sanctions) of the kind `chat_mute` makes the server refuse what the player writes, with `FORBIDDEN`. Nobody else is told.
 - **Bots** can be written to and never answer. A nation that has lost can not: that gives `INVALID_NATION`.
 - **Lost connections:** the client never sends a message again by itself, because the server may have it. The history shows whether it does.
 - **Secrets:** the text is never in a log, an error or a metric.
@@ -871,13 +905,13 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 
 The Go server is a confidential OIDC client (authorization code with PKCE). The browser holds only a `HttpOnly`, `Secure`, `SameSite=Lax` session cookie and never sees a token.
 
-- A session lasts 30 days. The server stores only a hash of its token and checks the session and the account's status on every request, so a revoked session or a ban works at once.
+- A session lasts 30 days. The server stores only a hash of its token and checks the session and the account's status on every request, so a revoked session or a ban works at once. A suspended or banned player still gets a session, which is good only for the [sanctions](anti-cheat.md#sanctions) against them, an appeal and signing out. Everything else answers 401.
 - State-changing requests need an `Origin` header that equals `PUBLIC_URL`.
 - Over plain HTTP, which is only for local development, cookies lack `Secure` because Safari drops them otherwise.
 - After a failed login the browser returns to `/?login=<reason>`: `failed`, `cancelled`, `blocked` or `unavailable`.
 - A user is identified by `(issuer, subject)`. **Never by email**: Apple can hide it and addresses get reused.
 - Buttons for Google, Microsoft and Apple pass `kc_idp_hint`, which skips the Keycloak page. If the provider is not set up there, Keycloak shows its own page instead. A fourth link always opens that page.
-- `GET /api/auth/session` says who is signed in. Being signed out is a normal answer, `{"user": null}`.
+- `GET /api/auth/session` says who is signed in. Being signed out is a normal answer, `{"user": null}`. For a suspended or banned player it is `{"user": null, "barred": true}`. A `user` has `moderator`, which only decides what the client shows.
 - When a player signs out, the client first closes the page they are on, which cancels its requests and stops it asking again. A request that reaches the server after the session has ended gets 401, and the player should not see that. If signing out fails, the page comes back.
 - The local realm also accepts any port on `127.0.0.1`, for the browser tests. No other realm may do that.
 - At first login a player picks a display name of 3 to 24 characters: letters `a` to `z`, digits, and single spaces, hyphens or underscores between them. The server decides, with the words in `internal/auth/blocked_names.txt`; the database refuses a name that looks like a taken one.

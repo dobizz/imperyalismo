@@ -46,7 +46,7 @@ Safe to open to the public.
 
 ## P10-06: Moderation tools
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P10-05, P10-04
 - **Files:** `web/src/features/admin`, `server/internal/httpapi`
 - **Do:** Reports, case view, sanctions, appeals and an audit trail.
