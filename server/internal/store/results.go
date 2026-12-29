@@ -27,7 +27,8 @@ const (
 // Rank is how a seat did in a match.
 type Rank struct {
 	Seat int
-	// Rank is 1 for the best. Seats can share one.
+	// Rank is 1 for the best. Seats can share one. It is 0 for a player whom a sanction had taken out of the ranking when the match
+	// ended; the others keep their places.
 	Rank                         int
 	Economy, Diplomacy, Military int
 }
@@ -132,8 +133,13 @@ func (s *Store) Results(ctx context.Context, id MatchID) (Results, error) {
 			return err
 		}
 		rows, _ = tx.Query(ctx, `
-			SELECT seat_no, rank, economy_score, diplomacy_score, military_score FROM match_results
-			WHERE match_id = $1 ORDER BY rank, seat_no`, id)
+			SELECT seat_no, CASE WHEN out THEN 0 ELSE rank END, economy_score, diplomacy_score, military_score
+			FROM (SELECT r.*, EXISTS (
+				SELECT FROM matches m JOIN match_seats p ON p.match_id = m.id AND p.seat_no = r.seat_no JOIN sanctions x ON x.user_id = p.user_id
+				WHERE m.id = r.match_id AND x.kind = 'unranked' AND x.lifted_at IS NULL
+					AND x.starts_at <= m.finished_at AND (x.ends_at IS NULL OR x.ends_at > m.finished_at)) AS out
+				FROM match_results r WHERE r.match_id = $1) ranked
+			ORDER BY out, rank, seat_no`, id)
 		if r.Ranking, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Rank]); err != nil {
 			return err
 		}

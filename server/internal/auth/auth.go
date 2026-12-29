@@ -136,7 +136,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, "failed", err)
 		return
 	}
-	if user.Status != store.StatusActive {
+	if user.Status != store.StatusActive && !isBarred(user) {
 		a.fail(w, r, "blocked", errors.New("the account is "+user.Status))
 		return
 	}
@@ -147,6 +147,10 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.setCookie(w, a.sessionCookie(), token, sessionTimeout)
+	if isBarred(user) { // The session is good for reading why and for an appeal, see RequireAccount.
+		a.fail(w, r, "blocked", errors.New("the account is "+user.Status))
+		return
+	}
 	http.Redirect(w, r, try.ReturnTo, http.StatusSeeOther)
 }
 

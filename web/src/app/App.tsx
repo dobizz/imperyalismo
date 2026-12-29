@@ -4,6 +4,10 @@ import { Farewell } from "../features/account/Farewell";
 import { LoginScreen } from "../features/account/LoginScreen";
 import { NameForm } from "../features/account/NameForm";
 import { type User, useSession } from "../features/account/useSession";
+import { CaseScreen } from "../features/admin/CaseScreen";
+import { CasesScreen } from "../features/admin/CasesScreen";
+import { CASES_PAGE } from "../features/admin/moderation";
+import { OwnSanctions } from "../features/admin/OwnSanctions";
 import { CreateScreen } from "../features/lobby/CreateScreen";
 import { keepInvite } from "../features/lobby/invite";
 import { LobbyScreen } from "../features/lobby/LobbyScreen";
@@ -20,6 +24,7 @@ const uuid = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const MAP = new RegExp(`^/match(?:/(${uuid}))?$`);
 const LOBBY = new RegExp(`^/lobby/(${uuid})$`);
 const RESULTS = new RegExp(`^/results/(${uuid})$`);
+const CASE = new RegExp(`^/admin/cases/(${uuid})$`);
 
 export function App() {
   const path = usePath();
@@ -51,6 +56,12 @@ function Shell({ path }: { path: string }) {
           <span>{session.user.display_name || "New player"}</span>
           <Link to="/">Home</Link>
           <Link to="/account">Account</Link>
+          {session.user.moderator && <Link to={CASES_PAGE}>Cases</Link>}
+          <SignOut busy={signingOut} onBusy={setSigningOut} onSignedOut={end} />
+        </nav>
+      )}
+      {session.status === "barred" && (
+        <nav aria-label="Account">
           <SignOut busy={signingOut} onBusy={setSigningOut} onSignedOut={end} />
         </nav>
       )}
@@ -67,6 +78,12 @@ function Shell({ path }: { path: string }) {
           </>
         )}
         {session.status === "signed-out" && <LoginScreen />}
+        {session.status === "barred" && !signingOut && (
+          <>
+            <h2>You cannot play now</h2>
+            <OwnSanctions />
+          </>
+        )}
         {signingOut && <p role="status">Signing out…</p>}
         {/* Without its page the client asks for nothing more that needs the session. */}
         {session.status === "signed-in" && !signingOut && (
@@ -94,10 +111,23 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
     return <NameForm onSaved={reload} />;
   }
   if (path === "/") {
-    return <LobbyScreen />;
+    return (
+      <>
+        <OwnSanctions />
+        <LobbyScreen />
+      </>
+    );
   }
   if (path === "/lobby/new") {
     return <CreateScreen playerName={user.display_name} />;
+  }
+  // The server decides who is a moderator. For all others there is nothing here.
+  if (user.moderator && path === CASES_PAGE) {
+    return <CasesScreen />;
+  }
+  const [, account] = CASE.exec(path) ?? [];
+  if (user.moderator && account) {
+    return <CaseScreen key={account} account={account} />;
   }
   const [, over] = RESULTS.exec(path) ?? [];
   if (over) {

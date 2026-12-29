@@ -94,6 +94,8 @@ const (
 	ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION ChatResultCode = 4
 	// The server could not save it.
 	ChatResultCode_CHAT_RESULT_CODE_FAILED ChatResultCode = 5
+	// A moderator has forbidden the player to write. The account page says why and until when.
+	ChatResultCode_CHAT_RESULT_CODE_FORBIDDEN ChatResultCode = 6
 )
 
 // Enum value maps for ChatResultCode.
@@ -105,6 +107,7 @@ var (
 		3: "CHAT_RESULT_CODE_INVALID_TEXT",
 		4: "CHAT_RESULT_CODE_INVALID_NATION",
 		5: "CHAT_RESULT_CODE_FAILED",
+		6: "CHAT_RESULT_CODE_FORBIDDEN",
 	}
 	ChatResultCode_value = map[string]int32{
 		"CHAT_RESULT_CODE_UNSPECIFIED":    0,
@@ -113,6 +116,7 @@ var (
 		"CHAT_RESULT_CODE_INVALID_TEXT":   3,
 		"CHAT_RESULT_CODE_INVALID_NATION": 4,
 		"CHAT_RESULT_CODE_FAILED":         5,
+		"CHAT_RESULT_CODE_FORBIDDEN":      6,
 	}
 )
 
@@ -12973,14 +12977,15 @@ const file_imperyalismo_v1_server_proto_rawDesc = "" +
 	"\x1aELIMINATION_ROUTE_MILITARY\x10\x01\x12\x1e\n" +
 	"\x1aELIMINATION_ROUTE_ECONOMIC\x10\x02\x12 \n" +
 	"\x1cELIMINATION_ROUTE_DIPLOMATIC\x10\x03\x12\x1e\n" +
-	"\x1aELIMINATION_ROUTE_RESIGNED\x10\x04*\xd5\x01\n" +
+	"\x1aELIMINATION_ROUTE_RESIGNED\x10\x04*\xf5\x01\n" +
 	"\x0eChatResultCode\x12 \n" +
 	"\x1cCHAT_RESULT_CODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CHAT_RESULT_CODE_DONE\x10\x01\x12!\n" +
 	"\x1dCHAT_RESULT_CODE_RATE_LIMITED\x10\x02\x12!\n" +
 	"\x1dCHAT_RESULT_CODE_INVALID_TEXT\x10\x03\x12#\n" +
 	"\x1fCHAT_RESULT_CODE_INVALID_NATION\x10\x04\x12\x1b\n" +
-	"\x17CHAT_RESULT_CODE_FAILED\x10\x05*\xf5\x05\n" +
+	"\x17CHAT_RESULT_CODE_FAILED\x10\x05\x12\x1e\n" +
+	"\x1aCHAT_RESULT_CODE_FORBIDDEN\x10\x06*\xf5\x05\n" +
 	"\x0fDiplomaticCause\x12 \n" +
 	"\x1cDIPLOMATIC_CAUSE_UNSPECIFIED\x10\x00\x12$\n" +
 	" DIPLOMATIC_CAUSE_TRADE_AGREEMENT\x10\x01\x12$\n" +

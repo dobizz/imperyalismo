@@ -39,7 +39,7 @@ func (l *Lobby) MinorNations() []Nation { return l.cfg.Minor }
 // PickNation reserves a nation for the player, in place of any they reserved before. The first
 // player to ask gets it. It returns store.ErrNotFound unless the player is in the match.
 func (l *Lobby) PickNation(ctx context.Context, user store.UserID, id, nation string) (store.Match, error) {
-	if !validID(id) {
+	if !ValidID(id) {
 		return store.Match{}, store.ErrNotFound
 	}
 	if _, known := slices.BinarySearch(l.cfg.Nations, nation); !known {
@@ -70,7 +70,7 @@ func (l *Lobby) PickNation(ctx context.Context, user store.UserID, id, nation st
 // that nobody took stay empty. A match without an end needs the entitlement again here, because the one that it was made
 // with may be over by now.
 func (l *Lobby) Start(ctx context.Context, user store.UserID, id string) (store.Match, error) {
-	if !validID(id) {
+	if !ValidID(id) {
 		return store.Match{}, store.ErrNotFound
 	}
 	before, err := l.store.Match(ctx, store.MatchID(id))

@@ -12,7 +12,7 @@ import (
 // line a day for whoever reviews it.
 const signalEvery = 24 * time.Hour
 
-// Signal is a sign that a player may be cheating. It is for operators only: no player, bot or agent may learn of it.
+// Signal is a sign that a player may be cheating. It is for moderators only, see [Store.Case]: no player, bot or agent may learn of it.
 type Signal struct {
 	User  UserID
 	Match MatchID

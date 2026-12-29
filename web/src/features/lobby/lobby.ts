@@ -91,6 +91,10 @@ const refusals = new Map([
   ["match_closed", "It is too late for that: the match has started or was cancelled."],
   ["eliminated", "You have lost this match, so you cannot join it again."],
   ["left_match", "You have left this match, so you cannot join it again."],
+  [
+    "inspected_match",
+    "As a moderator you have opened the case of a player in this match, so you cannot join it.",
+  ],
   ["match_full", "This match has no free seat left."],
   [
     "too_many_matches",

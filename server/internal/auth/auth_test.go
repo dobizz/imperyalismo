@@ -257,8 +257,8 @@ func TestLoginRejections(t *testing.T) {
 		{"cancelled", answer(url.Values{"error": {"access_denied"}}), "cancelled"},
 		{"refused by the issuer", answer(url.Values{"error": {"server_error"}}), "failed"},
 		{"database refuses", withClaim("sub", ""), "failed"},
-		{"banned player", func(b *browser, u *url.URL) *http.Response {
-			if _, err := g.pool.Exec(t.Context(), "UPDATE users SET status = 'banned'"); err != nil {
+		{"account that is gone", func(b *browser, u *url.URL) *http.Response {
+			if _, err := g.pool.Exec(t.Context(), "UPDATE users SET status = 'deleted'"); err != nil {
 				t.Fatal(err)
 			}
 			return normal(b, u)
@@ -371,7 +371,7 @@ func TestCurrentSession(t *testing.T) {
 	b := g.browser()
 	b.wantBody("signed out", http.MethodGet, "/api/auth/session", `{"user":null}`)
 	b.signIn()
-	b.wantBody("signed in", http.MethodGet, "/api/auth/session", `{"user":{"display_name":"","email":"alice@example.com"}}`)
+	b.wantBody("signed in", http.MethodGet, "/api/auth/session", `{"user":{"display_name":"","email":"alice@example.com","moderator":false}}`)
 	b.do(http.MethodPost, "/api/auth/logout")
 	b.cookies["__Host-session"] = "forged"
 	b.wantBody("forged cookie", http.MethodGet, "/api/auth/session", `{"user":null}`)
@@ -438,4 +438,58 @@ func TestUserAgentIsBounded(t *testing.T) {
 	if got := userAgent(r); got != strings.Repeat("é", 200) {
 		t.Errorf("userAgent() = %q", got)
 	}
+}
+
+// A player whom a sanction bars can sign in only to read why and to appeal. Everything else answers as if nobody was signed in, and
+// it ends by itself.
+func TestBarredPlayer(t *testing.T) {
+	t.Parallel()
+	g := newGame(t, "https://play.example")
+	g.mux.HandleFunc("GET /standing", g.auth.RequireAccount(func(w http.ResponseWriter, _ *http.Request, user store.User) {
+		_, _ = io.WriteString(w, user.Status)
+	}))
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := g.pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := g.browser()
+	old.signIn()
+	old.wantBody("before", http.MethodGet, "/standing", "active")
+	exec("INSERT INTO sanctions (user_id, kind, reason, ends_at) SELECT id, 'suspension', 'x', now() + interval '1 day' FROM users")
+
+	fresh := g.browser()
+	loginURL := fresh.startLogin("")
+	if got := fresh.finishLogin(loginURL, g.issuer.approve(loginURL)).Header.Get("Location"); got != "/?login=blocked" {
+		t.Errorf("login ended at %q", got)
+	}
+	for name, b := range map[string]*browser{"old": old, "fresh": fresh} {
+		b.wantBody(name, http.MethodGet, "/standing", "suspended")
+		b.wantBody(name, http.MethodGet, "/api/auth/session", `{"user":null,"barred":true}`)
+		for _, route := range [][2]string{
+			{http.MethodGet, "/api/auth/sessions"},
+			{http.MethodGet, "/api/account/export"},
+			{http.MethodPut, "/api/account/name"},
+			{http.MethodPost, "/api/account/delete"},
+		} {
+			b.wantAnswer(name+" "+route[1], route[0], route[1], "{}", http.StatusUnauthorized, "not_signed_in")
+		}
+	}
+	token := fresh.cookies["__Host-session"]
+	fresh.wantStatus("signing out", http.MethodPost, "/api/auth/logout", http.StatusOK)
+	fresh.cookies["__Host-session"] = token
+	fresh.wantStatus("the session is over", http.MethodGet, "/standing", http.StatusUnauthorized)
+
+	exec("INSERT INTO sanctions (user_id, kind, reason) SELECT id, 'ban', 'x' FROM users")
+	old.wantBody("a ban counts for more", http.MethodGet, "/standing", "banned")
+	exec("UPDATE sanctions SET lifted_at = now() WHERE kind = 'ban'")
+	exec("UPDATE sanctions SET starts_at = now() - interval '2 days', ends_at = now() - interval '1 second' WHERE kind = 'suspension'")
+	old.wantBody("after the end", http.MethodGet, "/standing", "active")
+	old.wantStatus("after the end", http.MethodGet, "/api/auth/sessions", http.StatusOK)
+
+	exec("UPDATE users SET status = 'deleted'")
+	old.wantStatus("an account that is gone", http.MethodGet, "/standing", http.StatusUnauthorized)
+	g.pool.Close()
+	old.wantStatus("without the database", http.MethodGet, "/standing", http.StatusInternalServerError)
 }

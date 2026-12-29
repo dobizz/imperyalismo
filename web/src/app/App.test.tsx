@@ -22,6 +22,8 @@ beforeEach(() => {
     "/api/auth/logout": { redirect: "/bye" },
     "/api/matches": { open: [], mine: [] },
     "/api/nations": { nations: [] },
+    "/api/account/sanctions": { sanctions: [] },
+    "/api/admin/cases": { cases: [] },
   };
   vi.mocked(request).mockImplementation(async (_, path) => {
     const answer = answers[path];
@@ -203,4 +205,42 @@ test("opens the form for a new match and the map of a match", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch("No such match");
   goTo("/match/nonsense");
   expect(await screen.findByRole("heading", { name: "There is no such page" })).toBeTruthy();
+});
+
+const CASE = "/admin/cases/01890a5d-ac96-774b-bcce-b302099a8001";
+
+test("only a moderator finds the cases", async () => {
+  window.history.replaceState(null, "", "/admin");
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "There is no such page" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Cases" })).toBeNull();
+  goTo(CASE);
+  expect(screen.getByRole("heading", { name: "There is no such page" })).toBeTruthy();
+  cleanup();
+
+  answers["/api/auth/session"] = { user: { ...alice, moderator: true } };
+  answers[`/api${CASE}`] = new ApiError("not_found");
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "This case cannot be shown" })).toBeTruthy();
+  await act(async () => fireEvent.click(screen.getByRole("link", { name: "Cases" })));
+  expect(screen.getByRole("heading", { name: "Cases" })).toBeTruthy();
+});
+
+test("a barred player reads why, and can sign out", async () => {
+  answers["/api/auth/session"] = { user: null, barred: true };
+  answers["/api/account/sanctions"] = {
+    sanctions: [
+      {
+        ...{ id: "s1", kind: "ban", reason: "Cheating", starts_at: "2026-10-05T10:00:00Z" },
+        ...{ ends_at: null, lifted_at: null, in_force: true, appeal: null },
+      },
+    ],
+  };
+  render(<App />);
+  expect(await screen.findByText("Reason: Cheating")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "You cannot play now" })).toBeTruthy();
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(vi.mocked(request).mock.calls.map(([, path]) => path)).not.toContain("/api/matches");
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sign out" })));
+  expect(leave).toHaveBeenCalledWith("/bye");
 });

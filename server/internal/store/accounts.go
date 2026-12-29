@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"regexp"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -32,6 +33,11 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 			'purchases', (
 				SELECT coalesce(jsonb_agg(to_jsonb(b) - 'user_id' ORDER BY b.created_at, b.id), '[]')
 				FROM purchases b WHERE b.user_id = u.id),
+			'sanctions', (
+				SELECT coalesce(jsonb_agg(to_jsonb(x) - 'user_id' - 'issued_by' || jsonb_build_object('appeal', (
+					SELECT to_jsonb(a) - 'id' - 'sanction_id' - 'decided_by' FROM sanction_appeals a WHERE a.sanction_id = x.id
+				)) ORDER BY x.starts_at, x.id), '[]')
+				FROM sanctions x WHERE x.user_id = u.id),
 			'matches', (
 				SELECT coalesce(jsonb_agg(jsonb_build_object(
 					'id', m.id, 'name', m.name, 'status', m.status, 'created_at', m.created_at,
@@ -86,6 +92,10 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 				AND $2 <> '' AND strpos(lower(name), lower($2)) > 0`, id, user.DisplayName); err != nil {
 			return err
 		}
+		// It comes before the seats lose the player, too.
+		if err := forgetInTexts(ctx, tx, user); err != nil {
+			return err
+		}
 		// In all matches, also those that have ended. It comes before the seats lose the player.
 		if _, err := tx.Exec(ctx, `UPDATE match_seats SET last_seen_tick = NULL WHERE user_id = $1`, id); err != nil {
 			return err
@@ -107,4 +117,38 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 		_, err = tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, id)
 		return err
 	}))
+}
+
+// forgetInTexts removes the name and the email address of a player from what others have written about them to moderators, and the
+// account from the audit trail. The events stay. A name that is misspelled, or that the player had before, cannot be found.
+//
+// A player chooses the name and can delete the account at any time. So a name like an ordinary word must not take that word out of
+// everybody's evidence: only a whole word counts, and only in texts about people who have been in a match with this player. An
+// email address is no such word, so it goes everywhere.
+func forgetInTexts(ctx context.Context, tx pgx.Tx, user User) error {
+	const (
+		played = `SELECT match_id FROM match_seats WHERE user_id = $3 UNION SELECT match_id FROM match_departures WHERE user_id = $3`
+		met    = `SELECT user_id FROM match_seats WHERE match_id IN (` + played + `)
+			UNION SELECT user_id FROM match_departures WHERE match_id IN (` + played + `)`
+	)
+	for _, text := range []string{user.DisplayName, user.Email} {
+		if text == "" {
+			continue
+		}
+		word := `(?<![[:alnum:]_])` + regexp.QuoteMeta(text) + `(?![[:alnum:]_])`
+		// What replaces a short name can be longer than it, and a text has a limit.
+		for _, sql := range []string{
+			`UPDATE player_reports SET details = left(regexp_replace(details, $1, '[deleted]', 'gi'), $2) WHERE details ~* $1
+				AND ($4 OR reporter_id = $3 OR match_id IN (` + played + `) OR reported_id IN (` + met + `))`,
+			`UPDATE sanctions SET reason = left(regexp_replace(reason, $1, '[deleted]', 'gi'), $2) WHERE reason ~* $1 AND ($4 OR user_id IN (` + met + `))`,
+			`UPDATE sanction_appeals SET body = left(regexp_replace(body, $1, '[deleted]', 'gi'), $2) WHERE body ~* $1
+				AND ($4 OR sanction_id IN (SELECT id FROM sanctions WHERE user_id IN (` + met + `)))`,
+		} {
+			if _, err := tx.Exec(ctx, sql, word, MaxModerationText, user.ID, text == user.Email); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := tx.Exec(ctx, `UPDATE audit_events SET target = 'user:deleted' WHERE target = 'user:' || $1::text`, string(user.ID))
+	return err
 }

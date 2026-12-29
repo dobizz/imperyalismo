@@ -252,7 +252,7 @@ CREATE TABLE socket_tickets (
 
 ## Trust and safety
 
-Only for operators: nothing here may reach a player, bot or agent. The server writes `cheat_signals`, see [Detection](anti-cheat.md#detection). Nothing writes the other three before there are moderation tools (P10-06).
+Only for operators: nothing here may reach a player, bot or agent. The server writes `cheat_signals`, see [Detection](anti-cheat.md#detection). Players and moderators write the rest, see [Moderation](anti-cheat.md#moderation). The one exception is that a player sees the sanctions against them and their own appeals.
 
 ```sql
 -- The evidence has counts, ticks and seat numbers. It never names an account, which would outlive its deletion.
@@ -263,9 +263,11 @@ CREATE TABLE cheat_signals (
   kind        text NOT NULL,
   weight      smallint NOT NULL CHECK (weight BETWEEN 1 AND 100),
   evidence    jsonb NOT NULL,
-  created_at  timestamptz NOT NULL DEFAULT now()
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  reviewed_at timestamptz  -- When a moderator marked it as looked at.
 );
 CREATE INDEX cheat_signals_user_idx ON cheat_signals (user_id, created_at DESC);
+CREATE INDEX cheat_signals_open_idx ON cheat_signals (user_id) WHERE reviewed_at IS NULL;
 
 CREATE TABLE player_reports (
   id           uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -279,18 +281,42 @@ CREATE TABLE player_reports (
 );
 CREATE INDEX player_reports_open_idx ON player_reports (created_at) WHERE status = 'open';
 CREATE INDEX player_reports_match_idx ON player_reports (match_id) WHERE status = 'open';
+CREATE INDEX player_reports_reported_idx ON player_reports (reported_id, created_at DESC);
+CREATE INDEX player_reports_reporter_idx ON player_reports (reporter_id, created_at DESC);
 
 CREATE TABLE sanctions (
   id          uuid PRIMARY KEY DEFAULT uuidv7(),
   user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   kind        text NOT NULL CHECK (kind IN ('warning', 'unranked', 'chat_mute', 'suspension', 'ban')),
-  reason      text NOT NULL,
+  reason      text NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 2000),
   issued_by   uuid REFERENCES users (id) ON DELETE SET NULL,
   starts_at   timestamptz NOT NULL DEFAULT now(),
-  ends_at     timestamptz,
+  ends_at     timestamptz CHECK (ends_at > starts_at),
   lifted_at   timestamptz
 );
 CREATE INDEX sanctions_user_idx ON sanctions (user_id);
+
+-- One for each sanction, so a refusal is final.
+CREATE TABLE sanction_appeals (
+  id           uuid PRIMARY KEY DEFAULT uuidv7(),
+  sanction_id  uuid NOT NULL UNIQUE REFERENCES sanctions (id) ON DELETE CASCADE,
+  body         text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 2000),
+  status       text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'granted', 'rejected')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  decided_at   timestamptz,
+  decided_by   uuid REFERENCES users (id) ON DELETE SET NULL,
+  CHECK ((status = 'open') = (decided_at IS NULL))
+);
+CREATE INDEX sanction_appeals_open_idx ON sanction_appeals (created_at) WHERE status = 'open';
+
+-- The unfinished matches of the players whose cases a moderator has opened. The moderator can never join them.
+CREATE TABLE match_inspections (
+  match_id      uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  user_id       uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  inspected_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, user_id)
+);
+CREATE INDEX match_inspections_user_idx ON match_inspections (user_id);
 
 CREATE TABLE audit_events (
   id          uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -300,7 +326,11 @@ CREATE TABLE audit_events (
   details     jsonb NOT NULL DEFAULT '{}',
   created_at  timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX audit_events_target_idx ON audit_events (target, created_at DESC);
 ```
+
+- **Whether a player is suspended or banned** follows from the sanctions in force at that moment (`standing` in `store/sanctions.go`), so it ends without a job. `users.status` has only what an operator sets by hand, and counts first.
+- **An audit event is never changed or deleted.** The triggers `audit_events_keep` and `audit_events_keep_all` refuse it, except for removing a deleted account: `actor_id` becomes null, and the target `user:deleted`. `actor_id` is also null for an operator with `cmd/admin`. `target` is `user:<id>` or `none`, and `details` never names a player.
 
 ## Billing
 
@@ -433,8 +463,9 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Who has left a match | As long as the match and the account |
 | Why a match was paused | As long as the match. There are few |
 | Results with their timeline | As long as the match. They are written only when it ends |
-| Abuse signals, reports about a player, sanctions | As long as the account of the player that they are about. No shorter period is decided, see [#105](https://github.com/dobizz/imperyalismo/issues/105) |
-| Audit events | Not decided either. They stay, without the account of who did it once that is deleted |
+| Abuse signals, reports about a player, sanctions with their appeals | As long as the account of the player that they are about. No shorter period is decided, see [#105](https://github.com/dobizz/imperyalismo/issues/105) |
+| Which matches a moderator has looked into | As long as the match and the account of the moderator |
+| Audit events | Not decided either. They stay, without the account of who did it or whom it was about once that is deleted |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
 
 ### What goes 90 days after the end
@@ -447,7 +478,7 @@ Every server looks once an hour for matches that ended more than 90 days ago, by
 - **Several servers** can do this at once. A statement locks the match and never waits for a lock, so one that comes second does nothing. It needs no lease, because nobody runs a match that has ended.
 - **A failure** is logged, and tried again an hour later.
 - **`cleared_at`** is set once nothing is left.
-- **An open report** about a match keeps its commands, hashes and snapshots, by the condition `isHeld` in `store/retention.go`. They go within an hour or so after the last report is closed. The chat goes after 90 days even so, as the table says. Nobody can open a report yet, before P10-06.
+- **An open report** about a match keeps its commands, hashes and snapshots, by the condition `isHeld` in `store/retention.go`. They go within an hour or so after the last report is closed. The chat goes after 90 days even so, as the table says.
 - **Agent calls** do not exist yet either. Whoever adds `agent_calls` adds them to `store.ClearMatch`.
 
 For checkouts, subscriptions and purchases, the table does not say how long the law requires them. Nothing removes them.
@@ -472,6 +503,6 @@ Deleting an account removes the row in `users`, and with it the identities, sess
 - The results of a match stay for the others. They name a seat and its nation, and no longer a player.
 - Chat messages stay for the time above, without the accounts of the sender and the recipient. What the player muted is deleted.
 
-Abuse signals about the player go with the account, and so do reports about them and their sanctions. A report that the player made stays, without saying who made it. The free text of a report or an audit event can name a player, so whoever lets people write one has to clean it in `store.DeleteUser`.
+Abuse signals about the player go with the account, and so do reports about them, their sanctions and appeals. A report that the player made stays, without saying who made it. In the texts of reports, sanctions and appeals of others, `store.DeleteUser` replaces the name and the email address of the player by `[deleted]`. A name counts only as a whole word, and only in texts about people who have been in a match with the player or in reports that the player made. Otherwise somebody could choose an ordinary word as a name and delete it from everybody's evidence. The email address goes from all texts. So a name that is written elsewhere or spelled in another way stays. Audit events have no texts.
 
-A player can download the same data as JSON first, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Signals, reports and audit events are not in it, because they are for operators only ([#105](https://github.com/dobizz/imperyalismo/issues/105)). Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+A player can download the same data as JSON first, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. The sanctions against them and their appeals are in it, without who decided. Signals, reports and audit events are not, because they are for operators only ([#105](https://github.com/dobizz/imperyalismo/issues/105)). Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

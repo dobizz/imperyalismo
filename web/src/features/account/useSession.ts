@@ -6,10 +6,13 @@ export interface User {
   display_name: string;
   /** Empty if the provider gave none. */
   email: string;
+  /** Has the tools of moderators. */
+  moderator?: boolean;
 }
 
+/** A "barred" player is signed in, but a sanction lets them do no more than read it, appeal and sign out. */
 export type Session =
-  { status: "loading" | "failed" | "signed-out" } | { status: "signed-in"; user: User };
+  { status: "loading" | "failed" | "signed-out" | "barred" } | { status: "signed-in"; user: User };
 
 /**
  * Asks the server who is signed in. Call `reload` after a change to the account, and `end` once the
@@ -25,9 +28,14 @@ export function useSession(): {
   const ended = useRef(false);
   const reload = useCallback(async () => {
     try {
-      const { user } = await request<{ user: User | null }>("GET", "/api/auth/session");
+      const { user, barred } = await request<{ user: User | null; barred?: boolean }>(
+        "GET",
+        "/api/auth/session",
+      );
       if (!ended.current) {
-        setSession(user ? { status: "signed-in", user } : { status: "signed-out" });
+        setSession(
+          user ? { status: "signed-in", user } : { status: barred ? "barred" : "signed-out" },
+        );
       }
     } catch {
       if (!ended.current) {

@@ -150,7 +150,7 @@ function Ranking({ results, names }: { results: Results; names: Names }) {
       <tbody>
         {results.ranking.map((place) => (
           <tr key={place.seat_no} className={place.you ? "own" : undefined}>
-            <td className="words">{place.rank}</td>
+            <td className="words">{place.rank ?? "Not ranked"}</td>
             <th scope="row" className="words">
               {nationOf(place, names)}
               {place.seat_no === results.winner && <span className="hint"> Winner</span>}

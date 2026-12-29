@@ -701,6 +701,30 @@ caption h3 {
   color: var(--muted);
 }
 
+/* What a moderator reads and decides about, one box for each. */
+.cards {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  overflow-wrap: anywhere;
+}
+
+.cards :is(h4, h5, p) {
+  margin: 0 0 0.5rem;
+}
+
+h4 .hint {
+  font-weight: normal;
+}
+
 /* The results of a match. Its tables can be wider than a phone, and then scroll on their own. */
 .wide {
   position: relative;

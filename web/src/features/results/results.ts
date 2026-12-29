@@ -3,8 +3,8 @@ import type { Catalogue } from "../economy/catalogue";
 import { type Elimination, matchApi, type Seat, seatName } from "../lobby/lobby";
 
 export interface Place extends Pick<Seat, "seat_no" | "player" | "you" | "controller"> {
-  /** 1 is the best. Nations that lost at the same moment share one. */
-  rank: number;
+  /** 1 is the best. Nations that lost at the same moment share one. Null for a player who is not ranked. */
+  rank: number | null;
   bot_level: string | null;
   nation: string | null;
   economy: number;

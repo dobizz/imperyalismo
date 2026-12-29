@@ -19,7 +19,10 @@ var ErrText = errors.New("invalid chat text")
 // nobody sees, that control something or that change the direction of writing are removed, because they could hide a
 // part of a text or make it look like another. Then the ends are trimmed, and what is left must have 1 to
 // [MaxLength] characters.
-func Clean(text string) (string, error) {
+func Clean(text string) (string, error) { return CleanUpTo(text, MaxLength) }
+
+// CleanUpTo is Clean for another text of a player with its own limit, such as a report.
+func CleanUpTo(text string, longest int) (string, error) {
 	if !utf8.ValidString(text) {
 		return "", ErrText
 	}
@@ -32,7 +35,7 @@ func Clean(text string) (string, error) {
 		}
 		return r
 	}, strings.ReplaceAll(text, "\r\n", "\n")))
-	if n := utf8.RuneCountInString(text); n < 1 || n > MaxLength {
+	if n := utf8.RuneCountInString(text); n < 1 || n > longest {
 		return "", ErrText
 	}
 	return text, nil

@@ -106,6 +106,8 @@ enum ChatResultCode {
   CHAT_RESULT_CODE_INVALID_NATION = 4;
   // The server could not save it.
   CHAT_RESULT_CODE_FAILED = 5;
+  // A moderator has forbidden the player to write. The account page says why and until when.
+  CHAT_RESULT_CODE_FORBIDDEN = 6;
 }
 
 // Welcome accepts a Hello.

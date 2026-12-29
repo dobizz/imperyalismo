@@ -58,6 +58,8 @@ func TestUsage(t *testing.T) {
 		{"grant", "u", "nation_pick", "soon"},
 		{"paused", "now"},
 		{"resume"},
+		{"role", "u"},
+		{"role", "u", "owner"},
 	} {
 		if err := run(t.Context(), args, nil, ""); !errors.Is(err, errUsage) {
 			t.Errorf("run(%q) = %v, want usage", args, err)
@@ -65,6 +67,40 @@ func TestUsage(t *testing.T) {
 	}
 	if err := run(t.Context(), []string{"grant", "u", "nation_pick", "1"}, nil, "postgres://host:bad"); err == nil {
 		t.Error("a bad database URL was accepted")
+	}
+}
+
+func TestRole(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	s := store.New(pool)
+	user, err := s.SignIn(t.Context(), store.Identity{Issuer: "i", Subject: "alice"}, "")
+	if err != nil || user.IsModerator() {
+		t.Fatalf("%+v, %v", user, err)
+	}
+	role := func(id, role string) error {
+		return run(t.Context(), []string{"role", id, role}, &bytes.Buffer{}, pool.Config().ConnString())
+	}
+	for _, c := range []struct {
+		role string
+		want bool
+	}{{"moderator", true}, {"admin", true}, {"player", false}} {
+		if err := role(string(user.ID), c.role); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.User(t.Context(), user.ID); err != nil || got.Role != c.role || got.IsModerator() != c.want {
+			t.Errorf("%s: %+v, %v", c.role, got, err)
+		}
+	}
+	if err := role("00000000-0000-4000-8000-000000000000", "moderator"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown player: %v", err)
+	}
+	var events string
+	if err := pool.QueryRow(t.Context(), `
+		SELECT string_agg(concat_ws(' ', action, target = 'user:' || $1::text, actor_id IS NULL, details), ', ' ORDER BY created_at) FROM audit_events`,
+		string(user.ID)).Scan(&events); err != nil || events !=
+		`role.set t t {"role": "moderator"}, role.set t t {"role": "admin"}, role.set t t {"role": "player"}` {
+		t.Errorf("audit trail: %s, %v", events, err)
 	}
 }
 

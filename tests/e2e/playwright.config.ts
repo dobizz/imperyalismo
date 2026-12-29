@@ -10,13 +10,17 @@ import { defineConfig, devices } from "@playwright/test";
 const devServerPort = await stablePort("E2E_DEV_SERVER_PORT", 20_000);
 const previewServerPort = await stablePort("E2E_PREVIEW_SERVER_PORT", 20_000);
 const economyServerPort = await stablePort("E2E_ECONOMY_SERVER_PORT", 20_000);
+const moderationServerPort = await stablePort("E2E_MODERATION_SERVER_PORT", 20_000);
 const devPort = await stablePort("E2E_DEV_PORT", 23_000);
 const previewPort = await stablePort("E2E_PREVIEW_PORT", 26_000);
 const economyPort = await stablePort("E2E_ECONOMY_PORT", 26_000);
 
+const moderationPort = await stablePort("E2E_MODERATION_PORT", 26_000);
+
 const devClient = `http://127.0.0.1:${devPort}`;
 const previewClient = `http://127.0.0.1:${previewPort}`;
 const economyClient = `http://127.0.0.1:${economyPort}`;
+const moderationClient = `http://127.0.0.1:${moderationPort}`;
 
 // The game trusts one public address, so each client gets a game server of its own. Each also gets
 // a database of its own, so both can test the same players at the same time.
@@ -27,18 +31,25 @@ process.env.E2E_RUN ||= randomBytes(8).toString("hex");
 const devDatabase = databaseURL("dev");
 const previewDatabase = databaseURL("preview");
 const economyDatabase = databaseURL("economy");
-// Read by database.ts.
-process.env.E2E_DATABASE_URLS = JSON.stringify([devDatabase, previewDatabase, economyDatabase]);
+const moderationDatabase = databaseURL("moderation");
+// Read by database.ts and players.ts.
+process.env.E2E_DATABASE_URLS = JSON.stringify([
+  devDatabase,
+  previewDatabase,
+  moderationDatabase,
+  economyDatabase,
+]);
 
 // Building takes long in the real game, so some tests have a server with other game data. Read by
 // database.ts, which removes it.
 const quickContent = join(tmpdir(), `imperyalismo_e2e_${process.env.E2E_RUN}`);
 process.env.E2E_QUICK_CONTENT = quickContent;
 
-// Vite refuses to start twice with one cache directory, so do not share `make dev`'s. That goes for two
+// Vite refuses to start twice with one cache directory, so do not share `make dev`'s. That goes for the
 // previews as well.
 const cache = { WEB_CACHE_DIR: "node_modules/.vite-e2e" };
 const economyCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-economy" };
+const moderationCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-moderation" };
 
 const isCI = Boolean(process.env.CI);
 /** The tests that need the game data of quickContent.ts. */
@@ -55,6 +66,9 @@ const QUICK = [
   "siege.spec.ts",
 ];
 
+/** Suspends a player and makes another one a moderator, which would disturb every other test of the two. */
+const MODERATION = "moderation.spec.ts";
+
 export default defineConfig({
   testDir: ".",
   globalSetup: "./database.ts",
@@ -66,13 +80,13 @@ export default defineConfig({
     // The development build is the only one where StrictMode mounts everything twice.
     {
       name: "development",
-      testIgnore: QUICK,
+      testIgnore: [...QUICK, MODERATION],
       use: { ...devices["Desktop Chrome"], baseURL: devClient },
     },
     // The files that players download.
     {
       name: "production",
-      testIgnore: QUICK,
+      testIgnore: [...QUICK, MODERATION],
       use: { ...devices["Desktop Chrome"], baseURL: previewClient },
     },
     // The same files, with quicker construction, marching and sieges, and few matches per player.
@@ -80,6 +94,11 @@ export default defineConfig({
       name: "economy",
       testMatch: QUICK,
       use: { ...devices["Desktop Chrome"], baseURL: economyClient },
+    },
+    {
+      name: "moderation",
+      testMatch: MODERATION,
+      use: { ...devices["Desktop Chrome"], baseURL: moderationClient },
     },
   ],
   // Playwright stops only the processes it started. `make test-e2e` builds both programs first.
@@ -96,6 +115,7 @@ export default defineConfig({
       ),
       command: `node ../../tests/e2e/quickContent.ts "${quickContent}" && exec ./gameserver`,
     },
+    gameServer("moderation server", moderationServerPort, moderationClient, moderationDatabase),
     {
       name: "development client",
       command: "node_modules/.bin/vite --host 127.0.0.1",
@@ -108,6 +128,10 @@ export default defineConfig({
     {
       ...preview("economy client", economyPort, economyClient, economyServerPort),
       env: { ...economyCache, GAME_SERVER_URL: `http://127.0.0.1:${economyServerPort}` },
+    },
+    {
+      ...preview("moderation client", moderationPort, moderationClient, moderationServerPort),
+      env: { ...moderationCache, GAME_SERVER_URL: `http://127.0.0.1:${moderationServerPort}` },
     },
   ],
 });

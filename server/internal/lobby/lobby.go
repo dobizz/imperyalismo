@@ -47,9 +47,10 @@ const (
 	ErrNationTaken     Refusal = "nation_taken"
 	ErrNotHost         Refusal = "not_host"
 	ErrTooFewPlayers   Refusal = "too_few_players"
-	ErrNoResults       Refusal = "no_results" // the match goes on, or ended before there were results
-	ErrEliminated      Refusal = "eliminated" // the player has lost in the match, and can never come back
-	ErrLeft            Refusal = "left_match" // the player has left the match after its start, and can never come back
+	ErrNoResults       Refusal = "no_results"      // the match goes on, or ended before there were results
+	ErrEliminated      Refusal = "eliminated"      // the player has lost in the match, and can never come back
+	ErrLeft            Refusal = "left_match"      // the player has left the match after its start, and can never come back
+	ErrInspected       Refusal = "inspected_match" // the player has looked into the match as a moderator
 )
 
 // Entitlements says what a player has paid for.
@@ -177,7 +178,7 @@ func (l *Lobby) List(ctx context.Context, user store.UserID) (open, mine, finish
 //
 // The seats of a match that has started are not for somebody who is not in it.
 func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.Match, error) {
-	if !validID(id) {
+	if !ValidID(id) {
 		return store.Match{}, store.ErrNotFound
 	}
 	m, err := l.store.Match(ctx, store.MatchID(id))
@@ -222,10 +223,11 @@ func (l *Lobby) Results(ctx context.Context, user store.UserID, id string) (stor
 
 // Join gives the player a seat. In the first tenth of a match that runs, this is the one of a bot, with its nation as it is,
 // and the server draws which. A player who already has a seat keeps it, so a repeated request does no harm, unless its nation
-// has lost: then the answer is ErrEliminated for good. Who has left the match after its start gets ErrLeft for good. A private
+// has lost: then the answer is ErrEliminated for good. Who has left the match after its start gets ErrLeft for good, and who has
+// opened the case of somebody in it as a moderator gets ErrInspected. A private
 // match needs its invite code; without it the answer is store.ErrNotFound, the same as for a match that does not exist.
 func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode string) (store.Match, error) {
-	if !validID(id) {
+	if !ValidID(id) {
 		return store.Match{}, store.ErrNotFound
 	}
 	limit, err := l.matchLimit(ctx, user)
@@ -258,6 +260,8 @@ func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode stri
 	switch {
 	case errors.Is(err, store.ErrNoBotSeat):
 		return store.Match{}, ErrMatchFull
+	case errors.Is(err, store.ErrInspected):
+		return store.Match{}, ErrInspected
 	case err != nil && !errors.Is(err, alreadyIn):
 		return store.Match{}, err
 	case err == nil && late:
@@ -292,7 +296,7 @@ func (l *Lobby) JoinByCode(ctx context.Context, user store.UserID, inviteCode st
 // a match that loses its host goes on without one. A player who has lost cannot leave, which gives ErrEliminated. It returns
 // store.ErrNotFound unless the player is in the match.
 func (l *Lobby) Leave(ctx context.Context, user store.UserID, id string) error {
-	if !validID(id) {
+	if !ValidID(id) {
 		return store.ErrNotFound
 	}
 	started := false
@@ -347,5 +351,5 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}
 // codePattern fits what rand.Text returns, also if it grows.
 var codePattern = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
 
-// validID keeps text that PostgreSQL would refuse as a UUID away from it.
-func validID(id string) bool { return uuidPattern.MatchString(id) }
+// ValidID keeps text that PostgreSQL would refuse as a UUID away from it.
+func ValidID(id string) bool { return uuidPattern.MatchString(id) }

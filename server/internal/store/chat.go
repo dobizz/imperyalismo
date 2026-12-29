@@ -29,10 +29,18 @@ type Chat struct {
 // SaveChat stores a message of a player to a seat, or to everyone if recipient is 0. It also returns which account
 // may read a private message: that of the player in the seat now, or none if a bot has it. It returns ErrNotFound if
 // the match is not running, the player controls no seat in it, or there is no such other seat. A seat whose nation has
-// lost counts as none.
+// lost counts as none. It returns ErrMuted if a moderator has forbidden the player to write.
 func (s *Store) SaveChat(ctx context.Context, match MatchID, user UserID, recipient int, body string) (ChatMessage, UserID, error) {
 	m := ChatMessage{Recipient: recipient, Body: body}
 	var reader UserID
+	var muted bool
+	if err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS (SELECT FROM sanctions x WHERE x.user_id = $1 AND x.kind = 'chat_mute' AND `+isInForce+`)`, user).Scan(&muted); err != nil {
+		return ChatMessage{}, "", wrap("save chat message", err)
+	}
+	if muted {
+		return ChatMessage{}, "", ErrMuted
+	}
 	err := s.pool.QueryRow(ctx, `
 		INSERT INTO chat_messages (match_id, sender_seat, sender_user_id, recipient_seat, recipient_user_id, body)
 		SELECT m.id, s.seat_no, s.user_id, r.seat_no, CASE WHEN r.controller = 'human' THEN r.user_id END, $4

@@ -96,6 +96,8 @@ func TestServesWithoutDatabaseAndShutsDown(t *testing.T) {
 	}{
 		{"alive while the database is down", public, "/healthz?token=hunter2", http.StatusOK},
 		{"lobby needs a session", public, "/api/matches", http.StatusUnauthorized},
+		{"tools of moderators need a session", public, "/api/admin/cases", http.StatusUnauthorized},
+		{"sanctions of a player need a session", public, "/api/account/sanctions", http.StatusUnauthorized},
 		{"no socket without the origin", public, "/ws/matches/1", http.StatusForbidden},
 		{"not ready while the database is down", public, "/readyz", http.StatusServiceUnavailable},
 		{"no metrics on the public port", public, "/metrics", http.StatusNotFound},

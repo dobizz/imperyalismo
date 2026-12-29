@@ -98,9 +98,14 @@ func newPlayed(t *testing.T) *played {
 	p.exec(t, "UPDATE match_seats SET last_seen_tick = 40 + seat_no")
 	for _, pair := range [][2]store.UserID{{p.alice.ID, p.bob.ID}, {p.bob.ID, p.alice.ID}} {
 		p.exec(t, "INSERT INTO cheat_signals (user_id, match_id, kind, weight, evidence) VALUES ($1, $2, 'no_rest', 40, '{}')", pair[0], p.matches["Old war"])
-		p.exec(t, "INSERT INTO player_reports (reporter_id, reported_id, match_id, reason) VALUES ($1, $2, $3, 'abuse')", pair[0], pair[1], p.matches["Old war"])
-		p.exec(t, "INSERT INTO sanctions (user_id, kind, reason, issued_by) VALUES ($1, 'warning', 'rude', $2)", pair[0], pair[1])
-		p.exec(t, "INSERT INTO audit_events (actor_id, action, target) VALUES ($1, 'warn', 'somebody')", pair[0])
+		p.exec(t, `INSERT INTO player_reports (reporter_id, reported_id, match_id, reason, details)
+			VALUES ($1, $2, $3, 'abuse', 'LAPULAPU, whom I know as alice-subject@example.com, and MAGELLAN')`, pair[0], pair[1], p.matches["Old war"])
+		p.exec(t, `
+			WITH issued AS (INSERT INTO sanctions (user_id, kind, reason, issued_by) VALUES ($1, 'warning', 'rude to Lapulapu and Magellan', $2) RETURNING id)
+			INSERT INTO sanction_appeals (sanction_id, body, status, decided_at, decided_by)
+			SELECT id, 'lapulapu and Magellan began', 'rejected', now(), $2 FROM issued`, pair[0], pair[1])
+		p.exec(t, "INSERT INTO audit_events (actor_id, action, target) VALUES ($1::uuid, 'case.open', 'user:' || $2::text)", pair[0], pair[1])
+		p.exec(t, "INSERT INTO match_inspections (match_id, user_id) VALUES ($1, $2)", p.matches["Old war"], pair[0])
 	}
 	p.exec(t, "UPDATE match_seats SET eliminated_tick = 4, elimination = 'military' WHERE match_id = $1 AND seat_no = 1", p.matches["His pause"])
 	return p
@@ -146,12 +151,12 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 	t.Parallel()
 	p := newPlayed(t)
 	traces := map[string][]string{
-		"alice-subject@example.com": {"public.users"},
-		"Lapulapu":                  {"public.matches", "public.sessions", "public.users"},
-		"alice-subject":             {"public.user_identities", "public.users"},
+		"alice-subject@example.com": {"public.player_reports", "public.users"},
+		"Lapulapu":                  {"public.matches", "public.player_reports", "public.sanction_appeals", "public.sanctions", "public.sessions", "public.users"},
+		"alice-subject":             {"public.player_reports", "public.user_identities", "public.users"},
 		string(p.alice.ID): {
 			"public.audit_events", "public.chat_messages", "public.chat_mutes", "public.cheat_signals", "public.checkouts", "public.entitlements",
-			"public.match_seats", "public.matches", "public.player_reports", "public.purchases", "public.sanctions", "public.sessions", "public.subscriptions", "public.user_identities", "public.users",
+			"public.match_inspections", "public.match_seats", "public.matches", "public.player_reports", "public.purchases", "public.sanction_appeals", "public.sanctions", "public.sessions", "public.subscriptions", "public.user_identities", "public.users",
 		},
 	}
 	for text, want := range traces {
@@ -173,7 +178,8 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 		FROM match_seats`).Scan(&hers, &his); err != nil || hers != 0 || his != 5 {
 		t.Errorf("the last visit is known of %d of her seats and %d of his, %v", hers, his, err)
 	}
-	if got := p.tablesHolding(t, "Magellan"); len(got) != 2 {
+	// Those in which she is not meant stay, with the rest of the text.
+	if got := p.tablesHolding(t, "Magellan"); !slices.Equal(got, []string{"public.player_reports", "public.sanction_appeals", "public.sanctions", "public.sessions", "public.users"}) {
 		t.Errorf("the other player is in %v", got)
 	}
 	wantErr(t, "deleting twice", p.store.DeleteUser(t.Context(), p.alice.ID), store.ErrNotFound)
@@ -279,6 +285,8 @@ func TestDeleteUserChangesNothingWhenItFails(t *testing.T) {
 		"ALTER TABLE matches ADD CHECK (name <> 'Renamed match')",
 		"ALTER TABLE match_seats ADD CHECK (controller <> 'bot')",
 		"ALTER TABLE checkouts ADD CHECK (version = 0)",
+		"ALTER TABLE player_reports ADD CHECK (details NOT LIKE '%[deleted]%')",
+		"ALTER TABLE audit_events ADD CHECK (target <> 'user:deleted')",
 		"CREATE TABLE extra (user_id uuid REFERENCES users); INSERT INTO extra SELECT id FROM users",
 	} {
 		p := newPlayed(t)
@@ -299,6 +307,8 @@ func TestDeleteUserChangesNothingWhenItFails(t *testing.T) {
 func TestExportUser(t *testing.T) {
 	t.Parallel()
 	p := newPlayed(t)
+	p.exec(t, "UPDATE sanctions SET reason = 'rude'")
+	p.exec(t, "UPDATE sanction_appeals SET body = 'not so'")
 	document, err := p.store.ExportUser(t.Context(), p.alice.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -318,6 +328,10 @@ func TestExportUser(t *testing.T) {
 		}
 		Purchases []struct {
 			Product string `json:"product_key"`
+		}
+		Sanctions []struct {
+			Kind, Reason string
+			Appeal       struct{ Body, Status string }
 		}
 		Matches []struct {
 			Name string
@@ -347,6 +361,10 @@ func TestExportUser(t *testing.T) {
 		len(got.Purchases) != 1 || got.Purchases[0].Product != "flag" {
 		t.Errorf("sales = %+v, %+v, %+v", got.Checkouts, got.Subscriptions, got.Purchases)
 	}
+	// Her own words, and what she was told. Who decided is not in it, as below.
+	if len(got.Sanctions) != 1 || got.Sanctions[0].Kind != "warning" || got.Sanctions[0].Reason != "rude" || got.Sanctions[0].Appeal.Body != "not so" || got.Sanctions[0].Appeal.Status != "rejected" {
+		t.Errorf("sanctions = %+v", got.Sanctions)
+	}
 	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Seat.LastSeen != 41 || m.Result == nil || m.Result.Rank != 1 ||
 		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" ||
 		!slices.Equal(m.MutedSeats, []int{2}) {
@@ -361,7 +379,7 @@ func TestExportUser(t *testing.T) {
 	}
 	for what, secret := range map[string]string{
 		"the other player": string(p.bob.ID), "his name": "Magellan", "his messages": "from him", "his nation": "venice", "his sales": "his-",
-		"a session token": hex.EncodeToString([]byte("secret of")), "a seed": hex.EncodeToString([]byte("seed")), "the name of a seed": "seed",
+		"a session token": hex.EncodeToString([]byte("secret of")), "who judged her": "ed_by", "a seed": hex.EncodeToString([]byte("seed")), "the name of a seed": "seed",
 	} {
 		if strings.Contains(string(document), secret) {
 			t.Errorf("the export has %s", what)

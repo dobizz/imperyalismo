@@ -347,3 +347,12 @@ test("the players of a match in progress can still invite others", async () => {
   await nextLook();
   expect(button("Copy link")).toBeNull();
 });
+
+test("only somebody in the match can report another player", async () => {
+  await open();
+  expect(screen.getByText("Report a player")).toBeTruthy();
+  cleanup();
+  answers[`GET ${API}`] = stranger();
+  await open();
+  expect(screen.queryByText("Report a player")).toBeNull();
+});
