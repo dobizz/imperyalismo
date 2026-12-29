@@ -107,6 +107,8 @@ type socket struct {
 	// over is set once GameOver is on its way. Then the end of the match is no reason to close before that has left.
 	over atomic.Bool
 
+	struck sync.Once
+
 	room *room // Set before anything uses it, when the socket joins.
 	talk chan talk
 }
@@ -124,7 +126,9 @@ func newSocket(base context.Context, g *Gateway, conn *websocket.Conn, m Match, 
 	}
 	s.ctx, s.end = context.WithCancelCause(base)
 	s.wire, s.cut = context.WithCancel(context.WithoutCancel(base))
-	conn.SetReadLimit(maxMessage)
+	// The limit is in next. That of the library closes the connection itself, before it says why. Then a view that is just
+	// being written fails first, and the socket seems to end because the client is gone.
+	conn.SetReadLimit(-1)
 	return s
 }
 
@@ -132,7 +136,13 @@ func (s *socket) key() seatKey { return seatKey{s.ticket.Match, s.seat} }
 
 // run serves the socket and returns when nothing of it is left.
 func (s *socket) run() {
-	s.start(s.read)
+	s.start(func() error {
+		err := s.read()
+		if errors.Is(err, errMalformed) || errors.Is(err, errTooBig) {
+			s.strike()
+		}
+		return err
+	})
 	select {
 	case <-s.ctx.Done():
 	case <-s.match.Done():
@@ -145,9 +155,6 @@ func (s *socket) run() {
 		s.end(errMatchStopped)
 	}
 	reason := s.reason()
-	if reason == errMalformed || reason == errTooBig { // Before the client learns of it and comes back.
-		s.gateway.config.Limits.malformed(s.key())
-	}
 	hurry := time.AfterFunc(closeTimeout, s.cut)
 	_ = s.conn.Close(reason.code, reason.text) // Fails if the client is gone.
 	hurry.Stop()
@@ -156,6 +163,12 @@ func (s *socket) run() {
 	s.gateway.forget(s)
 	s.gateway.config.Logger.Info("socket closed", "match", string(s.ticket.Match), "code", int(reason.code),
 		"reason", reason.text, "seconds", int(time.Since(s.started).Seconds()))
+}
+
+// strike counts the socket as one that the client misused, once. It is called where that is noticed and before the socket ends,
+// so that it holds before the client learns of it and comes back, and also if the socket ends for another reason meanwhile.
+func (s *socket) strike() {
+	s.struck.Do(func() { s.gateway.config.Limits.malformed(s.key()) })
 }
 
 // reason returns why the socket closes. A match that ends because the server stops counts as the latter.
@@ -256,11 +269,14 @@ func (s *socket) next() (websocket.MessageType, []byte, error) {
 	kind, reader, err := s.conn.Reader(s.wire)
 	var data []byte
 	if err == nil {
-		late := time.AfterFunc(readTimeout, func() { s.end(errMalformed) })
-		data, err = io.ReadAll(reader)
+		late := time.AfterFunc(readTimeout, func() {
+			s.strike()
+			s.end(errMalformed)
+		})
+		data, err = io.ReadAll(io.LimitReader(reader, maxMessage+1))
 		late.Stop()
 	}
-	if errors.Is(err, websocket.ErrMessageTooBig) {
+	if len(data) > maxMessage {
 		return 0, nil, errTooBig
 	}
 	if err != nil {
