@@ -215,6 +215,41 @@ func TestReplayFindsACommandThatALaterOneReplaced(t *testing.T) {
 	}
 }
 
+// What a server removes 90 days after the end of a match must not look as if somebody had altered it, at no point in between.
+func TestReplayOfAClearedMatch(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	s := store.New(pool)
+	id := play(t, s, 3, 12, match.HostConfig{SnapshotEvery: 10, HashEvery: 10})
+	replay := func() (string, error) {
+		var out bytes.Buffer
+		cfg := config.Config{ContentDir: contentDir, DatabaseURL: config.Secret(pool.Config().ConnString())}
+		err := run(t.Context(), []string{string(id)}, cfg, &out, slog.New(slog.DiscardHandler))
+		return out.String(), err
+	}
+	if _, err := pool.Exec(t.Context(), "UPDATE matches SET status = 'finished', finished_at = now() - interval '91 days'"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := replay(); err != nil || !strings.Contains(out, "no difference\n") {
+		t.Fatalf("before: %v\n%s", err, out)
+	}
+	for step := 1; ; step++ {
+		removed, err := s.ClearMatch(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := replay(); !errors.Is(err, match.ErrCleared) || errors.Is(err, errDiffers) || out != "" {
+			t.Errorf("after step %d, which removed %+v: %v\n%s", step, removed, err, out)
+		}
+		if removed == (store.Cleared{}) {
+			if step != 3 {
+				t.Errorf("%d steps, want 3: the snapshots, the rest of the log, and nothing", step)
+			}
+			break
+		}
+	}
+}
+
 func TestReport(t *testing.T) {
 	t.Parallel()
 	d := &match.Difference{

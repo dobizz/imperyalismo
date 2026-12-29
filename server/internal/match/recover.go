@@ -113,6 +113,8 @@ type Store interface {
 	FinishMatch(ctx context.Context, lease store.Lease, results store.Results) error
 	SaveCommands(ctx context.Context, lease store.Lease, commands []store.Command) ([]int64, error)
 	PruneCommands(ctx context.Context, lease store.Lease) (removed int, err error)
+	ExpiredMatches(ctx context.Context) ([]store.MatchID, error)
+	ClearMatch(ctx context.Context, id store.MatchID) (store.Cleared, error)
 }
 
 // recovery brings one match back to where it was.

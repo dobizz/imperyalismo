@@ -81,12 +81,15 @@ CREATE TABLE matches (
   winner_seat      smallint CHECK (winner_seat BETWEEN 1 AND 16),  -- NULL while the match goes on, or if nobody won
   finished_tick    bigint CHECK (finished_tick > 0),
   ended_by         text CHECK (ended_by IN ('time', 'last_nation', 'nobody')),
+  cleared_at       timestamptz,                                    -- when nothing was left of what is kept for 90 days after the end
   CONSTRAINT matches_ending_check CHECK (  -- a match that ended before there were results has neither
     (finished_tick IS NULL) = (ended_by IS NULL) AND (finished_tick IS NULL OR status = 'finished')),
   CHECK ((duration_days IS NULL) = (end_tick IS NULL)),
-  CHECK (is_private = (invite_code IS NOT NULL))
+  CHECK (is_private = (invite_code IS NOT NULL)),
+  CONSTRAINT matches_cleared_check CHECK (cleared_at IS NULL OR (status = 'finished' AND finished_at IS NOT NULL))
 );
 CREATE INDEX matches_status_idx ON matches (status, created_at DESC);
+CREATE INDEX matches_uncleared_idx ON matches (finished_at) WHERE status = 'finished' AND cleared_at IS NULL;
 
 CREATE TABLE match_seats (
   match_id        uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
@@ -406,14 +409,29 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Data | Kept |
 | --- | --- |
 | Snapshots, running match | Newest 12 plus one per day |
-| Commands, state hashes and final snapshot | 90 days after the end, longer if a report is open |
+| Commands, state hashes and final snapshot | 90 days after the end, longer if a report is open. See [below](#what-goes-90-days-after-the-end) |
 | Commands, infinite match | 90 days after they were stored, and as long as one of the newest 12 snapshots lacks them. See [below](#old-commands-of-an-infinite-match) |
 | State hashes, infinite match | As long as the match can be replayed to them: until the oldest snapshot that is left is newer |
 | Socket tickets | 30 seconds, then until the next one is issued |
-| Chat, agent calls | 90 days after the end |
+| Chat, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
 | Who has left a match | As long as the match and the account |
 | Results with their timeline | As long as the match. They are written only when it ends |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
+
+### What goes 90 days after the end
+
+Every server looks once an hour for matches that ended more than 90 days ago, by `finished_at` and the clock of the database. `store.ClearMatch` removes their chat, commands, state hashes and snapshots, in statements that remove 5,000 rows of each at most, and 20 snapshots, because those are large. A statement takes 10 to 20 ms with 1.5 million commands in the log, because it finds the rows by their match. The look for matches uses `matches_uncleared_idx`, which leaves out those that are done.
+
+- **Only a match that has ended loses anything:** its status is `finished` and it has a `finished_at`. Results, timeline, daily scores, seats, departures and mutes are not touched. An infinite match that has ended counts as well, and until its 90 days are over nothing more is removed from it.
+- **The snapshots go first, the oldest at the beginning,** and the rest of the log only when none is left. So whoever finds a snapshot still has every command that it needs. [Verification](architecture.md#match-lifecycle-and-persistence) of a match without snapshots cannot tell, and does not take half a log for an altered one.
+- **All snapshots stay as long as the final one,** not only that one. Each has a hash that the verification uses.
+- **Several servers** can do this at once. A statement locks the match and never waits for a lock, so one that comes second does nothing. It needs no lease, because nobody runs a match that has ended.
+- **A failure** is logged, and tried again an hour later.
+- **`cleared_at`** is set once nothing is left.
+- **Reports** do not exist yet, so no match is held back. Whoever builds them changes `isHeld` in `store/retention.go`, the one condition that keeps the commands, hashes and snapshots of a match. The chat goes after 90 days even so, as the table says.
+- **Agent calls** do not exist yet either. Whoever adds `agent_calls` adds them to `store.ClearMatch`.
+
+For checkouts, subscriptions and purchases, the table does not say how long the law requires them. Nothing removes them.
 
 ### Old commands of an infinite match
 
@@ -424,7 +442,7 @@ The server that runs a match without an end looks once an hour for commands to r
 - **State hashes from before the oldest snapshot that is left go too**, in the same statement. A replay starts at that snapshot, so nothing can be compared with them any more. As long as no command was removed, all of them stay.
 - **Numbers are never used twice.** The next `seq` follows the highest that the snapshot or the log knows, and every snapshot that is left includes all removed commands.
 - **An ID can be used again** once the log has forgotten it and the seat has had 256 newer results. It then counts as a new command. That is harmless: a client repeats a command within seconds, only for its own seat, and could send the same order with a new ID anyway.
-- **A timed match** keeps all its commands and state hashes until 90 days after its end.
+- **A timed match** keeps all its commands and state hashes until [90 days after its end](#what-goes-90-days-after-the-end).
 
 Deleting an account removes the row in `users`, and with it the identities, sessions, email, name and entitlements. Every reference to `users` therefore needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` where the row must outlive the player. Data that names a player in any other way, such as in JSON, must be cleaned in `store.DeleteUser`.
 

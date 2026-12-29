@@ -166,9 +166,10 @@ Recovery loads the newest snapshot, checks its state hash, and tries the one bef
 - **How close it gets:** 300 ticks, which is 1 minute. A match, or a part of one, from before the hashes were recorded has only those of the snapshots: 5 minutes for the newest 12, and up to a day before that. If the replay cannot go on, it names the tick. If a command stands in the log for a tick before the match knew it, it names the command.
 - **What it cannot see:** a change that no longer shows in the state at the next hash, such as another payload in a command that is refused in the same way, or in one whose effect a later command replaced before then. It also cannot see anything after the newest hash, and says how many commands came after it. A finished match has a snapshot of its last tick.
 - **A match without an end** whose oldest commands are gone is checked from its oldest snapshot on.
+- **A match that ended more than 90 days ago** has lost its log, see [what goes then](database.md#what-goes-90-days-after-the-end). The program says so and ends with code 2.
 - **A difference is not yet proof of tampering.** It can also be a bug, or a program whose rules are not those that ran the match. Use the same release.
 
-A match without an end would fill the log for ever, so its server removes [old commands](database.md#old-commands-of-an-infinite-match) every hour, beside the tick loop. A failure is logged and does not stop the match. What is left is always enough to recover from any snapshot that is left.
+A match without an end would fill the log for ever, so its server removes [old commands](database.md#old-commands-of-an-infinite-match) every hour, beside the tick loop. A failure is logged and does not stop the match. What is left is always enough to recover from any snapshot that is left. Every server also removes the log and the chat of matches that [ended more than 90 days ago](database.md#what-goes-90-days-after-the-end), one after the other in a goroutine of its own.
 
 **Eliminations and the end:** `sim/victory` decides at the end of each tick who has [lost](gameplay.md#elimination) and whether somebody has won. `match` sends each loser a last message, takes no more commands from the seat, and stops the loop once the match is over.
 

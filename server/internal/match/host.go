@@ -127,6 +127,7 @@ func (h *Host) Matches() map[store.MatchID]*Running {
 func (h *Host) Run(ctx context.Context) {
 	var matches sync.WaitGroup
 	defer matches.Wait()
+	matches.Go(func() { h.clear(ctx) })
 	failing := false
 	for {
 		claimed := h.config.Clock.Now() // Before the claim, so that the lease lasts longer than we think.

@@ -179,9 +179,31 @@ func TestVerifyCannotTell(t *testing.T) {
 			s.alter(40, func(x *store.Snapshot) { x.RulesetVersion = "0" })
 		}, ErrOtherRules},
 		"nothing recorded": {func(s *memory, _ *Rules) { clear(s.snapshots) }, ErrNoSnapshot},
-		"no match":         {database("setup"), errDatabase},
-		"no snapshots":     {database("snapshot"), errDatabase},
-		"no commands":      {database("commands"), errDatabase},
+		"removed after the end": {func(s *memory, _ *Rules) {
+			s.match.Status = store.StatusFinished
+			clear(s.snapshots)
+		}, ErrCleared},
+		"removed after the end, by other rules": {func(s *memory, r *Rules) {
+			s.match.Status, r.Version = store.StatusFinished, "2"
+			clear(s.snapshots)
+		}, ErrCleared},
+		"removed while it is read": {func(s *memory, _ *Rules) { // The snapshots are gone before the first command is.
+			s.match.Status = store.StatusFinished
+			s.fail = func(operation string) error {
+				if operation == "commands" {
+					clear(s.snapshots)
+					s.stored = s.stored[1:]
+				}
+				return nil
+			}
+		}, ErrPruned},
+		"finished, without a database": {func(s *memory, r *Rules) {
+			s.match.Status = store.StatusFinished
+			database("snapshot")(s, r)
+		}, errDatabase},
+		"no match":     {database("setup"), errDatabase},
+		"no snapshots": {database("snapshot"), errDatabase},
+		"no commands":  {database("commands"), errDatabase},
 		"no second look": {func(s *memory, _ *Rules) {
 			reads := 0
 			s.fail = func(operation string) error {
