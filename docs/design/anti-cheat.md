@@ -499,11 +499,32 @@ Prevention is absolute where possible. The rest produces signals for review.
 | Shared device, network or payment method | Multiple accounts; weak alone, since families share networks |
 | Many malformed messages | Modified client |
 
-Malformed messages close the socket at once, and several in a short time keep the seat out for a while. Nothing records them as a signal yet.
+`internal/anticheat` records them as rows in `cheat_signals`. Its numbers are constants in `anticheat/rules.go`, like the [rate limits](architecture.md#rate-limits), and the hours are hours of the match.
+
+| Kind, weight | Raised by | Where it is noticed | Why the nearest honest play does not |
+| --- | --- | --- | --- |
+| `hidden_targets`, 20 | 30 commands from the browser within an hour that got `INVALID_TARGET` | The gateway, when it sends the result | A player gets it now and then, for a unit that has just gone out of sight |
+| `constant_pace`, 40 | 80% of the last 200 pauses between commands are within 10% of the middle one. Pauses under 2 seconds or over 10 minutes do not count | The command log, once an hour | People pause for 2 seconds and then for 20 |
+| `no_rest`, 40 | 3 days without a break of 3 hours | The command log, once an hour | People sleep |
+| `one_sided_trades`, 30 | 5 trades within a day between two players in which the seller got twice the market price or more, or half of it or less, if they gave one side 500 ducats more than the other, and that is at least 80% of what they gave both | The match, after each economy tick | The price is public, and a bad bargain is rare or goes both ways |
+| `malformed_messages`, 30 | 5 sockets within an hour that closed over malformed input. They keep the seat out for a while too | The gateway | The game's own client sends none. A message that takes too long is not counted, because a bad network does that |
+
+- **What is not recorded:** nothing yet notices a shared device, network or payment method. The server has no data for it, and what it may collect has to be decided first ([#106](https://github.com/dobizz/imperyalismo/issues/106)). So `one_sided_trades` cannot tell either whether two accounts are related. It looks at all pairs of players in a match, and whoever reviews it judges that.
+- **Hidden or missing:** the server does not tell the two apart, and a signal does not say which it was. The command log and a replay do.
+- **Reaction times:** the server cannot know what a player reacts to. The pace of the commands is the nearest that it has. A script with random pauses passes, but not without rest.
+- **Market price:** what the market says a unit is worth in a [liquidation](gameplay.md#solvency), before anybody trades it in that tick. The tariff does not count as money for the seller. Gifts by treaty are no trades, so they raise nothing.
+- **Who is meant:** the account that sent the message, or that had the seat at the trade. A trade gives a signal to each of the two. What bots, caretakers and agents do in a seat raises nothing. Agents are the permitted route, so they may be steady and tireless. Aiming at hidden targets may mean probing by an agent too, so its tools have to report that when they are built (P12).
+- **The evidence** has counts, ticks and seat numbers, and never a name, an account or an address. The log of the match has the rest for as long as it is kept.
+- **Once a day:** the same kind about the same player in the same match, and for trades the same partner, is stored at most once in 24 hours.
+- **What it costs:** noticing something takes a look at a few numbers in memory. One write every 10 seconds at most brings all new signals to the database. The look at the command log takes about 0.2 seconds for each match once an hour, with a million commands in the log. Nobody waits for any of it.
+- **What gets lost:** a restart forgets what was counted in memory and not yet a signal. If the database is gone, 1,000 signals wait and the rest is dropped, which the server's log says without naming anybody.
+- **Bots:** `make bot-signals` lets 16 bots play two whole matches of 7 days as if each were a person at a browser. In the two matches together 1 of 32 raised `constant_pace` and 1 of 32 `no_rest`, which look for programs, as bots are. Nobody raised another one in 14,273 commands and 4,972 trades between seats. The test allows 2 of 16 for each of these two and none for the others, and the usual tests play an hour. Bots have no socket, so `malformed_messages` is checked only by there being no command that is malformed.
+
+**Signals are for operators only.** No view, answer, error or download of the own data tells that there are any, and only `cmd/gameserver` may import `internal/anticheat`, which a linter checks. They have no effect on a match. A signal comes from a match that may still go on: how much two players traded, or that somebody aims at what they cannot see, is hidden from the others. So a moderator with a seat in the match must not see it.
 
 Signals never ban automatically. They build a case in `cheat_signals`. A person reviews it with the replay, acts, and the player can appeal. Actions: warning, removal from ranking, suspension, ban.
 
-One account may hold one seat per match. Trades far from the market price are flagged, and allied feeding is limited by a gift cap. Trade at an agreed price creates no money: the one thing that does, a technology that adds to tariffs, is limited by what the nation earns without trade.
+One account may hold one seat per match. Trades far from the market price are flagged. Allied feeding is to be limited by a gift cap, which does not exist yet ([#107](https://github.com/dobizz/imperyalismo/issues/107)). Trade at an agreed price creates no money: the one thing that does, a technology that adds to tariffs, is limited by what the nation earns without trade.
 
 ## Limits we accept
 

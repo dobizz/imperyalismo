@@ -433,3 +433,31 @@ func TestBrokenMarketStopsTheMatch(t *testing.T) {
 		t.Errorf("runEconomy() = %v", err)
 	}
 }
+
+// Sales tells of trades between seats, and not of those with a minor nation.
+func TestSalesBetweenSeats(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	if got := sendAll(t, m, 1, postCommand(sells, "wool", 10, 1000)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	if got := sendAll(t, m, 3, postCommand(buys, "wool", 10, 2000)); got[0] != kernel.Accepted {
+		t.Fatal(got)
+	}
+	for m.Tick() < kernel.Tick(kernel.Economy) {
+		if len(m.Sales()) != 0 {
+			t.Fatal("a sale before the market has opened")
+		}
+		if err := m.Step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := m.Sales()
+	if len(got) != 1 || got[0].Buyer != 3 || got[0].Seller != 1 || got[0].Paid < 10_000 || got[0].Worth != 2500 {
+		t.Errorf("sales = %+v", got)
+	}
+	m.State().seats[0] = 0 // As if nobody had that nation.
+	if got := m.Sales(); len(got) != 0 {
+		t.Errorf("sales without a seat = %+v", got)
+	}
+}

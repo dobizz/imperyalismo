@@ -282,14 +282,31 @@ func TestPlayersConnectToARunningMatch(t *testing.T) {
 		t.Errorf("message = %v", got)
 	}
 
-	if _, err := pool.Exec(t.Context(), "UPDATE users SET status = 'banned' WHERE id = $1", alice.user); err != nil {
+	// A client that sends rubbish again and again leaves a signal, also if the server stops right after that.
+	mallory := newBrowser(t, data, addr, "mallory")
+	if _, err := pool.Exec(t.Context(), "UPDATE match_seats SET user_id = $1 WHERE user_id = $2", mallory.user, alice.user); err != nil {
 		t.Fatal(err)
 	}
-	alice.wantClosed(4003)
+	eventually(t, "the seat to pass on", func() bool { return running.Seats()[0].User == mallory.user })
+	alice.wantClosed(4004)
+	for range 5 {
+		if _, err := mallory.join(m.ID, mallory.ticket(m.ID)); err != nil {
+			t.Fatal(err)
+		}
+		if err := mallory.conn.Write(t.Context(), websocket.MessageBinary, []byte{0xff}); err != nil {
+			t.Fatal(err)
+		}
+		mallory.wantClosed(4000)
+	}
 	closed := make(chan struct{})
 	go func() { defer close(closed); bob.wantClosed(websocket.StatusGoingAway) }()
 	stop()
 	<-closed
+	var signals string
+	if err := pool.QueryRow(t.Context(), "SELECT string_agg(concat_ws(' ', user_id, match_id, kind), ', ') FROM cheat_signals").Scan(&signals); err != nil ||
+		signals != string(mallory.user)+" "+string(m.ID)+" malformed_messages" {
+		t.Errorf("signals %q, %v", signals, err)
+	}
 	if text := logs.String(); strings.Contains(text, ticket) || strings.Contains(text, "SECRET") || !strings.Contains(text, `"route":"/ws/matches/{id}"`) || !strings.Contains(text, `"status":101`) {
 		t.Errorf("want the handshake in the access log, but no ticket and no chat:\n%s", text)
 	}

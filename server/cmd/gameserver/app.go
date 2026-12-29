@@ -5,14 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/dobizz/imperyalismo/server/internal/anticheat"
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/bots"
@@ -41,6 +44,7 @@ type app struct {
 	matches *match.Host
 	sockets *gateway.Gateway
 	bots    *driver.Driver
+	signals *anticheat.Recorder
 	// payments is nil while no payment provider is configured.
 	payments reconciler
 }
@@ -86,9 +90,14 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		ClientSecret: cfg.OIDCClientSecret.Reveal(),
 		PublicURL:    cfg.PublicURL,
 	}, data, logger)
-	host := match.NewHost(match.HostConfig{
+	var host *match.Host
+	signals := anticheat.New(anticheat.Config{
+		Store: data, Logger: logger,
+		Running: func() []store.MatchID { return slices.Collect(maps.Keys(host.Matches())) },
+	})
+	host = match.NewHost(match.HostConfig{
 		Store: data, Rules: ruleset.New(set), CaretakerAfter: kernel.Tick(away) * kernel.Tick(kernel.Governance), Logger: logger,
-		Metrics: metrics.Matches(),
+		Metrics: metrics.Matches(), Trades: signals,
 	})
 	roomsConfig := lobbyConfig(set)
 	roomsConfig.SeatsChanged = host.SeatsChanged
@@ -96,7 +105,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 	limits := gateway.NewLimits(nil) // Shared, because a bot has the limits of a player.
 	sockets := gateway.New(gateway.Config{
 		PublicURL: cfg.PublicURL, Store: data, Gate: login, Lobby: rooms, Running: runningOn(host), Logger: logger,
-		Limits: limits,
+		Limits: limits, Signals: signals,
 	})
 	players := driver.New(driver.Config{
 		Matches: botMatches(host), Content: set, Limits: limits, Brain: planner.New,
@@ -122,7 +131,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players}
+	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players, signals: signals}
 	if payments != nil {
 		a.payments = payments
 	}
@@ -180,6 +189,7 @@ func (a *app) serve(ctx context.Context) error {
 	wg.Go(func() { a.matches.Run(background) })
 	wg.Go(func() { a.sockets.Run(background) }) // Shutdown below does not know about sockets.
 	wg.Go(func() { a.bots.Run(background) })
+	wg.Go(func() { a.signals.Run(background) })
 	if a.payments != nil {
 		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
 	}

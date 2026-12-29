@@ -24,6 +24,24 @@ linters:
             - { pkg: "github.com/jackc/pgx", desc: "the simulation does no I/O" }
             - { pkg: "net", desc: "the simulation does no I/O" }
             - { pkg: "os", desc: "the simulation does no I/O" }
+        # Abuse signals are for operators only, and have no effect on a match or a payment. internal/anticheat/imports_test.go
+        # has the same rules.
+        signals-stay-inside:
+          files:
+            - "!**/cmd/gameserver/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/dobizz/imperyalismo/server/internal/anticheat", desc: "only cmd/gameserver may know of the signals" }
+        signals-only-watch:
+          files:
+            - "**/internal/anticheat/**"
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/dobizz/imperyalismo/server/internal/sim/kernel$
+            - github.com/dobizz/imperyalismo/server/internal/sim/trade$
+            - github.com/dobizz/imperyalismo/server/internal/store$
         # A brain gets only messages of the protocol. These are allow lists, so that a new package is
         # refused until somebody allows it. internal/bots/imports_test.go has the same ones.
         bot-brains:

@@ -15,6 +15,7 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
@@ -48,6 +49,14 @@ type HostConfig struct {
 	CaretakerAfter kernel.Tick
 	// Metrics may be nil.
 	Metrics *telemetry.Matches
+	// Trades may be nil. It is told of the trades between players, and must not change the match.
+	Trades Trades
+}
+
+// Trades looks for signs of cheating in trades between two players. Sold is called in the goroutine of a match, so it must be
+// quick and never wait for anything.
+type Trades interface {
+	Sold(match store.MatchID, tick kernel.Tick, buyer, seller store.Seat, sale trade.SeatSale)
 }
 
 // Host runs all matches that have started. It finds them in the database, so a match that starts in the
@@ -299,8 +308,9 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 		Ended:         func() bool { _, over := game.Over(); return over },
 
 		CaretakerAfter: h.config.CaretakerAfter, LastVisit: running.lastVisit,
-		OnTick: func(kernel.Tick, []kernel.Outcome) error {
+		OnTick: func(tick kernel.Tick, _ []kernel.Outcome) error {
 			running.lost(losers(game))
+			h.reportTrades(lease.Match, tick, running.Seats(), game)
 			return nil
 		},
 		Capture: func() (func(context.Context) error, error) {
@@ -333,6 +343,28 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 		return err
 	}
 	return h.finish(ctx, lease, game) // The match is done with the game.
+}
+
+// reportTrades tells of the trades of an economy tick between two seats that players control.
+func (h *Host) reportTrades(id store.MatchID, tick kernel.Tick, seats []store.Seat, game Game) {
+	if h.config.Trades == nil || tick%kernel.Tick(kernel.Economy) != 0 {
+		return
+	}
+	player := func(seat kernel.Seat) (store.Seat, bool) {
+		at := slices.IndexFunc(seats, func(s store.Seat) bool {
+			return s.No == int(seat) && s.Controller == store.ControllerHuman && s.User != ""
+		})
+		if at < 0 {
+			return store.Seat{}, false
+		}
+		return seats[at], true
+	}
+	for _, sale := range game.Sales() {
+		buyer, buys := player(sale.Buyer)
+		if seller, sells := player(sale.Seller); buys && sells {
+			h.config.Trades.Sold(id, tick, buyer, seller, sale)
+		}
+	}
 }
 
 func (h *Host) publish(id store.MatchID, running *Running) {

@@ -28,6 +28,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Whether each level of bots beats the one below, about 12 minutes | `make bot-levels` |
 | What the leanings of the nations change for bots, about 20 minutes | `make bot-leanings` |
 | Whether a caretaker keeps its promises in 50 matches, about 35 minutes | `make bot-caretaker` |
+| Which abuse signals two matches of bots raise, about 8 minutes | `make bot-signals` |
 | Attack a server of its own with a hostile client, about 15 minutes | `make hostile` |
 | After changing `proto/` | `make generate` |
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |

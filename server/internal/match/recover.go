@@ -14,6 +14,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -40,6 +41,8 @@ type Game interface {
 	Hash() (kernel.Hash, error)
 	// Audit returns what does not add up in the goods, the money and the debts, or nothing. It is secret.
 	Audit() []economy.Discrepancy
+	// Sales returns the trades of the last economy tick between nations that have a seat. It is secret.
+	Sales() []trade.SeatSale
 	// Feed returns the start of a feed with what a seat may see, and whether the seat has a nation.
 	Feed(seat kernel.Seat) (*vision.Feed, bool)
 	// Journal returns a copy of what a seat may read about the last days, and whether the seat has a nation.

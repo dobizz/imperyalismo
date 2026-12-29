@@ -16,6 +16,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -307,6 +308,7 @@ type plot struct {
 	// audit says what does not add up after a tick, and step what goes wrong in one. Both may be nil.
 	audit func(kernel.Tick) []economy.Discrepancy
 	step  func(kernel.Tick) error
+	sales []trade.SeatSale
 }
 
 func (g testGame) Audit() []economy.Discrepancy {
@@ -315,6 +317,8 @@ func (g testGame) Audit() []economy.Discrepancy {
 	}
 	return g.audit(g.Tick())
 }
+
+func (g testGame) Sales() []trade.SeatSale { return g.sales }
 
 func (g testGame) Step() error {
 	if g.step != nil {

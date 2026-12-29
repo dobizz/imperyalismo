@@ -18,9 +18,8 @@ const (
 // of its end never has one, whatever its status.
 const isExpired = `m.status = 'finished' AND m.cleared_at IS NULL AND m.finished_at < now() - $1::interval`
 
-// isHeld is true for a match m whose log must stay for longer, because a report about it is open. There are no reports yet, so
-// no match is held. This is the only place that has to change once there are, see "Reports" in docs/design/database.md.
-const isHeld = `false`
+// isHeld is true for a match m whose log must stay for longer, because a report about it is open.
+const isHeld = `EXISTS (SELECT FROM player_reports r WHERE r.match_id = m.id AND r.status = 'open')`
 
 // Cleared is how much of a match was removed.
 type Cleared struct{ Commands, Hashes, Snapshots, Messages int }
@@ -41,10 +40,6 @@ func (s *Store) ExpiredMatches(ctx context.Context) ([]MatchID, error) {
 // The snapshots go first, the oldest of them at the beginning, and the rest of the log only once none is left. So whoever finds
 // a snapshot has all commands that belong to it, and half a log never looks like one that was altered.
 func (s *Store) ClearMatch(ctx context.Context, id MatchID) (Cleared, error) {
-	return s.clearMatch(ctx, id, isHeld)
-}
-
-func (s *Store) clearMatch(ctx context.Context, id MatchID, held string) (Cleared, error) {
 	var c Cleared
 	// All parts see the database as it was before the statement. So the match is cleared only if there was nothing left then.
 	// Naming the match by $2 in each part keeps the search in its rows. The messages are locked one by one because the deletion
@@ -52,7 +47,7 @@ func (s *Store) clearMatch(ctx context.Context, id MatchID, held string) (Cleare
 	// PostgreSQL may read the whole table instead: it expects to come across a row of the match soon, but there is none.
 	err := s.pool.QueryRow(ctx, `
 		WITH expired AS (
-			SELECT m.id, `+held+` AS held FROM matches m WHERE m.id = $2 AND `+isExpired+` FOR NO KEY UPDATE SKIP LOCKED
+			SELECT m.id, `+isHeld+` AS held FROM matches m WHERE m.id = $2 AND `+isExpired+` FOR NO KEY UPDATE SKIP LOCKED
 		), messages AS (
 			DELETE FROM chat_messages WHERE match_id = $2 AND id = ANY(ARRAY(
 				SELECT c.id FROM chat_messages c WHERE c.match_id = (SELECT id FROM expired)

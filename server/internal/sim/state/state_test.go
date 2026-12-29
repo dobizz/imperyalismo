@@ -542,6 +542,7 @@ func TestEveryFieldIsEncoded(t *testing.T) {
 		"Conferences.province", "Conferences.capital", "Conferences.share", "Conferences.ducats", // From the content.
 		"Conferences.revision", "Conferences.recognised", "Conferences.claim", "Military.felled", // Only for vision, and nothing between two ticks.
 		"Military.disbanded", "Market.deals", "Book.acts", // The same, see journalOf in journal_test.go.
+		"Market.sales",                                                                                                 // Only for package anticheat, about the last tick.
 		"Congress.every", "Congress.voting", "Congress.end", "Congress.nations", "Congress.least", "Congress.revision", // The same.
 		"Board.rules", // Follow from the content.
 		"Espionage.revision",

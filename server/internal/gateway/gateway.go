@@ -68,7 +68,7 @@ type Lobby interface {
 	Match(ctx context.Context, user store.UserID, id string) (store.Match, error)
 }
 
-// Config describes a Gateway. Only Limits and Logger are optional.
+// Config describes a Gateway. Only Limits, Logger and Signals are optional.
 type Config struct {
 	// PublicURL is the origin of the pages that may open a socket.
 	PublicURL string
@@ -80,7 +80,24 @@ type Config struct {
 	// Limits are the buckets of the seats and players, to share with another way into the matches.
 	Limits *Limits
 	Logger *slog.Logger
+	// Signals may be nil.
+	Signals Signals
 }
+
+// Signals looks for signs of cheating in what players send. Its methods must be quick and never wait for anything, because
+// some are called in the goroutine of a match. What becomes of it is never told to a client.
+type Signals interface {
+	// Malformed is called once for each socket that closed over malformed input.
+	Malformed(match store.MatchID, user store.UserID, tick kernel.Tick)
+	// InvalidTarget is called for each command from a browser whose target was missing, hidden or not under the player's control.
+	InvalidTarget(match store.MatchID, user store.UserID, tick kernel.Tick)
+}
+
+// noSignals looks for nothing.
+type noSignals struct{}
+
+func (noSignals) Malformed(store.MatchID, store.UserID, kernel.Tick)     {}
+func (noSignals) InvalidTarget(store.MatchID, store.UserID, kernel.Tick) {}
 
 // Gateway gives out tickets and serves game sockets. The protocol is described in
 // docs/design/architecture.md.
@@ -110,6 +127,9 @@ type seatKey struct {
 func New(config Config) *Gateway {
 	config.Logger = cmp.Or(config.Logger, slog.New(slog.DiscardHandler))
 	config.Limits = cmp.Or(config.Limits, NewLimits(nil))
+	if config.Signals == nil {
+		config.Signals = noSignals{}
+	}
 	return &Gateway{
 		config: config, newest: map[seatKey]*socket{}, rooms: map[store.MatchID]*room{}, previews: map[seatKey]bool{},
 	}

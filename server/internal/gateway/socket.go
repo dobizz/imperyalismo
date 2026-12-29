@@ -140,6 +140,8 @@ func (s *socket) run() {
 		err := s.read()
 		if errors.Is(err, errMalformed) || errors.Is(err, errTooBig) {
 			s.strike()
+			// Not for a message that took too long, which a bad network does too.
+			s.gateway.config.Signals.Malformed(s.ticket.Match, s.ticket.User, s.match.Tick())
 		}
 		return err
 	})
@@ -471,6 +473,9 @@ func (s *socket) answer(id kernel.CommandID, r kernel.Result, tick kernel.Tick) 
 	waiting := s.unanswered[id]
 	delete(s.unanswered, id)
 	s.mu.Unlock()
+	if waiting && r == kernel.InvalidTarget {
+		s.gateway.config.Signals.InvalidTarget(s.ticket.Match, s.ticket.User, s.match.Tick())
+	}
 	if waiting && !s.out.reply(result(id, r, tick)) {
 		s.end(errTooSlow)
 	}

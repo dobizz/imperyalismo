@@ -341,6 +341,7 @@ var decisions = map[string]decision{
 	"trade.Market.raids":        decidedInside(),
 	"trade.Market.revision":     withheld("tells how much all nations trade"),
 	"trade.Market.deals":        withheld("empty after each tick. The journal of each side has its own"),
+	"trade.Market.sales":        withheld("tells who trades with whom. Only operators may know"),
 	"trade.Market.ways":         withheld("working memory. The arrival tick says how long the way is"),
 
 	// Only offers that the nation may take part in, and its own.

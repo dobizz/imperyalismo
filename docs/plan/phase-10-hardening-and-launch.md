@@ -38,7 +38,7 @@ Safe to open to the public.
 
 ## P10-05: Abuse signals
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-09, P6-14
 - **Files:** `server/internal/anticheat`, `server/migrations`
 - **Do:** Create the trust tables and record the listed signals.
