@@ -58,6 +58,8 @@ export function describeChatProblem(outcome: ChatOutcome): string {
       return "That was too fast. Wait a few seconds and try again.";
     case ChatResultCode.INVALID_TEXT:
       return "The message is empty or too long. Characters that nobody can see are left out.";
+    case ChatResultCode.FORBIDDEN:
+      return "A moderator has muted you in the chat. The home page says why.";
     case ChatResultCode.INVALID_NATION:
       return "You cannot write to this nation.";
     case "not-sent":

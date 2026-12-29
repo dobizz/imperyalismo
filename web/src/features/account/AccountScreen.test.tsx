@@ -8,6 +8,11 @@ vi.mock("../../net/api", async (original) => ({
   request: vi.fn(),
 }));
 
+// It asks the server for something of its own, see its test.
+vi.mock("../admin/OwnSanctions", () => ({
+  OwnSanctions: ({ all }: { all?: boolean }) => (all ? "All decisions of the moderators" : ""),
+}));
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -26,6 +31,7 @@ function confirmWith(text: string) {
 test("shows the account and offers the data", () => {
   render(<AccountScreen user={alice} onDeleted={vi.fn()} />);
   expect(screen.getByText(/Name: Lapulapu/).textContent).toMatch("Email: alice@example.com");
+  expect(screen.getByText(/All decisions of the moderators/)).toBeTruthy();
   const link = screen.getByRole("link", { name: "Download my data" });
   expect(link.getAttribute("href")).toBe("/api/account/export");
 });

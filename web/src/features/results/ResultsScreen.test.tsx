@@ -167,3 +167,11 @@ test("stops when it is closed", async () => {
   await wait(5000);
   expect(asked()).toHaveLength(2);
 });
+
+test("a player without a rank is still in the table", async () => {
+  answer = newResults({ ranking: [place(1), place(2, { rank: null }), place(3)] });
+  await open();
+  const table = within(screen.getByRole("region", { name: "Ranking, table" }));
+  const ranks = table.getAllByRole("row").map((row) => row.firstElementChild?.textContent);
+  expect(ranks).toEqual(["Rank", "1", "Not ranked", "3"]);
+});

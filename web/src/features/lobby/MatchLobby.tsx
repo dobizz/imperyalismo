@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
 import { request } from "../../net/api";
+import { ReportForm } from "../admin/ReportForm";
 import { resultsPage } from "../results/results";
 import { forgetInvite, inviteLink, join, readInvite, useInvite } from "./invite";
 import { JoinForm } from "./JoinForm";
@@ -80,6 +81,7 @@ export function MatchLobby({ id }: { id: string }) {
         </p>
       )}
       {!canJoinLate && <Seats match={match} nationName={nationName} />}
+      {inMatch && <ReportForm match={id} seats={match.seats} />}
       {(match.status === "lobby" ? !inMatch : canJoinLate) && (
         <JoinButton id={id} onJoined={update} />
       )}

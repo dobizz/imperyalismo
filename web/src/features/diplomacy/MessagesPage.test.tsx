@@ -132,10 +132,16 @@ test("says why a message was refused, and counts characters and not bytes", asyn
   expect(screen.queryByRole("alert")).toBeNull();
 
   const words = [
-    ...[ChatResultCode.INVALID_NATION, ChatResultCode.FAILED, ChatResultCode.UNSPECIFIED],
+    ...[
+      ChatResultCode.FORBIDDEN,
+      ChatResultCode.INVALID_NATION,
+      ChatResultCode.FAILED,
+      ChatResultCode.UNSPECIFIED,
+    ],
     ...(["not-sent", "unanswered"] as const),
   ].map(describeChatProblem);
   expect(words).toEqual([
+    "A moderator has muted you in the chat. The home page says why.",
     "You cannot write to this nation.",
     "The server could not do this now. Try again.",
     "The server could not do this now. Try again.",
