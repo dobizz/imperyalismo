@@ -186,7 +186,13 @@ func (s *socket) carryOut(ctx context.Context, t talk) error {
 			return store.ErrNotFound
 		}
 	}
-	m, reader, err := config.Store.SaveChat(ctx, s.ticket.Match, s.ticket.User, recipient, text)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// The database may keep the message even if the sender leaves right now, so the others must still get it.
+	saving, cancel := context.WithTimeout(context.WithoutCancel(ctx), storeTimeout)
+	defer cancel()
+	m, reader, err := config.Store.SaveChat(saving, s.ticket.Match, s.ticket.User, recipient, text)
 	if err != nil {
 		return err
 	}

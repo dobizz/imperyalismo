@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -21,14 +22,11 @@ func resign(n int) *pb.ClientMessage {
 // over reads until the game is over, and then until the socket closes. Nothing may come in between.
 func (p *player) over() *pb.GameOver {
 	p.t.Helper()
-	for {
-		if over := p.next().GetGameOver(); over != nil {
-			if m, err := p.read(); err == nil {
-				p.t.Errorf("after the end came %v", m)
-			}
-			return over
-		}
+	over := p.until("the end of the game", func(m *pb.ServerMessage) bool { return m.GetGameOver() != nil }).GetGameOver()
+	if _, after := p.untilClosed(errGameOver); len(after) != 0 {
+		p.t.Errorf("after the end came %v", after)
 	}
+	return over
 }
 
 func (s *site) wantOver(what string, got *pb.GameOver, want *pb.GameOver) {
@@ -60,15 +58,12 @@ func TestLoserIsToldAndCutOff(t *testing.T) {
 		}
 		again.wantClosed(errGameOver)
 
-		for eliminated := false; !eliminated; {
-			m := bob.next()
+		bob.until("the news that alice has lost", func(m *pb.ServerMessage) bool {
 			if m.GetGameOver() != nil {
 				t.Fatal("bob has lost too")
 			}
-			for _, x := range m.GetViewDelta().GetEliminated() {
-				eliminated = x.GetNation() == aliceNation
-			}
-		}
+			return slices.ContainsFunc(m.GetViewDelta().GetEliminated(), func(x *pb.EliminatedNation) bool { return x.GetNation() == aliceNation })
+		})
 		// Nobody can write to her any more.
 		seats := s.match.Seats()
 		seats[0].Elimination = store.EliminationResigned

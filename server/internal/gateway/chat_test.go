@@ -21,7 +21,8 @@ type fakeChat struct {
 	messages []fakeMessage
 	muted    map[store.UserID][]int
 	err      error
-	hold     chan struct{} // Saving waits until it is closed, unless it is nil.
+	// A question waits for its answer until these are closed, unless they are nil. What it does is done by then.
+	hold, holdHistory chan struct{}
 }
 
 type fakeMessage struct {
@@ -48,24 +49,34 @@ func (f *fakeStore) seats(user store.UserID, other int) (own, second store.Seat,
 	return own, second, nil
 }
 
-func (f *fakeStore) SaveChat(_ context.Context, _ store.MatchID, user store.UserID, recipient int, body string) (store.ChatMessage, store.UserID, error) {
-	if f.chat.hold != nil {
-		<-f.chat.hold
-	}
+// SaveChat keeps the message even if ctx ends before the answer, as the database may do.
+func (f *fakeStore) SaveChat(ctx context.Context, _ store.MatchID, user store.UserID, recipient int, body string) (store.ChatMessage, store.UserID, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	hold := f.chat.hold
 	own, other, err := f.seats(user, recipient)
 	if err != nil {
+		f.mu.Unlock()
 		return store.ChatMessage{}, "", err
 	}
 	m := store.ChatMessage{Sender: own.No, Recipient: recipient, Body: body, SentAt: time.Now()}
 	f.chat.messages = append(f.chat.messages, fakeMessage{m, user, other.User})
+	f.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
+	if err := ctx.Err(); err != nil {
+		return store.ChatMessage{}, "", err
+	}
 	return m, other.User, nil
 }
 
 func (f *fakeStore) Chat(_ context.Context, _ store.MatchID, user store.UserID, most int) (store.Chat, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	hold := f.chat.holdHistory
+	if hold != nil {
+		defer func() { <-hold }()
+	}
+	defer f.mu.Unlock() // Runs before the wait.
 	if f.chat.err != nil {
 		return store.Chat{}, f.chat.err
 	}
@@ -132,11 +143,7 @@ func (p *player) chatUntil(n int) (got heard) {
 		synctest.Wait() // Whatever is under way, such as the history, comes before the pong.
 		p.say(ping(99))
 	}
-	for {
-		m, err := p.read()
-		if err != nil {
-			p.t.Fatal(err)
-		}
+	p.until("the chat", func(m *pb.ServerMessage) bool {
 		if h := m.GetChatHistory(); h != nil {
 			var lines []string
 			for _, m := range h.GetMessages() {
@@ -151,10 +158,9 @@ func (p *player) chatUntil(n int) (got heard) {
 		if r := m.GetChatResult(); r != nil {
 			got.results = append(got.results, r.GetCode())
 		}
-		if n == 0 && m.GetPong() != nil || n > 0 && len(got.results) == n {
-			return got
-		}
-	}
+		return n == 0 && m.GetPong() != nil || n > 0 && len(got.results) == n
+	})
+	return got
 }
 
 func (p *player) wantChat(name string, n int, lines []string, results ...pb.ChatResultCode) {
@@ -200,19 +206,16 @@ func TestChatSaysWhenItWasSent(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *site) {
 		alice, _ := s.join("alice")
 		alice.say(sendChat(7, toEverybody, "hi"))
-		for {
-			m := alice.next()
+		result := alice.until("the result", func(m *pb.ServerMessage) bool {
 			if got := m.GetChatMessage(); got != nil {
 				if want := (&pb.ChatMessage{Sender: aliceNation, Body: "hi", SentAt: time.Now().Unix()}); !proto.Equal(got, want) {
 					t.Errorf("message %v, want %v", got, want)
 				}
 			}
-			if r := m.GetChatResult(); r != nil {
-				if r.GetNonce() != 7 {
-					t.Errorf("result %v", r)
-				}
-				return
-			}
+			return m.GetChatResult() != nil
+		})
+		if result.GetChatResult().GetNonce() != 7 {
+			t.Errorf("result %v", result)
 		}
 	})
 }
@@ -334,6 +337,66 @@ func TestChatHasOneOrder(t *testing.T) {
 	})
 }
 
+// Whoever joins while a message is saved gets it once, in the history or after it.
+func TestChatWhileSomebodyJoins(t *testing.T) {
+	for name, tt := range map[string]struct {
+		saveFirst bool
+		want      []string
+	}{
+		"the save is first":    {true, []string{"[venice>: hi]"}},
+		"the history is first": {false, []string{"[]", "venice>: hi"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inBubble(t, func(_ *testing.T, s *site) {
+				alice, _ := s.join("alice")
+				alice.chatUntil(0)
+				hold := make(chan struct{})
+				var bob *player
+				// Whoever is second waits for a lock, during which synctest.Wait would not return.
+				if tt.saveFirst {
+					s.store.set(func() { s.store.chat.hold = hold })
+					alice.say(sendChat(1, toEverybody, "hi"))
+					synctest.Wait()
+					bob, _ = s.join("bob")
+				} else {
+					s.store.set(func() { s.store.chat.holdHistory = hold })
+					bob, _ = s.join("bob")
+					synctest.Wait()
+					alice.say(sendChat(1, toEverybody, "hi"))
+				}
+				close(hold)
+				bob.wantChat("bob", 0, tt.want)
+				alice.wantChat("alice", 1, []string{"venice>: hi"}, done)
+			})
+		})
+	}
+}
+
+// The database may keep a message whose sender leaves while it is saved, so the others must get it. What waits behind it
+// is not saved any more.
+func TestChatOfASenderWhoLeaves(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		alice, _ := s.join("alice")
+		bob, _ := s.join("bob")
+		alice.chatUntil(0)
+		bob.chatUntil(0)
+		hold := make(chan struct{})
+		s.store.set(func() { s.store.chat.hold = hold })
+		alice.say(sendChat(1, toEverybody, "one"))
+		alice.say(sendChat(2, toEverybody, "two"))
+		synctest.Wait()
+		_ = alice.conn.CloseNow()
+		synctest.Wait()
+		close(hold)
+		bob.wantChat("bob", 0, []string{"venice>: one"})
+		s.store.set(func() {
+			if n := len(s.store.chat.messages); n != 1 {
+				t.Errorf("%d messages were saved, want 1", n)
+			}
+		})
+	})
+}
+
 func TestChatWithoutTheDatabase(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *site) {
 		s.store.set(func() { s.store.chat.err = errDatabase })
@@ -388,13 +451,12 @@ func rest(d time.Duration, players ...*player) {
 	for range d / step {
 		time.Sleep(step)
 		for _, p := range players {
-			for view := false; !view; {
-				m := p.next()
-				view = m.GetViewDelta() != nil || m.GetViewSnapshot() != nil
+			p.until("a view", func(m *pb.ServerMessage) bool {
 				if m.GetChatMessage() != nil || m.GetChatResult() != nil {
 					p.t.Errorf("heard %v", m)
 				}
-			}
+				return m.GetViewDelta() != nil || m.GetViewSnapshot() != nil
+			})
 		}
 	}
 }
