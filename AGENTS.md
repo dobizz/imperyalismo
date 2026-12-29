@@ -18,7 +18,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Need | Command |
 | --- | --- |
 | Install | `make setup` |
-| Start PostgreSQL and Keycloak | `make up` |
+| Start PostgreSQL, the one for tests and Keycloak | `make up` |
 | Everything CI needs | `make check` |
 | Tests with the coverage minimum | `make cover` |
 | Tick times of a full match | `make bench` |

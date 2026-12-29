@@ -23,6 +23,26 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # For tests alone, which create and drop hundreds of databases. Each drop waits for a checkpoint of the
+  # whole server, so this one never syncs and keeps everything in memory: stopping it loses its data. That is
+  # safe only here. The settings of the server above, which has the developer's data, must stay as they are.
+  postgres-test:
+    image: postgres:18-alpine
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_wal_size=256MB"]
+    environment:
+      POSTGRES_USER: imperyalismo
+      POSTGRES_PASSWORD: imperyalismo
+    ports:
+      - "127.0.0.1:${POSTGRES_TEST_PORT:-5433}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]

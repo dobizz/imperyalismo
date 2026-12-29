@@ -22,7 +22,7 @@ const economyClient = `http://127.0.0.1:${economyPort}`;
 // a database of its own, so both can test the same players at the same time.
 const databaseServer =
   process.env.TEST_DATABASE_URL ||
-  "postgres://imperyalismo:imperyalismo@127.0.0.1:5432/postgres?sslmode=disable";
+  "postgres://imperyalismo:imperyalismo@127.0.0.1:5433/postgres?sslmode=disable";
 process.env.E2E_RUN ||= randomBytes(8).toString("hex");
 const devDatabase = databaseURL("dev");
 const previewDatabase = databaseURL("preview");
