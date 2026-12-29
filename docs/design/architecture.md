@@ -60,6 +60,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/hostile` | The messages of the [hostile client](../../tests/load/README.md#hostile-client), for tests | Be used by the server, or talk to anything but this computer |
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim` |
+| `server/internal/anticheat` | [Signals](anti-cheat.md#detection) that a player may be cheating | Change a match or an account, be imported by anything but `cmd/gameserver`, or know `billing` |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
 | `web/src/features` | React screens | Talk to the socket except through `web/src/net` |
 | `content/` | Data: nations, goods, units, techs, events | Contain logic |
@@ -438,7 +439,7 @@ The measurement of the day before, with 200 matches, is from before minor nation
 
 ### Trials
 
-`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information, with the treaties, wars and refusals. For `make bot-caretaker` see [the caretaker](#the-caretaker).
+`internal/bots/trial` runs a match and its bots without a server: after each tick the bots whose turn it is decide at once, and their commands run two ticks later. So the same seeds give the same match. `make bot-trial` lets each nation play alone for 7 days, at most 4 matches side by side, and stops at the first one with hunger, insolvency or no growth. Then it lets 16 bots play together for a day, and measures the decisions of 16 bots of which 8 are at war, both for information, with the treaties, wars and refusals. For `make bot-caretaker` see [the caretaker](#the-caretaker), and for `make bot-signals` see [Detection](anti-cheat.md#detection).
 
 `cmd/simulate` plays whole matches of bots to the end and prints their results as JSON: `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"`. The flag `-h` lists the others, such as named seats, the length and an earlier end at the same pace. For each match it gives the seed, the seats with their orders, choices and growth by day, how it ended, the ranking with the exact scores, how nations lost, and the hash. Matches run side by side, half as many as there are processors unless `-parallel` says otherwise, and do not depend on each other. So the output is the same for the same flags and code. Times go to standard error. If a match fails or somebody presses Ctrl-C, it prints the matches that are over and ends with an error. With `-results file` each match is also written to a file of JSON lines as soon as it is over, and the same command goes on from there. The first line has the options, the hash of the content and the hash of the program, and any difference is refused, because then the missing matches would not fit to the others. The output is that of a run without a stop. Tests get the same from `internal/simulate`.
 

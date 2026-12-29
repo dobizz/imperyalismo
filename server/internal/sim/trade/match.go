@@ -54,6 +54,8 @@ type session struct {
 	loading map[lane]int
 	// tariffs holds what each nation has collected, by position.
 	tariffs []kernel.Quantity
+	// worth is the market price of the good that is matched, before anybody trades it in this tick.
+	worth int64
 }
 
 // match trades every good. The highest offer to buy comes first, and takes the lowest price that includes
@@ -150,6 +152,7 @@ func (s *session) compare(a, b bid) int {
 // matchGood matches the offers to buy and to sell one good, both in the order of compare.
 func (s *session) matchGood(buys, sells []bid) error {
 	var pairs []pairing
+	s.worth = s.Worth(sells[0].good)
 	cheapest := sells[len(sells)-1].price
 	for start := 0; start < len(buys) && buys[start].price >= cheapest; {
 		end := start
@@ -293,6 +296,7 @@ func (s *session) settle(buy, sell bid, p *pairing) error {
 	}
 	units := kernel.Quantity(p.units) * kernel.One
 	s.deals = append(s.deals, Deal{buy.nation, true, sell.good, units}, Deal{sell.nation, false, sell.good, units})
+	s.sales = append(s.sales, Sale{buy.nation, sell.nation, gross - tariff, kernel.Quantity(p.units * s.worth)})
 	s.revision++
 	return s.m.Ledger.Move(transfers...)
 }

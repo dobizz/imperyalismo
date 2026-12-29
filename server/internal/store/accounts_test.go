@@ -96,6 +96,12 @@ func newPlayed(t *testing.T) *played {
 		INSERT INTO match_daily_scores (match_id, seat_no, tick, total_score)
 		VALUES ($1, 1, 90, 721), ($1, 1, 50, 700), ($1, 2, 50, 611)`, p.matches["Old war"])
 	p.exec(t, "UPDATE match_seats SET last_seen_tick = 40 + seat_no")
+	for _, pair := range [][2]store.UserID{{p.alice.ID, p.bob.ID}, {p.bob.ID, p.alice.ID}} {
+		p.exec(t, "INSERT INTO cheat_signals (user_id, match_id, kind, weight, evidence) VALUES ($1, $2, 'no_rest', 40, '{}')", pair[0], p.matches["Old war"])
+		p.exec(t, "INSERT INTO player_reports (reporter_id, reported_id, match_id, reason) VALUES ($1, $2, $3, 'abuse')", pair[0], pair[1], p.matches["Old war"])
+		p.exec(t, "INSERT INTO sanctions (user_id, kind, reason, issued_by) VALUES ($1, 'warning', 'rude', $2)", pair[0], pair[1])
+		p.exec(t, "INSERT INTO audit_events (actor_id, action, target) VALUES ($1, 'warn', 'somebody')", pair[0])
+	}
 	p.exec(t, "UPDATE match_seats SET eliminated_tick = 4, elimination = 'military' WHERE match_id = $1 AND seat_no = 1", p.matches["His pause"])
 	return p
 }
@@ -144,8 +150,8 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 		"Lapulapu":                  {"public.matches", "public.sessions", "public.users"},
 		"alice-subject":             {"public.user_identities", "public.users"},
 		string(p.alice.ID): {
-			"public.chat_messages", "public.chat_mutes", "public.checkouts", "public.entitlements", "public.match_seats", "public.matches", "public.purchases",
-			"public.sessions", "public.subscriptions", "public.user_identities", "public.users",
+			"public.audit_events", "public.chat_messages", "public.chat_mutes", "public.cheat_signals", "public.checkouts", "public.entitlements",
+			"public.match_seats", "public.matches", "public.player_reports", "public.purchases", "public.sanctions", "public.sessions", "public.subscriptions", "public.user_identities", "public.users",
 		},
 	}
 	for text, want := range traces {

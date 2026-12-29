@@ -228,6 +228,17 @@ func (m *Match) State() *State { return m.loop.World() }
 // nothing.
 func (m *Match) Audit() []economy.Discrepancy { return m.State().Economy.Audit(m.State().Ledger) }
 
+// Sales returns the trades of the last economy tick between nations that have a seat. It is secret and changes nothing.
+func (m *Match) Sales() (list []trade.SeatSale) {
+	s := m.State()
+	for _, x := range s.Market.Sales() {
+		if buyer, seller := s.seatOf(x.Buyer), s.seatOf(x.Seller); buyer != 0 && seller != 0 {
+			list = append(list, trade.SeatSale{Buyer: buyer, Seller: seller, Paid: x.Paid, Worth: x.Worth})
+		}
+	}
+	return list
+}
+
 // Hash returns the hash of the whole match after the last tick.
 func (m *Match) Hash() (kernel.Hash, error) { return kernel.HashState(m.loop) }
 

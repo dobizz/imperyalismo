@@ -252,7 +252,10 @@ CREATE TABLE socket_tickets (
 
 ## Trust and safety
 
+Only for operators: nothing here may reach a player, bot or agent. The server writes `cheat_signals`, see [Detection](anti-cheat.md#detection). Nothing writes the other three before there are moderation tools (P10-06).
+
 ```sql
+-- The evidence has counts, ticks and seat numbers. It never names an account, which would outlive its deletion.
 CREATE TABLE cheat_signals (
   id          uuid PRIMARY KEY DEFAULT uuidv7(),
   user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -275,6 +278,7 @@ CREATE TABLE player_reports (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX player_reports_open_idx ON player_reports (created_at) WHERE status = 'open';
+CREATE INDEX player_reports_match_idx ON player_reports (match_id) WHERE status = 'open';
 
 CREATE TABLE sanctions (
   id          uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -429,6 +433,8 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | Who has left a match | As long as the match and the account |
 | Why a match was paused | As long as the match. There are few |
 | Results with their timeline | As long as the match. They are written only when it ends |
+| Abuse signals, reports about a player, sanctions | As long as the account of the player that they are about. No shorter period is decided, see [#105](https://github.com/dobizz/imperyalismo/issues/105) |
+| Audit events | Not decided either. They stay, without the account of who did it once that is deleted |
 | Checkouts, subscriptions, purchases | As tax law requires, detached from a deleted account |
 
 ### What goes 90 days after the end
@@ -441,7 +447,7 @@ Every server looks once an hour for matches that ended more than 90 days ago, by
 - **Several servers** can do this at once. A statement locks the match and never waits for a lock, so one that comes second does nothing. It needs no lease, because nobody runs a match that has ended.
 - **A failure** is logged, and tried again an hour later.
 - **`cleared_at`** is set once nothing is left.
-- **Reports** do not exist yet, so no match is held back. Whoever builds them changes `isHeld` in `store/retention.go`, the one condition that keeps the commands, hashes and snapshots of a match. The chat goes after 90 days even so, as the table says.
+- **An open report** about a match keeps its commands, hashes and snapshots, by the condition `isHeld` in `store/retention.go`. They go within an hour or so after the last report is closed. The chat goes after 90 days even so, as the table says. Nobody can open a report yet, before P10-06.
 - **Agent calls** do not exist yet either. Whoever adds `agent_calls` adds them to `store.ClearMatch`.
 
 For checkouts, subscriptions and purchases, the table does not say how long the law requires them. Nothing removes them.
@@ -466,4 +472,6 @@ Deleting an account removes the row in `users`, and with it the identities, sess
 - The results of a match stay for the others. They name a seat and its nation, and no longer a player.
 - Chat messages stay for the time above, without the accounts of the sender and the recipient. What the player muted is deleted.
 
-A player can download the same data as JSON first, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).
+Abuse signals about the player go with the account, and so do reports about them and their sanctions. A report that the player made stays, without saying who made it. The free text of a report or an audit event can name a player, so whoever lets people write one has to clean it in `store.DeleteUser`.
+
+A player can download the same data as JSON first, with the last visit to each match, with the matches that they have left and when, with the results and the daily scores of their own nation in matches that are over, with the chat messages that they wrote and whom they muted, but not what others wrote to them. Signals, reports and audit events are not in it, because they are for operators only ([#105](https://github.com/dobizz/imperyalismo/issues/105)). Keycloak has its own record of the login, which this does not remove; see the [identity runbook](../runbooks/identity.md#a-player-wants-to-be-forgotten).

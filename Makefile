@@ -185,6 +185,10 @@ bot-trial: ## Let the bots play all nations alone for 7 days, and 16 together fo
 bot-caretaker: ## Leave 50 nations to a caretaker for 5 days, in peace, wars and debts, and compare with nobody. Takes about 35 minutes
 	cd server && BOT_CARETAKER_DAYS=$(or $(BOT_CARETAKER_DAYS),5) go test -count=1 -v -timeout 6h -run '^TestFiftyCaretakers$$' ./internal/bots/trial
 
+.PHONY: bot-signals
+bot-signals: test-database ## Let 16 bots play two matches of 7 days as if they were people, and count the abuse signals. Takes about 8 minutes
+	cd server && SIGNAL_TRIAL_HOURS=$(or $(SIGNAL_TRIAL_HOURS),168) go test -count=1 -v -timeout 2h -run '^TestBotMatchesRaiseAlmostNothing$$' ./internal/anticheat
+
 .PHONY: hostile
 # Not in `check`, which has the same attacks with few seeds. See tests/load/README.md. HOSTILE_SEED is the first seed, and
 # HOSTILE_ROUNDS multiplies how many there are. Like BOT_TRIAL_DAYS they have their defaults here. The last part has a real clock

@@ -1236,3 +1236,34 @@ func TestTravelTimeIsOnlyTheTerrain(t *testing.T) {
 		t.Errorf("with other owners: %v ticks, before %v", after, before)
 	}
 }
+
+// What operators learn of the trades of a tick: who, what the seller got without the tariff, and what the goods were worth before
+// anybody traded them in that tick.
+func TestSales(t *testing.T) {
+	g := newGame(t)
+	reference := g.x.Reference("grain")
+	if reference <= 0 {
+		t.Fatal("grain has no reference price")
+	}
+	want := func(list ...Sale) {
+		t.Helper()
+		if got := g.x.Sales(); !slices.Equal(got, list) {
+			t.Errorf("sales = %+v, want %+v", got, list)
+		}
+	}
+	want()
+	g.tariffs(10)
+	g.post(1, 1, Sell, 5, 900)
+	g.post(1, 2, Buy, 5, 1000)
+	g.run(minute)
+	want(Sale{Buyer: 2, Seller: 1, Paid: 4500, Worth: kernel.Quantity(5 * reference)})
+	g.run(2 * minute)
+	want()
+	g.post(2*minute+1, 1, Sell, 1, 90, 2) // Now it has a market price. This one does not count for it.
+	g.post(2*minute+1, 2, Buy, 1, 100)
+	g.run(3 * minute)
+	want(Sale{Buyer: 2, Seller: 1, Paid: 90, Worth: kernel.Quantity(g.x.Worth("grain"))})
+	if g.x.Worth("grain") == reference {
+		t.Error("the market has no price of its own")
+	}
+}

@@ -29,6 +29,8 @@ func (c *talking) played(name string, days int) store.MatchID {
 	c.exec("INSERT INTO match_results SELECT match_id, seat_no, seat_no, 1, 2, 3 FROM match_seats WHERE match_id = $1", id)
 	c.exec("INSERT INTO match_events VALUES ($1, 1, 5, 'embargo', 1, 2, NULL)", id)
 	c.exec("INSERT INTO match_daily_scores VALUES ($1, 1, 5, 6)", id)
+	c.exec("INSERT INTO cheat_signals (user_id, match_id, kind, weight, evidence) VALUES ($1, $2, 'no_rest', 40, '{}')", c.alice, id)
+	c.exec("INSERT INTO player_reports (reported_id, match_id, reason, status) VALUES ($1, $2, 'name', 'actioned')", c.alice, id)
 	return id
 }
 
@@ -173,13 +175,18 @@ func TestClearMatchInParts(t *testing.T) {
 	c.wantExpired()
 }
 
-// An open report keeps the log, but not the chat. Once it is closed, the log goes too.
+// An open report keeps the log, but not the chat. Once no report is open, the log goes too.
 func TestClearMatchWithAReport(t *testing.T) {
 	t.Parallel()
 	c := newTalking(t)
 	id := c.played("reported", 91)
+	c.exec("INSERT INTO player_reports (reporter_id, reported_id, match_id, reason) VALUES ($1, $2, $3, 'cheating'), ($1, $2, $3, 'other')", c.bob, c.alice, id)
+	c.exec("UPDATE player_reports SET status = 'dismissed' WHERE reason = 'other'")
+	other := c.played("another", 91) // A report about one match does not hold another one.
+	c.clear(other, store.Cleared{Snapshots: 3, Messages: 3})
+	c.exec("DELETE FROM matches WHERE id = $1", other)
 	for _, want := range []store.Cleared{{Messages: 3}, {}} {
-		if got, err := c.store.ClearHeldMatch(t.Context(), id); err != nil || got != want {
+		if got, err := c.store.ClearMatch(t.Context(), id); err != nil || got != want {
 			t.Errorf("cleared %+v, %v, want %+v", got, err, want)
 		}
 	}
@@ -189,6 +196,7 @@ func TestClearMatchWithAReport(t *testing.T) {
 		}
 	}
 	c.wantExpired(id)
+	c.exec("UPDATE player_reports SET status = 'actioned' WHERE status = 'open'")
 	c.clear(id, store.Cleared{Snapshots: 3})
 	c.clear(id, store.Cleared{Commands: 3, Hashes: 3})
 }

@@ -73,6 +73,7 @@ type Market struct {
 	revision uint64 // See Revision.
 	ways     ways
 	deals    []Deal // See TakeDeals.
+	sales    []Sale // See Sales.
 }
 
 // Deal is one side of a trade between two nations.
@@ -89,6 +90,24 @@ func (x *Market) TakeDeals() []Deal {
 	x.deals = nil
 	return list
 }
+
+// Sale is a trade between two nations, for whoever looks for trades that make no sense. No player may learn of it.
+type Sale struct {
+	Buyer, Seller world.NationID
+	// Paid is what the seller got. The tariff is not in it, because the nation of the buyer keeps that.
+	Paid kernel.Quantity
+	// Worth is what the goods would have cost at the market price before the trades of the tick, see [Market.Worth].
+	Worth kernel.Quantity
+}
+
+// SeatSale is a [Sale] between the nations of two seats.
+type SeatSale struct {
+	Buyer, Seller kernel.Seat
+	Paid, Worth   kernel.Quantity
+}
+
+// Sales returns the trades of the last economy tick. It is not part of the state, and nothing in a match depends on it.
+func (x *Market) Sales() []Sale { return x.sales }
 
 // rules is what the content says. It never changes.
 type rules struct {
@@ -232,6 +251,7 @@ func (x *Market) homes(m Match) []world.ProvinceID {
 // stay open are withdrawn, and the others are matched. It ends with proof that every offer and shipment is
 // covered.
 func (x *Market) Run(m Match, tick kernel.Tick) error {
+	x.sales = nil
 	homes := x.homes(m)
 	if err := x.unload(m, homes, tick); err != nil {
 		return fmt.Errorf("cargo: %w", err)
