@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"math/rand/v2"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -1163,5 +1164,75 @@ func TestInheritCargoThatIsNotThere(t *testing.T) {
 	spend(g, g.x.shipments[0].account())
 	if g.x.Inherit(g.Ledger, 2, 1) == nil {
 		t.Error("no error")
+	}
+}
+
+// What two others set between them changes nothing that a third nation is told, now or in its answers.
+func TestPoliciesBetweenOthersAreNotReported(t *testing.T) {
+	g := newGame(t)
+	g.x.SetTariff(1, 2, percent(20))
+	g.x.SetTariff(3, 1, percent(30))
+	before := g.x.Report(g.Match, 1)
+	for _, pair := range [][2]world.NationID{{2, 3}, {3, 2}} {
+		if got := g.x.SetTariff(pair[0], pair[1], percent(50)); got != kernel.Accepted {
+			t.Fatal(got)
+		}
+		if got, err := g.x.SetEmbargo(g.Relations, 1, pair[0], pair[1], true); got != kernel.Accepted || err != nil {
+			t.Fatal(got, err)
+		}
+	}
+	if own := g.x.Report(g.Match, 2).Partners[1]; own.Nation != 3 || own.Tariff != 50 || own.TariffAbroad != 50 || !own.Embargo || !own.EmbargoAbroad {
+		t.Fatalf("nation 2 reads %+v, so this tests nothing", own)
+	}
+	if after := g.x.Report(g.Match, 1); len(before.Partners) < 2 || !reflect.DeepEqual(before, after) {
+		t.Errorf("nation 1 reads %+v, and %+v before", after.Partners, before.Partners)
+	}
+}
+
+// Who owns or occupies the land on the way, and which ships are there, does not change how long cargo takes.
+func TestTravelTimeIsOnlyTheTerrain(t *testing.T) {
+	g := ruined(t)
+	var ends []world.ProvinceID
+	for n := range g.World.Nations() {
+		if n.ID <= 3 {
+			ends = append(ends, n.Capital)
+		}
+	}
+	times := func() (list []kernel.Tick, course []world.Hex) {
+		g.x.ways = ways{} // Nothing is remembered.
+		for _, from := range ends {
+			for _, to := range ends {
+				list = append(list, g.x.travel(g.World, from, to))
+			}
+		}
+		for _, w := range g.x.ways.known {
+			course = append(course, w.hexes...) // In any order.
+		}
+		return list, course
+	}
+	before, course := times()
+	for _, h := range course {
+		kind := "pikemen"
+		if g.World.Tile(h).Terrain.IsSea() {
+			kind = "ships_of_the_line"
+		}
+		if _, err := g.World.AddUnit(2, kind, h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if after, _ := times(); !slices.Equal(before, after) {
+		t.Errorf("with units on the way: %v ticks, before %v", after, before)
+	}
+	if err := g.World.Occupy(ends[0], 2, 1); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := times(); !slices.Equal(before, after) {
+		t.Errorf("with an occupied town: %v ticks, before %v", after, before)
+	}
+	for p := range g.World.Provinces() {
+		conquer(g.World, 3, p.ID)
+	}
+	if after, _ := times(); !slices.Equal(before, after) {
+		t.Errorf("with other owners: %v ticks, before %v", after, before)
 	}
 }

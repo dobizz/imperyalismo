@@ -172,6 +172,30 @@ func TestPassengersOfAnAllyAreUnseen(t *testing.T) {
 	}
 }
 
+// Somebody aboard does not count for ways either. The ship is of a nation that does not block, and its passenger of one that does.
+func TestPassengersDoNotBlock(t *testing.T) {
+	t.Parallel()
+	w := worldtest.New()
+	addUnit(t, w, 1, far)
+	near := at(101, 142)
+	passenger, ship := addUnit(t, w, 3, near), addUnit(t, w, 2, near)
+	v := start(w, ranges(2))
+	passable := func() bool {
+		_, ok := v.Known(1, func(owner world.NationID) bool { return owner == 3 })(near)
+		return ok
+	}
+	if passable() {
+		t.Fatal("the unit does not block on land, so this tests nothing")
+	}
+	if err := w.Board(passenger, ship); err != nil {
+		t.Fatal(err)
+	}
+	v.Update(1)
+	if !passable() {
+		t.Error("a unit aboard blocks the hex, which tells that it is there")
+	}
+}
+
 // oracle is a second, slow implementation of vision with allies. It works out from the start of each tick what each
 // nation sees, and what it remembers from that and the tick before.
 type oracle struct {

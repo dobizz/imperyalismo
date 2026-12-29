@@ -309,10 +309,11 @@ func TestEmbassyShowsRoundedFigures(t *testing.T) {
 		t.Errorf("delta %v", delta.GetEmbassies())
 	}
 
-	// Within an hour nothing changes, and after it only what rounds to another number.
+	// Within an hour nothing changes, not even when the economy and the treaties have their turn, and after it only what
+	// rounds to another number.
 	seen := mustMarshal(t, got[0])
 	setMoney(t, m, france, 9_999_999)
-	steps(t, m, m.Tick()+1)
+	steps(t, m, m.Tick()+kernel.Tick(kernel.Economy))
 	if now := mustMarshal(t, embassiesOf(t, m, 1)[0]); !slices.Equal(seen, now) {
 		t.Error("the figures changed before the hour was over")
 	}

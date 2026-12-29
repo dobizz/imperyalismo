@@ -1,6 +1,7 @@
 package vision
 
 import (
+	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -8,6 +9,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -80,5 +82,67 @@ func TestContractsInViews(t *testing.T) {
 	m.v.updateContracts()
 	if again, _ := m.v.Snapshot(a); len(again.GetContracts()) != 1 {
 		t.Error("the change is not there")
+	}
+}
+
+// The treasury of the other nation shows in no contract, except that a lender is told while its borrower is insolvent. A
+// debt within the limit is told to nobody.
+func TestContractsHideTheTreasury(t *testing.T) {
+	t.Parallel()
+	m := newMarket(t)
+	const nation, other = world.NationID(1), world.NationID(2)
+	m.books.Contracts = &book{list: map[world.NationID][]diplomacy.Contract{nation: {
+		{Other: other, Number: 1, Loan: true, Asset: economy.Money, Left: 9, Instalments: 3, Due: 7},             // It lent.
+		{Other: other, Number: 2, Loan: true, Pays: true, Asset: economy.Money, Left: 9, Instalments: 3, Due: 7}, // It borrowed.
+		{Other: other, Number: 3, Asset: economy.Money, Left: 9, Instalments: 3, Due: 7},                         // It gets a subsidy.
+		{Other: other, Number: 4, Pays: true, Asset: economy.Money, Left: 9, Instalments: 3, Due: 7},             // It pays one.
+	}}}
+	n, _ := m.w.Nation(other)
+	home, _ := m.w.Province(n.Capital)
+	town, _ := m.w.Town(home.Town)
+	stage := func() economy.Stage { return m.books.Economy.Finances(m.books.Ledger, other).Stage }
+	told := func() (numbers []uint32) {
+		for _, c := range m.v.viewContracts(m.books.Contracts.Contracts(nation)) {
+			if c.GetDebtorInsolvent() {
+				numbers = append(numbers, c.GetNumber())
+			}
+		}
+		return numbers
+	}
+	// reach adds guns that the nation cannot pay for until it is at a stage of insolvency.
+	reach := func(want economy.Stage, guns int) {
+		t.Helper()
+		for range guns {
+			if _, err := m.w.AddUnit(other, "field_guns", town.Hex); err != nil {
+				t.Fatal(err)
+			}
+		}
+		account := economy.NationAccount(other)
+		if money := m.books.Ledger.Balance(account, economy.Money); money > 0 {
+			if err := m.books.Ledger.Move(economy.Transfer{
+				From: account, To: economy.Outside, Asset: economy.Money, Amount: money, Reason: economy.Upkeep,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for minutes := 0; stage() != want; minutes++ {
+			if minutes == 60 || stage() > want {
+				t.Fatalf("stage %d after %d minutes, want %d", stage(), minutes, want)
+			}
+			for range int(kernel.Economy) {
+				m.step(func() {})
+			}
+		}
+	}
+	if got := told(); got != nil {
+		t.Errorf("contracts %v call a solvent nation insolvent", got)
+	}
+	reach(economy.InDebt, 100)
+	if got := told(); got != nil {
+		t.Errorf("contracts %v tell of a debt within the limit", got)
+	}
+	reach(economy.Insolvent, 3000)
+	if got := told(); !slices.Equal(got, []uint32{1}) {
+		t.Errorf("contracts %v tell of the insolvency, want only the loan to that nation", got)
 	}
 }

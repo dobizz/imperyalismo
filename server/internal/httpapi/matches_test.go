@@ -3,6 +3,8 @@ package httpapi
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -411,4 +413,64 @@ func TestListNations(t *testing.T) {
 	s := newSite(t, "france")
 	s.signIn("alice")
 	s.equal("nations", s.want(http.StatusOK, "alice", get, "/api/nations", ""), `{"minor":[{"key":"kilwa","name":"Kilwa"}],"nations":[{"key":"france","name":"France"}]}`)
+}
+
+// asked returns everything that the API answers to a player about a match that runs.
+func (s *site) asked(player, path string) string {
+	s.t.Helper()
+	var all strings.Builder
+	for _, p := range []string{matchesPath, path, path + "/results", "/api/nations"} {
+		rec := s.do(player, get, p, "")
+		rec.Header().Del("X-Request-Id") // Random.
+		fmt.Fprintf(&all, "%s: %d %v %s\n", p, rec.Code, rec.Header(), rec.Body)
+	}
+	return all.String()
+}
+
+// running returns the path of a match of alice and bob that runs.
+func (s *site) running() string {
+	s.t.Helper()
+	s.signIn("alice")
+	s.signIn("bob")
+	m := s.want(http.StatusCreated, "alice", post, matchesPath, `{"name":"Test match","duration_days":7,"max_seats":3,"bots":["easy"]}`)
+	path := fmt.Sprint(matchesPath, "/", m["id"])
+	s.want(http.StatusOK, "bob", post, path+"/join", "{}")
+	s.want(http.StatusOK, "alice", post, path+"/start", "")
+	s.exec("UPDATE matches SET status = 'running'")
+	return path
+}
+
+// Whether somebody is there, and when they last were, changes no answer to a rival or to themselves.
+func TestNobodyLearnsWhoIsOnline(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "england", "france", "mali")
+	path := s.running()
+	for _, player := range []string{"alice", "bob"} {
+		s.exec("UPDATE match_seats SET last_seen_tick = NULL")
+		before := s.asked(player, path)
+		for _, tick := range []int{0, 5, 123456} {
+			s.exec("UPDATE match_seats SET last_seen_tick = $1 WHERE user_id IS NOT NULL", tick)
+			if now := s.asked(player, path); now != before {
+				t.Errorf("after a visit until tick %d %s gets\n%s\nand before it\n%s", tick, player, now, before)
+			}
+		}
+	}
+}
+
+// The seed tells where all deposits are, and the hashes come from the whole hidden state. No answer or log has them.
+func TestNoAnswerHasTheSeedOrAHash(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "england", "france", "mali")
+	path := s.running()
+	secrets := map[string][]byte{"seed": []byte("the seed of this match, 32 bytes"), "hash": []byte("the hash of the state of a match")}
+	s.exec("UPDATE matches SET seed = $1", secrets["seed"])
+	s.exec("INSERT INTO match_state_hashes (match_id, tick, last_seq, ruleset_version, state_hash) SELECT id, 300, 0, '1', $1 FROM matches", secrets["hash"])
+	answers := s.asked("alice", path) + s.asked("bob", path) + s.log.String()
+	for name, secret := range secrets {
+		for _, form := range []string{string(secret), hex.EncodeToString(secret), base64.StdEncoding.EncodeToString(secret), base64.RawURLEncoding.EncodeToString(secret)} {
+			if strings.Contains(answers, form) {
+				t.Errorf("the %s is in\n%s", name, answers)
+			}
+		}
+	}
 }

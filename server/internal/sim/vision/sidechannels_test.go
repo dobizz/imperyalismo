@@ -1,0 +1,136 @@
+package vision
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// sideChannels lists the tests of each row of the table of side channels in docs/design/anti-cheat.md, by the first cell of
+// the row: the package, from server/internal, and the test. Each of them fails when the protection of its row, or its part
+// of that protection, is removed. A test is in the package that has the protection, so many are not in this one.
+//
+// A new row needs a test. Before adding it here, break the protection and see the test fail.
+var sideChannels = map[string][]string{
+	"Sequential IDs reveal how many units exist":                               {"sim/vision TestIssuerIsReversible", "sim/vision TestSeedDecidesIDs", "sim/vision TestIDs"},
+	"Following one unit by ID through fog":                                     {"sim/vision TestIDs", "sim/vision TestContacts"},
+	`Error text ("blocked by enemy fort")`:                                     {"sim/vision TestUnknownIDs", "sim/state TestOrderCommands", "sim/state TestEconomyCommands"},
+	"Paths bending around unseen objects":                                      {"sim/vision TestKnown", "sim/vision TestHiddenThingsChangeNothing", "sim/military TestWayAroundWhatIsSeenLate"},
+	"A unit follows its target through fog":                                    {"sim/vision TestContacts", "sim/military TestLostTarget"},
+	"A full hex or a unit that reacts reveals others":                          {"sim/military TestGroupsSpread", "sim/vision TestContacts"},
+	"Orders and stances of a unit in sight":                                    {"sim/vision TestOrdersAreForTheOwner"},
+	"What a unit in sight had when it was new, and whether it lacks gunpowder": {"sim/vision TestFullStrengthIsForTheOwner", "sim/vision TestSupplyIsForTheOwner"},
+	"Recruitment and the reach of supply":                                      {"sim/military TestReportRecruits", "sim/state TestReachIsByTheExploredMap"},
+	"Morale and strength of a unit in sight":                                   {"sim/vision TestStrengthIsForTheOwner"},
+	"Luck in a fight tells that others fight elsewhere":                        {"sim/military TestOrderDoesNotMatter"},
+	"How soon a unit starts tells how busy others are":                         {"sim/military TestSearchesOfOthersCostNothing"},
+	`"Why can I not build here?" reveals a deposit`:                            {"sim/economy TestHiddenDepositLooksLikeNone"},
+	"A survey reveals a deposit before it ends":                                {"sim/state TestFeedsDifferOnlyOnceASurveyEnds"},
+	"Another nation's surveys reveal where the minerals are":                   {"sim/economy TestFindingsBelongToTheNation", "sim/vision TestSurveyShowsOnlyToItsNation"},
+	"Numbers of building orders reveal what the last owner ordered":            {"sim/economy TestHandOver", "sim/military TestLostProvinceDropsTheQueue"},
+	"Load or unrest tells how another nation is doing":                         {"sim/economy TestReportOfANation"},
+	"Units aboard reveal where an army is":                                     {"sim/vision TestWhoIsAboard", "sim/vision TestPassengersOfAnAllyAreUnseen", "sim/vision TestPassengersDoNotBlock"},
+	"Build refused because of an unseen unit":                                  {"sim/state TestUnseenUnitsRefuseNothing"},
+	"A loan or subsidy tells about the other nation's treasury":                {"sim/vision TestContractsHideTheTreasury"},
+	"A refused loan reveals the other side's debts":                            {"sim/diplomacy TestLimitOfLoans"},
+	"An embassy tells too much about its host":                                 {"sim/diplomacy TestEmbassyFigures", "sim/state TestEmbassyShowsRoundedFigures"},
+	"A refused agreement reveals the other side's treaties":                    {"sim/diplomacy TestRefusalsHideTreatiesWithOthers"},
+	"A failed treaty reveals an empty treasury":                                {"sim/diplomacy TestProposerLearnsNothing"},
+	"Treaty numbers reveal how much others negotiate":                          {"sim/diplomacy TestPapers"},
+	"A refused technology treaty reveals what the other nation knows":          {"sim/diplomacy TestProposerLearnsNothingAboutTechnology"},
+	"Spies, missions and counter-spies of others":                              {"sim/vision TestSpiesOfOthersAreNotSent", "sim/espionage TestScout"},
+	"A refused mission reveals what is hidden":                                 {"sim/state TestSpyCommands", "sim/espionage TestSteal"},
+	"Research, queue and knowledge of others":                                  {"sim/tech TestNationsStartWithTheirPackage", "sim/vision TestTechnologyOfABusyMatch"},
+	"Market offers reveal location or wealth":                                  {"sim/vision TestMarketInTheView"},
+	"An offer for certain partners reveals a secret deal":                      {"sim/trade TestReport"},
+	"Public prices reveal secret trades":                                       {"sim/trade TestPrices"},
+	"Cargo reveals who trades with whom":                                       {"sim/trade TestReport", "sim/trade TestWhoReadsOfARaid"},
+	"Tariffs and embargoes between others reveal their relations":              {"sim/trade TestPoliciesBetweenOthersAreNotReported"},
+	"A refused offer reveals a stock":                                          {"sim/trade TestPostRefuses", "sim/trade TestCancel"},
+	"Travel time reveals borders, units or blockades":                          {"sim/trade TestTravelTimeIsOnlyTheTerrain"},
+	"A blockade or raid reveals ships or ports out of sight":                   {"sim/vision TestBlockadesAreForTheirSides", "sim/state TestUnseenRaiderIsNotNamed"},
+	"War points or demands in a peace conference reveal hidden units or land":  {"sim/military TestFelled", "sim/diplomacy TestOneProvinceAndSeveralDemands", "sim/diplomacy TestPointsForUnits"},
+	"Scores reveal army size":                                                  {"sim/victory TestBands", "sim/victory TestBoardShowsOldSamples"},
+	"Sounds or alerts from hidden places":                                      {"sim/vision TestJournalsInUpdates"},
+	"Online status":                                                            {"httpapi TestNobodyLearnsWhoIsOnline", "gateway TestNobodyHearsOfAVisit"},
+	"Map seed":                                                                 {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
+	"Replays":                                                                  {"httpapi TestMatchResults"},
+	"State hashes":                                                             {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
+	"Logs, metrics and debug endpoints":                                        {"../cmd/gameserver TestServesWithoutDatabaseAndShutsDown"},
+	"Message size or timing":                                                   {"gateway TestViewsAtAFixedPace", "sim/vision TestHiddenThingsChangeNothing"},
+}
+
+// sideChannelRows returns the first cells of the first table under "Side channels".
+func sideChannelRows(t *testing.T) (rows []string) {
+	t.Helper()
+	doc, err := os.ReadFile("../../../../docs/design/anti-cheat.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, ok := strings.Cut(string(doc), "\n### Side channels\n")
+	if !ok {
+		t.Fatal("no section about side channels")
+	}
+	section, _, _ = strings.Cut(section, "\n### ")
+	const head = "| Leak | Rule |\n| --- | --- |\n"
+	_, table, ok := strings.Cut(section, head)
+	if !ok {
+		t.Fatal("no table of side channels")
+	}
+	for line := range strings.Lines(table) {
+		if !strings.HasPrefix(line, "|") {
+			break
+		}
+		rows = append(rows, strings.TrimSpace(strings.Split(line, "|")[1]))
+	}
+	return rows
+}
+
+// Every row of the table has tests that exist, so a new one makes this fail until somebody writes them.
+func TestEverySideChannelHasATest(t *testing.T) {
+	t.Parallel()
+	rows := sideChannelRows(t)
+	for i, row := range rows {
+		if len(sideChannels[row]) == 0 {
+			t.Errorf("no test for %q", row)
+		}
+		if slices.Contains(rows[:i], row) {
+			t.Errorf("two rows are called %q", row)
+		}
+	}
+	sources := map[string]string{} // By package.
+	for row, tests := range sideChannels {
+		if !slices.Contains(rows, row) {
+			t.Errorf("%q is not in the table", row)
+		}
+		for _, test := range tests {
+			dir, name, _ := strings.Cut(test, " ")
+			if sources[dir] == "" {
+				sources[dir] = testsIn(t, dir)
+			}
+			if !strings.Contains(sources[dir], "\nfunc "+name+"(t *testing.T) {\n") {
+				t.Errorf("%q: there is no %s in %s", row, name, dir)
+			}
+		}
+	}
+}
+
+// testsIn returns the source of all tests of a package.
+func testsIn(t *testing.T, dir string) string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("../..", dir, "*_test.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, file := range files {
+		source, err := os.ReadFile(file) //nolint:gosec // A file of this repository.
+		if err != nil {
+			t.Fatal(err)
+		}
+		all.Write(source)
+	}
+	return all.String()
+}
