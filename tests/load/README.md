@@ -2,6 +2,8 @@
 
 `make bench` measures how long whole ticks of a full match take: 16 nations with 200 land units each on the real game data. It takes about three minutes and needs no database. The code is in `server/cmd/loadbench`, because only code below `server/` can import the simulation.
 
+The [hostile client](#hostile-client) is at the end of this page.
+
 | Scenario | What happens |
 | --- | --- |
 | Every unit at rest is sent nearby | Each nation orders its resting units to places nearby, every 100 ticks, one command for each unit |
@@ -95,3 +97,60 @@ Since P10-03 a match audits its ledger every 300 ticks. Recorded on 29 December 
 | Every unit enters a hex each second | 2.0 ms | 25 ms | 0.02 ms | 0.13 ms |
 
 The nations of these scenarios trade and build nothing. In a match of 16 bots over 7 days, with 340 to 400 accounts, the audit took 0.03 to 0.04 ms at p50 and 0.2 ms at most. `BenchmarkAudit` in `sim/economy` has 4,000 accounts more, and takes 0.34 ms.
+
+## Hostile client
+
+A player with a modified client, who sends everything that a client can send and must not. The server must not crash, no ledger may be wrong, and the player must learn nothing about hidden units. The code is below `server/`, like that of the benchmark: `internal/hostile` makes the messages, and the attacks are tests beside what they attack.
+
+```sh
+make hostile                                        # everything, about 15 minutes
+make hostile HOSTILE_SEED=1000 HOSTILE_ROUNDS=5     # other seeds, and fewer
+cd server
+HOSTILE_SEED=7 go test -count=1 -v -run '^TestHostileClient$/^replay$/^7$' ./cmd/gameserver     # one attack with one seed
+```
+
+`make check` runs the same attacks with few fixed seeds, which takes about a minute with the race detector. They need the PostgreSQL for tests. A failure names its attack and seed.
+
+**It attacks only itself.** Each test starts its own server with its own database. There is no address to set, and the client refuses to dial anything but a loopback address (`hostile.CheckTarget`).
+
+### Attacks on a whole server
+
+`TestHostileClient` in `server/cmd/gameserver` runs the real server with two matches. Mallory attacks from a seat of the first, beside Alice and a bot. Bob and Carol play the second.
+
+| Attack | What Mallory does |
+| --- | --- |
+| `every_field` | Sends every kind of message with every hostile value in every field: nothing, the least and the greatest number, unknown and overlong names, broken text, IDs of others, too many entries. The kinds come from the protocol itself, so a new one is attacked without a change here |
+| `noise` | Sends messages with several things wrong at once, bytes that are no message, text frames, command IDs that are none, and messages of 4 KiB and one byte, and of 16 MiB. Comes back each time |
+| `forged_identity` | Asks for tickets of other matches and with other sessions, uses tickets for the wrong match, page or session, and gives orders to a unit, an offer and a province of Alice |
+| `replay` | Repeats a command at once, on a new connection and after 256 others, with the same and another content. Sends the command ID of Alice. Uses a ticket 20 times at once, and one that has expired |
+| `message_flood` | Sends up to 2,000 messages without a pause: pings, commands, chat and previews |
+| `socket_flood` | Asks for 400 tickets, opens a socket with each that it gets, and leaves in four ways |
+| `slow_client` | Says no hello, begins a message and does not end it, and reads nothing, silent or not |
+
+`TestHostileClientWhoResigned` goes on sending after the end of the game.
+
+After each attack this must hold:
+
+- **No crash:** the server runs, and its log has no error, warning or panic. The goroutines are back to what they were, with 6 to spare, where one socket has 9. At most 6 connections of the database are in use.
+- **Others play on:** Alice and Bob each got a view in every tick, without a gap and on one socket. Every ping was answered within a second, and every command was accepted within 3 ticks.
+- **No ledger mismatch:** the match has gone through another [audit](../../docs/design/architecture.md#ledger-audit), and `match_ledger_mismatches_total` is 0. A replay of both logs gives the recorded states.
+- **The limits hold:** Mallory got no more commands into the match than 100 and one for each 50 ms. Each message got an answer or closed the socket with 4000. Each attack also checks its own limits and close codes, see [rate limits](../../docs/design/architecture.md#rate-limits).
+- **Nothing hidden shows:** an order to something of Alice's gets the same answer as one to something that does not exist or, for a province, to one that is nobody's. Which provinces there are is public.
+
+Time in these tests is not real: it passes only when nobody has anything to do, so 20 minutes of a match take seconds and a slow computer changes nothing. Connections are in memory. The game data differs in one thing: archers cost grain and take a minute, so that there are units. The last part of `make hostile` runs five of the attacks and the one after resigning with a real clock and TCP, where a view may skip up to 5 ticks, and answers may take 30 seconds. `every_field` and `noise` are not among them, because the limits make them last 10 minutes and more. `HOSTILE_CLOCK=real` runs them that way too.
+
+### Attacks on the rules
+
+| Test | What it does |
+| --- | --- |
+| `TestHostileCommandsHarmNothing` in `sim/state` | Three seats with money, goods and units send some 6,000 forged commands for each seed. The ledger must add up after every tick, and a snapshot must give the same match |
+| `TestHostilePlayerLearnsNothing` in `sim/state` | Pairs of matches that differ only in what the player cannot know, as in the [key test](../../docs/design/anti-cheat.md#the-key-test-non-interference). The player sends the same forged commands to both, with the IDs of hidden units, and must get the same bytes. A planted leak must be found |
+| `TestHostileSeatLearnsNothingOverTheSocket` in `cmd/gameserver` | The same over a socket, with chat, previews and the limits. In one of two matches a rival has a unit, trains, posts a private offer, writes to a third nation, mutes Mallory and goes offline |
+| `FuzzClientMessage` in `gateway`, `FuzzCommand` in `sim/state` | Go's fuzzing makes up the bytes of messages and commands. `make check` runs only the examples that they start from |
+
+### What it does not cover
+
+- **How long an answer takes.** Time stands still in these tests, and a real clock is too noisy to compare. The [side channels](../../docs/design/anti-cheat.md) of size and pace have their own tests.
+- **Declaring war, and proposing and breaking treaties**, in the paired matches. A player is meant to learn something from each. `tellsOnPurpose` says what.
+- **Many attackers at once**, and floods below the WebSocket protocol, which a proxy in front of the server has to stop.
+- **Signing in** and the endpoints of the lobby.

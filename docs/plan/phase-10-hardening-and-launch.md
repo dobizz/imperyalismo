@@ -14,7 +14,7 @@ Safe to open to the public.
 
 ## P10-02: Hostile client
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P3-07, P5-11, P6-14
 - **Files:** `tests/load`
 - **Do:** A client that fuzzes every message, forges IDs, replays and floods.
