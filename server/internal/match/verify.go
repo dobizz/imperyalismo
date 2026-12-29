@@ -21,6 +21,8 @@ const logEvery = kernel.Tick(kernel.Governance)
 var (
 	// ErrPruned reports a match whose oldest commands were removed while they were read. Verify it again.
 	ErrPruned = errors.New("old commands were removed meanwhile")
+	// ErrCleared reports a match that ended so long ago that its log was removed. Nobody can say any more whether it was altered.
+	ErrCleared = errors.New("the match ended long ago, and its commands, hashes and snapshots were removed")
 	// errOver reports a replay that came to an end that the match did not have.
 	errOver = errors.New("the replayed match is over before")
 	// errMisplaced reports a command that a snapshot should include, but does not.
@@ -69,11 +71,20 @@ type Difference struct {
 //
 // It cannot find a change whose effect is gone at the next hash, such as in an order that a later one replaced before then.
 //
-// It returns ErrOtherRules for a match that this program cannot replay, and ErrNoSnapshot for one without any snapshot.
+// It returns ErrCleared for a match whose log was removed long after its end, ErrOtherRules for one that this program cannot
+// replay, and ErrNoSnapshot for one without any snapshot.
 func Verify(ctx context.Context, archive Archive, rules Rules, id store.MatchID, logger *slog.Logger) (Verdict, error) {
 	m, err := archive.MatchToRun(ctx, id)
 	if err != nil {
 		return Verdict{}, err
+	}
+	// Before the rules, because no other program can replay such a match either. Its snapshots go first, see store.ClearMatch.
+	if m.Status == store.StatusFinished {
+		if _, err := archive.SnapshotBefore(ctx, id, math.MaxInt64); errors.Is(err, store.ErrNotFound) {
+			return Verdict{}, ErrCleared
+		} else if err != nil {
+			return Verdict{}, err
+		}
 	}
 	if err := rules.fit(m); err != nil {
 		return Verdict{}, err
@@ -86,7 +97,7 @@ func Verify(ctx context.Context, archive Archive, rules Rules, id store.MatchID,
 	covered := through(commands, last.LastSequence)
 	r := replayer{logger: logger, commands: commands[:covered], verdict: Verdict{Uncovered: len(commands) - covered}}
 
-	// The commands of a match with an end are never removed, so it can always start from its seed.
+	// The commands of a match with an end are not removed as long as it has a snapshot, so it can always start from its seed.
 	if m.EndTick != 0 || first.Tick == 0 {
 		r.verdict.Rebuilt = true
 		if err := guard(func() error { r.game, err = rules.build(m); return err }); err != nil {

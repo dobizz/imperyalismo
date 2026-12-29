@@ -38,6 +38,9 @@ type memory struct {
 	// prunable is what each call of PruneCommands removes, and prunings how many calls there were.
 	prunable []int
 	prunings int
+	// expired are the matches that ended long ago, with what each call of ClearMatch removes, and clearings the calls.
+	expired   map[store.MatchID][]store.Cleared
+	clearings []store.MatchID
 	// visits holds the last visits, by seat.
 	visits map[int]int64
 	// fail returns an error for an operation that must not work.
@@ -248,6 +251,25 @@ func (s *memory) PruneCommands(_ context.Context, lease store.Lease) (int, error
 	}
 	removed := s.prunable[0]
 	s.prunable = s.prunable[1:]
+	return removed, nil
+}
+
+func (s *memory) ExpiredMatches(context.Context) ([]store.MatchID, error) {
+	end, err := s.begin("expired")
+	defer end()
+	return slices.Sorted(maps.Keys(s.expired)), err
+}
+
+// ClearMatch removes one of the pieces that the test put there. An operation has the name of its match.
+func (s *memory) ClearMatch(_ context.Context, id store.MatchID) (store.Cleared, error) {
+	end, err := s.begin("clear " + string(id))
+	defer end()
+	s.clearings = append(s.clearings, id)
+	if err != nil || len(s.expired[id]) == 0 {
+		return store.Cleared{}, err
+	}
+	removed := s.expired[id][0]
+	s.expired[id] = s.expired[id][1:]
 	return removed, nil
 }
 
