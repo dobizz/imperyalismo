@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { chooseName, expect, signIn, test } from "./fixtures";
+import { chooseName, expect, nextMinute, signIn, test } from "./fixtures";
 
 // The economy moves once a minute, and the server of this test builds a farm in one of them.
 const MINUTE = 60_000;
@@ -37,7 +37,7 @@ async function expectNoSidewaysScroll(panel: Locator) {
 }
 
 test("a player builds a farm and sees its output rise", async ({ page, baseURL }, testInfo) => {
-  test.setTimeout(4.5 * MINUTE);
+  test.setTimeout(6 * MINUTE);
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   await page.goto("/");
   await signIn(page, "alice");
@@ -47,10 +47,15 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await button(page, "Economy").click({ timeout: 30_000 });
   const panel = page.getByRole("region", { name: "Economy" });
   await expect(panel.getByRole("heading", { name: "Economy" })).toBeFocused();
-  await expect(panel.getByRole("row", { name: /^Timber/ })).toContainText("100");
+  // Every nation starts with 100, and what the land gives comes on top once a minute is over.
+  const timber = panel
+    .getByRole("row", { name: /^Timber/ })
+    .getByRole("cell")
+    .first();
+  expect(Number((await timber.innerText()).replaceAll(",", ""))).toBeGreaterThanOrEqual(100);
   await shot("stock-start");
   const transport = panel.getByRole("region", { name: "Transport" });
-  await expect(transport).toContainText("Over land: 0 of ");
+  await expect(transport).toContainText(/Over land: [\d,.]+ of /);
 
   // The first province with land for a grain farm. Every nation has one.
   await button(page, "Provinces").click();
@@ -62,35 +67,38 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
       break;
     }
   }
-  await building.selectOption("Grain farm");
-  await expect(panel).toContainText("Costs 80 ducats and 5 timber and takes 1 minute.");
+  // A road takes an hour, so the farm behind it waits, however many minutes the steps up to here take.
+  await building.selectOption("Road");
   const queue = panel.getByRole("region", { name: "Construction" });
   await button(page, "Add to the queue").click();
   await expect(queue.getByRole("listitem")).toHaveCount(1);
-  await expect(button(page, "Cancel Grain farm")).toBeVisible();
-
-  // A second order waits for its turn, comes first, and is cancelled again.
-  await building.selectOption("Road");
+  await expect(button(page, "Cancel Road")).toBeVisible();
+  await building.selectOption("Grain farm");
+  await expect(panel).toContainText("Costs 80 ducats and 5 timber and takes 1 minute.");
   await button(page, "Add to the queue").click();
-  await expect(queue.getByRole("listitem").filter({ hasText: "Road" })).toContainText(
+  await expect(queue.getByRole("listitem")).toHaveCount(2);
+  await expect(queue.getByRole("listitem").filter({ hasText: "Grain farm" })).toContainText(
     "Waits for its turn.",
   );
-  // The province is surveyed too, which is done within the same minute.
   const prospecting = panel.getByRole("region", { name: "Prospecting" });
   await expect(prospecting).toContainText("It costs 100 ducats and takes 1 minute.");
-  await button(page, "Survey the province").click();
-  await expect(button(page, "Cancel survey")).toBeVisible();
-  await expect(prospecting.getByRole("heading", { name: "Prospecting" })).toBeFocused();
-  await prospecting.screenshot({ path: testInfo.outputPath("survey-waiting.png") });
   await shot("provinces-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoSidewaysScroll(panel);
   await queue.scrollIntoViewIfNeeded();
   await shot("queue-phone");
-  await button(page, "Build Road earlier").click();
-  await expect(queue.getByRole("listitem").first()).toContainText("Road");
+
+  // The next minute finishes the survey and builds a farm that comes first. So both begin right after a minute
+  // has begun, and until they are done the test does only what needs them.
+  await nextMinute(page);
+  await button(page, "Survey the province").click();
+  await expect(button(page, "Cancel survey")).toBeVisible();
+  await expect(prospecting.getByRole("heading", { name: "Prospecting" })).toBeFocused();
+  await button(page, "Build Grain farm earlier").click();
+  await expect(queue.getByRole("listitem").first()).toContainText("Grain farm");
+  await prospecting.screenshot({ path: testInfo.outputPath("survey-waiting.png") });
   await button(page, "Cancel Road").click();
-  await expect(queue.getByRole("listitem")).toHaveCount(1);
+  await expect(queue.getByRole("listitem").filter({ hasText: "Road" })).toHaveCount(0);
   await expect(queue.getByRole("heading")).toBeFocused();
 
   // Built within a minute, it is new for another one, while the harvest is still that of the old farms.
@@ -99,14 +107,16 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   const fresh = production.getByRole("listitem").filter({ hasText: "New. It starts work" });
   await expect(fresh).toHaveCount(1);
   await expect(fresh).toContainText("Grain farm");
+  await button(page, "Stock").click();
+  const before = await harvest(panel);
+  await expectNoSidewaysScroll(panel);
+  await shot("stock-phone");
+  await button(page, "Provinces").click();
   await expect(prospecting).toContainText("The province has been surveyed.");
   await prospecting.screenshot({ path: testInfo.outputPath("survey-done-phone.png") });
   await panel.evaluate((element) => element.scrollTo(0, 0));
   await shot("production-phone");
   await button(page, "Stock").click();
-  await expectNoSidewaysScroll(panel);
-  const before = await harvest(panel);
-  await shot("stock-phone");
   await expect.poll(() => harvest(panel), { timeout: 1.5 * MINUTE }).toBeGreaterThan(before);
   const gain = (await harvest(panel)) - before;
   await button(page, "Provinces").click();

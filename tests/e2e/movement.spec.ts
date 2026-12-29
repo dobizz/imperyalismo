@@ -205,9 +205,12 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
     const unit = [...(view?.units.values() ?? [])].find(({ owner }) => owner === MOVER);
     return unit && `${unit.column},${unit.row}${unit.step ? " marching" : ""}`;
   };
+  // The march takes seconds, so it can be over before a slow machine looks. What came of it stays.
   await expect
-    .poll(() => mover.view?.units.get(id1 as bigint)?.route?.length, { timeout: PATIENCE })
-    .toBeGreaterThan(1);
+    .poll(() => mover.units.some(({ id, route }) => id === id1 && (route?.length ?? 0) > 1), {
+      timeout: PATIENCE,
+    })
+    .toBe(true);
   await page.screenshot({ path: testInfo.outputPath("marching.png") });
   const there = `${to.column},${to.row}`;
   await expect.poll(() => at(mover.view), { timeout: 45 * SECOND }).toBe(there);

@@ -49,6 +49,25 @@ export async function chooseName(page: Page, name: string) {
   }
 }
 
+/** The tick in the match bar, live or last seen. */
+export async function tick(page: Page): Promise<number> {
+  const text = await page
+    .locator(".match-bar")
+    .getByText(/tick \d+$/i)
+    .innerText();
+  return Number(/\d+$/.exec(text)?.[0]);
+}
+
+/**
+ * Waits until another minute of the match begins, which has 300 ticks. Much of the game moves only then. So
+ * what a player orders right after this stays as it is for a whole minute, however late the test came here.
+ */
+export async function nextMinute(page: Page) {
+  const minute = async () => Math.floor((await tick(page)) / 300);
+  const now = await minute();
+  await expect.poll(minute, { timeout: 90_000, intervals: [200] }).toBeGreaterThan(now);
+}
+
 /**
  * Makes the button of a provider name one that Keycloak does not have. The local Keycloak may have the
  * real one set up, and a test must not send anything to it.

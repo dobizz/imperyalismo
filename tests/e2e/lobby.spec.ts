@@ -1,5 +1,5 @@
 import type { Browser, Page, WebSocketRoute } from "@playwright/test";
-import { chooseName, collectErrors, expect, signIn, test } from "./fixtures";
+import { chooseName, collectErrors, expect, signIn, test, tick } from "./fixtures";
 
 const phone = { width: 390, height: 844 };
 
@@ -58,15 +58,6 @@ async function cuttableSocket(page: Page) {
 }
 
 const connection = (page: Page) => page.locator(".match-bar").getByRole("status");
-
-/** The tick in the match bar, live or last seen. */
-async function tick(page: Page): Promise<number> {
-  const text = await page
-    .locator(".match-bar")
-    .getByText(/tick \d+$/i)
-    .innerText();
-  return Number(/\d+$/.exec(text)?.[0]);
-}
 
 /** Waits for a live connection on which time passes. */
 async function expectLive(page: Page, after = 0) {
