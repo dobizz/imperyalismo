@@ -294,6 +294,32 @@ func TestModeratorCannotJoinAMatchAfterOpeningTheCase(t *testing.T) {
 	c.refuse(http.StatusConflict, "inspected_match", "judge", post, matchesPath+"/"+second+"/join", `{}`)
 }
 
+// A case also names a match that the player has left in the lobby, so the moderator cannot join that one either. One who is in it
+// does not see that, and coming back must not tell.
+func TestModeratorCannotJoinTheLobbyOfAReport(t *testing.T) {
+	t.Parallel()
+	c := newCourt(t)
+	lobby := fmt.Sprint(c.want(http.StatusCreated, "alice", post, matchesPath, `{"name":"Another","duration_days":7,"max_seats":4}`)["id"])
+	for _, table := range []string{"player_reports", "cheat_signals"} {
+		c.exec("DELETE FROM match_inspections")
+		c.acquit()
+		c.match = lobby
+		c.accuse("carol") // Carol has no seat.
+		c.exec("DELETE FROM " + map[string]string{"player_reports": "cheat_signals", "cheat_signals": "player_reports"}[table])
+		about := c.calls(c.ids["carol"])["GET /api/admin/cases/{account}"]
+		join, seat := matchesPath+"/"+lobby+"/join", matchesPath+"/"+lobby+"/seat"
+
+		c.want(http.StatusOK, "judge", post, join, `{}`)
+		c.must("judge", about)
+		c.do("judge", http.MethodDelete, seat, "")
+		c.want(http.StatusOK, "judge", post, join, `{}`)
+		c.do("judge", http.MethodDelete, seat, "")
+
+		c.must("mod", about)
+		c.refuse(http.StatusConflict, "inspected_match", "mod", post, join, `{}`)
+	}
+}
+
 // Whoever is no moderator cannot tell a route from one that does not exist.
 func TestAdminRoutesAreForModerators(t *testing.T) {
 	t.Parallel()

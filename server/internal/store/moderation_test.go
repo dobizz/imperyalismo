@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -151,4 +152,46 @@ func TestLiftingGrantsTheAppeal(t *testing.T) {
 		t.Errorf("%+v, %v", own, err)
 	}
 	wantErr(t, "another player's", c.store.LiftSanction(t.Context(), c.dora, c.bob, own[0].ID), store.ErrNotFound)
+}
+
+// A player who takes an ordinary word for a name and then deletes the account must not take the word out of what others wrote.
+func TestDeletedNameLeavesTheTextsOfStrangers(t *testing.T) {
+	t.Parallel()
+	c := newTalking(t)
+	eve := signIn(t, c.store, "eve")
+	c.exec("UPDATE users SET display_name = 'cheat', email = 'eve@example.com' WHERE id = $1", eve.ID)
+	const text = "a cheat, cheats, Cheat! EVE@example.com steve@example.com"
+	c.exec("INSERT INTO player_reports (reporter_id, reported_id, reason, details) VALUES ($1, $2, 'other', $3)", c.alice, c.bob, text)
+	c.exec("INSERT INTO player_reports (reporter_id, reported_id, reason, details) VALUES ($1, $2, 'cheating', $3)", eve.ID, c.dora, text)
+	c.exec("INSERT INTO sanctions (user_id, kind, reason) VALUES ($1, 'warning', $2)", c.bob, text)
+	c.exec("INSERT INTO sanction_appeals (sanction_id, body) SELECT id, $1 FROM sanctions", text)
+	texts := func() []string {
+		t.Helper()
+		var list []string
+		if err := c.pool.QueryRow(t.Context(), `SELECT array[
+			(SELECT details FROM player_reports WHERE reason = 'other'), (SELECT details FROM player_reports WHERE reason = 'cheating'),
+			(SELECT reason FROM sanctions), (SELECT body FROM sanction_appeals)]`).Scan(&list); err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	if err := c.store.DeleteUser(t.Context(), eve.ID); err != nil {
+		t.Fatal(err)
+	}
+	const (
+		address = "a cheat, cheats, Cheat! [deleted] steve@example.com"
+		both    = "a [deleted], cheats, [deleted]! [deleted] steve@example.com"
+	)
+	if got, want := texts(), []string{address, both, address, address}; !slices.Equal(got, want) {
+		t.Errorf("after a stranger is gone: %q", got)
+	}
+
+	// Somebody who was in a match with bob.
+	c.exec("UPDATE users SET display_name = 'cheat' WHERE id = $1", c.alice)
+	if err := c.store.DeleteUser(t.Context(), c.alice); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := texts(), []string{both, both, both, both}; !slices.Equal(got, want) {
+		t.Errorf("after a player of the match is gone: %q", got)
+	}
 }

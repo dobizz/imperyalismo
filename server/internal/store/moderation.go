@@ -121,15 +121,20 @@ func (s *Store) onCase(ctx context.Context, moderator, account UserID, action st
 		if !may {
 			return event{}, ErrNotFound
 		}
-		if _, err := tx.Exec(ctx, `
+		details, err := do(tx)
+		if err != nil {
+			return event{}, err
+		}
+		// Reports and signals also name matches of the lobby that the player has left. It comes last, so that it has every match
+		// that the call showed. A match that the case hides is not among them: a refusal to come back to it would tell of it.
+		_, err = tx.Exec(ctx, `
+			WITH `+ownMatches+`
 			INSERT INTO match_inspections (match_id, user_id)
 			SELECT m.id, $1 FROM matches m JOIN (
 				SELECT match_id FROM match_seats WHERE user_id = $2 UNION SELECT match_id FROM match_departures WHERE user_id = $2
-			) p ON p.match_id = m.id WHERE m.status NOT IN ('finished', 'cancelled')
-			ON CONFLICT DO NOTHING`, moderator, account); err != nil {
-			return event{}, err
-		}
-		details, err := do(tx)
+				UNION SELECT match_id FROM player_reports WHERE reported_id = $2 UNION SELECT match_id FROM cheat_signals WHERE user_id = $2
+			) x ON x.match_id = m.id WHERE m.status NOT IN ('finished', 'cancelled') AND `+mayShow+`
+			ON CONFLICT DO NOTHING`, moderator, account)
 		return event{action, account, details}, err
 	})
 }
