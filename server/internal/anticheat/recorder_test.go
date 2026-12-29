@@ -40,8 +40,17 @@ type memory struct {
 	hang    bool // The database does not answer.
 }
 
+func (m *memory) set(change func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	change()
+}
+
 func (m *memory) SaveSignals(ctx context.Context, signals []store.Signal) error {
-	if m.hang {
+	m.mu.Lock()
+	hang := m.hang
+	m.mu.Unlock()
+	if hang {
 		<-ctx.Done()
 		return ctx.Err()
 	}
@@ -57,6 +66,8 @@ func (m *memory) Rhythms(_ context.Context, match store.MatchID, q store.RhythmQ
 	if q != rhythms {
 		return nil, fmt.Errorf("asked for %+v", q)
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.asked = append(m.asked, match)
 	return m.rhythms, m.err
 }
@@ -227,7 +238,7 @@ func TestRunStoresSignals(t *testing.T) {
 		if len(m.saved) != 1 {
 			t.Errorf("saved %+v", m.saved)
 		}
-		m.rhythms = []store.Rhythm{{User: "bob", Rest: time.Minute, Commands: 5}}
+		m.set(func() { m.rhythms = []store.Rhythm{{User: "bob", Rest: time.Minute, Commands: 5}} })
 		time.Sleep(rhythmEvery + saveEvery)
 		synctest.Wait()
 		if len(m.asked) != 2 || len(m.saved) != 3 || m.saved[2].Match != "match-2" || m.saved[2].Kind != NoRest {
@@ -256,10 +267,10 @@ func TestADatabaseThatFails(t *testing.T) {
 		}
 		time.Sleep(saveTimeout)
 		synctest.Wait()
-		m.hang, m.err = false, errDatabase
+		m.set(func() { m.hang, m.err = false, errDatabase })
 		time.Sleep(rhythmEvery)
 		synctest.Wait()
-		m.err = nil
+		m.set(func() { m.err = nil })
 		time.Sleep(saveEvery)
 		synctest.Wait()
 		stop()

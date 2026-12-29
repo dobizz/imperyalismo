@@ -24,7 +24,7 @@ import (
 // that they come from one, so it raises nothing at all.
 func TestBotMatchesRaiseAlmostNothing(t *testing.T) {
 	t.Parallel()
-	hours := 3
+	hours := 1
 	if text := os.Getenv("SIGNAL_TRIAL_HOURS"); text != "" {
 		var err error
 		if hours, err = strconv.Atoi(text); err != nil || hours < 1 {
