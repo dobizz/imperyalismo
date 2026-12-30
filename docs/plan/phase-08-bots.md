@@ -82,4 +82,4 @@ Opponents at four levels that follow the same rules as people.
 - **Depends on:** P8-06, P4-12, P5-11
 - **Files:** `web/src/features/tutorial`, `content/events`
 - **Do:** A short guided match covering food, trade, defence and governance.
-- **Verify:** A new player finishes without outside help in a hallway test with five people.
+- **Verify:** A new player finishes without outside help in a hallway test with five people. The script and the table for it are in [reviews](../reviews/tutorial-hallway-test.md).

@@ -50,7 +50,7 @@ const (
 	ErrNationTaken     Refusal = "nation_taken"
 	ErrNotHost         Refusal = "not_host"
 	ErrTooFewPlayers   Refusal = "too_few_players"
-	ErrNoResults       Refusal = "no_results"      // the match goes on, or ended before there were results
+	ErrNoResults       Refusal = "no_results"      // the match goes on, ended before there were results, or is a tutorial
 	ErrEliminated      Refusal = "eliminated"      // the player has lost in the match, and can never come back
 	ErrLeft            Refusal = "left_match"      // the player has left the match after its start, and can never come back
 	ErrInspected       Refusal = "inspected_match" // the player has looked into the match as a moderator
@@ -224,7 +224,7 @@ func (l *Lobby) Results(ctx context.Context, user store.UserID, id string) (stor
 	if _, member := m.SeatOf(user); !member { // One that the player could join.
 		return store.Match{}, store.Results{}, store.ErrNotFound
 	}
-	if m.Status != store.StatusFinished {
+	if m.Status != store.StatusFinished || m.Tutorial { // It counts for nothing.
 		return store.Match{}, store.Results{}, ErrNoResults
 	}
 	if m.FinishedAt != nil && !m.FinishedAt.After(l.now().Add(-freeHistory)) {
@@ -266,6 +266,8 @@ func (l *Lobby) Join(ctx context.Context, user store.UserID, id, inviteCode stri
 			return ErrEliminated
 		case member:
 			return alreadyIn
+		case m.Tutorial:
+			return store.ErrNotFound // It is for one player.
 		case m.Private && subtle.ConstantTimeCompare([]byte(inviteCode), []byte(m.InviteCode)) != 1:
 			return store.ErrNotFound // First, so that no other answer gives the match away.
 		case player.Left:
@@ -315,7 +317,7 @@ func (l *Lobby) JoinByCode(ctx context.Context, user store.UserID, inviteCode st
 // leaves, the match is cancelled for everyone.
 //
 // In a match that has started a bot takes the seat over, and the nation goes on as it is. The player can never come back, and
-// a match that loses its host goes on without one. A player who has lost cannot leave, which gives ErrEliminated. It returns
+// a match that loses its host goes on without one. The tutorial ends for everybody instead, so the player can begin another. A player who has lost cannot leave, which gives ErrEliminated. It returns
 // store.ErrNotFound unless the player is in the match.
 func (l *Lobby) Leave(ctx context.Context, user store.UserID, id string) error {
 	if !ValidID(id) {

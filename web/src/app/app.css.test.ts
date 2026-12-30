@@ -23,6 +23,7 @@ test.each([
   ["error", "page", 4.5],
   ["on-accent", "accent", 4.5],
   ["line", "page", 3],
+  ["guide", "page", 3],
 ])("%s on %s is readable in light and dark", (front, back, minimum) => {
   for (const theme of ["light", "dark"] as const) {
     const [low = 0, high = 0] = [luminance(front, theme), luminance(back, theme)].sort(

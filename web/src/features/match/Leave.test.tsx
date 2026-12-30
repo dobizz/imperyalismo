@@ -83,3 +83,24 @@ test("who has left in another tab goes to the lobby too", async () => {
   await click("Yes, leave");
   expect(window.location.pathname).toBe("/");
 });
+
+test("a tutorial ends for good, and says that nobody takes over", async () => {
+  show(running({ tutorial: true }));
+  await click("End the tutorial…");
+  const text = screen.getByRole("alertdialog", { name: "End the tutorial?" }).textContent;
+  expect(text).toContain("You can start a new tutorial at any time.");
+  expect(text).not.toContain("computer player takes over");
+  // It is over already, for example in another tab.
+  vi.mocked(request).mockRejectedValue(new ApiError("match_closed"));
+  await click("Yes, end it");
+  expect(request).toHaveBeenCalledWith("DELETE", `/api/matches/${ID}/seat`);
+  expect(window.location.pathname).toBe("/");
+});
+
+test("the question about a tutorial can be closed", async () => {
+  show(running({ tutorial: true }));
+  await click("End the tutorial…");
+  await click("Keep playing");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(request).not.toHaveBeenCalled();
+});

@@ -111,7 +111,7 @@ type AlertSeat struct {
 }
 
 // AlertSeats returns the seats in some matches whose players want emails and can get them: the account is in good standing and has
-// an address, and the nation has not lost.
+// an address, and the nation has not lost. There are none in a tutorial.
 func (s *Store) AlertSeats(ctx context.Context, matches []MatchID) ([]AlertSeat, error) {
 	rows, _ := s.pool.Query(ctx, `
 		SELECT s.match_id, s.seat_no, s.user_id, greatest(s.last_seen_tick, s.joined_tick, k.tick, 0), a.emailed_at, `+alertColumns+`
@@ -120,6 +120,7 @@ func (s *Store) AlertSeats(ctx context.Context, matches []MatchID) ([]AlertSeat,
 		JOIN users u ON u.id = s.user_id
 		LEFT JOIN alert_marks k ON k.user_id = s.user_id AND k.match_id = s.match_id
 		WHERE s.match_id = ANY($1::uuid[]) AND s.controller = 'human' AND s.eliminated_tick IS NULL
+			AND NOT EXISTS (SELECT FROM matches m WHERE m.id = s.match_id AND m.is_tutorial)
 			AND a.email_kinds <> '{}' AND coalesce(u.email, '') <> '' AND `+standing+` = 'active'
 		ORDER BY s.user_id, s.match_id`, matches)
 	seats, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (x AlertSeat, err error) {

@@ -486,18 +486,20 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `GET /api/matches/{id}/results` | None | 200 [results](#results-of-a-match). 409 `no_results` before the end, and 403 `premium_required` for a free player once the match has been over for 30 days |
 | `POST /api/matches/{id}/join` | `{}`, or `{"invite_code": "..."}` for a private match | 200 details |
 | `POST /api/matches/join` | `{"invite_code": "..."}` | 200 details. For a player who has only the code of a private match |
-| `DELETE /api/matches/{id}/seat` | None | 204. The player [leaves](gameplay.md#joining-late-and-leaving). In the lobby the seat is free, and if it is the host, the match is cancelled. In a match that runs or is paused a bot takes over, for good |
+| `DELETE /api/matches/{id}/seat` | None | 204. The player [leaves](gameplay.md#joining-late-and-leaving). In the lobby the seat is free, and if it is the host, the match is cancelled. In a match that runs or is paused a bot takes over, for good. A tutorial is over |
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}], "minor": [{"key", "name"}]}`. Nobody can choose a nation in `minor`. |
 | `GET /api/catalogue` | None | 200 [game data to display](#game-data-to-display) |
 | `GET /api/encyclopedia` | None | 200 what only the pages of the [encyclopedia](#encyclopedia) show |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
 | `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat. An infinite match needs the `infinite_match` entitlement again |
+| `POST /api/matches/tutorial` | None | 200 details of the player's [tutorial](gameplay.md#tutorial), which starts now or goes on already. 409 `too_few_nations` if the game data lacks its nations |
 | `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
 
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
 - `open` holds the newest 100 public matches that the player can join, also those that run and take [late joins](gameplay.md#joining-late-and-leaving), as long as a server runs them. `mine` holds the player's active matches, and `finished` the last 20 that are over, for a free player only those of the last [30 days](monetization.md#what-is-sold).
 - A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private`, `created_at` and `late_join`: the match runs, is young enough and has a bot whose nation is in the game.
 - **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked` and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null, and `ended_by`: `time`, `last_nation`, `nobody`, or null while the match goes on.
+- **A tutorial** has `tutorial` true. It is in `mine` while it goes on, and never in `open` or `finished`. It has no `invite_code` and no `late_join`, joining it is refused with 404, and its results with 409 `no_results`. When its player ends it, the row is `finished` at once, and the server that runs it stops it: it is told, and it also finds out with the next renewal of the lease.
 - The host takes seat 1. Joining twice changes nothing and succeeds.
 - A player who has [lost](gameplay.md#elimination) keeps the seat and can still see the details. Joining again is refused with 409 `eliminated`, by ID and by code. The match is no longer in `mine` and does not count as active.
 - **Joining late** uses the same requests as joining in the lobby. The server judges by `current_tick` in the database, which a renewal of the lease writes, so it can be up to 5 seconds behind. The rules are checked in this order: lost, already in, private without the code, left, closed, full, too many matches.
@@ -616,6 +618,13 @@ Its capital section offers to [move the capital](gameplay.md#moving-the-capital)
 - **Texts** come from the catalogue as they are written, with the sources and what each choice does. The view has only the keys, ticks and the answer.
 - **Deciding** is a form of radio buttons. None is chosen at first, the default is marked in words, and the time that is left is shown.
 - **An alert** beside the map says that an event waits, and for the browser it counts as a proposal.
+
+**The guide of the tutorial** in `web/src/features/tutorial` lies beside the panels, or below them on a narrow screen, where the panels end above it. It shows only in a [tutorial](gameplay.md#tutorial).
+
+- **What is done** is worked out in `steps.ts` from the view, and kept in the storage of the browser for one match. The first step that is not done is the current one.
+- **What is next** within a step is the first control that is not yet as it should be: a closed panel, another page, an empty field. The controls have a `data-guide` attribute, and the next one also gets `data-guide-target`, around which the style sheet puts a frame. A new control that the guide speaks of needs such a name.
+- **For the keyboard and screen readers:** a button opens the panel and puts the focus on the control. The focus moves only when the player asks, or clicks a button that goes away. Two status regions say the step and the next thing to do, and nothing when only numbers change. Nothing moves by itself.
+- **All its words** are in `words.ts`.
 
 **Governance** is a page of the economy panel, in `web/src/features/governance`. It shows the load and capacity that the view has, the load of each province by its parts, unrest with the hours to a rebellion, and what another province would add.
 

@@ -25,6 +25,7 @@ export function PanelButton({
       ref={button}
       className="button quiet"
       aria-expanded={open}
+      data-guide={`panel ${name}`}
       aria-label={waiting > 0 ? `${name} (${waiting}), waiting for you` : undefined}
       onClick={() => panels.show(open ? "" : name)}
     >
@@ -83,6 +84,7 @@ export function Panel<Page extends string>({
             type="button"
             className="button quiet"
             aria-pressed={page === name}
+            data-guide={`page ${name}`}
             onClick={() => setPage(name)}
           >
             {name}

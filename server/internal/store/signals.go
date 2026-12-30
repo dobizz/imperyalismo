@@ -24,7 +24,7 @@ type Signal struct {
 	Evidence json.RawMessage
 }
 
-// SaveSignals stores signals, all or none. It leaves out those of players whose account is gone, and those that say the same as
+// SaveSignals stores signals, all or none. It leaves out those of players whose account is gone, those from a tutorial, and those that say the same as
 // one from less than a day ago: about the same player, match, kind and, if the evidence has one, partner_seat. So it can be repeated.
 func (s *Store) SaveSignals(ctx context.Context, signals []Signal) error {
 	users, matches, kinds := make([]string, len(signals)), make([]string, len(signals)), make([]string, len(signals))
@@ -38,7 +38,7 @@ func (s *Store) SaveSignals(ctx context.Context, signals []Signal) error {
 		FROM unnest($1::uuid[], $2::uuid[], $3::text[], $4::smallint[], $5::jsonb[]) WITH ORDINALITY
 			AS n (user_id, match_id, kind, weight, evidence, place)
 		JOIN users u ON u.id = n.user_id
-		WHERE NOT EXISTS (
+		WHERE NOT EXISTS (SELECT FROM matches m WHERE m.id = n.match_id AND m.is_tutorial) AND NOT EXISTS (
 			SELECT FROM cheat_signals o
 			WHERE o.user_id = n.user_id AND o.created_at > now() - $6::interval AND o.match_id = n.match_id AND o.kind = n.kind
 				AND o.evidence->'partner_seat' IS NOT DISTINCT FROM n.evidence->'partner_seat')

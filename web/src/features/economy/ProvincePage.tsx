@@ -57,7 +57,12 @@ export function ProvincePage({
     <>
       <div>
         <label htmlFor="economy-province">Province</label>
-        <select id="economy-province" value={key} onChange={(event) => select(event.target.value)}>
+        <select
+          id="economy-province"
+          data-guide="province"
+          value={key}
+          onChange={(event) => select(event.target.value)}
+        >
           {provinces.map(({ province, name }) => {
             const blocked = countBlocked(province);
             return (

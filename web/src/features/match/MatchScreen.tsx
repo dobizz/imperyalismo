@@ -18,6 +18,9 @@ import { OrdersPanel } from "../orders/OrdersPanel";
 import { usePanels } from "../panel/usePanels";
 import { Report } from "../report/Report";
 import { KnowledgePanel } from "../technology/KnowledgePanel";
+import { Guide, GuideButton } from "../tutorial/Guide";
+import { useProgress } from "../tutorial/progress";
+import { TutorialOver } from "../tutorial/TutorialOver";
 import { UnitPanel } from "../units/UnitPanel";
 import { Leave } from "./Leave";
 import { MatchBar } from "./MatchBar";
@@ -52,12 +55,17 @@ function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
   const panels = usePanels();
   const { match, outcome } = state;
   const over = outcome !== undefined;
+  const progress = useProgress(id);
+  const tutorial = match?.tutorial === true;
   useEffect(() => {
     if (!over) {
       sound.playMusic("music.voyage");
       return () => sound.playMusic(undefined);
     }
   }, [over]);
+  if (outcome && tutorial) {
+    return <TutorialOver />;
+  }
   if (outcome) {
     return <OverScreen {...{ id, outcome, nationName }} name={match?.name} />;
   }
@@ -75,9 +83,11 @@ function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
           <HistoryPanel match={id} store={store} bridge={bridge} panels={panels} />
           <Report store={store} bridge={bridge} panels={panels} />
           <SoundControls />
+          {tutorial && <GuideButton progress={progress} />}
           <Leave {...{ match, bridge, nationName }} />
-          <Resign {...{ store, bridge, nationName }} />
+          {!tutorial && <Resign {...{ store, bridge, nationName }} />}
         </header>
+        {tutorial && <Guide match={id} store={store} progress={progress} />}
         <Army store={store} bridge={bridge} nationName={nationName} />
       </div>
     </main>

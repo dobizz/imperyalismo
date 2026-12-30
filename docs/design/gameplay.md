@@ -977,6 +977,28 @@ The occupier gets no goods and no sight. The town is a source of land supply for
 
 **Leaving or resigning:** after leaving, the nation plays on with all it has. After [resigning](#elimination) it has lost: it dismisses its army and becomes a minor nation. The player is out for good either way, but whoever resigned can read the results.
 
+## Tutorial
+
+A new player learns the game in a short match of their own, with a guide that says what to do next. It is offered once to a player without matches, and later there is a button for it in the lobby. Nobody has to play it. It costs nothing, needs no premium and never advertises it.
+
+**The match is a real one.** The server runs it with the same rules, game data, speed and fog as any other, so what the player learns stays true. No time runs faster, and nothing is scripted: no attack or shortage is arranged. What an attack looks like is explained in words. A tutorial differs only in this:
+
+- **Seats:** the player has England, and one easy bot has Portugal. Everybody gets the same nations, because the steps have to work: England has free land for a farm, is within its administrative capacity, and Portugal soon sells timber.
+- **Alone:** it is private, has no invite code to give away, and nobody can join it.
+- **One at a time:** who starts a tutorial while one goes on gets that one back.
+- **Length:** two days, so whoever comes back the next day finds it. Then it ends by itself. The calendar has the pace of a match of 7 days.
+- **Ending it:** the player can end it at any time. [Leaving](#joining-late-and-leaving) hands no nation to a bot here, because nobody else plays: the match is over at once, and the server stops it. There is no button to resign.
+
+**It counts for nothing.** It takes no place among the active matches, whatever the limit, and starting it is never refused for that. It has no results, is not in the match history and names no winner. It raises no [abuse signals](anti-cheat.md#detection) and sends no alerts by email. So there is nothing to gain by winning one.
+
+**The guide** has nine steps: a welcome, a farm for food, an offer to buy timber, a sawmill and then archers for the defence, what an attack looks like, load and capacity, a reserve for the standing orders, and the end, which leads on to a real match. It should take 10 to 15 minutes. That is short enough for one sitting, and no step waits for a building: an order counts as done when it is in the queue. That life goes on while one reads is a part of the lesson.
+
+- **It only watches.** The player gives every order in the usual panels. The guide sees no more than the player's own view and the controls on the screen, and the server knows nothing of it.
+- **Any order of doing things counts,** also what was done early or while the guide was hidden. What was done once stays done, also when the offer has traded or the unit has died.
+- **If something is not possible,** such as a farm without a free place, the guide sends the player to another province or says so. Every step can be skipped, and the guide can be hidden.
+- **The browser remembers the steps.** Losing that repeats hints and nothing else.
+- **Its words are in the client** and not in `content/events`. Events of history appear in every match and in the encyclopedia and need a source. An instruction is no claim about history.
+
 ## Winning
 
 ### Elimination

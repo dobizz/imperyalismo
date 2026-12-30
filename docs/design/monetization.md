@@ -19,7 +19,7 @@ The game is free to play. Payments start only after the free game is stable and 
 | MCP agent access | No | Separate add-on |
 | Cosmetics (flags, map styles, unit skins) | A few | Monthly item; others sold singly |
 
-A match is active for a player while they hold a seat in it, are not eliminated, and it is not finished or cancelled. [Leaving](gameplay.md#joining-late-and-leaving) a match frees its place at once, and joining one late takes a place like any other. A player counts as premium for this limit while they hold the `infinite_match` or the `nation_pick` entitlement, because the subscription gives both and nothing else gives either. `mcp_access` and `cosmetic` do not count. The same holds for the match history.
+A match is active for a player while they hold a seat in it, are not eliminated, and it is not finished or cancelled. [Leaving](gameplay.md#joining-late-and-leaving) a match frees its place at once, and joining one late takes a place like any other. A player counts as premium for this limit while they hold the `infinite_match` or the `nation_pick` entitlement, because the subscription gives both and nothing else gives either. `mcp_access` and `cosmetic` do not count. The same holds for the match history. A [tutorial](gameplay.md#tutorial) is free for everybody and counts for neither.
 
 **Match history** is the list of finished matches and their [results](gameplay.md#results). A free player no longer gets them from the moment at which a match has been over for 30 days, and gets them back with premium, because nothing is deleted. The [details](architecture.md#lobby-api) of such a match, which say who played and who won, stay for those who know its address. Players have no replays yet.
 

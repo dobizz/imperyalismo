@@ -53,7 +53,7 @@ function Summary({ economy, rules }: { economy: Economy; rules: SentRules | unde
       <h3>Load and capacity</h3>
       <dl className="facts">
         <dt>Load</dt>
-        <dd>
+        <dd data-guide="load">
           {load} of a capacity of {capacity}
         </dd>
         <dt>Overextension</dt>

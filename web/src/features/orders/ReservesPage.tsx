@@ -101,11 +101,13 @@ export function ReservesPage({ store, ...props }: PageProps & { store: MatchStor
       <form className="stack" onSubmit={submit} aria-label="Set a reserve">
         <SelectField
           label="Reserve of"
+          guide="reserve"
           value={reserve.good}
           set={(good) => setReserve({ ...reserve, good })}
           options={[["", "Money"], ...optionsOf(catalogue.goods, catalogue.good)]}
         />
         <NumberField
+          guide="keep"
           label={reserve.good ? "Amount to keep" : "Ducats to keep"}
           value={reserve.amount}
           wrong={"wrong" in typed ? typed.wrong : undefined}
@@ -113,7 +115,7 @@ export function ReservesPage({ store, ...props }: PageProps & { store: MatchStor
           set={(amount) => setReserve({ ...reserve, amount })}
         />
         <div className="row">
-          <button type="submit" className="button" aria-disabled={busy}>
+          <button type="submit" className="button" data-guide="set" aria-disabled={busy}>
             {old ? "Change the reserve" : "Set the reserve"}
           </button>
           {busy && !old && <span className="hint">Sent…</span>}

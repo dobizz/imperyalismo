@@ -377,7 +377,7 @@ func (h *Host) publish(id store.MatchID, running *Running) {
 	}
 }
 
-// readSeats reads the match from the database and notes who has its seats.
+// readSeats reads the match from the database and notes who has its seats. A tutorial that its player has ended stops.
 func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running) (store.Match, error) {
 	running.reading.Lock()
 	defer running.reading.Unlock()
@@ -391,6 +391,11 @@ func (h *Host) readSeats(ctx context.Context, id store.MatchID, running *Running
 		return m, errors.Join(errStorage, err)
 	}
 	running.read(m.Seats, visits)
+	if m.Tutorial && m.Status == store.StatusFinished {
+		if r, ok := h.Match(id); ok {
+			r.cancel() // Its player has ended it.
+		}
+	}
 	return m, nil
 }
 

@@ -124,6 +124,7 @@ function RecruitForm({
         <label htmlFor={id}>New unit</label>
         <select
           id={id}
+          data-guide="unit"
           required
           value={chosen ? unit : ""}
           onChange={(event) => setUnit(event.target.value)}
@@ -144,7 +145,7 @@ function RecruitForm({
       </div>
       {chosen && <Terms terms={chosen} catalogue={catalogue} />}
       <div className="row">
-        <button type="submit" className="button" aria-disabled={chosen?.locked}>
+        <button type="submit" className="button" data-guide="train" aria-disabled={chosen?.locked}>
           Train
         </button>
       </div>

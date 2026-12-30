@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
 import { resultsPage } from "../results/results";
+import { TutorialEntry } from "../tutorial/TutorialEntry";
 import { join, useInvite } from "./invite";
 import { JoinForm } from "./JoinForm";
 import {
@@ -31,7 +32,7 @@ interface Lists {
 
 /** The player's matches, the ones they can join, and the ways to start or find another. */
 export function LobbyScreen() {
-  const { data, error } = usePolled<Lists>(MATCHES, PAUSE);
+  const { data, error, update } = usePolled<Lists>(MATCHES, PAUSE);
   const { busy, problem, run } = useAction();
   const invite = useInvite();
 
@@ -40,6 +41,10 @@ export function LobbyScreen() {
       navigate(matchPage(await join(id)));
     });
 
+  // It is no match like the others, and has a place of its own.
+  const tutorial = data?.mine.find((match) => match.tutorial);
+  const mine = data?.mine.filter((match) => !match.tutorial) ?? [];
+
   return (
     <>
       <PageHeading>Matches</PageHeading>
@@ -47,6 +52,13 @@ export function LobbyScreen() {
         <p className="notice">
           You opened an invitation. <Link to={lobbyPage(invite.id)}>Go to that match</Link>
         </p>
+      )}
+      {data && (
+        <TutorialEntry
+          running={tutorial?.id}
+          isNew={mine.length === 0 && !data.finished?.length}
+          onEnd={() => update({ ...data, mine })}
+        />
       )}
       <p>
         <Link to="/lobby/new" className="button">
@@ -64,9 +76,9 @@ export function LobbyScreen() {
         <>
           <section aria-labelledby="mine">
             <h3 id="mine">Your matches</h3>
-            {data.mine.length === 0 && <p className="hint">You are not in a match.</p>}
+            {mine.length === 0 && <p className="hint">You are not in a match.</p>}
             <ul className="matches">
-              {data.mine.map((match) => (
+              {mine.map((match) => (
                 <MatchItem key={match.id} match={match} title={<strong>{match.name}</strong>}>
                   <OpenLink match={match} />
                 </MatchItem>

@@ -55,7 +55,7 @@ export function MatchLobby({ id }: { id: string }) {
     <>
       <PageHeading>{match.name}</PageHeading>
       <p className="hint">
-        {`${lengthText(match.duration_days)} · ${match.private ? "Private" : "Open to everyone"} · ${match.seats_taken} of ${match.max_seats} seats taken`}
+        {`${match.tutorial ? "Two days at most" : lengthText(match.duration_days)} · ${match.private ? "Private" : "Open to everyone"} · ${match.seats_taken} of ${match.max_seats} seats taken`}
       </p>
       <p role="status">{latest}</p>
       {error !== undefined && <p role="alert">{problemText(error)}</p>}
@@ -63,7 +63,9 @@ export function MatchLobby({ id }: { id: string }) {
       {match.status === "finished" && (
         <p className="notice">
           This match is over.{" "}
-          {inMatch && match.ended_by && <Link to={resultsPage(id)}>See the results</Link>}
+          {inMatch && match.ended_by && !match.tutorial && (
+            <Link to={resultsPage(id)}>See the results</Link>
+          )}
         </p>
       )}
       {canJoinLate && (

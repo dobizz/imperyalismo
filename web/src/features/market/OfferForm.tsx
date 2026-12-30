@@ -95,6 +95,7 @@ export function OfferForm({
               <input
                 type="radio"
                 name={`${id}-side`}
+                data-guide={value === OfferSide.BUY ? "buy" : undefined}
                 checked={side === value}
                 onChange={() => change({ side: value })}
               />
@@ -106,9 +107,11 @@ export function OfferForm({
           {...{ goods, catalogue, good }}
           setGood={(key) => change({ good: key })}
           none="Choose a good"
+          guide="good"
         />
         <Field
           label="Quantity"
+          guide="quantity"
           value={draft.quantity}
           typed={quantity}
           setValue={(text) => change({ quantity: text })}
@@ -116,6 +119,7 @@ export function OfferForm({
         />
         <Field
           label="Price for a unit, in ducats"
+          guide="price"
           value={draft.price}
           typed={price}
           setValue={(text) => change({ price: text })}
@@ -183,7 +187,7 @@ export function OfferForm({
         )}
         {warning && <p role="alert">{warning}</p>}
         <div className="row">
-          <button type="submit" className="button" aria-disabled={busy}>
+          <button type="submit" className="button" data-guide="post" aria-disabled={busy}>
             {editing ? "Save changes" : "Post offer"}
           </button>
           {editing && !busy && (
@@ -220,6 +224,7 @@ function Field({
   typed,
   setValue,
   hint,
+  guide,
   children,
 }: {
   label: string;
@@ -227,6 +232,8 @@ function Field({
   typed: Typed;
   setValue: (text: string) => void;
   hint: string;
+  /** How the guide of the tutorial finds it. */
+  guide: string;
   children?: React.ReactNode;
 }) {
   const id = useId();
@@ -236,6 +243,7 @@ function Field({
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
+        data-guide={guide}
         required
         inputMode="decimal"
         autoComplete="off"

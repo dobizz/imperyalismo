@@ -4,6 +4,8 @@ import type { EventBridge } from "../../game/bridge";
 import { request } from "../../net/api";
 import { type Details, isRefusal, matchApi } from "../lobby/lobby";
 import { useAction } from "../lobby/useAction";
+import { endTutorial } from "../tutorial/match";
+import { LEAVE, OFFER } from "../tutorial/words";
 import { Question } from "./Question";
 
 const refusals = {
@@ -30,9 +32,12 @@ export function Leave({
   return (
     <>
       <button type="button" className="button quiet" onClick={() => setAsking(true)}>
-        Leave match…
+        {match.tutorial ? `${OFFER.end}…` : "Leave match…"}
       </button>
-      {asking && (
+      {asking && match.tutorial && (
+        <SureOfTutorial {...{ bridge }} id={match.id} close={() => setAsking(false)} />
+      )}
+      {asking && !match.tutorial && (
         <Sure
           {...{ bridge }}
           id={match.id}
@@ -41,6 +46,28 @@ export function Leave({
         />
       )}
     </>
+  );
+}
+
+/** The match ends with the player, so nobody takes over, and nothing is lost for good. */
+function SureOfTutorial(props: { id: string; bridge: EventBridge; close: () => void }) {
+  const { id, bridge, close } = props;
+  const { busy, problem, run } = useAction();
+  const end = () =>
+    run(async () => {
+      await endTutorial(id);
+      navigate("/");
+    });
+  return (
+    <Question
+      {...{ busy, problem, bridge, close }}
+      title={LEAVE.title}
+      yes="Yes, end it"
+      doing="Ending…"
+      onYes={end}
+    >
+      <p>{LEAVE.text}</p>
+    </Question>
   );
 }
 
