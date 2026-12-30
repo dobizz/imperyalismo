@@ -62,7 +62,7 @@ Replace test data with sourced history and improve the look and sound.
 
 ## P9-08: Accessibility and language
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P4-12, P5-11, P6-14
 - **Files:** `web/src`
 - **Do:** Keyboard use, colour-blind safe nation colours, scalable text, and text in translation files.

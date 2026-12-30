@@ -124,12 +124,12 @@ The map has 360 columns and 150 rows and wraps east to west. Hexes have a point 
 - **Limits:** the screen never shows a place twice, nor anything beyond the northern and southern edges.
 - **Source:** the scene draws what a `MapSource` gives it, and an unknown hex is a terrain of its own. In a match the source is `MatchMap`, which follows the client store and shows only what the player's view says. Before the first view there is no map, and then the camera starts at the player's towns. Without a match the source is `web/public/assets/map/world.json`: terrain, provinces and towns from `content/map`, which are public. A match takes only the names of towns from that file. Deposits, owners and units must never be in it.
 - **Fog:** an unexplored hex is plain and dark. An explored one that is not visible is darker and striped, so nobody has to tell the levels apart by colour. The minimap does the same. The client never works out what is visible.
-- **Owners:** a line in the colour of the nation runs inside the edge of its land, and its towns have that colour. The far zoom and the minimap colour the land itself. The colour is that of the seat, from `heraldry.colours`.
+- **Owners:** a line in the colour of the nation runs inside the edge of its land, and its towns have that colour. The far zoom and the minimap colour the land itself. The colour is that of the seat, from `heraldry.colours`. Beside it stands the [letter of the seat](#nations-without-colour).
 - **Changes:** two maps are compared hex by hex, which takes about 0.3 ms. Only chunks on the screen are built again, and the overview at most once a second.
 
 ### Drawing units
 
-- **Figures:** a unit is a shield in the colour of its owner with the shape of its class. The player's own have a light rim. Units of one owner and class on one hex are one figure with their number. A hex has room for four figures; what is beyond that shares the last one. When a hex is narrower than about 20 pixels, figures become dots.
+- **Figures:** a unit is a shield in the colour of its owner, with the letter of its seat and the shape of its class. The player's own have a light rim. Units of one owner and class on one hex are one figure with their number. A hex has room for four figures; what is beyond that shares the last one. When a hex is narrower than about 20 pixels, figures become dots.
 - **Class:** the server sends only the type of a unit. `web/src/game/unitClasses.json` says which class it has. `make units` makes that file from `content/units`, and a test fails if it is out of date.
 - **Last seen:** these units are faint, stand still and have no link to a unit in view.
 - **Interpolation:** `Motion` in `web/src/game` draws units 400 ms in the past. A unit on a step glides along it, from the tick when it left to the tick when it arrives, as the view says. Other units glide between their hexes in two views that have both arrived. One tick of the delay is needed for that; the other 200 ms are for views that come late. The view with the least delay in the last five seconds sets the clock. If the delay is wrong, units go up to 10% faster or slower until it is right again. A step that was stopped or changed ends where the unit is drawn, and the unit glides back.
@@ -544,6 +544,10 @@ Phaser owns the map and reports what was clicked. The React bar in `web/src/feat
 | Disband | B, then confirm | "Disband", then confirm |
 | Ask about a hex of others | Click it, or I for the middle of the screen | Tap it, or "Look" |
 | Leave an order, then clear | Escape | "Clear" |
+| Zoom | The wheel, or + and - while the map has the focus | Pinch |
+| Move the map by one hex | Shift with an arrow key, while the map has the focus | |
+| Click the middle of the map | Space while the map has the focus; Shift adds to the selection | |
+| Move the map by a tenth of the world | The arrow keys while the small map has the focus | Drag on the small map |
 
 The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and pinching. That is why a box needs Shift or its button, and why stop is X and not S, which pans. Each button shows its key.
 
@@ -723,6 +727,65 @@ Everybody with a seat in a match gets its [results](gameplay.md#results) once it
 - **`days`**, the oldest first: `tick` and `totals`, with `seat_no` and `total` of each nation that was in the game.
 
 `web/src/features/results` shows them at `/results/{id}`, from the screen at the end of a match and from the list of finished matches. The results are written a moment after `GameOver`, so the page asks again every second, 30 times at most, and then offers to try again.
+
+## Language and text
+
+Every text of the client is in `web/src/i18n/en`, one file for each area, and is used by its key: `t("market.buy")`. There is only English yet.
+
+**To add a text:** put it into the file of its area and use its key. A key says what the text is for and stays when the words change. `make lint` fails for a key that does not exist and for a value that is missing or has the wrong name, because TypeScript reads the names from the message.
+
+- A message is a **whole sentence**, never a part of one. Values stand in it as `{name}`, plurals as `{count, plural, one {# unit} other {# units}}`, and choices as `{side, select, buy {Buy it.} other {Sell it.}}`. This is the part of the ICU format that translators know. A branch must not be a single word in braces.
+- A sentence with a link or a strong word in it is one message as well, shown by `Rich`.
+- Numbers, money, shares, dates and lists go through the `format…` functions, which use `Intl` in the language of the client. A year and other numbers without a separator are passed as text.
+- Plurals follow `Intl.PluralRules`, so the message of another language may have other branches than English.
+- Texts on the map, in notifications, in the title of the page and in labels are no exception. Errors for developers are: they stay in the source, in English.
+
+**To add a language:** copy `en/` to a directory for it, translate the messages, and add a line to `LANGUAGES` in `languages.ts` with its own name, its direction and how to load it. No component changes. TypeScript names every message that is missing. The client takes the stored language, or else the first one of the browser that it has, sets `lang` and `dir` on the page before it draws anything, and offers the choice on the account page as soon as there are two. A change loads the page again.
+
+**Right to left** is prepared and not done: `dir` is set, and the style sheet names sides of text by direction (`text-align: start`, `margin-inline-start`). The places of panels over the map are still left and right.
+
+**What the server sends** is not in these files. For refusals it sends a code, and the client has the message. Names and texts of goods, nations, technologies and events are game data, with their sources, and appear as they are in `content/`. To translate them, `content/` would get a directory for each language with the same keys, and the catalogue and the encyclopedia would be served by language, with English for what is missing. Such a translation of historical text needs the same review as the original. The store shows titles and prices from the catalogue of the operator. Emails have their texts in the server.
+
+**How it is checked.** None of the three checks alone would prove that no text is left out:
+
+| Check | Where | What it sees | What it cannot see |
+| --- | --- | --- | --- |
+| Source | `web/src/i18n/check`, in `make test-web` | Every string in the source that looks like a text or stands where a text belongs. Exceptions are listed in `literals.test.ts` with their reason | A single small word used as a value and shown elsewhere |
+| Screens in tests | `testTexts.ts`, in every component test | Every text and label on the screen after each change that is in the source but did not come from a message | Screens that no test shows |
+| Pseudo-language | `everywhere.spec.ts`, in `make test-e2e` | On all pages, panels and dialogs, 320 and 1280 pixels wide, every text whose letters have no accents and which is not game data | States that the tour does not open, and text on the canvas |
+
+The **pseudo-language** `en-XA` is made from English: `⟦Ţŕáđé ··⟧` for "Trade", with accents, brackets and about 40% more length. The development build offers it on the account page, and the files for players do not contain it. A text with plain letters is not translated, one without its brackets is cut off, and brackets in the middle of a sentence that are not around a value show that the sentence is put together from parts.
+
+## Accessibility
+
+The goal is WCAG 2.1 AA. The automated checks find about half of what can be wrong, and nobody has tried the game with a real screen reader yet.
+
+- **On all screens:** `everywhere.spec.ts` opens every page, panel and dialog, full of data, and runs axe in light and dark. It also checks that nothing is cut off or beside the screen at 320 pixels, which is a page of 1280 pixels at 400%, and with a root font of 200%.
+- **Keyboard:** `keyboard.spec.ts` plays with the keyboard alone: it goes through every page and panel with Tab, and creates, plays and leaves a match. Every stop shows an outline. Dialogs keep the focus and Escape closes them. The first link of a page skips to its content.
+- **Text** has its size in rem, and the names on the map follow the root font too.
+- **Changes** are read out only from status regions, never with every tick.
+- **Settings of the system:** marks of fights stand still with `prefers-reduced-motion`, soft greys go with `prefers-contrast`, and focus and pressed buttons stay visible in forced colours.
+
+### The map without a mouse
+
+The canvas is one stop of the Tab key, with a name and a description of its keys. While it has the focus by keyboard, a ring marks the middle of the screen: that is where the keyboard points. The keys are in [the table of controls](#selecting-and-ordering-units).
+
+A screen reader cannot read a canvas, so whatever can be done on the map can also be done in the panels: "Next army" goes through the armies, "Look" says what is in the middle, orders take their place from a list of what is near, provinces are chosen from lists, and alerts move the map to their place.
+
+**Only with a mouse or finger:** drawing a box around units, for which groups of units on Ctrl and a digit stand in. The way of an order is shown for the middle of the screen while the keyboard moves the map, as it is under a mouse.
+
+### Nations without colour
+
+The 16 colours in `heraldry.colours` are as near to those of heraldry as they can be while any two stay apart for everybody. `nationColours.test.ts` simulates protanopia, deuteranopia and tritanopia with the matrices of Machado, Oliveira and Fernandes (2009) and measures the distance in Oklab, where black and white are 100 apart. It fails below 9.
+
+| Least distance between two seats | Full sight | Protanopia | Deuteranopia | Tritanopia |
+| --- | --- | --- | --- | --- |
+| First colours | 9.8 | 2.4 | 1.6 | 3.6 |
+| Now | 10.4 | 9.3 | 9.2 | 9.3 |
+
+16 colours cannot be told apart in grey, so **colour is never the only sign**: each seat has a letter, from A to P. It stands on every figure of a unit, beside every town, on the land of each nation when the towns are too small, on the small map, and beside the name of the nation in lists (`SeatLetter`). Where letters would cover each other, the earlier seat keeps its own. The dots that replace figures and the lines of frontiers have no letter of their own, but the towns and the land beside them do. Nations without a seat share one colour and have no letter. "Look" names the owner of any place.
+
+The rule for whatever is added later, [cosmetics](monetization.md) included: it must not change the colour or the letter of a seat, nor cover them.
 
 ## Network protocol
 

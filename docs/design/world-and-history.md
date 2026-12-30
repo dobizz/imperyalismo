@@ -240,5 +240,6 @@ The first releases use simple placeholders: flat-colour hex tiles, one silhouett
 - `web/public/assets/manifest.json` maps logical names such as `unit.cavalry.idle` to files. Code uses logical names only, so final art can replace placeholders without code changes.
 - `make assets` draws the placeholders from code in `web/scripts/assets`: SVG for visuals and WAV for sounds, about 1 MB in all. Nothing was downloaded.
 - Unit shapes and the shield are white with a dark outline. The game multiplies the shield by a colour from `heraldry.colours`, which has one for each of the 16 seats, and draws the unit shape on it in white.
+- The 16 colours can be told apart with each kind of colour blindness, and each seat has a letter as well. New art and cosmetics must leave both as they are and in sight. See [nations without colour](architecture.md#nations-without-colour).
 - `web/src/game/sound.ts` plays sounds by logical name, starting with the player's first click or key press, because browsers block sound before. Volume and mute are saved in the browser. A sound of the match plays only if its source is in the player's current view.
 - Every file has an entry in `web/public/assets/LICENSES.md` with source, author and license. Allowed: original work, CC0, and CC BY with credit. Nothing may come from Imperialism II or Red Alert.
