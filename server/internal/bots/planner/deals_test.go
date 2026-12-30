@@ -402,6 +402,8 @@ func sayTalk(c *pb.Command) string {
 		return fmt.Sprintf("pay %s %d", o.SubsidizeMinorNation.Nation, o.SubsidizeMinorNation.Ducats)
 	case *pb.Command_DeclareWar:
 		return "declare war on " + o.DeclareWar.Nation
+	case *pb.Command_ChooseEvent:
+		return "choose " + o.ChooseEvent.Event + ": " + o.ChooseEvent.Choice
 	}
 	return ""
 }

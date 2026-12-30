@@ -468,4 +468,7 @@ func TestAllSeatsForADay(t *testing.T) {
 		table.WriteString("\n" + list[i].String())
 	}
 	progress("16 bots for a day in %s\n%s%s\n%v\njoined: %v", time.Since(began).Round(time.Second), heading, table.String(), &r, arena{m, t}.joined())
+	if r.did["ChooseEvent"] == 0 { // The Reformation asks Austria within that day.
+		t.Error("no bot has answered a historical event")
+	}
 }
