@@ -159,7 +159,7 @@ func TestCreateListAndJoin(t *testing.T) {
 	botSeat := `{"bot_level":"hard","controller":"bot","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
 	s.equal("created", created, `{"bots":1,`+detailed+`"invite_code":"`+code+
 		`","is_host":true,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, true)+botSeat+
-		`],"seats_taken":2,"status":"lobby","winner":null}`)
+		`],"seats_taken":2,"status":"lobby","tutorial":false,"winner":null}`)
 
 	path := matchesPath + "/" + id
 	s.equal("bob's list", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"finished":[],"mine":[],"open":[]}`)
@@ -176,10 +176,10 @@ func TestCreateListAndJoin(t *testing.T) {
 	joined := s.want(http.StatusOK, "bob", post, path+"/join", `{"invite_code":"`+code+`"}`)
 	s.equal("joined", joined, `{"bots":1,`+detailed+
 		`"is_host":false,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, false)+botSeat+
-		`,{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby","winner":null}`)
+		`,{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby","tutorial":false,"winner":null}`)
 	s.equal("seen again", s.want(http.StatusOK, "bob", get, path, ""), func() string { b, _ := json.Marshal(joined); return string(b) }())
 	s.equal("bob's list after joining", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"finished":[],"mine":[{"bots":1,`+common+
-		`"is_host":false,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby"}],"open":[]}`)
+		`"is_host":false,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby","tutorial":false}],"open":[]}`)
 
 	if log := s.log.String(); strings.Contains(log, code) || !strings.Contains(log, `"/api/matches/{id}/join"`) {
 		t.Errorf("want an access log without the invite code, got:\n%s", log)
@@ -236,6 +236,29 @@ func TestJoinByCode(t *testing.T) {
 	if strings.Contains(s.log.String(), code) {
 		t.Error("the access log holds the invite code")
 	}
+}
+
+func TestTutorial(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, lobby.TutorialSeats...)
+	s.signIn("alice")
+	s.signIn("bob")
+	path := matchesPath + "/tutorial"
+	s.refuse(http.StatusUnauthorized, "not_signed_in", "", post, path, "")
+	got := s.want(http.StatusOK, "alice", post, path, "")
+	if got["tutorial"] != true || got["status"] != "starting" || got["is_host"] != true || got["late_join"] != false {
+		t.Errorf("the tutorial is %v", got)
+	}
+	if _, ok := got["invite_code"]; ok {
+		t.Error("the host could invite somebody")
+	}
+	if again := s.want(http.StatusOK, "alice", post, path, ""); again["id"] != got["id"] {
+		t.Errorf("%v and %v", got["id"], again["id"])
+	}
+	s.refuse(http.StatusNotFound, "not_found", "bob", get, matchesPath+"/"+fmt.Sprint(got["id"]), "")
+	other := newSite(t, "ming", "mali")
+	other.signIn("alice")
+	other.refuse(http.StatusServiceUnavailable, "too_few_nations", "alice", post, path, "")
 }
 
 func TestPickNationAndStart(t *testing.T) {

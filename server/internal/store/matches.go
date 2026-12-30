@@ -59,7 +59,9 @@ type Match struct {
 	Private      bool
 	// InviteCode is empty for a public match. It is secret: only the host may see it.
 	InviteCode string
-	CreatedAt  time.Time
+	// Tutorial says that the match teaches one player the game. It counts for nothing, and nobody can join it.
+	Tutorial  bool
+	CreatedAt time.Time
 	// FinishedAt is nil as long as the match is not over.
 	FinishedAt *time.Time
 	// WinnerSeat is 0 as long as nobody has won.
@@ -138,23 +140,29 @@ func (s *Store) CreateMatch(ctx context.Context, m NewMatch, allow func(active i
 		if err := allow(active); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `
-			INSERT INTO matches (name, host_user_id, duration_days, end_tick, max_seats, is_private,
-				invite_code, ruleset_version, content_hash, seed)
-			VALUES ($1, $2, nullif($3::smallint, 0), nullif($4::bigint, 0), $5, $6, nullif($7, ''), $8, $9, $10)
-			RETURNING id`, m.Name, m.Host, m.DurationDays, m.EndTick, m.MaxSeats, m.Private,
-			m.InviteCode, m.RulesetVersion, m.ContentHash, m.Seed).Scan(&id); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `
-			INSERT INTO match_seats (match_id, seat_no, user_id, controller, bot_level)
-			SELECT $1::uuid, 1, $2::uuid, 'human', NULL
-			UNION ALL
-			SELECT $1, 1 + n, NULL, 'bot', level FROM unnest($3::text[]) WITH ORDINALITY AS bots (level, n)`,
-			id, m.Host, m.BotLevels)
+		id, err = insertMatch(ctx, tx, m)
 		return err
 	})
 	return id, wrap("create match", err)
+}
+
+// insertMatch stores a match in the lobby, with the host in seat 1 and the bots after it.
+func insertMatch(ctx context.Context, tx pgx.Tx, m NewMatch) (id MatchID, err error) {
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO matches (name, host_user_id, duration_days, end_tick, max_seats, is_private,
+			invite_code, ruleset_version, content_hash, seed)
+		VALUES ($1, $2, nullif($3::smallint, 0), nullif($4::bigint, 0), $5, $6, nullif($7, ''), $8, $9, $10)
+		RETURNING id`, m.Name, m.Host, m.DurationDays, m.EndTick, m.MaxSeats, m.Private,
+		m.InviteCode, m.RulesetVersion, m.ContentHash, m.Seed).Scan(&id); err != nil {
+		return "", err
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO match_seats (match_id, seat_no, user_id, controller, bot_level)
+		SELECT $1::uuid, 1, $2::uuid, 'human', NULL
+		UNION ALL
+		SELECT $1, 1 + n, NULL, 'bot', level FROM unnest($3::text[]) WITH ORDINALITY AS bots (level, n)`,
+		id, m.Host, m.BotLevels)
+	return id, err
 }
 
 // Joiner is what decides about a player who wants to join a match, besides the match itself.
@@ -290,10 +298,10 @@ func (s *Store) OpenMatches(ctx context.Context, user UserID) ([]Match, error) {
 	return matches, wrap("list open matches", err)
 }
 
-// isActive holds for a seat s in match m that counts towards the limit of active matches.
+// isActive holds for a seat s in match m that the player still plays or is about to play.
 const isActive = `s.eliminated_tick IS NULL AND m.status IN ('lobby', 'starting', 'running', 'paused')`
 
-// ActiveMatches lists the matches that count towards the player's limit, newest first.
+// ActiveMatches lists the matches that count towards the player's limit, and the tutorial, which does not, newest first.
 func (s *Store) ActiveMatches(ctx context.Context, user UserID) ([]Match, error) {
 	matches, err := readMatches(ctx, s.pool, `
 		JOIN match_seats s ON s.match_id = m.id
@@ -303,18 +311,18 @@ func (s *Store) ActiveMatches(ctx context.Context, user UserID) ([]Match, error)
 }
 
 // FinishedMatches lists the matches that are over and in which the player has a seat, the one that ended last first. An old
-// one falls off the list. It leaves out those that ended at since or before, unless since is the zero time.
+// one falls off the list. It leaves out tutorials, and those that ended at since or before, unless since is the zero time.
 func (s *Store) FinishedMatches(ctx context.Context, user UserID, since time.Time) ([]Match, error) {
 	matches, err := readMatches(ctx, s.pool, `
 		JOIN match_seats s ON s.match_id = m.id
-		WHERE s.user_id = $1 AND m.status = 'finished' AND ($3::timestamptz IS NULL OR m.finished_at IS NULL OR m.finished_at > $3)
+		WHERE s.user_id = $1 AND m.status = 'finished' AND NOT m.is_tutorial AND ($3::timestamptz IS NULL OR m.finished_at IS NULL OR m.finished_at > $3)
 		ORDER BY m.finished_at DESC NULLS LAST, m.id DESC
 		LIMIT $2`, user, maxFinishedMatches, optional(since))
 	return matches, wrap("list finished matches", err)
 }
 
 // lockPlayer keeps other transactions from changing which matches the player is in, and returns the
-// number of active ones. Counting is a statement of its own so that it sees what others did while
+// number of active ones, without the tutorial. Counting is a statement of its own so that it sees what others did while
 // this one waited for the lock.
 func lockPlayer(ctx context.Context, tx pgx.Tx, user UserID) (active int, err error) {
 	tag, err := tx.Exec(ctx, `SELECT FROM users u WHERE u.id = $1 AND `+standing+` = $2 FOR NO KEY UPDATE`, user, StatusActive)
@@ -326,7 +334,7 @@ func lockPlayer(ctx context.Context, tx pgx.Tx, user UserID) (active int, err er
 	}
 	err = tx.QueryRow(ctx, `
 		SELECT count(*) FROM match_seats s JOIN matches m ON m.id = s.match_id
-		WHERE s.user_id = $1 AND `+isActive, user).Scan(&active)
+		WHERE s.user_id = $1 AND NOT m.is_tutorial AND `+isActive, user).Scan(&active)
 	return active, err
 }
 
@@ -360,7 +368,7 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.name, coalesce(m.host_user_id::text, '') AS host, m.status,
 			coalesce(m.duration_days, 0) AS duration_days, m.max_seats, m.is_private AS private,
-			coalesce(m.invite_code, '') AS invite_code, m.created_at, m.finished_at,
+			coalesce(m.invite_code, '') AS invite_code, m.is_tutorial AS tutorial, m.created_at, m.finished_at,
 			coalesce(m.winner_seat, 0) AS winner_seat, coalesce(m.ended_by, '') AS ended_by, `+isYoung+` AS young
 		FROM matches m `+rest, args...)
 	if err != nil {
@@ -462,7 +470,7 @@ func (s *Store) StartMatch(ctx context.Context, id MatchID, rulesetVersion strin
 //
 // In the lobby the seat is free afterwards. In a match that has started a bot takes it over, and the player can never come
 // back: the departure is kept, and everything that belonged to the player in this match and not to the nation is removed,
-// also the role of the host. Allow must refuse any other match. LeaveMatch returns ErrNotFound if there is no such match or
+// also the role of the host. A tutorial that has started is over instead, without results. Allow must refuse any other match. LeaveMatch returns ErrNotFound if there is no such match or
 // the player has no active account, and ErrEliminated if the player has lost in it, because that seat stays.
 func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow func(Match) (cancel bool, err error)) error {
 	return wrap("leave match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -486,6 +494,8 @@ func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow f
 			_, err = tx.Exec(ctx, `UPDATE matches SET status = 'cancelled' WHERE id = $1`, id)
 		case m.Status == StatusLobby:
 			_, err = tx.Exec(ctx, `DELETE FROM match_seats WHERE match_id = $1 AND user_id = $2`, id, user)
+		case m.Tutorial:
+			_, err = tx.Exec(ctx, `UPDATE matches SET status = 'finished', finished_at = now() WHERE id = $1`, id)
 		default:
 			err = handToBot(ctx, tx, id, user)
 		}

@@ -809,6 +809,29 @@ func TestSeatsChangeAtOnce(t *testing.T) {
 	})
 }
 
+// The player of a tutorial has ended it, which only the database knows. Another match in that state goes on: its results are still to come.
+func TestAnEndedTutorialStops(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		v := startServer(t, s, nil)
+		running := v.running(t)
+		s.set(func() { s.match.Status = store.StatusFinished })
+		v.SeatsChanged(t.Context(), matchID)
+		synctest.Wait()
+		v.running(t)
+		s.set(func() { s.match.Tutorial = true })
+		v.ticks(int(leaseTime / renewalsPerLease / TickLength)) // Nobody told this server.
+		synctest.Wait()
+		if _, ok := v.Match(matchID); ok || running.Err() != nil {
+			t.Errorf("runs: %t, error: %v", ok, running.Err())
+		}
+		if len(s.results) != 0 {
+			t.Errorf("results: %+v", s.results)
+		}
+		v.stop()
+	})
+}
+
 func TestSnapshotFailures(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newMemory()

@@ -40,6 +40,7 @@ func (h *Matches) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/matches/{id}", h.gate.RequireUser(h.get))
 	mux.HandleFunc("GET /api/matches/{id}/results", h.gate.RequireUser(h.results))
 	mux.HandleFunc("POST /api/matches/{id}/join", h.gate.RequireUser(h.join))
+	mux.HandleFunc("POST /api/matches/tutorial", h.gate.RequireUser(h.tutorial))
 	mux.HandleFunc("POST /api/matches/join", h.gate.RequireUser(h.joinByCode))
 	mux.HandleFunc("DELETE /api/matches/{id}/seat", h.gate.RequireUser(h.leave))
 	mux.HandleFunc("GET /api/nations", h.gate.RequireUser(h.nations))
@@ -60,6 +61,7 @@ type matchSummary struct {
 	SeatsTaken   int  `json:"seats_taken"`
 	Bots         int  `json:"bots"`
 	Private      bool `json:"private"`
+	Tutorial     bool `json:"tutorial"`
 	// LateJoin says that the match runs, and that one can still join it and take over the nation of a bot.
 	LateJoin  bool      `json:"late_join"`
 	CreatedAt time.Time `json:"created_at"`
@@ -73,7 +75,7 @@ type matchDetails struct {
 	Winner *int `json:"winner"`
 	// EndedBy says why the match is over: "time", "last_nation", "nobody", or null while it goes on.
 	EndedBy *string `json:"ended_by"`
-	// InviteCode is only for the host of a private match.
+	// InviteCode is only for the host of a private match. A tutorial has none to give away.
 	InviteCode string `json:"invite_code,omitempty"`
 }
 
@@ -106,7 +108,7 @@ func orNull[T comparable](value T) *T {
 func summarize(m store.Match, viewer store.UserID) matchSummary {
 	view := matchSummary{
 		ID: m.ID, Name: m.Name, IsHost: m.Host == viewer, Status: m.Status, DurationDays: orNull(m.DurationDays),
-		MaxSeats: m.MaxSeats, SeatsTaken: len(m.Seats), Private: m.Private, LateJoin: m.TakesLateJoins(), CreatedAt: m.CreatedAt,
+		MaxSeats: m.MaxSeats, SeatsTaken: len(m.Seats), Private: m.Private, Tutorial: m.Tutorial, LateJoin: !m.Tutorial && m.TakesLateJoins(), CreatedAt: m.CreatedAt,
 	}
 	if host, ok := m.SeatOf(m.Host); ok && m.Host != "" {
 		view.Host = orNull(host.PlayerName)
@@ -129,7 +131,7 @@ func summarizeAll(matches []store.Match, viewer store.UserID) []matchSummary {
 
 func details(m store.Match, viewer store.UserID) matchDetails {
 	view := matchDetails{matchSummary: summarize(m, viewer), Seats: make([]seatView, 0, len(m.Seats)), Winner: orNull(m.WinnerSeat), EndedBy: orNull(m.EndedBy)}
-	if view.IsHost {
+	if view.IsHost && !m.Tutorial {
 		view.InviteCode = m.InviteCode
 	}
 	if _, member := m.SeatOf(viewer); !member && m.Status != store.StatusLobby {
@@ -181,6 +183,12 @@ func (h *Matches) create(w http.ResponseWriter, r *http.Request, user store.User
 	}
 	m, err := h.lobby.Create(r.Context(), user.ID, settings)
 	h.answer(w, r, http.StatusCreated, user, m, err)
+}
+
+// tutorial needs no body and ignores one.
+func (h *Matches) tutorial(w http.ResponseWriter, r *http.Request, user store.User) {
+	m, err := h.lobby.Tutorial(r.Context(), user.ID)
+	h.answer(w, r, http.StatusOK, user, m, err)
 }
 
 func (h *Matches) get(w http.ResponseWriter, r *http.Request, user store.User) {
