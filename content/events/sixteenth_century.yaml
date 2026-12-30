@@ -1,0 +1,173 @@
+# Historical events of the 16th century. The fields are explained in content/README.md.
+#
+# The text first tells what happened in history, in the past tense, and then what the nation decides in this match. No text
+# says that a town has fallen or a ruler has died in the match, because an event does not change the map.
+#
+# Effects are kept small, because an event may colour a match but must not decide it. At most:
+# - 150 ducats change hands, less than a sixth of what a nation starts with and under an hour of the taxes of most.
+# - 10 units of a good change hands. 25% of a stock is lost in all. A stock of food lasts 2 hours at the start, so that is half an hour of it.
+# - 3 units join, all of types that need no technology.
+# The default is what the nation did in history, or the nearest that the choices have to it.
+
+- key: portuguese_voyages_to_india
+  name: Portuguese voyages to India
+  sources:
+    - "R. S. Whiteway, The Rise of Portuguese Power in India, 1497-1550 (Archibald Constable, 1899), introduction, https://archive.org/details/riseofportuguese00whituoft" # the trade through Egypt, and its sale to Venetians
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 11, \"Gama, Vasco da\", 433-434, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Gama,_Vasco_da (revision 8811094)" # Calicut in 1502
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Almeida, Dom Francisco de\", 713, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Almeida,_Dom_Francisco_de (revision 12112549)"
+    - "Wikipedia, \"Battle of Diu\", https://en.wikipedia.org/wiki/Battle_of_Diu (revision 1393029896)"
+  text: >-
+    Pepper and other spices from India had long reached the Mediterranean through Egypt, where Venetians bought them.
+    Portuguese ships now sailed around Africa and came to India directly. They came to trade, but also to take the trade from
+    others by force. In 1502 Vasco da Gama bombarded Calicut (Kozhikode) and was cruel to its people. The Mamluk sultan
+    sent a fleet against the Portuguese, which lost the battle of Diu in 1509. Will Portugal send warships to seize the
+    trade of the Mamluks, or pay for its pepper in peace?
+  window: {from: 1501, to: 1510}
+  actors: [portugal, mamluk_sultanate]
+  conditions:
+    - {kind: owns_province, nation: portugal, province: lisbon}
+  choices:
+    - key: send_warships
+      name: Send warships
+      effects:
+        - {kind: relation, nation: portugal, other: mamluk_sultanate, cause: embargo}
+        - {kind: transfer_good, nation: mamluk_sultanate, other: portugal, good: spices, amount: 5000}
+    - key: trade_in_peace
+      name: Trade in peace
+      effects:
+        - {kind: transfer_money, nation: portugal, other: mamluk_sultanate, money: 50000}
+        - {kind: relation, nation: portugal, other: mamluk_sultanate, cause: trade_agreement}
+  default: send_warships
+  timeout_hours: 12
+
+- key: fall_of_malacca
+  name: The struggle for Malacca
+  sources:
+    - "Ann Kordas, Ryan J. Lynch, Brooke Nelson and Julie Tatlock, World History Volume 2, from 1400 (OpenStax, 2022), section 2.2, https://openstax.org/books/world-history-volume-2/pages/2-2-the-malacca-sultanate" # vassal of the Ming, the attack, and the war of Mahmud Shah from Riau
+    - "Wikipedia, \"Capture of Malacca (1511)\", https://en.wikipedia.org/wiki/Capture_of_Malacca_(1511) (revision 1393570598)" # the merchants of the city, and the embassy to China
+  ahistorical: true
+  explanation: >-
+    In history Portugal held Malacca from 1511. In the game the event is only about the trade of the strait, and whoever
+    holds the town keeps it.
+  text: >-
+    Malacca was one of the great markets of Asia. Gujaratis, Javanese, Hindus from the Coromandel coast, Chinese and many
+    others traded there, and its sultan was a vassal of Ming China. In August 1511 a Portuguese fleet under Afonso de
+    Albuquerque attacked the city and took it. Sultan Mahmud Shah escaped, fought the Portuguese for years from the islands
+    to the south, and turned China against them. Will Portugal try to rule the strait with its guns,
+    or trade there as a guest?
+  window: {from: 1511, to: 1511}
+  actors: [portugal, ming_china]
+  conditions:
+    - {kind: owns_province, nation: ming_china, province: malacca, not: true}
+  effects:
+    - {kind: lose_good, nation: portugal, good: spices, percent: 10}
+    - {kind: lose_good, nation: ming_china, good: spices, percent: 10}
+  choices:
+    - key: rule_the_strait
+      name: Rule the strait
+      effects:
+        - {kind: relation, nation: portugal, other: ming_china, cause: embargo}
+        - {kind: transfer_good, nation: ming_china, other: portugal, good: spices, amount: 5000}
+    - key: trade_as_guests
+      name: Trade as guests
+      effects:
+        - {kind: transfer_money, nation: portugal, other: ming_china, money: 50000}
+        - {kind: relation, nation: portugal, other: ming_china, cause: trade_agreement}
+  default: rule_the_strait
+  timeout_hours: 12
+
+- key: protestant_reformation
+  name: The Reformation
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Luther, Martin\", 133-140, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Luther,_Martin (revision 10696251)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 23, \"Reformation, The\", 4-22, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Reformation,_The (revision 10939062)"
+    - "Wikipedia, \"Diet of Worms\", https://en.wikipedia.org/wiki/Diet_of_Worms (revision 1388507241)"
+    - "Wikipedia, \"German Peasants' War\", https://en.wikipedia.org/wiki/German_Peasants%27_War (revision 1393144529)" # 1524-1525, the dead, and that it reached Austria
+  text: >-
+    In 1517 Martin Luther, a professor at Wittenberg, wrote 95 theses against the sale of indulgences. Printers spread them
+    quickly, and what began as a debate among scholars divided the western Church. Many people found comfort and hope
+    in the new teaching, and many others held to the old one with equal faith. In 1521 Emperor Charles V, who also ruled
+    Spain, condemned Luther in the Edict of Worms. In 1524 and 1525 peasants in Germany and Austria rose against their
+    lords, partly in the name of the gospel, and up to 100,000 of them were killed. Will Austria enforce one confession, or
+    let its people keep either?
+  window: {from: 1517, to: 1517}
+  actors: [austria, castile_and_aragon]
+  choices:
+    - key: enforce_one_confession
+      name: Enforce one confession
+      effects:
+        - {kind: relation, nation: austria, other: castile_and_aragon, cause: gift}
+        - {kind: lose_good, nation: austria, good: grain, percent: 15}
+    - key: allow_both
+      name: Allow both
+      effects:
+        - {kind: relation, nation: austria, other: castile_and_aragon, cause: embargo}
+  default: enforce_one_confession
+  timeout_hours: 12
+
+- key: fall_of_tenochtitlan
+  name: The war for Tenochtitlan
+  sources:
+    - "James Lockhart (ed. and trans.), We People Here: Nahuatl Accounts of the Conquest of Mexico (University of California Press, 1993), Florentine Codex, book 12, ch. 29, https://enl.wired-humanities.org/FCBk12Ch29" # the smallpox, told by Nahuas
+    - "Wikipedia, \"Fall of Tenochtitlan\", https://en.wikipedia.org/wiki/Fall_of_Tenochtitlan (revision 1390386065)"
+  ahistorical: true
+  explanation: >-
+    In history the city fell on 13 August 1521. In the game the event brings the crisis and not the defeat, so the
+    Triple Alliance can survive it.
+  text: >-
+    In 1519 Hernán Cortés came to Tenochtitlan with Spanish soldiers and many allies, above all from Tlaxcala, an old enemy
+    of the Mexica. In 1520 the Spaniards massacred people at the feast of Toxcatl. The Mexica rose,
+    chose Cuitláhuac as their ruler and drove them out. Then came smallpox, a disease new to the land. Nahua elders
+    remembered that a great many died and that nobody could move to care for the others. The city fell in August 1521 after a
+    siege of nearly three months. Its people lived on, and so does their language. Will the Triple Alliance drive the
+    strangers out, or win time with gifts and talks?
+  window: {from: 1519, to: 1521}
+  actors: [aztec_triple_alliance, castile_and_aragon]
+  conditions:
+    - {kind: owns_province, nation: aztec_triple_alliance, province: tenochtitlan}
+    # Friends do not go to war over this.
+    - {kind: relation_at_least, nation: aztec_triple_alliance, other: castile_and_aragon, value: 40, not: true}
+  effects:
+    - {kind: lose_good, nation: aztec_triple_alliance, good: grain, percent: 20}
+  choices:
+    - key: drive_them_out
+      name: Drive them out
+      effects:
+        - {kind: relation, nation: aztec_triple_alliance, other: castile_and_aragon, cause: embargo}
+        - {kind: units, nation: aztec_triple_alliance, unit: archers, province: tenochtitlan, count: 3}
+    - key: win_time
+      name: Win time with gifts
+      effects:
+        - {kind: transfer_money, nation: aztec_triple_alliance, other: castile_and_aragon, money: 100000}
+        - {kind: relation, nation: aztec_triple_alliance, other: castile_and_aragon, cause: gift}
+  default: drive_them_out
+  timeout_hours: 12
+
+- key: magellan_elcano_voyage
+  name: The first voyage around the world
+  sources:
+    - "Emma Helen Blair and James Alexander Robertson (eds.), The Philippine Islands, 1493-1803, vol. 1 (Arthur H. Clark, 1903), \"Life and Voyage of Fernão de Magalhães\" and \"Treaty of Zaragoza\", https://www.gutenberg.org/ebooks/13255"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Magellan, Ferdinand\", 302-304, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Magellan,_Ferdinand (revision 12598267)" # the return to Seville
+    - "Wikipedia, \"Battle of Mactan\", https://en.wikipedia.org/wiki/Battle_of_Mactan (revision 1376643878)" # Lapulapu, and that one account is the source of nearly everything known
+  text: >-
+    In 1519 Ferdinand Magellan sailed west from Spain with five ships to find a new route to the Moluccas, the islands of
+    cloves. He crossed the Pacific and came to the Visayas. On Mactan the chief Lapulapu refused to submit to the
+    ruler of Cebu or to Spain. When Magellan attacked the island on 27 April 1521, its warriors defeated him and he was killed. Lapulapu is
+    honoured today as a hero of the Philippines. One ship came home in 1522 under Juan Sebastián Elcano, the first to sail
+    around the world. Spain and Portugal both claimed the Moluccas, though people with rulers of their own lived there, until
+    Spain gave up its claim in 1529 for 350,000 ducats. Will Castile press its claim, or sell it to Portugal?
+  window: {from: 1519, to: 1522}
+  actors: [castile_and_aragon, portugal]
+  choices:
+    - key: press_the_claim
+      name: Press the claim
+      effects:
+        - {kind: relation, nation: castile_and_aragon, other: portugal, cause: embargo}
+        - {kind: transfer_good, nation: portugal, other: castile_and_aragon, good: spices, amount: 10000}
+    - key: sell_the_claim
+      name: Sell the claim
+      effects:
+        - {kind: transfer_money, nation: portugal, other: castile_and_aragon, money: 100000}
+        - {kind: relation, nation: castile_and_aragon, other: portugal, cause: trade_agreement}
+  default: sell_the_claim
+  timeout_hours: 12
