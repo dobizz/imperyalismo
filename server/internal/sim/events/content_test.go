@@ -448,3 +448,37 @@ func TestWestphaliaFollowsTheWar(t *testing.T) {
 		}
 	}
 }
+
+// These actors never hear of an event, because a condition of it is none of their business. A new event can add to the list. That
+// is no mistake, but its author should know that this nation sees only the effects.
+func TestActorsThatNeverHear(t *testing.T) {
+	set, err := realContent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var never []string
+	for key, event := range set.Events.All() {
+		// As if every event had happened and touched everybody.
+		e := &Events{content: set}
+		for other, x := range set.Events.All() {
+			touched := make([]kernel.Tick, len(x.Actors))
+			for i := range touched {
+				touched[i] = 1
+			}
+			e.history = append(e.history, record{key: other, times: 1, touched: touched})
+		}
+		i, _ := slices.BinarySearchFunc(e.history, key, record.compareKey)
+		for at, actor := range event.Actors {
+			if !e.knows(&e.history[i], event, at) {
+				never = append(never, key+" "+string(actor))
+			}
+		}
+	}
+	want := []string{
+		"battle_of_lepanto castile_and_aragon", "imjin_war ming_china", "manila_galleons ming_china",
+		"peace_of_westphalia france", "seven_years_war england",
+	}
+	if !slices.Equal(never, want) {
+		t.Errorf("got  %q\nwant %q", never, want)
+	}
+}

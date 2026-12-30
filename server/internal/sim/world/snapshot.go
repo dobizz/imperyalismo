@@ -63,7 +63,9 @@ import (
 // Version 19 added the places of the nations at the end of the last seasons.
 //
 // Version 20 added the moves of capitals that are under way.
-const SnapshotVersion = 20
+//
+// Version 21 added how the questions of historical events were answered, and which nations an event has touched.
+const SnapshotVersion = 21
 
 // oldestSnapshot is the oldest version that can be read.
 const oldestSnapshot = 1
