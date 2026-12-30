@@ -1,5 +1,8 @@
 import { Link } from "../../app/Link";
 import type { MatchStore } from "../../net/matchStore";
+import { INDEX } from "../encyclopedia/names";
+import { useOpenPage } from "../encyclopedia/openPage";
+import { TITLE } from "../encyclopedia/words";
 import { explain, isRefusal, lobbyPage } from "../lobby/lobby";
 import { ConnectionStatus } from "./ConnectionStatus";
 import type { Match } from "./useMatch";
@@ -16,6 +19,7 @@ export function MatchBar({
   state: Match;
   nationName: (key: string) => string;
 }) {
+  const openPage = useOpenPage();
   const nation = match?.seats.find((seat) => seat.you)?.nation;
   return (
     <>
@@ -23,6 +27,9 @@ export function MatchBar({
       {nation && <span>You play {nationName(nation)}</span>}
       {started && <ConnectionStatus store={store} />}
       {isRefusal(error) && <span role="alert">{explain(error)}</span>}
+      <Link to={INDEX} open={openPage}>
+        {TITLE}
+      </Link>
       {match ? <Link to={lobbyPage(id)}>Players</Link> : <Link to="/">All matches</Link>}
     </>
   );

@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
+    "jsxImportSource": "#names",
     "types": ["vite/client"],
     "strict": true,
     "noUncheckedIndexedAccess": true,

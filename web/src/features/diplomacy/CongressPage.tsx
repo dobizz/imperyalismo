@@ -6,6 +6,7 @@ import {
   type ResolutionResult,
   ResolutionVerdict,
 } from "../../net/gen/imperyalismo/v1/congress_pb";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
 import { TICKS_PER_MINUTE } from "../technology/time";
 import { type PageProps, timeTo } from "./shared";
@@ -284,6 +285,7 @@ function ResolutionForm({ congress, mine, ...props }: WithCongress & { mine: boo
               </option>
             ))}
           </select>
+          <AboutNames text={choices.find(({ key }) => key === chosen)?.name ?? ""} />
         </div>
       )}
       <p className="hint">

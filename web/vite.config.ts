@@ -10,7 +10,8 @@ const gameServer = env.GAME_SERVER_URL || "http://127.0.0.1:8080";
 export default defineConfig({
   // Vite allows one development server per cache directory.
   cacheDir: env.WEB_CACHE_DIR || undefined,
-  plugins: [react()],
+  // The names of goods, nations, technologies and events become links, see src/features/encyclopedia/jsx.
+  plugins: [react({ jsxImportSource: "#names" })],
   // Phaser is one chunk of about 1.55 MB, loaded only with a match. Warn about anything larger.
   build: { chunkSizeWarningLimit: 1700 },
   server: {
@@ -24,6 +25,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Every name in every test opens its page.
+    setupFiles: ["src/features/encyclopedia/testNames.ts"],
     // Otherwise style sheets read as empty, and app.css.test.ts could not check the colors.
     css: true,
     coverage: {

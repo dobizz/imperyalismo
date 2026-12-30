@@ -7,6 +7,7 @@ import { CommandResultCode } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { CommandOutcome } from "../../net/matchStore";
 import { newCatalogue } from "../economy/catalogue";
 import { FakeStore } from "../economy/testEconomy";
+import { said } from "../encyclopedia/testSaid";
 import { usePanels } from "../panel/usePanels";
 import { HistoryPanel } from "./HistoryPanel";
 import { asked, historyCatalogue, historyView } from "./testHistory";
@@ -70,7 +71,7 @@ test("shows the text, the sources, the choices and what happens without an answe
   const plague = region("The plague");
   within(plague).getByText("Many died of the plague.");
   within(plague).getByText("In the game nobody dies.");
-  within(plague).getByText("Mali loses 10% of its grain.");
+  within(plague).getByText(said("Mali loses 10% of its grain."));
   within(plague).getByText("A chronicle, p. 5");
   within(plague).getByText("A parish register");
   within(plague).getByText("Time left: 10 min. After that, “Stay” applies by itself.");
@@ -99,7 +100,7 @@ test("sends the decision once, and says when it has been made", async () => {
   const happened = [{ event: "plague", tick: 300, choice: "flee" }];
   act(() => fake.set({ view: historyView({ happened }) }));
   await answer();
-  const done = screen.getByText("You decided on “The plague”: Flee.");
+  const done = screen.getByText(said("You decided on “The plague”: Flee."));
   expect(document.activeElement).toBe(done);
   screen.getByText("No event waits for a decision of your nation.");
 });

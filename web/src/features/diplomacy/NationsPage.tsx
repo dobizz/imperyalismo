@@ -1,6 +1,7 @@
 import type { Embassy, Relation } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { View } from "../../net/view";
 import { formatAmount, formatMoney } from "../economy/amounts";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
 import { Calls } from "./CallsPage";
 import { Minor, MinorNations } from "./MinorPage";
@@ -57,7 +58,7 @@ function Overview(props: PageProps) {
                 <button type="button" className="link" onClick={() => diplomacy.setNation(nation)}>
                   {nationName(nation)}
                 </button>
-                {mark && <strong> {mark}</strong>}
+                {mark && <strong> {mark}</strong>} <AboutNames text={nationName(nation)} />
                 <p>
                   Relation: {relationOf(relation, props)}. Reputation:{" "}
                   {reputationOf(relation, props)}.

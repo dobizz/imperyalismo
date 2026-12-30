@@ -6,6 +6,7 @@ import {
   SuitorRank,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import { formatMoney } from "../economy/amounts";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
 import { War } from "./PeacePage";
 import { Causes, type PageProps } from "./shared";
@@ -69,7 +70,8 @@ export function MinorNations(props: PageProps) {
               <button type="button" className="link" onClick={() => diplomacy.setNation(nation)}>
                 {nationName(nation)}
               </button>{" "}
-              <span className="hint">{describeKind(nation, props)}</span>
+              <span className="hint">{describeKind(nation, props)}</span>{" "}
+              <AboutNames text={nationName(nation)} />
               {fate !== MinorFate.UNSPECIFIED ? (
                 <p>{FATES[fate]}</p>
               ) : (

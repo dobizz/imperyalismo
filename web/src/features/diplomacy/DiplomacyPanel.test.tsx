@@ -147,7 +147,7 @@ test("the overview says how every nation stands", async () => {
   expect(text("Nations")).toMatch("Call to arms refused: −10");
   const entry = (name: string) => button(name).closest("li")?.textContent;
   expect(entry("Mali")).toBe(
-    "MaliRelation: Friendly (+25). Reputation: Doubtful (50).Alliance. Truce for another 1 h.They call you to war. They wait for your answer to a proposal. You have sent them 2 proposals.",
+    "Mali AboutRelation: Friendly (+25). Reputation: Doubtful (50).Alliance. Truce for another 1 h.They call you to war. They wait for your answer to a proposal. You have sent them 2 proposals.",
   );
   expect(entry("Japan")).toMatch("Hostile (−120). Reputation: Trusted (80).You are at war.");
   expect(entry("ethiopia")).toMatch("They have given notice: war starts in 1 min.");

@@ -1,5 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef } from "react";
 import type { ChatEntry } from "../../net/chat";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { othersOf, type PageProps } from "./shared";
 
 const EVERYONE = "Everyone";
@@ -38,6 +39,7 @@ export function MessagesPage(props: PageProps) {
             </option>
           ))}
         </select>
+        {partner && <AboutNames text={nationName(partner)} />}
         {partner && (
           <button
             type="button"

@@ -9,6 +9,9 @@ import { CaseScreen } from "../features/admin/CaseScreen";
 import { CasesScreen } from "../features/admin/CasesScreen";
 import { CASES_PAGE } from "../features/admin/moderation";
 import { OwnSanctions } from "../features/admin/OwnSanctions";
+import { EncyclopediaScreen } from "../features/encyclopedia/EncyclopediaScreen";
+import { INDEX, readPath } from "../features/encyclopedia/names";
+import { TITLE } from "../features/encyclopedia/words";
 import { CreateScreen } from "../features/lobby/CreateScreen";
 import { keepInvite } from "../features/lobby/invite";
 import { LobbyScreen } from "../features/lobby/LobbyScreen";
@@ -59,6 +62,7 @@ function Shell({ path }: { path: string }) {
         <nav aria-label="Account">
           <span>{session.user.display_name || "New player"}</span>
           <Link to="/">Home</Link>
+          <Link to={INDEX}>{TITLE}</Link>
           <Link to="/account">Account</Link>
           {session.user.moderator && <Link to={CASES_PAGE}>Cases</Link>}
           <SignOut busy={signingOut} onBusy={setSigningOut} onSignedOut={end} />
@@ -121,6 +125,9 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
         <LobbyScreen />
       </>
     );
+  }
+  if (readPath(path)) {
+    return <EncyclopediaScreen path={path} />;
   }
   if (path === "/lobby/new") {
     return <CreateScreen playerName={user.display_name} />;

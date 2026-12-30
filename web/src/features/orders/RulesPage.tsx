@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { RulePreview, StandingRule } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { Question } from "../diplomacy/shared";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
 import { EMPTY_FORM, examples, keyOf, readForm } from "./rules";
 import { Now, type PageProps, PreviewNote, PreviewStatus, Risks, settingsOf } from "./shared";
@@ -73,6 +74,7 @@ function Welcome({ economy, orders, ...names }: PageProps) {
             <button type="button" className="link" onClick={() => orders.write(form)}>
               {sentence(readForm(form, names.catalogue).kind, names)}
             </button>
+            <AboutNames text={sentence(readForm(form, names.catalogue).kind, names)} />
           </li>
         ))}
       </ul>

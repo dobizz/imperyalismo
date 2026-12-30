@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { answerWith } from "../features/encyclopedia/testEncyclopedia";
 import { FakeResizeObserver } from "../features/match/testResizeObserver";
 import { ApiError, request } from "../net/api";
 import { leave } from "../net/leave";
@@ -215,6 +216,18 @@ test("opens the form for a new match and the map of a match", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch("No such match");
   goTo("/match/nonsense");
   expect(await screen.findByRole("heading", { name: "There is no such page" })).toBeTruthy();
+});
+
+test("opens the encyclopedia from the menu, and a page of it by its address", async () => {
+  vi.mocked(request).mockImplementation(async (_, path) => answers[path] ?? answerWith(path));
+  render(<App />);
+  const link = await screen.findByRole("link", { name: "Encyclopedia" });
+  await act(async () => fireEvent.click(link));
+  expect(window.location.pathname).toBe("/encyclopedia");
+  expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
+  await act(async () => fireEvent.click(screen.getByRole("link", { name: "Tea" })));
+  expect(window.location.pathname).toBe("/encyclopedia/good/tea");
+  expect(screen.getByRole("heading", { name: "Tea" })).toBeTruthy();
 });
 
 const CASE = "/admin/cases/01890a5d-ac96-774b-bcce-b302099a8001";

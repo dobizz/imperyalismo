@@ -7,6 +7,7 @@ import type { ChatEntry, ChatOutcome } from "../../net/chat";
 import { ChatResultCode } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { CommandOutcome } from "../../net/matchStore";
 import { FakeStore } from "../economy/testEconomy";
+import { said } from "../encyclopedia/testSaid";
 import { usePanels } from "../panel/usePanels";
 import { DiplomacyPanel } from "./DiplomacyPanel";
 import { diplomaticView, sentDiplomacy } from "./testDiplomacy";
@@ -79,13 +80,14 @@ test("shows what was said to all and between two, as text and nothing else", asy
     "Mali: <script>alert(1)</script> https://evil.example **bold**",
     "You: hello all",
   ]);
-  expect(screen.getByRole("log").querySelector("script, a, img, b")).toBeNull();
+  // The only links are the names of nations, and none is what somebody wrote.
+  expect(screen.getByRole("log").querySelector("script, a:not(.name), img, b")).toBeNull();
   const options = () => screen.getAllByRole("option").map((option) => option.textContent);
   expect(options()).toEqual(["Everyone (2)", "Japan", "Mali (2)"]);
   turnTo("mali");
   expect(screen.getByRole("log", { name: "Messages with Mali" })).toBeDefined();
   expect(read()).toEqual(["Mali: psst", "You: yes?"]);
-  expect(screen.getByText("Only you and Mali can read this.")).toBeDefined();
+  expect(screen.getByText(said("Only you and Mali can read this."))).toBeDefined();
   expect(document.body.textContent).not.toMatch(/online|seen|typing|delivered/i);
 });
 
@@ -182,7 +184,7 @@ test("mutes a nation and undoes it", async () => {
   expect(fake.talk).toEqual([["mali", true]]);
   await say([], ["mali"]);
   await answer();
-  expect(screen.getByText(/^You have muted Mali/)).toBeDefined();
+  expect(screen.getByText(said(/^You have muted Mali/))).toBeDefined();
   expect(screen.getByRole("option", { name: "Mali (muted)" })).toBeDefined();
   await click("Unmute nation");
   expect(fake.talk.at(-1)).toEqual(["mali", false]);

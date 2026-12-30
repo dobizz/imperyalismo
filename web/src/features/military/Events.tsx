@@ -6,6 +6,7 @@ import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import type { TreatyKey } from "../diplomacy/useDiplomacy";
 import { useCatalogue } from "../economy/catalogue";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { Swatch } from "../governance/Legend";
 import { useMapOverlay } from "../match/useMapOverlay";
 import { AWAY_TICKS } from "../report/away";
@@ -66,6 +67,7 @@ export function Events({
                       {words}
                     </button>
                   )}
+                  {hex !== undefined && <AboutNames text={words} />}
                   <button
                     type="button"
                     className="button quiet"
@@ -103,6 +105,7 @@ export function Events({
                       {name}
                     </button>
                   )}
+                  {hex !== undefined && <AboutNames text={name} />}
                   <CampaignState campaign={campaign} name={name} />
                 </li>
               );

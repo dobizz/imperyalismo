@@ -5,6 +5,7 @@ import { MatchMap } from "../../game/matchMap";
 import { ApiError, request } from "../../net/api";
 import { MatchStore } from "../../net/matchStore";
 import { FakeSocket } from "../../net/testSocket";
+import { said } from "../encyclopedia/testSaid";
 import { ID, match, seat } from "../lobby/testMatch";
 import { MatchScreen } from "./MatchScreen";
 import { FakeResizeObserver } from "./testResizeObserver";
@@ -35,7 +36,7 @@ test("says which nation the player has", async () => {
   );
   render(<MatchScreen id={ID} />);
   expect(screen.queryByRole("button", { name: "Leave match…" })).toBeNull();
-  expect(await screen.findByText("You play Ming")).toBeTruthy();
+  expect(await screen.findByText(said("You play Ming"))).toBeTruthy();
   expect(screen.getByRole("link", { name: "Players" }).getAttribute("href")).toBe(`/lobby/${ID}`);
 });
 

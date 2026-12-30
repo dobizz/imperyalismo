@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import type { TreatyTerm } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import { formatMoney } from "../economy/amounts";
 import { listAmounts } from "../economy/catalogue";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
 import {
   addTerm,
@@ -481,6 +482,7 @@ function Select({
           </option>
         ))}
       </select>
+      <AboutNames text={options.find(([key]) => key === value)?.[1] ?? ""} />
       {problem && (
         <p id={`${id}-hint`} className="blocked">
           {problem}

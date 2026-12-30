@@ -1,0 +1,376 @@
+import { type ReactNode, useId } from "react";
+import { formatAmount, formatMoney } from "../economy/amounts";
+import { type Amount, amounts, type Catalogue, joined } from "../economy/catalogue";
+import { describeWork } from "../economy/words";
+import { choiceName } from "../history/catalogue";
+import { Effects } from "../history/HistoryPanel";
+import { inTreeOrder } from "../technology/tree";
+import { describeBranch, describeEffect } from "../technology/words";
+import type { Records } from "./data";
+import type { Kind } from "./names";
+import { Sources } from "./Sources";
+import {
+  describeCulture,
+  describeDeposit,
+  describeLeaning,
+  describeStart,
+  describeTier,
+  describeTimes,
+  describeWindow,
+  formatYear,
+} from "./words";
+
+export interface PageProps {
+  /** The key of the good, nation, technology or event. */
+  id: string;
+  catalogue: Catalogue;
+  records: Records;
+}
+
+/** The pages of each kind. They show the content as it is, and nothing of any match. */
+export const PAGES: Readonly<Record<Kind, (props: PageProps) => ReactNode>> = {
+  good: GoodPage,
+  nation: NationPage,
+  technology: TechnologyPage,
+  event: EventPage,
+};
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Difference({ explanation }: { explanation: string }) {
+  return (
+    explanation && (
+      <Section title="Where the game differs from history">
+        <p>{explanation}</p>
+      </Section>
+    )
+  );
+}
+
+function SourceSection({ sources }: { sources: readonly string[] }) {
+  return (
+    <Section title="Sources">
+      {sources.length > 0 ? <Sources sources={sources} /> : <p>The game data gives none.</p>}
+    </Section>
+  );
+}
+
+function GoodPage({ id, catalogue, records }: PageProps) {
+  const good = records.goods.get(id);
+  if (!good) {
+    return null;
+  }
+  const { regions, coin_value: coin, sources } = good;
+  const start = describeStart(good.start, good.tier);
+  const workOf = (side: "inputs" | "outputs") =>
+    catalogue.buildings.flatMap((building) => {
+      const work = (catalogue.info(building)?.work ?? []).filter((one) =>
+        one[side].some((part) => part.good === id),
+      );
+      return work.length > 0 ? [{ building, work }] : [];
+    });
+  const amountIn = (cost: readonly Amount[]) => cost.find((part) => part.good === id)?.amount;
+  const withAmount = (name: string, cost: readonly Amount[]) => {
+    const amount = amountIn(cost);
+    return amount === undefined ? [] : [`${name} (${formatAmount(amount)})`];
+  };
+  const built = catalogue.buildings.flatMap((key) =>
+    withAmount(catalogue.building(key), catalogue.info(key)?.cost ?? []),
+  );
+  const recruited = records.units.flatMap(({ key, cost }) =>
+    withAmount(catalogue.knowledge.unit(key), amounts(cost)),
+  );
+  const supplied = [...catalogue.military.units].flatMap(([key, { supplies }]) =>
+    withAmount(catalogue.knowledge.unit(key), supplies),
+  );
+  const trained = [
+    ...withAmount("an artisan", catalogue.artisanCost),
+    ...withAmount("a master", catalogue.masterCost),
+  ];
+  const changes = [...catalogue.knowledge.techs.values()].flatMap(({ key, name, effects }) => {
+    const own = effects.filter((effect) => effect.kind === "output" && effect.good === id);
+    return own.map((effect) => ({ key, words: `${name}: ${describeEffect(effect, catalogue)}` }));
+  });
+  const makers = workOf("outputs");
+  const users = workOf("inputs");
+  const uses = [
+    good.tier === "food" && "People and units eat it.",
+    good.luxury && "Artisans and masters consume it as a luxury.",
+    coin > 0 && `It becomes money: ${formatMoney(BigInt(coin))} for each unit.`,
+    good.research && "Research uses it up.",
+    built.length > 0 && `Building: ${joined(built)}.`,
+    recruited.length > 0 && `Recruiting, before technologies change it: ${joined(recruited)}.`,
+    supplied.length > 0 && `Supplies of a unit each minute: ${joined(supplied)}.`,
+    trained.length > 0 && `Training ${joined(trained)}.`,
+  ].filter((use) => use !== false);
+  return (
+    <>
+      <dl className="facts">
+        <dt>Kind</dt>
+        <dd>{describeTier(good.tier)}</dd>
+        <dt>Deposit</dt>
+        <dd>{describeDeposit(good.deposit)}</dd>
+      </dl>
+      {start && <p>{start}</p>}
+      <Section title="What makes it">
+        <WorkList list={makers} good={id} catalogue={catalogue} />
+      </Section>
+      <Section title="What uses it">
+        <WorkList list={users} good="" catalogue={catalogue} />
+        <ul className="summary">
+          {uses.map((use) => (
+            <li key={use}>{use}</li>
+          ))}
+        </ul>
+        {users.length + uses.length === 0 && <p>Nothing. It can be traded.</p>}
+      </Section>
+      {changes.length > 0 && (
+        <Section title="Technologies">
+          <ul className="summary">
+            {changes.map(({ key, words }) => (
+              <li key={key}>{words}</li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {regions.length > 0 && (
+        <Section title="Where it can lie, with sources">
+          <p className="hint">
+            Each match places its deposits anew, in some of these regions. Where they are in a
+            match, this page does not know.
+          </p>
+          <ul className="entries">
+            {regions.map((region) => (
+              <li key={region.key}>
+                <strong>{region.name}</strong>
+                {region.explanation && <p>{region.explanation}</p>}
+                <Sources sources={region.sources} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      <Difference explanation={good.explanation} />
+      {(sources.length > 0 || regions.length === 0) && <SourceSection sources={sources} />}
+    </>
+  );
+}
+
+function WorkList({
+  list,
+  good,
+  catalogue,
+}: {
+  list: readonly { building: string; work: Parameters<typeof describeWork>[0] }[];
+  good: string;
+  catalogue: Catalogue;
+}) {
+  return (
+    list.length > 0 && (
+      <ul className="entries">
+        {list.map(({ building, work }) => (
+          <li key={building}>
+            <strong>{catalogue.building(building)}</strong>
+            <p>{describeWork(work, good, catalogue)}</p>
+          </li>
+        ))}
+      </ul>
+    )
+  );
+}
+
+function NationPage({ id, catalogue, records }: PageProps) {
+  const nation = records.nations.get(id);
+  if (!nation) {
+    return null;
+  }
+  const { rulers, provinces, head_start: head, regional, leaning } = nation;
+  const { tech } = catalogue.knowledge;
+  const events = [...records.events.values()].filter(({ actors }) => actors.includes(id));
+  return (
+    <>
+      {nation.minor && <p>A minor nation, which no player leads.</p>}
+      <dl className="facts">
+        {rulers.length > 0 && (
+          <>
+            <dt>{rulers.length === 1 ? "Ruler in 1500" : "Rulers in 1500"}</dt>
+            <dd>
+              <ul className="summary">
+                {rulers.map(({ name, title, from, circa }) => (
+                  <li key={name}>
+                    {name}, {title}, from {formatYear(from, circa)}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+        <dt>Main culture</dt>
+        <dd>{describeCulture(nation.culture)}</dd>
+        {nation.capital && (
+          <>
+            <dt>Capital at the start</dt>
+            <dd>{catalogue.province(nation.capital)}</dd>
+          </>
+        )}
+        {provinces.length > 0 && (
+          <>
+            <dt>Provinces at the start</dt>
+            <dd>{joined(provinces.map(catalogue.province))}</dd>
+          </>
+        )}
+        {head && (
+          <>
+            <dt>Head start</dt>
+            <dd>
+              {tech(head)}
+              <p className="hint">No other nation knows it at the start.</p>
+            </dd>
+          </>
+        )}
+        {regional.length > 0 && (
+          <>
+            <dt>Also knows at the start</dt>
+            <dd>{joined(regional.map(tech))}</dd>
+          </>
+        )}
+      </dl>
+      {nation.circa && <p className="hint">Dates here are uncertain.</p>}
+      {leaning && (
+        <Section title={`Leaning around 1500: ${describeLeaning(leaning.kind)}`}>
+          <p>{leaning.reason}</p>
+          <p className="hint">
+            A bot that plays this nation follows it a little. It is about what the government did,
+            never about the character of a people.
+          </p>
+          <Sources sources={leaning.sources} />
+        </Section>
+      )}
+      <Difference explanation={nation.explanation} />
+      {events.length > 0 && (
+        <Section title="Historical events that can concern it">
+          <ul className="summary">
+            {events.map(({ key }) => (
+              <li key={key}>{catalogue.history.event(key)}</li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      <SourceSection sources={nation.sources} />
+    </>
+  );
+}
+
+function TechnologyPage({ id, catalogue, records }: PageProps) {
+  const { knowledge } = catalogue;
+  const tech = knowledge.techs.get(id);
+  const record = records.techs.get(id);
+  if (!tech || !record) {
+    return null;
+  }
+  const next = inTreeOrder(knowledge.techs).filter(({ needs }) => needs.includes(id));
+  const nations = [...records.nations.values()];
+  const heads = nations.filter((nation) => nation.head_start === id);
+  const shared = nations.filter((nation) => nation.regional.includes(id));
+  const names = (list: typeof nations) => joined(list.map(({ key }) => records.nationName(key)));
+  return (
+    <>
+      <dl className="facts">
+        <dt>Branch</dt>
+        <dd>{describeBranch(tech.branch)}</dd>
+        <dt>Not before</dt>
+        <dd>{formatYear(tech.year, record.circa)}</dd>
+        <dt>Worth</dt>
+        <dd>{tech.points} points</dd>
+        <dt>Needs</dt>
+        <dd>{tech.needs.length > 0 ? joined(tech.needs.map(knowledge.tech)) : "Nothing"}</dd>
+        {next.length > 0 && (
+          <>
+            <dt>Leads to</dt>
+            <dd>{joined(next.map(({ name }) => name))}</dd>
+          </>
+        )}
+        <dt>Known at the start by</dt>
+        <dd>
+          {record.common && "Every nation"}
+          {heads.length > 0 && `${names(heads)} alone`}
+          {shared.length > 0 && names(shared)}
+          {!record.common && heads.length + shared.length === 0 && "Nobody"}
+        </dd>
+      </dl>
+      <Section title="What it does">
+        {tech.effects.length > 0 ? (
+          <ul className="summary">
+            {tech.effects.map((effect) => {
+              const words = describeEffect(effect, catalogue);
+              return <li key={words}>{words}</li>;
+            })}
+          </ul>
+        ) : (
+          <p>It changes no numbers.</p>
+        )}
+      </Section>
+      <Difference explanation={record.explanation} />
+      <SourceSection sources={record.sources} />
+    </>
+  );
+}
+
+function EventPage({ id, catalogue, records }: PageProps) {
+  const info = catalogue.history.info(id);
+  const record = records.events.get(id);
+  if (!info || !record) {
+    return null;
+  }
+  const names = { catalogue, nationName: records.nationName };
+  const [first = "", ...others] = record.actors;
+  return (
+    <>
+      <dl className="facts">
+        <dt>When it can happen</dt>
+        <dd>{describeWindow(record.from, record.to, record.circa)}</dd>
+        <dt>How often in a match</dt>
+        <dd>{describeTimes(record.times, record.every_years)}</dd>
+        <dt>Concerns</dt>
+        <dd>{joined([first, ...others].map(records.nationName))}</dd>
+      </dl>
+      <p>{info.text}</p>
+      <p className="hint">
+        It happens in a match only if its conditions hold. Whether it has, this page does not know.
+      </p>
+      {info.effects.length > 0 && (
+        <Section title="What it changes in a match">
+          <Effects effects={info.effects} names={names} />
+        </Section>
+      )}
+      {info.choices.length > 0 && (
+        <Section title={`What ${records.nationName(first)} can choose`}>
+          <ul className="entries">
+            {info.choices.map(({ key, effects }) => (
+              <li key={key}>
+                <strong>{choiceName(info, key)}</strong>
+                {key === record.default && (
+                  <p>
+                    This applies without an answer within {record.hours}{" "}
+                    {record.hours === 1 ? "hour" : "hours"}.
+                  </p>
+                )}
+                <Effects effects={effects} names={names} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      <Difference explanation={info.explanation} />
+      <SourceSection sources={info.sources} />
+    </>
+  );
+}
