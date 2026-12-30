@@ -170,6 +170,15 @@ func TestExpansionIsCompared(t *testing.T) {
 	if e := simulate.CompareExpansion([]simulate.Match{play(20, 1, "japan"), play(20, 1, "france")}); len(e.Broken) != 2 {
 		t.Errorf("broken: %v", e.Broken)
 	}
+	reckless := []simulate.Match{play(-60, 3, "japan"), play(-20, 5, "france")}
+	for i := range reckless {
+		for j := range reckless[i].Seats {
+			reckless[i].Seats[j].Growth.Days = []trial.Day{{Provinces: 4, Overextension: 25}}
+		}
+	}
+	if e := simulate.CompareExpansion(reckless); len(e.Broken) != 1 || !strings.Contains(e.Broken[0], "below 25%") {
+		t.Errorf("growth that is not measured: %v", e.Broken)
+	}
 	if e := simulate.CompareExpansion(nil); e.Seeds != 0 || len(e.Broken) != 2 {
 		t.Errorf("without matches: %+v", e)
 	}

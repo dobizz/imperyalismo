@@ -24,7 +24,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Tick times of a full match | `make bench` |
 | Results of bot matches as JSON, `-h` lists the flags | `make simulate ARGS="-matches 4 -nations 8 -levels medium,hard"` |
 | Whole matches of bots, about 10 minutes | `make bot-trial` |
-| Win rates by nation and path, and the test of expansion, about an hour, or 15 minutes with `balance-short` | `make balance` |
+| Win rates by nation and path, and the test of expansion, 3 to 4 hours, or 15 to 30 minutes with `balance-short` | `make balance` |
 | Whether each level of bots beats the one below, about 12 minutes | `make bot-levels` |
 | What the leanings of the nations change for bots, about 20 minutes | `make bot-leanings` |
 | Whether a caretaker keeps its promises in 50 matches, about 35 minutes | `make bot-caretaker` |

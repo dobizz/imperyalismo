@@ -161,15 +161,17 @@ bot-leanings: ## Let bots play nations with and without their leaning, and say w
 
 .PHONY: balance balance-short
 BALANCE_LEVELS ?= hard,insane
+# With 112 matches a path that has a third of the victories can be proven to be below 45%, see tests/balance/README.md. With half
+# as many it cannot.
 # Nations near each other, so that there is land to take. Every other one expands without control.
 EXPANSION_SEATS := france:hard,castile_and_aragon:hard,austria:hard,venice:hard,portugal:hard,england:hard,poland_lithuania:hard,muscovy:hard,ottoman_empire:hard,mamluk_sultanate:hard,denmark:hard,safavid_persia:hard
 # Both parts run, also if the first one breaks a limit. The results are in server/bin/balance.json and expansion.json. Each
 # match is also in a .jsonl file there as soon as it is over: the same command goes on from it after a stop. It refuses the
 # file once the code, the content or the options are others. Then delete it.
-balance: ## Say how often each nation and path wins, and whether uncontrolled expansion pays. Fails if a limit is broken. Takes about an hour
+balance: ## Say how often each nation and path wins, and whether uncontrolled expansion pays. Fails if a limit is broken. Takes 3 to 4 hours
 	cd server && go build -buildvcs=false -o bin/simulate ./cmd/simulate
 	@cd server && code=0; \
-	bin/simulate -balance -one-level -levels $(BALANCE_LEVELS) -parallel $(or $(BALANCE_PARALLEL),6) -seed $(or $(BALANCE_SEED),1) -matches $(or $(BALANCE_MATCHES),56) -results bin/balance$(BALANCE_NAME).jsonl > bin/balance$(BALANCE_NAME).json || code=1; \
+	bin/simulate -balance -one-level -levels $(BALANCE_LEVELS) -parallel $(or $(BALANCE_PARALLEL),6) -seed $(or $(BALANCE_SEED),1) -matches $(or $(BALANCE_MATCHES),112) -results bin/balance$(BALANCE_NAME).jsonl > bin/balance$(BALANCE_NAME).json || code=1; \
 	bin/simulate -expansion -seats $(EXPANSION_SEATS) -parallel $(or $(BALANCE_PARALLEL),6) -seed $(or $(EXPANSION_SEED),$(BALANCE_SEED),1) -matches $(or $(EXPANSION_MATCHES),24) -results bin/expansion$(BALANCE_NAME).jsonl > bin/expansion$(BALANCE_NAME).json || code=1; \
 	exit $$code
 
