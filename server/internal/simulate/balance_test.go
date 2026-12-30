@@ -53,7 +53,7 @@ func TestThePathOfAWinner(t *testing.T) {
 		if got.Rate.Value != want.Wins*50 || got.Largest.Value != largest {
 			t.Errorf("%s: rate %+v, largest %+v", want.Path, got.Rate, got.Largest)
 		}
-		got.Rate, got.Largest = want.Rate, want.Largest
+		got.Rate, got.Largest, got.Limit = want.Rate, want.Largest, ""
 		if got != want {
 			t.Errorf("path %+v, want %+v", got, want)
 		}
@@ -87,6 +87,9 @@ func TestTheRatesOfNations(t *testing.T) {
 		t.Errorf("france %+v", n)
 	}
 	broken := strings.Join(b.Broken, "\n")
+	if open := strings.Join(b.Open, "\n"); len(b.Open) != 2 || !strings.Contains(open, "france wins 20%") || !strings.Contains(open, "venice wins 20%") {
+		t.Errorf("open: %s", open)
+	}
 	if len(b.Broken) != 3 || !strings.Contains(broken, "japan wins 75%") || !strings.Contains(broken, "kongo wins 0%") || !strings.Contains(broken, "the path ") {
 		t.Errorf("broken: %s", broken)
 	}
@@ -105,6 +108,41 @@ func TestFewMatchesBreakNoLimitOfAPath(t *testing.T) {
 		if got := slices.ContainsFunc(b.Broken, func(s string) bool { return strings.HasPrefix(s, "the path") }); got != c.broken {
 			t.Errorf("%d and %d victories: %v", c.economy, c.military, b.Broken)
 		}
+	}
+}
+
+// A rate within the limit proves nothing as long as its interval goes beyond it.
+func TestALimitOfAPathIsKeptOnlyIfItIsProven(t *testing.T) {
+	t.Parallel()
+	economy := matchOf(1, "hard", result{"japan", 9, 0, 0}, result{"france", 0, 0, 0})
+	diplomacy := matchOf(2, "hard", result{"france", 0, 9, 0}, result{"japan", 0, 0, 0})
+	military := matchOf(3, "hard", result{"france", 0, 0, 9}, result{"japan", 0, 0, 0})
+	for _, c := range []struct {
+		each [3]int
+		want string
+	}{{[3]int{4, 4, 4}, "open open open"}, {[3]int{50, 50, 50}, "kept kept kept"}, {[3]int{42, 40, 18}, "open open kept"}, {[3]int{0, 20, 0}, "kept broken kept"}} {
+		b := simulate.MeasureBalance(slices.Concat(repeat(c.each[0], economy), repeat(c.each[1], diplomacy), repeat(c.each[2], military)))
+		if got := b.All.Paths[0].Limit + " " + b.All.Paths[1].Limit + " " + b.All.Paths[2].Limit; got != c.want {
+			t.Errorf("%v victories: %s, want %s", c.each, got, c.want)
+		}
+	}
+}
+
+// The spread is what is left of all distances from even, beside what as many matches give by chance.
+func TestTheSpreadOfTheNations(t *testing.T) {
+	t.Parallel()
+	japan := matchOf(1, "hard", result{"japan", 9, 0, 0}, result{"france", 0, 0, 0})
+	france := matchOf(2, "hard", result{"france", 9, 0, 0}, result{"japan", 0, 0, 0})
+	for _, c := range []struct {
+		japan, france int
+		spread        float64
+	}{{50, 50, 0}, {80, 20, 30}, {100, 0, 50}} {
+		if g := simulate.MeasureBalance(append(repeat(c.japan, japan), repeat(c.france, france)...)).All; g.Spread != c.spread || g.Chance != 5 {
+			t.Errorf("%d and %d victories: spread %v, by chance %v", c.japan, c.france, g.Spread, g.Chance)
+		}
+	}
+	if g := simulate.MeasureBalance(nil).All; g.Spread != 0 || g.Chance != 0 {
+		t.Errorf("without matches: %+v", g)
 	}
 }
 
@@ -131,6 +169,15 @@ func TestExpansionIsCompared(t *testing.T) {
 	}
 	if e := simulate.CompareExpansion([]simulate.Match{play(20, 1, "japan"), play(20, 1, "france")}); len(e.Broken) != 2 {
 		t.Errorf("broken: %v", e.Broken)
+	}
+	reckless := []simulate.Match{play(-60, 3, "japan"), play(-20, 5, "france")}
+	for i := range reckless {
+		for j := range reckless[i].Seats {
+			reckless[i].Seats[j].Growth.Days = []trial.Day{{Provinces: 4, Overextension: 25}}
+		}
+	}
+	if e := simulate.CompareExpansion(reckless); len(e.Broken) != 1 || !strings.Contains(e.Broken[0], "below 25%") {
+		t.Errorf("growth that is not measured: %v", e.Broken)
 	}
 	if e := simulate.CompareExpansion(nil); e.Seeds != 0 || len(e.Broken) != 2 {
 		t.Errorf("without matches: %+v", e)

@@ -46,6 +46,25 @@ type Rank struct {
 	Diplomacy int64       `json:"diplomacy"`
 	Military  int64       `json:"military"`
 	Total     int64       `json:"total"`
+	// Measures is what the scores were worked out from, or nil for a nation that has lost.
+	Measures *Measures `json:"measures,omitempty"`
+}
+
+// Measures is what a nation is scored by, in the units of [victory.Measures]. With it other rules for the score can be tried on
+// matches that are over, because bots do not look at their score.
+type Measures struct {
+	Start        int64 `json:"start"`
+	NetWorth     int64 `json:"net_worth"`
+	Income       int64 `json:"income"`
+	FoodSecurity int64 `json:"food_security"`
+	LuxurySupply int64 `json:"luxury_supply"`
+	Reputation   int64 `json:"reputation"`
+	Treaties     int64 `json:"treaties"`
+	Vassals      int64 `json:"vassals"`
+	Congress     int64 `json:"congress"`
+	Strength     int64 `json:"strength"`
+	War          int64 `json:"war"`
+	Borders      int64 `json:"borders"`
 }
 
 // Loss is how a nation lost.
@@ -105,11 +124,25 @@ func (t *Trial) Report() (Report, error) {
 			r.Losses = append(r.Losses, Loss{number(i), s.nation, routes[fall.Route], fall.Tick})
 		}
 	}
+	list, err := t.State().Measures()
+	if err != nil {
+		return Report{}, err
+	}
+	measures := map[string]*Measures{}
+	for _, m := range list {
+		nation, _ := t.State().World.Nation(m.Nation)
+		measures[nation.Key] = &Measures{
+			Start: m.Start, NetWorth: m.NetWorth, Income: m.Income, FoodSecurity: m.FoodSecurity, LuxurySupply: m.LuxurySupply,
+			Reputation: m.Reputation, Treaties: m.Treaties, Vassals: m.Vassals, Congress: m.Congress,
+			Strength: m.Strength, War: m.War, Borders: m.Borders,
+		}
+	}
 	for _, x := range results.Ranking {
 		s := t.seats[x.Seat-1]
 		r.Ranking = append(r.Ranking, Rank{
 			Rank: x.Rank, Seat: x.Seat, Nation: s.nation, Level: s.level,
 			Economy: x.Economy, Diplomacy: x.Diplomacy, Military: x.Military, Total: x.Economy + x.Diplomacy + x.Military,
+			Measures: measures[s.nation],
 		})
 	}
 	return r, nil

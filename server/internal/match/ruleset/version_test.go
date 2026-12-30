@@ -32,10 +32,10 @@ import (
 var recorded = []checkpoint{
 	{300, "07831e969ccdeccdc46efebbb80f19fa15fc9841e8fcb9804bfa6671bfdfb2ea"},
 	{9000, "ea7bb430133975d3ff76cb18496009ecb7accfa6c69c6ac13c2b8a63896be515"},
-	{18000, "316d70541947e143e68871af5fd92b7611d7cf6e4a1b95232fcbf40dd0ab206c"},
-	{27000, "ad513a9fb20d2c2ee00d2e9e8fe0464e8997f28df14e2c8a25f31c3976ea8d34"},
-	{36000, "f29712867be2dfc47e6dcb376a0b602cca91a1f5f321f8e0e6271d4079065bea"},
-	{37200, "a7ea0964ceb2aa506c28148a31d732d08ab3ea9221a51aa6b673c94252b9aeb2"},
+	{18000, "b52326910e8892ac05b0ec3b53fc8d6a01dbf965d7285044fcf53f08e2d92af3"},
+	{27000, "bd0a4d0bded6835081dbfb9312d60ccac64a7635e8e4755b9bc15d061cde577e"},
+	{36000, "cbdeda255ca72e32acfbac06aa14d4e81c7d12b4ff191385da9b36f8d8a6b0d5"},
+	{37200, "2d257b1b58cbe88e979b8d4137c2aaa4ced2542fa535247895c6b4eeaca39581"},
 }
 
 // checkpoint is the state hash of the guard match after a tick. Several of them show when the rules begin to differ.

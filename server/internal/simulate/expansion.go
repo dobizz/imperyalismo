@@ -1,10 +1,15 @@
 package simulate
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/bots/trial"
 )
+
+// mostMeasured is the overextension, in percent, below which growth is measured, from the balance check in
+// docs/design/gameplay.md.
+const mostMeasured = 25
 
 // Expansion compares nations that expand without control to the same ones with measured growth, in mirrored matches where every
 // other seat has [Seat.Uncontrolled]. See tests/balance/README.md.
@@ -90,6 +95,9 @@ func CompareExpansion(matches []Match) Expansion {
 	}
 	if e.Uncontrolled.Gained <= e.Measured.Gained {
 		e.Broken = append(e.Broken, "the nations without control did not get more land, so the matches say nothing about it")
+	}
+	if slices.ContainsFunc(e.Measured.Days, func(d Land) bool { return d.Overextension >= mostMeasured }) {
+		e.Broken = append(e.Broken, fmt.Sprintf("measured growth did not keep its overextension below %d%%, so it was not measured", mostMeasured))
 	}
 	return e
 }

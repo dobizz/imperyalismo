@@ -248,6 +248,9 @@ func (t *talks) court() {
 			continue
 		}
 		apart := t.between(m.GetNation(), t.self.nation)
+		if apart == nowhere {
+			apart = t.toLand(t.view, m.GetNation())
+		}
 		if apart <= neighbourHexes && apart < least && !behind && t.memory.rests[m.GetNation()] == 0 && t.relationWith(m.GetNation()) >= 0 {
 			choice, least = m, apart
 		}

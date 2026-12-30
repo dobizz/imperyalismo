@@ -357,6 +357,31 @@ func TestTreatiesVassalsAndCongress(t *testing.T) {
 	}
 }
 
+// The size of the start is that of 1500, whatever became of the land since.
+func TestTheStartIsMeasured(t *testing.T) {
+	t.Parallel()
+	m := newDuel(t)
+	s := m.State()
+	england := nationAt(t, m, 1)
+	var held int64
+	var last world.Province
+	for p := range s.World.Provinces() {
+		if p.Owner == england {
+			held++
+			last = p
+		}
+	}
+	if got := measured(t, m, 1).Start; got != held || held < 2 {
+		t.Errorf("%d provinces at the start, want %d", got, held)
+	}
+	if err := s.World.SetOwner(last.ID, nationAt(t, m, 2)); err != nil {
+		t.Fatal(err)
+	}
+	if got := measured(t, m, 1).Start; got != held {
+		t.Errorf("%d provinces at the start after a loss, want %d", got, held)
+	}
+}
+
 func TestCongressWinsCount(t *testing.T) {
 	t.Parallel()
 	m := convention(t)

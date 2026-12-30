@@ -81,6 +81,7 @@ test("says that there are none in the first hours", async () => {
   expect(page().textContent).toMatch("annexed nations and minor nations that joined");
   expect(screen.queryByRole("list", { name: "Nations by name" })).toBeNull();
   expect(page().textContent).toMatch("Military: army and navy, points in wars");
+  expect(page().textContent).toMatch("for each province that a nation had at the start");
 });
 
 test("shows the places of the seasons, the newest first, and says that points stay secret", async () => {

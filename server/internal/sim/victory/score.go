@@ -21,6 +21,9 @@ const MostPoints = 1000
 // can have a unit of its own. A number below 0 counts as 0.
 type Measures struct {
 	Nation world.NationID
+	// Start is how many provinces the nation had in 1500. What grows with the land of a nation is compared for each of them, so
+	// that a nation is scored by what became of it and not by how large it was.
+	Start int64
 
 	// NetWorth and Income are in thousandths of a ducat, the income per hour.
 	NetWorth, Income int64
@@ -62,6 +65,22 @@ func (s Score) compare(t Score) int {
 type weight struct {
 	measure func(*Measures) int64
 	percent int64
+	// sized is set for what grows with the land. It is compared for each province of the start.
+	sized bool
+	// full is the least that earns all points, or 0 if the largest value of any nation always does.
+	full int64
+}
+
+// value returns what a nation has of the measure, or nil for nothing.
+func (w *weight) value(m *Measures) *big.Rat {
+	x := w.measure(m)
+	switch {
+	case x <= 0:
+		return nil
+	case w.sized:
+		return big.NewRat(x, max(1, m.Start))
+	}
+	return new(big.Rat).SetInt64(x)
 }
 
 // Rules is what the content says about scores. It never changes.
@@ -98,27 +117,33 @@ func NewRules(set *content.Set) (*Rules, error) {
 		return weights
 	}
 	percent := func(key string) int64 { return number("score_"+key, 0, 100) }
-	const mostHours = 1000
+	sized := func(measure func(*Measures) int64, percent int64) weight {
+		return weight{measure: measure, percent: percent, sized: true}
+	}
+	const (
+		mostHours = 1000
+		mostWar   = 10_000
+	)
 	r := &Rules{
 		economy: category(
 			"economy",
-			weight{func(m *Measures) int64 { return m.NetWorth }, percent("economy_net_worth")},
-			weight{func(m *Measures) int64 { return m.Income }, percent("economy_income")},
-			weight{func(m *Measures) int64 { return m.FoodSecurity }, percent("economy_food_security")},
-			weight{func(m *Measures) int64 { return m.LuxurySupply }, percent("economy_luxury_supply")},
+			sized(func(m *Measures) int64 { return m.NetWorth }, percent("economy_net_worth")),
+			sized(func(m *Measures) int64 { return m.Income }, percent("economy_income")),
+			weight{measure: func(m *Measures) int64 { return m.FoodSecurity }, percent: percent("economy_food_security")},
+			weight{measure: func(m *Measures) int64 { return m.LuxurySupply }, percent: percent("economy_luxury_supply")},
 		),
 		diplomacy: category(
 			"diplomacy",
-			weight{func(m *Measures) int64 { return m.Reputation }, percent("diplomacy_reputation")},
-			weight{func(m *Measures) int64 { return m.Treaties }, percent("diplomacy_treaties")},
-			weight{func(m *Measures) int64 { return m.Vassals }, percent("diplomacy_vassals")},
-			weight{func(m *Measures) int64 { return m.Congress }, percent("diplomacy_congress")},
+			weight{measure: func(m *Measures) int64 { return m.Reputation }, percent: percent("diplomacy_reputation")},
+			weight{measure: func(m *Measures) int64 { return m.Treaties }, percent: percent("diplomacy_treaties")},
+			weight{measure: func(m *Measures) int64 { return m.Vassals }, percent: percent("diplomacy_vassals")},
+			weight{measure: func(m *Measures) int64 { return m.Congress }, percent: percent("diplomacy_congress")},
 		),
 		military: category(
 			"military",
-			weight{func(m *Measures) int64 { return m.Strength }, percent("military_strength")},
-			weight{func(m *Measures) int64 { return m.War }, percent("military_war")},
-			weight{func(m *Measures) int64 { return m.Borders }, percent("military_borders")},
+			sized(func(m *Measures) int64 { return m.Strength }, percent("military_strength")),
+			weight{measure: func(m *Measures) int64 { return m.War }, percent: percent("military_war"), full: number("score_military_war_full", 1, mostWar)},
+			sized(func(m *Measures) int64 { return m.Borders }, percent("military_borders")),
 		),
 		delay:  kernel.Tick(number("score_delay_hours", 1, mostHours)) * hour,
 		season: kernel.Tick(number("score_season_days", 1, 365)) * Day,
@@ -154,24 +179,25 @@ func (r *Rules) Score(nations []Measures) []Score {
 }
 
 // points returns the points of each nation in a category. For each measure a nation gets the share that it has of the
-// largest value of any, or nothing if nobody has more than 0. The sum of these fractions is exact and is rounded down
-// only once, so the numbers can be as large as they like and the leader in everything has all points.
+// largest value of any, or of what all points take if that is more, and nothing if nobody has more than 0. The sum of these
+// fractions is exact and is rounded down only once, so the numbers can be as large as they like and the leader in everything
+// has all points.
 func points(weights []weight, nations []Measures) []int64 {
 	sums := make([]*big.Rat, len(nations))
 	for i := range sums {
 		sums[i] = new(big.Rat)
 	}
 	for _, w := range weights {
-		var most int64
+		values := make([]*big.Rat, len(nations))
+		most := new(big.Rat).SetInt64(w.full)
 		for i := range nations {
-			most = max(most, w.measure(&nations[i]))
+			if values[i] = w.value(&nations[i]); values[i] != nil && values[i].Cmp(most) > 0 {
+				most = values[i]
+			}
 		}
-		if most == 0 {
-			continue
-		}
-		for i := range nations {
-			if value := w.measure(&nations[i]); value > 0 {
-				share := big.NewRat(value, most)
+		for i, value := range values {
+			if value != nil {
+				share := new(big.Rat).Quo(value, most)
 				sums[i].Add(sums[i], share.Mul(share, big.NewRat(w.percent*MostPoints, 100)))
 			}
 		}

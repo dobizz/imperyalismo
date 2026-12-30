@@ -35,6 +35,10 @@ func (s *State) Scores() ([]victory.Score, error) {
 	return s.Board.Rules().Score(list), nil
 }
 
+// Measures returns what the nations that are still in the game are scored by, by ID. It is for tools that ask why a nation is
+// ahead, changes nothing, and is as secret as the scores.
+func (s *State) Measures() ([]victory.Measures, error) { return s.measures() }
+
 // runScores notes every hour how the nations do, after those who lost in this tick are out, and in a match without an end
 // their places when a season is over. Players see it hours later.
 func runScores(s *State, tick kernel.Tick, _ *kernel.Stream) error {
@@ -118,9 +122,11 @@ func (s *State) measures() ([]victory.Measures, error) {
 	list := make([]victory.Measures, 0, len(nations))
 	of := map[world.NationID]*victory.Measures{} // For lookup only.
 	for _, id := range nations {
+		nation, _ := s.World.Nation(id)
+		land, _ := s.World.Content().Nations.Get(nation.Key)
 		reputation, _ := s.Relations.Reputation(id)
 		list = append(list, victory.Measures{
-			Nation: id, Income: int64(s.Economy.Finances(s.Ledger, id).Income), Reputation: reputation,
+			Nation: id, Start: int64(len(land.Provinces)), Income: int64(s.Economy.Finances(s.Ledger, id).Income), Reputation: reputation,
 			Congress: s.Congress.Wins(id), War: s.Wars.Earned(id),
 		})
 		of[id] = &list[len(list)-1] // The list has room for all, so it stays where it is.

@@ -3,6 +3,7 @@ package simulate
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/dobizz/imperyalismo/server/internal/bots/trial"
@@ -28,8 +29,10 @@ type Balance struct {
 	All BalanceGroup `json:"all"`
 	// ByLevel has the matches in which all nations had the same level, if there are several.
 	ByLevel []BalanceGroup `json:"by_level"`
-	// Broken says which limits all matches together do not keep.
+	// Broken says which limits all matches together do not keep, and Open which ones they are too few to judge: those are
+	// neither kept nor broken.
 	Broken []string `json:"broken"`
+	Open   []string `json:"open"`
 }
 
 // BalanceGroup is the balance in some of the matches.
@@ -39,6 +42,11 @@ type BalanceGroup struct {
 	Matches int          `json:"matches"`
 	Nations []NationRate `json:"nations"`
 	Paths   []PathRate   `json:"paths"`
+	// Spread is how far the win rates of the nations are from even: the root of the mean squared distance, in percentage points.
+	// Chance is what it would be on average in as many matches if every nation were as good as the others. All matches count
+	// for it, so it shows a change that no single rate can prove.
+	Spread float64 `json:"spread"`
+	Chance float64 `json:"chance"`
 }
 
 // NationRate is how a nation did in the matches in which it played. Place and scores are averages.
@@ -70,11 +78,13 @@ type PathRate struct {
 	// Winner and Average are the average points of the winners and of all nations in the category.
 	Winner  float64 `json:"winner"`
 	Average float64 `json:"average"`
+	// Limit is "kept" if the whole interval is within the limit, "broken" if the matches show that it is not, and else "open".
+	Limit string `json:"limit"`
 }
 
 // MeasureBalance counts the victories by nation and by path. Matches that nobody won are left out.
 func MeasureBalance(matches []Match) Balance {
-	b := Balance{All: group("all", matches), ByLevel: []BalanceGroup{}, Broken: []string{}}
+	b := Balance{All: group("all", matches), ByLevel: []BalanceGroup{}, Broken: []string{}, Open: []string{}}
 	byLevel := map[string][]Match{}
 	var levels []string
 	for _, m := range matches {
@@ -92,17 +102,19 @@ func MeasureBalance(matches []Match) Balance {
 			b.ByLevel = append(b.ByLevel, group(level, byLevel[level]))
 		}
 	}
-	for _, n := range b.All.Nations {
-		if n.Limit == "broken" {
-			b.Broken = append(b.Broken, fmt.Sprintf("%s wins %v%% of its matches (%v to %v), %v ± %d is allowed",
-				n.Nation, n.Rate.Value, n.Rate.Least, n.Rate.Most, n.Even, nationMargin))
+	judge := func(limit, text string) {
+		switch limit {
+		case "broken":
+			b.Broken = append(b.Broken, text)
+		case "open":
+			b.Open = append(b.Open, text)
 		}
 	}
+	for _, n := range b.All.Nations {
+		judge(n.Limit, fmt.Sprintf("%s wins %v%% of its matches (%v to %v), %v ± %d is allowed", n.Nation, n.Rate.Value, n.Rate.Least, n.Rate.Most, n.Even, nationMargin))
+	}
 	for _, p := range b.All.Paths {
-		if p.Rate.Value > mostPath && (b.All.Matches >= enoughMatches || p.Rate.Least > mostPath) {
-			b.Broken = append(b.Broken, fmt.Sprintf("the path %s has %v%% of the victories (%v to %v), at most %d is allowed",
-				p.Path, p.Rate.Value, p.Rate.Least, p.Rate.Most, mostPath))
-		}
+		judge(p.Limit, fmt.Sprintf("the path %s has %v%% of the victories (%v to %v), at most %d is allowed", p.Path, p.Rate.Value, p.Rate.Least, p.Rate.Most, mostPath))
 	}
 	return b
 }
@@ -161,13 +173,24 @@ func group(level string, matches []Match) BalanceGroup {
 		if g.Matches > 0 {
 			p.Winner, p.Average = round(p.Winner/all), round(p.Average/all)
 		}
+		switch {
+		case p.Rate.Value > mostPath && (g.Matches >= enoughMatches || p.Rate.Least > mostPath):
+			p.Limit = "broken"
+		case p.Rate.Most > mostPath:
+			p.Limit = "open"
+		default:
+			p.Limit = "kept"
+		}
 	}
+	var spread, chance float64
 	for _, n := range nations {
 		played := float64(n.Matches)
 		for _, x := range []*float64{&n.Even, &n.Place, &n.Economy, &n.Diplomacy, &n.Military, &n.Total} {
 			*x = round(*x / played)
 		}
 		n.Rate = rateOf(float64(n.Wins), played)
+		distance := 100*float64(n.Wins)/played - n.Even
+		spread, chance = spread+distance*distance, chance+n.Even*(100-n.Even)/played
 		switch {
 		case n.Rate.Least > n.Even+nationMargin || n.Rate.Most < n.Even-nationMargin:
 			n.Limit = "broken"
@@ -177,6 +200,9 @@ func group(level string, matches []Match) BalanceGroup {
 			n.Limit = "kept"
 		}
 		g.Nations = append(g.Nations, *n)
+	}
+	if count := float64(len(nations)); count > 0 {
+		g.Spread, g.Chance = round(math.Sqrt(spread/count)), round(math.Sqrt(chance/count))
 	}
 	slices.SortFunc(g.Nations, func(a, b NationRate) int {
 		return cmp.Or(cmp.Compare(b.Rate.Value, a.Rate.Value), cmp.Compare(a.Place, b.Place), cmp.Compare(a.Nation, b.Nation))

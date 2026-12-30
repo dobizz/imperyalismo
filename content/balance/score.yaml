@@ -1,6 +1,7 @@
 # The scores of the nations, see "Score" in docs/design/gameplay.md.
 
-# How much each measure counts in its category. The numbers of a category add up to 100.
+# How much each measure counts in its category. The numbers of a category add up to 100. What nearly every nation has, such as
+# treaties, tells them apart less than what they do, such as winning wars and votes. After a change, run `make balance`.
 - key: score_economy_net_worth # percent of the economy score
   value: 40
 - key: score_economy_income # percent of the economy score
@@ -12,17 +13,21 @@
 - key: score_diplomacy_reputation # percent of the diplomacy score
   value: 30
 - key: score_diplomacy_treaties # percent of the diplomacy score
-  value: 30
+  value: 25
 - key: score_diplomacy_vassals # percent of the diplomacy score, for vassals, annexed nations and minor nations that joined
   value: 25
 - key: score_diplomacy_congress # percent of the diplomacy score
-  value: 15
+  value: 20
 - key: score_military_strength # percent of the military score
-  value: 50
+  value: 40
 - key: score_military_war # percent of the military score
-  value: 30
+  value: 40
 - key: score_military_borders # percent of the military score
   value: 20
+# The nation with the most war points gets all points for war only from here on. Otherwise a skirmish would count as much as a
+# conquest in a match in which nobody else fights.
+- key: score_military_war_full # war points, of which one war against one enemy gives at most 100
+  value: 300
 
 # Stocks of food and luxuries count up to what lasts this long. More of them is only net worth.
 - key: score_supply_hours # hours
