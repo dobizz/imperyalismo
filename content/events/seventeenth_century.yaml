@@ -27,3 +27,101 @@
         - {kind: relation, nation: england, other: portugal, cause: trade_agreement}
   default: charter_a_company
   timeout_hours: 12
+
+- key: thirty_years_war
+  name: The Thirty Years' War
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 4, \"Bohemia\", 121-135, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Bohemia (revision 11160960)" # the Letter of Majesty and May 1618
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Thirty Years' War\", 852-860, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Thirty_Years%27_War (revision 13455445)" # Christian IV in 1625
+    - "Wikipedia, \"Thirty Years' War\", https://en.wikipedia.org/wiki/Thirty_Years%27_War (revision 1393390828)" # the dead
+  text: >-
+    In 1609 Emperor Rudolf II promised the Protestants of Bohemia their worship in the Letter of Majesty. When two of their
+    churches were closed, nobles threw two of the king's governors and a secretary from a window of Prague Castle in May 1618, and
+    Bohemia rose. The revolt became a war of thirty years, about faith and about power. Christian IV of Denmark joined it
+    in 1625, and Sweden and France later. Between 4.5 and 8 million people died, most of them of hunger and
+    disease, and parts of Germany lost more than half of theirs. Will Austria crush the revolt, or keep the promise?
+  window: {from: 1618, to: 1618}
+  actors: [austria, denmark]
+  conditions:
+    # Friends do not go to war over this.
+    - {kind: relation_at_least, nation: austria, other: denmark, value: 40, not: true}
+  effects:
+    - {kind: lose_good, nation: austria, good: grain, percent: 15}
+    - {kind: lose_good, nation: denmark, good: grain, percent: 10}
+  choices:
+    - key: crush_the_revolt
+      name: Crush the revolt
+      effects:
+        - {kind: relation, nation: austria, other: denmark, cause: embargo}
+        - {kind: units, nation: austria, unit: pikemen, province: vienna, count: 2}
+    - key: keep_the_promise
+      name: Keep the promise
+      effects:
+        - {kind: relation, nation: austria, other: denmark, cause: gift}
+  default: crush_the_revolt
+  timeout_hours: 12
+
+- key: ming_qing_transition
+  name: The crisis of the Ming
+  sources:
+    - "Ka-wai Fan, \"The Little Ice Age and the Fall of the Ming Dynasty: A Review\", Climate 11 (2023), 71, https://doi.org/10.3390/cli11030071" # drought, famine and disease, and why they do not explain everything
+    - "Wikipedia, \"Transition from Ming to Qing\", https://en.wikipedia.org/wiki/Transition_from_Ming_to_Qing (revision 1393085092)"
+  ahistorical: true
+  explanation: >-
+    In history the Ming lost Beijing and then China. In the game the event brings famine and revolt but not the defeat, and
+    a full treasury prevents it.
+  text: >-
+    In the first half of the 17th century cold and drought brought famine and disease to northern China, while the Ming paid for
+    wars and raised taxes. Rebels rose in many provinces. In April 1644 one of their leaders, Li Zicheng, took Beijing, and
+    the Chongzhen Emperor took his own life. The general Wu Sangui then let the Manchus through the Great Wall. They made their
+    Qing dynasty the rulers of China, but the war for the rest of the land lasted almost forty years more. Historians still
+    debate how much was the weather and how much the government. The treasury is nearly empty. Will the court open its
+    granaries to the hungry, or raise more troops?
+  window: {from: 1644, to: 1644}
+  actors: [ming_china]
+  conditions:
+    # A court that can pay its soldiers and feed the hungry does not fall.
+    - {kind: treasury_at_least, nation: ming_china, money: 2000000, not: true}
+  effects:
+    - {kind: lose_good, nation: ming_china, good: grain, percent: 15}
+  choices:
+    - key: open_the_granaries
+      name: Open the granaries
+      effects:
+        - {kind: lose_good, nation: ming_china, good: grain, percent: 10}
+    - key: raise_troops
+      name: Raise more troops
+      effects:
+        - {kind: lose_good, nation: ming_china, good: silk, percent: 25}
+        - {kind: units, nation: ming_china, unit: pikemen, province: beijing, count: 2}
+  default: raise_troops
+  timeout_hours: 12
+
+- key: peace_of_westphalia
+  name: The Peace of Westphalia
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 28, \"Westphalia, Treaty of\", 557-558, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Westphalia,_Treaty_of (revision 12068237)"
+    - "Treaty of Westphalia, 24 October 1648, The Avalon Project (Yale Law School), https://avalon.law.yale.edu/17th_century/westphal.asp"
+  text: >-
+    Envoys met for years in the towns of Münster and Osnabrück to end the war in Germany. On 24 October 1648 the emperor signed
+    peace with France and with Sweden. France won lands in Alsace. The Catholic, Lutheran and Reformed Churches were now all
+    recognised in the Empire, and a minority could no longer be outvoted on questions of faith. The emperor did not
+    extend this to his own hereditary lands, where Protestants gained little. Will Austria sign, or fight on for a better peace?
+  window: {from: 1648, to: 1648}
+  actors: [austria, france]
+  conditions:
+    - {kind: event_happened, event: thirty_years_war}
+  choices:
+    - key: sign_the_peace
+      name: Sign the peace
+      effects:
+        - {kind: transfer_money, nation: austria, other: france, money: 50000}
+        - {kind: relation, nation: austria, other: france, cause: peace_signed}
+    - key: fight_on
+      name: Fight on
+      effects:
+        - {kind: relation, nation: austria, other: france, cause: embargo}
+        - {kind: lose_good, nation: austria, good: grain, percent: 10}
+        - {kind: lose_good, nation: france, good: grain, percent: 10}
+  default: sign_the_peace
+  timeout_hours: 12

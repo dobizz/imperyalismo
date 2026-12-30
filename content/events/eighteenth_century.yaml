@@ -1,0 +1,63 @@
+# Historical events of the 18th century. The rules for the texts and the limits of the effects are in sixteenth_century.yaml.
+
+- key: seven_years_war
+  name: The Seven Years' War
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 24, \"Seven Years' War\", 715-723, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Seven_Years%27_War (revision 12499014)"
+    - "Office of the Historian, U.S. Department of State, \"French and Indian War/Seven Years' War, 1754-63\", Milestones in the History of U.S. Foreign Relations, https://history.state.gov/milestones/1750-1775/french-indian-war" # Canada, the Caribbean, India and the peace of 1763
+    - "Wikipedia, \"Seven Years' War\", https://en.wikipedia.org/wiki/Seven_Years%27_War (revision 1392879383)" # the Treaty of Versailles of 1756
+  text: >-
+    In 1756 France and Austria, enemies for generations, became allies in the Treaty of Versailles, and Britain joined
+    Prussia. The war that followed was fought in Europe, the Americas, West Africa, India and the Philippines. Each treaty
+    drew in another state. In 1759 the British invaded Canada and conquered it. By the peace of 1763 France gave up nearly
+    all its land in North America, where Native nations lived and had fought on both sides. Will France stand by Austria,
+    or stay out of the war?
+  window: {from: 1756, to: 1756}
+  actors: [france, austria, england]
+  conditions:
+    # Nobody expects help from an enemy.
+    - {kind: relation_at_least, nation: france, other: austria, value: 0}
+  choices:
+    - key: stand_by_austria
+      name: Stand by Austria
+      effects:
+        - {kind: relation, nation: france, other: austria, cause: call_honoured}
+        - {kind: transfer_money, nation: france, other: austria, money: 100000}
+        - {kind: relation, nation: france, other: england, cause: embargo}
+    - key: stay_out
+      name: Stay out of the war
+      effects:
+        - {kind: relation, nation: france, other: austria, cause: call_refused}
+  default: stand_by_austria
+  timeout_hours: 12
+
+- key: american_revolution
+  name: The American Revolution
+  sources:
+    - "Declaration of Independence, 4 July 1776, The Avalon Project (Yale Law School), https://avalon.law.yale.edu/18th_century/declare.asp"
+    - "Office of the Historian, U.S. Department of State, \"French Alliance, French Assistance, and European Diplomacy during the American Revolution, 1778-1782\", Milestones in the History of U.S. Foreign Relations, https://history.state.gov/milestones/1776-1783/french-alliance"
+    - "Wikipedia, \"American Revolution\", https://en.wikipedia.org/wiki/American_Revolution (revision 1393428931)" # the enslaved who escaped, and the Haudenosaunee
+  text: >-
+    On 4 July 1776 thirteen British colonies in North America declared themselves free states, after years of quarrels over
+    taxes that a parliament without their members had laid on them. France sent them money, arms, ships and soldiers. In 1783 Britain
+    recognised the United States. The Declaration said that all men are created equal, but slavery went on. Tens of thousands of
+    enslaved people escaped to the British lines to be free. Native nations fought on both sides, and the peace gave away
+    the lands of many without asking them. England rules such colonies now. Will it send an army, or let them govern themselves?
+  window: {from: 1776, to: 1776}
+  actors: [england, france]
+  conditions:
+    # Virginia. A condition can name one province, so one stands for the thirteen colonies.
+    - {kind: owns_province, nation: england, province: werowocomoco}
+  choices:
+    - key: send_an_army
+      name: Send an army
+      effects:
+        - {kind: relation, nation: england, other: france, cause: embargo}
+        - {kind: lose_good, nation: england, good: grain, percent: 15}
+        - {kind: lose_good, nation: england, good: arms, percent: 20}
+    - key: grant_self_rule
+      name: Grant self-rule
+      effects:
+        - {kind: lose_good, nation: england, good: tobacco, percent: 25}
+  default: send_an_army
+  timeout_hours: 12

@@ -130,6 +130,45 @@ var eventCases = map[string]eventCase{
 			"respect_the_claim": "england-portugal +10",
 		},
 	},
+	"thirty_years_war": {
+		prevent: map[string]func(*scene){"they are friends": relation(diplomacy.Alliance, "denmark", "austria")},
+		atOnce:  "austria grain -15000, denmark grain -10000",
+		choices: map[string]string{
+			"crush_the_revolt": "austria pikemen +2, austria-denmark -25",
+			"keep_the_promise": "austria-denmark +10",
+		},
+	},
+	"ming_qing_transition": {
+		prevent: map[string]func(*scene){"the treasury is full": func(s *scene) { s.give(s.id("ming_china"), economy.Money, 1_000_000) }},
+		atOnce:  "ming_china grain -15000",
+		choices: map[string]string{
+			"open_the_granaries": "ming_china grain -8500",
+			"raise_troops":       "ming_china pikemen +2, ming_china silk -25000",
+		},
+	},
+	"peace_of_westphalia": {
+		prepare: func(s *scene) { s.history = []record{{key: "thirty_years_war", times: 1}} },
+		prevent: map[string]func(*scene){"there was no war": func(s *scene) { s.history = nil }},
+		choices: map[string]string{
+			"sign_the_peace": "austria money -50000, france money +50000, austria-france +20",
+			"fight_on":       "austria grain -10000, france grain -10000, austria-france -25",
+		},
+	},
+	"seven_years_war": {
+		prevent: map[string]func(*scene){"they are on bad terms": relation(diplomacy.CauseEmbargo, "austria", "france")},
+		choices: map[string]string{
+			"stand_by_austria": "austria money +100000, france money -100000, france reputation +5, france-austria +30, france-england -25",
+			"stay_out":         "france reputation -15, france-austria -50",
+		},
+	},
+	"american_revolution": {
+		prepare: owner("england", "werowocomoco"),
+		prevent: map[string]func(*scene){"England rules no such colony": owner("france", "werowocomoco")},
+		choices: map[string]string{
+			"send_an_army":    "england arms -20000, england grain -15000, england-france -25",
+			"grant_self_rule": "england tobacco -25000",
+		},
+	},
 }
 
 // owner gives a province to a nation.
@@ -375,5 +414,17 @@ func TestGalleonsSailAgain(t *testing.T) {
 	s.until(kernel.Tick(310) * s.match.Calendar.YearLength())
 	if s.times("manila_galleons") != 5 {
 		t.Errorf("%d voyages in all", s.times("manila_galleons"))
+	}
+}
+
+// The peace needs the war before it, in a match that plays both.
+func TestWestphaliaFollowsTheWar(t *testing.T) {
+	t.Parallel()
+	for nation, want := range map[string]int64{"denmark": 1, "kongo": 0} { // Without Denmark there is no war.
+		s := newRealScene(t, 1618, []string{"austria", "france", nation})
+		s.until(kernel.Tick(149) * s.match.Calendar.YearLength())
+		if s.times("thirty_years_war") != want || s.times("peace_of_westphalia") != want {
+			t.Errorf("with %s: %d wars and %d peaces, want %d", nation, s.times("thirty_years_war"), s.times("peace_of_westphalia"), want)
+		}
 	}
 }
