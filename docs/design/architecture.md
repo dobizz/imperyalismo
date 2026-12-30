@@ -431,13 +431,11 @@ Of 20 cells one is beyond twice its standard error, which is what chance gives: 
 
 `make balance` measures how often each nation and each path wins, and whether expansion without control pays. It fails if a limit is broken. `make balance-short` does the same with few matches. The definitions, the limits and the latest results are in [tests/balance](../../tests/balance/README.md). `simulate.MeasureBalance` and `simulate.CompareExpansion` do the same in code.
 
-The nations are not balanced yet, so `make balance` fails, and task P8-08 is open until they are measured again with the minor nations of task P9-02, which came after these results. In the latest measurement of 28 December 2026, with 56 and 24 matches:
+The nations are not balanced yet, so `make balance` fails, and task P8-08 is open. In the latest measurement of 30 December 2026, with 112 and 24 matches on seeds that nothing was fitted to:
 
-- Poland-Lithuania won 55% of its matches (40 to 70) and Ming China 35% (21 to 52), where 6.25% ± 3 points is allowed. Nothing is proven for the other 22.
-- The military path has 48% of the victories (36 to 61), economy 38% and diplomacy 14%. That none has more than 45% is not proven.
-- Expansion without control costs 178 points (103 to 252), so the rule against it works.
-
-The measurement of the day before, with 200 matches, is from before minor nations that join in peace counted as vassals in the score.
+- The paths are even: economy has 32% of the victories (24 to 41), diplomacy 31% (23 to 40) and military 37% (28 to 46). Before the [score](gameplay.md#score) counted size for each province of the start, military had 82%.
+- The Delhi Sultanate won 54% of its matches (42 to 65), Austria 40% (29 to 52) and Vijayanagara 30% (21 to 41), where 6.25% ± 3 points is allowed. 16 nations won nothing. The nations that win are those with several minor nations next to them.
+- Expansion without control costs 298 points (235 to 362), so the rule against it works.
 
 ### Trials
 
