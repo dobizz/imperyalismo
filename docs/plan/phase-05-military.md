@@ -94,7 +94,7 @@ Real-time armies and fleets that depend on supply and morale.
 
 ## P5-12: Combat visuals and sound
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P5-11, P3-15
 - **Files:** `web/src/game`
 - **Do:** Simple attack, damage and rout effects using placeholder assets.

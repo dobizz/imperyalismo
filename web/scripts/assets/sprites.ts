@@ -40,6 +40,27 @@ const MARKERS: Record<string, string> = {
   shield: `<path ${SOLID} d="M10 8q22 8 44 0v24q-2 18-22 26Q12 50 10 32z"/>`,
 };
 
+/** What marks a fight on the map. Each has a shape of its own and only one pale colour, unlike any nation. */
+const FIGHT_MARKS: Record<string, string> = {
+  // An arrow to the east, from the unit that attacks to its target.
+  attack: `<path fill="#fff" stroke="#1c1b22" stroke-width="4" stroke-linejoin="round" d="M4 25h30V11l26 21-26 21V39H4l7-7z"/>`,
+  // Rays around a unit, whose figure covers the middle.
+  damage: `<path fill="#ffe2a0" stroke="#1c1b22" stroke-width="2.5" stroke-linejoin="round" d="${rays(12, 30, 19)}"/>`,
+  // Two wide angles that point down and out from under a unit.
+  rout: `<path fill="none" stroke="#1c1b22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" d="M6 26l26 20 26-20M6 38l26 20 26-20"/>
+<path fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" d="M6 26l26 20 26-20M6 38l26 20 26-20"/>`,
+};
+
+/** A star around the middle of a shape, with its points on one circle and the corners between on another. */
+function rays(count: number, outer: number, inner: number): string {
+  const corners = Array.from({ length: 2 * count }, (_, i) => {
+    const angle = (Math.PI * i) / count;
+    const radius = i % 2 ? inner : outer;
+    return `${(32 + radius * Math.sin(angle)).toFixed(1)} ${(32 - radius * Math.cos(angle)).toFixed(1)}`;
+  });
+  return `M${corners.join("L")}z`;
+}
+
 /** Interface icons on a grid of 24, drawn with the colour of the text around them. */
 const ICONS: Record<string, string> = {
   money: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",
@@ -93,6 +114,9 @@ ${body}
   }
   for (const [name, body] of Object.entries(MARKERS)) {
     files.set(`sprites/${name}.svg`, shape(body));
+  }
+  for (const [name, body] of Object.entries(FIGHT_MARKS)) {
+    files.set(`sprites/effect-${name}.svg`, shape(body));
   }
   for (const [name, path] of Object.entries(ICONS)) {
     files.set(

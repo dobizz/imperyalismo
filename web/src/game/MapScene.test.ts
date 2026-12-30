@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { EventBridge, type GameEvents } from "./bridge";
 import type { Box } from "./camera";
+import { EFFECTS } from "./effects";
+import type { FightEvent } from "./fights";
 import { SPRITES } from "./figures";
 import { HEX_WIDTH, hexCentre, WORLD_WIDTH } from "./hex";
-import { MapScene, START_VIEW } from "./MapScene";
+import { DEPTH, MapScene, START_VIEW } from "./MapScene";
 import type { MapDrawing, SeenUnits } from "./mapSource";
+import { sound } from "./sound";
 import { fakeGraphics } from "./testGraphics";
 import { plainMap } from "./testMap";
 import { hexIndex, type KnownMap, TERRAINS } from "./worldMap";
@@ -77,6 +80,7 @@ class FakeObject {
     this.destroyed = true;
   }
   setY = () => this;
+  setRotation = () => this;
   setOrigin = () => this;
   setDepth = () => this;
   setText = () => this;
@@ -122,7 +126,7 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   bridge.on("failed", heard.failed, signal);
   bridge.on("overview", heard.overview, signal);
   bridge.on("view", heard.view, signal);
-  let drawing: MapDrawing = { showMap() {}, showUnits() {}, holdUnits() {} };
+  let drawing: MapDrawing = { showMap() {}, showUnits() {}, showFights() {}, holdUnits() {} };
   const scene = new MapScene(bridge, controller.signal, async (callback) => {
     drawing = callback;
     if (source instanceof Error) {
@@ -137,6 +141,8 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const unitLayers: FakeObject[] = [];
   const texts: FakeObject[] = [];
   const images: FakeObject[] = [];
+  /** The marks of fights. */
+  const marks: FakeObject[] = [];
   const textures = new Map<string, ReturnType<typeof fakeTexture>>();
   const orders = fakeGraphics();
   const sieges = fakeGraphics();
@@ -172,7 +178,8 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
     cache: { json: { get: () => ({ gules: "#c0392b", azure: "#2559a7" }) } },
     textures: { createCanvas, get: (key: string) => textures.get(key) ?? fakeTexture() },
     add: {
-      image: (_x: number, _y: number, key: string) => push(images, new FakeObject(key)),
+      image: (_x: number, _y: number, key: string) =>
+        push(key === "effects" ? marks : images, new FakeObject(key)),
       text: (_x: number, _y: number, text: string) => push(texts, new FakeObject(text)),
       graphics: () => graphics.shift()?.graphics,
       spriteGPULayer: (texture: string) => {
@@ -191,9 +198,10 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const frame = (delta = 10) => scene.update(0, delta);
   return {
     ...{ bridge, controller, heard, scene, keys, layers, texts, images, input, load, main, seam },
-    ...{ scale, createCanvas, run, pointer, frame, unitLayers, orders, sieges },
+    ...{ scale, createCanvas, run, pointer, frame, unitLayers, orders, sieges, marks },
     show: (map: KnownMap) => drawing.showMap(map),
     showUnits: (units: SeenUnits) => drawing.showUnits(units),
+    showFights: (events: readonly FightEvent[]) => drawing.showFights(events),
     holdUnits: () => drawing.holdUnits(),
   };
 }
@@ -208,8 +216,11 @@ beforeEach(() => {
     drawImage: () => {},
   } as unknown as null);
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:,small");
+  // jsdom has no media queries.
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -220,7 +231,7 @@ describe("loading", () => {
     expect(load.json).toHaveBeenCalledWith("manifest", "/assets/manifest.json");
     load.emit("filecomplete-json-manifest", "manifest", "json", { "tile.plains": "x/new.svg" });
     expect(load.svg).toHaveBeenCalledWith("tile.plains", "/assets/x/new.svg");
-    expect(load.svg).toHaveBeenCalledTimes(TERRAINS.length + 2 + SPRITES.length);
+    expect(load.svg).toHaveBeenCalledTimes(TERRAINS.length + 2 + SPRITES.length + EFFECTS.length);
   });
 
   test("draws the map, then says that it is ready", async () => {
@@ -416,6 +427,38 @@ describe("drawing", () => {
     now.mockReturnValue(10_550);
     frame();
     expect(live()[0]?.x).toBe(x);
+  });
+
+  test("no mark of a fight can hide a unit", () => {
+    expect(Math.max(DEPTH.damage, DEPTH.attacks)).toBeLessThan(DEPTH.units);
+    expect(Math.min(DEPTH.damage, DEPTH.attacks)).toBeGreaterThan(DEPTH.towns);
+  });
+
+  test("marks what happens to units, with a sound", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    const play = vi.spyOn(sound, "playEvent");
+    const { run, frame, showUnits, showFights, marks } = start();
+    await run();
+    frame();
+    const units = new Map([[1n, { column: 182, row: 46, owner: "ming", type: "archers" }]]);
+    showUnits({
+      ...{ tick: 5, nation: "ming", lastSeen: new Map(), towns: new Set(), fresh: false },
+      ownerNumber: () => 1,
+      units,
+    });
+    showFights([
+      { kind: "damage", unit: 1n },
+      { kind: "damage", unit: 2n },
+    ]);
+    const shown = () => marks.filter(({ visible }) => visible);
+    expect(shown()).toHaveLength(0);
+    frame();
+    expect(shown()).toHaveLength(1);
+    expect(play).toHaveBeenCalledExactlyOnceWith("sound.combat.hit", 1n, expect.anything());
+    expect(play).toHaveReturnedWith(true);
+    now.mockReturnValue(11_000);
+    frame();
+    expect(shown()).toHaveLength(0);
   });
 
   test("draws the borders of provinces", async () => {

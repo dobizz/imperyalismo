@@ -1,5 +1,6 @@
 import type { MatchStore } from "../net/matchStore";
 import type { View } from "../net/view";
+import { fightEvents } from "./fights";
 import { homeOf, placeOf } from "./home";
 import { fetchGeography, type MapSource } from "./mapSource";
 import {
@@ -76,6 +77,11 @@ export class MatchMap {
         const ownerNumber = this.#ownerNumber;
         const fresh = held;
         drawing.showUnits({ tick, nation, units, lastSeen, towns, ownerNumber, fresh });
+        // Without a link to the view before, what has changed since then says nothing about when or how.
+        const events = fresh || !drawn ? [] : fightEvents(drawn, view);
+        if (events.length > 0) {
+          drawing.showFights(events);
+        }
         drawn = view;
         held = false;
       }

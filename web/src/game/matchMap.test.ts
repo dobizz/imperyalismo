@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Terrain, ViewDeltaSchema, ViewSnapshotSchema } from "../net/gen/imperyalismo/v1/server_pb";
 import type { MatchState } from "../net/matchStore";
 import { applyDelta, fromSnapshot, type View } from "../net/view";
+import type { FightEvent } from "./fights";
 import type { SeenUnits } from "./mapSource";
 import { MatchMap } from "./matchMap";
 import { type SentSnapshot, type SentUnit, sentHexes } from "./testView";
@@ -77,6 +78,7 @@ async function follow(first: Partial<MatchState> = {}) {
   const drawing = {
     showMap: vi.fn<(map: KnownMap) => void>(),
     showUnits: vi.fn<(units: SeenUnits) => void>(),
+    showFights: vi.fn<(events: readonly FightEvent[]) => void>(),
     holdUnits: vi.fn(),
   };
   const controller = new AbortController();
@@ -186,6 +188,25 @@ test("units wait while the view is out of date, and the next ones are fresh", as
   set({ view: null });
   expect(holdUnits).toHaveBeenCalledTimes(2);
   expect(showMap).toHaveBeenCalledTimes(2);
+});
+
+test("tells what has happened to units between two views, but not over a lost connection", async () => {
+  const pikes = { ...scout, strength: 9000, fullStrength: 9000 };
+  const view = viewOf({ units: [pikes] });
+  const { showUnits, showFights, set } = await follow({ view });
+  const hit = (before: View, tick: number, strength: number) =>
+    applyDelta(before, create(ViewDeltaSchema, { tick, movedUnits: [{ ...pikes, strength }] }));
+  const second = hit(view, 2, 8000);
+  set({ view: second });
+  expect(showFights).toHaveBeenCalledExactlyOnceWith([{ kind: "damage", unit: 7n }]);
+  // The units come first, so that a mark finds its unit where it is now.
+  expect(showUnits.mock.invocationCallOrder[1]).toBeLessThan(
+    showFights.mock.invocationCallOrder[0] as number,
+  );
+  set({ view: hit(second, 3, 8000) });
+  set({ stale: true });
+  set({ view: viewOf({ units: [{ ...pikes, strength: 100 }], tick: 60 }), stale: false });
+  expect(showFights).toHaveBeenCalledOnce();
 });
 
 test("a map that starts while the connection is lost shows the last view, at a standstill", async () => {

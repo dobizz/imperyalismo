@@ -136,6 +136,25 @@ The map has 360 columns and 150 rows and wraps east to west. Hexes have a point 
 - **No guessing:** units are never drawn further than the server has said for the time of the newest view, and stand still if none comes or the view is stale. A new unit appears and a removed one disappears with the newest view, without a glide. A unit also does not glide after a new connection, a gap of more than a second between two views, or a way of more than three hexes.
 - **Cost:** with 3,000 units that all move in every tick, the scripts of a frame take 1.7 ms at p50 and 4.4 ms at p95, and the map keeps 60 fps at 1440 by 900 pixels. Taking in such a view takes about 3 ms more, five times a second. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fog.spec.ts` checks the scripts.
 
+### Marking fights
+
+The map marks attacks, damage and routs, with a sound for each. The marks are decoration: units are drawn as the newest view says, whether a mark plays or not.
+
+- **From the view alone:** `web/src/game/fights.ts` compares two views that follow each other. After a new connection there is nothing to compare.
+
+| Mark | When | Shape |
+| --- | --- | --- |
+| Damage | A unit in both views has less strength. Of a foreign unit the view tells only quarters | Rays around the unit |
+| Rout | A unit of the player is routed and was not before | Two wide angles that point down |
+| Attack | A unit of the player with the order to attack is next to its target, once a second. Or a unit was damaged and just one unit in view could have done it: at war with it, in reach, and able to strike as far as the view says | An arrow from one to the other |
+
+- **What is not known is not marked:** a unit that loses strength without an enemy in view has only the mark of damage. If several enemies are in reach, or the unit is short of supply, no attacker is shown. An arrow to a single enemy can still be wrong, because a hidden unit or a fort may have struck. It names only units that the player sees. A foreign rout, and a unit that is gone, have no mark, because the view does not tell the one and not the reason of the other. More would need [more in the view](https://github.com/dobizz/imperyalismo/issues/138).
+- **Under the figures:** marks never cover the class of a unit or the colour of its nation. So arrows between crowded hexes are partly hidden, and those that would be shorter than 6 pixels are left out. Marks differ in shape, not only in colour.
+- **Nothing flashes fast:** a mark is not started again while it is there, which is at least 0.7 seconds. With `prefers-reduced-motion` marks neither move nor fade, and stay for as long as the fight goes on.
+- **Sound:** a mark that is on the screen has a sound, always equally loud and from the middle. At most four sounds of fights play at once, and those of one kind start at least 0.7 to 1.5 seconds apart. Volume, mute and the wait for the first click are those of all sounds.
+- **Tone:** marks are abstract. A siege, a raid and the fall of a town have none.
+- **Cost:** all 440 marks (200 attacks, 200 of damage, 40 routs) are made with the map, share one texture and are used again. What is beyond that is left out. With 200 units that fight, the scripts of a frame take 0.4 ms at p50 and 0.6 ms at p95, 0.1 to 0.2 ms more than when they stand still, and the map keeps 60 fps at 1440 by 900 pixels. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fight.spec.ts` checks the scripts, and that nothing new is made on the graphics card.
+
 ## Match lifecycle and persistence
 
 States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `cancelled` from `lobby`.

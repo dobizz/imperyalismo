@@ -1,11 +1,15 @@
-import { afterEach, beforeEach, expect, type MockInstance, test, vi } from "vitest";
-import { SoundPlayer } from "./sound";
+import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import { COMBAT_GAPS, COMBAT_VOICES, type CombatSound, SoundPlayer } from "./sound";
 
 const files = {
   "music.court": "court.wav",
   "music.voyage": "voyage.wav",
   "sound.ui.click": "click.wav",
   "sound.combat.shot": "shot.wav",
+  "sound.combat.melee": "melee.wav",
+  "sound.combat.cannon": "cannon.wav",
+  "sound.combat.hit": "hit.wav",
+  "sound.combat.rout": "rout.wav",
 };
 
 /** Plays the browser: which files exist, and what was played where. */
@@ -22,6 +26,7 @@ class FakeSource {
   target?: { gain: { value: number } };
   started = false;
   stopped = false;
+  onended?: () => void;
   connect(target: { gain: { value: number } }) {
     this.target = target;
   }
@@ -194,6 +199,60 @@ test("an event that the view does not contain makes no sound", async () => {
   expect(player.playEvent("sound.combat.shot", "unit-1", shown)).toBe(true);
   await settle();
   expect(names()).toEqual(["shot.wav"]);
+});
+
+describe("the sounds of a fight", () => {
+  const all = Object.keys(COMBAT_GAPS) as CombatSound[];
+  const shown = new Set(Array.from({ length: 200 }, (_, i) => i));
+  /** 200 units make every sound at once. Returns how many were played. */
+  const battle = async (player: SoundPlayer) => {
+    const before = played.length;
+    for (const unit of shown) {
+      for (const name of all) {
+        player.playEvent(name, unit, shown);
+      }
+    }
+    await settle();
+    return played.length - before;
+  };
+
+  test("are few, however many units fight", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    const player = await awake();
+    expect(await battle(player)).toBe(COMBAT_VOICES);
+    expect(new Set(names()).size).toBe(COMBAT_VOICES);
+    // Those that play have the voices, however long it takes.
+    now.mockReturnValue(20_000);
+    expect(await battle(player)).toBe(0);
+    for (const source of played) {
+      source.onended?.();
+    }
+    expect(await battle(player)).toBe(COMBAT_VOICES);
+    for (const source of played.slice(COMBAT_VOICES)) {
+      source.onended?.();
+    }
+    // The gaps last, also when all is quiet. Only the kind that found no voice before may play.
+    expect(await battle(player)).toBe(1);
+    // The interface does not wait for them.
+    player.playInterface("sound.ui.click");
+    await settle();
+    expect(names().at(-1)).toBe("click.wav");
+  });
+
+  test("take no voice while they are muted, or when a file is missing", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    const player = await awake();
+    player.change({ muted: true });
+    expect(await battle(player)).toBe(0);
+    player.change({ muted: false });
+    for (const name of all) {
+      missing.add(files[name]);
+    }
+    expect(await battle(player)).toBe(0);
+    missing.clear();
+    now.mockReturnValue(20_000);
+    expect(await battle(player)).toBe(COMBAT_VOICES);
+  });
 });
 
 test.each(["manifest.json", "click.wav"])("goes on without %s and tries again", async (file) => {

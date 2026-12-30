@@ -1,5 +1,8 @@
 {
   "brand.logo": "branding/imperyalismo-logo.svg",
+  "effect.attack": "sprites/effect-attack.svg",
+  "effect.damage": "sprites/effect-damage.svg",
+  "effect.rout": "sprites/effect-rout.svg",
   "heraldry.colours": "sprites/heraldic-colours.json",
   "heraldry.shield": "sprites/shield.svg",
   "icon.alert": "icons/alert.svg",
@@ -22,7 +25,9 @@
   "sound.alert.horn": "audio/alert-horn.wav",
   "sound.build.complete": "audio/build-complete.wav",
   "sound.combat.cannon": "audio/combat-cannon.wav",
+  "sound.combat.hit": "audio/combat-hit.wav",
   "sound.combat.melee": "audio/combat-melee.wav",
+  "sound.combat.rout": "audio/combat-rout.wav",
   "sound.combat.shot": "audio/combat-shot.wav",
   "sound.diplomacy.bell": "audio/diplomacy-bell.wav",
   "sound.trade.coins": "audio/trade-coins.wav",

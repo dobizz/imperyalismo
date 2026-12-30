@@ -106,6 +106,16 @@ const EFFECTS: Record<string, () => Wave> = {
     ),
   "combat-shot": () => mix([0, noise(0.35, 16, 0.45)], [0, slide(180, 60, 0.2, 18), 0.8]),
   "combat-cannon": () => mix([0, noise(0.9, 6, 0.08), 3], [0, slide(110, 35, 0.8, 6), 1.2]),
+  // A dull thud.
+  "combat-hit": () => mix([0, noise(0.18, 28, 0.1), 3], [0, slide(150, 70, 0.18, 22)]),
+  // A drum that falls behind.
+  "combat-rout": () =>
+    mix(
+      [0, slide(200, 120, 0.25, 14)],
+      [0, noise(0.1, 40, 0.15), 1.5],
+      [0.2, slide(170, 95, 0.28, 12), 0.8],
+      [0.46, slide(140, 70, 0.4, 9), 0.6],
+    ),
   "build-complete": () =>
     mix(
       [0, noise(0.07, 60, 0.3), 1.5],
