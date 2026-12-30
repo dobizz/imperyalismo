@@ -251,7 +251,10 @@ func TestBrokenResultsAreNotStored(t *testing.T) {
 func TestTheEndIsToldOnlyOnceItIsSaved(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newMemory()
-		v := startPlot(t, s, plot{second: 5, wins: true})
+		// It ends one tick before the host looks for matches. At the same moment, the host could recover the match before the
+		// database is back, and then it would be over for good by the time that this test looks for it.
+		end := kernel.Tick(scanEvery/TickLength) - 1
+		v := startPlot(t, s, plot{second: end, wins: true})
 		var early eye
 		if _, err := v.running(t).Attach(t.Context(), 1, &early); err != nil {
 			t.Fatal(err)
@@ -264,7 +267,7 @@ func TestTheEndIsToldOnlyOnceItIsSaved(t *testing.T) {
 				return nil
 			}
 		})
-		v.ticks(5)
+		v.ticks(int(end))
 		if len(early.over) != 0 || s.newest() != 0 {
 			t.Errorf("told %v with a snapshot at %d", early.over, s.newest())
 		}
@@ -275,8 +278,8 @@ func TestTheEndIsToldOnlyOnceItIsSaved(t *testing.T) {
 		if _, err := v.running(t).Attach(t.Context(), 1, &again); err != nil {
 			t.Fatal(err)
 		}
-		v.ticks(5)
-		again.wantOver(t, &pb.GameOver{Tick: 5, MatchOver: true, Won: true, Winner: "nation_a"})
+		v.ticks(int(end))
+		again.wantOver(t, &pb.GameOver{Tick: tick32(end), MatchOver: true, Won: true, Winner: "nation_a"})
 		if s.match.Status != store.StatusFinished || len(s.results) != 1 {
 			t.Errorf("status %s, results %v", s.match.Status, s.results)
 		}
