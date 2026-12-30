@@ -40,6 +40,8 @@ test("shows the account and offers the data", () => {
   expect(screen.getByText(/Alerts to alice@example.com/)).toBeTruthy();
   const link = screen.getByRole("link", { name: "Download my data" });
   expect(link.getAttribute("href")).toBe("/api/account/export");
+  const store = screen.getByRole("link", { name: "See, buy or cancel in the store" });
+  expect(store.getAttribute("href")).toBe("/store");
 });
 
 test("shows an account with nothing in it", () => {

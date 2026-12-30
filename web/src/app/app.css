@@ -631,6 +631,20 @@ thead th:not(:first-child) {
   white-space: nowrap;
 }
 
+/* What a free and a premium account give, in words that may take several lines. */
+table.compare :is(th, td) {
+  padding-right: 0.25rem;
+  padding-left: 0.25rem;
+  overflow-wrap: break-word;
+  text-align: left;
+  white-space: normal;
+}
+
+.amount {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
 progress {
   width: 100%;
   max-width: 20rem;
@@ -716,7 +730,7 @@ caption h3 {
   overflow-wrap: anywhere;
 }
 
-.cards :is(h4, h5, p) {
+.cards :is(h4, h5, p, ul) {
   margin: 0 0 0.5rem;
 }
 

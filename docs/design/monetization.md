@@ -80,6 +80,32 @@ In detail, with all times in UTC and each deadline being the first moment withou
 - **News can be late, repeated or out of order.** An event only makes us read the current state, so an old one changes nothing.
 - **Sanctions** do not touch payments and entitlements, see [sanctions](anti-cheat.md#sanctions).
 
+## The store
+
+The page `/store` shows what is for sale, what the player has and how to cancel. It is linked from the navigation and the account page, and from a refusal with `premium_required`, but never from inside a match. The [API](architecture.md#store-api) says which data come from where.
+
+### Selling
+
+- **The free game comes first.** The page begins with [the promise](#the-promise) and compares free and premium. Nothing is chosen beforehand, and nothing counts down.
+- **The price is all that the player pays.** The catalogue has prices with every tax included, and no page or provider adds any. The page says "any tax included" and names no rate, because nobody has decided where we sell. If a tax makes a product dearer, its price in the catalogue has to rise first.
+- **The currency is shown as its code,** such as `USD 5.99`, because many countries have a dollar. The server also says how many decimal places it has.
+- **Nobody pays twice.** The server refuses a product that the player already has for ever or subscribes to, one with a payment on its way, and one of which other sales already give everything. The last one can be bought when that time is over, also by a player who has cancelled and changes their mind. A single payment for a time can always be repeated, and adds to the time left.
+- **An unpaid attempt can be continued.** Trying again within an hour leads to the same payment.
+
+### Coming back from the payment page
+
+- The address only says which sale to show. What became of it comes from our own records, which only the provider changes. Nothing reads the `result` in the address.
+- As long as we have heard nothing, the page says so, says that nothing is charged without a payment, and asks again every 5 seconds.
+
+### Cancelling
+
+- It takes one button and one question, on the page where the player subscribed. The question says what stays and until when. It never asks for a reason and never offers anything instead.
+- The server says that a subscription is cancelled only after the provider confirms it. Otherwise the player reads that it may go on, and that they can also cancel it at the provider.
+- A player without a name, and one who is [suspended or banned](anti-cheat.md#sanctions), can cancel too. A barred player cannot buy.
+- While payments are switched off, players still see what they have bought. They have to cancel at the provider then, and the page says so.
+
+**Not shown yet:** the monthly item ([#115](https://github.com/dobizz/imperyalismo/issues/115)), cosmetics and agent access. The catalogue must not offer them before they exist.
+
 ## Before charging anyone
 
 - Sales tax and VAT: decide where to sell, then register, charge and file there.
@@ -87,6 +113,16 @@ In detail, with all times in UTC and each deadline being the first moment withou
 - Age check, and rules for children's accounts in each launch market.
 - Cancelling is as easy as subscribing.
 - Data export and account deletion work.
+
+**Missing in the store** until [P11-08](../plan/phase-11-monetization.md#p11-08-legal-readiness) decides about them. The page says nothing about these, rather than something that nobody has checked:
+
+- [ ] Which countries we sell to, how others are refused, and which tax a price includes.
+- [ ] Who the seller is, with an address and a way to reach support. A player whose payment does not fit the sale now gets only its number.
+- [ ] Links to the terms of service and the privacy policy, and whether a buyer has to agree to them.
+- [ ] The right of withdrawal, and whether premium may begin before it ends.
+- [ ] When and how a player gets a refund. The page only says what a refund takes back.
+- [ ] The wording of the buttons to buy and to cancel in each market, and whether a confirmation or a reminder of renewal must be sent. We send none.
+- [ ] The age check, and what children may buy.
 
 ## Measures
 

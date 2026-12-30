@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "../../app/Link";
+import { ApiError } from "../../net/api";
 import { useCatalogue } from "../economy/catalogue";
 import { explain, isRefusal, lengthText, lobbyPage } from "../lobby/lobby";
 import { PageHeading } from "../lobby/PageHeading";
 import { useNations } from "../lobby/useNations";
+import { PremiumLink } from "../store/PremiumLink";
 import {
   dayOf,
   howItEnded,
@@ -33,6 +35,7 @@ export function ResultsScreen({ id }: { id: string }) {
     <>
       <PageHeading>The results cannot be shown</PageHeading>
       <p role="alert">{problem(error)}</p>
+      <PremiumLink after={error instanceof ApiError ? error.code : ""} />
       {!isRefusal(error, "not_found") && !isRefusal(error, "premium_required") && (
         <button type="button" className="button" onClick={again}>
           Try again

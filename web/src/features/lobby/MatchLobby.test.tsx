@@ -198,6 +198,8 @@ test.each([
   await click("Reserve");
   expect(request).toHaveBeenCalledWith("PUT", `${API}/nation`, { nation: "" });
   expect(alerts()).toMatch(text);
+  const link = screen.queryByRole("link", { name: "What a free and a premium account give" });
+  expect(link?.getAttribute("href")).toBe(code === "premium_required" ? "/store" : undefined);
 });
 
 test("names a nation by its key when the list cannot load", async () => {

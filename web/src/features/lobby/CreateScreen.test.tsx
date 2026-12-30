@@ -64,4 +64,6 @@ test.each([
   expect(screen.getByRole("alert").textContent).toMatch(text);
   expect(button().disabled).toBe(false);
   expect(window.location.pathname).toBe("/");
+  const link = screen.queryByRole("link", { name: "What a free and a premium account give" });
+  expect(link?.getAttribute("href")).toBe(code === "premium_required" ? "/store" : undefined);
 });

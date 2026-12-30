@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from "react";
+import { Link } from "../../app/Link";
 import { ApiError, request } from "../../net/api";
 import { OwnSanctions } from "../admin/OwnSanctions";
+import { STORE } from "../store/store";
 import { AlertsForm } from "./AlertsForm";
 import type { User } from "./useSession";
 
@@ -26,6 +28,10 @@ export function AccountScreen({ user, onDeleted }: Props) {
         Email: {user.email || "not known"}
       </p>
       <OwnSanctions all />
+      <h3>Purchases and subscription</h3>
+      <p>
+        <Link to={STORE}>See, buy or cancel in the store</Link>
+      </p>
       <AlertsForm email={user.email} />
       <h3>Your data</h3>
       <p>Get everything the game stores about you as a JSON file.</p>

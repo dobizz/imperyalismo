@@ -2,6 +2,7 @@ import type { FormEvent } from "react";
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
 import { request } from "../../net/api";
+import { PremiumLink } from "../store/PremiumLink";
 import { type Details, lobbyPage, MATCHES } from "./lobby";
 import { PageHeading } from "./PageHeading";
 import { useAction } from "./useAction";
@@ -18,7 +19,7 @@ const upTo = (from: number, to: number) =>
 
 /** Asks for the settings of a new match. The server decides whether they are possible. */
 export function CreateScreen({ playerName }: { playerName: string }) {
-  const { busy, problem, run } = useAction({
+  const { busy, problem, refusal, run } = useAction({
     premium_required:
       "Only a premium account can host a match without an end. Choose another length to play for free.",
   });
@@ -97,6 +98,7 @@ export function CreateScreen({ playerName }: { playerName: string }) {
         </div>
       </fieldset>
       <p role="alert">{problem}</p>
+      <PremiumLink after={refusal} />
       <div className="row">
         <button type="submit" className="button" disabled={busy}>
           Create match
