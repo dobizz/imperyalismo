@@ -1,0 +1,29 @@
+# Historical events of the 17th century. The rules for the texts and the limits of the effects are in sixteenth_century.yaml.
+
+- key: chartered_companies
+  name: The East India companies
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 8, \"East India Company\", 834-835, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/East_India_Company (revision 12395535)"
+    - "Wikipedia, \"East India Company\", https://en.wikipedia.org/wiki/East_India_Company (revision 1393751694)"
+    - "Wikipedia, \"Dutch East India Company\", https://en.wikipedia.org/wiki/Dutch_East_India_Company (revision 1393929286)"
+  text: >-
+    On 31 December 1600 Queen Elizabeth I gave a company of London merchants the sole right among the English to trade beyond
+    the Cape of Good Hope. In 1602 the Dutch joined their own traders in one company, which could build forts, keep armies
+    and make treaties. Both fought the Portuguese and each other for the trade of Asia. They sold shares and spread
+    the risk, which was new on such a scale. They also forced prices down for the people who grew the spices, traded in
+    enslaved people, and in time ruled over lands in Asia. Will England charter such a company, or leave the trade that
+    Portugal claims alone?
+  window: {from: 1600, to: 1602}
+  actors: [england, portugal]
+  choices:
+    - key: charter_a_company
+      name: Charter a company
+      effects:
+        - {kind: relation, nation: england, other: portugal, cause: embargo}
+        - {kind: transfer_good, nation: portugal, other: england, good: spices, amount: 5000}
+    - key: respect_the_claim
+      name: Respect the claim
+      effects:
+        - {kind: relation, nation: england, other: portugal, cause: trade_agreement}
+  default: charter_a_company
+  timeout_hours: 12

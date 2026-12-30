@@ -171,3 +171,141 @@
         - {kind: relation, nation: castile_and_aragon, other: portugal, cause: trade_agreement}
   default: sell_the_claim
   timeout_hours: 12
+
+# No effect gives silver. The mountain has its deposits on the map, and whoever holds it can mine them. Forced labour must not
+# look like a bargain, so the draft costs Castile grain and the good will of the Andes, and brings nothing.
+- key: silver_of_potosi
+  name: The silver of Potosí
+  sources:
+    - "Raquel Gil Montero, \"Free and Unfree Labour in the Colonial Andes in the Sixteenth and Seventeenth Centuries\", International Review of Social History 56 (2011), 297-318, https://doi.org/10.1017/S0020859011000472" # 1545, Guallpa, the draft of the 1570s, wages below the market, and deaths
+    - "Carmen Medeiros and Radek Sánchez Patzy, \"Colonial Legislations as a Framework for Dispossessions in the Central Andes: the Colonial Mita\", Dispossessions in the Americas (University of Pennsylvania, 2024), https://dia.upenn.edu/en/content/TL005Mita/" # who had to go, and flight as resistance
+    - "Wikipedia, \"Price revolution\", https://en.wikipedia.org/wiki/Price_revolution (revision 1385491130)"
+  text: >-
+    In 1545 the Andean Diego Guallpa showed the Spaniards rich silver in the mountain of Potosí, a place that people of the
+    region had known before them. A city grew there within a few years. In the 1570s Viceroy Francisco de Toledo turned the
+    mit'a, the labour by turns that the Incas had asked for public works, into forced labour for the mines. Sixteen provinces
+    had to send their men, for wages below those of free workers. More people died, and communities were torn apart. Many
+    escaped the draft by leaving their villages. In Spain the silver of the Americas helped to drive up prices. Castile
+    holds the mountain now. Will it force the people of the Andes into the mines, or pay workers who are free to leave?
+  window: {from: 1545, to: 1545}
+  actors: [castile_and_aragon, inca_empire]
+  conditions:
+    - {kind: owns_province, nation: castile_and_aragon, province: porco}
+  effects:
+    - {kind: lose_good, nation: castile_and_aragon, good: clothing, percent: 10}
+  choices:
+    - key: force_labour
+      name: Force people to work
+      effects:
+        - {kind: relation, nation: castile_and_aragon, other: inca_empire, cause: embargo}
+        - {kind: lose_good, nation: castile_and_aragon, good: grain, percent: 20}
+    - key: pay_free_workers
+      name: Pay free workers
+      effects:
+        - {kind: transfer_money, nation: castile_and_aragon, other: inca_empire, money: 100000}
+        - {kind: relation, nation: castile_and_aragon, other: inca_empire, cause: gift}
+  default: force_labour
+  timeout_hours: 12
+
+# The two loads have the same value: a unit of silver makes 8 ducats, and one of silk sells for 1.
+- key: manila_galleons
+  name: The Manila galleons
+  sources:
+    - "O. H. K. Spate, The Spanish Lake (ANU E Press, 2004), ch. 8, \"The Philippines and the Galleon trade\", https://press-files.anu.edu.au/downloads/press/p66561/html/ch08s04.html" # silver for silk, and slaves and deserters in New Spain
+    - "Edward Gaylord Bourne, \"Historical Introduction\", in Emma Helen Blair and James Alexander Robertson (eds.), The Philippine Islands, 1493-1803, vol. 1 (Arthur H. Clark, 1903), https://www.gutenberg.org/ebooks/13255" # the last voyage
+    - "Guillermo Ruiz-Stovel, \"Chinese Merchants, Silver Galleons, and Ethnic Violence in Spanish Manila, 1603-1686\", México y la Cuenca del Pacífico 12, no. 36 (2009), https://doi.org/10.32870/mycp.v12i36.330"
+    - "Ivan Valdez-Bubnov, \"Crown, trade, church and indigenous societies: The functioning of the Spanish shipbuilding industry in the Philippines, 1571-1816\", International Journal of Maritime History 31 (2019), 559-573, https://doi.org/10.1177/0843871419860698"
+  text: >-
+    From 1565 to 1815 Spanish galleons crossed the Pacific between Manila and Acapulco, in most years. They brought
+    American silver to Manila, where merchants from Fujian sold them silk. The trade rested on people who gained little
+    from it. The colony exploited Filipinos to build the ships, sailors deserted because they were treated so badly, and
+    enslaved people from Asia were carried to Mexico. The Chinese of Manila, without whom there was no trade, were
+    massacred several times. A galleon has now reached Manila, and silver is paid for silk.
+  window: {from: 1565, to: 1815}
+  actors: [castile_and_aragon, ming_china]
+  conditions:
+    - {kind: owns_province, nation: castile_and_aragon, province: maynila}
+    - {kind: relation_at_least, nation: castile_and_aragon, other: ming_china, value: 0}
+    - {kind: stock_at_least, nation: castile_and_aragon, good: silver, amount: 1000}
+    - {kind: stock_at_least, nation: ming_china, good: silk, amount: 8000}
+  times: 5
+  every_years: 50
+  effects:
+    - {kind: transfer_good, nation: castile_and_aragon, other: ming_china, good: silver, amount: 1000}
+    - {kind: transfer_good, nation: ming_china, other: castile_and_aragon, good: silk, amount: 8000}
+    - {kind: relation, nation: castile_and_aragon, other: ming_china, cause: trade_completed}
+
+- key: battle_of_lepanto
+  name: Lepanto
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 16, \"Lepanto, Battle of\", 463-464, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Lepanto,_Battle_of (revision 10169577)"
+    - "İdris Bostan, \"Ottoman Attitude Towards the Defeat at Lepanto (1571)\", Librosdelacorte.es 26 (2023), 191-209, https://doi.org/10.15366/ldc2023.15.26.008" # how fast the Ottomans built a new fleet
+    - "Wikipedia, \"Battle of Lepanto\", https://en.wikipedia.org/wiki/Battle_of_Lepanto (revision 1392922262)" # the rowers
+    - "Wikipedia, \"Ottoman–Venetian War (1570–1573)\", https://en.wikipedia.org/wiki/Ottoman%E2%80%93Venetian_War_(1570%E2%80%931573) (revision 1392132213)" # the peace
+  text: >-
+    In 1570 the Ottomans attacked Cyprus, which Venice held. Venice, Spain and the pope joined in a Holy League. On 7 October
+    1571 its fleet destroyed most of the Ottoman fleet near Lepanto (Nafpaktos), in the last great battle of galleys. Some
+    28,000 people died in one day. Thousands of enslaved rowers were freed, and thousands of others drowned. The Ottomans
+    built a new fleet at once, and the allies fell out. In 1573 Venice made peace alone, gave up Cyprus and paid 300,000
+    ducats. Will Venice stay with its allies, or buy a peace of its own?
+  window: {from: 1571, to: 1571}
+  actors: [venice, ottoman_empire, castile_and_aragon]
+  conditions:
+    # Two powers on good terms need no Holy League between them.
+    - {kind: relation_at_least, nation: venice, other: ottoman_empire, value: 0, not: true}
+  effects:
+    - {kind: lose_good, nation: ottoman_empire, good: timber, percent: 20}
+    - {kind: lose_good, nation: venice, good: timber, percent: 10}
+    - {kind: lose_good, nation: castile_and_aragon, good: timber, percent: 10}
+  choices:
+    - key: stay_with_the_league
+      name: Stay with the League
+      effects:
+        - {kind: relation, nation: venice, other: castile_and_aragon, cause: call_honoured}
+        - {kind: relation, nation: venice, other: ottoman_empire, cause: embargo}
+        - {kind: lose_good, nation: venice, good: timber, percent: 10}
+    - key: buy_a_peace
+      name: Buy a peace
+      effects:
+        - {kind: transfer_money, nation: venice, other: ottoman_empire, money: 100000}
+        - {kind: relation, nation: venice, other: ottoman_empire, cause: peace_signed}
+        - {kind: relation, nation: venice, other: castile_and_aragon, cause: call_refused}
+  default: buy_a_peace
+  timeout_hours: 12
+
+- key: imjin_war
+  name: The Imjin War
+  sources:
+    - "Luna Choi, \"Blood and Water: How Chosŏn Korea Won Against Hideyoshi's Japan, 1592-1598\", Korean History and Culture Digital Museum (University of California, Los Angeles, 2024), https://koreanhistory.humspace.ucla.edu/items/show/94" # the navy, the turtle ships, the righteous armies, and hunger among the Japanese troops
+    - "Kenneth M. Swope, \"Imjin War (1592-1598)\", in The Encyclopedia of War (Wiley, 2011), https://doi.org/10.1002/9781444338232.wbeow294"
+    - "Wikipedia, \"Imjin War\", https://en.wikipedia.org/wiki/Imjin_War (revision 1393715039)" # the captives
+  text: >-
+    In 1592 Toyotomi Hideyoshi, who had united Japan, sent more than 100,000 soldiers through Korea to attack China. They
+    took Hanseong (Seoul), and King Seonjo fled. At sea Admiral Yi Sun-sin beat them again and again with cannon,
+    board-roofed ships and turtle ships, so supplies could not reach them. On land volunteers, monks
+    among them, formed righteous armies. Ming China sent an army to help. The war lasted until 1598 and laid Korea waste.
+    Japanese forces carried off 50,000 to 60,000 Koreans, and few came home. Will Korea call on the Ming, or trust its own
+    people?
+  window: {from: 1592, to: 1592}
+  actors: [joseon_korea, japan, ming_china]
+  conditions:
+    - {kind: owns_province, nation: joseon_korea, province: hanseong}
+    # Friends do not go to war over this.
+    - {kind: relation_at_least, nation: joseon_korea, other: japan, value: 40, not: true}
+  effects:
+    - {kind: relation, nation: japan, other: joseon_korea, cause: embargo}
+    - {kind: lose_good, nation: joseon_korea, good: grain, percent: 20}
+    - {kind: lose_good, nation: japan, good: grain, percent: 10}
+  choices:
+    - key: call_on_the_ming
+      name: Call on the Ming
+      effects:
+        - {kind: relation, nation: ming_china, other: joseon_korea, cause: call_honoured}
+        - {kind: relation, nation: ming_china, other: japan, cause: embargo}
+        - {kind: transfer_good, nation: joseon_korea, other: ming_china, good: grain, amount: 10000}
+    - key: raise_righteous_armies
+      name: Raise righteous armies
+      effects:
+        - {kind: units, nation: joseon_korea, unit: archers, province: jeonju, count: 3}
+  default: call_on_the_ming
+  timeout_hours: 12

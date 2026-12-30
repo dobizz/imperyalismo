@@ -82,6 +82,54 @@ var eventCases = map[string]eventCase{
 			"sell_the_claim":  "castile_and_aragon money +100000, portugal money -100000, castile_and_aragon-portugal +10",
 		},
 	},
+	"silver_of_potosi": {
+		prepare: owner("castile_and_aragon", "porco"),
+		prevent: map[string]func(*scene){"the Incas hold the mountain": owner("inca_empire", "porco")},
+		atOnce:  "castile_and_aragon clothing -10000",
+		choices: map[string]string{
+			"force_labour":     "castile_and_aragon grain -20000, castile_and_aragon-inca_empire -25",
+			"pay_free_workers": "castile_and_aragon money -100000, inca_empire money +100000, castile_and_aragon-inca_empire +10",
+		},
+	},
+	"manila_galleons": {
+		prepare: owner("castile_and_aragon", "maynila"),
+		prevent: map[string]func(*scene){
+			"Manila is not Spanish": owner("ming_china", "maynila"),
+			"they are on bad terms": relation(diplomacy.CauseEmbargo, "ming_china", "castile_and_aragon"),
+			"Castile lacks silver":  spend("castile_and_aragon", "silver", startGoods-999),
+			"China lacks silk":      spend("ming_china", "silk", startGoods-7999),
+		},
+		atOnce: "castile_and_aragon silk +8000, castile_and_aragon silver -1000, ming_china silk -8000, ming_china silver +1000, " +
+			"castile_and_aragon-ming_china +1",
+	},
+	"battle_of_lepanto": {
+		prepare: relation(diplomacy.CauseEmbargo, "ottoman_empire", "venice"),
+		prevent: map[string]func(*scene){"they are on good terms": relation(diplomacy.Alliance, "venice", "ottoman_empire")},
+		atOnce:  "castile_and_aragon timber -10000, ottoman_empire timber -20000, venice timber -10000",
+		choices: map[string]string{
+			"stay_with_the_league": "venice reputation +5, venice timber -9000, venice-castile_and_aragon +30, venice-ottoman_empire -25",
+			"buy_a_peace": "ottoman_empire money +100000, venice money -100000, venice reputation -15, " +
+				"venice-castile_and_aragon -50, venice-ottoman_empire +20",
+		},
+	},
+	"imjin_war": {
+		prevent: map[string]func(*scene){
+			"Hanseong is lost": owner("japan", "hanseong"),
+			"they are friends": relation(diplomacy.Alliance, "japan", "joseon_korea"),
+		},
+		atOnce: "japan grain -10000, joseon_korea grain -20000, joseon_korea-japan -25",
+		choices: map[string]string{
+			"call_on_the_ming": "joseon_korea grain -10000, ming_china grain +10000, ming_china reputation +5, " +
+				"japan-ming_china -25, joseon_korea-ming_china +30",
+			"raise_righteous_armies": "joseon_korea archers +3",
+		},
+	},
+	"chartered_companies": {
+		choices: map[string]string{
+			"charter_a_company": "england spices +5000, portugal spices -5000, england-portugal -25",
+			"respect_the_claim": "england-portugal +10",
+		},
+	},
 }
 
 // owner gives a province to a nation.
@@ -95,6 +143,16 @@ func owner(nation, province string) func(*scene) {
 			}
 		}
 		s.Fatalf("no province %s", province)
+	}
+}
+
+// spend takes some of a good from a nation.
+func spend(nation, good string, amount kernel.Quantity) func(*scene) {
+	return func(s *scene) {
+		s.Helper()
+		s.must(s.match.Ledger.Move(economy.Transfer{
+			From: economy.NationAccount(s.id(nation)), To: economy.Outside, Asset: economy.Asset(good), Amount: amount, Reason: economy.Loss,
+		}))
 	}
 }
 
@@ -295,5 +353,27 @@ func testChoices(t *testing.T, event content.Event, tt eventCase, start starter)
 		if got := changes(before, s.record(nations)); got != tt.choices[event.Default] {
 			t.Errorf("without an answer: %s\nwant %s", got, tt.choices[event.Default])
 		}
+	}
+}
+
+// The galleons are the only event that comes back.
+func TestGalleonsSailAgain(t *testing.T) {
+	t.Parallel()
+	s := newRealScene(t, 1565, []string{"castile_and_aragon", "ming_china"})
+	owner("castile_and_aragon", "maynila")(s)
+	for i := range int64(5) {
+		year := s.match.Calendar.YearLength()
+		s.until(kernel.Tick(65+50*i)*year - 1)
+		if s.times("manila_galleons") != i {
+			t.Errorf("%d voyages before voyage %d", s.times("manila_galleons"), i+1)
+		}
+		s.until(kernel.Tick(66+50*i) * year)
+		if s.times("manila_galleons") != i+1 {
+			t.Errorf("%d voyages after voyage %d", s.times("manila_galleons"), i+1)
+		}
+	}
+	s.until(kernel.Tick(310) * s.match.Calendar.YearLength())
+	if s.times("manila_galleons") != 5 {
+		t.Errorf("%d voyages in all", s.times("manila_galleons"))
 	}
 }
