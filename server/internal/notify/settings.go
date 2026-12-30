@@ -22,7 +22,7 @@ var kinds = []struct {
 	},
 	{store.AlertSiege, "Sieges of your towns", []vision.EntryKind{vision.CapitalBesieged, vision.TownBesieged}},
 	{store.AlertInsolvency, "Insolvency and bankruptcy", []vision.EntryKind{vision.Insolvency, vision.Bankruptcy}},
-	{store.AlertProposal, "Proposals that wait for your answer", []vision.EntryKind{vision.ProposalWaiting}},
+	{store.AlertProposal, "Proposals and questions that wait for your answer", []vision.EntryKind{vision.ProposalWaiting, vision.HistoryQuestion}},
 }
 
 // count returns how many events of each chosen kind there are.

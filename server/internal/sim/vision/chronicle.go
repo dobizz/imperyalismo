@@ -49,12 +49,14 @@ type pages struct {
 	congress    *pb.Congress
 	blockades   *pb.Blockades
 	market      *pb.Market
+	events      *pb.HistoricalEvents
 }
 
 func (v *Vision) pages(s *sight) pages {
 	return pages{
 		s.economy, s.technology, s.espionage, s.contracts, s.sieges, s.standing, s.warfare, s.occupations,
 		s.obligations, s.relations, s.treaties, s.peace, s.minors, v.vassalages, v.eliminated, s.congress, s.blockades, s.market,
+		s.events,
 	}
 }
 
@@ -133,6 +135,7 @@ func (c *chronicle) write(deals []trade.Deal) {
 	c.treaties()
 	c.vassals()
 	c.congress()
+	c.history()
 	for _, d := range deals {
 		about := About{Kind: GoodsSold, Thing: string(d.Good)}
 		if d.Bought {

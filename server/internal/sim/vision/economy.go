@@ -56,6 +56,8 @@ type Books struct {
 	Congress Congress
 	// Scoreboard may be nil, and then no view says anything about scores.
 	Scoreboard Scoreboard
+	// Events may be nil, and then no view has a historical event.
+	Events Events
 	// Relations may be nil, and then no view says how the nations stand.
 	Relations Relations
 	// Treaties may be nil, and then no view has treaties or proposals.
@@ -88,6 +90,7 @@ func (v *Vision) Follow(books Books) {
 	v.readEliminations()
 	v.readScoreboard() // After the eliminations.
 	v.readCongress()
+	v.readEvents()
 	v.readMarches(v.state.units)
 	v.readOrders(v.state.units)
 	v.openJournals()

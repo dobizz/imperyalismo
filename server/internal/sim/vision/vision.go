@@ -101,6 +101,8 @@ type Vision struct {
 	vassalRevision uint64
 	// congressRevision is the same for the Congress.
 	congressRevision uint64
+	// eventRevision is the same for the historical events.
+	eventRevision uint64
 	// eliminated is what all views say about those that have lost the game.
 	eliminated []*pb.EliminatedNation
 	// scoreboard is what all views say about the scores, or nil in the first hours, and scoreboardFalls how many nations
@@ -230,6 +232,8 @@ type sight struct {
 	// congress is the same for the Congress, with the claims in it that the nation has.
 	congress *pb.Congress
 	claims   []diplomacy.Claim
+	// events is the same for the historical events that it may know of, or nil.
+	events *pb.HistoricalEvents
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
@@ -395,6 +399,7 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	v.readEliminations()
 	v.readScoreboard() // After the eliminations.
 	v.readCongress()
+	v.readEvents()
 	v.writeJournals()
 }
 

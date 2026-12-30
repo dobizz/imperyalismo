@@ -102,8 +102,9 @@ type Feed struct {
 	vassalages  *pb.Vassalages    // The same.
 	congress    *pb.Congress      // The same.
 	scoreboard  *pb.Scoreboard    // The same.
-	eliminated  int               // How many nations the client knows to have lost.
-	spare       []visibleUnit     // Only its memory is used again.
+	events      *pb.HistoricalEvents
+	eliminated  int           // How many nations the client knows to have lost.
+	spare       []visibleUnit // Only its memory is used again.
 	// shown has the messages of units, in the same order, and list those in the order of a view. Only [Feed.Catch] uses them.
 	shown []shownUnit
 	list  []*pb.Unit
@@ -148,7 +149,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	f.peace, f.minors = f.sight.peace, f.sight.minors
 	f.vassalages, f.eliminated = f.vision.vassalages, len(f.vision.eliminated)
 	f.congress, f.blockades = f.sight.congress, f.sight.blockades
-	f.scoreboard = f.vision.scoreboard
+	f.scoreboard, f.events = f.vision.scoreboard, f.sight.events
 
 	if delta == nil || !f.surelySmaller(delta) {
 		snapshot, _ := f.vision.Snapshot(f.nation) // The nation exists.
@@ -206,6 +207,9 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	}
 	if f.vision.scoreboard != f.scoreboard { // It is never gone again.
 		delta.Scoreboard = f.vision.scoreboard
+	}
+	if f.sight.events != f.events { // They are never gone again.
+		delta.HistoricalEvents = f.sight.events
 	}
 	delta.Blockades = blockadesDelta(f.blockades, f.sight.blockades)
 	delta.Eliminated = f.vision.eliminated[f.eliminated:]

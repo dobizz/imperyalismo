@@ -221,12 +221,13 @@ func TestReportExplains(t *testing.T) {
 		vision.TownBesieged: pb.AwayEvent_AWAY_EVENT_TOWN_BESIEGED, vision.ProposalClosed: pb.AwayEvent_AWAY_EVENT_PROPOSAL_CLOSED,
 		vision.RuleFailed: pb.AwayEvent_AWAY_EVENT_RULE_FAILED, vision.UnitsAttacked: pb.AwayEvent_AWAY_EVENT_UNITS_ATTACKED,
 		vision.RuleActed: pb.AwayEvent_AWAY_EVENT_RULE_ACTED, vision.PortBlockaded: pb.AwayEvent_AWAY_EVENT_PORT_BLOCKADED,
+		vision.HistoryQuestion: pb.AwayEvent_AWAY_EVENT_HISTORY_QUESTION, vision.HistoryDecided: pb.AwayEvent_AWAY_EVENT_HISTORY_DECIDED,
 	} {
 		if pb.AwayEvent(kind) != want {
 			t.Errorf("kind %d is not %v", kind, want)
 		}
 	}
-	if len(pb.AwayEvent_name) != int(vision.CargoCaptured)+1 || len(pb.AwayRuleKind_name) != int(orders.KindAnswerCalls)+1 {
+	if len(pb.AwayEvent_name) != int(vision.HistoryDecided)+1 || len(pb.AwayRuleKind_name) != int(orders.KindAnswerCalls)+1 {
 		t.Error("a kind has no number in the protocol")
 	}
 	for _, tt := range []struct {
@@ -247,6 +248,8 @@ func TestReportExplains(t *testing.T) {
 		}},
 		{vision.VassalLost, 0, vision.Released, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_RELEASED}},
 		{vision.OverlordLost, 0, vision.Unprotected, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_UNPROTECTED}},
+		{vision.HistoryDecided, 2, vision.ByDefault, &pb.AwayLine{Choice: 2, Reason: pb.AwayReason_AWAY_REASON_BY_DEFAULT}},
+		{vision.HistoryDecided, 1, vision.ChosenByUs, &pb.AwayLine{Choice: 1, Reason: pb.AwayReason_AWAY_REASON_CHOSEN}},
 		{vision.ProposalWaiting, 0, vision.Counter, &pb.AwayLine{Reason: pb.AwayReason_AWAY_REASON_COUNTER}},
 		{vision.ProposalWaiting, 0, 0, &pb.AwayLine{}},
 		{vision.TreatySigned, 0, 0, &pb.AwayLine{}},

@@ -715,7 +715,19 @@ var decisions = map[string]decision{
 	"calendar.Calendar.days": withheld("public, but the view has no place for it yet"),
 
 	"events.Events.content": withheld("the rules, which are in the content"),
-	"events.Events.history": withheld("no design says who learns of an event. The view has no place yet for those that ask the nation"),
+	"events.Events.history": decidedInside(),
+
+	"events.Events.revision": withheld("tells that something happened to somebody"),
+	// Only to the actors that may know of the event, see "What historical events show" in anti-cheat.md.
+	"events.record.key":   sentAs("EventQuestion.event", "HistoricalEvent.event"),
+	"events.record.times": withheld("the view has only the last time"),
+	// To the first actor, and to others the time at which they were touched.
+	"events.record.last": sentAs("EventQuestion.asked_tick", "EventQuestion.deadline_tick", "HistoricalEvent.tick"),
+	// Only to the first actor, and so is the answer.
+	"events.record.open":      sentAs("EventQuestion.choices", "EventQuestion.default_choice"),
+	"events.record.answer":    sentAs("HistoricalEvent.choice"),
+	"events.record.byDefault": sentAs("HistoricalEvent.by_default"),
+	"events.record.touched":   sentAs("HistoricalEvent.tick"), // To each actor only its own.
 }
 
 // ownFields are the fields of the view that come from vision itself and not from a field of the
