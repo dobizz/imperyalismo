@@ -5,6 +5,7 @@ import type {
   StandingRule,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Economy, View } from "../../net/view";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { formatMinutes, TICKS_PER_MINUTE } from "../technology/time";
 import type { Preview } from "./usePreview";
 import type { Orders } from "./useStandingOrders";
@@ -177,6 +178,7 @@ export function SelectField({
           </optgroup>
         ))}
       </select>
+      <AboutNames text={all.find(([key]) => key === value)?.[1] ?? ""} />
       {hint && <p className="hint">{hint}</p>}
     </div>
   );

@@ -9,6 +9,7 @@ import { MatchStore } from "../../net/matchStore";
 import { useBrowserAlerts } from "../account/browserAlerts";
 import { DiplomacyPanel } from "../diplomacy/DiplomacyPanel";
 import { EconomyPanel } from "../economy/EconomyPanel";
+import { EncyclopediaOverMatch } from "../encyclopedia/EncyclopediaOverMatch";
 import { HistoryPanel } from "../history/HistoryPanel";
 import { useNations } from "../lobby/useNations";
 import { MarketPanel } from "../market/MarketPanel";
@@ -29,7 +30,9 @@ import { useMatch } from "./useMatch";
 export function MatchScreen({ id }: { id?: string }) {
   const [bridge] = useState(() => new EventBridge());
   return id ? (
-    <PlayedMatch id={id} bridge={bridge} />
+    <EncyclopediaOverMatch bridge={bridge}>
+      <PlayedMatch id={id} bridge={bridge} />
+    </EncyclopediaOverMatch>
   ) : (
     <main style={FILL}>
       <GameView bridge={bridge} source={staticGeography} />

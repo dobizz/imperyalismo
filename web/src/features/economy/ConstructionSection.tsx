@@ -1,5 +1,6 @@
 import { type FormEvent, useId, useState } from "react";
 import type { ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { formatMoney } from "./amounts";
 import { type Catalogue, listAmounts } from "./catalogue";
 import { Queue, QueueEntry } from "./Queue";
@@ -145,6 +146,7 @@ function AddForm({
               </option>
             ))}
           </select>
+          <AboutNames text={catalogue.good(chosenGood)} />
         </div>
       )}
       {info && (

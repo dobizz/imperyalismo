@@ -86,7 +86,7 @@ const serving: Sent = {
 test("the list marks vassals, overlords and nations that are no more", async () => {
   const entry = (name: string) => button(name).closest("li")?.textContent;
   await open(ruling);
-  expect(entry("Mali")).toMatch(/^Mali Your vassalRelation/);
+  expect(entry("Mali")).toMatch(/^Mali Your vassal AboutRelation/);
   expect(entry("Mali")).not.toMatch("pact"); // The vassalage says it.
   await show(serving);
   expect(entry("Mali")).toMatch("Mali Overlord of your nation");

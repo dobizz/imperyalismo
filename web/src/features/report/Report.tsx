@@ -10,6 +10,7 @@ import type { EventBridge } from "../../game/bridge";
 import type { AwayLine, AwayReport } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { useCatalogue } from "../economy/catalogue";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { townsOf } from "../governance/model";
 import { useNations } from "../lobby/useNations";
 import { lookAt } from "../military/Events";
@@ -168,6 +169,7 @@ function Line({
       ) : (
         <span className="grow">{words}</span>
       )}
+      {target && <AboutNames text={words} />}
       <small>{describeAge(line, report)}</small>
     </li>
   );

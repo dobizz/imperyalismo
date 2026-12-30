@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import type { EventBridge } from "../../game/bridge";
 import { PactKind } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { View } from "../../net/view";
+import { keepFocus } from "../panel/keepFocus";
 import { formatTicks } from "../technology/time";
 import { noticeOwed, type WarNoticeTerms } from "../units/orders";
 import type { WarCosts } from "./catalogue";
@@ -42,7 +43,6 @@ export function WarDialog({
   const name = nationName(nation);
   const id = useId();
   const safe = useRef<HTMLButtonElement>(null);
-  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     safe.current?.focus();
@@ -65,24 +65,18 @@ export function WarDialog({
         ? "your overlord"
         : "";
 
-  const key = (event: KeyboardEvent) => {
+  const key = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
       event.stopPropagation();
       close();
-    } else if (event.key === "Tab") {
-      // The focus stays in the dialog.
-      const buttons = [...(box.current as HTMLDivElement).querySelectorAll("button")];
-      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-      const next = (at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
-      event.preventDefault();
-      buttons[next]?.focus();
+    } else {
+      keepFocus(event);
     }
   };
   const settled = truce || given !== undefined;
   return (
     <div className="veil">
       <div
-        ref={box}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}

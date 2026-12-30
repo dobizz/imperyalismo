@@ -89,6 +89,22 @@ A leaning describes what the government of a state did around 1500, never the ch
 - The goal is that choice is a matter of taste, not power: in bot tests each nation wins within 3 percentage points of even, which is 6.25% with 16 nations.
 - **The nations are not balanced yet.** In 56 matches of 28 December 2026 Poland-Lithuania won 55% of its matches and Ming China 35%, both clearly beyond the limit. France, the Inca Empire, Castile and Aragon, the Ottoman Empire and Austria won 6 to 16%, and the other 17 none. That is accepted for now. The many minor nations came after that, so the [balance suite](../../tests/balance/README.md) must measure it again.
 
+## Encyclopedia
+
+The game has a page with its own address for each good, nation, technology and historical event, for every signed-in player, in a match and outside one. The names in the game open them.
+
+| Page | Shows |
+| --- | --- |
+| Good | Kind, deposit, what makes and uses it, technologies that change its output, and the regions where it can lie with their sources |
+| Nation | Rulers in 1500, culture, capital and provinces at the start, starting technology, [leaning](#leanings-of-the-bots) with its reason, and the events that can concern it |
+| Technology | Branch, year, points, what it needs, leads to and does, and who knows it at the start |
+| Event | Years, how often, whom it concerns, its text, effects, and choices with the default |
+
+- **History comes from `content/` alone.** The pages show its texts, explanations and sources word for word, also those about [difficult history](#difficult-history). The client adds rules of the game, but no statement about history. Where the content gives no source, the page says so.
+- **Nothing about a match.** The pages are the same for everybody and at every time, and the server does not know from which match they are read. The page of an event never says whether or when it happened, not even to a nation that was asked. Only the [history panel](gameplay.md#historical-events) tells that, by its own rules.
+- **Conditions of an event** are left out, and the page says that there are some. So are the weights and numbers of [deposits](#resource-placement). Both are in the public repository and no secret, but would read as a promise about the match.
+- **Regions of deposits** are where a good can lie in any match. Regions with a weight of 0 are left out.
+
 ## Resource placement
 
 Geography is fixed, and deposits are generated from a secret per-match seed:

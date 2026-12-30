@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { request } from "../../net/api";
+import { mark } from "../encyclopedia/names";
 import { useNations } from "./useNations";
 
 vi.mock("../../net/api", async (original) => ({
@@ -17,10 +18,11 @@ test("names minor nations, and does not offer them", async () => {
   await act(async () => {});
   expect(result.current.nations.map(({ key }) => key)).toEqual(["mali"]);
   expect(["mali", "kilwa", "hungary"].map(result.current.nationName)).toEqual([
-    "Mali",
-    "Kilwa Sultanate",
+    mark("nation", "mali", "Mali"),
+    mark("nation", "kilwa", "Kilwa Sultanate"),
     "hungary",
   ]);
+  expect(result.current.nations[0]?.name).toBe(mark("nation", "mali", "Mali"));
 });
 
 test("cancels the request when the page goes", async () => {

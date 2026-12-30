@@ -857,7 +857,7 @@ h4 .hint {
 }
 
 /* A list in an entry is a part of it, and not more entries. */
-.entries :is(.summary, .risks) li {
+.entries li li {
   display: list-item;
   padding: 0;
   border: 0;
@@ -869,4 +869,94 @@ h4 .hint {
   padding: 0 0 0 0.75rem;
   border-left: 3px solid var(--error);
   list-style: none;
+}
+
+/* A name that opens its page in the encyclopedia. It looks like the text around it, so that a page full of them stays calm. */
+.name {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+.name:hover {
+  color: var(--accent);
+  text-decoration-style: solid;
+}
+
+.about {
+  color: var(--muted);
+}
+
+.about .name {
+  display: inline-block;
+  min-height: 1.5rem;
+}
+
+/* The encyclopedia over a match. Only the page scrolls, so the way out is always there. */
+.encyclopedia {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: min(44rem, 100%);
+  height: calc(100dvh - 2rem);
+}
+
+.encyclopedia:focus {
+  outline: none;
+}
+
+.encyclopedia .last {
+  margin-left: auto;
+}
+
+.encyclopedia .scrolls {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Titles in many languages, and addresses of sources without a space. */
+.page {
+  overflow-wrap: anywhere;
+}
+
+/* Two columns leave a phone too little room for the longest names. */
+@media (max-width: 30rem) {
+  .page .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .page .facts dd:not(:last-child) {
+    margin-bottom: 0.5rem;
+  }
+}
+
+.page :where(h2, h3, p, dl) {
+  margin: 0;
+}
+
+.page section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sources {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 0 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A line of the index is as high as a finger needs. */
+.index .name {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
 }

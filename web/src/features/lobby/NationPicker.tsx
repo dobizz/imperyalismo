@@ -1,5 +1,6 @@
-import type { FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { request } from "../../net/api";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { type Details, matchApi } from "./lobby";
 import { useAction } from "./useAction";
 import type { Nation } from "./useNations";
@@ -16,6 +17,8 @@ export function NationPicker({ match, nations, onChange }: Props) {
     premium_required:
       "Reserving a nation is a premium feature, which your account does not have. You still play: you get a random free nation when the match starts.",
   });
+  // Only for the link beside the list. The form has the choice itself.
+  const [chosen, setChosen] = useState<string>();
   const taken = new Set(match.seats.filter((seat) => !seat.you).map((seat) => seat.nation));
   const own = match.seats.find((seat) => seat.you)?.nation;
 
@@ -43,6 +46,7 @@ export function NationPicker({ match, nations, onChange }: Props) {
           // A new key applies the default again, once the list or the reservation arrives.
           key={`${own}/${nations.length}`}
           defaultValue={own ?? ""}
+          onChange={(event) => setChosen(event.target.value)}
           aria-describedby="nation-hint nation-problem"
         >
           <option value="">Choose…</option>
@@ -52,6 +56,7 @@ export function NationPicker({ match, nations, onChange }: Props) {
             </option>
           ))}
         </select>
+        <AboutNames text={nations.find(({ key }) => key === (chosen ?? own))?.name ?? ""} />
         <button type="submit" className="button quiet" disabled={busy}>
           Reserve
         </button>

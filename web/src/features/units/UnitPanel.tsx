@@ -16,6 +16,7 @@ import { MAP_COLUMNS } from "../../game/worldMap";
 import type { Intention, MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { lookAt } from "../military/Events";
 import { WarDialog } from "../military/WarDialog";
 import {
@@ -610,6 +611,7 @@ function Choices({
           </option>
         ))}
       </select>
+      <AboutNames text={choices.find((one) => keyOf(one.target) === value)?.name ?? ""} />
     </div>
   );
 }

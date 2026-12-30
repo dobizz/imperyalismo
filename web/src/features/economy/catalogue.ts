@@ -11,6 +11,7 @@ import {
   type SentDiplomacy,
   type SentMinor,
 } from "../diplomacy/catalogue";
+import { linkedCatalogue } from "../encyclopedia/linkedCatalogue";
 import { type GovernanceData, newGovernanceData, type SentRules } from "../governance/rules";
 import { type EventInfo, type History, newHistory } from "../history/catalogue";
 import { type MilitaryData, newMilitaryData, type SentMilitary } from "../military/catalogue";
@@ -178,7 +179,7 @@ export function joined(parts: readonly string[]): string {
 
 const EMPTY = newCatalogue();
 
-/** Loads the catalogue once it is `wanted`, and then no more. It is the same in every match. */
+/** Loads the catalogue once it is `wanted`, and then no more. It is the same in every match. Its names open their pages. */
 export function useCatalogue(wanted = true): {
   catalogue: Catalogue;
   failed: boolean;
@@ -196,7 +197,7 @@ export function useCatalogue(wanted = true): {
     const controller = new AbortController();
     const { signal } = controller;
     request<SentCatalogue>("GET", "/api/catalogue", undefined, signal).then(
-      (sent) => setCatalogue(newCatalogue(sent)),
+      (sent) => setCatalogue(linkedCatalogue(newCatalogue(sent))),
       () => !signal.aborted && setFailed(true),
     );
     return () => controller.abort();

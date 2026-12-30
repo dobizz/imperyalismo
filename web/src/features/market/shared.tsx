@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { Market } from "../../net/view";
 import type { Catalogue } from "../economy/catalogue";
+import { AboutNames } from "../encyclopedia/NameLink";
 import type { Trading } from "./useTrading";
 
 /** The server runs 5 ticks a second. */
@@ -79,6 +80,7 @@ export function GoodSelect({
           </option>
         ))}
       </select>
+      {good && <AboutNames text={catalogue.good(good)} />}
     </div>
   );
 }

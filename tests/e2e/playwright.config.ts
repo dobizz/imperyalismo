@@ -63,6 +63,7 @@ const QUICK = [
   "leaving.spec.ts",
   "market.spec.ts",
   "movement.spec.ts",
+  "names.spec.ts",
   "results.spec.ts",
   "siege.spec.ts",
 ];

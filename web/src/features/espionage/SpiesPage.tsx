@@ -13,6 +13,7 @@ import type { Espionage, HexRow, Technology } from "../../net/view";
 import { formatMoney } from "../economy/amounts";
 import type { Catalogue } from "../economy/catalogue";
 import type { Orders } from "../economy/useOrders";
+import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
 import { formatMinutes, TICKS_PER_MINUTE } from "../technology/time";
 import { inTreeOrder, standing } from "../technology/tree";
@@ -224,6 +225,7 @@ function Choice({
           </option>
         ))}
       </select>
+      <AboutNames text={options.find(([key]) => key === value)?.[1] ?? ""} />
     </div>
   );
 }

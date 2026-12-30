@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { keepFocus } from "../panel/keepFocus";
 
 /**
  * Asks over the map before something that cannot be undone. The focus starts on the answer that changes nothing and stays
@@ -29,7 +30,6 @@ export function Question({
 }) {
   const id = useId();
   const safe = useRef<HTMLButtonElement>(null);
-  const sure = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     safe.current?.focus();
@@ -39,14 +39,12 @@ export function Question({
       before?.focus();
     };
   }, [bridge]);
-  const key = (event: KeyboardEvent) => {
+  const key = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
       event.stopPropagation();
       close();
-    } else if (event.key === "Tab") {
-      // The focus stays in the dialog, which has two buttons.
-      event.preventDefault();
-      (document.activeElement === safe.current ? sure : safe).current?.focus();
+    } else {
+      keepFocus(event);
     }
   };
   return (
@@ -69,7 +67,6 @@ export function Question({
             Keep playing
           </button>
           <button
-            ref={sure}
             type="button"
             className="button danger"
             aria-disabled={busy}

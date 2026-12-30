@@ -5,6 +5,7 @@ import type { MatchStore } from "../../net/matchStore";
 import type { Names } from "../diplomacy/words";
 import { useCatalogue } from "../economy/catalogue";
 import { type Orders, useOrders } from "../economy/useOrders";
+import { Sources } from "../encyclopedia/Sources";
 import { type Details, matchApi } from "../lobby/lobby";
 import { useNations } from "../lobby/useNations";
 import { usePolled } from "../lobby/usePolled";
@@ -255,17 +256,14 @@ function Story({ info, names }: { info: EventInfo | undefined; names: Names }) {
       )}
       <details>
         <summary>Sources</summary>
-        <ul className="sources">
-          {info.sources.map((source) => (
-            <li key={source}>{source}</li>
-          ))}
-        </ul>
+        <Sources sources={info.sources} />
       </details>
     </>
   );
 }
 
-function Effects({
+/** What an event or a choice changes in the match. */
+export function Effects({
   effects,
   names,
 }: {

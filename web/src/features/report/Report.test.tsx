@@ -61,7 +61,7 @@ test("shows all of the report of 500 events", async () => {
   const critical = lines.filter((one) => one.textContent?.includes("Critical: "));
   expect(critical).toEqual(lines.slice(0, 5));
   expect(critical[1]?.textContent).toBe(
-    "!!Critical: 9 provinces lost: Graz (to Bavaria), Linz (to Bavaria), Brno (to Bavaria), and 6 more2 h ago",
+    "!!Critical: 9 provinces lost: Graz (to Bavaria), Linz (to Bavaria), Brno (to Bavaria), and 6 moreAbout2 h ago",
   );
   expect(box.getByText("The match went on for 12 h.")).toBeTruthy();
   expect(box.getByText(/^And 6 times of unrest, .*, and 17 other events\.$/)).toBeTruthy();
