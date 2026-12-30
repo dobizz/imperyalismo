@@ -1,0 +1,309 @@
+# Historical events of the 16th century. The fields are explained in content/README.md.
+#
+# The text first tells what happened in history, in the past tense, and then what the nation decides in this match. No text
+# says that a town has fallen or a ruler has died in the match, because an event does not change the map.
+#
+# Effects are kept small, because an event may colour a match but must not decide it. At most:
+# - 100 ducats change hands, a tenth of what a nation starts with.
+# - 10 units of a good change hands. 25% of a stock is lost in all. A stock of food lasts 2 hours at the start, so that is half an hour of it.
+# - 3 units join, all of types that need no technology.
+# The default is what the nation did in history, or the nearest that the choices have to it.
+
+- key: portuguese_voyages_to_india
+  name: Portuguese voyages to India
+  sources:
+    - "R. S. Whiteway, The Rise of Portuguese Power in India, 1497-1550 (Archibald Constable, 1899), introduction, https://archive.org/details/riseofportuguese00whituoft" # the trade through Egypt, and its sale to Venetians
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 11, \"Gama, Vasco da\", 433-434, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Gama,_Vasco_da (revision 8811094)" # Calicut in 1502
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Almeida, Dom Francisco de\", 713, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Almeida,_Dom_Francisco_de (revision 12112549)"
+    - "Wikipedia, \"Battle of Diu\", https://en.wikipedia.org/wiki/Battle_of_Diu (revision 1393029896)"
+  text: >-
+    Pepper and other spices from India had long reached the Mediterranean through Egypt, where Venetians bought them.
+    Portuguese ships now sailed around Africa and came to India directly. They came to trade, but also to take the trade from
+    others by force. In 1502 Vasco da Gama bombarded Calicut (Kozhikode) and was cruel to its people. The Mamluk sultan sent a
+    fleet against the Portuguese, which lost the battle of Diu in 1509. Will Portugal send warships to seize the trade of the
+    Mamluks, or pay for its pepper in peace?
+  window: {from: 1501, to: 1510}
+  actors: [portugal, mamluk_sultanate]
+  conditions:
+    - {kind: owns_province, nation: portugal, province: lisbon}
+  choices:
+    - key: send_warships
+      name: Send warships
+      effects:
+        - {kind: relation, nation: portugal, other: mamluk_sultanate, cause: embargo}
+        - {kind: transfer_good, nation: mamluk_sultanate, other: portugal, good: spices, amount: 5000}
+    - key: trade_in_peace
+      name: Trade in peace
+      effects:
+        - {kind: transfer_money, nation: portugal, other: mamluk_sultanate, money: 50000}
+        - {kind: relation, nation: portugal, other: mamluk_sultanate, cause: trade_agreement}
+  default: send_warships
+  timeout_hours: 12
+
+- key: fall_of_malacca
+  name: The struggle for Malacca
+  sources:
+    - "Ann Kordas, Ryan J. Lynch, Brooke Nelson and Julie Tatlock, World History Volume 2, from 1400 (OpenStax, 2022), section 2.2, https://openstax.org/books/world-history-volume-2/pages/2-2-the-malacca-sultanate" # vassal of the Ming, the attack, and the war of Mahmud Shah from Riau
+    - "Wikipedia, \"Capture of Malacca (1511)\", https://en.wikipedia.org/wiki/Capture_of_Malacca_(1511) (revision 1393570598)" # the merchants of the city, and the embassy to China
+  ahistorical: true
+  explanation: >-
+    In history Portugal held Malacca from 1511. In the game the event is only about the trade of the strait, and whoever holds
+    the town keeps it.
+  text: >-
+    Malacca was one of the great markets of Asia. Gujaratis, Javanese, Hindus from the Coromandel coast, Chinese and many
+    others traded there, and its sultan was a vassal of Ming China. In August 1511 a Portuguese fleet under Afonso de
+    Albuquerque attacked the city and took it. Sultan Mahmud Shah escaped, fought the Portuguese for years from the islands to
+    the south, and turned China against them. Will Portugal try to rule the strait with its guns, or trade there as a guest?
+  window: {from: 1511, to: 1511}
+  actors: [portugal, ming_china]
+  conditions:
+    - {kind: owns_province, nation: ming_china, province: malacca, not: true}
+  effects:
+    - {kind: lose_good, nation: portugal, good: spices, percent: 10}
+    - {kind: lose_good, nation: ming_china, good: spices, percent: 10}
+  choices:
+    - key: rule_the_strait
+      name: Rule the strait
+      effects:
+        - {kind: relation, nation: portugal, other: ming_china, cause: embargo}
+        - {kind: transfer_good, nation: ming_china, other: portugal, good: spices, amount: 5000}
+    - key: trade_as_guests
+      name: Trade as guests
+      effects:
+        - {kind: transfer_money, nation: portugal, other: ming_china, money: 50000}
+        - {kind: relation, nation: portugal, other: ming_china, cause: trade_agreement}
+  default: rule_the_strait
+  timeout_hours: 12
+
+- key: protestant_reformation
+  name: The Reformation
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Luther, Martin\", 133-140, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Luther,_Martin (revision 10696251)"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 23, \"Reformation, The\", 4-22, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Reformation,_The (revision 10939062)"
+    - "Wikipedia, \"Diet of Worms\", https://en.wikipedia.org/wiki/Diet_of_Worms (revision 1388507241)"
+    - "Wikipedia, \"German Peasants' War\", https://en.wikipedia.org/wiki/German_Peasants%27_War (revision 1393144529)" # 1524-1525, the dead, and that it reached Austria
+  text: >-
+    In 1517 Martin Luther, a professor at Wittenberg, wrote 95 theses against the sale of indulgences. Printers spread them
+    quickly, and what began as a debate among scholars divided the western Church. Many people found comfort and hope in the
+    new teaching, and many others held to the old one with equal faith. In 1521 Emperor Charles V, who also ruled Spain,
+    condemned Luther in the Edict of Worms. In 1524 and 1525 peasants in Germany and Austria rose against their lords, partly
+    in the name of the gospel, and up to 100,000 of them were killed. Will Austria enforce one confession, or let its people
+    keep either?
+  window: {from: 1517, to: 1517}
+  actors: [austria, castile_and_aragon]
+  choices:
+    - key: enforce_one_confession
+      name: Enforce one confession
+      effects:
+        - {kind: relation, nation: austria, other: castile_and_aragon, cause: gift}
+        - {kind: lose_good, nation: austria, good: grain, percent: 15}
+    - key: allow_both
+      name: Allow both
+      effects:
+        - {kind: relation, nation: austria, other: castile_and_aragon, cause: embargo}
+  default: enforce_one_confession
+  timeout_hours: 12
+
+- key: fall_of_tenochtitlan
+  name: The war for Tenochtitlan
+  sources:
+    - "James Lockhart (ed. and trans.), We People Here: Nahuatl Accounts of the Conquest of Mexico (University of California Press, 1993), Florentine Codex, book 12, ch. 29, https://enl.wired-humanities.org/FCBk12Ch29" # the smallpox, told by Nahuas
+    - "Wikipedia, \"Fall of Tenochtitlan\", https://en.wikipedia.org/wiki/Fall_of_Tenochtitlan (revision 1390386065)"
+  ahistorical: true
+  explanation: >-
+    In history the city fell on 13 August 1521. In the game the event brings the crisis and not the defeat, so the Triple
+    Alliance can survive it.
+  text: >-
+    In 1519 Hernán Cortés came to Tenochtitlan with Spanish soldiers and many allies, above all from Tlaxcala, an old enemy of
+    the Mexica. In 1520 the Spaniards massacred people at the feast of Toxcatl. The Mexica rose, chose Cuitláhuac as their
+    ruler and drove them out. Then came smallpox, a disease new to the land. Nahua elders remembered that a great many died
+    and that nobody could move to care for the others. The city fell in August 1521 after a siege of nearly three months. Its
+    people lived on, and so does their language. Will the Triple Alliance drive the strangers out, or win time with gifts and
+    talks?
+  window: {from: 1519, to: 1521}
+  actors: [aztec_triple_alliance, castile_and_aragon]
+  conditions:
+    - {kind: owns_province, nation: aztec_triple_alliance, province: tenochtitlan}
+    # Friends do not go to war over this.
+    - {kind: relation_at_least, nation: aztec_triple_alliance, other: castile_and_aragon, value: 40, not: true}
+  effects:
+    - {kind: lose_good, nation: aztec_triple_alliance, good: grain, percent: 20}
+  choices:
+    - key: drive_them_out
+      name: Drive them out
+      effects:
+        - {kind: relation, nation: aztec_triple_alliance, other: castile_and_aragon, cause: embargo}
+        - {kind: units, nation: aztec_triple_alliance, unit: archers, province: tenochtitlan, count: 3}
+    - key: win_time
+      name: Win time with gifts
+      effects:
+        - {kind: transfer_money, nation: aztec_triple_alliance, other: castile_and_aragon, money: 100000}
+        - {kind: relation, nation: aztec_triple_alliance, other: castile_and_aragon, cause: gift}
+  default: drive_them_out
+  timeout_hours: 12
+
+- key: magellan_elcano_voyage
+  name: The first voyage around the world
+  sources:
+    - "Emma Helen Blair and James Alexander Robertson (eds.), The Philippine Islands, 1493-1803, vol. 1 (Arthur H. Clark, 1903), \"Life and Voyage of Fernão de Magalhães\" and \"Treaty of Zaragoza\", https://www.gutenberg.org/ebooks/13255"
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Magellan, Ferdinand\", 302-304, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Magellan,_Ferdinand (revision 12598267)" # the return to Seville
+    - "Wikipedia, \"Battle of Mactan\", https://en.wikipedia.org/wiki/Battle_of_Mactan (revision 1376643878)" # Lapulapu, and that one account is the source of nearly everything known
+  text: >-
+    In 1519 Ferdinand Magellan sailed west from Spain with five ships to find a new route to the Moluccas, the islands of
+    cloves. He crossed the Pacific and came to the Visayas. On Mactan the chief Lapulapu refused to submit to the ruler of
+    Cebu or to Spain. When Magellan attacked the island on 27 April 1521, its warriors defeated him and he was killed.
+    Lapulapu is honoured today as a hero of the Philippines. One ship came home in 1522 under Juan Sebastián Elcano, the first
+    to sail around the world. Spain and Portugal both claimed the Moluccas, though people with rulers of their own lived
+    there, until Spain gave up its claim in 1529 for 350,000 ducats. Will Castile press its claim, or sell it to Portugal?
+  window: {from: 1519, to: 1522}
+  actors: [castile_and_aragon, portugal]
+  choices:
+    - key: press_the_claim
+      name: Press the claim
+      effects:
+        - {kind: relation, nation: castile_and_aragon, other: portugal, cause: embargo}
+        - {kind: transfer_good, nation: portugal, other: castile_and_aragon, good: spices, amount: 10000}
+    - key: sell_the_claim
+      name: Sell the claim
+      effects:
+        - {kind: transfer_money, nation: portugal, other: castile_and_aragon, money: 100000}
+        - {kind: relation, nation: castile_and_aragon, other: portugal, cause: trade_agreement}
+  default: sell_the_claim
+  timeout_hours: 12
+
+# No effect gives silver. The mountain has its deposits on the map, and whoever holds it can mine them. Forced labour must not
+# look like a bargain, so the draft costs Castile grain and the good will of the Andes, and brings nothing.
+- key: silver_of_potosi
+  name: The silver of Potosí
+  sources:
+    - "Raquel Gil Montero, \"Free and Unfree Labour in the Colonial Andes in the Sixteenth and Seventeenth Centuries\", International Review of Social History 56 (2011), 297-318, https://doi.org/10.1017/S0020859011000472" # 1545, Guallpa, the draft of the 1570s, wages below the market, and deaths
+    - "Carmen Medeiros and Radek Sánchez Patzy, \"Colonial Legislations as a Framework for Dispossessions in the Central Andes: the Colonial Mita\", Dispossessions in the Americas (University of Pennsylvania, 2024), https://dia.upenn.edu/en/content/TL005Mita/" # who had to go, and flight as resistance
+    - "Wikipedia, \"Price revolution\", https://en.wikipedia.org/wiki/Price_revolution (revision 1385491130)"
+  text: >-
+    In 1545 the Andean Diego Guallpa showed the Spaniards rich silver in the mountain of Potosí, a place that people of the
+    region had known before them. A city grew there within a few years. In the 1570s Viceroy Francisco de Toledo turned the
+    mit'a, the labour by turns that the Incas had asked for public works, into forced labour for the mines. Sixteen provinces
+    had to send their men, for wages below those of free workers. More people died, and communities were torn apart. Many
+    escaped the draft by leaving their villages. In Spain the silver of the Americas helped to drive up prices. Castile holds
+    the mountain now. Will it force the people of the Andes into the mines, or pay workers who are free to leave?
+  window: {from: 1545, to: 1545}
+  actors: [castile_and_aragon, inca_empire]
+  conditions:
+    - {kind: owns_province, nation: castile_and_aragon, province: porco}
+  effects:
+    - {kind: lose_good, nation: castile_and_aragon, good: clothing, percent: 10}
+  choices:
+    - key: force_labour
+      name: Force people to work
+      effects:
+        - {kind: relation, nation: castile_and_aragon, other: inca_empire, cause: embargo}
+        - {kind: lose_good, nation: castile_and_aragon, good: grain, percent: 20}
+    - key: pay_free_workers
+      name: Pay free workers
+      effects:
+        - {kind: transfer_money, nation: castile_and_aragon, other: inca_empire, money: 100000}
+        - {kind: relation, nation: castile_and_aragon, other: inca_empire, cause: gift}
+  default: force_labour
+  timeout_hours: 12
+
+# The two loads have the same value: a unit of silver makes 8 ducats, and one of silk sells for 1.
+- key: manila_galleons
+  name: The Manila galleons
+  sources:
+    - "O. H. K. Spate, The Spanish Lake (ANU E Press, 2004), ch. 8, \"The Philippines and the Galleon trade\", https://press-files.anu.edu.au/downloads/press/p66561/html/ch08s04.html" # silver for silk, and slaves and deserters in New Spain
+    - "Edward Gaylord Bourne, \"Historical Introduction\", in Emma Helen Blair and James Alexander Robertson (eds.), The Philippine Islands, 1493-1803, vol. 1 (Arthur H. Clark, 1903), https://www.gutenberg.org/ebooks/13255" # the last voyage
+    - "Guillermo Ruiz-Stovel, \"Chinese Merchants, Silver Galleons, and Ethnic Violence in Spanish Manila, 1603-1686\", México y la Cuenca del Pacífico 12, no. 36 (2009), https://doi.org/10.32870/mycp.v12i36.330"
+    - "Ivan Valdez-Bubnov, \"Crown, trade, church and indigenous societies: The functioning of the Spanish shipbuilding industry in the Philippines, 1571-1816\", International Journal of Maritime History 31 (2019), 559-573, https://doi.org/10.1177/0843871419860698"
+  text: >-
+    From 1565 to 1815 Spanish galleons crossed the Pacific between Manila and Acapulco, in most years. They brought American
+    silver to Manila, where merchants from Fujian sold them silk. The trade rested on people who gained little from it. The
+    colony exploited Filipinos to build the ships, sailors deserted because they were treated so badly, and enslaved people
+    from Asia were carried to Mexico. The Chinese of Manila, without whom there was no trade, were massacred several times. A
+    galleon has now reached Manila, and silver is paid for silk.
+  window: {from: 1565, to: 1815}
+  actors: [castile_and_aragon, ming_china]
+  conditions:
+    - {kind: owns_province, nation: castile_and_aragon, province: maynila}
+    - {kind: relation_at_least, nation: castile_and_aragon, other: ming_china, value: 0}
+    - {kind: stock_at_least, nation: castile_and_aragon, good: silver, amount: 1000}
+    - {kind: stock_at_least, nation: ming_china, good: silk, amount: 8000}
+  times: 5
+  every_years: 50
+  effects:
+    - {kind: transfer_good, nation: castile_and_aragon, other: ming_china, good: silver, amount: 1000}
+    - {kind: transfer_good, nation: ming_china, other: castile_and_aragon, good: silk, amount: 8000}
+    - {kind: relation, nation: castile_and_aragon, other: ming_china, cause: trade_completed}
+
+- key: battle_of_lepanto
+  name: Lepanto
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), vol. 16, \"Lepanto, Battle of\", 463-464, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Lepanto,_Battle_of (revision 10169577)"
+    - "İdris Bostan, \"Ottoman Attitude Towards the Defeat at Lepanto (1571)\", Librosdelacorte.es 26 (2023), 191-209, https://doi.org/10.15366/ldc2023.15.26.008" # how fast the Ottomans built a new fleet
+    - "Wikipedia, \"Battle of Lepanto\", https://en.wikipedia.org/wiki/Battle_of_Lepanto (revision 1392922262)" # the rowers
+    - "Wikipedia, \"Ottoman–Venetian War (1570–1573)\", https://en.wikipedia.org/wiki/Ottoman%E2%80%93Venetian_War_(1570%E2%80%931573) (revision 1392132213)" # the peace
+  text: >-
+    In 1570 the Ottomans attacked Cyprus, which Venice held. Venice, Spain and the pope joined in a Holy League. On 7 October
+    1571 its fleet destroyed most of the Ottoman fleet near Lepanto (Nafpaktos), in the last great battle of galleys. Some
+    28,000 people died in one day. Thousands of enslaved rowers were freed, and thousands of others drowned. The Ottomans
+    built a new fleet at once, and the allies fell out. In 1573 Venice made peace alone, gave up Cyprus and paid 300,000
+    ducats. Will Venice stay with its allies, or buy a peace of its own?
+  window: {from: 1571, to: 1571}
+  actors: [venice, ottoman_empire, castile_and_aragon]
+  conditions:
+    # Two powers on good terms need no Holy League between them.
+    - {kind: relation_at_least, nation: venice, other: ottoman_empire, value: 0, not: true}
+  effects:
+    - {kind: lose_good, nation: ottoman_empire, good: timber, percent: 20}
+    - {kind: lose_good, nation: venice, good: timber, percent: 10}
+    - {kind: lose_good, nation: castile_and_aragon, good: timber, percent: 10}
+  choices:
+    - key: stay_with_the_league
+      name: Stay with the League
+      effects:
+        - {kind: relation, nation: venice, other: castile_and_aragon, cause: call_honoured}
+        - {kind: relation, nation: venice, other: ottoman_empire, cause: embargo}
+        - {kind: lose_good, nation: venice, good: timber, percent: 10}
+    - key: buy_a_peace
+      name: Buy a peace
+      effects:
+        - {kind: transfer_money, nation: venice, other: ottoman_empire, money: 100000}
+        - {kind: relation, nation: venice, other: ottoman_empire, cause: peace_signed}
+        - {kind: relation, nation: venice, other: castile_and_aragon, cause: call_refused}
+  default: buy_a_peace
+  timeout_hours: 12
+
+- key: imjin_war
+  name: The Imjin War
+  sources:
+    - "Luna Choi, \"Blood and Water: How Chosŏn Korea Won Against Hideyoshi's Japan, 1592-1598\", Korean History and Culture Digital Museum (University of California, Los Angeles, 2024), https://koreanhistory.humspace.ucla.edu/items/show/94" # the navy, the turtle ships, the righteous armies, and hunger among the Japanese troops
+    - "Kenneth M. Swope, \"Imjin War (1592-1598)\", in The Encyclopedia of War (Wiley, 2011), https://doi.org/10.1002/9781444338232.wbeow294"
+    - "Wikipedia, \"Imjin War\", https://en.wikipedia.org/wiki/Imjin_War (revision 1393715039)" # the captives
+  text: >-
+    In 1592 Toyotomi Hideyoshi, who had united Japan, sent more than 100,000 soldiers through Korea to attack China. They took
+    Hanseong (Seoul), and King Seonjo fled. At sea Admiral Yi Sun-sin beat them again and again with cannon, board-roofed
+    ships and turtle ships, so supplies could not reach them. On land volunteers, monks among them, formed righteous armies.
+    Ming China sent an army to help. The war lasted until 1598 and laid Korea waste. Japanese forces carried off 50,000 to
+    60,000 Koreans, and few came home. Will Korea call on the Ming, or trust its own people?
+  window: {from: 1592, to: 1592}
+  actors: [joseon_korea, japan, ming_china]
+  conditions:
+    - {kind: owns_province, nation: joseon_korea, province: hanseong}
+    # Friends do not go to war over this.
+    - {kind: relation_at_least, nation: joseon_korea, other: japan, value: 40, not: true}
+  effects:
+    - {kind: relation, nation: japan, other: joseon_korea, cause: embargo}
+    - {kind: lose_good, nation: joseon_korea, good: grain, percent: 20}
+    - {kind: lose_good, nation: japan, good: grain, percent: 10}
+  choices:
+    - key: call_on_the_ming
+      name: Call on the Ming
+      effects:
+        - {kind: relation, nation: ming_china, other: joseon_korea, cause: call_honoured}
+        - {kind: relation, nation: ming_china, other: japan, cause: embargo}
+        - {kind: transfer_good, nation: joseon_korea, other: ming_china, good: grain, amount: 10000}
+    - key: raise_righteous_armies
+      name: Raise righteous armies
+      effects:
+        - {kind: units, nation: joseon_korea, unit: archers, province: jeonju, count: 3}
+  default: call_on_the_ming
+  timeout_hours: 12

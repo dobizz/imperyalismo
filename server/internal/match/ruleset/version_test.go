@@ -33,9 +33,9 @@ var recorded = []checkpoint{
 	{300, "07831e969ccdeccdc46efebbb80f19fa15fc9841e8fcb9804bfa6671bfdfb2ea"},
 	{9000, "ea7bb430133975d3ff76cb18496009ecb7accfa6c69c6ac13c2b8a63896be515"},
 	{18000, "316d70541947e143e68871af5fd92b7611d7cf6e4a1b95232fcbf40dd0ab206c"},
-	{27000, "a98bf5b464bc67532732f66298941d3a94cbac4a6c2153b20f25d3a33f65acde"},
-	{36000, "a0bb862da5a9f773823a0718a78f9f53b65d1e876e637ea6a5be4876c914db25"},
-	{37200, "5f54060d872cdd67a3bf6fcd7a5ce19eeb2b5baba6910bfa79d1437693e5a3e7"},
+	{27000, "695e494c09278b066fadc8fffd089f611e421cc6d30ffd932a7c9f81eb597c2c"},
+	{36000, "294d234777a2706f11f5a2790e713fc87f0b596d38fb4afdc80a6c6f50392001"},
+	{37200, "f02e63d4a905c69156e419eda59b7024bcacd3432035d464ea850bf522644d25"},
 }
 
 // checkpoint is the state hash of the guard match after a tick. Several of them show when the rules begin to differ.
@@ -294,7 +294,6 @@ var notInTheScript = map[string]string{
 	"open_conference":   "a war must have lasted 12 hours",
 	"set_demands":       "it needs a conference",
 	"answer_conference": "it needs a conference",
-	"choose_event":      "content/events is empty",
 }
 
 // Every kind of command is in the script or has a reason why not, so a new one makes this fail until somebody decides.

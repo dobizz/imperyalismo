@@ -102,4 +102,5 @@ var script = []step{
 	{18600, "venice", `{"releaseVassal": {"nation": "austria"}}`},
 	{19000, "portugal", `{"breakTreaty": {$from(austria)}}`},
 	{20000, "portugal", `{"resign": {}}`},
+	{24700, "austria", `{"chooseEvent": {"event": "protestant_reformation", "choice": "allow_both"}}`}, // It is 1517.
 }
