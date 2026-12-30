@@ -152,5 +152,6 @@ Time in these tests is not real: it passes only when nobody has anything to do, 
 
 - **How long an answer takes.** Time stands still in these tests, and a real clock is too noisy to compare. The [side channels](../../docs/design/anti-cheat.md) of size and pace have their own tests.
 - **Declaring war, and proposing and breaking treaties**, in the paired matches. A player is meant to learn something from each. `tellsOnPurpose` says what.
+- **The exact time of a chat message**, in the paired matches. The clock of the database sets it, and that one is real, so the two times only have to be close.
 - **Many attackers at once**, and floods below the WebSocket protocol, which a proxy in front of the server has to stop.
 - **Signing in** and the endpoints of the lobby.

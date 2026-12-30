@@ -952,7 +952,8 @@ func learnNothing(t *testing.T, a *arena, seed uint64) {
 }
 
 // differs compares what came on two lines, and returns the first difference. The order counts among views and among messages
-// of one kind, but not between them: which goroutine of the server is first is luck.
+// of one kind, but not between them: which goroutine of the server is first is luck. The times of chat messages only have to
+// be close to each other, see [withoutChatTimes].
 func differs(a, b *line) string {
 	list := func(l *line) map[string][]*pb.ServerMessage {
 		by := map[string][]*pb.ServerMessage{"view": l.views}
@@ -973,10 +974,98 @@ func differs(a, b *line) string {
 			return fmt.Sprintf("%d and %d of %s", len(messages), len(second[kind]), kind)
 		}
 		for i, m := range messages {
-			if !proto.Equal(m, second[kind][i]) {
-				return fmt.Sprintf("%s %d is %.1000v and %.1000v", kind, i, m, second[kind][i])
+			other := second[kind][i]
+			one, times := withoutChatTimes(m)
+			two, otherTimes := withoutChatTimes(other)
+			if !proto.Equal(one, two) || !slices.EqualFunc(times, otherTimes, closeTogether) {
+				return fmt.Sprintf("%s %d is %.1000v and %.1000v", kind, i, m, other)
 			}
 		}
 	}
 	return ""
+}
+
+// withoutChatTimes returns a message without the times at which chat was sent, and those times. The database sets them, and its
+// clock is a real one, so a second may begin between two messages that a test sends one right after the other.
+func withoutChatTimes(m *pb.ServerMessage) (*pb.ServerMessage, []int64) {
+	if m.GetChatMessage() == nil && m.GetChatHistory() == nil {
+		return m, nil
+	}
+	m = proto.CloneOf(m)
+	chat := m.GetChatHistory().GetMessages()
+	if said := m.GetChatMessage(); said != nil {
+		chat = []*pb.ChatMessage{said}
+	}
+	times := make([]int64, len(chat))
+	for i, said := range chat {
+		times[i], said.SentAt = said.GetSentAt(), 0
+	}
+	return m, times
+}
+
+// closeTogether reports whether two chat messages have a time, and were sent within the time that a test may take to do so.
+func closeTogether(a, b int64) bool {
+	return a > 0 && b > 0 && max(a, b)-min(a, b) <= int64(arenaTime/time.Second)
+}
+
+func TestDiffersIgnoresOnlyWhenChatWasSent(t *testing.T) {
+	t.Parallel()
+	const now = 1_798_587_873
+	said := func(change func(*pb.ChatMessage)) *pb.ChatMessage {
+		m := &pb.ChatMessage{Sender: "venice", Recipient: "england", Body: "hello", SentAt: now}
+		change(m)
+		return m
+	}
+	live := func(m *pb.ChatMessage) *pb.ServerMessage {
+		return &pb.ServerMessage{Message: &pb.ServerMessage_ChatMessage{ChatMessage: m}}
+	}
+	history := func(muted string, messages ...*pb.ChatMessage) *pb.ServerMessage {
+		return &pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{ChatHistory: &pb.ChatHistory{Messages: messages, Muted: []string{muted}}}}
+	}
+	same := func(*pb.ChatMessage) {}
+	at := func(when int64) func(*pb.ChatMessage) { return func(m *pb.ChatMessage) { m.SentAt = when } }
+	for name, test := range map[string]struct {
+		change func(*pb.ChatMessage)
+		differ bool
+	}{
+		"the same":             {same, false},
+		"a second later":       {at(now + 1), false},
+		"a second earlier":     {at(now - 1), false},
+		"much later":           {at(now + 3600), true},
+		"much earlier":         {at(now - 3600), true},
+		"without a time":       {at(0), true},
+		"from another sender":  {func(m *pb.ChatMessage) { m.Sender = "ming_china" }, true},
+		"for another nation":   {func(m *pb.ChatMessage) { m.Recipient = "" }, true},
+		"with another text":    {func(m *pb.ChatMessage) { m.Body = "hello!" }, true},
+		"later, another text":  {func(m *pb.ChatMessage) { m.SentAt, m.Body = now+1, "hello!" }, true},
+		"later, for everybody": {func(m *pb.ChatMessage) { m.SentAt, m.Recipient = now+1, "" }, true},
+	} {
+		for what, pair := range map[string][2]*pb.ServerMessage{
+			"a message": {live(said(same)), live(said(test.change))},
+			"a history": {history("spain", said(same), said(same)), history("spain", said(same), said(test.change))},
+		} {
+			sent := proto.CloneOf(pair[1])
+			for _, order := range [][2]int{{0, 1}, {1, 0}} {
+				a, b := &line{other: []*pb.ServerMessage{pair[order[0]]}}, &line{other: []*pb.ServerMessage{pair[order[1]]}}
+				if difference := differs(a, b); (difference != "") != test.differ {
+					t.Errorf("%s that is %s: %q", what, name, difference)
+				}
+			}
+			if !proto.Equal(pair[1], sent) {
+				t.Errorf("%s that is %s was changed to %v", what, name, pair[1])
+			}
+		}
+	}
+
+	got := func(messages ...*pb.ServerMessage) *line { return &line{other: messages} }
+	for name, pair := range map[string][2]*line{
+		"no time in either":    {got(live(said(at(0)))), got(live(said(at(0))))},
+		"one message is gone":  {got(live(said(same)), live(said(same))), got(live(said(same)))},
+		"a shorter history":    {got(history("spain", said(same), said(same))), got(history("spain", said(same)))},
+		"another nation muted": {got(history("spain", said(same))), got(history("mali", said(same)))},
+	} {
+		if differs(pair[0], pair[1]) == "" {
+			t.Errorf("%s: no difference", name)
+		}
+	}
 }
