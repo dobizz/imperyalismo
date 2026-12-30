@@ -52,46 +52,47 @@ func scoreRules(t *testing.T) *Rules {
 	return r
 }
 
-// The check of task P7-09. The weights are those of the game: 40, 30, 15 and 15 for the economy, 30, 30, 25 and 15 for
-// diplomacy, and 50, 30 and 20 for the military, so a leader in net worth gets 400 points for it.
+// The check of task P7-09. The weights are those of the game: 40, 30, 15 and 15 for the economy, 30, 25, 25 and 20 for
+// diplomacy, and 40, 40 and 20 for the military, so a leader in net worth gets 400 points for it. Net worth, income, strength
+// and borders are compared for each province of the start, and all points for war take 300 war points.
 func TestScoresByHand(t *testing.T) {
 	t.Parallel()
 	nations := []Measures{
 		{
-			Nation: 1, NetWorth: 1000, Income: 50, FoodSecurity: 24_000, LuxurySupply: 0,
-			Reputation: 70, Treaties: 900, Vassals: 0, Strength: 6, War: 10, Borders: 1,
+			Nation: 1, Start: 10, NetWorth: 1000, Income: 50, FoodSecurity: 24_000, LuxurySupply: 0,
+			Reputation: 70, Treaties: 900, Vassals: 0, Strength: 6, War: 60, Borders: 1,
 		},
 		{
-			Nation: 2, NetWorth: 250, Income: 100, FoodSecurity: 12_000, LuxurySupply: 30,
+			Nation: 2, Start: 5, NetWorth: 250, Income: 100, FoodSecurity: 12_000, LuxurySupply: 30,
 			Reputation: 100, Treaties: 300, Vassals: 1, Strength: 7, War: 0, Borders: 3,
 		},
 		{
-			Nation: 3, NetWorth: -500, Income: 10, FoodSecurity: 0, LuxurySupply: 10,
-			Reputation: 50, Treaties: 0, Vassals: 2, Strength: 0, War: 40, Borders: 3,
+			Nation: 3, Start: 5, NetWorth: -500, Income: 10, FoodSecurity: 0, LuxurySupply: 10,
+			Reputation: 50, Treaties: 0, Vassals: 2, Strength: 0, War: 150, Borders: 3,
 		},
 	}
-	// Nobody has won a vote in a Congress, so nobody gets the 150 points for that.
+	// Nobody has won a vote in a Congress, so nobody gets the 200 points for that.
 	want := []Score{
 		{
 			Nation:     2,
-			Economy:    625, // 400*250/1000 + 300*100/100 + 150*12/24 + 150*30/30 = 100 + 300 + 75 + 150
-			Diplomacy:  525, // 300*100/100 + 300*300/900 + 250*1/2 = 300 + 100 + 125
-			Military:   700, // 500*7/7 + 300*0/40 + 200*3/3 = 500 + 0 + 200
-			Reputation: 100, // In all 1,850.
+			Economy:    725, // 400*50/100 + 300*20/20 + 150*12/24 + 150*30/30 = 200 + 300 + 75 + 150
+			Diplomacy:  508, // 300*100/100 + 250*300/900 + 250*1/2 = 300 + 83.33 + 125, rounded only once
+			Military:   600, // 400*1.4/1.4 + 400*0/300 + 200*0.6/0.6 = 400 + 0 + 200
+			Reputation: 100, // In all 1,833.
 		},
 		{
 			Nation:     1,
-			Economy:    700, // 400*1000/1000 + 300*50/100 + 150*24/24 + 150*0/30 = 400 + 150 + 150 + 0
-			Diplomacy:  510, // 300*70/100 + 300*900/900 + 250*0/2 = 210 + 300 + 0
-			Military:   570, // 500*6/7 + 300*10/40 + 200*1/3 = 428.57 + 75 + 66.67 = 570.24, rounded only once
-			Reputation: 70,  // In all 1,780.
+			Economy:    625, // 400*100/100 + 300*5/20 + 150*24/24 + 150*0/30 = 400 + 75 + 150 + 0
+			Diplomacy:  460, // 300*70/100 + 250*900/900 + 250*0/2 = 210 + 250 + 0
+			Military:   284, // 400*0.6/1.4 + 400*60/300 + 200*0.1/0.6 = 171.43 + 80 + 33.33
+			Reputation: 70,  // In all 1,369.
 		},
 		{
 			Nation:     3,
-			Economy:    80,  // A debt is 0. 300*10/100 + 150*10/30 = 30 + 50
+			Economy:    80,  // A debt is 0. 300*2/20 + 150*10/30 = 30 + 50
 			Diplomacy:  400, // 300*50/100 + 0 + 250*2/2 = 150 + 0 + 250
-			Military:   500, // 0 + 300*40/40 + 200*3/3 = 0 + 300 + 200
-			Reputation: 50,  // In all 980.
+			Military:   400, // 0 + 400*150/300 + 200*0.6/0.6 = 0 + 200 + 200
+			Reputation: 50,  // In all 880.
 		},
 	}
 	rules := scoreRules(t)
@@ -99,7 +100,7 @@ func TestScoresByHand(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("scores\n%+v, want\n%+v", got, want)
 	}
-	for i, total := range []int64{1850, 1780, 980} {
+	for i, total := range []int64{1833, 1369, 880} {
 		if got[i].Total() != total {
 			t.Errorf("place %d has %d points, want %d", i+1, got[i].Total(), total)
 		}
@@ -110,11 +111,57 @@ func TestScoresByHand(t *testing.T) {
 	}
 }
 
+// What grows with the land is compared for each province of the start, and nothing else is.
+func TestSizeIsComparedWithTheStart(t *testing.T) {
+	t.Parallel()
+	of := func(nation world.NationID, start, size, rest int64) Measures {
+		return Measures{nation, start, size, size, rest, rest, rest, rest, rest, rest, size, rest, size}
+	}
+	rules := scoreRules(t)
+	for _, tt := range []struct {
+		what        string
+		large, tiny Measures
+		first       world.NationID
+	}{
+		{"both are as large as at the start", of(1, 19, 1900, 50), of(2, 4, 400, 50), 1},
+		{"the small one has grown", of(1, 19, 1900, 50), of(2, 4, 500, 50), 2},
+		{"the large one has more of the rest", of(1, 19, 1900, 51), of(2, 4, 400, 50), 1},
+		{"one without land at the start", of(1, 1, 100, 50), of(2, 0, 101, 50), 2},
+	} {
+		got := rules.Score([]Measures{tt.large, tt.tiny})
+		if got[0].Nation != tt.first {
+			t.Errorf("%s: %+v", tt.what, got)
+		}
+		if tie := got[0].Total() == got[1].Total(); tie != (tt.what == "both are as large as at the start") {
+			t.Errorf("%s: %d and %d points", tt.what, got[0].Total(), got[1].Total())
+		}
+	}
+}
+
+// Who alone has fought gets all points for war only for a real one.
+func TestASkirmishIsNoConquest(t *testing.T) {
+	t.Parallel()
+	rules, err := NewRules(scoreContent(t, map[string]string{
+		"score_military_strength": "50", "score_military_war": "30", "score_military_borders": "20", "score_military_war_full": "300",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for war, want := range map[int64]int64{0: 0, 8: 8, 100: 100, 299: 299, 300: 300, 900: 300} {
+		if got := rules.Score([]Measures{{Nation: 1, War: war}, {Nation: 2}}); got[0].Military != want {
+			t.Errorf("%d war points of one nation: %+v, want %d", war, got, want)
+		}
+	}
+	if got := rules.Score([]Measures{{Nation: 1, War: 300}, {Nation: 2, War: 600}}); got[0].Military != 300 || got[1].Military != 150 {
+		t.Errorf("beyond the limit the largest value counts: %+v", got)
+	}
+}
+
 func TestExtremeScores(t *testing.T) {
 	t.Parallel()
 	const most = math.MaxInt64
 	all := func(nation world.NationID, v int64) Measures {
-		return Measures{nation, v, v, v, v, v, v, v, v, v, v, v}
+		return Measures{nation, 1, v, v, v, v, v, v, v, v, v, v, v}
 	}
 	for name, tt := range map[string]struct {
 		nations []Measures
@@ -127,7 +174,7 @@ func TestExtremeScores(t *testing.T) {
 		"all in debt": {
 			[]Measures{all(1, -5), all(2, math.MinInt64)}, []Score{{Nation: 1, Reputation: -5}, {Nation: 2, Reputation: math.MinInt64}},
 		},
-		"alone":       {[]Measures{all(4, 1)}, []Score{{4, 1000, 1000, 1000, 1}}},
+		"alone":       {[]Measures{all(4, 300)}, []Score{{4, 1000, 1000, 1000, 300}}},
 		"the same":    {[]Measures{all(2, most), all(1, most)}, []Score{{1, 1000, 1000, 1000, most}, {2, 1000, 1000, 1000, most}}},
 		"almost":      {[]Measures{all(1, most-1), all(2, most)}, []Score{{2, 1000, 1000, 1000, most}, {1, 999, 999, 999, most - 1}}},
 		"almost none": {[]Measures{all(1, 1), all(2, most)}, []Score{{2, 1000, 1000, 1000, most}, {1, 0, 0, 0, 1}}},
@@ -160,9 +207,9 @@ func TestTies(t *testing.T) {
 
 	// The same from the measures. All have a reputation of 100, which is 300 points for diplomacy.
 	got := scoreRules(t).Score([]Measures{
-		{Nation: 1, NetWorth: 10, Income: 10, FoodSecurity: 10, LuxurySupply: 10, Reputation: 100},                              // 1000 + 300 + 0
-		{Nation: 2, NetWorth: 5, Income: 5, FoodSecurity: 5, LuxurySupply: 5, Reputation: 100, Strength: 5, War: 5, Borders: 5}, // 500 + 300 + 500
-		{Nation: 3, Reputation: 100, Strength: 10, War: 10, Borders: 10},                                                        // 0 + 300 + 1000
+		{Nation: 1, NetWorth: 10, Income: 10, FoodSecurity: 10, LuxurySupply: 10, Reputation: 100},                                // 1000 + 300 + 0
+		{Nation: 2, NetWorth: 5, Income: 5, FoodSecurity: 5, LuxurySupply: 5, Reputation: 100, Strength: 5, War: 150, Borders: 5}, // 500 + 300 + 500
+		{Nation: 3, Reputation: 100, Strength: 10, War: 300, Borders: 10},                                                         // 0 + 300 + 1000
 	})
 	if len(got) != 3 || got[0] != (Score{2, 500, 300, 500, 100}) || got[1].Nation != 1 || got[2].Nation != 3 {
 		t.Errorf("scores %+v", got)
@@ -176,9 +223,10 @@ func TestNewRulesChecksTheBalance(t *testing.T) {
 	}
 	for want, changes := range map[string]map[string]string{
 		"score_economy add up to 101":              {"score_economy_income": "31"},
-		"score_diplomacy add up to 99":             {"score_diplomacy_congress": "14"},
+		"score_diplomacy add up to 99":             {"score_diplomacy_congress": "19"},
 		"score_military add up to 0":               {"score_military_strength": "0", "score_military_war": "0", "score_military_borders": "0"},
 		"score_military_war must be from 0 to 100": {"score_military_war": "130"},
+		"score_military_war_full must be from 1":   {"score_military_war_full": "0"},
 		"score_delay_hours must be from 1":         {"score_delay_hours": "0"},
 		"score_supply_hours must be from 1":        {"score_supply_hours": "0"},
 		"score_season_days must be from 1":         {"score_season_days": "0"},

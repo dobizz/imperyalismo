@@ -122,9 +122,11 @@ func (s *State) measures() ([]victory.Measures, error) {
 	list := make([]victory.Measures, 0, len(nations))
 	of := map[world.NationID]*victory.Measures{} // For lookup only.
 	for _, id := range nations {
+		nation, _ := s.World.Nation(id)
+		land, _ := s.World.Content().Nations.Get(nation.Key)
 		reputation, _ := s.Relations.Reputation(id)
 		list = append(list, victory.Measures{
-			Nation: id, Income: int64(s.Economy.Finances(s.Ledger, id).Income), Reputation: reputation,
+			Nation: id, Start: int64(len(land.Provinces)), Income: int64(s.Economy.Finances(s.Ledger, id).Income), Reputation: reputation,
 			Congress: s.Congress.Wins(id), War: s.Wars.Earned(id),
 		})
 		of[id] = &list[len(list)-1] // The list has room for all, so it stays where it is.

@@ -53,6 +53,7 @@ type Rank struct {
 // Measures is what a nation is scored by, in the units of [victory.Measures]. With it other rules for the score can be tried on
 // matches that are over, because bots do not look at their score.
 type Measures struct {
+	Start        int64 `json:"start"`
 	NetWorth     int64 `json:"net_worth"`
 	Income       int64 `json:"income"`
 	FoodSecurity int64 `json:"food_security"`
@@ -131,7 +132,7 @@ func (t *Trial) Report() (Report, error) {
 	for _, m := range list {
 		nation, _ := t.State().World.Nation(m.Nation)
 		measures[nation.Key] = &Measures{
-			NetWorth: m.NetWorth, Income: m.Income, FoodSecurity: m.FoodSecurity, LuxurySupply: m.LuxurySupply,
+			Start: m.Start, NetWorth: m.NetWorth, Income: m.Income, FoodSecurity: m.FoodSecurity, LuxurySupply: m.LuxurySupply,
 			Reputation: m.Reputation, Treaties: m.Treaties, Vassals: m.Vassals, Congress: m.Congress,
 			Strength: m.Strength, War: m.War, Borders: m.Borders,
 		}

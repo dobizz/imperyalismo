@@ -102,6 +102,11 @@ export function StandingsPage({ scoreboard, own, nationName, minute }: PageProps
         nation, and always hours late. Otherwise the standings would tell how large hidden armies
         and treasuries are.
       </p>
+      <p className="hint">
+        Money, goods and buildings, income, armies and defended borders are compared for each
+        province that a nation had at the start. So it counts what became of a nation, and not how
+        large it was.
+      </p>
       <ul className="summary">
         {CATEGORIES.map(([title, , about]) => (
           <li key={title}>

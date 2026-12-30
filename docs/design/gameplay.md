@@ -1053,10 +1053,13 @@ When the time of a match [is up](#when-the-time-is-up), the highest total wins. 
 | Category | Made of |
 | --- | --- |
 | Economy | Net worth 40%, income 30%, food security 15%, luxury supply 15% |
-| Diplomacy | Reputation 30%, active treaties weighted by partner size 30%, vassals, annexations and minor nations that joined 25%, congress wins 15% |
-| Military | Army and navy strength 50%, war contribution 30%, defended borders 20% |
+| Diplomacy | Reputation 30%, active treaties weighted by partner size 25%, vassals, annexations and minor nations that joined 25%, congress wins 20% |
+| Military | Army and navy strength 40%, war contribution 40%, defended borders 20% |
 
-**How points are worked out:** for each measure in the table a nation gets the share that it has of the largest value of any nation, times the weight of the measure. So a nation with half of the largest net worth gets half of 40%, which is 200 points. A value below 0 counts as 0, and if nobody has more than 0, nobody gets anything for that measure. Each category is rounded down once, at its end. Only nations with a seat that are still in the game are scored and compared: no minor nations and none that has lost.
+**How points are worked out:** for each measure in the table a nation gets the share that it has of the largest value of any nation, times the weight of the measure. So a nation with half of the largest net worth for each province gets half of 40%, which is 200 points. A value below 0 counts as 0, and if nobody has more than 0, nobody gets anything for that measure. Each category is rounded down once, at its end. Only nations with a seat that are still in the game are scored and compared: no minor nations and none that has lost.
+
+- **Size counts for each province of the start.** Net worth, income, strength and defended borders grow with the land that a nation has, and the nations of 1500 have from 4 to 19 provinces. So these four are first divided by the number of provinces that the nation had at the start. What counts is what became of a nation, not how large it was. Land that it gains still counts in full, and land that it loses is missing.
+- **War takes a real war.** All points for war contribution take at least 300 war points. If the largest value is lower, each nation gets its share of 300. Otherwise a skirmish would count as much as a conquest in a match in which nobody else fights.
 
 **The measures:**
 
