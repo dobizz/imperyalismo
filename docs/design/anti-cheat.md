@@ -623,12 +623,12 @@ Reports, signals, sanctions with appeals, and the audit events about the account
 
 - **The server enforces them** when it stores a chat message, reads results, or checks a session, a login, a ticket, a socket or a change of a match. A socket that is open closes within 5 seconds.
 - **They end by themselves,** because the time is compared at each use. No job has to run.
-- **A suspended or banned player can still sign in,** but only to read the decisions, appeal and sign out. They have to ask for their data or the deletion of the account by another way until then.
+- **A suspended or banned player can still sign in,** but only to read the decisions, appeal, [see and cancel what they pay for](monetization.md#the-store) and sign out. They have to ask for their data or the deletion of the account by another way until then.
 - **A sanction never changes a match.** The seat stays, and a [caretaker](architecture.md#the-caretaker) comes after 72 hours as for everybody who is away. Nobody is told.
 - **The player is told** the kind, the reason, the dates and what became of the appeal, but not who decided. The home page shows what is in force, a warning for 30 days, and the account page shows all. The reason must not mention signals, reports or other players, which the form says.
 - **A suspended or banned player gets no [alerts](gameplay.md#alerts) by email.** The choices stay.
 - **`unranked` can be seen** by those who played in the match, as "Not ranked" without a reason.
-- Payments and entitlements are not touched.
+- Payments and entitlements are not touched. So a subscription goes on and renews until the player cancels it, which they can always do. They cannot buy anything.
 
 ### Appeals
 

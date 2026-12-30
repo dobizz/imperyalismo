@@ -38,6 +38,9 @@ func catalogueFile(t *testing.T) string {
 }
 
 func TestPayments(t *testing.T) {
+	if standIn != nil {
+		t.Error("the game has a payment provider that takes no money")
+	}
 	catalogue := catalogueFile(t)
 	broken := filepath.Join(t.TempDir(), "broken.json")
 	if err := os.WriteFile(broken, []byte("{"), 0o600); err != nil {

@@ -28,12 +28,15 @@ type Routes struct {
 	login   *auth.Auth
 }
 
-// NewRoutes returns the routes of s. Only players signed in at login can buy.
+// NewRoutes returns the routes of s. Only players signed in at login can buy. Those whom a sanction bars can still see and
+// cancel what they pay for.
 func NewRoutes(s *Service, login *auth.Auth) *Routes { return &Routes{service: s, login: login} }
 
 // Register adds the routes.
 func (h *Routes) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/billing/store", h.login.RequireAccount(h.overview))
 	mux.HandleFunc("POST /api/billing/checkouts", h.login.RequireUser(h.start))
+	mux.HandleFunc("POST /api/billing/checkouts/{id}/cancel", h.login.RequireAccount(h.cancel))
 	// httpapi lets these in without the Origin of the game. They never look at cookies.
 	mux.HandleFunc("POST /api/billing/webhooks/{provider}", h.notify)
 }
@@ -58,11 +61,47 @@ func (h *Routes) start(w http.ResponseWriter, r *http.Request, user store.User) 
 		answer(w, http.StatusNotFound, map[string]string{"error": "not_for_sale"})
 	case errors.Is(err, ErrAlreadyOwned):
 		answer(w, http.StatusConflict, map[string]string{"error": "already_owned"})
+	case errors.Is(err, ErrPending):
+		answer(w, http.StatusConflict, map[string]string{"error": "payment_pending"})
+	case errors.Is(err, ErrCovered):
+		answer(w, http.StatusConflict, map[string]string{"error": "already_covered"})
+	case errors.Is(err, ErrClosed):
+		answer(w, http.StatusServiceUnavailable, map[string]string{"error": "payments_off"})
 	case err != nil:
 		h.service.Logger.ErrorContext(ctx, "checkout not started", "error", err)
 		answer(w, http.StatusBadGateway, map[string]string{"error": "unavailable"})
 	default:
 		answer(w, http.StatusCreated, map[string]string{"url": url})
+	}
+}
+
+// overview answers with everything that the pages of the store show.
+func (h *Routes) overview(w http.ResponseWriter, r *http.Request, user store.User) {
+	overview, err := h.service.Overview(r.Context(), user.ID)
+	if err != nil {
+		h.service.Logger.ErrorContext(r.Context(), "store not shown", "error", err)
+		answer(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	answer(w, http.StatusOK, overview)
+}
+
+// cancel ends a subscription, and answers with what the pages show then. A subscription of somebody else and one that does not
+// exist give the same answer.
+func (h *Routes) cancel(w http.ResponseWriter, r *http.Request, user store.User) {
+	ctx, cancel := context.WithTimeout(r.Context(), workTimeout)
+	defer cancel()
+	err := h.service.Cancel(ctx, user.ID, r.PathValue("id"))
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		answer(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+	case errors.Is(err, ErrClosed):
+		answer(w, http.StatusServiceUnavailable, map[string]string{"error": "payments_off"})
+	case err != nil:
+		h.service.Logger.ErrorContext(ctx, "subscription not cancelled", "error", err)
+		answer(w, http.StatusBadGateway, map[string]string{"error": "unavailable"})
+	default:
+		h.overview(w, r, user)
 	}
 }
 
@@ -99,7 +138,7 @@ func readBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, erro
 	return io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 }
 
-func answer(w http.ResponseWriter, status int, body map[string]string) {
+func answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)

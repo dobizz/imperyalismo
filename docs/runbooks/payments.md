@@ -81,6 +81,20 @@ The adapter follows PayPal's published documentation and is tested against a loc
 | Let a renewal fail | `failed_payments_count` rises at the first failure |
 | Decline a payment, then try again | The order can still be paid |
 
+### The store in the sandbox
+
+This is what is left of [P11-05](../plan/phase-11-monetization.md#p11-05-store-and-subscription-pages). `make test-e2e E2E_ARGS="--project=store"` buys and cancels in a browser, but from a stand-in that takes no money (`billingtest.Cashier`). It is in a program of its own, built with the tag `e2e`, and never in the game.
+
+1. Do all steps of [the setup](#set-up-the-paypal-sandbox) with the catalogue above, with the plan ID in it. Set `PUBLIC_URL` to the address of the game in the browser. Start the game with `make dev`. The log says `payments are on` with `environment` `sandbox`.
+2. Sign in to the game and open **Store**. The price there must equal the price at PayPal.
+3. Press **Subscribe with PayPal**, sign in with the sandbox personal account and agree. Back in the game, "Your order" must change to "It renews on" by itself. Compare the date with the next payment at PayPal.
+4. Reserve a nation in the lobby of a match.
+5. In the store, press **Cancel the subscription** and **Yes, cancel it**. The page must say until when you keep it, PayPal must show the subscription as cancelled, and the nation can still be changed.
+6. With a second player, press **Subscribe with PayPal** and then the link on PayPal's page that goes back to the shop. The store must say that it has not heard of a payment, and the account must stay free.
+7. With the second player, buy **Premium, 30 days**, then refund it in the PayPal dashboard. The store must say that it was refunded, and the account must be free again.
+
+If all of this works, tick P11-05. Write what differs into the table above.
+
 If a refund or dispute event does not lead to a sale, only the regular check finds it, within a day.
 
 ## When something is wrong

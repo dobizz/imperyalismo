@@ -489,6 +489,22 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - An invite link is `/lobby/{id}#<code>`. Browsers do not send the part after `#`, so the code stays out of access logs. The client keeps it in the tab's session storage during a sign-in, which would lose it.
 - `/lobby/{id}` shows a match before it starts and `/match/{id}` its map. There is no push to the lobby: its pages ask again every 3 seconds (one match) or 10 seconds (the list), and not while the tab is hidden.
 
+### Store API
+
+JSON over REST, in `billing`. The rules are in [monetization.md](monetization.md#the-store). The routes exist also while payments are off. "Barred" means that a [suspended or banned](anti-cheat.md#sanctions) player may use it too.
+
+| Request | Barred | Success |
+| --- | --- | --- |
+| `GET /api/billing/store` | Yes | 200 `{"open", "products", "has", "sales"}` |
+| `POST /api/billing/checkouts` with `product` and `provider` | No | 201 `{"url"}`, the payment page. 409 `already_owned`, `payment_pending` or `already_covered`, 404 `not_for_sale`, 503 `payments_off`, 502 `unavailable` |
+| `POST /api/billing/checkouts/{id}/cancel` | Yes | 200, the same as the store. 404 `not_found` also for a subscription of somebody else, 503 `payments_off`, 502 `unavailable` if the provider did not confirm it |
+| `POST /api/billing/webhooks/{provider}` | | 204. For providers, without a session and with a signature |
+
+- `products` come from the catalogue in its order: title, price, period, what they give, who sells them, and `obstacle` if this player cannot buy one now. `has` is what the player may use now, whoever gave it. `sales` are the player's checkouts, subscriptions and purchases. Attempts to pay that came to nothing are left out after 7 days.
+- A price has `minor`, `currency` and `places`. The client must not take the places from the browser, which gives some currencies other ones.
+- `state` of a right is `now`, `later` or `over`, so that the client needs no clock.
+- The store reads only our own records. Only starting and cancelling ask the provider.
+
 ### Selecting and ordering units
 
 Phaser owns the map and reports what was clicked. The React bar in `web/src/features/units` holds the selection and sends the orders through `MatchStore`; the two talk over the event bridge. Only the player's own units can be selected, and a unit that leaves the view leaves the selection.

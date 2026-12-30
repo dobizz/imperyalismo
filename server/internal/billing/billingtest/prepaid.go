@@ -46,6 +46,9 @@ func NewPrepaid() *Prepaid { return &Prepaid{invoices: map[string]*invoice{}} }
 // Name implements billing.Provider.
 func (*Prepaid) Name() string { return "prepaid" }
 
+// Title implements billing.Provider.
+func (*Prepaid) Title() string { return "Prepaid" }
+
 // Capabilities implements billing.Provider.
 func (*Prepaid) Capabilities() billing.Capabilities { return billing.Capabilities{Single: true} }
 

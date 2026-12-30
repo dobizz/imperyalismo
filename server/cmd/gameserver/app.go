@@ -128,9 +128,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, fmt.Errorf("set up payments: %w", err)
 	}
-	if payments != nil {
-		features = append(features, billing.NewRoutes(payments, login))
-	}
+	features = append(features, billing.NewRoutes(payments, login))
 	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, features...))
 	public, err := listen(ctx, "public", cfg.HTTPAddr, handler, logger)
 	if err != nil {
@@ -143,7 +141,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
 	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players, signals: signals, alerts: alerts}
-	if payments != nil {
+	if payments.Open() {
 		a.payments = payments
 	}
 	return a, nil

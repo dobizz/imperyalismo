@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { answerWith } from "../features/encyclopedia/testEncyclopedia";
 import { FakeResizeObserver } from "../features/match/testResizeObserver";
+import { sale, store } from "../features/store/testStore";
 import { ApiError, request } from "../net/api";
 import { leave } from "../net/leave";
 import { App } from "./App";
@@ -247,6 +248,23 @@ test("only a moderator finds the cases", async () => {
   expect(await screen.findByRole("heading", { name: "This case cannot be shown" })).toBeTruthy();
   await act(async () => fireEvent.click(screen.getByRole("link", { name: "Cases" })));
   expect(screen.getByRole("heading", { name: "Cases" })).toBeTruthy();
+});
+
+test("a player without a name can open the store, where a subscription can be cancelled", async () => {
+  answers["/api/auth/session"] = { user: { display_name: "", email: "" } };
+  answers["/api/billing/store"] = store({ sales: [sale()] });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Store" }));
+  expect(window.location.pathname).toBe("/store");
+  expect(await screen.findByRole("button", { name: "Cancel the subscription" })).toBeTruthy();
+});
+
+test("a barred player can cancel what they pay for, and buy nothing", async () => {
+  answers["/api/auth/session"] = { user: null, barred: true };
+  answers["/api/billing/store"] = store({ sales: [sale()] });
+  render(<App />);
+  expect(await screen.findByRole("button", { name: "Cancel the subscription" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Subscribe/ })).toBeNull();
 });
 
 test("a barred player reads why, and can sign out", async () => {

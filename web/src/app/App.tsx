@@ -18,6 +18,10 @@ import { LobbyScreen } from "../features/lobby/LobbyScreen";
 import { MatchLobby } from "../features/lobby/MatchLobby";
 import { MatchScreen } from "../features/match/MatchScreen";
 import { ResultsScreen } from "../features/results/ResultsScreen";
+import { OwnPurchases } from "../features/store/OwnPurchases";
+import { StoreScreen } from "../features/store/StoreScreen";
+import { STORE } from "../features/store/store";
+import { STORE_TITLE } from "../features/store/words";
 import { request } from "../net/api";
 import { leave } from "../net/leave";
 import "./app.css";
@@ -63,6 +67,7 @@ function Shell({ path }: { path: string }) {
           <span>{session.user.display_name || "New player"}</span>
           <Link to="/">Home</Link>
           <Link to={INDEX}>{TITLE}</Link>
+          <Link to={STORE}>{STORE_TITLE}</Link>
           <Link to="/account">Account</Link>
           {session.user.moderator && <Link to={CASES_PAGE}>Cases</Link>}
           <SignOut busy={signingOut} onBusy={setSigningOut} onSignedOut={end} />
@@ -90,6 +95,7 @@ function Shell({ path }: { path: string }) {
           <>
             <h2>You cannot play now</h2>
             <OwnSanctions />
+            <OwnPurchases />
           </>
         )}
         {signingOut && <p role="status">Signing out…</p>}
@@ -114,6 +120,10 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
   // Also open to a player without a name, who may want to leave instead.
   if (path === "/account") {
     return <AccountScreen user={user} onDeleted={onDeleted} />;
+  }
+  // Also open without a name, so that nobody pays without a way to stop it.
+  if (path === STORE) {
+    return <StoreScreen />;
   }
   if (!user.display_name) {
     return <NameForm onSaved={reload} />;

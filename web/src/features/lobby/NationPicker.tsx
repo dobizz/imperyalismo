@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { request } from "../../net/api";
 import { AboutNames } from "../encyclopedia/NameLink";
+import { PremiumLink } from "../store/PremiumLink";
 import { type Details, matchApi } from "./lobby";
 import { useAction } from "./useAction";
 import type { Nation } from "./useNations";
@@ -13,7 +14,7 @@ interface Props {
 
 /** Reserves a nation. Without the entitlement it says so, and that nothing is lost by it. */
 export function NationPicker({ match, nations, onChange }: Props) {
-  const { busy, problem, run } = useAction({
+  const { busy, problem, refusal, run } = useAction({
     premium_required:
       "Reserving a nation is a premium feature, which your account does not have. You still play: you get a random free nation when the match starts.",
   });
@@ -64,6 +65,7 @@ export function NationPicker({ match, nations, onChange }: Props) {
       <p id="nation-problem" role="alert">
         {problem}
       </p>
+      <PremiumLink after={refusal} />
     </form>
   );
 }

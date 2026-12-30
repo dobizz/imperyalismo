@@ -159,6 +159,8 @@ test.each([
   expect(asked()).toHaveLength(1);
   expect(screen.getByRole("alert").textContent).toContain(text);
   expect(screen.queryByRole("button")).toBeNull();
+  const link = screen.queryByRole("link", { name: "What a free and a premium account give" });
+  expect(link?.getAttribute("href")).toBe(code === "premium_required" ? "/store" : undefined);
 });
 
 test("stops when it is closed", async () => {

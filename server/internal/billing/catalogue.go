@@ -12,15 +12,18 @@ import (
 // client, because prices and plan IDs differ between test and live accounts.
 type Catalogue struct {
 	products map[string]Product
+	// order has the keys as the file lists them, which is how the store shows them.
+	order []string
 }
 
 // Product is something for sale.
 type Product struct {
 	// Key names the product for ever: sales refer to it. Set Retired instead of removing it.
 	Key string `json:"key"`
-	// Title is what the player sees on the payment page.
+	// Title is what the player sees in the store and on the payment page.
 	Title string `json:"title"`
-	Price Money  `json:"price"`
+	// Price is all that the player pays for one period, with every tax. Nothing is ever added to it.
+	Price Money `json:"price"`
 	// Recurring products are charged again every period. Others are one payment, which buys one
 	// period, or lasts for ever without one.
 	Recurring bool   `json:"recurring"`
@@ -73,6 +76,7 @@ func ReadCatalogue(r io.Reader) (Catalogue, error) {
 			return Catalogue{}, fmt.Errorf("product %q: %w", p.Key, err)
 		}
 		c.products[p.Key] = p
+		c.order = append(c.order, p.Key)
 	}
 	return c, nil
 }

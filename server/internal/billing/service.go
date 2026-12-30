@@ -20,6 +20,14 @@ var (
 	ErrNotForSale = errors.New("not for sale")
 	// ErrAlreadyOwned reports a product that the player already pays for or has for ever.
 	ErrAlreadyOwned = errors.New("already owned")
+	// ErrPending reports a product for which a payment of the player is on its way.
+	ErrPending = errors.New("a payment for it is pending")
+	// ErrCovered reports a product that would give nothing more now, because other sales give all of it.
+	ErrCovered = errors.New("the player has all of it already")
+	// ErrClosed reports that no provider is configured, so nothing can be sold.
+	ErrClosed = errors.New("payments are off")
+	// ErrNotCancelled reports a subscription that the provider still calls live after we cancelled it.
+	ErrNotCancelled = errors.New("the provider did not cancel the subscription")
 	// ErrUnknownProvider reports a provider that is not configured.
 	ErrUnknownProvider = errors.New("unknown payment provider")
 )
@@ -78,6 +86,9 @@ func NewService(cfg Config) (*Service, error) {
 
 // Start begins a sale and returns the page where the player pays.
 func (s *Service) Start(ctx context.Context, user store.UserID, provider, product string) (url string, err error) {
+	if !s.Open() {
+		return "", ErrClosed
+	}
 	p, ok := s.providers[provider]
 	if !ok {
 		return "", ErrNotForSale
@@ -87,14 +98,14 @@ func (s *Service) Start(ctx context.Context, user store.UserID, provider, produc
 	if !ok || !sold || item.Retired {
 		return "", ErrNotForSale
 	}
-	if item.Recurring || item.Period == (Period{}) {
-		if owned, err := s.Store.Owns(ctx, user, product); err != nil {
-			return "", err
-		} else if owned {
-			return "", ErrAlreadyOwned
-		}
-	}
 	now := s.Now()
+	account, err := s.account(ctx, user, now)
+	if err != nil {
+		return "", err
+	}
+	if _, err := account.obstacle(item, now); err != nil {
+		return "", err
+	}
 	c := store.Checkout{
 		User: user, Provider: provider, Product: product, Plan: plan,
 		AmountMinor: item.Price.Minor, Currency: item.Price.Currency,
@@ -121,6 +132,40 @@ func (s *Service) Start(ctx context.Context, user store.UserID, provider, produc
 		return "", err
 	}
 	return started.URL, nil
+}
+
+// Cancel stops a subscription of the player from ever charging again. What was paid for stays. The ID is that of the checkout.
+// It returns store.ErrNotFound unless the player has such a subscription, and succeeds if it was cancelled before.
+func (s *Service) Cancel(ctx context.Context, user store.UserID, checkout string) error {
+	if !uuid.MatchString(checkout) {
+		return store.ErrNotFound
+	}
+	c, err := s.Store.Checkout(ctx, checkout)
+	if err != nil {
+		return err
+	}
+	if c.User != user || c.Plan == "" || c.Ref == "" {
+		return store.ErrNotFound
+	}
+	p, ok := s.providers[c.Provider]
+	if !ok {
+		return ErrClosed
+	}
+	ref := Ref{ID: c.Ref, Recurring: true}
+	if err := p.Cancel(ctx, ref); err != nil {
+		return fmt.Errorf("cancel checkout %s at %s: %w", c.ID, p.Name(), err)
+	}
+	// Nobody may be told that a subscription is cancelled which goes on charging.
+	state, err := s.read(ctx, p, c)
+	if err != nil {
+		return fmt.Errorf("read checkout %s from %s: %w", c.ID, p.Name(), err)
+	}
+	switch state.Status {
+	case Paid, PastDue, Pending:
+		return fmt.Errorf("checkout %s: %w", c.ID, ErrNotCancelled)
+	}
+	s.Logger.InfoContext(ctx, "subscription cancelled by the player", "provider", p.Name(), "checkout", c.ID)
+	return s.sync(ctx, p, c)
 }
 
 // Notify handles a notification that claims to come from a provider. After an error other than

@@ -128,10 +128,11 @@ func TestCheckoutQueriesReportDatabaseErrors(t *testing.T) {
 	_, createErr := s.CreateCheckout(ctx, store.Checkout{}, now, now)
 	_, getErr := s.Checkout(ctx, "")
 	_, reuseErr := s.ReusableCheckout(ctx, store.Checkout{}, now)
-	_, ownsErr := s.Owns(ctx, "", "")
+	_, salesErr := s.SalesTo(ctx, "", now)
+	_, rightsErr := s.EntitlementsOf(ctx, "")
 	_, claimErr := s.ClaimCheckouts(ctx, nil, now, now, 1)
 	for name, err := range map[string]error{
-		"create": createErr, "get": getErr, "reuse": reuseErr, "owns": ownsErr, "claim": claimErr,
+		"create": createErr, "get": getErr, "reuse": reuseErr, "sales": salesErr, "rights": rightsErr, "claim": claimErr,
 		"attach": s.AttachCheckout(ctx, "", "", ""), "settle": s.Settle(ctx, store.Settlement{}),
 	} {
 		wantErr(t, name, err, context.Canceled)

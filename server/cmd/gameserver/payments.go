@@ -48,41 +48,66 @@ func keepReconciling(ctx context.Context, payments reconciler, every time.Durati
 	}
 }
 
-// newPayments returns the shop, or nil while no payment provider is configured. A new provider gets
-// its entry here. A provider that is only half configured is an error, because players would notice
-// it before we do.
+// standIn returns a made-up provider for the browser tests. It is nil in the game: only a program built with the tag "e2e" has
+// it, see standin.go.
+var standIn func(config.Config) (billing.Provider, error)
+
+// newPayments returns the shop. It is closed while no payment provider is configured, but still shows what was bought.
 func newPayments(cfg config.Config, s *store.Store, logger *slog.Logger) (*billing.Service, error) {
-	off := config.PayPal{Environment: cfg.PayPal.Environment}
-	if cfg.PayPal == off {
+	shop := billing.Config{Store: s, PublicURL: cfg.PublicURL, Logger: logger}
+	provider, err := newProvider(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if provider != nil {
+		shop.Providers = []billing.Provider{provider}
+	}
+	// A shop that closed for a time still knows the titles of what it sold.
+	if provider != nil || cfg.BillingCatalogue != "" {
+		if shop.Catalogue, err = readCatalogue(cfg.BillingCatalogue); err != nil {
+			return nil, err
+		}
+	}
+	payments, err := billing.NewService(shop)
+	if err == nil && provider != nil {
+		logger.Info("payments are on", "provider", provider.Name(), "environment", cfg.PayPal.Environment)
+	}
+	return payments, err
+}
+
+// newProvider returns the payment provider, or nil while none is configured. A new provider gets its entry here. One that is
+// only half configured is an error, because players would notice it before we do.
+func newProvider(cfg config.Config) (billing.Provider, error) {
+	if standIn != nil {
+		return standIn(cfg)
+	}
+	if off := (config.PayPal{Environment: cfg.PayPal.Environment}); cfg.PayPal == off {
 		return nil, nil
 	}
 	if e := cfg.PayPal.Environment; e != "sandbox" && e != "live" {
 		return nil, fmt.Errorf("PAYPAL_ENVIRONMENT is %q, want sandbox or live", e)
 	}
-	provider, err := paypal.New(paypal.Config{
+	return paypal.New(paypal.Config{
 		ClientID:     cfg.PayPal.ClientID,
 		ClientSecret: cfg.PayPal.ClientSecret.Reveal(),
 		WebhookID:    cfg.PayPal.WebhookID,
 		MerchantID:   cfg.PayPal.MerchantID,
 		Live:         cfg.PayPal.Environment == "live",
 	})
-	if err != nil {
-		return nil, err
+}
+
+func readCatalogue(path string) (billing.Catalogue, error) {
+	if path == "" {
+		return billing.Catalogue{}, errors.New("BILLING_CATALOGUE is not set")
 	}
-	if cfg.BillingCatalogue == "" {
-		return nil, errors.New("BILLING_CATALOGUE is not set")
-	}
-	file, err := os.Open(cfg.BillingCatalogue)
+	file, err := os.Open(path) //nolint:gosec // The operator chooses it.
 	if err != nil {
-		return nil, fmt.Errorf("open BILLING_CATALOGUE: %w", err)
+		return billing.Catalogue{}, fmt.Errorf("open BILLING_CATALOGUE: %w", err)
 	}
 	defer func() { _ = file.Close() }()
 	catalogue, err := billing.ReadCatalogue(file)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", cfg.BillingCatalogue, err)
+		return billing.Catalogue{}, fmt.Errorf("%s: %w", path, err)
 	}
-	logger.Info("payments are on", "provider", provider.Name(), "environment", cfg.PayPal.Environment)
-	return billing.NewService(billing.Config{
-		Store: s, Catalogue: catalogue, Providers: []billing.Provider{provider}, PublicURL: cfg.PublicURL, Logger: logger,
-	})
+	return catalogue, nil
 }

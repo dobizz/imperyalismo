@@ -1,0 +1,21 @@
+{
+  "products": [
+    {
+      "key": "premium_monthly",
+      "title": "Premium, monthly",
+      "price": { "minor": 599, "currency": "USD" },
+      "recurring": true,
+      "period": { "months": 1 },
+      "grants": [{ "key": "nation_pick" }, { "key": "infinite_match" }],
+      "providers": { "cashier": "plan-monthly" }
+    },
+    {
+      "key": "premium_pass",
+      "title": "Premium, 30 days",
+      "price": { "minor": 699, "currency": "USD" },
+      "period": { "days": 30 },
+      "grants": [{ "key": "nation_pick" }, { "key": "infinite_match" }],
+      "providers": { "cashier": "" }
+    }
+  ]
+}

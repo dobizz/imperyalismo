@@ -1,5 +1,5 @@
 // Package billingtest checks that a payment provider behaves as billing needs it to. Every adapter
-// has to pass Run. The package also has a made-up prepaid provider, for tests that need one.
+// has to pass Run. The package also has two made-up providers for tests that need one: Prepaid, and Cashier with a payment page.
 package billingtest
 
 import (
@@ -32,6 +32,7 @@ const (
 	Lapse        Happening = "lapse"          // the payment ends without money
 	GiveBack     Happening = "give back"      // the money goes back; only with Capabilities.Refunds
 	Dispute      Happening = "dispute"        // the player disputes the payment; same
+	FailRenewal  Happening = "fail a renewal" // a subscription is not paid again; only Cashier can do it
 )
 
 // World is a provider together with the outside world, which the suite controls.
