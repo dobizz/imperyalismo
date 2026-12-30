@@ -243,6 +243,16 @@ func TestDiplomacy(t *testing.T) {
 			rich(v)
 			minorOf(v, 0, 0, equal)
 		}, 0, nil},
+		"one of which it knows only the land": {kongo("brunei"), func(v *pb.ViewSnapshot) {
+			rich(v)
+			minorOf(v, 0, 0, equal)
+			v.Towns = v.Towns[:3]
+		}, 0, []string{"pay brunei 200"}},
+		"one of which it knows only land that is not near": {kongo("", "", "", "brunei"), func(v *pb.ViewSnapshot) {
+			rich(v)
+			minorOf(v, 0, 0, equal)
+			v.Towns = v.Towns[:6]
+		}, 0, nil},
 		"it could not pay the whole way": {kongo("brunei"), func(v *pb.ViewSnapshot) {
 			v.Economy.Governance.Capacity = 200
 			v.Economy.Flows[1].Lost = 4000

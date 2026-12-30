@@ -251,6 +251,24 @@ func (w *powers) between(a, b string) int {
 	return least
 }
 
+// toLand returns how many hexes are between the nearest town of the nation and the nearest known land of another. It is for
+// one whose towns nobody has seen: a view shows the land near the border, and the town behind it only to who goes there.
+func (w *powers) toLand(view *pb.ViewSnapshot, nation string) int {
+	least := nowhere
+	for _, r := range view.GetHexes() {
+		if r.GetOwner() != nation {
+			continue
+		}
+		start := placeAt(r.GetColumn(), r.GetRow())
+		for i := range r.GetTerrain() {
+			for _, x := range w.held[w.self.nation] {
+				least = min(least, x.at.distance(start+place(i))) //nolint:gosec // On the map.
+			}
+		}
+	}
+	return least
+}
+
 func (p *power) near() bool { return p.apart <= neighbourHexes }
 
 // fights reports whether a nation is at war with another.
