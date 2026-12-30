@@ -20,6 +20,8 @@ test("music starts at the first click, and mute lasts across a reload", async ({
   );
   await page.route("**/api/nations", (route) => route.fulfill({ json: { nations: [] } }));
   await page.addInitScript(() => {
+    // Each time Playwright looks at the page, the browser takes it for a gesture. Only the events of real ones are left.
+    Object.defineProperty(navigator, "userActivation", { value: undefined });
     const connect = AudioNode.prototype.connect as (...to: unknown[]) => AudioNode;
     AudioNode.prototype.connect = function (this: AudioNode, ...to: unknown[]) {
       const [target] = to;

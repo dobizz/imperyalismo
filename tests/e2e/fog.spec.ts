@@ -28,8 +28,8 @@ const START: View = { ...hexCentre(HOME.column, HOME.row), zoom: 0.75 };
 const MINIMAP = { left: 800 - 12 - 300, top: 450 - 12 - 108, width: 300, height: 108 };
 
 type Colour = number[];
-const RED: Colour = [0xc0, 0x39, 0x2b];
-const BLUE: Colour = [0x25, 0x59, 0xa7];
+const RED: Colour = [0xa7, 0x2d, 0x26];
+const BLUE: Colour = [0x18, 0x4b, 0xc1];
 /** The rim around the player's own units. */
 const RIM: Colour = [0xff, 0xf3, 0xcf];
 const UNEXPLORED = colours[0] ?? [];

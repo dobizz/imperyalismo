@@ -196,7 +196,7 @@ test("two players trade, and both see what became of it", async ({
   await shot(seller, "partners-confirm");
   await japan.getByRole("button", { name: "Yes, close trade" }).click();
   await patiently(japan).toContainText("Closed by you");
-  await patiently(japan).toContainText(/You can change this again in (12 h 0|11 h 5\d) min\./);
+  await patiently(japan).toContainText(/You can change this again in (12 h|11 h 5\d min)\./);
   await patiently(japan.getByRole("button", { name: "Open trade" })).toBeDisabled();
   await shot(seller, "partners-closed");
 

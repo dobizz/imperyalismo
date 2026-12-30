@@ -107,6 +107,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/");
     const google = page.getByRole("link", { name: "Continue with Google" });
     await expect(google).toBeVisible();
+    await page.keyboard.press("Tab"); // The link that skips to the content.
     await page.keyboard.press("Tab");
     await expect(google).toBeFocused();
     await expect(google).toHaveCSS("outline-style", "solid");
