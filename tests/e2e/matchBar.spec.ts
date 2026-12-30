@@ -50,14 +50,25 @@ const unreachable = (page: Page) =>
 
 /** The panel leaves the bar alone, and has a good part of the screen itself. */
 async function expectPanelBelowBar(page: Page) {
-  const bar = await page.locator(".match-bar").boundingBox();
-  const panel = await page.locator(".panel").boundingBox();
+  // Both as the browser paints them. The bar grows and shrinks when the connection is lost and comes back, and measureBar.ts
+  // moves the panel before that is seen. An observer that begins later is told later, so this one looks after that.
+  const [bar, panel] = await page.locator(".match-bar").evaluate(
+    (element) =>
+      new Promise<(DOMRect | undefined)[]>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          const boxes = [element, document.querySelector(".panel")];
+          resolve(boxes.map((box) => box?.getBoundingClientRect().toJSON()));
+        });
+        observer.observe(element);
+      }),
+  );
   const height = page.viewportSize()?.height ?? 0;
   if (!bar || !panel) {
     throw new Error("there is no bar or no panel");
   }
-  expect(panel.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  expect(panel.y + panel.height).toBeCloseTo(height, 0);
+  expect(panel.top).toBeGreaterThanOrEqual(bar.bottom);
+  expect(panel.bottom).toBeCloseTo(height, 0);
   expect(panel.height).toBeGreaterThan(height / 2);
   expect(await unreachable(page)).toEqual([]);
 }

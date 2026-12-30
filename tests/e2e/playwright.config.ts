@@ -87,7 +87,9 @@ const MODERATION = "moderation.spec.ts";
 const STORE = "store.spec.ts";
 /** Needs players who have never been in a match, and the real game data. */
 const TUTORIAL = "tutorial.spec.ts";
-const OWN_SERVER = [...QUICK, MODERATION, STORE, TUTORIAL];
+/** Starts a match, which takes a seat for good. On the server of the tutorial alice has seats left. */
+const KEYBOARD_MATCH = "keyboardMatch.spec.ts";
+const OWN_SERVER = [...QUICK, MODERATION, STORE, TUTORIAL, KEYBOARD_MATCH];
 
 export default defineConfig({
   testDir: ".",
@@ -127,7 +129,7 @@ export default defineConfig({
     },
     {
       name: "tutorial",
-      testMatch: TUTORIAL,
+      testMatch: [TUTORIAL, KEYBOARD_MATCH],
       use: { ...devices["Desktop Chrome"], baseURL: tutorialClient },
     },
   ],

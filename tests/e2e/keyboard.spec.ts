@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
-import { chooseName, expect, signIn, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { button, press, reach, use } from "./keys";
 import { calmMap, enter, enterMatch, MATCH, PAGES, PANELS } from "./tour";
 
 // Everything here is done with the keyboard alone, as somebody does who cannot use a mouse. Only `page.keyboard` acts.
@@ -9,31 +10,6 @@ test.use({ actionTimeout: 30_000, viewport: { width: 1000, height: 700 } });
 test.beforeEach(({ page: _ }, testInfo) => {
   test.skip(testInfo.project.name !== "production", "the same in both builds");
 });
-
-const press = (page: Page, key: string) => page.keyboard.press(key);
-const focused = (locator: Locator) =>
-  locator.evaluate((element) => element === document.activeElement);
-
-/** Presses a key until a control has the focus, and fails if that never happens. */
-async function reach(page: Page, target: Locator, key = "Tab") {
-  await target.waitFor();
-  for (let i = 0; i < 150; i++) {
-    if (await focused(target)) {
-      return;
-    }
-    await press(page, key);
-  }
-  throw new Error(`the keyboard does not reach ${target}`);
-}
-
-const button = (page: Page, name: string | RegExp) =>
-  page.getByRole("button", { name, exact: true });
-
-/** Goes to a button and presses it. */
-async function use(page: Page, target: Locator, key = "Tab") {
-  await reach(page, target, key);
-  await press(page, "Enter");
-}
 
 /** Chooses an entry of a list by typing how it begins. */
 async function choose(page: Page, list: Locator, letters: string) {
@@ -122,7 +98,7 @@ test("the first link skips to the content", async ({ page }) => {
   await enter(page);
   await PAGES[0]?.open(page);
   // A page begins at its heading, so that is where the first Tab goes on from.
-  await expect(page.locator("main h2").first()).toBeFocused();
+  await expect(page.locator("main h2:focus")).toHaveCount(1);
   await reach(page, page.getByRole("link", { name: "Skip to the content" }), "Shift+Tab");
   await press(page, "Enter");
   await expect(page.locator("main")).toBeFocused();
@@ -162,43 +138,6 @@ for (const [i, panel] of PANELS.entries()) {
     expect(wrong).toEqual([]);
   });
 }
-
-test("a player creates a match, starts it and leaves it", async ({ page, baseURL }, testInfo) => {
-  await page.goto("/");
-  await signIn(page, "bob");
-  await chooseName(page, "Humabon");
-  const name = `By keyboard ${testInfo.repeatEachIndex}`;
-  await page.goto("/");
-  await use(page, page.getByRole("link", { name: "Create a match" }));
-  await expect(page).toHaveURL(/\/lobby\/new$/);
-  await expect(page.locator("main h2").first()).toBeFocused();
-  await reach(page, page.getByLabel("Name of the match"));
-  await press(page, "ControlOrMeta+a");
-  await page.keyboard.type(name);
-  const bots = page.locator("main fieldset select").last();
-  await reach(page, bots);
-  await page.keyboard.type("1");
-  await expect(bots).toHaveValue("1");
-  await use(page, button(page, "Create match"));
-  await expect(page.getByRole("heading", { name })).toBeFocused();
-  await use(page, button(page, /^Start/));
-  await expect(page).toHaveURL(/\/match\//, { timeout: 30_000 });
-  await use(page, button(page, "Leave match…"));
-  // The dialog keeps the focus, and Escape gives it back.
-  await expect(button(page, "Keep playing")).toBeFocused();
-  for (let i = 0; i < 6; i++) {
-    await press(page, "Tab");
-    expect(await page.evaluate(() => document.activeElement?.closest("[role=alertdialog]")))
-      .not //
-      .toBeNull();
-  }
-  await press(page, "Escape");
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(button(page, "Leave match…")).toBeFocused();
-  await press(page, "Enter");
-  await use(page, page.getByRole("alertdialog").locator(".button.danger"));
-  await expect(page).toHaveURL(`${baseURL}/`, { timeout: 30_000 });
-});
 
 test("the map moves, zooms, and takes a unit and an order", async ({ page }) => {
   const server = await enterMatch(page);
