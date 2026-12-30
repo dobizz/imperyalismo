@@ -12,6 +12,7 @@ import {
   type SentMinor,
 } from "../diplomacy/catalogue";
 import { type GovernanceData, newGovernanceData, type SentRules } from "../governance/rules";
+import { type EventInfo, type History, newHistory } from "../history/catalogue";
 import { type MilitaryData, newMilitaryData, type SentMilitary } from "../military/catalogue";
 import { type Knowledge, newKnowledge, type SentKnowledge } from "../technology/catalogue";
 import { formatAmount, formatMoney } from "./amounts";
@@ -42,6 +43,7 @@ export interface SentCatalogue extends SentKnowledge, SentMilitary {
   conference?: SentConference;
   congress?: SentCongress;
   minor?: SentMinor;
+  events?: EventInfo[];
   buildings: (Named & {
     cost: SentAmount[];
     minutes: number;
@@ -105,6 +107,8 @@ export interface Catalogue {
   readonly congress: CongressRules;
   /** What makes minor nations join a nation. */
   readonly minor: MinorRules;
+  /** Historical events. */
+  readonly history: History;
 }
 
 export const amounts = (list: readonly SentAmount[]): Amount[] =>
@@ -151,6 +155,7 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
     conference: newConferenceData(sent),
     congress: sent?.congress,
     minor: sent?.minor,
+    history: newHistory(sent?.events),
   };
 }
 

@@ -155,6 +155,12 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
         ? `the claim of ${nation(s.enemy)} to ${province(s.province)}`
         : `${line.resolution === ResolutionKind.EMBARGO ? "an embargo on you" : "a condemnation of you"}, brought by ${nation(s.enemy)}`,
     );
+  /** "The Reformation (Allow both)", with the choice only if there was one. */
+  const history = () =>
+    list(({ thing }) => {
+      const choice = catalogue.history.info(thing)?.choices[line.choice - 1];
+      return catalogue.history.event(thing) + (choice ? ` (${choice.name})` : "");
+    });
   const often = times > 1 ? ` ${times} times` : "";
   const single = subjectCount === 1;
 
@@ -324,6 +330,14 @@ export function describeLine(line: AwayLine, { catalogue, nationName }: Names): 
       return `Vote of the Congress ${CONGRESS_ENDS[reason] ?? "ended without a result"}: ${resolutions()}`;
     case AwayEvent.CONGRESS_EMBARGO_OVER:
       return "The embargo of the Congress on you ended";
+    case AwayEvent.HISTORY_QUESTION:
+      return `Waiting for your decision: ${history()}`;
+    case AwayEvent.HISTORY_HAPPENED:
+      return `History: ${history()}`;
+    case AwayEvent.HISTORY_DECIDED:
+      return line.reason === AwayReason.BY_DEFAULT
+        ? `Not decided in time, so this applied: ${history()}`
+        : `You decided: ${history()}`;
     default:
       return "Something that this page does not know. Reload the page to see it.";
   }
@@ -361,6 +375,9 @@ const COUNTS: Readonly<Record<AwayEvent, readonly [one: string, many: string]>> 
   [AwayEvent.CONGRESS_ACCUSED]: ["vote on you", "votes on you"],
   [AwayEvent.CONGRESS_AGAINST]: ["resolution against you", "resolutions against you"],
   [AwayEvent.CONGRESS_DECIDED]: ["vote of the Congress", "votes of the Congress"],
+  [AwayEvent.HISTORY_QUESTION]: ["decision that waits for you", "decisions that wait for you"],
+  [AwayEvent.HISTORY_HAPPENED]: ["historical event", "historical events"],
+  [AwayEvent.HISTORY_DECIDED]: ["decision on history", "decisions on history"],
   [AwayEvent.CONGRESS_EMBARGO_OVER]: ["end of an embargo on you", "ends of embargoes on you"],
   [AwayEvent.CONFERENCE_OPENED]: ["peace conference on you", "peace conferences on you"],
   [AwayEvent.DEMANDS_CHANGED]: ["change of the demands on you", "changes of the demands on you"],

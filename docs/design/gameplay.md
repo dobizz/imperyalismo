@@ -791,7 +791,7 @@ Standing orders are part of the simulation and run identically whether or not th
 | Military stance | Hold in this province, be aggressive everywhere else |
 | Fallback | At 40% strength, retreat to the nearest owned or allied town with a safe path; if none exists, hold |
 | Diplomacy | Auto-accept trade agreements above relation 50; always join defensive wars |
-| Alerts | Email or browser notification for war, siege, insolvency or a proposal |
+| Alerts | Email or browser notification for war, siege, insolvency, or a proposal or question |
 
 Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the ["while you were away" report](#while-you-were-away) with its reason.
 
@@ -807,14 +807,14 @@ Whoever comes back to a match that went on for at least 10 minutes without them 
 | Level | Events |
 | --- | --- |
 | Critical | War declared or noticed, a war joined, a call to arms that waits or was missed, a town or province lost, the capital besieged, insolvency and bankruptcy, goods sold to avert a bankruptcy, a peace conference on the nation, its demands and its result, the nation becoming a vassal or annexed, a loan in default, a vote of a [Congress](#congress) on the nation, or a resolution adopted against it |
-| Important | A town besieged, taken, freed or left, a port blockaded, cargo captured by an enemy, a province or minor nation gained, a minor nation lost to another, peace, treaties signed, broken or ended, proposals that wait or were missed, declined, lapsed or closed, other peace conferences, a vassal or overlord lost or a vassal gained, a nation annexed, a nation that lost the game, units lost, hunger, high unrest, a subsidy that stopped, a rule that failed, a vote of a Congress that waits or was missed, and other results of one |
-| Normal | An annexation by others, the end of an embargo of a Congress on the nation, a technology learned, a find of a survey, a spy caught or lost, a mission done, units attacked, cargo captured from an enemy |
+| Important | A town besieged, taken, freed or left, a port blockaded, cargo captured by an enemy, a province or minor nation gained, a minor nation lost to another, peace, treaties signed, broken or ended, proposals that wait or were missed, declined, lapsed or closed, a [historical event](#historical-events) that asks the nation, and what was decided, other peace conferences, a vassal or overlord lost or a vassal gained, a nation annexed, a nation that lost the game, units lost, hunger, high unrest, a subsidy that stopped, a rule that failed, a vote of a Congress that waits or was missed, and other results of one |
+| Normal | A historical event that asked the nation nothing, an annexation by others, the end of an embargo of a Congress on the nation, a technology learned, a find of a survey, a spy caught or lost, a mission done, units attacked, cargo captured from an enemy |
 | Minor | Buildings finished, units recruited, goods bought and sold, workers trained, what the rules did |
 
 - **At most 12 lines**, however much happened. Similar events share one: "3 provinces lost: Kent, Essex, York". The more important come first, then what still goes on, then what happened to more places or nations, then the newest. At most 4 lines are about rules. The rest is counted by kind.
 - **Rules:** one that failed is told with what stopped it, for how long, and whether it still does. What a rule did is summed up for each rule. A treaty that a rule signed or a war that it joined names the rule.
 
-Not told are events of the world, because no view shows them yet, chat, which has its own history, the blockades that the nation itself lays, and the end of a [move of the capital](#moving-the-capital). If a proposal of only gifts or payments at once is gone, the view does not say how, so the report says only that it is closed.
+Not told are chat, which has its own history, the blockades that the nation itself lays, and the end of a [move of the capital](#moving-the-capital). If a proposal of only gifts or payments at once is gone, the view does not say how, so the report says only that it is closed.
 
 - **Reserves:** for money and for each good a nation can set an amount that its standing orders must leave in the national stock. They bind every rule, whatever its priority, and nothing else: not what the player orders itself, and not food, upkeep, debts or treaty payments, which must be paid. Money means what lies in the treasury, which is empty while there is a debt. Player agents will be held to the reserves too (P12).
 - **Rules:** each nation has one list, and its order is the priority. A rule has a number that is never used again, a kind with its parameters, and is on or off. A nation can have at most 50 (`content/balance/orders.yaml`).
@@ -866,6 +866,16 @@ Not told are events of the world, because no view shows them yet, chat, which ha
   - Nothing changes by a preview, and nobody else learns of it.
   - A weak army whose way back must wait until other units have theirs gets no answer yet.
 
+### Historical events
+
+[Events of history](world-and-history.md#historical-events) can happen in a match. Some ask a nation what it does.
+
+- **The question** goes to the first actor of the event alone. The history panel shows the text, the sources, every choice with all its effects, which choice applies without an answer, and when. An answer cannot be taken back. Nothing recommends one, and nothing is won for having answered.
+- **Without an answer** the default applies once the time is over, 12 real hours for the events so far. It is what the nation did in history, or the nearest that the choices have to it.
+- **Past events** stay in the panel with their text, and with what was chosen if the nation itself was asked.
+- **Others** hear of an event only if they take part in it, only once it has changed something of theirs, and not if it would give a secret away. They never hear that somebody was asked. The rule is under [What historical events show](anti-cheat.md#what-historical-events-show). So money, goods or relations can change with no event to explain it.
+- **Bots:** easy and medium take the default at once. Hard and insane take the choice that is worth most to them, and the default if none is worth more.
+
 ### Alerts
 
 A player can be told of four things while away. Each is chosen for email and for the browser on its own, on the account page, and counts for all matches. **Nothing is chosen for a new account**, so nobody gets an email without asking for it.
@@ -875,7 +885,7 @@ A player can be told of four things while away. Each is chosen for email and for
 | War | A war or a notice of war against the nation, a war that it joined, and a call to arms that waits |
 | Siege | The capital or another town of the nation besieged |
 | Insolvency | Insolvency and bankruptcy |
-| Proposal | A proposal that waits for an answer |
+| Proposal | A proposal, or the question of a [historical event](#historical-events), that waits for an answer |
 
 - **When:** what begins after the last visit, the last email and the choice of a kind. An event that goes on is told once, when it begins. A proposal or a call that is gone before the message leaves is not told.
 - **Grouping:** the first event waits a minute for others. What has happened by then, in all matches, is one message. So 50 events in a minute send one.
@@ -905,7 +915,7 @@ After 72 hours without contact a caretaker bot (Medium) follows the standing ord
 | Demands | Refuses every [peace conference](#peace-conferences) on the nation at once, because silence would give away what the enemy occupies | Accept a demand |
 | Calls to arms | Nothing, and silence is a refusal. A rule of the player may still join | Join a war |
 
-All other proposals, such as trade agreements, embassies and loans, stay open until they lapse. It does not vote in the Congress, so there silence counts as for a player who is away. It opens and joins no conference on others. An enemy can still conquer a province by holding it for two days: the caretaker is no better at war than a medium bot, and it gives nothing up of its own will.
+All other proposals, such as trade agreements, embassies and loans, stay open until they lapse. It does not vote in the Congress, so there silence counts as for a player who is away, and it leaves the questions of historical events alone, so there the default applies. It opens and joins no conference on others. An enemy can still conquer a province by holding it for two days: the caretaker is no better at war than a medium bot, and it gives nothing up of its own will.
 
 The [report](#while-you-were-away) says that a caretaker looked after the nation and for how long. What it did is told there like anything else, and nobody else is told.
 
@@ -1119,6 +1129,7 @@ All levels play with the same brain and differ in how it plays, for example in t
 | Towns attacked at a time | 1 | 1 | 1 | 3 |
 | Artisans and luxuries once the land is full | No | No | No | Yes |
 | Spies | 0 | 0 | 0 | 4 |
+| Answers a historical event | As history did | As history did | By its own gain | By its own gain |
 
 **Leanings.** A bot also has the taste of its nation, at every level: some sell more, some look for a war, some avoid one, some talk to more nations or study more. [Which nation has which](world-and-history.md#leanings-of-the-bots) comes from the policy of the state around 1500. A leaning shifts a few of the numbers above, in `content/balance/leanings.yaml`. For example, expansion attacks without a cause at every level, and caution asks for higher odds and a better reputation first. It is no bonus and does nothing for a person who plays the nation. It should make a nation neither stronger nor weaker, and [measurements](architecture.md#leanings) say how far that is true.
 

@@ -58,6 +58,9 @@ type (
 		Carries map[string]int64 `json:"carries"`
 		// Techs are all technologies, by key. What a nation knows of them is in its view, not here.
 		Techs []techView `json:"techs"`
+		// Events are all historical events, by key. Which of them have happened is in the view of a nation, as far as it may
+		// know, and not here.
+		Events []historyView `json:"events"`
 		// Calendar says how fast the years of a match pass.
 		Calendar calendarView `json:"calendar"`
 	}
@@ -176,6 +179,36 @@ type (
 		Class    string `json:"class,omitempty"`
 		Stat     string `json:"stat,omitempty"`
 		Percent  int64  `json:"percent,omitempty"`
+	}
+	// historyView is a [content.Event], as its actors read it. What makes it happen is left out.
+	historyView struct {
+		namedView
+		Text    string   `json:"text"`
+		Sources []string `json:"sources"`
+		// Explanation says where the game differs from history, or is empty.
+		Explanation string `json:"explanation"`
+		// Effects apply at once, whatever is chosen.
+		Effects []eventEffectView `json:"effects"`
+		Choices []choiceView      `json:"choices"`
+	}
+	choiceView struct {
+		namedView
+		Effects []eventEffectView `json:"effects"`
+	}
+	// eventEffectView is a [content.Effect]. The kind decides which of the other fields it has.
+	eventEffectView struct {
+		Kind   string `json:"kind"`
+		Nation string `json:"nation"`
+		Other  string `json:"other,omitempty"`
+		// Points are what the relation between the two changes by.
+		Points int64 `json:"points,omitempty"`
+		// Good is empty for money.
+		Good     string `json:"good,omitempty"`
+		Percent  int64  `json:"percent,omitempty"`
+		Amount   int64  `json:"amount,omitempty"`
+		Unit     string `json:"unit,omitempty"`
+		Province string `json:"province,omitempty"`
+		Count    int64  `json:"count,omitempty"`
 	}
 	// provinceView is a land province. Its culture is its main one.
 	provinceView struct {
@@ -320,6 +353,7 @@ func newCatalogueView(set *content.Set) catalogueView {
 	view.Congress = newCongressView(set)
 	view.Minor = newMinorView(set)
 	view.Techs = newTechViews(set)
+	view.Events = newEventViews(set)
 	view.Calendar = newCalendarView()
 	artisan, master := economy.TrainingCosts(set)
 	view.ArtisanCost, view.MasterCost = viewCost(artisan), viewCost(master)
@@ -348,6 +382,32 @@ func newTechViews(set *content.Set) []techView {
 			})
 		}
 		views = append(views, tech)
+	}
+	return views
+}
+
+func newEventViews(set *content.Set) []historyView {
+	effects := func(list []content.Effect) []eventEffectView {
+		views := make([]eventEffectView, 0, len(list))
+		for _, e := range list {
+			points, _ := set.Balance.Get("relation_" + e.Cause)
+			views = append(views, eventEffectView{
+				Kind: e.Kind, Nation: string(e.Nation), Other: string(e.Other), Points: points.Value, Good: string(e.Good),
+				Percent: e.Percent, Amount: e.Amount + e.Money, Unit: string(e.Unit), Province: string(e.Province), Count: e.Count,
+			})
+		}
+		return views
+	}
+	views := []historyView{}
+	for key, e := range set.Events.All() {
+		event := historyView{
+			namedView: namedView{key, e.Name}, Text: e.Text, Sources: e.Sources, Explanation: e.Explanation,
+			Effects: effects(e.Effects), Choices: []choiceView{},
+		}
+		for _, c := range e.Choices {
+			event.Choices = append(event.Choices, choiceView{namedView{c.Key, c.Name}, effects(c.Effects)})
+		}
+		views = append(views, event)
 	}
 	return views
 }

@@ -16,7 +16,7 @@ export const WINDOW = 60_000;
 
 const CHOICES: Partial<Record<AlertKind, AlertChoice>> = {
   ...({ war: "war", notice: "war", call: "war", siege: "siege" } as const),
-  ...({ proposal: "proposal", counter: "proposal" } as const),
+  ...({ proposal: "proposal", counter: "proposal", question: "proposal" } as const),
 };
 const NOTHING: ReadonlySet<never> = new Set();
 

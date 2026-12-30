@@ -20,6 +20,7 @@ import type {
   Flow,
   Governance,
   HexRun,
+  HistoricalEvents,
   MarketDelta,
   MarketPrice,
   MinorNation,
@@ -272,6 +273,8 @@ export interface View {
   readonly congress: Readonly<Congress> | null;
   /** How the nations did some hours ago, in bands. Null in the first hours of a match. */
   readonly scoreboard: Readonly<Scoreboard> | null;
+  /** The events of history that the player's nation knows of, and those that wait for its answer. Null if there are none. */
+  readonly historicalEvents: Readonly<HistoricalEvents> | null;
   /** The treaties and open proposals of the player's nation, by the other nation and number. */
   readonly treaties: readonly Readonly<Treaty>[];
 }
@@ -310,6 +313,7 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     eliminated: new Map(snapshot.eliminated.map((one) => [one.nation, one])),
     congress: snapshot.congress ?? null,
     scoreboard: snapshot.scoreboard ?? null,
+    historicalEvents: snapshot.historicalEvents ?? null,
     treaties: snapshot.treaties?.treaties ?? [],
   });
   draft.addHexes(snapshot.hexes);
@@ -415,6 +419,9 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   }
   if (delta.scoreboard) {
     draft.view.scoreboard = delta.scoreboard; // It replaces the part.
+  }
+  if (delta.historicalEvents) {
+    draft.view.historicalEvents = delta.historicalEvents; // It replaces the part.
   }
   if (delta.congress) {
     draft.view.congress = delta.congress; // It replaces the part.

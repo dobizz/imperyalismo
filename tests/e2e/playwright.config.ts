@@ -58,6 +58,7 @@ const QUICK = [
   "economy.spec.ts",
   "elimination.spec.ts",
   "governance.spec.ts",
+  "history.spec.ts",
   "knowledge.spec.ts",
   "leaving.spec.ts",
   "market.spec.ts",

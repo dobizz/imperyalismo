@@ -252,6 +252,11 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+/* There are many, and the bar should not be higher than the panels leave room for. */
+.match-bar .button {
+  padding-inline: 0.6rem;
+}
+
 .events {
   display: grid;
   gap: 0.5rem;
@@ -521,7 +526,7 @@ code {
   }
 }
 
-@media (min-width: 110rem) {
+@media (min-width: 120rem) {
   .panel {
     top: 4.75rem;
   }

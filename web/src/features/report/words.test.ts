@@ -12,6 +12,7 @@ import {
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import { newCatalogue } from "../economy/catalogue";
 import { sentGovernance } from "../governance/testGovernance";
+import { historyCatalogue } from "../history/testHistory";
 import { HOUR, line, report, type SentLine } from "./testReport";
 import {
   describeAbsence,
@@ -23,7 +24,7 @@ import {
 } from "./words";
 
 const names = {
-  catalogue: newCatalogue(sentGovernance),
+  catalogue: newCatalogue({ ...sentGovernance, events: historyCatalogue.events ?? [] }),
   nationName: (key: string) => key.toUpperCase(),
 };
 const say = (event: AwayEvent, sent?: SentLine) => describeLine(line(event, sent), names);
@@ -32,6 +33,7 @@ const E = AwayEvent;
 const bavaria = { subjects: [{ nation: "bavaria" }] };
 const both = { subjects: [{ nation: "bavaria" }, { nation: "mali" }] };
 const graz = { subjects: [{ nation: "bavaria", province: "graz" }] };
+const plague = { subjects: [{ thing: "plague" }] };
 const twoHours = { lastedTicks: 2 * HOUR };
 
 const moved = { subjects: [{ nation: "mali", enemy: "bavaria" }] };
@@ -317,6 +319,22 @@ const cases: [AwayEvent, SentLine, string][] = [
     "Vote of the Congress ended without a result: an embargo on MALI, brought by BAVARIA",
   ],
   [E.CONGRESS_EMBARGO_OVER, {}, "The embargo of the Congress on you ended"],
+  [E.HISTORY_QUESTION, plague, "Waiting for your decision: The plague"],
+  [
+    E.HISTORY_HAPPENED,
+    { subjects: [{ thing: "plague" }, { thing: "great_comet" }] },
+    "History: The plague and great comet",
+  ],
+  [
+    E.HISTORY_DECIDED,
+    { ...plague, choice: 2, reason: AwayReason.CHOSEN },
+    "You decided: The plague (Stay)",
+  ],
+  [
+    E.HISTORY_DECIDED,
+    { ...plague, choice: 1, reason: AwayReason.BY_DEFAULT },
+    "Not decided in time, so this applied: The plague (Flee)",
+  ],
   [E.UNSPECIFIED, {}, "Something that this page does not know. Reload the page to see it."],
 ];
 

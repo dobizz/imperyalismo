@@ -180,6 +180,42 @@ message ViewSnapshot {
   Blockades blockades = 38;
   // How the nations did some hours ago. Not set in the first hours of a match.
   Scoreboard scoreboard = 39;
+  // The historical events that the nation may know of. Not set if there are none.
+  HistoricalEvents historical_events = 40;
+}
+
+// HistoricalEvents is what a nation knows of the events of history in this match. The names, texts and choices of all events
+// are in the public catalogue, by key.
+message HistoricalEvents {
+  // The events that wait for a choice of the nation itself, by deadline and then event. Nothing says that another nation is
+  // asked.
+  repeated EventQuestion questions = 1;
+  // The events that have happened, as far as the nation may know, by tick and then event. Those of the questions are here too.
+  repeated HistoricalEvent happened = 2;
+}
+
+// EventQuestion is an event that asks the nation to choose, with ChooseEvent.
+message EventQuestion {
+  // The key of the event.
+  string event = 1;
+  // The keys of the choices, in the order of the content.
+  repeated string choices = 2;
+  // The key of the choice that applies if there is no answer before the deadline.
+  string default_choice = 3;
+  uint32 asked_tick = 4;
+  uint32 deadline_tick = 5;
+}
+
+// HistoricalEvent is an event that has happened. One that happens several times is here once, with its last time.
+message HistoricalEvent {
+  // The key of the event.
+  string event = 1;
+  // When it happened if it is one that is up to the nation, and otherwise when it first changed something for the nation.
+  uint32 tick = 2;
+  // The key of what the nation itself chose, or of the default if the time was over. It is empty if there was no question, if it
+  // still waits, or if it was closed because a nation left the game. That others chose something is never here.
+  string choice = 3;
+  bool by_default = 4;
 }
 
 // Relation is what a nation may know of how another stands. Every nation of the match has one, met or not: who takes
@@ -743,6 +779,8 @@ message ViewDelta {
   Blockades blockades = 38;
   // All of it anew, in place of the last. Not set if it is the same.
   Scoreboard scoreboard = 39;
+  // All of it anew, in place of the last. Not set if it is the same.
+  HistoricalEvents historical_events = 40;
 }
 
 // Vassalages is public, like the wars. What a vassal pays is only in the treaty, which the two have.
@@ -1906,6 +1944,8 @@ message AwayLine {
   WorkerLevel level = 16;
   // What a resolution of a Congress asks for.
   ResolutionKind resolution = 17;
+  // The place of a choice among those of the event, from 1.
+  uint32 choice = 18;
 }
 
 // AwaySubject is what an event happened to. What the event does not need or the player did not know is empty.
@@ -1913,7 +1953,7 @@ message AwaySubject {
   string nation = 1;
   string enemy = 2;
   string province = 3;
-  // The key of a good, building, unit or technology.
+  // The key of a good, building, unit, technology or historical event.
   string thing = 4;
   // One more than the number of a hex, counted from west to east and row by row from the north, or 0 for none.
   uint32 hex = 5;
@@ -2040,6 +2080,13 @@ enum AwayEvent {
   AWAY_EVENT_CARGO_LOST = 65;
   // The player captured cargo.
   AWAY_EVENT_CARGO_CAPTURED = 66;
+  // These are about a historical event, which is the thing of the subject.
+  // It asks the player to choose.
+  AWAY_EVENT_HISTORY_QUESTION = 67;
+  // It happened and asked the player nothing.
+  AWAY_EVENT_HISTORY_HAPPENED = 68;
+  // A choice of the player, or the default. With the choice, and a reason that says which of the two.
+  AWAY_EVENT_HISTORY_DECIDED = 69;
 }
 
 enum AwayReason {
@@ -2063,6 +2110,9 @@ enum AwayReason {
   AWAY_REASON_ADOPTED = 11;
   AWAY_REASON_REJECTED = 12;
   AWAY_REASON_VOTE_LAPSED = 13;
+  // Who answered a historical event: the player, or nobody, so the default applied.
+  AWAY_REASON_CHOSEN = 14;
+  AWAY_REASON_BY_DEFAULT = 15;
 }
 
 enum AwayRuleKind {

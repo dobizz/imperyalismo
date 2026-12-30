@@ -38,6 +38,9 @@ const PANELS: ReadonlyMap<AwayEvent, string> = new Map([
     AwayEvent.CONGRESS_DECIDED,
     AwayEvent.CONGRESS_EMBARGO_OVER,
   ].map((event) => [event, "Diplomacy"] as const),
+  ...[AwayEvent.HISTORY_QUESTION, AwayEvent.HISTORY_HAPPENED, AwayEvent.HISTORY_DECIDED].map(
+    (event) => [event, "History"] as const,
+  ),
 ]);
 
 /**
