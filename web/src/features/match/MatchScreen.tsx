@@ -6,6 +6,7 @@ import { MatchMap } from "../../game/matchMap";
 import { SoundControls } from "../../game/SoundControls";
 import { sound } from "../../game/sound";
 import { MatchStore } from "../../net/matchStore";
+import { useBrowserAlerts } from "../account/browserAlerts";
 import { DiplomacyPanel } from "../diplomacy/DiplomacyPanel";
 import { EconomyPanel } from "../economy/EconomyPanel";
 import { useNations } from "../lobby/useNations";
@@ -41,6 +42,7 @@ function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
   const [store] = useState(() => new MatchStore(id));
   const [map] = useState(() => new MatchMap(store));
   const state = useMatch(id, store, map);
+  useBrowserAlerts(store, id);
   const { nationName } = useNations();
   const panels = usePanels();
   const { match, outcome } = state;

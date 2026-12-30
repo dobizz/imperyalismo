@@ -45,6 +45,8 @@ To check a stored match against the hashes that were recorded while it ran, run 
 
 If a server has paused a match because its goods or money did not add up, follow the [runbook for paused matches](docs/runbooks/paused-match.md).
 
+To send alerts by email, follow the [runbook for alerts](docs/runbooks/alerts.md).
+
 To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
 
 Tests create and drop their databases on a PostgreSQL of their own, which keeps everything in memory and never syncs to disk. Your data is on the other one. `make up` starts both, and the test commands start the one for tests if it is missing. If your `.env` is older and sets `TEST_DATABASE_URL` to port 5432, change it to 5433. Databases that a killed run left there are dropped by a later run after 6 hours.

@@ -102,6 +102,7 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | A move of the capital, or where it is now | Sent only to its nation. Others can conclude it only from a siege, a peace conference or cargo of their own, see [below](#what-a-move-of-the-capital-shows) |
 | Scores reveal army size | Broad bands, 6 hours old, also for the own nation, see [below](#what-the-scores-show) |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
+| An email tells more than the game, or tells somebody else | Only numbers by kind from the player's own journal, and no names, see [below](#what-an-alert-shows) |
 | Online status | Never shown to rivals |
 | Map seed | Never sent before the match ends; it would reveal all deposits |
 | Replays | Available only after the match ends |
@@ -460,6 +461,16 @@ Each player nation has a journal, from which the ["while you were away" report](
 
 The journal is one of the deliveries that the non-interference test compares, and one of the planted leaks is in a journal.
 
+### What an alert shows
+
+An [email](gameplay.md#alerts) leaves the game and stays in an inbox, where others may read it.
+
+- **It comes from the journal** of the nation, like the report of the time away. `match.News` turns that into numbers by kind before `notify` gets it, so no mistake there can tell more. A linter rule keeps the world, the state and the views out of `notify`.
+- **It has no names:** none of a nation or a place, because they would tell how the player stands, and none of a player or a match, because people choose those and could write to a stranger that way.
+- **When it comes** depends only on that journal, the choices of the player and the clock. An attacker who is not seen makes no entry, and so no email. That none comes tells nothing either: the game would not show it.
+- **Nobody else learns** whether a player has alerts, gets them or is away. No answer, message or error tells it. Metrics count, and name nobody.
+- **A notification of the browser** comes from the views that the tab has, so it cannot tell more.
+
 ### What a caretaker shows
 
 After 72 hours without its player a nation gets a [caretaker](gameplay.md#the-caretaker). Whoever learns that can attack without an answer, so nobody is told.
@@ -586,6 +597,7 @@ Reports, signals, sanctions with appeals, and the audit events about the account
 - **A suspended or banned player can still sign in,** but only to read the decisions, appeal and sign out. They have to ask for their data or the deletion of the account by another way until then.
 - **A sanction never changes a match.** The seat stays, and a [caretaker](architecture.md#the-caretaker) comes after 72 hours as for everybody who is away. Nobody is told.
 - **The player is told** the kind, the reason, the dates and what became of the appeal, but not who decided. The home page shows what is in force, a warning for 30 days, and the account page shows all. The reason must not mention signals, reports or other players, which the form says.
+- **A suspended or banned player gets no [alerts](gameplay.md#alerts) by email.** The choices stay.
 - **`unranked` can be seen** by those who played in the match, as "Not ranked" without a reason.
 - Payments and entitlements are not touched.
 

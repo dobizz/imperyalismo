@@ -3,6 +3,7 @@ import { AccountScreen } from "../features/account/AccountScreen";
 import { Farewell } from "../features/account/Farewell";
 import { LoginScreen } from "../features/account/LoginScreen";
 import { NameForm } from "../features/account/NameForm";
+import { STOP_PAGE, StopAlerts } from "../features/account/StopAlerts";
 import { type User, useSession } from "../features/account/useSession";
 import { CaseScreen } from "../features/admin/CaseScreen";
 import { CasesScreen } from "../features/admin/CasesScreen";
@@ -28,6 +29,9 @@ const CASE = new RegExp(`^/admin/cases/(${uuid})$`);
 
 export function App() {
   const path = usePath();
+  if (path === STOP_PAGE) {
+    return <StopAlerts />;
+  }
   const map = MAP.exec(path);
   // The map fills the page, so a match has no shell.
   return map ? <MatchScreen key={path} id={map[1]} /> : <Shell path={path} />;

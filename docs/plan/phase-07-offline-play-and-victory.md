@@ -54,7 +54,7 @@ A match that runs for days and ends fairly.
 
 ## P7-07: Alerts
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P7-06
 - **Files:** `server/internal/notify`, `web/src/features/account`
 - **Do:** Email and browser notifications with choices, quiet hours and grouping.

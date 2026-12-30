@@ -61,6 +61,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim`, or be imported by anything but `lobby` and programs, see [the guard](monetization.md#fairness-guard) |
 | `server/internal/anticheat` | [Signals](anti-cheat.md#detection) that a player may be cheating | Change a match or an account, be imported by anything but `cmd/gameserver`, or know `billing` |
+| `server/internal/notify` | [Alerts](#alerts-by-email) by email, and the choices of a player | Read anything of a match but `match.News`, or hold a tick up |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
 | `web/src/features` | React screens | Talk to the socket except through `web/src/net` |
 | `content/` | Data: nations, goods, units, techs, events | Contain logic |
@@ -869,6 +870,25 @@ What a report tells, and how it is ordered, is in [gameplay.md](gameplay.md#whil
 - **Report:** `match.Summarize` makes it from the journal and the two ticks, and depends on nothing else. The match only waits for a copy of the journal. It keeps the last report of each seat while it runs, and gives it again, marked `again`, to another connection of the same visit.
 - **Screen:** `web/src/features/report` has all the words. The dialog opens by itself unless the report is marked `again`, and later from the match bar. A click on a line looks at the place or opens the panel. If nothing happened, there is one line in the bar and no dialog. It is no modal dialog: alerts show beside it.
 
+### Alerts by email
+
+What alerts there are is in [gameplay.md](gameplay.md#alerts), and what they must not show in [anti-cheat.md](anti-cheat.md#what-an-alert-shows).
+
+- **Way of an alert:** every 10 seconds `internal/notify` asks the database for the seats of the matches here whose players want emails, and each of these matches for `News` of the seat: how many entries of each kind have begun in its [journal](#the-time-away) after a tick. The match only waits for a copy of the journal, and only for players who want emails and are away. The simulation knows nothing of it.
+- **No queue:** what waits is in the journal, and `alert_marks` has the tick up to which a player has been told. So a crash or a restart loses nothing, and only the minute of grouping begins anew. A journal has at most 300 entries.
+- **Before sending** one transaction checks the choices, the quiet hours, the limits, the address and the status of the account as they are then, and writes down the email and the marks. So two servers never send the same. With several servers the limits hold for all of them, but matches on different servers can come in different emails.
+- **At most once:** an email that fails is not sent again. The report in the game tells it anyway. After a failure of the mail server nothing is sent for 5 minutes, and what happens meanwhile waits. An address that it refuses holds up nobody else.
+- **Mail server:** `SMTP_ADDR`, see the [runbook](../runbooks/alerts.md). Without it the log only says that there would have been an email. The connection must be encrypted, unless the server is on the same computer. An email is plain text and has only our own words, numbers and links, so nothing written by a player gets into it. The address is that of the login, and never comes from a client. Neither it nor the text is ever in a log.
+- **In the browser** the client does it alone: `web/src/features/account/browserAlerts.ts` compares views like [the alerts beside the map](#sieges-alerts-and-supply-on-the-map). When a notification is due it asks the server for the choices and for how long the quiet hours last. Without an answer it shows none.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/account/alerts` | The choices: `email` and `browser` with the kinds, `quiet` with `from` and `until` or null, `time_zone`, and for the client `quiet_seconds` and `sends_email` |
+| `PUT /api/account/alerts` | 204. Replaces the choices. 422 `invalid_settings` if a kind, a time or the time zone is not known |
+| `POST /api/alerts/stop` | 204, or 404 `not_found`. Turns off the emails of the player whose `token` it gets. It needs no session |
+
+The link in an email leads to `/alerts/stop#<token>`. What is behind the `#` reaches no server and no log. The token is random, belongs to one player and is good for nothing else, so no key has to be kept in the configuration.
+
 #### Client store
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
@@ -939,6 +959,7 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 
 - `/healthz` says the process is alive. `/readyz` also needs the database.
 - Prometheus metrics are served only on `METRICS_ADDR`, which must stay private.
+- `alert_messages_total` counts emails with alerts that were `sent` or `failed`, and `alert_events_total` the events that were `grouped` into the email of another or `dropped`, because the player came back or opted out, or the proposal was gone. Both have the labels `channel` and `outcome`, and say nothing about whom. The server never hears of notifications in the browser.
 - `match_ledger_mismatches_total` counts the matches that this server stopped because their [ledger](#ledger-audit) did not add up. Any increase needs a person. `match_ledger_mismatch_tick` has the ID of the match as `match` and the tick as its value, until the match runs there again or the server restarts. The database has it for longer.
 
 ## Security baseline

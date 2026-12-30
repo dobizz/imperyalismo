@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, request } from "../../net/api";
 import { OwnSanctions } from "../admin/OwnSanctions";
+import { AlertsForm } from "./AlertsForm";
 import type { User } from "./useSession";
 
 const refusals = new Map([
@@ -25,6 +26,7 @@ export function AccountScreen({ user, onDeleted }: Props) {
         Email: {user.email || "not known"}
       </p>
       <OwnSanctions all />
+      <AlertsForm email={user.email} />
       <h3>Your data</h3>
       <p>Get everything the game stores about you as a JSON file.</p>
       <a className="button quiet" href="/api/account/export" download>

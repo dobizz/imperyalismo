@@ -795,7 +795,7 @@ Standing orders are part of the simulation and run identically whether or not th
 
 Rules run in player-set priority. Reserves always win over spending. A run that could not complete appears in the ["while you were away" report](#while-you-were-away) with its reason.
 
-So far a nation can set reserves, and train workers, trade, build, recruit, set stances, fall back, and answer proposals and calls to arms by rule. The alerts of the table come with their own task. No rule exists until a player puts it, so a new player has none.
+So far a nation can set reserves, and train workers, trade, build, recruit, set stances, fall back, and answer proposals and calls to arms by rule. [Alerts](#alerts) are no rule of a nation: each player chooses them once for all matches. No rule exists until a player puts it, so a new player has none.
 
 ### While you were away
 
@@ -865,6 +865,27 @@ Not told are events of the world, because no view shows them yet, chat, which ha
   - It is exact for that moment: if nobody did anything else, the next run would do the same. What others do until then is not known, and the screen says so.
   - Nothing changes by a preview, and nobody else learns of it.
   - A weak army whose way back must wait until other units have theirs gets no answer yet.
+
+### Alerts
+
+A player can be told of four things while away. Each is chosen for email and for the browser on its own, on the account page, and counts for all matches. **Nothing is chosen for a new account**, so nobody gets an email without asking for it.
+
+| Choice | Events |
+| --- | --- |
+| War | A war or a notice of war against the nation, a war that it joined, and a call to arms that waits |
+| Siege | The capital or another town of the nation besieged |
+| Insolvency | Insolvency and bankruptcy |
+| Proposal | A proposal that waits for an answer |
+
+- **When:** what begins after the last visit, the last email and the choice of a kind. An event that goes on is told once, when it begins. A proposal or a call that is gone before the message leaves is not told.
+- **Grouping:** the first event waits a minute for others. What has happened by then, in all matches, is one message. So 50 events in a minute send one.
+- **Limits:** a player gets an email at most every 30 minutes, and at most 10 within any 24 hours. What happens meanwhile waits and comes in the next one. So others cannot flood somebody, whatever they do.
+- **Quiet hours:** a player can name two times of the day and a time zone. In between nothing is sent, and what waits comes as one message afterwards. The clock of the player decides, also when it changes in spring and autumn: an hour that it skips is no part of the quiet hours, and one that it repeats is quiet twice.
+- **Only while away:** no email tells of a match that is open in some tab. Whoever comes back before the message leaves gets none, because the [report](#while-you-were-away) tells it. Whoever has lost gets no more.
+- **What an email says:** how often each chosen kind of event happened in each match, a link to it, and how to stop. It names no nation, place, player or match, see [anti-cheat.md](anti-cheat.md#what-an-alert-shows).
+- **Stopping:** every email has a link that turns all emails off without signing in. The page asks for one click, because mail programs open links to check them. A choice counts at once, also for what waits already.
+- **In the browser:** a notification shows while a match is open in a tab that the player does not look at. It has the same words, numbers, minute and quiet hours as an email. Each open match has its own. There is no limit beyond one a minute, because nothing leaves the computer of the player. Not told is a war that the nation joined, because the player usually did that. The game asks the browser for permission only when the player chooses something there. With the tab closed there is nothing, see [#120](https://github.com/dobizz/imperyalismo/issues/120).
+- **Suspended and banned players** get no emails.
 
 ### The caretaker
 

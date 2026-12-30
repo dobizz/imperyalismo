@@ -58,6 +58,13 @@ test("offers to sign in when signed out", async () => {
   expect(screen.queryByRole("navigation")).toBeNull();
 });
 
+test("an email stops alerts without asking who is signed in", async () => {
+  goTo("/alerts/stop");
+  render(<App />);
+  expect(screen.getByRole("button", { name: "Stop all emails" })).toBeTruthy();
+  expect(request).not.toHaveBeenCalled();
+});
+
 test("greets a signed-in player, who can sign out", async () => {
   render(<App />);
   expect(await screen.findByText("Lapulapu")).toBeTruthy();

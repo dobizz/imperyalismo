@@ -28,6 +28,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/match/ruleset"
+	"github.com/dobizz/imperyalismo/server/internal/notify"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
@@ -45,6 +46,7 @@ type app struct {
 	sockets *gateway.Gateway
 	bots    *driver.Driver
 	signals *anticheat.Recorder
+	alerts  *notify.Notifier
 	// payments is nil while no payment provider is configured.
 	payments reconciler
 }
@@ -112,6 +114,15 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		Caretaker: planner.Caretaker, Metrics: metrics.Bots(), Logger: logger,
 	})
 	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), httpapi.NewModeration(data, login, logger), sockets}
+	mail, err := mailSender(cfg, logger)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("set up email: %w", err)
+	}
+	features = append(features, notify.NewRoutes(data, login, cfg.SMTPAddr != "", logger))
+	alerts := notify.New(notify.Config{
+		Store: data, Matches: alertMatches(host), Sender: mail, PublicURL: cfg.PublicURL, Metrics: metrics.Alerts(), Logger: logger,
+	})
 	payments, err := newPayments(cfg, data, logger)
 	if err != nil {
 		db.Close()
@@ -131,11 +142,19 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players, signals: signals}
+	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players, signals: signals, alerts: alerts}
 	if payments != nil {
 		a.payments = payments
 	}
 	return a, nil
+}
+
+// mailSender returns what sends the emails of alerts.
+func mailSender(cfg config.Config, logger *slog.Logger) (notify.Sender, error) {
+	if cfg.SMTPAddr == "" {
+		return notify.LogSender{Logger: logger}, nil
+	}
+	return notify.NewSMTP(cfg.SMTPAddr, cfg.SMTPUsername, cfg.SMTPPassword.Reveal(), cfg.MailFrom)
 }
 
 func loadContent(dir string) (*content.Set, error) {
@@ -190,6 +209,7 @@ func (a *app) serve(ctx context.Context) error {
 	wg.Go(func() { a.sockets.Run(background) }) // Shutdown below does not know about sockets.
 	wg.Go(func() { a.bots.Run(background) })
 	wg.Go(func() { a.signals.Run(background) })
+	wg.Go(func() { a.alerts.Run(background) })
 	if a.payments != nil {
 		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
 	}

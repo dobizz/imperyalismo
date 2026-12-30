@@ -107,6 +107,11 @@ func newPlayed(t *testing.T) *played {
 		p.exec(t, "INSERT INTO audit_events (actor_id, action, target) VALUES ($1::uuid, 'case.open', 'user:' || $2::text)", pair[0], pair[1])
 		p.exec(t, "INSERT INTO match_inspections (match_id, user_id) VALUES ($1, $2)", p.matches["Old war"], pair[0])
 	}
+	for _, user := range []store.UserID{p.alice.ID, p.bob.ID} {
+		if err := p.store.SaveAlertSettings(t.Context(), user, store.AlertSettings{Email: []string{store.AlertWar}, TimeZone: "Asia/Manila"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	p.exec(t, "UPDATE match_seats SET eliminated_tick = 4, elimination = 'military' WHERE match_id = $1 AND seat_no = 1", p.matches["His pause"])
 	return p
 }
@@ -155,7 +160,7 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 		"Lapulapu":                  {"public.matches", "public.player_reports", "public.sanction_appeals", "public.sanctions", "public.sessions", "public.users"},
 		"alice-subject":             {"public.player_reports", "public.user_identities", "public.users"},
 		string(p.alice.ID): {
-			"public.audit_events", "public.chat_messages", "public.chat_mutes", "public.cheat_signals", "public.checkouts", "public.entitlements",
+			"public.alert_marks", "public.alert_settings", "public.audit_events", "public.chat_messages", "public.chat_mutes", "public.cheat_signals", "public.checkouts", "public.entitlements",
 			"public.match_inspections", "public.match_seats", "public.matches", "public.player_reports", "public.purchases", "public.sanction_appeals", "public.sanctions", "public.sessions", "public.subscriptions", "public.user_identities", "public.users",
 		},
 	}
@@ -333,6 +338,11 @@ func TestExportUser(t *testing.T) {
 			Kind, Reason string
 			Appeal       struct{ Body, Status string }
 		}
+		Alerts struct {
+			Email    []string `json:"email_kinds"`
+			TimeZone string   `json:"time_zone"`
+			Matches  []struct{ Tick int }
+		}
 		Matches []struct {
 			Name string
 			Host bool
@@ -364,6 +374,9 @@ func TestExportUser(t *testing.T) {
 	// Her own words, and what she was told. Who decided is not in it, as below.
 	if len(got.Sanctions) != 1 || got.Sanctions[0].Kind != "warning" || got.Sanctions[0].Reason != "rude" || got.Sanctions[0].Appeal.Body != "not so" || got.Sanctions[0].Appeal.Status != "rejected" {
 		t.Errorf("sanctions = %+v", got.Sanctions)
+	}
+	if a := got.Alerts; !slices.Equal(a.Email, []string{"war"}) || a.TimeZone != "Asia/Manila" || len(a.Matches) != 2 || strings.Contains(string(document), "stop_token") {
+		t.Errorf("alerts = %+v", a)
 	}
 	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Seat.LastSeen != 41 || m.Result == nil || m.Result.Rank != 1 ||
 		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" ||

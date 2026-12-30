@@ -69,12 +69,25 @@ test("carol takes her data and deletes her account", async ({ page }) => {
   await chooseName(page, "Carol of Cebu");
   await page.getByRole("link", { name: "Account" }).click();
 
+  // Nothing is chosen until she does so, and what she saves is still there later.
+  const email = page.getByRole("group", { name: "Email me while I am away" });
+  await expect(email.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await email.getByLabel("Sieges of your towns").check();
+  await page.getByLabel("Send nothing at night").check();
+  await page.getByLabel("Time zone").selectOption("Asia/Manila");
+  await page.getByRole("button", { name: "Save alerts" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await expect(email.getByLabel("Sieges of your towns")).toBeChecked();
+  await expect(page.getByLabel("Until")).toHaveValue("07:00");
+
   const downloading = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download my data" }).click();
   const file = await downloading;
   expect(file.suggestedFilename()).toBe("imperyalismo-account.json");
   const data = JSON.parse(await readFile(await file.path(), "utf8"));
   expect(data.account).toMatchObject({ display_name: "Carol of Cebu", email: "carol@example.com" });
+  expect(data.alerts).toMatchObject({ email_kinds: ["siege"], time_zone: "Asia/Manila" });
 
   await page.getByLabel("Type DELETE to confirm").fill("DELETE");
   await page.getByRole("button", { name: "Delete my account" }).click();

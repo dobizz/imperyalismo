@@ -87,6 +87,9 @@ func TestMatchStartedInTheLobbyRunsAndSurvivesARestart(t *testing.T) {
 	if seats := running.Seats(); len(seats) != 2 || seats[0].User != host.ID || seats[0].Nation != m.Seats[0].Nation {
 		t.Errorf("seats = %+v", seats)
 	}
+	if _, _, err := alertMatches(a.matches)()[m.ID].News(t.Context(), 1, 0); err != nil {
+		t.Errorf("no news for the alerts: %v", err)
+	}
 	stop()
 	if got, err := data.Match(t.Context(), m.ID); err != nil || got.Status != store.StatusRunning {
 		t.Errorf("status %q after the stop, %v", got.Status, err)

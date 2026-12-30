@@ -35,6 +35,8 @@ func TestLoad(t *testing.T) {
 
 		PayPal:           PayPal{Environment: "live", ClientID: "a", ClientSecret: "b", WebhookID: "c", MerchantID: "d"},
 		BillingCatalogue: "/etc/catalogue.json",
+
+		SMTPAddr: "smtp.example:587", SMTPUsername: "e", SMTPPassword: "f", MailFrom: "alerts@play.example",
 	}
 	tests := []struct {
 		name string
@@ -60,6 +62,10 @@ func TestLoad(t *testing.T) {
 			t.Setenv("PAYPAL_WEBHOOK_ID", tt.env.PayPal.WebhookID)
 			t.Setenv("PAYPAL_MERCHANT_ID", tt.env.PayPal.MerchantID)
 			t.Setenv("BILLING_CATALOGUE", tt.env.BillingCatalogue)
+			t.Setenv("SMTP_ADDR", tt.env.SMTPAddr)
+			t.Setenv("SMTP_USERNAME", tt.env.SMTPUsername)
+			t.Setenv("SMTP_PASSWORD", tt.env.SMTPPassword.Reveal())
+			t.Setenv("MAIL_FROM", tt.env.MailFrom)
 			if got := Load(); got != tt.want {
 				t.Fatalf("Load() did not match: HTTPAddr = %q, MetricsAddr = %q, DatabaseURL = %q",
 					got.HTTPAddr, got.MetricsAddr, got.DatabaseURL.Reveal())
@@ -77,7 +83,7 @@ func TestPublicURLHasNoTrailingSlash(t *testing.T) {
 
 func TestSecretIsNeverPrinted(t *testing.T) {
 	const value = "hunter2"
-	cfg := Config{DatabaseURL: value, PayPal: PayPal{ClientSecret: value}}
+	cfg := Config{DatabaseURL: value, PayPal: PayPal{ClientSecret: value}, SMTPPassword: value}
 
 	encoded, err := json.Marshal(cfg)
 	if err != nil {
