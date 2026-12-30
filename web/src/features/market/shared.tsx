@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef } from "react";
+import { t } from "../../i18n";
 import type { Market } from "../../net/view";
 import type { Catalogue } from "../economy/catalogue";
 import { AboutNames } from "../encyclopedia/NameLink";
+import { formatMinutes } from "../technology/time";
 import type { Trading } from "./useTrading";
 
 /** The server runs 5 ticks a second. */
@@ -9,10 +11,9 @@ export const TICKS_PER_MINUTE = 300;
 
 export function describeTime(minutes: number): string {
   if (minutes <= 1) {
-    return "within a minute";
+    return t("market.withinAMinute");
   }
-  const hours = Math.floor(minutes / 60);
-  return `in ${hours > 0 ? `${hours} h ` : ""}${minutes % 60} min`;
+  return t("market.inTime", { time: formatMinutes(minutes) });
 }
 
 /** What every page of the market gets. */
@@ -74,7 +75,7 @@ export function GoodSelect({
   const id = useId();
   return (
     <div>
-      <label htmlFor={id}>Good</label>
+      <label htmlFor={id}>{t("market.good")}</label>
       <select
         id={id}
         data-guide={guide}

@@ -1,4 +1,5 @@
 import { Link } from "../../app/Link";
+import { t } from "../../i18n";
 import { PageHeading } from "../lobby/PageHeading";
 import { PlayTutorial } from "./TutorialEntry";
 import { OVER } from "./words";
@@ -11,12 +12,12 @@ export function TutorialOver() {
       <p>{OVER.text}</p>
       <div className="row">
         <Link to="/lobby/new" className="button">
-          Create a match
+          {t("tutorial.createAMatch")}
         </Link>
         <PlayTutorial quiet text={OVER.again} />
       </div>
       <p>
-        <Link to="/">All matches</Link>
+        <Link to="/">{t("tutorial.allMatches")}</Link>
       </p>
     </main>
   );

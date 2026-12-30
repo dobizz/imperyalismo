@@ -1,5 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { compareTexts, t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import type { Economy, Market } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
@@ -13,8 +14,14 @@ import { PartnersPage } from "./PartnersPage";
 import { PricesPage } from "./PricesPage";
 import { type Page, type Trading, useTrading } from "./useTrading";
 
-const NAME = "Market";
-const PAGES: readonly Page[] = ["Offers", "Your offers", "New offer", "Prices", "Partners"];
+const NAME = t("market.market");
+const PAGES: readonly Page[] = [
+  t("market.offers"),
+  t("market.yourOffers"),
+  t("market.newOffer"),
+  t("market.prices"),
+  t("market.partners"),
+];
 
 /** A button that opens the world market over the map. It shows once there is one. */
 export function MarketPanel({
@@ -83,15 +90,17 @@ function Pages({
     ...economy.stock.keys(),
     ...[...market.offers.values(), ...market.prices.values()].map((entry) => entry.good),
   ]);
-  const goods = [...keys].sort((a, b) => catalogue.good(a).localeCompare(catalogue.good(b)));
+  const goods = [...keys].sort((a, b) => compareTexts(catalogue.good(a), catalogue.good(b)));
   const shared = { market, catalogue, nationName, goods, trading };
   return (
     <Panel {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names, problem }}>
-      {page === "Offers" && <OffersPage {...shared} good={good} setGood={setGood} />}
-      {page === "Your offers" && <OwnPage {...shared} store={store} />}
-      {page === "New offer" && <OfferForm {...shared} {...{ economy, inDefault }} />}
-      {page === "Prices" && <PricesPage {...shared} good={good} setGood={setGood} store={store} />}
-      {page === "Partners" && <PartnersPage {...shared} store={store} />}
+      {page === t("market.offers") && <OffersPage {...shared} good={good} setGood={setGood} />}
+      {page === t("market.yourOffers") && <OwnPage {...shared} store={store} />}
+      {page === t("market.newOffer") && <OfferForm {...shared} {...{ economy, inDefault }} />}
+      {page === t("market.prices") && (
+        <PricesPage {...shared} good={good} setGood={setGood} store={store} />
+      )}
+      {page === t("market.partners") && <PartnersPage {...shared} store={store} />}
     </Panel>
   );
 }

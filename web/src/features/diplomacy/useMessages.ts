@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { t } from "../../i18n";
 import type { ChatOutcome } from "../../net/chat";
 import { ChatResultCode } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
@@ -55,18 +56,18 @@ export function describeChatProblem(outcome: ChatOutcome): string {
     case ChatResultCode.DONE:
       return "";
     case ChatResultCode.RATE_LIMITED:
-      return "That was too fast. Wait a few seconds and try again.";
+      return t("diplomacy.thatWasTooFastWaitA");
     case ChatResultCode.INVALID_TEXT:
-      return "The message is empty or too long. Characters that nobody can see are left out.";
+      return t("diplomacy.theMessageIsEmptyOrToo");
     case ChatResultCode.FORBIDDEN:
-      return "A moderator has muted you in the chat. The home page says why.";
+      return t("diplomacy.aModeratorHasMutedYouIn");
     case ChatResultCode.INVALID_NATION:
-      return "You cannot write to this nation.";
+      return t("diplomacy.youCannotWriteToThisNation");
     case "not-sent":
-      return "There is no connection. Nothing was sent.";
+      return t("diplomacy.thereIsNoConnectionNothingWas");
     case "unanswered":
-      return "The connection ended before the answer. Look at the messages before you try again.";
+      return t("diplomacy.theConnectionEndedBeforeTheAnswer");
     default:
-      return "The server could not do this now. Try again.";
+      return t("diplomacy.theServerCouldNotDoThis");
   }
 }

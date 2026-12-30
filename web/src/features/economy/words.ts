@@ -3,6 +3,7 @@
  * server may send, because tasks add values.
  */
 
+import { formatFacts, inText, t } from "../../i18n";
 import {
   type Building,
   BuildingLimit,
@@ -19,38 +20,38 @@ import { formatAmount } from "./amounts";
 import { type Catalogue, joined, listAmounts, type Work } from "./catalogue";
 
 const REASONS: Partial<Record<FlowReason, string>> = {
-  [FlowReason.ENDOWMENT]: "Given at the start",
-  [FlowReason.EXTRACTION]: "Taken from the land",
-  [FlowReason.PRODUCTION]: "Made in workshops",
-  [FlowReason.COINAGE]: "Coined",
-  [FlowReason.TAXATION]: "Taxes",
-  [FlowReason.CONSUMPTION]: "Used by the people",
-  [FlowReason.RECIPE_INPUT]: "Used in workshops",
-  [FlowReason.MINTED_METAL]: "Made into coins",
-  [FlowReason.CONSTRUCTION]: "Construction",
-  [FlowReason.RECRUITMENT]: "Recruiting units",
-  [FlowReason.TRAINING]: "Training workers",
-  [FlowReason.RESEARCH]: "Research",
-  [FlowReason.UPKEEP]: "Upkeep",
-  [FlowReason.INTEREST]: "Interest on debt",
-  [FlowReason.MILITARY_STOCK]: "Used by units",
-  [FlowReason.LOSS]: "Lost",
-  [FlowReason.ESCROW]: "Set aside",
-  [FlowReason.RELEASE]: "Given back",
-  [FlowReason.TRADE]: "Trade",
-  [FlowReason.TARIFF]: "Tariffs",
-  [FlowReason.SHIPMENT]: "Shipping",
-  [FlowReason.CAPTURE]: "Captured",
-  [FlowReason.AGREEMENT]: "Treaties",
-  [FlowReason.ANNEXATION]: "Annexation",
-  [FlowReason.BORROWING]: "Borrowed",
-  [FlowReason.REPAYMENT]: "Debt paid back",
-  [FlowReason.LIQUIDATED]: "Sold to avert a bankruptcy",
-  [FlowReason.LIQUIDATION]: "Goods sold to avert a bankruptcy",
+  [FlowReason.ENDOWMENT]: t("economy.givenAtTheStart"),
+  [FlowReason.EXTRACTION]: t("economy.takenFromTheLand"),
+  [FlowReason.PRODUCTION]: t("economy.madeInWorkshops"),
+  [FlowReason.COINAGE]: t("economy.coined"),
+  [FlowReason.TAXATION]: t("economy.taxes"),
+  [FlowReason.CONSUMPTION]: t("economy.usedByThePeople"),
+  [FlowReason.RECIPE_INPUT]: t("economy.usedInWorkshops"),
+  [FlowReason.MINTED_METAL]: t("economy.madeIntoCoins"),
+  [FlowReason.CONSTRUCTION]: t("economy.construction"),
+  [FlowReason.RECRUITMENT]: t("economy.recruitingUnits"),
+  [FlowReason.TRAINING]: t("economy.trainingWorkers"),
+  [FlowReason.RESEARCH]: t("economy.research"),
+  [FlowReason.UPKEEP]: t("economy.upkeep"),
+  [FlowReason.INTEREST]: t("economy.interestOnDebt"),
+  [FlowReason.MILITARY_STOCK]: t("economy.usedByUnits"),
+  [FlowReason.LOSS]: t("economy.lost"),
+  [FlowReason.ESCROW]: t("economy.setAside"),
+  [FlowReason.RELEASE]: t("economy.givenBack"),
+  [FlowReason.TRADE]: t("economy.trade"),
+  [FlowReason.TARIFF]: t("economy.tariffs"),
+  [FlowReason.SHIPMENT]: t("economy.shipping"),
+  [FlowReason.CAPTURE]: t("economy.captured"),
+  [FlowReason.AGREEMENT]: t("economy.treaties"),
+  [FlowReason.ANNEXATION]: t("economy.annexation"),
+  [FlowReason.BORROWING]: t("economy.borrowed"),
+  [FlowReason.REPAYMENT]: t("economy.debtPaidBack"),
+  [FlowReason.LIQUIDATED]: t("economy.soldToAvertABankruptcy"),
+  [FlowReason.LIQUIDATION]: t("economy.goodsSoldToAvertABankruptcy"),
 };
 
 export function describeReason(reason: FlowReason): string {
-  return REASONS[reason] ?? "Other";
+  return REASONS[reason] ?? t("economy.other");
 }
 
 /** Whether something keeps the building from working as much as it could. */
@@ -68,21 +69,23 @@ export function describeLimit(
 ): string {
   switch (limit) {
     case BuildingLimit.UNSPECIFIED:
-      return "Makes no goods.";
+      return t("economy.makesNoGoods");
     case BuildingLimit.NONE:
-      return "Works at full output.";
+      return t("economy.worksAtFullOutput");
     case BuildingLimit.LABOUR:
-      return "Held up: the province has too little labour left for it.";
+      return t("economy.heldUpTheProvinceHasToo");
     case BuildingLimit.INPUT:
-      return `Held up: there is too little ${catalogue.good(lacking).toLowerCase()}.`;
+      return t("economy.heldUpThereIsTooLittle", {
+        good: inText(catalogue.good(lacking)),
+      });
     case BuildingLimit.NEW:
-      return "New. It starts work within a minute.";
+      return t("economy.newItStartsWorkWithinA");
     case BuildingLimit.TRANSPORT:
-      return "Held up: not all of its goods can be carried to the capital.";
+      return t("economy.heldUpNotAllOfIts");
     case BuildingLimit.SABOTAGE:
-      return "Stopped by sabotage. It works again after a while.";
+      return t("economy.stoppedBySabotageItWorksAgain");
     default:
-      return "Held up.";
+      return t("economy.heldUp2");
   }
 }
 
@@ -90,15 +93,15 @@ export function describeLimit(
 export function describeConnection(connection: Connection): string {
   switch (connection) {
     case Connection.CAPITAL:
-      return "The capital: its goods need no transport.";
+      return t("economy.theCapitalItsGoodsNeedNo");
     case Connection.LAND:
-      return "Connected to the capital by land.";
+      return t("economy.connectedToTheCapitalByLand");
     case Connection.SEA:
-      return "Connected to the capital by sea.";
+      return t("economy.connectedToTheCapitalBySea");
     case Connection.NO_LINK:
-      return "Not connected: no road, river or port leads to the capital.";
+      return t("economy.notConnectedNoRoadRiverOr");
     case Connection.BLOCKADED:
-      return "Cut off: a port on the way is blockaded.";
+      return t("economy.cutOffAPortOnThe");
     default:
       return "";
   }
@@ -116,25 +119,25 @@ export function describeWait(
 ): string {
   switch (wait) {
     case WaitReason.UNSPECIFIED:
-      return "Goes on.";
+      return t("economy.goesOn");
     case WaitReason.TURN:
-      return "Waits for its turn.";
+      return t("economy.waitsForItsTurn");
     case WaitReason.RESOURCES:
-      return `Waits: ${listAmounts(missing, catalogue)} missing.`;
+      return t("economy.waitsMissing", { missing: listAmounts(missing, catalogue) });
     case WaitReason.INSOLVENT:
-      return "Waits: the nation is insolvent.";
+      return t("economy.waitsTheNationIsInsolvent");
     case WaitReason.HUNGER:
-      return "Waits: the people are hungry.";
+      return t("economy.waitsThePeopleAreHungry");
     case WaitReason.WORKERS:
-      return "Waits: there is nobody left to train.";
+      return t("economy.waitsThereIsNobodyLeftTo");
     case WaitReason.YEAR:
-      return "Waits: its year has not come.";
+      return t("economy.waitsItsYearHasNotCome");
     case WaitReason.PREREQUISITE:
-      return "Waits: it needs another technology first.";
+      return t("economy.waitsItNeedsAnotherTechnologyFirst");
     case WaitReason.OCCUPIED:
-      return "Waits: another nation occupies the province.";
+      return t("economy.waitsAnotherNationOccupiesTheProvince");
     default:
-      return "Waits.";
+      return t("economy.waits");
   }
 }
 
@@ -146,13 +149,13 @@ export function isStuck(wait: WaitReason): boolean {
 export function describeHunger(stage: HungerStage): string {
   switch (stage) {
     case HungerStage.FED:
-      return "The people have enough food.";
+      return t("economy.thePeopleHaveEnoughFood");
     case HungerStage.HUNGRY:
-      return "The people are hungry and work less.";
+      return t("economy.thePeopleAreHungryAndWork");
     case HungerStage.RIOTING:
-      return "The people riot because of hunger. They work less and pay less tax.";
+      return t("economy.thePeopleRiotBecauseOfHunger");
     case HungerStage.STARVING:
-      return "The people are starving.";
+      return t("economy.thePeopleAreStarving");
     default:
       return "";
   }
@@ -161,40 +164,36 @@ export function describeHunger(stage: HungerStage): string {
 export function describeStage(stage: SolvencyStage): string {
   switch (stage) {
     case SolvencyStage.SOLVENT:
-      return "Solvent";
+      return t("economy.solvent");
     case SolvencyStage.IN_DEBT:
-      return "In debt";
+      return t("economy.inDebt");
     case SolvencyStage.INSOLVENT:
-      return "Insolvent: construction and training stand still";
+      return t("economy.insolventConstructionAndTrainingStandStill");
     case SolvencyStage.BANKRUPT:
-      return "Bankrupt";
+      return t("economy.bankrupt");
     default:
-      return "Unknown";
+      return t("economy.unknown");
   }
 }
 
 // A refusal says little on purpose, so these name what the reason may be.
 const INVALID_TARGETS: Partial<Record<string, string>> = {
-  chooseEvent: "Nothing was decided. The event does not wait for your decision any more.",
-  queueBuilding:
-    "The building was not ordered. The province has no place for it any more, or is no longer yours.",
-  moveConstruction: "The order was not moved. It is finished, cancelled or no longer yours.",
-  cancelConstruction: "Nothing was cancelled. The order is finished, gone or no longer yours.",
-  trainWorkers: "The training was not changed. The province is no longer yours.",
-  prospectProvince:
-    "No survey was ordered. The province is surveyed, one is ordered already, or it is no longer yours.",
-  cancelProspecting: "Nothing was cancelled. The survey is finished, gone or no longer yours.",
-  moveCapital:
-    "The capital does not move. It is there or moving already, or the province is occupied or no longer yours.",
-  cancelCapitalMove: "Nothing was cancelled. The move is finished or cancelled already.",
-  recruitUnit: "The unit was not ordered. The province is no longer yours.",
-  moveRecruitment: "The order was not moved. The unit is trained, cancelled or no longer yours.",
-  cancelRecruitment: "Nothing was cancelled. The unit is trained, gone or no longer yours.",
+  chooseEvent: t("economy.nothingWasDecidedTheEventDoes"),
+  queueBuilding: t("economy.theBuildingWasNotOrderedThe"),
+  moveConstruction: t("economy.theOrderWasNotMovedIt"),
+  cancelConstruction: t("economy.nothingWasCancelledTheOrderIs"),
+  trainWorkers: t("economy.theTrainingWasNotChangedThe"),
+  prospectProvince: t("economy.noSurveyWasOrderedTheProvince"),
+  cancelProspecting: t("economy.nothingWasCancelledTheSurveyIs"),
+  moveCapital: t("economy.theCapitalDoesNotMoveIt"),
+  cancelCapitalMove: t("economy.nothingWasCancelledTheMoveIs"),
+  recruitUnit: t("economy.theUnitWasNotOrderedThe"),
+  moveRecruitment: t("economy.theOrderWasNotMovedThe"),
+  cancelRecruitment: t("economy.nothingWasCancelledTheUnitIs"),
 };
 
 const NOT_ABLE: Partial<Record<string, string>> = {
-  recruitUnit:
-    "The unit was not ordered. The queue of the province is full, or your nation cannot train it there.",
+  recruitUnit: t("economy.theUnitWasNotOrderedThe2"),
 };
 
 /** Says why a command did not work, or returns nothing if it did. */
@@ -203,21 +202,21 @@ export function describeProblem(intention: Intention, outcome: CommandOutcome): 
     case "accepted":
       return "";
     case "unanswered":
-      return "The connection ended before the server answered. Check whether the order was carried out.";
+      return t("economy.theConnectionEndedBeforeTheServer");
     case "not-sent":
       return outcome.reason === "queue-full"
-        ? "The order was not sent, because too many others wait for an answer."
-        : "The order was not sent, because there is no connection to the match.";
+        ? t("economy.theOrderWasNotSentBecause")
+        : t("economy.theOrderWasNotSentBecause2");
     case "rejected":
       switch (outcome.code) {
         case CommandResultCode.INVALID_TARGET:
-          return INVALID_TARGETS[intention.case ?? ""] ?? "The server refused the order.";
+          return INVALID_TARGETS[intention.case ?? ""] ?? t("economy.theServerRefusedTheOrder");
         case CommandResultCode.RATE_LIMITED:
-          return "The order was not carried out, because too many came at once. Try again in a moment.";
+          return t("economy.theOrderWasNotCarriedOut");
         case CommandResultCode.NOT_ABLE:
-          return NOT_ABLE[intention.case ?? ""] ?? "The nation cannot do that now.";
+          return NOT_ABLE[intention.case ?? ""] ?? t("economy.theNationCannotDoThatNow");
         default:
-          return "The server refused the order.";
+          return t("economy.theServerRefusedTheOrder");
       }
   }
 }
@@ -229,19 +228,22 @@ export function nameWithGood(
 ): string {
   const name = catalogue.building(building);
   const obvious = !good || catalogue.info(building)?.work.length === 1;
-  return obvious ? name : `${name} (${catalogue.good(good).toLowerCase()})`;
+  return obvious ? name : t("economy.nameWithGood", { name, good: inText(catalogue.good(good)) });
 }
 
 /** Says what a building can do in a minute, or only the part about one good. */
 export function describeWork(work: readonly Work[], good: string, catalogue: Catalogue): string {
-  return work
+  const sentences = work
     .filter(({ outputs }) => !good || outputs.some((output) => output.good === good))
     .map(({ inputs, outputs, labour }) => {
       const needs = [
         ...(inputs.length > 0 ? [listAmounts(inputs, catalogue)] : []),
-        `${formatAmount(labour)} labour`,
+        t("economy.labourNeeded", { amount: formatAmount(labour) }),
       ];
-      return `At most ${listAmounts(outputs, catalogue)} a minute from ${joined(needs)}.`;
-    })
-    .join(" ");
+      return t("economy.atMostAMinuteFrom", {
+        outputs: listAmounts(outputs, catalogue),
+        needs: joined(needs),
+      });
+    });
+  return formatFacts(sentences, " ");
 }

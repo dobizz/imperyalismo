@@ -1,4 +1,6 @@
 /** Where a click on a line of the report leads. */
+
+import { t } from "../../i18n";
 import { AwayEvent, type AwayLine } from "../../net/gen/imperyalismo/v1/server_pb";
 
 /** A hex to look at, or the name of a panel to open. */
@@ -12,22 +14,22 @@ const PANELS: ReadonlyMap<AwayEvent, string> = new Map([
     AwayEvent.LIQUIDATED,
     AwayEvent.WORKERS_TRAINED,
     AwayEvent.BUILDING_FINISHED,
-  ].map((event) => [event, "Economy"] as const),
+  ].map((event) => [event, t("report.economy")] as const),
   ...[
     AwayEvent.GOODS_BOUGHT,
     AwayEvent.GOODS_SOLD,
     AwayEvent.CARGO_LOST,
     AwayEvent.CARGO_CAPTURED,
-  ].map((event) => [event, "Market"] as const),
+  ].map((event) => [event, t("report.market")] as const),
   ...[AwayEvent.RULE_FAILED, AwayEvent.RULE_ACTED].map(
-    (event) => [event, "Standing orders"] as const,
+    (event) => [event, t("report.standingOrders")] as const,
   ),
   ...[
     AwayEvent.TECHNOLOGY_LEARNED,
     AwayEvent.SPY_CAUGHT,
     AwayEvent.SPY_LOST,
     AwayEvent.MISSION_DONE,
-  ].map((event) => [event, "Knowledge"] as const),
+  ].map((event) => [event, t("report.knowledge")] as const),
   ...[
     AwayEvent.CONFERENCE_OPENED,
     AwayEvent.DEMANDS_CHANGED,
@@ -37,9 +39,9 @@ const PANELS: ReadonlyMap<AwayEvent, string> = new Map([
     AwayEvent.CONGRESS_AGAINST,
     AwayEvent.CONGRESS_DECIDED,
     AwayEvent.CONGRESS_EMBARGO_OVER,
-  ].map((event) => [event, "Diplomacy"] as const),
+  ].map((event) => [event, t("report.diplomacy")] as const),
   ...[AwayEvent.HISTORY_QUESTION, AwayEvent.HISTORY_HAPPENED, AwayEvent.HISTORY_DECIDED].map(
-    (event) => [event, "History"] as const,
+    (event) => [event, t("report.history")] as const,
   ),
 ]);
 
@@ -58,5 +60,5 @@ export function targetOf(line: AwayLine, towns: ReadonlyMap<string, number>): Ta
       return { hex: at };
     }
   }
-  return line.subjects.some(({ nation }) => nation) ? { panel: "Diplomacy" } : undefined;
+  return line.subjects.some(({ nation }) => nation) ? { panel: t("report.diplomacy") } : undefined;
 }

@@ -1,5 +1,6 @@
 import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { EventQuestion, HistoricalEvent } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import type { Names } from "../diplomacy/words";
@@ -11,12 +12,12 @@ import { useNations } from "../lobby/useNations";
 import { usePolled } from "../lobby/usePolled";
 import { Panel, PanelButton } from "../panel/Panel";
 import type { Panels } from "../panel/usePanels";
-import { formatTicks } from "../technology/time";
+import { formatTicks, yearText } from "../technology/time";
 import { choiceName, type EventEffect, type EventInfo } from "./catalogue";
 import { describeEffect } from "./words";
 
-export const HISTORY = "History";
-const PAGES = ["Decisions", "Past events"] as const;
+export const HISTORY = t("history.history");
+const PAGES = [t("history.decisions"), t("history.pastEvents")] as const;
 /** How long a match lasts never changes, so it is rarely asked for again. */
 const PAUSE = 600_000;
 const NONE: readonly never[] = [];
@@ -79,7 +80,7 @@ function Pages({
   orders: Orders;
   close: () => void;
 }) {
-  const [page, setPage] = useState<(typeof PAGES)[number]>("Decisions");
+  const [page, setPage] = useState<(typeof PAGES)[number]>(t("history.decisions"));
   const { catalogue, ...loading } = useCatalogue();
   const { nationName } = useNations();
   const { data } = usePolled<Details>(matchApi(match), PAUSE);
@@ -100,18 +101,18 @@ function Pages({
       <p ref={message} role="status" tabIndex={-1}>
         {done}
       </p>
-      {page === "Decisions" &&
+      {page === t("history.decisions") &&
         (questions.length > 0 ? (
           questions.map((question) => (
             <Decision key={question.event} {...{ question, names, orders, store, decided }} />
           ))
         ) : (
-          <p>No event waits for a decision of your nation.</p>
+          <p>{t("history.noEventWaitsForADecision")}</p>
         ))}
-      {page === "Past events" && past.length === 0 && (
-        <p>Your nation knows of no event that has happened in this match.</p>
+      {page === t("history.pastEvents") && past.length === 0 && (
+        <p>{t("history.yourNationKnowsOfNoEvent")}</p>
       )}
-      {page === "Past events" &&
+      {page === t("history.pastEvents") &&
         past
           .toReversed()
           .map((event) => (
@@ -155,7 +156,7 @@ function Decision({
     }
     if (await orders.send({ case: "chooseEvent", value: { event, choice } })) {
       const name = names.catalogue.history.event(event);
-      decided(`You decided on “${name}”: ${choiceName(info, choice)}.`);
+      decided(t("history.youDecidedOn", { name, choice: choiceName(info, choice) }));
     }
   };
   return (
@@ -164,7 +165,7 @@ function Decision({
       <Story info={info} names={names} />
       <form className="stack" onSubmit={submit}>
         <fieldset className="stack">
-          <legend>What does your nation do?</legend>
+          <legend>{t("history.whatDoesYourNationDo")}</legend>
           {choices.map((key) => (
             <div key={key}>
               <label>
@@ -179,7 +180,7 @@ function Decision({
                 {choiceName(info, key)}
               </label>
               <div id={`${id}-${key}`} className="hint">
-                {key === defaultChoice && <p>This applies if you do not decide in time.</p>}
+                {key === defaultChoice && <p>{t("history.thisAppliesIfYouDoNot")}</p>}
                 <Effects
                   effects={info?.choices.find((c) => c.key === key)?.effects}
                   names={names}
@@ -189,13 +190,16 @@ function Decision({
           ))}
         </fieldset>
         <p>
-          Time left: {left}. After that, “{choiceName(info, defaultChoice)}” applies by itself.
+          {t("history.timeLeftAfterThatAppliesBy", {
+            left,
+            choice: choiceName(info, defaultChoice),
+          })}
         </p>
         <div className="row">
           <button type="submit" className="button" disabled={!choice} aria-disabled={sent}>
-            Decide
+            {t("history.decide")}
           </button>
-          <span className="hint">A decision cannot be changed.</span>
+          <span className="hint">{t("history.aDecisionCannotBeChanged")}</span>
         </div>
       </form>
     </section>
@@ -212,24 +216,27 @@ function PastEvent({
   year: number | undefined;
 }) {
   const id = useId();
+  const name = names.catalogue.history.event(event);
   const info = names.catalogue.history.info(event);
   const chosen = info?.choices.find(({ key }) => key === choice);
   return (
     <section aria-labelledby={id}>
       <h3 id={id}>
-        {names.catalogue.history.event(event)}
-        {year !== undefined && ` (${year})`}
+        {year === undefined
+          ? name
+          : t("history.eventInYear", { event: name, year: yearText(year) })}
       </h3>
       {choice && (
         <p>
           <strong>
-            {byDefault ? "You did not decide in time, so this applied: " : "Your decision: "}
-            {choiceName(info, choice)}
+            {t(byDefault ? "history.youDidNotDecideInTime" : "history.yourDecision", {
+              choice: choiceName(info, choice),
+            })}
           </strong>
         </p>
       )}
       <details>
-        <summary>Read about it</summary>
+        <summary>{t("history.readAboutIt")}</summary>
         <div className="stack">
           <Story info={info} names={names} />
           {chosen && <Effects effects={chosen.effects} names={names} />}
@@ -242,7 +249,7 @@ function PastEvent({
 /** The text of an event as it is, where the game differs from it, what happens at once, and the sources. */
 function Story({ info, names }: { info: EventInfo | undefined; names: Names }) {
   if (!info) {
-    return <p>The text is loading.</p>;
+    return <p>{t("history.theTextIsLoading")}</p>;
   }
   return (
     <>
@@ -250,12 +257,12 @@ function Story({ info, names }: { info: EventInfo | undefined; names: Names }) {
       {info.explanation && <p className="hint">{info.explanation}</p>}
       {info.effects.length > 0 && (
         <div>
-          <p>In the match, whatever is decided:</p>
+          <p>{t("history.inTheMatchWhateverIsDecided")}</p>
           <Effects effects={info.effects} names={names} />
         </div>
       )}
       <details>
-        <summary>Sources</summary>
+        <summary>{t("history.sources")}</summary>
         <Sources sources={info.sources} />
       </details>
     </>
@@ -274,7 +281,7 @@ export function Effects({
     return null;
   }
   if (effects.length === 0) {
-    return <p>Nothing else changes in the match.</p>;
+    return <p>{t("history.nothingElseChangesInTheMatch")}</p>;
   }
   return (
     <ul>

@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type { Polled } from "../lobby/usePolled";
 import { SaleCard } from "./SaleCard";
 import { isOnlyTried, type Store } from "./store";
@@ -11,7 +12,7 @@ export function OwnPurchases() {
   const { data, error, update } = useStore();
   return (
     <>
-      {error !== undefined && <p role="alert">Your purchases could not be loaded. Trying again.</p>}
+      {error !== undefined && <p role="alert">{t("store.yourPurchasesCouldNotBeLoaded")}</p>}
       {data && <Purchases sales={data.sales} onChange={update} />}
     </>
   );
@@ -30,7 +31,7 @@ export function Purchases({
   }
   return (
     <section aria-labelledby="purchases">
-      <h3 id="purchases">Your purchases and subscriptions</h3>
+      <h3 id="purchases">{t("store.yourPurchasesAndSubscriptions")}</h3>
       <ul className="cards">
         {shown.map((sale) => (
           <SaleCard key={sale.id} sale={sale} onChange={onChange} />

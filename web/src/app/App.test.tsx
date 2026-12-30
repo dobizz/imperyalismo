@@ -280,7 +280,9 @@ test("a barred player reads why, and can sign out", async () => {
   render(<App />);
   expect(await screen.findByText("Reason: Cheating")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "You cannot play now" })).toBeTruthy();
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+    "Skip to the content",
+  ]);
   expect(vi.mocked(request).mock.calls.map(([, path]) => path)).not.toContain("/api/matches");
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sign out" })));
   expect(leave).toHaveBeenCalledWith("/bye");

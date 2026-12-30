@@ -16,6 +16,7 @@ import { CreateScreen } from "../features/lobby/CreateScreen";
 import { keepInvite } from "../features/lobby/invite";
 import { LobbyScreen } from "../features/lobby/LobbyScreen";
 import { MatchLobby } from "../features/lobby/MatchLobby";
+import { PageHeading } from "../features/lobby/PageHeading";
 import { MatchScreen } from "../features/match/MatchScreen";
 import { ResultsScreen } from "../features/results/ResultsScreen";
 import { OwnPurchases } from "../features/store/OwnPurchases";
@@ -25,7 +26,9 @@ import { STORE_TITLE } from "../features/store/words";
 import { request } from "../net/api";
 import { leave } from "../net/leave";
 import "./app.css";
+import { t } from "../i18n";
 import { Link } from "./Link";
+import { SkipLink } from "./SkipLink";
 import { usePath } from "./usePath";
 
 const uuid = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
@@ -54,51 +57,52 @@ function Shell({ path }: { path: string }) {
   useEffect(keepInvite, [path]);
   if (farewell) {
     return (
-      <main className="shell">
-        <h1>Imperyalismo</h1>
+      <main id="content" className="shell">
+        <h1>{t("app.imperyalismo")}</h1>
         <Farewell next={farewell} />
       </main>
     );
   }
   return (
     <div className="shell">
+      <SkipLink />
       {session.status === "signed-in" && (
-        <nav aria-label="Account">
-          <span>{session.user.display_name || "New player"}</span>
-          <Link to="/">Home</Link>
+        <nav aria-label={t("app.account")}>
+          <span>{session.user.display_name || t("app.newPlayer")}</span>
+          <Link to="/">{t("app.home")}</Link>
           <Link to={INDEX}>{TITLE}</Link>
           <Link to={STORE}>{STORE_TITLE}</Link>
-          <Link to="/account">Account</Link>
-          {session.user.moderator && <Link to={CASES_PAGE}>Cases</Link>}
+          <Link to="/account">{t("app.account")}</Link>
+          {session.user.moderator && <Link to={CASES_PAGE}>{t("app.cases")}</Link>}
           <SignOut busy={signingOut} onBusy={setSigningOut} onSignedOut={end} />
         </nav>
       )}
       {session.status === "barred" && (
-        <nav aria-label="Account">
+        <nav aria-label={t("app.account")}>
           <SignOut busy={signingOut} onBusy={setSigningOut} onSignedOut={end} />
         </nav>
       )}
-      <main>
-        <h1>Imperyalismo</h1>
-        <p>A real-time strategy game of trade, diplomacy and war, starting in 1500.</p>
-        {session.status === "loading" && <p role="status">Checking who is signed in…</p>}
+      <main id="content" tabIndex={-1}>
+        <h1>{t("app.imperyalismo")}</h1>
+        <p>{t("app.aRealTimeStrategyGameOf")}</p>
+        {session.status === "loading" && <p role="status">{t("app.checkingWhoIsSignedIn")}</p>}
         {session.status === "failed" && (
           <>
-            <p role="alert">The game server cannot be reached.</p>
+            <p role="alert">{t("app.theGameServerCannotBeReached")}</p>
             <button type="button" className="button" onClick={reload}>
-              Try again
+              {t("app.tryAgain")}
             </button>
           </>
         )}
         {session.status === "signed-out" && <LoginScreen />}
         {session.status === "barred" && !signingOut && (
           <>
-            <h2>You cannot play now</h2>
+            <h2>{t("app.youCannotPlayNow")}</h2>
             <OwnSanctions />
             <OwnPurchases />
           </>
         )}
-        {signingOut && <p role="status">Signing out…</p>}
+        {signingOut && <p role="status">{t("app.signingOut")}</p>}
         {/* Without its page the client asks for nothing more that needs the session. */}
         {session.status === "signed-in" && !signingOut && (
           <Page path={path} user={session.user} reload={reload} onDeleted={setFarewell} />
@@ -155,7 +159,11 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
     return <ResultsScreen key={over} id={over} />;
   }
   const [, match] = LOBBY.exec(path) ?? [];
-  return match ? <MatchLobby key={match} id={match} /> : <h2>There is no such page</h2>;
+  return match ? (
+    <MatchLobby key={match} id={match} />
+  ) : (
+    <PageHeading>{t("app.thereIsNoSuchPage")}</PageHeading>
+  );
 }
 
 interface SignOutProps {
@@ -182,9 +190,9 @@ function SignOut({ busy, onBusy, onSignedOut }: SignOutProps) {
   return (
     <>
       <button type="button" className="button quiet" disabled={busy} onClick={signOut}>
-        Sign out
+        {t("app.signOut")}
       </button>
-      {failed && <span role="alert">Signing out did not work. Please try again.</span>}
+      {failed && <span role="alert">{t("app.signingOutDidNotWorkPlease")}</span>}
     </>
   );
 }

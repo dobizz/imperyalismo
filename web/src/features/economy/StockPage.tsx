@@ -1,3 +1,4 @@
+import { compareTexts, t } from "../../i18n";
 import type { Economy } from "../../net/view";
 import { formatAmount, formatChange } from "./amounts";
 import { type Catalogue, joined } from "./catalogue";
@@ -16,11 +17,11 @@ export function StockPage({ economy, catalogue }: { economy: Economy; catalogue:
   goods.delete(""); // Money is in the budget.
   const rows = [...goods]
     .map((good) => ({ good, name: catalogue.good(good) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareTexts(a.name, b.name));
   if (rows.length === 0) {
     return (
       <>
-        <p>The nation has no goods.</p>
+        <p>{t("economy.theNationHasNoGoods")}</p>
         <TransportSection transport={economy.transport} />
       </>
     );
@@ -29,12 +30,12 @@ export function StockPage({ economy, catalogue }: { economy: Economy; catalogue:
     <>
       <TransportSection transport={economy.transport} />
       <table>
-        <caption>Goods, and how they changed in the last minute</caption>
+        <caption>{t("economy.goodsAndHowTheyChangedIn")}</caption>
         <thead>
           <tr>
-            <th scope="col">Good</th>
-            <th scope="col">In stock</th>
-            <th scope="col">Change</th>
+            <th scope="col">{t("economy.good")}</th>
+            <th scope="col">{t("economy.inStock")}</th>
+            <th scope="col">{t("economy.change")}</th>
           </tr>
         </thead>
         <tbody>
@@ -46,7 +47,11 @@ export function StockPage({ economy, catalogue }: { economy: Economy; catalogue:
                 <th scope="row">
                   {name}
                   <FlowList flows={own} />
-                  {waiting && <p className="blocked">Too little for: {joined(waiting)}</p>}
+                  {waiting && (
+                    <p className="blocked">
+                      {t("economy.tooLittleFor", { orders: joined(waiting) })}
+                    </p>
+                  )}
                 </th>
                 <td>{formatAmount(economy.stock.get(good) ?? 0n)}</td>
                 <td>{formatChange(netOf(own))}</td>
@@ -65,15 +70,19 @@ function TransportSection({ transport }: { transport: Economy["transport"] }) {
     return null;
   }
   return (
-    <section aria-label="Transport">
-      <h3>Transport to the capital</h3>
+    <section aria-label={t("economy.transport")}>
+      <h3>{t("economy.transportToTheCapital")}</h3>
       <p>
-        Over land: {formatAmount(transport.landUsed)} of {formatAmount(transport.land)} carried in
-        the last minute.
+        {t("economy.overLandOfCarriedInThe", {
+          landUsed: formatAmount(transport.landUsed),
+          land: formatAmount(transport.land),
+        })}
       </p>
       <p>
-        Over sea: {formatAmount(transport.seaUsed)} of {formatAmount(transport.sea)} carried in the
-        last minute.
+        {t("economy.overSeaOfCarriedInThe", {
+          seaUsed: formatAmount(transport.seaUsed),
+          sea: formatAmount(transport.sea),
+        })}
       </p>
     </section>
   );

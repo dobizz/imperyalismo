@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { t } from "../../i18n";
 import type { RulePreview, StandingRule } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { Question } from "../diplomacy/shared";
@@ -22,15 +23,12 @@ export function RulesPage({ store, ...props }: PageProps & { store: MatchStore }
   return (
     <section aria-labelledby={id} {...around}>
       <h3 id={id} ref={heading} tabIndex={-1}>
-        Your rules
+        {t("orders.yourRules")}
       </h3>
       {rules.length === 0 && !adding && <Welcome {...props} />}
       {rules.length > 0 && (
         <>
-          <p>
-            They run once a minute from top to bottom, also while you are away. The first one gets
-            the money and goods first.
-          </p>
+          <p>{t("orders.theyRunOnceAMinuteFrom")}</p>
           {chain && <p className="notice">{chain}</p>}
           <PreviewStatus preview={preview} minute={minute} />
           <ol className="entries">
@@ -47,12 +45,10 @@ export function RulesPage({ store, ...props }: PageProps & { store: MatchStore }
           <PreviewNote />
         </>
       )}
-      {adding && (
-        <p className="hint">Your new rule has been sent. It shows here once it is saved.</p>
-      )}
+      {adding && <p className="hint">{t("orders.yourNewRuleHasBeenSent")}</p>}
       <div className="row">
         <button type="button" className="button" onClick={() => orders.write(EMPTY_FORM)}>
-          Write a new rule
+          {t("orders.writeANewRule")}
         </button>
       </div>
     </section>
@@ -63,11 +59,8 @@ function Welcome({ economy, orders, ...names }: PageProps) {
   const [first = ""] = economy.provinces.keys();
   return (
     <>
-      <p>
-        Standing orders are rules that your nation follows by itself every minute, also while you
-        are away. They can trade, build, train and recruit, and answer other nations.
-      </p>
-      <p>For example:</p>
+      <p>{t("orders.standingOrdersAreRulesThatYour")}</p>
+      <p>{t("orders.forExample")}</p>
       <ul className="entries">
         {examples(first).map((form) => (
           <li key={form.kind}>
@@ -119,15 +112,15 @@ function Entry({
         {place + 1}. {words}
       </strong>
       <p className="hint">
-        {on ? "On." : "Off."} {describeOutcome(rule, minute)}
+        {on ? t("orders.on") : t("orders.off")} {describeOutcome(rule, minute)}
       </p>
       {shown && <Now shown={shown} names={names} />}
       <Risks kind={kind} />
       {asking ? (
         <Question
-          title="Remove this rule?"
-          yes="Remove it"
-          no="Keep it"
+          title={t("orders.removeThisRule")}
+          yes={t("orders.removeIt")}
+          no={t("orders.keepIt")}
           danger
           onYes={act(() => {
             setAsking(false);
@@ -135,22 +128,20 @@ function Entry({
           })}
           onNo={() => setAsking(false)}
         >
-          <p>
-            An offer that it has posted is cancelled. To stop the rule for a while, turn it off.
-          </p>
+          <p>{t("orders.anOfferThatItHasPosted")}</p>
         </Question>
       ) : (
         <div className="row">
           {button(
-            on ? "Turn off" : "Turn on",
+            on ? t("orders.turnOff") : t("orders.turnOn"),
             () => orders.turn(rule, !on),
             kind.case !== undefined,
           )}
-          {button("Up", () => orders.move(number, place - 1), place > 0)}
-          {button("Down", () => orders.move(number, place + 1), !last)}
-          {button("Change", () => orders.edit(rule), kind.case !== undefined)}
-          {button("Remove", () => setAsking(true))}
-          {busy && <span className="hint">Sent…</span>}
+          {button(t("orders.up"), () => orders.move(number, place - 1), place > 0)}
+          {button(t("orders.down"), () => orders.move(number, place + 1), !last)}
+          {button(t("orders.change"), () => orders.edit(rule), kind.case !== undefined)}
+          {button(t("orders.remove"), () => setAsking(true))}
+          {busy && <span className="hint">{t("orders.sent")}</span>}
         </div>
       )}
     </li>

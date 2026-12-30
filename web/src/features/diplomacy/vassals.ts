@@ -1,4 +1,6 @@
 /** Vassals, overlords and annexed nations, in words. See "Vassals and annexation" in docs/design/gameplay.md. */
+
+import { formatFacts, t } from "../../i18n";
 import type { Treaty, Vassal } from "../../net/gen/imperyalismo/v1/server_pb";
 import { TreatySide, type TreatyTerm } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import type { View } from "../../net/view";
@@ -26,19 +28,23 @@ export function markOf(
 ): string {
   const heir = annexed.get(nation)?.by;
   if (heir) {
-    return heir === own ? "Part of your nation" : `Part of ${nationName(heir)}`;
+    return heir === own
+      ? t("diplomacy.partOfYourNation")
+      : t("diplomacy.partOf", { heir: nationName(heir) });
   }
   if (eliminated.has(nation)) {
-    return "Has lost the game";
+    return t("diplomacy.hasLostTheGame");
   }
   const overlord = vassals.get(nation)?.overlord;
   if (overlord) {
-    return overlord === own ? "Your vassal" : `Vassal of ${nationName(overlord)}`;
+    return overlord === own
+      ? t("diplomacy.yourVassal")
+      : t("diplomacy.vassalOf", { overlord: nationName(overlord) });
   }
   const names = [...vassals.values()]
     .filter((one) => one.overlord === nation)
-    .map((one) => (one.nation === own ? "your nation" : nationName(one.nation)));
-  return names.length > 0 ? `Overlord of ${names.join(", ")}` : "";
+    .map((one) => (one.nation === own ? t("diplomacy.yourNation2") : nationName(one.nation)));
+  return names.length > 0 ? t("diplomacy.overlordOf", { names: formatFacts(names, ", ") }) : "";
 }
 
 /** The side of the vassal, if the terms make one or end one. */
@@ -69,16 +75,16 @@ export function warningOf(terms: readonly TreatyTerm[], name: string): Warning |
   }
   return about.kind === "annexation"
     ? {
-        title: `End your nation and give all of it to ${name}?`,
-        yes: "Yes, end my nation",
-        no: "No, keep my nation",
-        words: `Your nation ends. All its provinces, goods, money and units go to ${name}, at once when both have signed. Nothing brings them back.`,
+        title: t("diplomacy.endYourNationAndGiveAll", { name }),
+        yes: t("diplomacy.yesEndMyNation"),
+        no: t("diplomacy.noKeepMyNation"),
+        words: t("diplomacy.yourNationEndsAllItsProvinces2", { name }),
       }
     : {
-        title: `Become the vassal of ${name}?`,
-        yes: "Yes, become their vassal",
-        no: "No, stay free",
-        words: `Your nation becomes the vassal of ${name}, without an end date. You pay them tribute every hour. You can no longer declare war on others, or sign defensive pacts or alliances, and those that you have with others end. Breaking away later counts as a broken treaty.`,
+        title: t("diplomacy.becomeTheVassalOf", { name }),
+        yes: t("diplomacy.yesBecomeTheirVassal"),
+        no: t("diplomacy.noStayFree"),
+        words: t("diplomacy.yourNationBecomesTheVassalOf", { name }),
       };
 }
 
@@ -86,6 +92,6 @@ export function warningOf(terms: readonly TreatyTerm[], name: string): Warning |
 export function hiddenDebts(terms: readonly TreatyTerm[], name: string): string {
   const about = submission(terms);
   return about?.kind === "annexation" && !about.ours
-    ? `The debts of ${name} become yours too. You cannot see how large they are, so ask first.`
+    ? t("diplomacy.theDebtsOfBecomeYoursToo", { name })
     : "";
 }

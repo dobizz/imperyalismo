@@ -1,4 +1,5 @@
 import { Link } from "../../app/Link";
+import { t } from "../../i18n";
 import { namesIn, type PageId, pagePath, partsOf } from "./names";
 import { useOpenPage } from "./openPage";
 
@@ -33,14 +34,18 @@ export function AboutNames({ text }: { text: string }) {
   return (
     <small className="about">
       {names.length === 1 ? (
-        <NameLink page={only.page} name="About" label={`About ${only.name}`} />
+        <NameLink
+          page={only.page}
+          name={t("encyclopedia.about2")}
+          label={t("encyclopedia.about", { name: only.name })}
+        />
       ) : (
         <>
-          About{" "}
+          {t("encyclopedia.about2")}{" "}
           {names.map((name, i) => (
             <span key={name.page}>
               {i > 0 && ", "}
-              <NameLink {...name} label={`About ${name.name}`} />
+              <NameLink {...name} label={t("encyclopedia.about", { name: name.name })} />
             </span>
           ))}
         </>

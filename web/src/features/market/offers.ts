@@ -2,10 +2,12 @@
  * What the market screen works out to explain an offer. The server decides everything: these are the
  * formulas of "Market" in docs/design/gameplay.md, for display.
  */
+
+import { t } from "../../i18n";
 import { type Offer, OfferSide, type TradePartner } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Market } from "../../net/view";
 import { formatAmount } from "../economy/amounts";
-import { type Amount, joined } from "../economy/catalogue";
+import type { Amount } from "../economy/catalogue";
 
 /**
  * The numbers of "Tariffs" and "Embargoes" in docs/design/gameplay.md. The server does not send them, so
@@ -23,22 +25,24 @@ export type Typed = { readonly amount: bigint } | { readonly wrong: string };
 export function parseAmount(text: string): Typed {
   const [, whole, fraction = ""] = /^(\d+)(?:\.(\d+))?$/.exec(text.trim()) ?? [];
   if (whole === undefined) {
-    return { wrong: "Write a number such as 1200 or 3.25, without commas." };
+    return { wrong: t("market.writeANumberSuchAs1200") };
   }
   if (fraction.length > 3) {
-    return { wrong: "Use at most three decimals." };
+    return { wrong: t("market.useAtMostThreeDecimals") };
   }
   const amount = BigInt(whole + fraction.padEnd(3, "0"));
   if (amount === 0n) {
-    return { wrong: "It must be more than 0." };
+    return { wrong: t("market.itMustBeMoreThan0") };
   }
-  return amount > LARGEST ? { wrong: "The number is too large." } : { amount };
+  return amount > LARGEST ? { wrong: t("market.theNumberIsTooLarge") } : { amount };
 }
 
 /** The same for a quantity, which has whole units. */
 export function parseQuantity(text: string): Typed {
   const typed = parseAmount(text);
-  return "amount" in typed && typed.amount % 1000n !== 0n ? { wrong: "Use whole units." } : typed;
+  return "amount" in typed && typed.amount % 1000n !== 0n
+    ? { wrong: t("market.useWholeUnits") }
+    : typed;
 }
 
 /** Writes an amount as {@link parseAmount} reads it. */
@@ -97,8 +101,10 @@ export function describeEmbargo({
   embargo,
   embargoAbroad,
 }: Pick<TradePartner, "embargo" | "embargoAbroad">): string {
-  const who = [embargo && "you", embargoAbroad && "them"].filter((name) => name !== false);
-  return who.length > 0 ? `trade closed by ${joined(who)}` : "";
+  if (embargo) {
+    return embargoAbroad ? t("market.tradeClosedByBoth") : t("market.tradeClosedByYou");
+  }
+  return embargoAbroad ? t("market.tradeClosedByThem") : "";
 }
 
 /** What the player has typed for an offer. */

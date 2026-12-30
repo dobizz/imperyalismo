@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Link } from "../../app/Link";
+import { formatFacts, t } from "../../i18n";
 import { request } from "../../net/api";
 import { PageHeading } from "../lobby/PageHeading";
 import { useAction } from "../lobby/useAction";
@@ -24,7 +25,11 @@ import { Outcome } from "./Outcome";
 import { SanctionForm } from "./SanctionForm";
 import { useLoaded } from "./useLoaded";
 
-const STANDINGS = { active: "Can play", suspended: "Suspended", banned: "Banned" };
+const STANDINGS = {
+  active: t("admin.canPlay"),
+  suspended: t("admin.suspended"),
+  banned: t("admin.banned"),
+};
 
 /** Sends a decision to an address below the case, and says what was done. Resolves to whether that worked. */
 type Decide = (path: string, body: unknown, done: string) => Promise<boolean>;
@@ -49,30 +54,42 @@ export function CaseScreen({ account }: { account: string }) {
 
   if (!data) {
     return error === undefined ? (
-      <p role="status">Loading the case…</p>
+      <p role="status">{t("admin.loadingTheCase")}</p>
     ) : (
       <>
-        <PageHeading>This case cannot be shown</PageHeading>
+        <PageHeading>{t("admin.thisCaseCannotBeShown")}</PageHeading>
         <p role="alert">{problemText(error)}</p>
-        <Link to={CASES_PAGE}>All cases</Link>
+        <Link to={CASES_PAGE}>{t("admin.allCases")}</Link>
       </>
     );
   }
   return (
     <>
-      <PageHeading>Case of {data.name ?? "a player without a name"}</PageHeading>
-      <p>{`${STANDINGS[data.status] ?? data.status} · Account since ${moment(data.created_at)}`}</p>
+      <PageHeading>
+        {t("admin.caseOf", { name: data.name ?? t("admin.aPlayerWithoutAName") })}
+      </PageHeading>
+      <p>
+        {t("admin.accountSince", {
+          standing: STANDINGS[data.status] ?? data.status,
+          since: moment(data.created_at),
+        })}
+      </p>
       <Outcome text={outcome} />
       <p role="alert">
-        {problem}
-        {error !== undefined && ` What you see may be old. ${problemText(error)}`}
+        {formatFacts(
+          [
+            problem,
+            error !== undefined && t("admin.whatYouSeeMayBeOld", { error: problemText(error) }),
+          ],
+          " ",
+        )}
       </p>
       <Reports list={data.reports} busy={busy} decide={decide} />
       <Signals list={data.signals} busy={busy} decide={decide} />
       <Matches account={account} data={data} />
       <section aria-labelledby="sanctions">
-        <h3 id="sanctions">Sanctions</h3>
-        {data.sanctions.length === 0 && <p>None yet.</p>}
+        <h3 id="sanctions">{t("admin.sanctions")}</h3>
+        {data.sanctions.length === 0 && <p>{t("admin.noneYet")}</p>}
         <ul className="cards">
           {data.sanctions.map((one) => (
             <SanctionItem key={one.id} sanction={one} busy={busy} decide={decide} />
@@ -80,11 +97,11 @@ export function CaseScreen({ account }: { account: string }) {
         </ul>
         <SanctionForm
           busy={busy}
-          onIssue={(sanction) => decide("sanctions", sanction, "The sanction is in force.")}
+          onIssue={(sanction) => decide("sanctions", sanction, t("admin.theSanctionIsInForce"))}
         />
       </section>
       <section aria-labelledby="history">
-        <h3 id="history">History</h3>
+        <h3 id="history">{t("admin.history")}</h3>
         <ol className="timeline">
           {data.history.map((event, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the lines have no state, and two can be alike.
@@ -96,7 +113,7 @@ export function CaseScreen({ account }: { account: string }) {
         </ol>
       </section>
       <p>
-        <Link to={CASES_PAGE}>All cases</Link>
+        <Link to={CASES_PAGE}>{t("admin.allCases")}</Link>
       </p>
     </>
   );
@@ -111,24 +128,30 @@ interface ListProps<T> {
 function Reports({ list, busy, decide }: ListProps<Report>) {
   return (
     <section aria-labelledby="reports">
-      <h3 id="reports">Reports</h3>
-      {list.length === 0 && <p>None.</p>}
+      <h3 id="reports">{t("admin.reports")}</h3>
+      {list.length === 0 && <p>{t("admin.none")}</p>}
       <ul className="cards">
         {list.map((one) => (
           <li key={one.id}>
             <Heading title={wordsFor(one.reason)} status={wordsFor(one.status)}>
-              {`${moment(one.created_at)} · By ${one.reporter ?? "a player who is gone"} · ${matchName(one.match)}`}
+              {t("admin.by", {
+                time: moment(one.created_at),
+                reporter: one.reporter ?? t("admin.aPlayerWhoIsGone"),
+                match: matchName(one.match),
+              })}
             </Heading>
             {one.details && <p>{one.details}</p>}
             {one.status === "open" && one.own && <p className="hint">{REFUSALS.own_report}</p>}
             {one.status === "open" && !one.own && (
               <Choice
-                about={`the report by ${one.reporter ?? "a player who is gone"}`}
+                about={t("admin.theReportBy", {
+                  reporter: one.reporter ?? t("admin.aPlayerWhoIsGone"),
+                })}
                 busy={busy}
-                yes="Acted on"
-                no="Dismiss"
+                yes={t("admin.actedOn")}
+                no={t("admin.dismiss")}
                 onChoose={(actioned) =>
-                  decide(`reports/${one.id}/decision`, { actioned }, "The report is closed.")
+                  decide(`reports/${one.id}/decision`, { actioned }, t("admin.theReportIsClosed"))
                 }
               />
             )}
@@ -143,17 +166,21 @@ function Signals({ list, busy, decide }: ListProps<Signal>) {
   const waiting = list.filter((one) => !one.reviewed).map((one) => one.id);
   return (
     <section aria-labelledby="signals">
-      <h3 id="signals">Signals</h3>
-      <p className="hint">
-        The server noticed these on its own. They are hints and prove nothing. A higher weight means
-        a stronger hint.
-      </p>
-      {list.length === 0 && <p>None.</p>}
+      <h3 id="signals">{t("admin.signals")}</h3>
+      <p className="hint">{t("admin.theServerNoticedTheseOnIts")}</p>
+      {list.length === 0 && <p>{t("admin.none")}</p>}
       <ul className="cards">
         {list.map((one) => (
           <li key={one.id}>
-            <Heading title={wordsFor(one.kind)} status={one.reviewed ? "Looked at" : "New"}>
-              {`${moment(one.created_at)} · Weight ${one.weight} · ${matchName(one.match)}`}
+            <Heading
+              title={wordsFor(one.kind)}
+              status={one.reviewed ? t("admin.lookedAt") : t("admin.new")}
+            >
+              {t("admin.weight", {
+                time: moment(one.created_at),
+                weight: one.weight,
+                match: matchName(one.match),
+              })}
             </Heading>
             <p>{facts(one.evidence)}</p>
           </li>
@@ -165,10 +192,10 @@ function Signals({ list, busy, decide }: ListProps<Signal>) {
           className="button quiet"
           disabled={busy}
           onClick={() =>
-            decide("signals/review", { signals: waiting }, "The signals are marked as looked at.")
+            decide("signals/review", { signals: waiting }, t("admin.theSignalsAreMarkedAsLooked"))
           }
         >
-          Mark all as looked at
+          {t("admin.markAllAsLookedAt")}
         </button>
       )}
     </section>
@@ -189,7 +216,7 @@ function Matches({ account, data }: { account: string; data: Case }) {
   }
   return (
     <section aria-labelledby="evidence">
-      <h3 id="evidence">Evidence</h3>
+      <h3 id="evidence">{t("admin.evidence")}</h3>
       <ul className="cards">
         {[...matches.values()].map((match) => (
           <li key={match.id}>
@@ -198,10 +225,14 @@ function Matches({ account, data }: { account: string; data: Case }) {
               type="button"
               className="button quiet"
               aria-expanded={open === match.id}
-              aria-label={`${open === match.id ? "Hide" : "Show"} the evidence from ${match.name}`}
+              aria-label={
+                open === match.id
+                  ? t("admin.hideTheEvidenceFrom", { name: match.name })
+                  : t("admin.showTheEvidenceFrom", { name: match.name })
+              }
               onClick={() => setOpen(open === match.id ? undefined : match.id)}
             >
-              {open === match.id ? "Hide" : "Show"} the evidence
+              {open === match.id ? t("admin.hideTheEvidence") : t("admin.showTheEvidence")}
             </button>
             {open === match.id && <EvidenceOf account={account} match={match} />}
           </li>
@@ -224,38 +255,40 @@ function SanctionItem({
   const kind = KINDS[one.kind] ?? one.kind;
   return (
     <li>
-      <Heading title={kind} status={one.in_force ? "In force" : "Over"}>
-        {[moment(one.starts_at), lasts(one), `By ${one.issued_by ?? "a moderator who is gone"}`]
-          .filter(Boolean)
-          .join(" · ")}
+      <Heading title={kind} status={one.in_force ? t("admin.inForce") : t("admin.over")}>
+        {formatFacts([
+          moment(one.starts_at),
+          lasts(one),
+          t("admin.by2", { moderator: one.issued_by ?? t("admin.aModeratorWhoIsGone") }),
+        ])}
       </Heading>
       <p>{one.reason}</p>
       {one.in_force && (
         <button
           type="button"
           className="button quiet"
-          aria-label={`Lift the sanction: ${kind}`}
+          aria-label={t("admin.liftTheSanction", { kind })}
           disabled={busy}
-          onClick={() => decide(`sanctions/${one.id}/lift`, {}, "The sanction is lifted.")}
+          onClick={() => decide(`sanctions/${one.id}/lift`, {}, t("admin.theSanctionIsLifted"))}
         >
-          Lift the sanction
+          {t("admin.liftTheSanction2")}
         </button>
       )}
       {appeal && (
         <div className="notice">
-          <Heading title="Appeal" status={wordsFor(appeal.status)}>
+          <Heading title={t("admin.appeal")} status={wordsFor(appeal.status)}>
             {moment(appeal.created_at)}
           </Heading>
           <p>{appeal.text}</p>
           {appeal.status === "open" && one.own && <p className="hint">{REFUSALS.own_sanction}</p>}
           {appeal.status === "open" && !one.own && (
             <Choice
-              about={`the appeal against: ${kind}`}
+              about={t("admin.theAppealAgainst", { kind })}
               busy={busy}
-              yes="Grant and lift the sanction"
-              no="Reject"
+              yes={t("admin.grantAndLiftTheSanction")}
+              no={t("admin.reject")}
               onChoose={(granted) =>
-                decide(`appeals/${appeal.id}/decision`, { granted }, "The appeal is decided.")
+                decide(`appeals/${appeal.id}/decision`, { granted }, t("admin.theAppealIsDecided"))
               }
             />
           )}
@@ -290,7 +323,10 @@ function Choice(props: {
           key={String(yes)}
           type="button"
           className="button quiet"
-          aria-label={`${yes ? props.yes : props.no}: ${props.about}`}
+          aria-label={t("admin.choiceAbout", {
+            choice: yes ? props.yes : props.no,
+            about: props.about,
+          })}
           disabled={props.busy}
           onClick={() => props.onChoose(yes)}
         >
@@ -302,5 +338,5 @@ function Choice(props: {
 }
 
 function matchName(match: MatchRef | null): string {
-  return match ? `In ${match.name}` : "The match is gone";
+  return match ? t("admin.in", { name: match.name }) : t("admin.theMatchIsGone");
 }

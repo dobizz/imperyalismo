@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
+import { compareTexts, t } from "../../i18n";
 import { OfferSide, SolvencyStage } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Economy } from "../../net/view";
 import { formatAmount, formatMoney } from "../economy/amounts";
@@ -59,16 +60,12 @@ export function OfferForm({
     }
     // Cancelling gives back only what is left, so what has traded would be offered a second time.
     if (editing && !old) {
-      setWarning(
-        "The offer that you were changing is gone. It was traded in full or cancelled. Post this only if you want another offer.",
-      );
+      setWarning(t("market.theOfferThatYouWereChanging"));
       change({ editing: undefined });
       return;
     }
     if (editing && old && old.quantity !== editing.left) {
-      setWarning(
-        `Meanwhile part of the offer was traded, and ${formatAmount(old.quantity)} are left. Check the quantity and save again.`,
-      );
+      setWarning(t("market.meanwhilePartOfTheOfferWas", { quantity: formatAmount(old.quantity) }));
       change({ editing: { id: editing.id, left: old.quantity } });
       return;
     }
@@ -85,11 +82,11 @@ export function OfferForm({
   return (
     <section aria-labelledby={`${id}-title`} {...around}>
       <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>
-        {editing ? "Change an offer" : "New offer"}
+        {editing ? t("market.changeAnOffer") : t("market.newOffer")}
       </h3>
       <form className="stack" onSubmit={submit}>
         <fieldset className="row">
-          <legend>What do you want to do?</legend>
+          <legend>{t("market.whatDoYouWantToDo")}</legend>
           {[OfferSide.SELL, OfferSide.BUY].map((value) => (
             <label key={value} className="choice">
               <input
@@ -99,46 +96,42 @@ export function OfferForm({
                 checked={side === value}
                 onChange={() => change({ side: value })}
               />
-              {value === OfferSide.SELL ? "Sell" : "Buy"}
+              {value === OfferSide.SELL ? t("market.sell") : t("market.buy")}
             </label>
           ))}
         </fieldset>
         <GoodSelect
           {...{ goods, catalogue, good }}
           setGood={(key) => change({ good: key })}
-          none="Choose a good"
+          none={t("market.chooseAGood")}
           guide="good"
         />
         <Field
-          label="Quantity"
+          label={t("market.quantity")}
           guide="quantity"
           value={draft.quantity}
           typed={quantity}
           setValue={(text) => change({ quantity: text })}
-          hint="In whole units."
+          hint={t("market.inWholeUnits")}
         />
         <Field
-          label="Price for a unit, in ducats"
+          label={t("market.priceForAUnitInDucats")}
           guide="price"
           value={draft.price}
           typed={price}
           setValue={(text) => change({ price: text })}
-          hint={
-            buying
-              ? "The most you pay, with your own tariff, which goes to your treasury."
-              : "The least you get, after the tariff of the buyer."
-          }
+          hint={buying ? t("market.theMostYouPayWithYour") : t("market.theLeastYouGetAfterThe")}
         >
           {good && (
             <p>
               {last
-                ? `Last price: ${formatMoney(last.price)}, the average of an hour.`
-                : "No price is known from the last 48 hours."}
+                ? t("market.lastPriceTheAverageOfAn", { price: formatMoney(last.price) })
+                : t("market.noPriceIsKnownFromThe")}
             </p>
           )}
         </Field>
         <fieldset>
-          <legend>Who may take part?</legend>
+          <legend>{t("market.whoMayTakePart")}</legend>
           {[false, true].map((value) => (
             <label key={String(value)} className="choice">
               <input
@@ -147,7 +140,7 @@ export function OfferForm({
                 checked={restricted === value}
                 onChange={() => change({ restricted: value })}
               />
-              {value ? "Only nations that I choose" : "Everyone"}
+              {value ? t("market.onlyNationsThatIChoose") : t("market.everyone")}
             </label>
           ))}
           {restricted && (
@@ -156,15 +149,15 @@ export function OfferForm({
               setPartners={(next) => change({ partners: next })}
             />
           )}
-          {nobody && <p className="blocked">Choose at least one nation.</p>}
+          {nobody && <p className="blocked">{t("market.chooseAtLeastOneNation")}</p>}
         </fieldset>
         {(buying || good) && (
           <div>
             <p>
-              You have {listAmounts([{ good: asset, amount: has }], catalogue)}
-              {back > 0n &&
-                `, and get ${listAmounts([{ good: asset, amount: back }], catalogue)} back from the old offer`}
-              .
+              {t(back > 0n ? "market.youHaveAndGetBack" : "market.youHave", {
+                amount: listAmounts([{ good: asset, amount: has }], catalogue),
+                back: listAmounts([{ good: asset, amount: back }], catalogue),
+              })}
             </p>
             {needs && (
               <Needs needs={needs} has={has + back} name={listAmounts([needs], catalogue)} />
@@ -172,23 +165,14 @@ export function OfferForm({
           </div>
         )}
         {buying && economy.finances.stage !== SolvencyStage.SOLVENT && (
-          <p className="blocked">A nation with a debt cannot offer to buy.</p>
+          <p className="blocked">{t("market.aNationWithADebtCannot")}</p>
         )}
-        {buying && inDefault && (
-          <p className="blocked">
-            Your nation is in default on a loan. It cannot offer to buy until the loan is paid.
-          </p>
-        )}
-        {editing && (
-          <p className="notice">
-            Saving cancels the old offer and posts a new one. The new one comes after others with
-            the same price, because it is younger.
-          </p>
-        )}
+        {buying && inDefault && <p className="blocked">{t("market.yourNationIsInDefaultOn")}</p>}
+        {editing && <p className="notice">{t("market.savingCancelsTheOldOfferAnd")}</p>}
         {warning && <p role="alert">{warning}</p>}
         <div className="row">
           <button type="submit" className="button" data-guide="post" aria-disabled={busy}>
-            {editing ? "Save changes" : "Post offer"}
+            {editing ? t("market.saveChanges") : t("market.postOffer")}
           </button>
           {editing && !busy && (
             <button
@@ -196,13 +180,13 @@ export function OfferForm({
               className="button quiet"
               onClick={() => {
                 setDraft(EMPTY_DRAFT);
-                trading.setPage("Your offers");
+                trading.setPage(t("market.yourOffers"));
               }}
             >
-              Leave it as it is
+              {t("market.leaveItAsItIs")}
             </button>
           )}
-          {busy && <span className="hint">Sent…</span>}
+          {busy && <span className="hint">{t("market.sent")}</span>}
         </div>
       </form>
     </section>
@@ -212,8 +196,8 @@ export function OfferForm({
 function Needs({ needs, has, name }: { needs: Amount; has: bigint; name: string }) {
   return (
     <>
-      <p>This offer sets aside {name}.</p>
-      {needs.amount > has && <p className="blocked">That is more than you have.</p>}
+      <p>{t("market.thisOfferSetsAside", { name })}</p>
+      {needs.amount > has && <p className="blocked">{t("market.thatIsMoreThanYouHave")}</p>}
     </>
   );
 }
@@ -272,10 +256,10 @@ function Partners({
   setPartners: (partners: string[]) => void;
 }) {
   const all = [...market.partners.values()].sort((a, b) =>
-    nationName(a.nation).localeCompare(nationName(b.nation)),
+    compareTexts(nationName(a.nation), nationName(b.nation)),
   );
   return (
-    <fieldset aria-label="Partners">
+    <fieldset aria-label={t("market.partners")}>
       {all.map((partner) => {
         const { nation, tariff, tariffAbroad } = partner;
         const chosen = partners.includes(nation);
@@ -294,7 +278,7 @@ function Partners({
             <span>
               {nationName(nation)}{" "}
               <span className={closed ? "blocked" : "hint"}>
-                {closed || `tariff ${buying ? tariff : tariffAbroad}%`}
+                {closed || t("market.tariff", { tariff: buying ? tariff : tariffAbroad })}
               </span>
             </span>
           </label>

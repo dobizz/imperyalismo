@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { navigate } from "../../app/usePath";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { useCatalogue } from "../economy/catalogue";
 import { useAction } from "../lobby/useAction";
@@ -93,7 +94,11 @@ export function Guide({
         {before && <p>{STEP_WORDS[before].after?.(names)}</p>}
         <h2 id={id} ref={heading} tabIndex={-1}>
           <small>
-            {TITLE}, step {STEPS.indexOf(step) + 1} of {STEPS.length}
+            {t("tutorial.stepOf", {
+              title: TITLE,
+              step: STEPS.indexOf(step) + 1,
+              length: STEPS.length,
+            })}
           </small>{" "}
           {words.title}
         </h2>
@@ -108,13 +113,13 @@ export function Guide({
       <div className="row">
         {isTold(step) && (
           <button type="button" className="button" onClick={goOn}>
-            Go on
+            {t("tutorial.goOn")}
           </button>
         )}
         {step === "end" && <End match={match} />}
         {!isTold(step) && step !== "end" && (
           <button type="button" className="button quiet" onClick={goOn}>
-            Skip this step
+            {t("tutorial.skipThisStep")}
           </button>
         )}
         <button
@@ -125,7 +130,7 @@ export function Guide({
             button.current?.focus();
           }}
         >
-          Hide the guide
+          {t("tutorial.hideTheGuide")}
         </button>
       </div>
     </section>
@@ -148,7 +153,7 @@ function Next({
     <div className="next">
       <p role="status">{move && describeMove(move, names)}</p>
       <button type="button" className="button quiet" onClick={lead}>
-        Take me there
+        {t("tutorial.takeMeThere")}
       </button>
     </div>
   );
@@ -165,7 +170,7 @@ function End({ match }: { match: string }) {
   return (
     <>
       <button type="button" className="button" disabled={busy} onClick={() => go("/lobby/new")}>
-        End it and create a match
+        {t("tutorial.endItAndCreateAMatch")}
       </button>
       <button type="button" className="button quiet" disabled={busy} onClick={() => go("/")}>
         {OFFER.end}

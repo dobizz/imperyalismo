@@ -1,4 +1,6 @@
 /** Reports, sanctions, appeals and the cases of moderators, and the words for them. See "Moderation" in docs/design/anti-cheat.md. */
+
+import { formatFacts, formatMoment, formatNumber, t } from "../../i18n";
 import { matchApi } from "../lobby/lobby";
 
 export type SanctionKind = "warning" | "unranked" | "chat_mute" | "suspension" | "ban";
@@ -122,69 +124,69 @@ export const CASES_PAGE = "/admin";
 export const casePage = (account: string) => `/admin/cases/${account}`;
 
 /** The most characters of a report, a reason or an appeal. The server decides. */
-export const LONGEST = "2,000";
+export const LONGEST = 2000;
 
 export const REPORT_REASONS = [
-  ["cheating", "Cheating"],
-  ["abuse", "Insults or harassment"],
-  ["name", "An offensive name"],
-  ["other", "Something else"],
+  ["cheating", t("admin.cheating")],
+  ["abuse", t("admin.insultsOrHarassment")],
+  ["name", t("admin.anOffensiveName")],
+  ["other", t("admin.somethingElse")],
 ] as const;
 
 export const KINDS: Readonly<Record<SanctionKind, string>> = {
-  warning: "Warning",
-  unranked: "Removed from the ranking",
-  chat_mute: "Muted in the chat",
-  suspension: "Suspended",
-  ban: "Banned",
+  warning: t("admin.warning"),
+  unranked: t("admin.removedFromTheRanking"),
+  chat_mute: t("admin.mutedInTheChat"),
+  suspension: t("admin.suspended"),
+  ban: t("admin.banned"),
 };
 
 /** What a sanction does, for the player it is against. */
 export const EFFECTS: Readonly<Record<SanctionKind, string>> = {
-  warning: "It changes nothing for now.",
-  unranked: "You have no rank in the results of matches that end in this time.",
-  chat_mute: "You cannot send messages in matches.",
-  suspension: "You cannot play until it ends.",
-  ban: "You cannot play any more.",
+  warning: t("admin.itChangesNothingForNow"),
+  unranked: t("admin.youHaveNoRankInThe"),
+  chat_mute: t("admin.youCannotSendMessagesInMatches"),
+  suspension: t("admin.youCannotPlayUntilItEnds"),
+  ban: t("admin.youCannotPlayAnyMore"),
 };
 
 /** Texts for the refusals that only these pages get. */
 export const REFUSALS: Record<string, string> = {
-  not_found: "This does not exist, or you cannot see it.",
-  already_reported: "You have reported this player in this match already. We will look at it.",
-  too_many_reports: "You have sent many reports today. Please try again tomorrow.",
-  seat_changed: "Somebody else has this seat now. Look at the list again.",
-  invalid_text: `Write something, with at most ${LONGEST} characters.`,
-  invalid_sanction: "A sanction lasts from 1 to 365 days. Only a suspension needs a length.",
-  not_in_force: "This sanction is over already.",
-  already_appealed: "You have appealed against this already.",
-  own_report: "You made this report, so somebody else decides about it.",
-  own_sanction: "You issued this sanction, so somebody else decides about the appeal.",
-  already_decided: "Somebody has decided this already.",
+  not_found: t("admin.thisDoesNotExistOrYou"),
+  already_reported: t("admin.youHaveReportedThisPlayerIn"),
+  too_many_reports: t("admin.youHaveSentManyReportsToday"),
+  seat_changed: t("admin.somebodyElseHasThisSeatNow"),
+  invalid_text: t("admin.writeSomethingWithAtMostCharacters", { most: LONGEST }),
+  invalid_sanction: t("admin.aSanctionLastsFrom1To"),
+  not_in_force: t("admin.thisSanctionIsOverAlready"),
+  already_appealed: t("admin.youHaveAppealedAgainstThisAlready"),
+  own_report: t("admin.youMadeThisReportSoSomebody"),
+  own_sanction: t("admin.youIssuedThisSanctionSoSomebody"),
+  already_decided: t("admin.somebodyHasDecidedThisAlready"),
 };
 
 const WORDS = new Map([
-  ["open", "Waiting"],
-  ["actioned", "Acted on"],
-  ["dismissed", "Dismissed"],
-  ["granted", "Granted"],
-  ["rejected", "Rejected"],
+  ["open", t("admin.waiting")],
+  ["actioned", t("admin.actedOn")],
+  ["dismissed", t("admin.dismissed")],
+  ["granted", t("admin.granted")],
+  ["rejected", t("admin.rejected")],
   // Signals, see internal/anticheat.
-  ["hidden_targets", "Many orders at targets that are hidden or missing"],
-  ["constant_pace", "Orders at a constant pace"],
-  ["no_rest", "Days of play without a rest"],
-  ["one_sided_trades", "One-sided trades with one partner"],
-  ["malformed_messages", "Malformed messages"],
+  ["hidden_targets", t("admin.manyOrdersAtTargetsThatAre")],
+  ["constant_pace", t("admin.ordersAtAConstantPace")],
+  ["no_rest", t("admin.daysOfPlayWithoutARest")],
+  ["one_sided_trades", t("admin.oneSidedTradesWithOnePartner")],
+  ["malformed_messages", t("admin.malformedMessages")],
   // The audit trail.
-  ["account.find", "Searched for the account"],
-  ["case.open", "Opened the case"],
-  ["evidence.open", "Looked at the evidence of a match"],
-  ["sanction.issue", "Issued a sanction"],
-  ["sanction.lift", "Lifted a sanction"],
-  ["report.decide", "Decided about a report"],
-  ["signals.review", "Marked signals as looked at"],
-  ["appeal.decide", "Decided about an appeal"],
-  ["role.set", "An operator changed the role"],
+  ["account.find", t("admin.searchedForTheAccount")],
+  ["case.open", t("admin.openedTheCase")],
+  ["evidence.open", t("admin.lookedAtTheEvidenceOfA")],
+  ["sanction.issue", t("admin.issuedASanction")],
+  ["sanction.lift", t("admin.liftedASanction")],
+  ["report.decide", t("admin.decidedAboutAReport")],
+  ["signals.review", t("admin.markedSignalsAsLookedAt")],
+  ["appeal.decide", t("admin.decidedAboutAnAppeal")],
+  ["role.set", t("admin.anOperatorChangedTheRole")],
 ]);
 
 /** The words for a key of the server, or the key itself if it is newer than this client. */
@@ -201,27 +203,27 @@ const INTERNAL = new Set(["match", "report", "sanction", "appeal"]);
 
 /** Writes the facts of a signal or an event of the audit trail in one line. IDs are left out. */
 export function facts(details: Record<string, unknown>): string {
-  return Object.entries(details)
+  const all = Object.entries(details)
     .filter(([key, value]) => !INTERNAL.has(key) && value !== null && value !== "")
     .map(([key, value]) => {
-      const text = typeof value === "string" ? wordsFor(value) : Number(value).toLocaleString("en");
-      return `${key.replaceAll("_", " ")}: ${text}`;
-    })
-    .join(", ");
+      const text = typeof value === "string" ? wordsFor(value) : formatNumber(Number(value));
+      return t("admin.fact", { name: key.replaceAll("_", " "), value: text });
+    });
+  return formatFacts(all, ", ");
 }
 
 /** Until when a sanction lasts, or how it ended. */
 export function lasts(one: Pick<OwnSanction, "ends_at" | "lifted_at" | "kind">): string {
   if (one.lifted_at) {
-    return `Lifted on ${moment(one.lifted_at)}`;
+    return t("admin.liftedOn", { liftedat: moment(one.lifted_at) });
   }
   if (one.ends_at) {
-    return `Until ${moment(one.ends_at)}`;
+    return t("admin.until", { endsat: moment(one.ends_at) });
   }
-  return one.kind === "warning" ? "" : "Without an end";
+  return one.kind === "warning" ? "" : t("admin.withoutAnEnd");
 }
 
 /** A time of the server in the words of the player's own place. */
 export function moment(time: string): string {
-  return new Date(time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  return formatMoment(new Date(time));
 }

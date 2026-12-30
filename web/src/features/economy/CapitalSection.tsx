@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { t } from "../../i18n";
 import {
   Connection,
   type CapitalMove as Move,
@@ -37,7 +38,7 @@ export function CapitalSection({
   const target = [...economy.provinces.values()].find((other) => other.capitalMove)?.province;
   return (
     <section
-      aria-label="Capital"
+      aria-label={t("economy.capital")}
       onFocus={() => {
         inside.current = true;
       }}
@@ -46,23 +47,25 @@ export function CapitalSection({
       }}
     >
       <h3 ref={heading} tabIndex={-1}>
-        Capital
+        {t("economy.capital")}
       </h3>
-      {connection === Connection.CAPITAL && <p>This is the capital of your nation.</p>}
+      {connection === Connection.CAPITAL && <p>{t("economy.thisIsTheCapitalOfYour")}</p>}
       {target !== undefined && target !== key && (
-        <p>The capital is moving to {catalogue.province(target)}.</p>
+        <p>{t("economy.theCapitalIsMovingTo", { target: catalogue.province(target) })}</p>
       )}
       {capitalMove && <Progress of={capitalMove} catalogue={catalogue} move={move} />}
       {connection !== Connection.CAPITAL && target === undefined && occupied && (
-        <p>The capital cannot move here while another nation occupies the province.</p>
+        <p>{t("economy.theCapitalCannotMoveHereWhile")}</p>
       )}
       {connection !== Connection.CAPITAL && target === undefined && !occupied && (
         <>
           <p>
-            Your capital can move here. Goods, distances and administrative load then count from
-            here, and the old capital is a province like any other.
+            {t("economy.yourCapitalCanMoveHereGoods")}{" "}
             {catalogue.capitalMoveCost.length > 0 &&
-              ` It costs ${listAmounts(catalogue.capitalMoveCost, catalogue)} and takes ${duration(catalogue.capitalMoveMinutes)}.`}
+              t("economy.itCostsAndTakes", {
+                cost: listAmounts(catalogue.capitalMoveCost, catalogue),
+                time: duration(catalogue.capitalMoveMinutes),
+              })}
           </p>
           <div className="row">
             <button
@@ -71,9 +74,9 @@ export function CapitalSection({
               aria-disabled={move.ordering !== undefined}
               onClick={() => move.start(key)}
             >
-              Move the capital here
+              {t("economy.moveTheCapitalHere")}
             </button>
-            {move.ordering === key && <span className="hint">Sent…</span>}
+            {move.ordering === key && <span className="hint">{t("economy.sent")}</span>}
           </div>
         </>
       )}
@@ -93,12 +96,12 @@ function Progress({
   return (
     <>
       <p>
-        The capital is moving here: {done} of {needed} min done.{" "}
+        {t("economy.theCapitalIsMovingHereOf", { done, needed })}{" "}
         <span className={isStuck(wait) ? "blocked" : undefined}>
           {describeWait(wait, missing, catalogue)}
         </span>
       </p>
-      <progress value={done} max={needed} aria-label="Progress of the move" />
+      <progress value={done} max={needed} aria-label={t("economy.progressOfTheMove")} />
       <div className="row">
         <button
           type="button"
@@ -106,19 +109,17 @@ function Progress({
           aria-disabled={move.cancelling}
           onClick={move.cancel}
         >
-          Cancel the move
+          {t("economy.cancelTheMove")}
         </button>
-        {move.cancelling && <span className="hint">Cancelling…</span>}
+        {move.cancelling && <span className="hint">{t("economy.cancelling")}</span>}
       </div>
-      <p className="hint">
-        If you cancel it, or lose the province, you get back the part of its cost for the work that
-        is not done.
-      </p>
+      <p className="hint">{t("economy.ifYouCancelItOrLose")}</p>
     </>
   );
 }
 
 function duration(minutes: number): string {
-  const [count, unit] = minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
-  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+  return minutes % 60 === 0
+    ? t("economy.hours", { count: minutes / 60 })
+    : t("economy.minutes", { count: minutes });
 }

@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
+import { compareTexts, formatFacts, t } from "../../i18n";
 import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import type { TradePartner } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
@@ -24,23 +25,20 @@ export function PartnersPage({
   const partners = [...market.partners.values()]
     .map((partner) => ({ partner, name: nationName(partner.nation) }))
     .filter(({ name }) => name.toLocaleLowerCase().includes(wanted))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareTexts(a.name, b.name));
   return (
     <section aria-labelledby={`${id}-title`} {...around}>
       <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>
-        Partners
+        {t("market.partners")}
       </h3>
-      <p className="hint">
-        A tariff comes out of what the seller receives, and goes to the treasury of the importer. So
-        your partner pays your tariff, and you pay theirs.
-      </p>
+      <p className="hint">{t("market.aTariffComesOutOfWhat")}</p>
       {many && (
         <div>
-          <label htmlFor={id}>Find a nation</label>
+          <label htmlFor={id}>{t("market.findANation")}</label>
           <input id={id} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
       )}
-      {partners.length === 0 && <p>No nation has such a name.</p>}
+      {partners.length === 0 && <p>{t("market.noNationHasSuchAName")}</p>}
       <ul className="entries">
         {partners.map(({ partner, name }) => (
           <Partner key={partner.nation} {...{ partner, name, trading, store }} />
@@ -67,12 +65,12 @@ function describeTrade(
   byCongress: boolean,
 ): string {
   if (byCongress) {
-    return "Closed by the Congress";
+    return t("market.closedByTheCongress");
   }
   if (embargo) {
-    return embargoAbroad ? `Closed by you and by ${name}` : "Closed by you";
+    return embargoAbroad ? t("market.closedByYouAndBy", { name }) : t("market.closedByYou");
   }
-  return embargoAbroad ? `Closed by ${name}` : "Open";
+  return embargoAbroad ? t("market.closedBy", { name }) : t("market.open");
 }
 
 interface PartnerProps {
@@ -91,18 +89,19 @@ function Partner(props: PartnerProps) {
     <li aria-labelledby={id}>
       <strong id={id}>{name}</strong>
       <dl className="facts">
-        <dt>Your tariff</dt>
-        <dd>{tariff}% on what you buy from them</dd>
-        <dt>Their tariff</dt>
-        <dd>{tariffAbroad}% on what they buy from you</dd>
-        <dt>Trade</dt>
+        <dt>{t("market.yourTariff")}</dt>
+        <dd>{t("market.onWhatYouBuyFromThem", { tariff })}</dd>
+        <dt>{t("market.theirTariff")}</dt>
+        <dd>{t("market.onWhatTheyBuyFromYou", { tariffAbroad })}</dd>
+        <dt>{t("market.trade")}</dt>
         <dd className={embargo || embargoAbroad ? "blocked" : undefined}>
           {describeTrade(partner, name, byCongress)}
         </dd>
       </dl>
       <details>
         <summary>
-          Tariff and trade<span className="unseen"> with {name}</span>
+          {t("market.tariffAndTrade")}
+          <span className="unseen"> {t("market.with", { name })}</span>
         </summary>
         <div className="stack">
           <Tariff {...props} />
@@ -128,7 +127,7 @@ function Tariff({ partner: { nation }, name, trading }: PartnerProps) {
   return (
     <form className="stack" onSubmit={submit}>
       <div>
-        <label htmlFor={id}>Your new tariff on {name}, in percent</label>
+        <label htmlFor={id}>{t("market.yourNewTariffOnInPercent", { name })}</label>
         <input
           id={id}
           required
@@ -141,13 +140,17 @@ function Tariff({ partner: { nation }, name, trading }: PartnerProps) {
         />
         <p id={`${id}-hint`} className={wrong ? "blocked" : "hint"}>
           {wrong
-            ? "Write a whole number, such as 15."
-            : `A whole number from ${RULES.leastTariff} to ${RULES.mostTariff}. The usual tariff is ${RULES.usualTariff}%.`}
+            ? t("market.writeAWholeNumberSuchAs")
+            : t("market.aWholeNumberFromToThe", {
+                leastTariff: RULES.leastTariff,
+                mostTariff: RULES.mostTariff,
+                usualTariff: RULES.usualTariff,
+              })}
         </p>
       </div>
       <div className="row">
         <button type="submit" className="button" aria-disabled={busy}>
-          Set tariff
+          {t("market.setTariff")}
         </button>
         <button
           type="button"
@@ -155,9 +158,9 @@ function Tariff({ partner: { nation }, name, trading }: PartnerProps) {
           aria-disabled={busy}
           onClick={() => busy || trading.setTariff(nation)}
         >
-          Back to the usual tariff
+          {t("market.backToTheUsualTariff")}
         </button>
-        {busy && <span className="hint">Sent…</span>}
+        {busy && <span className="hint">{t("market.sent")}</span>}
       </div>
     </form>
   );
@@ -205,24 +208,27 @@ function Embargo({ partner, name, trading, store }: PartnerProps) {
             }
           }}
         >
-          {embargo ? "Open trade" : "Close trade"}
+          {embargo ? t("market.openTrade") : t("market.closeTrade")}
         </button>
-        {busy && <span className="hint">Sent…</span>}
+        {busy && <span className="hint">{t("market.sent")}</span>}
       </div>
       <p id={`${id}-note`} className="hint">
-        {byCongress && "The Congress keeps this trade closed, whatever you set. "}
-        {wait > 0 && `You can change this again ${describeTime(wait)}. `}
-        {embargo &&
-          `Opening does not mend the relation${embargoAbroad ? `, and trade stays closed while ${name} keeps it closed` : ""}.`}
+        {formatFacts(
+          [
+            byCongress && t("market.theCongressKeepsThisTradeClosed"),
+            wait > 0 && t("market.youCanChangeThisAgain", { time: describeTime(wait) }),
+            embargo &&
+              (embargoAbroad
+                ? t("market.openingDoesNotMendAndStaysClosed", { name })
+                : t("market.openingDoesNotMendTheRelation")),
+          ],
+          " ",
+        )}
       </p>
       {confirming && (
         <fieldset className="notice stack">
-          <legend>Close trade with {name}?</legend>
-          <p>
-            Your offers and theirs no longer match, and you no longer see each other's. Goods under
-            way still arrive. The relation suffers, and you cannot change this again for{" "}
-            {RULES.embargoHours} hours.
-          </p>
+          <legend>{t("market.closeTradeWith", { name })}</legend>
+          <p>{t("market.yourOffersAndTheirsNoLonger", { hours: RULES.embargoHours })}</p>
           <div className="row">
             <button
               type="button"
@@ -232,10 +238,10 @@ function Embargo({ partner, name, trading, store }: PartnerProps) {
                 trading.setEmbargo(nation, true);
               }}
             >
-              Yes, close trade
+              {t("market.yesCloseTrade")}
             </button>
             <button type="button" className="button quiet" onClick={answer}>
-              Keep trade open
+              {t("market.keepTradeOpen")}
             </button>
           </div>
         </fieldset>

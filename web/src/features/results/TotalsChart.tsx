@@ -1,3 +1,4 @@
+import { formatFacts, t } from "../../i18n";
 import { type Day, dayOf, type Names, nationOf, type Place } from "./results";
 
 // In the units of the drawing, which is as wide as a phone.
@@ -54,10 +55,10 @@ export function TotalsChart({
         className="chart"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`Chart of the total score of each nation by day, at most ${most}. The table has all numbers.`}
+        aria-label={t("results.chartOfTheTotalScoreOf", { most })}
       >
         <text x={LEFT} y={12}>
-          Total score, at most {most}
+          {t("results.totalScoreAtMost", { most })}
         </text>
         <path className="axis" d={`M${LEFT} ${BOTTOM}H${WIDTH - LEFT}`} />
         {lines.map(({ place, style, points }) => (
@@ -75,18 +76,23 @@ export function TotalsChart({
           </g>
         ))}
         <text x={LEFT} y={HEIGHT - 4}>
-          Day {dayOf(first)}
+          {t("results.day2", { day: dayOf(first) })}
         </text>
         {last !== first && (
           <text x={WIDTH - LEFT} y={HEIGHT - 4} textAnchor="end">
-            Day {dayOf(last)}
+            {t("results.day2", { day: dayOf(last) })}
           </text>
         )}
       </svg>
       <figcaption className="hint">
-        {own && `Thick line: ${nationOf(own, names)}, your nation. `}
-        {best && `Dashed line: ${nationOf(best, names)}, the winner. `}
-        Thin lines: the other nations.
+        {formatFacts(
+          [
+            own && t("results.thickLineYourNation", { own: nationOf(own, names) }),
+            best && t("results.dashedLineTheWinner", { best: nationOf(best, names) }),
+            t("results.thinLinesTheOtherNations"),
+          ],
+          " ",
+        )}
       </figcaption>
     </figure>
   );

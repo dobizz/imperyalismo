@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { t } from "../../i18n";
 import { request } from "../../net/api";
 import { AboutNames } from "../encyclopedia/NameLink";
 import { PremiumLink } from "../store/PremiumLink";
@@ -15,8 +16,7 @@ interface Props {
 /** Reserves a nation. Without the entitlement it says so, and that nothing is lost by it. */
 export function NationPicker({ match, nations, onChange }: Props) {
   const { busy, problem, refusal, run } = useAction({
-    premium_required:
-      "Reserving a nation is a premium feature, which your account does not have. You still play: you get a random free nation when the match starts.",
+    premium_required: t("lobby.reservingANationIsAPremium"),
   });
   // Only for the link beside the list. The form has the choice itself.
   const [chosen, setChosen] = useState<string>();
@@ -33,13 +33,11 @@ export function NationPicker({ match, nations, onChange }: Props) {
 
   return (
     <form onSubmit={submit}>
-      <h3>Your nation</h3>
+      <h3>{t("lobby.yourNation")}</h3>
       <p id="nation-hint">
-        {own
-          ? "Your nation is reserved. You can still change it until the match starts."
-          : "You get a random free nation when the match starts. A premium account can reserve one instead. The nations are meant to be equally strong, so this is a matter of taste."}
+        {own ? t("lobby.yourNationIsReservedYouCan") : t("lobby.youGetARandomFreeNation")}
       </p>
-      <label htmlFor="nation">Nation</label>
+      <label htmlFor="nation">{t("lobby.nation")}</label>
       <div className="row">
         <select
           id="nation"
@@ -50,16 +48,16 @@ export function NationPicker({ match, nations, onChange }: Props) {
           onChange={(event) => setChosen(event.target.value)}
           aria-describedby="nation-hint nation-problem"
         >
-          <option value="">Choose…</option>
+          <option value="">{t("lobby.choose")}</option>
           {nations.map(({ key, name }) => (
             <option key={key} value={key} disabled={taken.has(key)}>
-              {taken.has(key) ? `${name}, taken` : name}
+              {taken.has(key) ? t("lobby.taken", { name }) : name}
             </option>
           ))}
         </select>
         <AboutNames text={nations.find(({ key }) => key === (chosen ?? own))?.name ?? ""} />
         <button type="submit" className="button quiet" disabled={busy}>
-          Reserve
+          {t("lobby.reserve")}
         </button>
       </div>
       <p id="nation-problem" role="alert">

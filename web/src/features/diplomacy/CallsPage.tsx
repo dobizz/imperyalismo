@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatFacts, t } from "../../i18n";
 import type { CallToWar } from "../../net/gen/imperyalismo/v1/server_pb";
 import { useFallbackFocus } from "../market/shared";
 import { type PageProps, Question, timeTo, useFocusAfter } from "./shared";
@@ -18,11 +19,11 @@ export function Calls({ calls, ...props }: PageProps & { calls: readonly CallToW
   const { heading, around } = useFallbackFocus();
   const { nationName, minute } = props;
   return (
-    <section aria-label="Calls to arms" {...around}>
+    <section aria-label={t("diplomacy.callsToArms")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Calls to arms
+        {t("diplomacy.callsToArms")}
       </h3>
-      {calls.length === 0 && <p>Nobody is called to a war.</p>}
+      {calls.length === 0 && <p>{t("diplomacy.nobodyIsCalledToAWar")}</p>}
       <ul className="entries">
         {calls.map((call) => {
           const { nation, enemy, received, untilTick } = call;
@@ -32,8 +33,11 @@ export function Calls({ calls, ...props }: PageProps & { calls: readonly CallToW
                 <Received {...props} call={call} />
               ) : (
                 <p>
-                  You have called {nationName(nation)} against {nationName(enemy)}. They have
-                  another {timeTo(untilTick, minute)} to answer.
+                  {t("diplomacy.youHaveCalledAgainstTheyHave", {
+                    nation: nationName(nation),
+                    enemy: nationName(enemy),
+                    untilTick: timeTo(untilTick, minute),
+                  })}
                 </p>
               )}
             </li>
@@ -55,19 +59,25 @@ function Received({ call, ...props }: PageProps & { call: CallToWar }) {
   const busy = diplomacy.answering.includes(`${nation} ${enemy}`);
   const joining =
     pact === undefined
-      ? `You are at war with ${target} at once. The defence of an ally is a cause, so it costs neither reputation nor unrest.`
-      : `You have a pact with ${target}${pactName(pact.kind) ? "" : ", or left one a short while ago"}, so this gives them notice, and the war starts later by itself. The notice ends the pact, and one closer than a non-aggression pact counts as broken by you.`;
-  const loses =
-    vassals.get(nation)?.overlord === own
-      ? "frees them at once: they are no longer your vassal"
-      : "ends your defensive pact or alliance with them";
+      ? t("diplomacy.youAreAtWarWithAt", { target })
+      : t("diplomacy.youHaveAPactWithSo", { target, pact: pactName(pact.kind) ? "now" : "left" });
   const refusing = binding
-    ? `This call binds you. Refusing${
-        rules
-          ? ` costs ${signed(rules.relation_call_refused)} relation with ${caller} and ${signed(rules.reputation_call_refused)} reputation, and`
-          : ""
-      } ${loses}.`
-    : "This call does not bind you, so refusing costs and ends nothing.";
+    ? formatFacts(
+        [
+          t("diplomacy.thisCallBindsYou"),
+          vassals.get(nation)?.overlord === own
+            ? t("diplomacy.refusingFreesThem")
+            : t("diplomacy.refusingEndsYourPact"),
+          rules &&
+            t("diplomacy.refusingCosts", {
+              relation: signed(rules.relation_call_refused),
+              caller,
+              reputation: signed(rules.reputation_call_refused),
+            }),
+        ],
+        " ",
+      )
+    : t("diplomacy.thisCallDoesNotBindYou");
   const answer = (join: boolean) => {
     setAsking(undefined);
     diplomacy.answerCall(nation, enemy, join);
@@ -75,15 +85,21 @@ function Received({ call, ...props }: PageProps & { call: CallToWar }) {
   return (
     <>
       <h4 ref={heading} tabIndex={-1}>
-        {caller} calls you to war against {target}
+        {t("diplomacy.callsYouToWarAgainst", { caller, target })}
       </h4>
-      <p>You have another {timeTo(untilTick, minute)} to answer. Silence is a refusal.</p>
+      <p>
+        {t("diplomacy.youHaveAnotherToAnswerSilence", { untilTick: timeTo(untilTick, minute) })}
+      </p>
       <p className={binding ? "blocked" : undefined}>{refusing}</p>
       {asking ? (
         <Question
-          title={asking === "join" ? `Join the war against ${target}?` : `Refuse ${caller}?`}
-          yes={asking === "join" ? "Yes, join the war" : "Yes, refuse"}
-          no="Not now"
+          title={
+            asking === "join"
+              ? t("diplomacy.joinTheWarAgainst", { target })
+              : t("diplomacy.refuse", { caller })
+          }
+          yes={asking === "join" ? t("diplomacy.yesJoinTheWar") : t("diplomacy.yesRefuse")}
+          no={t("diplomacy.notNow")}
           danger
           onYes={() => answer(asking === "join")}
           onNo={() => setAsking(undefined)}
@@ -94,10 +110,13 @@ function Received({ call, ...props }: PageProps & { call: CallToWar }) {
             <>
               <p>{joining}</p>
               <p>
-                Trade between you and {target} closes, and all your treaties with them end as broken
-                by you.
+                {t("diplomacy.tradeBetweenYouAndClosesAnd", { target })}{" "}
                 {rules &&
-                  ` An honoured call brings ${signed(rules.relation_call_honoured)} relation with ${caller} and ${signed(rules.reputation_call_honoured)} reputation.`}
+                  t("diplomacy.anHonouredCallBringsRelationWith", {
+                    relation: signed(rules.relation_call_honoured),
+                    caller,
+                    reputation: signed(rules.reputation_call_honoured),
+                  })}
               </p>
             </>
           )}
@@ -112,13 +131,11 @@ function Received({ call, ...props }: PageProps & { call: CallToWar }) {
               aria-disabled={busy}
               onClick={() => busy || setAsking(kind)}
             >
-              {kind === "join" ? "Join" : "Refuse"}{" "}
-              <span className="unseen">
-                the call of {caller} against {target}
-              </span>
+              {kind === "join" ? t("diplomacy.join") : t("diplomacy.refuse2")}{" "}
+              <span className="unseen">{t("diplomacy.theCallOfAgainst", { caller, target })}</span>
             </button>
           ))}
-          {busy && <span className="hint">Sent…</span>}
+          {busy && <span className="hint">{t("diplomacy.sent")}</span>}
         </div>
       )}
     </>
@@ -128,18 +145,17 @@ function Received({ call, ...props }: PageProps & { call: CallToWar }) {
 function Notices({ obligations, nationName, minute }: PageProps) {
   const notices = obligations?.notices ?? [];
   return (
-    <section aria-label="Notices of war">
-      <h3>Notices of war</h3>
-      {notices.length === 0 && <p>Nobody has given notice of war.</p>}
+    <section aria-label={t("diplomacy.noticesOfWar")}>
+      <h3>{t("diplomacy.noticesOfWar")}</h3>
+      {notices.length === 0 && <p>{t("diplomacy.nobodyHasGivenNoticeOfWar")}</p>}
       <ul className="entries">
         {notices.map(({ nation, given, startTick }) => (
           <li key={`${given} ${nation}`}>
             <p className={given ? undefined : "blocked"}>
               {given
-                ? `You have given ${nationName(nation)} notice.`
-                : `${nationName(nation)} has given you notice.`}{" "}
-              The war starts by itself in {timeTo(startTick, minute)}, unless the two of you sign a
-              pact before then.
+                ? t("diplomacy.youHaveGivenNotice", { nation: nationName(nation) })
+                : t("diplomacy.hasGivenYouNotice", { nation: nationName(nation) })}{" "}
+              {t("diplomacy.theWarStartsByItselfIn", { time: timeTo(startTick, minute) })}
             </p>
           </li>
         ))}

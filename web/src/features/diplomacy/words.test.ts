@@ -57,7 +57,7 @@ test.each([
       value: { payer: SENDER, asset: { case: "money", value: 1_000n }, everyHours: 1, times: 9 },
     },
     "give",
-    "1 ducats every 1 hour, 9 times",
+    "1 ducat every 1 hour, 9 times",
   ],
   [
     {
@@ -65,7 +65,7 @@ test.each([
       value: { lender: OTHER, amount: 1_000n, repayment: 2_000n, everyHours: 5, instalments: 4 },
     },
     "get",
-    "a loan of 1 ducats, paid back as 2 ducats in 4 instalments, one every 5 hours",
+    "a loan of 1 ducat, paid back as 2 ducats in 4 instalments, one every 5 hours",
   ],
   [
     { case: "embargo", value: { sender: true, nation: "japan", hours: 24 } },
@@ -124,7 +124,7 @@ test("says how a subsidy or loan stands", () => {
   const say = (changes: object) =>
     describeContract(
       create(ContractSchema, { good: "tea", left: 4_000n, instalments: 2, ...changes }),
-      "in 5 min",
+      "5 min",
       names.catalogue,
     );
   expect(say({})).toBe("4 tea left, in 2 instalments, the next in 5 min");

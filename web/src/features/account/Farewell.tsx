@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { t } from "../../i18n";
 
 /** Shown once after an account is deleted. `next` ends the login at the sign-in service. */
 export function Farewell({ next }: { next: string }) {
@@ -8,14 +9,11 @@ export function Farewell({ next }: { next: string }) {
   return (
     <>
       <h2 ref={heading} tabIndex={-1}>
-        Your account is deleted
+        {t("account.yourAccountIsDeleted")}
       </h2>
-      <p>
-        The sign-in service still knows your login, so you can come back and start a new account.
-        Sign out there too if other people use this computer.
-      </p>
+      <p>{t("account.theSignInServiceStillKnows")}</p>
       <a className="button" href={next}>
-        Finish signing out
+        {t("account.finishSigningOut")}
       </a>
     </>
   );

@@ -1,4 +1,5 @@
 import { type PointerEvent, useEffect, useState } from "react";
+import { t } from "../i18n";
 import type { EventBridge } from "./bridge";
 import type { Box } from "./camera";
 
@@ -32,7 +33,7 @@ export function Minimap({ bridge }: { bridge: EventBridge }) {
   }
   return (
     <section
-      aria-label="Minimap"
+      aria-label={t("map.minimap")}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         moveCamera(event);

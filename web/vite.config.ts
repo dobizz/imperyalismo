@@ -25,8 +25,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // Every name in every test opens its page.
-    setupFiles: ["src/features/encyclopedia/testNames.ts"],
+    // Every text in every test comes from the translation files, and every name opens its page.
+    globalSetup: ["src/i18n/check/setupLiterals.ts"],
+    setupFiles: ["src/i18n/testTexts.ts", "src/features/encyclopedia/testNames.ts"],
     // Otherwise style sheets read as empty, and app.css.test.ts could not check the colors.
     css: true,
     coverage: {

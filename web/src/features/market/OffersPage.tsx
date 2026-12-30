@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { compareTexts, t } from "../../i18n";
 import { OfferSide } from "../../net/gen/imperyalismo/v1/server_pb";
 import { formatAmount } from "../economy/amounts";
 import { joined } from "../economy/catalogue";
@@ -18,7 +19,7 @@ export function OffersPage({
   const id = useId();
   const [partner, setPartner] = useState("");
   const partners = [...market.partners.values()].sort((a, b) =>
-    nationName(a.nation).localeCompare(nationName(b.nation)),
+    compareTexts(nationName(a.nation), nationName(b.nation)),
   );
   const chosen = market.partners.get(partner);
   const closed = partners.filter(
@@ -46,11 +47,11 @@ export function OffersPage({
   return (
     <>
       <div className="filters">
-        <GoodSelect {...{ goods, catalogue, good, setGood }} none="All goods" />
+        <GoodSelect {...{ goods, catalogue, good, setGood }} none={t("market.allGoods")} />
         <div>
-          <label htmlFor={id}>Partner</label>
+          <label htmlFor={id}>{t("market.partner")}</label>
           <select id={id} value={partner} onChange={(event) => setPartner(event.target.value)}>
-            <option value="">All nations</option>
+            <option value="">{t("market.allNations")}</option>
             {partners.map(({ nation }) => (
               <option key={nation} value={nation}>
                 {nationName(nation)}
@@ -61,18 +62,28 @@ export function OffersPage({
       </div>
       {chosen && (
         <p>
-          Your tariff on what you buy from {nationName(partner)}: {chosen.tariff}%. Theirs on what
-          they buy from you: {chosen.tariffAbroad}%.
+          {t("market.yourTariffOnWhatYouBuy", {
+            partner: nationName(partner),
+            tariff: chosen.tariff,
+            tariffAbroad: chosen.tariffAbroad,
+          })}
         </p>
       )}
       {closed.length > 0 && (
         <p className="blocked">
-          You cannot trade with{" "}
-          {joined(closed.map((other) => `${nationName(other.nation)} (${describeEmbargo(other)})`))}
-          .
+          {t("market.youCannotTradeWith", {
+            nations: joined(
+              closed.map((other) =>
+                t("market.closedPartner", {
+                  name: nationName(other.nation),
+                  why: describeEmbargo(other),
+                }),
+              ),
+            ),
+          })}
         </p>
       )}
-      {groups.length === 0 && <p>No other nation has such an offer for you now.</p>}
+      {groups.length === 0 && <p>{t("market.noOtherNationHasSuchAn")}</p>}
       {groups.map(({ key, side, deals }) => (
         <Deals
           key={`${side} ${key}`}
@@ -82,11 +93,7 @@ export function OffersPage({
           take={(deal) => take(side, deal)}
         />
       ))}
-      <p className="hint">
-        Prices are limits, in ducats for a unit. The buyer pays the tariff on top of what the seller
-        gets, and it goes to the buyer's treasury. The market trades once a minute, halfway between
-        the two limits.
-      </p>
+      <p className="hint">{t("market.pricesAreLimitsInDucatsFor")}</p>
     </>
   );
 }
@@ -107,14 +114,14 @@ function Deals({
   return (
     <table>
       <caption>
-        <h3>{selling ? `${name} for sale` : `${name} wanted`}</h3>
+        <h3>{selling ? t("market.forSale", { name }) : t("market.wanted", { name })}</h3>
       </caption>
       <thead>
         <tr>
-          <th scope="col">Nation</th>
-          <th scope="col">Quantity</th>
-          <th scope="col">Price</th>
-          <th scope="col">{selling ? "With tariff" : "After tariff"}</th>
+          <th scope="col">{t("market.nation")}</th>
+          <th scope="col">{t("market.quantity")}</th>
+          <th scope="col">{t("market.price")}</th>
+          <th scope="col">{selling ? t("market.withTariff") : t("market.afterTariff")}</th>
         </tr>
       </thead>
       <tbody>
@@ -125,16 +132,20 @@ function Deals({
             <tr key={String(offer.id)}>
               <th scope="row">
                 {nation}
-                <p className="hint">Tariff {tariff}%</p>
+                <p className="hint">{t("market.tariff2", { tariff })}</p>
                 <button
                   type="button"
                   className="button quiet"
-                  aria-label={`${selling ? "Buy" : "Sell"} ${name}: ${nation}, ${formatAmount(offer.price)}`}
+                  aria-label={t(selling ? "market.buyFrom" : "market.sellTo", {
+                    good: name,
+                    nation,
+                    price: formatAmount(offer.price),
+                  })}
                   // Below a thousandth of a ducat there is nothing to ask for.
                   disabled={price === 0n}
                   onClick={() => take(deal)}
                 >
-                  {selling ? "Buy" : "Sell"}
+                  {selling ? t("market.buy") : t("market.sell")}
                 </button>
               </th>
               <td>{formatAmount(offer.quantity)}</td>

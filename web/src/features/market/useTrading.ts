@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { t } from "../../i18n";
 import type { Intention, MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
 import { type Draft, EMPTY_DRAFT } from "./offers";
 import { describeLostOffer, describeMarketProblem } from "./words";
 
 type Post = Extract<Intention, { case: "postOffer" }>["value"];
-export type Page = "Offers" | "Your offers" | "New offer" | "Prices" | "Partners";
+/** The pages of the market by their names, which the panel shows and the guide of the tutorial points at. */
+export type Page = string;
 
 /**
  * What the player does on the market. It outlives the panel, so that closing that in the middle of a
@@ -14,7 +16,7 @@ export type Page = "Offers" | "Your offers" | "New offer" | "Prices" | "Partners
 export function useTrading(store: MatchStore) {
   const orders = useOrders(store);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
-  const [page, setPage] = useState<Page>("Offers");
+  const [page, setPage] = useState<Page>(t("market.offers"));
   /** What the player has typed as the new tariff for each partner. */
   const [rates, setRates] = useState<Readonly<Record<string, string>>>({});
 
@@ -34,7 +36,7 @@ export function useTrading(store: MatchStore) {
     const post: Intention = { case: "postOffer", value: terms };
     if (await orders.send(post, old ? describeLostOffer : describeMarketProblem)) {
       setDraft((now) => (now === sent ? EMPTY_DRAFT : now));
-      setPage((now) => (now === "New offer" ? "Your offers" : now));
+      setPage((now) => (now === t("market.newOffer") ? t("market.yourOffers") : now));
     }
   }
 
@@ -60,7 +62,7 @@ export function useTrading(store: MatchStore) {
     start(next: Draft) {
       orders.forget();
       setDraft(next);
-      setPage("New offer");
+      setPage(t("market.newOffer"));
     },
     submit,
     cancel,

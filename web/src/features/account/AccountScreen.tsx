@@ -1,14 +1,20 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "../../app/Link";
+import { t } from "../../i18n";
 import { ApiError, request } from "../../net/api";
 import { OwnSanctions } from "../admin/OwnSanctions";
+import { PageHeading } from "../lobby/PageHeading";
 import { STORE } from "../store/store";
 import { AlertsForm } from "./AlertsForm";
+import { LanguageChoice } from "./LanguageChoice";
 import type { User } from "./useSession";
 
+/** What the server waits for, in every language. */
+const WORD = "DELETE";
+
 const refusals = new Map([
-  ["not_confirmed", "Type DELETE in capital letters to confirm."],
-  ["not_signed_in", "You are no longer signed in. Reload the page."],
+  ["not_confirmed", t("account.typeDeleteInCapitalLettersTo", { word: WORD })],
+  ["not_signed_in", t("account.youAreNoLongerSignedIn")],
 ]);
 
 interface Props {
@@ -21,22 +27,25 @@ interface Props {
 export function AccountScreen({ user, onDeleted }: Props) {
   return (
     <>
-      <h2>Your account</h2>
+      <PageHeading>{t("account.yourAccount")}</PageHeading>
       <p>
-        Name: {user.display_name || "not chosen yet"}
+        {user.display_name
+          ? t("account.name", { name: user.display_name })
+          : t("account.nameNotChosenYet")}
         <br />
-        Email: {user.email || "not known"}
+        {user.email ? t("account.email", { email: user.email }) : t("account.emailNotKnown")}
       </p>
       <OwnSanctions all />
-      <h3>Purchases and subscription</h3>
+      <h3>{t("account.purchasesAndSubscription")}</h3>
       <p>
-        <Link to={STORE}>See, buy or cancel in the store</Link>
+        <Link to={STORE}>{t("account.seeBuyOrCancelInThe")}</Link>
       </p>
+      <LanguageChoice />
       <AlertsForm email={user.email} />
-      <h3>Your data</h3>
-      <p>Get everything the game stores about you as a JSON file.</p>
+      <h3>{t("account.yourData")}</h3>
+      <p>{t("account.getEverythingTheGameStoresAbout")}</p>
       <a className="button quiet" href="/api/account/export" download>
-        Download my data
+        {t("account.downloadMyData")}
       </a>
       <DeleteForm onDeleted={onDeleted} />
     </>
@@ -59,20 +68,16 @@ function DeleteForm({ onDeleted }: Pick<Props, "onDeleted">) {
       onDeleted(redirect);
     } catch (error) {
       const code = error instanceof ApiError ? error.code : "";
-      setProblem(refusals.get(code) ?? "The account could not be deleted. Please try again.");
+      setProblem(refusals.get(code) ?? t("account.theAccountCouldNotBeDeleted"));
       setDeleting(false);
     }
   }
 
   return (
     <form onSubmit={remove}>
-      <h3>Delete your account</h3>
-      <p id="delete-effects">
-        This removes your name, email, login and everything you unlocked, and signs you out
-        everywhere. A bot takes over your nations. Matches of yours that have not started are
-        cancelled. This cannot be undone.
-      </p>
-      <label htmlFor="confirm">Type DELETE to confirm</label>
+      <h3>{t("account.deleteYourAccount")}</h3>
+      <p id="delete-effects">{t("account.thisRemovesYourNameEmailLogin")}</p>
+      <label htmlFor="confirm">{t("account.typeDeleteToConfirm", { word: WORD })}</label>
       <input
         id="confirm"
         name="confirm"
@@ -85,7 +90,7 @@ function DeleteForm({ onDeleted }: Pick<Props, "onDeleted">) {
         {problem}
       </p>
       <button type="submit" className="button danger" disabled={deleting}>
-        Delete my account
+        {t("account.deleteMyAccount")}
       </button>
     </form>
   );

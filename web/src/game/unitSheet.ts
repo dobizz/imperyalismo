@@ -1,5 +1,6 @@
 // Puts everything that units are drawn with on one canvas, because the graphics card draws them all
 // from one texture. A unit is a plate in the colour of its owner, and on it the shape of its class.
+
 import { KINDS, MORE, PLAIN } from "./figures";
 
 /** Powers of two, for the smaller copies that zooming out needs. */

@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
+import { compareTexts, inText, t } from "../../i18n";
 import { OfferSide, type OwnOffer } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { formatAmount, formatMoney } from "../economy/amounts";
-import { joined } from "../economy/catalogue";
-import { formatTicks } from "../technology/time";
+import { joined, listAmounts } from "../economy/catalogue";
+import { formatMinutes } from "../technology/time";
 import { toText } from "./offers";
 import { describeTime, type PageProps, TICKS_PER_MINUTE, useFallbackFocus } from "./shared";
 
@@ -13,12 +14,14 @@ export function OwnPage(props: PageProps & { store: MatchStore }) {
   const { heading, around } = useFallbackFocus();
   const offers = [...market.ownOffers.values()].sort(
     (a, b) =>
-      catalogue.good(a.good).localeCompare(catalogue.good(b.good)) ||
+      compareTexts(catalogue.good(a.good), catalogue.good(b.good)) ||
       a.side - b.side ||
       Number(a.price - b.price),
   );
   const title = (side: OfferSide | undefined, good: string) =>
-    `${side === OfferSide.BUY ? "Buy" : "Sell"} ${catalogue.good(good).toLowerCase()}`;
+    t(side === OfferSide.BUY ? "market.buyGood" : "market.sellGood", {
+      good: inText(catalogue.good(good)),
+    });
   const edit = ({ id, side, good, quantity, price, partners }: OwnOffer) =>
     trading.start({
       side,
@@ -31,11 +34,13 @@ export function OwnPage(props: PageProps & { store: MatchStore }) {
     });
   return (
     <>
-      <section aria-label="Your offers" {...around}>
+      <section aria-label={t("market.yourOffers")} {...around}>
         <h3 ref={heading} tabIndex={-1}>
-          Your offers
+          {t("market.yourOffers")}
         </h3>
-        {offers.length + trading.posting.length === 0 && <p>Your nation has no open offers.</p>}
+        {offers.length + trading.posting.length === 0 && (
+          <p>{t("market.yourNationHasNoOpenOffers")}</p>
+        )}
         <ul className="entries">
           {offers.map((offer) => {
             const { id, side, good, quantity, price, partners } = offer;
@@ -47,34 +52,36 @@ export function OwnPage(props: PageProps & { store: MatchStore }) {
               <li key={String(id)}>
                 <strong>{name}</strong>
                 <p>
-                  {formatAmount(quantity)} left, for{" "}
-                  {side === OfferSide.BUY ? "at most" : "at least"} {formatMoney(price)} each.
+                  {t(side === OfferSide.BUY ? "market.leftForAtMost" : "market.leftForAtLeast", {
+                    quantity: formatAmount(quantity),
+                    price: formatMoney(price),
+                  })}
                 </p>
                 <p className="hint">
                   {partners.length > 0
-                    ? `Only for ${joined(partners.map(nationName))}`
-                    : "Open to everyone"}
+                    ? t("market.onlyFor", { nations: joined(partners.map(nationName)) })
+                    : t("market.openToEveryone")}
                 </p>
                 <div className="row">
                   <button
                     type="button"
                     className="button quiet"
-                    aria-label={`Edit ${name} at ${formatAmount(price)}`}
+                    aria-label={t("market.editAt", { name, price: formatAmount(price) })}
                     aria-disabled={leaving}
                     onClick={act(() => edit(offer))}
                   >
-                    Edit
+                    {t("market.edit")}
                   </button>
                   <button
                     type="button"
                     className="button danger"
-                    aria-label={`Cancel ${name} at ${formatAmount(price)}`}
+                    aria-label={t("market.cancelAt", { name, price: formatAmount(price) })}
                     aria-disabled={leaving}
                     onClick={act(() => trading.cancel(id))}
                   >
-                    Cancel
+                    {t("market.cancel")}
                   </button>
-                  {leaving && <span className="hint">Cancelling…</span>}
+                  {leaving && <span className="hint">{t("market.cancelling")}</span>}
                 </div>
               </li>
             );
@@ -82,13 +89,11 @@ export function OwnPage(props: PageProps & { store: MatchStore }) {
           {trading.posting.map(({ side, good = "" }, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: they have no ID before the server answers.
             <li key={`sent ${i}`} className="hint">
-              {title(side, good)}: sent, not yet on the market.
+              {t("market.sentNotYetOnTheMarket", { offer: title(side, good) })}
             </li>
           ))}
         </ul>
-        {offers.length > 0 && (
-          <p className="hint">If you cancel an offer, you get back what is left of it.</p>
-        )}
+        {offers.length > 0 && <p className="hint">{t("market.ifYouCancelAnOfferYou")}</p>}
       </section>
       <CargoSection {...props} />
       {market.raids.size > 0 && <RaidSection {...props} />}
@@ -106,18 +111,18 @@ function CargoSection({ market, catalogue, nationName, store }: PageProps & { st
   const minute = useMinute(store);
   const cargo = [...market.cargo].sort(([, a], [, b]) => a.arrivalTick - b.arrivalTick);
   return (
-    <section aria-label="Cargo">
-      <h3>On the way to you</h3>
-      {cargo.length === 0 && <p>No goods are on the way.</p>}
+    <section aria-label={t("market.cargo")}>
+      <h3>{t("market.onTheWayToYou")}</h3>
+      {cargo.length === 0 && <p>{t("market.noGoodsAreOnTheWay")}</p>}
       <ul className="entries">
         {cargo.map(([key, { good, amount, partner, arrivalTick }]) => (
           <li key={key}>
-            <strong>
-              {formatAmount(amount)} {catalogue.good(good).toLowerCase()}
-            </strong>
+            <strong>{listAmounts([{ good, amount }], catalogue)}</strong>
             <span>
-              From {nationName(partner)}, arrives{" "}
-              {describeTime(Math.ceil(arrivalTick / TICKS_PER_MINUTE) - minute)}.
+              {t("market.fromArrives", {
+                partner: nationName(partner),
+                time: describeTime(Math.ceil(arrivalTick / TICKS_PER_MINUTE) - minute),
+              })}
             </span>
           </li>
         ))}
@@ -130,23 +135,24 @@ function CargoSection({ market, catalogue, nationName, store }: PageProps & { st
 function RaidSection({ market, catalogue, nationName, store }: PageProps & { store: MatchStore }) {
   const minute = useMinute(store);
   return (
-    <section aria-label="Captured at sea">
-      <h3>Captured at sea</h3>
+    <section aria-label={t("market.capturedAtSea")}>
+      <h3>{t("market.capturedAtSea")}</h3>
       <ul className="entries">
         {[...market.raids.values()]
           .reverse()
           .map(({ number, tick, good, amount, lost, raider }) => {
             const minutes = minute - Math.floor(tick / TICKS_PER_MINUTE);
+            const when =
+              minutes < 1 ? t("market.justNow") : t("market.ago", { time: formatMinutes(minutes) });
             return (
               <li key={number} className={lost ? "blocked" : undefined}>
-                <strong>
-                  {formatAmount(amount)} {catalogue.good(good).toLowerCase()}
-                </strong>
+                <strong>{listAmounts([{ good, amount }], catalogue)}</strong>
                 <span>
-                  {lost
-                    ? `Lost to ${raider ? nationName(raider) : "a fleet that you did not see"}`
-                    : "Captured by your ships"}
-                  , {minutes < 1 ? "just now" : `${formatTicks(minutes * TICKS_PER_MINUTE)} ago`}.
+                  {!lost
+                    ? t("market.capturedByYourShips", { when })
+                    : raider
+                      ? t("market.lostTo", { raider: nationName(raider), when })
+                      : t("market.lostToAFleetThatYouDidNotSee", { when })}
                 </span>
               </li>
             );

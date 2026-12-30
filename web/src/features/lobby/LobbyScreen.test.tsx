@@ -65,7 +65,7 @@ test("lists matches with what a player wants to know", async () => {
   expect(link("Open the map: Long war")).toBe("/match/2");
   expect(link("Forever")).toBe("/lobby/3");
   const open = part("Open matches").getAllByRole("listitem");
-  expect(open[0]?.textContent).toMatch("Host: none · No end · 2 of 4 seats taken, 1 bot");
+  expect(open[0]?.textContent).toMatch("No host · No end · 2 of 4 seats taken, 1 bot");
   expect(open[1]?.textContent).toMatch("2 bots");
 });
 

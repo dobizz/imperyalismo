@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { useCatalogue } from "../economy/catalogue";
 import { useNations } from "../lobby/useNations";
@@ -12,7 +13,7 @@ import { RulesPage } from "./RulesPage";
 import type { PageProps } from "./shared";
 import { PAGES, useStandingOrders } from "./useStandingOrders";
 
-const NAME = "Standing orders";
+const NAME = t("orders.standingOrders");
 
 const PARTS = ["nation", "standingOrders", "economy", "relations", "minorNations"] as const;
 
@@ -63,9 +64,9 @@ function Pages({ bridge, close, store, ...parts }: Shown) {
   const props = { ...parts, store, catalogue, nationName };
   return (
     <Panel {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names, problem }}>
-      {page === "Rules" && <RulesPage {...props} />}
-      {page === "Write a rule" && <BuilderPage {...props} />}
-      {page === "Reserves" && <ReservesPage {...props} />}
+      {page === t("orders.rules") && <RulesPage {...props} />}
+      {page === t("orders.writeARule") && <BuilderPage {...props} />}
+      {page === t("orders.reserves") && <ReservesPage {...props} />}
     </Panel>
   );
 }

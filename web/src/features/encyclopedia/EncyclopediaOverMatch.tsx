@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import { keepFocus } from "../panel/keepFocus";
 import { Encyclopedia, useEncyclopedia } from "./Encyclopedia";
 import { INDEX } from "./names";
@@ -91,16 +92,16 @@ function Dialog({
         <div className="row">
           {back && (
             <button type="button" className="button quiet" onClick={back}>
-              Back
+              {t("encyclopedia.back")}
             </button>
           )}
           {index && (
             <button type="button" className="button quiet" onClick={index}>
-              All pages and search
+              {t("encyclopedia.allPagesAndSearch")}
             </button>
           )}
           <button type="button" className="button quiet last" onClick={close}>
-            Close
+            {t("encyclopedia.close")}
           </button>
         </div>
         {/* A new page begins at its top. */}

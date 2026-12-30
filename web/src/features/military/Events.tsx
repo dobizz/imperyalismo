@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
 import { hexCentre, WORLD_HEIGHT, WORLD_TOP, WORLD_WIDTH } from "../../game/hex";
 import { MAP_COLUMNS } from "../../game/worldMap";
+import { formatFacts, t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import type { TreatyKey } from "../diplomacy/useDiplomacy";
@@ -48,7 +49,7 @@ export function Events({
       <SupplySwitch store={store} bridge={bridge} />
       <Announcer alerts={shown} describe={describe} />
       {shown.length > 0 && (
-        <section aria-label="Alerts">
+        <section aria-label={t("military.alerts")}>
           <ul>
             {shown.toReversed().map((alert) => {
               const { id, hex } = alert;
@@ -61,7 +62,7 @@ export function Events({
                     <button
                       type="button"
                       className="link grow"
-                      title="Show it on the map"
+                      title={t("military.showItOnTheMap")}
                       onClick={() => lookAt(bridge, hex)}
                     >
                       {words}
@@ -71,7 +72,7 @@ export function Events({
                   <button
                     type="button"
                     className="button quiet"
-                    aria-label={`Dismiss: ${words}`}
+                    aria-label={t("military.dismiss", { words })}
                     onClick={() => setAlerts((old) => dismiss(old, id))}
                   >
                     ×
@@ -83,7 +84,7 @@ export function Events({
         </section>
       )}
       {campaigns.length > 0 && (
-        <section aria-label="Sieges, occupations and blockades">
+        <section aria-label={t("military.siegesOccupationsAndBlockades")}>
           <ul>
             {campaigns.map((campaign) => {
               const { key, hex } = campaign;
@@ -99,7 +100,7 @@ export function Events({
                     <button
                       type="button"
                       className="link"
-                      title="Show it on the map"
+                      title={t("military.showItOnTheMap")}
                       onClick={() => lookAt(bridge, hex)}
                     >
                       {name}
@@ -203,7 +204,7 @@ function Announcer({
   });
   return (
     <p role="status" className="unseen">
-      {news.map(describe).join(" ")}
+      {formatFacts(news.map(describe), " ")}
     </p>
   );
 }
@@ -212,27 +213,27 @@ function SupplySwitch({ store, bridge }: { store: MatchStore; bridge: EventBridg
   const [on, setOn] = useState(false);
   useMapOverlay(store, bridge, on ? SUPPLY_OVERLAY : undefined, () => setOn(false));
   return (
-    <section aria-label="Supply" className="supply">
+    <section aria-label={t("military.supply")} className="supply">
       <button
         type="button"
         className="button quiet"
         aria-pressed={on}
-        title="Colour what the supply of your units reaches"
+        title={t("military.colourWhatTheSupplyOfYour")}
         onClick={() => setOn(!on)}
       >
-        Supply
+        {t("military.supply")}
       </button>
       {on && (
-        <ul className="legend" aria-label="Legend">
+        <ul className="legend" aria-label={t("military.legend")}>
           <li>
             <Swatch look={LAND_LOOK} />
-            Land units are supplied
+            {t("military.landUnitsAreSupplied")}
           </li>
           <li>
             <Swatch look={SEA_LOOK} />
-            Ships are supplied
+            {t("military.shipsAreSupplied")}
           </li>
-          <li>Without a colour: out of reach</li>
+          <li>{t("military.withoutAColourOutOfReach")}</li>
         </ul>
       )}
     </section>

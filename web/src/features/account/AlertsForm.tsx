@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { t } from "../../i18n";
 import { ApiError, request } from "../../net/api";
 import {
   ALERT_CHOICES,
@@ -10,11 +11,8 @@ import {
 import { permission } from "./browserAlerts";
 
 const refusals = new Map([
-  [
-    "invalid_settings",
-    "Quiet hours need two different times and a time zone that the server knows.",
-  ],
-  ["not_signed_in", "You are no longer signed in. Reload the page."],
+  ["invalid_settings", t("account.quietHoursNeedTwoDifferentTimes")],
+  ["not_signed_in", t("account.youAreNoLongerSignedIn")],
 ]);
 
 const NIGHT = { from: "22:00", until: "07:00" };
@@ -36,8 +34,8 @@ export function AlertsForm({ email }: { email: string }) {
   }, []);
   return (
     <>
-      <h3>Alerts</h3>
-      {failed && <p role="alert">Your alerts could not be loaded. Reload the page.</p>}
+      <h3>{t("account.alerts")}</h3>
+      {failed && <p role="alert">{t("account.yourAlertsCouldNotBeLoaded")}</p>}
       {settings && <Choices sent={settings} email={email} />}
     </>
   );
@@ -80,45 +78,46 @@ function Choices({ sent, email }: { sent: SentAlertSettings; email: string }) {
       setSaved(true);
     } catch (error) {
       const code = error instanceof ApiError ? error.code : "";
-      setProblem(refusals.get(code) ?? "Your alerts could not be saved. Please try again.");
+      setProblem(refusals.get(code) ?? t("account.yourAlertsCouldNotBeSaved"));
     }
     setSaving(false);
   }
 
   return (
     <form className="stack" onSubmit={save}>
-      <p>
-        What happens within a minute comes as one message. It says how often something happened, and
-        no names.
-      </p>
+      <p>{t("account.whatHappensWithinAMinuteComes")}</p>
       <Kinds
-        legend="Email me while I am away"
+        legend={t("account.emailMeWhileIAmAway")}
         chosen={form.email}
         onChange={(email) => change({ email })}
       >
         {emailHint(email, sent.sends_email)}
       </Kinds>
-      <Kinds legend="Notify me in this browser" chosen={form.browser} onChange={chooseBrowser}>
+      <Kinds
+        legend={t("account.notifyMeInThisBrowser")}
+        chosen={form.browser}
+        onChange={chooseBrowser}
+      >
         {browserHint(allowed, form.browser.length > 0)}
       </Kinds>
       <fieldset>
-        <legend>Quiet hours</legend>
+        <legend>{t("account.quietHours")}</legend>
         <label className="choice">
           <input
             type="checkbox"
             checked={form.quiet !== null}
             onChange={({ target }) => change({ quiet: target.checked ? NIGHT : null })}
           />
-          Send nothing at night
+          {t("account.sendNothingAtNight")}
         </label>
         {form.quiet && <QuietHours form={form} quiet={form.quiet} change={change} />}
       </fieldset>
       <p role="alert">{problem}</p>
       <div className="row">
         <button type="submit" className="button" disabled={saving}>
-          Save alerts
+          {t("account.saveAlerts")}
         </button>
-        <span role="status">{saved && "Saved."}</span>
+        <span role="status">{saved && t("account.saved")}</span>
       </div>
     </form>
   );
@@ -126,24 +125,24 @@ function Choices({ sent, email }: { sent: SentAlertSettings; email: string }) {
 
 function emailHint(address: string, sends: boolean) {
   if (!address) {
-    return "The game knows no email address of yours, so it cannot send you any.";
+    return t("account.theGameKnowsNoEmailAddress");
   }
   return sends
-    ? `To ${address}, at most every half hour and 10 a day.`
-    : "This server does not send emails yet. Your choice is kept.";
+    ? t("account.toAtMostEveryHalfHour", { address })
+    : t("account.thisServerDoesNotSendEmails");
 }
 
 function browserHint(allowed: ReturnType<typeof permission>, wanted: boolean) {
   if (allowed === "unsupported") {
-    return "This browser cannot show notifications.";
+    return t("account.thisBrowserCannotShowNotifications");
   }
   if (allowed === "denied") {
-    return "This browser blocks notifications of the game. Allow them in its settings for this page.";
+    return t("account.thisBrowserBlocksNotificationsOfThe");
   }
   if (allowed === "default" && wanted) {
-    return "This browser has not allowed notifications yet, so it shows none.";
+    return t("account.thisBrowserHasNotAllowedNotifications");
   }
-  return "While a match is open in a tab that you do not look at.";
+  return t("account.whileAMatchIsOpenIn");
 }
 
 function Kinds({
@@ -192,7 +191,7 @@ function QuietHours({
   return (
     <div className="stack">
       <label>
-        From
+        {t("account.from")}
         <input
           type="time"
           required
@@ -201,7 +200,7 @@ function QuietHours({
         />
       </label>
       <label>
-        Until
+        {t("account.until")}
         <input
           type="time"
           required
@@ -210,7 +209,7 @@ function QuietHours({
         />
       </label>
       <label>
-        Time zone
+        {t("account.timeZone")}
         <select
           value={form.time_zone}
           onChange={({ target }) => change({ time_zone: target.value })}
@@ -222,7 +221,7 @@ function QuietHours({
           ))}
         </select>
       </label>
-      <p className="hint">What happens in between comes as one message afterwards.</p>
+      <p className="hint">{t("account.whatHappensInBetweenComesAs")}</p>
     </div>
   );
 }

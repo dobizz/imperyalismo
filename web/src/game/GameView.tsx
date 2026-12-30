@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
 import type { EventBridge } from "./bridge";
 import { Minimap } from "./Minimap";
 import type { MapSource } from "./mapSource";
@@ -41,8 +42,8 @@ export function GameView({ bridge, source }: { bridge: EventBridge; source: MapS
 
   return (
     <>
-      {status === "loading" && <p role="status">Loading the map…</p>}
-      {status === "failed" && <p role="alert">The map could not be loaded. Reload the page.</p>}
+      {status === "loading" && <p role="status">{t("map.loadingTheMap")}</p>}
+      {status === "failed" && <p role="alert">{t("map.theMapCouldNotBeLoaded")}</p>}
       <div ref={host} style={{ position: "absolute", inset: 0 }} />
       <Minimap bridge={bridge} />
     </>

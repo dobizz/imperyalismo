@@ -1,3 +1,4 @@
+import { compareTexts } from "../../i18n";
 /** Finds pages by their names and by what they say. */
 import type { Catalogue } from "../economy/catalogue";
 import type { Records } from "./data";
@@ -52,7 +53,7 @@ export function entriesOf(catalogue: Catalogue, records: Records): Entry[] {
         words: fold(name(key)),
         text: fold(text(key).join(" ")),
       }))
-      .sort((a, b) => a.words.localeCompare(b.words));
+      .sort((a, b) => compareTexts(a.words, b.words));
   const { good, province, knowledge, history } = catalogue;
   const { goods, nations, techs, events, nationName } = records;
   return [

@@ -56,7 +56,7 @@ test("shows the ranking with the row of the player marked", async () => {
     ["Rank", "Nation", "Player", "Economy", "Diplomacy", "Military", "Total", "How it lost"],
     ["1", "Ming Winner", "Player 1", "900", "80", "7", "987", "–"],
     ["2", "n2", "Alice (you)", "500", "0", "0", "500", "–"],
-    ["3", "n3", "Bot (hard)", "0", "0", "0", "0", "Went bankrupt. Day 2"],
+    ["3", "n3", "Bot (Hard)", "0", "0", "0", "0", "Went bankrupt. Day 2"],
     [
       "4",
       "n4",

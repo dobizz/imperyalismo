@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
+import { compareTexts, formatNumber, formatSigned, t } from "../../i18n";
 import { Connection } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import type { Economy, View } from "../../net/view";
@@ -38,49 +39,51 @@ export function GovernancePage({
   );
 }
 
-const points = (n: number) => (n === 1 ? "1 point" : `${n} points`);
-const hours = (n: number) => (n === 1 ? "1 hour" : `${n} hours`);
+const points = (count: number) => t("governance.points", { count });
+const percent = (share: number) => t("economy.percent", { share });
 
 function Summary({ economy, rules }: { economy: Economy; rules: SentRules | undefined }) {
   const { governance } = economy;
   if (!governance) {
-    return <p>The server has not said how the nation is governed.</p>;
+    return <p>{t("governance.theServerHasNotSaidHow")}</p>;
   }
   const { load, capacity, overextensionPercent: over } = governance;
   const rate = Math.max(0, ...[...economy.provinces.values()].map((p) => p.unrestPerHour));
   return (
-    <section aria-label="Summary">
-      <h3>Load and capacity</h3>
+    <section aria-label={t("governance.summary")}>
+      <h3>{t("governance.loadAndCapacity")}</h3>
       <dl className="facts">
-        <dt>Load</dt>
-        <dd data-guide="load">
-          {load} of a capacity of {capacity}
+        <dt>{t("governance.load")}</dt>
+        <dd data-guide="load">{t("governance.ofACapacityOf", { load, capacity })}</dd>
+        <dt>{t("governance.overextension")}</dt>
+        <dd>{percent(over)}</dd>
+        <dt>{t("governance.taxesThatComeIn")}</dt>
+        <dd>{percent(governance.taxEfficiencyPercent)}</dd>
+        <dt>{t("governance.armyAndNavyUpkeep")}</dt>
+        <dd>{percent(governance.armyUpkeepPercent)}</dd>
+        <dt>{t("governance.unrest")}</dt>
+        <dd>
+          {rate > 0 ? t("governance.anHourInEveryProvince", { rate }) : t("governance.doesNotRise")}
         </dd>
-        <dt>Overextension</dt>
-        <dd>{over}%</dd>
-        <dt>Taxes that come in</dt>
-        <dd>{governance.taxEfficiencyPercent}%</dd>
-        <dt>Army and navy upkeep</dt>
-        <dd>{governance.armyUpkeepPercent}%</dd>
-        <dt>Unrest</dt>
-        <dd>{rate > 0 ? `+${rate} an hour in every province` : "Does not rise"}</dd>
       </dl>
       {over > 0 ? (
         <p className="blocked">
-          The nation is overextended: its load is {points(load - capacity)} over its capacity. Less
-          tax comes in, the army and navy cost more{rate > 0 && ", and unrest grows"}.
+          {t(rate > 0 ? "governance.overextendedAndUnrest" : "governance.overextended", {
+            points: points(load - capacity),
+          })}
         </p>
       ) : (
         <p>
           {load > capacity
-            ? "The load is over the capacity by too little to matter yet."
-            : `All is well. There is room for ${points(capacity - load)} more load.`}
+            ? t("governance.theLoadIsOverTheCapacity")
+            : t("governance.allIsWellThereIsRoom", { capacity: points(capacity - load) })}
         </p>
       )}
       {rules && (
         <p className="hint">
-          What helps: a governor's seat adds {rules.capacity_per_governor_seat} to the capacity, and
-          can be built on the Provinces page. Fewer provinces mean less load.
+          {t("governance.whatHelpsAGovernorsSeatAdds", {
+            capacity: rules.capacity_per_governor_seat,
+          })}
         </p>
       )}
     </section>
@@ -88,18 +91,18 @@ function Summary({ economy, rules }: { economy: Economy; rules: SentRules | unde
 }
 
 const MEASURES: readonly (readonly [Measure | undefined, string])[] = [
-  [undefined, "Off"],
-  ["load", "Load"],
-  ["unrest", "Unrest"],
+  [undefined, t("governance.off")],
+  ["load", t("governance.load")],
+  ["unrest", t("governance.unrest")],
 ];
 
 function Overlay({ governance }: { governance: Governance }) {
   const { measure, show, chosen } = governance;
   return (
-    <section aria-label="Map overlay">
-      <h3>On the map</h3>
+    <section aria-label={t("governance.mapOverlay")}>
+      <h3>{t("governance.onTheMap")}</h3>
       <fieldset className="row">
-        <legend className="unseen">Colour my provinces by</legend>
+        <legend className="unseen">{t("governance.colourMyProvincesBy")}</legend>
         {MEASURES.map(([value, name]) => (
           <button
             key={name}
@@ -113,7 +116,7 @@ function Overlay({ governance }: { governance: Governance }) {
         ))}
       </fieldset>
       {measure && (
-        <ul className="legend" aria-label="Legend">
+        <ul className="legend" aria-label={t("governance.legend")}>
           {STEPS[measure].map((words, step) => (
             <li key={words}>
               <Swatch look={step as 0 | 1 | 2} />
@@ -123,12 +126,12 @@ function Overlay({ governance }: { governance: Governance }) {
           {chosen && (
             <li>
               <Swatch look={3} />
-              Chosen to be added
+              {t("governance.chosenToBeAdded")}
             </li>
           )}
         </ul>
       )}
-      {measure && <p className="hint">It stays on the map when this panel closes.</p>}
+      {measure && <p className="hint">{t("governance.itStaysOnTheMapWhen")}</p>}
     </section>
   );
 }
@@ -159,7 +162,7 @@ function Addition({
 
   const others = known.others
     .map((one) => ({ ...one, name: catalogue.province(one.province) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareTexts(a.name, b.name));
   const chosen = others.find((one) => one.province === governance.chosen);
   const wanted = filter.trim().toLocaleLowerCase();
   const listed = others.filter(
@@ -167,15 +170,15 @@ function Addition({
   );
   const data = catalogue.governance;
   return (
-    <section aria-label="Add a province">
-      <h3>Add a province</h3>
+    <section aria-label={t("governance.addAProvince")}>
+      <h3>{t("governance.addAProvince")}</h3>
       {others.length === 0 ? (
-        <p>You know the town of no province but your own. Explore to find one.</p>
+        <p>{t("governance.youKnowTheTownOfNo")}</p>
       ) : (
         <>
-          <p className="hint">See what a province of others would add to the load.</p>
+          <p className="hint">{t("governance.seeWhatAProvinceOfOthers")}</p>
           <div>
-            <label htmlFor={`${id}-filter`}>Filter by name</label>
+            <label htmlFor={`${id}-filter`}>{t("governance.filterByName")}</label>
             <input
               id={`${id}-filter`}
               type="search"
@@ -184,14 +187,16 @@ function Addition({
             />
           </div>
           <div>
-            <label htmlFor={`${id}-province`}>Province to add</label>
+            <label htmlFor={`${id}-province`}>{t("governance.provinceToAdd")}</label>
             <select
               id={`${id}-province`}
               value={chosen?.province ?? ""}
               onChange={(event) => governance.choose(event.target.value)}
             >
               <option value="">
-                {listed.length === 0 ? "No province has that name" : "Choose one"}
+                {listed.length === 0
+                  ? t("governance.noProvinceHasThatName")
+                  : t("governance.chooseOne")}
               </option>
               {listed.map((one) => (
                 <option key={one.province} value={one.province}>
@@ -202,7 +207,7 @@ function Addition({
           </div>
           <div className="row">
             <button type="button" className="button quiet" onClick={governance.pick}>
-              Choose on the map
+              {t("governance.chooseOnTheMap")}
             </button>
           </div>
         </>
@@ -226,18 +231,18 @@ function Addition({
           }}
         />
       )}
-      {chosen && !data && <p>The numbers for the estimate are not there yet.</p>}
+      {chosen && !data && <p>{t("governance.theNumbersForTheEstimateAre")}</p>}
     </section>
   );
 }
 
 const ROWS: readonly (readonly [string, (j: Judgement) => string])[] = [
-  ["Load", (j) => String(j.load)],
-  ["Capacity", (j) => String(j.capacity)],
-  ["Overextension", (j) => `${j.overextension}%`],
-  ["Taxes that come in", (j) => `${j.taxEfficiency}%`],
-  ["Army and navy upkeep", (j) => `${j.armyUpkeep}%`],
-  ["Unrest an hour", (j) => `+${j.unrestPerHour}`],
+  [t("governance.load"), (j) => formatNumber(j.load)],
+  [t("governance.capacity"), (j) => formatNumber(j.capacity)],
+  [t("governance.overextension"), (j) => percent(j.overextension)],
+  [t("governance.taxesThatComeIn"), (j) => percent(j.taxEfficiency)],
+  [t("governance.armyAndNavyUpkeep"), (j) => percent(j.armyUpkeep)],
+  [t("governance.unrestAnHour"), (j) => formatSigned(j.unrestPerHour)],
 ];
 
 function Estimated({
@@ -259,9 +264,9 @@ function Estimated({
   const others = result ? result.after.load - result.before.load - totalLoad(result.added) : 0;
   return (
     <>
-      <h4>Estimate for {name}</h4>
+      <h4>{t("governance.estimateFor", { name })}</h4>
       <div>
-        <label htmlFor={id}>People there</label>
+        <label htmlFor={id}>{t("governance.peopleThere")}</label>
         <input
           id={id}
           type="number"
@@ -275,29 +280,30 @@ function Estimated({
           onChange={(event) => setTyped(event.target.value)}
         />
         <p id={`${id}-hint`} className="hint">
-          You cannot know how many live there. Every province but a capital starts with {usual}.
+          {t("governance.youCannotKnowHowManyLive", { usual })}
         </p>
       </div>
-      {!result && <p className="blocked">Enter a whole number of people, from 0 to 9999.</p>}
+      {!result && <p className="blocked">{t("governance.enterAWholeNumberOfPeople")}</p>}
       {result && (
         <>
           <p>
-            It would add {points(totalLoad(result.added))} of load: {describeParts(result.added)}.
+            {t("governance.itWouldAddOfLoad", {
+              points: points(totalLoad(result.added)),
+              parts: describeParts(result.added),
+            })}
           </p>
           {others !== 0 && (
             <p>
-              With no capital, distances are measured from the first province. That would be this
-              one, so your other provinces' load changes by {others > 0 && "+"}
-              {others}.
+              {t("governance.withNoCapitalDistancesAreMeasured", { change: formatSigned(others) })}
             </p>
           )}
           <table>
-            <caption>Estimate, now and with {name}</caption>
+            <caption>{t("governance.estimateNowAndWith", { name })}</caption>
             <thead>
               <tr>
-                <th scope="col">What</th>
-                <th scope="col">Now</th>
-                <th scope="col">With it</th>
+                <th scope="col">{t("governance.what")}</th>
+                <th scope="col">{t("governance.now")}</th>
+                <th scope="col">{t("governance.withIt")}</th>
               </tr>
             </thead>
             <tbody>
@@ -310,11 +316,7 @@ function Estimated({
               ))}
             </tbody>
           </table>
-          <p className="hint">
-            This is an estimate. Distance is a straight line to your capital, and may get shorter
-            once the province is connected. The load for being new ends after a while. A governor's
-            seat already there would add capacity; none is counted.
-          </p>
+          <p className="hint">{t("governance.thisIsAnEstimateDistanceIs")}</p>
         </>
       )}
     </>
@@ -322,8 +324,13 @@ function Estimated({
 }
 
 const describeParts = (load: Load) =>
-  `base ${load.base}, people ${load.population}, distance ${load.distance}, new ${load.new}, ` +
-  `culture ${load.culture}`;
+  t("governance.basePeopleDistanceNew", {
+    base: load.base,
+    population: load.population,
+    distance: load.distance,
+    new: load.new,
+    culture: load.culture,
+  });
 
 function Provinces({ economy, catalogue }: { economy: Economy; catalogue: Catalogue }) {
   const rules = catalogue.governance?.rules;
@@ -333,17 +340,14 @@ function Provinces({ economy, catalogue }: { economy: Economy; catalogue: Catalo
       name: catalogue.province(province.province),
       load: loadOf(province),
     }))
-    .sort((a, b) => totalLoad(b.load) - totalLoad(a.load) || a.name.localeCompare(b.name));
+    .sort((a, b) => totalLoad(b.load) - totalLoad(a.load) || compareTexts(a.name, b.name));
   return (
-    <section aria-label="Load by province">
-      <h3>Provinces</h3>
+    <section aria-label={t("governance.loadByProvince")}>
+      <h3>{t("governance.provinces")}</h3>
       {list.length === 0 ? (
-        <p>The nation has no provinces.</p>
+        <p>{t("governance.theNationHasNoProvinces")}</p>
       ) : (
-        <p className="hint">
-          The greatest load comes first. A nation loses at most one province an hour to rebellion,
-          the one with the greatest load.
-        </p>
+        <p className="hint">{t("governance.theGreatestLoadComesFirstA")}</p>
       )}
       <ul className="entries">
         {list.map(({ province, name, load }) => {
@@ -352,19 +356,26 @@ function Provinces({ economy, catalogue }: { economy: Economy; catalogue: Catalo
           return (
             <li key={province.province}>
               <strong>
-                {name}
-                {capital && " (capital)"}: load {totalLoad(load)}
+                {t(capital ? "governance.loadOfTheCapital" : "governance.loadOf", {
+                  name,
+                  load: totalLoad(load),
+                })}
               </strong>
               <span className="hint">{describeParts(load)}</span>
               <span>
-                Unrest {unrest} of 100
-                {perHour > 0 && `, rising by ${perHour} an hour`}
-                {perHour < 0 && `, falling by ${-perHour} an hour`}.
+                {perHour === 0
+                  ? t("governance.unrestOf100", { unrest })
+                  : t(perHour > 0 ? "governance.unrestRising" : "governance.unrestFalling", {
+                      unrest,
+                      change: Math.abs(perHour),
+                    })}
               </span>
-              {capital && <span>The capital never rebels: its unrest stops at 99.</span>}
+              {capital && <span>{t("governance.theCapitalNeverRebelsItsUnrest")}</span>}
               {!capital && perHour > 0 && rules && (
                 <span className="blocked">
-                  At this rate it rebels in about {hours(hoursToRebellion(unrest, perHour, rules))}.
+                  {t("governance.atThisRateItRebelsIn", {
+                    hours: hoursToRebellion(unrest, perHour, rules),
+                  })}
                 </span>
               )}
             </li>

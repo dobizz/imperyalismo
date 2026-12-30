@@ -1,5 +1,6 @@
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
+import { t } from "../../i18n";
 import { Encyclopedia, useEncyclopedia } from "./Encyclopedia";
 import { INDEX } from "./names";
 import { OpenPageContext } from "./openPage";
@@ -13,7 +14,7 @@ export function EncyclopediaScreen({ path }: { path: string }) {
     <OpenPageContext value={followLink}>
       {path !== INDEX && (
         <p>
-          <Link to={INDEX}>All pages and search</Link>
+          <Link to={INDEX}>{t("encyclopedia.allPagesAndSearch")}</Link>
         </p>
       )}
       <Encyclopedia path={path} {...encyclopedia} />

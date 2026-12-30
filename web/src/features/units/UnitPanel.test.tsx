@@ -639,7 +639,7 @@ test("says what is on a foreign hex, and only in quarters", async () => {
   expect(text()).toContain("Paris, KOREA, occupied by MALI");
   const units = within(screen.getByRole("list", { name: "Foreign units" }));
   expect(units.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-    "MALI: militia, about 3 of 4 quarters of its strength",
+    "MALI: militia · about 3 of 4 quarters of its strength",
     "MALI: settlers",
   ]);
   expect(button("Declare war on KOREA…")).toBeTruthy();
@@ -727,13 +727,13 @@ test("with a pact the dialog says that a declaration only gives notice, and unti
   await press("Declare war on KOREA…");
   const text = () => dialog()?.textContent;
   expect(text()).toContain("Give KOREA notice of war?");
-  expect(text()).toContain("You have a non-aggression pact with KOREA, so this only gives notice");
+  expect(text()).toContain("You have a non-aggression pact with KOREA. So this only gives notice");
   expect(text()).toContain("the war starts by itself in 12 h");
   expect(text()).toContain("ends at once, without blame");
   expect(text()).toContain("whether you have one when the war starts");
   await see(pacts(PactKind.ALLIANCE, { noticeTicks: 216_000 }));
   expect(text()).toContain("You have an alliance with KOREA");
-  expect(text()).toContain("breaks that treaty at once, which costs −20 reputation");
+  expect(text()).toContain("breaks that treaty at once. That costs −20 reputation");
   await see({ tick: 100, ...pacts(PactKind.UNSPECIFIED, { untilTick: 400 }) });
   expect(text()).toContain("You left a pact with KOREA a short while ago");
   expect(text()).toContain("by itself in 1 min");

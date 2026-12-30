@@ -29,6 +29,20 @@ a {
   color: var(--accent);
 }
 
+/* Only those who use the Tab key need it, and see it. */
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The page as a whole takes the focus only from the link above, and then the next Tab goes on from here. */
+main:focus {
+  outline: none;
+}
+
 .shell {
   max-width: 40rem;
   margin: 0 auto;
@@ -259,6 +273,11 @@ code {
   overflow-wrap: anywhere;
   /* The tick changes all the time, and the buttons beside it stay where they are. */
   font-variant-numeric: tabular-nums;
+}
+
+.match-bar h1 {
+  margin: 0;
+  font-size: 1rem;
 }
 
 /* There are many, and each line of the bar takes room from the map and the panels. */

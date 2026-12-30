@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { formatFacts, t } from "../../i18n";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { type Amount, amounts, type Catalogue, joined } from "../economy/catalogue";
 import { describeWork } from "../economy/words";
@@ -48,7 +49,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Difference({ explanation }: { explanation: string }) {
   return (
     explanation && (
-      <Section title="Where the game differs from history">
+      <Section title={t("encyclopedia.whereTheGameDiffersFromHistory")}>
         <p>{explanation}</p>
       </Section>
     )
@@ -57,8 +58,12 @@ function Difference({ explanation }: { explanation: string }) {
 
 function SourceSection({ sources }: { sources: readonly string[] }) {
   return (
-    <Section title="Sources">
-      {sources.length > 0 ? <Sources sources={sources} /> : <p>The game data gives none.</p>}
+    <Section title={t("encyclopedia.sources")}>
+      {sources.length > 0 ? (
+        <Sources sources={sources} />
+      ) : (
+        <p>{t("encyclopedia.theGameDataGivesNone")}</p>
+      )}
     </Section>
   );
 }
@@ -80,7 +85,9 @@ function GoodPage({ id, catalogue, records }: PageProps) {
   const amountIn = (cost: readonly Amount[]) => cost.find((part) => part.good === id)?.amount;
   const withAmount = (name: string, cost: readonly Amount[]) => {
     const amount = amountIn(cost);
-    return amount === undefined ? [] : [`${name} (${formatAmount(amount)})`];
+    return amount === undefined
+      ? []
+      : [t("encyclopedia.thingAndAmount", { name, amount: formatAmount(amount) })];
   };
   const built = catalogue.buildings.flatMap((key) =>
     withAmount(catalogue.building(key), catalogue.info(key)?.cost ?? []),
@@ -92,48 +99,53 @@ function GoodPage({ id, catalogue, records }: PageProps) {
     withAmount(catalogue.knowledge.unit(key), supplies),
   );
   const trained = [
-    ...withAmount("an artisan", catalogue.artisanCost),
-    ...withAmount("a master", catalogue.masterCost),
+    ...withAmount(t("encyclopedia.anArtisan"), catalogue.artisanCost),
+    ...withAmount(t("encyclopedia.aMaster"), catalogue.masterCost),
   ];
   const changes = [...catalogue.knowledge.techs.values()].flatMap(({ key, name, effects }) => {
     const own = effects.filter((effect) => effect.kind === "output" && effect.good === id);
-    return own.map((effect) => ({ key, words: `${name}: ${describeEffect(effect, catalogue)}` }));
+    return own.map((effect) => ({
+      key,
+      words: t("encyclopedia.changeBy", { name, effect: describeEffect(effect, catalogue) }),
+    }));
   });
   const makers = workOf("outputs");
   const users = workOf("inputs");
   const uses = [
-    good.tier === "food" && "People and units eat it.",
-    good.luxury && "Artisans and masters consume it as a luxury.",
-    coin > 0 && `It becomes money: ${formatMoney(BigInt(coin))} for each unit.`,
-    good.research && "Research uses it up.",
-    built.length > 0 && `Building: ${joined(built)}.`,
-    recruited.length > 0 && `Recruiting, before technologies change it: ${joined(recruited)}.`,
-    supplied.length > 0 && `Supplies of a unit each minute: ${joined(supplied)}.`,
-    trained.length > 0 && `Training ${joined(trained)}.`,
+    good.tier === "food" && t("encyclopedia.peopleAndUnitsEatIt"),
+    good.luxury && t("encyclopedia.artisansAndMastersConsumeItAs"),
+    coin > 0 && t("encyclopedia.itBecomesMoneyForEachUnit", { coin: formatMoney(BigInt(coin)) }),
+    good.research && t("encyclopedia.researchUsesItUp"),
+    built.length > 0 && t("encyclopedia.building", { built: joined(built) }),
+    recruited.length > 0 &&
+      t("encyclopedia.recruitingBeforeTechnologiesChangeIt", { recruited: joined(recruited) }),
+    supplied.length > 0 &&
+      t("encyclopedia.suppliesOfAUnitEachMinute", { supplied: joined(supplied) }),
+    trained.length > 0 && t("encyclopedia.training", { trained: joined(trained) }),
   ].filter((use) => use !== false);
   return (
     <>
       <dl className="facts">
-        <dt>Kind</dt>
+        <dt>{t("encyclopedia.kind")}</dt>
         <dd>{describeTier(good.tier)}</dd>
-        <dt>Deposit</dt>
+        <dt>{t("encyclopedia.deposit")}</dt>
         <dd>{describeDeposit(good.deposit)}</dd>
       </dl>
       {start && <p>{start}</p>}
-      <Section title="What makes it">
+      <Section title={t("encyclopedia.whatMakesIt")}>
         <WorkList list={makers} good={id} catalogue={catalogue} />
       </Section>
-      <Section title="What uses it">
+      <Section title={t("encyclopedia.whatUsesIt")}>
         <WorkList list={users} good="" catalogue={catalogue} />
         <ul className="summary">
           {uses.map((use) => (
             <li key={use}>{use}</li>
           ))}
         </ul>
-        {users.length + uses.length === 0 && <p>Nothing. It can be traded.</p>}
+        {users.length + uses.length === 0 && <p>{t("encyclopedia.nothingItCanBeTraded")}</p>}
       </Section>
       {changes.length > 0 && (
-        <Section title="Technologies">
+        <Section title={t("encyclopedia.technologies")}>
           <ul className="summary">
             {changes.map(({ key, words }) => (
               <li key={key}>{words}</li>
@@ -142,11 +154,8 @@ function GoodPage({ id, catalogue, records }: PageProps) {
         </Section>
       )}
       {regions.length > 0 && (
-        <Section title="Where it can lie, with sources">
-          <p className="hint">
-            Each match places its deposits anew, in some of these regions. Where they are in a
-            match, this page does not know.
-          </p>
+        <Section title={t("encyclopedia.whereItCanLieWithSources")}>
+          <p className="hint">{t("encyclopedia.eachMatchPlacesItsDepositsAnew")}</p>
           <ul className="entries">
             {regions.map((region) => (
               <li key={region.key}>
@@ -197,66 +206,67 @@ function NationPage({ id, catalogue, records }: PageProps) {
   const events = [...records.events.values()].filter(({ actors }) => actors.includes(id));
   return (
     <>
-      {nation.minor && <p>A minor nation, which no player leads.</p>}
+      {nation.minor && <p>{t("encyclopedia.aMinorNationWhichNoPlayer")}</p>}
       <dl className="facts">
         {rulers.length > 0 && (
           <>
-            <dt>{rulers.length === 1 ? "Ruler in 1500" : "Rulers in 1500"}</dt>
+            <dt>
+              {rulers.length === 1 ? t("encyclopedia.rulerIn1500") : t("encyclopedia.rulersIn1500")}
+            </dt>
             <dd>
               <ul className="summary">
                 {rulers.map(({ name, title, from, circa }) => (
                   <li key={name}>
-                    {name}, {title}, from {formatYear(from, circa)}
+                    {t("encyclopedia.from", { name, title, from: formatYear(from, circa) })}
                   </li>
                 ))}
               </ul>
             </dd>
           </>
         )}
-        <dt>Main culture</dt>
+        <dt>{t("encyclopedia.mainCulture")}</dt>
         <dd>{describeCulture(nation.culture)}</dd>
         {nation.capital && (
           <>
-            <dt>Capital at the start</dt>
+            <dt>{t("encyclopedia.capitalAtTheStart")}</dt>
             <dd>{catalogue.province(nation.capital)}</dd>
           </>
         )}
         {provinces.length > 0 && (
           <>
-            <dt>Provinces at the start</dt>
+            <dt>{t("encyclopedia.provincesAtTheStart")}</dt>
             <dd>{joined(provinces.map(catalogue.province))}</dd>
           </>
         )}
         {head && (
           <>
-            <dt>Head start</dt>
+            <dt>{t("encyclopedia.headStart")}</dt>
             <dd>
               {tech(head)}
-              <p className="hint">No other nation knows it at the start.</p>
+              <p className="hint">{t("encyclopedia.noOtherNationKnowsItAt")}</p>
             </dd>
           </>
         )}
         {regional.length > 0 && (
           <>
-            <dt>Also knows at the start</dt>
+            <dt>{t("encyclopedia.alsoKnowsAtTheStart")}</dt>
             <dd>{joined(regional.map(tech))}</dd>
           </>
         )}
       </dl>
-      {nation.circa && <p className="hint">Dates here are uncertain.</p>}
+      {nation.circa && <p className="hint">{t("encyclopedia.datesHereAreUncertain")}</p>}
       {leaning && (
-        <Section title={`Leaning around 1500: ${describeLeaning(leaning.kind)}`}>
+        <Section
+          title={t("encyclopedia.leaningAround1500", { kind: describeLeaning(leaning.kind) })}
+        >
           <p>{leaning.reason}</p>
-          <p className="hint">
-            A bot that plays this nation follows it a little. It is about what the government did,
-            never about the character of a people.
-          </p>
+          <p className="hint">{t("encyclopedia.aBotThatPlaysThisNation")}</p>
           <Sources sources={leaning.sources} />
         </Section>
       )}
       <Difference explanation={nation.explanation} />
       {events.length > 0 && (
-        <Section title="Historical events that can concern it">
+        <Section title={t("encyclopedia.historicalEventsThatCanConcernIt")}>
           <ul className="summary">
             {events.map(({ key }) => (
               <li key={key}>{catalogue.history.event(key)}</li>
@@ -284,29 +294,34 @@ function TechnologyPage({ id, catalogue, records }: PageProps) {
   return (
     <>
       <dl className="facts">
-        <dt>Branch</dt>
+        <dt>{t("encyclopedia.branch")}</dt>
         <dd>{describeBranch(tech.branch)}</dd>
-        <dt>Not before</dt>
+        <dt>{t("encyclopedia.notBefore")}</dt>
         <dd>{formatYear(tech.year, record.circa)}</dd>
-        <dt>Worth</dt>
-        <dd>{tech.points} points</dd>
-        <dt>Needs</dt>
-        <dd>{tech.needs.length > 0 ? joined(tech.needs.map(knowledge.tech)) : "Nothing"}</dd>
+        <dt>{t("encyclopedia.worth")}</dt>
+        <dd>{t("encyclopedia.points", { points: tech.points })}</dd>
+        <dt>{t("encyclopedia.needs")}</dt>
+        <dd>
+          {tech.needs.length > 0
+            ? joined(tech.needs.map(knowledge.tech))
+            : t("encyclopedia.nothing")}
+        </dd>
         {next.length > 0 && (
           <>
-            <dt>Leads to</dt>
+            <dt>{t("encyclopedia.leadsTo")}</dt>
             <dd>{joined(next.map(({ name }) => name))}</dd>
           </>
         )}
-        <dt>Known at the start by</dt>
+        <dt>{t("encyclopedia.knownAtTheStartBy")}</dt>
         <dd>
-          {record.common && "Every nation"}
-          {heads.length > 0 && `${names(heads)} alone`}
-          {shared.length > 0 && names(shared)}
-          {!record.common && heads.length + shared.length === 0 && "Nobody"}
+          {formatFacts([
+            record.common && t("encyclopedia.everyNation"),
+            heads.length > 0 && t("encyclopedia.onlyThese", { names: names(heads) }),
+            shared.length > 0 && names(shared),
+          ]) || t("encyclopedia.nobody")}
         </dd>
       </dl>
-      <Section title="What it does">
+      <Section title={t("encyclopedia.whatItDoes")}>
         {tech.effects.length > 0 ? (
           <ul className="summary">
             {tech.effects.map((effect) => {
@@ -315,7 +330,7 @@ function TechnologyPage({ id, catalogue, records }: PageProps) {
             })}
           </ul>
         ) : (
-          <p>It changes no numbers.</p>
+          <p>{t("encyclopedia.itChangesNoNumbers")}</p>
         )}
       </Section>
       <Difference explanation={record.explanation} />
@@ -335,32 +350,29 @@ function EventPage({ id, catalogue, records }: PageProps) {
   return (
     <>
       <dl className="facts">
-        <dt>When it can happen</dt>
+        <dt>{t("encyclopedia.whenItCanHappen")}</dt>
         <dd>{describeWindow(record.from, record.to, record.circa)}</dd>
-        <dt>How often in a match</dt>
+        <dt>{t("encyclopedia.howOftenInAMatch")}</dt>
         <dd>{describeTimes(record.times, record.every_years)}</dd>
-        <dt>Concerns</dt>
+        <dt>{t("encyclopedia.concerns")}</dt>
         <dd>{joined([first, ...others].map(records.nationName))}</dd>
       </dl>
       <p>{info.text}</p>
-      <p className="hint">
-        It happens in a match only if its conditions hold. Whether it has, this page does not know.
-      </p>
+      <p className="hint">{t("encyclopedia.itHappensInAMatchOnly")}</p>
       {info.effects.length > 0 && (
-        <Section title="What it changes in a match">
+        <Section title={t("encyclopedia.whatItChangesInAMatch")}>
           <Effects effects={info.effects} names={names} />
         </Section>
       )}
       {info.choices.length > 0 && (
-        <Section title={`What ${records.nationName(first)} can choose`}>
+        <Section title={t("encyclopedia.whatCanChoose", { first: records.nationName(first) })}>
           <ul className="entries">
             {info.choices.map(({ key, effects }) => (
               <li key={key}>
                 <strong>{choiceName(info, key)}</strong>
                 {key === record.default && (
                   <p>
-                    This applies without an answer within {record.hours}{" "}
-                    {record.hours === 1 ? "hour" : "hours"}.
+                    {t("encyclopedia.thisAppliesWithoutAnAnswerWithin", { hours: record.hours })}
                   </p>
                 )}
                 <Effects effects={effects} names={names} />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
@@ -19,7 +20,7 @@ import { StandingsPage } from "./StandingsPage";
 import type { PageProps } from "./shared";
 import { type Diplomacy, PAGES, useDiplomacy } from "./useDiplomacy";
 
-const NAME = "Diplomacy";
+const NAME = t("diplomacy.diplomacy");
 
 const PARTS = [
   ...(["nation", "relations", "treaties", "contracts", "obligations", "warfare"] as const),
@@ -92,13 +93,13 @@ function Pages({
       {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}
       problem={enemy ? "" : diplomacy.problem}
     >
-      {page === "Nations" && <NationsPage {...props} />}
-      {page === "Proposals" && <ProposalsPage {...props} />}
-      {page === "Write a treaty" && <BuilderPage {...props} />}
-      {page === "Calls" && <CallsPage {...props} />}
-      {page === "Congress" && <CongressPage {...props} />}
-      {page === "Standings" && <StandingsPage {...props} />}
-      {page === "Messages" && <MessagesPage {...props} />}
+      {page === t("diplomacy.nations") && <NationsPage {...props} />}
+      {page === t("diplomacy.proposals") && <ProposalsPage {...props} />}
+      {page === t("diplomacy.writeATreaty") && <BuilderPage {...props} />}
+      {page === t("diplomacy.calls") && <CallsPage {...props} />}
+      {page === t("diplomacy.congress") && <CongressPage {...props} />}
+      {page === t("diplomacy.standings") && <StandingsPage {...props} />}
+      {page === t("diplomacy.messages") && <MessagesPage {...props} />}
       {enemy && (
         <War
           {...{ store, bridge, diplomacy, enemy }}

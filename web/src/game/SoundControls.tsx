@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useSyncExternalStore } from "react";
+import { t } from "../i18n";
 import { sound } from "./sound";
 
 /** Mute, and the volume of music and effects. */
@@ -12,19 +13,19 @@ export function SoundControls() {
         aria-pressed={settings.muted}
         onClick={() => sound.change({ muted: !settings.muted })}
       >
-        Mute
+        {t("map.mute")}
       </button>
       <details>
-        <summary>Volume</summary>
+        <summary>{t("map.volume")}</summary>
         <Volume
           id="music-volume"
-          label="Music"
+          label={t("map.music")}
           value={settings.music}
           onChange={(music) => sound.change({ music })}
         />
         <Volume
           id="effects-volume"
-          label="Effects"
+          label={t("map.effects")}
           value={settings.effects}
           onChange={(effects) => sound.change({ effects })}
         />

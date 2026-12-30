@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { Link } from "../../app/Link";
+import { formatNumber, t } from "../../i18n";
 import { ApiError } from "../../net/api";
 import { useCatalogue } from "../economy/catalogue";
 import { explain, isRefusal, lengthText, lobbyPage } from "../lobby/lobby";
 import { PageHeading } from "../lobby/PageHeading";
 import { useNations } from "../lobby/useNations";
 import { PremiumLink } from "../store/PremiumLink";
+import { yearText } from "../technology/time";
 import {
   dayOf,
   howItEnded,
@@ -29,20 +31,20 @@ export function ResultsScreen({ id }: { id: string }) {
     return <Shown id={id} results={results} names={{ catalogue, nationName }} />;
   }
   if (error === undefined) {
-    return <p role="status">Loading the results. Right after the end this can take a moment…</p>;
+    return <p role="status">{t("results.loadingTheResultsRightAfterThe")}</p>;
   }
   return (
     <>
-      <PageHeading>The results cannot be shown</PageHeading>
+      <PageHeading>{t("results.theResultsCannotBeShown")}</PageHeading>
       <p role="alert">{problem(error)}</p>
       <PremiumLink after={error instanceof ApiError ? error.code : ""} />
       {!isRefusal(error, "not_found") && !isRefusal(error, "premium_required") && (
         <button type="button" className="button" onClick={again}>
-          Try again
+          {t("results.tryAgain")}
         </button>
       )}
       <p>
-        <Link to="/">All matches</Link>
+        <Link to="/">{t("results.allMatches")}</Link>
       </p>
     </>
   );
@@ -51,46 +53,48 @@ export function ResultsScreen({ id }: { id: string }) {
 function problem(error: unknown): string {
   return isRefusal(error)
     ? explain(error, {
-        no_results:
-          "This match has no results. It still goes on, or it ended before the game kept any.",
-        premium_required:
-          "A free account can see the results of a match for 30 days after its end. A premium account can see them for longer.",
-        not_found: "Only those who played in a match can see its results.",
+        no_results: t("results.thisMatchHasNoResultsIt"),
+        premium_required: t("results.aFreeAccountCanSeeThe"),
+        not_found: t("results.onlyThoseWhoPlayedInA"),
       })
-    : "The game server cannot be reached.";
+    : t("results.theGameServerCannotBeReached");
 }
 
 function Shown({ id, results, names }: { id: string; results: Results; names: Names }) {
   const { ranking, days, winner, duration_days: length } = results;
   const best = ranking.find((place) => place.seat_no === winner);
   const events = timeline(results, names);
+  const day = dayOf(results.end_tick);
+  const year = names.catalogue.knowledge.year(results.end_tick, length);
   return (
     <>
-      <PageHeading>Results of {results.name}</PageHeading>
+      <PageHeading>{t("results.resultsOf", { name: results.name })}</PageHeading>
       <p>
         <strong>
           {best
-            ? `${nationOf(best, names)} has won, led by ${best.you ? "you" : playerOf(best)}.`
-            : "Nobody has won."}
+            ? t(best.you ? "results.youHaveWon" : "results.hasWonLedBy", {
+                best: nationOf(best, names),
+                player: playerOf(best),
+              })
+            : t("results.nobodyHasWon")}
         </strong>{" "}
         {howItEnded(results)}
       </p>
-      <p className="hint">{`${lengthText(length)} · Ended on ${when(results.end_tick, length, names).replace("Day", "day")}`}</p>
+      <p className="hint">
+        {year === undefined
+          ? t("results.endedOn", { length: lengthText(length), day })
+          : t("results.endedOnIn", { length: lengthText(length), day, year: yearText(year) })}
+      </p>
       <section aria-labelledby="ranking">
-        <h3 id="ranking">Ranking</h3>
-        <p className="hint">
-          Each score is from 0 to 1,000. A nation that has lost has none, and the one that held out
-          longer is ahead.
-        </p>
-        <Wide label="Ranking">
+        <h3 id="ranking">{t("results.ranking")}</h3>
+        <p className="hint">{t("results.eachScoreIsFrom0To")}</p>
+        <Wide label={t("results.ranking")}>
           <Ranking results={results} names={names} />
         </Wide>
       </section>
       <section aria-labelledby="timeline">
-        <h3 id="timeline">What happened</h3>
-        {events.length === 0 && (
-          <p className="hint">No nation lost, and the Congress adopted nothing.</p>
-        )}
+        <h3 id="timeline">{t("results.whatHappened")}</h3>
+        {events.length === 0 && <p className="hint">{t("results.noNationLostAndTheCongress")}</p>}
         <ol className="timeline">
           {events.map(({ tick, text }) => (
             <li key={`${tick} ${text}`}>
@@ -101,21 +105,21 @@ function Shown({ id, results, names }: { id: string; results: Results; names: Na
       </section>
       {days.length > 0 && (
         <section aria-labelledby="days">
-          <h3 id="days">Total score by day</h3>
+          <h3 id="days">{t("results.totalScoreByDay")}</h3>
           <TotalsChart {...{ days, ranking, winner, names }} />
           <details>
-            <summary>Show the scores as a table</summary>
-            <Wide label="Total score by day">
+            <summary>{t("results.showTheScoresAsATable")}</summary>
+            <Wide label={t("results.totalScoreByDay")}>
               <Totals results={results} names={names} />
             </Wide>
           </details>
         </section>
       )}
       <p>
-        <Link to={lobbyPage(id)}>Players</Link>
+        <Link to={lobbyPage(id)}>{t("results.players")}</Link>
       </p>
       <p>
-        <Link to="/">All matches</Link>
+        <Link to="/">{t("results.allMatches")}</Link>
       </p>
     </>
   );
@@ -125,7 +129,7 @@ function Shown({ id, results, names }: { id: string; results: Results; names: Na
 function Wide({ label, children }: { label: string; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a part that scrolls must be in reach of the keyboard.
-    <section className="wide" aria-label={`${label}, table`} tabIndex={0}>
+    <section className="wide" aria-label={t("results.tableOf", { name: label })} tabIndex={0}>
       {children}
     </section>
   );
@@ -136,39 +140,40 @@ function Ranking({ results, names }: { results: Results; names: Names }) {
     <table className="ranking">
       <thead>
         <tr>
-          <th scope="col">Rank</th>
+          <th scope="col">{t("results.rank")}</th>
           <th scope="col" className="words">
-            Nation
+            {t("results.nation")}
           </th>
           <th scope="col" className="words">
-            Player
+            {t("results.player")}
           </th>
-          <th scope="col">Economy</th>
-          <th scope="col">Diplomacy</th>
-          <th scope="col">Military</th>
-          <th scope="col">Total</th>
+          <th scope="col">{t("results.economy")}</th>
+          <th scope="col">{t("results.diplomacy")}</th>
+          <th scope="col">{t("results.military")}</th>
+          <th scope="col">{t("results.total")}</th>
           <th scope="col" className="words">
-            How it lost
+            {t("results.howItLost")}
           </th>
         </tr>
       </thead>
       <tbody>
         {results.ranking.map((place) => (
           <tr key={place.seat_no} className={place.you ? "own" : undefined}>
-            <td className="words">{place.rank ?? "Not ranked"}</td>
+            <td className="words">{place.rank ?? t("results.notRanked")}</td>
             <th scope="row" className="words">
               {nationOf(place, names)}
-              {place.seat_no === results.winner && <span className="hint"> Winner</span>}
+              {place.seat_no === results.winner && (
+                <span className="hint"> {t("results.winner")}</span>
+              )}
             </th>
             <td className="words">
-              {playerOf(place)}
-              {place.you && " (you)"}
+              {place.you ? t("results.you", { player: playerOf(place) }) : playerOf(place)}
             </td>
-            <td>{place.economy}</td>
-            <td>{place.diplomacy}</td>
-            <td>{place.military}</td>
+            <td>{formatNumber(place.economy)}</td>
+            <td>{formatNumber(place.diplomacy)}</td>
+            <td>{formatNumber(place.military)}</td>
             <td>
-              <strong>{place.total}</strong>
+              <strong>{formatNumber(place.total)}</strong>
             </td>
             <td className="words">{howLost(place, results.duration_days, names) || "–"}</td>
           </tr>
@@ -183,7 +188,7 @@ function Totals({ results: { days, ranking }, names }: { results: Results; names
     <table>
       <thead>
         <tr>
-          <th scope="col">Day</th>
+          <th scope="col">{t("results.day")}</th>
           {ranking.map((place) => (
             <th key={place.seat_no} scope="col">
               {nationOf(place, names)}
@@ -195,9 +200,10 @@ function Totals({ results: { days, ranking }, names }: { results: Results; names
         {days.map(({ tick, totals }) => (
           <tr key={tick}>
             <th scope="row">{dayOf(tick)}</th>
-            {ranking.map(({ seat_no }) => (
-              <td key={seat_no}>{totals.find((t) => t.seat_no === seat_no)?.total ?? "–"}</td>
-            ))}
+            {ranking.map(({ seat_no }) => {
+              const own = totals.find((one) => one.seat_no === seat_no);
+              return <td key={seat_no}>{own ? formatNumber(own.total) : "–"}</td>;
+            })}
           </tr>
         ))}
       </tbody>

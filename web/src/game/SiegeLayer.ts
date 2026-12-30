@@ -1,6 +1,7 @@
 // Shows the sieges and occupations at their towns: a ring that fills as a siege goes on, and how long it
 // takes yet. Both keep their size on the screen.
 import type { GameObjects, Scene } from "phaser";
+
 import type { SiegeMark } from "./bridge";
 import { HEX_WIDTH, hexCentre, WORLD_WIDTH } from "./hex";
 import { MAP_COLUMNS } from "./worldMap";

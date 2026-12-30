@@ -1,36 +1,39 @@
 /** The words of the encyclopedia. What it says about history comes from the server alone. */
+
+import { t } from "../../i18n";
+import { yearText } from "../technology/time";
 import type { Kind } from "./names";
 
-export const TITLE = "Encyclopedia";
+export const TITLE = t("encyclopedia.encyclopedia");
 
 export const KIND_NAMES: Readonly<Record<Kind, { one: string; many: string }>> = {
-  good: { one: "Good", many: "Goods" },
-  nation: { one: "Nation", many: "Nations" },
-  technology: { one: "Technology", many: "Technologies" },
-  event: { one: "Historical event", many: "Historical events" },
+  good: { one: t("encyclopedia.good"), many: t("encyclopedia.goods") },
+  nation: { one: t("encyclopedia.nation"), many: t("encyclopedia.nations") },
+  technology: { one: t("encyclopedia.technology"), many: t("encyclopedia.technologies") },
+  event: { one: t("encyclopedia.historicalEvent"), many: t("encyclopedia.historicalEvents") },
 };
 
 const TIERS: Partial<Record<string, string>> = {
-  food: "Food",
-  raw: "Raw material",
-  regional: "Regional good",
-  precious: "Precious good",
-  material: "Material",
-  finished: "Finished good",
+  food: t("encyclopedia.food"),
+  raw: t("encyclopedia.rawMaterial"),
+  regional: t("encyclopedia.regionalGood"),
+  precious: t("encyclopedia.preciousGood"),
+  material: t("encyclopedia.material"),
+  finished: t("encyclopedia.finishedGood"),
 };
 
-export const describeTier = (tier: string) => TIERS[tier] ?? "Good";
+export const describeTier = (tier: string) => TIERS[tier] ?? t("encyclopedia.good");
 
 export function describeDeposit(deposit: string): string {
   switch (deposit) {
     case "":
-      return "None needed";
+      return t("encyclopedia.noneNeeded");
     case "visible":
-      return "Only from a deposit, which everybody who sees the land can see";
+      return t("encyclopedia.onlyFromADepositWhichEverybody");
     case "hidden":
-      return "Only from a deposit, which a survey has to find";
+      return t("encyclopedia.onlyFromADepositWhichA");
     default:
-      return "Only from a deposit";
+      return t("encyclopedia.onlyFromADeposit");
   }
 }
 
@@ -38,24 +41,24 @@ export function describeStart(start: string, tier: string): string {
   switch (start) {
     case "staple":
       return tier === "food"
-        ? "Every nation can extract it, or another food, from the start."
-        : "Every nation can extract it from the start.";
+        ? t("encyclopedia.everyNationCanExtractItOr")
+        : t("encyclopedia.everyNationCanExtractItFrom");
     case "speciality":
-      return "One of the specialities, of which every nation starts with at least one within reach.";
+      return t("encyclopedia.oneOfTheSpecialitiesOfWhich");
     default:
       return "";
   }
 }
 
 const LEANINGS: Partial<Record<string, string>> = {
-  caution: "Caution",
-  diplomacy: "Diplomacy",
-  expansion: "Expansion",
-  learning: "Learning",
-  trade: "Trade",
+  caution: t("encyclopedia.caution"),
+  diplomacy: t("encyclopedia.diplomacy"),
+  expansion: t("encyclopedia.expansion"),
+  learning: t("encyclopedia.learning"),
+  trade: t("encyclopedia.trade"),
 };
 
-export const describeLeaning = (kind: string) => LEANINGS[kind] ?? "Something else";
+export const describeLeaning = (kind: string) => LEANINGS[kind] ?? t("encyclopedia.somethingElse");
 
 /** Writes the key of a culture as a name: "han_chinese" is "Han Chinese". */
 export const describeCulture = (key: string) =>
@@ -66,25 +69,29 @@ export const describeCulture = (key: string) =>
 
 /** "1500", "300 BC" or "about 1445". */
 export function formatYear(year: number, circa = false): string {
-  const words = year < 0 ? `${-year} BC` : String(year);
-  return circa ? `about ${words}` : words;
+  const words = yearText(year);
+  return circa ? t("encyclopedia.about3", { words }) : words;
 }
 
 export function describeWindow(from: number, to: number, circa: boolean): string {
-  return from === to ? formatYear(from, circa) : `${formatYear(from, circa)} to ${formatYear(to)}`;
+  return from === to
+    ? formatYear(from, circa)
+    : t("encyclopedia.to", { from: formatYear(from, circa), to: formatYear(to) });
 }
 
 export function describeTimes(times: number, years: number): string {
   if (times <= 1) {
-    return "Once at most";
+    return t("encyclopedia.onceAtMost");
   }
-  return `Up to ${times} times${years > 0 ? `, at least ${years} years apart` : ""}`;
+  return years > 0
+    ? t("encyclopedia.upToTimesApart", { times, years })
+    : t("encyclopedia.upToTimes", { times });
 }
 
 /** Said to a screen reader too after each change of the search. */
 export function describeResults(query: string, count: number): string {
   if (count === 0) {
-    return `Nothing found for “${query}”.`;
+    return t("encyclopedia.nothingFoundFor", { query });
   }
-  return count === 1 ? "1 page found." : `${count} pages found.`;
+  return t("encyclopedia.pagesFound", { count });
 }

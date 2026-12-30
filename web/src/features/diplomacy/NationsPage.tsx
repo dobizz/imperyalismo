@@ -1,3 +1,4 @@
+import { formatFacts, formatNumber, t } from "../../i18n";
 import type { Embassy, Relation } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { View } from "../../net/view";
 import { formatAmount, formatMoney } from "../economy/amounts";
@@ -27,7 +28,7 @@ export function NationsPage(props: PageProps) {
 }
 
 const reputationOf = ({ reputation }: Relation, { catalogue }: PageProps) =>
-  withNumber(reputationWord(reputation, catalogue.diplomacy), String(reputation));
+  withNumber(reputationWord(reputation, catalogue.diplomacy), formatNumber(reputation));
 
 function Overview(props: PageProps) {
   const { relations, own, diplomacy, nationName } = props;
@@ -36,15 +37,19 @@ function Overview(props: PageProps) {
   return (
     <>
       <OnUs {...props} />
-      <section aria-label="Nations" {...around}>
+      <section aria-label={t("diplomacy.nations")} {...around}>
         <h3 ref={heading} tabIndex={-1}>
-          Nations
+          {t("diplomacy.nations")}
         </h3>
         <Annexed {...props} nation={own} />
         {mine && (
           <div>
-            <p>Your reputation: {reputationOf(mine, props)}. Every nation sees it.</p>
-            <Causes title="Why your reputation is so" causes={mine.reputationCauses} />
+            <p>
+              {t("diplomacy.yourReputationEveryNationSeesIt", {
+                reputation: reputationOf(mine, props),
+              })}
+            </p>
+            <Causes title={t("diplomacy.whyYourReputationIsSo")} causes={mine.reputationCauses} />
           </div>
         )}
         <ul className="entries">
@@ -60,8 +65,10 @@ function Overview(props: PageProps) {
                 </button>
                 {mark && <strong> {mark}</strong>} <AboutNames text={nationName(nation)} />
                 <p>
-                  Relation: {relationOf(relation, props)}. Reputation:{" "}
-                  {reputationOf(relation, props)}.
+                  {t("diplomacy.relationReputation", {
+                    relation: relationOf(relation, props),
+                    reputation: reputationOf(relation, props),
+                  })}
                 </p>
                 {state && <p className={state.threat ? "blocked" : undefined}>{state.words}</p>}
                 {open && <p>{open}</p>}
@@ -81,16 +88,16 @@ function openWith(nation: string, { treaties, obligations, peaceTalks }: PagePro
   const received = proposals.filter(({ proposed }) => !proposed).length;
   const sent = proposals.length - received;
   const called = obligations?.calls.some((one) => one.received && one.nation === nation);
-  const count = (n: number) => (n === 1 ? "a proposal" : `${n} proposals`);
-  return [
-    peaceTalks?.conferences.some((one) => one.nation === nation) &&
-      "A peace conference on them is open.",
-    called && "They call you to war.",
-    received > 0 && `They wait for your answer to ${count(received)}.`,
-    sent > 0 && `You have sent them ${count(sent)}.`,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  return formatFacts(
+    [
+      peaceTalks?.conferences.some((one) => one.nation === nation) &&
+        t("diplomacy.aPeaceConferenceOnThemIs"),
+      called && t("diplomacy.theyCallYouToWar"),
+      received > 0 && t("diplomacy.theyWaitForYourAnswerTo", { count: received }),
+      sent > 0 && t("diplomacy.youHaveSentThem", { count: sent }),
+    ],
+    " ",
+  );
 }
 
 function Nation({ chosen, ...props }: PageProps & { chosen: Relation }) {
@@ -107,14 +114,14 @@ function Nation({ chosen, ...props }: PageProps & { chosen: Relation }) {
       {calls.length > 0 && <Calls {...props} calls={calls} />}
       <ProposalList
         {...props}
-        title="Open proposals"
-        none="There is no open proposal between you."
+        title={t("diplomacy.openProposals")}
+        none={t("diplomacy.thereIsNoOpenProposalBetween")}
         treaties={ours.filter(({ signed }) => !signed)}
       />
       <ProposalList
         {...props}
-        title="Treaties in force"
-        none="There is no treaty between you."
+        title={t("diplomacy.treatiesInForce")}
+        none={t("diplomacy.thereIsNoTreatyBetweenYou")}
         treaties={ours.filter(({ signed }) => signed)}
       />
       <Figures name={nationName(nation)} embassy={embassies.get(nation)} minute={minute} />
@@ -138,39 +145,42 @@ function Standing({ chosen, ...props }: PageProps & { chosen: Relation }) {
       </h3>
       <div className="row">
         <button type="button" className="button quiet" onClick={() => diplomacy.setNation("")}>
-          All nations
+          {t("diplomacy.allNations")}
         </button>
         {!ended && (
           <button type="button" className="button" onClick={() => diplomacy.start(nation)}>
-            Propose a treaty
+            {t("diplomacy.proposeATreaty")}
           </button>
         )}
         {!eliminated.has(nation) && (
           <button type="button" className="button" onClick={() => diplomacy.writeTo(nation)}>
-            Messages
+            {t("diplomacy.messages")}
           </button>
         )}
         {!ended && overlord === nation && !isWarWith(nation, props) && (
           <button type="button" className="button danger" onClick={() => diplomacy.askWar(nation)}>
-            Declare war
+            {t("diplomacy.declareWar")}
           </button>
         )}
       </div>
       <Annexed {...props} nation={nation} />
-      {!annexed.has(nation) && mark && <p>{mark}.</p>}
+      {!annexed.has(nation) && mark && <p>{t("diplomacy.sentence", { words: mark })}</p>}
       {state && <p className={state.threat ? "blocked" : undefined}>{state.words}</p>}
       {!ended && overlord !== nation && (
         <p className="hint">
-          As the vassal of {nationName(overlord)} you cannot declare war on {name}.
+          {t("diplomacy.asTheVassalOfYouCannot", { overlord: nationName(overlord), name })}
         </p>
       )}
       <div>
-        <p>Relation: {relationOf(chosen, props)}.</p>
-        <Causes title={`Why your relation with ${name} is so`} causes={chosen.causes} />
+        <p>{t("diplomacy.relation", { relation: relationOf(chosen, props) })}</p>
+        <Causes title={t("diplomacy.whyYourRelationWithIsSo", { name })} causes={chosen.causes} />
       </div>
       <div>
-        <p>Reputation: {reputationOf(chosen, props)}.</p>
-        <Causes title={`Why the reputation of ${name} is so`} causes={chosen.reputationCauses} />
+        <p>{t("diplomacy.reputation", { reputation: reputationOf(chosen, props) })}</p>
+        <Causes
+          title={t("diplomacy.whyTheReputationOfIsSo", { name })}
+          causes={chosen.reputationCauses}
+        />
       </div>
     </section>
   );
@@ -186,30 +196,30 @@ function Figures({
   minute: number;
 }) {
   return (
-    <section aria-label="Embassy">
-      <h3>Embassy</h3>
+    <section aria-label={t("diplomacy.embassy")}>
+      <h3>{t("diplomacy.embassy")}</h3>
       {embassy ? (
         <>
           <p className="hint">
-            Rough figures, taken {timeSince(embassy, minute)}. New ones come every hour.
+            {t("diplomacy.roughFiguresTakenNewOnesCome", { when: timeSince(embassy, minute) })}
           </p>
           <dl className="facts">
-            <dt>Provinces</dt>
-            <dd>{embassy.provinces}</dd>
-            <dt>Population</dt>
+            <dt>{t("diplomacy.provinces")}</dt>
+            <dd>{formatNumber(embassy.provinces)}</dd>
+            <dt>{t("diplomacy.population")}</dt>
             <dd>{formatAmount(embassy.population)}</dd>
-            <dt>Money</dt>
+            <dt>{t("diplomacy.money")}</dt>
             <dd>{formatMoney(embassy.money)}</dd>
-            <dt>Income</dt>
-            <dd>{formatMoney(embassy.income)} an hour</dd>
-            <dt>Soldiers</dt>
-            <dd>{embassy.soldiers} units</dd>
-            <dt>Warships</dt>
-            <dd>{embassy.warships} units</dd>
+            <dt>{t("diplomacy.income")}</dt>
+            <dd>{t("diplomacy.anHour", { income: formatMoney(embassy.income) })}</dd>
+            <dt>{t("diplomacy.soldiers")}</dt>
+            <dd>{t("diplomacy.units", { count: embassy.soldiers })}</dd>
+            <dt>{t("diplomacy.warships")}</dt>
+            <dd>{t("diplomacy.units", { count: embassy.warships })}</dd>
           </dl>
         </>
       ) : (
-        <p>You see no figures of {name}. An embassy shows some, from the next full hour on.</p>
+        <p>{t("diplomacy.youSeeNoFiguresOfAn", { name })}</p>
       )}
     </section>
   );
@@ -217,5 +227,5 @@ function Figures({
 
 const timeSince = ({ tick }: Embassy, minute: number) => {
   const minutes = minute - Math.floor(tick / 300);
-  return minutes < 1 ? "just now" : `${minutes} min ago`;
+  return minutes < 1 ? t("diplomacy.justNow") : t("diplomacy.minAgo", { minutes });
 };

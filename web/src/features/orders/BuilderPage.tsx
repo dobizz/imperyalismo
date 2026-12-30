@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useMemo } from "react";
+import { t } from "../../i18n";
 import { RuleAnswer, WorkerLevel } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
@@ -32,7 +33,7 @@ import {
   settingsOf,
 } from "./shared";
 import { usePreview } from "./usePreview";
-import { describeChain, KIND_NAMES, sentence, TERM_NAMES } from "./words";
+import { describeChain, KIND_NAMES, sentence, TERM_TITLES } from "./words";
 
 interface FieldProps extends PageProps {
   form: RuleForm;
@@ -73,11 +74,11 @@ export function BuilderPage({ store, ...props }: PageProps & { store: MatchStore
   return (
     <section aria-labelledby={id} {...around}>
       <h3 id={id} ref={heading} tabIndex={-1}>
-        {rule ? "Change a rule" : "New rule"}
+        {rule ? t("orders.changeARule") : t("orders.newRule")}
       </h3>
       <form className="stack" onSubmit={submit}>
         <SelectField
-          label="What should it do?"
+          label={t("orders.whatShouldItDo")}
           value={form.kind}
           set={(next) => change({ kind: next as Kind })}
           options={KINDS.map((key) => [key, KIND_NAMES[key]])}
@@ -85,9 +86,9 @@ export function BuilderPage({ store, ...props }: PageProps & { store: MatchStore
         <Fields {...fields} store={store} />
         <label className="choice">
           <input type="checkbox" checked={on} onChange={() => change({ on: !on })} />
-          The rule is on
+          {t("orders.theRuleIsOn")}
         </label>
-        <section aria-label="The rule" className="term">
+        <section aria-label={t("orders.theRule")} className="term">
           <p>
             <strong>{sentence(kind, names)}</strong>
           </p>
@@ -96,18 +97,22 @@ export function BuilderPage({ store, ...props }: PageProps & { store: MatchStore
           {complete ? (
             <>
               {mine && (
-                <Now shown={mine} names={names} title={preview.working ? "Before" : "Now"} />
+                <Now
+                  shown={mine}
+                  names={names}
+                  title={preview.working ? t("orders.before") : t("orders.now")}
+                />
               )}
               <PreviewStatus preview={preview} minute={minute} />
               <PreviewNote />
             </>
           ) : (
-            <p className="hint">Fill in the rest to see what it would do now.</p>
+            <p className="hint">{t("orders.fillInTheRestToSee")}</p>
           )}
         </section>
         <div className="row">
           <button type="submit" className="button" aria-disabled={busy}>
-            {rule ? "Save the rule" : "Add the rule"}
+            {rule ? t("orders.saveTheRule") : t("orders.addTheRule")}
           </button>
           {rule !== 0 && !busy && (
             <button
@@ -115,17 +120,15 @@ export function BuilderPage({ store, ...props }: PageProps & { store: MatchStore
               className="button quiet"
               onClick={() => {
                 setForm(EMPTY_FORM);
-                orders.setPage("Rules");
+                orders.setPage(t("orders.rules"));
               }}
             >
-              Leave it as it is
+              {t("orders.leaveItAsItIs")}
             </button>
           )}
-          {busy && <span className="hint">Sent…</span>}
+          {busy && <span className="hint">{t("orders.sent")}</span>}
         </div>
-        {rule === 0 && (
-          <p className="hint">A new rule is the last one. You can move it up in the list.</p>
-        )}
+        {rule === 0 && <p className="hint">{t("orders.aNewRuleIsTheLast")}</p>}
       </form>
     </section>
   );
@@ -153,18 +156,25 @@ function Fields({ store, ...props }: FieldProps & { store: MatchStore }) {
 function ProvinceField({ economy, catalogue, form, change }: FieldProps) {
   return (
     <SelectField
-      label="Province"
+      label={t("orders.province")}
       value={form.province}
       set={(province) => change({ province })}
       options={optionsOf(economy.provinces.keys(), catalogue.province)}
-      none="Choose a province"
+      none={t("orders.chooseAProvince")}
     />
   );
 }
 
 function CountField({ form, change, wrong, hint }: FieldProps & { hint: string }) {
   const set = (count: string) => change({ count });
-  return <NumberField label="At least" value={form.count} wrong={wrong.count} {...{ hint, set }} />;
+  return (
+    <NumberField
+      label={t("orders.atLeast")}
+      value={form.count}
+      wrong={wrong.count}
+      {...{ hint, set }}
+    />
+  );
 }
 
 function TrainFields(props: FieldProps) {
@@ -173,15 +183,15 @@ function TrainFields(props: FieldProps) {
     <>
       <ProvinceField {...props} />
       <RadioField
-        legend="Workers"
+        legend={t("orders.workers")}
         value={form.level}
         options={[
-          [WorkerLevel.ARTISAN, "Artisans"],
-          [WorkerLevel.MASTER, "Masters, who are trained from artisans"],
+          [WorkerLevel.ARTISAN, t("orders.artisans")],
+          [WorkerLevel.MASTER, t("orders.mastersWhoAreTrainedFromArtisans")],
         ]}
         set={(level) => change({ level })}
       />
-      <CountField {...props} hint="Those who wait for their training count." />
+      <CountField {...props} hint={t("orders.thoseWhoWaitForTheirTraining")} />
     </>
   );
 }
@@ -191,35 +201,31 @@ function TradeFields({ catalogue, form, change, wrong }: FieldProps) {
   return (
     <>
       <SelectField
-        label="Good"
+        label={t("orders.good")}
         value={form.good}
         set={(good) => change({ good })}
         options={optionsOf(catalogue.goods, catalogue.good)}
-        none="Choose a good"
+        none={t("orders.chooseAGood")}
       />
       <NumberField
-        label="Most in one offer"
+        label={t("orders.mostInOneOffer")}
         value={form.quantity}
         wrong={wrong.quantity}
-        hint="In whole units."
+        hint={t("orders.inWholeUnits")}
         set={(quantity) => change({ quantity })}
       />
       <NumberField
-        label="Price for a unit, in ducats"
+        label={t("orders.priceForAUnitInDucats")}
         value={form.price}
         wrong={wrong.price}
-        hint={
-          buying
-            ? "The most you pay, with your own tariff, which goes to your treasury."
-            : "The least you get, after the tariff of the buyer."
-        }
+        hint={buying ? t("orders.theMostYouPayWithYour") : t("orders.theLeastYouGetAfterThe")}
         set={(price) => change({ price })}
       />
       <NumberField
-        label={buying ? "While the stock is under" : "While the stock is over"}
+        label={buying ? t("orders.whileTheStockIsUnder") : t("orders.whileTheStockIsOver")}
         value={form.stock}
         wrong={wrong.stock}
-        hint={buying ? "What is on its way counts as stock." : "Write 0 to sell all there is."}
+        hint={buying ? t("orders.whatIsOnItsWayCounts") : t("orders.write0ToSellAllThere")}
         set={(stock) => change({ stock })}
       />
     </>
@@ -235,33 +241,30 @@ function BuildFields(props: FieldProps) {
   return (
     <>
       <ProvinceField {...props} />
-      <p className="hint">
-        The rule orders the first building of the list that is missing, whenever nothing else is
-        being built there.
-      </p>
+      <p className="hint">{t("orders.theRuleOrdersTheFirstBuilding")}</p>
       {steps.map(({ id, building, good, count }, place) => {
         const goods = goodsOf(building, catalogue);
         return (
           <fieldset key={id} className="term">
-            <legend>Building {place + 1}</legend>
+            <legend>{t("orders.building", { place: place + 1 })}</legend>
             <SelectField
-              label="Building"
+              label={t("orders.building2")}
               value={building}
               set={(building) => edit(id, { building, good: "" })}
               options={optionsOf(catalogue.buildings, catalogue.building)}
-              none="Choose a building"
+              none={t("orders.chooseABuilding")}
             />
             {goods.length > 0 && (
               <SelectField
-                label="Good to extract"
+                label={t("orders.goodToExtract")}
                 value={good}
                 set={(good) => edit(id, { good })}
                 options={optionsOf(goods, catalogue.good)}
-                none="Choose a good"
+                none={t("orders.chooseAGood")}
               />
             )}
             <NumberField
-              label="Until the province has"
+              label={t("orders.untilTheProvinceHas")}
               value={count}
               wrong={wrong[`count ${place}`]}
               set={(count) => edit(id, { count })}
@@ -270,10 +273,10 @@ function BuildFields(props: FieldProps) {
               <button
                 type="button"
                 className="button quiet"
-                aria-label={`Leave out building ${place + 1}`}
+                aria-label={t("orders.leaveOutBuilding", { place: place + 1 })}
                 onClick={() => change({ steps: steps.filter((step) => step.id !== id) })}
               >
-                Leave out
+                {t("orders.leaveOut")}
               </button>
             )}
           </fieldset>
@@ -288,7 +291,7 @@ function BuildFields(props: FieldProps) {
               change({ steps: [...steps, { id: next, building: "", good: "", count: "1" }] })
             }
           >
-            Then another building
+            {t("orders.thenAnotherBuilding")}
           </button>
         </div>
       )}
@@ -304,37 +307,38 @@ function RecruitFields(props: FieldProps) {
   return (
     <>
       <RadioField
-        legend="Where?"
+        legend={t("orders.where")}
         value={form.borders}
         options={[
-          [false, "In one province"],
-          [true, "In each border province"],
+          [false, t("orders.inOneProvince")],
+          [true, t("orders.inEachBorderProvince")],
         ]}
         set={(borders) => change({ borders })}
       />
       {form.borders ? (
-        <p className="hint">
-          A border province touches one that you last saw another nation hold, unless that is your
-          ally.
-        </p>
+        <p className="hint">{t("orders.aBorderProvinceTouchesOneThat")}</p>
       ) : (
         <ProvinceField {...props} />
       )}
       <SelectField
-        label="Unit"
+        label={t("orders.unit")}
         value={form.unit}
         set={(unit) => change({ unit })}
         options={optionsOf(
           economy.unitTerms.map((one) => one.unit),
           unit,
         )}
-        none="Choose a unit"
+        none={t("orders.chooseAUnit")}
         hint={
           terms?.locked &&
-          `Your nation cannot recruit it yet${needs.length > 0 ? `: it needs ${joined(needs.map(catalogue.knowledge.tech))}` : ""}. The rule waits for that.`
+          (needs.length > 0
+            ? t("orders.yourNationCannotRecruitItYetNeeds", {
+                technologies: joined(needs.map(catalogue.knowledge.tech)),
+              })
+            : t("orders.yourNationCannotRecruitItYet"))
         }
       />
-      <CountField {...props} hint="Those in training there count too." />
+      <CountField {...props} hint={t("orders.thoseInTrainingThereCountToo")} />
     </>
   );
 }
@@ -356,49 +360,49 @@ function UnitFields({
   return (
     <>
       <RadioField
-        legend="Which units?"
+        legend={t("orders.whichUnits")}
         value={form.scope}
         options={[
-          ["land", "All land units"],
-          ["sea", "All warships"],
-          ["place", "Military units in one province or sea zone"],
+          ["land", t("orders.allLandUnits")],
+          ["sea", t("orders.allWarships")],
+          ["place", t("orders.militaryUnitsInOneProvinceOr")],
         ]}
         set={(scope) => change({ scope })}
       />
       {form.scope === "place" && (
         <SelectField
-          label="Province or sea zone"
+          label={t("orders.provinceOrSeaZone")}
           value={form.place}
           set={(place) => change({ place })}
           options={[]}
           groups={[
             {
-              title: "Your provinces",
+              title: t("orders.yourProvinces"),
               options: optionsOf(economy.provinces.keys(), catalogue.province),
             },
-            { title: "Elsewhere", options: optionsOf(elsewhere, catalogue.province) },
+            { title: t("orders.elsewhere"), options: optionsOf(elsewhere, catalogue.province) },
           ]}
-          none="Choose a place"
-          hint="The rule is about the units that are there at that time."
+          none={t("orders.chooseAPlace")}
+          hint={t("orders.theRuleIsAboutTheUnits")}
         />
       )}
       {form.kind === "stance" ? (
         <RadioField
-          legend="Stance"
+          legend={t("orders.stance")}
           value={form.stance}
           options={STANCES.map((stance) => [stance, describeStance(stance)] as const)}
           set={(stance) => change({ stance })}
         />
       ) : (
         <NumberField
-          label="At how much of their full strength, in percent"
+          label={t("orders.atHowMuchOfTheirFull")}
           value={form.percent}
           wrong={wrong.percent}
-          hint={`From 0 to ${LIMITS.fallBack}. With 0 they never fall back, whatever the rules below say.`}
+          hint={t("orders.from0ToWith0They", { fallBack: LIMITS.fallBack })}
           set={(percent) => change({ percent })}
         />
       )}
-      <p className="hint">If several rules are about a unit, the first one in the list decides.</p>
+      <p className="hint">{t("orders.ifSeveralRulesAreAboutA")}</p>
     </>
   );
 }
@@ -425,45 +429,47 @@ function AnswerFields(props: FieldProps) {
   return (
     <>
       <RadioField
-        legend="What should it answer?"
+        legend={t("orders.whatShouldItAnswer")}
         value={answer}
         options={[
-          [RuleAnswer.ACCEPT, calls ? "Join the war" : "Accept"],
-          [RuleAnswer.REFUSE, calls ? "Refuse" : "Decline"],
-          [RuleAnswer.LEAVE, "Nothing: leave it for me"],
+          [RuleAnswer.ACCEPT, calls ? t("orders.joinTheWar") : t("orders.accept")],
+          [RuleAnswer.REFUSE, calls ? t("orders.refuse") : t("orders.decline")],
+          [RuleAnswer.LEAVE, t("orders.nothingLeaveItForMe")],
         ]}
         set={(answer) => change({ answer })}
       />
       <SelectField
-        label="From"
+        label={t("orders.from")}
         value={form.nation}
         set={(nation) => change({ nation })}
         options={[
-          ["", "Anybody"],
+          ["", t("orders.anybody")],
           ...othersOf(props).map(({ nation }) => [nation, nationName(nation)] as const),
         ]}
       />
       <NumberField
-        label={accepts ? "When our relation is at least" : "When our relation is at most"}
+        label={accepts ? t("orders.whenOurRelationIsAtLeast") : t("orders.whenOurRelationIsAtMost")}
         value={form.relation}
         wrong={wrong.relation}
-        hint={`From ${least} to ${most}. 0 is neutral.`}
+        hint={t("orders.fromTo0IsNeutral", { least, most })}
         set={(relation) => change({ relation })}
       />
       {calls ? (
         <RadioField
-          legend="In which wars?"
+          legend={t("orders.inWhichWars")}
           value={form.attacked}
           options={[
-            [true, "Only those in which the caller was attacked"],
-            [false, "All wars of the caller"],
+            [true, t("orders.onlyThoseInWhichTheCaller")],
+            [false, t("orders.allWarsOfTheCaller")],
           ]}
           set={(attacked) => change({ attacked })}
         />
       ) : (
         <fieldset>
-          <legend>{accepts ? "Which terms may it accept?" : "With any of which terms?"}</legend>
-          {TERM_NAMES.map(([term, name]) => (
+          <legend>
+            {accepts ? t("orders.whichTermsMayItAccept") : t("orders.withAnyOfWhichTerms")}
+          </legend>
+          {TERM_TITLES.map(([term, name]) => (
             <label key={term} className="choice">
               <input
                 type="checkbox"
@@ -476,20 +482,15 @@ function AnswerFields(props: FieldProps) {
                   })
                 }
               />
-              {name.replace(/^an? /, "").replace(/^./, (first) => first.toUpperCase())}
+              {name}
             </label>
           ))}
           <p className="hint">
-            {accepts
-              ? "What the other side gives for nothing is accepted too. A proposal that asks goods, money or anything else of your nation never is."
-              : "Without any, it is about every proposal."}
+            {accepts ? t("orders.whatTheOtherSideGivesFor") : t("orders.withoutAnyItIsAboutEvery")}
           </p>
         </fieldset>
       )}
-      <p className="hint">
-        The first rule in the list that is about a {calls ? "call" : "proposal"} decides. What no
-        rule is about waits for you.
-      </p>
+      <p className="hint">{calls ? t("orders.aboutCalls") : t("orders.aboutProposals")}</p>
     </>
   );
 }

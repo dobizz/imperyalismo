@@ -1,5 +1,6 @@
 /** How the wars of the player stand, and the peace conferences that settle them. */
 import { type FormEvent, useId, useMemo, useState } from "react";
+import { compareTexts, formatFacts, formatNumber, t } from "../../i18n";
 import type {
   ConferenceParty,
   PeaceConference,
@@ -14,16 +15,16 @@ import { costOf, costOfMoney, type Loss, lossOf, winnerOf } from "./conference";
 import { type PageProps, Question, timeTo, useFocusAfter } from "./shared";
 import { describeHours } from "./words";
 
-const points = (n: number) => (n === 1 ? "1 point" : `${n} points`);
+const points = (count: number) => t("diplomacy.points", { count });
 
 /** What the points of both sides mean, in a sentence. */
 function describeBalance({ own, other }: WarPoints, name: string): string {
   if (own === other) {
-    return "Neither side is ahead.";
+    return t("diplomacy.neitherSideIsAhead");
   }
   return own > other
-    ? `You are winning by ${points(own - other)}. That is what you can demand in a peace conference.`
-    : `${name} is winning by ${points(other - own)}, and can demand that much of you.`;
+    ? t("diplomacy.youAreWinningByThatIs", { points: points(own - other) })
+    : t("diplomacy.isWinningByAndCanDemand", { name, points: points(other - own) });
 }
 
 /** The war with a nation: its points, and the conference on that nation. */
@@ -38,20 +39,22 @@ export function War({ nation, ...props }: PageProps & { nation: string }) {
   const rules = catalogue.conference?.rules;
   return (
     <>
-      <section aria-label="The war">
-        <h3>The war</h3>
+      <section aria-label={t("diplomacy.theWar")}>
+        <h3>{t("diplomacy.theWar")}</h3>
         <dl className="facts">
-          <dt>Your war points</dt>
-          <dd>{score.own}</dd>
-          <dt>Those of {name}</dt>
-          <dd>{score.other}</dd>
+          <dt>{t("diplomacy.yourWarPoints")}</dt>
+          <dd>{formatNumber(score.own)}</dd>
+          <dt>{t("diplomacy.thoseOf", { name })}</dt>
+          <dd>{formatNumber(score.other)}</dd>
         </dl>
         <p>{describeBalance(score, name)}</p>
         {rules && (
           <p className="hint">
-            A side gets a few points for each enemy unit that it destroys, {rules.points_town} for a
-            town and {rules.points_capital} for the capital, and at most {rules.points_maximum}. The
-            points for a town are gone when it is lost again.
+            {t("diplomacy.aSideGetsAFewPoints", {
+              town: rules.points_town,
+              capital: rules.points_capital,
+              most: rules.points_maximum,
+            })}
           </p>
         )}
       </section>
@@ -72,17 +75,20 @@ function Opening({ score, name, ...props }: PageProps & { score: WarPoints; name
   const least = Math.max(1, rules?.balance_minimum ?? 1);
   const behind = score.own - score.other < least;
   return (
-    <section aria-label="Peace conference" {...around}>
+    <section aria-label={t("diplomacy.peaceConference")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Peace conference
+        {t("diplomacy.peaceConference")}
       </h3>
       <p>
-        In a conference, all who are winning against {name} settle the war together. They demand
-        provinces and money for their points, and {name} accepts, refuses, or stays silent
-        {rules && ` for ${describeHours(rules.hours)}`}. The fighting goes on meanwhile.
+        {rules
+          ? t("diplomacy.howAConferenceGoesFor", { name, hours: describeHours(rules.hours) })
+          : t("diplomacy.howAConferenceGoes", { name })}{" "}
+        {t("diplomacy.theFightingGoesOnMeanwhile")}
       </p>
-      {early && <p>You can open one in {timeTo(score.openTick, minute)}.</p>}
-      {behind && <p>You must be winning by at least {points(least)} to open one.</p>}
+      {early && (
+        <p>{t("diplomacy.youCanOpenOneIn", { openTick: timeTo(score.openTick, minute) })}</p>
+      )}
+      {behind && <p>{t("diplomacy.youMustBeWinningByAt", { least: points(least) })}</p>}
       {!early && !behind && (
         <div className="row">
           <button
@@ -91,9 +97,9 @@ function Opening({ score, name, ...props }: PageProps & { score: WarPoints; name
             aria-disabled={diplomacy.opening}
             onClick={() => diplomacy.opening || diplomacy.openConference(score.nation)}
           >
-            Open a peace conference
+            {t("diplomacy.openAPeaceConference")}
           </button>
-          {diplomacy.opening && <span className="hint">Sent…</span>}
+          {diplomacy.opening && <span className="hint">{t("diplomacy.sent")}</span>}
         </div>
       )}
     </section>
@@ -112,25 +118,22 @@ function Talks(props: TalksProps) {
   const { conference, score, name, minute, own } = props;
   const mine = conference.parties.find((party) => party.nation === own);
   return (
-    <section aria-label="Peace conference" {...around}>
+    <section aria-label={t("diplomacy.peaceConference")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Peace conference
+        {t("diplomacy.peaceConference")}
       </h3>
       <p>
-        {name} has another {timeTo(conference.endTick, minute)} to answer. If they stay silent, all
-        who take part have peace, and each keeps only the provinces that it both demands and
-        occupies then.
+        {t("diplomacy.hasAnotherToAnswerIfThey", {
+          name,
+          endTick: timeTo(conference.endTick, minute),
+        })}
       </p>
-      <p>
-        {mine
-          ? "You take part, so you have peace when it ends, unless they refuse."
-          : "You do not take part, so your war goes on whatever comes of it."}
-      </p>
+      <p>{mine ? t("diplomacy.youTakePartSoYouHave") : t("diplomacy.youDoNotTakePartSo")}</p>
       <Parties {...props} />
       {mine || score.own > score.other ? (
         <DemandsForm {...props} mine={mine} />
       ) : (
-        <p>Only those who are winning against {name} can join.</p>
+        <p>{t("diplomacy.onlyThoseWhoAreWinningAgainst", { name })}</p>
       )}
     </section>
   );
@@ -139,30 +142,38 @@ function Talks(props: TalksProps) {
 /** Who demands what, and who would get it. */
 function Parties({ conference, ...props }: PageProps & { conference: PeaceConference }) {
   const { catalogue, nationName, own } = props;
-  const nameOf = (nation: string) => (nation === own ? "You" : nationName(nation));
+  const nameOf = (nation: string) => (nation === own ? t("diplomacy.you") : nationName(nation));
   return (
-    <ul className="entries" aria-label="Demands">
+    <ul className="entries" aria-label={t("diplomacy.demands")}>
       {conference.parties.map(({ nation, provinces, money, moneyCost, moneyGranted }) => (
         <li key={nation}>
           <h4>{nameOf(nation)}</h4>
-          {provinces.length === 0 && money === 0n && <p>Nothing but peace.</p>}
+          {provinces.length === 0 && money === 0n && <p>{t("diplomacy.nothingButPeace")}</p>}
           <ul className="summary">
             {provinces.map(({ province, cost, granted }) => {
               const winner = winnerOf(province, conference);
-              const fate = granted
-                ? ""
-                : winner
-                  ? `: would go to ${winner === own ? "you" : nationName(winner)}`
-                  : ": would not be given";
+              const what = t("diplomacy.withNote", {
+                name: catalogue.province(province),
+                note: points(cost),
+              });
               return (
                 <li key={province}>
-                  {catalogue.province(province)} ({points(cost)}){fate}
+                  {granted
+                    ? what
+                    : !winner
+                      ? t("diplomacy.wouldNotBeGiven", { what })
+                      : winner === own
+                        ? t("diplomacy.wouldGoToYou", { what })
+                        : t("diplomacy.wouldGoTo", { what, winner: nationName(winner) })}
                 </li>
               );
             })}
             {money > 0n && (
               <li>
-                {formatMoney(money)} ({points(moneyCost)}){!moneyGranted && ": would not be paid"}
+                {t(moneyGranted ? "diplomacy.withNote" : "diplomacy.wouldNotBePaid", {
+                  name: formatMoney(money),
+                  note: points(moneyCost),
+                })}
               </li>
             )}
           </ul>
@@ -194,7 +205,7 @@ function DemandsForm({ mine, ...props }: TalksProps & { mine: ConferenceParty | 
   const money = "wrong" in typed ? 0n : typed.amount;
   // Those that the player has chosen stay, also if the map shows another owner by now.
   const all = [...new Set([...known, ...draft.provinces])].sort((a, b) =>
-    catalogue.province(a).localeCompare(catalogue.province(b)),
+    compareTexts(catalogue.province(a), catalogue.province(b)),
   );
   const cost = (province: string) => costOf(province, mine, data, props);
   const total =
@@ -212,11 +223,11 @@ function DemandsForm({ mine, ...props }: TalksProps & { mine: ConferenceParty | 
     }
   }
   return (
-    <form className="stack" noValidate onSubmit={submit} aria-label="Your demands">
-      <h4>Your demands</h4>
+    <form className="stack" noValidate onSubmit={submit} aria-label={t("diplomacy.yourDemands")}>
+      <h4>{t("diplomacy.yourDemands")}</h4>
       <fieldset>
-        <legend>Provinces of {name} that you know</legend>
-        {all.length === 0 && <p>You know none of their provinces.</p>}
+        <legend>{t("diplomacy.provincesOfThatYouKnow", { name })}</legend>
+        {all.length === 0 && <p>{t("diplomacy.youKnowNoneOfTheirProvinces")}</p>}
         {all.map((province) => {
           const chosen = draft.provinces.includes(province);
           const price = cost(province);
@@ -242,15 +253,12 @@ function DemandsForm({ mine, ...props }: TalksProps & { mine: ConferenceParty | 
           );
         })}
         {all.length > 0 && (
-          <p className="hint">
-            These points take the capital for the one of the start. If {name} has moved it, the
-            server counts the capital of now.
-          </p>
+          <p className="hint">{t("diplomacy.thesePointsTakeTheCapitalFor", { name })}</p>
         )}
-        {full && <p className="hint">You can demand no more provinces than these.</p>}
+        {full && <p className="hint">{t("diplomacy.youCanDemandNoMoreProvinces")}</p>}
       </fieldset>
       <div>
-        <label htmlFor={id}>How many ducats</label>
+        <label htmlFor={id}>{t("diplomacy.howManyDucats")}</label>
         <input
           id={id}
           inputMode="decimal"
@@ -263,30 +271,37 @@ function DemandsForm({ mine, ...props }: TalksProps & { mine: ConferenceParty | 
         <div id={`${id}-hint`}>
           {wrong && <p className="blocked">{wrong}</p>}
           <p className="hint">
-            Leave it empty for none.
+            {t("diplomacy.leaveItEmptyForNone")}{" "}
             {data &&
-              ` Each ${formatMoney(BigInt(data.rules.money_per_point))}, or part of them, costs 1 point.`}
+              t("diplomacy.eachOrPartOfThemCosts", {
+                money: formatMoney(BigInt(data.rules.money_per_point)),
+              })}
           </p>
         </div>
       </div>
       {total !== undefined && (
         <p className={total > balance ? "blocked" : undefined} role="status">
           {total > balance
-            ? `This costs ${points(total)}, and you have ${balance}.`
-            : `This costs ${total} of your ${points(balance)}, so ${balance - total} are left.`}
+            ? t("diplomacy.thisCostsAndYouHave", { total: points(total), balance })
+            : t("diplomacy.thisCostsOfYourSoAre", {
+                total,
+                balance: points(balance),
+                left: balance - total,
+              })}
         </p>
       )}
       <p className="hint">
         {draft.provinces.length > 1 &&
-          `Your order counts: ${joined(draft.provinces.map(catalogue.province))}. `}
-        If your points fall, your demands are dropped until the rest fits: first the money, then the
-        province that you chose last.
+          t("diplomacy.yourOrderCounts", {
+            provinces: joined(draft.provinces.map(catalogue.province)),
+          })}{" "}
+        {t("diplomacy.ifYourPointsFallYourDemands")}
       </p>
       <div className="row">
         <button type="submit" className="button" aria-disabled={busy}>
-          {mine ? "Change your demands" : "Join with these demands"}
+          {mine ? t("diplomacy.changeYourDemands") : t("diplomacy.joinWithTheseDemands")}
         </button>
-        {busy && <span className="hint">Sent…</span>}
+        {busy && <span className="hint">{t("diplomacy.sent")}</span>}
       </div>
     </form>
   );
@@ -311,55 +326,64 @@ function Answer({ conference, ...props }: PageProps & { conference: PeaceConfere
   const [agreed, silent] = [lossOf(conference, false), lossOf(conference, true)];
   const short = economy !== null && agreed.money > economy.finances.money;
   const busy = diplomacy.answeringConference;
-  const lose = ({ provinces, money }: Loss) =>
-    provinces.length === 0 && money === 0n
-      ? "You lose nothing"
-      : `You lose ${joined([
-          ...provinces.map(
-            ({ province, to }) => `${catalogue.province(province)} to ${nationName(to)}`,
-          ),
-          ...(money > 0n ? [formatMoney(money)] : []),
-        ])}`;
-  const accepting = `${lose(agreed)}, and have peace with ${winners} at once.`;
-  const refusing = `The war goes on, and you lose nothing by it.${
-    rules
-      ? ` Nobody can open another conference on you for ${describeHours(rules.refused_hours)}.`
-      : ""
-  }`;
+  const said = ({ provinces, money }: Loss) =>
+    joined([
+      ...provinces.map(({ province, to }) =>
+        t("diplomacy.to2", { province: catalogue.province(province), to: nationName(to) }),
+      ),
+      ...(money > 0n ? [formatMoney(money)] : []),
+    ]);
+  const [lostNow, lostLater] = [said(agreed), said(silent)];
+  const accepting = lostNow
+    ? t("diplomacy.youLoseAndHavePeace", { lost: lostNow, winners })
+    : t("diplomacy.youHavePeaceAtOnce", { winners });
+  const refusing = formatFacts(
+    [
+      t("diplomacy.theWarGoesOnAndYou"),
+      rules &&
+        t("diplomacy.nobodyCanOpenAnotherConferenceOn", {
+          hours: describeHours(rules.refused_hours),
+        }),
+    ],
+    " ",
+  );
+  const ended = timeTo(endTick, minute);
   const answer = (accept: boolean) => {
     setAsked(undefined);
     diplomacy.answerConference(accept, revision);
   };
   return (
-    <section aria-label="Peace conference on you" className="notice">
+    <section aria-label={t("diplomacy.peaceConferenceOnYou")} className="notice">
       <h3 ref={heading} tabIndex={-1}>
-        Peace conference on you
+        {t("diplomacy.peaceConferenceOnYou")}
       </h3>
       <p>
-        {winners} would settle the war with you. You have another {timeTo(endTick, minute)} to
-        answer.
+        {t("diplomacy.wouldSettleTheWarWithYou", { winners, endTick: timeTo(endTick, minute) })}
       </p>
       <Parties {...props} conference={conference} />
       <dl className="facts">
-        <dt>If you accept</dt>
+        <dt>{t("diplomacy.ifYouAccept")}</dt>
         <dd>{accepting}</dd>
-        <dt>If you refuse</dt>
+        <dt>{t("diplomacy.ifYouRefuse")}</dt>
         <dd>{refusing}</dd>
-        <dt>If you do nothing</dt>
+        <dt>{t("diplomacy.ifYouDoNothing")}</dt>
         <dd>
-          {lose(silent)}, and have peace with {winners} in {timeTo(endTick, minute)}. As the towns
-          stand now, that is: each of them gets what it demands and occupies at the end, and no
-          money.
+          {lostLater
+            ? t("diplomacy.youLoseAndHavePeaceIn", { lost: lostLater, winners, time: ended })
+            : t("diplomacy.youHavePeaceIn", { winners, time: ended })}{" "}
+          {t("diplomacy.asTheTownsStandNow")}
         </dd>
       </dl>
-      <p className="hint">Whoever is at war with you and does not take part stays at war.</p>
-      {short && <p className="blocked">You do not have the money to accept.</p>}
-      {changed && <p role="alert">The demands have changed. Read them again.</p>}
+      <p className="hint">{t("diplomacy.whoeverIsAtWarWithYou")}</p>
+      {short && <p className="blocked">{t("diplomacy.youDoNotHaveTheMoney")}</p>}
+      {changed && <p role="alert">{t("diplomacy.theDemandsHaveChangedReadThem")}</p>}
       {asking ? (
         <Question
-          title={asking.accept ? "Accept all demands?" : "Refuse the conference?"}
-          yes={asking.accept ? "Yes, accept" : "Yes, refuse"}
-          no="Not now"
+          title={
+            asking.accept ? t("diplomacy.acceptAllDemands") : t("diplomacy.refuseTheConference")
+          }
+          yes={asking.accept ? t("diplomacy.yesAccept") : t("diplomacy.yesRefuse")}
+          no={t("diplomacy.notNow")}
           danger
           onYes={() => answer(asking.accept)}
           onNo={() => setAsked(undefined)}
@@ -376,10 +400,11 @@ function Answer({ conference, ...props }: PageProps & { conference: PeaceConfere
               aria-disabled={busy}
               onClick={() => busy || setAsked({ accept, revision })}
             >
-              {accept ? "Accept" : "Refuse"} <span className="unseen">the demands</span>
+              {accept ? t("diplomacy.accept") : t("diplomacy.refuse2")}{" "}
+              <span className="unseen">{t("diplomacy.theDemands")}</span>
             </button>
           ))}
-          {busy && <span className="hint">Sent…</span>}
+          {busy && <span className="hint">{t("diplomacy.sent")}</span>}
         </div>
       )}
     </section>

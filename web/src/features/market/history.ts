@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type { MarketPrice } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Market } from "../../net/view";
 
@@ -35,5 +36,5 @@ export function historyOf(
 }
 
 export function describeHour(ago: number): string {
-  return ago === 0 ? "This hour" : `${ago} h ago`;
+  return ago === 0 ? t("market.thisHour") : t("market.hAgo", { ago });
 }

@@ -201,7 +201,7 @@ test("shows the budget, and counts down to bankruptcy in whole minutes", async (
   expect(text()).toContain("If that is not enough, you lose the game.");
   expect(text()).toContain("construction and training stand still");
   show(ruined, 20_000);
-  expect(text()).toContain("Bankrupt in 0 h 0 min");
+  expect(text()).toContain("Bankrupt in 0 min");
   act(() => fake.set({ view: null }));
   expect(screen.queryByRole("region")).toBeNull();
 });
@@ -549,7 +549,7 @@ test("shows what the nation knows of the ground", async () => {
     }),
     "Provinces",
   );
-  expect(text()).toContain("The province has been surveyed.Known deposits");
+  expect(text()).toContain("The province has been surveyed. Known deposits");
   expect(text()).toContain("Silk: in use. Column 3, row 4");
   expect(text()).toContain("Tea: not in use. Column 5, row 6");
   expect(screen.queryByRole("button", { name: "Survey the province" })).toBeNull();

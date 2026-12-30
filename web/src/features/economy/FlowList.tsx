@@ -1,3 +1,4 @@
+import { formatFacts } from "../../i18n";
 import type { Flow } from "../../net/gen/imperyalismo/v1/server_pb";
 import { formatChange } from "./amounts";
 import { describeReason } from "./words";
@@ -14,7 +15,10 @@ export function FlowList({ flows }: { flows: readonly Flow[] }) {
       {flows.map(({ reason, gained, lost }) => (
         <li key={reason}>
           {describeReason(reason)}{" "}
-          {[gained && formatChange(gained), lost && formatChange(-lost)].filter(Boolean).join(", ")}
+          {formatFacts(
+            [gained > 0n && formatChange(gained), lost > 0n && formatChange(-lost)],
+            ", ",
+          )}
         </li>
       ))}
     </ul>

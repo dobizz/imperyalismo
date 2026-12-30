@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import type { Economy } from "../../net/view";
 import { GovernancePage } from "../governance/GovernancePage";
@@ -12,8 +13,13 @@ import { ProvincePage } from "./ProvincePage";
 import { StockPage } from "./StockPage";
 import { useOrders } from "./useOrders";
 
-const NAME = "Economy";
-const PAGES = ["Stock", "Provinces", "Budget", "Governance"] as const;
+const NAME = t("economy.economy");
+const PAGES = [
+  t("economy.stock"),
+  t("economy.provinces"),
+  t("economy.budget"),
+  t("economy.governance"),
+] as const;
 type Page = (typeof PAGES)[number];
 
 /** A button that opens the economy of the player's nation over the map. It shows once there is one. */
@@ -33,10 +39,10 @@ export function EconomyPanel({
   );
   const button = useRef<HTMLButtonElement>(null);
   // The page to open on, which is another than the first only after a province was chosen on the map.
-  const [first, setFirst] = useState<Page>("Stock");
+  const [first, setFirst] = useState<Page>(t("economy.stock"));
   const { show } = panels;
   const picked = useCallback(() => {
-    setFirst("Governance");
+    setFirst(t("economy.governance"));
     show(NAME);
   }, [show]);
   const governance = useGovernance(store, bridge, picked);
@@ -51,7 +57,7 @@ export function EconomyPanel({
     return null;
   }
   const close = () => {
-    setFirst("Stock");
+    setFirst(t("economy.stock"));
     panels.show("");
     button.current?.focus();
   };
@@ -72,7 +78,7 @@ export function EconomyPanel({
       )}
       {picking && panels.open === "" && (
         <span className="row">
-          <span role="status">{governance.missed || "Click a province on the map."}</span>
+          <span role="status">{governance.missed || t("economy.clickAProvinceOnTheMap")}</span>
           <button
             type="button"
             className="button quiet"
@@ -83,7 +89,7 @@ export function EconomyPanel({
               button.current?.focus();
             }}
           >
-            Cancel
+            {t("economy.cancel")}
           </button>
         </span>
       )}
@@ -115,8 +121,8 @@ function Pages({
       {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}
       problem={orders.problem}
     >
-      {page === "Stock" && <StockPage economy={economy} catalogue={catalogue} />}
-      {page === "Provinces" && (
+      {page === t("economy.stock") && <StockPage economy={economy} catalogue={catalogue} />}
+      {page === t("economy.provinces") && (
         <ProvincePage
           economy={economy}
           catalogue={catalogue}
@@ -126,8 +132,12 @@ function Pages({
           store={store}
         />
       )}
-      {page === "Budget" && <BudgetPage economy={economy} catalogue={catalogue} store={store} />}
-      {page === "Governance" && <GovernancePage {...{ store, economy, catalogue, governance }} />}
+      {page === t("economy.budget") && (
+        <BudgetPage economy={economy} catalogue={catalogue} store={store} />
+      )}
+      {page === t("economy.governance") && (
+        <GovernancePage {...{ store, economy, catalogue, governance }} />
+      )}
     </Panel>
   );
 }

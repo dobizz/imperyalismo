@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useRef, useState } from "react";
+import { t } from "../../i18n";
 import { KINDS, LONGEST, type SanctionKind } from "./moderation";
 
 export interface NewSanction {
@@ -38,8 +39,8 @@ export function SanctionForm({ busy, onIssue }: Props) {
 
   return (
     <form ref={form} className="stack" onSubmit={issue}>
-      <h4>Issue a sanction</h4>
-      <label htmlFor={`${id}-kind`}>Sanction</label>
+      <h4>{t("admin.issueASanction")}</h4>
+      <label htmlFor={`${id}-kind`}>{t("admin.sanction")}</label>
       <select
         id={`${id}-kind`}
         value={kind}
@@ -54,7 +55,7 @@ export function SanctionForm({ busy, onIssue }: Props) {
       {hasLength && (
         <>
           <label htmlFor={`${id}-days`}>
-            {kind === "suspension" ? "Days" : "Days, or empty until somebody lifts it"}
+            {kind === "suspension" ? t("admin.days") : t("admin.daysOrEmptyUntilSomebodyLifts")}
           </label>
           <input
             id={`${id}-days`}
@@ -67,7 +68,7 @@ export function SanctionForm({ busy, onIssue }: Props) {
           />
         </>
       )}
-      <label htmlFor={`${id}-reason`}>Reason</label>
+      <label htmlFor={`${id}-reason`}>{t("admin.reason2")}</label>
       <textarea
         id={`${id}-reason`}
         name="reason"
@@ -76,10 +77,10 @@ export function SanctionForm({ busy, onIssue }: Props) {
         aria-describedby={`${id}-hint`}
       />
       <p id={`${id}-hint`} className="hint">
-        {`The player reads this, so do not mention signals, reports or other players. At most ${LONGEST} characters.`}
+        {t("admin.thePlayerReadsThisSoDo", { most: LONGEST })}
       </p>
       <button type="submit" className="button danger" disabled={busy}>
-        Issue the sanction
+        {t("admin.issueTheSanction")}
       </button>
     </form>
   );

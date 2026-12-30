@@ -1,12 +1,13 @@
 /** The alerts that a player can choose. The server decides which there are, see server/internal/notify. */
+import { t } from "../../i18n";
 export type AlertChoice = "war" | "siege" | "insolvency" | "proposal";
 
 /** The words are those of the emails. */
 export const ALERT_CHOICES: readonly { readonly key: AlertChoice; readonly words: string }[] = [
-  { key: "war", words: "Wars, notices of war and calls to arms" },
-  { key: "siege", words: "Sieges of your towns" },
-  { key: "insolvency", words: "Insolvency and bankruptcy" },
-  { key: "proposal", words: "Proposals and questions that wait for your answer" },
+  { key: "war", words: t("account.warsNoticesOfWarAndCalls") },
+  { key: "siege", words: t("account.siegesOfYourTowns") },
+  { key: "insolvency", words: t("account.insolvencyAndBankruptcy") },
+  { key: "proposal", words: t("account.proposalsAndQuestionsThatWaitFor") },
 ];
 
 export const ALERTS_API = "/api/account/alerts";

@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import { navigate } from "../../app/usePath";
+import { t } from "../../i18n";
 import { joinWith } from "./invite";
 import { matchPage } from "./lobby";
 import { useAction } from "./useAction";
@@ -16,7 +17,7 @@ export function JoinForm() {
   }
   return (
     <form onSubmit={submit}>
-      <label htmlFor="invite">Invite link or code</label>
+      <label htmlFor="invite">{t("lobby.inviteLinkOrCode")}</label>
       <div className="row">
         <input
           id="invite"
@@ -27,7 +28,7 @@ export function JoinForm() {
           aria-invalid={problem !== ""}
         />
         <button type="submit" className="button quiet" disabled={busy}>
-          Join with invite
+          {t("lobby.joinWithInvite")}
         </button>
       </div>
       <p id="invite-problem" role="alert">

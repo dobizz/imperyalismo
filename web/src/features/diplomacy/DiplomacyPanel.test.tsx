@@ -294,10 +294,10 @@ test("a treaty in force says what is done and what is due, and breaking it asks 
   });
   await click("Mali");
   const said = text("Treaties in force");
-  expect(said).toMatch("1 ducats at once: done");
-  expect(said).toMatch("1 ducats after 2 hours: paid in 1 h 59 min");
-  expect(said).toMatch("embassies for 24 hours: ends in 24 h");
-  expect(said).toMatch(": 9 ducats left, in 3 instalments, the next in 59 min");
+  expect(said).toMatch("1 ducat at once · done");
+  expect(said).toMatch("1 ducat after 2 hours · paid in 1 h 59 min");
+  expect(said).toMatch("embassies for 24 hours · ends in 24 h");
+  expect(said).toMatch(" · 9 ducats left, in 3 instalments, the next in 59 min");
   await click("Break treaty 1 with Mali");
   expect(text()).toMatch("It costs −60 relation with Mali and −20 reputation");
   await click("Keep it");
@@ -310,7 +310,7 @@ test("a call says what refusing costs, and what joining means", async () => {
   const call = { nation: "mali", enemy: "japan", received: true, untilTick: 900 };
   await open({ obligations: { calls: [{ ...call, binding: true }] } }, "Calls");
   expect(text("Calls to arms")).toMatch(
-    "Refusing costs −50 relation with Mali and −15 reputation, and ends",
+    "Refusing ends your defensive pact or alliance with them. It costs −50 relation with Mali and −15 reputation.",
   );
   await click("Join the call of Mali against Japan");
   expect(text()).toMatch("You are at war with Japan at once.");

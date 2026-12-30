@@ -1,3 +1,5 @@
+import { compareTexts, formatFacts, t } from "../../i18n";
+import { Rich } from "../../i18n/Rich";
 import { type NationBands, ScoreBand, type Season } from "../../net/gen/imperyalismo/v1/score_pb";
 import { formatMinutes, TICKS_PER_MINUTE } from "../technology/time";
 import type { PageProps } from "./shared";
@@ -5,40 +7,44 @@ import type { PageProps } from "./shared";
 const { TRAILING, WEAK, AVERAGE, STRONG, LEADING } = ScoreBand;
 
 const WORDS = new Map([
-  [TRAILING, "trailing"],
-  [WEAK, "weak"],
-  [AVERAGE, "average"],
-  [STRONG, "strong"],
-  [LEADING, "leading"],
+  [TRAILING, t("diplomacy.trailing")],
+  [WEAK, t("diplomacy.weak")],
+  [AVERAGE, t("diplomacy.average")],
+  [STRONG, t("diplomacy.strong")],
+  [LEADING, t("diplomacy.leading")],
 ]);
 
 const CATEGORIES: readonly (readonly [string, (bands: NationBands) => ScoreBand, string])[] = [
-  ["Economy", ({ economy }) => economy, "money, goods and buildings, income, food and luxuries"],
   [
-    "Diplomacy",
-    ({ diplomacy }) => diplomacy,
-    "reputation, treaties, vassals, annexed nations and minor nations that joined, and votes won in the Congress",
+    t("diplomacy.economy"),
+    ({ economy }) => economy,
+    t("diplomacy.moneyGoodsAndBuildingsIncomeFood"),
   ],
-  ["Military", ({ military }) => military, "army and navy, points in wars, and defended borders"],
+  [
+    t("diplomacy.diplomacy"),
+    ({ diplomacy }) => diplomacy,
+    t("diplomacy.reputationTreatiesVassalsAnnexedNationsAnd"),
+  ],
+  [t("diplomacy.military"), ({ military }) => military, t("diplomacy.armyAndNavyPointsInWars")],
 ];
 
-const wordOf = (band: ScoreBand) => WORDS.get(band) ?? "unknown";
+const wordOf = (band: ScoreBand) => WORDS.get(band) ?? t("diplomacy.unknown");
 
 type SeasonProps = Pick<PageProps, "own" | "nationName" | "minute"> & { season: Season };
 
 function SeasonPlaces({ season, own, nationName, minute }: SeasonProps) {
-  const title = `Season ${season.number}`;
+  const title = t("diplomacy.season", { number: season.number });
   const age = Math.max(0, minute - Math.floor(season.tick / TICKS_PER_MINUTE));
   return (
     <>
-      <h5>
-        {title}, ended {formatMinutes(age)} ago
-      </h5>
-      <ol className="summary" aria-label={`Places of season ${season.number}`}>
+      <h5>{t("diplomacy.endedAgo", { title, age: formatMinutes(age) })}</h5>
+      <ol className="summary" aria-label={t("diplomacy.placesOfSeason", { number: season.number })}>
         {season.places.map(({ place, nation }) => (
           <li key={nation}>
-            Place {place}: <strong>{nationName(nation)}</strong>
-            {nation === own && " (you)"}
+            <Rich
+              text={nation === own ? "diplomacy.placeOfYou" : "diplomacy.place"}
+              values={{ place, name: <strong>{nationName(nation)}</strong> }}
+            />
           </li>
         ))}
       </ol>
@@ -49,23 +55,27 @@ function SeasonPlaces({ season, own, nationName, minute }: SeasonProps) {
 /** How the nations did some hours ago, in words. The server says no more, not even about the player's own nation. */
 export function StandingsPage({ scoreboard, own, nationName, minute }: PageProps) {
   return (
-    <section aria-label="Standings">
-      <h3>Standings</h3>
+    <section aria-label={t("diplomacy.standings")}>
+      <h3>{t("diplomacy.standings")}</h3>
       {scoreboard ? (
         <>
           <p>
-            This is how the nations stood{" "}
-            {formatMinutes(Math.max(0, minute - Math.floor(scoreboard.tick / TICKS_PER_MINUTE)))}{" "}
-            ago. New standings come every hour.
+            {t("diplomacy.thisIsHowTheNationsStood", {
+              age: formatMinutes(
+                Math.max(0, minute - Math.floor(scoreboard.tick / TICKS_PER_MINUTE)),
+              ),
+            })}
           </p>
-          <ul className="entries" aria-label="Nations by name">
+          <ul className="entries" aria-label={t("diplomacy.nationsByName")}>
             {scoreboard.nations
               .map((bands) => ({ bands, name: nationName(bands.nation) }))
-              .sort((a, b) => a.name.localeCompare(b.name))
+              .sort((a, b) => compareTexts(a.name, b.name))
               .map(({ bands, name }) => (
                 <li key={bands.nation}>
-                  <strong>{name}</strong>
-                  {bands.nation === own && " (you)"}
+                  <Rich
+                    text={bands.nation === own ? "diplomacy.nameOfYou" : "diplomacy.name"}
+                    values={{ name: <strong>{name}</strong> }}
+                  />
                   <dl className="facts">
                     {CATEGORIES.map(([title, bandOf]) => (
                       <div key={title} className="fact-row">
@@ -79,34 +89,24 @@ export function StandingsPage({ scoreboard, own, nationName, minute }: PageProps
           </ul>
         </>
       ) : (
-        <p>There are no standings yet. The first ones come some hours after the start.</p>
+        <p>{t("diplomacy.thereAreNoStandingsYetThe")}</p>
       )}
       {scoreboard && scoreboard.seasons.length > 0 && (
         <>
-          <h4>Places at the end of each season</h4>
-          <p className="hint">
-            A match without an end has a ranking for each season. It shows some hours after the
-            season is over, and is the same for everybody. It tells who was ahead and not by how
-            much: the points stay secret. Nations that have lost since are left out, and the others
-            keep their places.
-          </p>
+          <h4>{t("diplomacy.placesAtTheEndOfEach")}</h4>
+          <p className="hint">{t("diplomacy.aMatchWithoutAnEndHas")}</p>
           {scoreboard.seasons.toReversed().map((season) => (
             <SeasonPlaces key={season.number} {...{ season, own, nationName, minute }} />
           ))}
         </>
       )}
-      <h4>What the words mean</h4>
+      <h4>{t("diplomacy.whatTheWordsMean")}</h4>
       <p className="hint">
-        Each nation is compared with the best one in each category. From the lowest to the highest:{" "}
-        {[...WORDS.values()].join(", ")}. Nobody sees more than this, not even about their own
-        nation, and always hours late. Otherwise the standings would tell how large hidden armies
-        and treasuries are.
+        {t("diplomacy.eachNationIsComparedWithThe", {
+          words: formatFacts([...WORDS.values()], ", "),
+        })}
       </p>
-      <p className="hint">
-        Money, goods and buildings, income, armies and defended borders are compared for each
-        province that a nation had at the start. So it counts what became of a nation, and not how
-        large it was.
-      </p>
+      <p className="hint">{t("diplomacy.moneyGoodsAndBuildingsIncomeArmies")}</p>
       <ul className="summary">
         {CATEGORIES.map(([title, , about]) => (
           <li key={title}>

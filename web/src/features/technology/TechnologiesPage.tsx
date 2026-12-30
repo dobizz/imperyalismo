@@ -1,11 +1,12 @@
 import { useId, useState } from "react";
+import { compareTexts, formatFacts, t } from "../../i18n";
 import { SpyMission, SpyOutcome, WaitReason } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Espionage, Technology } from "../../net/view";
 import { type Catalogue, joined, listAmounts } from "../economy/catalogue";
 import type { Orders } from "../economy/useOrders";
 import { useFallbackFocus } from "../market/shared";
 import type { TechInfo } from "./catalogue";
-import { formatMinutes } from "./time";
+import { formatMinutes, yearText } from "./time";
 import { inTreeOrder, type Standing, standing } from "./tree";
 import {
   describeBranch,
@@ -27,11 +28,7 @@ interface Props {
 export function TechnologiesPage(props: Props) {
   return (
     <>
-      <p className="hint">
-        Ways to learn a technology: research it, which costs less for each neighbour or treaty
-        partner that knows it, get it as a term of a treaty, or let spies steal the work on it.
-        Units that a technology makes stronger are only those made afterwards.
-      </p>
+      <p className="hint">{t("technology.waysToLearnATechnologyResearch")}</p>
       <QueueSection {...props} />
       <TreeSection {...props} />
     </>
@@ -66,11 +63,11 @@ function QueueSection({ technology, reports, catalogue, year, orders }: Props) {
   const { knowledge } = catalogue;
   const sent = orders.pending("queueResearch");
   return (
-    <section aria-label="Research queue" {...around}>
+    <section aria-label={t("technology.researchQueue")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Research queue
+        {t("technology.researchQueue")}
       </h3>
-      {queue.length + sent.length === 0 && <p>Nothing is being researched.</p>}
+      {queue.length + sent.length === 0 && <p>{t("technology.nothingIsBeingResearched")}</p>}
       <ol className="entries">
         {queue.map((entry, place) => {
           const key = entry.technology;
@@ -88,29 +85,29 @@ function QueueSection({ technology, reports, catalogue, year, orders }: Props) {
                 <button
                   type="button"
                   className="button quiet"
-                  aria-label={`Research ${name} earlier`}
+                  aria-label={t("technology.researchEarlier", { name })}
                   aria-disabled={leaving || place === 0}
                   onClick={() => place > 0 && move(key, place - 1)}
                 >
-                  Earlier
+                  {t("technology.earlier")}
                 </button>
                 <button
                   type="button"
                   className="button quiet"
-                  aria-label={`Research ${name} later`}
+                  aria-label={t("technology.researchLater", { name })}
                   aria-disabled={leaving || place === queue.length - 1}
                   onClick={() => place < queue.length - 1 && move(key, place + 1)}
                 >
-                  Later
+                  {t("technology.later")}
                 </button>
                 <button
                   type="button"
                   className="button danger"
-                  aria-label={`Cancel ${name}`}
+                  aria-label={t("technology.cancel", { name })}
                   aria-disabled={leaving}
                   onClick={() => cancel(key)}
                 >
-                  Cancel
+                  {t("technology.cancel2")}
                 </button>
               </div>
             </li>
@@ -118,15 +115,12 @@ function QueueSection({ technology, reports, catalogue, year, orders }: Props) {
         })}
         {sent.map(({ technology: key = "" }) => (
           <li key={`sent ${key}`} className="hint">
-            {knowledge.tech(key)}: sent, not yet in the queue.
+            {t("technology.sentNotYetInTheQueue", { name: knowledge.tech(key) })}
           </li>
         ))}
       </ol>
       {queue.length > 0 && (
-        <p className="hint">
-          Cancelling pays nothing back. The work that is done stays with the technology for when you
-          queue it again.
-        </p>
+        <p className="hint">{t("technology.cancellingPaysNothingBackTheWork")}</p>
       )}
     </section>
   );
@@ -163,33 +157,33 @@ function Cost({
   return (
     <>
       <dl className="facts">
-        <dt>Discount</dt>
+        <dt>{t("technology.discount")}</dt>
         <dd>
           {discountPercent > 0
-            ? `${discountPercent}% less, because neighbours and partners know it`
-            : "None"}
+            ? t("technology.lessBecauseNeighboursAndPartnersKnow", { discountPercent })
+            : t("technology.none")}
         </dd>
-        <dt>{discountPercent > 0 ? "Price with discount" : "Full price"}</dt>
+        <dt>
+          {discountPercent > 0 ? t("technology.priceWithDiscount") : t("technology.fullPrice")}
+        </dt>
         <dd>{amounts(money, paper)}</dd>
         {entry && (
           <>
-            <dt>Left to pay</dt>
+            <dt>{t("technology.leftToPay")}</dt>
             <dd>{amounts(entry.moneyLeft, entry.paperLeft)}</dd>
           </>
         )}
-        <dt>Time</dt>
+        <dt>{t("technology.time")}</dt>
         <dd>
           {done > 0
-            ? `${formatMinutes(needed - done)} left of ${formatMinutes(needed)}`
+            ? t("technology.leftOf", {
+                left: formatMinutes(needed - done),
+                all: formatMinutes(needed),
+              })
             : formatMinutes(needed)}
         </dd>
       </dl>
-      {thefts > 0 && (
-        <p>
-          Your spies stole part of the work on this ({thefts === 1 ? "once" : `${thefts} times`} in
-          the latest reports). It is counted in the time that is left.
-        </p>
-      )}
+      {thefts > 0 && <p>{t("technology.yourSpiesStolePartOfThe", { thefts })}</p>}
     </>
   );
 }
@@ -202,19 +196,21 @@ function describeStanding(
 ): string {
   switch (how.state) {
     case "known":
-      return "Known";
+      return t("technology.known");
     case "queued":
       return technology.queue[how.place]?.wait === WaitReason.UNSPECIFIED
-        ? "Being researched"
-        : `Queued, number ${how.place + 1}`;
+        ? t("technology.beingResearched")
+        : t("technology.queuedNumber", { place: how.place + 1 });
     case "early":
-      return `Not yet possible: it cannot be had before the year ${tech.year}`;
+      return t("technology.notYetPossibleItCannotBe", { year: yearText(tech.year) });
     case "locked":
-      return `Needs ${joined(how.missing.map(catalogue.knowledge.tech))} first`;
+      return t("technology.needsFirst", {
+        tech: joined(how.missing.map(catalogue.knowledge.tech)),
+      });
     case "open":
-      return "Can be queued";
+      return t("technology.canBeQueued");
     case "unsure":
-      return "Not known yet";
+      return t("technology.notKnownYet");
   }
 }
 
@@ -227,22 +223,24 @@ function TreeSection(props: Props) {
   const { busy, queue } = useResearchOrders(orders);
   const ordered = inTreeOrder(knowledge.techs);
   const branches = [...new Set(ordered.map((tech) => tech.branch))].sort((a, b) =>
-    describeBranch(a).localeCompare(describeBranch(b)),
+    compareTexts(describeBranch(a), describeBranch(b)),
   );
   const branch = chosen || (branches[0] ?? "");
   const leadsTo = (key: string) =>
     ordered.filter((tech) => tech.needs.includes(key)).map((tech) => tech.name);
   const withState = (key: string) =>
-    `${knowledge.tech(key)} (${technology.known.has(key) ? "known" : "not known"})`;
+    t(technology.known.has(key) ? "technology.withKnown" : "technology.withNotKnown", {
+      name: knowledge.tech(key),
+    });
   return (
-    <section aria-label="All technologies" {...around}>
+    <section aria-label={t("technology.allTechnologies")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        All technologies
+        {t("technology.allTechnologies")}
       </h3>
-      {ordered.length === 0 && <p>The technologies are loading.</p>}
+      {ordered.length === 0 && <p>{t("technology.theTechnologiesAreLoading")}</p>}
       {ordered.length > 0 && (
         <div>
-          <label htmlFor={select}>Branch</label>
+          <label htmlFor={select}>{t("technology.branch")}</label>
           <select id={select} value={branch} onChange={(event) => setChosen(event.target.value)}>
             {branches.map((key) => (
               <option key={key} value={key}>
@@ -267,26 +265,34 @@ function TreeSection(props: Props) {
                   <strong>{describeStanding(how, tech, technology, catalogue)}</strong>
                 </p>
                 <p className="hint">
-                  Year {tech.year < 0 ? `${-tech.year} BC` : tech.year}, {tech.points} points
+                  {t("technology.yearPoints", {
+                    year: yearText(tech.year),
+                    points: tech.points,
+                  })}
                 </p>
                 <p>
                   {effects.length
-                    ? effects.map((effect) => describeEffect(effect, catalogue)).join(" ")
-                    : "Changes no numbers."}
+                    ? formatFacts(
+                        effects.map((effect) => describeEffect(effect, catalogue)),
+                        " ",
+                      )
+                    : t("technology.changesNoNumbers")}
                 </p>
-                {needs.length > 0 && <p>Needs: {joined(needs.map(withState))}.</p>}
-                {next.length > 0 && <p>Leads to: {joined(next)}.</p>}
+                {needs.length > 0 && (
+                  <p>{t("technology.needs", { technologies: joined(needs.map(withState)) })}</p>
+                )}
+                {next.length > 0 && <p>{t("technology.leadsTo", { next: joined(next) })}</p>}
                 <Cost {...props} id={key} />
                 {free && (
                   <div className="row">
                     <button
                       type="button"
                       className="button quiet"
-                      aria-label={`Queue ${name}`}
+                      aria-label={t("technology.queue", { name })}
                       aria-disabled={busy(key)}
                       onClick={() => queue(key)}
                     >
-                      Add to the queue
+                      {t("technology.addToTheQueue")}
                     </button>
                   </div>
                 )}

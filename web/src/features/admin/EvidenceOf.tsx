@@ -1,3 +1,4 @@
+import { formatFacts, t } from "../../i18n";
 import { useNations } from "../lobby/useNations";
 import { problemText } from "./CasesScreen";
 import { type Evidence, evidenceApi, type MatchRef, moment } from "./moderation";
@@ -9,24 +10,36 @@ export function EvidenceOf({ account, match }: { account: string; match: MatchRe
   const { nationName } = useNations();
   if (!data) {
     return error === undefined ? (
-      <p role="status">Loading the evidence…</p>
+      <p role="status">{t("admin.loadingTheEvidence")}</p>
     ) : (
       <p role="alert">{problemText(error)}</p>
     );
   }
-  const commands = data.commands.map(
-    (c) =>
-      `${c.count.toLocaleString("en")} orders by ${c.source}, from tick ${c.first_tick} (${moment(c.first_at)}) to ${c.last_tick} (${moment(c.last_at)})`,
+  const commands = data.commands.map((c) =>
+    t("admin.ordersByFromTickTo", {
+      count: c.count,
+      source: c.source,
+      from: String(c.first_tick),
+      since: moment(c.first_at),
+      to: String(c.last_tick),
+      until: moment(c.last_at),
+    }),
   );
   return (
-    <section aria-label={`Evidence from ${match.name}`}>
+    <section aria-label={t("admin.evidenceFrom", { name: match.name })}>
       <p>
-        {`Match: ${data.match.status}, tick ${data.tick}. `}
+        {t("admin.matchTick", {
+          status: data.match.status,
+          tick: String(data.tick),
+        })}{" "}
         {data.seat_no === null
-          ? "The player has left it."
-          : `Seat ${data.seat_no}, ${data.nation ? nationName(data.nation) : "no nation yet"}.`}
+          ? t("admin.thePlayerHasLeftIt")
+          : t("admin.seat", {
+              seat: data.seat_no,
+              nation: data.nation ? nationName(data.nation) : t("admin.noNationYet"),
+            })}
       </p>
-      {data.log_gone && <p>The orders and messages were removed a while after the match ended.</p>}
+      {data.log_gone && <p>{t("admin.theOrdersAndMessagesWereRemoved")}</p>}
       <ul>
         {commands.map((text) => (
           <li key={text}>{text}</li>
@@ -34,22 +47,19 @@ export function EvidenceOf({ account, match }: { account: string; match: MatchRe
       </ul>
       {!data.log_gone && (
         <p className="hint">
-          {`${data.hashes} state hashes were recorded. An operator can compare them with a replay: `}
-          <code>go run ./cmd/replay {data.match.id}</code>
+          {t("admin.stateHashesWereRecordedAnOperator", { hashes: data.hashes })}{" "}
+          <code>{`go run ./cmd/replay ${data.match.id}`}</code>
         </p>
       )}
-      <h5>Messages of the player</h5>
-      <p className="hint">
-        Those to everybody, and private ones to players who reported them in this match.
-      </p>
-      {data.chat.length === 0 && <p>None.</p>}
+      <h5>{t("admin.messagesOfThePlayer")}</h5>
+      <p className="hint">{t("admin.thoseToEverybodyAndPrivateOnes")}</p>
+      {data.chat.length === 0 && <p>{t("admin.none")}</p>}
       <ul className="timeline">
         {data.chat.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes, and two lines can be alike.
           <li key={i}>
             <span className="hint">
-              {moment(line.sent_at)}
-              {line.private && " · Private"}
+              {formatFacts([moment(line.sent_at), line.private && t("admin.private")])}
             </span>{" "}
             {line.text}
           </li>

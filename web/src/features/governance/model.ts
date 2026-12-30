@@ -1,6 +1,7 @@
 /** What the governance page and its overlay take from the player's view. */
 import { CHOSEN_LOOK, type OverlayArea, type OverlayLook } from "../../game/overlayLooks";
 import { MAP_COLUMNS } from "../../game/worldMap";
+import { t } from "../../i18n";
 import { Connection, type ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { HexRow, View } from "../../net/view";
 import { type Candidate, type Load, type OwnProvince, totalLoad } from "./rules";
@@ -60,8 +61,8 @@ export type Measure = "load" | "unrest";
 
 /** The three steps of each measure, from best to worst, in words. */
 export const STEPS: Record<Measure, readonly [string, string, string]> = {
-  load: ["Load up to 19", "Load 20 to 29", "Load 30 or more"],
-  unrest: ["No unrest", "Unrest 1 to 49", "Unrest 50 or more"],
+  load: [t("governance.loadUpTo19"), t("governance.load20To29"), t("governance.load30OrMore")],
+  unrest: [t("governance.noUnrest"), t("governance.unrest1To49"), t("governance.unrest50OrMore")],
 };
 
 export function stepOf(measure: Measure, province: ProvinceEconomy): 0 | 1 | 2 {

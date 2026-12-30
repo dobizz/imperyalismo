@@ -13,6 +13,7 @@ import type { Box } from "../../game/camera";
 import { middleHex } from "../../game/middle";
 import { choose, parts, previewWays, prune, routesOf } from "../../game/selection";
 import { MAP_COLUMNS } from "../../game/worldMap";
+import { t } from "../../i18n";
 import type { Intention, MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
@@ -43,21 +44,31 @@ const NONE: ReadonlySet<bigint> = new Set();
 /** The orders that need a place, each with its key. The arrows, W, A, S and D move the map. */
 const MODES: readonly { mode: Mode; name: string; key: string; ask: string; hint?: string }[] = [
   {
-    ...{ mode: "move", name: "Move", key: "M", ask: "Choose where to go." },
-    hint: "Or click with the right mouse button",
+    ...{ mode: "move", name: t("units.move"), key: "M", ask: t("units.chooseWhereToGo") },
+    hint: t("units.orClickWithTheRightMouse"),
   },
   {
-    ...{ mode: "attackMove", name: "Attack-move", key: "F", ask: "Choose where to go." },
-    hint: "Go there and attack enemies on the way",
+    ...{
+      mode: "attackMove",
+      name: t("units.attackMove"),
+      key: "F",
+      ask: t("units.chooseWhereToGo"),
+    },
+    hint: t("units.goThereAndAttackEnemiesOn"),
   },
   {
-    ...{ mode: "attack", name: "Attack", key: "T", ask: "Choose a foreign unit." },
-    hint: "Or click an enemy with the right mouse button",
+    ...{ mode: "attack", name: t("units.attack"), key: "T", ask: t("units.chooseAForeignUnit") },
+    hint: t("units.orClickAnEnemyWithThe"),
   },
-  { mode: "patrol", name: "Patrol", key: "P", ask: "Choose the hexes to patrol along, then Go." },
-  { mode: "guard", name: "Guard", key: "G", ask: "Choose one of your units or a hex." },
-  { mode: "embark", name: "Embark", key: "E", ask: "Choose one of your ships." },
-  { mode: "disembark", name: "Disembark", key: "L", ask: "Choose a hex of land." },
+  {
+    mode: "patrol",
+    name: t("units.patrol"),
+    key: "P",
+    ask: t("units.chooseTheHexesToPatrolAlong"),
+  },
+  { mode: "guard", name: t("units.guard"), key: "G", ask: t("units.chooseOneOfYourUnitsOr") },
+  { mode: "embark", name: t("units.embark"), key: "E", ask: t("units.chooseOneOfYourShips") },
+  { mode: "disembark", name: t("units.disembark"), key: "L", ask: t("units.chooseAHexOfLand") },
 ];
 /** The orders whose way ends where the player points. */
 const WALKS: ReadonlySet<Mode> = new Set(["move", "attackMove", "attack", "guard"]);
@@ -203,7 +214,7 @@ export function UnitPanel({
       setProblem("");
       setPoints([...points, hex]);
     } else {
-      setProblem(`A patrol has at most ${points.length} waypoints.`);
+      setProblem(t("units.aPatrolHasAtMostWaypoints", { most: points.length }));
     }
   };
   /** Goes on with what is chosen: the next waypoint of a patrol, or the order. */
@@ -398,26 +409,29 @@ export function UnitPanel({
   };
   const spot = place(looked);
   return (
-    <section className="units-bar" aria-label="Units">
+    <section className="units-bar" aria-label={t("units.units")}>
       <div className="commands">
         <button
           type="button"
           className="button quiet"
           aria-pressed={boxing}
-          title="Or hold Shift and drag"
+          title={t("units.orHoldShiftAndDrag")}
           onClick={() => setBoxing(!boxing)}
         >
-          Select area
+          {t("units.selectArea")}
         </button>
-        <Command name="Next army" keys="N" onClick={nextArmy} />
-        <Command name="Look" keys="I" title="What is in the middle?" onClick={lookHere} />
+        <Command name={t("units.nextArmy")} keys="N" onClick={nextArmy} />
+        <Command
+          name={t("units.look")}
+          keys="I"
+          title={t("units.whatIsInTheMiddle")}
+          onClick={lookHere}
+        />
         {selected.size > 0 && (
           <>
-            <span role="status">
-              {selected.size === 1 ? "1 unit selected" : `${selected.size} units selected`}
-            </span>
-            <Command name="Clear" keys="Escape" onClick={() => pick(NONE)}>
-              Esc
+            <span role="status">{t("units.unitsSelected", { count: selected.size })}</span>
+            <Command name={t("units.clear")} keys="Escape" onClick={() => pick(NONE)}>
+              {t("units.esc")}
             </Command>
           </>
         )}
@@ -425,7 +439,7 @@ export function UnitPanel({
       {offers && (
         <>
           <UnitDetails view={view} selected={selected} catalogue={catalogue} />
-          <div className="commands" role="toolbar" aria-label="Orders">
+          <div className="commands" role="toolbar" aria-label={t("units.orders")}>
             {MODES.filter((one) => offers.modes.has(one.mode)).map(({ mode: one, ...rest }) => (
               <Command
                 key={one}
@@ -436,10 +450,10 @@ export function UnitPanel({
                 onClick={() => aim(mode === one ? undefined : one)}
               />
             ))}
-            {offers.stop && <Command name="Stop" keys="X" onClick={stop} />}
+            {offers.stop && <Command name={t("units.stop")} keys="X" onClick={stop} />}
             {offers.stance && (
               <fieldset className="commands">
-                <legend className="unseen">Stance</legend>
+                <legend className="unseen">{t("units.stance")}</legend>
                 {STANCES.map((stance, i) => (
                   <Command
                     key={stance}
@@ -452,11 +466,16 @@ export function UnitPanel({
               </fieldset>
             )}
             {offers.disband.length > 0 && (
-              <Command name="Disband" keys="B" danger onClick={() => setDisbanding(true)} />
+              <Command
+                name={t("units.disbandShort")}
+                keys="B"
+                danger
+                onClick={() => setDisbanding(true)}
+              />
             )}
           </div>
           {[...selected].some((id) => view.units.get(id)?.routed) && (
-            <span role="status">A routed unit takes no orders until it has rallied.</span>
+            <span role="status">{t("units.aRoutedUnitTakesNoOrders")}</span>
           )}
           {active && (
             <div className="commands">
@@ -478,13 +497,11 @@ export function UnitPanel({
                 }}
               />
               {active.mode === "patrol" && points.length > 0 && (
-                <span role="status">
-                  {points.length === 1 ? "1 waypoint" : `${points.length} waypoints`}
-                </span>
+                <span role="status">{t("units.waypoints", { count: points.length })}</span>
               )}
               {(chosen || points.length > 0) && (
                 <Command
-                  name={active.mode === "patrol" && chosen ? "Add waypoint" : "Go"}
+                  name={active.mode === "patrol" && chosen ? t("units.addWaypoint") : t("units.go")}
                   keys="Enter"
                   onClick={go}
                 >
@@ -493,7 +510,7 @@ export function UnitPanel({
               )}
             </div>
           )}
-          {preview?.blocked && <span role="status">No known way there.</span>}
+          {preview?.blocked && <span role="status">{t("units.noKnownWayThere")}</span>}
           {disbanding && (
             <Disband
               count={offers.disband.length}
@@ -515,9 +532,9 @@ export function UnitPanel({
       )}
       {failed && (
         <span role="alert">
-          The names of units could not be loaded.{" "}
+          {t("units.theNamesOfUnitsCouldNot")}{" "}
           <button type="button" className="button quiet" onClick={retry}>
-            Try again
+            {t("units.tryAgain")}
           </button>
         </span>
       )}
@@ -590,7 +607,7 @@ function Choices({
   const keyOf = ({ hex, unit }: Target) => `${hex} ${unit ?? ""}`;
   return (
     <div className="where">
-      <label htmlFor={id}>Or from a list</label>
+      <label htmlFor={id}>{t("units.orFromAList")}</label>
       <select
         id={id}
         value={value}
@@ -603,8 +620,8 @@ function Choices({
           }
         }}
       >
-        <option value="">On the map</option>
-        <option value="middle">The middle of the screen</option>
+        <option value="">{t("units.onTheMap")}</option>
+        <option value="middle">{t("units.theMiddleOfTheScreen")}</option>
         {choices.map(({ target, name }) => (
           <option key={keyOf(target)} value={keyOf(target)}>
             {name}
@@ -627,17 +644,16 @@ function Disband({
 }) {
   const safe = useRef<HTMLButtonElement>(null);
   useEffect(() => safe.current?.focus(), []);
-  const what = count === 1 ? "this unit" : `these ${count} units`;
   return (
     <fieldset className="notice stack">
-      <legend>Disband {what} for good?</legend>
-      <p>The people go back to work, and what {count === 1 ? "it" : "they"} cost is lost.</p>
+      <legend>{t("units.disbandForGood", { count })}</legend>
+      <p>{t("units.thePeopleGoBackToWork", { count })}</p>
       <div className="row">
         <button ref={safe} type="button" className="button quiet" onClick={keep}>
-          Keep
+          {t("units.keep")}
         </button>
         <button type="button" className="button danger" onClick={disband}>
-          Disband {what}
+          {t("units.disband", { count })}
         </button>
       </div>
     </fieldset>

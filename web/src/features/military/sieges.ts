@@ -1,5 +1,6 @@
 /** The sieges, occupations and blockades that the player's nation has a part in, for the map, the bar and the panel. */
 import type { SiegeMark } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { View } from "../../net/view";
 import { townsOf } from "../governance/model";
 import { formatTicks } from "../technology/time";
@@ -50,14 +51,18 @@ export function campaignsOf(view: View): Campaign[] {
   );
   const blockades = view.blockades.map(
     ({ province, blockader }): Campaign => ({
-      ...{ key: `blockaded ${province} ${blockader}`, province, hex: towns.get(province) },
+      ...{
+        key: `blockaded ${province} ${blockader}`,
+        province,
+        hex: towns.get(province),
+      },
       ...{ nation: blockader, own: blockader === view.nation, trend: "blockaded" },
     }),
   );
   return [...sieges, ...occupations, ...blockades];
 }
 
-const percent = (done = 0) => `${Math.floor(100 * done)}%`;
+const percent = (done = 0) => t("economy.percent", { share: Math.floor(100 * done) });
 
 /** What is going on, in one sentence. */
 export function describeCampaign(
@@ -66,14 +71,18 @@ export function describeCampaign(
 ): string {
   const place = names.province(province);
   if (trend === "occupied") {
-    return own ? `You occupy ${place}.` : `${names.nation(nation)} occupies ${place}.`;
+    return own
+      ? t("military.youOccupy", { place })
+      : t("military.occupies", { nation: names.nation(nation), place });
   }
   if (trend === "blockaded") {
     return own
-      ? `You blockade the harbour of ${place}.`
-      : `${names.nation(nation)} blockades the port of ${place}.`;
+      ? t("military.youBlockadeTheHarbourOf", { place })
+      : t("military.blockadesThePortOf2", { nation: names.nation(nation), place });
   }
-  return own ? `You besiege ${place}.` : `${names.nation(nation)} besieges ${place}.`;
+  return own
+    ? t("military.youBesiege", { place })
+    : t("military.besieges2", { nation: names.nation(nation), place });
 }
 
 /** How it stands and what comes of it when. */
@@ -81,18 +90,18 @@ export function describeTrend({ own, trend, done, ticks = 0 }: Campaign): string
   switch (trend) {
     case "occupied":
       return own
-        ? `The province becomes yours in ${formatTicks(ticks)}.`
-        : `You lose the province in ${formatTicks(ticks)}.`;
+        ? t("military.theProvinceBecomesYoursIn", { time: formatTicks(ticks) })
+        : t("military.youLoseTheProvinceIn", { time: formatTicks(ticks) });
     case "blockaded":
       return own
-        ? "If there is a port, nothing passes through it."
-        : "Nothing passes through the port: no goods, no supply and no repairs.";
+        ? t("military.ifThereIsAPortNothing")
+        : t("military.nothingPassesThroughThePortNo");
     case "rises":
-      return `${percent(done)} done. The town falls in ${formatTicks(ticks)} if nothing changes.`;
+      return t("military.doneTheTownFallsInIf", { done: percent(done), time: formatTicks(ticks) });
     case "holds":
-      return `${percent(done)} done. The siege stands still.`;
+      return t("military.doneTheSiegeStandsStill", { done: percent(done) });
     case "fades":
-      return `${percent(done)} done. The siege fades.`;
+      return t("military.doneTheSiegeFades", { done: percent(done) });
   }
 }
 
@@ -108,10 +117,12 @@ export function marksOf(campaigns: readonly Campaign[]): SiegeMark[] {
             ...(done !== undefined && { done }),
             text:
               trend === "blockaded"
-                ? "Blockade"
+                ? t("military.blockade")
                 : trend === "rises" || trend === "occupied"
                   ? formatTicks(ticks)
-                  : `${percent(done)} ${trend}`,
+                  : t(trend === "holds" ? "military.markHolds" : "military.markFades", {
+                      done: percent(done),
+                    }),
           },
         ],
   );
