@@ -1,5 +1,5 @@
-import { chooseName, expect, signIn, test } from "./fixtures";
-import { call } from "./players";
+import { expect, test } from "./fixtures";
+import { call, player } from "./players";
 
 const SECOND = 1000;
 const PATIENCE = 30 * SECOND;
@@ -14,9 +14,8 @@ test("a player reads a historical event, decides, and finds it among the past on
   test.setTimeout(4 * 60 * SECOND);
   const origin = baseURL ?? "";
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await signIn(page, "alice");
-  await chooseName(page, "Lapulapu");
+  // Not alice, who is in as many matches of the other tests as a player may be.
+  await player(page, "carol", "Sulayman");
   const { id } = await call(page, origin, "post", "/api/matches", {
     name: "Remembering",
     duration_days: 7,
