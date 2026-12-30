@@ -71,6 +71,8 @@ export interface Sale {
   paid_until: string | null;
   /** All it gave was taken back. */
   revoked: boolean;
+  /** Another sale gives all of it already, so the server did not take the payment, or stopped the subscription. */
+  duplicate: boolean;
   gives: Right[];
   /** The provider may charge again. */
   renews: boolean;

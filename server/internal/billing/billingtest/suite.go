@@ -150,6 +150,9 @@ func checkAdapter(t *testing.T, w World, recurring bool) {
 		t.Errorf("reading an unknown payment: %v, want ErrUnknownPayment", err)
 	}
 
+	must(t, p.Close(t.Context(), ref)) // Too late, which is harmless.
+	read(billing.Paid)
+
 	header, body := w.Notification(ref, Pay)
 	event, err := p.Verify(t.Context(), header, body)
 	if err != nil || event.ID == "" || event.Hint.Ref != started.Ref && event.Hint.Checkout != o.Checkout {
@@ -169,6 +172,16 @@ func checkAdapter(t *testing.T, w World, recurring bool) {
 	}
 	if state := read(afterwards); !state.PaidAt.Equal(at) {
 		t.Errorf("Read() after cancelling = %+v, want the payment to stay", state)
+	}
+
+	o.Checkout = "0198c6a0-0000-7000-8000-000000000002"
+	unused, err := p.Checkout(t.Context(), o)
+	must(t, err)
+	page := billing.Ref{ID: unused.Ref, Recurring: recurring}
+	must(t, p.Close(t.Context(), page))
+	must(t, p.Close(t.Context(), page)) // Closing twice is harmless.
+	if state, err := p.Read(t.Context(), page); err != nil || state.Status != billing.Expired && state.Status != billing.Waiting {
+		t.Errorf("Read() after closing = %+v, %v; want nothing paid", state, err)
 	}
 
 	w.SetDown(true)
@@ -335,6 +348,29 @@ func cases() []testCase {
 			s.wantNoRenewal()
 			s.wantRows(0, "entitlements")
 		}},
+		{"two pages paid", false, func(s *sale) {
+			first := s.ref
+			s.again()
+			second := s.ref
+			for range 2 { // The second round changes nothing.
+				for _, ref := range []billing.Ref{first, second} {
+					s.ref = ref
+					s.deliver(s.do(Pay))
+				}
+				if !s.ref.Recurring { // It would be another payment.
+					break
+				}
+			}
+			s.want(true, "after paying twice")
+			if s.ref.Recurring {
+				s.wantRows(1, "subscriptions WHERE status = 'active'")
+				s.wantNoRenewal() // Of the second.
+				return
+			}
+			s.wantRows(2, "purchases")
+			s.advance(45 * 24 * time.Hour)
+			s.want(true, "in the time of the second payment")
+		}},
 		{"never paid", false, func(s *sale) {
 			s.deliver(s.do(Lapse))
 			s.want(false, "without a payment")
@@ -397,6 +433,15 @@ func newSale(t *testing.T, w World, recurring bool) *sale {
 	must(t, s.pool.QueryRow(t.Context(), "SELECT provider_ref FROM checkouts").Scan(&s.ref.ID))
 	s.ref.Recurring = recurring
 	return s
+}
+
+// again lets the player open another payment page, after the time in which the first is given out again.
+func (s *sale) again() {
+	s.t.Helper()
+	s.advance(2 * time.Hour)
+	_, err := s.Start(s.t.Context(), s.user, s.provider, "premium")
+	must(s.t, err)
+	must(s.t, s.pool.QueryRow(s.t.Context(), "SELECT provider_ref FROM checkouts WHERE replaced_at IS NULL").Scan(&s.ref.ID))
 }
 
 func (s *sale) now() time.Time {

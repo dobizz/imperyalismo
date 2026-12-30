@@ -22,6 +22,9 @@ const (
 // ErrStale reports that a newer result was stored in the meantime. Read the state again.
 var ErrStale = errors.New("a newer result was stored")
 
+// ErrBusy reports that the money for another checkout of the same player is being taken.
+var ErrBusy = errors.New("another payment of the player is being taken")
+
 // Checkout is one attempt to sell something to a player.
 type Checkout struct {
 	ID string
@@ -38,6 +41,8 @@ type Checkout struct {
 	// ApproveURL is the provider's page where the player pays.
 	ApproveURL string
 	Status     string
+	// Duplicate means that it sells what another sale gives already. That never changes back.
+	Duplicate bool
 	// Version grows with every stored result.
 	Version   int64
 	CreatedAt time.Time
@@ -45,25 +50,130 @@ type Checkout struct {
 
 const checkoutColumns = `c.id, coalesce(c.user_id::text, ''), c.provider, coalesce(c.provider_ref, ''),
 	c.product_key, coalesce(c.plan_ref, ''), c.amount_minor, c.currency, coalesce(c.approve_url, ''),
-	c.status, c.version, c.created_at`
+	c.status, c.duplicate_at IS NOT NULL, c.version, c.created_at`
 
 func scanCheckout(row pgx.Row) (Checkout, error) {
 	var c Checkout
 	err := row.Scan(&c.ID, &c.User, &c.Provider, &c.Ref, &c.Product, &c.Plan, &c.AmountMinor, &c.Currency,
-		&c.ApproveURL, &c.Status, &c.Version, &c.CreatedAt)
+		&c.ApproveURL, &c.Status, &c.Duplicate, &c.Version, &c.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
 	return c, err
 }
 
-// CreateCheckout stores a new checkout before the provider hears of it, and returns it with its ID.
-func (s *Store) CreateCheckout(ctx context.Context, c Checkout, now, checkAt time.Time) (Checkout, error) {
-	created, err := scanCheckout(s.pool.QueryRow(ctx, `
-		INSERT INTO checkouts AS c (user_id, provider, product_key, plan_ref, amount_minor, currency, created_at, next_check_at)
-		VALUES ($1, $2, $3, nullif($4, ''), $5, $6, $7, $8)
-		RETURNING `+checkoutColumns, c.User, c.Provider, c.Product, c.Plan, c.AmountMinor, c.Currency, now, checkAt))
-	return created, wrap("create checkout", err)
+// CurrentCheckout returns the checkout to which a player who wants to buy something is sent. That is the one from before, if it is
+// for the same sale, unpaid and started after since. Otherwise it stores a new one, before the provider hears of it, which
+// takes the place of the one before. If that one is still unpaid it is returned as well, because its page may still be open.
+//
+// Calls at the same moment, also on several servers, all return the same checkout. Its ApproveURL is empty until one of them
+// has attached the answer of the provider.
+func (s *Store) CurrentCheckout(ctx context.Context, c Checkout, since, now, checkAt time.Time) (current Checkout, replaced *Checkout, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockBuyer(ctx, tx, c.User); err != nil {
+			return err
+		}
+		before, err := scanCheckout(tx.QueryRow(ctx, `
+			SELECT `+checkoutColumns+` FROM checkouts c
+			WHERE c.user_id = $1 AND c.product_key = $2 AND c.replaced_at IS NULL
+			FOR NO KEY UPDATE`, c.User, c.Product))
+		switch {
+		case errors.Is(err, ErrNotFound):
+		case err != nil:
+			return err
+		case before.Status == CheckoutOpen && before.CreatedAt.After(since) && before.Provider == c.Provider && before.Plan == c.Plan &&
+			before.AmountMinor == c.AmountMinor && before.Currency == c.Currency:
+			current = before
+			return nil
+		default:
+			if _, err := tx.Exec(ctx, `UPDATE checkouts SET replaced_at = $2 WHERE id = $1`, before.ID, now); err != nil {
+				return err
+			}
+			if before.Status == CheckoutOpen {
+				replaced = &before
+			}
+		}
+		// The unique index checkouts_current_idx refuses a second one, whatever goes wrong above.
+		current, err = scanCheckout(tx.QueryRow(ctx, `
+			INSERT INTO checkouts AS c (user_id, provider, product_key, plan_ref, amount_minor, currency, created_at, next_check_at)
+			VALUES ($1, $2, $3, nullif($4, ''), $5, $6, $7, $8)
+			RETURNING `+checkoutColumns, c.User, c.Provider, c.Product, c.Plan, c.AmountMinor, c.Currency, now, checkAt))
+		return err
+	})
+	if err != nil {
+		return Checkout{}, nil, wrap("get current checkout", err)
+	}
+	return current, replaced, nil
+}
+
+// lockBuyer makes everything that is decided about the sales to one player happen one after the other. It comes before the
+// lock on any checkout. A deleted account has nothing to lock.
+func lockBuyer(ctx context.Context, tx pgx.Tx, user UserID) error {
+	_, err := tx.Exec(ctx, `SELECT FROM users WHERE id = nullif($1, '')::uuid FOR NO KEY UPDATE`, string(user))
+	return err
+}
+
+// OpenCheckouts returns the newest other checkouts of the same product and player that are unpaid but known to the provider.
+func (s *Store) OpenCheckouts(ctx context.Context, than Checkout, limit int) ([]Checkout, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+checkoutColumns+` FROM checkouts c
+		WHERE c.user_id = nullif($1, '')::uuid AND c.product_key = $2 AND c.id <> $3 AND c.status = 'open' AND c.provider_ref IS NOT NULL
+		ORDER BY c.created_at DESC, c.id DESC LIMIT $4`, string(than.User), than.Product, than.ID, limit)
+	if err != nil {
+		return nil, wrap("list open checkouts", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Checkout, error) { return scanCheckout(row) })
+	return list, wrap("list open checkouts", err)
+}
+
+// ClaimCapture reserves the right to take the money for a checkout, and returns it as it is afterwards. Only one checkout of a
+// player has that right at a time, so whoever has it sees everything that was bought before. It ends when a result is stored
+// for the checkout, or at the latest when it began before lapsed.
+//
+// It returns ErrBusy while another checkout has the right, and ErrStale if this one or its player has changed.
+func (s *Store) ClaimCapture(ctx context.Context, c Checkout, now, checkAt, lapsed time.Time) (Checkout, error) {
+	var claimed Checkout
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockBuyer(ctx, tx, c.User); err != nil {
+			return err
+		}
+		var busy bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT FROM checkouts WHERE user_id = nullif($1, '')::uuid AND id <> $2 AND capture_at > $3)`,
+			string(c.User), c.ID, lapsed).Scan(&busy); err != nil {
+			return err
+		}
+		if busy {
+			return ErrBusy
+		}
+		var err error
+		claimed, err = change(ctx, tx, c, `capture_at = $3, next_check_at = $4`, now, checkAt)
+		return err
+	})
+	return claimed, wrap("claim capture", err)
+}
+
+// MarkDuplicate records that a checkout sells what another sale gives already, and returns it as it is afterwards. It is due
+// for a check at checkAt. It returns ErrStale if the checkout has changed.
+func (s *Store) MarkDuplicate(ctx context.Context, c Checkout, now, checkAt time.Time) (Checkout, error) {
+	marked, err := change(ctx, s.pool, c, `duplicate_at = coalesce(duplicate_at, $3), next_check_at = $4`, now, checkAt)
+	return marked, wrap("mark duplicate", err)
+}
+
+type rower interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// change sets columns of a checkout that nobody has changed since it was loaded. The values are $3 and later.
+func change(ctx context.Context, db rower, c Checkout, set string, values ...any) (Checkout, error) {
+	changed, err := scanCheckout(db.QueryRow(ctx, `
+		UPDATE checkouts c SET `+set+`, version = version + 1
+		WHERE id = $1 AND version = $2
+		RETURNING `+checkoutColumns, append([]any{c.ID, c.Version}, values...)...))
+	if errors.Is(err, ErrNotFound) {
+		err = ErrStale
+	}
+	return changed, err
 }
 
 // AttachCheckout records what the provider calls a checkout and, if known, where the player pays.
@@ -91,19 +201,6 @@ func (s *Store) CheckoutByRef(ctx context.Context, provider, ref string) (Checko
 	return c, wrap("get checkout", err)
 }
 
-// ReusableCheckout returns an unpaid checkout for the same sale that started after since, or
-// ErrNotFound. A player who tries again then cannot pay twice.
-func (s *Store) ReusableCheckout(ctx context.Context, like Checkout, since time.Time) (Checkout, error) {
-	c, err := scanCheckout(s.pool.QueryRow(ctx, `
-		SELECT `+checkoutColumns+` FROM checkouts c
-		WHERE c.user_id = $1 AND c.provider = $2 AND c.product_key = $3 AND coalesce(c.plan_ref, '') = $4
-			AND c.amount_minor = $5 AND c.currency = $6 AND c.created_at > $7
-			AND c.status = 'open' AND c.approve_url IS NOT NULL
-		ORDER BY c.created_at DESC LIMIT 1`,
-		like.User, like.Provider, like.Product, like.Plan, like.AmountMinor, like.Currency, since))
-	return c, wrap("find open checkout", err)
-}
-
 // Sale is a checkout together with what became of it.
 type Sale struct {
 	Checkout
@@ -121,7 +218,7 @@ type Sale struct {
 // began before since.
 func (s *Store) SalesTo(ctx context.Context, user UserID, since time.Time) ([]Sale, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT c.id, c.provider, c.product_key, coalesce(c.plan_ref, ''), c.amount_minor, c.currency, c.status, c.created_at,
+		SELECT c.id, c.provider, c.product_key, coalesce(c.plan_ref, ''), c.amount_minor, c.currency, c.status, c.duplicate_at IS NOT NULL, c.created_at,
 			coalesce('subscription:' || b.id, 'purchase:' || p.id, ''), coalesce(b.status, p.status, ''),
 			p.starts_at, coalesce(b.current_period_end, p.ends_at)
 		FROM checkouts c
@@ -136,7 +233,7 @@ func (s *Store) SalesTo(ctx context.Context, user UserID, since time.Time) ([]Sa
 		sale := Sale{Checkout: Checkout{User: user}}
 		var starts, until *time.Time
 		err := row.Scan(&sale.ID, &sale.Provider, &sale.Product, &sale.Plan, &sale.AmountMinor, &sale.Currency, &sale.Status,
-			&sale.CreatedAt, &sale.Source, &sale.State, &starts, &until)
+			&sale.Duplicate, &sale.CreatedAt, &sale.Source, &sale.State, &starts, &until)
 		sale.StartsAt, sale.PaidUntil = orZero(starts), orZero(until)
 		return sale, err
 	})
@@ -213,16 +310,12 @@ func (s *Store) Settle(ctx context.Context, r Settlement) error {
 }
 
 func settle(ctx context.Context, tx pgx.Tx, r Settlement) error {
-	// This also locks the row, so settlements of one checkout happen one after the other.
-	c, err := scanCheckout(tx.QueryRow(ctx, `
-		UPDATE checkouts c
-		SET status = $3, provider_status = $4, read_at = $5, next_check_at = $6, version = version + 1
-		WHERE id = $1 AND version = $2
-		RETURNING `+checkoutColumns,
-		r.Checkout.ID, r.Checkout.Version, r.Status, r.ProviderStatus, r.ReadAt, optional(r.NextCheck)))
-	if errors.Is(err, ErrNotFound) {
-		return ErrStale
+	if err := lockBuyer(ctx, tx, r.Checkout.User); err != nil {
+		return err
 	}
+	// This also locks the row, so settlements of one checkout happen one after the other.
+	c, err := change(ctx, tx, r.Checkout, `status = $3, provider_status = $4, read_at = $5, next_check_at = $6, capture_at = NULL`,
+		r.Status, r.ProviderStatus, r.ReadAt, optional(r.NextCheck))
 	if err != nil {
 		return err
 	}
@@ -277,11 +370,8 @@ func saveSubscription(ctx context.Context, tx pgx.Tx, c Checkout, sub Subscripti
 func savePurchase(ctx context.Context, tx pgx.Tx, c Checkout, p Purchase, now time.Time) (source string, starts time.Time, ends *time.Time, err error) {
 	starts = now
 	if p.Months != 0 || p.Days != 0 {
-		// A renewal before the end adds to the time left. The lock makes two renewals that settle
+		// A renewal before the end adds to the time left. The lock on the player makes two renewals that settle
 		// together follow each other instead of overlapping.
-		if _, err = tx.Exec(ctx, `SELECT FROM users WHERE id = nullif($1, '')::uuid FOR NO KEY UPDATE`, string(c.User)); err != nil {
-			return "", starts, nil, err
-		}
 		if err = tx.QueryRow(ctx, `
 			SELECT greatest($3::timestamptz, max(ends_at)) FROM purchases
 			WHERE user_id = nullif($1, '')::uuid AND product_key = $2 AND status = 'paid'`,

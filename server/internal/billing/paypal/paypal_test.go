@@ -232,6 +232,19 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+// PayPal documents no way to close a page, so nothing may be asked of it.
+func TestCloseAsksNothing(t *testing.T) {
+	t.Parallel()
+	for _, plan := range []string{"", testPlan} {
+		f := newFake(t)
+		ref, p := start(t, f, plan)
+		before, status := len(f.requests), p.status
+		if err := f.paypal.Close(t.Context(), ref); err != nil || p.status != status || len(f.requests) != before {
+			t.Errorf("Close() = %v, status %s after %d requests; want nothing to happen", err, p.status, len(f.requests)-before)
+		}
+	}
+}
+
 func TestCheckoutRefusals(t *testing.T) {
 	t.Parallel()
 	links := func(id, href, rel string) func(http.ResponseWriter) {

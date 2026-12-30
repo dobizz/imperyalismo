@@ -25,7 +25,7 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 				SELECT coalesce(jsonb_agg(to_jsonb(e) - 'user_id' ORDER BY e.starts_at, e.id), '[]')
 				FROM entitlements e WHERE e.user_id = u.id),
 			'checkouts', (
-				SELECT coalesce(jsonb_agg(to_jsonb(c) - 'user_id' - 'version' - 'next_check_at' ORDER BY c.created_at, c.id), '[]')
+				SELECT coalesce(jsonb_agg(to_jsonb(c) - 'user_id' - 'version' - 'next_check_at' - 'capture_at' ORDER BY c.created_at, c.id), '[]')
 				FROM checkouts c WHERE c.user_id = u.id),
 			'subscriptions', (
 				SELECT coalesce(jsonb_agg(to_jsonb(b) - 'user_id' ORDER BY b.id), '[]')

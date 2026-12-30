@@ -38,6 +38,8 @@ const (
 	// retryAfter is when unfinished work may be taken up by someone else. It is longer than any
 	// attempt can take.
 	retryAfter = 10 * time.Minute
+	// maxClose limits how many other payment pages are closed at once. There can be a new one every hour.
+	maxClose = 10
 	// maxReads limits how often one attempt starts over because someone else was faster.
 	maxReads = 6
 )
@@ -110,15 +112,23 @@ func (s *Service) Start(ctx context.Context, user store.UserID, provider, produc
 		User: user, Provider: provider, Product: product, Plan: plan,
 		AmountMinor: item.Price.Minor, Currency: item.Price.Currency,
 	}
-	if open, err := s.Store.ReusableCheckout(ctx, c, now.Add(-reuseFor)); err == nil {
-		return open.ApproveURL, nil
-	} else if !errors.Is(err, store.ErrNotFound) {
-		return "", err
-	}
 	// Stored first, so that a payment can be matched even if we stop before the provider answers.
-	c, err = s.Store.CreateCheckout(ctx, c, now, now.Add(patience(0)))
+	c, replaced, err := s.Store.CurrentCheckout(ctx, c, now.Add(-reuseFor), now, now.Add(patience(0)))
 	if err != nil {
 		return "", err
+	}
+	if c.ApproveURL != "" {
+		return c.ApproveURL, nil
+	}
+	if replaced != nil && replaced.Ref != "" {
+		s.closePage(ctx, *replaced)
+		// That also asked what became of it. Perhaps it was paid, and nobody told us.
+		if account, err = s.account(ctx, user, now); err != nil {
+			return "", err
+		}
+		if _, err := account.obstacle(item, now); err != nil {
+			return "", err
+		}
 	}
 	back := s.PublicURL + "/store?checkout=" + c.ID
 	started, err := p.Checkout(ctx, Order{
@@ -126,12 +136,47 @@ func (s *Service) Start(ctx context.Context, user store.UserID, provider, produc
 		ReturnURL: back + "&result=returned", CancelURL: back + "&result=cancelled",
 	})
 	if err != nil {
+		// Another call for the same checkout may have been faster, and a provider may refuse the second one.
+		if url, ok := s.waitForPage(ctx, c.ID); ok {
+			return url, nil
+		}
 		return "", fmt.Errorf("start checkout at %s: %w", provider, err)
 	}
 	if err := s.Store.AttachCheckout(ctx, c.ID, started.Ref, started.URL); err != nil {
 		return "", err
 	}
 	return started.URL, nil
+}
+
+// waitForPage waits a moment for another call to store the payment page of a checkout.
+func (s *Service) waitForPage(ctx context.Context, checkout string) (url string, ok bool) {
+	for range 5 {
+		select {
+		case <-ctx.Done():
+			return "", false
+		case <-time.After(200 * time.Millisecond):
+		}
+		if c, err := s.Store.Checkout(ctx, checkout); err == nil && c.ApproveURL != "" {
+			return c.ApproveURL, true
+		}
+	}
+	return "", false
+}
+
+// closePage makes an unpaid checkout unpayable if the provider can do that, and stores what became of it. It is a precaution:
+// a failure only goes to the log, because sync also copes with a page that is paid anyway.
+func (s *Service) closePage(ctx context.Context, c store.Checkout) {
+	p, ok := s.providers[c.Provider]
+	if !ok {
+		return
+	}
+	err := p.Close(ctx, Ref{ID: c.Ref, Recurring: c.Plan != ""})
+	if err == nil {
+		err = s.sync(ctx, p, c)
+	}
+	if err != nil {
+		s.Logger.WarnContext(ctx, "payment page not closed", "provider", c.Provider, "checkout", c.ID, "error", err)
+	}
 }
 
 // Cancel stops a subscription of the player from ever charging again. What was paid for stays. The ID is that of the checkout.
@@ -246,28 +291,45 @@ func (s *Service) sync(ctx context.Context, p Provider, c store.Checkout) error 
 	if !ok {
 		return fmt.Errorf("checkout %s: product %q is missing from the catalogue", c.ID, c.Product)
 	}
+	was := c.Status
 	captured, canceled := false, false
 	for range maxReads {
 		state, err := s.read(ctx, p, c)
 		if err != nil {
 			return fmt.Errorf("read checkout %s from %s: %w", c.ID, p.Name(), err)
 		}
-		if state.Status == Approved && !captured && s.mayCapture(ctx, c, state) {
-			if err := p.Capture(ctx, Ref{ID: c.Ref, Recurring: c.Plan != ""}); err != nil {
-				return fmt.Errorf("capture checkout %s at %s: %w", c.ID, p.Name(), err)
+		if state.Status == Approved && !captured {
+			var take bool
+			if c, take, err = s.mayCapture(ctx, product, c, state); errors.Is(err, store.ErrStale) {
+				if c, err = s.Store.Checkout(ctx, c.ID); err != nil {
+					return err
+				}
+				continue
+			} else if err != nil {
+				return err
 			}
-			captured = true
-			continue
+			if take {
+				if err := p.Capture(ctx, Ref{ID: c.Ref, Recurring: c.Plan != ""}); err != nil {
+					return fmt.Errorf("capture checkout %s at %s: %w", c.ID, p.Name(), err)
+				}
+				captured = true
+				continue
+			}
 		}
 		if !canceled && mustCancel(c, state) {
 			if err := p.Cancel(ctx, Ref{ID: c.Ref, Recurring: true}); err != nil {
 				return fmt.Errorf("cancel checkout %s at %s: %w", c.ID, p.Name(), err)
 			}
-			s.Logger.InfoContext(ctx, "subscription of a deleted account cancelled", "provider", p.Name(), "checkout", c.ID)
+			why := "the account is deleted"
+			if c.User != "" {
+				why = "the player has another sale that gives the same"
+			}
+			s.Logger.InfoContext(ctx, "subscription cancelled by the server", "provider", p.Name(), "checkout", c.ID, "why", why)
 			canceled = true
 			continue
 		}
-		result, problem := settle(product, c, state, s.Now())
+		now := s.Now()
+		result, problem := settle(product, c, state, now)
 		err = s.Store.Settle(ctx, result)
 		if errors.Is(err, store.ErrStale) {
 			if c, err = s.Store.Checkout(ctx, c.ID); err != nil {
@@ -275,13 +337,86 @@ func (s *Service) sync(ctx context.Context, p Provider, c store.Checkout) error 
 			}
 			continue
 		}
-		if err == nil && problem != "" {
+		if err != nil {
+			return err
+		}
+		if problem != "" {
 			s.Logger.ErrorContext(ctx, "a payment does not match the sale; someone has to look at it",
 				"provider", p.Name(), "checkout", c.ID, "problem", problem)
 		}
-		return err
+		marked, err := s.markDuplicate(ctx, product, c, state, result)
+		if err != nil {
+			return err
+		}
+		first := result.Status == store.CheckoutPaid && was != store.CheckoutPaid
+		if marked && result.Status == store.CheckoutPaid || c.Duplicate && first && !result.Revoke {
+			s.Logger.ErrorContext(ctx, "a player paid for something they already had; someone has to decide about a refund",
+				"provider", p.Name(), "checkout", c.ID)
+		}
+		was = result.Status
+		if marked && c.Plan != "" { // Once more, to cancel it.
+			if c, err = s.Store.Checkout(ctx, c.ID); err != nil {
+				return err
+			}
+			continue
+		}
+		if first {
+			s.closeOthers(ctx, product, c)
+		}
+		return nil
 	}
 	return fmt.Errorf("checkout %s changes too often", c.ID)
+}
+
+// markDuplicate finds out whether a payment that was just stored gives nothing that the player did not have, and records it.
+// It comes after storing, because then the one of two payments that is stored last always sees the other.
+func (s *Service) markDuplicate(ctx context.Context, product Product, c store.Checkout, state State, result store.Settlement) (bool, error) {
+	counts := result.Status == store.CheckoutPaid && !result.Revoke
+	if c.Plan != "" { // A subscription can be stopped before its first payment is final.
+		counts = chargesAgain(state) && (counts || result.Status == store.CheckoutPending)
+	}
+	if c.User == "" || c.Duplicate || !counts {
+		return false, nil
+	}
+	now := s.Now()
+	account, err := s.account(ctx, c.User, now)
+	if err != nil || !account.duplicates(product, c.ID, now) {
+		return false, err
+	}
+	// Settle has just changed it. A single payment keeps its next check, a subscription gets one soon in case we stop before
+	// it is cancelled.
+	c.Version++
+	next := result.NextCheck
+	if c.Plan != "" {
+		next = now.Add(patience(0))
+	}
+	_, err = s.Store.MarkDuplicate(ctx, c, now, next)
+	if errors.Is(err, store.ErrStale) {
+		return false, nil // Whoever was faster has read the state after us, and decides.
+	}
+	return err == nil, err
+}
+
+// closeOthers closes the other payment pages for a product that the player has now paid for, unless paying again gives more.
+func (s *Service) closeOthers(ctx context.Context, product Product, c store.Checkout) {
+	if c.User == "" {
+		return
+	}
+	now := s.Now()
+	account, err := s.account(ctx, c.User, now)
+	if err == nil {
+		if _, why := account.obstacle(product, now); why == nil {
+			return
+		}
+		var others []store.Checkout
+		if others, err = s.Store.OpenCheckouts(ctx, c, maxClose); err == nil {
+			for _, other := range others {
+				s.closePage(ctx, other)
+			}
+			return
+		}
+	}
+	s.Logger.WarnContext(ctx, "other payment pages not closed", "checkout", c.ID, "error", err)
 }
 
 func (s *Service) read(ctx context.Context, p Provider, c store.Checkout) (State, error) {
@@ -296,16 +431,51 @@ func (s *Service) read(ctx context.Context, p Provider, c store.Checkout) (State
 	return state, err
 }
 
-// mayCapture says whether to take money that the player agreed to pay.
-func (s *Service) mayCapture(ctx context.Context, c store.Checkout, state State) bool {
-	problem := "the account is deleted"
-	if c.User != "" {
-		_, problem = compare(c, state)
-	}
-	if problem != "" {
+// mayCapture says whether to take money that the player agreed to pay. It takes none for what the store would refuse to sell at
+// this moment. If that is because the player has it already, the checkout becomes a duplicate and is never taken, also not when
+// the other sale is refunded later: nobody expects to be charged then. It returns the checkout as it is afterwards.
+func (s *Service) mayCapture(ctx context.Context, product Product, c store.Checkout, state State) (store.Checkout, bool, error) {
+	refuse := func(problem string) (store.Checkout, bool, error) {
 		s.Logger.WarnContext(ctx, "payment not taken", "provider", c.Provider, "checkout", c.ID, "problem", problem)
+		return c, false, nil
 	}
-	return problem == ""
+	const deleted, had = "the account is deleted", "the player has it already"
+	if c.User == "" {
+		return refuse(deleted)
+	}
+	if _, problem := compare(c, state); problem != "" {
+		return refuse(problem)
+	}
+	if c.Duplicate {
+		return refuse(had)
+	}
+	now := s.Now()
+	claimed, err := s.Store.ClaimCapture(ctx, c, now, now.Add(patience(0)), now.Add(-payWithin))
+	if errors.Is(err, store.ErrBusy) {
+		return refuse("another payment of the player is being taken")
+	}
+	if err != nil {
+		return c, false, err
+	}
+	if c = claimed; c.User == "" {
+		return refuse(deleted)
+	}
+	account, err := s.account(ctx, c.User, now)
+	if err != nil {
+		return c, false, err
+	}
+	switch _, why := account.without(c.ID).obstacle(product, now); {
+	case why == nil:
+		return c, true, nil
+	case errors.Is(why, ErrPending): // If that one fails, this one is taken at a later check.
+		return refuse(why.Error())
+	}
+	marked, err := s.Store.MarkDuplicate(ctx, c, now, now)
+	if err != nil {
+		return c, false, err
+	}
+	c = marked
+	return refuse(had)
 }
 
 // Report counts what Reconcile did.

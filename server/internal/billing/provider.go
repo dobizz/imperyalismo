@@ -34,6 +34,10 @@ type Provider interface {
 	// Capture takes a payment that Read called Approved. The caller reads the state again
 	// afterwards, so a payment that was refused or already taken is not an error.
 	Capture(ctx context.Context, ref Ref) error
+	// Close makes sure that nobody can pay on a page any more on which nobody has paid. It changes nothing about a payment that
+	// the player has agreed to. A provider that cannot do it does nothing, so the caller must cope with a page that is paid
+	// anyway.
+	Close(ctx context.Context, ref Ref) error
 	// Cancel stops a recurring payment from ever charging again. The time already paid for stays.
 	// One that has already ended, or a single payment, is not an error.
 	Cancel(ctx context.Context, ref Ref) error

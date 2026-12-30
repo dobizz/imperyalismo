@@ -141,9 +141,30 @@ const lastDay = (gives: Right[]) =>
     .sort()
     .at(-1);
 
+/** What the server did about something that the player already had. Undefined if the usual text says it all. */
+function duplicateText({ status, recurring, revoked, id }: Sale): string | undefined {
+  const paid = `Somebody has to look at the payment. Its number is ${id}.`;
+  if (status === "expired") {
+    return "You already had what this gives, so nothing more is charged for it.";
+  }
+  if (revoked) {
+    return undefined;
+  }
+  if (status === "canceled") {
+    return `You already had another subscription that gives this, so this one was cancelled and does not renew. ${paid}`;
+  }
+  return !recurring && status === "paid"
+    ? `You already had this when you paid for it. ${paid}`
+    : undefined;
+}
+
 /** The state of a sale in sentences. */
 export function saleText(sale: Sale): string {
   const { status, seller, gives, revoked } = sale;
+  const twice = sale.duplicate ? duplicateText(sale) : undefined;
+  if (twice) {
+    return twice;
+  }
   const end = sale.paid_until ? moment(sale.paid_until) : "";
   const now = gives.some(({ state }) => state === "now");
   switch (status) {

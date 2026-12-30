@@ -125,8 +125,12 @@ func TestBillingConstraints(t *testing.T) {
 
 	const unique, check, foreign, null = "23505", "23514", "23503", "23502"
 	for _, c := range []struct{ name, sql, code string }{
+		{"second current checkout of a product", checkout("NULL", "500", "USD", "open"), unique},
+		{"the first is replaced", "UPDATE checkouts SET replaced_at = now()", ""},
 		{"not yet known to the provider", checkout("NULL", "500", "USD", "open"), ""},
+		{"that one is replaced, too", "UPDATE checkouts SET replaced_at = now()", ""},
 		{"another not yet known", checkout("NULL", "500", "USD", "open"), ""},
+		{"and replaced", "UPDATE checkouts SET replaced_at = now()", ""},
 		{"same payment twice", checkout("'A'", "500", "USD", "open"), unique},
 		{"free of charge", checkout("'B'", "0", "USD", "open"), check},
 		{"currency in small letters", checkout("'B'", "500", "usd", "open"), check},

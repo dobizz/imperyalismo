@@ -380,8 +380,13 @@ CREATE TABLE checkouts (
   version          bigint NOT NULL DEFAULT 0,                      -- grows with each result; stops an older one winning
   next_check_at    timestamptz,                                    -- NULL when nothing can change any more
   created_at       timestamptz NOT NULL DEFAULT now(),
+  replaced_at      timestamptz,                                    -- when a newer checkout of the same product took its place
+  duplicate_at     timestamptz,                                    -- when it turned out to sell what another sale gives already
+  capture_at       timestamptz,                                    -- since when the server is taking the money, until the result is stored
   UNIQUE (provider, provider_ref)
 );
+-- A player has one current checkout per product, so two calls at the same moment cannot make two.
+CREATE UNIQUE INDEX checkouts_current_idx ON checkouts (user_id, product_key) WHERE replaced_at IS NULL;
 CREATE INDEX checkouts_user_idx ON checkouts (user_id, created_at DESC);
 CREATE INDEX checkouts_check_idx ON checkouts (next_check_at) WHERE next_check_at IS NOT NULL;
 

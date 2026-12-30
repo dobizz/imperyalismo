@@ -90,7 +90,26 @@ The page `/store` shows what is for sale, what the player has and how to cancel.
 - **The price is all that the player pays.** The catalogue has prices with every tax included, and no page or provider adds any. The page says "any tax included" and names no rate, because nobody has decided where we sell. If a tax makes a product dearer, its price in the catalogue has to rise first.
 - **The currency is shown as its code,** such as `USD 5.99`, because many countries have a dollar. The server also says how many decimal places it has.
 - **Nobody pays twice.** The server refuses a product that the player already has for ever or subscribes to, one with a payment on its way, and one of which other sales already give everything. The last one can be bought when that time is over, also by a player who has cancelled and changes their mind. A single payment for a time can always be repeated, and adds to the time left.
-- **An unpaid attempt can be continued.** Trying again within an hour leads to the same payment.
+- **An unpaid attempt can be continued.** Trying again within an hour leads to the same payment, also from two tabs at the same moment.
+
+### Paying twice
+
+A payment page can stay open after the player has asked for another one, and both can be paid. The server prevents what it can and repairs the rest:
+
+1. **One page per product.** The database lets a player have only one current checkout of a product. A new one takes the place of the one before.
+2. **Old pages are closed,** if the provider can do that: the one that was replaced, and the others when a product is paid that nobody needs twice. PayPal cannot close a page. The server also asks what became of a replaced page, so a payment that nobody told us about is found before the player pays again.
+3. **A single payment is not taken** if the store would refuse to sell the product at that moment. The player has agreed on the page, but no money moves, also not if the other sale is refunded later. While another payment for the product is on its way, the server waits for its result. It takes one payment of a player at a time.
+4. **A second subscription is cancelled at once,** if an earlier sale gives all of it and goes on: a subscription that is paid and renews, or something for ever. It never renews. Of two, the one whose payment we stored first stays, whichever page is older.
+5. **What was paid stays.** The month that a cancelled duplicate paid for runs beside the other one and is not added to it. So a refund of one of the two never takes back what the other one paid for.
+6. **The money that a provider has already taken is not sent back by the server.** The sale is marked, the log asks for a decision, and support [refunds by hand](../runbooks/payments.md#paid-twice). The store tells the player that somebody has to look at the payment, and its number.
+
+These are not duplicates, because the payment gives something that the player did not have: another pass, which adds its time; a subscription during a pass or in the rest of a cancelled subscription, which ends; and a subscription that gives more than the one before. The player can cancel each subscription in the store.
+
+**For the owner to confirm:**
+
+- [ ] Whether a duplicate is refunded always and in full, and whether the server should do it. PayPal keeps its fee.
+- [ ] Whether the first month of a duplicate should be added to the other subscription instead.
+- [ ] Whether a subscription should also be cancelled if it was bought on an old page during a pass or the rest of a cancelled subscription. The store refuses to sell it then.
 
 ### Coming back from the payment page
 

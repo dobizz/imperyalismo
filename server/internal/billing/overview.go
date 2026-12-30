@@ -68,8 +68,10 @@ type SaleView struct {
 	// PaidUntil is the end of what was paid for, or null if that does not end or nothing was paid.
 	PaidUntil *time.Time `json:"paid_until"`
 	// Revoked says that all it gave was taken back, because of a refund or a dispute.
-	Revoked bool    `json:"revoked"`
-	Gives   []Right `json:"gives"`
+	Revoked bool `json:"revoked"`
+	// Duplicate says that the player had all of it from another sale, so it was not taken or does not renew.
+	Duplicate bool    `json:"duplicate"`
+	Gives     []Right `json:"gives"`
 	// Renews says that the provider may charge again.
 	Renews bool `json:"renews"`
 	// CanCancel says that this can be stopped here. It cannot while the provider is switched off.
@@ -124,6 +126,7 @@ func (s *Service) show(sale store.Sale, rights []store.Entitlement, now time.Tim
 		ID: sale.ID, Product: sale.Product, Title: sale.Product, Seller: sale.Provider,
 		Price:     priceOf(Money{Minor: sale.AmountMinor, Currency: sale.Currency}),
 		Recurring: sale.Plan != "", CreatedAt: sale.CreatedAt, Status: sale.Status, PaidUntil: orNull(sale.PaidUntil), Gives: []Right{},
+		Duplicate: sale.Duplicate,
 	}
 	if p, ok := s.Catalogue.products[sale.Product]; ok {
 		v.Title = p.Title
@@ -194,6 +197,61 @@ func (a account) obstacle(p Product, now time.Time) (until time.Time, why error)
 		}
 	}
 	return until, ErrCovered
+}
+
+// without returns the account as it is without one sale.
+func (a account) without(checkout string) account {
+	var rest account
+	source := ""
+	for _, sale := range a.sales {
+		if sale.ID == checkout {
+			source = sale.Source
+			continue
+		}
+		rest.sales = append(rest.sales, sale)
+	}
+	for _, r := range a.rights {
+		if source == "" || r.Source != source {
+			rest.rights = append(rest.rights, r)
+		}
+	}
+	return rest
+}
+
+// duplicates says whether a checkout that was paid gives only what an earlier sale gives already, and goes on giving: a
+// subscription that renews or, for a subscription or something for ever, a single payment for ever. Which of two sales came
+// first is the order in which they were stored as paid. So of two that give the same exactly one is the duplicate, in
+// whatever order the news about them arrives.
+func (a account) duplicates(p Product, checkout string, now time.Time) bool {
+	if !p.Recurring && p.Period != (Period{}) {
+		return false // It adds to the time left.
+	}
+	own := ""
+	for _, sale := range a.sales {
+		if sale.ID == checkout {
+			own = order(sale.Source)
+		}
+	}
+	earlier := map[string]bool{}
+	for _, sale := range a.sales {
+		renews := sale.Plan != "" && sale.State == "active"
+		forEver := sale.Plan == "" && sale.State == "paid" && sale.PaidUntil.IsZero()
+		if sale.ID != checkout && (own == "" || order(sale.Source) < own) && (forEver || renews && p.Recurring) {
+			earlier[sale.Source] = true
+		}
+	}
+	for _, item := range p.Grants {
+		if has, _ := a.lasts(item, now, func(r store.Entitlement) bool { return earlier[r.Source] }); !has {
+			return false
+		}
+	}
+	return true
+}
+
+// order returns the part of a source that sorts by when the sale was stored as paid. It is a UUID of version 7.
+func order(source string) string {
+	_, id, _ := strings.Cut(source, ":")
+	return id
 }
 
 // lasts says whether the player has something now, and until when without a gap, or the zero time if it does not end. It counts

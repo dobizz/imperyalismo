@@ -27,7 +27,7 @@ func settle(p Product, c store.Checkout, st State, now time.Time) (result store.
 	switch st.Status {
 	case Waiting, Approved:
 		result.Status = store.CheckoutOpen
-		if age >= payWithin {
+		if age >= payWithin || c.Duplicate { // Nobody will take the money for a duplicate.
 			result.Status = store.CheckoutExpired
 		} else {
 			result.NextCheck = now.Add(patience(age))
@@ -82,11 +82,13 @@ func settle(p Product, c store.Checkout, st State, now time.Time) (result store.
 	return result, problem
 }
 
-// mustCancel says whether a subscription would go on charging someone who deleted their account.
+// mustCancel says whether a subscription would go on charging someone who deleted their account, or who has another one that
+// gives the same.
 func mustCancel(c store.Checkout, st State) bool {
-	if c.User != "" || c.Plan == "" || st.Checkout != c.ID {
-		return false
-	}
+	return (c.User == "" || c.Duplicate) && c.Plan != "" && st.Checkout == c.ID && chargesAgain(st)
+}
+
+func chargesAgain(st State) bool {
 	return st.Status == Paid || st.Status == Pending || st.Status == PastDue
 }
 

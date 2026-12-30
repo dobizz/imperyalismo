@@ -115,6 +115,23 @@ test.each<[string, Partial<Sale>, string[]]>([
   ["later", { ...single, gives: [right({ state: "later" })] }, ["It begins on"]],
   ["used up", { ...single, gives: over }, ["over since"]],
   ["refunded", { ...single, status: "refunded", gives: [] }, ["was refunded"]],
+  ["not taken", { duplicate: true, status: "expired", gives: [] }, ["already had", "nothing more"]],
+  [
+    "a second subscription",
+    { duplicate: true, status: "canceled" },
+    ["another subscription", "does not renew", sale().id],
+  ],
+  [
+    "a second subscription, refunded",
+    { duplicate: true, status: "canceled", gives: [], revoked: true },
+    ["taken back"],
+  ],
+  ["a second subscription, not cancelled yet", { duplicate: true }, ["renews on"]],
+  [
+    "paid twice for ever",
+    { ...single, duplicate: true, paid_until: null },
+    ["already had this", sale().id],
+  ],
   ["disputed", { ...single, status: "disputed", gives: [] }, ["until that is decided"]],
 ])("says what became of a sale: %s", (_, changes, parts) => {
   for (const part of parts) {
