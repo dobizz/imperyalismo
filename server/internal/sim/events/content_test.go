@@ -169,15 +169,35 @@ var eventCases = map[string]eventCase{
 			"grant_self_rule": "england tobacco -25000",
 		},
 	},
+	"french_revolution": {
+		prevent: map[string]func(*scene){"the treasury is full": func(s *scene) { s.give(s.id("france"), economy.Money, 1_000_000) }},
+		atOnce:  "france grain -20000",
+		choices: map[string]string{
+			"share_power":     "",
+			"call_the_troops": "france arms -25000, france gunpowder -25000",
+		},
+	},
+	"haitian_revolution": {
+		prepare: owner("france", "xaragua"),
+		prevent: map[string]func(*scene){"France rules no part of the island": owner("", "xaragua")},
+		choices: map[string]string{
+			"accept_freedom": "france coffee -20000, france sugar -20000",
+			"send_an_army":   "france arms -25000, france coffee -25000, france grain -15000, france sugar -25000",
+		},
+	},
 }
 
-// owner gives a province to a nation.
+// owner gives a province to a nation, or to nobody.
 func owner(nation, province string) func(*scene) {
 	return func(s *scene) {
 		s.Helper()
 		for p := range s.match.World.Provinces() {
 			if p.Key == province {
-				s.setOwner(p.Owner, s.id(nation), province)
+				var to world.NationID
+				if nation != "" {
+					to = s.id(nation)
+				}
+				s.setOwner(p.Owner, to, province)
 				return
 			}
 		}

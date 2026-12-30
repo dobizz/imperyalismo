@@ -8,11 +8,10 @@
     - "Wikipedia, \"Dutch East India Company\", https://en.wikipedia.org/wiki/Dutch_East_India_Company (revision 1393929286)"
   text: >-
     On 31 December 1600 Queen Elizabeth I gave a company of London merchants the sole right among the English to trade beyond
-    the Cape of Good Hope. In 1602 the Dutch joined their own traders in one company, which could build forts, keep armies
-    and make treaties. Both fought the Portuguese and each other for the trade of Asia. They sold shares and spread
-    the risk, which was new on such a scale. They also forced prices down for the people who grew the spices, traded in
-    enslaved people, and in time ruled over lands in Asia. Will England charter such a company, or leave the trade that
-    Portugal claims alone?
+    the Cape of Good Hope. In 1602 the Dutch joined their own traders in one company, which could build forts, keep armies and
+    make treaties. Both fought the Portuguese and each other for the trade of Asia. They sold shares and spread the risk,
+    which was new on such a scale. They also forced prices down for the people who grew the spices, traded in enslaved people,
+    and in time ruled over lands in Asia. Will England charter such a company, or leave the trade that Portugal claims alone?
   window: {from: 1600, to: 1602}
   actors: [england, portugal]
   choices:
@@ -36,10 +35,10 @@
     - "Wikipedia, \"Thirty Years' War\", https://en.wikipedia.org/wiki/Thirty_Years%27_War (revision 1393390828)" # the dead
   text: >-
     In 1609 Emperor Rudolf II promised the Protestants of Bohemia their worship in the Letter of Majesty. When two of their
-    churches were closed, nobles threw two of the king's governors and a secretary from a window of Prague Castle in May 1618, and
-    Bohemia rose. The revolt became a war of thirty years, about faith and about power. Christian IV of Denmark joined it
-    in 1625, and Sweden and France later. Between 4.5 and 8 million people died, most of them of hunger and
-    disease, and parts of Germany lost more than half of theirs. Will Austria crush the revolt, or keep the promise?
+    churches were closed, nobles threw two of the king's governors and a secretary from a window of Prague Castle in May 1618,
+    and Bohemia rose. The revolt became a war of thirty years, about faith and about power. Christian IV of Denmark joined it
+    in 1625, and Sweden and France later. Between 4.5 and 8 million people died, most of them of hunger and disease, and parts
+    of Germany lost more than half of theirs. Will Austria crush the revolt, or keep the promise?
   window: {from: 1618, to: 1618}
   actors: [austria, denmark]
   conditions:
@@ -68,14 +67,14 @@
     - "Wikipedia, \"Transition from Ming to Qing\", https://en.wikipedia.org/wiki/Transition_from_Ming_to_Qing (revision 1393085092)"
   ahistorical: true
   explanation: >-
-    In history the Ming lost Beijing and then China. In the game the event brings famine and revolt but not the defeat, and
-    a full treasury prevents it.
+    In history the Ming lost Beijing and then China. In the game the event brings famine and revolt but not the defeat, and a
+    full treasury prevents it.
   text: >-
-    In the first half of the 17th century cold and drought brought famine and disease to northern China, while the Ming paid for
-    wars and raised taxes. Rebels rose in many provinces. In April 1644 one of their leaders, Li Zicheng, took Beijing, and
-    the Chongzhen Emperor took his own life. The general Wu Sangui then let the Manchus through the Great Wall. They made their
-    Qing dynasty the rulers of China, but the war for the rest of the land lasted almost forty years more. Historians still
-    debate how much was the weather and how much the government. The treasury is nearly empty. Will the court open its
+    In the first half of the 17th century cold and drought brought famine and disease to northern China, while the Ming paid
+    for wars and raised taxes. Rebels rose in many provinces. In April 1644 one of their leaders, Li Zicheng, took Beijing,
+    and the Chongzhen Emperor took his own life. The general Wu Sangui then let the Manchus through the Great Wall. They made
+    their Qing dynasty the rulers of China, but the war for the rest of the land lasted almost forty years more. Historians
+    still debate how much was the weather and how much the government. The treasury is nearly empty. Will the court open its
     granaries to the hungry, or raise more troops?
   window: {from: 1644, to: 1644}
   actors: [ming_china]
@@ -103,10 +102,11 @@
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 28, \"Westphalia, Treaty of\", 557-558, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Westphalia,_Treaty_of (revision 12068237)"
     - "Treaty of Westphalia, 24 October 1648, The Avalon Project (Yale Law School), https://avalon.law.yale.edu/17th_century/westphal.asp"
   text: >-
-    Envoys met for years in the towns of Münster and Osnabrück to end the war in Germany. On 24 October 1648 the emperor signed
-    peace with France and with Sweden. France won lands in Alsace. The Catholic, Lutheran and Reformed Churches were now all
-    recognised in the Empire, and a minority could no longer be outvoted on questions of faith. The emperor did not
-    extend this to his own hereditary lands, where Protestants gained little. Will Austria sign, or fight on for a better peace?
+    Envoys met for years in the towns of Münster and Osnabrück to end the war in Germany. On 24 October 1648 the emperor
+    signed peace with France and with Sweden. France won lands in Alsace. The Catholic, Lutheran and Reformed Churches were
+    now all recognised in the Empire, and a minority could no longer be outvoted on questions of faith. The emperor did not
+    extend this to his own hereditary lands, where Protestants gained little. Will Austria sign, or fight on for a better
+    peace?
   window: {from: 1648, to: 1648}
   actors: [austria, france]
   conditions:

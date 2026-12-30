@@ -211,6 +211,8 @@ Food, raw, regional and precious goods are extracted by buildings. Materials and
 - An event happens as soon as the year is in its window, every actor is in the match and owns land, and every condition holds. It is checked once a minute, so events with the same window start together.
 - The first actor makes the choice. Conditions and effects may name only actors.
 - `not: true` turns any condition round.
+- The text first tells what happened in history, in the past tense, and then what the nation decides in this match. An event does not change the map, so no text may say that it does.
+- Every event has a case in `server/internal/sim/events/content_test.go` that triggers it, one that prevents it for each condition, and one for each choice. Without them a test fails.
 
 | Condition | Fields | Holds if |
 | --- | --- | --- |

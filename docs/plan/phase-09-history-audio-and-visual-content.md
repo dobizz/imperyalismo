@@ -30,7 +30,7 @@ Replace test data with sourced history and improve the look and sound.
 
 ## P9-04: Event content
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P9-03, P9-01, P6-11
 - **Files:** `content/events`
 - **Do:** Write the listed events with sources. Work in batches of five.

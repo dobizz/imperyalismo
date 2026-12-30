@@ -4,7 +4,7 @@
 # says that a town has fallen or a ruler has died in the match, because an event does not change the map.
 #
 # Effects are kept small, because an event may colour a match but must not decide it. At most:
-# - 150 ducats change hands, less than a sixth of what a nation starts with and under an hour of the taxes of most.
+# - 100 ducats change hands, a tenth of what a nation starts with.
 # - 10 units of a good change hands. 25% of a stock is lost in all. A stock of food lasts 2 hours at the start, so that is half an hour of it.
 # - 3 units join, all of types that need no technology.
 # The default is what the nation did in history, or the nearest that the choices have to it.
@@ -19,9 +19,9 @@
   text: >-
     Pepper and other spices from India had long reached the Mediterranean through Egypt, where Venetians bought them.
     Portuguese ships now sailed around Africa and came to India directly. They came to trade, but also to take the trade from
-    others by force. In 1502 Vasco da Gama bombarded Calicut (Kozhikode) and was cruel to its people. The Mamluk sultan
-    sent a fleet against the Portuguese, which lost the battle of Diu in 1509. Will Portugal send warships to seize the
-    trade of the Mamluks, or pay for its pepper in peace?
+    others by force. In 1502 Vasco da Gama bombarded Calicut (Kozhikode) and was cruel to its people. The Mamluk sultan sent a
+    fleet against the Portuguese, which lost the battle of Diu in 1509. Will Portugal send warships to seize the trade of the
+    Mamluks, or pay for its pepper in peace?
   window: {from: 1501, to: 1510}
   actors: [portugal, mamluk_sultanate]
   conditions:
@@ -47,14 +47,13 @@
     - "Wikipedia, \"Capture of Malacca (1511)\", https://en.wikipedia.org/wiki/Capture_of_Malacca_(1511) (revision 1393570598)" # the merchants of the city, and the embassy to China
   ahistorical: true
   explanation: >-
-    In history Portugal held Malacca from 1511. In the game the event is only about the trade of the strait, and whoever
-    holds the town keeps it.
+    In history Portugal held Malacca from 1511. In the game the event is only about the trade of the strait, and whoever holds
+    the town keeps it.
   text: >-
     Malacca was one of the great markets of Asia. Gujaratis, Javanese, Hindus from the Coromandel coast, Chinese and many
     others traded there, and its sultan was a vassal of Ming China. In August 1511 a Portuguese fleet under Afonso de
-    Albuquerque attacked the city and took it. Sultan Mahmud Shah escaped, fought the Portuguese for years from the islands
-    to the south, and turned China against them. Will Portugal try to rule the strait with its guns,
-    or trade there as a guest?
+    Albuquerque attacked the city and took it. Sultan Mahmud Shah escaped, fought the Portuguese for years from the islands to
+    the south, and turned China against them. Will Portugal try to rule the strait with its guns, or trade there as a guest?
   window: {from: 1511, to: 1511}
   actors: [portugal, ming_china]
   conditions:
@@ -85,11 +84,11 @@
     - "Wikipedia, \"German Peasants' War\", https://en.wikipedia.org/wiki/German_Peasants%27_War (revision 1393144529)" # 1524-1525, the dead, and that it reached Austria
   text: >-
     In 1517 Martin Luther, a professor at Wittenberg, wrote 95 theses against the sale of indulgences. Printers spread them
-    quickly, and what began as a debate among scholars divided the western Church. Many people found comfort and hope
-    in the new teaching, and many others held to the old one with equal faith. In 1521 Emperor Charles V, who also ruled
-    Spain, condemned Luther in the Edict of Worms. In 1524 and 1525 peasants in Germany and Austria rose against their
-    lords, partly in the name of the gospel, and up to 100,000 of them were killed. Will Austria enforce one confession, or
-    let its people keep either?
+    quickly, and what began as a debate among scholars divided the western Church. Many people found comfort and hope in the
+    new teaching, and many others held to the old one with equal faith. In 1521 Emperor Charles V, who also ruled Spain,
+    condemned Luther in the Edict of Worms. In 1524 and 1525 peasants in Germany and Austria rose against their lords, partly
+    in the name of the gospel, and up to 100,000 of them were killed. Will Austria enforce one confession, or let its people
+    keep either?
   window: {from: 1517, to: 1517}
   actors: [austria, castile_and_aragon]
   choices:
@@ -112,15 +111,15 @@
     - "Wikipedia, \"Fall of Tenochtitlan\", https://en.wikipedia.org/wiki/Fall_of_Tenochtitlan (revision 1390386065)"
   ahistorical: true
   explanation: >-
-    In history the city fell on 13 August 1521. In the game the event brings the crisis and not the defeat, so the
-    Triple Alliance can survive it.
+    In history the city fell on 13 August 1521. In the game the event brings the crisis and not the defeat, so the Triple
+    Alliance can survive it.
   text: >-
-    In 1519 Hernán Cortés came to Tenochtitlan with Spanish soldiers and many allies, above all from Tlaxcala, an old enemy
-    of the Mexica. In 1520 the Spaniards massacred people at the feast of Toxcatl. The Mexica rose,
-    chose Cuitláhuac as their ruler and drove them out. Then came smallpox, a disease new to the land. Nahua elders
-    remembered that a great many died and that nobody could move to care for the others. The city fell in August 1521 after a
-    siege of nearly three months. Its people lived on, and so does their language. Will the Triple Alliance drive the
-    strangers out, or win time with gifts and talks?
+    In 1519 Hernán Cortés came to Tenochtitlan with Spanish soldiers and many allies, above all from Tlaxcala, an old enemy of
+    the Mexica. In 1520 the Spaniards massacred people at the feast of Toxcatl. The Mexica rose, chose Cuitláhuac as their
+    ruler and drove them out. Then came smallpox, a disease new to the land. Nahua elders remembered that a great many died
+    and that nobody could move to care for the others. The city fell in August 1521 after a siege of nearly three months. Its
+    people lived on, and so does their language. Will the Triple Alliance drive the strangers out, or win time with gifts and
+    talks?
   window: {from: 1519, to: 1521}
   actors: [aztec_triple_alliance, castile_and_aragon]
   conditions:
@@ -151,11 +150,11 @@
     - "Wikipedia, \"Battle of Mactan\", https://en.wikipedia.org/wiki/Battle_of_Mactan (revision 1376643878)" # Lapulapu, and that one account is the source of nearly everything known
   text: >-
     In 1519 Ferdinand Magellan sailed west from Spain with five ships to find a new route to the Moluccas, the islands of
-    cloves. He crossed the Pacific and came to the Visayas. On Mactan the chief Lapulapu refused to submit to the
-    ruler of Cebu or to Spain. When Magellan attacked the island on 27 April 1521, its warriors defeated him and he was killed. Lapulapu is
-    honoured today as a hero of the Philippines. One ship came home in 1522 under Juan Sebastián Elcano, the first to sail
-    around the world. Spain and Portugal both claimed the Moluccas, though people with rulers of their own lived there, until
-    Spain gave up its claim in 1529 for 350,000 ducats. Will Castile press its claim, or sell it to Portugal?
+    cloves. He crossed the Pacific and came to the Visayas. On Mactan the chief Lapulapu refused to submit to the ruler of
+    Cebu or to Spain. When Magellan attacked the island on 27 April 1521, its warriors defeated him and he was killed.
+    Lapulapu is honoured today as a hero of the Philippines. One ship came home in 1522 under Juan Sebastián Elcano, the first
+    to sail around the world. Spain and Portugal both claimed the Moluccas, though people with rulers of their own lived
+    there, until Spain gave up its claim in 1529 for 350,000 ducats. Will Castile press its claim, or sell it to Portugal?
   window: {from: 1519, to: 1522}
   actors: [castile_and_aragon, portugal]
   choices:
@@ -185,8 +184,8 @@
     region had known before them. A city grew there within a few years. In the 1570s Viceroy Francisco de Toledo turned the
     mit'a, the labour by turns that the Incas had asked for public works, into forced labour for the mines. Sixteen provinces
     had to send their men, for wages below those of free workers. More people died, and communities were torn apart. Many
-    escaped the draft by leaving their villages. In Spain the silver of the Americas helped to drive up prices. Castile
-    holds the mountain now. Will it force the people of the Andes into the mines, or pay workers who are free to leave?
+    escaped the draft by leaving their villages. In Spain the silver of the Americas helped to drive up prices. Castile holds
+    the mountain now. Will it force the people of the Andes into the mines, or pay workers who are free to leave?
   window: {from: 1545, to: 1545}
   actors: [castile_and_aragon, inca_empire]
   conditions:
@@ -216,11 +215,11 @@
     - "Guillermo Ruiz-Stovel, \"Chinese Merchants, Silver Galleons, and Ethnic Violence in Spanish Manila, 1603-1686\", México y la Cuenca del Pacífico 12, no. 36 (2009), https://doi.org/10.32870/mycp.v12i36.330"
     - "Ivan Valdez-Bubnov, \"Crown, trade, church and indigenous societies: The functioning of the Spanish shipbuilding industry in the Philippines, 1571-1816\", International Journal of Maritime History 31 (2019), 559-573, https://doi.org/10.1177/0843871419860698"
   text: >-
-    From 1565 to 1815 Spanish galleons crossed the Pacific between Manila and Acapulco, in most years. They brought
-    American silver to Manila, where merchants from Fujian sold them silk. The trade rested on people who gained little
-    from it. The colony exploited Filipinos to build the ships, sailors deserted because they were treated so badly, and
-    enslaved people from Asia were carried to Mexico. The Chinese of Manila, without whom there was no trade, were
-    massacred several times. A galleon has now reached Manila, and silver is paid for silk.
+    From 1565 to 1815 Spanish galleons crossed the Pacific between Manila and Acapulco, in most years. They brought American
+    silver to Manila, where merchants from Fujian sold them silk. The trade rested on people who gained little from it. The
+    colony exploited Filipinos to build the ships, sailors deserted because they were treated so badly, and enslaved people
+    from Asia were carried to Mexico. The Chinese of Manila, without whom there was no trade, were massacred several times. A
+    galleon has now reached Manila, and silver is paid for silk.
   window: {from: 1565, to: 1815}
   actors: [castile_and_aragon, ming_china]
   conditions:
@@ -280,12 +279,11 @@
     - "Kenneth M. Swope, \"Imjin War (1592-1598)\", in The Encyclopedia of War (Wiley, 2011), https://doi.org/10.1002/9781444338232.wbeow294"
     - "Wikipedia, \"Imjin War\", https://en.wikipedia.org/wiki/Imjin_War (revision 1393715039)" # the captives
   text: >-
-    In 1592 Toyotomi Hideyoshi, who had united Japan, sent more than 100,000 soldiers through Korea to attack China. They
-    took Hanseong (Seoul), and King Seonjo fled. At sea Admiral Yi Sun-sin beat them again and again with cannon,
-    board-roofed ships and turtle ships, so supplies could not reach them. On land volunteers, monks
-    among them, formed righteous armies. Ming China sent an army to help. The war lasted until 1598 and laid Korea waste.
-    Japanese forces carried off 50,000 to 60,000 Koreans, and few came home. Will Korea call on the Ming, or trust its own
-    people?
+    In 1592 Toyotomi Hideyoshi, who had united Japan, sent more than 100,000 soldiers through Korea to attack China. They took
+    Hanseong (Seoul), and King Seonjo fled. At sea Admiral Yi Sun-sin beat them again and again with cannon, board-roofed
+    ships and turtle ships, so supplies could not reach them. On land volunteers, monks among them, formed righteous armies.
+    Ming China sent an army to help. The war lasted until 1598 and laid Korea waste. Japanese forces carried off 50,000 to
+    60,000 Koreans, and few came home. Will Korea call on the Ming, or trust its own people?
   window: {from: 1592, to: 1592}
   actors: [joseon_korea, japan, ming_china]
   conditions:

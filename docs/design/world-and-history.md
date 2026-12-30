@@ -206,6 +206,13 @@ Each event has a date window, conditions, choices and effects. Task P9-04 writes
 
 An event happens at most once unless its data says otherwise. It may ask its first actor to choose, with a time limit in real hours, because a short match gives a year only half an hour. Without an answer the default applies. The conditions and effects that exist are in [content/README.md](../../content/README.md#events).
 
+Every row above is in `content/events`, the last one as three events and the Thirty Years' War and Westphalia as two. The rules for them:
+
+- **The default is history**, or the nearest that the choices have to it.
+- **Effects are small,** so that an event colours a match but does not decide it: at most 100 ducats or 10 units of a good change hands, 25% of a stock is lost, or 3 units join.
+- **Forced labour and slavery never pay.** The choice for them costs the nation more than the other one, or brings nothing.
+- **Not yet:** unrest, sea routes, inflation, institutions and confessions have no effect of their own, so the text tells of them and something near stands for them. See [#125](https://github.com/dobizz/imperyalismo/issues/125). No view shows events yet, so the default applies. See [#124](https://github.com/dobizz/imperyalismo/issues/124).
+
 An event applies only if its actors still exist and its conditions hold. A nation without land no longer exists. A well-run nation can avoid a historical disaster.
 
 ## Basic audio and visual assets
