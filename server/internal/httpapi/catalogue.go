@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -10,14 +9,13 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/calendar"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/military"
-	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 // Catalogue serves the public game data that the screens of a match show: names, costs and recipes. It is
 // the same for everybody and has nothing from any match.
 type Catalogue struct {
 	gate Gate
-	body []byte
+	body static
 }
 
 // All amounts are in thousandths, and the good of money is empty, as in the game protocol.
@@ -285,17 +283,12 @@ type (
 
 // NewCatalogue returns the route of the public game data.
 func NewCatalogue(set *content.Set, gate Gate) *Catalogue {
-	body, _ := json.Marshal(newCatalogueView(set)) // Strings and numbers never fail.
-	return &Catalogue{gate: gate, body: body}
+	return &Catalogue{gate: gate, body: newStatic(newCatalogueView(set))}
 }
 
 // Register implements Routes.
 func (c *Catalogue) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/catalogue", c.gate.RequireUser(c.get))
-}
-
-func (c *Catalogue) get(w http.ResponseWriter, _ *http.Request, _ store.User) {
-	sendJSON(w, http.StatusOK, json.RawMessage(c.body))
+	mux.HandleFunc("GET /api/catalogue", c.gate.RequireUser(c.body.serve))
 }
 
 func newCatalogueView(set *content.Set) catalogueView {

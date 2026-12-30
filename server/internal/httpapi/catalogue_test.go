@@ -36,8 +36,9 @@ func getCatalogue(t *testing.T, set *content.Set, open gateFor) *httptest.Respon
 	return rec
 }
 
-func TestCatalogue(t *testing.T) {
-	t.Parallel()
+// contentOfTheGame loads content/.
+func contentOfTheGame(t *testing.T) *content.Set {
+	t.Helper()
 	root, err := os.OpenRoot("../../../content")
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +48,12 @@ func TestCatalogue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return set
+}
+
+func TestCatalogue(t *testing.T) {
+	t.Parallel()
+	set := contentOfTheGame(t)
 	if rec := getCatalogue(t, set, false); rec.Code != http.StatusUnauthorized {
 		t.Errorf("without a session: %d", rec.Code)
 	}
