@@ -6,7 +6,7 @@ import { request } from "../../net/api";
 import { type Details, isRefusal, matchApi } from "../lobby/lobby";
 import { useAction } from "../lobby/useAction";
 import { endTutorial } from "../tutorial/match";
-import { LEAVE, OFFER } from "../tutorial/words";
+import { LEAVE } from "../tutorial/words";
 import { Question } from "./Question";
 
 const refusals = {
@@ -32,8 +32,13 @@ export function Leave({
   }
   return (
     <>
-      <button type="button" className="button quiet" onClick={() => setAsking(true)}>
-        {match.tutorial ? `${OFFER.end}…` : t("match.leaveMatch")}
+      <button
+        type="button"
+        className="button quiet"
+        aria-haspopup="dialog"
+        onClick={() => setAsking(true)}
+      >
+        {match.tutorial ? t("tutorial.endTheTutorialAsk") : t("match.leaveMatch")}
       </button>
       {asking && match.tutorial && (
         <SureOfTutorial {...{ bridge }} id={match.id} close={() => setAsking(false)} />

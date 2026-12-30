@@ -1,7 +1,11 @@
-import { type PointerEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useState } from "react";
 import { t } from "../i18n";
+import { ARROWS } from "./arrows";
 import type { EventBridge } from "./bridge";
 import type { Box } from "./camera";
+
+/** How much of the map an arrow key moves the camera. */
+const KEY_STEP = 0.1;
 
 const percent = (fraction: number) => `${100 * fraction}%`;
 
@@ -28,30 +32,46 @@ export function Minimap({ bridge }: { bridge: EventBridge }) {
     });
   }
 
+  /** Moves the camera by a tenth of the map. The scene must not hear the key, or it would move as well. */
+  function moveByKey(event: KeyboardEvent) {
+    const arrow = ARROWS[event.key];
+    const [first] = areas;
+    if (!arrow || !first || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    // The camera sees two parts if it reaches over the seam, the western one first.
+    const width = areas.reduce((sum, area) => sum + area.width, 0);
+    const x = first.left + width / 2 + arrow.x * KEY_STEP;
+    const y = first.top + first.height / 2 + arrow.y * KEY_STEP;
+    bridge.emit("centreOn", { x: (x + 1) % 1, y: Math.min(1, Math.max(0, y)) });
+  }
+
   if (!image) {
     return null;
   }
   return (
-    <section
+    <div
+      className="minimap"
+      role="application"
       aria-label={t("map.minimap")}
+      aria-description={t("map.minimapKeys")}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys move the camera
+      tabIndex={0}
+      onKeyDown={moveByKey}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         moveCamera(event);
       }}
       onPointerMove={moveCamera}
-      style={{
-        position: "absolute",
-        right: 12,
-        bottom: 12,
-        width: 300,
-        height: 108,
-        overflow: "hidden",
-        outline: "2px solid #1c1b22",
-        cursor: "pointer",
-        touchAction: "none",
-      }}
     >
-      <img src={image} alt="" draggable={false} style={{ width: "100%", height: "100%" }} />
+      <img
+        src={image}
+        alt=""
+        draggable={false}
+        style={{ position: "absolute", width: "100%", height: "100%" }}
+      />
       {areas.map((area) => (
         <div
           key={area.left}
@@ -68,6 +88,6 @@ export function Minimap({ bridge }: { bridge: EventBridge }) {
           }}
         />
       ))}
-    </section>
+    </div>
   );
 }

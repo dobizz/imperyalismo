@@ -3,6 +3,13 @@ import type { Colour } from "./tileSheet";
 /** The file with a colour for each seat, by its name. */
 export type Heraldry = Readonly<Record<string, string>>;
 
+/** The seats of a match, at most. */
+export const SEATS = 16;
+
+/** The letter of a nation on the map and beside its name, so that nobody needs its colour. None without a seat. */
+export const seatLetter = (seat: number): string | undefined =>
+  seat >= 1 && seat <= SEATS ? String.fromCharCode(64 + seat) : undefined;
+
 /** For a nation that no seat plays. */
 const NEUTRAL: Colour = [201, 191, 168];
 

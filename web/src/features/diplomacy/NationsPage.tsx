@@ -4,6 +4,7 @@ import type { View } from "../../net/view";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
+import { SeatLetter } from "../match/SeatLetter";
 import { Calls } from "./CallsPage";
 import { Minor, MinorNations } from "./MinorPage";
 import { OnUs, War } from "./PeacePage";
@@ -60,10 +61,17 @@ function Overview(props: PageProps) {
             const mark = markOf(nation, props);
             return (
               <li key={nation}>
-                <button type="button" className="link" onClick={() => diplomacy.setNation(nation)}>
-                  {nationName(nation)}
-                </button>
-                {mark && <strong> {mark}</strong>} <AboutNames text={nationName(nation)} />
+                <div>
+                  <SeatLetter nation={nation} />
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => diplomacy.setNation(nation)}
+                  >
+                    {nationName(nation)}
+                  </button>
+                  {mark && <strong> {mark}</strong>} <AboutNames text={nationName(nation)} />
+                </div>
                 <p>
                   {t("diplomacy.relationReputation", {
                     relation: relationOf(relation, props),
@@ -141,6 +149,7 @@ function Standing({ chosen, ...props }: PageProps & { chosen: Relation }) {
   return (
     <section aria-label={name} {...around}>
       <h3 ref={heading} tabIndex={-1}>
+        <SeatLetter nation={nation} />
         {name}
       </h3>
       <div className="row">

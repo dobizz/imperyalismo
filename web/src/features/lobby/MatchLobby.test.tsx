@@ -83,7 +83,7 @@ test("shows who plays and follows them", async () => {
   now.seats.push(seat(3, { player: "Carol", nation: "ming", picked: true }));
   answers[`GET ${API}`] = now;
   await nextLook();
-  expect(seats()[2]).toBe("Carol Ming");
+  expect(seats()[2]).toBe("C Carol Ming");
   expect(statuses()).toBe("Carol joined. Carol reserved Ming.");
   // The news stays until there is more.
   await nextLook();

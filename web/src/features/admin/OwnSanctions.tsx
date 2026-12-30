@@ -28,9 +28,16 @@ const APPEALS: Readonly<Record<AppealStatus, string>> = {
 
 /**
  * Tells a player what moderators decided about them, and takes an appeal. It shows nothing to a player without
- * a sanction. `all` also shows what is over.
+ * a sanction. `all` also shows what is over, and `Level` is that
+ * of the heading.
  */
-export function OwnSanctions({ all = false }: { all?: boolean }) {
+export function OwnSanctions({
+  all = false,
+  Level = "h3",
+}: {
+  all?: boolean;
+  Level?: "h2" | "h3";
+}) {
   const { data, error, reload } = useLoaded<{ sanctions: OwnSanction[] }>(OWN_SANCTIONS);
   const shown = data?.sanctions.filter(
     (one) =>
@@ -53,7 +60,7 @@ export function OwnSanctions({ all = false }: { all?: boolean }) {
   }
   return (
     <section aria-labelledby="decisions">
-      <h3 id="decisions">{t("admin.decisionsOfTheModerators")}</h3>
+      <Level id="decisions">{t("admin.decisionsOfTheModerators")}</Level>
       {shown.map((one) => (
         <Decision key={one.id} sanction={one} onChange={reload} />
       ))}

@@ -50,6 +50,33 @@ test("moves the camera by click and drag, but not when the pointer only passes",
   expect(minimap.setPointerCapture).toHaveBeenCalledWith(1);
 });
 
+test("moves the camera by a tenth of the map with the arrow keys, also over the seam", () => {
+  const { bridge, minimap, onCentre } = show();
+  fireEvent.keyDown(minimap, { key: "ArrowRight" });
+  expect(onCentre).not.toHaveBeenCalled(); // The map has not said yet what it shows.
+  act(() =>
+    bridge.emit("view", [
+      { left: 0.9, top: 0.25, width: 0.1, height: 0.5 },
+      { left: 0, top: 0.25, width: 0.06, height: 0.5 },
+    ]),
+  );
+  const outside = vi.fn();
+  window.addEventListener("keydown", outside, { once: true });
+  const goes = (key: string) => {
+    fireEvent.keyDown(minimap, { key });
+    const { x, y } = onCentre.mock.lastCall?.[0] ?? {};
+    return [x, y].map((part) => Math.round(100 * part) / 100);
+  };
+  expect(goes("ArrowRight")).toEqual([0.08, 0.5]);
+  expect(goes("ArrowLeft")).toEqual([0.88, 0.5]);
+  expect(goes("ArrowUp")).toEqual([0.98, 0.4]);
+  expect(outside).not.toHaveBeenCalled(); // Or the map would pan as well.
+  fireEvent.keyDown(minimap, { key: "a" });
+  fireEvent.keyDown(minimap, { key: "ArrowLeft", altKey: true });
+  expect(onCentre).toHaveBeenCalledTimes(3);
+  window.removeEventListener("keydown", outside);
+});
+
 test("stops listening when it is removed", () => {
   const { bridge, unmount } = show();
   unmount();

@@ -18,7 +18,7 @@ export function LanguageChoice({ choose = setLanguage }: { choose?: (tag: string
         onChange={(event) => choose(event.target.value)}
       >
         {languages.map(([tag, { name }]) => (
-          <option key={tag} value={tag} lang={tag}>
+          <option key={tag} value={tag} lang={tag} translate="no">
             {name}
           </option>
         ))}

@@ -98,4 +98,5 @@ export const tutorial = {
   chooseQuotedInTheList: "Choose “{choice}” in the list “{list}”.",
   click: "Click “{name}”.",
   choose: "Choose “{name}”.",
+  endTheTutorialAsk: "End the tutorial…",
 } as const;

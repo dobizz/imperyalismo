@@ -37,7 +37,7 @@ export function OverScreen({
   return (
     <main className="shell">
       {name && <p>{name}</p>}
-      <PageHeading>{TITLES[kind]}</PageHeading>
+      <PageHeading Level="h1">{TITLES[kind]}</PageHeading>
       {finished && timeUp && <p>{t("match.theTimeOfTheMatchWas")}</p>}
       {kind === "won" && (
         <p>

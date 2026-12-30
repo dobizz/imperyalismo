@@ -1,10 +1,12 @@
 import { expect, test, vi } from "vitest";
 import { KINDS, SPRITES } from "./figures";
+import { SEATS } from "./heraldry";
 import {
   badgeFrame,
   drawUnitSheet,
   FRAME_COUNT,
   kindFrame,
+  letterFrame,
   UNIT_SHEET,
   unitFrame,
 } from "./unitSheet";
@@ -29,6 +31,7 @@ test("every kind and number has a frame of its own, and large numbers share one"
   const frames = [
     ...kinds.flatMap((kind) => [kindFrame(kind, false), kindFrame(kind, true)]),
     ...Array.from({ length: 99 }, (_, i) => badgeFrame(i + 2)),
+    ...Array.from({ length: SEATS }, (_, i) => letterFrame(i + 1)),
   ];
   expect(new Set(frames).size).toBe(frames.length);
   expect(Math.max(...frames)).toBe(FRAME_COUNT - 1);
@@ -50,6 +53,6 @@ test("draws each sprite once for foreign units and once for the player's own", (
     expect(drawn.filter((image) => image === sprite)).toHaveLength(2);
   }
   const texts = fillText.mock.calls.map(([text]) => text);
-  expect(texts).toHaveLength(99);
-  expect([texts[0], texts.at(-1)]).toEqual(["2", "99+"]);
+  expect(texts).toHaveLength(99 + SEATS);
+  expect([texts[0], texts[98], texts[99], texts.at(-1)]).toEqual(["2", "99+", "A", "P"]);
 });

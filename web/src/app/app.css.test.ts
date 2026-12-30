@@ -32,3 +32,17 @@ test.each([
     expect((high + 0.05) / (low + 0.05), theme).toBeGreaterThanOrEqual(minimum);
   }
 });
+
+test("no text has a size in pixels, so all of it follows what the player has set", () => {
+  const sizes = css.match(/font(-size)?:[^;}]*;/g) ?? [];
+  expect(sizes.length).toBeGreaterThan(10);
+  expect(sizes.filter((size) => /\dpx/.test(size))).toEqual([]);
+  // 200% must not cut a line off either.
+  expect(css.match(/line-height:[^;]*px/g)).toBeNull();
+});
+
+test("the layout names the sides of text by its direction and not as left and right", () => {
+  expect(
+    css.match(/(text-align: (left|right)|(margin|padding|border)-(left|right):).*/g),
+  ).toBeNull();
+});

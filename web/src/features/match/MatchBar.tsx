@@ -8,6 +8,7 @@ import { useOpenPage } from "../encyclopedia/openPage";
 import { TITLE } from "../encyclopedia/words";
 import { explain, isRefusal, lobbyPage } from "../lobby/lobby";
 import { ConnectionStatus } from "./ConnectionStatus";
+import { SeatLetter } from "./SeatLetter";
 import type { Match } from "./useMatch";
 
 /** Says over the map which match this is and which nation the player has. */
@@ -29,7 +30,12 @@ export function MatchBar({
   return (
     <>
       {match && <h1 ref={heading}>{match.name}</h1>}
-      {nation && <span>{t("match.youPlay", { nation: nationName(nation) })}</span>}
+      {nation && (
+        <span>
+          <SeatLetter nation={nation} />
+          <span>{t("match.youPlay", { nation: nationName(nation) })}</span>
+        </span>
+      )}
       {started && <ConnectionStatus store={store} />}
       {isRefusal(error) && <span role="alert">{explain(error)}</span>}
       <Link to={INDEX} open={openPage}>

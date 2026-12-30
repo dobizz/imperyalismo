@@ -5,6 +5,7 @@ import { formatFacts, t } from "../../i18n";
 import { Rich } from "../../i18n/Rich";
 import { request } from "../../net/api";
 import { ReportForm } from "../admin/ReportForm";
+import { SeatLetter, SeatLetters } from "../match/SeatLetter";
 import { resultsPage } from "../results/results";
 import { forgetInvite, inviteLink, join, readInvite, useInvite } from "./invite";
 import { JoinForm } from "./JoinForm";
@@ -138,22 +139,25 @@ function Seats({ match, nationName }: { match: Details; nationName: (key: string
     return match.status === "lobby" ? t("lobby.randomNation") : t("lobby.noNation");
   };
   return (
-    <section aria-labelledby="players">
-      <h3 id="players">{t("lobby.players")}</h3>
-      <ol className="seats">
-        {match.seats.map((seat) => (
-          <li key={seat.seat_no} value={seat.seat_no}>
-            <Rich
-              text={seat.you ? "lobby.seatOfYou" : "lobby.seatOf"}
-              values={{ name: <strong>{seatName(seat)}</strong> }}
-            />{" "}
-            <span className="hint">{nationText(seat.nation)}</span>
-            {seat.eliminated && <> {t("lobby.hasLost")}</>}
-            {seat.seat_no === match.winner && <> {t("lobby.hasWon")}</>}
-          </li>
-        ))}
-      </ol>
-    </section>
+    <SeatLetters seats={match.seats}>
+      <section aria-labelledby="players">
+        <h3 id="players">{t("lobby.players")}</h3>
+        <ol className="seats">
+          {match.seats.map((seat) => (
+            <li key={seat.seat_no} value={seat.seat_no}>
+              {seat.nation && <SeatLetter nation={seat.nation} />}
+              <Rich
+                text={seat.you ? "lobby.seatOfYou" : "lobby.seatOf"}
+                values={{ name: <strong>{seatName(seat)}</strong> }}
+              />{" "}
+              <span className="hint">{nationText(seat.nation)}</span>
+              {seat.eliminated && <> {t("lobby.hasLost")}</>}
+              {seat.seat_no === match.winner && <> {t("lobby.hasWon")}</>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </SeatLetters>
   );
 }
 

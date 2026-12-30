@@ -20,7 +20,8 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     "Escape",
     "Enter",
   ],
-  // A font.
+  // Fonts.
+  "game/MapScene.ts": ["bold 20px system-ui, sans-serif"],
   "game/unitSheet.ts": ["bold 20px Georgia, 'Times New Roman', serif"],
 };
 

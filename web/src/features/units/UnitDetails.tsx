@@ -4,6 +4,7 @@ import { Rich } from "../../i18n/Rich";
 import type { Unit, View } from "../../net/view";
 import { formatAmount, formatShare } from "../economy/amounts";
 import { type Catalogue, joined } from "../economy/catalogue";
+import { SeatLetter } from "../match/SeatLetter";
 import { atWar, foreignAt } from "./orders";
 import { describeOrder, describeQuarters, describeStance, describeSupply } from "./words";
 
@@ -174,6 +175,7 @@ export function ForeignHex({
   return (
     <div className="foreign">
       <p>
+        <SeatLetter nation={owner} />
         <Rich
           text={!owner ? "units.place" : occupier ? "units.placeOfOccupiedBy" : "units.placeOf"}
           values={{
@@ -187,6 +189,7 @@ export function ForeignHex({
         <ul className="summary" aria-label={t("units.foreignUnits")}>
           {units.map(({ id, owner, type, strength }) => (
             <li key={id}>
+              <SeatLetter nation={owner} />
               {t("units.unitOf", {
                 nation: nationName(owner),
                 unit: catalogue.knowledge.unit(type),

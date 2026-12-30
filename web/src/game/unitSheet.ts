@@ -2,6 +2,7 @@
 // from one texture. A unit is a plate in the colour of its owner, and on it the shape of its class.
 
 import { KINDS, MORE, PLAIN } from "./figures";
+import { SEATS, seatLetter } from "./heraldry";
 
 /** Powers of two, for the smaller copies that zooming out needs. */
 export const UNIT_SHEET = { width: 1024, height: 512 };
@@ -20,9 +21,13 @@ const KIND_FRAMES = 3;
 const BADGE_FRAMES = KIND_FRAMES + 2 * KINDS;
 /** The number on a figure of several units goes up to this, and then says "99+". */
 const HIGHEST = 99;
-export const FRAME_COUNT = BADGE_FRAMES + HIGHEST;
+/** The letters of the seats come after the numbers. */
+const LETTER_FRAMES = BADGE_FRAMES + HIGHEST;
+export const FRAME_COUNT = LETTER_FRAMES + SEATS;
 
 export const BADGE = { width: 34, height: 24 };
+/** As high as a number, so that both can be drawn at one scale. */
+export const LETTER = { width: 24, height: 24 };
 const BADGE_CELL = { width: 40, height: 32 };
 const BADGES_TOP = CELL * Math.ceil(BADGE_FRAMES / PER_ROW) + 8;
 const BADGES_PER_ROW = Math.floor(UNIT_SHEET.width / BADGE_CELL.width);
@@ -33,6 +38,9 @@ const LIGHT = "#fff3cf";
 export const kindFrame = (kind: number, own: boolean) => KIND_FRAMES + kind + (own ? KINDS : 0);
 /** The frame for a number of units, which must be more than one. */
 export const badgeFrame = (count: number) => BADGE_FRAMES + Math.min(count, HIGHEST + 1) - 2;
+
+/** The frame for the letter of a seat, from 1 to SEATS. */
+export const letterFrame = (seat: number) => LETTER_FRAMES + seat - 1;
 
 /** The middle of a cell. Everything but a badge is drawn around it. */
 const cellCentre = (frame: number) => ({
@@ -54,7 +62,7 @@ export function unitFrame(frame: number) {
   return {
     x: (badge % BADGES_PER_ROW) * BADGE_CELL.width + 3,
     y: BADGES_TOP + Math.floor(badge / BADGES_PER_ROW) * BADGE_CELL.height,
-    ...BADGE,
+    ...(frame < LETTER_FRAMES ? BADGE : LETTER),
   };
 }
 
@@ -127,5 +135,15 @@ export function drawUnitSheet(
     ctx.fillStyle = LIGHT;
     const text = count > HIGHEST ? `${HIGHEST}+` : `${count}`;
     ctx.fillText(text, x + width / 2, y + height / 2 + 1, width - 2);
+  }
+  for (let seat = 1; seat <= SEATS; seat++) {
+    const { x, y, width, height } = unitFrame(letterFrame(seat));
+    // The other way round than a number, so that nobody takes one for the other.
+    ctx.fillStyle = DARK;
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = LIGHT;
+    ctx.fillRect(x + 1.5, y + 1.5, width - 3, height - 3);
+    ctx.fillStyle = DARK;
+    ctx.fillText(seatLetter(seat) as string, x + width / 2, y + height / 2 + 1);
   }
 }

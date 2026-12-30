@@ -27,7 +27,12 @@ export function Resign({
   };
   return (
     <>
-      <button type="button" className="button quiet" onClick={() => setAsking(true)}>
+      <button
+        type="button"
+        className="button quiet"
+        aria-haspopup="dialog"
+        onClick={() => setAsking(true)}
+      >
         {t("match.resign")}
       </button>
       {asking && (

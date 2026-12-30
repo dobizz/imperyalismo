@@ -27,6 +27,7 @@ import { MatchBar } from "./MatchBar";
 import { measureBar } from "./measureBar";
 import { OverScreen } from "./OverScreen";
 import { Resign } from "./Resign";
+import { SeatLetters } from "./SeatLetter";
 import { useMatch } from "./useMatch";
 
 /** The map of a match. Without an ID it is only the map of the world, in silence. */
@@ -70,27 +71,29 @@ function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
     return <OverScreen {...{ id, outcome, nationName }} name={match?.name} />;
   }
   return (
-    <main style={FILL}>
-      <GameView bridge={bridge} source={map.source} />
-      <div className="over-map">
-        <header ref={measureBar} className="match-bar">
-          <MatchBar {...{ id, store, state, nationName }} />
-          <EconomyPanel store={store} bridge={bridge} panels={panels} />
-          <MarketPanel store={store} bridge={bridge} panels={panels} />
-          <DiplomacyPanel store={store} bridge={bridge} panels={panels} />
-          <OrdersPanel store={store} bridge={bridge} panels={panels} />
-          <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
-          <HistoryPanel match={id} store={store} bridge={bridge} panels={panels} />
-          <Report store={store} bridge={bridge} panels={panels} />
-          <SoundControls />
-          {tutorial && <GuideButton progress={progress} />}
-          <Leave {...{ match, bridge, nationName }} />
-          {!tutorial && <Resign {...{ store, bridge, nationName }} />}
-        </header>
-        {tutorial && <Guide match={id} store={store} progress={progress} />}
-        <Army store={store} bridge={bridge} nationName={nationName} />
-      </div>
-    </main>
+    <SeatLetters seats={match?.seats}>
+      <main style={FILL}>
+        <GameView bridge={bridge} source={map.source} />
+        <div className="over-map">
+          <header ref={measureBar} className="match-bar">
+            <MatchBar {...{ id, store, state, nationName }} />
+            <EconomyPanel store={store} bridge={bridge} panels={panels} />
+            <MarketPanel store={store} bridge={bridge} panels={panels} />
+            <DiplomacyPanel store={store} bridge={bridge} panels={panels} />
+            <OrdersPanel store={store} bridge={bridge} panels={panels} />
+            <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
+            <HistoryPanel match={id} store={store} bridge={bridge} panels={panels} />
+            <Report store={store} bridge={bridge} panels={panels} />
+            <SoundControls />
+            {tutorial && <GuideButton progress={progress} />}
+            <Leave {...{ match, bridge, nationName }} />
+            {!tutorial && <Resign {...{ store, bridge, nationName }} />}
+          </header>
+          {tutorial && <Guide match={id} store={store} progress={progress} />}
+          <Army store={store} bridge={bridge} nationName={nationName} />
+        </div>
+      </main>
+    </SeatLetters>
   );
 }
 

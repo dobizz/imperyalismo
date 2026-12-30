@@ -135,7 +135,7 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
   if (path === "/") {
     return (
       <>
-        <OwnSanctions />
+        <OwnSanctions Level="h2" />
         <LobbyScreen />
       </>
     );

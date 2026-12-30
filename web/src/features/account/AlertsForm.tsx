@@ -211,6 +211,7 @@ function QuietHours({
       <label>
         {t("account.timeZone")}
         <select
+          translate="no"
           value={form.time_zone}
           onChange={({ target }) => change({ time_zone: target.value })}
         >
