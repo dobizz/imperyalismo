@@ -11,16 +11,20 @@ const devServerPort = await stablePort("E2E_DEV_SERVER_PORT", 20_000);
 const previewServerPort = await stablePort("E2E_PREVIEW_SERVER_PORT", 20_000);
 const economyServerPort = await stablePort("E2E_ECONOMY_SERVER_PORT", 20_000);
 const moderationServerPort = await stablePort("E2E_MODERATION_SERVER_PORT", 20_000);
+const storeServerPort = await stablePort("E2E_STORE_SERVER_PORT", 20_000);
+const cashierPort = await stablePort("E2E_CASHIER_PORT", 20_000);
 const devPort = await stablePort("E2E_DEV_PORT", 23_000);
 const previewPort = await stablePort("E2E_PREVIEW_PORT", 26_000);
 const economyPort = await stablePort("E2E_ECONOMY_PORT", 26_000);
 
 const moderationPort = await stablePort("E2E_MODERATION_PORT", 26_000);
+const storePort = await stablePort("E2E_STORE_PORT", 26_000);
 
 const devClient = `http://127.0.0.1:${devPort}`;
 const previewClient = `http://127.0.0.1:${previewPort}`;
 const economyClient = `http://127.0.0.1:${economyPort}`;
 const moderationClient = `http://127.0.0.1:${moderationPort}`;
+const storeClient = `http://127.0.0.1:${storePort}`;
 
 // The game trusts one public address, so each client gets a game server of its own. Each also gets
 // a database of its own, so both can test the same players at the same time.
@@ -32,11 +36,13 @@ const devDatabase = databaseURL("dev");
 const previewDatabase = databaseURL("preview");
 const economyDatabase = databaseURL("economy");
 const moderationDatabase = databaseURL("moderation");
+const storeDatabase = databaseURL("store");
 // Read by database.ts and players.ts.
 process.env.E2E_DATABASE_URLS = JSON.stringify([
   devDatabase,
   previewDatabase,
   moderationDatabase,
+  storeDatabase,
   economyDatabase,
 ]);
 
@@ -50,6 +56,7 @@ process.env.E2E_QUICK_CONTENT = quickContent;
 const cache = { WEB_CACHE_DIR: "node_modules/.vite-e2e" };
 const economyCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-economy" };
 const moderationCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-moderation" };
+const storeCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-store" };
 
 const isCI = Boolean(process.env.CI);
 /** The tests that need the game data of quickContent.ts. */
@@ -70,6 +77,9 @@ const QUICK = [
 
 /** Suspends a player and makes another one a moderator, which would disturb every other test of the two. */
 const MODERATION = "moderation.spec.ts";
+/** Buys things from a made-up payment company, on the only server that knows one. */
+const STORE = "store.spec.ts";
+const OWN_SERVER = [...QUICK, MODERATION, STORE];
 
 export default defineConfig({
   testDir: ".",
@@ -82,13 +92,13 @@ export default defineConfig({
     // The development build is the only one where StrictMode mounts everything twice.
     {
       name: "development",
-      testIgnore: [...QUICK, MODERATION],
+      testIgnore: OWN_SERVER,
       use: { ...devices["Desktop Chrome"], baseURL: devClient },
     },
     // The files that players download.
     {
       name: "production",
-      testIgnore: [...QUICK, MODERATION],
+      testIgnore: OWN_SERVER,
       use: { ...devices["Desktop Chrome"], baseURL: previewClient },
     },
     // The same files, with quicker construction, marching and sieges, and few matches per player.
@@ -101,6 +111,11 @@ export default defineConfig({
       name: "moderation",
       testMatch: MODERATION,
       use: { ...devices["Desktop Chrome"], baseURL: moderationClient },
+    },
+    {
+      name: "store",
+      testMatch: STORE,
+      use: { ...devices["Desktop Chrome"], baseURL: storeClient },
     },
   ],
   // Playwright stops only the processes it started. `make test-e2e` builds both programs first.
@@ -118,6 +133,7 @@ export default defineConfig({
       command: `node ../../tests/e2e/quickContent.ts "${quickContent}" && exec ./gameserver`,
     },
     gameServer("moderation server", moderationServerPort, moderationClient, moderationDatabase),
+    withCashier(gameServer("store server", storeServerPort, storeClient, storeDatabase)),
     {
       name: "development client",
       command: "node_modules/.bin/vite --host 127.0.0.1",
@@ -135,8 +151,25 @@ export default defineConfig({
       ...preview("moderation client", moderationPort, moderationClient, moderationServerPort),
       env: { ...moderationCache, GAME_SERVER_URL: `http://127.0.0.1:${moderationServerPort}` },
     },
+    {
+      ...preview("store client", storePort, storeClient, storeServerPort),
+      env: { ...storeCache, GAME_SERVER_URL: `http://127.0.0.1:${storeServerPort}` },
+    },
   ],
 });
+
+/** The same server, built with a payment company that takes no money and has an address of its own. */
+function withCashier(server: ReturnType<typeof gameServer>) {
+  return {
+    ...server,
+    command: "./gameserver-e2e",
+    env: {
+      ...server.env,
+      E2E_CASHIER_ADDR: `127.0.0.1:${cashierPort}`,
+      BILLING_CATALOGUE: "../../tests/e2e/storeCatalogue.json",
+    },
+  };
+}
 
 /** Serves the files that players download. */
 function preview(name: string, port: string, url: string, serverPort: string) {

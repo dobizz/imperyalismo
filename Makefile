@@ -215,7 +215,7 @@ E2E_ARGS ?=
 test-e2e: build test-database ## Run the browser tests on free ports, beside anything already running. Needs `make up`
 	$(E2E) install --frozen-lockfile
 	$(E2E) exec playwright install --only-shell chromium
-	cd server && go build -o bin/e2edb ./cmd/e2edb
+	cd server && go build -o bin/e2edb ./cmd/e2edb && go build -tags e2e -o bin/gameserver-e2e ./cmd/gameserver
 	$(E2E) exec playwright test $(E2E_ARGS)
 
 lint-e2e: ## Type-check and lint the browser tests
