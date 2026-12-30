@@ -104,16 +104,43 @@ func (s *Store) ReusableCheckout(ctx context.Context, like Checkout, since time.
 	return c, wrap("find open checkout", err)
 }
 
-// Owns reports whether the player has a subscription to the product that still renews, or bought it
-// for ever.
-func (s *Store) Owns(ctx context.Context, user UserID, product string) (bool, error) {
-	var owns bool
-	err := s.pool.QueryRow(ctx, `
-		SELECT EXISTS (SELECT FROM subscriptions WHERE user_id = $1 AND plan_key = $2 AND status <> 'canceled')
-			OR EXISTS (SELECT FROM purchases
-				WHERE user_id = $1 AND product_key = $2 AND ends_at IS NULL AND status <> 'refunded')`,
-		user, product).Scan(&owns)
-	return owns, wrap("check ownership", err)
+// Sale is a checkout together with what became of it.
+type Sale struct {
+	Checkout
+	// Source is what the entitlements of the sale name, or empty as long as it is not paid.
+	Source string
+	// State is that of the subscription or purchase, or empty as long as it is not paid.
+	State string
+	// StartsAt is when the time of a single payment begins, or the zero time.
+	StartsAt time.Time
+	// PaidUntil is the end of what was paid for, or the zero time if that lasts for ever or nothing was paid.
+	PaidUntil time.Time
+}
+
+// SalesTo returns what was sold to a player, the newest first. Attempts to pay that came to nothing are left out if they
+// began before since.
+func (s *Store) SalesTo(ctx context.Context, user UserID, since time.Time) ([]Sale, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT c.id, c.provider, c.product_key, coalesce(c.plan_ref, ''), c.amount_minor, c.currency, c.status, c.created_at,
+			coalesce('subscription:' || b.id, 'purchase:' || p.id, ''), coalesce(b.status, p.status, ''),
+			p.starts_at, coalesce(b.current_period_end, p.ends_at)
+		FROM checkouts c
+		LEFT JOIN subscriptions b ON b.checkout_id = c.id
+		LEFT JOIN purchases p ON p.checkout_id = c.id
+		WHERE c.user_id = $1 AND (c.created_at >= $2 OR c.status NOT IN ('open', 'failed', 'expired'))
+		ORDER BY c.created_at DESC, c.id DESC`, user, since)
+	if err != nil {
+		return nil, wrap("list sales", err)
+	}
+	sales, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Sale, error) {
+		sale := Sale{Checkout: Checkout{User: user}}
+		var starts, until *time.Time
+		err := row.Scan(&sale.ID, &sale.Provider, &sale.Product, &sale.Plan, &sale.AmountMinor, &sale.Currency, &sale.Status,
+			&sale.CreatedAt, &sale.Source, &sale.State, &starts, &until)
+		sale.StartsAt, sale.PaidUntil = orZero(starts), orZero(until)
+		return sale, err
+	})
+	return sales, wrap("list sales", err)
 }
 
 // ClaimCheckouts returns checkouts whose state should be read again, longest waiting first. Each
@@ -282,4 +309,11 @@ func optional(t time.Time) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+func orZero(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
 }

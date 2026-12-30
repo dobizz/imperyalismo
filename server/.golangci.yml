@@ -1,4 +1,7 @@
 version: "2"
+run:
+  # The stand-in for a payment provider in the browser tests. No file has the opposite tag, so this leaves nothing out.
+  build-tags: [e2e]
 linters:
   default: standard
   enable:

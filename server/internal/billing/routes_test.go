@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/billing/billingtest"
@@ -24,6 +26,7 @@ const publicURL = "http://play.example"
 type site struct {
 	t       *testing.T
 	handler http.Handler
+	pool    *pgxpool.Pool
 	store   *store.Store
 	world   *billingtest.Prepaid
 	user    store.UserID
@@ -32,7 +35,7 @@ type site struct {
 func newSite(t *testing.T) *site {
 	t.Helper()
 	pool := storetest.New(t)
-	s := &site{t: t, store: store.New(pool), world: billingtest.NewPrepaid()}
+	s := &site{t: t, pool: pool, store: store.New(pool), world: billingtest.NewPrepaid()}
 	catalogue, err := billing.ReadCatalogue(strings.NewReader(`{"products": [{"key": "pass", "title": "Pass",
 		"price": {"minor": 500, "currency": "USD"}, "grants": [{"key": "nation_pick"}], "providers": {"prepaid": ""}}]}`))
 	if err != nil {

@@ -102,6 +102,9 @@ func New(cfg Config) (*PayPal, error) {
 // Name implements billing.Provider.
 func (*PayPal) Name() string { return "paypal" }
 
+// Title implements billing.Provider.
+func (*PayPal) Title() string { return "PayPal" }
+
 // Capabilities implements billing.Provider.
 func (*PayPal) Capabilities() billing.Capabilities {
 	return billing.Capabilities{Recurring: true, Single: true, Refunds: true}
@@ -196,7 +199,7 @@ func (p *PayPal) Cancel(ctx context.Context, ref billing.Ref) error {
 	if !ref.Recurring {
 		return nil
 	}
-	reason := object{"reason": "The account was deleted."}
+	reason := object{"reason": "Cancelled in the game, or the account there was deleted."}
 	err := p.call(ctx, http.MethodPost, "/v1/billing/subscriptions/"+url.PathEscape(ref.ID)+"/cancel", "", reason, nil)
 	var refused *apiError
 	if errors.As(err, &refused) && refused.status == http.StatusUnprocessableEntity {

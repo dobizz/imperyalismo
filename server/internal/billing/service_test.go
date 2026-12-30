@@ -32,6 +32,7 @@ type stub struct {
 }
 
 func (*stub) Name() string                         { return "stub" }
+func (*stub) Title() string                        { return "Stub Inc." }
 func (s *stub) Capabilities() billing.Capabilities { return s.can }
 
 func (s *stub) Checkout(_ context.Context, o billing.Order) (billing.Started, error) {

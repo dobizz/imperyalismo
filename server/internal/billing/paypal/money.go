@@ -15,7 +15,7 @@ type currency struct {
 	whole  bool
 }
 
-// currencies are the ones that PayPal accepts.
+// currencies are the ones that PayPal accepts. Their places are those of billing.Money, which a test checks.
 var currencies = map[string]currency{
 	"AUD": {places: 2}, "BRL": {places: 2}, "CAD": {places: 2}, "CNY": {places: 2}, "CZK": {places: 2},
 	"DKK": {places: 2}, "EUR": {places: 2}, "HKD": {places: 2}, "ILS": {places: 2}, "MYR": {places: 2},

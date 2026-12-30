@@ -22,6 +22,8 @@ var (
 type Provider interface {
 	// Name is the value of the provider column. It never changes.
 	Name() string
+	// Title is what players call the company.
+	Title() string
 	Capabilities() Capabilities
 	// Checkout prepares a payment and returns the page where the player makes it.
 	Checkout(ctx context.Context, order Order) (Started, error)

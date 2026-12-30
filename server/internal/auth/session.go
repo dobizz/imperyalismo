@@ -41,7 +41,7 @@ func (a *Auth) RequireSession(next SessionHandler) http.HandlerFunc {
 }
 
 // RequireAccount works like [Auth.RequireUser] and also lets a player through whom a sanction bars. Use it only for what such a
-// player may still do: read about the sanction and appeal. The status of the account says which of the two it is.
+// player may still do: read about the sanction, appeal, and see and cancel what they pay for. The status of the account says which of the two it is.
 func (a *Auth) RequireAccount(next UserHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, err := a.account(r)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ErrDuplicate reports an entitlement that this source has already given.
@@ -20,6 +22,26 @@ type Entitlement struct {
 	StartsAt time.Time
 	// EndsAt is the zero time if the entitlement does not end.
 	EndsAt time.Time
+	// RevokedAt is the zero time unless it was taken back. Only EntitlementsOf sets it.
+	RevokedAt time.Time
+}
+
+// EntitlementsOf returns all that a player was ever given, also what is over or was taken back.
+func (s *Store) EntitlementsOf(ctx context.Context, user UserID) ([]Entitlement, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT user_id, key, coalesce(item_key, ''), source, starts_at, ends_at, revoked_at FROM entitlements
+		WHERE user_id = $1 ORDER BY key, item_key, starts_at, id`, user)
+	if err != nil {
+		return nil, wrap("list entitlements", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entitlement, error) {
+		var e Entitlement
+		var ends, revoked *time.Time
+		err := row.Scan(&e.User, &e.Key, &e.Item, &e.Source, &e.StartsAt, &ends, &revoked)
+		e.EndsAt, e.RevokedAt = orZero(ends), orZero(revoked)
+		return e, err
+	})
+	return list, wrap("list entitlements", err)
 }
 
 // HasEntitlement reports whether any source gives the player the key at the given time.
