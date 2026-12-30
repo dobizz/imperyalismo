@@ -80,6 +80,9 @@ The adapter follows PayPal's published documentation and is tested against a loc
 | A payment that PayPal reverses | Which status it gets is not documented |
 | Let a renewal fail | `failed_payments_count` rises at the first failure |
 | Decline a payment, then try again | The order can still be paid |
+| Cancel a subscription that nobody has approved yet, with a request by hand | The documentation says that PayPal refuses it. If it does not, `Close` in the adapter can use it |
+| Approve a subscription on a page that is more than an hour old, and one that is days old | How long a page can be paid. It is not documented |
+| Press **Subscribe** in two tabs at the same moment | PayPal may refuse the second request with the same request ID. The game then waits a second for the first one |
 
 ### The store in the sandbox
 
@@ -93,6 +96,9 @@ This is what is left of [P11-05](../plan/phase-11-monetization.md#p11-05-store-a
 6. With a second player, press **Subscribe with PayPal** and then the link on PayPal's page that goes back to the shop. The store must say that it has not heard of a payment, and the account must stay free.
 7. With the second player, buy **Premium, 30 days**, then refund it in the PayPal dashboard. The store must say that it was refunded, and the account must be free again.
 
+8. With a third player, press **Subscribe with PayPal** and leave the page open. After more than an hour press it again in another tab, and pay on both pages. PayPal must show one active and one cancelled subscription, and the log must ask about a refund. Refund the cancelled one: the account must stay premium.
+9. Do the same with a product that lasts for ever, if there is one. The second payment must stay approved and never be taken.
+
 If all of this works, tick P11-05. Write what differs into the table above.
 
 If a refund or dispute event does not lead to a sale, only the regular check finds it, within a day.
@@ -102,7 +108,9 @@ If a refund or dispute event does not lead to a sale, only the regular check fin
 | Log message or state | Meaning |
 | --- | --- |
 | `a payment does not match the sale` | Money arrived, but too little, in another currency, for another plan or for another account. Nothing was granted. Look at the payment at PayPal and refund it, or grant by hand with `cmd/admin`. |
-| `payment not taken` | The player approved a payment that does not match, or the account is deleted. No money moved. |
+| `payment not taken` | The player approved a payment that does not match, or for something they already have, or the account is deleted. No money moved. With `pending` or `another payment` as the problem it is tried again. |
+| `a player paid for something they already had` | See [paid twice](#paid-twice). |
+| `payment page not closed` | An old payment page may still be open. Nothing to do: if it is paid, the rules for paying twice apply. |
 | `payment notification refused` | Someone sent a false notification, or `PAYPAL_WEBHOOK_ID` is wrong. |
 | `payment notification not processed` | PayPal or the database did not answer. PayPal tries again for 3 days. |
 | `payment not checked` | The regular check failed for one payment. It is tried again. |
@@ -112,5 +120,25 @@ To see what happened to a sale, look it up by the `checkout` ID of the return ad
 ```sql
 SELECT status, provider, provider_ref, provider_status, read_at, next_check_at FROM checkouts WHERE id = '...';
 ```
+
+### Paid twice
+
+A player paid on two pages for the same thing. The [rules](../design/monetization.md#paying-twice) are that a second subscription is cancelled at the provider at once, and that the server never sends money back. Nothing at the provider reminds you, so look for these sales now and then:
+
+```sql
+SELECT c.id, c.user_id, c.provider, c.provider_ref, c.product_key, c.amount_minor, c.currency, c.duplicate_at,
+  coalesce(b.status, p.status) AS state
+FROM checkouts c
+LEFT JOIN subscriptions b ON b.checkout_id = c.id
+LEFT JOIN purchases p ON p.checkout_id = c.id
+WHERE c.duplicate_at IS NOT NULL AND c.status = 'paid'
+ORDER BY c.duplicate_at DESC;
+```
+
+1. Find the payment at the provider by `provider_ref`. For a subscription, check that it is cancelled there. If it is not, cancel it.
+2. Refund the payment there, as the owner has decided for such cases. Until then ask the owner.
+3. Within a day the store shows the refund. Only what this sale gave is taken back. The other sale goes on.
+
+A row stays in this list after the refund. A refunded purchase has the state `refunded`; for a subscription, look at the provider.
 
 Deleting an account makes its subscriptions due for a check, and the next one cancels them at the provider, normally within 5 minutes. If the provider is down, it tries again. This only works while the provider is configured, so before switching one off, cancel the subscriptions of deleted accounts in its dashboard.

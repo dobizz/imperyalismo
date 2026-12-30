@@ -70,6 +70,18 @@ func TestCashierPages(t *testing.T) {
 			t.Errorf("%s %s: %d to %q, told %d times, %s, %v", step.path, step.do, w.Code, w.Header().Get("Location"), told, state.Status, err)
 		}
 	}
+	closed, err := c.Checkout(t.Context(), billing.Order{Checkout: "two", Price: billingtest.Price})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(t.Context(), billing.Ref{ID: closed.Ref}); err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{"GET", "POST"} {
+		if w := send(method, "/pay/"+closed.Ref, "pay"); w.Code != http.StatusGone || told != 3 {
+			t.Errorf("%s on a closed page: %d, told %d times", method, w.Code, told)
+		}
+	}
 	if w := send("GET", "/pay/unknown", ""); w.Code != 404 {
 		t.Errorf("unknown page: %d", w.Code)
 	}
@@ -86,7 +98,7 @@ func TestCashierPages(t *testing.T) {
 		t.Error("no address: want an error")
 	}
 	c.SetDown(true)
-	if c.Capture(t.Context(), billing.Ref{}) == nil || c.Cancel(t.Context(), billing.Ref{}) == nil {
+	if c.Capture(t.Context(), billing.Ref{}) == nil || c.Cancel(t.Context(), billing.Ref{}) == nil || c.Close(t.Context(), billing.Ref{}) == nil {
 		t.Error("the provider is down and still answers")
 	}
 }

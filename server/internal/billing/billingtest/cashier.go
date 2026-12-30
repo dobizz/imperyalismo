@@ -26,6 +26,10 @@ type Cashier struct {
 	mux    *http.ServeMux
 	// Tell sends a notification to the shop. It is nil in tests that carry it there themselves.
 	Tell func(ctx context.Context, header http.Header, body []byte) error
+	// CannotClose makes it a provider like PayPal, whose pages stay open until somebody pays or they lapse.
+	CannotClose bool
+	// CannotCancel makes every request to cancel fail.
+	CannotCancel bool
 }
 
 type bill struct {
@@ -112,11 +116,24 @@ func (c *Cashier) Capture(_ context.Context, ref billing.Ref) error {
 	return nil
 }
 
+// Close implements billing.Provider.
+func (c *Cashier) Close(_ context.Context, ref billing.Ref) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.down {
+		return errDown
+	}
+	if b := c.bills[ref.ID]; b != nil && b.state.Status == billing.Waiting && !c.CannotClose {
+		b.state.Status = billing.Expired
+	}
+	return nil
+}
+
 // Cancel implements billing.Provider.
 func (c *Cashier) Cancel(_ context.Context, ref billing.Ref) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.down {
+	if c.down || c.CannotCancel {
 		return errDown
 	}
 	if b := c.bills[ref.ID]; b != nil && b.order.Plan != "" && b.state.Status != billing.Waiting && b.state.Status != billing.Expired {
@@ -200,6 +217,18 @@ var paymentPage = template.Must(template.New("").Parse(`<!doctype html>
 <button name="do" value="leave">Cancel and return to the game</button>
 </form></html>`))
 
+// closed says whether nobody can pay a bill any more, and answers the browser then.
+func (c *Cashier) closed(w http.ResponseWriter, r *http.Request) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b := c.bills[r.PathValue("ref")]
+	if b == nil || b.state.Status != billing.Expired {
+		return false
+	}
+	http.Error(w, "This payment page is closed. Nothing was paid.", http.StatusGone)
+	return true
+}
+
 func (c *Cashier) order(w http.ResponseWriter, r *http.Request) (billing.Order, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -213,7 +242,7 @@ func (c *Cashier) order(w http.ResponseWriter, r *http.Request) (billing.Order, 
 
 func (c *Cashier) page(w http.ResponseWriter, r *http.Request) {
 	order, ok := c.order(w, r)
-	if !ok {
+	if !ok || c.closed(w, r) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -223,7 +252,7 @@ func (c *Cashier) page(w http.ResponseWriter, r *http.Request) {
 // decide does what the player chose on the page, and sends the browser back.
 func (c *Cashier) decide(w http.ResponseWriter, r *http.Request) {
 	order, ok := c.order(w, r)
-	if !ok {
+	if !ok || c.closed(w, r) {
 		return
 	}
 	back := order.ReturnURL

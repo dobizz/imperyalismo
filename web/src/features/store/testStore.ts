@@ -25,6 +25,7 @@ export const sale = (changes: Partial<Sale> = {}): Sale => ({
   status: "active",
   paid_until: PAID_UNTIL,
   revoked: false,
+  duplicate: false,
   gives: [right(), right({ key: "infinite_match" })],
   renews: true,
   can_cancel: true,

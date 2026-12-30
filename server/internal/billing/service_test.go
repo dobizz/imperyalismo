@@ -26,9 +26,11 @@ type stub struct {
 	orders   int
 	captures int
 	cancels  int
+	closes   int
 	read     func() (billing.State, error)
 	event    billing.Event
-	fail     error // from Checkout, Capture and Cancel
+	busy     func(billing.Order) // What happens elsewhere during Checkout.
+	fail     error               // from Checkout, Capture, Close and Cancel
 }
 
 func (*stub) Name() string                         { return "stub" }
@@ -38,6 +40,9 @@ func (s *stub) Capabilities() billing.Capabilities { return s.can }
 func (s *stub) Checkout(_ context.Context, o billing.Order) (billing.Started, error) {
 	s.order = o
 	s.orders++
+	if s.busy != nil {
+		s.busy(o)
+	}
 	return billing.Started{Ref: "ref-" + o.Checkout, URL: "https://stub.example/" + o.Checkout}, s.fail
 }
 
@@ -49,7 +54,15 @@ func (s *stub) Read(context.Context, billing.Ref) (billing.State, error) {
 	s.mu.Lock()
 	read := s.read
 	s.mu.Unlock()
+	if read == nil {
+		return billing.State{Status: billing.Waiting}, nil
+	}
 	return read()
+}
+
+func (s *stub) Close(context.Context, billing.Ref) error {
+	s.closes++
+	return s.fail
 }
 
 func (s *stub) Capture(context.Context, billing.Ref) error {
@@ -201,6 +214,27 @@ func TestStart(t *testing.T) {
 	}
 	if got := s.query("SELECT status FROM checkouts WHERE product_key = 'flag' AND provider_ref IS NULL"); got != "open" {
 		t.Errorf("checkout without an answer is %s", got)
+	}
+}
+
+// PayPal may refuse the second of two requests for the same payment at the same moment.
+func TestStartWaitsForAFasterCall(t *testing.T) {
+	t.Parallel()
+	s := newShop(t)
+	const page = "https://stub.example/faster"
+	s.stub.fail = errors.New("in progress")
+	s.stub.busy = func(o billing.Order) {
+		if err := s.store.AttachCheckout(t.Context(), o.Checkout, "ref", page); err != nil {
+			t.Error(err)
+		}
+	}
+	if url, err := s.Start(t.Context(), s.user, "stub", "flag"); err != nil || url != page {
+		t.Errorf("Start() = %q, %v, want the page of the faster call", url, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	s.stub.busy = func(billing.Order) { cancel() }
+	if _, err := s.Start(ctx, s.user, "stub", "sub"); !errors.Is(err, s.stub.fail) {
+		t.Errorf("Start() = %v, want the provider's error", err)
 	}
 }
 
@@ -442,7 +476,7 @@ func TestReconcile(t *testing.T) {
 		t.Error("the failure is not in the log")
 	}
 
-	if _, err := s.pool.Exec(t.Context(), "UPDATE checkouts SET product_key = 'removed'"); err != nil {
+	if _, err := s.pool.Exec(t.Context(), "UPDATE checkouts SET product_key = 'removed' WHERE product_key = 'sub'"); err != nil {
 		t.Fatal(err)
 	}
 	s.report(s.stub.order, billing.State{Status: billing.Paid, PaidAt: s.clock})

@@ -500,7 +500,7 @@ JSON over REST, in `billing`. The rules are in [monetization.md](monetization.md
 | `POST /api/billing/checkouts/{id}/cancel` | Yes | 200, the same as the store. 404 `not_found` also for a subscription of somebody else, 503 `payments_off`, 502 `unavailable` if the provider did not confirm it |
 | `POST /api/billing/webhooks/{provider}` | | 204. For providers, without a session and with a signature |
 
-- `products` come from the catalogue in its order: title, price, period, what they give, who sells them, and `obstacle` if this player cannot buy one now. `has` is what the player may use now, whoever gave it. `sales` are the player's checkouts, subscriptions and purchases. Attempts to pay that came to nothing are left out after 7 days.
+- `products` come from the catalogue in its order: title, price, period, what they give, who sells them, and `obstacle` if this player cannot buy one now. `has` is what the player may use now, whoever gave it. `sales` are the player's checkouts, subscriptions and purchases. Attempts to pay that came to nothing are left out after 7 days. `duplicate` marks a sale of [what the player had already](monetization.md#paying-twice).
 - A price has `minor`, `currency` and `places`. The client must not take the places from the browser, which gives some currencies other ones.
 - `state` of a right is `now`, `later` or `over`, so that the client needs no clock.
 - The store reads only our own records. Only starting and cancelling ask the provider.

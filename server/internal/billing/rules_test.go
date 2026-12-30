@@ -21,6 +21,7 @@ func TestSettle(t *testing.T) {
 		age    time.Duration
 		state  State // Checkout, Plan and Amount are filled in as sold
 		change func(*State)
+		double bool // Marked as a duplicate.
 
 		status       string
 		next         time.Duration // 0 means never
@@ -40,6 +41,15 @@ func TestSettle(t *testing.T) {
 		{name: "failed", state: State{Status: Failed}, status: "failed"},
 		{name: "expired", state: State{Status: Expired}, status: "expired"},
 		{name: "cancelled before paying", plan: recurring, state: State{Status: Canceled}, status: "expired"},
+
+		{name: "duplicate, waiting", double: true, state: State{Status: Waiting}, status: "expired"},
+		{name: "duplicate, approved", double: true, state: State{Status: Approved}, status: "expired"},
+		{name: "duplicate, pending", double: true, state: State{Status: Pending}, status: "pending", next: 10 * time.Minute},
+		{name: "duplicate, paid", double: true, state: State{Status: Paid, PaidAt: paidAt}, status: "paid", next: day, purchase: "paid"},
+		{name: "duplicate, refunded", double: true, was: "paid", state: State{Status: Paid, Reversal: Refunded, PaidAt: paidAt}, status: "paid", next: day, purchase: "refunded", revoke: true},
+		{name: "duplicate, cancelled", double: true, plan: recurring, was: "paid", state: State{Status: Canceled, PaidAt: paidAt}, status: "paid", next: day, subscription: "canceled", until: paidAt.AddDate(0, 1, 0)},
+		{name: "duplicate, cancelled and refunded", double: true, plan: recurring, was: "paid", state: State{Status: Canceled, Reversal: Refunded, PaidAt: paidAt}, status: "paid", next: day, subscription: "canceled", until: paidAt.AddDate(0, 1, 0), revoke: true},
+		{name: "duplicate, cancelled before paying", double: true, plan: recurring, state: State{Status: Canceled}, status: "expired"},
 
 		{name: "bought", state: State{Status: Paid, PaidAt: paidAt}, status: "paid", next: day, purchase: "paid"},
 		{name: "confirmed after it expired", was: "expired", state: State{Status: Paid, PaidAt: paidAt}, status: "paid", next: day, purchase: "paid"},
@@ -73,7 +83,7 @@ func TestSettle(t *testing.T) {
 		{name: "cheaper later", plan: recurring, was: "paid", state: State{Status: Paid, PaidAt: paidAt}, change: func(s *State) { s.Amount.Minor-- }, status: "paid", next: day, problem: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			sold := store.Checkout{ID: "c", Plan: c.plan, AmountMinor: 599, Currency: "USD", Status: c.was, CreatedAt: now.Add(-c.age)}
+			sold := store.Checkout{ID: "c", Plan: c.plan, AmountMinor: 599, Currency: "USD", Status: c.was, Duplicate: c.double, CreatedAt: now.Add(-c.age)}
 			st := c.state
 			st.Checkout, st.Plan, st.Amount, st.Raw = "c", c.plan, Money{Minor: 599, Currency: "USD"}, "RAW"
 			if c.change != nil {

@@ -121,6 +121,19 @@ func (p *Prepaid) Read(_ context.Context, ref billing.Ref) (billing.State, error
 // Capture implements billing.Provider. The player sends the money, so there is nothing to take.
 func (*Prepaid) Capture(context.Context, billing.Ref) error { return nil }
 
+// Close implements billing.Provider.
+func (p *Prepaid) Close(_ context.Context, ref billing.Ref) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.down {
+		return errDown
+	}
+	if i := p.invoices[ref.ID]; i != nil && i.status == "new" {
+		i.status = "expired"
+	}
+	return nil
+}
+
 // Cancel implements billing.Provider. Nothing here is charged again.
 func (*Prepaid) Cancel(context.Context, billing.Ref) error { return nil }
 

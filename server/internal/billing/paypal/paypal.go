@@ -194,12 +194,18 @@ func (p *PayPal) Capture(ctx context.Context, ref billing.Ref) error {
 	return err
 }
 
+// Close implements billing.Provider. PayPal has nothing for it, so it does nothing. The Orders API has no operation that voids
+// an order, but an approved order costs nothing until we capture it. The Subscriptions API refuses to cancel a subscription that
+// is not "active or suspended" (SUBSCRIPTION_STATUS_INVALID at https://developer.paypal.com/api/subscriptions/v1/subscriptions-cancel),
+// so one that waits for approval can still be approved, and is then charged.
+func (*PayPal) Close(context.Context, billing.Ref) error { return nil }
+
 // Cancel implements billing.Provider.
 func (p *PayPal) Cancel(ctx context.Context, ref billing.Ref) error {
 	if !ref.Recurring {
 		return nil
 	}
-	reason := object{"reason": "Cancelled in the game, or the account there was deleted."}
+	reason := object{"reason": "Cancelled in the game, or by it: the account was deleted, or has another subscription for the same."}
 	err := p.call(ctx, http.MethodPost, "/v1/billing/subscriptions/"+url.PathEscape(ref.ID)+"/cancel", "", reason, nil)
 	var refused *apiError
 	if errors.As(err, &refused) && refused.status == http.StatusUnprocessableEntity {

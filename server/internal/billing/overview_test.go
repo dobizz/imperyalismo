@@ -312,7 +312,7 @@ func TestStoreRoutes(t *testing.T) {
 	cancel := func(id string) *httptest.ResponseRecorder {
 		return s.post("/api/billing/checkouts/"+id+"/cancel", strings.NewReader("{}"), header)
 	}
-	c, err := s.store.CreateCheckout(t.Context(), store.Checkout{User: s.user, Provider: "prepaid", Product: "pass", Plan: "P", AmountMinor: 500, Currency: "USD"}, time.Now(), time.Now())
+	c, _, err := s.store.CurrentCheckout(t.Context(), store.Checkout{User: s.user, Provider: "prepaid", Product: "pass", Plan: "P", AmountMinor: 500, Currency: "USD"}, time.Now(), time.Now(), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
