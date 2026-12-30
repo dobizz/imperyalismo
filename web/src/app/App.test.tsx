@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { FakeResizeObserver } from "../features/match/testResizeObserver";
 import { ApiError, request } from "../net/api";
 import { leave } from "../net/leave";
 import { App } from "./App";
@@ -17,6 +18,7 @@ const alice = { display_name: "Lapulapu", email: "alice@example.com" };
 let answers: Record<string, unknown>;
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   answers = {
     "/api/auth/session": { user: alice },
     "/api/auth/logout": { redirect: "/bye" },

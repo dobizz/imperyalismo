@@ -8,6 +8,7 @@ import {
   sentHexes,
 } from "../../web/src/game/testView";
 import { TERRAIN_LETTERS } from "../../web/src/game/worldMap";
+import type { Nation } from "./fixtures";
 import { world } from "./pixels";
 
 // The game server cannot make units for a player yet. So a test can play the server instead: it
@@ -63,8 +64,15 @@ export function snapshot(
   };
 }
 
-/** Answers everything that the page of a match asks for. Call it before the page opens. */
-export async function playServer(page: Page, first: () => SentSnapshot) {
+/**
+ * Answers everything that the page of a match asks for. Call it before the page opens. The player has `ming`, and
+ * nations have no names, unless the test says otherwise.
+ */
+export async function playServer(
+  page: Page,
+  first: () => SentSnapshot,
+  { nation = "ming", nations = [] }: { nation?: string; nations?: Nation[] } = {},
+) {
   const seat = (seat_no: number, nation: string) => ({ seat_no, nation, you: seat_no === 1 });
   await page.route(`**/api/matches/${ID}`, (route) =>
     route.fulfill({
@@ -72,11 +80,11 @@ export async function playServer(page: Page, first: () => SentSnapshot) {
         id: ID,
         name: "Test match",
         status: "running",
-        seats: [seat(1, "ming"), seat(2, "mali")],
+        seats: [seat(1, nation), seat(2, "mali")],
       },
     }),
   );
-  await page.route("**/api/nations", (route) => route.fulfill({ json: { nations: [] } }));
+  await page.route("**/api/nations", (route) => route.fulfill({ json: { nations } }));
   await page.route("**/ticket", (route) => route.fulfill({ status: 201, json: { ticket: "t" } }));
   const open = new Set<WebSocketRoute>();
   let sockets = 0;
