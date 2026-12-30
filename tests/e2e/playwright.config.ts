@@ -12,6 +12,7 @@ const previewServerPort = await stablePort("E2E_PREVIEW_SERVER_PORT", 20_000);
 const economyServerPort = await stablePort("E2E_ECONOMY_SERVER_PORT", 20_000);
 const moderationServerPort = await stablePort("E2E_MODERATION_SERVER_PORT", 20_000);
 const storeServerPort = await stablePort("E2E_STORE_SERVER_PORT", 20_000);
+const tutorialServerPort = await stablePort("E2E_TUTORIAL_SERVER_PORT", 20_000);
 const cashierPort = await stablePort("E2E_CASHIER_PORT", 20_000);
 const devPort = await stablePort("E2E_DEV_PORT", 23_000);
 const previewPort = await stablePort("E2E_PREVIEW_PORT", 26_000);
@@ -19,12 +20,14 @@ const economyPort = await stablePort("E2E_ECONOMY_PORT", 26_000);
 
 const moderationPort = await stablePort("E2E_MODERATION_PORT", 26_000);
 const storePort = await stablePort("E2E_STORE_PORT", 26_000);
+const tutorialPort = await stablePort("E2E_TUTORIAL_PORT", 26_000);
 
 const devClient = `http://127.0.0.1:${devPort}`;
 const previewClient = `http://127.0.0.1:${previewPort}`;
 const economyClient = `http://127.0.0.1:${economyPort}`;
 const moderationClient = `http://127.0.0.1:${moderationPort}`;
 const storeClient = `http://127.0.0.1:${storePort}`;
+const tutorialClient = `http://127.0.0.1:${tutorialPort}`;
 
 // The game trusts one public address, so each client gets a game server of its own. Each also gets
 // a database of its own, so both can test the same players at the same time.
@@ -37,12 +40,14 @@ const previewDatabase = databaseURL("preview");
 const economyDatabase = databaseURL("economy");
 const moderationDatabase = databaseURL("moderation");
 const storeDatabase = databaseURL("store");
+const tutorialDatabase = databaseURL("tutorial");
 // Read by database.ts and players.ts.
 process.env.E2E_DATABASE_URLS = JSON.stringify([
   devDatabase,
   previewDatabase,
   moderationDatabase,
   storeDatabase,
+  tutorialDatabase,
   economyDatabase,
 ]);
 
@@ -57,6 +62,7 @@ const cache = { WEB_CACHE_DIR: "node_modules/.vite-e2e" };
 const economyCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-economy" };
 const moderationCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-moderation" };
 const storeCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-store" };
+const tutorialCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-tutorial" };
 
 const isCI = Boolean(process.env.CI);
 /** The tests that need the game data of quickContent.ts. */
@@ -79,7 +85,9 @@ const QUICK = [
 const MODERATION = "moderation.spec.ts";
 /** Buys things from a made-up payment company, on the only server that knows one. */
 const STORE = "store.spec.ts";
-const OWN_SERVER = [...QUICK, MODERATION, STORE];
+/** Needs players who have never been in a match, and the real game data. */
+const TUTORIAL = "tutorial.spec.ts";
+const OWN_SERVER = [...QUICK, MODERATION, STORE, TUTORIAL];
 
 export default defineConfig({
   testDir: ".",
@@ -117,6 +125,11 @@ export default defineConfig({
       testMatch: STORE,
       use: { ...devices["Desktop Chrome"], baseURL: storeClient },
     },
+    {
+      name: "tutorial",
+      testMatch: TUTORIAL,
+      use: { ...devices["Desktop Chrome"], baseURL: tutorialClient },
+    },
   ],
   // Playwright stops only the processes it started. `make test-e2e` builds both programs first.
   webServer: [
@@ -134,6 +147,7 @@ export default defineConfig({
     },
     gameServer("moderation server", moderationServerPort, moderationClient, moderationDatabase),
     withCashier(gameServer("store server", storeServerPort, storeClient, storeDatabase)),
+    gameServer("tutorial server", tutorialServerPort, tutorialClient, tutorialDatabase),
     {
       name: "development client",
       command: "node_modules/.bin/vite --host 127.0.0.1",
@@ -154,6 +168,10 @@ export default defineConfig({
     {
       ...preview("store client", storePort, storeClient, storeServerPort),
       env: { ...storeCache, GAME_SERVER_URL: `http://127.0.0.1:${storeServerPort}` },
+    },
+    {
+      ...preview("tutorial client", tutorialPort, tutorialClient, tutorialServerPort),
+      env: { ...tutorialCache, GAME_SERVER_URL: `http://127.0.0.1:${tutorialServerPort}` },
     },
   ],
 });
