@@ -65,6 +65,10 @@ func TestReportOfATimedMatch(t *testing.T) {
 			x.Nation != r.Seats[x.Seat-1].Nation || x.Level != r.Seats[x.Seat-1].Level || i > 0 && x.Total > r.Ranking[i-1].Total {
 			t.Errorf("place %d: %+v", i+1, x)
 		}
+		// Only who is still in the game is measured.
+		if (x.Measures == nil) != (i > 1) || x.Measures != nil && (x.Measures.NetWorth <= 0 || x.Measures.Reputation != 70) {
+			t.Errorf("measures of place %d: %+v", i+1, x.Measures)
+		}
 	}
 	if len(r.Losses) != 2 || r.Losses[0].Nation != "portugal" || r.Losses[1].Nation != "austria" ||
 		r.Losses[0].Route != "resigned" || r.Losses[0].Tick < 100 || r.Losses[1].Tick < 200 || r.Losses[1].Tick > 210 {

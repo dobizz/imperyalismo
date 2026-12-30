@@ -142,7 +142,7 @@ func TestTheBalanceIsMeasured(t *testing.T) {
 	if m[0].Seats[1].Level != "easy" || m[1].Seats[0].Level != "hard" || b.All.Matches != 2 || len(b.ByLevel) != 2 || len(b.All.Paths) != 3 || len(b.All.Nations) < 2 {
 		t.Errorf("balance %+v", b)
 	}
-	for _, text := range []string{"\nLevel all, 2 matches.", "\nLevel hard, 1 matches.", "| " + m[0].Winner + " | 1 | ", "\n| military | ", "\nNo limit is broken."} {
+	for _, text := range []string{"\nLevel all, 2 matches.", "\nLevel hard, 1 matches.", "| " + m[0].Winner + " | 1 | ", "\n| military | ", "\nThe win rates are ", "\nNot proven, ", "\nNo limit is broken."} {
 		if !strings.Contains(info.String(), text) {
 			t.Errorf("%q is missing in\n%s", text, &info)
 		}
