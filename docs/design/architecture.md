@@ -532,6 +532,8 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 `web/src/features/panel` has the frame that the economy, the market, diplomacy and knowledge share. One panel is open at a time. It takes the focus and the input of the map, Escape closes it, and the button that opened it gets the focus back.
 
+**A panel begins below the match bar** at every width, so that its buttons stay in reach. The height of the bar is measured (`measureBar.ts`) and never assumed, because it depends on names, counts, the screen and the size of the text. A long name takes more lines and is never cut. The bar takes at most 40% of the height of the screen, and scrolls if it needs more. The map fills the whole screen behind both.
+
 **The page of a province** in the economy panel has the queue for units below that for buildings: what a unit costs, how many people and how long it takes, its strength and upkeep, and which technology a locked one needs. Orders in the queue can be moved and cancelled, and say why they wait. These numbers are in the view, because technologies change them for each nation.
 
 Its capital section offers to [move the capital](gameplay.md#moving-the-capital) there, with the cost and time of the catalogue, or shows how far the move is and cancels it. An order shows as sent until the view has what it did, not only until the server has answered (`untilShown` in `useOrders.ts`, which the standing orders share).

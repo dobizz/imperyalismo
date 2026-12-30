@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, nationsByLength, test } from "./fixtures";
 import { call, player } from "./players";
 
 const SECOND = 1000;
@@ -23,6 +23,9 @@ test("a player reads a historical event, decides, and finds it among the past on
     private: true,
     bots: ["easy", "easy"],
   });
+  // Chosen, so that the match bar needs the same room every time, and the longest, so that it needs the most.
+  const [{ key: nation }] = await nationsByLength(page);
+  await call(page, origin, "put", `/api/matches/${id}/nation`, { nation });
   await call(page, origin, "post", `/api/matches/${id}/start`);
   await page.goto(`/match/${id}`);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -57,12 +60,10 @@ test("a player reads a historical event, decides, and finds it among the past on
     await page.emulateMedia({ colorScheme });
     await page.setViewportSize({ width, height: 844 });
     expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
-    if (width > 400) {
-      // The panel begins below the match bar, which has one button more now.
-      const bar = await page.locator(".match-bar").boundingBox();
-      const top = (await panel.boundingBox())?.y ?? 0;
-      expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top);
-    }
+    // The panel begins below the match bar, which has one button more now.
+    const bar = await page.locator(".match-bar").boundingBox();
+    const top = (await panel.boundingBox())?.y ?? 0;
+    expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top);
     await page.screenshot({ path: testInfo.outputPath(`question-${name}.png`) });
   }
   await page.setViewportSize({ width: 390, height: 844 });

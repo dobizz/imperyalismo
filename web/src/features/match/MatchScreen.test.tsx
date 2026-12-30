@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { staticGeography } from "../../game/mapSource";
 import { MatchMap } from "../../game/matchMap";
 import { ApiError, request } from "../../net/api";
@@ -7,6 +7,7 @@ import { MatchStore } from "../../net/matchStore";
 import { FakeSocket } from "../../net/testSocket";
 import { ID, match, seat } from "../lobby/testMatch";
 import { MatchScreen } from "./MatchScreen";
+import { FakeResizeObserver } from "./testResizeObserver";
 
 const { startGame } = vi.hoisted(() => ({
   startGame: vi.fn<typeof import("../../game/startGame").startGame>(),
@@ -16,6 +17,8 @@ vi.mock("../../net/api", async (original) => ({
   ...(await original<typeof import("../../net/api")>()),
   request: vi.fn(),
 }));
+
+beforeEach(() => void vi.stubGlobal("ResizeObserver", FakeResizeObserver));
 
 afterEach(() => {
   cleanup();

@@ -20,6 +20,7 @@ import { KnowledgePanel } from "../technology/KnowledgePanel";
 import { UnitPanel } from "../units/UnitPanel";
 import { Leave } from "./Leave";
 import { MatchBar } from "./MatchBar";
+import { measureBar } from "./measureBar";
 import { OverScreen } from "./OverScreen";
 import { Resign } from "./Resign";
 import { useMatch } from "./useMatch";
@@ -61,7 +62,7 @@ function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
     <main style={FILL}>
       <GameView bridge={bridge} source={map.source} />
       <div className="over-map">
-        <header className="match-bar">
+        <header ref={measureBar} className="match-bar">
           <MatchBar {...{ id, store, state, nationName }} />
           <EconomyPanel store={store} bridge={bridge} panels={panels} />
           <MarketPanel store={store} bridge={bridge} panels={panels} />

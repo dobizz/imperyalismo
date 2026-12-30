@@ -49,6 +49,19 @@ export async function chooseName(page: Page, name: string) {
   }
 }
 
+export interface Nation {
+  key: string;
+  name: string;
+}
+
+/** The nations that a player can have, the longest name first. It takes the most room of all. For a signed-in player. */
+export async function nationsByLength(page: Page): Promise<[Nation, ...Nation[]]> {
+  const response = await page.request.get("/api/nations");
+  expect(response.ok()).toBe(true);
+  const { nations } = await response.json();
+  return nations.sort((a: Nation, b: Nation) => b.name.length - a.name.length);
+}
+
 /** The tick in the match bar, live or last seen. */
 export async function tick(page: Page): Promise<number> {
   const text = await page
