@@ -5,6 +5,7 @@ import { MatchMap } from "../../game/matchMap";
 import { ApiError, request } from "../../net/api";
 import { MatchStore } from "../../net/matchStore";
 import { FakeSocket } from "../../net/testSocket";
+import { sentCatalogue } from "../economy/testEconomy";
 import { said } from "../encyclopedia/testSaid";
 import { ID, match, seat } from "../lobby/testMatch";
 import { MatchScreen } from "./MatchScreen";
@@ -163,4 +164,25 @@ test("a match that runs can be left", async () => {
   );
   render(<MatchScreen id={ID} />);
   expect(await screen.findByRole("button", { name: "Leave match…" })).toBeTruthy();
+});
+
+test("a tutorial has its guide instead of a way to resign, and ends without results", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(MatchStore.prototype, "open").mockImplementation(() => {});
+  let status: "running" | "finished" = "running";
+  vi.mocked(request).mockImplementation(async (_, path) =>
+    path === "/api/nations"
+      ? { nations: [] }
+      : path === "/api/catalogue"
+        ? sentCatalogue
+        : match({ status, tutorial: true }),
+  );
+  render(<MatchScreen id={ID} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("button", { name: "Guide", expanded: true })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Resign…" })).toBeNull();
+  status = "finished";
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(screen.getByRole("heading", { name: "The tutorial is over" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Results" })).toBeNull();
 });

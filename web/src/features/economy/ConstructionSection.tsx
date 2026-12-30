@@ -114,6 +114,7 @@ function AddForm({
         <label htmlFor={`${id}-building`}>New building</label>
         <select
           id={`${id}-building`}
+          data-guide="building"
           required
           value={choice ? building : ""}
           onChange={(event) => setBuilding(event.target.value)}
@@ -158,7 +159,7 @@ function AddForm({
         </p>
       )}
       <div className="row">
-        <button type="submit" className="button">
+        <button type="submit" className="button" data-guide="build">
           Add to the queue
         </button>
       </div>

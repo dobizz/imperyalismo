@@ -60,6 +60,7 @@ export function GoodSelect({
   good,
   setGood,
   none,
+  guide,
 }: {
   goods: readonly string[];
   catalogue: Catalogue;
@@ -67,12 +68,20 @@ export function GoodSelect({
   setGood: (good: string) => void;
   /** What it says when no good is chosen. Missing if one always is. */
   none?: string;
+  /** How the guide of the tutorial finds it. */
+  guide?: string;
 }) {
   const id = useId();
   return (
     <div>
       <label htmlFor={id}>Good</label>
-      <select id={id} required value={good} onChange={(event) => setGood(event.target.value)}>
+      <select
+        id={id}
+        data-guide={guide}
+        required
+        value={good}
+        onChange={(event) => setGood(event.target.value)}
+      >
         {none && <option value="">{none}</option>}
         {goods.map((key) => (
           <option key={key} value={key}>

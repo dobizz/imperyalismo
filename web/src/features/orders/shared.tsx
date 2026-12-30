@@ -100,6 +100,7 @@ export function NumberField({
   wrong,
   hint,
   set,
+  guide,
 }: {
   label: string;
   value: string;
@@ -107,6 +108,8 @@ export function NumberField({
   wrong: string | undefined;
   hint?: string;
   set: (text: string) => void;
+  /** How the guide of the tutorial finds it. */
+  guide?: string;
 }) {
   const id = useId();
   const shown = value.trim() ? wrong : undefined; // The browser asks for a field that is empty.
@@ -115,6 +118,7 @@ export function NumberField({
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
+        data-guide={guide}
         required
         inputMode="decimal"
         autoComplete="off"
@@ -146,6 +150,7 @@ export function SelectField({
   groups = [],
   none,
   hint,
+  guide,
 }: {
   label: string;
   value: string;
@@ -156,6 +161,8 @@ export function SelectField({
   /** What it says when nothing is chosen. */
   none?: string;
   hint?: ReactNode;
+  /** How the guide of the tutorial finds it. */
+  guide?: string;
 }) {
   const id = useId();
   const all = [...options, ...groups.flatMap((group) => group.options)];
@@ -165,6 +172,7 @@ export function SelectField({
       <label htmlFor={id}>{label}</label>
       <select
         id={id}
+        data-guide={guide}
         required={none !== undefined}
         value={value}
         onChange={(event) => set(event.target.value)}

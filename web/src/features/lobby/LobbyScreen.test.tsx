@@ -141,3 +141,27 @@ test.each([
   expect(alerts().join()).toMatch(text);
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+test("offers the tutorial to a new player, and keeps it apart from the matches", async () => {
+  render(<LobbyScreen />);
+  await settle();
+  expect(part("New here?").getByRole("button", { name: "Play the tutorial" })).toBeTruthy();
+  cleanup();
+
+  lists = { open: [], mine: [match({ name: "Tutorial", tutorial: true, status: "running" })] };
+  render(<LobbyScreen />);
+  await settle();
+  expect(part("Tutorial").getByRole("link", { name: "Continue the tutorial" })).toBeTruthy();
+  expect(part("Your matches").getByText("You are not in a match.")).toBeTruthy();
+  fireEvent.click(part("Tutorial").getByRole("button", { name: "End the tutorial" }));
+  await settle();
+  expect(request).toHaveBeenCalledWith("DELETE", `/api/matches/${ID}/seat`);
+  expect(screen.queryByRole("region", { name: "Tutorial" })).toBeNull();
+  cleanup();
+
+  lists = { open: [], mine: [], finished: [match({ status: "finished" })] };
+  render(<LobbyScreen />);
+  await settle();
+  expect(screen.queryByRole("region", { name: "New here?" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Play the tutorial" })).toBeTruthy();
+});

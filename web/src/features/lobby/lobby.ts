@@ -16,6 +16,8 @@ export interface Summary {
   seats_taken: number;
   bots: number;
   private: boolean;
+  /** The player learns the game in it, and it counts for nothing. */
+  tutorial: boolean;
   /** It runs, and a player can still take over a nation of a computer player. */
   late_join: boolean;
 }

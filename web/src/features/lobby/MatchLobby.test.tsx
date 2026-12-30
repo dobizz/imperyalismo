@@ -358,3 +358,12 @@ test("only somebody in the match can report another player", async () => {
   await open();
   expect(screen.queryByText("Report a player")).toBeNull();
 });
+
+test("a tutorial leads to no results and invites nobody", async () => {
+  const own = { tutorial: true, private: true, status: "finished", ended_by: "time" } as const;
+  answers[`GET ${API}`] = match(own);
+  await open();
+  expect(document.body.textContent).toContain("Two days at most");
+  expect(screen.queryByRole("link", { name: "See the results" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Invite others" })).toBeNull();
+});

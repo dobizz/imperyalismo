@@ -8,6 +8,7 @@
   --on-accent: light-dark(#ffffff, #10151b);
   --error: light-dark(#a11d1d, #ffa8a0);
   --line: light-dark(#857d6d, #8d8778);
+  --guide: light-dark(#b34700, #ffb454);
 }
 
 body {
@@ -172,6 +173,10 @@ legend {
   padding: 0.75rem;
   border: 1px solid var(--accent);
   border-radius: 0.375rem;
+}
+
+.notice.stack > :where(h3, p) {
+  margin: 0;
 }
 
 /* Inside the frame, because a title of two lines would leave a hole in it. */
@@ -407,6 +412,112 @@ code {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The guide of the tutorial: above the minimap and beside a panel, as wide as the alerts and the units leave free. */
+.guide {
+  position: fixed;
+  z-index: 1;
+  right: 0.5rem;
+  bottom: 8.25rem;
+  display: grid;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 20rem;
+  max-height: 60dvh;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border: 2px solid var(--guide);
+  border-radius: 0.375rem;
+  background: var(--page);
+}
+
+.guide :where(h2, p) {
+  margin: 0;
+}
+
+.guide h2 {
+  font-size: 1.125rem;
+}
+
+.guide h2 > small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: normal;
+}
+
+/* The way on is always in sight, however long the text is. */
+.guide > .row {
+  position: sticky;
+  bottom: -0.75rem;
+  margin-bottom: -0.75rem;
+  padding: 0.375rem 0 0.75rem;
+  background: var(--page);
+}
+
+.guide .next {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--guide);
+  font-weight: 600;
+}
+
+/* The alerts end above the guide, and scroll. */
+.over-map:has(.guide) .events {
+  max-height: max(3.75rem, calc(100dvh - var(--guide-height, 0px) - 16rem));
+}
+
+/* A frame around the control that is next. It covers nothing, and leaves the outline to the focus. */
+[data-guide-target] {
+  scroll-margin: 0.75rem;
+  box-shadow: 0 0 0 4px var(--guide);
+}
+
+.choice:has([data-guide-target]) {
+  padding-right: 0.5rem;
+  border-radius: 0.375rem;
+  box-shadow: 0 0 0 4px var(--guide);
+}
+
+.choice [data-guide-target] {
+  box-shadow: none;
+}
+
+/* Shadows are gone there. */
+@media (forced-colors: active) {
+  [data-guide-target] {
+    outline: 4px dashed;
+  }
+}
+
+/* No room beside a panel: the guide is below it, and the panel ends where the guide begins. */
+@media (max-width: 54rem) {
+  .guide {
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 36dvh;
+  }
+
+  .guide .next {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  .over-map:has(.guide) :is(.panel, .report) {
+    bottom: var(--guide-height, 0px);
+  }
+
+  .over-map:has(.guide) .report {
+    max-height: calc(100% - var(--guide-height, 0px));
+  }
+
+  .over-map:has(.guide) .units-bar {
+    margin-bottom: max(7.5rem, var(--guide-height, 0px));
+  }
 }
 
 /* A question that must be answered before anything else. */
