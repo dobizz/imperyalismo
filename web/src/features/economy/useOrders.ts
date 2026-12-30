@@ -42,6 +42,7 @@ type OrderCase =
   | "proposeResolution"
   | "withdrawResolution"
   | "castVote"
+  | "chooseEvent"
   | "setReserve"
   | "putRule"
   | "moveRule"

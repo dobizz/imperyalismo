@@ -129,6 +129,8 @@ func orderKey(c *pb.Command) string {
 		return "vote"
 	case *pb.Command_ProposeResolution, *pb.Command_WithdrawResolution:
 		return "resolution"
+	case *pb.Command_ChooseEvent:
+		return "event " + o.ChooseEvent.GetEvent()
 	case *pb.Command_RecruitSpy:
 		return "recruit spy"
 	case *pb.Command_SendSpy:

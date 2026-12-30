@@ -460,7 +460,7 @@ func TestRestart(t *testing.T) {
 func TestSavedHistory(t *testing.T) {
 	s := newScene(t, entry("e", question)+entry("f", ""))
 	s.until(1500)
-	for _, path := range kerneltest.Unencoded(s.Events, s.save, "Events.content") {
+	for _, path := range kerneltest.Unencoded(s.Events, s.save, "Events.content", "Events.revision") {
 		t.Errorf("%s is not encoded", path)
 	}
 	data := s.save()
@@ -476,6 +476,13 @@ func TestSavedHistory(t *testing.T) {
 		"too often":               func(h []record) { h[0].times = 2 },
 		"before the match":        func(h []record) { h[0].last = -1 },
 		"question without choice": func(h []record) { h[1].open = true },
+		"answer that is open":     func(h []record) { h[0].answer = "pay" },
+		"unknown answer":          func(h []record) { h[0].open, h[0].answer = false, "run" },
+		"not the default":         func(h []record) { h[0].open, h[0].answer, h[0].byDefault = false, "pay", true },
+		"default of nothing":      func(h []record) { h[1].byDefault = true },
+		"other actors":            func(h []record) { h[0].touched = h[0].touched[:1] },
+		"never touched the first": func(h []record) { h[0].touched[0] = 0 },
+		"touched before time":     func(h []record) { h[0].touched[1] = -1 },
 	} {
 		x, err := s.restore(data)
 		s.must(err)
@@ -510,5 +517,161 @@ func TestNoUnitsInAnOccupiedProvince(t *testing.T) {
 	s.until(1500)
 	for u := range s.match.World.Units() {
 		t.Errorf("unit %+v", u)
+	}
+}
+
+// heard returns what a nation knows: each event with its tick and the answer.
+func (s *scene) heard(nation world.NationID) string {
+	var list []string
+	for _, o := range s.Happened(s.match, nation) {
+		text := fmt.Sprintf("%s at %d", o.Event.Key, o.Tick)
+		if o.Answer != "" {
+			text += " " + o.Answer
+		}
+		if o.ByDefault {
+			text += " by default"
+		}
+		list = append(list, text)
+	}
+	return strings.Join(list, ", ")
+}
+
+func (s *scene) wantHeard(name string, a, b, c string) {
+	s.Helper()
+	for n, want := range []string{a, b, c} {
+		if got := s.heard(world.NationID(n + 1)); got != want { //nolint:gosec // At most 3.
+			s.Errorf("%s: nation %d knows %q, want %q", name, n+1, got, want)
+		}
+	}
+}
+
+const quiet = "effects: [{kind: transfer_money, nation: nation_a, other: nation_b, money: 10}]"
+
+// The first actor always knows, others only once the event has changed something of theirs, and those that are no actors
+// never. Only the first is told of the question and the answer.
+func TestWhoHearsOfAnEvent(t *testing.T) {
+	s := newScene(t, entry("e", question))
+	s.wantHeard("before", "", "", "")
+	s.until(1500)
+	s.wantHeard("touched at once", "e at 1500", "e at 1500", "")
+	if s.Questions(s.match, 2) != nil || s.Questions(s.match, 3) != nil {
+		t.Error("another nation learns that there is a question")
+	}
+	before := s.Revision()
+	s.must(s.Choose(s.match, 1700, 1, "e", "pay"))
+	if s.Revision() == before {
+		t.Error("the revision stays after an answer")
+	}
+	s.wantHeard("answered", "e at 1500 pay", "e at 1500", "")
+
+	lose := strings.Replace(entry("e", question), quiet, "effects: [{kind: lose_good, nation: nation_a, good: wood, percent: 10}]", 1)
+	s = newScene(t, lose)
+	s.until(1500)
+	s.wantHeard("nothing for the other yet", "e at 1500", "", "")
+	s.until(1500 + 2*hour)
+	s.wantHeard("touched by the default", "e at 1500 fight by default", fmt.Sprintf("e at %d", 1500+2*hour), "")
+
+	s = newScene(t, lose)
+	s.until(1500)
+	s.must(s.match.Ledger.Move(economy.Transfer{
+		From: economy.NationAccount(1), To: economy.Outside, Asset: economy.Money, Amount: 1000, Reason: economy.Training,
+	}))
+	s.must(s.Choose(s.match, 1600, 1, "e", "pay"))
+	s.wantHeard("an effect that changes nothing", "e at 1500 pay", "", "")
+
+	s = newScene(t, entry("e", question))
+	s.until(1500)
+	s.setOwner(2, 3)
+	s.until(1800)
+	s.wantHeard("closed without an answer", "e at 1500", "e at 1500", "")
+}
+
+// An event that repeats does not take back what somebody knows of the last time, which would tell that it happened again.
+func TestHearingOfAnEventThatRepeats(t *testing.T) {
+	s := newScene(t, strings.Replace(entry("e", "  times: 3\n  every_years: 2\n"), "to: 1502", "to: 1520", 1))
+	s.until(1500)
+	s.must(s.match.Ledger.Move(economy.Transfer{
+		From: economy.NationAccount(1), To: economy.Outside, Asset: economy.Money, Amount: 985, Reason: economy.Training,
+	}))
+	s.until(4500)
+	s.wantHeard("the second time", "e at 4500", "e at 4500", "")
+	s.until(21 * 1440)
+	if s.times("e") != 3 {
+		t.Fatalf("it happened %d times", s.times("e"))
+	}
+	s.wantHeard("the third time, without any money left", fmt.Sprintf("e at %d", s.history[0].last), "e at 4500", "")
+}
+
+// The kind of a condition decides whether another actor may learn that it held.
+func TestConditionsThatOthersMayNotKnow(t *testing.T) {
+	for name, tt := range map[string]struct {
+		conditions string
+		hears      bool
+	}{
+		"none":                              {"", true},
+		"the land of the first":             {"{kind: owns_province, nation: nation_a, province: province_1_17}", true},
+		"a relation of its own":             {"{kind: relation_at_least, nation: nation_a, other: nation_b, value: -9}", true},
+		"a reputation":                      {"{kind: reputation_at_least, nation: nation_a, value: 1}", true},
+		"its own stock":                     {"{kind: stock_at_least, nation: nation_b, good: wood, amount: 1}", true},
+		"its own treasury":                  {"{kind: treasury_at_least, nation: nation_b, money: 5000, not: true}", true},
+		"the stock of the first":            {"{kind: stock_at_least, nation: nation_a, good: wood, amount: 1}", false},
+		"the treasury of the first":         {"{kind: treasury_at_least, nation: nation_a, money: 5000, not: true}", false},
+		"the relation of two others":        {"{kind: relation_at_least, nation: nation_a, other: nation_c, value: -9}", false},
+		"one that is fine and one that not": {"{kind: reputation_at_least, nation: nation_a, value: 1}, {kind: stock_at_least, nation: nation_a, good: wood, amount: 1}", false},
+		"an event that it knows of":         {"{kind: event_happened, event: d_known}", true},
+		"an event that it does not know":    {"{kind: event_happened, event: d_secret}", false},
+		"an event that did not happen":      {"{kind: event_happened, event: z_never, not: true}", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			event := strings.Replace(entry("e", "  conditions: ["+tt.conditions+"]\n"), "nation_b]", "nation_b, nation_c]", 1)
+			s := newScene(t, event+entry("d_known", "")+
+				entry("d_secret", "  conditions: [{kind: treasury_at_least, nation: nation_a, money: 1}]\n")+
+				strings.Replace(entry("z_never", ""), "1501, to: 1502", "1510, to: 1510", 1))
+			s.until(1500)
+			if s.times("e") != 1 {
+				t.Fatal("it did not happen")
+			}
+			hears := func(n world.NationID) bool {
+				return slices.ContainsFunc(s.Happened(s.match, n), func(o Occurrence) bool { return o.Event.Key == "e" })
+			}
+			if !hears(1) || hears(2) != tt.hears || hears(3) {
+				t.Errorf("they hear of it: %t, %t and %t", hears(1), hears(2), hears(3))
+			}
+		})
+	}
+	if (&Events{}).mayKnow(content.Condition{Kind: "new"}, "nation_a") {
+		t.Error("a kind of condition without a decision is no secret")
+	}
+}
+
+// history20 is the history as version 20 of the snapshot wrote it.
+type history20 []record
+
+func (h *history20) State(c *kernel.Coder) {
+	kernel.CodeList(c, (*[]record)(h), func(c *kernel.Coder, r *record) {
+		c.Text(&r.key)
+		kernel.CodeInt(c, &r.times)
+		kernel.CodeInt(c, &r.last)
+		c.Bool(&r.open)
+	})
+}
+
+func TestReadsVersion20(t *testing.T) {
+	s := newScene(t, entry("e", question))
+	s.until(1500)
+	old := history20(s.history)
+	loop, err := kernel.NewLoop([]byte("sixteen byte seed"), &old)
+	s.must(err)
+	data, err := kernel.EncodeState(loop)
+	s.must(err)
+	fresh, err := New(s.content)
+	s.must(err)
+	if _, err := kernel.DecodeOldState(20, data, fresh); err != nil {
+		t.Fatal(err)
+	}
+	s.Events = fresh
+	s.wantHeard("from an old snapshot", "e at 1500", "", "")
+	if len(s.Questions(s.match, 1)) != 1 {
+		t.Error("the question is lost")
 	}
 }

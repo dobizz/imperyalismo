@@ -6,7 +6,7 @@ export const ALERT_CHOICES: readonly { readonly key: AlertChoice; readonly words
   { key: "war", words: "Wars, notices of war and calls to arms" },
   { key: "siege", words: "Sieges of your towns" },
   { key: "insolvency", words: "Insolvency and bankruptcy" },
-  { key: "proposal", words: "Proposals that wait for your answer" },
+  { key: "proposal", words: "Proposals and questions that wait for your answer" },
 ];
 
 export const ALERTS_API = "/api/account/alerts";

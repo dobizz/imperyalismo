@@ -11,6 +11,7 @@ import { atWar, hexOf } from "../units/orders";
 import { type CongressAlertKind, congressEvents } from "./congressAlerts";
 import { type FallAlertKind, fallEvents } from "./fallAlerts";
 import { type FleetAlertKind, fleetEvents } from "./fleetAlerts";
+import { type HistoryAlertKind, historyEvents } from "./historyAlerts";
 import { type MinorAlertKind, minorEvents } from "./minorAlerts";
 import { type TalksAlertKind, talksEvents } from "./talksAlerts";
 import { isNewWar, type TreatyAlertKind, treatyEvents } from "./treatyAlerts";
@@ -36,7 +37,8 @@ export type AlertKind =
   | VassalAlertKind
   | FallAlertKind
   | CongressAlertKind
-  | FleetAlertKind;
+  | FleetAlertKind
+  | HistoryAlertKind;
 
 interface Event {
   readonly kind: AlertKind;
@@ -138,7 +140,7 @@ const EACH_TIME: ReadonlySet<AlertKind> = new Set<AlertKind>([
   ...(["talksPeace", "talksMissed", "talksRefused", "talksLapsed", "unpaid"] as const),
   ...(["becameVassal", "gotVassal", "freed", "vassalLost", "unprotected"] as const),
   ...(["brokeAway", "notProtected", "sold", "vote", "accused", "adopted"] as const),
-  ...(["adoptedAgainst", "rejected", "voteLapsed", "embargoOver"] as const),
+  ...(["adoptedAgainst", "rejected", "voteLapsed", "embargoOver", "question"] as const),
 ]);
 
 /** Whether something is more of what an alert says already. */
@@ -181,6 +183,7 @@ export function eventsOf(
     ...vassals,
     ...fallEvents(before, now).map((event) => ({ ...event, units: [] })),
     ...congressEvents(before, now).map((event) => ({ ...event, units: [] })),
+    ...historyEvents(before, now).map((event) => ({ ...event, units: [] })),
   ];
 }
 
@@ -405,6 +408,8 @@ export function describeAlert(
       return `The Congress has rejected the resolution against ${nation ? who : "you"}.`;
     case "voteLapsed":
       return "The vote of the Congress has ended without a result.";
+    case "question":
+      return "An event of history waits for your decision. It is under History.";
     case "embargoOver":
       return "The embargo of the Congress on you is over.";
     case "becameVassal":

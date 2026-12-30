@@ -18,7 +18,7 @@ import (
 // What follows the number is the fingerprint of a match that the tests play with these rules. If you forget to raise the
 // version, TestVersionIsRaisedWithTheRules fails and says what to write here. It cannot notice a rule that its match does not
 // touch, so then raise the number yourself and leave the fingerprint.
-const Version = "4-3dc815dec93d"
+const Version = "5-a059454d2a8d"
 
 // New returns the rules of this program with some game data.
 func New(set *content.Set) match.Rules {

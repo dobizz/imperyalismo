@@ -47,6 +47,8 @@ func (c *copies) of(view *pb.ViewSnapshot) *pb.ViewSnapshot {
 		Congress:       part(was.Congress, had.Congress, view.Congress),
 		Blockades:      part(was.Blockades, had.Blockades, view.Blockades),
 		Scoreboard:     part(was.Scoreboard, had.Scoreboard, view.Scoreboard),
+
+		HistoricalEvents: part(was.HistoricalEvents, had.HistoricalEvents, view.HistoricalEvents),
 	}
 	c.last, c.copy = view, now
 	return now

@@ -44,6 +44,8 @@ type Level struct {
 	Ask       int64 // Percent of the worth.
 	Curiosity int64 // Thousandths of a ducat a minute.
 	PactMight int64 // Percent.
+	// WeighsEvents is 1 if it answers historical events by what they are worth to it, and 0 if it does what history did.
+	WeighsEvents int64
 }
 
 // ErrLevels reports balance numbers of bots that are missing or make no sense.
@@ -91,6 +93,7 @@ var numbers = []number{
 	{"ask_percent", 80, 120, func(l *Level) *int64 { return &l.Ask }, false},
 	{"study_worth", 0, 10_000, func(l *Level) *int64 { return &l.Curiosity }, false},
 	{"pact_might_percent", 0, 1000, func(l *Level) *int64 { return &l.PactMight }, false},
+	{"weighs_events", 0, 1, func(l *Level) *int64 { return &l.WeighsEvents }, false},
 }
 
 // LevelOf returns how a level plays by the balance numbers of the content. One that is not known plays like medium.

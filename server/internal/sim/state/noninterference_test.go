@@ -2723,6 +2723,24 @@ var leaks = map[string]leak{
 			}
 		})
 	},
+	"the historical events of others": func(p *pair, s *side, batch []delivery) []delivery {
+		// In the feed, because no view comes between the answer and the end of a short run.
+		view, book := &pb.HistoricalEvents{}, eventBook{s.State()}
+		for _, rival := range p.rivals {
+			for _, x := range book.Questions(rival) {
+				view.Questions = append(view.Questions, &pb.EventQuestion{Event: x.Event.Key})
+			}
+			for _, x := range book.Happened(rival) {
+				view.Happened = append(view.Happened, &pb.HistoricalEvent{Event: x.Event.Key, Choice: x.Answer})
+			}
+		}
+		for i := range batch {
+			if batch[i].what == "feed" {
+				batch[i].data = append(batch[i].data, p.encode(view)...)
+			}
+		}
+		return batch
+	},
 	"the tributes of others": func(p *pair, s *side, batch []delivery) []delivery {
 		return p.changeView(batch, func(view *pb.ViewSnapshot) {
 			view.Vassalages = &pb.Vassalages{}

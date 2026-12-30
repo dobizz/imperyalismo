@@ -45,6 +45,7 @@ type client struct {
 	vassalages  *pb.Vassalages
 	congress    *pb.Congress
 	scoreboard  *pb.Scoreboard
+	events      *pb.HistoricalEvents
 	blockades   *pb.Blockades
 	relations   []*pb.Relation // By nation.
 	treaties    *pb.Treaties
@@ -221,8 +222,8 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			reach: view.GetSupplyReach(), obligations: view.GetObligations(), peace: view.GetPeaceTalks(),
 			minors:     slices.Clone(view.GetMinorNations()),
 			vassalages: view.GetVassalages(), congress: view.GetCongress(), blockades: view.GetBlockades(),
-			scoreboard: view.GetScoreboard(),
-			relations:  slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
+			scoreboard: view.GetScoreboard(), events: view.GetHistoricalEvents(),
+			relations: slices.Clone(view.GetRelations()), treaties: view.GetTreaties(),
 		}
 		if err := c.applyOccupations(&pb.OccupationDelta{Occupations: view.GetOccupations()}); err != nil {
 			return err
@@ -366,6 +367,12 @@ func (c *client) apply(message *pb.ServerMessage) error {
 			return errors.New("the Congress did not change")
 		}
 		c.congress = o
+	}
+	if o := delta.GetHistoricalEvents(); o != nil {
+		if proto.Equal(c.events, o) {
+			return errors.New("the historical events did not change")
+		}
+		c.events = o
 	}
 	if o := delta.GetScoreboard(); o != nil {
 		if proto.Equal(c.scoreboard, o) {
@@ -769,7 +776,7 @@ func (c *client) same(d *client) bool {
 		proto.Equal(c.warfare, d.warfare) && proto.Equal(c.reach, d.reach) &&
 		proto.Equal(c.obligations, d.obligations) && proto.Equal(c.peace, d.peace) && proto.Equal(c.vassalages, d.vassalages) && proto.Equal(c.treaties, d.treaties) &&
 		proto.Equal(c.congress, d.congress) && proto.Equal(c.blockades, d.blockades) &&
-		proto.Equal(c.scoreboard, d.scoreboard) &&
+		proto.Equal(c.scoreboard, d.scoreboard) && proto.Equal(c.events, d.events) &&
 		slices.EqualFunc(c.relations, d.relations, equalRelations) && slices.EqualFunc(c.minors, d.minors, equalMinors) &&
 		maps.EqualFunc(c.occupations, d.occupations, func(a, b *pb.Occupation) bool { return proto.Equal(a, b) })
 }

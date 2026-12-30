@@ -33,6 +33,19 @@ func (o eventOrder) apply(
 	return kernel.Accepted, err
 }
 
+// eventBook shows vision the historical events, each nation only those that it may know of.
+type eventBook struct{ state *State }
+
+func (b eventBook) Questions(nation world.NationID) []events.Question {
+	return b.state.Events.Questions(b.state.eventMatch(), nation)
+}
+
+func (b eventBook) Happened(nation world.NationID) []events.Occurrence {
+	return b.state.Events.Happened(b.state.eventMatch(), nation)
+}
+
+func (b eventBook) Revision() uint64 { return b.state.Events.Revision() }
+
 func (s *State) eventMatch() events.Match {
 	return events.Match{
 		World: s.World, Ledger: s.Ledger, Relations: s.Relations, Calendar: s.Calendar,

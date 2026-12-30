@@ -74,7 +74,7 @@ func (r *record) String() string {
 	maps.DeleteFunc(talk, func(kind string, _ int) bool {
 		return !slices.Contains([]string{
 			"ProposeTreaty", "CounterTreaty", "AcceptTreaty", "CloseTreatyProposal", "DeclareWar", "AnswerCall", "OpenConference",
-			"SetDemands", "AnswerConference", "SubsidizeMinorNation",
+			"SetDemands", "AnswerConference", "SubsidizeMinorNation", "ChooseEvent",
 		}, kind)
 	})
 	return fmt.Sprintf("commands: %s\nterms in force: %s\nrefused: %d, repeated within an hour: %d", list(talk), list(r.kinds), len(r.refused), r.repeated)

@@ -71,7 +71,7 @@ func TestNumbersOfLevelsThatMakeNoSense(t *testing.T) {
 		}
 		return set
 	}
-	for _, tt := range [][2]string{{"interval_ticks", "0"}, {"interval_ticks", "3001"}, {"proposals", "0"}, {"war_cause", "2"}, {"spies", ""}} {
+	for _, tt := range [][2]string{{"interval_ticks", "0"}, {"interval_ticks", "3001"}, {"proposals", "0"}, {"war_cause", "2"}, {"weighs_events", "2"}, {"spies", ""}} {
 		key := "bot_hard_" + tt[0]
 		set := with(key, tt[1])
 		if err := bots.CheckLevels(set); !errors.Is(err, bots.ErrLevels) || !strings.Contains(fmt.Sprint(err), key) {

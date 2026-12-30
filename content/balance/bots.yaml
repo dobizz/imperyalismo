@@ -210,3 +210,13 @@
   value: 100
 - key: bot_insane_pact_might_percent # might of a neighbour, in percent of its own, from which on it proposes a non-aggression pact
   value: 100
+
+# Historical events. No leaning shifts this.
+- key: bot_easy_weighs_events # 1 if it answers a historical event by what the choices are worth to it, 0 if it takes the default
+  value: 0
+- key: bot_medium_weighs_events # 1 if it answers a historical event by what the choices are worth to it, 0 if it takes the default
+  value: 0
+- key: bot_hard_weighs_events # 1 if it answers a historical event by what the choices are worth to it, 0 if it takes the default
+  value: 1
+- key: bot_insane_weighs_events # 1 if it answers a historical event by what the choices are worth to it, 0 if it takes the default
+  value: 1

@@ -101,6 +101,9 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | War points or demands in a peace conference reveal hidden units or land | Points count only what both sides can know. A conference is told only to the sides of the war, see [below](#what-war-points-and-a-peace-conference-show) |
 | A move of the capital, or where it is now | Sent only to its nation. Others can conclude it only from a siege, a peace conference or cargo of their own, see [below](#what-a-move-of-the-capital-shows) |
 | Scores reveal army size | Broad bands, 6 hours old, also for the own nation, see [below](#what-the-scores-show) |
+| A historical event tells which of its conditions held | Only actors hear of it, and others than the one that is asked only if no condition is a secret and it has changed something of theirs, see [below](#what-historical-events-show) |
+| A question, or the answer to it, tells what another nation decides | Sent only to the nation that is asked |
+| A refused answer to an event reveals that it asks somebody else | An event of another nation, one that does not exist and one that is over give the identical `INVALID_TARGET` |
 | Sounds or alerts from hidden places | Sent only when the source is visible |
 | An email tells more than the game, or tells somebody else | Only numbers by kind from the player's own journal, and no names, see [below](#what-an-alert-shows) |
 | Online status | Never shown to rivals |
@@ -460,6 +463,32 @@ Each player nation has a journal, from which the ["while you were away" report](
 - **The last visit** of a player is in the database with the seat, not in the simulation. Only the report of that player and the [caretaker](#what-a-caretaker-shows) use it. No answer of the server tells it to others.
 
 The journal is one of the deliveries that the non-interference test compares, and one of the planted leaks is in a journal.
+
+### What historical events show
+
+An [event](gameplay.md#historical-events) happens when its conditions hold, and the content is public. So whoever hears of one learns that they held. `events.Happened` decides who hears of it, by the same rule for all events:
+
+- **The nation that is asked**, the first actor, always knows of its events, sees the question and its own answer, and whether that was the default.
+- **Any other actor** hears of it only if both hold:
+  - **It has changed something that this nation sees anyway:** its own goods or money, its units, or how it stands with another. It is told the tick of that change, not of the event. A loss of nothing, because there was nothing left, is no change.
+  - **No condition is a secret to it**, by the table below. One that is hides the event for good, whatever else it changes.
+- **A nation that is no actor** hears nothing, and neither does an actor that fails one of the two. It sees the change itself, for example money that came, as it would without this rule.
+- **Nobody is told** that another nation is or was asked, what it chose, or that it let the time pass. An actor can conclude the choice from what the event did to it, because the choices are public.
+
+| Condition | An actor that is not asked may learn that it held |
+| --- | --- |
+| `reputation_at_least` | Yes. Reputations are public |
+| `owns_province` | Yes. Who has which land at the start is public, and the change that the actor sees tells the rest |
+| `relation_at_least` | Only one of the two nations |
+| `stock_at_least`, `treasury_at_least` | Only the nation itself |
+| `event_happened` | Only who knows of the other event. That one has not happened is never told |
+| Any other | No, until somebody decides it in `mayKnow` |
+
+**What this costs:** some actors never hear of an event that touches them, because it depends on a secret of another. `TestActorsThatNeverHear` lists them, so the author of an event sees it. England hears nothing of the Seven Years' War, for example, because it depends on how France and Austria stand.
+
+**What others can conclude**, and we accept: `owns_province` tells an actor that the first one still holds a certain province in that year, or does not. It learns this once, only of a province that the public content names, and only when the event reaches it.
+
+The journal and the alerts come from the view, so they tell no more.
 
 ### What an alert shows
 

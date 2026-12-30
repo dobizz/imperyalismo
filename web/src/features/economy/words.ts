@@ -175,6 +175,7 @@ export function describeStage(stage: SolvencyStage): string {
 
 // A refusal says little on purpose, so these name what the reason may be.
 const INVALID_TARGETS: Partial<Record<string, string>> = {
+  chooseEvent: "Nothing was decided. The event does not wait for your decision any more.",
   queueBuilding:
     "The building was not ordered. The province has no place for it any more, or is no longer yours.",
   moveConstruction: "The order was not moved. It is finished, cancelled or no longer yours.",

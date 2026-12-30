@@ -66,6 +66,7 @@ var parts = []func(*plan){
 	(*plan).tidy,
 	(*plan).feed,
 	(*plan).staySolvent,
+	(*plan).answerEvents,
 	(*plan).negotiate,
 	(*plan).arm,
 	(*plan).supply,

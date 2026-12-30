@@ -52,6 +52,7 @@ function view(...units: Unit[]): View {
     eliminated: new Map(),
     congress: null,
     scoreboard: null,
+    historicalEvents: null,
     treaties: [],
   };
 }

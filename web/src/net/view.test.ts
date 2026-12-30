@@ -181,6 +181,7 @@ test("an empty delta changes only the tick", () => {
     "annexed",
     "congress",
     "scoreboard",
+    "historicalEvents",
     "treaties",
   ] as const) {
     expect(after[part]).toBe(before[part]);
@@ -1037,6 +1038,21 @@ test("a delta replaces the standings", () => {
   );
   expect(after.scoreboard).toMatchObject({ tick: 6, nations: [nations[1]], seasons });
   expect(after.scoreboard?.nations).toHaveLength(1);
+});
+
+test("a delta replaces the historical events", () => {
+  expect(fromSnapshot(create(ViewSnapshotSchema)).historicalEvents).toBeNull();
+  const happened = [{ event: "plague", tick: 5 }];
+  const questions = [{ event: "plague", choices: ["flee", "stay"], deadlineTick: 9 }];
+  const before = fromSnapshot(
+    create(ViewSnapshotSchema, { historicalEvents: { happened, questions } }),
+  );
+  expect(before.historicalEvents).toMatchObject({ happened, questions });
+  expect(applyDelta(before, delta({})).historicalEvents).toBe(before.historicalEvents);
+  const answered = { happened: [{ event: "plague", tick: 5, choice: "stay" }] };
+  const after = applyDelta(before, delta({ historicalEvents: answered })).historicalEvents;
+  expect(after).toMatchObject(answered);
+  expect(after?.questions).toEqual([]);
 });
 
 test("minor nations change one by one", () => {

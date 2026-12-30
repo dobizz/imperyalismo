@@ -370,6 +370,22 @@ func TestWhatAJournalTells(t *testing.T) { //nolint:maintidx // A table.
 			want: []About{{Kind: CargoLost, Thing: "wool"}, {Kind: CargoLost, Thing: "wool", Nation: "nation_c"}, {Kind: CargoCaptured, Thing: "coal"}},
 		},
 		{name: "the end of an embargo on another", old: congress("b"), after: congress("lifted b")},
+		{
+			name: "a historical event asks", after: history(5, "", "e"),
+			want: []About{{Kind: HistoryQuestion, Thing: "e"}},
+		},
+		{
+			name: "the answer to a historical event", old: history(5, "", "e"), after: history(5, "second"),
+			want: []About{{Kind: HistoryDecided, Thing: "e", Topic: 2, Reason: ChosenByUs}},
+		},
+		{
+			name: "no answer to a historical event", old: history(5, "", "e"), after: history(5, "by default"),
+			want: []About{{Kind: HistoryDecided, Thing: "e", Topic: 1, Reason: ByDefault}},
+		},
+		{name: "a historical event that asks no more, because the other nation is gone", old: history(5, "", "e"), after: history(5, "")},
+		{name: "a historical event", after: history(5, ""), want: []About{{Kind: HistoryHappened, Thing: "e"}}},
+		{name: "the same historical event", old: history(5, ""), after: history(5, "")},
+		{name: "a historical event once more", old: history(5, ""), after: history(9, ""), want: []About{{Kind: HistoryHappened, Thing: "e"}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			v := *v // The tick is its own.
@@ -388,6 +404,19 @@ func TestWhatAJournalTells(t *testing.T) { //nolint:maintidx // A table.
 			}
 		})
 	}
+}
+
+// history returns a page with event "e", what was chosen in it, and the events that wait for an answer.
+func history(tick uint32, choice string, open ...string) pages {
+	e := &pb.HistoricalEvent{Event: "e", Tick: tick, Choice: choice}
+	if choice == "by default" {
+		e.Choice, e.ByDefault = "first", true
+	}
+	view := &pb.HistoricalEvents{Happened: []*pb.HistoricalEvent{e}}
+	for _, key := range open {
+		view.Questions = append(view.Questions, &pb.EventQuestion{Event: key, Choices: []string{"first", "second"}, DefaultChoice: "first"})
+	}
+	return pages{events: view}
 }
 
 func blockaded(province string, by ...string) pages {

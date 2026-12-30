@@ -103,6 +103,7 @@ func TestCatalogue(t *testing.T) {
 		t.Errorf("%d provinces and %d goods, want %d and %d", len(got.Provinces), len(got.Goods), land, goods)
 	}
 	checkGovernance(t, set, got)
+	checkEvents(t, set, got)
 	move := got.Movement
 	galleys := slices.Contains(move.Ships, "galleys")
 	if len(move.LandCosts) != world.TerrainCount || len(move.SeaCosts) != world.TerrainCount || !galleys ||
@@ -191,5 +192,53 @@ func checkTechs(t *testing.T, set *content.Set, got catalogueView) {
 	want := calendarView{FirstYear: 1500, YearTicks: map[string]int64{"0": 43200, "7": 10080, "14": 20160, "30": 43200}}
 	if !reflect.DeepEqual(got.Calendar, want) {
 		t.Errorf("calendar = %+v", got.Calendar)
+	}
+}
+
+// checkEvents compares the historical events. A player reads whatever may happen, but not under which conditions.
+func checkEvents(t *testing.T, set *content.Set, got catalogueView) {
+	t.Helper()
+	events := 0
+	for range set.Events.All() {
+		events++
+	}
+	if len(got.Events) != events {
+		t.Errorf("%d events, want %d", len(got.Events), events)
+	}
+	at := slices.IndexFunc(got.Events, func(e historyView) bool { return e.Key == "thirty_years_war" })
+	war, _ := set.Events.Get("thirty_years_war")
+	embargo, _ := set.Balance.Get("relation_embargo")
+	gift, _ := set.Balance.Get("relation_gift")
+	want := historyView{
+		namedView: namedView{war.Key, war.Name}, Text: war.Text, Sources: war.Sources,
+		Effects: []eventEffectView{
+			{Kind: "lose_good", Nation: "austria", Good: "grain", Percent: 15},
+			{Kind: "lose_good", Nation: "denmark", Good: "grain", Percent: 10},
+		},
+		Choices: []choiceView{
+			{namedView{"crush_the_revolt", war.Choices[0].Name}, []eventEffectView{
+				{Kind: "relation", Nation: "austria", Other: "denmark", Points: embargo.Value},
+				{Kind: "units", Nation: "austria", Unit: "pikemen", Province: "vienna", Count: 2},
+			}},
+			{namedView{"keep_the_promise", war.Choices[1].Name}, []eventEffectView{
+				{Kind: "relation", Nation: "austria", Other: "denmark", Points: gift.Value},
+			}},
+		},
+	}
+	if !reflect.DeepEqual(got.Events[at], want) {
+		t.Errorf("event = %+v\nwant    %+v", got.Events[at], want)
+	}
+	for _, e := range got.Events {
+		event, _ := set.Events.Get(e.Key)
+		if event.Ahistorical != (e.Explanation != "") {
+			t.Errorf("%s does not say where the game differs from history", e.Key)
+		}
+		for i, c := range event.Choices {
+			for j, effect := range c.Effects {
+				if effect.Kind == content.EffectTransferMoney && (e.Choices[i].Effects[j].Amount != effect.Money || e.Choices[i].Effects[j].Good != "") {
+					t.Errorf("%s: %+v, want %d money", e.Key, e.Choices[i].Effects[j], effect.Money)
+				}
+			}
+		}
 	}
 }

@@ -259,7 +259,7 @@ func TestOnlyChosenKindsAreSent(t *testing.T) {
 
 	want := map[string]string{
 		store.AlertWar: "Wars, notices of war and calls to arms: 4", store.AlertSiege: "Sieges of your towns: 2",
-		store.AlertInsolvency: "Insolvency and bankruptcy: 2", store.AlertProposal: "Proposals that wait for your answer: 1",
+		store.AlertInsolvency: "Insolvency and bankruptcy: 2", store.AlertProposal: "Proposals and questions that wait for your answer: 1",
 	}
 	for _, kind := range everything {
 		p.exec("DELETE FROM alert_settings")
@@ -530,7 +530,7 @@ func TestMessageNamesNobody(t *testing.T) {
 	want := `This happened to your nations in Imperyalismo while you were away.
 
 - Wars, notices of war and calls to arms: 3
-- Proposals that wait for your answer: more than 99
+- Proposals and questions that wait for your answer: more than 99
 https://play.example/match/m2
 
 - Wars, notices of war and calls to arms: 7

@@ -9,9 +9,12 @@ export function PanelButton({
   name,
   panels,
   button,
+  waiting = 0,
 }: {
   name: string;
   panels: Panels;
+  /** How many things in the panel wait for an answer of the player. */
+  waiting?: number;
   /** Gets the focus back when the panel closes. */
   button: RefObject<HTMLButtonElement | null>;
 }) {
@@ -22,9 +25,11 @@ export function PanelButton({
       ref={button}
       className="button quiet"
       aria-expanded={open}
+      aria-label={waiting > 0 ? `${name} (${waiting}), waiting for you` : undefined}
       onClick={() => panels.show(open ? "" : name)}
     >
       {name}
+      {waiting > 0 && ` (${waiting})`}
     </button>
   );
 }

@@ -9,6 +9,7 @@ import { MatchStore } from "../../net/matchStore";
 import { useBrowserAlerts } from "../account/browserAlerts";
 import { DiplomacyPanel } from "../diplomacy/DiplomacyPanel";
 import { EconomyPanel } from "../economy/EconomyPanel";
+import { HistoryPanel } from "../history/HistoryPanel";
 import { useNations } from "../lobby/useNations";
 import { MarketPanel } from "../market/MarketPanel";
 import { Events } from "../military/Events";
@@ -67,6 +68,7 @@ function PlayedMatch({ id, bridge }: { id: string; bridge: EventBridge }) {
           <DiplomacyPanel store={store} bridge={bridge} panels={panels} />
           <OrdersPanel store={store} bridge={bridge} panels={panels} />
           <KnowledgePanel match={id} store={store} bridge={bridge} panels={panels} />
+          <HistoryPanel match={id} store={store} bridge={bridge} panels={panels} />
           <Report store={store} bridge={bridge} panels={panels} />
           <SoundControls />
           <Leave {...{ match, bridge, nationName }} />

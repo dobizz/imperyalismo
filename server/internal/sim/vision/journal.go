@@ -133,6 +133,16 @@ const (
 	// CargoCaptured from others. The view does not say from whom.
 	CargoCaptured
 
+	// These are about a historical event, whose key is the thing.
+
+	// HistoryQuestion is one that asks the nation to choose. It waits.
+	HistoryQuestion
+	// HistoryHappened is one that asked the nation nothing.
+	HistoryHappened
+	// HistoryDecided is a question that got an answer. The topic is the place of the choice in the event, from 1, and the
+	// reason is ChosenByUs or ByDefault.
+	HistoryDecided
+
 	entryKinds = iota
 )
 
@@ -152,9 +162,10 @@ func (k EntryKind) Importance() Importance {
 	switch {
 	case k == Liquidated, k == CongressAccused, k == CongressAgainst:
 		return Critical
-	case k == NationEliminated, k == CongressVote, k == CongressDecided, k == PortBlockaded, k == CargoLost:
+	case k == NationEliminated, k == CongressVote, k == CongressDecided, k == PortBlockaded, k == CargoLost,
+		k == HistoryQuestion, k == HistoryDecided:
 		return Important
-	case k == CongressEmbargoOver, k == CargoCaptured:
+	case k == CongressEmbargoOver, k == CargoCaptured, k == HistoryHappened:
 		return Normal
 	case k <= LoanDefault:
 		return Critical
@@ -175,7 +186,9 @@ func (k EntryKind) Lasts() bool {
 	return k.waits()
 }
 
-func (k EntryKind) waits() bool { return k == CallWaiting || k == ProposalWaiting || k == CongressVote }
+func (k EntryKind) waits() bool {
+	return k == CallWaiting || k == ProposalWaiting || k == CongressVote || k == HistoryQuestion
+}
 
 // The reasons of entries, by kind. That of RuleFailed is a [orders.Outcome], and that of MissionDone one of the numbers
 // of pb.SpyOutcome.
@@ -205,6 +218,13 @@ const (
 	Unprotected
 )
 
+const (
+	// ChosenByUs is a choice that the nation made.
+	ChosenByUs uint8 = iota + 1
+	// ByDefault is what applied because it made none in time.
+	ByDefault
+)
+
 // Counter is the reason of a proposal that answers one of the nation.
 const Counter uint8 = 1
 
@@ -213,7 +233,7 @@ type About struct {
 	Kind          EntryKind
 	Nation, Enemy string
 	Province      string
-	// Thing is the key of a good, building, unit or technology.
+	// Thing is the key of a good, building, unit, technology or historical event.
 	Thing string
 	// Rule is the number of the standing order that it is about, or that did it.
 	Rule          uint32

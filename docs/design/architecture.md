@@ -279,7 +279,8 @@ All levels play with the brain in `internal/bots/planner`. Where this text gives
 - **Growth:** mines for gold and silver, farms, surveys of one province at a time, some luxuries, and artisans where hands are short and luxuries are there. **Research** takes one technology at a time, the one that earns most for its price, if it pays within 72 hours. The [leaning](#leanings) to learning lets it study others too. Once nearly all slots of the land are used, insane also buys luxuries and trains up to a fifth of the people as artisans.
 - **Trade:** it buys what it lacks for up to 1.3 times its worth, food for up to 3 times, and sells what is beyond its own stock, 60 units of most goods, for what it is worth. The [leaning](#leanings) to trade keeps less and asks for less. The worth of a good comes from the labour and goods in it, or from the prices of the last 48 hours within limits. It never counts on an answer.
 - **Spies:** only insane has any, and only with ten times their price to spare. They steal a technology if the money and time that this saves on average are worth more than the mission: first from nations that have it by their history, then from those that it likes least, never from partners, and not twice where there was nothing. The others watch for spies at home. One of them scouts a town that nobody sees before the nation declares war for it, and the declaration waits for that.
-- **Not yet:** the view does not show events that wait for a choice, so the default applies. It does not use where deposits can be, which is in the game data but not in the public catalogue.
+- **Historical events:** a question is answered at the next decision. Easy and medium take the default. Hard and insane (`weighs_events`) add up what each choice brings their own nation: goods and money at their worth, units at their price, and a point of relation as a ducat. The default wins a tie. What it costs others does not count.
+- **Not yet:** it does not use where deposits can be, which is in the game data but not in the public catalogue.
 
 #### Units
 
@@ -352,7 +353,7 @@ A caretaker is not always the better choice for a nation that is losing a war. I
 
 ### Levels
 
-What tells the levels apart is in `content/balance/bots.yaml`, and `bots.LevelOf` reads it. The last four numbers of a level are the same for all of them: only the [leanings](#leanings) change those. No part of the brain asks for the name of a level, only for its numbers: the interval, the planning depth of research, surveys, stores of food and luxuries, the size of the army and its garrisons, embassies, open proposals, courted minor nations, resolutions, when, on how many fronts and with how many spies it goes against others, and what it keeps, asks for, studies and wants a pact for. None is a bonus. The driver knows no other difference than the interval, and view, commands and limits are the same for all. The server does not start if a number is missing or outside its limits.
+What tells the levels apart is in `content/balance/bots.yaml`, and `bots.LevelOf` reads it. Four numbers of a level are the same for all of them, what it keeps, asks for, studies and wants a pact for: only the [leanings](#leanings) change those. No part of the brain asks for the name of a level, only for its numbers: the interval, the planning depth of research, surveys, stores of food and luxuries, the size of the army and its garrisons, embassies, open proposals, courted minor nations, resolutions, when, on how many fronts and with how many spies it goes against others, whether it weighs the choices of historical events, and those four. None is a bonus. The driver knows no other difference than the interval, and view, commands and limits are the same for all. The server does not start if a number is missing or outside its limits.
 
 A level **beats** another one in a match if its nations have the better place in the final ranking on average; the same average is half a win for both. Each match has 8 nations of each level in turn, drawn from its seed, and lasts 7 days. Each seed is played twice, the second time with the levels swapped, so both levels play each nation in the same neighbourhood. The average place counts all nations and not only the winner, who is often the largest one, and does not depend on how the scores are scaled. A level must beat the next lower one in at least 65% of 100 matches.
 
@@ -574,6 +575,12 @@ Its capital section offers to [move the capital](gameplay.md#moving-the-capital)
 - **Stolen work:** shown from the reports of the spies, which keep the latest 20.
 - **Missions:** the form offers provinces of others with their owner as last seen, and technologies whose year has come and whose prerequisites the nation knows. The server may still refuse.
 
+**The history panel** in `web/src/features/history` has the pages Decisions and Past events. Its button says how many events wait.
+
+- **Texts** come from the catalogue as they are written, with the sources and what each choice does. The view has only the keys, ticks and the answer.
+- **Deciding** is a form of radio buttons. None is chosen at first, the default is marked in words, and the time that is left is shown.
+- **An alert** beside the map says that an event waits, and for the browser it counts as a proposal.
+
 **Governance** is a page of the economy panel, in `web/src/features/governance`. It shows the load and capacity that the view has, the load of each province by its parts, unrest with the hours to a rebellion, and what another province would add.
 
 - **Estimate:** the player chooses a province of others whose town they know, from a list or by clicking the map. `rules.ts` works out its load from the view and the catalogue only, in whole numbers and rounded down as the server does. It cannot know the people there, so it starts with what every province starts with, and the player can change that. It takes the distance in a straight line, as for a province that is not connected, and counts no governor's seat. A nation without its capital measures from the first of its provinces in the order of their keys, which may be the new one.
@@ -583,10 +590,11 @@ Its capital section offers to [move the capital](gameplay.md#moving-the-capital)
 
 ### Game data to display
 
-`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 60 KB. The client shows it and decides nothing with it.
+`GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 95 KB, a third of it the texts of the historical events. The client shows it and decides nothing with it.
 
 - It holds `goods`, `buildings`, `units` (their names, class, upkeep, what they eat and use, and the technologies they need), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, how many units one order takes and how many waypoints a patrol has. `war` has the points that a declaration of war changes, with and without a cause and for broken treaties. `diplomacy` has the limits of treaties and relations, what refusing or joining a call changes, and the longest chat message. `congress` has the years from one [Congress](gameplay.md#congress) to the next and of the vote, the fewest nations and votes, and what a recognised claim and a condemnation change. `carries` says how many land units each type of ship takes aboard, for those that take any.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
+- `events` has every historical event with its name, text, sources, effects and choices, and where the game differs from history. All players can read all of them, as in the public repository. It leaves out the conditions, and says nothing about what has happened in a match.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
 

@@ -94,7 +94,7 @@ func (s *State) books() vision.Books {
 		Contracts: s.Treaties, Sieges: s.Military, Blockades: blockadeBook{s}, Standing: s.Standing, Wars: s.Wars,
 		Armies: armyBook{s}, Duties: dutyBook{s}, Relations: s.Relations, Treaties: s.Treaties, Peace: peaceBook{s},
 		Minors: s.Courts, Vassals: vassalBook{s}, Eliminations: s.Roll, Congress: congressBook{s},
-		Scoreboard: s.Board, News: newsBook{s},
+		Scoreboard: s.Board, Events: eventBook{s}, News: newsBook{s},
 	}
 }
 
