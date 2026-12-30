@@ -38,7 +38,7 @@ Replace test data with sourced history and improve the look and sound.
 
 ## P9-05: Encyclopedia
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P9-01, P6-11
 - **Files:** `web/src/features/encyclopedia`
 - **Do:** Searchable pages for goods, nations, technologies and events with sources.

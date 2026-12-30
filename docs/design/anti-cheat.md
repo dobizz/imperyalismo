@@ -488,7 +488,7 @@ An [event](gameplay.md#historical-events) happens when its conditions hold, and 
 
 **What others can conclude**, and we accept: `owns_province` tells an actor that the first one still holds a certain province in that year, or does not. It learns this once, only of a province that the public content names, and only when the event reaches it.
 
-The journal and the alerts come from the view, so they tell no more.
+The journal and the alerts come from the view, so they tell no more. The [encyclopedia](world-and-history.md#encyclopedia) has every event, but is the same for everybody and knows no match.
 
 ### What an alert shows
 

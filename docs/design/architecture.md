@@ -280,7 +280,7 @@ All levels play with the brain in `internal/bots/planner`. Where this text gives
 - **Trade:** it buys what it lacks for up to 1.3 times its worth, food for up to 3 times, and sells what is beyond its own stock, 60 units of most goods, for what it is worth. The [leaning](#leanings) to trade keeps less and asks for less. The worth of a good comes from the labour and goods in it, or from the prices of the last 48 hours within limits. It never counts on an answer.
 - **Spies:** only insane has any, and only with ten times their price to spare. They steal a technology if the money and time that this saves on average are worth more than the mission: first from nations that have it by their history, then from those that it likes least, never from partners, and not twice where there was nothing. The others watch for spies at home. One of them scouts a town that nobody sees before the nation declares war for it, and the declaration waits for that.
 - **Historical events:** a question is answered at the next decision. Easy and medium take the default. Hard and insane (`weighs_events`) add up what each choice brings their own nation: goods and money at their worth, units at their price, and a point of relation as a ducat. The default wins a tie. What it costs others does not count.
-- **Not yet:** it does not use where deposits can be, which is in the game data but not in the public catalogue.
+- **Not yet:** it does not use where deposits can be. The regions are public in the [encyclopedia](#encyclopedia), but not their weights.
 
 #### Units
 
@@ -376,7 +376,7 @@ Each playable nation has one [leaning](world-and-history.md#leanings-of-the-bots
 
 - **Limits:** a shifted number stays within the limits that hold for every level. What a level does not do at all, such as an easy bot that courts nobody, it does not learn from a leaning. The interval cannot be shifted. The server does not start if a leaning has no number, or a number shifts nothing.
 - **Whose:** only a bot plays by a leaning, also one that goes on for a person who has left the match. It changes nothing for a person who plays the nation. `planner.New` makes a brain with the leaning and `planner.Neutral` one without. A caretaker, `planner.Caretaker`, has none either, since it stands in for a person.
-- **Who knows:** the leaning is public content, like the history of the nation. The catalogue leaves it out, because no screen shows it. A view says nothing about it, nor about who is a bot.
+- **Who knows:** the leaning is public content, like the history of the nation. The page of the nation in the [encyclopedia](#encyclopedia) shows it with its reason and sources. A view says nothing about it, nor about who is a bot.
 
 **The same strength** means: a nation that a bot plays with its leaning wins neither clearly more nor clearly less than the same nation without it. It is measured in matches of 7 days with 16 nations, drawn from the seed, where each two seats in a row have the same level, all four levels in turn, and every other seat plays without its leaning. Each seed is played twice, the second time the other way round, so each nation plays both ways on the same seat among the same nations.
 
@@ -472,6 +472,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 | `DELETE /api/matches/{id}/seat` | None | 204. The player [leaves](gameplay.md#joining-late-and-leaving). In the lobby the seat is free, and if it is the host, the match is cancelled. In a match that runs or is paused a bot takes over, for good |
 | `GET /api/nations` | None | 200 `{"nations": [{"key", "name"}], "minor": [{"key", "name"}]}`. Nobody can choose a nation in `minor`. |
 | `GET /api/catalogue` | None | 200 [game data to display](#game-data-to-display) |
+| `GET /api/encyclopedia` | None | 200 what only the pages of the [encyclopedia](#encyclopedia) show |
 | `PUT /api/matches/{id}/nation` | `{"nation": "<key>"}` | 200 details |
 | `POST /api/matches/{id}/start` | None | 200 details, with `status` `starting` and a nation in every taken seat. An infinite match needs the `infinite_match` entitlement again |
 | `POST /api/matches/{id}/ticket` | None | 201 `{"ticket": "..."}`, which opens a [game socket](#game-socket) |
@@ -594,11 +595,35 @@ Its capital section offers to [move the capital](gameplay.md#moving-the-capital)
 
 `GET /api/catalogue` gives a signed-in player the names, costs, build times, upkeep, recipes and technologies from `content`, so that no number is written into the client. It is the same for everybody, says nothing about any match, and takes 95 KB, a third of it the texts of the historical events. The client shows it and decides nothing with it.
 
+The server writes the answer once, when it starts, and keeps it compressed too (`static.go`). A browser may keep it but asks each time whether it still holds (`ETag`, `no-cache`), and usually gets an empty 304.
+
 - It holds `goods`, `buildings`, `units` (their names, class, upkeep, what they eat and use, and the technologies they need), `provinces` (those on land, with their culture), `nations` (their culture), the numbers of `governance`, `artisan_cost`, `master_cost` and `movement`: the terrain costs of land units and of ships, which unit types are ships, how many units one order takes and how many waypoints a patrol has. `war` has the points that a declaration of war changes, with and without a cause and for broken treaties. `diplomacy` has the limits of treaties and relations, what refusing or joining a call changes, and the longest chat message. `congress` has the years from one [Congress](gameplay.md#congress) to the next and of the vote, the fewest nations and votes, and what a recognised claim and a condemnation change. `carries` says how many land units each type of ship takes aboard, for those that take any.
 - `techs` has every technology with its name, branch, year, prerequisites, effects and points. What a nation knows of them is only in its view.
 - `events` has every historical event with its name, text, sources, effects and choices, and where the game differs from history. All players can read all of them, as in the public repository. It leaves out the conditions, and says nothing about what has happened in a match.
 - `calendar` has the first year and the ticks of a year for each length of a match, so that the client can show which year it is.
 - Amounts are whole thousandths. In a list of costs, money has an empty `good`.
+
+### Encyclopedia
+
+What its pages say, and why they say nothing about a match, is in [world and history](world-and-history.md#encyclopedia). The code is in `web/src/features/encyclopedia`.
+
+**`GET /api/encyclopedia`** has what only its pages show: the sources, the differences from history, rulers, lands, head starts and leanings of the nations, the regions of the deposits, the years of the events and the goods that recruiting costs. It is served like the catalogue, takes 136 KB, or 32 KB compressed, and is asked for only when a page opens. So the catalogue, which every match loads, does not grow.
+
+**Addresses:** `/encyclopedia` is the index with the search, and `/encyclopedia/<good|nation|technology|event>/<key>` a page. The search runs in the client over names, texts, rulers and provinces. It ignores capitals, accents and apostrophes, and lists matches in the name first.
+
+**Every name opens its page** through one mechanism, so that a new panel needs no code for it:
+
+1. `useCatalogue` and `useNations`, the only two places that ask the server for names, put an invisible mark around each name of a good, nation, technology or event. It is made of Unicode tag characters and holds the kind and the key. It goes through sentences, lists and small letters unharmed.
+2. The client's own JSX runtime (`jsx/`, set as `jsxImportSource`) turns each marked name in the text of an element into a link. Attributes, buttons, choices of a list, SVG and text for screen readers only cannot hold a link, so there it takes the mark off.
+3. Beside a button or a list with a name stands `AboutNames`, a small link "About" to the page. In a list it is that of the chosen entry.
+
+A text with names that goes anywhere else, such as to the map or a notification, must go through `plain` first.
+
+**Over a match** a page opens in a dialog and not at its address, because leaving the address of the match would close its socket and its map. The match goes on behind it, and the panel and what is typed there stay. Links in the dialog have their addresses, so a new tab works. Escape or "Close" ends it, and the focus goes back to the name.
+
+**The check** in `testNames.ts` runs in every web test and looks at the document after each change. It fails a test that shows a mark without its link, a link where none may be, or a button or chosen entry with a name and no link near it. It sees only what a test renders. `names.test.tsx` checks that nobody else asks the server for names, and `names.spec.ts` opens a page of each kind in a running match.
+
+**Without a link:** names drawn on the map, names within the texts of the content, chat, titles of charts, notifications and emails. Buildings, units and provinces have no pages.
 
 An error is `{"error": "<code>"}`:
 
