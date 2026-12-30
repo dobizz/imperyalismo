@@ -1,4 +1,5 @@
 import { assetUrl, MANIFEST_URL, type Manifest } from "./assets";
+import type { FightEvent } from "./fights";
 import type { Drawable, Look } from "./figures";
 import { type ClientMap, decodeMap, type KnownMap } from "./worldMap";
 
@@ -19,6 +20,8 @@ export interface MapDrawing {
   showMap(map: KnownMap): void;
   /** Shows all units, in place of those before. */
   showUnits(units: SeenUnits): void;
+  /** Marks what has happened to the units that were shown last. It changes nothing about them. */
+  showFights(events: readonly FightEvent[]): void;
   /** Says that what is shown is out of date. Units stand still until the next ones, which are fresh. */
   holdUnits(): void;
 }

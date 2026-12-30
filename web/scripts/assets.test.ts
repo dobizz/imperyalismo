@@ -22,7 +22,8 @@ describe("the asset directory", () => {
   test("has every visual and sound that the design asks for", () => {
     const names = Object.keys(manifest);
     const count = (prefix: string) => names.filter((name) => name.startsWith(prefix)).length;
-    expect(count("sound.")).toBe(12);
+    expect(count("sound.")).toBe(14);
+    expect(count("effect.")).toBe(3);
     expect(count("music.")).toBe(2);
     expect(count("tile.")).toBe(12);
     for (const unit of ["infantry", "ranged", "cavalry", "artillery", "navy", "spy"]) {

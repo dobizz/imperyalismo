@@ -24,6 +24,9 @@ import {
   chunkFrontiers,
   chunkTiles,
 } from "./chunks";
+import { drawEffectSheet, EFFECT_SHEET, effectFrame, effectName } from "./effectSheet";
+import { EFFECTS } from "./effects";
+import { FightLayer } from "./FightLayer";
 import { SPRITES } from "./figures";
 import { type Heraldry, nationColours, tint } from "./heraldry";
 import {
@@ -40,6 +43,7 @@ import type { MapDrawing, MapSource } from "./mapSource";
 import { OrderLayer } from "./OrderLayer";
 import { OverlayLayer } from "./OverlayLayer";
 import { SiegeLayer } from "./SiegeLayer";
+import { sound } from "./sound";
 import {
   BORDER_FRAME,
   type Colour,
@@ -73,6 +77,9 @@ export const DEPTH = {
   fog: 25,
   towns: 30,
   lastSeen: 35,
+  /** The marks of fights are under the figures, so that they never hide a class or the colour of a nation. */
+  damage: 38,
+  attacks: 39,
   units: 40,
   orders: 45,
   sieges: 50,
@@ -180,6 +187,7 @@ export class MapScene extends Scene {
   #orders!: OrderLayer;
   #overlay!: OverlayLayer;
   #sieges!: SiegeLayer;
+  #fights!: FightLayer;
   #selected: ReadonlySet<bigint> = new Set();
   #boxMode = false;
   /** The hex that the last hover event named. */
@@ -201,6 +209,9 @@ export class MapScene extends Scene {
       for (const name of ["town.idle", "heraldry.shield", ...SPRITES.map(spriteName)] as const) {
         this.load.svg(name, assetUrl(files, name));
       }
+      for (const effect of EFFECTS) {
+        this.load.svg(effectName(effect), assetUrl(files, effectName(effect)));
+      }
       this.load.json("heraldry", assetUrl(files, "heraldry.colours"));
     });
     this.load.json("manifest", MANIFEST_URL);
@@ -217,6 +228,7 @@ export class MapScene extends Scene {
     const drawing: MapDrawing = {
       showMap: (map) => this.#show(map),
       showUnits: (units) => this.#units.show(units, performance.now()),
+      showFights: (events) => this.#fights.show(events, performance.now()),
       holdUnits: () => this.#units.hold(),
     };
     this.#source(drawing, this.#signal).catch((error) => this.#fail(error));
@@ -240,6 +252,7 @@ export class MapScene extends Scene {
     this.#placeChunks(this.#map, view, screen);
     this.#placeTowns(this.#map, view, screen);
     this.#units.draw(view, screen, performance.now());
+    this.#fights.draw(view, screen, performance.now());
     this.#orders.draw(this.#units.marks(this.#selected, zoom), zoom);
     this.#sieges.draw(zoom);
     this.#updateOverview(this.#map, performance.now());
@@ -296,6 +309,21 @@ export class MapScene extends Scene {
     }
     figures.refresh();
     this.#units = new UnitLayer(this, "units", DEPTH, (owner) => tint(this.#nationColour(owner)));
+    const effects = this.#canvasTexture("effects", EFFECT_SHEET.width, EFFECT_SHEET.height);
+    drawEffectSheet(
+      effects.context,
+      EFFECTS.map((effect) => image(effectName(effect))),
+    );
+    for (const [frame] of EFFECTS.entries()) {
+      const { x, y, width, height } = effectFrame(frame);
+      effects.add(frame, 0, x, y, width, height);
+    }
+    effects.refresh();
+    this.#fights = new FightLayer(this, "effects", DEPTH, {
+      figure: (id, zoom) => this.#units.figure(id, zoom),
+      play: (name, id) => sound.playEvent(name, id, this.#units),
+      still: window.matchMedia("(prefers-reduced-motion: reduce)"),
+    });
     this.#orders = new OrderLayer(this, DEPTH.orders);
     this.#overlay = new OverlayLayer(this, "sheet", DEPTH.overlay);
     this.#sieges = new SiegeLayer(this, DEPTH.sieges);

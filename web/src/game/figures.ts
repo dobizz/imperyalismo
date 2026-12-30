@@ -11,9 +11,13 @@ export const PLAIN = SPRITES.length;
 export const MORE = PLAIN + 1;
 export const KINDS = MORE + 1;
 
+/** The class of a type of unit, or nothing for a civilian. */
+export const classOf = (type: string): string | undefined =>
+  (classes as Readonly<Record<string, string>>)[type];
+
 /** Returns the index of the sprite for a type of unit, or PLAIN. */
 export function kindOf(type: string): number {
-  const name = (classes as Readonly<Record<string, string>>)[type];
+  const name = classOf(type);
   // Merchant ships have a class of their own, but look like ships.
   const sprite = SPRITES.findIndex((known) => known === (name === "transport" ? "navy" : name));
   return sprite < 0 ? PLAIN : sprite;

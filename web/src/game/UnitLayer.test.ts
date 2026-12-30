@@ -318,3 +318,25 @@ test("draws no unit that is aboard a ship, and does not pick it", () => {
     1n,
   ]);
 });
+
+test("says where the figure of a unit is, also as a dot, and not for one that is not on the map", () => {
+  const { units, show } = start();
+  expect(units.has(1n)).toBe(false);
+  show(
+    {
+      units: new Map([
+        [1n, unit(20, 20, "ming", "galleons")],
+        [2n, { ...unit(20), aboard: 1n }],
+        [3n, unit(20, 20, "mali")],
+      ]),
+    },
+    2000,
+  );
+  units.draw(camera, screen, 2000);
+  const { x, y } = hexCentre(20, 20);
+  expect(units.figure(1n, 1)).toEqual({ x: x - 15, y, size: 32 });
+  expect(units.figure(3n, 1)).toEqual({ x: x + 15, y, size: 32 });
+  expect(units.figure(1n, 0.1)).toEqual({ x, y, size: 70 });
+  expect([2n, 9n].map((id) => units.figure(id, 1))).toEqual([undefined, undefined]);
+  expect([2n, 9n].map((id) => units.has(id))).toEqual([true, false]);
+});

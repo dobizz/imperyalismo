@@ -5,7 +5,7 @@ import { MAP_COLUMNS, MAP_ROWS, TERRAINS } from "./worldMap";
 afterEach(() => vi.unstubAllGlobals());
 
 const { signal } = new AbortController();
-const drawing = { showUnits: vi.fn(), holdUnits: vi.fn() };
+const drawing = { showUnits: vi.fn(), showFights: vi.fn(), holdUnits: vi.fn() };
 
 test("shows the file that the manifest names", async () => {
   const files: Record<string, unknown> = {

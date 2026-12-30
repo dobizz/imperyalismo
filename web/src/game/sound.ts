@@ -1,10 +1,30 @@
 import { type AssetName, assetUrl, MANIFEST_URL, type Manifest } from "./assets";
+import { SoundLimit } from "./soundLimit";
 
 export type MusicName = Extract<AssetName, `music.${string}`>;
 /** Sounds that answer the player's own click. They tell nothing about the match. */
 export type InterfaceSound = Extract<AssetName, `sound.ui.${string}`>;
 /** Sounds of something that happens in the match. */
 export type EventSound = Exclude<Extract<AssetName, `sound.${string}`>, InterfaceSound>;
+
+/** Sounds of fights, which can come from hundreds of units at once. */
+export type CombatSound = Extract<EventSound, `sound.combat.${string}`>;
+
+/**
+ * The least time between two sounds of a kind, in milliseconds. A round of combat lasts a second, so a long
+ * fight is heard now and then and not as a constant noise.
+ */
+export const COMBAT_GAPS: Readonly<Record<CombatSound, number>> = {
+  "sound.combat.melee": 700,
+  "sound.combat.shot": 700,
+  "sound.combat.cannon": 900,
+  "sound.combat.hit": 900,
+  "sound.combat.rout": 1500,
+};
+/** How many sounds of fights play at the same time, of all kinds together. */
+export const COMBAT_VOICES = 4;
+
+const isCombat = (name: AssetName): name is CombatSound => name in COMBAT_GAPS;
 
 export interface SoundSettings {
   readonly muted: boolean;
@@ -38,6 +58,7 @@ export class SoundPlayer {
   #waitsForGesture = false;
   #manifest?: Promise<Manifest>;
   readonly #files = new Map<AssetName, Promise<AudioBuffer>>();
+  readonly #combat = new SoundLimit(COMBAT_GAPS, COMBAT_VOICES);
   #wanted?: MusicName;
   #playing?: { name: MusicName; source?: AudioBufferSourceNode };
 
@@ -102,9 +123,24 @@ export class SoundPlayer {
     if (output?.context.state !== "running" || this.#settings.muted) {
       return;
     }
-    this.#load(output.context, name).then((buffer) => {
-      start(output, buffer, output.effects);
-    }, warn);
+    const limited = isCombat(name);
+    if (limited && !this.#combat.take(name, performance.now())) {
+      return;
+    }
+    this.#load(output.context, name).then(
+      (buffer) => {
+        const source = start(output, buffer, output.effects);
+        if (limited) {
+          source.onended = () => this.#combat.release();
+        }
+      },
+      (error) => {
+        if (limited) {
+          this.#combat.release();
+        }
+        warn(error);
+      },
+    );
   }
 
   /** Opens the sound output now if the browser allows it, and otherwise at the next gesture. */

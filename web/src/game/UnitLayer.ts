@@ -31,6 +31,8 @@ const MAKE_ROOM = 90;
  */
 const DRAWN_SCREENS = 1.5;
 
+const dotSize = (zoom: number) => Math.max(DOT, SMALLEST_DOT / zoom);
+
 type Layer = GameObjects.SpriteGPULayer;
 /** A unit of the view with its ID, which says where it is drawn. */
 type Live = Drawable & { readonly id: bigint };
@@ -132,6 +134,23 @@ export class UnitLayer {
     return this.#own(there);
   }
 
+  /** Whether the newest view has a unit. */
+  has(id: bigint): boolean {
+    return this.#seen?.units.has(id) ?? false;
+  }
+
+  /** Where the figure of a unit is drawn now, and how large. Missing for one that is not on the map. */
+  figure(id: bigint, zoom: number): Slot | undefined {
+    const spot = this.#spots.get(id);
+    if (!spot) {
+      return undefined;
+    }
+    const { x, y } = this.#motion.position(id);
+    return zoom < FIGURES_FROM
+      ? { x, y, size: dotSize(zoom) }
+      : { x: x + spot.x, y: y + spot.y, size: spot.size };
+  }
+
   /** The player's own units whose figure has its middle in a box, which may reach over the seam. */
   inBox(box: Box, zoom: number): bigint[] {
     return this.#spread(zoom).flatMap(({ units, x, y }) =>
@@ -156,7 +175,7 @@ export class UnitLayer {
       const [{ id }] = units as [Live];
       const place = this.#motion.position(id);
       if (zoom < FIGURES_FROM) {
-        return { units, ...place, size: Math.max(DOT, SMALLEST_DOT / zoom) };
+        return { units, ...place, size: dotSize(zoom) };
       }
       const { x, y, size } = this.#spots.get(id) as Slot;
       return { units, x: place.x + x, y: place.y + y, size };
@@ -252,7 +271,7 @@ export class UnitLayer {
       }
       const tint = owner === NO_OWNER ? 0xffffff : this.#tint(owner);
       if (zoom < FIGURES_FROM) {
-        const size = Math.max(DOT, SMALLEST_DOT / zoom);
+        const size = dotSize(zoom);
         yield sprite(own ? OWN_DOT_FRAME : DOT_FRAME, place, size, alpha, tint);
         continue;
       }
