@@ -34,7 +34,7 @@ const (
 	storeTimeout = 5 * time.Second
 )
 
-// Store is where tickets, sessions, the chat and the visits are kept. [store.Store] implements it.
+// Store is where tickets, sessions, the chat, the visits and the requests of agents are kept. [store.Store] implements it.
 type Store interface {
 	IssueTicket(ctx context.Context, ticketHash, session []byte, match store.MatchID, lasts time.Duration) error
 	RedeemTicket(ctx context.Context, ticketHash []byte) (store.SocketTicket, error)
@@ -47,6 +47,20 @@ type Store interface {
 	SaveVisit(ctx context.Context, match store.MatchID, user store.UserID, tick int64) error
 	// CommandWithID returns the command for which a seat has used an ID, or store.ErrNotFound.
 	CommandWithID(ctx context.Context, match store.MatchID, seat int, id store.CommandID) (store.Command, error)
+	// SaveAgentChat is SaveChat for what an agent of the player writes.
+	SaveAgentChat(
+		ctx context.Context, match store.MatchID, user store.UserID, from store.AgentMessage, recipient int, body string,
+	) (store.ChatMessage, store.UserID, error)
+	Requests
+}
+
+// Requests are the commands of agents that wait for the player, see ceding.go.
+type Requests interface {
+	AgentRequest(ctx context.Context, match store.MatchID, user store.UserID, id store.CommandID) (store.AgentRequest, error)
+	AskPlayer(ctx context.Context, n store.NewAgentRequest) (store.AgentRequest, error)
+	PlayerRequest(ctx context.Context, user store.UserID, id string) (store.AgentRequest, error)
+	AnswerRequest(ctx context.Context, user store.UserID, id string, confirm bool) (store.AgentRequest, error)
+	FinishRequest(ctx context.Context, id string, result int, tick int64) error
 }
 
 // Match is a match that runs on this server, such as [match.Running].
@@ -54,6 +68,9 @@ type Match interface {
 	Attach(ctx context.Context, seat kernel.Seat, v match.Viewer) (detach func(), err error)
 	Submit(ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
 	Order(ctx context.Context, seat kernel.Seat, right store.AgentRight, id kernel.CommandID, payload []byte) (match.Ran, error)
+	Confirm(ctx context.Context, seat kernel.Seat, id kernel.CommandID, payload []byte) (match.Ran, error)
+	Cedes(ctx context.Context, seat kernel.Seat, payload []byte) (gives, unsure bool, err error)
+	Look(ctx context.Context, seat kernel.Seat) (*pb.ViewSnapshot, error)
 	Preview(ctx context.Context, seat kernel.Seat, request *pb.PreviewOrders) (*pb.OrdersPreview, error)
 	Try(ctx context.Context, seat kernel.Seat, payload []byte) (kernel.Result, error)
 	AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, visit store.Visit) (*pb.AwayReport, error)
@@ -117,7 +134,7 @@ type Gateway struct {
 	open   sync.WaitGroup
 	// newest holds the socket of each seat that has one.
 	newest map[seatKey]*socket
-	// rooms holds the chat of each match that has a socket.
+	// rooms holds the chat of each match that has a socket, or in which an agent is writing.
 	rooms map[store.MatchID]*room
 	// previews holds the seats for which a preview of the standing orders is worked out, or an order tried.
 	previews map[seatKey]bool
@@ -305,7 +322,7 @@ func (g *Gateway) forget(s *socket) {
 		delete(g.newest, s.key())
 	}
 	if s.room != nil {
-		g.leaveRoom(s)
+		g.leaveRoom(s.ticket.Match, s.room)
 	}
 }
 

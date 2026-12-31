@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
@@ -30,6 +31,13 @@ func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gat
 	}
 	page := httpapi.NewAgents(httpapi.AgentsConfig{
 		Store: s, Gate: gate, Address: cfg.MCPURL, Client: mcpserver.DefaultClient, Scopes: mcpserver.Scopes(), HasAccess: hasAccess, Logger: logger,
+		Confirm: func(ctx context.Context, user store.UserID, request string) (string, error) {
+			result, err := sockets.Confirm(ctx, user, request)
+			return strings.ToLower(strings.TrimPrefix(result.GetCode().String(), "COMMAND_RESULT_CODE_")), answerError(err)
+		},
+		Decline: func(ctx context.Context, user store.UserID, request string) error {
+			return answerError(sockets.Decline(ctx, user, request))
+		},
 	})
 	if cfg.MCPURL == "" {
 		return page, nil, nil
@@ -43,6 +51,21 @@ func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gat
 	}
 	logger.Info("agent access is on", "address", cfg.MCPURL)
 	return page, endpoint, nil
+}
+
+// answerError translates why the player could not answer a request of an agent.
+func answerError(err error) error {
+	for _, e := range [][2]error{
+		{gateway.ErrNoRequest, store.ErrNotFound},
+		{gateway.ErrNoSeat, store.ErrNotFound},
+		{gateway.ErrAnswered, store.ErrAnswered},
+		{gateway.ErrNotHere, httpapi.ErrNotRunning},
+	} {
+		if errors.Is(err, e[0]) {
+			return e[1]
+		}
+	}
+	return err
 }
 
 // agentViews shows agents what the browser of their player would get, from the matches that run on this server.
@@ -117,13 +140,23 @@ func (o agentOrders) Try(ctx context.Context, at mcpserver.Acting, command *pb.C
 	return result, orderError(err)
 }
 
+func (o agentOrders) Say(ctx context.Context, at mcpserver.Acting, id string, say *pb.SendChat) (pb.ChatResultCode, error) {
+	code, err := o.gateway.Say(ctx, agentSeat(at), id, say)
+	return code, orderError(err)
+}
+
 func agentSeat(at mcpserver.Acting) gateway.AgentSeat {
 	return gateway.AgentSeat{Match: at.Match, User: at.User, No: at.No, Right: at.Right}
 }
 
 // orderError says for the endpoint why the gateway did not take a command.
 func orderError(err error) error {
+	if held, ok := errors.AsType[*gateway.Held](err); ok {
+		return &mcpserver.Held{State: string(held.State), Until: held.Until}
+	}
 	switch {
+	case errors.Is(err, gateway.ErrTooManyRequests):
+		return mcpserver.ErrTooManyRequests
 	case errors.Is(err, gateway.ErrNoSeat), errors.Is(err, gateway.ErrNotAllowed):
 		return mcpserver.ErrNoSeat
 	case errors.Is(err, gateway.ErrNotHere):

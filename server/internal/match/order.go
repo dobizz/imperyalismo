@@ -25,12 +25,24 @@ type waiter struct {
 //
 // After any other error the command may still run. Give it again with the same ID to learn what became of it.
 func (m *Match) Order(ctx context.Context, seat kernel.Seat, right store.AgentRight, id kernel.CommandID, payload []byte) (Ran, error) {
+	return m.await(ctx, seat, pendingCommand{source: store.SourceMCP, agent: &right, contact: true}, id, payload)
+}
+
+// Confirm is [Match.Submit] for a command that the player of a seat has confirmed outside of the match, at a page without a
+// socket. So it waits like [Match.Order]. It is a command of the player, whatever thought of it, and counts as one in the log.
+// If it is accepted, a caretaker of the seat goes, and stays away as after a visit, though a restart forgets that.
+func (m *Match) Confirm(ctx context.Context, seat kernel.Seat, id kernel.CommandID, payload []byte) (Ran, error) {
+	return m.await(ctx, seat, pendingCommand{source: store.SourceWeb, contact: true}, id, payload)
+}
+
+// await gives the match a command and waits for its result as Order describes.
+func (m *Match) await(ctx context.Context, seat kernel.Seat, from pendingCommand, id kernel.CommandID, payload []byte) (Ran, error) {
 	w := &waiter{seat: seat, id: id, told: make(chan Ran, 1)}
 	defer func() {
 		// An error means that the match has ended.
 		_ = m.call(context.WithoutCancel(ctx), func() { m.waiters = withoutWaiter(m.waiters, w) })
 	}()
-	receipt, err := m.submit(ctx, seat, pendingCommand{source: store.SourceMCP, agent: &right}, id, payload, func() error {
+	receipt, err := m.submit(ctx, seat, from, id, payload, func() error {
 		if m.config.Over != nil && m.config.Over(seat) != nil {
 			return ErrGameOver
 		}
@@ -105,4 +117,17 @@ func (m *Match) Try(ctx context.Context, seat kernel.Seat, payload []byte) (kern
 		return err
 	})
 	return result, err
+}
+
+// Cedes says whether a command from a seat would give away the land of its nation or put it under another one. gives is certain.
+// unsure means that nobody can say it yet. The seat must come from the server. The errors are those of [Match.Look].
+func (m *Match) Cedes(ctx context.Context, seat kernel.Seat, payload []byte) (gives, unsure bool, err error) {
+	err = m.ask(ctx, seat, func() error {
+		if m.config.Cedes == nil {
+			return ErrNoView
+		}
+		gives, unsure = m.config.Cedes(seat, payload)
+		return nil
+	})
+	return gives, unsure, err
 }

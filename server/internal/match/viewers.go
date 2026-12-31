@@ -98,8 +98,8 @@ func (m *Match) forget(watching *viewer) bool {
 // noteOutcomes keeps the results of a tick for the viewers and agents that they belong to.
 func (m *Match) noteOutcomes(tick kernel.Tick) {
 	for _, o := range m.config.Commands.Outcomes() {
-		if m.byAgents[o.Sequence] {
-			delete(m.byAgents, o.Sequence)
+		if m.contacts[o.Sequence] {
+			delete(m.contacts, o.Sequence)
 			if o.Result == kernel.Accepted {
 				m.contact(o.Seat)
 			}

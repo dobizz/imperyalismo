@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -68,7 +69,7 @@ func TestAgents(t *testing.T) {
 	id := strings.TrimPrefix(path, matchesPath+"/")
 	grantPath := agentsPath + "/matches/" + id
 	s.equal("before", s.want(http.StatusOK, "alice", get, agentsPath, ""), `{"access":true,"address":"https://play.example/mcp","client":"imperyalismo-agent",`+
-		`"matches":[{"agents":[],"history":[],"id":"`+id+`","name":"Test match","open":true,"status":"running","tutorial":false}],"max_agents":2}`)
+		`"matches":[{"agents":[],"history":[],"id":"`+id+`","name":"Test match","open":true,"requests":[],"status":"running","tutorial":false}],"max_agents":2}`)
 
 	granted := overviewOf(t, s.want(http.StatusOK, "alice", put, grantPath, `{"client_id":"imperyalismo-agent","scopes":["game:chat","game:read","game:chat"],"days":7}`)).Matches[0]
 	if len(granted.Agents) != 1 || len(granted.History) != 1 {
@@ -212,6 +213,9 @@ func TestAgentsNeedASessionAndTheOrigin(t *testing.T) {
 		{post, agentsPath + "/" + missingUUID + "/pause"},
 		{post, agentsPath + "/" + missingUUID + "/resume"},
 		{del, agentsPath + "/" + missingUUID},
+		{get, agentsPath + "/matches/" + missingUUID + "/requests"},
+		{post, agentsPath + "/requests/" + missingUUID + "/confirm"},
+		{post, agentsPath + "/requests/" + missingUUID + "/decline"},
 	} {
 		s.refuse(http.StatusUnauthorized, "not_signed_in", "", route[0], route[1], "{}")
 		if route[0] == get {
@@ -225,6 +229,65 @@ func TestAgentsNeedASessionAndTheOrigin(t *testing.T) {
 			t.Errorf("%v without an origin: status = %d", route, rec.Code)
 		}
 	}
+}
+
+// An agent has asked for something that gives land away. The player sees it with the match and answers, and nobody else can.
+func TestRequestsOfAgents(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "england", "france", "mali")
+	path := s.running()
+	id := strings.TrimPrefix(path, matchesPath+"/")
+	alice := s.userOf("alice")
+	if err := s.store.GrantAgent(t.Context(), store.NewAgentGrant{User: alice, Match: store.MatchID(id), Client: "a", Scopes: []string{"game:read"}}); err != nil {
+		t.Fatal(err)
+	}
+	matches, err := s.store.AgentMatches(t.Context(), alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const shown = `{"kind": "accept", "nation": "france"}`
+	asks := func(n byte) string {
+		t.Helper()
+		r, err := s.store.AskPlayer(t.Context(), store.NewAgentRequest{
+			Match: store.MatchID(id), User: alice, Right: store.AgentRight{Grant: matches[0].Grants[0].ID, Scopes: []string{"game:read"}},
+			ID: store.CommandID{n}, Payload: []byte{n}, Shown: json.RawMessage(shown),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.ID
+	}
+	first, second := asks(1), asks(2)
+	waiting := func(player string, want int) {
+		t.Helper()
+		s.equal(player, s.want(http.StatusOK, player, get, agentsPath+"/matches/"+id+"/requests", ""), fmt.Sprintf(`{"waiting":%d}`, want))
+	}
+	waiting("alice", 2)
+	waiting("bob", 0)
+	s.refuse(http.StatusNotFound, "not_found", "alice", get, agentsPath+"/matches/x/requests", "")
+	list := overviewOf(t, s.want(http.StatusOK, "alice", get, agentsPath, "")).Matches[0].Requests
+	if len(list) != 2 || list[0].ID != first || list[0].ClientID != "a" || list[0].Confirmed || !strings.Contains(string(list[0].Shown), `"accept"`) ||
+		time.Until(list[0].ExpiresAt) < 23*time.Hour || list[0].CreatedAt.IsZero() {
+		t.Errorf("%+v", list)
+	}
+	of := func(id, answer string) string { return agentsPath + "/requests/" + id + "/" + answer }
+	for _, answer := range []string{"confirm", "decline"} {
+		s.refuse(http.StatusNotFound, "not_found", "bob", post, of(first, answer), "")
+		s.refuse(http.StatusNotFound, "not_found", "alice", post, of("x", answer), "")
+	}
+	waiting("alice", 2)
+	// Alice has not paid any more, and still can answer.
+	if got := overviewOf(t, s.want(http.StatusOK, "alice", post, of(first, "confirm"), "")); got.Result != "accepted" || len(got.Matches[0].Requests) != 1 {
+		t.Errorf("confirmed: %+v", got)
+	}
+	s.refuse(http.StatusConflict, "request_answered", "alice", post, of(first, "decline"), "")
+	if got := overviewOf(t, s.want(http.StatusOK, "alice", post, of(second, "decline"), "")); got.Result != "" || len(got.Matches[0].Requests) != 0 {
+		t.Errorf("declined: %+v", got)
+	}
+	s.refuse(http.StatusConflict, "request_answered", "alice", post, of(second, "confirm"), "")
+	waiting("alice", 0)
+	s.agents.cfg.Confirm = func(context.Context, store.UserID, string) (string, error) { return "", ErrNotRunning }
+	s.refuse(http.StatusConflict, "match_not_running", "alice", post, of(second, "confirm"), "")
 }
 
 // Somebody who may join a match that runs does not see its seats, and so not who has an agent.

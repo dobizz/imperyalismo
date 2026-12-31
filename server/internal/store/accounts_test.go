@@ -91,6 +91,9 @@ func newPlayed(t *testing.T) *played {
 				INSERT INTO agent_grants (user_id, match_id, client_id, scopes)
 				VALUES ($2, $1, 'her-agent', '{game:read}'), ($3, $1, 'his-agent', '{game:read}') RETURNING id, scopes
 			) INSERT INTO agent_grant_events (grant_id, action, scopes) SELECT id, 'granted', scopes FROM granted`, id, p.alice.ID, p.bob.ID)
+		p.exec(t, `
+			INSERT INTO agent_requests (grant_id, client_command_id, payload, shown, expires_at)
+			SELECT id, uuidv7(), 'secret', jsonb_build_object('by', client_id), now() FROM agent_grants WHERE match_id = $1`, id)
 	}
 	p.exec(t, `
 		INSERT INTO match_results (match_id, seat_no, rank, economy_score, diplomacy_score, military_score)
@@ -362,8 +365,9 @@ func TestExportUser(t *testing.T) {
 			} `json:"daily_scores"`
 			ChatMessages []struct{ Body string } `json:"chat_messages"`
 			Agents       []struct {
-				Client  string `json:"client_id"`
-				History []struct{ Action string }
+				Client   string `json:"client_id"`
+				History  []struct{ Action string }
+				Requests []struct{ Shown struct{ By string } }
 			} `json:"agent_grants"`
 			MutedSeats []int `json:"muted_seats"`
 		}
@@ -390,7 +394,8 @@ func TestExportUser(t *testing.T) {
 	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Seat.LastSeen != 41 || m.Result == nil || m.Result.Rank != 1 ||
 		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" ||
 		!slices.Equal(m.MutedSeats, []int{2}) || len(m.Agents) != 1 || m.Agents[0].Client != "her-agent" ||
-		len(m.Agents[0].History) != 1 || m.Agents[0].History[0].Action != "granted" {
+		len(m.Agents[0].History) != 1 || m.Agents[0].History[0].Action != "granted" ||
+		len(m.Agents[0].Requests) != 1 || m.Agents[0].Requests[0].Shown.By != "her-agent" {
 		t.Errorf("finished match = %+v", m)
 	}
 	// Those of her nation, and of no other.

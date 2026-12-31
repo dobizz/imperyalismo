@@ -71,12 +71,14 @@ var sideChannels = map[string][]string{
 		"sim/state TestTryTellsNothingHidden", "sim/state TestNonInterference", "gateway TestTriesCost",
 	},
 	"A repeated order of an agent tells what somebody else has ordered": {"gateway TestAnIDIsForOneOrder"},
-	"Map seed": {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
-	"Replays":  {"httpapi TestMatchResults"},
-	"A move of the capital, or where it is now": {"sim/vision TestCapitalMoveShowsOnlyToItsNation", "sim/state TestCapitalCommands", "sim/state TestNonInterference"},
-	"State hashes":                      {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
-	"Logs, metrics and debug endpoints": {"../cmd/gameserver TestServesWithoutDatabaseAndShutsDown"},
-	"Message size or timing":            {"gateway TestViewsAtAFixedPace", "sim/vision TestHiddenThingsChangeNothing"},
+	"What an agent asks its player to confirm is seen by others":        {"../cmd/gameserver TestAnAgentCannotCede"},
+	"A message shows that an agent wrote it":                            {"../cmd/gameserver TestAnAgentWritesLikeTheBrowser"},
+	"Map seed":                                                          {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
+	"Replays":                                                           {"httpapi TestMatchResults"},
+	"A move of the capital, or where it is now":                         {"sim/vision TestCapitalMoveShowsOnlyToItsNation", "sim/state TestCapitalCommands", "sim/state TestNonInterference"},
+	"State hashes":                                                      {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
+	"Logs, metrics and debug endpoints":                                 {"../cmd/gameserver TestServesWithoutDatabaseAndShutsDown"},
+	"Message size or timing":                                            {"gateway TestViewsAtAFixedPace", "sim/vision TestHiddenThingsChangeNothing"},
 }
 
 // sideChannelRows returns the first cells of the first table under "Side channels".

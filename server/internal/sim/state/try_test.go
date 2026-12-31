@@ -186,10 +186,81 @@ func tried(view *pb.ViewSnapshot) (asked []question) {
 	for _, u := range view.GetTechnology().GetUnknown()[:min(len(view.GetTechnology().GetUnknown()), 2)] {
 		technologies = append(technologies, u.GetTechnology())
 	}
+	asked = append(asked, triedInWar(view, home)...)
 	for _, t := range technologies {
 		for _, action := range []string{"queue", "move", "cancel"} {
 			add("set_research", map[string]any{"action": action, "technology": t})
 		}
 	}
+	return asked
+}
+
+// triedInWar is tried for the tools for war, diplomacy and standing orders. Each question costs a copy of the match, so there is
+// one for each thing that the answer could depend on, and not one for each way to ask.
+func triedInWar(view *pb.ViewSnapshot, home string) (asked []question) {
+	add := func(tool string, with map[string]any) {
+		with["dry_run"] = true
+		asked = append(asked, question{tool, with})
+	}
+	id := func(n uint64) string { return strconv.FormatUint(n, 10) }
+	own, foreign := "12345", "12345"
+	for _, u := range view.GetUnits() {
+		if u.GetOwner() == view.GetNation() {
+			own = id(u.GetId())
+		} else {
+			foreign = id(u.GetId())
+		}
+	}
+	units := []string{own}
+	// All over the map, so that a way or a goal can be one that only one of the two matches has.
+	for _, hex := range [][2]int{{10, 40}, {190, 60}, {300, 75}} {
+		add("order_units", map[string]any{"action": "move", "units": units, "column": hex[0], "row": hex[1]})
+	}
+	add("order_units", map[string]any{"action": "patrol", "units": units, "waypoints": []map[string]any{{"column": 200, "row": 50}}})
+	add("order_units", map[string]any{"action": "attack", "units": units, "target": foreign})
+	add("order_units", map[string]any{"action": "attack", "units": units, "target": "12345"})
+	add("order_units", map[string]any{"action": "guard", "units": units, "ward": foreign})
+	add("order_units", map[string]any{"action": "disembark", "units": units, "column": 190, "row": 60})
+	add("disband_unit", map[string]any{"unit": own})
+	for _, province := range []string{home, "venetia"} {
+		add("recruit_units", map[string]any{"action": "recruit", "province": province, "unit": "pikemen"})
+	}
+	for _, r := range view.GetEconomy().GetProvinces() {
+		if queue := r.GetRecruitment(); len(queue) > 0 {
+			add("recruit_units", map[string]any{"action": "cancel", "province": r.GetProvince(), "recruitment": queue[0].GetId()})
+			break
+		}
+	}
+	for _, nation := range []string{"venice", "ming_china", "atlantis"} {
+		for _, term := range []map[string]any{
+			{"embassy": map[string]any{"hours": 24}},
+			{"peace": map[string]any{}},
+			{"payment": map[string]any{"payer": "other", "money": 1_000_000_000_000}},
+			{"vassalage": map[string]any{"vassal": "sender", "tribute_percent": 10}},
+			{"annexation": map[string]any{"vassal": "sender"}},
+		} {
+			add("propose_treaty", map[string]any{"action": "propose", "nation": nation, "terms": []any{term}})
+		}
+		add("respond_treaty", map[string]any{"action": "accept", "nation": nation, "number": 1})
+		add("declare_war", map[string]any{"nation": nation})
+		add("peace_conference", map[string]any{"action": "open", "nation": nation})
+	}
+	for _, t := range view.GetTreaties().GetTreaties() {
+		if !t.GetSigned() {
+			add("respond_treaty", map[string]any{"action": "accept", "nation": t.GetNation(), "number": t.GetNumber()})
+			add("respond_treaty", map[string]any{"action": "close", "nation": t.GetNation(), "number": t.GetNumber()})
+			break
+		}
+	}
+	add("answer_call", map[string]any{"caller": "venice", "enemy": "ming_china", "join": true})
+	revision := uint32(1)
+	for _, c := range view.GetPeaceTalks().GetConferences() {
+		revision = max(revision, c.GetRevision())
+	}
+	add("peace_conference", map[string]any{"action": "accept", "revision": revision})
+	add("set_standing_orders", map[string]any{"action": "put", "on": true, "kind": map[string]any{
+		"stance": map[string]any{"scope": map[string]any{"province": "north_china_plain"}, "stance": "hold"},
+	}})
+	add("set_standing_orders", map[string]any{"action": "remove", "rule": 1})
 	return asked
 }

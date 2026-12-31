@@ -48,6 +48,18 @@ func (m *benchMatch) Order(context.Context, kernel.Seat, store.AgentRight, kerne
 	return match.Ran{}, match.ErrStopped
 }
 
+func (m *benchMatch) Confirm(context.Context, kernel.Seat, kernel.CommandID, []byte) (match.Ran, error) {
+	return match.Ran{}, match.ErrStopped
+}
+
+func (m *benchMatch) Cedes(context.Context, kernel.Seat, []byte) (gives, unsure bool, err error) {
+	return false, false, match.ErrNoView
+}
+
+func (m *benchMatch) Look(context.Context, kernel.Seat) (*pb.ViewSnapshot, error) {
+	return nil, match.ErrNoView
+}
+
 func (m *benchMatch) Try(context.Context, kernel.Seat, []byte) (kernel.Result, error) {
 	return 0, match.ErrNoView
 }

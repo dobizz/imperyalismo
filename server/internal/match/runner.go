@@ -79,6 +79,9 @@ type Config struct {
 	// Try may be nil. It copies the state and returns what finds out, in any goroutine, what would become of a command, and
 	// whether the seat has a nation.
 	Try func(seat kernel.Seat, payload []byte) (run func() (kernel.Result, error), ok bool, err error)
+	// Cedes may be nil. It says whether a command of a seat would give away the land of its nation or put it under another one.
+	// unsure means that nobody can say it yet.
+	Cedes func(seat kernel.Seat, payload []byte) (gives, unsure bool)
 	// Journal may be nil. It returns a copy of what a seat may read about the last days, and whether the seat has a nation.
 	Journal func(seat kernel.Seat) ([]vision.Entry, bool)
 	// Over may be nil. It returns how the game is over for a seat, or nil while its nation plays.
@@ -124,9 +127,10 @@ type Match struct {
 	// cares holds the caretakers, whose viewers are among the others.
 	cares cares
 	looks looks
-	// waiters are the agents that wait for the result of an order, and byAgents has the orders of agents that have not run yet.
+	// waiters are those who wait for the result of a command without a socket, and contacts has their commands that have not
+	// run yet.
 	waiters  []*waiter
-	byAgents map[kernel.Sequence]bool
+	contacts map[kernel.Sequence]bool
 	// snapshots holds the result of a save. It has room for the only one, so that the saver never waits.
 	snapshots    chan error
 	snapshotting bool
@@ -156,7 +160,7 @@ func Start(ctx context.Context, config Config) (*Match, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	m := &Match{
 		config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{}), log: newCommandLog(),
-		told: map[kernel.Seat]told{}, present: map[kernel.Seat]presence{}, byAgents: map[kernel.Sequence]bool{},
+		told: map[kernel.Seat]told{}, present: map[kernel.Seat]presence{}, contacts: map[kernel.Sequence]bool{},
 		snapshots: make(chan error, 1), nextSnapshot: config.Simulation.Tick() + config.SnapshotEvery,
 		hashes: hashLog{saved: make(chan error, 1)},
 	}

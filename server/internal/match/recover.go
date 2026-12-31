@@ -61,6 +61,9 @@ type Game interface {
 	// Try copies the game quickly. run says what would become of a command from a seat now, in any goroutine. ok is false for
 	// a seat without a nation.
 	Try(seat kernel.Seat, payload []byte) (run func() (kernel.Result, error), ok bool, err error)
+	// Cedes says whether a command of a seat would give away the land of its nation or put it under another one. unsure means
+	// that nobody can say it yet.
+	Cedes(seat kernel.Seat, payload []byte) (gives, unsure bool)
 }
 
 // Setup is what a new game depends on besides the rules and the game data.

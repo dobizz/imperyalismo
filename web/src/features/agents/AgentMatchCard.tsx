@@ -6,6 +6,7 @@ import { request } from "../../net/api";
 import { moment } from "../admin/moderation";
 import { useAction } from "../lobby/useAction";
 import { STORE } from "../store/store";
+import { AgentRequests } from "./AgentRequests";
 import {
   AGENTS_API,
   type Agent,
@@ -28,13 +29,14 @@ interface Props {
 /** One match: which agents may play in it, what was allowed before, and the controls for both. */
 export function AgentMatchCard({ match, agents, onChange }: Props) {
   const { busy, problem, refusal, run } = useAction(refusals);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState("");
   const heading = useId();
-  const change = (method: string, path: string, body?: unknown) => {
-    setSaved(false);
+  const change = (method: string, path: string, body?: unknown, said = t("agents.done")) => {
+    setSaved("");
     run(async () => {
-      onChange(await request<Agents>(method, `${AGENTS_API}/${path}`, body));
-      setSaved(true);
+      const answer = await request<Agents>(method, `${AGENTS_API}/${path}`, body);
+      onChange(answer);
+      setSaved(answer.result ? describeResult(answer.result) : said);
     });
   };
   const allow = (body: Grant) => change("PUT", `matches/${match.id}`, body);
@@ -46,6 +48,15 @@ export function AgentMatchCard({ match, agents, onChange }: Props) {
     <article className="notice stack" aria-labelledby={heading}>
       <h4 id={heading}>{match.name}</h4>
       {!match.open && <p>{t("agents.thisMatchIsOver")}</p>}
+      {match.requests.length > 0 && (
+        <AgentRequests
+          requests={match.requests}
+          busy={busy}
+          onAnswer={({ id }, answer) =>
+            change("POST", `requests/${id}/${answer}`, undefined, t("agents.declined"))
+          }
+        />
+      )}
       {match.open && match.agents.length === 0 && <p>{t("agents.noAgentHere")}</p>}
       {match.agents.map((agent) => (
         <div key={agent.id}>
@@ -112,7 +123,7 @@ export function AgentMatchCard({ match, agents, onChange }: Props) {
       {mayAllow && full && (
         <p className="hint">{t("agents.mostAgents", { count: agents.max_agents })}</p>
       )}
-      <p role="status">{saved && t("agents.done")}</p>
+      <p role="status">{saved}</p>
       <p role="alert">{problem}</p>
       {refusal === "agent_access_required" && (
         <p>
@@ -122,6 +133,18 @@ export function AgentMatchCard({ match, agents, onChange }: Props) {
       {match.history.length > 0 && <History events={match.history} />}
     </article>
   );
+}
+
+/** What became of a request that the player has confirmed. */
+function describeResult(result: string): string {
+  switch (result) {
+    case "accepted":
+      return t("agents.confirmed");
+    case "rate_limited":
+      return t("agents.confirmAgain");
+    default:
+      return t("agents.confirmedTooLate");
+  }
 }
 
 function Name({ of }: { of: Pick<Agent, "client_id"> }) {

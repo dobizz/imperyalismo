@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -41,7 +42,7 @@ type agentWorld struct {
 type sight struct {
 	view    *pb.ViewSnapshot
 	journal []vision.Entry
-	// try is Match.Try for the seat, with its result. It may be nil.
+	// try is what the gateway makes of Match.Try and Match.Cedes for the seat. It may be nil.
 	try func(payload []byte) (kernel.Result, error)
 }
 
@@ -73,6 +74,11 @@ func (w *agentWorld) Order(context.Context, mcpserver.Acting, *pb.Command) (*pb.
 	return nil, mcpserver.ErrNotRunning
 }
 
+// Say is never called here either: the chat is no part of a match.
+func (w *agentWorld) Say(context.Context, mcpserver.Acting, string, *pb.SendChat) (pb.ChatResultCode, error) {
+	return 0, mcpserver.ErrNotRunning
+}
+
 func (w *agentWorld) Try(_ context.Context, at mcpserver.Acting, command *pb.Command) (*pb.CommandResult, error) {
 	s, err := w.of(at.Seat)
 	if err != nil {
@@ -92,12 +98,14 @@ func summary(s sight, after uint32) *pb.AwayReport {
 	return match.Summarize(s.journal, min(kernel.Tick(after), now), now)
 }
 
+var orderScopes = []string{mcpserver.ScopeEconomy, mcpserver.ScopeMilitary, mcpserver.ScopeDiplomacy}
+
 // agentsAt is the time at which all agents call.
 var agentsAt = time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 
 // agents is one server for all tests here.
 var agents = sync.OnceValue(func() *agentWorld {
-	w := &agentWorld{Everyone: mcptest.Everyone{Match: agentMatch, Seat: 1, More: []string{mcpserver.ScopeEconomy}}, issuer: mcptest.NewIssuer(), seen: map[store.UserID]sight{}}
+	w := &agentWorld{Everyone: mcptest.Everyone{Match: agentMatch, Seat: 1, More: orderScopes}, issuer: mcptest.NewIssuer(), seen: map[store.UserID]sight{}}
 	server, err := mcpserver.New(mcpserver.Config{
 		URL: "http://localhost:8080/mcp", Issuer: w.issuer.URL, PublicURL: "http://localhost:5173", Players: w, Grants: w, Views: w, Orders: w,
 		Catalogue: mcptest.Catalogue(), HasAccess: w.HasAccess, Logger: slog.New(slog.DiscardHandler),
@@ -115,7 +123,7 @@ var agents = sync.OnceValue(func() *agentWorld {
 // player returns an agent, and what shows it a view. Two matches that are compared need the same name, because a cursor is bound
 // to it, and so must not use it at the same time.
 func (w *agentWorld) player(name string) (mcptest.Agent, func(sight)) {
-	claims := w.issuer.Claims(name, "http://localhost:8080/mcp", mcpserver.ScopeRead+" "+mcpserver.ScopeEconomy, agentsAt)
+	claims := w.issuer.Claims(name, "http://localhost:8080/mcp", mcpserver.ScopeRead+" "+strings.Join(orderScopes, " "), agentsAt)
 	return mcptest.Agent{Endpoint: w.handler, Token: w.issuer.Sign(claims)}, func(s sight) {
 		w.mu.Lock()
 		defer w.mu.Unlock()

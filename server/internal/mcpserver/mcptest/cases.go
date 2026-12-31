@@ -2,6 +2,7 @@ package mcptest
 
 import (
 	"math"
+	"slices"
 	"strconv"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
@@ -19,6 +20,13 @@ type Case struct {
 	Want  pb.CommandResultCode
 	// Before is how many times the same order has to be accepted first, to get to a limit. It may be nil.
 	Before func(Board) int
+	// Meanwhile is what the rival does first, a second before. It may be nil.
+	Meanwhile func(Board) *pb.Command
+	// NoDryRun says that the tool cannot try the order.
+	NoDryRun bool
+	// NoTick says that an agent gets the refusal without the match, and so without a tick: the order accepts what is not there, and
+	// if it came in the same moment, it could take land that nobody has asked the player about.
+	NoTick bool
 }
 
 const (
@@ -129,7 +137,9 @@ func cancelResearch(technology string) (arguments, *pb.Command) {
 // have to run in this order, each on the board of its moment. A new tool that acts, and a new action of one, needs some, or
 // TestEveryOrderHasCases in internal/mcpserver fails.
 //
-// The rival needs an offer that the player does not see, and an entry in a construction queue.
+// The rival needs an offer that the player does not see, and an entry in a construction queue. See warCases for more.
+//
+// What gives land away is not among them: the match takes it from the browser at once, and an agent has to wait for the player.
 func Cases() []Case {
 	construction := func(name string, want pb.CommandResultCode, order func(Board) (arguments, *pb.Command)) Case {
 		return Case{Name: name, Tool: "queue_construction", Order: order, Want: want}
@@ -234,18 +244,22 @@ func Cases() []Case {
 			return research(b.Own.GetTechnology().GetUnknown()[n].GetTechnology())
 		}))
 	}
-	return cases
+	return slices.Concat(recruitCases(), cases, warCases())
 }
 
 // The limits in content/balance that the cases reach. When one changes there, the results here change too.
 const (
 	offersOfANation = 20
 	researchQueue   = 8
+	rulesOfANation  = 50
 )
 
 // Ordering returns the names of the tools that Cases has orders for.
 func Ordering() (names []string) {
-	return []string{"post_trade_offer", "queue_construction", "set_production", "set_research"}
+	return []string{
+		"answer_call", "declare_war", "disband_unit", "order_units", "peace_conference", "post_trade_offer", "propose_treaty", "queue_construction",
+		"recruit_units", "respond_treaty", "set_production", "set_research", "set_standing_orders",
+	}
 }
 
 // SmallBoard has what every case needs, for tests without a match.
@@ -257,11 +271,31 @@ func SmallBoard() Board {
 	for i := range unknown {
 		unknown[i] = &pb.UnknownTechnology{Technology: "technology_" + strconv.Itoa(i)}
 	}
+	treaties := &pb.Treaties{}
+	for i := range Proposals() {
+		treaties.Treaties = append(treaties.Treaties, &pb.Treaty{Nation: "ming_china", Number: uint32(i + 1)}) //nolint:gosec // Few.
+	}
+	economy := province("venetia")
+	economy.Provinces[0].Recruitment = []*pb.Recruitment{{Id: 3}}
 	return Board{
 		Own: &pb.ViewSnapshot{
-			Nation: "venice", Economy: province("venetia"), Market: &pb.Market{OwnOffers: []*pb.OwnOffer{{Id: 1 << 63}}},
+			Nation: "venice", Economy: economy, Market: &pb.Market{OwnOffers: []*pb.OwnOffer{{Id: 1 << 63}}},
 			Technology: &pb.Technology{Known: []string{"farming"}, Unknown: unknown},
+			Units: []*pb.Unit{
+				{Id: 1<<63 + 1, Owner: "venice", Type: "archers"},
+				{Id: 12, Owner: "venice", Type: "archers"},
+				{Id: 13, Owner: "venice", Type: ship},
+				{Id: 21, Owner: "ottoman_empire", Type: "archers"},
+			},
+			Hexes: []*pb.HexRun{
+				{Column: 190, Row: 50, Province: "venetia", Terrain: []pb.Terrain{pb.Terrain_TERRAIN_COAST, pb.Terrain_TERRAIN_PLAINS}},
+				{Column: 192, Row: 50, Province: "adriatic_sea", Terrain: []pb.Terrain{pb.Terrain_TERRAIN_OCEAN}},
+			},
+			Treaties: treaties, StandingOrders: &pb.StandingOrders{Rules: []*pb.StandingRule{{Rule: 5}}},
 		},
-		Rival: &pb.ViewSnapshot{Nation: "ming_china", Economy: province("beijing"), Market: &pb.Market{OwnOffers: []*pb.OwnOffer{{Id: 44}}}},
+		Rival: &pb.ViewSnapshot{
+			Nation: "ming_china", Economy: province("beijing"), Market: &pb.Market{OwnOffers: []*pb.OwnOffer{{Id: 44}}},
+			Units: []*pb.Unit{{Id: 31, Owner: "ming_china", Type: "archers"}},
+		},
 	}
 }

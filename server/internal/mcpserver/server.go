@@ -92,7 +92,7 @@ type Server struct {
 	rules    *rules
 	// cursorKey signs the cursors of this server. They end with it.
 	cursorKey []byte
-	// scopes has the scope that each tool needs.
+	// scopes has the scopes that each tool needs, with spaces between them.
 	scopes map[string]string
 	// metadataURL is where a client without a token learns where to get one.
 	metadataURL string

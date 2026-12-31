@@ -20,6 +20,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/content"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/espionage"
@@ -2520,6 +2521,7 @@ func (p *pair) tries() (difference string, ok bool) {
 	agent, show := agents().player(fmt.Sprintf("tries-%p", p))
 	defer show(sight{}) // Or the server of all tests would keep both matches until the last pair is done.
 	var answers [2][]delivery
+	var ceding [2][]bool
 	for i, s := range []*side{p.plain, p.other} {
 		view, _ := s.View(p.seat)
 		broken := false
@@ -2528,11 +2530,20 @@ func (p *pair) tries() (difference string, ok bool) {
 			if broken = broken || errors.Is(err, kernel.ErrEncoding); err != nil && !broken {
 				p.t.Error(err)
 			}
+			// What the gateway would do with the order besides: hold it for the player, or refuse it without the match.
+			gives, unsure := s.Cedes(p.seat, payload)
+			ceding[i] = append(ceding[i], gives, unsure)
+			if gives && result == kernel.Accepted {
+				return 0, &mcpserver.Held{State: "waiting"}
+			}
 			return result, err
 		}})
 		if answers[i] = read(p.t, agent, view, tried(view)); broken {
 			return "", false
 		}
+	}
+	if !slices.Equal(ceding[0], ceding[1]) {
+		return "which orders have to wait for the player", true
 	}
 	return firstDifference(answers[0], answers[1]), true
 }

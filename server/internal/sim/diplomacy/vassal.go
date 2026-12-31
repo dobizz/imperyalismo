@@ -77,6 +77,23 @@ func (t *Treaty) Annexes() (vassal, heir world.NationID) {
 	return 0, 0
 }
 
+// Submits reports whether a nation has a part in the treaty that makes it a vassal, or ends it.
+func (t *Treaty) Submits(nation world.NationID) bool {
+	for _, c := range t.Clauses {
+		switch term := c.Term.(type) {
+		case *Vassalage:
+			if t.nation(term.Vassal) == nation {
+				return true
+			}
+		case *Annexation:
+			if t.nation(term.Vassal) == nation {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // vassalage returns the position of the vassalage in force in a treaty, and the term, or nil.
 func (t *Treaty) vassalage() (int, *Vassalage) {
 	if t.Signed {

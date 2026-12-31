@@ -20,6 +20,10 @@ It starts everything itself, on free ports, and removes it at the end: a Keycloa
 | The agent gives the order | `accepted`, and the page sees one more entry |
 | The same call again | `accepted`, and still one more entry |
 | Another order with the same ID | Refused, and still one more entry |
+| She allows `game:military` and `game:diplomacy` too. The agent recruits archers and proposes embassies to another nation | `accepted`, and the page sees one more recruit and one more treaty |
+| The agent proposes, twice, that her nation becomes the vassal of the other one | `awaits_player`. The match has no new treaty, and the page of agents asks her once |
+| Somebody confirms that from another website, or without her session | Refused, and still no new treaty |
+| She confirms it on the website | The page sees the treaty, and the agent that asks again gets `accepted` |
 | She pauses the agent, and it gives a new order | Refused, and still one more entry |
 | During the pause, after it, and after revoking the agent | The next call is refused, answered and refused, with the login that the agent has |
 | At the end | No token in the log of the game server |

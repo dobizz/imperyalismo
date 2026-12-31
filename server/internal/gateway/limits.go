@@ -44,6 +44,7 @@ var (
 	agentRate   = rate{messageBurst / 2, messageEvery}
 	excessRate  = rate{excessBurst, excessEvery}
 	chatRate    = rate{chatBurst, chatEvery}
+	agentChat   = rate{chatBurst - 2, chatEvery}
 	previewRate = rate{previewBurst, previewEvery}
 	openRate    = rate{openBurst, openEvery}
 	strikeRate  = rate{strikeBurst, strikeEvery}
@@ -164,6 +165,20 @@ func (l *Limits) Chat(id store.MatchID, seat kernel.Seat) bool {
 	defer l.mu.Unlock()
 	now := l.clock()
 	return chatRate.take(&l.seat(seatKey{id, seat}).chats, now)
+}
+
+// AgentChat takes a token of the seat for a message that an agent writes, and reports whether there was one. It is one of those of
+// Chat, but the agent has to leave two of them, so that the player can still write.
+func (l *Limits) AgentChat(id store.MatchID, seat kernel.Seat) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.clock()
+	s := l.seat(seatKey{id, seat})
+	if agentChat.wait(s.chats, now) > 0 {
+		return false
+	}
+	chatRate.spend(&s.chats, now)
+	return true
 }
 
 // Preview takes a token of the seat for a preview of its standing orders, or for an order that an agent only tries, and

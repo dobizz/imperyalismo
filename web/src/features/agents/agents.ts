@@ -1,3 +1,4 @@
+import type { JsonValue } from "@bufbuild/protobuf";
 import { t } from "../../i18n";
 import type { MatchStatus } from "../lobby/lobby";
 
@@ -25,6 +26,25 @@ export interface AgentEvent {
   at: string;
 }
 
+/** Something that gives land away, and that an agent cannot do unless the player confirms it. */
+export interface AgentRequest {
+  id: string;
+  client_id: string;
+  shown: {
+    kind: "propose" | "counter" | "accept" | "conference";
+    /** The other nation. Missing for a conference. */
+    nation?: string;
+    /** Messages TreatyTerm. The sender in them is the nation of the player. */
+    terms?: JsonValue[];
+    /** A message PeaceConference. */
+    conference?: JsonValue;
+  };
+  created_at: string;
+  expires_at: string;
+  /** The player has confirmed it, and the match has not answered. */
+  confirmed: boolean;
+}
+
 export interface AgentMatch {
   id: string;
   name: string;
@@ -35,6 +55,8 @@ export interface AgentMatch {
   agents: Agent[];
   /** The newest first. */
   history: AgentEvent[];
+  /** The oldest first. */
+  requests: AgentRequest[];
 }
 
 export interface Agents {
@@ -46,6 +68,8 @@ export interface Agents {
   access: boolean;
   max_agents: number;
   matches: AgentMatch[];
+  /** What the match answered, by the name of the result, if the player has just confirmed a request. */
+  result?: string;
 }
 
 /** Part of every grant. */
@@ -70,6 +94,8 @@ export const refusals = {
   invalid_client: t("agents.invalidClient"),
   invalid_scopes: t("agents.invalidScopes"),
   not_found: t("agents.notFound"),
+  request_answered: t("agents.requestAnswered"),
+  match_not_running: t("agents.matchNotRunning"),
   too_many_agents: t("agents.tooManyAgents"),
   too_many_changes: t("agents.tooManyChanges"),
 };

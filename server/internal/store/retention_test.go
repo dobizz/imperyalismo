@@ -26,6 +26,7 @@ func (c *talking) played(name string, days int) store.MatchID {
 	c.exec("INSERT INTO match_departures (match_id, user_id, left_tick) VALUES ($1, $2, 1)", id, c.bob)
 	c.exec("INSERT INTO agent_grants (user_id, match_id, client_id, scopes) VALUES ($1, $2, 'agent', '{game:read}')", c.alice, id)
 	c.exec("INSERT INTO agent_grant_events (grant_id, action, scopes) SELECT id, 'granted', scopes FROM agent_grants WHERE match_id = $1", id)
+	c.exec("INSERT INTO agent_requests (grant_id, client_command_id, payload, shown, expires_at) SELECT id, id, '', '{}', now() FROM agent_grants WHERE match_id = $1", id)
 	c.exec("INSERT INTO alert_marks (user_id, match_id, tick) VALUES ($1, $2, 5)", c.alice, id)
 	c.exec("INSERT INTO match_leases VALUES ($1, 'somebody', 4, now())", id)
 	c.exec("INSERT INTO match_pauses (match_id, tick, details, resumed_at) VALUES ($1, 600, '{}', now())", id)
@@ -194,8 +195,10 @@ func TestClearMatchWithAReport(t *testing.T) {
 			t.Errorf("cleared %+v, %v, want %+v", got, err, want)
 		}
 	}
-	if n := count(t, c.pool, "agent_grant_events"); n != 0 {
-		t.Errorf("%d events of agents are left", n)
+	for _, table := range []string{"agent_grant_events", "agent_requests"} {
+		if n := count(t, c.pool, table); n != 0 {
+			t.Errorf("%d rows are left in %s", n, table)
+		}
 	}
 	for _, table := range logTables[:3] {
 		if n := count(t, c.pool, table); n != 3 {

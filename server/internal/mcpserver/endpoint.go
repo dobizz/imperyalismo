@@ -55,12 +55,12 @@ var (
 	internal  = refusal{status: http.StatusInternalServerError, code: "internal", hint: "Something went wrong."}
 )
 
-// insufficientScope asks for a scope that a call needs. The new login replaces the old one, so the challenge names what the
+// insufficientScope asks for scopes that a call needs. The new login replaces the old one, so the challenge names what the
 // agent has already too, or it would lose that.
-func insufficientScope(scope string, has []string) refusal {
-	all := slices.DeleteFunc(Scopes(), func(s string) bool { return s != scope && !slices.Contains(has, s) })
+func insufficientScope(missing, has []string) refusal {
+	all := slices.DeleteFunc(Scopes(), func(s string) bool { return !slices.Contains(missing, s) && !slices.Contains(has, s) })
 	return refusal{
-		status: http.StatusForbidden, code: "insufficient_scope", hint: "The player has not allowed this. It needs " + scope + ".",
+		status: http.StatusForbidden, code: "insufficient_scope", hint: "The player has not allowed this. It needs " + strings.Join(missing, " and ") + ".",
 		reason: "scope", challenge: "insufficient_scope", scope: strings.Join(all, " "),
 	}
 }
@@ -95,7 +95,7 @@ type caller struct {
 	// call ends when the answer is given up.
 	call context.Context
 	// missing is the scope that the call turned out to need.
-	missing atomic.Pointer[string]
+	missing atomic.Pointer[[]string]
 }
 
 type callerKey struct{}
@@ -146,7 +146,7 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, connection *http
 		return token.subject, why
 	}
 	if !slices.Contains(from.scopes, ScopeRead) {
-		return token.subject, new(insufficientScope(ScopeRead, from.scopes))
+		return token.subject, new(insufficientScope([]string{ScopeRead}, from.scopes))
 	}
 	if r.Method == http.MethodPost {
 		body, why := readCall(w, r)
@@ -166,8 +166,8 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, connection *http
 	// Kept back until it is complete, because a tool can still turn out to need another scope.
 	result := &recorder{header: http.Header{}}
 	s.protocol.ServeHTTP(result, r)
-	if scope := from.missing.Load(); scope != nil {
-		return token.subject, new(insufficientScope(*scope, from.scopes))
+	if missing := from.missing.Load(); missing != nil {
+		return token.subject, new(insufficientScope(*missing, from.scopes))
 	}
 	if ctx.Err() != nil { // The answer is missing, or says only that the tool was stopped.
 		return token.subject, &tookLong

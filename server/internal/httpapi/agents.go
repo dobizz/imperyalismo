@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -28,8 +29,15 @@ type AgentsConfig struct {
 	Scopes []string
 	// HasAccess reports whether the player has paid for agent access at the given time.
 	HasAccess func(ctx context.Context, user store.UserID, now time.Time) (bool, error)
-	Logger    *slog.Logger
+	// Confirm runs a command that an agent of the player has asked for, and returns the name of the result. Decline refuses it.
+	// The errors are store.ErrNotFound, store.ErrAnswered and ErrNotRunning.
+	Confirm func(ctx context.Context, user store.UserID, request string) (result string, err error)
+	Decline func(ctx context.Context, user store.UserID, request string) error
+	Logger  *slog.Logger
 }
+
+// ErrNotRunning reports a match that does not run on this server now, so that nothing can happen in it.
+var ErrNotRunning = errors.New("the match is not running")
 
 // Agents serves the page where a player says which agents may play in which match. See "Grants" in docs/design/mcp-server.md.
 // What it changes counts from the next call of the agent on, because internal/mcpserver asks the same tables every time.
@@ -45,6 +53,9 @@ func (h *Agents) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/agents/{grant}/pause", h.cfg.Gate.RequireUser(h.pause))
 	mux.HandleFunc("POST /api/agents/{grant}/resume", h.cfg.Gate.RequireUser(h.resume))
 	mux.HandleFunc("DELETE /api/agents/{grant}", h.cfg.Gate.RequireUser(h.revoke))
+	mux.HandleFunc("GET /api/agents/matches/{id}/requests", h.cfg.Gate.RequireUser(h.waiting))
+	mux.HandleFunc("POST /api/agents/requests/{request}/confirm", h.cfg.Gate.RequireUser(h.confirm))
+	mux.HandleFunc("POST /api/agents/requests/{request}/decline", h.cfg.Gate.RequireUser(h.decline))
 }
 
 // agentRefusal is why a grant is not given.
@@ -68,6 +79,8 @@ type agentsView struct {
 	Access    bool             `json:"access"`
 	MaxAgents int              `json:"max_agents"`
 	Matches   []agentMatchView `json:"matches"`
+	// Result is what the match answered, if the player has just confirmed a request.
+	Result string `json:"result,omitempty"`
 }
 
 type agentMatchView struct {
@@ -79,6 +92,20 @@ type agentMatchView struct {
 	Open    bool             `json:"open"`
 	Agents  []agentView      `json:"agents"`
 	History []agentEventView `json:"history"`
+	// Requests are the commands of agents that wait for the player, the oldest first.
+	Requests []agentRequestView `json:"requests"`
+}
+
+// agentRequestView is a command that gives land away, see "Ceding land" in docs/design/mcp-server.md.
+type agentRequestView struct {
+	ID       string `json:"id"`
+	ClientID string `json:"client_id"`
+	// Shown says what the command does, as gateway.Question.
+	Shown     json.RawMessage `json:"shown"`
+	CreatedAt time.Time       `json:"created_at"`
+	ExpiresAt time.Time       `json:"expires_at"`
+	// Confirmed says that the player has confirmed it and the match has not answered. It can only be confirmed again.
+	Confirmed bool `json:"confirmed"`
 }
 
 type agentView struct {
@@ -101,6 +128,10 @@ type agentEventView struct {
 }
 
 func (h *Agents) overview(w http.ResponseWriter, r *http.Request, user store.User) {
+	h.show(w, r, user, "")
+}
+
+func (h *Agents) show(w http.ResponseWriter, r *http.Request, user store.User, result string) {
 	access, err := h.cfg.HasAccess(r.Context(), user.ID, time.Now())
 	if err != nil {
 		h.fail(w, r, err)
@@ -111,13 +142,27 @@ func (h *Agents) overview(w http.ResponseWriter, r *http.Request, user store.Use
 		h.fail(w, r, err)
 		return
 	}
+	requests, err := h.cfg.Store.WaitingRequests(r.Context(), user.ID, "")
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
 	view := agentsView{
+		Result:  result,
 		Address: orNull(h.cfg.Address), Client: h.cfg.Client, Access: access, MaxAgents: store.MaxAgents, Matches: make([]agentMatchView, 0, len(matches)),
 	}
 	for _, m := range matches {
 		one := agentMatchView{
 			ID: m.ID, Name: m.Name, Status: m.Status, Tutorial: m.Tutorial, Open: m.Open,
 			Agents: make([]agentView, 0, len(m.Grants)), History: make([]agentEventView, 0, len(m.Events)),
+			Requests: []agentRequestView{},
+		}
+		for _, q := range requests {
+			if q.Match == m.ID {
+				one.Requests = append(one.Requests, agentRequestView{
+					ID: q.ID, ClientID: q.Client, Shown: q.Shown, CreatedAt: q.CreatedAt, ExpiresAt: q.ExpiresAt, Confirmed: q.Confirmed,
+				})
+			}
 		}
 		for _, g := range m.Grants {
 			state := "active"
@@ -207,6 +252,36 @@ func (h *Agents) revoke(w http.ResponseWriter, r *http.Request, user store.User)
 	h.done(w, r, user, h.cfg.Store.RevokeAgent(r.Context(), user.ID, r.PathValue("grant")))
 }
 
+// waiting is for the screen of the match, which only says that there is something to answer.
+func (h *Agents) waiting(w http.ResponseWriter, r *http.Request, user store.User) {
+	id := r.PathValue("id")
+	if !lobby.ValidID(id) {
+		h.fail(w, r, store.ErrNotFound)
+		return
+	}
+	requests, err := h.cfg.Store.WaitingRequests(r.Context(), user.ID, id)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, map[string]int{"waiting": len(requests)})
+}
+
+// confirm runs what an agent has asked for. Only the session of a browser gets here: a token of an agent opens no route of this
+// API. The player may have no agent access any more, because the request is from when they had.
+func (h *Agents) confirm(w http.ResponseWriter, r *http.Request, user store.User) {
+	result, err := h.cfg.Confirm(r.Context(), user.ID, r.PathValue("request"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.show(w, r, user, result)
+}
+
+func (h *Agents) decline(w http.ResponseWriter, r *http.Request, user store.User) {
+	h.done(w, r, user, h.cfg.Decline(r.Context(), user.ID, r.PathValue("request")))
+}
+
 // done answers a change with everything that the page shows then.
 func (h *Agents) done(w http.ResponseWriter, r *http.Request, user store.User, err error) {
 	if err != nil {
@@ -230,6 +305,10 @@ func (h *Agents) fail(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, status, string(refusal))
 	case errors.Is(err, store.ErrNotFound):
 		sendError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, store.ErrAnswered):
+		sendError(w, http.StatusConflict, "request_answered")
+	case errors.Is(err, ErrNotRunning):
+		sendError(w, http.StatusConflict, "match_not_running")
 	case errors.Is(err, store.ErrTooManyAgents):
 		sendError(w, http.StatusConflict, "too_many_agents")
 	case errors.Is(err, store.ErrTooManyChanges):

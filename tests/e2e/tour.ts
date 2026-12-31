@@ -24,7 +24,7 @@ const seat = (seat_no: number, changes = {}) => ({
   ...changes,
 });
 const seats = [
-  seat(1, { player: WRITTEN.player, you: true, nation: "ming_china", picked: true }),
+  seat(1, { player: WRITTEN.player, you: true, nation: "ming_china", picked: true, agent: true }),
   seat(2, { nation: "japan", picked: true, agent: true }),
   seat(3, { player: null, controller: "bot", bot_level: "hard", nation: "mali" }),
   seat(4, { player: null, eliminated: true, nation: "austria" }),
@@ -84,13 +84,33 @@ const agent = (id: string, changes = {}) => ({
   ...{ id, client_id: AGENT, scopes: SCOPES, state: "active", granted_at: NOW, ends_at: LATER },
   ...changes,
 });
+const asks = (id: string, shown: unknown, confirmed = false) => ({
+  ...{ id, client_id: AGENT, shown, created_at: NOW, expires_at: LATER, confirmed },
+});
 const agentMatch = (id: string, agents: unknown[], changes = {}) => ({
   ...{ id, name: WRITTEN.match, status: "running", tutorial: false, open: true, agents },
   history: ["revoked", "resumed", "paused", "changed", "granted"].map((action, i) => ({
     ...{ action, client_id: AGENT, scopes: SCOPES, ends_at: i > 2 ? LATER : null, at: NOW },
   })),
+  requests: [],
   ...changes,
 });
+
+const GIVING = [
+  { vassalage: { vassal: "TREATY_SIDE_SENDER", tributePercent: 20 } },
+  { annexation: { vassal: "TREATY_SIDE_SENDER" } },
+];
+const DEMANDS = {
+  nation: "ming_china",
+  parties: [
+    {
+      nation: "japan",
+      provinces: PROVINCES.slice(0, 2).map((province) => ({ province, cost: 5, granted: true })),
+      money: "5000000",
+      moneyGranted: true,
+    },
+  ],
+};
 
 const ANSWERS: Record<string, unknown> = {
   "/api/auth/session": {
@@ -151,6 +171,7 @@ const ANSWERS: Record<string, unknown> = {
       totals: [1, 2, 3].map((seat_no) => ({ seat_no, total: 100 * seat_no + 200 * day })),
     })),
   },
+  [`/api/agents/matches/${ID}/requests`]: { waiting: 1 },
   "/api/agents": {
     ...{ address: "https://play.example/mcp", client: AGENT, access: true, max_agents: 2 },
     matches: [
@@ -158,6 +179,14 @@ const ANSWERS: Record<string, unknown> = {
         agent("a1"),
         agent("a2", { client_id: `https://${AGENT}/x`, state: "paused" }),
       ]),
+      agentMatch(TUTORIAL, [agent("a5")], {
+        requests: [
+          ...["propose", "counter", "accept"].map((kind, i) =>
+            asks(`q${i}`, { kind, nation: "japan", terms: GIVING }, i === 1),
+          ),
+          asks("q3", { kind: "conference", conference: DEMANDS }),
+        ],
+      }),
       agentMatch(OPEN, [agent("a3", { state: "over" })]),
       agentMatch(OVER, [agent("a4")], { status: "finished", open: false }),
     ],
