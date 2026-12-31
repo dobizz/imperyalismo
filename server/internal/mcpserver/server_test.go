@@ -69,6 +69,8 @@ type world struct {
 	// said has what agents wrote. Each gets the answer heard.
 	said  []message
 	heard pb.ChatResultCode
+	// talk is what the player of every seat reads in the chat.
+	talk Talk
 	// asked counts the questions about accounts.
 	asked int
 }
@@ -80,7 +82,7 @@ func newWorld(t *testing.T) *world {
 	w.users = map[string]store.User{"alice-id": {ID: "alice", DisplayName: "Alice", Status: store.StatusActive}}
 	w.paid = map[store.UserID]time.Time{"alice": w.now.Add(time.Hour)}
 	server, err := New(Config{
-		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Views: w, Orders: w, Catalogue: mcptest.Catalogue(),
+		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Views: w, Orders: w, Chats: w, Catalogue: mcptest.Catalogue(),
 		Logger: slog.New(slog.NewTextHandler(&w.logs, nil)),
 		Now:    func() time.Time { w.mu.Lock(); defer w.mu.Unlock(); return w.now },
 		HasAccess: func(_ context.Context, user store.UserID, now time.Time) (bool, error) {
@@ -143,6 +145,13 @@ func (w *world) Report(_ context.Context, at Seat, after uint32) (*pb.AwayReport
 	defer w.mu.Unlock()
 	w.looked, w.since = append(w.looked, at), append(w.since, after)
 	return w.report, w.blind
+}
+
+func (w *world) Talk(_ context.Context, at Seat) (Talk, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.looked = append(w.looked, at)
+	return w.talk, w.blind
 }
 
 // change changes the world while nobody looks at it.
@@ -220,7 +229,7 @@ func (w *world) wantRefused(what, token string, status int, code, header, reason
 
 func (w *world) wantAnswered(what, token string) {
 	w.t.Helper()
-	if status, body, _ := w.call(token, callWhoami); status != http.StatusOK || !strings.Contains(body, `"display_name":"Alice"`) {
+	if status, body, _ := w.call(token, callWhoami); status != http.StatusOK || !strings.Contains(body, `"untrusted_display_name":{"untrusted_text":"Alice","written_by":"your_player"}`) {
 		w.t.Errorf("%s: %d %s", what, status, body)
 	}
 }
@@ -691,7 +700,7 @@ func FuzzAuthorization(f *testing.F) {
 	f.Cleanup(issuer.Close)
 	now := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 	server, err := New(Config{
-		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Views: nobody{}, Orders: nobody{},
+		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Views: nobody{}, Orders: nobody{}, Chats: nobody{},
 		Catalogue: mcptest.Catalogue(), Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { panic("a token was accepted") },
 	})
@@ -718,6 +727,7 @@ func FuzzAuthorization(f *testing.F) {
 type nobody struct {
 	Views
 	Orders
+	Chats
 }
 
 func (nobody) AgentPlaces(context.Context, store.UserID, string) ([]store.AgentPlace, error) {
@@ -742,7 +752,7 @@ func TestWhoami(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &answer); err != nil {
 		t.Fatal(err)
 	}
-	if got := answer.Result.StructuredContent; got.DisplayName != "Alice" || got.ClientID != "imperyalismo-agent" || !slices.Equal(got.Scopes, []string{ScopeRead, ScopeChat}) {
+	if got := answer.Result.StructuredContent; got.Name == nil || got.Name.Text != "Alice" || got.Name.WrittenBy != byPlayer || got.ClientID != "imperyalismo-agent" || !slices.Equal(got.Scopes, []string{ScopeRead, ScopeChat}) {
 		t.Errorf("%+v in %s", got, body)
 	}
 }

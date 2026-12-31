@@ -77,7 +77,7 @@ func TestAnAgentConnects(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		if len(tools.Tools) != 25 {
+		if len(tools.Tools) != 26 {
 			t.Errorf("%d tools", len(tools.Tools))
 		}
 		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "whoami"})
@@ -87,7 +87,7 @@ func TestAnAgentConnects(t *testing.T) {
 		text, err := json.Marshal(result.StructuredContent)
 		return string(text), err
 	}
-	const answer = `{"client_id":"imperyalismo-agent","display_name":"Alice","scopes":["game:read"]}`
+	const answer = `{"client_id":"imperyalismo-agent","scopes":["game:read"],"untrusted_display_name":{"untrusted_text":"Alice","written_by":"your_player"}}`
 	refused := func(what string) {
 		t.Helper()
 		if got, err := whoami(token, ""); err == nil {
@@ -648,7 +648,7 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 		_, garbage := f.Garbage(hostile.Kinds())
 		text := string(garbage[:min(len(garbage), 300)])
 		values := []any{text, n * 1000003, -n, nil, []any{text}, map[string]any{"match_id": a.other.ID}, true, 1e300, first.Next() + "A", base64.RawURLEncoding.EncodeToString(garbage[:min(len(garbage), 300)])}
-		tools := slices.Concat(mcptest.Checked(), []string{"get_rules", "list_matches", "send_message"}, mcptest.Ordering())
+		tools := slices.Concat(mcptest.Checked(), []string{"get_rules", "list_matches", "send_message", "get_messages"}, mcptest.Ordering())
 		arguments := map[string]any{"match_id": string(a.attacked.ID)}
 		for i, name := range []string{"cursor", "limit", "part", "province", "column", "row", "good", "tick", "topic"} {
 			if (n>>(i%6))&1 == 0 {

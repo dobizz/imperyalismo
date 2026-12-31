@@ -96,6 +96,8 @@ type caller struct {
 	call context.Context
 	// missing is the scope that the call turned out to need.
 	missing atomic.Pointer[[]string]
+	// ran says that the arguments fitted, and the tool itself has answered.
+	ran atomic.Bool
 }
 
 type callerKey struct{}

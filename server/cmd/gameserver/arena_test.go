@@ -164,7 +164,13 @@ func inArena(t *testing.T, test func(t *testing.T, a *arena)) {
 // inEmptyArena starts a server without matches.
 func inEmptyArena(t *testing.T, test func(t *testing.T, a *arena)) {
 	t.Helper()
-	databaseURL, contentDir, issuer := migrated(t), quickContent(t), mcptest.NewIssuer()
+	inArenaWith(t, quickContent(t), test)
+}
+
+// inArenaWith is inEmptyArena with another copy of the game data.
+func inArenaWith(t *testing.T, contentDir string, test func(t *testing.T, a *arena)) {
+	t.Helper()
+	databaseURL, issuer := migrated(t), mcptest.NewIssuer()
 	t.Cleanup(issuer.Close)
 	run := func(t *testing.T) {
 		a := &arena{t: t, issuer: issuer, fakeTime: !realClock()}
