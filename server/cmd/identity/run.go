@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 )
 
 // provider is a login provider that Keycloak supports itself. Its alias is the hint that the game's
@@ -25,7 +27,8 @@ var providers = []provider{
 	{alias: "microsoft", env: "MICROSOFT"},
 }
 
-// run turns on every provider whose settings are present, and turns off the others.
+// run turns on every provider whose settings are present, and turns off the others. With MCP_URL it also prepares the realm for
+// AI agents.
 func run(ctx context.Context, out io.Writer, issuer string, getenv func(string) string) error {
 	base, realm, ok := strings.Cut(issuer, "/realms/")
 	if !ok {
@@ -35,6 +38,12 @@ func run(ctx context.Context, out io.Writer, issuer string, getenv func(string) 
 	for _, p := range providers {
 		if (getenv(p.env+"_CLIENT_ID") == "") != (getenv(p.env+"_CLIENT_SECRET") == "") {
 			return fmt.Errorf("set both %[1]s_CLIENT_ID and %[1]s_CLIENT_SECRET, or neither", p.env)
+		}
+	}
+	resource := getenv("MCP_URL")
+	if resource != "" {
+		if err := mcpserver.CheckAddresses(resource, issuer); err != nil {
+			return err
 		}
 	}
 	// The defaults match docker-compose.yaml.
@@ -55,7 +64,15 @@ func run(ctx context.Context, out io.Writer, issuer string, getenv func(string) 
 			return err
 		}
 	}
-	return nil
+	state := "not changed, because MCP_URL is not set"
+	if resource != "" {
+		if err := k.allowAgents(ctx, resource); err != nil {
+			return fmt.Errorf("set up agents: %w", err)
+		}
+		state = "on for " + resource
+	}
+	_, err = fmt.Fprintf(out, "agents: %s\n", state)
+	return err
 }
 
 // configure turns a provider on with the given settings, or off if there are none. It keeps every
