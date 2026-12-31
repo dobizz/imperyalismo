@@ -216,9 +216,13 @@ def start_keycloak(temp, port, resource):
 
 
 def ask(site, cookies, method, path, body=None):
-    """Sends what a page of the game would send, and returns the answer."""
-    status, _, text = request(method, site + path, body={} if body is None and method != "GET" else body,
-                              headers={"Origin": site, "Content-Type": "application/json"}, cookies=cookies)
+    """Sends what a page of the game would send, and returns the answer. Like a page it waits when it has asked too often."""
+    for _ in range(10):
+        status, headers, text = request(method, site + path, body={} if body is None and method != "GET" else body,
+                                        headers={"Origin": site, "Content-Type": "application/json"}, cookies=cookies)
+        if status != 429 or not headers["Retry-After"]:
+            break
+        time.sleep(int(headers["Retry-After"]))
     if status >= 300:
         raise RuntimeError(f"{method} {path}: the website answered {status}: {text}")
     return json.loads(text) if text else None
