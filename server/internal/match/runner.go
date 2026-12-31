@@ -120,6 +120,7 @@ type Match struct {
 	viewers []*viewer
 	// cares holds the caretakers, whose viewers are among the others.
 	cares cares
+	looks looks
 	// snapshots holds the result of a save. It has room for the only one, so that the saver never waits.
 	snapshots    chan error
 	snapshotting bool

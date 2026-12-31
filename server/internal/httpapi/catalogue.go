@@ -291,6 +291,9 @@ func (c *Catalogue) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/catalogue", c.gate.RequireUser(c.body.serve))
 }
 
+// JSON returns the whole catalogue, for others who show the same data. Nobody may change it.
+func (c *Catalogue) JSON() []byte { return c.body.plain }
+
 func newCatalogueView(set *content.Set) catalogueView {
 	view := catalogueView{
 		Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []provinceView{}, Units: []unitView{},

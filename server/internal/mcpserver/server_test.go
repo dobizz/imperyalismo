@@ -26,6 +26,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
@@ -52,6 +53,15 @@ type world struct {
 	broken error
 	// granted has the grants that count now.
 	granted map[grantKey]store.AgentSeat
+	// places are the matches of alice that the agent may play in.
+	places []store.AgentPlace
+	// view and report are what the player of every seat sees, unless blind says why there is none.
+	view   *pb.ViewSnapshot
+	report *pb.AwayReport
+	blind  error
+	// looked has the seats of which the view or the report was asked for, and since the ticks of those reports.
+	looked []Seat
+	since  []uint32
 	// asked counts the questions about accounts.
 	asked int
 }
@@ -63,8 +73,9 @@ func newWorld(t *testing.T) *world {
 	w.users = map[string]store.User{"alice-id": {ID: "alice", DisplayName: "Alice", Status: store.StatusActive}}
 	w.paid = map[store.UserID]time.Time{"alice": w.now.Add(time.Hour)}
 	server, err := New(Config{
-		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Logger: slog.New(slog.NewTextHandler(&w.logs, nil)),
-		Now: func() time.Time { w.mu.Lock(); defer w.mu.Unlock(); return w.now },
+		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Views: w, Catalogue: mcptest.Catalogue(),
+		Logger: slog.New(slog.NewTextHandler(&w.logs, nil)),
+		Now:    func() time.Time { w.mu.Lock(); defer w.mu.Unlock(); return w.now },
 		HasAccess: func(_ context.Context, user store.UserID, now time.Time) (bool, error) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -102,6 +113,29 @@ func (w *world) AgentSeat(_ context.Context, user store.UserID, match, client st
 		return seat, nil
 	}
 	return store.AgentSeat{}, cmp.Or(w.broken, store.ErrNotFound)
+}
+
+func (w *world) AgentPlaces(_ context.Context, user store.UserID, client string) ([]store.AgentPlace, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if user != "alice" || client != testAgent {
+		return nil, w.broken
+	}
+	return w.places, w.broken
+}
+
+func (w *world) View(_ context.Context, at Seat) (*pb.ViewSnapshot, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.looked = append(w.looked, at)
+	return w.view, w.blind
+}
+
+func (w *world) Report(_ context.Context, at Seat, after uint32) (*pb.AwayReport, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.looked, w.since = append(w.looked, at), append(w.since, after)
+	return w.report, w.blind
 }
 
 // change changes the world while nobody looks at it.
@@ -628,6 +662,9 @@ func TestNew(t *testing.T) {
 	}
 	for what, forget := range map[string]func(*Config){
 		"players": func(c *Config) { c.Players = nil }, "grants": func(c *Config) { c.Grants = nil },
+		"views": func(c *Config) { c.Views = nil }, "a catalogue": func(c *Config) { c.Catalogue = nil },
+		"goods in the catalogue": func(c *Config) { c.Catalogue = []byte(`{}`) },
+		"keys in the catalogue":  func(c *Config) { c.Catalogue = bytes.ReplaceAll(c.Catalogue, []byte(`"key"`), []byte(`"name"`)) },
 	} {
 		cfg := full
 		forget(&cfg)
@@ -643,7 +680,7 @@ func FuzzAuthorization(f *testing.F) {
 	f.Cleanup(issuer.Close)
 	now := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 	server, err := New(Config{
-		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
+		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Views: nobody{}, Catalogue: mcptest.Catalogue(), Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { panic("a token was accepted") },
 	})
 	if err != nil {
@@ -666,7 +703,11 @@ func FuzzAuthorization(f *testing.F) {
 	})
 }
 
-type nobody struct{}
+type nobody struct{ Views }
+
+func (nobody) AgentPlaces(context.Context, store.UserID, string) ([]store.AgentPlace, error) {
+	panic("a token was accepted")
+}
 
 func (nobody) AgentSeat(context.Context, store.UserID, string, string) (store.AgentSeat, error) {
 	panic("a token was accepted")

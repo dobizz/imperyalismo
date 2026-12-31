@@ -7,6 +7,7 @@ It starts everything on free ports and removes it at the end. It touches neither
 Needs Docker, Go, Node.js and internet access.
 """
 
+import base64
 import fcntl
 import html.parser
 import json
@@ -230,6 +231,70 @@ def sign_in_on_the_website(site, issuer):
     return ask(site, cookies, "GET", "/api/account/export")["account"]["id"], cookies
 
 
+def fields_of(data):
+    """Reads a message of protobuf into its fields: a list of (number, value) with a number or bytes for each value."""
+    fields, at = [], 0
+
+    def varint():
+        nonlocal at
+        value = shift = 0
+        while True:
+            byte = data[at]
+            at, value, shift = at + 1, value | (byte & 127) << shift, shift + 7
+            if byte < 128:
+                return value
+
+    while at < len(data):
+        tag = varint()
+        if tag & 7 == 0:
+            value = varint()
+        else:
+            size = {1: 8, 5: 4}.get(tag & 7) or varint()
+            value, at = data[at:at + size], at + size
+        fields.append((tag >> 3, value))
+    return fields
+
+
+def first_view(site, cookies, match):
+    """Opens the socket of the match as the page of the game does, and returns the stock and the provinces of the nation there."""
+    ticket = ask(site, cookies, "POST", f"/api/matches/{match}/ticket")["ticket"]
+    host = urllib.parse.urlsplit(site)
+    with socket.create_connection((host.hostname, host.port), timeout=20) as conn, conn.makefile("rb") as stream:
+        conn.sendall("\r\n".join([
+            f"GET /ws/matches/{match} HTTP/1.1", f"Host: {host.netloc}", f"Origin: {site}", "Connection: Upgrade", "Upgrade: websocket",
+            "Sec-WebSocket-Version: 13", f"Sec-WebSocket-Key: {base64.b64encode(secrets.token_bytes(16)).decode()}",
+            f"Sec-WebSocket-Protocol: imperyalismo.v1, ticket.{ticket}", "", ""]).encode())
+        status = stream.readline().decode()
+        if " 101 " not in status:
+            raise RuntimeError(f"the socket is refused: {status}")
+        while stream.readline() not in (b"\r\n", b""):
+            pass
+        conn.sendall(bytes([0x82, 0x84, 0, 0, 0, 0, 0x0A, 0x02, 0x08, 0x01]))  # ClientMessage.hello with the version 1, with an empty mask.
+        message = b""
+        while True:
+            head = stream.read(2)
+            size = head[1] & 127
+            if size > 125:
+                size = int.from_bytes(stream.read(2 if size == 126 else 8), "big")
+            part = stream.read(size)
+            if head[0] & 15 > 2:
+                continue  # A ping or so.
+            message += part
+            if not head[0] & 128:
+                continue
+            view = dict(fields_of(message)).get(2)  # ServerMessage.view_snapshot
+            message = b""
+            if view is not None:
+                break
+    economy = fields_of(dict(fields_of(view))[8])
+    stock = {}
+    for number, value in economy:
+        if number == 2:
+            entry = dict(fields_of(value))
+            stock[entry.get(1, b"").decode()] = entry.get(2, 0)
+    return {"stock": stock, "provinces": sorted(dict(fields_of(value))[1].decode() for number, value in economy if number == 4)}
+
+
 def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     temp = pathlib.Path(tempfile.mkdtemp(prefix="imperyalismo-agents-")).resolve()
@@ -297,6 +362,24 @@ def main():
         page = ask(site, cookies, "PUT", f"/api/agents/matches/{match}", {"client_id": "imperyalismo-agent", "scopes": ["game:read"], "days": None})
         allowed = page["matches"][0]["agents"][0]["id"]
         plays("with a grant it answers", True)
+
+        say("== the agent reads what the browser gets")
+        for _ in range(5):  # Until the nation has the same before and after, because a minute of the game may pass in between.
+            before = first_view(site, cookies, match)
+            _, output = inspector(temp / "paid", issuer, resource, "get_nation_overview", match_id=match)
+            if first_view(site, cookies, match) == before:
+                break
+        try:
+            told = json.loads(output[output.index("{"):output.rindex("}") + 1])["structuredContent"]
+            told = {"stock": {s.get("good", ""): s.get("amount", 0) for s in told["stock"]}, "provinces": sorted(p["province"] for p in told["provinces"])}
+        except (ValueError, KeyError) as error:
+            told = f"no answer: {error!r}"
+        say(f"      browser: {json.dumps(before, sort_keys=True)}")
+        say(f"      agent:   {json.dumps(told, sort_keys=True)}")
+        check("the stock and the provinces are those of the browser", told == before and len(before["stock"]) > 0)
+        _, output = inspector(temp / "paid", issuer, resource, "list_matches")
+        check("the list of matches has this one", match in output)
+
         ask(site, cookies, "POST", f"/api/agents/{allowed}/pause")
         plays("during a pause it is refused", False)
         ask(site, cookies, "POST", f"/api/agents/{allowed}/resume")

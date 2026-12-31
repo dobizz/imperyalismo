@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -52,6 +53,8 @@ type Grants interface {
 	// AgentSeat returns the seat for which the agent with this client ID may act in a match now, or store.ErrNotFound. The match
 	// is whatever the agent sent.
 	AgentSeat(ctx context.Context, user store.UserID, match, client string) (store.AgentSeat, error)
+	// AgentPlaces lists the matches for which AgentSeat would return a seat.
+	AgentPlaces(ctx context.Context, user store.UserID, client string) ([]store.AgentPlace, error)
 }
 
 // Config is what a Server needs. All fields but Now must be set.
@@ -66,6 +69,10 @@ type Config struct {
 	Players   Players
 	// Grants is asked on every call of a tool that is about a match.
 	Grants Grants
+	// Views is where the tools about a match get all that they say of it.
+	Views Views
+	// Catalogue is the public data of the game as JSON, the same that the website gives to browsers.
+	Catalogue []byte
 	// HasAccess reports whether the player has paid for agent access at the given time. It is asked on every call.
 	HasAccess func(ctx context.Context, user store.UserID, now time.Time) (bool, error)
 	Logger    *slog.Logger
@@ -80,6 +87,9 @@ type Server struct {
 	calls    *calls
 	protocol http.Handler
 	mcp      *mcp.Server
+	rules    *rules
+	// cursorKey signs the cursors of this server. They end with it.
+	cursorKey []byte
 	// scopes has the scope that each tool needs.
 	scopes map[string]string
 	// metadataURL is where a client without a token learns where to get one.
@@ -93,14 +103,20 @@ func New(cfg Config) (*Server, error) {
 	if err := CheckAddresses(cfg.URL, cfg.Issuer); err != nil {
 		return nil, err
 	}
-	if cfg.PublicURL == "" || cfg.Players == nil || cfg.Grants == nil || cfg.HasAccess == nil || cfg.Logger == nil {
+	if cfg.PublicURL == "" || cfg.Players == nil || cfg.Grants == nil || cfg.Views == nil || cfg.HasAccess == nil || cfg.Logger == nil {
 		return nil, errors.New("a setting of the MCP server is missing")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	rules, err := readRules(cfg.Catalogue)
+	if err != nil {
+		return nil, err
+	}
 	s := &Server{
 		cfg:         cfg,
+		rules:       rules,
+		cursorKey:   []byte(rand.Text()),
 		tokens:      newTokens(cfg.Issuer, cfg.URL, cfg.Now),
 		calls:       &calls{running: map[string]int{}},
 		scopes:      map[string]string{},

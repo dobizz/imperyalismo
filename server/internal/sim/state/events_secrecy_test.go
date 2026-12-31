@@ -71,7 +71,7 @@ const (
 	ofVenice = "  conditions: [{kind: treasury_at_least, nation: venice, money: 1}]\n"
 )
 
-// received is all that a player gets in a match up to tick 700. At tick 400 Venice answers that it waits.
+// received is all that a player and its agent get in a match up to tick 700. At tick 400 Venice answers that it waits.
 func received(t *testing.T, m *Match, seat kernel.Seat) (messages [][]byte) {
 	t.Helper()
 	feed, ok := m.Feed(seat)
@@ -102,6 +102,12 @@ func received(t *testing.T, m *Match, seat kernel.Seat) (messages [][]byte) {
 	}
 	view, _ := m.View(seat)
 	add(view)
+	journal, _ := m.Journal(seat)
+	agent, show := agents().player(t.Name())
+	show(sight{view, journal})
+	for _, answer := range read(t, agent, view, false) {
+		messages = append(messages, answer.data)
+	}
 	return messages
 }
 

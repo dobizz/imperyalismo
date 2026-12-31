@@ -61,7 +61,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim`, or be imported by anything but `lobby` and programs, see [the guard](monetization.md#fairness-guard) |
 | `server/internal/anticheat` | [Signals](anti-cheat.md#detection) that a player may be cheating | Change a match or an account, be imported by anything but `cmd/gameserver`, or know `billing` |
-| `server/internal/mcpserver` | [`/mcp`](mcp-server.md#the-endpoint) for the agents of players: tokens, scopes and tools | See anything of a match but `sim/vision`, know `billing`, or pass a token on |
+| `server/internal/mcpserver` | [`/mcp`](mcp-server.md#the-endpoint) for the agents of players: tokens, scopes and tools | See anything of a match but views and reports from `sim/vision`, know `billing`, or pass a token on |
 | `server/internal/notify` | [Alerts](#alerts-by-email) by email, and the choices of a player | Read anything of a match but `match.News`, or hold a tick up |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
 | `web/src/features` | React screens | Talk to the socket except through `web/src/net` |
@@ -1080,7 +1080,7 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 - The limit for tickets is checked before anything else about the match. All limits depend only on what that seat or player has sent, so they reveal nothing.
 - Only memory holds the buckets. Full ones are forgotten, and a restart forgets all. With several servers each counts for itself; only the one that runs a match knows the buckets of its seats.
 
-[Agents](mcp-server.md#the-endpoint) have 4 calls at once per player, 64 KiB for a call, 10 seconds to send it and 20 seconds for the answer. These are not buckets, and the numbers are constants in `mcpserver/endpoint.go`.
+[Agents](mcp-server.md#the-endpoint) have 4 calls at once per player, 64 KiB for a call, 10 seconds to send it and 20 seconds for the answer. These are not buckets, and the numbers are constants in `mcpserver/endpoint.go`. Their answers come in [pages](mcp-server.md#pages).
 
 ## Authentication
 

@@ -2,7 +2,7 @@
 
 Players with the entitlement `mcp_access` can connect an AI agent of their own to `/mcp`. This page says how to turn that on. What an agent can do is in [mcp-server.md](../design/mcp-server.md), and why it signs in this way is in [decision 0002](../decisions/0002-mcp-protocol-and-login.md).
 
-**State:** Agents can connect, and players can let them into a match on the page `/agents`. There are no tools yet that show or do something in a match, so leave this off on a public host.
+**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it. There are no tools yet that do something in a match, and no limit on calls per minute, so leave this off on a public host.
 
 In the examples the game is at `https://play.example` and Keycloak at `https://id.example`.
 

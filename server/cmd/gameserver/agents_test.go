@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -20,8 +22,11 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/hostile"
+	"github.com/dobizz/imperyalismo/server/internal/lobby"
+	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
 )
@@ -70,7 +75,7 @@ func TestAnAgentConnects(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		if len(tools.Tools) != 2 { // Those that play come with P12-04.
+		if len(tools.Tools) != 11 {
 			t.Errorf("%d tools", len(tools.Tools))
 		}
 		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "whoami"})
@@ -402,7 +407,21 @@ func TestNobodyLearnsWhetherAnAgentPlays(t *testing.T) {
 		ask(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}`, "serverInfo")
 		ask(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`, "get_grant")
 		same("the agent has connected")
+		watch := []string{"list_matches", "get_rules"}
+		watch = append(watch, mcptest.Checked()...)
+		reads := func(tool string) string {
+			more := map[string]string{"get_map_region": `,"column":0,"row":0`}[tool]
+			arguments := map[string]string{"list_matches": "{}", "get_rules": `{"topic":"units"}`}[tool]
+			if arguments == "" {
+				arguments = `{"match_id":"` + string(busy.ID) + `"` + more + `}`
+			}
+			return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + arguments + `}}`
+		}
 		for i := range 100 {
+			if i < 40 { // It reads all there is, again and again.
+				ask(reads(watch[i%len(watch)]), `"structuredContent"`)
+				ask(reads(mcptest.Checked()[i%len(mcptest.Checked())]), `"structuredContent"`)
+			}
 			switch i {
 			case 40:
 				if err := a.data.PauseAgent(t.Context(), bob.user, grant); err != nil {
@@ -441,6 +460,106 @@ func TestNobodyLearnsWhetherAnAgentPlays(t *testing.T) {
 			t.Errorf("the log tells of errors:\n%s", trouble)
 		}
 	})
+}
+
+// asAgent returns an agent of a player in this arena, who has paid and allowed it to read a match.
+func (a *arena) asAgent(p *player, m store.Match) mcptest.Agent {
+	a.t.Helper()
+	if err := billing.NewEntitlements(a.data).Grant(a.t.Context(), p.user, billing.MCPAccess, "for "+string(m.ID), time.Now().Add(-time.Hour), 0); err != nil {
+		a.t.Fatal(err)
+	}
+	grant := store.NewAgentGrant{User: p.user, Match: m.ID, Client: mcpserver.DefaultClient, Scopes: []string{mcpserver.ScopeRead}}
+	if err := a.data.GrantAgent(a.t.Context(), grant); err != nil {
+		a.t.Fatal(err)
+	}
+	return mcptest.Agent{
+		Token: a.issuer.Sign(a.issuer.Claims(p.name, arenaAgents, mcpserver.ScopeRead, time.Now())),
+		Endpoint: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				a.t.Error(err)
+			}
+			status, text := a.agentCall(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), string(body))
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, text)
+		}),
+	}
+}
+
+// The check of task P12-04 on the whole server: with every tool the agent reads exactly what the browser of the same player gets
+// over its socket at that moment. It learns nothing before the browser does, and nothing at all of another match.
+func TestAgentSeesWhatTheBrowserSees(t *testing.T) {
+	if realClock() {
+		t.Skip("the agent and the browser look at the same tick only if time is not real")
+	}
+	inEmptyArena(t, func(t *testing.T, a *arena) {
+		alice, bob := a.player("alice"), a.player("bob")
+		m := a.startAs([]string{"venice", "ming_china"}, []*player{alice, bob}, "hard", "hard")
+		running := a.running(m.ID)
+		agents := map[*player]mcptest.Agent{alice: a.asAgent(alice, m), bob: a.asAgent(bob, m)}
+		for _, tick := range []kernel.Tick{1, 302, 1203} {
+			for running.Tick() < tick {
+				time.Sleep(50 * time.Millisecond)
+			}
+			for _, p := range []*player{alice, bob} {
+				seat, _ := m.SeatOf(p.user)
+				l := a.open(p, m.ID)
+				view := l.snapshot()
+				report, err := running.ReportSince(t.Context(), kernel.Seat(seat.No), 0, 100) //nolint:gosec // A seat of a match.
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := mcptest.Check(agents[p], mcptest.Seen{Match: string(m.ID), View: view, Report: report, After: 100}); err != nil {
+					t.Errorf("%s at tick %d: %v", p.name, tick, err)
+				}
+				if now := running.Tick(); uint32(now) != view.GetTick() { //nolint:gosec // Small.
+					t.Fatalf("the match went on from tick %d to %d, so this compares nothing", view.GetTick(), now)
+				}
+				l.hangUp()
+			}
+		}
+
+		// Whoever leaves has nothing more to see, whatever the database still says of the grant.
+		lost := agentViews{running: a.app.matches.Match, visits: a.data}
+		for what, at := range map[string]mcpserver.Seat{
+			"seat 2": {Match: m.ID, User: alice.user, No: 2}, "seat 4": {Match: m.ID, User: alice.user, No: 4}, "nobody": {Match: m.ID, No: 2},
+		} {
+			_, err := lost.View(t.Context(), at)
+			_, err2 := lost.Report(t.Context(), at, 0)
+			if !errors.Is(err, mcpserver.ErrNoSeat) || !errors.Is(err2, mcpserver.ErrNoSeat) {
+				t.Errorf("%s: %v, %v", what, err, err2)
+			}
+		}
+		for err, want := range map[error]error{
+			match.ErrGameOver: mcpserver.ErrNoSeat, match.ErrNoView: mcpserver.ErrNotRunning, match.ErrStopped: mcpserver.ErrNotRunning, io.EOF: io.EOF, nil: nil,
+		} {
+			if got := viewError(err); !errors.Is(got, want) {
+				t.Errorf("%v becomes %v", err, got)
+			}
+		}
+		resting := a.asAgentOfALobby(alice)
+		if got, err := agents[alice].Call("list_units", map[string]any{"match_id": resting}); err != nil || !strings.Contains(got.Problem, "not running now") {
+			t.Errorf("a match in the lobby: %+v, %v", got, err)
+		}
+		if got, err := agents[alice].Call("get_events_since", map[string]any{"match_id": resting}); err != nil || !strings.Contains(got.Problem, "not running now") {
+			t.Errorf("the events of a match in the lobby: %+v, %v", got, err)
+		}
+		if trouble := a.trouble(); trouble != "" {
+			t.Errorf("the log tells of errors:\n%s", trouble)
+		}
+	})
+}
+
+// asAgentOfALobby lets the agent of a player read a match that has not begun, and returns its ID.
+func (a *arena) asAgentOfALobby(p *player) string {
+	a.t.Helper()
+	rooms := lobby.New(a.data, billing.NewEntitlements(a.data), lobbyConfig(a.set))
+	m, err := rooms.Create(a.t.Context(), p.user, lobby.Settings{Name: "Waiting", DurationDays: 7, Seats: 2})
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	a.asAgent(p, m)
+	return string(m.ID)
 }
 
 // agentEndpoint attacks the address for agents, with and without a token that is good.
@@ -508,6 +627,41 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 			t.Errorf("%.80q: %d %s", body, status, text)
 		}
 	}
+
+	// Calls of the tools that read, with a grant for one match and nonsense in every argument. No answer is of the other match.
+	reader := a.asAgent(a.mallory, a.attacked)
+	reader.Token = good
+	first, err := reader.Call("list_provinces", map[string]any{"match_id": string(a.attacked.ID), "limit": 1})
+	if err != nil || first.Problem != "" {
+		t.Fatalf("%+v, %v", first, err)
+	}
+	for n := range 200 {
+		_, garbage := f.Garbage(hostile.Kinds())
+		text := string(garbage[:min(len(garbage), 300)])
+		values := []any{text, n * 1000003, -n, nil, []any{text}, map[string]any{"match_id": a.other.ID}, true, 1e300, first.Next() + "A", base64.RawURLEncoding.EncodeToString(garbage[:min(len(garbage), 300)])}
+		tools := append(mcptest.Checked(), "get_rules", "list_matches")
+		arguments := map[string]any{"match_id": string(a.attacked.ID)}
+		for i, name := range []string{"cursor", "limit", "part", "province", "column", "row", "good", "tick", "topic"} {
+			if (n>>(i%6))&1 == 0 {
+				arguments[name] = values[(n+i)%len(values)]
+			}
+		}
+		if n%4 == 0 {
+			arguments["match_id"] = string(a.other.ID)
+		}
+		tool := tools[n%len(tools)]
+		body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": arguments}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		status, answer := call(good, bytes.NewReader(body))
+		if status != http.StatusOK || strings.Contains(answer, "internal error") || strings.Contains(answer, "Something went wrong") ||
+			n%4 == 0 && strings.Contains(answer, `"structuredContent"`) {
+			t.Errorf("%s with %v: %d %s", tool, arguments, status, answer)
+		}
+	}
+	works("after nonsense in arguments")
+
 	for _, size := range []int{64<<10 + 1, 16 << 20} {
 		if status, text := call(good, bytes.NewReader(make([]byte, size))); status != http.StatusRequestEntityTooLarge && (status != 0 || size < 1<<20) {
 			t.Errorf("%d bytes: %d %s", size, status, text)

@@ -108,6 +108,10 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | An email tells more than the game, or tells somebody else | Only numbers by kind from the player's own journal, and no names, see [below](#what-an-alert-shows) |
 | Online status | Never shown to rivals |
 | An agent's connection or activity is visible to others | The label of a seat says only that its player [has granted an agent to play](mcp-server.md#what-others-see). It depends on the grant alone, and stays during a pause |
+| Pages, cursors or sizes of an agent's answers count something hidden | They are made from the player's view alone, after it is finished. A cursor names only the last entry that the agent got, see [mcp-server.md](mcp-server.md#pages) |
+| An error of an agent's tool reveals a match, a province or a grant | One answer for every match that the agent may not read, and one for every province that the player does not know |
+| An agent learns of a change before a browser could, or by asking more often | It gets the view that a new socket would get, made once per tick after the browsers were shown it |
+| An agent that reads counts as its player being there | Reading is no visit: a caretaker stays, and nobody is told |
 | Map seed | Never sent before the match ends; it would reveal all deposits |
 | Replays | Available only after the match ends |
 | State hashes | They come from the whole hidden state, so they stay in the database and with the operator. No message or view has them |
