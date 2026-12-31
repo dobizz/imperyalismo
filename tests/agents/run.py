@@ -259,9 +259,10 @@ def fields_of(data):
     return fields
 
 
-def first_view(site, cookies, match):
+def first_view(site, cookies, match, count=False):
     """Opens the socket of the match as the page of the game does, and returns the stock and the provinces of the nation there,
-    and how many entries the construction queue of each province has."""
+    and how many entries the construction queue of each province has. With count it returns how many recruits and treaties there
+    are instead."""
     ticket = ask(site, cookies, "POST", f"/api/matches/{match}/ticket")["ticket"]
     host = urllib.parse.urlsplit(site)
     with socket.create_connection((host.hostname, host.port), timeout=20) as conn, conn.makefile("rb") as stream:
@@ -299,6 +300,9 @@ def first_view(site, cookies, match):
             stock[entry.get(1, b"").decode()] = entry.get(2, 0)
     provinces = [fields_of(value) for number, value in economy if number == 4]
     queues = {dict(p)[1].decode(): sum(number == 3 for number, _ in p) for p in provinces}  # ProvinceEconomy.queue
+    if count:
+        treaties = fields_of(dict(fields_of(view)).get(32, b""))  # ViewSnapshot.treaties
+        return {"recruits": sum(number == 33 for p in provinces for number, _ in p), "treaties": len(treaties)}
     return {"stock": stock, "provinces": sorted(queues)}, queues
 
 
@@ -405,6 +409,47 @@ def main():
         orders("the order is accepted and the browser sees it", accepted, 1, building="sawmill", client_command_id=order)
         orders("the same order again is accepted and acts only once", accepted, 1, building="sawmill", client_command_id=order)
         orders("another order with the same ID is refused", "was used for something else", 1, building="tool_workshop", client_command_id=order)
+
+        say("== the agent commands the army and speaks for the nation")
+        ask(site, cookies, "PUT", f"/api/agents/matches/{match}",
+            {"client_id": "imperyalismo-agent", "scopes": ["game:read", "game:economy", "game:military", "game:diplomacy"], "days": None})
+        other = next(s["nation"] for s in ask(site, cookies, "GET", f"/api/matches/{match}")["seats"] if not s["you"])
+
+        def told(tool, result, **arguments):
+            _, output = inspector(temp / "paid", issuer, resource, tool, match_id=match, **arguments)
+            return re.search(result, output) is not None
+
+        def see(what):
+            counted = first_view(site, cookies, match, count=True)[what]
+            say(f"      browser: {counted} {what}")
+            return counted
+
+        before = see("recruits")
+        done = told("recruit_units", accepted, action="recruit", province=province, unit="archers", client_command_id=str(uuid.uuid4()))
+        check("the browser sees the recruit", done and see("recruits") == before + 1)
+        before = see("treaties")
+        embassy = json.dumps([{"embassy": {"hours": 24}}])
+        done = told("propose_treaty", accepted, action="propose", nation=other, terms=embassy, client_command_id=str(uuid.uuid4()))
+        check("the browser sees the proposal", done and see("treaties") == before + 1)
+
+        say("== the agent wants to give the nation away, and only the player can confirm it")
+        before = see("treaties")
+        giving = {"action": "propose", "nation": other, "client_command_id": str(uuid.uuid4()),
+                  "terms": json.dumps([{"vassalage": {"vassal": "sender", "tribute_percent": 10}}])}
+        waits = r'"result": ?"awaits_player"'
+        done = told("propose_treaty", waits, **giving) and told("propose_treaty", waits, **giving)
+        check("the agent has to wait, however often it asks, and nothing happens", done and see("treaties") == before)
+        asked = [q for m in ask(site, cookies, "GET", "/api/agents")["matches"] for q in m["requests"]]
+        say(f"      the page asks: {json.dumps([q['shown'] for q in asked])}")
+        check("the page asks the player once", len(asked) == 1 and asked[0]["shown"]["nation"] == other)
+        confirm = f"/api/agents/requests/{asked[0]['id']}/confirm"
+        status, _, _ = request("POST", site + confirm, body={}, headers={"Content-Type": "application/json"}, cookies=cookies)
+        check("no other website can confirm it", status == 403)
+        status, _, _ = request("POST", site + confirm, body={}, headers={"Origin": site, "Content-Type": "application/json"}, cookies={})
+        check("nobody can confirm it without the session of the player", status == 401 and see("treaties") == before)
+        result = ask(site, cookies, "POST", confirm).get("result")
+        check("once the player confirms it, it happens", result == "accepted" and see("treaties") == before + 1)
+        check("the agent learns of it", told("propose_treaty", accepted, **giving))
         plays("the agent can still read", True)
 
         ask(site, cookies, "POST", f"/api/agents/{allowed}/pause")
