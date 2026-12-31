@@ -218,7 +218,9 @@ func TestAgentsSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	claims := claimsOf(t, token.AccessToken)
-	if claims["aud"] != resource || claims["typ"] != "Bearer" || claims["azp"] != agentClient || claims["exp"].(float64)-claims["iat"].(float64) != 300 {
+	// Keycloak reads the clock once for each of the two, so a second can begin in between.
+	lasts := claims["exp"].(float64) - claims["iat"].(float64)
+	if claims["aud"] != resource || claims["typ"] != "Bearer" || claims["azp"] != agentClient || lasts != 300 && lasts != 301 {
 		t.Errorf("the access token says %v", claims)
 	}
 	for _, personal := range []string{"email", "name", "given_name", "family_name", "preferred_username", "realm_access", "resource_access"} {
