@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""Connects a real MCP client to a real game server through a real Keycloak. See tests/agents/README.md.
+
+    make agents
+
+It starts everything on free ports and removes it at the end. It touches neither the Keycloak of `make up` nor its data.
+Needs Docker, Go, Node.js and internet access.
+"""
+
+import fcntl
+import html.parser
+import json
+import os
+import pathlib
+import pty
+import re
+import secrets
+import select
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+REALM = ROOT / "deploy/keycloak/realm-imperyalismo.json"
+IMAGE = re.search(r"image: (quay\.io/keycloak/\S+)", (ROOT / "docker-compose.yaml").read_text())[1]
+INSPECTOR = "@modelcontextprotocol/inspector@2.21.0"
+RUN = secrets.token_hex(6)
+CONTAINER = f"imperyalismo-agents-keycloak-{RUN}"
+SERVER = os.environ.get("TEST_DATABASE_URL") or "postgres://imperyalismo:imperyalismo@127.0.0.1:5433/postgres?sslmode=disable"
+DATABASE = urllib.parse.urlsplit(SERVER)._replace(path=f"/imperyalismo_e2e_agents_{RUN}").geturl()
+
+failures = []
+
+
+def say(text):
+    """Prints without tokens, codes and states, so that the output can be shown to others."""
+    text = re.sub(r"eyJ[\w-]+\.[\w.-]+", "[token]", text)
+    print(re.sub(r"([?&](?:code|state|code_challenge|session_state)=)[^&\s]+", r"\1[redacted]", text), flush=True)
+
+
+def check(what, ok):
+    say(f"{'PASS' if ok else 'FAIL'}  {what}")
+    if not ok:
+        failures.append(what)
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None
+
+
+def request(method, url, form=None, body=None, headers=None, cookies=None):
+    """Returns status, headers and text, also for errors and redirects. It reads and changes the cookies."""
+    data = urllib.parse.urlencode(form).encode() if form is not None else json.dumps(body).encode() if body is not None else None
+    headers = dict(headers or {})
+    if cookies:
+        headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
+    try:
+        res = urllib.request.build_opener(Stay).open(urllib.request.Request(url, data, headers, method=method), timeout=30)
+    except urllib.error.HTTPError as error:
+        res = error
+    with res:
+        # By hand, because Python's cookie jar keeps Secure cookies from http://localhost, unlike browsers.
+        for cookie in res.headers.get_all("Set-Cookie") or [] if cookies is not None else []:
+            name, _, value = cookie.partition(";")[0].partition("=")
+            cookies[name] = value
+        return res.status, res.headers, res.read().decode(errors="replace")
+
+
+def wait_for(what, url, seconds):
+    for _ in range(seconds * 4):
+        try:
+            if request("GET", url)[0] == 200:
+                return
+        except OSError:
+            pass
+        time.sleep(0.25)
+    raise RuntimeError(f"{what} did not start")
+
+
+class Form(html.parser.HTMLParser):
+    def __init__(self, page):
+        super().__init__()
+        self.action, self.fields, self.text, self.skip = None, {}, [], False
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        attrs, self.skip = dict(attrs), tag in ("script", "style", "title")
+        if tag == "form" and self.action is None:
+            self.action = attrs.get("action")
+        if tag == "input" and attrs.get("name"):
+            self.fields[attrs["name"]] = attrs.get("value") or ""
+
+    def handle_endtag(self, _):
+        self.skip = False
+
+    def handle_data(self, data):
+        if data.strip() and not self.skip:
+            self.text.append(data.strip())
+
+
+def browse(url, issuer):
+    """Signs alice in at Keycloak's pages, as a person would, and returns where Keycloak sends the browser."""
+    cookies = {}
+    status, headers, page = request("GET", url, cookies=cookies)
+    for _ in range(6):
+        if status in (302, 303):
+            target = urllib.parse.urljoin(url, headers["Location"])
+            if not target.startswith(issuer):
+                return target
+            status, headers, page = request("GET", target, cookies=cookies)
+            continue
+        form = Form(page)
+        if status != 200 or not form.action:
+            raise RuntimeError(f"Keycloak answered {status}: {' '.join(form.text)[-300:]}")
+        if "username" in form.fields:
+            say("      browser: login page, signs in as alice")
+            fields = {"username": "alice", "password": "password"}
+        else:
+            say(f"      browser: consent page says: {' | '.join(form.text)}")
+            fields = {k: v for k, v in form.fields.items() if k != "cancel"}
+        status, headers, page = request("POST", urllib.parse.urljoin(url, form.action), form=fields, cookies=cookies)
+    raise RuntimeError("the login did not end")
+
+
+def follow(url, issuer):
+    """Is the person: opens the address that the client prints, signs in, and lets the browser return."""
+    query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+    say("      client asks for: " + json.dumps({k: query.get(k) for k in ("client_id", "scope", "resource", "code_challenge_method")}))
+    try:
+        request("GET", browse(url, issuer))
+    except (OSError, RuntimeError) as error:
+        say(f"      browser: {error}")
+
+
+def inspector(home, issuer, resource):
+    """Runs MCP Inspector in a terminal of its own, with a login of its own, and returns its exit code and output."""
+    home.mkdir()
+    command = ["npx", "--yes", INSPECTOR, "--cli", "--server-url", resource, "--transport", "http",
+               "--callback-url", f"http://127.0.0.1:{free_port()}/oauth/callback", "--client-id", "imperyalismo-agent",
+               "--protocol-era", "modern", "--method", "tools/call", "--tool-name", "whoami"]
+    env = {k: os.environ[k] for k in ("PATH", "LANG", "TMPDIR") if k in os.environ}
+    env |= {"HOME": str(home), "TERM": "xterm-256color", "MCP_AUTO_OPEN_ENABLED": "false", "MCP_STORAGE_DIR": str(home / "inspector"),
+            "npm_config_cache": str(home.parent / "npm"), "npm_config_update_notifier": "false", "npm_config_progress": "false"}
+    say(f"      $ {' '.join(command)}")
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.chdir(home)
+        os.execvpe(command[0], command, env)
+    fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 4000, 0, 0))
+    output, followed, deadline = "", False, time.time() + 60
+    while time.time() < deadline:
+        if select.select([terminal], [], [], 1)[0]:
+            try:
+                data = os.read(terminal, 65536)
+            except OSError:
+                break
+            if not data:
+                break
+            output += data.decode(errors="replace")
+        found = re.search(re.escape(issuer) + r"/protocol/openid-connect/auth\?[^\s\x07\x1b\"]+(?=[\s\x07\x1b\"])", output)
+        if found and not followed:
+            followed = True
+            # Beside this loop, because the client stops when nobody reads what it prints.
+            threading.Thread(target=follow, args=(found[0], issuer), daemon=True).start()
+    else:
+        say("      stopped after 60 seconds")
+    try:
+        time.sleep(0.5)  # It closed the terminal, so it is about to end by itself.
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    os.close(terminal)
+    plain = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]", "", output).replace("\r", "")
+    for line in plain.splitlines():
+        if line.strip() and "/openid-connect/auth?" not in line:
+            say("      | " + line.rstrip()[:600])
+    say(f"      exit {code}")
+    return code, plain
+
+
+def start_keycloak(temp, port, resource):
+    """Starts Keycloak with the realm of the repository, in which only the address of the endpoint differs."""
+    realm = REALM.read_text()
+    if "http://localhost:8080/mcp" not in realm:
+        raise RuntimeError("the realm does not name the endpoint")
+    (temp / "realm.json").write_text(realm.replace("http://localhost:8080/mcp", resource))
+    subprocess.run(["docker", "run", "--detach", "--rm", "--name", CONTAINER, "--publish", f"127.0.0.1:{port}:8080",
+                    "--env", f"KC_HOSTNAME=http://localhost:{port}",
+                    "--volume", f"{temp / 'realm.json'}:/opt/keycloak/data/import/realm-imperyalismo.json:ro",
+                    IMAGE, "start-dev", "--import-realm"], check=True, stdout=subprocess.DEVNULL)
+
+
+def sign_in_on_the_website(site, issuer):
+    """Makes alice's account, as her first visit to the game does, and returns its ID."""
+    cookies = {}
+    _, headers, _ = request("GET", f"{site}/api/auth/login", cookies=cookies)
+    status, _, text = request("GET", browse(headers["Location"], issuer), cookies=cookies)
+    if status not in (302, 303):
+        raise RuntimeError(f"the website answered {status}: {text}")
+    status, _, text = request("PUT", f"{site}/api/account/name", body={"name": "Alice"}, headers={"Origin": site, "Content-Type": "application/json"}, cookies=cookies)
+    if status >= 300:
+        raise RuntimeError(f"the website answered {status}: {text}")
+    return json.loads(request("GET", f"{site}/api/account/export", cookies=cookies)[2])["account"]["id"]
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    temp = pathlib.Path(tempfile.mkdtemp(prefix="imperyalismo-agents-")).resolve()
+    game, database = None, False
+    try:
+        subprocess.run(["go", "build", "-o", f"{temp}/", "./cmd/gameserver", "./cmd/e2edb", "./cmd/admin"], cwd=ROOT / "server", check=True)
+        port, game_port = free_port(), free_port()
+        site, resource = f"http://127.0.0.1:{game_port}", f"http://localhost:{game_port}/mcp"
+        issuer = f"http://localhost:{port}/realms/imperyalismo"
+        say(f"== {IMAGE} without experimental features, {INSPECTOR}, {time.strftime('%Y-%m-%d')}")
+        start_keycloak(temp, port, resource)
+        subprocess.run([temp / "e2edb", "create", DATABASE], check=True)
+        database = True
+        wait_for("Keycloak", issuer, 120)
+        env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
+        env |= {"DATABASE_URL": DATABASE, "HTTP_ADDR": f"127.0.0.1:{game_port}", "METRICS_ADDR": "127.0.0.1:0", "PUBLIC_URL": site,
+                "OIDC_ISSUER": issuer, "OIDC_CLIENT_ID": "imperyalismo-server", "OIDC_CLIENT_SECRET": "local-dev-only",
+                "CONTENT_DIR": str(ROOT / "content"), "MCP_URL": resource}
+        log = temp / "game.log"
+        with open(log, "w") as file:
+            game = subprocess.Popen([temp / "gameserver"], env=env, cwd=temp, stdout=file, stderr=file)
+        wait_for("the game server", f"{site}/healthz", 30)
+
+        def grant(days):
+            subprocess.run([temp / "admin", "grant", user, "mcp_access", days], env=env, check=True)
+
+        def refused(name, reason):
+            before = len(log.read_text())
+            code, output = inspector(temp / name, issuer, resource)
+            reasons = re.findall(r'"agent refused","reason":"([^"]+)"', log.read_text()[before:])
+            say(f"      the game server refused because of: {', '.join(dict.fromkeys(reasons))}")
+            check("MCP Inspector logs in and is refused", code != 0 and "display_name" not in output and reason in reasons)
+
+        say("== what a client without a token learns")
+        status, headers, _ = request("POST", resource, form={})
+        say(f"      {status} WWW-Authenticate: {headers['WWW-Authenticate']}")
+        where = re.search(r'resource_metadata="([^"]+)"', headers["WWW-Authenticate"] or "")
+        described = json.loads(request("GET", where[1])[2]) if where else {}
+        say(f"      {json.dumps(described)}")
+        check("the refusal leads to the login service", status == 401 and described.get("resource") == resource and described.get("authorization_servers") == [issuer])
+
+        say("== a player who has no account in the game")
+        refused("stranger", "no account")
+
+        say("== a player with an account but without agent access")
+        user = sign_in_on_the_website(site, issuer)
+        refused("unpaid", "no agent access")
+
+        say("== a player with agent access")
+        grant("30")
+        code, output = inspector(temp / "paid", issuer, resource)
+        check("MCP Inspector logs in and calls the tool", code == 0 and re.search(r'"display_name": ?"Alice"', output) is not None)
+
+        check("the log of the game server has no token", "eyJ" not in log.read_text())
+    finally:
+        if game:
+            game.terminate()
+            game.wait()
+        if database:
+            subprocess.run([temp / "e2edb", "drop", DATABASE])
+        subprocess.run(["docker", "stop", CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(temp, ignore_errors=True)
+    say(f"== {'FAILED: ' + '; '.join(failures) if failures else 'all checks passed'}")
+    return bool(failures)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
