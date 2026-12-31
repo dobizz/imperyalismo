@@ -22,7 +22,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-03: Agent grants
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-02, P1-10
 - **Files:** `server/migrations`, `server/internal/mcpserver`, `web/src/features/agents`
 - **Do:** Create the agent tables and a page to grant, limit, pause and revoke per match. Label seats with an active grant in the seat list.

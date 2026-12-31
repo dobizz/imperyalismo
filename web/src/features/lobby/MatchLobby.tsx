@@ -5,6 +5,7 @@ import { formatFacts, t } from "../../i18n";
 import { Rich } from "../../i18n/Rich";
 import { request } from "../../net/api";
 import { ReportForm } from "../admin/ReportForm";
+import { AGENTS } from "../agents/agents";
 import { SeatLetter, SeatLetters } from "../match/SeatLetter";
 import { resultsPage } from "../results/results";
 import { forgetInvite, inviteLink, join, readInvite, useInvite } from "./invite";
@@ -97,6 +98,11 @@ export function MatchLobby({ id }: { id: string }) {
           <Actions match={match} onChange={update} />
         </>
       )}
+      {own && !own.eliminated && (match.status === "lobby" || isUnderWay(match.status)) && (
+        <p>
+          <Link to={AGENTS}>{t("agents.letAnAgentPlay")}</Link>
+        </p>
+      )}
       <p>
         <Link to="/">{t("lobby.allMatches")}</Link>
       </p>
@@ -151,6 +157,7 @@ function Seats({ match, nationName }: { match: Details; nationName: (key: string
                 values={{ name: <strong>{seatName(seat)}</strong> }}
               />{" "}
               <span className="hint">{nationText(seat.nation)}</span>
+              {seat.agent && <> {t("lobby.mayUseAnAgent")}</>}
               {seat.eliminated && <> {t("lobby.hasLost")}</>}
               {seat.seat_no === match.winner && <> {t("lobby.hasWon")}</>}
             </li>

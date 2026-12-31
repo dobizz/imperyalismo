@@ -107,6 +107,11 @@ func (j insecure) SetCookies(u *url.URL, cookies []*http.Cookie) {
 
 type alice struct{ subject string }
 
+// AgentSeat knows no match. Those are for the tests of cmd/gameserver.
+func (a alice) AgentSeat(context.Context, store.UserID, string, string) (store.AgentSeat, error) {
+	return store.AgentSeat{}, store.ErrNotFound
+}
+
 func (a alice) UserOf(_ context.Context, identity store.Identity) (store.User, error) {
 	if identity.Subject != a.subject {
 		return store.User{}, store.ErrNotFound
@@ -139,7 +144,7 @@ func TestAgentsSignIn(t *testing.T) {
 	resource := game.URL + mcpserver.Path
 	paid := true
 	server, err := mcpserver.New(mcpserver.Config{
-		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Logger: slog.New(slog.DiscardHandler),
+		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Logger: slog.New(slog.DiscardHandler),
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { return paid, nil },
 	})
 	if err != nil {
@@ -181,7 +186,7 @@ func TestAgentsSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text, _ := json.Marshal(result.StructuredContent); string(text) != `{"display_name":"Alice","scopes":["game:read"]}` {
+	if text, _ := json.Marshal(result.StructuredContent); string(text) != `{"client_id":"imperyalismo-agent","display_name":"Alice","scopes":["game:read"]}` {
 		t.Errorf("whoami = %s", text)
 	}
 	if me.consented != 1 {

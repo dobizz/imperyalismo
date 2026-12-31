@@ -259,6 +259,17 @@ test("a player without a name can open the store, where a subscription can be ca
   expect(await screen.findByRole("button", { name: "Cancel the subscription" })).toBeTruthy();
 });
 
+test("a player without a name can still stop an agent", async () => {
+  answers["/api/auth/session"] = { user: { display_name: "", email: "" } };
+  answers["/api/agents"] = {
+    ...{ address: null, client: "imperyalismo-agent", access: false, max_agents: 2, matches: [] },
+  };
+  window.history.replaceState(null, "", "/agents");
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "AI agents" })).toBeTruthy();
+  expect(await screen.findByText(/agent access is switched off/)).toBeTruthy();
+});
+
 test("a barred player can cancel what they pay for, and buy nothing", async () => {
   answers["/api/auth/session"] = { user: null, barred: true };
   answers["/api/billing/store"] = store({ sales: [sale()] });

@@ -20,11 +20,12 @@ export const WRITTEN = {
 const seat = (seat_no: number, changes = {}) => ({
   ...{ seat_no, player: WRITTEN.rival, you: false, controller: "human", bot_level: null },
   ...{ nation: null, picked: false, eliminated: false, elimination: null, eliminated_tick: null },
+  agent: false,
   ...changes,
 });
 const seats = [
   seat(1, { player: WRITTEN.player, you: true, nation: "ming_china", picked: true }),
-  seat(2, { nation: "japan", picked: true }),
+  seat(2, { nation: "japan", picked: true, agent: true }),
   seat(3, { player: null, controller: "bot", bot_level: "hard", nation: "mali" }),
   seat(4, { player: null, eliminated: true, nation: "austria" }),
 ];
@@ -74,6 +75,20 @@ const ref = { id: OVER, name: WRITTEN.match, status: "finished" };
 const place = (seat_no: number, changes = {}) => ({
   ...seat(seat_no),
   ...{ rank: seat_no, economy: 900 - seat_no, diplomacy: 80, military: 7, total: 1000 - seat_no },
+  ...changes,
+});
+
+const AGENT = "imperyalismo-agent";
+const SCOPES = ["read", "economy", "military", "diplomacy", "chat"].map((one) => `game:${one}`);
+const agent = (id: string, changes = {}) => ({
+  ...{ id, client_id: AGENT, scopes: SCOPES, state: "active", granted_at: NOW, ends_at: LATER },
+  ...changes,
+});
+const agentMatch = (id: string, agents: unknown[], changes = {}) => ({
+  ...{ id, name: WRITTEN.match, status: "running", tutorial: false, open: true, agents },
+  history: ["revoked", "resumed", "paused", "changed", "granted"].map((action, i) => ({
+    ...{ action, client_id: AGENT, scopes: SCOPES, ends_at: i > 2 ? LATER : null, at: NOW },
+  })),
   ...changes,
 });
 
@@ -135,6 +150,17 @@ const ANSWERS: Record<string, unknown> = {
       tick,
       totals: [1, 2, 3].map((seat_no) => ({ seat_no, total: 100 * seat_no + 200 * day })),
     })),
+  },
+  "/api/agents": {
+    ...{ address: "https://play.example/mcp", client: AGENT, access: true, max_agents: 2 },
+    matches: [
+      agentMatch(ID, [
+        agent("a1"),
+        agent("a2", { client_id: `https://${AGENT}/x`, state: "paused" }),
+      ]),
+      agentMatch(OPEN, [agent("a3", { state: "over" })]),
+      agentMatch(OVER, [agent("a4")], { status: "finished", open: false }),
+    ],
   },
   "/api/billing/store": {
     open: true,
@@ -230,6 +256,16 @@ const go = (path: string) => async (page: Page) => {
   await page.locator("main h2, main.shell p").first().waitFor();
 };
 
+/** With everything unfolded that a player can unfold. */
+async function agentsPage(page: Page) {
+  await go("/agents")(page);
+  const folded = page.locator("main details:not([open]) > summary");
+  await folded.first().waitFor();
+  while ((await folded.count()) > 0) {
+    await folded.first().click();
+  }
+}
+
 /** The pages outside a match. */
 export const PAGES: readonly Screen[] = [
   { name: "lobby", open: go("/") },
@@ -237,6 +273,7 @@ export const PAGES: readonly Screen[] = [
   { name: "match before its start", open: go(`/lobby/${OPEN}`) },
   { name: "account", open: go("/account") },
   { name: "store", open: go("/store?checkout=a") },
+  { name: "agents", open: agentsPage },
   { name: "encyclopedia", open: go("/encyclopedia") },
   { name: "a good", open: go("/encyclopedia/good/silk") },
   { name: "a nation", open: go("/encyclopedia/nation/portugal") },

@@ -107,6 +107,7 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | Sounds or alerts from hidden places | Sent only when the source is visible |
 | An email tells more than the game, or tells somebody else | Only numbers by kind from the player's own journal, and no names, see [below](#what-an-alert-shows) |
 | Online status | Never shown to rivals |
+| An agent's connection or activity is visible to others | The label of a seat says only that its player [has granted an agent to play](mcp-server.md#what-others-see). It depends on the grant alone, and stays during a pause |
 | Map seed | Never sent before the match ends; it would reveal all deposits |
 | Replays | Available only after the match ends |
 | State hashes | They come from the whole hidden state, so they stay in the database and with the operator. No message or view has them |

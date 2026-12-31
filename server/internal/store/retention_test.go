@@ -13,7 +13,7 @@ import (
 )
 
 // logTables are those that ClearMatch empties, in the order of the fields of store.Cleared.
-var logTables = []string{"match_commands", "match_state_hashes", "match_snapshots", "chat_messages"}
+var logTables = []string{"match_commands", "match_state_hashes", "match_snapshots", "chat_messages", "agent_grants"}
 
 // played returns a match with something in every table that names a match. Its status is finished, and it ended some days ago.
 func (c *talking) played(name string, days int) store.MatchID {
@@ -24,6 +24,8 @@ func (c *talking) played(name string, days int) store.MatchID {
 	c.fill(id, 3)
 	c.exec("INSERT INTO chat_mutes VALUES ($1, $2, 2)", id, c.alice)
 	c.exec("INSERT INTO match_departures (match_id, user_id, left_tick) VALUES ($1, $2, 1)", id, c.bob)
+	c.exec("INSERT INTO agent_grants (user_id, match_id, client_id, scopes) VALUES ($1, $2, 'agent', '{game:read}')", c.alice, id)
+	c.exec("INSERT INTO agent_grant_events (grant_id, action, scopes) SELECT id, 'granted', scopes FROM agent_grants WHERE match_id = $1", id)
 	c.exec("INSERT INTO alert_marks (user_id, match_id, tick) VALUES ($1, $2, 5)", c.alice, id)
 	c.exec("INSERT INTO match_leases VALUES ($1, 'somebody', 4, now())", id)
 	c.exec("INSERT INTO match_pauses (match_id, tick, details, resumed_at) VALUES ($1, 600, '{}', now())", id)
@@ -116,13 +118,13 @@ func TestClearMatch(t *testing.T) {
 	}
 
 	c.wantExpired(older, old)
-	c.clear(old, store.Cleared{Snapshots: 3, Messages: 3})
+	c.clear(old, store.Cleared{Snapshots: 3, Messages: 3, Grants: 1})
 	c.clear(old, store.Cleared{Commands: 3, Hashes: 3})
 	c.wantExpired(older, old) // It is not known yet that nothing is left.
 	c.clear(old, store.Cleared{})
 	c.wantExpired(older)
 	c.clear(old, store.Cleared{})
-	for _, want := range []store.Cleared{{Snapshots: 3, Messages: 3}, {Commands: 3, Hashes: 3}, {}} {
+	for _, want := range []store.Cleared{{Snapshots: 3, Messages: 3, Grants: 1}, {Commands: 3, Hashes: 3}, {}} {
 		c.clear(older, want)
 	}
 	c.wantExpired()
@@ -164,7 +166,7 @@ func TestClearMatchInParts(t *testing.T) {
 	c.exec("DELETE FROM chat_messages")
 	c.fill(id, 5001)
 	c.exec("DELETE FROM match_snapshots WHERE tick > 25")
-	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000})
+	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000, Grants: 1})
 	var oldest int64
 	if err := c.pool.QueryRow(t.Context(), "SELECT min(tick) FROM match_snapshots").Scan(&oldest); err != nil || oldest != 21 {
 		t.Errorf("the oldest snapshot is at tick %d, %v", oldest, err)
@@ -185,12 +187,15 @@ func TestClearMatchWithAReport(t *testing.T) {
 	c.exec("INSERT INTO player_reports (reporter_id, reported_id, match_id, reason) VALUES ($1, $2, $3, 'cheating'), ($1, $2, $3, 'other')", c.bob, c.alice, id)
 	c.exec("UPDATE player_reports SET status = 'dismissed' WHERE reason = 'other'")
 	other := c.played("another", 91) // A report about one match does not hold another one.
-	c.clear(other, store.Cleared{Snapshots: 3, Messages: 3})
+	c.clear(other, store.Cleared{Snapshots: 3, Messages: 3, Grants: 1})
 	c.exec("DELETE FROM matches WHERE id = $1", other)
-	for _, want := range []store.Cleared{{Messages: 3}, {}} {
+	for _, want := range []store.Cleared{{Messages: 3, Grants: 1}, {}} {
 		if got, err := c.store.ClearMatch(t.Context(), id); err != nil || got != want {
 			t.Errorf("cleared %+v, %v, want %+v", got, err, want)
 		}
+	}
+	if n := count(t, c.pool, "agent_grant_events"); n != 0 {
+		t.Errorf("%d events of agents are left", n)
 	}
 	for _, table := range logTables[:3] {
 		if n := count(t, c.pool, table); n != 3 {
@@ -233,7 +238,7 @@ func TestClearMatchOnSeveralServers(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.exec("DELETE FROM match_snapshots WHERE tick > 20")
-	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000})
+	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000, Grants: 1})
 	for range 5 {
 		if _, err := c.store.ClearMatch(t.Context(), id); err != nil {
 			t.Fatal(err)

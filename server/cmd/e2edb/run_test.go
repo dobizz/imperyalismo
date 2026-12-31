@@ -39,13 +39,18 @@ func TestCreateAndDrop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
-		if err := run(t.Context(), []string{"premium", databaseURL, string(user.ID)}); err != nil {
-			t.Fatal(err)
+	for command, key := range map[string]billing.Key{"premium": billing.NationPick, "agents": billing.MCPAccess} {
+		if ok, err := billing.NewEntitlements(store.New(pool)).Has(t.Context(), user.ID, key, time.Now()); err != nil || ok {
+			t.Errorf("before %s: Has() = %v, %v", command, ok, err)
 		}
-	}
-	if ok, err := billing.NewEntitlements(store.New(pool)).Has(t.Context(), user.ID, billing.NationPick, time.Now()); err != nil || !ok {
-		t.Errorf("Has() = %v, %v", ok, err)
+		for range 2 {
+			if err := run(t.Context(), []string{command, databaseURL, string(user.ID)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if ok, err := billing.NewEntitlements(store.New(pool)).Has(t.Context(), user.ID, key, time.Now()); err != nil || !ok {
+			t.Errorf("after %s: Has() = %v, %v", command, ok, err)
+		}
 	}
 	if err := run(t.Context(), []string{"premium", databaseURL, "nobody"}); err == nil {
 		t.Error("a player who is not there got something")
@@ -105,6 +110,9 @@ func TestRefusals(t *testing.T) {
 	for _, url := range []string{nowhere + "imperyalismo", "postgres://host:bad/imperyalismo_e2e_a"} {
 		if err := run(t.Context(), []string{"premium", url, "someone"}); err == nil {
 			t.Errorf("premium in %q was accepted", url)
+		}
+		if err := run(t.Context(), []string{"agents", url, "someone"}); err == nil {
+			t.Errorf("agents in %q was accepted", url)
 		}
 		if err := run(t.Context(), []string{"moderator", url, "someone"}); err == nil {
 			t.Errorf("moderator in %q was accepted", url)

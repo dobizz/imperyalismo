@@ -31,7 +31,9 @@ var algorithms = []string{oidc.RS256, oidc.PS256, oidc.ES256, oidc.EdDSA}
 // claims is what a valid token says.
 type claims struct {
 	subject string
-	scopes  []string
+	// client is the ID that the login service knows the agent by. It is empty if the token names none.
+	client string
+	scopes []string
 }
 
 // invalid is why a token is refused. Only the log may have it.
@@ -80,6 +82,7 @@ func (t *tokens) check(ctx context.Context, raw string) (claims, error) {
 	var more struct {
 		Type      string `json:"typ"`
 		Scope     string `json:"scope"`
+		Client    string `json:"azp"`
 		NotBefore int64  `json:"nbf"`
 	}
 	if err := token.Claims(&more); err != nil {
@@ -98,7 +101,7 @@ func (t *tokens) check(ctx context.Context, raw string) (claims, error) {
 	case token.Subject == "":
 		return claims{}, invalid("subject")
 	}
-	return claims{subject: token.Subject, scopes: strings.Fields(more.Scope)}, nil
+	return claims{subject: token.Subject, client: more.Client, scopes: strings.Fields(more.Scope)}, nil
 }
 
 // keySet returns the keys of the login service. Like the login in internal/auth it asks for their address only when somebody

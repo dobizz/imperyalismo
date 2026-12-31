@@ -59,10 +59,11 @@ func (h *Host) clearMatch(ctx context.Context, id store.MatchID) {
 		total.Hashes += removed.Hashes
 		total.Snapshots += removed.Snapshots
 		total.Messages += removed.Messages
+		total.Grants += removed.Grants
 	}
 	if total != (store.Cleared{}) {
 		logger.Info("match that ended long ago cleared", "commands", total.Commands, "state_hashes", total.Hashes,
-			"snapshots", total.Snapshots, "chat_messages", total.Messages)
+			"snapshots", total.Snapshots, "chat_messages", total.Messages, "agent_grants", total.Grants)
 	}
 }
 

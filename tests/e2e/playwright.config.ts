@@ -89,7 +89,9 @@ const STORE = "store.spec.ts";
 const TUTORIAL = "tutorial.spec.ts";
 /** Starts a match, which takes a seat for good. On the server of the tutorial alice has seats left. */
 const KEYBOARD_MATCH = "keyboardMatch.spec.ts";
-const OWN_SERVER = [...QUICK, MODERATION, STORE, TUTORIAL, KEYBOARD_MATCH];
+/** Lets agents play, on the server of the moderators, the only one where that is switched on. One server fewer to start. */
+const AGENTS = "agents.spec.ts";
+const OWN_SERVER = [...QUICK, MODERATION, STORE, TUTORIAL, KEYBOARD_MATCH, AGENTS];
 
 export default defineConfig({
   testDir: ".",
@@ -132,6 +134,13 @@ export default defineConfig({
       testMatch: [TUTORIAL, KEYBOARD_MATCH],
       use: { ...devices["Desktop Chrome"], baseURL: tutorialClient },
     },
+    {
+      name: "agents",
+      testMatch: AGENTS,
+      // It needs alice, who is suspended for a while over there.
+      dependencies: ["moderation"],
+      use: { ...devices["Desktop Chrome"], baseURL: moderationClient },
+    },
   ],
   // Playwright stops only the processes it started. `make test-e2e` builds both programs first.
   webServer: [
@@ -147,7 +156,9 @@ export default defineConfig({
       ),
       command: `node ../../tests/e2e/quickContent.ts "${quickContent}" && exec ./gameserver`,
     },
-    gameServer("moderation server", moderationServerPort, moderationClient, moderationDatabase),
+    withAgents(
+      gameServer("moderation server", moderationServerPort, moderationClient, moderationDatabase),
+    ),
     withCashier(gameServer("store server", storeServerPort, storeClient, storeDatabase)),
     gameServer("tutorial server", tutorialServerPort, tutorialClient, tutorialDatabase),
     {
@@ -189,6 +200,12 @@ function withCashier(server: ReturnType<typeof gameServer>) {
       BILLING_CATALOGUE: "../../tests/e2e/storeCatalogue.json",
     },
   };
+}
+
+/** The same server with the address for agents. No test signs an agent in here. `make agents` does. */
+function withAgents(server: ReturnType<typeof gameServer>) {
+  const address = `http://127.0.0.1:${moderationServerPort}/mcp`;
+  return { ...server, env: { ...server.env, MCP_URL: address } };
 }
 
 /** Serves the files that players download. */

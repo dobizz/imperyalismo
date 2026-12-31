@@ -13,8 +13,7 @@ import (
 // What a realm needs so that AI agents can sign in, see docs/runbooks/agents.md. The local realm in
 // deploy/keycloak/realm-imperyalismo.json has the same from the start, and a test compares the two.
 
-// agentClient is for all agents that cannot say themselves who they are.
-const agentClient = "imperyalismo-agent"
+const agentClient = mcpserver.DefaultClient
 
 const (
 	audienceMapper = "audience of /mcp"

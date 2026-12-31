@@ -317,6 +317,7 @@ test("says who has lost and who has won", async () => {
   const link = screen.getByRole("link", { name: "See how it ended for you" });
   expect(link.getAttribute("href")).toBe(`/match/${ID}`);
   expect(screen.getAllByRole("listitem")[0]?.textContent).toMatch(/Has lost$/);
+  expect(screen.queryByRole("link", { name: "AI agents in your matches" })).toBeNull();
   answers[`GET ${API}`] = match({ status: "finished", seats, winner: 2 });
   await nextLook();
   expect(screen.getAllByRole("listitem")[1]?.textContent).toMatch(/Has won$/);
@@ -366,4 +367,16 @@ test("a tutorial leads to no results and invites nobody", async () => {
   expect(document.body.textContent).toContain("Two days at most");
   expect(screen.queryByRole("link", { name: "See the results" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Invite others" })).toBeNull();
+});
+
+test("says who may use an agent, and leads the player to their own", async () => {
+  answers[`GET ${API}`] = guest({
+    seats: [seat(1, { player: "Alice", agent: true }), seat(2, { player: "Bob", you: true })],
+  });
+  await open();
+  const [alice, bob] = screen.getAllByRole("listitem");
+  expect(alice?.textContent).toMatch(/May use an AI agent$/);
+  expect(bob?.textContent).not.toMatch("agent");
+  const link = screen.getByRole("link", { name: "AI agents in your matches" });
+  expect(link.getAttribute("href")).toBe("/agents");
 });

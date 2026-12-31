@@ -85,8 +85,10 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 
 // caller is who makes a call, and what the player has allowed that agent.
 type caller struct {
-	user   store.User
-	scopes []string
+	user store.User
+	// subject and client are the names of the player and the agent at the login service.
+	subject, client string
+	scopes          []string
 	// call ends when the answer is given up.
 	call context.Context
 	// missing is the scope that the call turned out to need.
@@ -198,7 +200,7 @@ func (s *Server) identify(ctx context.Context, token claims) (*caller, *refusal)
 	case !paid:
 		return nil, because(noAccess, "no agent access")
 	}
-	return &caller{user: user, scopes: token.scopes}, nil
+	return &caller{user: user, subject: token.subject, client: token.client, scopes: token.scopes}, nil
 }
 
 func because(why refusal, reason string) *refusal {

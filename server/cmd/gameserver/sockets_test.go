@@ -41,7 +41,13 @@ const patience = 30 * time.Second
 
 func newBrowser(t *testing.T, data *store.Store, addr, name string) *browser {
 	t.Helper()
-	user, err := data.SignIn(t.Context(), store.Identity{Issuer: "test", Subject: name}, "")
+	return newBrowserOf(t, data, "test", addr, name)
+}
+
+// newBrowserOf is newBrowser for a player who has signed in at a certain login service.
+func newBrowserOf(t *testing.T, data *store.Store, issuer, addr, name string) *browser {
+	t.Helper()
+	user, err := data.SignIn(t.Context(), store.Identity{Issuer: issuer, Subject: name}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,12 +58,17 @@ func newBrowser(t *testing.T, data *store.Store, addr, name string) *browser {
 	return &browser{t: t, addr: addr, name: name, user: user.ID}
 }
 
-// ask sends a request as the page would and returns the status and the answer.
+// ask sends a request about matches as the page would and returns the status and the answer.
 func (b *browser) ask(method, path, body string) (int, []byte) {
+	b.t.Helper()
+	return b.askFor(method, "/api/matches"+path, body)
+}
+
+func (b *browser) askFor(method, path, body string) (int, []byte) {
 	b.t.Helper()
 	ctx, cancel := context.WithTimeout(b.t.Context(), patience)
 	defer cancel()
-	r, err := http.NewRequestWithContext(ctx, method, "http://"+b.addr+"/api/matches"+path, strings.NewReader(body))
+	r, err := http.NewRequestWithContext(ctx, method, "http://"+b.addr+path, strings.NewReader(body))
 	if err != nil {
 		b.t.Fatal(err)
 	}

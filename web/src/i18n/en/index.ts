@@ -1,6 +1,7 @@
 /** The English texts, which are the source of all others. One file for each part of the client. */
 import { account } from "./account";
 import { admin } from "./admin";
+import { agents } from "./agents";
 import { app } from "./app";
 import { diplomacy } from "./diplomacy";
 import { economy } from "./economy";
@@ -25,6 +26,7 @@ import { units } from "./units";
 export const en = {
   account,
   admin,
+  agents,
   app,
   diplomacy,
   economy,

@@ -9,6 +9,8 @@ import { CaseScreen } from "../features/admin/CaseScreen";
 import { CasesScreen } from "../features/admin/CasesScreen";
 import { CASES_PAGE } from "../features/admin/moderation";
 import { OwnSanctions } from "../features/admin/OwnSanctions";
+import { AgentsScreen } from "../features/agents/AgentsScreen";
+import { AGENTS } from "../features/agents/agents";
 import { EncyclopediaScreen } from "../features/encyclopedia/EncyclopediaScreen";
 import { INDEX, readPath } from "../features/encyclopedia/names";
 import { TITLE } from "../features/encyclopedia/words";
@@ -128,6 +130,10 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
   // Also open without a name, so that nobody pays without a way to stop it.
   if (path === STORE) {
     return <StoreScreen />;
+  }
+  // The same, so that an agent can always be stopped.
+  if (path === AGENTS) {
+    return <AgentsScreen />;
   }
   if (!user.display_name) {
     return <NameForm onSaved={reload} />;

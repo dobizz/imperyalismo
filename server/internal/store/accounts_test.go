@@ -86,6 +86,11 @@ func newPlayed(t *testing.T) *played {
 			INSERT INTO chat_messages (match_id, sender_seat, sender_user_id, recipient_seat, recipient_user_id, body)
 			VALUES ($1, 1, $2, 2, $3, 'from her'), ($1, 2, $3, 1, $2, 'from him')`, id, p.alice.ID, p.bob.ID)
 		p.exec(t, "INSERT INTO chat_mutes (match_id, user_id, muted_seat) VALUES ($1, $2, 2)", id, p.alice.ID)
+		p.exec(t, `
+			WITH granted AS (
+				INSERT INTO agent_grants (user_id, match_id, client_id, scopes)
+				VALUES ($2, $1, 'her-agent', '{game:read}'), ($3, $1, 'his-agent', '{game:read}') RETURNING id, scopes
+			) INSERT INTO agent_grant_events (grant_id, action, scopes) SELECT id, 'granted', scopes FROM granted`, id, p.alice.ID, p.bob.ID)
 	}
 	p.exec(t, `
 		INSERT INTO match_results (match_id, seat_no, rank, economy_score, diplomacy_score, military_score)
@@ -160,7 +165,7 @@ func TestDeleteUserLeavesNoTrace(t *testing.T) {
 		"Lapulapu":                  {"public.matches", "public.player_reports", "public.sanction_appeals", "public.sanctions", "public.sessions", "public.users"},
 		"alice-subject":             {"public.player_reports", "public.user_identities", "public.users"},
 		string(p.alice.ID): {
-			"public.alert_marks", "public.alert_settings", "public.audit_events", "public.chat_messages", "public.chat_mutes", "public.cheat_signals", "public.checkouts", "public.entitlements",
+			"public.agent_grants", "public.alert_marks", "public.alert_settings", "public.audit_events", "public.chat_messages", "public.chat_mutes", "public.cheat_signals", "public.checkouts", "public.entitlements",
 			"public.match_inspections", "public.match_seats", "public.matches", "public.player_reports", "public.purchases", "public.sanction_appeals", "public.sanctions", "public.sessions", "public.subscriptions", "public.user_identities", "public.users",
 		},
 	}
@@ -356,7 +361,11 @@ func TestExportUser(t *testing.T) {
 				Total int `json:"total_score"`
 			} `json:"daily_scores"`
 			ChatMessages []struct{ Body string } `json:"chat_messages"`
-			MutedSeats   []int                   `json:"muted_seats"`
+			Agents       []struct {
+				Client  string `json:"client_id"`
+				History []struct{ Action string }
+			} `json:"agent_grants"`
+			MutedSeats []int `json:"muted_seats"`
 		}
 	}
 	if err := json.Unmarshal(document, &got); err != nil {
@@ -380,7 +389,8 @@ func TestExportUser(t *testing.T) {
 	}
 	if m := got.Matches[1]; m.Name != "Old war" || !m.Host || m.Seat.Nation != "ming" || m.Seat.LastSeen != 41 || m.Result == nil || m.Result.Rank != 1 ||
 		len(m.ChatMessages) != 1 || m.ChatMessages[0].Body != "from her" ||
-		!slices.Equal(m.MutedSeats, []int{2}) {
+		!slices.Equal(m.MutedSeats, []int{2}) || len(m.Agents) != 1 || m.Agents[0].Client != "her-agent" ||
+		len(m.Agents[0].History) != 1 || m.Agents[0].History[0].Action != "granted" {
 		t.Errorf("finished match = %+v", m)
 	}
 	// Those of her nation, and of no other.
@@ -391,7 +401,7 @@ func TestExportUser(t *testing.T) {
 		t.Error("she is said to host his lobby")
 	}
 	for what, secret := range map[string]string{
-		"the other player": string(p.bob.ID), "his name": "Magellan", "his messages": "from him", "his nation": "venice", "his sales": "his-",
+		"the other player": string(p.bob.ID), "his name": "Magellan", "his messages": "from him", "his nation": "venice", "his sales and agents": "his-",
 		"a session token": hex.EncodeToString([]byte("secret of")), "who judged her": "ed_by", "a seed": hex.EncodeToString([]byte("seed")), "the name of a seed": "seed",
 	} {
 		if strings.Contains(string(document), secret) {

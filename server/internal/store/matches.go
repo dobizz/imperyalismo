@@ -470,7 +470,7 @@ func (s *Store) StartMatch(ctx context.Context, id MatchID, rulesetVersion strin
 //
 // In the lobby the seat is free afterwards. In a match that has started a bot takes it over, and the player can never come
 // back: the departure is kept, and everything that belonged to the player in this match and not to the nation is removed,
-// also the role of the host. A tutorial that has started is over instead, without results. Allow must refuse any other match. LeaveMatch returns ErrNotFound if there is no such match or
+// also the role of the host. What agents were allowed to do ends, and stays on record. A tutorial that has started is over instead, without results. Allow must refuse any other match. LeaveMatch returns ErrNotFound if there is no such match or
 // the player has no active account, and ErrEliminated if the player has lost in it, because that seat stays.
 func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow func(Match) (cancel bool, err error)) error {
 	return wrap("leave match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -491,9 +491,13 @@ func (s *Store) LeaveMatch(ctx context.Context, id MatchID, user UserID, allow f
 		}
 		switch {
 		case cancel:
-			_, err = tx.Exec(ctx, `UPDATE matches SET status = 'cancelled' WHERE id = $1`, id)
+			// No agent has done anything in a match that never started, so nothing about them is worth keeping.
+			_, err = tx.Exec(ctx, `
+				WITH agents AS (DELETE FROM agent_grants WHERE match_id = $1) UPDATE matches SET status = 'cancelled' WHERE id = $1`, id)
 		case m.Status == StatusLobby:
-			_, err = tx.Exec(ctx, `DELETE FROM match_seats WHERE match_id = $1 AND user_id = $2`, id, user)
+			_, err = tx.Exec(ctx, `
+				WITH agents AS (DELETE FROM agent_grants WHERE match_id = $1 AND user_id = $2)
+				DELETE FROM match_seats WHERE match_id = $1 AND user_id = $2`, id, user)
 		case m.Tutorial:
 			_, err = tx.Exec(ctx, `UPDATE matches SET status = 'finished', finished_at = now() WHERE id = $1`, id)
 		default:
@@ -518,6 +522,7 @@ func handToBot(ctx context.Context, tx pgx.Tx, id MatchID, user UserID) error {
 		`INSERT INTO match_departures (match_id, user_id, left_tick) SELECT id, $2, current_tick FROM matches WHERE id = $1`,
 		`UPDATE matches SET host_user_id = NULL WHERE id = $1 AND host_user_id = $2`,
 		`DELETE FROM chat_mutes WHERE match_id = $1 AND user_id = $2`,
+		revokeOnLeaving,
 		`DELETE FROM socket_tickets t USING sessions s
 			WHERE t.match_id = $1 AND s.token_hash = t.session_hash AND s.user_id = $2`,
 	} {

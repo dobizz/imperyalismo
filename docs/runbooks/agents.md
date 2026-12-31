@@ -2,7 +2,7 @@
 
 Players with the entitlement `mcp_access` can connect an AI agent of their own to `/mcp`. This page says how to turn that on. What an agent can do is in [mcp-server.md](../design/mcp-server.md), and why it signs in this way is in [decision 0002](../decisions/0002-mcp-protocol-and-login.md).
 
-**State:** Agents can connect and see who they play for. There are no tools for a match yet, so leave this off on a public host.
+**State:** Agents can connect, and players can let them into a match on the page `/agents`. There are no tools yet that show or do something in a match, so leave this off on a public host.
 
 In the examples the game is at `https://play.example` and Keycloak at `https://id.example`.
 
@@ -21,7 +21,7 @@ In the examples the game is at `https://play.example` and Keycloak at `https://i
 
 The server does not start with a wrong address, without `OIDC_ISSUER`, or with a public address and a login service on `localhost`.
 
-To turn it off, remove `MCP_URL` and restart the game server. The realm can stay as it is.
+To turn it off, remove `MCP_URL` and restart the game server. The realm can stay as it is. Players can then still pause and revoke what they have allowed, and labels stay.
 
 ## What changes in the realm
 
@@ -55,6 +55,18 @@ The player must have signed in on the website once. An agent never makes an acco
 
 `make agents` tries all of this with a real client, see [tests/agents](../../tests/agents/README.md).
 
+## What a player allowed
+
+When was an agent of a player allowed in a match, and to do what? The player sees it on the page `/agents`. For support, with the ID of the match from the address of the page:
+
+```sql
+SELECT g.user_id, g.client_id, e.created_at, e.action, e.scopes, e.ends_at
+FROM agent_grant_events e JOIN agent_grants g ON g.id = e.grant_id
+WHERE g.match_id = 'MATCH_ID' ORDER BY e.created_at;
+```
+
+Whether the agent made a call at that time is not recorded yet. Tell nobody but the player: others may know only the label at the seat.
+
 ## When an agent is refused
 
 The game server logs `agent refused` with a `reason` and the `subject`, the player's ID in Keycloak. It never logs a token.
@@ -66,4 +78,6 @@ The game server logs `agent refused` with a `reason` and the `subject`, the play
 | 403 `account_refused` | `no account`, or `account is ...` | The player signs in on the website, or reads there what the sanction is |
 | 403 `agent_access_required` | `no agent access` | The entitlement is missing or over |
 | 403 `insufficient_scope` | `scope` | The player signs the agent in again and allows more |
+| 200, the tool says that there is no such match or no permission | `no grant` | The player looks at the page `/agents`: is this agent allowed in this match, under the `client_id` that `whoami` says, and neither paused nor over? |
+| 200, the tool names a scope | `scope of the grant` | The player allows more in this match, on the same page |
 | 503 `unavailable` | An error, `agent not answered` | The game server cannot reach Keycloak |

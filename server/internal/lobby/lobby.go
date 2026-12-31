@@ -213,6 +213,12 @@ func (l *Lobby) Match(ctx context.Context, user store.UserID, id string) (store.
 	return m, nil
 }
 
+// SeatsWithAgents returns the numbers of the seats that are labelled because their player lets an agent play. Ask only for
+// somebody who gets to see the seats.
+func (l *Lobby) SeatsWithAgents(ctx context.Context, match store.MatchID) ([]int, error) {
+	return l.store.SeatsWithAgents(ctx, match)
+}
+
 // Results returns how a match ended, for everybody with a seat in it, also those who lost early. Anybody else gets
 // store.ErrNotFound. As long as the match is not over the answer is ErrNoResults, whatever happens in it. A free player gets
 // ErrPremiumRequired once it has been over for 30 days.

@@ -9,11 +9,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
@@ -54,7 +56,7 @@ func TestAnAgentConnects(t *testing.T) {
 	address := "http://" + a.public.listener.Addr().String() + mcpserver.Path
 	token := issuer.Sign(issuer.Claims("alice", arenaAgents, mcpserver.ScopeRead, time.Now()))
 
-	// whoami connects as an agent and calls the only tool.
+	// whoami connects as an agent and calls the tool that needs no match.
 	whoami := func(token, revision string) (string, error) {
 		client := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil)
 		session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
@@ -68,7 +70,7 @@ func TestAnAgentConnects(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		if len(tools.Tools) != 1 { // Those of a match come with P12-04.
+		if len(tools.Tools) != 2 { // Those that play come with P12-04.
 			t.Errorf("%d tools", len(tools.Tools))
 		}
 		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "whoami"})
@@ -78,7 +80,7 @@ func TestAnAgentConnects(t *testing.T) {
 		text, err := json.Marshal(result.StructuredContent)
 		return string(text), err
 	}
-	const answer = `{"display_name":"Alice","scopes":["game:read"]}`
+	const answer = `{"client_id":"imperyalismo-agent","display_name":"Alice","scopes":["game:read"]}`
 	refused := func(what string) {
 		t.Helper()
 		if got, err := whoami(token, ""); err == nil {
@@ -119,6 +121,326 @@ func TestAnAgentConnects(t *testing.T) {
 	if text := logs.String(); strings.Contains(text, token[:20]) || !strings.Contains(text, `reason="no agent access" subject=alice`) {
 		t.Errorf("the log says\n%s", text)
 	}
+}
+
+// inEveryMatchType lists the ways to get a seat, with everything about a match that a host can choose. The first player has the
+// agent. ends is what stops the agent, and works says that it can play again when back has run.
+var inEveryMatchType = []struct {
+	name, settings string
+	// guest says that the player with the agent joins the match of somebody else, and late that it runs already.
+	guest, late bool
+	ends        func(x *seated)
+	back        func(x *seated)
+}{
+	{
+		name: "public", settings: `{"name":"Match","max_seats":2,"duration_days":7}`,
+		ends: func(x *seated) {
+			x.exec("UPDATE match_seats SET eliminated_tick = 9, elimination = 'resigned' WHERE user_id = $1", x.user)
+		},
+	},
+	{
+		name: "private, as a guest", settings: `{"name":"Match","max_seats":2,"duration_days":14,"private":true}`, guest: true,
+		ends: func(x *seated) { x.must(http.MethodDelete, "/api/matches/"+x.match+"/seat", "", http.StatusNoContent) },
+	},
+	{
+		name: "without an end", settings: `{"name":"Match","max_seats":2,"duration_days":null}`,
+		ends: func(x *seated) {
+			x.exec("UPDATE entitlements SET revoked_at = now() WHERE key = 'mcp_access' AND user_id = $1", x.user)
+		},
+		back: func(x *seated) { x.exec("UPDATE entitlements SET revoked_at = NULL WHERE user_id = $1", x.user) },
+	},
+	{
+		name: "with bots", settings: `{"name":"Match","max_seats":4,"duration_days":30,"bots":["easy","hard"]}`,
+		ends: func(x *seated) {
+			x.exec("INSERT INTO sanctions (user_id, kind, reason, starts_at) VALUES ($1, 'suspension', 'test', now() - interval '1 hour')", x.user)
+		},
+		back: func(x *seated) { x.exec("UPDATE sanctions SET lifted_at = now() WHERE user_id = $1", x.user) },
+	},
+	{
+		name: "joined late", settings: `{"name":"Match","max_seats":3,"duration_days":7,"bots":["easy"]}`, guest: true, late: true,
+		ends: func(x *seated) {
+			x.exec("UPDATE matches SET status = 'finished', finished_at = now() WHERE id = $1", x.match)
+		},
+	},
+	{
+		name: "tutorial",
+		ends: func(x *seated) { x.must(http.MethodDelete, "/api/matches/"+x.match+"/seat", "", http.StatusNoContent) },
+	},
+}
+
+// seated is a player in a match with an agent. All calls of the agent have the same token and the same session.
+type seated struct {
+	*browser
+	match string
+	pool  *pgxpool.Pool
+	agent *mcp.ClientSession
+}
+
+func (x *seated) exec(sql string, args ...any) {
+	x.t.Helper()
+	if _, err := x.pool.Exec(x.t.Context(), sql, args...); err != nil {
+		x.t.Fatal(err)
+	}
+}
+
+func (b *browser) must(method, path, body string, status int) []byte {
+	b.t.Helper()
+	got, answer := b.askFor(method, path, body)
+	if got != status {
+		b.t.Fatalf("%s %s: %d %s", method, path, got, answer)
+	}
+	return answer
+}
+
+// plays checks whether the next call of the agent is answered.
+func (x *seated) plays(when string, want bool) {
+	x.t.Helper()
+	result, err := x.agent.CallTool(x.t.Context(), &mcp.CallToolParams{Name: "get_grant", Arguments: map[string]any{"match_id": x.match}})
+	text, _ := json.Marshal(result)
+	if got := err == nil && !result.IsError; got != want || want && !strings.Contains(string(text), x.match) {
+		x.t.Errorf("%s: %s, %v", when, text, err)
+	}
+}
+
+// A grant works in every type of match, and whatever the player does with it counts on the next call.
+func TestAgentsInEveryMatchType(t *testing.T) {
+	t.Parallel()
+	issuer := mcptest.NewIssuer()
+	defer issuer.Close()
+	pool := storetest.New(t)
+	cfg := testConfig()
+	cfg.MCPURL, cfg.OIDCIssuer = arenaAgents, issuer.URL
+	a, stop := serving(t, cfg, pool, slog.New(slog.DiscardHandler))
+	defer stop()
+	data, addr := store.New(pool), a.public.listener.Addr().String()
+	for n, kind := range inEveryMatchType {
+		t.Run(kind.name, func(t *testing.T) {
+			name := fmt.Sprint("player", n)
+			x := &seated{browser: newBrowserOf(t, data, issuer.URL, addr, name), pool: pool}
+			other := newBrowserOf(t, data, issuer.URL, addr, name+"-other")
+			for _, key := range []billing.Key{billing.MCPAccess, billing.InfiniteMatch} {
+				if err := billing.NewEntitlements(data).Grant(t.Context(), x.user, key, "test", time.Now().Add(-time.Hour), 0); err != nil {
+					t.Fatal(err)
+				}
+			}
+			client := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil)
+			token := issuer.Sign(issuer.Claims(name, arenaAgents, mcpserver.ScopeRead, time.Now()))
+			var err error
+			if x.agent, err = client.Connect(t.Context(), &mcp.StreamableClientTransport{
+				Endpoint: "http://" + addr + mcpserver.Path, HTTPClient: &http.Client{Transport: bearer(token)}, MaxRetries: -1,
+			}, nil); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = x.agent.Close() }()
+
+			host, guest := x.browser, other
+			if kind.guest {
+				host, guest = other, x.browser
+			}
+			var m struct {
+				ID   store.MatchID
+				Code string `json:"invite_code"`
+			}
+			join := func(b *browser) {
+				t.Helper()
+				b.must(http.MethodPost, "/api/matches/"+string(m.ID)+"/join", `{"invite_code":"`+m.Code+`"}`, http.StatusOK)
+			}
+			runs := func() { eventually(t, "the match to run", func() bool { _, ok := a.matches.Match(m.ID); return ok }) }
+			tutorial := kind.settings == ""
+			answer := []byte(nil)
+			if tutorial {
+				answer = host.must(http.MethodPost, "/api/matches/tutorial", "", http.StatusOK)
+			} else {
+				answer = host.must(http.MethodPost, "/api/matches", kind.settings, http.StatusCreated)
+			}
+			if err := json.Unmarshal(answer, &m); err != nil {
+				t.Fatal(err)
+			}
+			x.match = string(m.ID)
+			begin := func() {
+				t.Helper()
+				host.must(http.MethodPost, "/api/matches/"+x.match+"/start", "", http.StatusOK)
+				runs()
+			}
+			switch {
+			case tutorial:
+				runs()
+			case kind.late:
+				third := newBrowserOf(t, data, issuer.URL, addr, name+"-third")
+				join(third)
+				begin()
+				third.must(http.MethodDelete, "/api/matches/"+x.match+"/seat", "", http.StatusNoContent)
+				join(guest)
+			default:
+				join(guest)
+			}
+
+			x.plays("without a grant", false)
+			grant := func() (id string) {
+				t.Helper()
+				var page struct {
+					Matches []struct {
+						ID     string
+						Agents []struct{ ID string }
+					}
+				}
+				body := x.must(http.MethodPut, "/api/agents/matches/"+x.match, `{"client_id":"imperyalismo-agent","scopes":["game:read"],"days":null}`, http.StatusOK)
+				if err := json.Unmarshal(body, &page); err != nil || len(page.Matches) != 1 || len(page.Matches[0].Agents) != 1 {
+					t.Fatalf("%s, %v", body, err)
+				}
+				return page.Matches[0].Agents[0].ID
+			}
+			id := grant()
+			x.plays("granted", true)
+			if !tutorial && !kind.late {
+				begin()
+				x.plays("after the start", true)
+			}
+			x.must(http.MethodPost, "/api/agents/"+id+"/pause", "", http.StatusOK)
+			x.plays("paused", false)
+			x.must(http.MethodPost, "/api/agents/"+id+"/resume", "", http.StatusOK)
+			x.plays("resumed", true)
+			x.must(http.MethodDelete, "/api/agents/"+id, "", http.StatusOK)
+			x.plays("revoked", false)
+			grant()
+			x.plays("granted anew", true)
+			kind.ends(x)
+			x.plays("after the end", false)
+			if kind.back != nil {
+				kind.back(x)
+				x.plays("back again", true)
+			}
+		})
+	}
+}
+
+// agentCall sends a call of an agent and returns the status and the answer.
+func (a *arena) agentCall(token, body string) (int, string) {
+	a.t.Helper()
+	ctx, cancel := context.WithTimeout(a.t.Context(), arenaTime)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+a.public.String()+mcpserver.Path, strings.NewReader(body))
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	r.Header = http.Header{"Authorization": {"Bearer " + token}, "Content-Type": {"application/json"}, "Accept": {"application/json, text/event-stream"}}
+	res, err := a.client.Do(r)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	text, err := io.ReadAll(res.Body)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return res.StatusCode, string(text)
+}
+
+// Two matches are the same, and a rival with a grant sits in each. The agent of one never comes. That of the other connects,
+// calls, is refused, is paused and goes away. Mallory sits in both, and no byte that the server sends tells which is which.
+func TestNobodyLearnsWhetherAnAgentPlays(t *testing.T) {
+	if realClock() {
+		t.Skip("the two matches run in step only if time is not real")
+	}
+	inEmptyArena(t, func(t *testing.T, a *arena) {
+		alice, bob, mallory := a.player("alice"), a.player("bob"), a.player("mallory")
+		nations := []string{"ming_china", "venice"}
+		quiet, busy := a.startAs(nations, []*player{alice, mallory}, "easy"), a.startAs(nations, []*player{bob, mallory}, "easy")
+		for a.running(quiet.ID).Tick() == 0 || a.running(quiet.ID).Tick() != a.running(busy.ID).Tick() {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if err := billing.NewEntitlements(a.data).Grant(t.Context(), bob.user, billing.MCPAccess, "test", time.Now().Add(-time.Hour), 0); err != nil {
+			t.Fatal(err)
+		}
+		// seen returns all that mallory can ask about a match, without what is another in each match, however it is played.
+		seen := func(m store.Match) string {
+			t.Helper()
+			var all strings.Builder
+			for _, path := range []string{"", "/results"} {
+				status, body, _ := a.request(mallory, http.MethodGet, "/api/matches/"+string(m.ID)+path)
+				fmt.Fprintln(&all, status, body)
+			}
+			text := strings.ReplaceAll(all.String(), string(m.ID), "ID")
+			return regexp.MustCompile(`"created_at":"[^"]*"`).ReplaceAllString(text, "")
+		}
+		lines := [2]*line{a.open(mallory, quiet.ID), a.open(mallory, busy.ID)}
+		before := seen(busy)
+		for user, m := range map[store.UserID]store.Match{alice.user: quiet, bob.user: busy} {
+			if err := a.data.GrantAgent(t.Context(), store.NewAgentGrant{User: user, Match: m.ID, Client: mcpserver.DefaultClient, Scopes: []string{mcpserver.ScopeRead}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		labelled := seen(busy)
+		if labelled == before || !strings.Contains(labelled, `"agent":true`) {
+			t.Errorf("the grant shows no label: %s", labelled)
+		}
+		same := func(when string) {
+			t.Helper()
+			for _, m := range []store.Match{quiet, busy} {
+				if now := seen(m); now != labelled {
+					t.Errorf("%s: mallory gets\n%s\nand before it\n%s", when, now, labelled)
+				}
+			}
+		}
+		same("nobody has come")
+
+		matches, err := a.data.AgentMatches(t.Context(), bob.user)
+		if err != nil || len(matches) != 1 || len(matches[0].Grants) != 1 {
+			t.Fatalf("%+v, %v", matches, err)
+		}
+		grant := matches[0].Grants[0].ID
+		token := a.issuer.Sign(a.issuer.Claims("bob", arenaAgents, mcpserver.ScopeRead, time.Now()))
+		get := func(match store.MatchID) string {
+			return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_grant","arguments":{"match_id":"` + string(match) + `"}}}`
+		}
+		ask := func(body, want string) {
+			t.Helper()
+			if status, text := a.agentCall(token, body); status != http.StatusOK || !strings.Contains(text, want) {
+				t.Errorf("the agent gets %d %s, want %s", status, text, want)
+			}
+		}
+		ask(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}`, "serverInfo")
+		ask(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`, "get_grant")
+		same("the agent has connected")
+		for i := range 100 {
+			switch i {
+			case 40:
+				if err := a.data.PauseAgent(t.Context(), bob.user, grant); err != nil {
+					t.Fatal(err)
+				}
+				same("paused")
+			case 60:
+				if err := a.data.ResumeAgent(t.Context(), bob.user, grant); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if i >= 40 && i < 60 {
+				ask(get(busy.ID), `"isError":true`)
+			} else {
+				ask(get(busy.ID), `"seat_no":1`)
+			}
+			ask(get(quiet.ID), `"isError":true`)
+			if i%10 == 0 {
+				same("the agent calls")
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		time.Sleep(10 * time.Second)
+		a.settle()
+		same("the agent is gone")
+		for i, l := range lines {
+			if l.ended() {
+				t.Fatalf("mallory was cut off in match %d: %v", i, l.end)
+			}
+			l.hangUp()
+		}
+		if difference := differs(lines[0], lines[1]); difference != "" || len(lines[0].views) < 100 {
+			t.Errorf("mallory can tell the matches apart after %d views: %s", len(lines[0].views), difference)
+		}
+		if trouble := a.trouble(); trouble != "" {
+			t.Errorf("the log tells of errors:\n%s", trouble)
+		}
+	})
 }
 
 // agentEndpoint attacks the address for agents, with and without a token that is good.

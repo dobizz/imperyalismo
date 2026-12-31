@@ -12,6 +12,7 @@ export function seat(seat_no: number, changes: Partial<Seat> = {}): Seat {
     bot_level: null,
     nation: null,
     picked: false,
+    agent: false,
     eliminated: false,
     elimination: null,
     eliminated_tick: null,

@@ -1,6 +1,6 @@
 # A real agent client
 
-`make agents` connects [MCP Inspector](https://github.com/modelcontextprotocol/inspector), a real MCP client, to a real game server, with a login at a real Keycloak. It takes under a minute once the packages are there, and prints no tokens.
+`make agents` connects [MCP Inspector](https://github.com/modelcontextprotocol/inspector), a real MCP client, to a real game server, with a login at a real Keycloak. It takes about a minute once the packages are there, and prints no tokens.
 
 It needs Docker, Go, Node.js, Python 3 and internet access, because it downloads the client from npm. That is why it is not part of `make check`.
 
@@ -12,6 +12,9 @@ It starts everything itself, on free ports, and removes it at the end: a Keycloa
 | Alice signs in as an agent, but was never on the website | Refused, `no account` |
 | Alice has an account | Refused, `no agent access` |
 | Alice has `mcp_access` | `whoami` answers with her name and `game:read` |
+| Alice starts a tutorial on the website | `get_grant` is refused, `no grant` |
+| She allows the agent | `get_grant` answers with her seat |
+| She pauses it, resumes it and revokes it | The next call is refused, answered and refused, with the login that the agent has |
 | At the end | No token in the log of the game server |
 
 The pages of Keycloak are read by the script, which signs in as `alice` and agrees. In the realm only the address of the endpoint differs from the file, because the port is another one.
