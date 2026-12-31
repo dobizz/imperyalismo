@@ -50,6 +50,11 @@ type AgentSeat struct {
 	EndsAt *time.Time
 }
 
+// agentPlays selects the grants g of the player $1 to the agent $2 that count now, with the match m and the seat s.
+const agentPlays = `
+	FROM agent_grants g JOIN matches m ON m.id = g.match_id JOIN match_seats s ON s.match_id = g.match_id AND s.user_id = g.user_id
+	WHERE g.user_id = $1 AND g.client_id = $2 AND ` + isGranted + ` AND g.paused_at IS NULL AND ` + isActive
+
 // AgentSeat returns the seat for which an agent may act, or ErrNotFound. Whoever acts for an agent must ask on every call: a
 // grant that was paused, revoked or ran out, a seat that was left or has lost and a match that is over are all not found, and
 // so is a match that does not exist, whatever text names it.
@@ -58,15 +63,35 @@ func (s *Store) AgentSeat(ctx context.Context, user UserID, match, client string
 		return AgentSeat{}, ErrNotFound
 	}
 	rows, _ := s.pool.Query(ctx, `
-		SELECT g.id::text, g.match_id, s.seat_no, g.scopes, g.ends_at
-		FROM agent_grants g JOIN matches m ON m.id = g.match_id JOIN match_seats s ON s.match_id = g.match_id AND s.user_id = g.user_id
-		WHERE g.user_id = $1 AND g.match_id::text = $2 AND g.client_id = $3
-			AND `+isGranted+` AND g.paused_at IS NULL AND `+isActive, user, match, client)
+		SELECT g.id::text, g.match_id, s.seat_no, g.scopes, g.ends_at `+agentPlays+` AND g.match_id::text = $3`, user, client, match)
 	seat, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[AgentSeat])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AgentSeat{}, ErrNotFound
 	}
 	return seat, wrap("find grant of an agent", err)
+}
+
+// AgentPlace is a match in which an agent may act now, with what its player sees of it in the lobby.
+type AgentPlace struct {
+	AgentSeat
+	// Name is what the host has written.
+	Name     string
+	Status   string
+	Tutorial bool
+	// Nation is the key of the nation of the seat, or empty as long as it has none.
+	Nation string
+}
+
+// AgentPlaces lists all matches for which AgentSeat finds a seat, by their IDs.
+func (s *Store) AgentPlaces(ctx context.Context, user UserID, client string) ([]AgentPlace, error) {
+	rows, _ := s.pool.Query(ctx, `
+		SELECT g.id::text, g.match_id, s.seat_no, g.scopes, g.ends_at, m.name, m.status, m.is_tutorial, coalesce(s.nation_key, '') `+agentPlays+`
+		ORDER BY g.match_id::text`, user, client)
+	places, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (p AgentPlace, err error) {
+		err = row.Scan(&p.Grant, &p.Match, &p.No, &p.Scopes, &p.EndsAt, &p.Name, &p.Status, &p.Tutorial, &p.Nation)
+		return p, err
+	})
+	return places, wrap("list matches of an agent", err)
 }
 
 // SeatsWithAgents returns the numbers of the seats that others must see labelled: those whose player has granted an agent to

@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -44,6 +45,11 @@ func (c *talking) grantOf(user store.UserID, client string) string {
 func (c *talking) may(when string, want bool) {
 	c.Helper()
 	seat, err := c.store.AgentSeat(c.Context(), c.alice, string(c.match), agent)
+	// The list has the match if and only if the agent may play in it.
+	places, listErr := c.store.AgentPlaces(c.Context(), c.alice, agent)
+	if listErr != nil || len(places) > 1 || (len(places) == 1) != want || want && !reflect.DeepEqual(places[0].AgentSeat, seat) {
+		c.Errorf("%s: the agent plays in %+v, %v", when, places, listErr)
+	}
 	if want {
 		if err != nil || seat.No != 1 || seat.Match != c.match || len(seat.Scopes) == 0 {
 			c.Errorf("%s: %+v, %v", when, seat, err)
@@ -103,6 +109,14 @@ func TestAgentGrant(t *testing.T) {
 	} {
 		_, err := c.store.AgentSeat(t.Context(), ask.user, ask.match, ask.client)
 		wantErr(t, what, err, store.ErrNotFound)
+	}
+	for what, ask := range map[string]struct {
+		user   store.UserID
+		client string
+	}{"another player": {c.bob, agent}, "another client": {c.alice, "https://agent.example"}, "no client": {c.alice, ""}} {
+		if places, err := c.store.AgentPlaces(t.Context(), ask.user, ask.client); err != nil || len(places) > 0 {
+			t.Errorf("%s plays in %+v, %v", what, places, err)
+		}
 	}
 
 	// Each of these twice, because a request can be sent twice.
@@ -360,4 +374,32 @@ func TestAgentGrantsAreForPlayersInGoodStanding(t *testing.T) {
 	_, err = c.store.AgentMatches(ctx, c.alice)
 	wantErr(t, "cancelled", err, context.Canceled)
 	wantErr(t, "cancelled", c.store.RevokeAgent(ctx, c.alice, "x"), context.Canceled)
+}
+
+// The list says what the player sees in the lobby, and comes in the same order every time.
+func TestAgentPlaces(t *testing.T) {
+	t.Parallel()
+	c := newTalking(t)
+	c.mustGrant(c.alice, agent)
+	places, err := c.store.AgentPlaces(t.Context(), c.alice, agent)
+	if err != nil || len(places) != 1 {
+		t.Fatalf("%+v, %v", places, err)
+	}
+	m, err := c.store.Match(t.Context(), c.match)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seat, _ := m.SeatOf(c.alice)
+	if p := places[0]; p.Match != m.ID || p.Name != m.Name || p.Status != m.Status || p.Tutorial != m.Tutorial || p.Nation != seat.Nation || p.No != seat.No {
+		t.Errorf("%+v, want what the lobby has: %+v", p, m)
+	}
+	first := c.match
+	c.match = createMatch(t, c.store, newMatch(c.alice))
+	c.mustGrant(c.alice, agent)
+	want := []store.MatchID{first, c.match}
+	slices.Sort(want)
+	places, err = c.store.AgentPlaces(t.Context(), c.alice, agent)
+	if err != nil || len(places) != 2 || places[0].Match != want[0] || places[1].Match != want[1] {
+		t.Errorf("%+v, %v, want %v", places, err, want)
+	}
 }
