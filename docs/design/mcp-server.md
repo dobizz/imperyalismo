@@ -16,10 +16,12 @@ The Model Context Protocol (MCP) server lets a paying player connect their own A
 | --- | --- |
 | Library | Official Go SDK, `github.com/modelcontextprotocol/go-sdk` |
 | Transport | Streamable HTTP at `/mcp` |
-| Protocol | Revision 2026-07-28, which removes protocol sessions; confirm the current one in P12-01 |
+| Protocol | Revision 2026-07-28, which has no protocol sessions |
 | Login | OAuth 2.1 with PKCE. Keycloak is the authorization server and `/mcp` is a protected resource |
-| Client registration | Client ID Metadata Documents preferred, since Dynamic Client Registration is deprecated. P12-01 checks Keycloak's support |
-| Tokens | Short-lived and bound to the `/mcp` audience. Never accept a token issued for something else |
+| Client registration | Client ID Metadata Documents from trusted hosts, and one pre-registered client for other agents. No Dynamic Client Registration, which is deprecated. Keycloak's support for the documents is experimental, so production may start with the pre-registered client alone |
+| Tokens | Last 5 minutes and are bound to the `/mcp` audience. Never accept a token issued for something else, and never pass one on |
+
+[Decision 0002](../decisions/0002-mcp-protocol-and-login.md) has the reasons, the checks on every call and a recorded login.
 
 No session exists in the protocol, so each tool takes an explicit `match_id`. Any server can answer; it forwards to the process that owns the match.
 
