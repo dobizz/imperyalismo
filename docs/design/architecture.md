@@ -165,6 +165,8 @@ States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `ca
 3. The command is written to `match_commands`. **It must be stored before it is executed.** If the write is late, the command moves to a later tick, and that tick is stored first too.
 4. The kernel executes it and the player receives `accepted` or `rejected`.
 
+A command of an [agent](mcp-server.md#how-an-order-reaches-the-match) takes the same way. The gateway gives it to the match without a socket and waits for the result, and `source` in the log says `mcp`. The simulation never learns that.
+
 The match never waits for the database. One write runs at a time and holds every command that waits to be stored, in order of their sequence. A failed write is repeated until it succeeds or the match stops, because nobody can know whether the database has stored it after all. So a sender gets no answer during an outage, and learns what became of a command by sending the same `client_command_id` again. After a restart, stored commands that had no turn yet run.
 
 A command is at most 4 KiB, and at most 64 of a seat's commands wait at a time; more are refused at once. The state keeps the last 256 results of each seat, so a repeated `client_command_id` returns the first result after a restart too. The log refuses an ID that is older than that. Only in a match without an end does it forget IDs, after 90 days at the earliest; see [old commands](database.md#old-commands-of-an-infinite-match).
