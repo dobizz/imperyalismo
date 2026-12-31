@@ -253,8 +253,11 @@ CREATE TABLE chat_messages (
   recipient_user_id  uuid REFERENCES users (id) ON DELETE SET NULL, -- NULL also for a bot
   body               text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 500),
   created_at         timestamptz NOT NULL DEFAULT now(),
+  client_message_id  uuid,                                         -- what an agent chose, NULL for a message of a browser
   CHECK (recipient_seat <> sender_seat)
 );
+CREATE UNIQUE INDEX chat_messages_client_key ON chat_messages (match_id, sender_user_id, client_message_id)
+  WHERE client_message_id IS NOT NULL;
 CREATE INDEX chat_messages_match_idx ON chat_messages (match_id, id);
 CREATE INDEX chat_messages_sender_idx ON chat_messages (sender_user_id);
 CREATE INDEX chat_messages_recipient_idx ON chat_messages (recipient_user_id);
@@ -486,6 +489,24 @@ CREATE TABLE agent_grant_events (
 );
 CREATE INDEX agent_grant_events_grant_idx ON agent_grant_events (grant_id, created_at);
 
+-- Commands of agents that give away the land of the player, which wait for the player.
+CREATE TABLE agent_requests (
+  id                 uuid PRIMARY KEY DEFAULT uuidv7(), -- also the ID of the command that runs once it is confirmed
+  grant_id           uuid NOT NULL REFERENCES agent_grants (id) ON DELETE CASCADE,
+  client_command_id  uuid NOT NULL,                     -- what the agent chose
+  payload            bytea NOT NULL,                    -- Protobuf, as the agent sent it
+  shown              jsonb NOT NULL,                    -- what the player is asked, as it was then
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  expires_at         timestamptz NOT NULL,
+  decision           text CHECK (decision IN ('confirmed', 'declined')), -- NULL while the player has not answered
+  decided_at         timestamptz,
+  result             smallint,                          -- what the match answered to a confirmed one
+  result_tick        bigint,
+  UNIQUE (grant_id, client_command_id),
+  CHECK ((decision IS NULL) = (decided_at IS NULL)),
+  CHECK (result IS NULL OR decision = 'confirmed')
+);
+
 -- Planned for P12-08.
 CREATE TABLE agent_calls (
   id          uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -498,7 +519,7 @@ CREATE TABLE agent_calls (
 CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 ```
 
-What a grant means and what ends it is in [mcp-server.md](mcp-server.md#grants). A revoked grant is never used again: allowing the same agent once more makes a new row. A grant from a lobby that the player leaves or the host cancels is deleted, because nothing was played.
+What a grant means and what ends it is in [mcp-server.md](mcp-server.md#grants). A revoked grant is never used again: allowing the same agent once more makes a new row. A grant from a lobby that the player leaves or the host cancels is deleted, because nothing was played. A request goes with its grant, see [mcp-server.md](mcp-server.md#ceding-land). That it ran out is worked out from the clock of the database, so nobody has to look for old ones.
 
 ## Retention
 
@@ -512,7 +533,7 @@ What a grant means and what ends it is in [mcp-server.md](mcp-server.md#grants).
 | When emails with alerts were sent | 24 hours, and then until the next look, once an hour. What they said is not stored |
 | Up to which tick a player was told of a match | Until the match is over or the player leaves it, looked at once an hour |
 | Socket tickets | 30 seconds, then until the next one is issued |
-| Chat, grants to agents with their history, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
+| Chat, grants to agents with their history and their requests to the player, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
 | Who has left a match | As long as the match and the account |
 | Why a match was paused | As long as the match. There are few |
 | Results with their timeline | As long as the match. They are written only when it ends |

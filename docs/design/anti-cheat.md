@@ -114,6 +114,8 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | An agent that reads counts as its player being there | Reading is no visit: a caretaker stays, and nobody is told |
 | A dry run of an agent tells what is hidden, or lets it probe without a trace | Only commands whose result follows from what the player sees can be tried. A hidden and a missing target get the same `INVALID_TARGET`. A dry run costs more of the seat's limits than the command, and aiming at such targets gives the same signal, see [mcp-server.md](mcp-server.md#dry-runs) |
 | A repeated order of an agent tells what somebody else has ordered | The ID of an order is looked up only among those of the own seat. One that another seat has used is as good as new |
+| What an agent asks its player to confirm is seen by others | It is kept outside of the match until the player confirms it, see [mcp-server.md](mcp-server.md#ceding-land) |
+| A message shows that an agent wrote it | Nobody is told, or it would say when the agent is active, see [mcp-server.md](mcp-server.md#messages) |
 | Map seed | Never sent before the match ends; it would reveal all deposits |
 | Replays | Available only after the match ends |
 | State hashes | They come from the whole hidden state, so they stay in the database and with the operator. No message or view has them |

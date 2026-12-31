@@ -46,7 +46,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-06: Military and diplomacy tools
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-05, P5-11, P6-08
 - **Files:** `server/internal/mcpserver`
 - **Do:** Implement the remaining tools and browser confirmation for ceding land.

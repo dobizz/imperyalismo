@@ -219,28 +219,32 @@ func inEmptyArena(t *testing.T, test func(t *testing.T, a *arena)) {
 	synctest.Test(t, run)
 }
 
-// quickContent returns a copy of the game data in which a new nation can have archers after a minute, so that there are units
-// to hide and to give orders to. Otherwise that takes hours of workshops.
+// quickContent returns a copy of the game data in which a new nation can have archers and ships after minutes, so that there are
+// units to hide and to give orders to. Otherwise that takes hours of workshops.
 func quickContent(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.CopyFS(dir, os.DirFS(testConfig().ContentDir)); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "units", "ranged.yaml")
-	text, err := os.ReadFile(path) //nolint:gosec // A file of this test.
-	if err != nil {
-		t.Fatal(err)
-	}
-	const cost, takes = "goods: [{good: lumber, amount: 2000}]", "recruit_time: 15"
-	start := bytes.Index(text, []byte("- key: archers"))
-	if start < 0 || !bytes.Contains(text[start:], []byte(cost)) || !bytes.Contains(text[start:], []byte(takes)) {
-		t.Fatalf("%s has other archers than this test knows", path)
-	}
-	archers := bytes.Replace(text[start:], []byte(cost), []byte("goods: [{good: grain, amount: 2000}]"), 1)
-	archers = bytes.Replace(archers, []byte(takes), []byte("recruit_time: 1"), 1)
-	if err := os.WriteFile(path, append(text[:start:start], archers...), 0o600); err != nil { //nolint:gosec // As above.
-		t.Fatal(err)
+	for _, unit := range []struct{ file, key, cost, takes string }{
+		{"ranged.yaml", "archers", "goods: [{good: lumber, amount: 2000}]", "recruit_time: 15"},
+		{"transport.yaml", "merchant_ships", "goods: [{good: lumber, amount: 15000}, {good: fabric, amount: 3000}]", "recruit_time: 40"},
+	} {
+		path := filepath.Join(dir, "units", unit.file)
+		text, err := os.ReadFile(path) //nolint:gosec // A file of this test.
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := bytes.Index(text, []byte("- key: "+unit.key))
+		if start < 0 || !bytes.Contains(text[start:], []byte(unit.cost)) || !bytes.Contains(text[start:], []byte(unit.takes)) {
+			t.Fatalf("%s has other %s than this test knows", path, unit.key)
+		}
+		quick := bytes.Replace(text[start:], []byte(unit.cost), []byte("goods: [{good: grain, amount: 2000}]"), 1)
+		quick = bytes.Replace(quick, []byte(unit.takes), []byte("recruit_time: 1"), 1)
+		if err := os.WriteFile(path, append(text[:start:start], quick...), 0o600); err != nil { //nolint:gosec // As above.
+			t.Fatal(err)
+		}
 	}
 	return dir
 }

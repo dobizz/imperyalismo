@@ -50,6 +50,9 @@ func RandomReport(rng *rand.Rand) *pb.AwayReport {
 	return report
 }
 
+// Random fills any message.
+func Random(rng *rand.Rand, m protoreflect.Message) { fill(rng, m, 3) }
+
 func fill(rng *rand.Rand, m protoreflect.Message, most int) {
 	fields := m.Descriptor().Fields()
 	for i := range fields.Len() {

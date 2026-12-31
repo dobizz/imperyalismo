@@ -2,7 +2,7 @@
 
 Players with the entitlement `mcp_access` can connect an AI agent of their own to `/mcp`. This page says how to turn that on. What an agent can do is in [mcp-server.md](../design/mcp-server.md), and why it signs in this way is in [decision 0002](../decisions/0002-mcp-protocol-and-login.md).
 
-**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it, and run the economy of the nation. There are no other tools yet that do something in a match, and no limit on calls per minute, so leave this off on a public host.
+**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it and play it. There is no limit on calls per minute yet, so leave this off on a public host.
 
 In the examples the game is at `https://play.example` and Keycloak at `https://id.example`.
 
@@ -65,7 +65,15 @@ FROM agent_grant_events e JOIN agent_grants g ON g.id = e.grant_id
 WHERE g.match_id = 'MATCH_ID' ORDER BY e.created_at;
 ```
 
-The orders that an agent gave are in `match_commands` with the `source` `mcp`, but not which agent of the player it was. Whether it only read at that time is not recorded yet. Tell nobody but the player: others may know only the label at the seat.
+The orders that an agent gave are in `match_commands` with the `source` `mcp`, but not which agent of the player it was. What gives land away is there with the `source` `web`, because the player confirmed it. Whether an agent had asked for it, and when the player answered, is in `agent_requests`:
+
+```sql
+SELECT g.client_id, r.created_at, r.shown, r.decision, r.decided_at, r.result_tick
+FROM agent_requests r JOIN agent_grants g ON g.id = r.grant_id
+WHERE g.match_id = 'MATCH_ID' ORDER BY r.created_at;
+```
+
+Whether an agent only read at that time is not recorded yet. Tell nobody but the player: others may know only the label at the seat.
 
 ## When an agent is refused
 

@@ -77,7 +77,7 @@ func TestAnAgentConnects(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		if len(tools.Tools) != 15 {
+		if len(tools.Tools) != 25 {
 			t.Errorf("%d tools", len(tools.Tools))
 		}
 		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "whoami"})
@@ -464,6 +464,11 @@ func TestNobodyLearnsWhetherAnAgentPlays(t *testing.T) {
 	})
 }
 
+// token returns a new token of a player for an agent.
+func (a *arena) token(p *player, scopes []string) string {
+	return a.issuer.Sign(a.issuer.Claims(p.name, arenaAgents, strings.Join(scopes, " "), time.Now()))
+}
+
 // asAgent returns an agent of a player in this arena, who has paid and allowed it to read a match, and more if there are scopes.
 func (a *arena) asAgent(p *player, m store.Match, more ...string) mcptest.Agent {
 	a.t.Helper()
@@ -476,7 +481,7 @@ func (a *arena) asAgent(p *player, m store.Match, more ...string) mcptest.Agent 
 		a.t.Fatal(err)
 	}
 	return mcptest.Agent{
-		Token: a.issuer.Sign(a.issuer.Claims(p.name, arenaAgents, strings.Join(scopes, " "), time.Now())),
+		Token: a.token(p, scopes),
 		Endpoint: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
@@ -632,8 +637,8 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 	}
 
 	// Calls of the tools with a grant for one match and nonsense in every argument. No answer is of the other match.
-	reader := a.asAgent(a.mallory, a.attacked, mcpserver.ScopeEconomy)
-	strong := a.issuer.Sign(a.issuer.Claims("mallory", arenaAgents, mcpserver.ScopeRead+" "+mcpserver.ScopeEconomy, time.Now()))
+	reader := a.asAgent(a.mallory, a.attacked, mcpserver.Scopes()[1:]...)
+	strong := a.token(a.mallory, mcpserver.Scopes())
 	reader.Token = strong
 	first, err := reader.Call("list_provinces", map[string]any{"match_id": string(a.attacked.ID), "limit": 1})
 	if err != nil || first.Problem != "" {
@@ -643,7 +648,7 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 		_, garbage := f.Garbage(hostile.Kinds())
 		text := string(garbage[:min(len(garbage), 300)])
 		values := []any{text, n * 1000003, -n, nil, []any{text}, map[string]any{"match_id": a.other.ID}, true, 1e300, first.Next() + "A", base64.RawURLEncoding.EncodeToString(garbage[:min(len(garbage), 300)])}
-		tools := slices.Concat(mcptest.Checked(), []string{"get_rules", "list_matches"}, mcptest.Ordering())
+		tools := slices.Concat(mcptest.Checked(), []string{"get_rules", "list_matches", "send_message"}, mcptest.Ordering())
 		arguments := map[string]any{"match_id": string(a.attacked.ID)}
 		for i, name := range []string{"cursor", "limit", "part", "province", "column", "row", "good", "tick", "topic"} {
 			if (n>>(i%6))&1 == 0 {
@@ -668,6 +673,12 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 				with["client_command_id"] = text
 			}
 			arguments = with
+		}
+		if tool == "send_message" {
+			arguments = map[string]any{"match_id": arguments["match_id"], "client_command_id": orderID(n), "to": "everyone", "body": text}
+			if n%8 < 4 {
+				arguments["to"] = values[n%len(values)]
+			}
 		}
 		body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": arguments}})
 		if err != nil {

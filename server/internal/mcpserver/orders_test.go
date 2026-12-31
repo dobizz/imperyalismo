@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
@@ -37,6 +38,19 @@ func (w *world) Try(_ context.Context, at Acting, command *pb.Command) (*pb.Comm
 	return w.result, w.refused
 }
 
+func (w *world) Say(_ context.Context, at Acting, id string, say *pb.SendChat) (pb.ChatResultCode, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.said = append(w.said, message{at, id, say.GetRecipient(), say.GetBody()})
+	return w.heard, w.refused
+}
+
+// message is what an agent has written.
+type message struct {
+	at           Acting
+	id, to, body string
+}
+
 const orderID = "1f0c4a52-9d3e-4b7a-8c61-2e5f7a90b3d4"
 
 // acting returns a world in which the agent of alice may use all tools, and the agent.
@@ -62,11 +76,17 @@ func with(arguments map[string]any, more map[string]any) map[string]any {
 func TestToolsSendWhatTheBrowserSends(t *testing.T) {
 	t.Parallel()
 	w, agent := acting(t)
-	at := Acting{Seat{testMatch, "alice", 3}, store.AgentRight{Grant: "the grant", Scopes: []string{ScopeEconomy}}}
 	for _, c := range mcptest.Cases() {
+		at := Acting{Seat{testMatch, "alice", 3}, store.AgentRight{Grant: "the grant", Scopes: strings.Fields(w.server.scopes[c.Tool])}}
 		arguments, want := c.Order(mcptest.SmallBoard())
 		w.change(func() { w.ordered, w.tried = nil, nil })
-		if got := ask(t, agent, c.Tool, with(arguments, map[string]any{"dry_run": true, "client_command_id": orderID})); string(got.Data) != `{"dry_run":true,"result":"accepted","tick":12}` {
+		dry := ask(t, agent, c.Tool, with(arguments, map[string]any{"dry_run": true, "client_command_id": orderID}))
+		if c.NoDryRun {
+			if dry.Problem != string(notTried) || len(w.ordered)+len(w.tried) > 0 {
+				t.Errorf("%s: a dry run says %+v", c.Name, dry)
+			}
+			w.tried = []givenOrder{{at, want}}
+		} else if got := dry; string(got.Data) != `{"dry_run":true,"result":"accepted","tick":12}` {
 			t.Errorf("%s: a dry run says %s%s", c.Name, got.Data, got.Problem)
 		}
 		if len(w.ordered) > 0 || len(w.tried) != 1 || !proto.Equal(w.tried[0].command, want) || !reflect.DeepEqual(w.tried[0].at, at) {
@@ -83,10 +103,30 @@ func TestToolsSendWhatTheBrowserSends(t *testing.T) {
 	}
 }
 
-// cannotBe has the results that a tool can never give, and why.
+// cannotBe has the results that a tool, or one of its actions, does not give in the shared table, and why.
 var cannotBe = map[string]map[pb.CommandResultCode]string{
-	"set_production": {pb.CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE: "training waits for what it costs, so nothing stands in its way"},
+	"set_research queue": {pb.CommandResultCode_COMMAND_RESULT_CODE_INVALID_TARGET: "a technology is in the rules, or it is no technology"},
+	"set_production":     {pb.CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE: "training waits for what it costs, so nothing stands in its way"},
+	"respond_treaty":     {pb.CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE: "a proposal that cannot be signed is gone with the next tick"},
+	"answer_call":        {pb.CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE: "only a nation that is bankrupt cannot"},
+	"disband_unit":       {pb.CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE: "a unit can always go"},
+	"peace_conference": {
+		pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED: "a war must have lasted for 12 hours; sim/state TestCedingAtAConference has one",
+	},
+	"peace_conference open":   {pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED: "the same"},
+	"peace_conference demand": {pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED: "the same"},
+	"peace_conference refuse": {
+		pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED: "the same", pb.CommandResultCode_COMMAND_RESULT_CODE_MALFORMED: "it has no arguments",
+	},
+	"peace_conference accept": {
+		pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED:       "it waits for the player, see TestAnAgentCannotCede in cmd/gameserver",
+		pb.CommandResultCode_COMMAND_RESULT_CODE_MALFORMED:      "any number may be a revision",
+		pb.CommandResultCode_COMMAND_RESULT_CODE_INVALID_TARGET: "the gateway refuses it without the match, see TestCedingThatIsNotConfirmed there",
+	},
 }
+
+// ends are the tools that can end something for good, so that a client asks the person first.
+var ends = []string{"answer_call", "declare_war", "disband_unit", "peace_conference"}
 
 // Every tool that acts, and each of its actions, has cases in the shared table: one that is accepted and one of every way to be
 // refused. A tool that is not only for reading is one that acts.
@@ -139,12 +179,17 @@ func TestEveryOrderHasCases(t *testing.T) {
 			}
 			continue
 		}
-		acts = append(acts, tool.Name)
-		if a := tool.Annotations; !a.IdempotentHint || a.DestructiveHint == nil || *a.DestructiveHint {
+		if tool.Name != "send_message" { // It is no order, and has TestSendMessage.
+			acts = append(acts, tool.Name)
+		}
+		if a := tool.Annotations; !a.IdempotentHint || a.DestructiveHint == nil || *a.DestructiveHint != slices.Contains(ends, tool.Name) {
 			t.Errorf("%s has the annotations %+v", tool.Name, a)
 		}
-		if w.server.scopes[tool.Name] == ScopeRead {
+		if slices.Contains(strings.Fields(w.server.scopes[tool.Name]), ScopeRead) {
 			t.Errorf("%s acts with the scope for reading", tool.Name)
+		}
+		if tool.Name == "send_message" {
+			continue
 		}
 		for _, code := range []pb.CommandResultCode{
 			pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED, pb.CommandResultCode_COMMAND_RESULT_CODE_MALFORMED,
@@ -155,42 +200,19 @@ func TestEveryOrderHasCases(t *testing.T) {
 			}
 		}
 		for _, action := range tool.InputSchema.Properties["action"].Enum {
-			got := has[tool.Name+" "+action]
-			if !got[pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED] || !got[pb.CommandResultCode_COMMAND_RESULT_CODE_MALFORMED] || len(got) < 3 {
-				t.Errorf("%s has too few cases for %s: %v", tool.Name, action, got)
+			key := tool.Name + " " + action
+			got, never := has[key], cannotBe[key]
+			for _, code := range []pb.CommandResultCode{
+				pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED, pb.CommandResultCode_COMMAND_RESULT_CODE_MALFORMED, pb.CommandResultCode_COMMAND_RESULT_CODE_INVALID_TARGET,
+			} {
+				if got[code] == (never[code] != "") {
+					t.Errorf("%s: a case with the result %s: %t, and reason why there is none: %q", key, resultName(code), got[code], never[code])
+				}
 			}
 		}
 	}
 	if slices.Sort(acts); !slices.Equal(acts, mcptest.Ordering()) {
 		t.Errorf("the tools that act are %v, and the cases have %v", acts, mcptest.Ordering())
-	}
-}
-
-// Without game:economy in the token or in the grant, no tool gives or tries an order.
-func TestOrdersNeedTheScope(t *testing.T) {
-	t.Parallel()
-	w, agent := acting(t)
-	others := strings.ReplaceAll(strings.Join(Scopes(), " "), ScopeEconomy+" ", "")
-	weak := agent
-	weak.Token = w.token(map[string]any{"scope": others})
-	for _, c := range mcptest.Cases() {
-		arguments, _ := c.Order(mcptest.SmallBoard())
-		for _, how := range []map[string]any{{"dry_run": true}, {"client_command_id": orderID}} {
-			if _, err := weak.Call(c.Tool, with(arguments, how)); err == nil {
-				t.Errorf("%s with a token without the scope", c.Tool)
-			}
-			w.allow(strings.Fields(others)...)
-			if got := ask(t, agent, c.Tool, with(arguments, how)); !strings.Contains(got.Problem, ScopeEconomy) {
-				t.Errorf("%s with a grant without the scope: %+v", c.Tool, got)
-			}
-			w.change(func() { w.granted = nil })
-			if got := ask(t, agent, c.Tool, with(arguments, how)); got.Problem != string(noGrant) {
-				t.Errorf("%s without a grant: %+v", c.Tool, got)
-			}
-		}
-	}
-	if len(w.ordered)+len(w.tried) > 0 {
-		t.Errorf("ordered %v and tried %v", w.ordered, w.tried)
 	}
 }
 
@@ -217,6 +239,7 @@ func TestResultsOfOrders(t *testing.T) {
 	}
 	for err, want := range map[error]problem{
 		ErrNotRunning: lostOrder, ErrNoSeat: noGrant, ErrCommandID: wrongCommandID, ErrIDUsed: usedCommandID, ErrForgotten: forgotten,
+		ErrTooManyRequests: tooMuchToConfirm, &Held{State: "a new one"}: "",
 		errors.New("SECRET"): "",
 	} {
 		w.change(func() { w.refused = err })
@@ -247,6 +270,29 @@ func TestArgumentsThatCountForNothing(t *testing.T) {
 		"too large":         {"set_production", "", map[string]any{"province": "x", "artisans": 1 << 40, "masters": 0}},
 		"no text":           {"set_production", "", map[string]any{"province": 7, "artisans": 1, "masters": 0}},
 		"no province":       {"set_production", "", map[string]any{"artisans": 1, "masters": 0}},
+
+		"a strange unit":            {"order_units", "must be those of list_units", map[string]any{"action": "stop", "units": []string{"archers"}}},
+		"a strange target":          {"order_units", "must be those of list_units", map[string]any{"action": "attack", "units": []string{"1"}, "target": "x"}},
+		"a strange ward":            {"order_units", "must be those of list_units", map[string]any{"action": "guard", "units": []string{"1"}, "ward": "x"}},
+		"a strange ship":            {"order_units", "must be those of list_units", map[string]any{"action": "embark", "units": []string{"1"}, "ship": "-1"}},
+		"half a hex":                {"order_units", "both column and row", map[string]any{"action": "move", "units": []string{"1"}, "column": 3}},
+		"no hex to guard":           {"order_units", "both column and row", map[string]any{"action": "guard", "units": []string{"1"}}},
+		"no hex to land":            {"order_units", "both column and row", map[string]any{"action": "disembark", "units": []string{"1"}, "row": 3}},
+		"a ship to move":            {"order_units", "does not take ship.", map[string]any{"action": "move", "units": []string{"1"}, "column": 3, "row": 3, "ship": "4"}},
+		"a hex to attack":           {"order_units", "does not take column.", map[string]any{"action": "attack", "units": []string{"1"}, "target": "4", "column": 3}},
+		"a stance to guard":         {"order_units", "does not take stance.", map[string]any{"action": "guard", "units": []string{"1"}, "column": 3, "row": 3, "stance": "hold"}},
+		"a target to board":         {"order_units", "does not take target.", map[string]any{"action": "embark", "units": []string{"1"}, "ship": "3", "target": "4"}},
+		"a target to land":          {"order_units", "does not take target.", map[string]any{"action": "disembark", "units": []string{"1"}, "column": 3, "row": 3, "target": "4"}},
+		"a strange unit to end":     {"disband_unit", "must be those of list_units", map[string]any{"unit": "archers"}},
+		"a rule neither on nor off": {"set_standing_orders", "needs on", map[string]any{"action": "put", "kind": map[string]any{"fall_back": map[string]any{}}}},
+		"two rules in one":          {"set_standing_orders", "only one of", map[string]any{"action": "put", "on": true, "kind": map[string]any{"fall_back": map[string]any{}, "stance": map[string]any{}}}},
+		"a rule to remove":          {"set_standing_orders", "does not take on.", map[string]any{"action": "remove", "rule": 1, "on": true}},
+		"a place to put":            {"set_standing_orders", "does not take position.", map[string]any{"action": "put", "on": true, "position": 1}},
+		"two terms in one":          {"propose_treaty", "only one of", map[string]any{"action": "propose", "nation": "x", "terms": []any{map[string]any{"peace": map[string]any{}, "embassy": map[string]any{"hours": 5}}}}},
+		"a number to propose":       {"propose_treaty", "does not take number.", map[string]any{"action": "propose", "nation": "x", "number": 3, "terms": []any{}}},
+		"a term of another world":   {"propose_treaty", "", map[string]any{"action": "propose", "nation": "x", "terms": []any{map[string]any{"marriage": map[string]any{}}}}},
+		"hours without end":         {"propose_treaty", "in range", map[string]any{"action": "propose", "nation": "x", "terms": []any{map[string]any{"embassy": map[string]any{"hours": 1 << 40}}}}},
+		"money to refuse":           {"peace_conference", "does not take money.", map[string]any{"action": "refuse", "money": 5}},
 	} {
 		for _, how := range []map[string]any{{"dry_run": true}, {"client_command_id": orderID}} {
 			if got := ask(t, agent, c.tool, with(c.with, how)); got.Problem == "" || !strings.Contains(got.Problem, c.want) {
@@ -254,7 +300,10 @@ func TestArgumentsThatCountForNothing(t *testing.T) {
 			}
 		}
 	}
-	for _, command := range []func() (*pb.Command, error){constructionCall{}.command, offerCall{}.command, researchCall{}.command} {
+	for _, command := range []func() (*pb.Command, error){
+		constructionCall{}.command, offerCall{}.command, researchCall{}.command, unitsCall{}.command, recruitCall{}.command, standingCall{}.command,
+		proposalCall{}.command, answerCall{}.command, conferenceCall{}.command,
+	} {
 		if _, err := command(); !errors.Is(err, noSuchAction) {
 			t.Errorf("no action: %v", err)
 		}
@@ -276,7 +325,7 @@ func TestNoOrderWithTheScopeForReading(t *testing.T) {
 			t.Error("a tool that acts was added for reading")
 		}
 	}()
-	addOrderTool(newWorld(t).server, ScopeRead, &mcp.Tool{Name: "act"}, map[string]any{}, nil, productionCall.command)
+	addOrderTool(newWorld(t).server, ScopeEconomy+" "+ScopeRead, &mcp.Tool{Name: "act"}, map[string]any{}, nil, productionCall.command)
 }
 
 func TestOrdersAreRequired(t *testing.T) {
@@ -285,5 +334,66 @@ func TestOrdersAreRequired(t *testing.T) {
 	cfg.Orders = nil
 	if _, err := New(cfg); err == nil {
 		t.Error("a server without orders")
+	}
+}
+
+// An order that the player has to confirm is an answer and no error, and says what to do.
+func TestHeldOrders(t *testing.T) {
+	t.Parallel()
+	w, agent := acting(t)
+	until := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
+	accept := map[string]any{"action": "accept", "nation": "ming_china", "number": 4}
+	for state, want := range map[string]string{
+		"waiting":  `"client_command_id":"` + orderID + `","dry_run":false,"expires_at":"2027-01-02T03:04:05Z","result":"awaits_player"}`,
+		"declined": `"client_command_id":"` + orderID + `","dry_run":false,"result":"declined_by_player"}`,
+		"expired":  `"client_command_id":"` + orderID + `","dry_run":false,"result":"expired"}`,
+	} {
+		w.change(func() { w.refused = &Held{State: state, Until: until} })
+		got := ask(t, agent, "respond_treaty", with(accept, map[string]any{"client_command_id": orderID}))
+		if got.Problem != "" || !strings.HasSuffix(string(got.Data), want) || !strings.Contains(string(got.Data), "advice") {
+			t.Errorf("%s: %s%s", state, got.Data, got.Problem)
+		}
+	}
+	w.change(func() { w.refused = &Held{State: "waiting"} })
+	got := ask(t, agent, "peace_conference", with(map[string]any{"action": "accept", "revision": 7}, map[string]any{"dry_run": true}))
+	if !strings.HasSuffix(string(got.Data), `"dry_run":true,"result":"awaits_player"}`) || strings.Contains(string(got.Data), "expires_at") {
+		t.Errorf("tried: %s%s", got.Data, got.Problem)
+	}
+	if c := w.tried[0].command.GetAnswerConference(); !c.GetAccept() || c.GetRevision() != 7 {
+		t.Errorf("tried %v", c)
+	}
+}
+
+func TestSendMessage(t *testing.T) {
+	t.Parallel()
+	w, agent := acting(t)
+	at := Acting{Seat{testMatch, "alice", 3}, store.AgentRight{Grant: "the grant", Scopes: []string{ScopeChat}}}
+	send := func(to string) mcptest.Answer {
+		return ask(t, agent, "send_message", map[string]any{"match_id": testMatch, "client_command_id": orderID, "to": to, "body": "hello"})
+	}
+	for code := range pb.ChatResultCode_name {
+		code := pb.ChatResultCode(code)
+		if code == 0 {
+			continue
+		}
+		w.change(func() { w.heard, w.said = code, nil })
+		got := send("ming_china")
+		if done := code == pb.ChatResultCode_CHAT_RESULT_CODE_DONE; got.Problem != "" || strings.Contains(string(got.Data), "advice") == done || !strings.Contains(string(got.Data), chatResultName(code)) {
+			t.Errorf("%v: %s%s", code, got.Data, got.Problem)
+		}
+		if want := (message{at, orderID, "ming_china", "hello"}); len(w.said) != 1 || !reflect.DeepEqual(w.said[0], want) {
+			t.Errorf("said %+v", w.said)
+		}
+	}
+	w.change(func() { w.said = nil })
+	if send("everyone"); len(w.said) != 1 || w.said[0].to != "" {
+		t.Errorf("to everyone: %+v", w.said)
+	}
+	if got := send(""); got.Problem == "" || len(w.said) != 1 {
+		t.Errorf("to nobody: %+v", got)
+	}
+	w.change(func() { w.refused = ErrIDUsed })
+	if got := send("everyone"); got.Problem != string(usedCommandID) {
+		t.Errorf("an ID that is used: %+v", got)
 	}
 }

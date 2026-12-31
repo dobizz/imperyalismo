@@ -176,8 +176,8 @@ func TestNoToolForgetsTheGrant(t *testing.T) {
 			t.Errorf("%s does not need the ID of a match", tool.Name)
 			continue
 		}
-		if slices.Contains(mcptest.Ordering(), tool.Name) {
-			continue // It needs more arguments. See TestOrdersNeedTheScope.
+		if slices.Contains(append(mcptest.Ordering(), "send_message"), tool.Name) {
+			continue // It needs more arguments. See TestEveryToolChecksItsScopes.
 		}
 		if got := w.tool(all, tool.Name, testMatch); !got.IsError || got.Content[0].Text != string(noGrant) {
 			t.Errorf("%s without a grant: %+v", tool.Name, got)

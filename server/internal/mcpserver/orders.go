@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -26,7 +27,35 @@ var (
 	ErrIDUsed = errors.New("the command ID belongs to another command")
 	// ErrForgotten reports a command that was given so long ago that nobody knows its result any more.
 	ErrForgotten = errors.New("the result of the command is forgotten")
+	// ErrTooManyRequests reports that the player has too much to confirm already.
+	ErrTooManyRequests = errors.New("too many requests to the player")
 )
+
+// Held is the error for an order that waits for the player, or that the player has not confirmed.
+type Held struct {
+	// State is "waiting", "declined" or "expired".
+	State string
+	// Until is when an order that waits runs out. It is zero for one that was only tried.
+	Until time.Time
+}
+
+func (h *Held) Error() string { return "the order is held for the player: " + h.State }
+
+// The results of an order that the player has to confirm, by the state, and what they mean. See "Ceding land" in
+// docs/design/mcp-server.md.
+var heldResults = map[string]struct{ result, advice string }{
+	"waiting": {"awaits_player", "This gives away the land of the player's nation or makes it a vassal, so nothing happens until the player confirms it in the game, on the page AI agents. You cannot do that. " +
+		"Tell the player, and repeat the call with the same client_command_id later to learn the answer."},
+	"declined": {"declined_by_player", "The player has said no. Nothing has happened. Do not ask again unless something has changed."},
+	"expired":  {"expired", "The player has not answered in time, or has ended your grant. Nothing has happened."},
+}
+
+func heldNames() (names []string) {
+	for _, state := range []string{"waiting", "declined", "expired"} {
+		names = append(names, heldResults[state].result)
+	}
+	return names
+}
 
 // Acting is the seat for which an agent gives an order, and why it may.
 type Acting struct {
@@ -35,19 +64,24 @@ type Acting struct {
 }
 
 // Orders takes the commands of agents to the matches, on the way that the commands of browsers take. Its errors are ErrNotRunning,
-// ErrNoSeat, also if the grant does not count any more when the match takes the command, and those above.
+// ErrNoSeat, also if the grant does not count any more when the match takes the command, those above, and a *Held for an order that
+// needs the player.
 type Orders interface {
 	// Order gives a command and returns its result, no sooner than a browser would get it. The same command with the same ID
 	// acts only once.
 	Order(ctx context.Context, at Acting, command *pb.Command) (*pb.CommandResult, error)
 	// Try says what Order would return if the command ran now, from nothing but what the player may know. Nothing happens.
 	Try(ctx context.Context, at Acting, command *pb.Command) (*pb.CommandResult, error)
+	// Say writes a message to other players. The same message with the same ID is sent only once.
+	Say(ctx context.Context, at Acting, id string, say *pb.SendChat) (pb.ChatResultCode, error)
 }
 
 const (
-	wrongCommandID = problem("client_command_id must be a new UUID in small letters, such as 1f0c4a52-9d3e-4b7a-8c61-2e5f7a90b3d4. Choose one for each order.")
-	usedCommandID  = problem("This client_command_id was used for something else, which stays as it is. This order was not given. Choose a new UUID for it.")
-	forgotten      = problem("This order was given long ago, and its result is not known any more. It was not given again.")
+	wrongCommandID   = problem("client_command_id must be a new UUID in small letters, such as 1f0c4a52-9d3e-4b7a-8c61-2e5f7a90b3d4. Choose one for each order.")
+	usedCommandID    = problem("This client_command_id was used for something else, which stays as it is. This order was not given. Choose a new UUID for it.")
+	forgotten        = problem("This order was given long ago, and its result is not known any more. It was not given again.")
+	tooMuchToConfirm = problem("The player has too many of your orders to confirm, or had today. This one was not given, and the player was not asked. Wait for the answers.")
+	notTried         = problem("This cannot be tried, because the answer would tell more than the player knows. Nothing has happened. Call it without dry_run to do it.")
 	// lostOrder is for a match that stops before the result is known, too.
 	lostOrder = problem("The match is not running now. If you gave an order, it may still count. Repeat it with the same client_command_id later to find out: it never acts twice.")
 )
@@ -64,6 +98,8 @@ func orderProblem(err error) error {
 		return usedCommandID
 	case errors.Is(err, ErrForgotten):
 		return forgotten
+	case errors.Is(err, ErrTooManyRequests):
+		return tooMuchToConfirm
 	}
 	return err
 }
@@ -88,25 +124,28 @@ var advice = map[pb.CommandResultCode]string{
 const ordersHelp = "Every order needs a client_command_id, a UUID that you choose. If you do not get an answer, repeat the call with the same one: it never acts twice. " +
 	"With dry_run nothing happens, and you learn whether the order would be accepted right now."
 
-// addOrderTool adds a tool that acts. make returns the command for the arguments, without its ID. own describes the arguments
-// besides those that all have.
+// addOrderTool adds a tool that acts. command returns the command for the arguments, without its ID. own describes the arguments
+// besides those that all have. scope can have several scopes with a space between them, like in a token, and then all are needed.
 func addOrderTool[In interface {
 	match() string
 	order() ordering
 }](s *Server, scope string, tool *mcp.Tool, own map[string]any, required []string, command func(In) (*pb.Command, error)) {
-	if scope == ScopeRead {
+	if slices.Contains(strings.Fields(scope), ScopeRead) {
 		panic("the tool " + tool.Name + " acts with a scope that is only for reading")
 	}
 	own[matchArgument] = text("the ID of the match")
 	own["client_command_id"] = text("a new UUID in small letters for each order, and the same one to repeat it; not needed with dry_run")
 	own["dry_run"] = map[string]any{"type": "boolean", "description": "only say whether the order would be accepted now"}
-	// It never destroys anything, and the ID is one of the arguments, so the same call again changes nothing.
-	tool.Annotations = &mcp.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true}
+	if tool.Annotations == nil {
+		// Most never destroy anything, and the ID is one of the arguments, so the same call again changes nothing.
+		tool.Annotations = &mcp.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true}
+	}
 	tool.InputSchema = arguments(own, append([]string{matchArgument}, required...)...)
 	tool.OutputSchema = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"result", "dry_run"}, "properties": map[string]any{
 		"client_command_id": text("the order that this is about"),
 		"dry_run":           map[string]any{"type": "boolean", "description": "nothing has happened, and the result is what it would be now"},
-		"result":            map[string]any{"type": "string", "enum": results()},
+		"result":            map[string]any{"type": "string", "enum": append(results(), heldNames()...)},
+		"expires_at":        text("until when the player can confirm it, for awaits_player"),
 		"tick":              whole("when the order ran; not there if that is only a repetition, or if it did not run"),
 		"advice":            text("what a refusal means"),
 	}}
@@ -117,13 +156,19 @@ func addOrderTool[In interface {
 			return nil, err
 		}
 		how := in.order()
-		acting := Acting{Seat{at.match, at.user, at.no}, store.AgentRight{Grant: at.grant, Scopes: []string{scope}}}
+		acting := Acting{Seat{at.match, at.user, at.no}, store.AgentRight{Grant: at.grant, Scopes: strings.Fields(scope)}}
 		give := s.cfg.Orders.Try
+		if how.DryRun && c.GetSetDemands() != nil {
+			return nil, notTried
+		}
 		if !how.DryRun {
 			c.ClientCommandId = how.ClientCommandID
 			give = s.cfg.Orders.Order
 		}
 		result, err := give(ctx, acting, c)
+		if held, ok := errors.AsType[*Held](err); ok {
+			return heldAnswer(held, how)
+		}
 		if err != nil {
 			return nil, orderProblem(err)
 		}
@@ -139,6 +184,22 @@ func addOrderTool[In interface {
 		}
 		return out, nil
 	})
+}
+
+// heldAnswer is the answer for an order that the player has to confirm. It says nothing about how the player does that.
+func heldAnswer(held *Held, how ordering) (map[string]any, error) {
+	known, ok := heldResults[held.State]
+	if !ok {
+		return nil, held
+	}
+	out := map[string]any{"result": known.result, "advice": known.advice, "dry_run": how.DryRun}
+	if !how.DryRun {
+		out["client_command_id"] = how.ClientCommandID
+		if held.State == "waiting" {
+			out["expires_at"] = held.Until.UTC().Format(time.RFC3339)
+		}
+	}
+	return out, nil
 }
 
 func resultName(code pb.CommandResultCode) string {

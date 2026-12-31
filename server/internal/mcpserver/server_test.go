@@ -66,6 +66,9 @@ type world struct {
 	ordered, tried []givenOrder
 	result         *pb.CommandResult
 	refused        error
+	// said has what agents wrote. Each gets the answer heard.
+	said  []message
+	heard pb.ChatResultCode
 	// asked counts the questions about accounts.
 	asked int
 }

@@ -51,6 +51,18 @@ func newSite(t *testing.T, nations ...string) *site {
 		HasAccess: func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
 			return entitlements.Has(ctx, user, billing.MCPAccess, now)
 		},
+		// What the match does with a confirmed command is tested in internal/gateway.
+		Confirm: func(ctx context.Context, user store.UserID, request string) (string, error) {
+			_, err := s.store.AnswerRequest(ctx, user, request, true)
+			if err == nil {
+				err = s.store.FinishRequest(ctx, request, 1, 7)
+			}
+			return "accepted", err
+		},
+		Decline: func(ctx context.Context, user store.UserID, request string) error {
+			_, err := s.store.AnswerRequest(ctx, user, request, false)
+			return err
+		},
 	})
 	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger), NewModeration(s.store, gate, logger), s.agents))
 	return s

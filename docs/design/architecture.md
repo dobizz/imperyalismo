@@ -531,7 +531,7 @@ JSON over REST, in `billing`. The rules are in [monetization.md](monetization.md
 
 ### Agents API
 
-JSON over REST, in `httpapi/agents.go`, for the page `/agents`. The rules are in [mcp-server.md](mcp-server.md#grants). The routes exist also while agent access is off. Every success answers 200 with the same overview, and doing something again changes nothing.
+JSON over REST, in `httpapi/agents.go`, for the page `/agents`. The rules are in [mcp-server.md](mcp-server.md#grants). The routes exist also while agent access is off. Every success but the last answers 200 with the same overview, and doing something again changes nothing.
 
 | Request | Does |
 | --- | --- |
@@ -540,10 +540,14 @@ JSON over REST, in `httpapi/agents.go`, for the page `/agents`. The rules are in
 | `POST /api/agents/{grant}/pause` | Pauses it |
 | `POST /api/agents/{grant}/resume` | Ends the pause |
 | `DELETE /api/agents/{grant}` | Revokes it for good |
+| `POST /api/agents/requests/{id}/confirm` | Runs what an agent asked for and only the player can allow. The overview then has `result`, the name of what the match answered |
+| `POST /api/agents/requests/{id}/decline` | Refuses it |
+| `GET /api/agents/matches/{id}/requests` | Nothing. Answers only `waiting`, how many requests wait in the match |
 
-- **The overview** has `address` (null while agent access is off), `client` (the name of the agent that all players can use), `access` (the player has `mcp_access`), `max_agents` and `matches`. A match has `id`, `name`, `status`, `tutorial`, `open` (the player still plays in it), `agents` and `history`, the newest first. It lists the matches in which the player can allow an agent, and those in which one was allowed.
+- **The overview** has `address` (null while agent access is off), `client` (the name of the agent that all players can use), `access` (the player has `mcp_access`), `max_agents` and `matches`. A match has `id`, `name`, `status`, `tutorial`, `open` (the player still plays in it), `agents`, `history`, the newest first, and `requests`, the oldest first. It lists the matches in which the player can allow an agent, and those in which one was allowed.
 - An agent has `id`, `client_id`, `scopes`, `state` (`active`, `paused` or `over`), `granted_at` and `ends_at`. An entry of the history has `action` (`granted`, `changed`, `paused`, `resumed` or `revoked`), `client_id`, `scopes`, `ends_at` and `at`. The newest 200 entries of a player are sent.
-- **Errors:** 400 `bad_request`, `invalid_client`, `invalid_scopes` or `invalid_end`, 403 `agent_access_required`, 404 `not_found` (no such match or grant, one of somebody else, or the match is over for the player), 409 `too_many_agents`, 429 `too_many_changes`, 503 `agents_off`. Pausing and revoking need no access and have no limit.
+- A request has `id`, `client_id`, `created_at`, `expires_at`, `confirmed` (the player has confirmed it, and the match has not answered) and `shown`: `kind` (`propose`, `counter`, `accept` or `conference`), `nation`, `terms` as messages `TreatyTerm`, and `conference` as a message `PeaceConference`, both in the JSON form of Protobuf. See [ceding land](mcp-server.md#ceding-land).
+- **Errors:** 400 `bad_request`, `invalid_client`, `invalid_scopes` or `invalid_end`, 403 `agent_access_required`, 404 `not_found` (no such match or grant, one of somebody else, or the match is over for the player), 409 `too_many_agents`, `request_answered` or `match_not_running`, 429 `too_many_changes`, 503 `agents_off`. Pausing and revoking need no access and have no limit.
 
 ### Selecting and ordering units
 

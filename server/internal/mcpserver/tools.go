@@ -38,6 +38,8 @@ func (s *Server) newProtocol() *mcp.Server {
 	}, getGrant)
 	addReadTools(s)
 	addEconomyTools(s)
+	addMilitaryTools(s)
+	addDiplomacyTools(s)
 	return server
 }
 
@@ -84,7 +86,7 @@ func addTool[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(con
 }
 
 // addMatchTool adds a tool that is about one match. The tool gets a seat only if the player allows this agent to play in that
-// match now, and with this scope. It does not run otherwise. That is asked on every call, so a change of the player takes effect
+// match now, and with this scope, or with all of several. It does not run otherwise. That is asked on every call, so a change of the player takes effect
 // on the next one. The seat must not be kept for later.
 func addMatchTool[In interface{ match() string }, Out any](s *Server, scope string, tool *mcp.Tool, call func(context.Context, seat, In) (Out, error)) {
 	if !namesMatch(reflect.TypeFor[In]()) {
@@ -120,11 +122,17 @@ func (s *Server) seatOf(ctx context.Context, from *caller, match, scope string) 
 		return seat{}, noGrant
 	case err != nil:
 		return seat{}, err
-	case !slices.Contains(granted.Scopes, scope):
+	}
+	if missing := lacks(granted.Scopes, scope); len(missing) > 0 {
 		s.cfg.Logger.InfoContext(ctx, "agent refused", "reason", "scope of the grant", "subject", from.subject)
-		return seat{}, problem("The player has not allowed this in this match. It needs " + scope + ".")
+		return seat{}, problem("The player has not allowed this in this match. It needs " + strings.Join(missing, " and ") + ".")
 	}
 	return seat{user: from.user.ID, match: granted.Match, no: granted.No, grant: granted.Grant, scopes: common(from.scopes, granted.Scopes), endsAt: granted.EndsAt}, nil
+}
+
+// lacks returns which of the needed scopes, with spaces between them, the list has not.
+func lacks(has []string, needed string) []string {
+	return slices.DeleteFunc(strings.Fields(needed), func(scope string) bool { return slices.Contains(has, scope) })
 }
 
 // common returns the scopes that are in both lists.
@@ -165,8 +173,8 @@ func (s *Server) guard(next mcp.MethodHandler) mcp.MethodHandler {
 		switch params := req.GetParams().(type) {
 		case *mcp.CallToolParamsRaw:
 			from := ctx.Value(callerKey{}).(*caller)
-			if scope, ok := s.scopes[params.Name]; ok && !slices.Contains(from.scopes, scope) {
-				from.missing.Store(&scope)
+			if missing := lacks(from.scopes, s.scopes[params.Name]); len(missing) > 0 { // The SDK refuses a tool that is not there.
+				from.missing.Store(&missing)
 				return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidRequest, Message: "insufficient scope"}
 			}
 		case *mcp.SubscriptionsListenParams:

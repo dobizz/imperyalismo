@@ -119,7 +119,7 @@ func TestEveryToolIsChecked(t *testing.T) {
 
 func unchecked(tools []string) error {
 	var missing []string
-	checked := append(mcptest.Checked(), "whoami", "get_grant", "list_matches", "get_rules")
+	checked := append(mcptest.Checked(), "whoami", "get_grant", "list_matches", "get_rules", "send_message")
 	checked = append(checked, mcptest.Ordering()...) // Whoever acts is checked by TestEveryOrderHasCases.
 	for _, tool := range tools {
 		if !slices.Contains(checked, tool) {
@@ -492,14 +492,14 @@ func TestListMatches(t *testing.T) {
 	if got := ask(t, bot, "list_matches", map[string]any{}); string(got.Data) != `{"matches":[]}` {
 		t.Errorf("another agent: %s", got.Raw)
 	}
-	w.server.cfg.HasAccess = everyone
+	w.server.cfg.HasAccess = allowsAll
 	w.change(func() { w.broken = errors.New("no database") })
 	if got := ask(t, agent, "list_matches", map[string]any{}); got.Problem != string(failure) {
 		t.Errorf("without a database: %s", got.Raw)
 	}
 }
 
-var everyone = mcptest.Everyone{}.HasAccess
+var allowsAll = mcptest.Everyone{}.HasAccess
 
 // sorted writes a value with the names of fields in order.
 func sorted(value any) string {

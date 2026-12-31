@@ -90,7 +90,17 @@ func resign(a *arena, l *line, n int) {
 	a.settle()
 }
 
-// The check of task P12-05. In two matches that are the same, a browser gives all orders of the shared table over its socket,
+// both lets the players of two sockets, in two matches that are in step, send the same command.
+func (a *arena) both(lines [2]*line, id string, command *pb.Command) {
+	command = proto.CloneOf(command)
+	command.ClientCommandId = id
+	for _, l := range lines {
+		l.say(hostile.Encode(&pb.ClientMessage{Message: &pb.ClientMessage_Command{Command: command}}))
+	}
+	time.Sleep(time.Second)
+}
+
+// The check of tasks P12-05 and P12-06. In two matches that are the same, a browser gives all orders of the shared table over its socket,
 // and an agent gives the same orders with its tools at the same time. Each gets the same result, in the same tick, and the
 // matches stay the same. A dry run right before has said so.
 func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
@@ -98,38 +108,46 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 		t.Skip("the two matches run in step only if time is not real")
 	}
 	inEmptyArena(t, func(t *testing.T, a *arena) {
-		alice, bob, mallory := a.player("alice"), a.player("bob"), a.player("mallory")
-		one, two := a.inStep(alice, bob, mallory, a.player("carol"))
-		agent := a.asAgent(bob, two, mcpserver.ScopeEconomy)
+		alice, bob, mallory, carol := a.player("alice"), a.player("bob"), a.player("mallory"), a.player("carol")
+		one, two := a.inStep(alice, bob, mallory, carol)
+		agent := a.asAgent(bob, two, mcpserver.Scopes()[1:]...)
 		browser := a.open(alice, one.ID)
 		n := 0
 		id := func() string { n++; return orderID(n) }
 
 		rivals := [2]*line{a.open(mallory, one.ID), a.open(mallory, two.ID)}
 		home := a.view(mallory, one).GetEconomy().GetProvinces()[0].GetProvince()
-		for _, secret := range []*pb.Command{
+		commands := []*pb.Command{
 			{Intention: &pb.Command_PostOffer{PostOffer: &pb.PostOffer{
 				Side: pb.OfferSide_OFFER_SIDE_BUY, Good: "grain", Quantity: 1000, Price: 1, Partners: []string{one.Seats[2].Nation},
 			}}},
 			{Intention: &pb.Command_QueueBuilding{QueueBuilding: &pb.QueueBuilding{Province: home, Building: "sawmill"}}},
-		} {
-			same := id()
-			for _, l := range rivals {
-				secret.ClientCommandId = same
-				l.say(hostile.Encode(&pb.ClientMessage{Message: &pb.ClientMessage_Command{Command: secret}}))
-			}
-			time.Sleep(time.Second)
+			{Intention: &pb.Command_RecruitUnit{RecruitUnit: &pb.RecruitUnit{Province: home, Unit: "archers"}}},
 		}
+		for _, terms := range mcptest.Proposals() {
+			commands = append(commands, &pb.Command{Intention: &pb.Command_ProposeTreaty{ProposeTreaty: &pb.ProposeTreaty{Nation: one.Seats[0].Nation, Terms: terms}}})
+		}
+		for _, secret := range commands {
+			a.both(rivals, id(), secret)
+		}
+		// The towns of venice see this province of carol, and so her archers.
+		a.both([2]*line{a.open(carol, one.ID), a.open(carol, two.ID)}, id(),
+			&pb.Command{Intention: &pb.Command_RecruitUnit{RecruitUnit: &pb.RecruitUnit{Province: "athens", Unit: "archers"}}})
 
 		same := func(name string, c mcptest.Case, want pb.CommandResultCode) {
 			t.Helper()
+			agent.Token = a.token(bob, mcpserver.Scopes()) // The old one runs out on the way.
 			board := mcptest.Board{Own: a.view(alice, one), Rival: a.view(mallory, one)}
 			if other := a.view(bob, two); !proto.Equal(board.Own, other) {
 				t.Fatalf("%s: the players do not see the same at ticks %d and %d", name, board.Own.GetTick(), other.GetTick())
 			}
 			with, command := c.Order(board)
 			tried, problem := gives(t, agent, two, c.Tool, "", with)
-			if problem != "" || !tried.DryRun || tried.Tick != 0 || tried.ID != "" {
+			if c.NoDryRun {
+				if !strings.Contains(problem, "cannot be tried") {
+					t.Errorf("%s: the dry run gives %+v %s", name, tried, problem)
+				}
+			} else if problem != "" || !tried.DryRun || tried.Tick != 0 || tried.ID != "" {
 				t.Errorf("%s: the dry run gives %+v %s", name, tried, problem)
 			}
 			order := id()
@@ -146,16 +164,31 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 			if told.GetCode() != want {
 				t.Errorf("%s: the browser gets %v, want %v", name, told, want)
 			}
+			tick := told.GetTick()
+			if c.NoTick {
+				tick = 0
+			}
 			short := strings.ToLower(strings.TrimPrefix(told.GetCode().String(), "COMMAND_RESULT_CODE_"))
-			if advised := got.Advice != ""; got.Result != short || got.Tick != told.GetTick() || got.ID != order || got.DryRun || advised != (short != "accepted") {
+			if advised := got.Advice != ""; got.Result != short || got.Tick != tick || got.ID != order || got.DryRun || advised != (short != "accepted") {
 				t.Errorf("%s: the agent gets %+v, and the browser %v", name, got, told)
 			}
-			if tried.Result != got.Result || tried.Advice != got.Advice {
+			if !c.NoDryRun && (tried.Result != got.Result || tried.Advice != got.Advice) {
 				t.Errorf("%s: the dry run said %+v, and then it was %+v", name, tried, got)
 			}
 			time.Sleep(time.Second) // A seat may try one order a second.
 		}
+		ready := false
 		for _, c := range mcptest.Cases() {
+			if c.NoTick {
+				continue // The match counts commands, so this comes after the hashes.
+			}
+			for c.Tool == "order_units" && !ready { // The recruits of the first cases, and the archers of carol.
+				time.Sleep(time.Second)
+				ready = len(a.view(alice, one).GetUnits()) >= 5
+			}
+			if c.Meanwhile != nil {
+				a.both(rivals, id(), c.Meanwhile(mcptest.Board{Own: a.view(alice, one), Rival: a.view(mallory, one)}))
+			}
 			if c.Before != nil {
 				for range c.Before(mcptest.Board{Own: a.view(alice, one)}) {
 					same(c.Name+" (not yet)", c, pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED)
@@ -176,6 +209,11 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 		}
 		if first, second := hashes(one), hashes(two); len(first) < 2 || !reflect.DeepEqual(first, second) {
 			t.Errorf("the matches have the hashes\n%v and\n%v", first, second)
+		}
+		for _, c := range mcptest.Cases() {
+			if c.NoTick {
+				same(c.Name, c, c.Want)
+			}
 		}
 		var sources string
 		if err := a.app.db.QueryRow(t.Context(), `SELECT string_agg(DISTINCT source, ' ' ORDER BY source) FROM match_commands WHERE match_id = $1 AND seat_no = 1`, two.ID).Scan(&sources); err != nil || sources != "mcp" {
@@ -198,19 +236,23 @@ func (a *arena) bothRefused(when string, p *player, m store.Match, agent mcptest
 	if status, body, _ := a.request(p, http.MethodPost, "/api/matches/"+string(m.ID)+"/ticket"); status != http.StatusConflict {
 		a.t.Errorf("%s: the browser gets a ticket: %d %s", when, status, body)
 	}
-	for i, tool := range mcptest.Ordering() {
+	board, asked := mcptest.SmallBoard(), map[string]bool{}
+	for i, c := range mcptest.Cases() {
+		if asked[c.Tool] {
+			continue
+		}
+		asked[c.Tool] = true
 		for _, id := range []string{"", orderID(6000 + i)} {
-			with := map[string]any{"province": "venetia", "action": "cancel", "artisans": 1, "masters": 1, "technology": "x"}
-			for _, name := range map[string][]string{
-				"queue_construction": {"artisans", "masters", "technology"}, "set_production": {"action", "technology"},
-				"post_trade_offer": {"province", "artisans", "masters", "technology"}, "set_research": {"province", "artisans", "masters"},
-			}[tool] {
-				delete(with, name)
-			}
-			if got, problem := gives(a.t, agent, two, tool, id, with); !strings.Contains(problem, "No such match, or the player does not allow") {
-				a.t.Errorf("%s: %s gives %+v, %s", when, tool, got, problem)
+			with, _ := c.Order(board)
+			if got, problem := gives(a.t, agent, two, c.Tool, id, with); !strings.Contains(problem, "No such match, or the player does not allow") {
+				a.t.Errorf("%s: %s gives %+v, %s", when, c.Tool, got, problem)
 			}
 		}
+	}
+	if answer, err := agent.Call("send_message", map[string]any{
+		"match_id": two.ID, "client_command_id": orderID(5999), "to": "everyone", "body": "hello",
+	}); err != nil || !strings.Contains(answer.Problem, "No such match, or the player does not allow") {
+		a.t.Errorf("%s: send_message gives %+v, %v", when, answer, err)
 	}
 }
 
@@ -221,7 +263,7 @@ func TestNobodyOrdersAfterTheMatch(t *testing.T) {
 	inEmptyArena(t, func(_ *testing.T, a *arena) {
 		alice, bob, mallory := a.player("alice"), a.player("bob"), a.player("mallory")
 		one, two := a.inStep(alice, bob, mallory)
-		agent := a.asAgent(bob, two, mcpserver.ScopeEconomy)
+		agent := a.asAgent(bob, two, mcpserver.Scopes()[1:]...)
 		for _, m := range []store.Match{one, two} {
 			resign(a, a.open(mallory, m.ID), 1)
 		}
