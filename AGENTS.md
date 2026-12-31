@@ -30,6 +30,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Whether a caretaker keeps its promises in 50 matches, about 35 minutes | `make bot-caretaker` |
 | Which abuse signals two matches of bots raise, about 8 minutes | `make bot-signals` |
 | Attack a server of its own with a hostile client, about 15 minutes | `make hostile` |
+| Three agents without a model play a match of 70 minutes through `/mcp`, and its log is replayed, about 80 seconds | `make agent-match` |
 | Connect a real MCP client to `/mcp`, with a Keycloak of its own, about a minute | `make agents` |
 | After changing `proto/` | `make generate` |
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |
