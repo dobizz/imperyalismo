@@ -2,7 +2,7 @@
 
 Players with the entitlement `mcp_access` can connect an AI agent of their own to `/mcp`. This page says how to turn that on. What an agent can do is in [mcp-server.md](../design/mcp-server.md), and why it signs in this way is in [decision 0002](../decisions/0002-mcp-protocol-and-login.md).
 
-**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it and play it, within the [limits](../design/mcp-server.md#limits), and the player reads there what they did. So far it was tried with three agents in one match, each on a seat of its own, and not with many matches at once. The guide for players (P12-10) is missing. Try it on a private host first.
+**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it and play it, within the [limits](../design/mcp-server.md#limits), and the player reads there what they did. So far it was tried with three agents in one match, each on a seat of its own, and not with many matches at once. What players need to know is in the [guide](../guides/mcp.md). It describes the game on the own computer, so its parts marked with "Later", the address and the list of clients need a look before agent access is sold. Try it on a private host first.
 
 In the examples the game is at `https://play.example` and Keycloak at `https://id.example`.
 
@@ -52,6 +52,8 @@ cd server && go run ./cmd/admin grant USER_ID mcp_access 30
 ```
 
 The player must have signed in on the website once. An agent never makes an account.
+
+The [guide for players](../guides/mcp.md#connect-your-agent) has the commands for the clients that we have tried.
 
 `make agents` tries all of this with a real client, see [tests/agents](../../tests/agents/README.md).
 

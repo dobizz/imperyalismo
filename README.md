@@ -49,7 +49,7 @@ To send alerts by email, follow the [runbook for alerts](docs/runbooks/alerts.md
 
 To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
 
-To let players connect AI agents, follow the [runbook for agent access](docs/runbooks/agents.md). It is off by default.
+To let players connect AI agents, follow the [runbook for agent access](docs/runbooks/agents.md). It is off by default. Players find in the [guide](docs/guides/mcp.md) how to connect an agent and what to watch out for.
 
 Tests create and drop their databases on a PostgreSQL of their own, which keeps everything in memory and never syncs to disk. Your data is on the other one. `make up` starts both, and the test commands start the one for tests if it is missing. If your `.env` is older and sets `TEST_DATABASE_URL` to port 5432, change it to 5433. Databases that a killed run left there are dropped by a later run after 6 hours.
 
@@ -91,6 +91,7 @@ CI runs the slow Go tests in parts side by side. The jobs `cover-server-part (st
 | `deploy/` | Keycloak and PostgreSQL setup |
 | `tests/` | End-to-end and load tests, and a real agent client |
 | `docs/design/` | How the game and system work |
+| `docs/guides/` | Guides for players |
 | `docs/plan/` | What to build, in order |
 
 ## Documentation
@@ -102,5 +103,6 @@ CI runs the slow Go tests in parts side by side. The jobs `cover-server-part (st
 - [Anti-cheat](docs/design/anti-cheat.md)
 - [Monetization](docs/design/monetization.md)
 - [MCP server](docs/design/mcp-server.md)
+- [Guide for players: let an AI agent play for you](docs/guides/mcp.md)
 - [Development plan](docs/plan/README.md)
 - [Guide for coding agents](AGENTS.md)

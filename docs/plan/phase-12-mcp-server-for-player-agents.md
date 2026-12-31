@@ -82,4 +82,4 @@ A paid way to let your own AI agent play for you.
 - **Depends on:** P12-09
 - **Files:** `docs/guides/mcp.md`
 - **Do:** Explain connecting, scopes, limits, safety and an example strategy prompt.
-- **Verify:** Someone new connects an agent by following it.
+- **Verify:** Someone new connects an agent by following it. Scripts have followed it with three real clients. A person who has not seen the game before still has to, with a program that has a model.
