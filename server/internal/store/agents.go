@@ -50,10 +50,13 @@ type AgentSeat struct {
 	EndsAt *time.Time
 }
 
+// agentMayPlay holds for a grant g that counts now, with the match m and the seat s of its player.
+const agentMayPlay = isGranted + ` AND g.paused_at IS NULL AND ` + isActive
+
 // agentPlays selects the grants g of the player $1 to the agent $2 that count now, with the match m and the seat s.
 const agentPlays = `
 	FROM agent_grants g JOIN matches m ON m.id = g.match_id JOIN match_seats s ON s.match_id = g.match_id AND s.user_id = g.user_id
-	WHERE g.user_id = $1 AND g.client_id = $2 AND ` + isGranted + ` AND g.paused_at IS NULL AND ` + isActive
+	WHERE g.user_id = $1 AND g.client_id = $2 AND ` + agentMayPlay
 
 // AgentSeat returns the seat for which an agent may act, or ErrNotFound. Whoever acts for an agent must ask on every call: a
 // grant that was paused, revoked or ran out, a seat that was left or has lost and a match that is over are all not found, and
