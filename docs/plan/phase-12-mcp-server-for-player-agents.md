@@ -6,7 +6,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-01: Protocol and login check
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P1-02
 - **Files:** `docs/decisions`
 - **Do:** Confirm the current MCP revision, SDK support, and Keycloak support for client metadata documents, resource binding and metadata discovery. Prototype one login.
