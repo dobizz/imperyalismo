@@ -49,6 +49,8 @@ To send alerts by email, follow the [runbook for alerts](docs/runbooks/alerts.md
 
 To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
 
+To let players connect AI agents, follow the [runbook for agent access](docs/runbooks/agents.md). It is off by default.
+
 Tests create and drop their databases on a PostgreSQL of their own, which keeps everything in memory and never syncs to disk. Your data is on the other one. `make up` starts both, and the test commands start the one for tests if it is missing. If your `.env` is older and sets `TEST_DATABASE_URL` to port 5432, change it to 5433. Databases that a killed run left there are dropped by a later run after 6 hours.
 
 To change a port or password, copy `.env.example` to `.env`.
@@ -61,7 +63,8 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make up` / `make down` | Starts or stops the containers |
 | `make migrate` | Applies all pending database migrations |
 | `make migrate-down` | Rolls back the newest migration |
-| `make identity` | Sets up Google and Microsoft sign-in in Keycloak |
+| `make identity` | Sets up Google and Microsoft sign-in in Keycloak, and the login of agents if `MCP_URL` is set |
+| `make agents` | Connects a real MCP client to a server and a Keycloak of its own. Needs internet access |
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |
@@ -83,7 +86,7 @@ To change a port or password, copy `.env.example` to `.env`.
 | `proto/` | Messages shared by server and client |
 | `content/` | Game data: nations, goods, units, technologies, events |
 | `deploy/` | Keycloak and PostgreSQL setup |
-| `tests/` | End-to-end and load tests |
+| `tests/` | End-to-end and load tests, and a real agent client |
 | `docs/design/` | How the game and system work |
 | `docs/plan/` | What to build, in order |
 

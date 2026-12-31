@@ -61,6 +61,7 @@ Humans, bots and MCP agents use the same two interfaces: **commands in** and **v
 | `server/internal/store` | All SQL | Contain game rules |
 | `server/internal/billing` | Purchases to entitlements | Touch `sim`, or be imported by anything but `lobby` and programs, see [the guard](monetization.md#fairness-guard) |
 | `server/internal/anticheat` | [Signals](anti-cheat.md#detection) that a player may be cheating | Change a match or an account, be imported by anything but `cmd/gameserver`, or know `billing` |
+| `server/internal/mcpserver` | [`/mcp`](mcp-server.md#the-endpoint) for the agents of players: tokens, scopes and tools | See anything of a match but `sim/vision`, know `billing`, or pass a token on |
 | `server/internal/notify` | [Alerts](#alerts-by-email) by email, and the choices of a player | Read anything of a match but `match.News`, or hold a tick up |
 | `web/src/game` | Phaser scenes | Decide rule outcomes |
 | `web/src/features` | React screens | Talk to the socket except through `web/src/net` |
@@ -1063,12 +1064,15 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 - The limit for tickets is checked before anything else about the match. All limits depend only on what that seat or player has sent, so they reveal nothing.
 - Only memory holds the buckets. Full ones are forgotten, and a restart forgets all. With several servers each counts for itself; only the one that runs a match knows the buckets of its seats.
 
+[Agents](mcp-server.md#the-endpoint) have 4 calls at once per player, 64 KiB for a call, 10 seconds to send it and 20 seconds for the answer. These are not buckets, and the numbers are constants in `mcpserver/endpoint.go`.
+
 ## Authentication
 
 The Go server is a confidential OIDC client (authorization code with PKCE). The browser holds only a `HttpOnly`, `Secure`, `SameSite=Lax` session cookie and never sees a token.
 
 - A session lasts 30 days. The server stores only a hash of its token and checks the session and the account's status on every request, so a revoked session or a ban works at once. A suspended or banned player still gets a session, which is good only for the [sanctions](anti-cheat.md#sanctions) against them, an appeal and signing out. Everything else answers 401.
-- State-changing requests need an `Origin` header that equals `PUBLIC_URL`.
+- State-changing requests need an `Origin` header that equals `PUBLIC_URL`. Two kinds of address are without it: the webhooks of payment providers and `/mcp`. Neither reads a cookie, and `/mcp` still refuses a foreign `Origin`.
+- Agents of players bring an access token of Keycloak instead of a cookie, and only `/mcp` accepts one. See [the endpoint](mcp-server.md#the-endpoint).
 - Over plain HTTP, which is only for local development, cookies lack `Secure` because Safari drops them otherwise.
 - After a failed login the browser returns to `/?login=<reason>`: `failed`, `cancelled`, `blocked` or `unavailable`.
 - A user is identified by `(issuer, subject)`. **Never by email**: Apple can hide it and addresses get reused.

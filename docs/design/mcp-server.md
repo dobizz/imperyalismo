@@ -14,6 +14,7 @@ The Model Context Protocol (MCP) server lets a paying player connect their own A
 
 | Item | Choice |
 | --- | --- |
+| State | Agents can sign in and call `whoami`. The tools for a match come with P12-03 to P12-08 |
 | Library | Official Go SDK, `github.com/modelcontextprotocol/go-sdk` |
 | Transport | Streamable HTTP at `/mcp` |
 | Protocol | Revision 2026-07-28, which has no protocol sessions |
@@ -25,7 +26,38 @@ The Model Context Protocol (MCP) server lets a paying player connect their own A
 
 No session exists in the protocol, so each tool takes an explicit `match_id`. Any server can answer; it forwards to the process that owns the match.
 
+## The endpoint
+
+The game server serves `/mcp` when `MCP_URL` is set, see the [runbook](../runbooks/agents.md). `/.well-known/oauth-protected-resource/mcp` says where to sign in and is open to all. It names only `game:read`, because a client asks for all that it finds there.
+
+Nothing is remembered between calls. Every call is checked in this order, and the first failure answers it:
+
+| Check | Refusal |
+| --- | --- |
+| `Origin`, if there is one, is `PUBLIC_URL` | 403 `foreign_origin` |
+| The header `Authorization` has a token | 401 `not_signed_in`, with `resource_metadata` and `scope` in `WWW-Authenticate` |
+| Signature, issuer, `typ` is `Bearer`, `aud` has the exact address of `/mcp`, `exp` and `nbf` with 30 seconds of leeway, subject | 401 `invalid_token`, with `error="invalid_token"` in the header |
+| At most 4 calls of the player are running | 429 `too_many_calls` |
+| The player has an account that is not suspended or banned | 403 `account_refused`, the same for all |
+| The player has `mcp_access` now | 403 `agent_access_required` |
+| The scope `game:read` | 403 `insufficient_scope`, with `error="insufficient_scope"` and the scope in the header |
+| The body has at most 64 KiB, arrives within 10 seconds and holds one call | 413 `too_large`, 408 `too_slow`, 400 `one_call_only` |
+| The scope of the tool | 403 `insufficient_scope` with that scope |
+| An answer within 20 seconds | 503 `timeout` |
+
+- **What the client learns:** a code and a short hint. Which check of a token failed is only in the log, with the subject and never the token.
+- **No `WWW-Authenticate` for account and entitlement,** because a client would ask the player to sign in again and again, which changes nothing.
+- **Accounts:** a login as an agent never makes one.
+- **Keys** of the login service are kept in memory. An unknown key, or a bad signature, makes the server ask for them again, but no address more often than every 10 seconds, whatever callers send. So a new key can take that long to work. If the login service cannot be reached and the key is not known, the answer is 503 `unavailable`.
+- **The token ends here.** It is taken off the request before the protocol is read, so no tool can see it or pass it on.
+- **No streams:** each answer is complete, and `subscriptions/listen` is refused. A stream would outlive what was checked at its start.
+- **Browsers** get no CORS headers, so no other website can call the endpoint.
+- **Payment:** the package does not know `billing`. `cmd/gameserver` gives it a function that says whether a player has agent access, see the [guard](monetization.md#fairness-guard).
+- **A match:** the package may import `sim/vision` and nothing else of the simulation. `internal/mcpserver/imports_test.go` and the linter refuse the rest.
+
 ## Tools
+
+`whoami` needs `game:read` and says which player the agent plays for and what it may do. It is the only tool so far, and says nothing about any match. The others are planned:
 
 | Tool | Scope | Purpose |
 | --- | --- | --- |
@@ -60,4 +92,6 @@ No session exists in the protocol, so each tool takes an explicit `match_id`. An
 
 ## Limits, starting values
 
-60 reads and 20 actions per minute per seat, with small bursts. At most 2 agents per seat.
+Per player, already in force: 4 calls at once.
+
+With the tools for a match: 60 reads and 20 actions per minute per seat, with small bursts. At most 2 agents per seat.
