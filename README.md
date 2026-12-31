@@ -78,6 +78,8 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make check` | Runs everything CI does |
 | `make reset-data` | Deletes all local data, after asking |
 
+CI runs the slow Go tests in parts side by side. The jobs `cover-server-part (state)` and `cover-server-part (other)` measure the coverage, and the job `cover-server` checks the minimum over both together, as `make cover` does.
+
 ## Layout
 
 | Path | Contents |
