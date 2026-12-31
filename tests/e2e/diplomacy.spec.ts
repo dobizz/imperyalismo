@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { another, call, player } from "./players";
+import { calmLoadedMap } from "./tour";
 
 // Portugal proposes a treaty, Japan answers with other terms, Portugal signs those and pays. Then they write to
 // each other, and Portugal proposes a resolution to the Congress, whose vote is hours away. Each has a browser of its own. Not with alice, whom the other tests give all the matches she may have.
@@ -66,6 +67,7 @@ test("two players bargain over a treaty and write to each other", async ({
   await call(bob, baseURL, "put", `/api/matches/${id}/nation`, { nation: "japan" });
   await call(carol, baseURL, "post", `/api/matches/${id}/start`);
   await Promise.all([carol.goto(`/match/${id}`), bob.goto(`/match/${id}`)]);
+  await Promise.all([calmLoadedMap(carol), calmLoadedMap(bob)]);
 
   // Portugal offers a little money for a pact.
   await open(carol, "Nations");
@@ -149,6 +151,7 @@ test("two players bargain over a treaty and write to each other", async ({
   await writeTo(carol).press("Enter");
   await patiently(panel(carol).getByRole("log")).toContainText("Are you there?");
   await bob.reload();
+  await calmLoadedMap(bob);
   await open(bob, "Messages");
   await panel(bob).getByLabel("With").selectOption("portugal");
   await patiently(panel(bob)).toContainText("You have muted");

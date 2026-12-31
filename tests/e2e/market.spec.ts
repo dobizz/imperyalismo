@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { another, call, player } from "./players";
+import { calmLoadedMap } from "./tour";
 
 // Portugal sells timber and Japan buys it, each in a browser of its own. A bot has the third nation. The
 // market trades once a minute.
@@ -68,6 +69,7 @@ test("two players trade, and both see what became of it", async ({
   await call(seller, baseURL, "post", `/api/matches/${id}/start`);
   for (const page of [seller, buyer]) {
     await page.goto(`/match/${id}`);
+    await calmLoadedMap(page);
     await button(page, "Market").click({ timeout: PATIENCE });
     await expect(market(page).getByRole("heading", { name: "Market" })).toBeFocused();
   }

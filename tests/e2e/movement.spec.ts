@@ -7,6 +7,7 @@ import { CommandResultCode } from "../../web/src/net/gen/imperyalismo/v1/server_
 import { applyDelta, fromSnapshot, type Unit, type View } from "../../web/src/net/view";
 import { expect, test } from "./fixtures";
 import { another, call, player } from "./players";
+import { calmLoadedMap } from "./tour";
 
 // Three players in one match: Portugal moves a unit, Castile and Aragon can see part of its way, and
 // Japan is on the other side of the world. The server of this test trains archers in a minute and marches
@@ -168,6 +169,8 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
     })
     .toBe("running");
   await Promise.all([neighbour.page.goto(`/match/${id}`), stranger.page.goto(`/match/${id}`)]);
+  // Those two only look on. Only the mover uses the map itself.
+  await Promise.all([calmLoadedMap(neighbour.page), calmLoadedMap(stranger.page)]);
   let home: Place | undefined;
   await expect(async () => {
     home = await recruit(page, baseURL, id);

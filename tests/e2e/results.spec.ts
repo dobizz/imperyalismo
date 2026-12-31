@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { another, call, player, shorten } from "./players";
+import { calmLoadedMap } from "./tour";
 
 // The time of a match runs out, and both players read the results.
 
@@ -44,6 +45,7 @@ test("a match ends when its time is up and shows the results", async ({
 
   await Promise.all([carol.goto(`/match/${id}`), bob.goto(`/match/${id}`)]);
   await patiently(bob.getByRole("button", { name: "Resign…" })).toBeVisible();
+  await Promise.all([calmLoadedMap(carol), calmLoadedMap(bob)]);
   for (const page of [carol, bob]) {
     await expect(page.getByText("The time of the match was up")).toBeVisible({
       timeout: LENGTH + PATIENCE,

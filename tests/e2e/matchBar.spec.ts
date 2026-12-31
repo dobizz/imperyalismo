@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, nationsByLength, paintedBoxes, signIn, test } from "./fixtures";
 import { ID, playServer, snapshot } from "./playServer";
+import { calmLoadedMap } from "./tour";
 
 // A panel begins where the match bar ends, however high the bar is. How high depends on the names in it, on the counts
 // in its buttons, on the width of the screen and on the size of the text.
@@ -29,6 +30,7 @@ async function openLongBar(page: Page) {
   await expect(page.locator(".match-bar")).toContainText(`You play ${name}`);
   await expect(page.locator(".match-bar")).toContainText("History (12)");
   await expect(page.getByText("Loading the map…")).toHaveCount(0);
+  await calmLoadedMap(page);
   return server;
 }
 
@@ -93,9 +95,10 @@ for (const [width, height] of [
     await expect(page.getByRole("alertdialog", { name: "Give up the match?" })).toBeVisible();
     await page.getByRole("button", { name: "Keep playing" }).click();
     // The map fills the screen behind both, whatever the bar takes of it.
-    expect(await page.locator("canvas").first().boundingBox()).toEqual({
-      ...{ x: 0, y: 0, width, height },
-    });
+    // It takes a new size with its next frame, which comes late here.
+    await expect
+      .poll(() => page.locator("canvas").first().boundingBox())
+      .toEqual({ x: 0, y: 0, width, height });
   });
 }
 

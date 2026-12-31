@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { chooseName, expect, signIn, test } from "./fixtures";
+import { calmLoadedMap } from "./tour";
 
 // A new player plays the tutorial from the first click to the end, and does only what the guide says: the test reads the
 // sentence of the guide, and uses the control that it puts a frame around. It knows no button and no field by itself. The
@@ -13,45 +14,84 @@ const patiently = expect.configure({ timeout: PATIENCE });
 
 const guide = (page: Page) => page.getByRole("region", { name: /^Tutorial, step/ });
 const target = (page: Page) => page.locator("[data-guide-target]");
-/** What the guide says to do, or nothing in a step that only tells something. */
-const saying = async (page: Page) =>
-  (await guide(page).locator(".next").getByRole("status").allInnerTexts())[0] ?? "";
-const step = async (page: Page) =>
-  Number(/step (\d+) of/.exec(await guide(page).getByRole("heading").innerText())?.[1]);
 
-/** The guide and what it points at never lie over each other. */
+/** All that the test wants to know of the guide, in one call: each call waits until the map has been drawn. */
+interface Shown {
+  step: number;
+  /** What it says to do, or nothing in a step that only tells something. */
+  text: string;
+  goOn: boolean;
+  target: boolean;
+}
+const look = (page: Page): Promise<Shown> =>
+  guide(page).evaluate((element) => ({
+    step: Number(/step (\d+) of/.exec(element.querySelector("h2")?.textContent ?? "")?.[1]),
+    text: element.querySelector(".next [role=status]")?.textContent ?? "",
+    goOn: [...element.querySelectorAll("button")].some((one) => one.textContent === "Go on"),
+    target: document.querySelector("[data-guide-target]") !== null,
+  }));
+
+/** Waits until the guide shows something else, and says what. */
+async function next(page: Page, changed: (shown: Shown) => boolean): Promise<Shown> {
+  let shown: Shown | undefined;
+  await expect(async () => {
+    shown = await look(page);
+    expect(changed(shown), JSON.stringify(shown)).toBe(true);
+  }).toPass({ timeout: PATIENCE, intervals: [100] });
+  return shown as Shown;
+}
+
+/**
+ * The guide and what it points at never lie over each other. The guide changes its height with its words, and brings its
+ * target back into sight in the next moments (useTarget.ts), so this looks once neither has moved for two of its looks.
+ */
 async function expectNothingCovered(page: Page) {
-  const covered = await page.evaluate(() => {
-    const next = document.querySelector("[data-guide-target]");
-    const box = document.querySelector(".guide")?.getBoundingClientRect();
-    if (!next || !box) {
-      return "there is no guide or no target";
+  const covered = await page.evaluate(async () => {
+    const STILL = 300;
+    const PATIENCE = 10_000;
+    const look = () => {
+      const next = document.querySelector("[data-guide-target]");
+      const guide = document.querySelector(".guide");
+      if (!next || !guide) {
+        return { place: "", wrong: "there is no guide or no target" };
+      }
+      const box = guide.getBoundingClientRect();
+      const { left, right, top, bottom } = next.getBoundingClientRect();
+      const over = left < box.right && right > box.left && top < box.bottom && bottom > box.top;
+      // What the player sees in the middle of the control must be the control.
+      const seen = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      const free = seen !== null && (next.contains(seen) || seen.contains(next));
+      const wrong = over || !free ? `${next.outerHTML.slice(0, 200)} is covered` : "";
+      return { place: [left, top, right, bottom, box.left, box.top].join(), wrong };
+    };
+    const start = performance.now();
+    let since = start;
+    let last = look();
+    while (performance.now() - since < STILL) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const now = look();
+      if (now.place !== last.place) {
+        since = performance.now();
+      }
+      last = now;
+      if (since - start > PATIENCE) {
+        return "the guide and its target do not come to rest";
+      }
     }
-    const { left, right, top, bottom } = next.getBoundingClientRect();
-    const over = left < box.right && right > box.left && top < box.bottom && bottom > box.top;
-    // What the player sees in the middle of the control must be the control.
-    const seen = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-    const free = seen !== null && (next.contains(seen) || seen.contains(next));
-    return over || !free ? `${next.outerHTML.slice(0, 200)} is covered` : "";
+    return last.wrong;
   });
   expect(covered).toBe("");
 }
 
-/** Does one thing that the guide says, and waits until it says another. */
-async function follow(page: Page, act: (text: string) => Promise<void>) {
-  const text = await saying(page);
+/** Does one thing that the guide says, and waits until it says another, with the way to do that. */
+async function follow(page: Page, act: (text: string) => Promise<void>): Promise<Shown> {
   await expectNothingCovered(page);
+  const { text } = await look(page);
   await act(text);
-  await expect(async () => {
-    expect(await saying(page)).not.toBe(text);
-  }).toPass({ timeout: PATIENCE, intervals: [100] });
-  if ((await step(page)) < 9) {
-    await expect(
-      target(page)
-        .or(page.getByRole("button", { name: "Go on" }))
-        .first(),
-    ).toBeVisible();
-  }
+  return next(
+    page,
+    (shown) => shown.text !== text && (shown.step === 9 || shown.target || shown.goOn),
+  );
 }
 
 /** With the mouse, straight on the control in the frame. */
@@ -108,41 +148,42 @@ async function play(page: Page, info: TestInfo, act: (text: string) => Promise<v
   await page.getByRole("button", { name: "Play the tutorial" }).click();
   await patiently(guide(page)).toBeVisible();
   await expect(page.getByText("Loading the map…")).toHaveCount(0);
+  await calmLoadedMap(page);
   await shot("1-start");
-  await guide(page).getByRole("button", { name: "Go on" }).click();
+  const goOn = guide(page).getByRole("button", { name: "Go on" });
+  await goOn.click();
 
   let last = 1;
+  let now = await next(page, ({ step }) => step > last);
   for (let i = 0; i < 80 && last < 9; i++) {
-    const now = await step(page);
-    if (now !== last) {
-      last = now;
-      await shot(`${now}-start`);
-      if (now === 4) {
+    if (now.step !== last) {
+      last = now.step;
+      await shot(`${last}-start`);
+      if (last === 4) {
         // A reload in the middle loses nothing.
         await page.reload();
         await patiently(guide(page)).toBeVisible();
-        expect(await step(page)).toBe(4);
+        await calmLoadedMap(page);
+        now = await look(page);
+        expect(now.step).toBe(4);
       }
       continue;
     }
+    const { text } = now;
     // The steps that only tell something, and the one that ends with a look at a page.
-    const told = guide(page).getByRole("button", { name: "Go on" });
-    if ((await told.count()) > 0) {
-      const moves = (await saying(page)) !== "";
-      if (!moves || /Then go on\.$/.test(await saying(page))) {
-        if (moves) {
-          await expectNothingCovered(page);
-        }
-        await shot(`${now}-end`);
-        await told.click();
-        await expect.poll(() => step(page)).toBeGreaterThan(now);
-        continue;
+    if (now.goOn && (text === "" || /Then go on\.$/.test(text))) {
+      if (text !== "") {
+        await expectNothingCovered(page);
       }
+      await shot(`${last}-end`);
+      await goOn.click();
+      now = await next(page, ({ step }) => step > last);
+      continue;
     }
-    if (/^(Click|Type)/.test(await saying(page))) {
-      await shot(`${now}-end`);
+    if (/^(Click|Type)/.test(text)) {
+      await shot(`${last}-end`);
     }
-    await follow(page, act);
+    now = await follow(page, act);
   }
   expect(last).toBe(9);
   await expect(guide(page).getByRole("heading")).toContainText("You are ready");

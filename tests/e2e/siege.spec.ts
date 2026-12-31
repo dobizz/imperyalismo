@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { hexCentre } from "../../web/src/game/hex";
 import { expect, nextMinute, test } from "./fixtures";
 import { another, call, player } from "./players";
+import { calmLoadedMap } from "./tour";
 
 // Portugal trains archers in the Algarve, declares war on Castile and Aragon and takes Seville, two hexes
 // away. It does all of that on the screen. The server of this test trains, marches and besieges fast, see
@@ -46,6 +47,8 @@ test("a player besieges and takes a town of another, and both see it", async ({
   await call(other, baseURL, "put", `/api/matches/${id}/nation`, { nation: "castile_and_aragon" });
   await call(page, baseURL, "post", `/api/matches/${id}/start`);
   await Promise.all([page.goto(`/match/${id}`), other.goto(`/match/${id}`)]);
+  // Only the attacker uses the map itself, and only until war is declared.
+  await calmLoadedMap(other);
 
   // Recruitment, in the page of the province.
   await button(page, "Economy").click({ timeout: PATIENCE });
@@ -79,6 +82,7 @@ test("a player besieges and takes a town of another, and both see it", async ({
   await button(page, /^Declare war on .*Castile/).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("You have no cause for this war");
+  await calmLoadedMap(page);
   await page.screenshot({ path: testInfo.outputPath("war-dialog.png") });
   await dialog.getByRole("button", { name: "Declare war" }).click();
   await expect(units).toContainText("You are at war with", { timeout: PATIENCE });
