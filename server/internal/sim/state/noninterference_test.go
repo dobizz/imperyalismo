@@ -87,6 +87,8 @@ type side struct {
 	got   []delivery
 	// leaked is what the player would have received instead with each planted leak.
 	leaked map[string][]delivery
+	// read is what the agent of the player gets.
+	read []delivery
 	// The player's nation takes all others for hostile, except its partners. The foe takes the player's for
 	// hostile, and those of the feud each other.
 	player, foe world.NationID
@@ -2361,6 +2363,9 @@ func (p *pair) deliver(s *side, batch []delivery, planted map[string]leak) {
 		journal := s.vision.Vision().Journal(p.player)
 		p.journaled = max(p.journaled, len(journal))
 		batch = append(batch, delivery{"journal", tick, fmt.Appendf(nil, "%+v", journal)})
+		if planted == nil { // The leaks have a look of their own, see leaksToAgent.
+			s.read = append(s.read, p.readAsAgent(sight{view, journal})...)
+		}
 	}
 	for name, change := range planted {
 		s.leaked[name] = append(s.leaked[name], change(p, s, copyOf(batch))...)
@@ -2426,7 +2431,10 @@ func runPair(t *testing.T, set *content.Set, seed uint64, last kernel.Tick, plan
 	if hash(t, p.plain.Match) == hash(t, p.other.Match) {
 		t.Error("the matches are the same, so this proves nothing")
 	}
-	return p, firstDifference(p.plain.got, p.other.got)
+	if difference := firstDifference(p.plain.got, p.other.got); difference != "" {
+		return p, difference
+	}
+	return p, firstDifference(p.plain.read, p.other.read)
 }
 
 // quickMarches makes units ten times as fast, so that a short run sees them march some way.
@@ -3242,6 +3250,7 @@ func TestPlantedLeaksAreFound(t *testing.T) {
 	set := eventContent(t, "embargo", quickMarches, quickSurveys, quickSpies, quickFleets, withMinors)
 	var mu sync.Mutex
 	ran, found := 0, map[string]int{}
+	inViews, byAgent := map[string]int{}, map[string]int{}
 	t.Run("pairs", func(t *testing.T) {
 		for seed := range uint64(pairs) {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
@@ -3257,6 +3266,14 @@ func TestPlantedLeaksAreFound(t *testing.T) {
 					if firstDifference(p.plain.leaked[name], p.other.leaked[name]) != "" {
 						found[name]++
 					}
+					if byAgent[name] > 0 {
+						continue // Once is enough, and asking takes time.
+					}
+					if inView, toAgent := p.leaksToAgent(name); toAgent {
+						byAgent[name], inViews[name] = 1, 1
+					} else if inView {
+						inViews[name] = 1
+					}
 				}
 			})
 		}
@@ -3264,11 +3281,18 @@ func TestPlantedLeaksAreFound(t *testing.T) {
 	if ran < pairs {
 		return // Only some were asked for, or one failed.
 	}
+	t.Logf("agents noticed %d of the %d leaks that are in the views, of %d leaks", len(byAgent), len(inViews), len(leaks))
+	if len(byAgent) < minAgentLeaks {
+		t.Errorf("agents noticed only %d leaks", len(byAgent))
+	}
 	for _, name := range slices.Sorted(maps.Keys(leaks)) {
 		t.Run(name, func(t *testing.T) {
 			t.Logf("found in %d of %d pairs", found[name], pairs)
 			if found[name] == 0 {
 				t.Error("nobody noticed the leak")
+			}
+			if inViews[name] > 0 && byAgent[name] == 0 {
+				t.Error("the leak is in the views, and no agent noticed it")
 			}
 		})
 	}
