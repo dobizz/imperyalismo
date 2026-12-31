@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useFallbackFocus } from "../market/shared";
 import { treatyKey } from "../military/treatyAlerts";
 import type { PageProps } from "./shared";
@@ -12,15 +13,15 @@ export function ProposalsPage(props: PageProps) {
     <>
       <ProposalList
         {...props}
-        title="To you"
-        none="Nobody has proposed anything to you."
+        title={t("diplomacy.toYou")}
+        none={t("diplomacy.nobodyHasProposedAnythingToYou")}
         treaties={open.filter(({ proposed }) => !proposed)}
       />
       <ProposalList
         {...props}
-        title="From you"
-        none="You have no open proposals."
-        note={most && `${sent.length} of at most ${most}.`}
+        title={t("diplomacy.fromYou")}
+        none={t("diplomacy.youHaveNoOpenProposals")}
+        note={most && t("diplomacy.ofAtMost", { length: sent.length, most })}
         treaties={sent}
       />
     </>

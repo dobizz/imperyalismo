@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { t } from "../../i18n";
 import { type Catalogue, useCatalogue } from "../economy/catalogue";
 import { PageHeading } from "../lobby/PageHeading";
 import { type Records, useRecords } from "./data";
@@ -58,7 +59,7 @@ export function Encyclopedia({
   const { kind, key } = readPath(path) ?? { kind: undefined, key: undefined };
   const name = content && kind && key !== undefined && nameOf(kind, key, content);
   const heading =
-    key === "" ? TITLE : name ? plain(name) : content ? "There is no such page" : TITLE;
+    key === "" ? TITLE : name ? plain(name) : content ? t("encyclopedia.thereIsNoSuchPage") : TITLE;
   const Page = kind && PAGES[kind];
   return (
     <article className="page stack">
@@ -67,12 +68,12 @@ export function Encyclopedia({
         <PageHeading key={path}>{heading}</PageHeading>
         {name && kind && <p className="hint">{KIND_NAMES[kind].one}</p>}
       </div>
-      {!content && !failed && <p role="status">The encyclopedia is loading…</p>}
+      {!content && !failed && <p role="status">{t("encyclopedia.theEncyclopediaIsLoading")}</p>}
       {failed && (
         <div className="row" role="alert">
-          The encyclopedia could not be loaded.
+          {t("encyclopedia.theEncyclopediaCouldNotBeLoaded")}
           <button type="button" className="button quiet" onClick={retry}>
-            Try again
+            {t("encyclopedia.tryAgain")}
           </button>
         </div>
       )}
@@ -98,7 +99,7 @@ function Index({
   return (
     <>
       <search>
-        <label htmlFor={id}>Search</label>
+        <label htmlFor={id}>{t("encyclopedia.search")}</label>
         <input
           id={id}
           type="search"
@@ -109,7 +110,7 @@ function Index({
           onChange={(event) => setQuery(event.target.value)}
         />
         <p id={`${id}-hint`} className="hint">
-          Goods, nations, technologies and historical events. Accents do not matter.
+          {t("encyclopedia.goodsNationsTechnologiesAndHistoricalEvents")}
         </p>
         <p role="status" className="message">
           {wanted && describeResults(wanted, found.length)}

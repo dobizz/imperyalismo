@@ -1,5 +1,6 @@
 /** What the player types for a rule, and the rule that it makes. The server decides what it takes. */
 import { create } from "@bufbuild/protobuf";
+import { t } from "../../i18n";
 import { PutRuleSchema } from "../../net/gen/imperyalismo/v1/client_pb";
 import {
   RuleAnswer,
@@ -157,7 +158,10 @@ function parseCount(text: string, least: number, most: number): number | string 
     : NO_NUMBER;
   return count >= least && count <= most
     ? count + 0
-    : `Write a whole number from ${least} to ${most}.`;
+    : t("orders.writeAWholeNumberFromTo", {
+        least: String(least),
+        most: String(most),
+      });
 }
 
 /** The goods between which a building that takes them from the land can choose. */
@@ -178,7 +182,7 @@ export function readForm(
   const wrong: Record<string, string> = {};
   const chosen = (field: string, value: string, what: string) => {
     if (!value) {
-      wrong[field] = `Choose ${what}.`;
+      wrong[field] = what;
     }
     return value;
   };
@@ -197,13 +201,13 @@ export function readForm(
     }
     return typed.amount;
   };
-  const province = () => chosen("province", form.province, "a province");
+  const province = () => chosen("province", form.province, t("orders.aProvince"));
   const scope = () =>
     form.scope === "place"
       ? {
           units: {
             case: "province" as const,
-            value: chosen("place", form.place, "a province or sea zone"),
+            value: chosen("place", form.place, t("orders.aProvinceOrSeaZone")),
           },
         }
       : {
@@ -229,7 +233,7 @@ export function readForm(
       case "sell": {
         const nothing = kind === "sell" && /^0+$/.test(form.stock.trim());
         const value = {
-          good: chosen("good", form.good, "a good"),
+          good: chosen("good", form.good, t("orders.aGood")),
           quantity: amount("quantity", parseQuantity(form.quantity)),
           price: amount("price", parseAmount(form.price)),
           stock: nothing ? 0n : amount("stock", parseAmount(form.stock)),
@@ -240,8 +244,8 @@ export function readForm(
         const steps = form.steps.map(({ building, good, count: text }, i) => {
           const goods = goodsOf(building, catalogue);
           return {
-            building: chosen(`building ${i}`, building, "a building"),
-            good: goods.length > 0 ? chosen(`good ${i}`, good, "a good") : good,
+            building: chosen(`building ${i}`, building, t("orders.aBuilding")),
+            good: goods.length > 0 ? chosen(`good ${i}`, good, t("orders.aGood")) : good,
             count: count(`count ${i}`, text, 1, slots),
           };
         });
@@ -252,7 +256,7 @@ export function readForm(
           place: form.borders
             ? { case: "borders" as const, value: true }
             : { case: "province" as const, value: province() },
-          unit: chosen("unit", form.unit, "a unit"),
+          unit: chosen("unit", form.unit, t("orders.aUnit")),
           count: count("count", form.count, 1, LIMITS.units),
         };
         return { kind: { case: kind, value } };

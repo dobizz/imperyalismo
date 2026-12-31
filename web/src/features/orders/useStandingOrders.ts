@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { t } from "../../i18n";
 import type { StandingRule } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Intention, MatchStore } from "../../net/matchStore";
 import { untilShown, useOrders } from "../economy/useOrders";
 import { EMPTY_FORM, formOf, type RuleForm, type RuleKind } from "./rules";
 import { describeOrdersProblem } from "./words";
 
-export const PAGES = ["Rules", "Write a rule", "Reserves"] as const;
+export const PAGES = [t("orders.rules"), t("orders.writeARule"), t("orders.reserves")] as const;
 export type Page = (typeof PAGES)[number];
 
 /** What the player types for a reserve. */
@@ -20,7 +21,7 @@ export const EMPTY_RESERVE: ReserveForm = { good: "", amount: "" };
 /** What the player does with standing orders. It outlives the panel, so that closing that loses no draft. */
 export function useStandingOrders(store: MatchStore) {
   const orders = useOrders(store);
-  const [page, setPage] = useState<Page>("Rules");
+  const [page, setPage] = useState<Page>(t("orders.rules"));
   const [form, setForm] = useState(EMPTY_FORM);
   const [reserve, setReserve] = useState(EMPTY_RESERVE);
   /** What was sent and does not show yet. */
@@ -50,7 +51,7 @@ export function useStandingOrders(store: MatchStore) {
   function write(next: RuleForm) {
     orders.forget();
     setForm(next);
-    setPage("Write a rule");
+    setPage(t("orders.writeARule"));
   }
 
   return {
@@ -66,7 +67,7 @@ export function useStandingOrders(store: MatchStore) {
       if (await send({ case: "putRule", value: { rule, on, kind } })) {
         // The player may have typed meanwhile. That is then a rule of its own.
         setForm((now) => (now === form ? EMPTY_FORM : now));
-        setPage((now) => (now === "Write a rule" ? "Rules" : now));
+        setPage((now) => (now === t("orders.writeARule") ? t("orders.rules") : now));
       }
     },
     turn: ({ rule, kind }: StandingRule, on: boolean) =>

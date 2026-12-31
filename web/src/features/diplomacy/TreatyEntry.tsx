@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { t } from "../../i18n";
 import type { Treaty, TreatyClause } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { TreatyTerm } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import { contractKey } from "../../net/view";
@@ -19,11 +20,18 @@ export function TreatyEntry({ treaty, ...props }: PageProps & { treaty: Treaty }
   const terms = treaty.clauses.map(({ term }) => term as TreatyTerm); // The server sends no clause without it.
   const busy = diplomacy.isBusy(treaty);
   const act = (action: () => void) => () => busy || action();
-  const which = `${inForce ? "treaty" : "proposal"} ${number} with ${name}`;
+  const which = t(inForce ? "diplomacy.treatyNumber" : "diplomacy.proposalNumber", {
+    number,
+    name,
+  });
   return (
     <li aria-labelledby={id}>
       <h4 id={id} ref={heading} tabIndex={-1}>
-        {inForce ? `Treaty with ${name}` : proposed ? `You propose to ${name}` : `${name} proposes`}
+        {inForce
+          ? t("diplomacy.treatyWith", { name })
+          : proposed
+            ? t("diplomacy.youProposeTo", { name })
+            : t("diplomacy.proposes", { name })}
       </h4>
       <Terms
         {...{ terms, catalogue, nationName }}
@@ -31,7 +39,9 @@ export function TreatyEntry({ treaty, ...props }: PageProps & { treaty: Treaty }
       />
       {!inForce && (
         <p className="hint">
-          {proposed ? "Open" : "You can answer"} for another {timeTo(lapseTick, minute)}.
+          {t(proposed ? "diplomacy.openForAnother" : "diplomacy.youCanAnswerForAnother", {
+            time: timeTo(lapseTick, minute),
+          })}
         </p>
       )}
       {asking && !busy ? (
@@ -44,14 +54,18 @@ export function TreatyEntry({ treaty, ...props }: PageProps & { treaty: Treaty }
         <div className="row">
           {!inForce && !proposed && (
             <>
-              <Act name="Accept" {...{ which, busy }} act={act(() => setAsking(true))} />
               <Act
-                name="Counter"
+                name={t("diplomacy.accept")}
+                {...{ which, busy }}
+                act={act(() => setAsking(true))}
+              />
+              <Act
+                name={t("diplomacy.counter")}
                 {...{ which, busy }}
                 act={act(() => diplomacy.counter(treaty, terms))}
               />
               <Act
-                name="Decline"
+                name={t("diplomacy.decline")}
                 {...{ which, busy }}
                 act={act(() => diplomacy.closeProposal(treaty))}
               />
@@ -59,15 +73,20 @@ export function TreatyEntry({ treaty, ...props }: PageProps & { treaty: Treaty }
           )}
           {!inForce && proposed && (
             <Act
-              name="Withdraw"
+              name={t("diplomacy.withdraw")}
               {...{ which, busy }}
               act={act(() => diplomacy.closeProposal(treaty))}
             />
           )}
           {inForce && breakable && (
-            <Act name="Break" danger {...{ which, busy }} act={act(() => setAsking(true))} />
+            <Act
+              name={t("diplomacy.break")}
+              danger
+              {...{ which, busy }}
+              act={act(() => setAsking(true))}
+            />
           )}
-          {busy && <span className="hint">Sent…</span>}
+          {busy && <span className="hint">{t("diplomacy.sent")}</span>}
         </div>
       )}
     </li>
@@ -109,13 +128,16 @@ function describeState(
   const { done, dueTick, term: about } = clauses[term] as TreatyClause;
   const contract = contracts.get(contractKey({ nation, number, term }));
   if (contract) {
-    return describeContract(contract, `in ${timeTo(contract.dueTick, minute)}`, catalogue);
+    return describeContract(contract, timeTo(contract.dueTick, minute), catalogue);
   }
   if (done) {
-    return "done";
+    return t("diplomacy.done");
   }
-  const verb = about?.term.case === "payment" ? "paid in" : "ends in";
-  return dueTick ? `${verb} ${timeTo(dueTick, minute)}` : "";
+  return dueTick
+    ? t(about?.term.case === "payment" ? "diplomacy.paidIn" : "diplomacy.endsIn", {
+        time: timeTo(dueTick, minute),
+      })
+    : "";
 }
 
 interface QuestionProps extends PageProps {
@@ -138,9 +160,9 @@ function SignQuestion({
   const debts = hiddenDebts(terms, name);
   return (
     <Question
-      title={warning?.title ?? `Sign this with ${name}?`}
-      yes={warning?.yes ?? "Yes, sign"}
-      no={warning?.no ?? "Not now"}
+      title={warning?.title ?? t("diplomacy.signThisWith", { name })}
+      yes={warning?.yes ?? t("diplomacy.yesSign")}
+      no={warning?.no ?? t("diplomacy.notNow")}
       danger={warning !== undefined}
       onYes={() => {
         close();
@@ -153,10 +175,12 @@ function SignQuestion({
       {debts && <p className="blocked">{debts}</p>}
       <p>
         {needs.length > 0
-          ? `Your signature takes ${listAmounts(needs, catalogue)} from you at once. What is paid later is set aside until then.`
-          : "Your signature takes nothing from you at once."}
+          ? t("diplomacy.yourSignatureTakesFromYouAt", { needs: listAmounts(needs, catalogue) })
+          : t("diplomacy.yourSignatureTakesNothingFromYou")}
       </p>
-      {economy && isShort(needs, economy) && <p className="blocked">That is more than you have.</p>}
+      {economy && isShort(needs, economy) && (
+        <p className="blocked">{t("diplomacy.thatIsMoreThanYouHave")}</p>
+      )}
     </Question>
   );
 }
@@ -167,9 +191,13 @@ export function BreakQuestion({ treaty, close, catalogue, nationName, diplomacy 
   const costs = catalogue.military.war;
   return (
     <Question
-      title={vassalage?.ours ? `Break away from ${name}?` : `Break this treaty with ${name}?`}
-      yes="Yes, break it"
-      no="Keep it"
+      title={
+        vassalage?.ours
+          ? t("diplomacy.breakAwayFrom", { name })
+          : t("diplomacy.breakThisTreatyWith", { name })
+      }
+      yes={t("diplomacy.yesBreakIt")}
+      no={t("diplomacy.keepIt")}
       danger
       onYes={() => {
         close();
@@ -180,15 +208,20 @@ export function BreakQuestion({ treaty, close, catalogue, nationName, diplomacy 
       {vassalage && (
         <p>
           {vassalage.ours
-            ? "You are no longer their vassal: you pay no more tribute, and they do not protect you."
-            : "They are no longer your vassal. You can release them on their page instead, which costs nothing."}
+            ? t("diplomacy.youAreNoLongerTheirVassal")
+            : t("diplomacy.theyAreNoLongerYourVassal")}
         </p>
       )}
       <p>
-        All of it ends at once, and {name} gets a cause for war.
+        {t("diplomacy.allOfItEndsAtOnce", { name })}{" "}
         {costs &&
-          ` It costs ${signed(costs.relationTreatyBroken)} relation with ${name} and ${signed(costs.reputationTreatyBroken)} reputation, which every nation sees.`}{" "}
-        What you still owe on a loan is due at once, and what they owe you on one is forgiven.
+          t("diplomacy.itCostsRelationWithAndReputation", {
+            relation: signed(costs.relationTreatyBroken),
+            name,
+            reputation: signed(costs.reputationTreatyBroken),
+          })}
+        {costs && " "}
+        {t("diplomacy.whatYouStillOweOnA")}
       </p>
     </Question>
   );

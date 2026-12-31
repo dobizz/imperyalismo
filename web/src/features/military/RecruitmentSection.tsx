@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
+import { compareTexts, t } from "../../i18n";
 import {
   type ProvinceEconomy,
   type Recruitment,
@@ -36,18 +37,19 @@ export function RecruitmentSection({
     return null; // A server that is older than the client says nothing about units.
   }
   return (
-    <section aria-label="Units in training">
+    <section aria-label={t("military.unitsInTraining")}>
       <Queue
-        title="Units in training"
-        intro="New units appear in the town, and ships at the coast."
-        empty={recruitment.length + added.length === 0 ? "No unit is being trained." : ""}
+        title={t("military.unitsInTraining")}
+        intro={t("military.newUnitsAppearInTheTown")}
+        empty={recruitment.length + added.length === 0 ? t("military.noUnitIsBeingTrained") : ""}
       >
         {recruitment.map((order, i) => (
           <QueueEntry
             key={order.id}
             order={order}
             name={name(order.unit)}
-            verb="Train"
+            earlier={t("military.trainEarlier", { name: name(order.unit) })}
+            later={t("military.trainLater", { name: name(order.unit) })}
             words={waiting(order, catalogue)}
             place={i}
             last={i === recruitment.length - 1}
@@ -70,16 +72,11 @@ export function RecruitmentSection({
         {added.map(({ unit = "" }, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: they have no number before the server answers.
           <li key={`sent ${i}`} className="hint">
-            {name(unit)}: sent, not yet in the queue.
+            {t("military.sentNotYetInTheQueue", { name: name(unit) })}
           </li>
         ))}
       </Queue>
-      {recruitment.length > 0 && (
-        <p className="hint">
-          If you cancel a unit, its people go home and you get back the part of its cost for the
-          training that is not done.
-        </p>
-      )}
+      {recruitment.length > 0 && <p className="hint">{t("military.ifYouCancelAUnitIts")}</p>}
       <RecruitForm {...{ province, terms, catalogue, orders }} />
     </section>
   );
@@ -87,7 +84,7 @@ export function RecruitmentSection({
 
 function waiting({ wait, missing }: Recruitment, catalogue: Catalogue): string {
   return wait === WaitReason.WORKERS
-    ? "Waits: the province has too few laborers to spare."
+    ? t("military.waitsTheProvinceHasTooFew")
     : describeWait(wait, missing, catalogue);
 }
 
@@ -121,7 +118,7 @@ function RecruitForm({
   return (
     <form className="stack" onSubmit={submit}>
       <div>
-        <label htmlFor={id}>New unit</label>
+        <label htmlFor={id}>{t("military.newUnit")}</label>
         <select
           id={id}
           data-guide="unit"
@@ -129,24 +126,22 @@ function RecruitForm({
           value={chosen ? unit : ""}
           onChange={(event) => setUnit(event.target.value)}
         >
-          <option value="">Choose a unit</option>
+          <option value="">{t("military.chooseAUnit")}</option>
           {listed
             .map((one) => ({ ...one, name: knowledge.unit(one.unit) }))
-            .sort((a, b) => Number(a.locked) - Number(b.locked) || a.name.localeCompare(b.name))
+            .sort((a, b) => Number(a.locked) - Number(b.locked) || compareTexts(a.name, b.name))
             .map(({ unit: key, name, locked }) => (
               <option key={key} value={key}>
-                {locked ? `${name} (locked)` : name}
+                {locked ? t("military.lockedUnit", { name }) : name}
               </option>
             ))}
         </select>
-        {!province.harbour && (
-          <p className="hint">Ships are trained in provinces on a coast. This one has none.</p>
-        )}
+        {!province.harbour && <p className="hint">{t("military.shipsAreTrainedInProvincesOn")}</p>}
       </div>
       {chosen && <Terms terms={chosen} catalogue={catalogue} />}
       <div className="row">
         <button type="submit" className="button" data-guide="train" aria-disabled={chosen?.locked}>
-          Train
+          {t("military.train")}
         </button>
       </div>
     </form>
@@ -161,21 +156,28 @@ function Terms({ terms, catalogue }: { terms: Readonly<UnitTerms>; catalogue: Ca
     <>
       {locked && (
         <p className="blocked">
-          Locked: your nation needs {techs.length > 0 ? joined(techs) : "a technology"} for it.
+          {techs.length > 0
+            ? t("military.lockedYourNationNeedsForIt", { technologies: joined(techs) })
+            : t("military.lockedYourNationNeedsATechnology")}
         </p>
       )}
       <p>
-        Costs {listAmounts(cost, catalogue)}, takes {formatAmount(people)} of the laborers and{" "}
-        {formatMinutes(minutes)}. Its strength is {formatAmount(BigInt(strength))}.
+        {t("military.costsTakesOfTheLaborersAnd", {
+          cost: listAmounts(cost, catalogue),
+          people: formatAmount(people),
+          time: formatMinutes(minutes),
+          strength: formatAmount(BigInt(strength)),
+        })}
       </p>
       {type && (
         <p className="hint">
-          Upkeep: {formatMoney(type.upkeep)} and{" "}
-          {joined([
-            `${formatAmount(type.food)} food`,
-            ...type.supplies.map((one) => listAmounts([one], catalogue)),
-          ])}{" "}
-          a minute.
+          {t("military.upkeepAMinute", {
+            what: joined([
+              formatMoney(type.upkeep),
+              t("military.food", { amount: formatAmount(type.food) }),
+              ...type.supplies.map((one) => listAmounts([one], catalogue)),
+            ]),
+          })}
         </p>
       )}
     </>

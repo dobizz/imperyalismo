@@ -1,9 +1,10 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef } from "react";
+import { formatFacts, formatMoment, formatNumber, t } from "../../i18n";
 import type { ChatEntry } from "../../net/chat";
 import { AboutNames } from "../encyclopedia/NameLink";
 import { othersOf, type PageProps } from "./shared";
 
-const EVERYONE = "Everyone";
+const EVERYONE = t("diplomacy.everyone");
 
 /** What the players say to each other: to everyone, or between the player and one nation. */
 export function MessagesPage(props: PageProps) {
@@ -11,30 +12,27 @@ export function MessagesPage(props: PageProps) {
   const { log, busy, mute, setWith, with: partner } = diplomacy.messages;
   const id = useId();
   if (!log) {
-    return <p>The messages have not arrived yet.</p>;
+    return <p>{t("diplomacy.theMessagesHaveNotArrivedYet")}</p>;
   }
   const between = (nation: string) => log.messages.filter((message) => isWith(message, nation));
   const name = partner ? nationName(partner) : EVERYONE;
   const muted = log.muted.has(partner);
   const label = (nation: string) => {
     const count = between(nation).length;
-    const silent = log.muted.has(nation) && "muted";
-    const notes = [count > 0 && String(count), silent].filter(Boolean).join(", ");
-    return notes && ` (${notes})`;
+    const silent = log.muted.has(nation) && t("diplomacy.muted");
+    const notes = formatFacts([count > 0 && formatNumber(count), silent], ", ");
+    const name = nation ? nationName(nation) : EVERYONE;
+    return notes ? t("diplomacy.withNote", { name, note: notes }) : name;
   };
   return (
-    <section aria-label="Messages">
-      <h3>Messages</h3>
+    <section aria-label={t("diplomacy.messages")}>
+      <h3>{t("diplomacy.messages")}</h3>
       <div className="row">
-        <label htmlFor={id}>With</label>
+        <label htmlFor={id}>{t("diplomacy.with")}</label>
         <select id={id} value={partner} onChange={(event) => setWith(event.target.value)}>
-          <option value="">
-            {EVERYONE}
-            {label("")}
-          </option>
+          <option value="">{label("")}</option>
           {othersOf(props).map(({ nation }) => (
             <option key={nation} value={nation}>
-              {nationName(nation)}
               {label(nation)}
             </option>
           ))}
@@ -47,27 +45,26 @@ export function MessagesPage(props: PageProps) {
             aria-disabled={busy}
             onClick={() => busy || mute(!muted)}
           >
-            {muted ? "Unmute nation" : "Mute nation"}
+            {muted ? t("diplomacy.unmuteNation") : t("diplomacy.muteNation")}
           </button>
         )}
       </div>
       <p className="hint">
         {partner
-          ? `Only you and ${name} can read this.`
-          : "Every nation in the match can read this. To mute one, choose it above."}
+          ? t("diplomacy.onlyYouAndCanReadThis", { name })
+          : t("diplomacy.everyNationInTheMatchCan")}
       </p>
-      {muted && (
-        <p className="notice">
-          You have muted {name}. You get none of their messages, and they are not told.
-        </p>
-      )}
+      {muted && <p className="notice">{t("diplomacy.youHaveMutedYouGetNone", { name })}</p>}
       <Log
         key={partner}
-        title={partner ? `Messages with ${name}` : "Messages to everyone"}
+        title={partner ? t("diplomacy.messagesWith", { name }) : t("diplomacy.messagesToEveryone")}
         messages={between(partner)}
-        nameOf={(nation) => (nation === own ? "You" : nationName(nation))}
+        nameOf={(nation) => (nation === own ? t("diplomacy.you") : nationName(nation))}
       />
-      <Writer {...props} name={partner ? name : "everyone"} />
+      <Writer
+        {...props}
+        label={partner ? t("diplomacy.writeTo", { name }) : t("diplomacy.writeToEveryone")}
+      />
     </section>
   );
 }
@@ -105,12 +102,12 @@ function Log({
         atEnd.current = scrollTop + clientHeight >= scrollHeight - 8;
       }}
     >
-      {messages.length === 0 && <p className="hint">There are no messages.</p>}
+      {messages.length === 0 && <p className="hint">{t("diplomacy.thereAreNoMessages")}</p>}
       {messages.map(({ id, sender, body, sentAt }) => (
         <div key={id}>
           <strong>{nameOf(sender)}</strong>{" "}
           <time className="hint" dateTime={sentAt.toISOString()}>
-            {sentAt.toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
+            {formatMoment(sentAt, "short")}
           </time>
           {/* Text of a stranger: never as HTML, and no links. */}
           <p dir="auto">{body}</p>
@@ -120,7 +117,7 @@ function Log({
   );
 }
 
-function Writer({ name, catalogue, diplomacy }: PageProps & { name: string }) {
+function Writer({ label, catalogue, diplomacy }: PageProps & { label: string }) {
   const { text, setText, busy, say } = diplomacy.messages;
   const id = useId();
   const most = catalogue.diplomacy?.message_maximum;
@@ -143,7 +140,7 @@ function Writer({ name, catalogue, diplomacy }: PageProps & { name: string }) {
   };
   return (
     <form className="stack" onSubmit={submit}>
-      <label htmlFor={id}>Write to {name}</label>
+      <label htmlFor={id}>{label}</label>
       <textarea
         id={id}
         rows={3}
@@ -154,11 +151,11 @@ function Writer({ name, catalogue, diplomacy }: PageProps & { name: string }) {
       />
       <div className="row">
         <button type="submit" className="button" aria-disabled={busy}>
-          Send
+          {t("diplomacy.send")}
         </button>
         {most !== undefined && (
           <span id={`${id}-length`} className={length > most ? "blocked" : "hint"}>
-            {length} of {most} characters
+            {t("diplomacy.ofCharacters", { length, most })}
           </span>
         )}
       </div>

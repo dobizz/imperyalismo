@@ -1,4 +1,6 @@
 /** Says in plain words what a historical event does. */
+
+import { formatSigned, inText, t } from "../../i18n";
 import type { Names } from "../diplomacy/words";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import type { EventEffect } from "./catalogue";
@@ -7,20 +9,34 @@ export function describeEffect(effect: EventEffect, { catalogue, nationName }: N
   const { kind, points = 0, percent = 0, count = 0 } = effect;
   const nation = nationName(effect.nation);
   const other = nationName(effect.other ?? "");
-  const good = catalogue.good(effect.good ?? "").toLowerCase();
+  const good = inText(catalogue.good(effect.good ?? ""));
   const amount = BigInt(effect.amount ?? 0);
   switch (kind) {
     case "relation":
-      return `The relation between ${nation} and ${other} changes by ${points > 0 ? "+" : "−"}${Math.abs(points)}.`;
+      return t("history.theRelationBetweenAndChangesBy", {
+        nation,
+        other,
+        points: formatSigned(points),
+      });
     case "lose_good":
-      return `${nation} loses ${percent}% of its ${good}.`;
+      return t("history.losesOfIts", { nation, percent, good });
     case "transfer_good":
-      return `${nation} gives ${other} ${formatAmount(amount)} ${good}, or what it has left.`;
+      return t("history.givesOrWhatItHasLeft", {
+        nation,
+        other,
+        amount: formatAmount(amount),
+        good,
+      });
     case "transfer_money":
-      return `${nation} pays ${other} ${formatMoney(amount)}, or what it has left.`;
+      return t("history.paysOrWhatItHasLeft", { nation, other, amount: formatMoney(amount) });
     case "units":
-      return `${count} ${catalogue.knowledge.unit(effect.unit ?? "").toLowerCase()} join ${nation} in ${catalogue.province(effect.province ?? "")}, if it holds the town.`;
+      return t("history.joinInIfItHoldsThe", {
+        count,
+        unit: inText(catalogue.knowledge.unit(effect.unit ?? "")),
+        nation,
+        province: catalogue.province(effect.province ?? ""),
+      });
     default:
-      return "Something that this page does not know. Reload the page to see it.";
+      return t("history.somethingThatThisPageDoesNot");
   }
 }

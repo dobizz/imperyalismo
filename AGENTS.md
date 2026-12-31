@@ -72,6 +72,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 
 - **Go:** keep packages small, wrap errors with context, use table tests. SQL lives only in `internal/store`. Never edit a merged migration.
 - **TypeScript:** strict mode, no `any`. React owns menus and panels; Phaser owns the map. The client displays rules but never decides them.
+- **Text for players** goes in `web/src/i18n/en`, as whole sentences. See [language and text](docs/design/architecture.md#language-and-text).
 - **Balance numbers** go in `content/balance`, not in code.
 - **Generated code** is never edited by hand.
 - **Dependencies:** prefer the standard library. Explain each new one in the pull request.

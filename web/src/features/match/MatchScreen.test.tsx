@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { staticGeography } from "../../game/mapSource";
 import { MatchMap } from "../../game/matchMap";
@@ -37,7 +37,12 @@ test("says which nation the player has", async () => {
   );
   render(<MatchScreen id={ID} />);
   expect(screen.queryByRole("button", { name: "Leave match…" })).toBeNull();
-  expect(await screen.findByText(said("You play Ming"))).toBeTruthy();
+  const nation = await screen.findByText(said("You play Ming"));
+  // The letter of the first seat, as on the map.
+  expect(
+    within(nation.parentElement as HTMLElement).getByRole("img", { name: "A on the map" })
+      .textContent,
+  ).toBe("A");
   expect(screen.getByRole("link", { name: "Players" }).getAttribute("href")).toBe(`/lobby/${ID}`);
 });
 

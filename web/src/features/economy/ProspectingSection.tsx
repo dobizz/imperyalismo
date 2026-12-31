@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { t } from "../../i18n";
+import { Rich } from "../../i18n/Rich";
 import type { ProvinceDeposit, ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
 import { type Catalogue, listAmounts } from "./catalogue";
 import type { Orders } from "./useOrders";
@@ -33,7 +35,7 @@ export function ProspectingSection({
     ordering || cancelling || orders.send({ case: kind, value: { province: key } });
   return (
     <section
-      aria-label="Prospecting"
+      aria-label={t("economy.prospecting")}
       onFocus={() => {
         inside.current = true;
       }}
@@ -42,14 +44,17 @@ export function ProspectingSection({
       }}
     >
       <h3 ref={heading} tabIndex={-1}>
-        Prospecting
+        {t("economy.prospecting")}
       </h3>
       {!survey && (
         <>
           <p>
-            The province has not been surveyed. A survey finds its minerals, for your nation alone.
+            {t("economy.theProvinceHasNotBeenSurveyed")}{" "}
             {catalogue.surveyCost.length > 0 &&
-              ` It costs ${listAmounts(catalogue.surveyCost, catalogue)} and takes ${minutes(catalogue.surveyMinutes)}.`}
+              t("economy.itCostsAndTakes", {
+                cost: listAmounts(catalogue.surveyCost, catalogue),
+                time: minutes(catalogue.surveyMinutes),
+              })}
           </p>
           <div className="row">
             <button
@@ -58,21 +63,25 @@ export function ProspectingSection({
               aria-disabled={ordering}
               onClick={order("prospectProvince")}
             >
-              Survey the province
+              {t("economy.surveyTheProvince")}
             </button>
-            {ordering && <span className="hint">Sent…</span>}
+            {ordering && <span className="hint">{t("economy.sent")}</span>}
           </div>
         </>
       )}
       {survey && !survey.finished && (
         <>
           <p>
-            {survey.done} of {survey.needed} min done.{" "}
+            {t("economy.ofMinDone", { done: survey.done, needed: survey.needed })}{" "}
             <span className={isStuck(survey.wait) ? "blocked" : undefined}>
               {describeWait(survey.wait, survey.missing, catalogue)}
             </span>
           </p>
-          <progress value={survey.done} max={survey.needed} aria-label="Progress of the survey" />
+          <progress
+            value={survey.done}
+            max={survey.needed}
+            aria-label={t("economy.progressOfTheSurvey")}
+          />
           <div className="row">
             <button
               type="button"
@@ -80,19 +89,18 @@ export function ProspectingSection({
               aria-disabled={cancelling}
               onClick={order("cancelProspecting")}
             >
-              Cancel survey
+              {t("economy.cancelSurvey")}
             </button>
-            {cancelling && <span className="hint">Cancelling…</span>}
+            {cancelling && <span className="hint">{t("economy.cancelling")}</span>}
           </div>
-          <p className="hint">
-            If you cancel it, you get back the part of its cost for the work that is not done.
-          </p>
+          <p className="hint">{t("economy.ifYouCancelItYouGet")}</p>
         </>
       )}
       {survey?.finished && (
         <p>
-          The province has been surveyed.
-          {!deposits.some(({ underground }) => underground) && " The survey found no minerals."}
+          {t("economy.theProvinceHasBeenSurveyed")}{" "}
+          {!deposits.some(({ underground }) => underground) &&
+            t("economy.theSurveyFoundNoMinerals")}
         </p>
       )}
       <Deposits deposits={deposits} catalogue={catalogue} />
@@ -110,14 +118,18 @@ function Deposits({
   return (
     deposits.length > 0 && (
       <>
-        <h4>Known deposits</h4>
+        <h4>{t("economy.knownDeposits")}</h4>
         <ul className="entries">
           {deposits.map(({ good, column, row, used }) => (
             <li key={`${column} ${row}`}>
-              <strong>{catalogue.good(good)}</strong>: {used ? "in use" : "not in use"}.{" "}
-              <span className="hint">
-                Column {column}, row {row}
-              </span>
+              <Rich
+                text="economy.deposit"
+                values={{
+                  good: <strong>{catalogue.good(good)}</strong>,
+                  use: used ? t("economy.inUse") : t("economy.notInUse"),
+                }}
+              />{" "}
+              <span className="hint">{t("economy.columnRow", { column, row })}</span>
             </li>
           ))}
         </ul>
@@ -126,4 +138,4 @@ function Deposits({
   );
 }
 
-const minutes = (count: number) => `${count} ${count === 1 ? "minute" : "minutes"}`;
+const minutes = (count: number) => t("economy.minutes", { count });

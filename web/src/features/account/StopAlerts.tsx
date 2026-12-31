@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "../../app/Link";
+import { t } from "../../i18n";
 import { ApiError, request } from "../../net/api";
 
 /** Where the link in every email leads. The secret of the player is behind the "#". */
@@ -19,9 +20,7 @@ export function StopAlerts() {
     } catch (error) {
       const unknown = error instanceof ApiError && error.code === "not_found";
       setProblem(
-        unknown
-          ? "This link is not complete, or the account is gone."
-          : "That did not work. Please try again.",
+        unknown ? t("account.thisLinkIsNotCompleteOr") : t("account.thatDidNotWorkPleaseTry"),
       );
       setState("asking");
     }
@@ -29,22 +28,20 @@ export function StopAlerts() {
 
   return (
     <main className="shell">
-      <h1>Imperyalismo</h1>
-      <h2>Stop alerts by email</h2>
+      <h1>{t("app.imperyalismo")}</h1>
+      <h2>{t("account.stopAlertsByEmail")}</h2>
       {state === "stopped" ? (
-        <p role="status">
-          You get no more alerts by email. You can choose them again in your account.
-        </p>
+        <p role="status">{t("account.youGetNoMoreAlertsBy")}</p>
       ) : (
         <>
-          <p>The game then sends you no more alerts by email. Nothing else changes.</p>
+          <p>{t("account.theGameThenSendsYouNo")}</p>
           <button type="button" className="button" disabled={state === "stopping"} onClick={stop}>
-            Stop all emails
+            {t("account.stopAllEmails")}
           </button>
           <p role="alert">{problem}</p>
         </>
       )}
-      <Link to="/">Go to the game</Link>
+      <Link to="/">{t("account.goToTheGame")}</Link>
     </main>
   );
 }

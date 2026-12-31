@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { describeHour, HOURS, historyOf, hourOf, lastPrice } from "./history";
@@ -27,17 +28,15 @@ export function PricesPage({
       <GoodSelect {...{ goods, catalogue, good: shown, setGood }} />
       {last && history.some(Boolean) ? (
         <>
-          <p>Last price: {formatMoney(last.price)}, the average of an hour.</p>
+          <p>{t("market.lastPriceTheAverageOfAn", { price: formatMoney(last.price) })}</p>
           <PriceChart history={history} name={name} />
           <table>
-            <caption>
-              {name} in the last {HOURS} hours. Hours without trades are left out.
-            </caption>
+            <caption>{t("market.inTheLastHoursHoursWithout", { name, hours: HOURS })}</caption>
             <thead>
               <tr>
-                <th scope="col">Hour</th>
-                <th scope="col">Average price</th>
-                <th scope="col">Traded</th>
+                <th scope="col">{t("market.hour")}</th>
+                <th scope="col">{t("market.averagePrice")}</th>
+                <th scope="col">{t("market.traded")}</th>
               </tr>
             </thead>
             <tbody>
@@ -55,14 +54,9 @@ export function PricesPage({
           </table>
         </>
       ) : (
-        <p>
-          {name} was not traded in the last {HOURS} hours.
-        </p>
+        <p>{t("market.wasNotTradedInTheLast", { name, hours: HOURS })}</p>
       )}
-      <p className="hint">
-        Prices are what buyers paid for a unit, tariff included. Only trades between offers that
-        were open to everyone count.
-      </p>
+      <p className="hint">{t("market.pricesAreWhatBuyersPaidFor")}</p>
     </>
   );
 }

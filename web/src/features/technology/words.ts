@@ -1,4 +1,6 @@
 /** Says in plain words what technologies do and what became of an order about them. */
+
+import { formatSigned, inText, t } from "../../i18n";
 import { CommandResultCode, WaitReason } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { CommandOutcome, Intention } from "../../net/matchStore";
 import type { Catalogue } from "../economy/catalogue";
@@ -7,53 +9,76 @@ import { describeProblem } from "../economy/words";
 import type { SentEffect } from "./catalogue";
 
 const NUMBERS: Partial<Record<string, string>> = {
-  capacity_base: "Administrative capacity",
-  credit_limit_hours: "Credit limit",
-  research_cost_percent: "Cost of research",
-  tariff_income_percent: "Income from tariffs",
-  tax_per_population: "Income from taxes",
-  training_artisan_money: "Money to train an artisan",
-  training_master_money: "Money to train a master",
-  transport_per_merchant_ship: "Load of a merchant ship",
-  transport_per_wagon: "Load of a wagon",
+  capacity_base: t("technology.administrativeCapacity"),
+  credit_limit_hours: t("technology.creditLimit"),
+  research_cost_percent: t("technology.costOfResearch"),
+  tariff_income_percent: t("technology.incomeFromTariffs"),
+  tax_per_population: t("technology.incomeFromTaxes"),
+  training_artisan_money: t("technology.moneyToTrainAnArtisan"),
+  training_master_money: t("technology.moneyToTrainAMaster"),
+  transport_per_merchant_ship: t("technology.loadOfAMerchantShip"),
+  transport_per_wagon: t("technology.loadOfAWagon"),
 };
 
 const STATS: Partial<Record<string, string>> = {
-  cost: "Cost",
-  upkeep: "Upkeep",
-  recruit_time: "Recruiting time",
-  strength: "Strength",
-  speed: "Speed",
+  cost: t("technology.cost"),
+  upkeep: t("technology.upkeep"),
+  recruit_time: t("technology.recruitingTime"),
+  strength: t("technology.strength"),
+  speed: t("technology.speed"),
 };
 
-const percent = (value = 0) => `${value < 0 ? "−" : "+"}${Math.abs(value)}%`;
+const UNIT_CLASSES: Partial<Record<string, string>> = {
+  infantry: t("technology.infantry"),
+  ranged: t("technology.ranged"),
+  cavalry: t("technology.cavalry"),
+  artillery: t("technology.artillery"),
+  siege: t("technology.siege"),
+  navy: t("technology.navy"),
+};
+
+const percent = (value = 0) => t("economy.percent", { share: formatSigned(value) });
 
 export function describeEffect(effect: SentEffect, catalogue: Catalogue): string {
   switch (effect.kind) {
     case "unlock_unit":
-      return `Lets you recruit ${catalogue.knowledge.unit(effect.unit ?? "").toLowerCase()}.`;
+      return t("technology.letsYouRecruit", {
+        unit: inText(catalogue.knowledge.unit(effect.unit ?? "")),
+      });
     case "unlock_building":
-      return `Lets you build: ${catalogue.building(effect.building ?? "").toLowerCase()}.`;
+      return t("technology.letsYouBuild", {
+        building: inText(catalogue.building(effect.building ?? "")),
+      });
     case "output":
-      return `Output of ${catalogue.good(effect.good ?? "").toLowerCase()} ${percent(effect.percent)}.`;
+      return t("technology.outputOf", {
+        good: inText(catalogue.good(effect.good ?? "")),
+        percent: percent(effect.percent),
+      });
     case "balance":
-      return `${NUMBERS[effect.number ?? ""] ?? "A number of your nation"} ${percent(effect.percent)}.`;
+      return t("technology.numberChanges", {
+        what: NUMBERS[effect.number ?? ""] ?? t("technology.aNumberOfYourNation"),
+        percent: percent(effect.percent),
+      });
     case "unit":
-      return `${STATS[effect.stat ?? ""] ?? "A value"} of ${effect.class} units ${percent(effect.percent)}.`;
+      return t("technology.ofUnits", {
+        stat: STATS[effect.stat ?? ""] ?? t("technology.aValue"),
+        class: UNIT_CLASSES[effect.class ?? ""] ?? t("technology.unknownClass"),
+        percent: percent(effect.percent),
+      });
     default:
-      return "Changes something in your nation.";
+      return t("technology.changesSomethingInYourNation");
   }
 }
 
 const BRANCHES: Partial<Record<string, string>> = {
-  agriculture: "Agriculture",
-  industry: "Industry",
-  seafaring: "Seafaring",
-  warfare: "Warfare",
-  statecraft: "Statecraft",
+  agriculture: t("technology.agriculture"),
+  industry: t("technology.industry"),
+  seafaring: t("technology.seafaring"),
+  warfare: t("technology.warfare"),
+  statecraft: t("technology.statecraft"),
 };
 
-export const describeBranch = (branch: string) => BRANCHES[branch] ?? "Other";
+export const describeBranch = (branch: string) => BRANCHES[branch] ?? t("technology.other");
 
 /** Why an entry of the queue is not worked on. */
 export function describeResearchWait(
@@ -63,43 +88,39 @@ export function describeResearchWait(
 ): string {
   switch (wait) {
     case WaitReason.UNSPECIFIED:
-      return "Work goes on.";
+      return t("technology.workGoesOn");
     case WaitReason.TURN:
-      return "Waits for its turn: another technology comes first.";
+      return t("technology.waitsForItsTurnAnotherTechnology");
     case WaitReason.YEAR:
       return year === undefined
-        ? "Waits: its year has not come."
-        : `Waits: work cannot begin before the year ${year}.`;
+        ? t("technology.waitsItsYearHasNotCome")
+        : t("technology.waitsWorkCannotBeginBeforeThe", { year: String(year) });
     case WaitReason.PREREQUISITE:
       return missing.length
-        ? `Waits: your nation must know ${joined(missing)} first.`
-        : "Waits: it needs another technology first.";
+        ? t("technology.waitsYourNationMustKnowFirst", { missing: joined(missing) })
+        : t("technology.waitsItNeedsAnotherTechnologyFirst");
     case WaitReason.RESOURCES:
-      return "Waits: there are not enough ducats or paper for the next minute of work.";
+      return t("technology.waitsThereAreNotEnoughDucats");
     case WaitReason.INSOLVENT:
-      return "Waits: the nation is insolvent.";
+      return t("technology.waitsTheNationIsInsolvent");
     default:
-      return "Waits.";
+      return t("technology.waits");
   }
 }
 
 const NOT_ABLE: Partial<Record<string, string>> = {
-  queueResearch:
-    "Not added. Your nation knows it or has queued it already, or the research queue is full.",
-  recruitSpy:
-    "No spy was hired. Your nation has as many as it can, lacks the money or is insolvent.",
-  sendSpy:
-    "The spy was not sent. It may be abroad or have this duty already, your nation may lack the money or be insolvent, or it cannot learn that technology now.",
-  recallSpy: "The spy was not recalled. It is idle already.",
+  queueResearch: t("technology.notAddedYourNationKnowsIt"),
+  recruitSpy: t("technology.noSpyWasHiredYourNation"),
+  sendSpy: t("technology.theSpyWasNotSentIt"),
+  recallSpy: t("technology.theSpyWasNotRecalledIt"),
 };
 
 const INVALID_TARGET: Partial<Record<string, string>> = {
-  moveResearch: "The queue was not changed. The technology is no longer in it.",
-  cancelResearch: "Nothing was cancelled. The technology is no longer in the queue.",
-  sendSpy:
-    "The spy was not sent. The server cannot aim a mission there, or the spy is no longer yours.",
-  recallSpy: "The spy was not recalled. It is no longer yours.",
-  dismissSpy: "Nothing was done. The spy is gone already.",
+  moveResearch: t("technology.theQueueWasNotChangedThe"),
+  cancelResearch: t("technology.nothingWasCancelledTheTechnologyIs"),
+  sendSpy: t("technology.theSpyWasNotSentThe"),
+  recallSpy: t("technology.theSpyWasNotRecalledIt2"),
+  dismissSpy: t("technology.nothingWasDoneTheSpyIs"),
 };
 
 export function describeKnowledgeProblem(intention: Intention, outcome: CommandOutcome): string {

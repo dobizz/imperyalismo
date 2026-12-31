@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { useNations } from "../lobby/useNations";
 import {
@@ -15,7 +16,7 @@ export function CampaignState({ campaign, name }: { campaign: Campaign; name: st
     <>
       <span>{describeTrend(campaign)}</span>
       {campaign.done !== undefined && (
-        <progress value={campaign.done} max={1} aria-label={`Progress: ${name}`} />
+        <progress value={campaign.done} max={1} aria-label={t("military.progress", { name })} />
       )}
     </>
   );
@@ -48,7 +49,9 @@ function Campaigns({
   provinceName: (key: string) => string;
 }) {
   const { nationName } = useNations();
-  const title = campaigns.every(({ trend }) => trend === "blockaded") ? "Blockade" : "Siege";
+  const title = campaigns.every(({ trend }) => trend === "blockaded")
+    ? t("military.blockade")
+    : t("military.siege");
   return (
     <section aria-label={title}>
       <h3>{title}</h3>
@@ -60,7 +63,7 @@ function Campaigns({
               <strong>{name}</strong>
               <CampaignState campaign={campaign} name={name} />
               {campaign.trend === "occupied" && !campaign.own && (
-                <span>Until it is free again, no work goes on here.</span>
+                <span>{t("military.untilItIsFreeAgainNo")}</span>
               )}
             </li>
           );

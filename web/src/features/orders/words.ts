@@ -1,4 +1,6 @@
 /** Says in plain words what standing orders want, do and risk. All words of the feature about rules are here. */
+
+import { formatChoice, formatFacts, formatNumber, inText, t } from "../../i18n";
 import {
   CommandResultCode,
   PreviewResultCode,
@@ -24,97 +26,143 @@ import type { Kind, RuleKind } from "./rules";
 export type { Names };
 
 const GAP = "…";
-const either = new Intl.ListFormat("en", { type: "disjunction" });
 
 export const KIND_NAMES: Record<Kind, string> = {
-  trainWorkers: "Keep workers trained",
-  buy: "Buy a good",
-  sell: "Sell a good",
-  build: "Build in a province",
-  recruit: "Keep units in place",
-  stance: "Give units a stance",
-  fallBack: "Let weak units fall back",
-  answerProposals: "Answer treaty proposals",
-  answerCalls: "Answer calls to war",
+  trainWorkers: t("orders.keepWorkersTrained"),
+  buy: t("orders.buyAGood"),
+  sell: t("orders.sellAGood"),
+  build: t("orders.buildInAProvince"),
+  recruit: t("orders.keepUnitsInPlace"),
+  stance: t("orders.giveUnitsAStance"),
+  fallBack: t("orders.letWeakUnitsFallBack"),
+  answerProposals: t("orders.answerTreatyProposals"),
+  answerCalls: t("orders.answerCallsToWar"),
 };
 
-/** The kinds of terms that a rule can be about, as they stand in a sentence. */
-export const TERM_NAMES: readonly (readonly [TermKind, string])[] = [
-  [TreatyTermKind.EMBASSY, "an embassy"],
-  [TreatyTermKind.TRADE_AGREEMENT, "a trade agreement"],
-  [TreatyTermKind.NON_AGGRESSION_PACT, "a non-aggression pact"],
-  [TreatyTermKind.DEFENSIVE_PACT, "a defensive pact"],
-  [TreatyTermKind.ALLIANCE, "an alliance"],
-  [TreatyTermKind.PEACE, "peace"],
+/** The kinds of terms that a rule can be about, as names of their own. */
+export const TERM_TITLES: readonly (readonly [TermKind, string])[] = [
+  [TreatyTermKind.EMBASSY, t("diplomacy.embassy")],
+  [TreatyTermKind.TRADE_AGREEMENT, t("diplomacy.tradeAgreement")],
+  [TreatyTermKind.NON_AGGRESSION_PACT, t("diplomacy.nonAggressionPact")],
+  [TreatyTermKind.DEFENSIVE_PACT, t("diplomacy.defensivePact")],
+  [TreatyTermKind.ALLIANCE, t("diplomacy.alliance")],
+  [TreatyTermKind.PEACE, t("diplomacy.peace")],
 ];
 
+/** The same as they stand in a sentence. */
+const TERM_NAMES: readonly (readonly [TermKind, string])[] = [
+  [TreatyTermKind.EMBASSY, t("orders.anEmbassy")],
+  [TreatyTermKind.TRADE_AGREEMENT, t("orders.aTradeAgreement")],
+  [TreatyTermKind.NON_AGGRESSION_PACT, t("orders.aNonAggressionPact")],
+  [TreatyTermKind.DEFENSIVE_PACT, t("orders.aDefensivePact")],
+  [TreatyTermKind.ALLIANCE, t("orders.anAlliance")],
+  [TreatyTermKind.PEACE, t("diplomacy.peaceTerm")],
+];
+
+/** One step after another: "a, then b, then c". */
+const formatOrder = (steps: readonly string[]): string =>
+  steps.reduceRight((rest, step) => (rest ? t("orders.thenRest", { step, rest }) : step), "");
+
 /** The number as text, or a gap for one that is missing. */
-const number = (value: number) => (Number.isNaN(value) ? GAP : String(value).replace("-", "−"));
+const number = (value: number) => (Number.isNaN(value) ? GAP : formatNumber(value));
 const amount = (value: bigint) => (value < 0n ? GAP : formatAmount(value));
 const named = (key: string, name: (key: string) => string) => (key ? name(key) : GAP);
 
 const workers = (count: number, level: WorkerLevel) =>
-  `${number(count)} ${level === WorkerLevel.MASTER ? "master" : "artisan"}${count === 1 ? "" : "s"}`;
-const units = (count: number) => `${number(count)} unit${count === 1 ? "" : "s"}`;
+  t(level === WorkerLevel.MASTER ? "orders.countMasters" : "orders.countArtisans", {
+    count,
+    amount: number(count),
+  });
+const units = (count: number) => t("orders.countUnits", { count, amount: number(count) });
 
 type Scope = Extract<RuleKind, { case: "stance" }>["value"]["scope"];
 
 function unitsOf(scope: Scope, { catalogue }: Names): string {
   const chosen = scope?.units;
   if (chosen?.case === "province") {
-    return `Military units in ${named(chosen.value, catalogue.province)}`;
+    return t("orders.militaryUnitsIn", { value: named(chosen.value, catalogue.province) });
   }
-  return chosen?.value === UnitBranch.SEA ? "Warships" : "Land units";
+  return chosen?.value === UnitBranch.SEA ? t("orders.warships") : t("orders.landUnits");
 }
 
 function relationWords(answer: RuleAnswer, relation: number): string {
-  const bound = answer === RuleAnswer.ACCEPT ? "at least" : "at most";
-  return `when our relation is ${bound} ${number(relation)}`;
+  return t(
+    answer === RuleAnswer.ACCEPT ? "orders.whenRelationAtLeast" : "orders.whenRelationAtMost",
+    { relation: number(relation) },
+  );
 }
 
 /** A rule as one sentence. What is missing in it is a gap. */
 export function sentence(kind: StandingRule["kind"], names: Names): string {
   const { catalogue, nationName } = names;
   const place = (key: string) => named(key, catalogue.province);
-  const who = (key: string) => (key ? nationName(key) : "anybody");
+  const who = (key: string) => (key ? nationName(key) : t("orders.anybodyIn"));
   switch (kind.case) {
     case "trainWorkers": {
       const { province, level, count } = kind.value;
-      return `Keep at least ${workers(count, level)} in ${place(province)}.`;
+      return t("orders.keepAtLeastIn", { count: workers(count, level), province: place(province) });
     }
     case "buy": {
       const { good, quantity, price, stock } = kind.value;
-      const goods = named(good, catalogue.good).toLowerCase();
-      return `Buy up to ${amount(quantity)} ${goods} at ${amount(price)} ducats or less each, while the stock is under ${amount(stock)}.`;
+      const goods = inText(named(good, catalogue.good));
+      return t("orders.buyUpToAtDucatsOr", {
+        quantity: amount(quantity),
+        goods,
+        price: amount(price),
+        stock: amount(stock),
+      });
     }
     case "sell": {
       const { good, quantity, price, stock } = kind.value;
-      const goods = named(good, catalogue.good).toLowerCase();
-      const over = stock === 0n ? "there is any" : `the stock is over ${amount(stock)}`;
-      return `Sell up to ${amount(quantity)} ${goods} at ${amount(price)} ducats or more each, while ${over}.`;
+      const goods = inText(named(good, catalogue.good));
+      const over =
+        stock === 0n
+          ? t("orders.thereIsAny")
+          : t("orders.theStockIsOver", { stock: amount(stock) });
+      return t("orders.sellUpToAtDucatsOr", {
+        quantity: amount(quantity),
+        goods,
+        price: amount(price),
+        over,
+      });
     }
     case "build": {
       const { province, steps } = kind.value;
-      const order = steps
-        .map((step) => {
+      const order = formatOrder(
+        steps.map((step) => {
           const name = step.building ? nameWithGood(step, catalogue) : GAP;
-          return `${name} until there ${step.count === 1 ? "is" : "are"} ${number(step.count)}`;
-        })
-        .join(", then ");
-      return `Build in ${place(province)}: ${order}.`;
+          return t("orders.untilThere", {
+            name,
+            count: step.count,
+            amount: number(step.count),
+          });
+        }),
+      );
+      return t("orders.buildIn", { province: place(province), order });
     }
     case "recruit": {
       const { place: where, unit, count } = kind.value;
-      const at = where.case === "borders" ? "each border province" : place(where.value ?? "");
-      return `Keep at least ${units(count)} of ${named(unit, catalogue.knowledge.unit)} in ${at}.`;
+      const at =
+        where.case === "borders" ? t("orders.eachBorderProvince") : place(where.value ?? "");
+      return t("orders.keepAtLeastOfIn", {
+        count: units(count),
+        unit: named(unit, catalogue.knowledge.unit),
+        at,
+      });
     }
     case "stance":
-      return `${unitsOf(kind.value.scope, names)} have the stance “${describeStance(kind.value.stance)}”.`;
+      return t("orders.haveTheStance", {
+        scope: unitsOf(kind.value.scope, names),
+        stance: describeStance(kind.value.stance),
+      });
     case "fallBack": {
       const { scope, strengthPercent } = kind.value;
       return strengthPercent === 0
-        ? `${unitsOf(scope, names)} never fall back.`
-        : `${unitsOf(scope, names)} fall back when they have ${number(strengthPercent)}% of their full strength or less.`;
+        ? t("orders.neverFallBack", { scope: unitsOf(scope, names) })
+        : t("orders.fallBackWhenTheyHaveOf", {
+            scope: unitsOf(scope, names),
+            strengthPercent: number(strengthPercent),
+          });
     }
     case "answerProposals": {
       const { nation, answer, relation, terms } = kind.value;
@@ -122,58 +170,58 @@ export function sentence(kind: StandingRule["kind"], names: Names): string {
       const when = relationWords(answer, relation);
       if (answer === RuleAnswer.ACCEPT) {
         return chosen.length > 0
-          ? `Accept ${either.format(chosen)} from ${who(nation)}, ${when}.`
-          : `Accept gifts from ${who(nation)}, ${when}.`;
+          ? t("orders.acceptFrom", { chosen: formatChoice(chosen), nation: who(nation), when })
+          : t("orders.acceptGiftsFrom", { nation: who(nation), when });
       }
       const about =
         chosen.length > 0
-          ? `proposals from ${who(nation)} with ${either.format(chosen)}`
-          : `all proposals from ${who(nation)}`;
+          ? t("orders.proposalsFromWith", { nation: who(nation), chosen: formatChoice(chosen) })
+          : t("orders.allProposalsFrom", { nation: who(nation) });
       return answer === RuleAnswer.REFUSE
-        ? `Decline ${about}, ${when}.`
-        : `Leave ${about} for me, ${when}.`;
+        ? t("orders.decline2", { about, when })
+        : t("orders.leaveForMe", { about, when });
     }
     case "answerCalls": {
       const { nation, answer, relation, attacked } = kind.value;
       const when = relationWords(answer, relation);
-      const wars = attacked ? "wars in which the caller was attacked" : "any war";
+      const wars = attacked ? t("orders.warsInWhichTheCallerWas") : t("orders.anyWar");
       if (answer === RuleAnswer.ACCEPT) {
         return attacked
-          ? `Join wars of ${who(nation)} in which the caller was attacked, ${when}.`
-          : `Join all wars of ${who(nation)}, ${when}.`;
+          ? t("orders.joinWarsOfInWhichThe", { nation: who(nation), when })
+          : t("orders.joinAllWarsOf", { nation: who(nation), when });
       }
       return answer === RuleAnswer.REFUSE
-        ? `Refuse calls from ${who(nation)} to ${wars}, ${when}.`
-        : `Leave calls from ${who(nation)} to ${wars} for me, ${when}.`;
+        ? t("orders.refuseCallsFromTo", { nation: who(nation), wars, when })
+        : t("orders.leaveCallsFromToForMe", { nation: who(nation), wars, when });
     }
     default:
-      return "A rule that this page does not know. Reload the page to see it.";
+      return t("orders.aRuleThatThisPageDoes");
   }
 }
 
 const OUTCOMES: Partial<Record<RuleOutcome, string>> = {
-  [RuleOutcome.DONE]: "it gave an order",
-  [RuleOutcome.NOTHING_TO_DO]: "there is nothing to do",
-  [RuleOutcome.RESERVE]: "a reserve stops it",
-  [RuleOutcome.NO_STOCK]: "money or goods are missing",
-  [RuleOutcome.PROVINCE_LOST]: "the province is lost",
-  [RuleOutcome.OCCUPIED]: "another nation occupies the province",
-  [RuleOutcome.NOT_POSSIBLE]: "it is not possible now",
-  [RuleOutcome.HUNGER]: "the province is hungry",
-  [RuleOutcome.INSOLVENT]: "your nation is insolvent",
-  [RuleOutcome.NO_WORKERS]: "there is nobody left to train",
-  [RuleOutcome.OFFER_OPEN]: "its offer is open and waits for a match",
-  [RuleOutcome.OFFER_WITHDRAWN]: "the stock no longer asks for its offer",
-  [RuleOutcome.OFFER_LIMIT]: "your nation has as many open offers as it can have",
-  [RuleOutcome.IN_DEBT]: "your nation may not buy, because of a debt or a loan in default",
-  [RuleOutcome.NO_SITE]:
-    "the province has no place for what is left to build, or a technology is missing",
-  [RuleOutcome.NO_UNIT]: "the unit cannot be recruited there, for want of a technology or a coast",
-  [RuleOutcome.NO_REFUGE]: "there is no safe town to fall back to, so the units hold",
+  [RuleOutcome.DONE]: t("orders.itGaveAnOrder"),
+  [RuleOutcome.NOTHING_TO_DO]: t("orders.thereIsNothingToDo"),
+  [RuleOutcome.RESERVE]: t("orders.aReserveStopsIt"),
+  [RuleOutcome.NO_STOCK]: t("orders.moneyOrGoodsAreMissing"),
+  [RuleOutcome.PROVINCE_LOST]: t("orders.theProvinceIsLost"),
+  [RuleOutcome.OCCUPIED]: t("orders.anotherNationOccupiesTheProvince"),
+  [RuleOutcome.NOT_POSSIBLE]: t("orders.itIsNotPossibleNow"),
+  [RuleOutcome.HUNGER]: t("orders.theProvinceIsHungry"),
+  [RuleOutcome.INSOLVENT]: t("orders.yourNationIsInsolvent"),
+  [RuleOutcome.NO_WORKERS]: t("orders.thereIsNobodyLeftToTrain"),
+  [RuleOutcome.OFFER_OPEN]: t("orders.itsOfferIsOpenAndWaits"),
+  [RuleOutcome.OFFER_WITHDRAWN]: t("orders.theStockNoLongerAsksFor"),
+  [RuleOutcome.OFFER_LIMIT]: t("orders.yourNationHasAsManyOpen"),
+  [RuleOutcome.IN_DEBT]: t("orders.yourNationMayNotBuyBecause"),
+  [RuleOutcome.NO_SITE]: t("orders.theProvinceHasNoPlaceFor"),
+  [RuleOutcome.NO_UNIT]: t("orders.theUnitCannotBeRecruitedThere"),
+  [RuleOutcome.NO_REFUGE]: t("orders.thereIsNoSafeTownTo"),
 };
 
 /** What came of a rule, as the end of a sentence. */
-export const outcomeWords = (outcome: RuleOutcome) => OUTCOMES[outcome] ?? "it cannot act now";
+export const outcomeWords = (outcome: RuleOutcome) =>
+  OUTCOMES[outcome] ?? t("orders.itCannotActNow");
 
 /** What came of the last evaluation of a rule, and for how long that has been so. */
 export function describeOutcome(
@@ -181,10 +229,13 @@ export function describeOutcome(
   minute: number,
 ): string {
   if (outcome === RuleOutcome.UNSPECIFIED) {
-    return "It has not run yet.";
+    return t("orders.itHasNotRunYet");
   }
   const age = minute - Math.floor(sinceTick / TICKS_PER_MINUTE);
-  return `Last run: ${outcomeWords(outcome)} (${age < 1 ? "new" : `for ${formatMinutes(age)}`}).`;
+  return t("orders.lastRun", {
+    outcome: outcomeWords(outcome),
+    age: age < 1 ? t("orders.new") : t("orders.for", { time: formatMinutes(age) }),
+  });
 }
 
 /** The most effects of a rule that are told one by one. */
@@ -194,38 +245,56 @@ function describeEffect({ effect }: RuleEffect, { catalogue, nationName }: Names
   switch (effect.case) {
     case "workers": {
       const { province, level, count } = effect.value;
-      return `train ${workers(count, level)} in ${catalogue.province(province)}`;
+      return t("orders.trainIn", {
+        count: workers(count, level),
+        province: catalogue.province(province),
+      });
     }
     case "offer": {
       const { buy, good, quantity, price } = effect.value;
       const goods = listAmounts([{ good, amount: quantity }], catalogue);
-      return `offer to ${buy ? "buy" : "sell"} ${goods} at ${formatMoney(price)} each`;
+      return t(buy ? "orders.offerToBuy" : "orders.offerToSell", {
+        goods,
+        price: formatMoney(price),
+      });
     }
     case "takenBack":
-      return "take its open offer back";
+      return t("orders.takeItsOpenOfferBack");
     case "building":
-      return `order a building in ${catalogue.province(effect.value.province)}: ${nameWithGood(effect.value, catalogue)}`;
+      return t("orders.orderABuildingIn", {
+        province: catalogue.province(effect.value.province),
+        value: nameWithGood(effect.value, catalogue),
+      });
     case "units": {
       const { province, unit, count } = effect.value;
-      return `recruit ${units(count)} of ${catalogue.knowledge.unit(unit)} in ${catalogue.province(province)}`;
+      return t("orders.recruitOfIn", {
+        count: units(count),
+        unit: catalogue.knowledge.unit(unit),
+        province: catalogue.province(province),
+      });
     }
     case "stance":
-      return `give ${units(effect.value.units)} the stance “${describeStance(effect.value.stance)}”`;
+      return t("orders.giveTheStance", {
+        units: units(effect.value.units),
+        stance: describeStance(effect.value.stance),
+      });
     case "fallBack":
-      return `send ${units(effect.value.units)} to a safe town`;
+      return t("orders.sendToASafeTown", { units: units(effect.value.units) });
     case "proposal": {
       const { nation, accepted } = effect.value;
-      return `${accepted ? "accept" : "decline"} a proposal from ${nationName(nation)}`;
+      return t(accepted ? "orders.acceptAProposal" : "orders.declineAProposal", {
+        nation: nationName(nation),
+      });
     }
     case "call": {
       const { caller, enemy, joined } = effect.value;
-      const war = `against ${nationName(enemy)}`;
-      return joined
-        ? `join the war of ${nationName(caller)} ${war}`
-        : `refuse the call of ${nationName(caller)} ${war}`;
+      return t(joined ? "orders.joinTheWarOf" : "orders.refuseTheCallOf", {
+        caller: nationName(caller),
+        enemy: nationName(enemy),
+      });
     }
     default:
-      return "do something that this page does not know";
+      return t("orders.doSomethingThatThisPageDoes");
   }
 }
 
@@ -236,25 +305,30 @@ export function describePreview(
 ): string {
   if (effects.length === 0) {
     if (!on) {
-      return "It is off, so it would do nothing.";
+      return t("orders.itIsOffSoItWould");
     }
     return outcome === RuleOutcome.UNSPECIFIED
-      ? "That cannot be told now, because other units wait for their way first."
-      : `It would do nothing: ${outcomeWords(outcome)}.`;
+      ? t("orders.thatCannotBeToldNowBecause")
+      : t("orders.itWouldDoNothing", { outcome: outcomeWords(outcome) });
   }
   const told = effects.slice(0, MOST_TOLD).map((effect) => describeEffect(effect, names));
   const more = effects.length - told.length;
-  const does = joined([...told, ...(more > 0 ? [`${more} more like that`] : [])]);
+  const does = joined([...told, ...(more > 0 ? [t("orders.moreLikeThat", { more })] : [])]);
   const offers = effects.some(({ effect }) => effect.case === "offer");
-  const price =
-    costs.length > 0
-      ? ` That ${offers ? "sets aside" : "costs"} ${listAmounts(costs, names.catalogue)}.`
-      : "";
-  const rest =
-    on && outcome !== RuleOutcome.DONE && outcome !== RuleOutcome.UNSPECIFIED
-      ? ` For the rest: ${outcomeWords(outcome)}.`
-      : "";
-  return `It would ${does}.${price}${rest}`;
+  return formatFacts(
+    [
+      t("orders.itWould", { does }),
+      costs.length > 0 &&
+        t(offers ? "orders.thatSetsAside" : "orders.thatCosts", {
+          costs: listAmounts(costs, names.catalogue),
+        }),
+      on &&
+        outcome !== RuleOutcome.DONE &&
+        outcome !== RuleOutcome.UNSPECIFIED &&
+        t("orders.forTheRest", { outcome: outcomeWords(outcome) }),
+    ],
+    " ",
+  );
 }
 
 const PACTS = [TreatyTermKind.DEFENSIVE_PACT, TreatyTermKind.ALLIANCE];
@@ -264,58 +338,39 @@ export function risksOf(kind: StandingRule["kind"]): string[] {
   const risks: string[] = [];
   const add = (applies: boolean, risk: string) => applies && risks.push(risk);
   if (kind.case === "recruit") {
-    add(
-      true,
-      "It replaces units that march away. If you keep sending them to the front, it recruits new ones each time, as long as there are people and stock. Your reserves are the limit.",
-    );
+    add(true, t("orders.itReplacesUnitsThatMarchAway"));
   }
   if (kind.case === "stance") {
-    add(true, "While it is on, it overrides within a minute what you set by hand.");
+    add(true, t("orders.whileItIsOnItOverrides"));
   }
   if (kind.case === "fallBack" && kind.value.strengthPercent !== 0) {
-    add(
-      true,
-      "The enemy can still strike units on their way out. A garrison leaves its town too when an enemy stands next to it, unless a rule above says otherwise.",
-    );
+    add(true, t("orders.theEnemyCanStillStrikeUnits"));
   }
   if (kind.case === "answerProposals" && kind.value.answer === RuleAnswer.ACCEPT) {
     const { terms, nation } = kind.value;
     const pact = PACTS.some((term) => terms.includes(term));
-    add(pact, "A defensive pact or an alliance brings calls to war.");
+    add(pact, t("orders.aDefensivePactOrAnAlliance"));
     add(
       pact || terms.includes(TreatyTermKind.NON_AGGRESSION_PACT),
-      "Each pact delays a war of your own by the notice that you must give.",
+      t("orders.eachPactDelaysAWarOf"),
     );
-    add(terms.includes(TreatyTermKind.ALLIANCE), "An ally sees all that you see.");
-    add(
-      terms.includes(TreatyTermKind.PEACE),
-      "Peace gives back all land that you occupy of the other nation, and stops a siege that is almost done.",
-    );
-    add(
-      terms.includes(TreatyTermKind.EMBASSY),
-      "An embassy shows rough figures about your nation to the other side.",
-    );
+    add(terms.includes(TreatyTermKind.ALLIANCE), t("orders.anAllySeesAllThatYou"));
+    add(terms.includes(TreatyTermKind.PEACE), t("orders.peaceGivesBackAllLandThat"));
+    add(terms.includes(TreatyTermKind.EMBASSY), t("orders.anEmbassyShowsRoughFiguresAbout"));
     add(!nation && terms.length > 0, ANYBODY);
   }
   if (kind.case === "answerCalls") {
     const { answer, attacked, nation } = kind.value;
     const joins = answer === RuleAnswer.ACCEPT;
-    add(
-      joins,
-      "A joined call is a war, and it can last long after you are back. The enemy may call its own partners, so one call can lead to wars with several nations.",
-    );
-    add(joins && !attacked, "This also takes you into every war that the caller starts itself.");
+    add(joins, t("orders.aJoinedCallIsAWar"));
+    add(joins && !attacked, t("orders.thisAlsoTakesYouIntoEvery"));
     add(joins && !nation, ANYBODY);
-    add(
-      answer === RuleAnswer.REFUSE,
-      "To refuse a call that binds you costs relation, reputation and the pact.",
-    );
+    add(answer === RuleAnswer.REFUSE, t("orders.toRefuseACallThatBinds"));
   }
   return risks;
 }
 
-const ANYBODY =
-  "A good relation can be made on purpose, for example with an embassy. A rule for one nation is safer than one for anybody.";
+const ANYBODY = t("orders.aGoodRelationCanBeMade");
 
 /** A warning if rules that are on accept pacts and join calls, or nothing. */
 export function describeChain(kinds: readonly StandingRule["kind"][]): string {
@@ -328,31 +383,27 @@ export function describeChain(kinds: readonly StandingRule["kind"][]): string {
   const joins = kinds.some(
     (kind) => kind.case === "answerCalls" && kind.value.answer === RuleAnswer.ACCEPT,
   );
-  return pact && joins
-    ? "One rule accepts pacts and another one joins calls to war. Together they can lead your nation into a war within minutes, with nobody asked."
-    : "";
+  return pact && joins ? t("orders.oneRuleAcceptsPactsAndAnother") : "";
 }
 
-const GONE =
-  "Something in it is gone or not yours, such as the rule itself or a province that you have lost.";
-const NUMBERS = "The server does not take one of its numbers. It may be too large.";
-const FULL = "Your nation has as many rules as it can have.";
+const GONE = t("orders.somethingInItIsGoneOr");
+const NUMBERS = t("orders.theServerDoesNotTakeOne");
+const FULL = t("orders.yourNationHasAsManyRules");
 
 const REFUSALS: Partial<Record<string, Partial<Record<CommandResultCode, string>>>> = {
   putRule: {
-    [CommandResultCode.NOT_ABLE]: `The rule was not saved. ${FULL}`,
-    [CommandResultCode.INVALID_TARGET]: `The rule was not saved. ${GONE}`,
-    [CommandResultCode.MALFORMED]: `The rule was not saved. ${NUMBERS}`,
+    [CommandResultCode.NOT_ABLE]: formatFacts([t("orders.theRuleWasNotSaved"), FULL], " "),
+    [CommandResultCode.INVALID_TARGET]: formatFacts([t("orders.theRuleWasNotSaved2"), GONE], " "),
+    [CommandResultCode.MALFORMED]: formatFacts([t("orders.theRuleWasNotSaved3"), NUMBERS], " "),
   },
   moveRule: {
-    [CommandResultCode.INVALID_TARGET]: "The rule was not moved. It is gone already.",
+    [CommandResultCode.INVALID_TARGET]: t("orders.theRuleWasNotMovedIt"),
   },
   removeRule: {
-    [CommandResultCode.INVALID_TARGET]: "The rule is gone already.",
+    [CommandResultCode.INVALID_TARGET]: t("orders.theRuleIsGoneAlready"),
   },
   setReserve: {
-    [CommandResultCode.MALFORMED]:
-      "The reserve was not changed. The server does not take the amount. It may be too large.",
+    [CommandResultCode.MALFORMED]: t("orders.theReserveWasNotChangedThe"),
   },
 };
 
@@ -362,18 +413,18 @@ export function describeOrdersProblem(intention: Intention, outcome: CommandOutc
 }
 
 const NO_PREVIEW: Partial<Record<PreviewResultCode, string>> = {
-  [PreviewResultCode.BUSY]: "The server is busy with other previews. Try again in a moment.",
-  [PreviewResultCode.NOT_ABLE]: `This cannot be saved. ${FULL}`,
-  [PreviewResultCode.INVALID_TARGET]: `This cannot be saved. ${GONE}`,
-  [PreviewResultCode.MALFORMED]: `This cannot be saved. ${NUMBERS}`,
+  [PreviewResultCode.BUSY]: t("orders.theServerIsBusyWithOther"),
+  [PreviewResultCode.NOT_ABLE]: formatFacts([t("orders.thisCannotBeSaved"), FULL], " "),
+  [PreviewResultCode.INVALID_TARGET]: formatFacts([t("orders.thisCannotBeSaved2"), GONE], " "),
+  [PreviewResultCode.MALFORMED]: formatFacts([t("orders.thisCannotBeSaved3"), NUMBERS], " "),
 };
 
 /** Why there is no preview, or nothing if there is one. */
 export function describeNoPreview(outcome: PreviewOutcome): string {
   if (typeof outcome === "string") {
-    return "There is no preview, because there is no connection to the match.";
+    return t("orders.thereIsNoPreviewBecauseThere");
   }
   return outcome.code === PreviewResultCode.DONE
     ? ""
-    : (NO_PREVIEW[outcome.code] ?? "The server could not work out a preview.");
+    : (NO_PREVIEW[outcome.code] ?? t("orders.theServerCouldNotWorkOut"));
 }

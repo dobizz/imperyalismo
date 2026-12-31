@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { EventBridge } from "./bridge";
@@ -110,4 +110,57 @@ test("stays quiet when a game that is no longer wanted fails", async () => {
   await settle();
   expect(startGame).toHaveBeenCalledOnce();
   expect(log).not.toHaveBeenCalled();
+});
+
+test("the map has a name, says its keys, and hands them to the scene", () => {
+  const bridge = new EventBridge();
+  render(<GameView bridge={bridge} source={source} />);
+  const map = screen.getByRole("application", { name: "Map" });
+  expect(map.tabIndex).toBe(0);
+  const id = map.getAttribute("aria-describedby") as string;
+  expect(document.getElementById(id)?.textContent).toContain("Space clicks the middle of the map");
+
+  const heard: unknown[] = [];
+  const { signal } = new AbortController();
+  for (const name of ["zoom", "step", "clickMiddle", "aiming"] as const) {
+    bridge.on(name, (data) => heard.push([name, data]), signal);
+  }
+  const outside = vi.fn();
+  window.addEventListener("keydown", outside);
+  /** What the scene hears, and whether the panels hear the key too. */
+  const press = (key: string, rest = {}) => {
+    heard.length = 0;
+    outside.mockClear();
+    fireEvent.keyDown(map, { key, ...rest });
+    return [...heard, outside.mock.calls.length];
+  };
+  expect(press("+")).toEqual([["zoom", 1.25], ["aiming", true], 0]);
+  expect(press("-")).toEqual([["zoom", 0.8], ["aiming", true], 0]);
+  expect(press(" ", { shiftKey: true })).toEqual([
+    ...[
+      ["clickMiddle", { add: true }],
+      ["aiming", true],
+    ],
+    0,
+  ]);
+  expect(press("ArrowUp", { shiftKey: true })).toEqual([
+    ...[
+      ["step", { x: 0, y: -1 }],
+      ["aiming", true],
+    ],
+    0,
+  ]);
+  // The scene pans for as long as an arrow is down, and the units have keys of their own.
+  expect(press("ArrowUp")).toEqual([["aiming", true], 1]);
+  expect(press("m")).toEqual([1]);
+  expect(press("Tab")).toEqual([1]);
+  expect(press("+", { ctrlKey: true })).toEqual([1]);
+  heard.length = 0;
+  fireEvent.pointerDown(map);
+  fireEvent.blur(map);
+  expect(heard).toEqual([
+    ["aiming", false],
+    ["aiming", false],
+  ]);
+  window.removeEventListener("keydown", outside);
 });

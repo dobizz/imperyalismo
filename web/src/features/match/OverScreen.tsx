@@ -1,4 +1,5 @@
 import { Link } from "../../app/Link";
+import { t } from "../../i18n";
 import type { Elimination } from "../lobby/lobby";
 import { lobbyPage } from "../lobby/lobby";
 import { PageHeading } from "../lobby/PageHeading";
@@ -6,18 +7,17 @@ import { resultsPage } from "../results/results";
 import type { Outcome } from "./outcome";
 
 const TITLES: Readonly<Record<Outcome["kind"], string>> = {
-  won: "You have won",
-  lost: "You have lost",
-  over: "The match is over",
-  unknown: "The match is over for you",
+  won: t("match.youHaveWon"),
+  lost: t("match.youHaveLost"),
+  over: t("match.theMatchIsOver"),
+  unknown: t("match.theMatchIsOverForYou2"),
 };
 
 const REASONS: Readonly<Record<Elimination, string>> = {
-  military: "Your nation lost its last province.",
-  economic:
-    "Your nation went bankrupt. Selling all its goods did not bring enough to pay its debt.",
-  diplomatic: "Your nation agreed to become a part of its overlord.",
-  resigned: "You resigned.",
+  military: t("match.yourNationLostItsLastProvince"),
+  economic: t("match.yourNationWentBankruptSellingAll"),
+  diplomatic: t("match.yourNationAgreedToBecomeA"),
+  resigned: t("match.youResigned"),
 };
 
 /** All that a player sees of a match that is over for them: how it ended, and nothing of the world. */
@@ -37,35 +37,33 @@ export function OverScreen({
   return (
     <main className="shell">
       {name && <p>{name}</p>}
-      <PageHeading>{TITLES[kind]}</PageHeading>
-      {finished && timeUp && <p>The time of the match was up, so the scores decided.</p>}
+      <PageHeading Level="h1">{TITLES[kind]}</PageHeading>
+      {finished && timeUp && <p>{t("match.theTimeOfTheMatchWas")}</p>}
       {kind === "won" && (
         <p>
-          {timeUp ? "Your nation has the highest score." : "Your nation is the last one standing."}
+          {timeUp ? t("match.yourNationHasTheHighestScore") : t("match.yourNationIsTheLastOne")}
         </p>
       )}
       {kind === "lost" && route && <p>{REASONS[route]}</p>}
-      {kind === "lost" && lives && (
-        <p>If your nation had land left, it goes on as a minor nation, which no player leads.</p>
-      )}
-      {kind !== "won" && winner && <p>{nationName(winner)} has won.</p>}
-      {kind !== "won" && finished && !winner && <p>Nobody has won.</p>}
+      {kind === "lost" && lives && <p>{t("match.ifYourNationHadLandLeft")}</p>}
+      {kind !== "won" && winner && <p>{t("match.hasWon", { winner: nationName(winner) })}</p>}
+      {kind !== "won" && finished && !winner && <p>{t("match.nobodyHasWon")}</p>}
       {kind === "lost" && (
         <p>
-          {finished ? "The match is over." : "The match goes on without you."} You cannot join it
-          again.
+          {finished ? t("match.theMatchIsOver2") : t("match.theMatchGoesOnWithoutYou")}{" "}
+          {t("match.youCannotJoinItAgain")}
         </p>
       )}
       {finished && (
         <p>
-          <Link to={resultsPage(id)}>Results</Link>
+          <Link to={resultsPage(id)}>{t("match.results")}</Link>
         </p>
       )}
       <p>
-        <Link to={lobbyPage(id)}>Players</Link>
+        <Link to={lobbyPage(id)}>{t("match.players")}</Link>
       </p>
       <p>
-        <Link to="/">All matches</Link>
+        <Link to="/">{t("match.allMatches")}</Link>
       </p>
     </main>
   );

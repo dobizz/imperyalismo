@@ -1,6 +1,7 @@
 import type { GameObjects, Scene, Types } from "phaser";
 import { type Box, isVisible, type Size, type View, wrap } from "./camera";
 import { arrange, type Drawable, type Figure, type Slot } from "./figures";
+import { seatLetter } from "./heraldry";
 import { HEX_WIDTH, hexIndexAt, type Point, placeCentre, shortWay } from "./hex";
 import type { SeenUnits } from "./mapSource";
 import { Motion } from "./motion";
@@ -9,6 +10,7 @@ import {
   DOT_FRAME,
   FIGURE_PIXELS,
   kindFrame,
+  letterFrame,
   OWN_DOT_FRAME,
   PLATE_FRAME,
 } from "./unitSheet";
@@ -279,6 +281,10 @@ export class UnitLayer {
       const middle = { x: place.x + x, y: place.y + y };
       yield sprite(PLATE_FRAME, middle, size, alpha, tint);
       yield sprite(kindFrame(kind, own), middle, size, alpha);
+      if (seatLetter(owner)) {
+        const corner = { x: middle.x - size * 0.34, y: middle.y - size * 0.36 };
+        yield sprite(letterFrame(owner), corner, BADGE_SIZE, alpha);
+      }
       if (units.length > 1) {
         const corner = { x: middle.x + size * 0.32, y: middle.y + size * 0.36 };
         yield sprite(badgeFrame(units.length), corner, BADGE_SIZE, alpha);

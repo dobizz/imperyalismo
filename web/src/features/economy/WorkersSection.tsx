@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
+import { t } from "../../i18n";
 import {
   HungerStage,
   type ProvinceEconomy,
@@ -21,53 +22,68 @@ export function WorkersSection({
 }) {
   const { hunger, unfed, wanting, labour, labourUsed } = province;
   return (
-    <section aria-label="Workers">
-      <h3>Workers</h3>
+    <section aria-label={t("economy.workers")}>
+      <h3>{t("economy.workers")}</h3>
       <dl className="facts">
-        <dt>Laborers</dt>
+        <dt>{t("economy.laborers")}</dt>
         <dd>{formatAmount(province.laborers)}</dd>
-        <dt>Artisans</dt>
+        <dt>{t("economy.artisans")}</dt>
         <dd>{formatAmount(province.artisans)}</dd>
-        <dt>Masters</dt>
+        <dt>{t("economy.masters")}</dt>
         <dd>{formatAmount(province.masters)}</dd>
-        <dt>Labour</dt>
+        <dt>{t("economy.labour")}</dt>
         <dd>
-          {formatAmount(labour)} a minute. {formatAmount(labourUsed)} was used in the last one.
+          {t("economy.aMinuteWasUsedInThe", {
+            labour: formatAmount(labour),
+            labourUsed: formatAmount(labourUsed),
+          })}
         </dd>
       </dl>
       <p className={hunger === HungerStage.FED ? undefined : "blocked"}>
-        {describeHunger(hunger)}
-        {unfed > 0 && ` ${formatShare(unfed)} of their food was missing.`}
+        {describeHunger(hunger)}{" "}
+        {unfed > 0 && t("economy.ofTheirFoodWasMissing", { share: formatShare(unfed) })}{" "}
         {province.labourLostToHunger > 0n &&
-          ` Without hunger they would do ${formatAmount(province.labourLostToHunger)} more labour.`}
+          t("economy.withoutHungerTheyWouldDoMore", {
+            amount: formatAmount(province.labourLostToHunger),
+          })}
       </p>
       {wanting > 0 && (
         <p className="blocked">
-          Artisans and masters lacked {formatShare(wanting)} of their luxuries.
+          {t("economy.artisansAndMastersLackedOfTheir", { share: formatShare(wanting) })}{" "}
           {province.labourLostToWants > 0n &&
-            ` With all of them they would do ${formatAmount(province.labourLostToWants)} more labour.`}
+            t("economy.withAllOfThemTheyWould", {
+              amount: formatAmount(province.labourLostToWants),
+            })}
         </p>
       )}
-      <TrainingOrder what="Artisans" training={province.artisanTraining} catalogue={catalogue} />
-      <TrainingOrder what="Masters" training={province.masterTraining} catalogue={catalogue} />
+      <TrainingOrder
+        text="economy.artisansStillToTrain"
+        training={province.artisanTraining}
+        catalogue={catalogue}
+      />
+      <TrainingOrder
+        text="economy.mastersStillToTrain"
+        training={province.masterTraining}
+        catalogue={catalogue}
+      />
       <TrainingForm province={province} catalogue={catalogue} orders={orders} />
     </section>
   );
 }
 
 function TrainingOrder({
-  what,
+  text,
   training,
   catalogue,
 }: {
-  what: string;
+  text: "economy.artisansStillToTrain" | "economy.mastersStillToTrain";
   training?: Training;
   catalogue: Catalogue;
 }) {
   return (
     training && (
       <p className={isStuck(training.wait) ? "blocked" : undefined}>
-        {what} still to train: {training.workers}.{" "}
+        {t(text, { workers: training.workers })}{" "}
         {describeWait(training.wait, training.missing, catalogue)}
       </p>
     )
@@ -129,22 +145,25 @@ function TrainingForm({
       />
       {cost.length > 0 && (
         <p id={`${id}-${kind}-cost`} className="hint">
-          {listAmounts(cost, catalogue)} each
+          {t("economy.each", { cost: listAmounts(cost, catalogue) })}
         </p>
       )}
     </div>
   );
   return (
     <form className="stack" onSubmit={submit}>
-      {field("artisans", "Laborers to train as artisans", catalogue.artisanCost)}
-      {field("masters", "Artisans to train as masters", catalogue.masterCost)}
+      {field("artisans", t("economy.laborersToTrainAsArtisans"), catalogue.artisanCost)}
+      {field("masters", t("economy.artisansToTrainAsMasters"), catalogue.masterCost)}
       <div className="row">
         <button type="submit" className="button quiet" aria-disabled={sent !== undefined}>
-          Set training
+          {t("economy.setTraining")}
         </button>
         {sent && (
           <span className="hint">
-            Sent: {sent.artisans} artisans and {sent.masters} masters.
+            {t("economy.sentArtisansAndMasters", {
+              artisans: sent.artisans ?? 0,
+              masters: sent.masters ?? 0,
+            })}
           </span>
         )}
       </div>

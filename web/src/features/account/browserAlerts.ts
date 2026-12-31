@@ -3,6 +3,7 @@
  * the tab gets anyway, so they tell nothing that the player could not see. With the tab closed there are none.
  */
 import { useEffect } from "react";
+import { t } from "../../i18n";
 import { request } from "../../net/api";
 import { SolvencyStage } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
@@ -82,7 +83,9 @@ export class BrowserAlerts {
     }
     const lines = ALERT_CHOICES.flatMap(({ key, words }) => {
       const count = this.#waiting.get(key);
-      return count && settings?.browser.includes(key) ? `${words}: ${count}` : [];
+      return count && settings?.browser.includes(key)
+        ? t("account.waiting", { what: words, count })
+        : [];
     });
     if (settings && lines.length > 0 && settings.quiet_seconds > 0) {
       this.#wait(settings.quiet_seconds * 1000);
@@ -99,7 +102,7 @@ function notify(match: string, body: string) {
   // The same match in two tabs shows one. A newer one replaces the older, and still makes itself heard.
   const options = { body, tag: match, renotify: true };
   try {
-    const notification = new Notification("Imperyalismo", options);
+    const notification = new Notification(t("app.imperyalismo"), options);
     notification.onclick = () => {
       window.focus();
       notification.close();

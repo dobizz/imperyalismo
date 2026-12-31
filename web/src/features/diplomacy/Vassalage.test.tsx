@@ -186,11 +186,11 @@ test("the question before a war says whom it provokes, and what notice breaks", 
   const dialog = () => screen.getByRole("alertdialog").textContent;
   expect(dialog()).toMatch("Mali is the vassal of Japan, who is called to protect it.");
   await show(ruling);
-  expect(dialog()).toMatch("Mali is your vassal, so this only gives notice");
-  expect(dialog()).toMatch("The notice breaks the vassalage at once, which costs");
+  expect(dialog()).toMatch("Mali is your vassal. So this only gives notice");
+  expect(dialog()).toMatch("The notice breaks the vassalage at once. That costs");
   expect(dialog()).not.toMatch("without blame");
   await show(serving);
-  expect(dialog()).toMatch("Mali is your overlord, so this only gives notice");
+  expect(dialog()).toMatch("Mali is your overlord. So this only gives notice");
 });
 
 test("signing asks in plain words before one submits or ends", async () => {
@@ -270,6 +270,6 @@ test("refusing the call of a vassal frees it", async () => {
   await open({ ...ruling, obligations: { pacts, calls } }, "Calls");
   const list = within(screen.getByRole("region", { name: "Calls to arms" }));
   expect(list.getByText(/^This call binds you/).textContent).toMatch(
-    "and frees them at once: they are no longer your vassal.",
+    "Refusing frees them at once: they are no longer your vassal.",
   );
 });

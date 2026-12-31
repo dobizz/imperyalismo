@@ -1,6 +1,7 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import type { Place } from "../../web/src/game/hex";
 import {
+  decodeClientMessage,
   encodeMessage,
   hexDistance,
   type SentHex,
@@ -8,6 +9,8 @@ import {
   sentHexes,
 } from "../../web/src/game/testView";
 import { TERRAIN_LETTERS } from "../../web/src/game/worldMap";
+import type { Command } from "../../web/src/net/gen/imperyalismo/v1/client_pb";
+import { CommandResultCode } from "../../web/src/net/gen/imperyalismo/v1/server_pb";
 import type { Nation } from "./fixtures";
 import { world } from "./pixels";
 
@@ -88,12 +91,26 @@ export async function playServer(
   await page.route("**/ticket", (route) => route.fulfill({ status: 201, json: { ticket: "t" } }));
   const open = new Set<WebSocketRoute>();
   let sockets = 0;
+  const commands: Command["intention"][] = [];
   await page.routeWebSocket(/\/ws\/matches\//, (socket) => {
     sockets++;
     open.add(socket);
     socket.onClose(() => open.delete(socket));
-    // The first message is the greeting. The client sends no other in these tests.
-    socket.onMessage(() => {
+    // The first message is the greeting. Every command after it is accepted, and changes nothing.
+    socket.onMessage((message) => {
+      const sent = decodeClientMessage(Buffer.from(message));
+      if (sent.case === "command") {
+        commands.push(sent.value.intention);
+        const result = { clientCommandId: sent.value.clientCommandId, tick: 101 };
+        const code = CommandResultCode.ACCEPTED;
+        socket.send(
+          Buffer.from(encodeMessage({ case: "commandResult", value: { ...result, code } })),
+        );
+        return;
+      }
+      if (sent.case !== "hello") {
+        return;
+      }
       socket.send(Buffer.from(encodeMessage({ case: "viewSnapshot", value: first() })));
     });
   });
@@ -104,6 +121,8 @@ export async function playServer(
         socket.send(bytes);
       }
     },
+    /** What the player has ordered so far. */
+    commands,
     /** How many sockets were opened so far, and how many still are. */
     sockets: () => ({ all: sockets, open: open.size }),
   };

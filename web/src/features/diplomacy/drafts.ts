@@ -3,6 +3,7 @@
  * everything: the limits here only explain a mistake before it is sent.
  */
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { t } from "../../i18n";
 import {
   TreatySide,
   type TreatyTerm,
@@ -50,19 +51,19 @@ export interface TreatyDraft {
 export const EMPTY_DRAFT: TreatyDraft = { nation: "", terms: [], next: 1 };
 
 const NAMES: Readonly<Record<Kind, string>> = {
-  payment: "Money or goods",
-  technology: "Technology",
-  subsidy: "Subsidy",
-  loan: "Loan",
-  embargo: "Embargo",
-  embassy: "Embassies",
-  tradeAgreement: "Trade agreement",
-  peace: "Peace",
-  nonAggressionPact: "Non-aggression pact",
-  defensivePact: "Defensive pact",
-  alliance: "Alliance",
-  vassalage: "Vassalage",
-  annexation: "Annexation",
+  payment: t("diplomacy.moneyOrGoods"),
+  technology: t("diplomacy.technology"),
+  subsidy: t("diplomacy.subsidy"),
+  loan: t("diplomacy.loan"),
+  embargo: t("diplomacy.embargo"),
+  embassy: t("diplomacy.embassies"),
+  tradeAgreement: t("diplomacy.tradeAgreement"),
+  peace: t("diplomacy.peace"),
+  nonAggressionPact: t("diplomacy.nonAggressionPact"),
+  defensivePact: t("diplomacy.defensivePact"),
+  alliance: t("diplomacy.alliance"),
+  vassalage: t("diplomacy.vassalage"),
+  annexation: t("diplomacy.annexation"),
 };
 export const kindName = (kind: Kind) => NAMES[kind];
 
@@ -220,8 +221,8 @@ export function readTerm(draft: TermDraft, rules: DiplomacyRules): ReadTerm {
     const value = /^\d{1,10}$/.test(text) ? Number(text) : Number.NaN;
     if (!(value >= least && value <= most)) {
       problems[field] = rules
-        ? `Write a whole number from ${least} to ${most}.`
-        : "Write a whole number.";
+        ? t("diplomacy.writeAWholeNumberFromTo", { least, most })
+        : t("diplomacy.writeAWholeNumber");
     }
     return value;
   };
@@ -237,7 +238,9 @@ export function readTerm(draft: TermDraft, rules: DiplomacyRules): ReadTerm {
     const everyHours = whole("every", 1, rules?.schedule_interval_hours_maximum);
     const times = whole("times", 1, rules?.schedule_instalments_maximum);
     if (rules && everyHours * times > rules.schedule_hours_maximum) {
-      problems.times = `All of it must fit into ${describeHours(rules.schedule_hours_maximum)}.`;
+      problems.times = t("diplomacy.allOfItMustFitInto", {
+        hours: describeHours(rules.schedule_hours_maximum),
+      });
     }
     return { everyHours, times };
   };
@@ -255,7 +258,7 @@ export function readTerm(draft: TermDraft, rules: DiplomacyRules): ReadTerm {
         return { case: kind, value: { payer: side, asset: asset(), afterHours } };
       }
       case "technology": {
-        const technology = chosen("technology", "Choose a technology.");
+        const technology = chosen("technology", t("diplomacy.chooseATechnology2"));
         return { case: kind, value: { giver: side, technology } };
       }
       case "subsidy":
@@ -265,16 +268,18 @@ export function readTerm(draft: TermDraft, rules: DiplomacyRules): ReadTerm {
         const { everyHours, times: instalments } = schedule();
         const most = rules && (lent * BigInt(rules.loan_repayment_percent_maximum)) / 100n;
         if (lent > 0n && repayment > 0n && (repayment < lent || (most && repayment > most))) {
-          problems.repayment = `At least what is lent${
-            rules ? `, and at most ${rules.loan_repayment_percent_maximum}% of it` : ""
-          }.`;
+          problems.repayment = rules
+            ? t("diplomacy.atLeastWhatIsLentAndAtMost", {
+                percent: rules.loan_repayment_percent_maximum,
+              })
+            : t("diplomacy.atLeastWhatIsLent");
         }
         const value = { lender: side, amount: lent, repayment, everyHours, instalments };
         return { case: kind, value };
       }
       case "embargo": {
         const [sender, other] = [draft.who !== "get", draft.who !== "give"];
-        const nation = chosen("nation", "Choose a nation.");
+        const nation = chosen("nation", t("diplomacy.chooseANation2"));
         return { case: kind, value: { sender, other, nation, hours: lasting() } };
       }
       case "peace":

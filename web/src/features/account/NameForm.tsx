@@ -1,16 +1,16 @@
 import { type FormEvent, useState } from "react";
+import { t } from "../../i18n";
 import { ApiError, request } from "../../net/api";
 
 // The server decides. These texts only explain its answers.
-const rules =
-  "3 to 24 letters or digits. Single spaces, hyphens and underscores may stand between.";
+const rules = t("account.n3To24LettersOrDigits");
 const refusals = new Map([
-  ["name_too_short", "That name is too short."],
-  ["name_too_long", "That name is too long."],
-  ["name_characters", "That name has a character that is not allowed."],
-  ["name_blocked", "That name is not allowed."],
-  ["name_taken", "Another player has that name, or one that looks like it."],
-  ["not_signed_in", "You are no longer signed in. Reload the page."],
+  ["name_too_short", t("account.thatNameIsTooShort")],
+  ["name_too_long", t("account.thatNameIsTooLong")],
+  ["name_characters", t("account.thatNameHasACharacterThat")],
+  ["name_blocked", t("account.thatNameIsNotAllowed")],
+  ["name_taken", t("account.anotherPlayerHasThatNameOr")],
+  ["not_signed_in", t("account.youAreNoLongerSignedIn")],
 ]);
 
 /** Asks a new player for a name. */
@@ -28,16 +28,16 @@ export function NameForm({ onSaved }: { onSaved: () => Promise<void> }) {
       await onSaved();
     } catch (error) {
       const code = error instanceof ApiError ? error.code : "";
-      setProblem(refusals.get(code) ?? "The name could not be saved. Please try again.");
+      setProblem(refusals.get(code) ?? t("account.theNameCouldNotBeSaved"));
     }
     setSaving(false);
   }
 
   return (
     <form onSubmit={save}>
-      <h2>Choose your name</h2>
-      <p>Other players see this name.</p>
-      <label htmlFor="name">Name</label>
+      <h2>{t("account.chooseYourName")}</h2>
+      <p>{t("account.otherPlayersSeeThisName")}</p>
+      <label htmlFor="name">{t("account.name2")}</label>
       <input
         id="name"
         name="name"
@@ -53,7 +53,7 @@ export function NameForm({ onSaved }: { onSaved: () => Promise<void> }) {
         {problem}
       </p>
       <button type="submit" className="button" disabled={saving}>
-        Save name
+        {t("account.saveName")}
       </button>
     </form>
   );

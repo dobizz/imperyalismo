@@ -1,13 +1,45 @@
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { t } from "../i18n";
+import { ARROWS } from "./arrows";
 import type { EventBridge } from "./bridge";
 import { Minimap } from "./Minimap";
 import type { MapSource } from "./mapSource";
 
 type Status = "loading" | "ready" | "failed";
 
+/** How much larger or smaller a key makes the map. */
+const ZOOM_STEP = 1.25;
+
+/** What a key does on the map. The scene listens for the arrows alone, and the panel of the units for its own keys. */
+function onKey(event: KeyboardEvent, bridge: EventBridge) {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return;
+  }
+  const { key, shiftKey } = event;
+  const arrow = ARROWS[key];
+  if (key === "+" || key === "=") {
+    bridge.emit("zoom", ZOOM_STEP);
+  } else if (key === "-") {
+    bridge.emit("zoom", 1 / ZOOM_STEP);
+  } else if (key === " ") {
+    bridge.emit("clickMiddle", { add: shiftKey });
+  } else if (arrow && shiftKey) {
+    bridge.emit("step", arrow);
+  } else {
+    if (arrow) {
+      bridge.emit("aiming", true);
+    }
+    return;
+  }
+  bridge.emit("aiming", true);
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 /** Runs the Phaser game for as long as it is mounted, and fills its container. */
 export function GameView({ bridge, source }: { bridge: EventBridge; source: MapSource }) {
   const host = useRef<HTMLDivElement>(null);
+  const keys = useId();
   const [status, setStatus] = useState<Status>("loading");
 
   useEffect(() => {
@@ -41,9 +73,25 @@ export function GameView({ bridge, source }: { bridge: EventBridge; source: MapS
 
   return (
     <>
-      {status === "loading" && <p role="status">Loading the map…</p>}
-      {status === "failed" && <p role="alert">The map could not be loaded. Reload the page.</p>}
-      <div ref={host} style={{ position: "absolute", inset: 0 }} />
+      {status === "loading" && <p role="status">{t("map.loadingTheMap")}</p>}
+      {status === "failed" && <p role="alert">{t("map.theMapCouldNotBeLoaded")}</p>}
+      {/* An application, so that a screen reader hands the keys on. Everything on the map is in panels as well. */}
+      <div
+        ref={host}
+        className="map"
+        role="application"
+        aria-label={t("map.map")}
+        aria-describedby={keys}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard moves the map, as described
+        tabIndex={0}
+        onKeyDown={(event) => onKey(event, bridge)}
+        onPointerDown={() => bridge.emit("aiming", false)}
+        onBlur={() => bridge.emit("aiming", false)}
+      />
+      <div className="crosshair" aria-hidden="true" />
+      <p id={keys} hidden>
+        {t("map.keys")}
+      </p>
       <Minimap bridge={bridge} />
     </>
   );

@@ -108,7 +108,7 @@ test("says which technology a unit needs, and does not order it", async () => {
   await open();
   choose("arquebusiers");
   expect(training().textContent).toContain("Locked: your nation needs Matchlock for it.");
-  expect(training().textContent).toContain("1 food and 0.05 gunpowder a minute.");
+  expect(training().textContent).toContain("1 food, and 0.05 gunpowder a minute.");
   await click("Train");
   expect(fake.sent).toEqual([]);
   choose("mystery");

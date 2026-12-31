@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import { keepFocus } from "../panel/keepFocus";
 
 /**
@@ -64,7 +65,7 @@ export function Question({
         {problem && <p role="alert">{problem}</p>}
         <div className="row">
           <button ref={safe} type="button" className="button quiet" onClick={close}>
-            Keep playing
+            {t("match.keepPlaying")}
           </button>
           <button
             type="button"

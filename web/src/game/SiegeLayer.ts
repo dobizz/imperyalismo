@@ -1,8 +1,10 @@
 // Shows the sieges and occupations at their towns: a ring that fills as a siege goes on, and how long it
 // takes yet. Both keep their size on the screen.
 import type { GameObjects, Scene } from "phaser";
+
 import type { SiegeMark } from "./bridge";
 import { HEX_WIDTH, hexCentre, WORLD_WIDTH } from "./hex";
+import { textScale } from "./textScale";
 import { MAP_COLUMNS } from "./worldMap";
 
 /** Around the town, and never smaller than this on the screen. */
@@ -69,7 +71,7 @@ export class SiegeLayer {
     this.#texts[i] ??= this.#scene.add
       .text(0, 0, "", {
         fontFamily: "system-ui, sans-serif",
-        fontSize: 14,
+        fontSize: 14 * textScale(),
         color: "#ffffff",
         backgroundColor: "#1c1b22",
         padding: { x: 4, y: 2 },

@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
+import { t } from "../../i18n";
 import { request } from "../../net/api";
 import { type Seat, seatName } from "../lobby/lobby";
 import { useAction } from "../lobby/useAction";
@@ -34,16 +35,16 @@ export function ReportForm({ match, seats }: { match: string; seats: Seat[] }) {
   }
 
   if (sent) {
-    return <Outcome text="Thank you. The moderators will look at your report." />;
+    return <Outcome text={t("admin.thankYouTheModeratorsWillLook")} />;
   }
   if (choices.length === 0) {
     return null;
   }
   return (
     <details>
-      <summary>Report a player</summary>
+      <summary>{t("admin.reportAPlayer")}</summary>
       <form className="stack" onSubmit={send}>
-        <label htmlFor={`${id}-player`}>Player</label>
+        <label htmlFor={`${id}-player`}>{t("admin.player")}</label>
         <select
           id={`${id}-player`}
           required
@@ -52,14 +53,14 @@ export function ReportForm({ match, seats }: { match: string; seats: Seat[] }) {
             setChosen(choices.find((seat) => keyOf(seat) === event.target.value))
           }
         >
-          <option value="">Choose a player</option>
+          <option value="">{t("admin.chooseAPlayer")}</option>
           {choices.map((seat) => (
             <option key={keyOf(seat)} value={keyOf(seat)}>
               {seatName(seat)}
             </option>
           ))}
         </select>
-        <label htmlFor={`${id}-reason`}>What is wrong?</label>
+        <label htmlFor={`${id}-reason`}>{t("admin.whatIsWrong")}</label>
         <select id={`${id}-reason`} name="reason">
           {REPORT_REASONS.map(([reason, text]) => (
             <option key={reason} value={reason}>
@@ -67,7 +68,7 @@ export function ReportForm({ match, seats }: { match: string; seats: Seat[] }) {
             </option>
           ))}
         </select>
-        <label htmlFor={`${id}-details`}>What happened? You can leave this empty.</label>
+        <label htmlFor={`${id}-details`}>{t("admin.whatHappenedYouCanLeaveThis")}</label>
         <textarea
           id={`${id}-details`}
           name="details"
@@ -75,13 +76,13 @@ export function ReportForm({ match, seats }: { match: string; seats: Seat[] }) {
           aria-describedby={`${id}-hint ${id}-problem`}
         />
         <p id={`${id}-hint`} className="hint">
-          {`At most ${LONGEST} characters. Only moderators read this. They also see your name, and private messages that this player sent you in this match. You will not hear what they decide.`}
+          {t("admin.atMostCharactersOnlyModeratorsRead", { most: LONGEST })}
         </p>
         <p id={`${id}-problem`} role="alert">
           {problem}
         </p>
         <button type="submit" className="button" disabled={busy}>
-          Send the report
+          {t("admin.sendTheReport")}
         </button>
       </form>
     </details>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
+import { formatFacts, t } from "../../i18n";
 import { resultsPage } from "../results/results";
 import { TutorialEntry } from "../tutorial/TutorialEntry";
 import { join, useInvite } from "./invite";
@@ -21,7 +22,7 @@ import { useAction } from "./useAction";
 import { usePolled } from "./usePolled";
 
 const PAUSE = 10_000;
-const LATE_JOIN = "In progress, you take over a nation of a computer player";
+const LATE_JOIN = t("lobby.inProgressYouTakeOverA");
 
 interface Lists {
   open: Summary[];
@@ -47,10 +48,11 @@ export function LobbyScreen() {
 
   return (
     <>
-      <PageHeading>Matches</PageHeading>
+      <PageHeading>{t("lobby.matches")}</PageHeading>
       {invite && (
         <p className="notice">
-          You opened an invitation. <Link to={lobbyPage(invite.id)}>Go to that match</Link>
+          {t("lobby.youOpenedAnInvitation")}{" "}
+          <Link to={lobbyPage(invite.id)}>{t("lobby.goToThatMatch")}</Link>
         </p>
       )}
       {data && (
@@ -62,21 +64,21 @@ export function LobbyScreen() {
       )}
       <p>
         <Link to="/lobby/new" className="button">
-          Create a match
+          {t("lobby.createAMatch")}
         </Link>
       </p>
-      {!data && !error && <p role="status">Loading the matches…</p>}
+      {!data && !error && <p role="status">{t("lobby.loadingTheMatches")}</p>}
       {error !== undefined && (
         <p role="alert">
-          {isRefusal(error) ? explain(error) : "The game server cannot be reached. Trying again."}
+          {isRefusal(error) ? explain(error) : t("lobby.theGameServerCannotBeReached")}
         </p>
       )}
       <p role="alert">{problem}</p>
       {data && (
         <>
           <section aria-labelledby="mine">
-            <h3 id="mine">Your matches</h3>
-            {mine.length === 0 && <p className="hint">You are not in a match.</p>}
+            <h3 id="mine">{t("lobby.yourMatches")}</h3>
+            {mine.length === 0 && <p className="hint">{t("lobby.youAreNotInAMatch")}</p>}
             <ul className="matches">
               {mine.map((match) => (
                 <MatchItem key={match.id} match={match} title={<strong>{match.name}</strong>}>
@@ -87,16 +89,16 @@ export function LobbyScreen() {
           </section>
           {data.finished && data.finished.length > 0 && (
             <section aria-labelledby="finished">
-              <h3 id="finished">Finished matches</h3>
+              <h3 id="finished">{t("lobby.finishedMatches")}</h3>
               <ul className="matches">
                 {data.finished.map((match) => (
                   <MatchItem key={match.id} match={match} title={<strong>{match.name}</strong>}>
                     <Link
                       to={resultsPage(match.id)}
                       className="button quiet"
-                      label={`Results: ${match.name}`}
+                      label={t("lobby.results", { name: match.name })}
                     >
-                      Results
+                      {t("lobby.results2")}
                     </Link>
                   </MatchItem>
                 ))}
@@ -104,10 +106,8 @@ export function LobbyScreen() {
             </section>
           )}
           <section aria-labelledby="open">
-            <h3 id="open">Open matches</h3>
-            {data.open.length === 0 && (
-              <p className="hint">There is no open match now. Create one and invite others.</p>
-            )}
+            <h3 id="open">{t("lobby.openMatches")}</h3>
+            {data.open.length === 0 && <p className="hint">{t("lobby.thereIsNoOpenMatchNow")}</p>}
             <ul className="matches">
               {data.open.map((match) => (
                 <MatchItem
@@ -119,11 +119,11 @@ export function LobbyScreen() {
                   <button
                     type="button"
                     className="button quiet"
-                    aria-label={`Join ${match.name}`}
+                    aria-label={t("lobby.join", { name: match.name })}
                     disabled={busy}
                     onClick={() => enter(match.id)}
                   >
-                    Join
+                    {t("lobby.join2")}
                   </button>
                 </MatchItem>
               ))}
@@ -132,7 +132,7 @@ export function LobbyScreen() {
         </>
       )}
       <section aria-labelledby="invited">
-        <h3 id="invited">Join a private match</h3>
+        <h3 id="invited">{t("lobby.joinAPrivateMatch")}</h3>
         <JoinForm />
       </section>
     </>
@@ -141,10 +141,16 @@ export function LobbyScreen() {
 
 function OpenLink({ match }: { match: Summary }) {
   const [to, text] = isUnderWay(match.status)
-    ? [mapPage(match.id), "Open the map"]
-    : [lobbyPage(match.id), "Open"];
+    ? [mapPage(match.id), t("lobby.openTheMap")]
+    : [lobbyPage(match.id), t("lobby.open")];
   return (
-    <Link to={to} className="button quiet" label={`${text}: ${match.name}`}>
+    <Link
+      to={to}
+      className="button quiet"
+      label={t(isUnderWay(match.status) ? "lobby.openTheMapOf" : "lobby.openMatch", {
+        name: match.name,
+      })}
+    >
       {text}
     </Link>
   );
@@ -171,14 +177,19 @@ function MatchItem(props: {
 
 /** One line about a match. */
 function summary(match: Summary, canJoin: boolean): string {
-  const bots = `${match.bots} ${match.bots === 1 ? "bot" : "bots"}`;
-  return [
-    match.is_host ? "You host" : `Host: ${match.host ?? "none"}`,
+  return formatFacts([
+    match.is_host
+      ? t("lobby.youHost")
+      : match.host
+        ? t("lobby.host", { host: match.host })
+        : t("lobby.noHost"),
     lengthText(match.duration_days),
-    `${match.seats_taken} of ${match.max_seats} seats taken${match.bots ? `, ${bots}` : ""}`,
-    match.private && "Private",
-    isUnderWay(match.status) && (canJoin ? LATE_JOIN : "Started"),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    t(match.bots ? "lobby.ofSeatsTakenWithBots" : "lobby.ofSeatsTaken", {
+      taken: match.seats_taken,
+      seats: match.max_seats,
+      bots: match.bots,
+    }),
+    match.private && t("lobby.private"),
+    isUnderWay(match.status) && (canJoin ? LATE_JOIN : t("lobby.started")),
+  ]);
 }

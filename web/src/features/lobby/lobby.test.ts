@@ -52,7 +52,7 @@ test("names lengths and seats", () => {
   expect(seatName(seat(1, { player: "Bob" }))).toBe("Bob");
   expect(seatName(seat(1, { player: null }))).toBe("Player without a name");
   expect(seatName(seat(1, { player: null, controller: "bot", bot_level: "hard" }))).toBe(
-    "Bot (hard)",
+    "Bot (Hard)",
   );
 });
 

@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type { MarketPrice } from "../../net/gen/imperyalismo/v1/server_pb";
 import { formatAmount } from "../economy/amounts";
 import { describeHour, HOURS } from "./history";
@@ -34,16 +35,19 @@ export function PriceChart({
   const line = traded
     .map(({ i, price }) => `${history[i - 1] ? "L" : "M"}${x(i).toFixed(1)} ${y(price).toFixed(1)}`)
     .join("");
-  const prices = low === high ? formatAmount(low) : `${formatAmount(low)} to ${formatAmount(high)}`;
+  const prices =
+    low === high
+      ? formatAmount(low)
+      : t("market.to", { low: formatAmount(low), high: formatAmount(high) });
   return (
     <svg
       className="chart"
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
-      aria-label={`Chart of the price and the volume of ${name} by hour. The price was ${prices} ducats. The table has all numbers.`}
+      aria-label={t("market.chartOfThePriceAndThe", { name, prices })}
     >
       <text x={LEFT} y={12}>
-        Price, {prices} ducats
+        {t("market.priceDucats", { prices })}
       </text>
       <path className="axis" d={`M${LEFT} ${PRICE.bottom + 12}H${WIDTH - LEFT}`} />
       <path className="price" d={line} />
@@ -51,7 +55,7 @@ export function PriceChart({
         <circle key={i} className="dot" cx={x(i)} cy={y(price)} r={3} />
       ))}
       <text x={LEFT} y={VOLUME.top - 10}>
-        Traded, at most {formatAmount(most)} in an hour
+        {t("market.tradedAtMostInAnHour", { most: formatAmount(most) })}
       </text>
       <path className="axis" d={`M${LEFT} ${VOLUME.bottom}H${WIDTH - LEFT}`} />
       {traded.map(({ i, quantity }) => {
@@ -85,7 +89,13 @@ export function PriceChart({
           width={STEP}
           height={VOLUME.bottom - PRICE.top + 6}
         >
-          <title>{`${describeHour(HOURS - 1 - i)}: ${formatAmount(price)} ducats, ${formatAmount(quantity)} traded`}</title>
+          <title>
+            {t("market.ducatsTraded", {
+              hour: describeHour(HOURS - 1 - i),
+              price: formatAmount(price),
+              quantity: formatAmount(quantity),
+            })}
+          </title>
         </rect>
       ))}
     </svg>

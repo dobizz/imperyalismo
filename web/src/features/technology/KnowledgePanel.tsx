@@ -1,5 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import type { Espionage, Technology } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
@@ -11,9 +12,10 @@ import { usePolled } from "../lobby/usePolled";
 import { Panel, PanelButton } from "../panel/Panel";
 import type { Panels } from "../panel/usePanels";
 import { TechnologiesPage } from "./TechnologiesPage";
+import { yearText } from "./time";
 
-const NAME = "Knowledge";
-const PAGES = ["Technologies", "Spies"] as const;
+const NAME = t("technology.knowledge");
+const PAGES = [t("technology.technologies"), t("technology.spies")] as const;
 /** How long a match lasts never changes, so it is rarely asked for again. */
 const PAUSE = 600_000;
 
@@ -76,7 +78,7 @@ function Pages({
   orders: Orders;
   close: () => void;
 }) {
-  const [page, setPage] = useState<(typeof PAGES)[number]>("Technologies");
+  const [page, setPage] = useState<(typeof PAGES)[number]>(t("technology.technologies"));
   const { catalogue, ...names } = useCatalogue();
   const { nationName } = useNations();
   const { data } = usePolled<Details>(matchApi(match), PAUSE);
@@ -99,14 +101,14 @@ function Pages({
       {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}
       problem={orders.problem}
     >
-      {year !== undefined && <p>It is the year {year}.</p>}
-      {page === "Technologies" && (
+      {year !== undefined && <p>{t("technology.itIsTheYear", { year: yearText(year) })}</p>}
+      {page === t("technology.technologies") && (
         <TechnologiesPage
           {...{ technology, catalogue, year, orders }}
           reports={espionage.reports}
         />
       )}
-      {page === "Spies" && (
+      {page === t("technology.spies") && (
         <SpiesPage
           {...{ espionage, technology, catalogue, nationName, rivals, year, orders, store }}
         />

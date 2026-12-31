@@ -1,3 +1,4 @@
+import { compareTexts } from "../../i18n";
 /** Puts the technologies in the order of the tree, and says how each one stands. */
 import type { Technology } from "../../net/view";
 import type { TechInfo } from "./catalogue";
@@ -5,7 +6,7 @@ import type { TechInfo } from "./catalogue";
 /** Every technology after its prerequisites, and otherwise by year and name. */
 export function inTreeOrder(techs: ReadonlyMap<string, TechInfo>): TechInfo[] {
   const waiting = [...techs.values()].sort(
-    (a, b) => a.year - b.year || a.name.localeCompare(b.name),
+    (a, b) => a.year - b.year || compareTexts(a.name, b.name),
   );
   const ordered: TechInfo[] = [];
   const placed = new Set<string>();

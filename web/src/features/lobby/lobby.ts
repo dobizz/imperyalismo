@@ -1,3 +1,4 @@
+import { formatFacts, t } from "../../i18n";
 import { ApiError } from "../../net/api";
 
 /** Types of the lobby API, see docs/design/architecture.md. */
@@ -68,43 +69,48 @@ export function isUnderWay(status: MatchStatus): boolean {
 }
 
 export function lengthText(days: number | null): string {
-  return days === null ? "No end" : `${days} days`;
+  return days === null ? t("lobby.noEnd") : t("lobby.days", { days });
 }
+
+/** The levels of bots, from the weakest to the strongest. */
+export const LEVELS = [
+  { level: "easy", name: t("lobby.easy") },
+  { level: "medium", name: t("lobby.medium") },
+  { level: "hard", name: t("lobby.hard") },
+  { level: "insane", name: t("lobby.insane") },
+] as const;
+
+const levelName = (level: string | null) =>
+  LEVELS.find((one) => one.level === level)?.name ?? t("lobby.unknownLevel");
 
 export function seatName(seat: Pick<Seat, "controller" | "bot_level" | "player">): string {
   if (seat.controller === "bot") {
-    return `Bot (${seat.bot_level})`;
+    return t("lobby.bot", { level: levelName(seat.bot_level) });
   }
-  return seat.player ?? "Player without a name";
+  return seat.player ?? t("lobby.playerWithoutAName");
 }
 
 // The server decides. These texts only explain its answers.
 const refusals = new Map([
-  ["invalid_name", "The name needs 3 to 60 ordinary characters."],
-  ["invalid_duration", "That length is not possible."],
-  ["invalid_seats", "A match has 2 to 16 seats."],
-  ["invalid_bots", "There are too many bots. Leave at least the seat that you take."],
-  ["unknown_nation", "Choose a nation from the list."],
-  ["not_signed_in", "You are no longer signed in. Reload the page."],
-  ["foreign_origin", "The game was opened at an address that the server does not accept."],
-  ["premium_required", "That is a premium feature, which your account does not have."],
-  ["not_host", "Only the host can start the match."],
-  ["not_found", "No such match was found. The invite code may be wrong or the match may be gone."],
-  ["match_closed", "It is too late for that: the match has started or was cancelled."],
-  ["eliminated", "You have lost this match, so you cannot join it again."],
-  ["left_match", "You have left this match, so you cannot join it again."],
-  [
-    "inspected_match",
-    "As a moderator you have opened the case of a player in this match, so you cannot join it.",
-  ],
-  ["match_full", "This match has no free seat left."],
-  [
-    "too_many_matches",
-    "You are in as many active matches as your account allows. Leave one, or wait until one ends.",
-  ],
-  ["nation_taken", "Another player has just reserved that nation. Choose a different one."],
-  ["too_few_players", "A match needs at least 2 players. Bots count too."],
-  ["too_few_nations", "The game does not have enough nations for that many seats."],
+  ["invalid_name", t("lobby.theNameNeeds3To60")],
+  ["invalid_duration", t("lobby.thatLengthIsNotPossible")],
+  ["invalid_seats", t("lobby.aMatchHas2To16")],
+  ["invalid_bots", t("lobby.thereAreTooManyBotsLeave")],
+  ["unknown_nation", t("lobby.chooseANationFromTheList")],
+  ["not_signed_in", t("lobby.youAreNoLongerSignedIn")],
+  ["foreign_origin", t("lobby.theGameWasOpenedAtAn")],
+  ["premium_required", t("lobby.thatIsAPremiumFeatureWhich")],
+  ["not_host", t("lobby.onlyTheHostCanStartThe")],
+  ["not_found", t("lobby.noSuchMatchWasFoundThe")],
+  ["match_closed", t("lobby.itIsTooLateForThat")],
+  ["eliminated", t("lobby.youHaveLostThisMatchSo")],
+  ["left_match", t("lobby.youHaveLeftThisMatchSo")],
+  ["inspected_match", t("lobby.asAModeratorYouHaveOpened")],
+  ["match_full", t("lobby.thisMatchHasNoFreeSeat")],
+  ["too_many_matches", t("lobby.youAreInAsManyActive")],
+  ["nation_taken", t("lobby.anotherPlayerHasJustReservedThat")],
+  ["too_few_players", t("lobby.aMatchNeedsAtLeast2")],
+  ["too_few_nations", t("lobby.theGameDoesNotHaveEnough")],
 ]);
 
 /** Whether the server gave a definite answer, so asking again would not change it. */
@@ -115,27 +121,33 @@ export function isRefusal(error: unknown, code?: string): boolean {
 /** Says why a request did not work. `texts` has better words for some codes. */
 export function explain(error: unknown, texts: Record<string, string> = {}): string {
   const code = error instanceof ApiError ? error.code : "";
-  return texts[code] ?? refusals.get(code) ?? "That did not work. Please try again.";
+  return texts[code] ?? refusals.get(code) ?? t("lobby.thatDidNotWorkPleaseTry");
 }
 
 /** What other players did between two looks at a match, as sentences. */
 export function news(before: Details, after: Details, nationName: (key: string) => string): string {
-  const who = (seat: Seat) => (seat.you ? "You" : seatName(seat));
   const same = (a: Seat, b: Seat) => a.seat_no === b.seat_no && a.player === b.player;
   const sentences: string[] = [];
   for (const seat of before.seats) {
     if (!after.seats.some((other) => same(seat, other))) {
-      sentences.push(`${who(seat)} left.`);
+      sentences.push(
+        seat.you ? t("lobby.youLeft") : t("lobby.leftMatch", { name: seatName(seat) }),
+      );
     }
   }
   for (const seat of after.seats) {
     const old = before.seats.find((other) => same(seat, other));
     if (!old) {
-      sentences.push(`${who(seat)} joined.`);
+      sentences.push(seat.you ? t("lobby.youJoined") : t("lobby.joined", { name: seatName(seat) }));
     }
     if (seat.picked && seat.nation && seat.nation !== old?.nation) {
-      sentences.push(`${who(seat)} reserved ${nationName(seat.nation)}.`);
+      const nation = nationName(seat.nation);
+      sentences.push(
+        seat.you
+          ? t("lobby.youReserved", { nation })
+          : t("lobby.reserved", { name: seatName(seat), nation }),
+      );
     }
   }
-  return sentences.join(" ");
+  return formatFacts(sentences, " ");
 }

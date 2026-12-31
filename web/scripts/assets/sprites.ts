@@ -82,24 +82,27 @@ const ICONS: Record<string, string> = {
   "sound-off": "M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6",
 };
 
-/** One easily told apart colour for each of the 16 seats of a match. */
-const HERALDIC_COLOURS = {
-  gules: "#c0392b",
-  azure: "#2559a7",
-  vert: "#2e8b47",
-  or: "#e8b923",
-  purpure: "#7d3c98",
-  tenne: "#d2691e",
-  sable: "#3a3a40",
-  argent: "#e6e6e6",
-  bleu_celeste: "#6cb8e6",
-  rose: "#e88fb0",
-  sanguine: "#7b1e2b",
-  murrey: "#a5447c",
-  cendree: "#8c9196",
-  olive: "#8a8b2f",
-  sea_green: "#2fa6a0",
-  buff: "#d9b38c",
+/**
+ * A colour for each of the 16 seats of a match, as near to those of heraldry as they can be and still be told apart with
+ * each kind of colour blindness. nationColours.test.ts measures that. Nobody has to know them: each seat has a letter too.
+ */
+export const HERALDIC_COLOURS = {
+  gules: "#a72d26",
+  azure: "#184bc1",
+  vert: "#328768",
+  or: "#eed144",
+  purpure: "#722486",
+  tenne: "#b85c1b",
+  sable: "#432d4d",
+  argent: "#d9eae3",
+  bleu_celeste: "#26c4f2",
+  rose: "#f290c0",
+  sanguine: "#661a15",
+  murrey: "#894f8f",
+  cendree: "#7e84ab",
+  olive: "#a49a28",
+  sea_green: "#2cab7f",
+  buff: "#bcbf7c",
 };
 
 export function sprites(): Map<string, string> {

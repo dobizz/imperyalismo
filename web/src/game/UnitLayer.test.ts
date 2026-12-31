@@ -4,7 +4,14 @@ import type { Drawable } from "./figures";
 import { HEX_WIDTH, hexCentre, WORLD_WIDTH } from "./hex";
 import type { SeenUnits } from "./mapSource";
 import { UnitLayer } from "./UnitLayer";
-import { badgeFrame, DOT_FRAME, kindFrame, OWN_DOT_FRAME, PLATE_FRAME } from "./unitSheet";
+import {
+  badgeFrame,
+  DOT_FRAME,
+  kindFrame,
+  letterFrame,
+  OWN_DOT_FRAME,
+  PLATE_FRAME,
+} from "./unitSheet";
 import { hexIndex } from "./worldMap";
 
 interface Member {
@@ -80,7 +87,7 @@ function start() {
   return { units, live, remembered, show, plates };
 }
 
-test("draws a plate in the colour of the owner, the shape of the class, and the number", () => {
+test("draws a plate in the colour of the owner, the shape of the class, the letter of the nation and the number", () => {
   const { units, live, show } = start();
   show(
     {
@@ -94,13 +101,13 @@ test("draws a plate in the colour of the owner, the shape of the class, and the 
   );
   units.draw(camera, screen, 2200);
   expect(live.members.map(({ frame }) => frame)).toEqual([
-    ...[PLATE_FRAME, kindFrame(0, true), badgeFrame(2)],
-    ...[PLATE_FRAME, kindFrame(1, false)],
+    ...[PLATE_FRAME, kindFrame(0, true), letterFrame(1), badgeFrame(2)],
+    ...[PLATE_FRAME, kindFrame(1, false), letterFrame(2)],
   ]);
   const [own, shape] = live.members;
   expect(own).toMatchObject({ ...hexCentre(20, 20), alpha: 1, tintTopLeft: 1 });
   expect(shape?.tintTopLeft).toBe(0xffffff);
-  expect(live.members[3]?.tintTopLeft).toBe(2);
+  expect(live.members[4]?.tintTopLeft).toBe(2);
 });
 
 test("remembered units are faint, and stay where they were seen", () => {
@@ -109,7 +116,7 @@ test("remembered units are faint, and stay where they were seen", () => {
   show({ lastSeen: new Map([[hexIndex(22, 20), [there, there]]]) }, 2200);
   units.draw(camera, screen, 2200);
   expect(live.members).toEqual([]);
-  expect(remembered.members).toHaveLength(3);
+  expect(remembered.members).toHaveLength(4);
   expect(remembered.members[0]).toMatchObject(hexCentre(22, 20));
   expect(remembered.members.every(({ alpha }) => alpha < 0.7)).toBe(true);
   // A live unit of the same kind next to it changes nothing about it.

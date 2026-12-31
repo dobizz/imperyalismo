@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { compareTexts, t } from "../../i18n";
 import { type Spy, SpyMission } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import type { Espionage, HexRow, Technology } from "../../net/view";
@@ -97,13 +98,11 @@ function SpyList(props: Props & { minute: number; plan: (spy: number) => void })
     );
   };
   return (
-    <section aria-label="Your spies" {...around}>
+    <section aria-label={t("espionage.yourSpies")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Your spies
+        {t("espionage.yourSpies")}
       </h3>
-      <p>
-        {spies.length} of at most {espionage.mostSpies}.
-      </p>
+      <p>{t("espionage.ofAtMost", { length: spies.length, mostSpies: espionage.mostSpies })}</p>
       {/* A button that is disabled loses the focus, so meanwhile they only do nothing. */}
       <div className="row">
         <button
@@ -114,9 +113,9 @@ function SpyList(props: Props & { minute: number; plan: (spy: number) => void })
             hiring || orders.send({ case: "recruitSpy", value: {} }, describeKnowledgeProblem)
           }
         >
-          Hire a spy for {formatMoney(espionage.recruitPrice)}
+          {t("espionage.hireASpyFor", { recruitPrice: formatMoney(espionage.recruitPrice) })}
         </button>
-        {hiring && <span className="hint">Hiring…</span>}
+        {hiring && <span className="hint">{t("espionage.hiring")}</span>}
       </div>
       <ul className="entries">
         {spies.map((spy) => {
@@ -126,15 +125,15 @@ function SpyList(props: Props & { minute: number; plan: (spy: number) => void })
             waiting || setQuestion({ spy: id, action });
           return (
             <li key={id}>
-              <h4>Spy {id}</h4>
-              <p>Skill {skill}</p>
+              <h4>{t("espionage.spy", { id })}</h4>
+              <p>{t("espionage.skill", { skill })}</p>
               <p>{describeDuty(spy, minute, props)}</p>
               {question?.spy === id ? (
                 <fieldset className="stack">
                   <legend>
                     {question.action === "recall"
-                      ? `Recall spy ${id}? Nothing is paid back.`
-                      : `Dismiss spy ${id} for good? Nothing is paid back.`}
+                      ? t("espionage.recallSpyNothingIsPaidBack", { id })
+                      : t("espionage.dismissSpyForGoodNothingIs", { id })}
                   </legend>
                   <div className="row">
                     <button
@@ -142,7 +141,9 @@ function SpyList(props: Props & { minute: number; plan: (spy: number) => void })
                       className="button danger"
                       onClick={() => carryOut(question)}
                     >
-                      {question.action === "recall" ? "Yes, recall" : "Yes, dismiss"}
+                      {question.action === "recall"
+                        ? t("espionage.yesRecall")
+                        : t("espionage.yesDismiss")}
                     </button>
                     <button
                       type="button"
@@ -150,7 +151,7 @@ function SpyList(props: Props & { minute: number; plan: (spy: number) => void })
                       className="button quiet"
                       onClick={() => setQuestion(undefined)}
                     >
-                      No, keep as it is
+                      {t("espionage.noKeepAsItIs")}
                     </button>
                   </div>
                 </fieldset>
@@ -160,34 +161,34 @@ function SpyList(props: Props & { minute: number; plan: (spy: number) => void })
                     <button
                       type="button"
                       className="button quiet"
-                      aria-label={`Send spy ${id}`}
+                      aria-label={t("espionage.sendSpy", { id })}
                       aria-disabled={waiting}
                       onClick={() => waiting || plan(id)}
                     >
-                      Send
+                      {t("espionage.send")}
                     </button>
                   )}
                   {mission !== SpyMission.UNSPECIFIED && (
                     <button
                       type="button"
                       className="button quiet"
-                      aria-label={`Recall spy ${id}`}
+                      aria-label={t("espionage.recallSpy", { id })}
                       aria-disabled={waiting}
                       onClick={ask("recall")}
                     >
-                      Recall
+                      {t("espionage.recall")}
                     </button>
                   )}
                   <button
                     type="button"
                     className="button danger"
-                    aria-label={`Dismiss spy ${id}`}
+                    aria-label={t("espionage.dismissSpy", { id })}
                     aria-disabled={waiting}
                     onClick={ask("dismiss")}
                   >
-                    Dismiss
+                    {t("espionage.dismiss")}
                   </button>
-                  {waiting && <span className="hint">Waiting…</span>}
+                  {waiting && <span className="hint">{t("espionage.waiting")}</span>}
                 </div>
               )}
             </li>
@@ -272,10 +273,10 @@ function MissionForm({
       (at) =>
         [at.province, `${catalogue.province(at.province)} (${nationName(at.owner)})`] as const,
     )
-    .sort(([, a], [, b]) => a.localeCompare(b));
+    .sort(([, a], [, b]) => compareTexts(a, b));
   const nations = rivals
     .map((key) => [key, nationName(key)] as const)
-    .sort(([, a], [, b]) => a.localeCompare(b));
+    .sort(([, a], [, b]) => compareTexts(a, b));
   const technologies = inTreeOrder(catalogue.knowledge.techs)
     .filter((info) => {
       const { state } = standing(info, technology, year);
@@ -323,23 +324,26 @@ function MissionForm({
   }
 
   return (
-    <section aria-label="Plan a mission" {...around}>
+    <section aria-label={t("espionage.planAMission")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Plan a mission
+        {t("espionage.planAMission")}
       </h3>
-      {!spy && <p>No spy is free. Hire one, or recall one.</p>}
+      {!spy && <p>{t("espionage.noSpyIsFreeHireOne")}</p>}
       {spy && (
         <form className="stack" onSubmit={submit}>
           <Choice
-            label="Spy"
-            none="Choose a spy"
+            label={t("espionage.spy2")}
+            none={t("espionage.chooseASpy")}
             value={String(spy.id)}
             set={(value) => setChosen(Number(value))}
-            options={free.map(({ id, skill }) => [String(id), `Spy ${id}, skill ${skill}`])}
+            options={free.map(({ id, skill }) => [
+              String(id),
+              t("espionage.spySkill", { id, skill }),
+            ])}
           />
           <Choice
-            label="Mission"
-            none="Choose a mission"
+            label={t("espionage.mission")}
+            none={t("espionage.chooseAMission")}
             select={missionSelect}
             value={mission === undefined ? "" : wanted}
             set={setWanted}
@@ -348,67 +352,63 @@ function MissionForm({
           {inProvince && (
             <>
               <Choice
-                label="Province"
-                none="Choose a province"
+                label={t("espionage.province")}
+                none={t("espionage.chooseAProvince")}
                 value={offered(province, provinces)}
                 set={setProvince}
                 options={provinces}
               />
               <p className="hint">
                 {provinces.length > 0
-                  ? "Provinces of others that you have seen, with their owner at that time."
-                  : "You have seen no province of another nation yet."}
+                  ? t("espionage.provincesOfOthersThatYouHave")
+                  : t("espionage.youHaveSeenNoProvinceOf")}
               </p>
             </>
           )}
           {stealing && (
             <>
               <Choice
-                label="Nation"
-                none="Choose a nation"
+                label={t("espionage.nation")}
+                none={t("espionage.chooseANation")}
                 value={offered(nation, nations)}
                 set={setNation}
                 options={nations}
               />
               <Choice
-                label="Technology"
-                none="Choose a technology"
+                label={t("espionage.technology")}
+                none={t("espionage.chooseATechnology")}
                 value={offered(tech, technologies)}
                 set={setTech}
                 options={technologies}
               />
-              <p className="hint">
-                Technologies whose year has come and whose prerequisites you know.
-              </p>
+              <p className="hint">{t("espionage.technologiesWhoseYearHasComeAnd")}</p>
             </>
           )}
           {mission !== undefined && <p>{explainMission(mission)}</p>}
           {terms && (
             <>
               <dl className="facts">
-                <dt>Price</dt>
-                <dd>{formatMoney(terms.price)}, paid now and not paid back</dd>
-                <dt>Length</dt>
+                <dt>{t("espionage.price")}</dt>
+                <dd>{t("espionage.paidNowAndNotPaidBack", { price: formatMoney(terms.price) })}</dd>
+                <dt>{t("espionage.length")}</dt>
                 <dd>{formatMinutes(terms.minutes)}</dd>
                 {chance && (
                   <>
-                    <dt>Chance of success</dt>
+                    <dt>{t("espionage.chanceOfSuccess")}</dt>
                     <dd>{chance.successPercent}%</dd>
-                    <dt>Chance of capture</dt>
-                    <dd>at least {chance.leastCapturePercent}%</dd>
+                    <dt>{t("espionage.chanceOfCapture")}</dt>
+                    <dd>
+                      {t("espionage.atLeast", { leastCapturePercent: chance.leastCapturePercent })}
+                    </dd>
                   </>
                 )}
               </dl>
-              <p className="hint">
-                Nobody can know about the counter-spies of another nation, and they make capture
-                more likely. A captured spy is lost, the relation of the two nations gets worse, and
-                the other nation learns who sent the spy and on which kind of mission.
-              </p>
+              <p className="hint">{t("espionage.nobodyCanKnowAboutTheCounter")}</p>
             </>
           )}
           <div className="row">
             <button type="submit" className="button" aria-disabled={sending}>
-              Send on the mission
+              {t("espionage.sendOnTheMission")}
             </button>
           </div>
         </form>
@@ -421,9 +421,9 @@ function Reports({ espionage, minute, ...names }: Props & { minute: number }) {
   const reports = [...espionage.reports.values()].sort((a, b) => b.number - a.number);
   const shared: Names = names;
   return (
-    <section aria-label="Reports">
-      <h3>Reports</h3>
-      {reports.length === 0 && <p>There are no reports yet.</p>}
+    <section aria-label={t("espionage.reports")}>
+      <h3>{t("espionage.reports")}</h3>
+      {reports.length === 0 && <p>{t("espionage.thereAreNoReportsYet")}</p>}
       <ol className="entries">
         {reports.map((report) => (
           <li key={report.number}>

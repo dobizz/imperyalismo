@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
 import { Question } from "./Question";
@@ -26,26 +27,26 @@ export function Resign({
   };
   return (
     <>
-      <button type="button" className="button quiet" onClick={() => setAsking(true)}>
-        Resign…
+      <button
+        type="button"
+        className="button quiet"
+        aria-haspopup="dialog"
+        onClick={() => setAsking(true)}
+      >
+        {t("match.resign")}
       </button>
       {asking && (
         <Question
           {...{ bridge, close }}
-          title="Give up the match?"
-          yes="Yes, resign"
-          doing="Resigning…"
+          title={t("match.giveUpTheMatch")}
+          yes={t("match.yesResign")}
+          doing={t("match.resigning")}
           busy={orders.pending("resign").length > 0}
           problem={orders.problem}
           onYes={() => orders.send({ case: "resign", value: {} })}
         >
-          <p>
-            You lose at once. {nationName(nation)} becomes a minor nation that no player leads, its
-            army is dismissed and its treaties end.
-          </p>
-          <p className="blocked">
-            Nothing brings it back, and you can never join this match again.
-          </p>
+          <p>{t("match.youLoseAtOnceBecomesA", { nation: nationName(nation) })}</p>
+          <p className="blocked">{t("match.nothingBringsItBackAndYou")}</p>
         </Question>
       )}
     </>

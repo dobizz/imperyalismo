@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import type { View } from "../../net/view";
 import { useMapOverlay } from "../match/useMapOverlay";
@@ -53,7 +54,7 @@ export function useGovernance(
           setPicking(false);
           picked();
         } else {
-          setMissed("Choose a province of others whose town you know.");
+          setMissed(t("governance.chooseAProvinceOfOthersWhose"));
         }
       },
       signal,

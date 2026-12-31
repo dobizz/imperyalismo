@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { navigate } from "../../app/usePath";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import { request } from "../../net/api";
 import { type Details, isRefusal, matchApi } from "../lobby/lobby";
 import { useAction } from "../lobby/useAction";
 import { endTutorial } from "../tutorial/match";
-import { LEAVE, OFFER } from "../tutorial/words";
+import { LEAVE } from "../tutorial/words";
 import { Question } from "./Question";
 
 const refusals = {
-  match_closed: "You cannot leave now, because the match is just starting or is over.",
-  eliminated: "Your nation has lost this match, so there is nothing to leave.",
+  match_closed: t("match.youCannotLeaveNowBecauseThe"),
+  eliminated: t("match.yourNationHasLostThisMatch"),
 };
 
 /** A button to leave a match that goes on, which asks first. */
@@ -31,8 +32,13 @@ export function Leave({
   }
   return (
     <>
-      <button type="button" className="button quiet" onClick={() => setAsking(true)}>
-        {match.tutorial ? `${OFFER.end}…` : "Leave match…"}
+      <button
+        type="button"
+        className="button quiet"
+        aria-haspopup="dialog"
+        onClick={() => setAsking(true)}
+      >
+        {match.tutorial ? t("tutorial.endTheTutorialAsk") : t("match.leaveMatch")}
       </button>
       {asking && match.tutorial && (
         <SureOfTutorial {...{ bridge }} id={match.id} close={() => setAsking(false)} />
@@ -62,8 +68,8 @@ function SureOfTutorial(props: { id: string; bridge: EventBridge; close: () => v
     <Question
       {...{ busy, problem, bridge, close }}
       title={LEAVE.title}
-      yes="Yes, end it"
-      doing="Ending…"
+      yes={t("match.yesEndIt")}
+      doing={t("match.ending")}
       onYes={end}
     >
       <p>{LEAVE.text}</p>
@@ -89,19 +95,14 @@ function Sure(props: { id: string; name: string; bridge: EventBridge; close: () 
   return (
     <Question
       {...{ busy, problem, bridge, close }}
-      title="Leave the match?"
-      yes="Yes, leave"
-      doing="Leaving…"
+      title={t("match.leaveTheMatch")}
+      yes={t("match.yesLeave")}
+      doing={t("match.leaving")}
       onYes={leave}
     >
-      <p>
-        A computer player takes over {name} at once and plays on with everything it has. The match
-        no longer counts towards the number of matches you can be in.
-      </p>
-      <p>If you resign instead, {name} loses and becomes a minor nation that no player leads.</p>
-      <p className="blocked">
-        You can never return to this match, and you will not see its results.
-      </p>
+      <p>{t("match.aComputerPlayerTakesOverAt", { name })}</p>
+      <p>{t("match.ifYouResignInsteadLosesAnd", { name })}</p>
+      <p className="blocked">{t("match.youCanNeverReturnToThis")}</p>
     </Question>
   );
 }

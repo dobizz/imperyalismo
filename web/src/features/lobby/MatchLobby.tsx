@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "../../app/Link";
 import { navigate } from "../../app/usePath";
+import { formatFacts, t } from "../../i18n";
+import { Rich } from "../../i18n/Rich";
 import { request } from "../../net/api";
 import { ReportForm } from "../admin/ReportForm";
+import { SeatLetter, SeatLetters } from "../match/SeatLetter";
 import { resultsPage } from "../results/results";
 import { forgetInvite, inviteLink, join, readInvite, useInvite } from "./invite";
 import { JoinForm } from "./JoinForm";
@@ -46,7 +49,7 @@ export function MatchLobby({ id }: { id: string }) {
   }
   if (!match) {
     return error === undefined ? (
-      <p role="status">Loading the match…</p>
+      <p role="status">{t("lobby.loadingTheMatch")}</p>
     ) : (
       <p role="alert">{problemText(error)}</p>
     );
@@ -55,30 +58,29 @@ export function MatchLobby({ id }: { id: string }) {
     <>
       <PageHeading>{match.name}</PageHeading>
       <p className="hint">
-        {`${match.tutorial ? "Two days at most" : lengthText(match.duration_days)} · ${match.private ? "Private" : "Open to everyone"} · ${match.seats_taken} of ${match.max_seats} seats taken`}
+        {formatFacts([
+          match.tutorial ? t("lobby.twoDaysAtMost") : lengthText(match.duration_days),
+          match.private ? t("lobby.private") : t("lobby.openToEveryone"),
+          t("lobby.ofSeatsTaken", { taken: match.seats_taken, seats: match.max_seats }),
+        ])}
       </p>
       <p role="status">{latest}</p>
       {error !== undefined && <p role="alert">{problemText(error)}</p>}
-      {match.status === "cancelled" && <p className="notice">This match was cancelled.</p>}
+      {match.status === "cancelled" && <p className="notice">{t("lobby.thisMatchWasCancelled")}</p>}
       {match.status === "finished" && (
         <p className="notice">
-          This match is over.{" "}
+          {t("lobby.thisMatchIsOver")}{" "}
           {inMatch && match.ended_by && !match.tutorial && (
-            <Link to={resultsPage(id)}>See the results</Link>
+            <Link to={resultsPage(id)}>{t("lobby.seeTheResults")}</Link>
           )}
         </p>
       )}
-      {canJoinLate && (
-        <p className="notice">
-          This match is in progress. If you join, you take over a nation of a computer player as it
-          is. The game chooses which one.
-        </p>
-      )}
+      {canJoinLate && <p className="notice">{t("lobby.thisMatchIsInProgressIf")}</p>}
       {isUnderWay(match.status) && !canJoinLate && (
         <p className="notice">
-          {own?.eliminated ? "You have lost this match. " : "This match has started. "}
+          {own?.eliminated ? t("lobby.youHaveLostThisMatch") : t("lobby.thisMatchHasStarted")}{" "}
           <Link to={mapPage(id)}>
-            {own?.eliminated ? "See how it ended for you" : "Open the map"}
+            {own?.eliminated ? t("lobby.seeHowItEndedForYou") : t("lobby.openTheMap")}
           </Link>
         </p>
       )}
@@ -96,14 +98,14 @@ export function MatchLobby({ id }: { id: string }) {
         </>
       )}
       <p>
-        <Link to="/">All matches</Link>
+        <Link to="/">{t("lobby.allMatches")}</Link>
       </p>
     </>
   );
 }
 
 function problemText(error: unknown): string {
-  return isRefusal(error) ? explain(error) : "The game server cannot be reached. Trying again.";
+  return isRefusal(error) ? explain(error) : t("lobby.theGameServerCannotBeReached");
 }
 
 /** Follows the match: returns the latest news, and opens the map at the moment of the start. */
@@ -134,22 +136,28 @@ function Seats({ match, nationName }: { match: Details; nationName: (key: string
     if (key) {
       return nationName(key);
     }
-    return match.status === "lobby" ? "Random nation" : "No nation";
+    return match.status === "lobby" ? t("lobby.randomNation") : t("lobby.noNation");
   };
   return (
-    <section aria-labelledby="players">
-      <h3 id="players">Players</h3>
-      <ol className="seats">
-        {match.seats.map((seat) => (
-          <li key={seat.seat_no} value={seat.seat_no}>
-            <strong>{seatName(seat)}</strong>
-            {seat.you && " (you)"} <span className="hint">{nationText(seat.nation)}</span>
-            {seat.eliminated && " Has lost"}
-            {seat.seat_no === match.winner && " Has won"}
-          </li>
-        ))}
-      </ol>
-    </section>
+    <SeatLetters seats={match.seats}>
+      <section aria-labelledby="players">
+        <h3 id="players">{t("lobby.players")}</h3>
+        <ol className="seats">
+          {match.seats.map((seat) => (
+            <li key={seat.seat_no} value={seat.seat_no}>
+              {seat.nation && <SeatLetter nation={seat.nation} />}
+              <Rich
+                text={seat.you ? "lobby.seatOfYou" : "lobby.seatOf"}
+                values={{ name: <strong>{seatName(seat)}</strong> }}
+              />{" "}
+              <span className="hint">{nationText(seat.nation)}</span>
+              {seat.eliminated && <> {t("lobby.hasLost")}</>}
+              {seat.seat_no === match.winner && <> {t("lobby.hasWon")}</>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </SeatLetters>
   );
 }
 
@@ -176,7 +184,7 @@ function JoinButton({ id, onJoined }: { id: string; onJoined: (match: Details) =
   return (
     <>
       <button type="button" className="button" disabled={busy} onClick={enter}>
-        Join this match
+        {t("lobby.joinThisMatch")}
       </button>
       <p role="alert">{problem}</p>
     </>
@@ -189,22 +197,19 @@ function Unseen({ id, onJoined }: { id: string; onJoined: (match: Details) => vo
   if (invite?.id === id) {
     return (
       <>
-        <PageHeading>You are invited to a match</PageHeading>
-        <p>It is private, so you see who plays once you have joined.</p>
+        <PageHeading>{t("lobby.youAreInvitedToAMatch")}</PageHeading>
+        <p>{t("lobby.itIsPrivateSoYouSee")}</p>
         <JoinButton id={id} onJoined={onJoined} />
-        <Link to="/">All matches</Link>
+        <Link to="/">{t("lobby.allMatches")}</Link>
       </>
     );
   }
   return (
     <>
-      <PageHeading>This match cannot be shown</PageHeading>
-      <p>
-        It may have started, been cancelled, or be private. To join a private match, use the invite
-        link or code from its host.
-      </p>
+      <PageHeading>{t("lobby.thisMatchCannotBeShown")}</PageHeading>
+      <p>{t("lobby.itMayHaveStartedBeenCancelled")}</p>
       <JoinForm />
-      <Link to="/">All matches</Link>
+      <Link to="/">{t("lobby.allMatches")}</Link>
     </>
   );
 }
@@ -220,17 +225,17 @@ function InviteLink({ match }: { match: Details }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      setResult("Copied.");
+      setResult(t("lobby.copied"));
     } catch {
       // Browsers may refuse, and offer no clipboard at all without HTTPS.
       field.current?.select();
-      setResult("Your browser did not allow it. The link is selected, so copy it yourself.");
+      setResult(t("lobby.yourBrowserDidNotAllowIt"));
     }
   }
   return (
     <section aria-labelledby="invite-others">
-      <h3 id="invite-others">Invite others</h3>
-      <label htmlFor="invite-link">Invite link</label>
+      <h3 id="invite-others">{t("lobby.inviteOthers")}</h3>
+      <label htmlFor="invite-link">{t("lobby.inviteLink")}</label>
       <div className="row">
         <input
           id="invite-link"
@@ -240,13 +245,13 @@ function InviteLink({ match }: { match: Details }) {
           onFocus={(event) => event.currentTarget.select()}
         />
         <button type="button" className="button quiet" onClick={copy}>
-          Copy link
+          {t("lobby.copyLink")}
         </button>
       </div>
       <p role="status">{result}</p>
       {match.invite_code && (
         <p>
-          Or give them this code: <code>{match.invite_code}</code>
+          {t("lobby.orGiveThemThisCode")} <code>{match.invite_code}</code>
         </p>
       )}
     </section>
@@ -265,11 +270,9 @@ function Actions({ match, onChange }: { match: Details; onChange: (match: Detail
     });
   return (
     <section aria-labelledby="actions">
-      <h3 id="actions">{match.is_host ? "Start or cancel" : "Before the start"}</h3>
+      <h3 id="actions">{match.is_host ? t("lobby.startOrCancel") : t("lobby.beforeTheStart")}</h3>
       <p className="hint">
-        {match.is_host
-          ? "You are the host, so you start the match. Seats that nobody took stay empty."
-          : "The match begins when the host starts it. Keep this page open to go to the map then."}
+        {match.is_host ? t("lobby.youAreTheHostSoYou") : t("lobby.theMatchBeginsWhenTheHost")}
       </p>
       {asking ? (
         <Confirm busy={busy} onConfirm={leave} onKeep={() => setAsking(false)} />
@@ -277,7 +280,7 @@ function Actions({ match, onChange }: { match: Details; onChange: (match: Detail
         <div className="row">
           {match.is_host && (
             <button type="button" className="button" disabled={busy} onClick={start}>
-              Start the match
+              {t("lobby.startTheMatch")}
             </button>
           )}
           <button
@@ -286,7 +289,7 @@ function Actions({ match, onChange }: { match: Details; onChange: (match: Detail
             disabled={busy}
             onClick={match.is_host ? () => setAsking(true) : leave}
           >
-            {match.is_host ? "Cancel the match…" : "Leave the match"}
+            {match.is_host ? t("lobby.cancelTheMatch") : t("lobby.leaveTheMatch")}
           </button>
         </div>
       )}
@@ -302,7 +305,7 @@ function Confirm(props: { busy: boolean; onConfirm: () => void; onKeep: () => vo
   useEffect(() => keep.current?.focus(), []);
   return (
     <>
-      <p id="cancel-effect">This ends the match for everyone in it and cannot be undone.</p>
+      <p id="cancel-effect">{t("lobby.thisEndsTheMatchForEveryone")}</p>
       <div className="row">
         <button
           type="button"
@@ -311,7 +314,7 @@ function Confirm(props: { busy: boolean; onConfirm: () => void; onKeep: () => vo
           aria-describedby="cancel-effect"
           onClick={props.onKeep}
         >
-          Keep the match
+          {t("lobby.keepTheMatch")}
         </button>
         <button
           type="button"
@@ -319,7 +322,7 @@ function Confirm(props: { busy: boolean; onConfirm: () => void; onKeep: () => vo
           disabled={props.busy}
           onClick={props.onConfirm}
         >
-          Cancel it for everyone
+          {t("lobby.cancelItForEveryone")}
         </button>
       </div>
     </>

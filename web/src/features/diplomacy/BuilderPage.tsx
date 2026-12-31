@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { atStart, compareTexts, inText, t } from "../../i18n";
 import type { TreatyTerm } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import { formatMoney } from "../economy/amounts";
 import { listAmounts } from "../economy/catalogue";
@@ -72,15 +73,17 @@ export function BuilderPage(props: PageProps) {
   return (
     <section aria-labelledby={`${id}-title`} {...around}>
       <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>
-        {answers === undefined ? "Write a treaty" : `Answer ${name} with other terms`}
+        {answers === undefined
+          ? t("diplomacy.writeATreaty")
+          : t("diplomacy.answerWithOtherTerms", { name })}
       </h3>
       <form className="stack" noValidate onSubmit={submit}>
         {answers === undefined ? (
           <Select
-            label="With"
-            none="Choose a nation"
+            label={t("diplomacy.with")}
+            none={t("diplomacy.chooseANation")}
             value={nation}
-            problem={tried > 0 && !nation ? "Choose a nation." : ""}
+            problem={tried > 0 && !nation ? t("diplomacy.chooseANation2") : ""}
             set={(key) => setDraft(changeNation(draft, key))}
             options={othersOf(props)
               .filter((one) => !annexed.has(one.nation) && !eliminated.has(one.nation))
@@ -89,25 +92,29 @@ export function BuilderPage(props: PageProps) {
         ) : (
           <p className="notice">
             {answered
-              ? "Sending this ends their proposal."
-              : "Their proposal is gone. It was withdrawn or has lapsed, so it can no longer be answered."}
+              ? t("diplomacy.sendingThisEndsTheirProposal")
+              : t("diplomacy.theirProposalIsGoneItWas")}
           </p>
         )}
         <div className="columns">
-          {column("give", "You give")}
-          {column("get", "You get")}
-          {column("both", "Both of you")}
+          {column("give", t("diplomacy.youGive"))}
+          {column("get", t("diplomacy.youGet"))}
+          {column("both", t("diplomacy.bothOfYou"))}
         </div>
         {terms.some(({ kind }) => kind === "annexation") && (
-          <p className="hint">An annexation is the only term of its treaty.</p>
+          <p className="hint">{t("diplomacy.anAnnexationIsTheOnlyTerm")}</p>
         )}
-        {full && <p className="hint">A treaty has at most {rules.terms_maximum} terms.</p>}
+        {full && (
+          <p className="hint">
+            {t("diplomacy.aTreatyHasAtMostTerms", { most: rules.terms_maximum })}
+          </p>
+        )}
         {right.length > 0 && <Meaning {...{ props, terms: right, economy }} />}
         {tried > 0 && mistaken && (
           <p role="alert">
             {terms.length === 0
-              ? "Add at least one term."
-              : "Something is missing. Look at the fields above."}
+              ? t("diplomacy.addAtLeastOneTerm")
+              : t("diplomacy.somethingIsMissingLookAtThe")}
           </p>
         )}
         {warning && complete && asked === draft && !proposing && (
@@ -123,12 +130,12 @@ export function BuilderPage(props: PageProps) {
             onNo={() => setAsked(undefined)}
           >
             <p className="blocked">{warning.words}</p>
-            <p>This is so as soon as {name} signs your proposal. You are not asked again.</p>
+            <p>{t("diplomacy.thisIsSoAsSoonAs", { name })}</p>
           </Question>
         )}
         <div className="row">
           <button type="submit" className="button" aria-disabled={proposing}>
-            {answers === undefined ? "Send proposal" : "Send answer"}
+            {answers === undefined ? t("diplomacy.sendProposal") : t("diplomacy.sendAnswer")}
           </button>
           {!proposing && (terms.length > 0 || answers !== undefined) && (
             <button
@@ -139,10 +146,10 @@ export function BuilderPage(props: PageProps) {
                 setDraft(EMPTY_DRAFT);
               }}
             >
-              Start again
+              {t("diplomacy.startAgain")}
             </button>
           )}
-          {proposing && <span className="hint">Sent…</span>}
+          {proposing && <span className="hint">{t("diplomacy.sent")}</span>}
         </div>
       </form>
     </section>
@@ -162,19 +169,25 @@ function Meaning({
   const rules = catalogue.diplomacy;
   const needs = setAside(terms);
   const { nation } = diplomacy.draft;
-  const debts = hiddenDebts(terms, nation ? nationName(nation) : "the other nation");
+  const debts = hiddenDebts(terms, nation ? nationName(nation) : t("diplomacy.theOtherNation"));
   return (
-    <section aria-label="What it means" className="notice">
-      <h4>If {nation ? nationName(nation) : "they"} sign this</h4>
+    <section aria-label={t("diplomacy.whatItMeans")} className="notice">
+      <h4>
+        {nation
+          ? t("diplomacy.ifSignThis", { nation: nationName(nation) })
+          : t("diplomacy.ifTheySignThis")}
+      </h4>
       <Terms {...{ terms, catalogue, nationName }} />
       {debts && <p className="blocked">{debts}</p>}
       <p>
         {needs.length > 0
-          ? `Sending it sets aside ${listAmounts(needs, catalogue)} at once. You get that back if it is declined, withdrawn or lapses.`
-          : "Sending it sets nothing aside."}
-        {rules && ` It stays open for ${rules.proposal_hours} hours.`}
+          ? t("diplomacy.sendingItSetsAsideAtOnce", { needs: listAmounts(needs, catalogue) })
+          : t("diplomacy.sendingItSetsNothingAside")}{" "}
+        {rules && t("diplomacy.itStaysOpenForHours", { hours: rules.proposal_hours })}
       </p>
-      {economy && isShort(needs, economy) && <p className="blocked">That is more than you have.</p>}
+      {economy && isShort(needs, economy) && (
+        <p className="blocked">{t("diplomacy.thatIsMoreThanYouHave")}</p>
+      )}
     </section>
   );
 }
@@ -212,7 +225,7 @@ function Column({
       {!full && kinds.length > 0 && (
         <div className="row">
           <label className="unseen" htmlFor={id}>
-            Kind of term: {title}
+            {t("diplomacy.kindOfTerm", { title })}
           </label>
           <select id={id} value={kind} onChange={(event) => setWanted(event.target.value as Kind)}>
             {kinds.map((one) => (
@@ -229,7 +242,7 @@ function Column({
               setDraft(addTerm(draft, who, kind, catalogue.diplomacy));
             }}
           >
-            Add <span className="unseen">to: {title}</span>
+            {t("diplomacy.add")} <span className="unseen">{t("diplomacy.to", { title })}</span>
           </button>
         </div>
       )}
@@ -270,47 +283,57 @@ function Term({
   });
   const has =
     who === "give" && economy
-      ? `You have ${listAmounts(
-          [
-            {
-              good: term.good,
-              amount: term.good ? (economy.stock.get(term.good) ?? 0n) : economy.finances.money,
-            },
-          ],
-          catalogue,
-        )}.`
+      ? t("diplomacy.youHave", {
+          listAmounts: listAmounts(
+            [
+              {
+                good: term.good,
+                amount: term.good ? (economy.stock.get(term.good) ?? 0n) : economy.finances.money,
+              },
+            ],
+            catalogue,
+          ),
+        })
       : "";
-  const them = draft.nation ? nationName(draft.nation) : "the other nation";
+  const them = draft.nation ? nationName(draft.nation) : t("diplomacy.theOtherNation");
   const asset = (
     <>
       <Select
-        label="What"
-        none="Money"
+        label={t("diplomacy.what")}
+        none={t("diplomacy.money")}
         {...field("good")}
         options={[...catalogue.goods]
           .map((key) => [key, catalogue.good(key)] as const)
-          .sort(([, a], [, b]) => a.localeCompare(b))}
+          .sort(([, a], [, b]) => compareTexts(a, b))}
       />
-      <Text label={term.good ? "How much" : "How many ducats"} hint={has} {...field("amount")} />
+      <Text
+        label={term.good ? t("diplomacy.howMuch") : t("diplomacy.howManyDucats")}
+        hint={has}
+        {...field("amount")}
+      />
     </>
   );
   const schedule = (
     <>
-      <Text label="Every how many hours" {...field("every")} />
-      <Text label="How many times" {...field("times")} />
+      <Text label={t("diplomacy.everyHowManyHours")} {...field("every")} />
+      <Text label={t("diplomacy.howManyTimes")} {...field("times")} />
     </>
   );
   const parts: Record<Kind, ReactNode> = {
     payment: (
       <>
         {asset}
-        <Text label="After how many hours" hint="0 is at once." {...field("hours")} />
+        <Text
+          label={t("diplomacy.afterHowManyHours")}
+          hint={t("diplomacy.n0IsAtOnce")}
+          {...field("hours")}
+        />
       </>
     ),
     technology: (
       <Select
-        label="Technology"
-        none="Choose a technology"
+        label={t("diplomacy.technology")}
+        none={t("diplomacy.chooseATechnology")}
         {...field("technology")}
         options={technologies(who, technology, props)}
       />
@@ -324,19 +347,23 @@ function Term({
     loan: (
       <>
         <Text
-          label="How many ducats are lent"
-          hint={who === "give" && economy ? `You have ${formatMoney(economy.finances.money)}.` : ""}
+          label={t("diplomacy.howManyDucatsAreLent")}
+          hint={
+            who === "give" && economy
+              ? t("diplomacy.youHave2", { money: formatMoney(economy.finances.money) })
+              : ""
+          }
           {...field("amount")}
         />
-        <Text label="How many are paid back in all" {...field("repayment")} />
+        <Text label={t("diplomacy.howManyArePaidBackIn")} {...field("repayment")} />
         {schedule}
       </>
     ),
     embargo: (
       <>
         <Select
-          label="No trade with"
-          none="Choose a nation"
+          label={t("diplomacy.noTradeWith")}
+          none={t("diplomacy.chooseANation")}
           {...field("nation")}
           options={othersOf(props)
             .filter(({ nation }) => nation !== draft.nation)
@@ -345,41 +372,38 @@ function Term({
         <Hours {...field("hours")} />
       </>
     ),
-    embassy: <Hours hint="Each sees rough figures of the other." {...field("hours")} />,
-    tradeAgreement: <Hours hint="It needs embassies." {...field("hours")} />,
-    peace: <p className="hint">The war between you ends with the signature.</p>,
-    nonAggressionPact: <Hours hint="War needs a notice first." {...field("hours")} />,
-    defensivePact: <Hours hint="Each calls the other when attacked." {...field("hours")} />,
+    embassy: <Hours hint={t("diplomacy.eachSeesRoughFiguresOfThe")} {...field("hours")} />,
+    tradeAgreement: <Hours hint={t("diplomacy.itNeedsEmbassies")} {...field("hours")} />,
+    peace: <p className="hint">{t("diplomacy.theWarBetweenYouEndsWith")}</p>,
+    nonAggressionPact: <Hours hint={t("diplomacy.warNeedsANoticeFirst")} {...field("hours")} />,
+    defensivePact: (
+      <Hours hint={t("diplomacy.eachCallsTheOtherWhenAttacked")} {...field("hours")} />
+    ),
     vassalage: (
       <>
         <p className="hint">
           {who === "give"
-            ? `You become the vassal of ${them}`
-            : `${upper(them)} becomes your vassal`}
-          , without an end date.{" "}
-          {who === "give"
-            ? "You keep your nation, but cannot declare war or sign closer pacts, and those that you have end."
-            : "You are called to every war that somebody declares on them. If you refuse, they are free."}
+            ? t("diplomacy.youBecomeTheVassalOf", { them })
+            : t("diplomacy.becomesYourVassal", { them: atStart(them) })}
         </p>
-        <Text label="Tribute, in percent of the taxes" {...field("tribute")} />
+        <Text label={t("diplomacy.tributeInPercentOfTheTaxes")} {...field("tribute")} />
       </>
     ),
     annexation: (
       <p className={who === "give" ? "blocked" : "hint"}>
         {who === "give"
-          ? `Your nation ends. All its provinces, goods, money and units go to ${them}.`
-          : `${upper(them)} ends as a nation, and all it has goes to you, its debts too. Only a vassal can be annexed.`}
+          ? t("diplomacy.yourNationEndsAllItsProvinces", { them })
+          : t("diplomacy.endsAsANationAndAll", { them: atStart(them) })}
       </p>
     ),
-    alliance: (
-      <Hours
-        hint="Each calls the other to every war, and sees what they see."
-        {...field("hours")}
-      />
-    ),
+    alliance: <Hours hint={t("diplomacy.eachCallsTheOtherToEvery")} {...field("hours")} />,
   };
   return (
-    <fieldset ref={box} className="term" aria-label={`${title}: ${kindName(kind)}`}>
+    <fieldset
+      ref={box}
+      className="term"
+      aria-label={t("diplomacy.termOf", { title, kind: kindName(kind) })}
+    >
       <div className="row">
         <strong className="grow">{kindName(kind)}</strong>
         <button
@@ -387,15 +411,13 @@ function Term({
           className="button quiet"
           onClick={() => setDraft(removeTerm(draft, id))}
         >
-          Remove <span className="unseen">{kindName(kind).toLowerCase()}</span>
+          {t("diplomacy.remove")} <span className="unseen">{inText(kindName(kind))}</span>
         </button>
       </div>
       {parts[kind]}
     </fieldset>
   );
 }
-
-const upper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What the player can teach, or what they could learn next. Whether the others know it is not told. */
 function technologies(
@@ -408,8 +430,8 @@ function technologies(
     .filter(({ key, needs }) =>
       who === "give" ? known.has(key) : !known.has(key) && needs.every((need) => known.has(need)),
     )
-    .map(({ key, name, year }) => [key, `${name} (from ${year})`] as const)
-    .sort(([, a], [, b]) => a.localeCompare(b));
+    .map(({ key, name, year }) => [key, t("diplomacy.from", { name, year: String(year) })] as const)
+    .sort(([, a], [, b]) => compareTexts(a, b));
 }
 
 interface FieldProps {
@@ -420,7 +442,7 @@ interface FieldProps {
 }
 
 const Hours = (props: FieldProps & { hint?: string }) => (
-  <Text label="For how many hours" {...props} />
+  <Text label={t("diplomacy.forHowManyHours")} {...props} />
 );
 
 function Text({

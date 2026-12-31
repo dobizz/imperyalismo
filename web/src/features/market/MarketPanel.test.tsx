@@ -688,7 +688,7 @@ test("counts down until the embargo can change again", async () => {
   const partners = [{ ...partner, embargoChangeTick: at }];
   const same = market({ partners });
   await open(same, "Partners", economy(), 300);
-  expect(entry("Japan").textContent).toMatch("You can change this again in 12 h 0 min.");
+  expect(entry("Japan").textContent).toMatch("You can change this again in 12 h.");
   expect(off("Japan", "Close trade")).toBe("true");
   await press("Japan", "Close trade");
   expect(screen.queryByRole("button", { name: "Yes, close trade" })).toBeNull();

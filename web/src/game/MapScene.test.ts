@@ -4,12 +4,13 @@ import type { Box } from "./camera";
 import { EFFECTS } from "./effects";
 import type { FightEvent } from "./fights";
 import { SPRITES } from "./figures";
-import { HEX_WIDTH, hexCentre, WORLD_WIDTH } from "./hex";
+import { HEX_WIDTH, hexCentre, ROW_STEP, WORLD_WIDTH } from "./hex";
 import { DEPTH, MapScene, START_VIEW } from "./MapScene";
 import type { MapDrawing, SeenUnits } from "./mapSource";
 import { sound } from "./sound";
 import { fakeGraphics } from "./testGraphics";
 import { plainMap } from "./testMap";
+import { letterFrame } from "./unitSheet";
 import { hexIndex, type KnownMap, TERRAINS } from "./worldMap";
 
 type Handler = (...args: unknown[]) => void;
@@ -37,7 +38,14 @@ class FakeObject {
   tint = 0xffffff;
   alpha = 1;
   destroyed = false;
-  constructor(readonly label = "") {}
+  constructor(
+    readonly label = "",
+    public frame?: number,
+  ) {}
+  setFrame(frame: number) {
+    this.frame = frame;
+    return this;
+  }
   setVisible(visible: boolean) {
     this.visible = visible;
     return this;
@@ -141,6 +149,8 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const unitLayers: FakeObject[] = [];
   const texts: FakeObject[] = [];
   const images: FakeObject[] = [];
+  /** Of the nations, beside their towns and alone. */
+  const letters: FakeObject[] = [];
   /** The marks of fights. */
   const marks: FakeObject[] = [];
   const textures = new Map<string, ReturnType<typeof fakeTexture>>();
@@ -178,8 +188,11 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
     cache: { json: { get: () => ({ gules: "#c0392b", azure: "#2559a7" }) } },
     textures: { createCanvas, get: (key: string) => textures.get(key) ?? fakeTexture() },
     add: {
-      image: (_x: number, _y: number, key: string) =>
-        push(key === "effects" ? marks : images, new FakeObject(key)),
+      image: (_x: number, _y: number, key: string, frame?: number) =>
+        push(
+          key === "effects" ? marks : key === "units" ? letters : images,
+          new FakeObject(key, frame),
+        ),
       text: (_x: number, _y: number, text: string) => push(texts, new FakeObject(text)),
       graphics: () => graphics.shift()?.graphics,
       spriteGPULayer: (texture: string) => {
@@ -198,7 +211,7 @@ function start({ source = plainMap("ocean") as KnownMap | Error, keyboard = true
   const frame = (delta = 10) => scene.update(0, delta);
   return {
     ...{ bridge, controller, heard, scene, keys, layers, texts, images, input, load, main, seam },
-    ...{ scale, createCanvas, run, pointer, frame, unitLayers, orders, sieges, marks },
+    ...{ scale, createCanvas, run, pointer, frame, unitLayers, orders, sieges, marks, letters },
     show: (map: KnownMap) => drawing.showMap(map),
     showUnits: (units: SeenUnits) => drawing.showUnits(units),
     showFights: (events: readonly FightEvent[]) => drawing.showFights(events),
@@ -211,9 +224,12 @@ function push<T>(list: T[], item: T): T {
   return item;
 }
 
+/** Writes on the minimap. */
+const fillText = vi.fn();
 beforeEach(() => {
+  fillText.mockClear();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-    drawImage: () => {},
+    ...{ drawImage: () => {}, fillRect: () => {}, fillText },
   } as unknown as null);
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:,small");
   // jsdom has no media queries.
@@ -415,7 +431,7 @@ describe("drawing", () => {
     });
     showUnits(seen(182, 5));
     frame();
-    expect(live()).toHaveLength(2);
+    expect(live()).toHaveLength(3);
     expect(live()[0]).toMatchObject({ x: START_VIEW.x, tintTopLeft: 0xc0392b });
     now.mockReturnValue(10_200);
     showUnits(seen(183, 6));
@@ -525,6 +541,35 @@ describe("towns", () => {
     expect(texts.map(({ alpha }) => alpha)).toEqual([1, 0.6, 1]);
   });
 
+  test("have the letter of their owner, and far away each nation has one", async () => {
+    const source = { ...plainMap("plains"), towns: towns.slice(0, 4) };
+    for (const [i, owner] of [2, 2, 17].entries()) {
+      source.owner[hexIndex(180 + i, 46)] = owner;
+    }
+    const { run, frame, letters, input, pointer, show } = start({ source });
+    await run();
+    frame();
+    const seen = () =>
+      letters.filter(({ visible, destroyed }) => visible && !destroyed).map(({ frame }) => frame);
+    // Nobody without a seat has one.
+    expect(seen()).toEqual([letterFrame(2), letterFrame(2)]);
+    expect(fillText.mock.calls.map(([letter]) => letter)).toEqual(["B"]);
+    for (let i = 0; i < 6; i++) {
+      input.emit("wheel", pointer(640, 360), [], 0, 300);
+    }
+    frame();
+    expect(seen()).toEqual([letterFrame(2)]);
+
+    // Its land has a new owner, which the next overview shows.
+    vi.spyOn(performance, "now").mockReturnValue(performance.now() + 5000);
+    const next = { ...plainMap("plains"), towns: source.towns };
+    next.owner[hexIndex(180, 46)] = 3;
+    show(next);
+    frame();
+    frame();
+    expect(seen()).toEqual([letterFrame(3)]);
+  });
+
   test("go away when a new map does not have them", async () => {
     const [stays, goes] = towns;
     if (!stays || !goes) {
@@ -592,6 +637,24 @@ describe("the camera", () => {
     input.emit("wheel", pointer(640, 360), [], 0, -100);
     frame();
     expect(main.zoom).toBeGreaterThan(START_VIEW.zoom);
+  });
+
+  test("the keyboard zooms, and goes from hex to hex", async () => {
+    const { run, frame, bridge, main } = start();
+    await run();
+    bridge.emit("step", { x: 1, y: -1 });
+    frame();
+    expect(main.centre.x).toBeCloseTo(START_VIEW.x + HEX_WIDTH);
+    expect(main.centre.y).toBeCloseTo(START_VIEW.y - ROW_STEP);
+    const { x } = main.centre;
+    bridge.emit("zoom", 1.25);
+    frame();
+    expect(main.zoom).toBeCloseTo(1.25 * START_VIEW.zoom);
+    expect(main.centre.x).toBeCloseTo(x);
+    bridge.emit("inputEnabled", false);
+    bridge.emit("zoom", 1.25);
+    frame();
+    expect(main.zoom).toBeCloseTo(1.25 * START_VIEW.zoom);
   });
 
   test("tells the minimap when the view or the screen changes", async () => {
@@ -679,6 +742,23 @@ describe("orders", () => {
       ...{ own: [], second: true, add: true, touch: true },
     });
     expect(said.clicked.mock.lastCall?.[0].hex).not.toBe(HOME);
+  });
+
+  test("the keyboard points at the middle of the screen, and clicks there", async () => {
+    const { frame, bridge, said } = await orders();
+    bridge.emit("aiming", true);
+    expect(said.hovered).toHaveBeenLastCalledWith({ hex: HOME, second: false });
+    bridge.emit("clickMiddle", { add: true });
+    expect(said.clicked).toHaveBeenLastCalledWith({
+      ...{ hex: HOME, own: [1n], second: false, add: true, touch: false },
+    });
+    bridge.emit("step", { x: 1, y: 0 });
+    frame();
+    expect(said.hovered).toHaveBeenLastCalledWith({ hex: HOME + 1, second: false });
+    bridge.emit("aiming", false);
+    bridge.emit("step", { x: 1, y: 0 });
+    frame();
+    expect(said.hovered).toHaveBeenCalledTimes(2);
   });
 
   test("a drag moves the camera and is no click", async () => {

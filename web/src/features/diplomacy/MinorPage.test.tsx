@@ -93,7 +93,7 @@ test("minor nations are a group of their own, in order of their names", async ()
   const list = within(part("Minor nations")).getAllByRole("listitem");
   expect(list.map(({ textContent }) => textContent)).toEqual([
     "Brunei Minor nation AboutIt has joined another nation.",
-    "Kilwa Minor nation AboutFavour: 3 of 100. You are behind: another nation has more favour.You are at war.",
+    "Kilwa Minor nation AboutFavour: 3 of 100. You are behind: another nation has more favour. You are at war.",
     "Scotland Minor nation AboutFavour: 40 of 100. You are ahead: no other nation has as much favour. You pay 150 ducats an hour.",
   ]);
   expect(part("Nations").textContent).toContain("Mali");

@@ -4,6 +4,7 @@
  */
 import { distance } from "../../game/path";
 import { hexIndex, MAP_COLUMNS } from "../../game/worldMap";
+import { t } from "../../i18n";
 import type { PactKind } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Intention } from "../../net/matchStore";
 import type { Unit, View } from "../../net/view";
@@ -103,8 +104,8 @@ export function offersFor(
 
 /** Why a place does not fit an order, for the player. */
 const MISSES: Partial<Record<Mode, string>> = {
-  attack: "There is no foreign unit that you see there.",
-  embark: "There is no ship of yours there that takes units aboard.",
+  attack: t("units.thereIsNoForeignUnitThat"),
+  embark: t("units.thereIsNoShipOfYours"),
 };
 
 /** What a click on a hex means for an order, or why it means nothing. */
@@ -160,7 +161,7 @@ export function choicesFor(
     const steps = away(target.hex);
     choices.push({
       target,
-      name: `${name}, ${steps} ${steps === 1 ? "hex" : "hexes"} away`,
+      name: t("units.away", { name, steps }),
       steps,
     });
   };
@@ -170,14 +171,14 @@ export function choicesFor(
     const name = names.unit(type);
     if (mode === "attack") {
       if (owner !== view.nation) {
-        add(target, `${names.nation(owner)}: ${name}`);
+        add(target, t("units.unitOf", { nation: names.nation(owner), unit: name }));
       }
     } else if (owner === view.nation && !selected.has(id) && aboard === undefined) {
       const places = carries.get(type);
       if (mode === "guard") {
         add(target, name);
       } else if (mode === "embark" && places !== undefined) {
-        add(target, `${name}, ${load(id)} of ${places} places taken`);
+        add(target, t("units.ofPlacesTaken", { name, taken: load(id), places }));
       }
     }
   }

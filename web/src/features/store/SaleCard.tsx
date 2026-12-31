@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { t } from "../../i18n";
 import { request } from "../../net/api";
 import { moment } from "../admin/moderation";
 import { Outcome } from "../admin/Outcome";
@@ -45,7 +46,11 @@ export function SaleCard({ sale, onChange }: Props) {
         </ul>
       )}
       <p className="hint">
-        {`${formatPrice(sale.price)} with ${sale.seller} · Ordered on ${moment(sale.created_at)}`}
+        {t("store.withOrderedOn", {
+          price: formatPrice(sale.price),
+          seller: sale.seller,
+          createdat: moment(sale.created_at),
+        })}
       </p>
       {done && <Outcome text={CANCELLED} />}
       {sale.renews && !sale.can_cancel && <p>{cannotCancelText(sale.seller)}</p>}
@@ -56,7 +61,7 @@ export function SaleCard({ sale, onChange }: Props) {
           aria-describedby={id}
           onClick={() => setAsking(true)}
         >
-          Cancel the subscription
+          {t("store.cancelTheSubscription")}
         </button>
       )}
       {sale.can_cancel && asking && (
@@ -75,11 +80,11 @@ export function SaleCard({ sale, onChange }: Props) {
 function rightText({ state, from, until }: Right): string {
   switch (state) {
     case "later":
-      return `from ${moment(from)}`;
+      return t("store.from", { from: moment(from) });
     case "over":
-      return "over";
+      return t("store.over");
     default:
-      return until ? `until ${moment(until)}` : "";
+      return until ? t("store.until", { until: moment(until) }) : "";
   }
 }
 
@@ -98,15 +103,15 @@ function Question({ text, problem, busy, onYes, onNo }: QuestionProps) {
   useEffect(() => box.current?.focus(), []);
   return (
     <fieldset className="notice" ref={box} tabIndex={-1} aria-describedby={id}>
-      <legend>Cancel this subscription?</legend>
+      <legend>{t("store.cancelThisSubscription")}</legend>
       <p id={id}>{text}</p>
       <p role="alert">{problem}</p>
       <div className="row">
         <button type="button" className="button" disabled={busy} onClick={onYes}>
-          Yes, cancel it
+          {t("store.yesCancelIt")}
         </button>
         <button type="button" className="button quiet" disabled={busy} onClick={onNo}>
-          No, keep it
+          {t("store.noKeepIt")}
         </button>
       </div>
     </fieldset>

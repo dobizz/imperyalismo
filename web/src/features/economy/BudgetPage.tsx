@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
+import { t } from "../../i18n";
 import { SolvencyStage } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import type { Economy } from "../../net/view";
-import { formatChange, formatMoney } from "./amounts";
+import { formatMinutes } from "../technology/time";
+import { formatMoney, formatMoneyChange } from "./amounts";
 import { type Catalogue, joined } from "./catalogue";
 import { FlowList, netOf } from "./FlowList";
 import { shortages } from "./shortages";
@@ -27,29 +29,31 @@ export function BudgetPage({
   return (
     <>
       <dl className="facts">
-        <dt>State</dt>
+        <dt>{t("economy.state")}</dt>
         <dd className={stage === SolvencyStage.SOLVENT ? undefined : "blocked"}>
           {describeStage(stage)}
           {bankruptTick > 0 && <Countdown store={store} until={bankruptTick} />}
         </dd>
-        <dt>Money</dt>
+        <dt>{t("economy.money")}</dt>
         <dd>{formatMoney(money)}</dd>
-        <dt>Debt</dt>
+        <dt>{t("economy.debt")}</dt>
         <dd>{formatMoney(debt)}</dd>
-        <dt>Credit limit</dt>
+        <dt>{t("economy.creditLimit")}</dt>
         <dd>
           {formatMoney(creditLimit)}
-          <p className="hint">With more debt than this, the nation is insolvent.</p>
+          <p className="hint">{t("economy.withMoreDebtThanThisThe")}</p>
         </dd>
-        <dt>Average income</dt>
-        <dd>{formatMoney(income)} an hour</dd>
-        <dt>Last minute</dt>
+        <dt>{t("economy.averageIncome")}</dt>
+        <dd>{t("economy.anHour", { income: formatMoney(income) })}</dd>
+        <dt>{t("economy.lastMinute")}</dt>
         <dd>
-          {formatChange(netOf(flows))} ducats
+          {formatMoneyChange(netOf(flows))}
           <FlowList flows={flows} />
         </dd>
       </dl>
-      {waiting && <p className="blocked">Too little money for: {joined(waiting)}</p>}
+      {waiting && (
+        <p className="blocked">{t("economy.tooLittleMoneyFor", { orders: joined(waiting) })}</p>
+      )}
     </>
   );
 }
@@ -59,11 +63,5 @@ function Countdown({ store, until }: { store: MatchStore; until: number }) {
   const minutes = useSyncExternalStore(store.subscribe, () =>
     Math.max(0, Math.ceil((until - (store.getState().view?.tick ?? until)) / TICKS_PER_MINUTE)),
   );
-  return (
-    <p>
-      Bankrupt in {Math.floor(minutes / 60)} h {minutes % 60} min, unless the debt falls below the
-      credit limit. Then all your open offers are cancelled, and as many of your goods are sold as
-      it takes to pay the debt. If that is not enough, you lose the game.
-    </p>
-  );
+  return <p>{t("economy.bankruptInHMinUnlessThe", { time: formatMinutes(minutes) })}</p>;
 }

@@ -1,4 +1,7 @@
+import type { ReactNode } from "react";
 import { type FormEvent, useId } from "react";
+import { atStart, compareTexts, t } from "../../i18n";
+import { Rich } from "../../i18n/Rich";
 import {
   type Congress,
   type Resolution,
@@ -6,6 +9,7 @@ import {
   type ResolutionResult,
   ResolutionVerdict,
 } from "../../net/gen/imperyalismo/v1/congress_pb";
+import { formatShare } from "../economy/amounts";
 import { AboutNames } from "../encyclopedia/NameLink";
 import { useFallbackFocus } from "../market/shared";
 import { TICKS_PER_MINUTE } from "../technology/time";
@@ -18,7 +22,7 @@ const { EMBARGO, CLAIM, CONDEMNATION } = ResolutionKind;
 export function CongressPage(props: PageProps) {
   const { congress, own } = props;
   if (!congress) {
-    return <p>This match has no Congress.</p>;
+    return <p>{t("diplomacy.thisMatchHasNoCongress")}</p>;
   }
   const { motion, inForce, last, session } = congress;
   const votes = congress.delegates.some(({ nation }) => nation === own);
@@ -36,9 +40,6 @@ export function CongressPage(props: PageProps) {
 
 type WithCongress = PageProps & { congress: Congress };
 
-const count = (votes: number) => (votes === 1 ? "1 vote" : `${votes} votes`);
-const sentence = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
-
 /** Whether there are too few nations left for a vote. */
 const tooFew = ({ delegates }: Congress, { congress }: PageProps["catalogue"]) =>
   congress !== undefined && delegates.length < congress.nations_minimum;
@@ -47,34 +48,40 @@ function Schedule({ congress, catalogue, minute, own }: WithCongress) {
   const { session, voteTick, decideTick, motion, delegates } = congress;
   const rules = catalogue.congress;
   return (
-    <section aria-label="Congress">
-      <h3>Congress</h3>
+    <section aria-label={t("diplomacy.congress")}>
+      <h3>{t("diplomacy.congress")}</h3>
       {session === 0 ? (
-        <p>No other Congress follows before the match ends.</p>
+        <p>{t("diplomacy.noOtherCongressFollowsBeforeThe")}</p>
       ) : motion ? (
-        <p>The Congress votes. The result follows in {timeTo(decideTick, minute)}.</p>
+        <p>
+          {t("diplomacy.theCongressVotesTheResultFollows", {
+            decideTick: timeTo(decideTick, minute),
+          })}
+        </p>
       ) : voteTick >= minute * TICKS_PER_MINUTE ? (
         <p>
-          Nations can propose resolutions for another {timeTo(voteTick, minute)}. Then one of them
-          comes to a vote.
+          {t("diplomacy.nationsCanProposeResolutionsForAnother", {
+            voteTick: timeTo(voteTick, minute),
+          })}
         </p>
       ) : (
-        <p>
-          There is nothing to vote on this time. Nations can propose resolutions again in{" "}
-          {timeTo(decideTick, minute)}.
-        </p>
+        <p>{t("diplomacy.thereIsNothingToVoteOn", { decideTick: timeTo(decideTick, minute) })}</p>
       )}
       <p className="hint">
-        {rules && `The nations vote every ${rules.years} years of the game. `}A nation has as many
-        votes as reputation{rules && `, but at least ${rules.votes_minimum}`}. A resolution needs
-        more votes for it than against it, and takes effect at once.
+        {rules && t("diplomacy.theNationsVoteEveryYearsOf", { years: rules.years })}{" "}
+        {rules
+          ? t("diplomacy.aNationHasAsManyVotesAtLeast", { least: rules.votes_minimum })
+          : t("diplomacy.aNationHasAsManyVotes")}{" "}
+        {t("diplomacy.aResolutionNeedsMoreVotesFor")}
       </p>
       {rules && tooFew(congress, catalogue) && (
         <p className="blocked">
-          There is no vote with fewer than {rules.nations_minimum} nations of players.
+          {t("diplomacy.thereIsNoVoteWithFewer", { least: rules.nations_minimum })}
         </p>
       )}
-      {!delegates.some(({ nation }) => nation === own) && <p>Your nation has no vote.</p>}
+      {!delegates.some(({ nation }) => nation === own) && (
+        <p>{t("diplomacy.yourNationHasNoVote")}</p>
+      )}
     </section>
   );
 }
@@ -88,15 +95,22 @@ function effectOf(
   const rules = catalogue.congress;
   switch (kind) {
     case EMBARGO:
-      return `Until the next Congress has voted, no nation of a player trades with ${onUs ? "you" : "them"}. Treaties and relations stay as they are, goods under way arrive, and minor nations may still trade.`;
+      return onUs
+        ? t("diplomacy.nobodyTradesWithYou")
+        : t("diplomacy.untilTheNextCongressHasVoted");
     case CLAIM:
-      return `Until the next Congress has voted, the province costs the claimant ${
-        rules ? `only ${rules.claim_percent}% of its points` : "fewer points"
-      } in a peace conference. It does not change hands by itself.`;
-    case CONDEMNATION:
-      return `${onUs ? "You" : "They"} lose reputation${
-        rules ? ` (${signed(rules.reputation_condemned)})` : ""
-      }, and with it votes, once.`;
+      return rules
+        ? t("diplomacy.theClaimCostsPercent", { percent: formatShare(10 * rules.claim_percent) })
+        : t("diplomacy.untilTheNextCongressHasVoted2");
+    case CONDEMNATION: {
+      if (!rules) {
+        return onUs ? t("diplomacy.youLoseReputation") : t("diplomacy.theyLoseReputation");
+      }
+      const points = signed(rules.reputation_condemned);
+      return onUs
+        ? t("diplomacy.youLoseReputationOf", { points })
+        : t("diplomacy.theyLoseReputationOf", { points });
+    }
     default:
       return "";
   }
@@ -104,11 +118,13 @@ function effectOf(
 
 function InForce({ congress, law, minute, ...props }: WithCongress & { law: Resolution }) {
   return (
-    <section aria-label="In force">
-      <h3>In force</h3>
+    <section aria-label={t("diplomacy.inForce")}>
+      <h3>{t("diplomacy.inForce")}</h3>
       <p className={law.nation === props.own ? "blocked" : undefined}>
-        {sentence(describeResolution(law, props, props.own))}, for another{" "}
-        {timeTo(congress.untilTick, minute)}.
+        {t("diplomacy.forAnother", {
+          law: atStart(describeResolution(law, props, props.own)),
+          time: timeTo(congress.untilTick, minute),
+        })}
       </p>
       <p className="hint">{effectOf(law.kind, props, law.nation === props.own)}</p>
     </section>
@@ -119,28 +135,32 @@ function Vote({ congress, motion, ...props }: WithCongress & { motion: Resolutio
   const { heading, around } = useFallbackFocus();
   const { own, nationName, diplomacy } = props;
   const { favour, mayVote, silentFavour, session } = congress;
-  const by = motion.proposer === own ? "you" : nationName(motion.proposer);
   const [ally, enemy] = [nationName(motion.proposer), nationName(motion.nation)];
   const busy = diplomacy.voting;
   return (
-    <section aria-label="The vote" {...around}>
+    <section aria-label={t("diplomacy.theVote")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        The vote
+        {t("diplomacy.theVote")}
       </h3>
       <p className={motion.nation === own ? "blocked" : undefined}>
-        <strong>{sentence(describeResolution(motion, props, own))}</strong>, proposed by {by}.
+        <ProposedBy
+          who={motion.proposer === own ? undefined : nationName(motion.proposer)}
+          resolution={<strong>{atStart(describeResolution(motion, props, own))}</strong>}
+        />
       </p>
       <p className="hint">{effectOf(motion.kind, props, motion.nation === own)}</p>
-      {motion.proposer === own && <p>You vote for it, because you proposed it.</p>}
-      {motion.nation === own && <p>You vote against it, because it is about you.</p>}
+      {motion.proposer === own && <p>{t("diplomacy.youVoteForItBecauseYou")}</p>}
+      {motion.nation === own && <p>{t("diplomacy.youVoteAgainstItBecauseIt")}</p>}
       {mayVote && (
         <>
           <p role="status">
             {favour === undefined
-              ? `You have not voted. If you stay silent, your nation votes ${
-                  silentFavour ? "for" : "against"
-                } it, because its relation with ${ally} is ${silentFavour ? "better than" : "no better than"} that with ${enemy}.`
-              : `You have voted ${favour ? "for" : "against"} it. You can change that until the end.`}
+              ? silentFavour
+                ? t("diplomacy.silenceIsFor", { ally, enemy })
+                : t("diplomacy.silenceIsAgainst", { ally, enemy })
+              : favour
+                ? t("diplomacy.youHaveVotedForIt")
+                : t("diplomacy.youHaveVotedAgainstIt")}
           </p>
           <div className="row">
             {[true, false].map((choice) => {
@@ -154,17 +174,15 @@ function Vote({ congress, motion, ...props }: WithCongress & { motion: Resolutio
                   aria-disabled={busy}
                   onClick={() => busy || chosen || diplomacy.castVote(session, choice)}
                 >
-                  {choice ? "Vote for it" : "Vote against it"}
+                  {choice ? t("diplomacy.voteForIt") : t("diplomacy.voteAgainstIt")}
                 </button>
               );
             })}
-            {busy && <span className="hint">Sent…</span>}
+            {busy && <span className="hint">{t("diplomacy.sent")}</span>}
           </div>
         </>
       )}
-      <p className="hint">
-        Nobody sees how others vote until the result, which names the vote of every nation.
-      </p>
+      <p className="hint">{t("diplomacy.nobodySeesHowOthersVoteUntil")}</p>
     </section>
   );
 }
@@ -180,19 +198,21 @@ function Proposals({ congress, votes, ...props }: WithCongress & { votes: boolea
     return null;
   }
   return (
-    <section aria-label="Resolutions" {...around}>
+    <section aria-label={t("diplomacy.resolutions")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Resolutions
+        {t("diplomacy.resolutions")}
       </h3>
-      {proposals.length === 0 && <p>Nobody has proposed anything yet.</p>}
+      {proposals.length === 0 && <p>{t("diplomacy.nobodyHasProposedAnythingYet")}</p>}
       <ol className="entries">
         {proposals.map((one, place) => (
           <li key={one.proposer}>
             <p className={one.nation === own ? "blocked" : undefined}>
-              {sentence(describeResolution(one, props, own))}, proposed by{" "}
-              {one.proposer === own ? "you" : nationName(one.proposer)}.
+              <ProposedBy
+                who={one.proposer === own ? undefined : nationName(one.proposer)}
+                resolution={atStart(describeResolution(one, props, own))}
+              />
               {place === 0 && !tooFew(congress, props.catalogue) && (
-                <strong> This one would come to a vote now.</strong>
+                <strong> {t("diplomacy.thisOneWouldComeToA")}</strong>
               )}
             </p>
             {one.proposer === own && (
@@ -202,25 +222,22 @@ function Proposals({ congress, votes, ...props }: WithCongress & { votes: boolea
                 aria-disabled={busy}
                 onClick={() => busy || diplomacy.withdrawResolution()}
               >
-                Withdraw your resolution
+                {t("diplomacy.withdrawYourResolution")}
               </button>
             )}
           </li>
         ))}
       </ol>
-      <p className="hint">
-        First comes the nation that has brought the fewest resolutions to a vote, then the one with
-        the highest reputation.
-      </p>
+      <p className="hint">{t("diplomacy.firstComesTheNationThatHas")}</p>
       {votes && <ResolutionForm {...props} congress={congress} mine={mine} />}
     </section>
   );
 }
 
 const KINDS = [
-  [EMBARGO, "An embargo on a nation"],
-  [CLAIM, "A claim to a province"],
-  [CONDEMNATION, "A condemnation of a nation"],
+  [EMBARGO, t("diplomacy.anEmbargoOnANation")],
+  [CLAIM, t("diplomacy.aClaimToAProvince")],
+  [CONDEMNATION, t("diplomacy.aCondemnationOfANation")],
 ] as const;
 
 function ResolutionForm({ congress, mine, ...props }: WithCongress & { mine: boolean }) {
@@ -229,13 +246,16 @@ function ResolutionForm({ congress, mine, ...props }: WithCongress & { mine: boo
   const { resolution: draft, setResolution: change, resolving: busy } = diplomacy;
   const claims = congress.claims.map(({ province, nation }) => ({
     key: province,
-    name: `${catalogue.province(province)}, held by ${nationName(nation)}`,
+    name: t("diplomacy.heldBy", {
+      province: catalogue.province(province),
+      nation: nationName(nation),
+    }),
   }));
   const nations = congress.delegates
     .filter(({ nation }) => nation !== own)
     .map(({ nation }) => ({ key: nation, name: nationName(nation) }));
   const claiming = draft.kind === CLAIM;
-  const choices = (claiming ? claims : nations).sort((a, b) => a.name.localeCompare(b.name));
+  const choices = (claiming ? claims : nations).sort((a, b) => compareTexts(a.name, b.name));
   // What was chosen may not be there any more.
   const wanted = claiming ? draft.province : draft.nation;
   const chosen = choices.some(({ key }) => key === wanted) ? wanted : "";
@@ -246,9 +266,11 @@ function ResolutionForm({ congress, mine, ...props }: WithCongress & { mine: boo
     }
   };
   return (
-    <form className="stack" onSubmit={submit} aria-label="Your resolution">
+    <form className="stack" onSubmit={submit} aria-label={t("diplomacy.yourResolution")}>
       <fieldset>
-        <legend>{mine ? "Propose something else instead" : "Propose a resolution"}</legend>
+        <legend>
+          {mine ? t("diplomacy.proposeSomethingElseInstead") : t("diplomacy.proposeAResolution")}
+        </legend>
         {KINDS.map(([kind, name]) => (
           <label key={kind} className="choice">
             <input
@@ -263,13 +285,12 @@ function ResolutionForm({ congress, mine, ...props }: WithCongress & { mine: boo
       </fieldset>
       <p className="hint">{effectOf(draft.kind, props)}</p>
       {claiming && claims.length === 0 ? (
-        <p>
-          You have no claim. One is to a province that was yours at the start or that was taken from
-          you, while the nation of another player holds it as far as you know.
-        </p>
+        <p>{t("diplomacy.youHaveNoClaimOneIs")}</p>
       ) : (
         <div>
-          <label htmlFor={`${id}-choice`}>{claiming ? "Which province" : "Which nation"}</label>
+          <label htmlFor={`${id}-choice`}>
+            {claiming ? t("diplomacy.whichProvince") : t("diplomacy.whichNation")}
+          </label>
           <select
             id={`${id}-choice`}
             required
@@ -278,7 +299,7 @@ function ResolutionForm({ congress, mine, ...props }: WithCongress & { mine: boo
               change({ ...draft, [claiming ? "province" : "nation"]: event.target.value })
             }
           >
-            <option value="">Choose one</option>
+            <option value="">{t("diplomacy.chooseOne")}</option>
             {choices.map(({ key, name }) => (
               <option key={key} value={key}>
                 {name}
@@ -289,23 +310,30 @@ function ResolutionForm({ congress, mine, ...props }: WithCongress & { mine: boo
         </div>
       )}
       <p className="hint">
-        Every nation sees your resolution, and who proposed it.
-        {claiming && " So all learn who holds that province."}
+        {t("diplomacy.everyNationSeesYourResolutionAnd")}{" "}
+        {claiming && t("diplomacy.soAllLearnWhoHoldsThat")}
       </p>
       <div className="row">
         <button type="submit" className="button" aria-disabled={busy || !chosen}>
-          Propose it
+          {t("diplomacy.proposeIt")}
         </button>
-        {busy && <span className="hint">Sent…</span>}
+        {busy && <span className="hint">{t("diplomacy.sent")}</span>}
       </div>
     </form>
   );
 }
 
-const VERDICTS: Partial<Record<ResolutionVerdict, string>> = {
-  [ResolutionVerdict.ADOPTED]: "was adopted",
-  [ResolutionVerdict.REJECTED]: "was rejected",
-};
+/** The last resolution and what became of it, in a sentence. */
+function describeVerdict(verdict: ResolutionVerdict, resolution: string): string {
+  switch (verdict) {
+    case ResolutionVerdict.ADOPTED:
+      return t("diplomacy.wasAdopted", { resolution });
+    case ResolutionVerdict.REJECTED:
+      return t("diplomacy.wasRejected", { resolution });
+    default:
+      return t("diplomacy.cameToNoResultBecauseA", { resolution });
+  }
+}
 
 function LastResult({ last, ...props }: PageProps & { last: ResolutionResult }) {
   const { nationName, own } = props;
@@ -315,13 +343,11 @@ function LastResult({ last, ...props }: PageProps & { last: ResolutionResult }) 
     return { side, sum: side.reduce((sum, one) => sum + one.votes, 0) };
   };
   return (
-    <section aria-label="The last vote">
-      <h3>The last vote</h3>
+    <section aria-label={t("diplomacy.theLastVote")}>
+      <h3>{t("diplomacy.theLastVote")}</h3>
       <p>
-        {resolution && sentence(describeResolution(resolution, props, own))}{" "}
-        {VERDICTS[verdict] ??
-          "came to no result, because a nation in it lost the game or too few were left"}
-        .
+        {resolution &&
+          describeVerdict(verdict, atStart(describeResolution(resolution, props, own)))}
       </p>
       {votes.length > 0 && (
         <dl className="facts">
@@ -330,13 +356,18 @@ function LastResult({ last, ...props }: PageProps & { last: ResolutionResult }) 
             return (
               <div key={String(favour)} className="fact-row">
                 <dt>
-                  {favour ? "For" : "Against"}: {count(sum)}
+                  {favour
+                    ? t("diplomacy.votesFor", { votes: sum })
+                    : t("diplomacy.votesAgainst", { votes: sum })}
                 </dt>
                 <dd>
                   <ul className="summary">
                     {side.map(({ nation, votes }) => (
                       <li key={nation}>
-                        {nation === own ? "You" : nationName(nation)}: {votes}
+                        {t("diplomacy.nationWith", {
+                          nation: nation === own ? t("diplomacy.you") : nationName(nation),
+                          what: votes,
+                        })}
                       </li>
                     ))}
                   </ul>
@@ -352,19 +383,31 @@ function LastResult({ last, ...props }: PageProps & { last: ResolutionResult }) 
 
 function Delegates({ congress, nationName, own }: WithCongress) {
   const list = [...congress.delegates].sort(
-    (a, b) => b.votes - a.votes || nationName(a.nation).localeCompare(nationName(b.nation)),
+    (a, b) => b.votes - a.votes || compareTexts(nationName(a.nation), nationName(b.nation)),
   );
   return (
-    <section aria-label="Votes of the nations">
-      <h3>Votes of the nations</h3>
+    <section aria-label={t("diplomacy.votesOfTheNations")}>
+      <h3>{t("diplomacy.votesOfTheNations")}</h3>
       <ul className="summary">
         {list.map(({ nation, votes, wins }) => (
           <li key={nation}>
-            {nation === own ? "You" : nationName(nation)}: {count(votes)}
-            {wins > 0 && `, ${wins} ${wins === 1 ? "resolution" : "resolutions"} won`}
+            {t(wins > 0 ? "diplomacy.votesAndWins" : "diplomacy.votes", {
+              nation: nation === own ? t("diplomacy.you") : nationName(nation),
+              votes,
+              wins,
+            })}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** A resolution with the nation that proposed it, or undefined for the player's own. */
+function ProposedBy({ who, resolution }: { who: string | undefined; resolution: ReactNode }) {
+  return who === undefined ? (
+    <Rich text="diplomacy.proposedByYou" values={{ resolution }} />
+  ) : (
+    <Rich text="diplomacy.proposedBy" values={{ resolution, nation: who }} />
   );
 }

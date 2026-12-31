@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { EventBridge } from "../../game/bridge";
+
 import type { AwayLine, AwayReport } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { useCatalogue } from "../economy/catalogue";

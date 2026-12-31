@@ -1,11 +1,12 @@
 /** A refusal by the server. The code is one of a fixed set, or "internal". */
+import { t } from "../i18n";
 export class ApiError extends Error {
   constructor(
     readonly code: string,
     /** How many seconds the server asks the client to wait, if it named a time. */
     readonly retryAfter?: number,
   ) {
-    super(`the server answered ${code}`);
+    super(t("app.theServerAnswered", { code }));
   }
 }
 
@@ -25,7 +26,7 @@ export async function request<T>(
   if (!response.ok) {
     // A proxy in between may answer with something other than JSON.
     const answer: { error?: unknown } | null = await response.json().catch(() => null);
-    const wait = response.headers.get("Retry-After");
+    const wait = response.headers.get(t("app.retryAfter"));
     throw new ApiError(
       typeof answer?.error === "string" ? answer.error : "internal",
       wait && /^\d+$/.test(wait) ? Number(wait) : undefined,

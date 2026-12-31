@@ -1,6 +1,9 @@
 /** The results of a match that is over, from `GET /api/matches/{id}/results`, and the words for them. */
+
+import { formatFacts, type MessageKey, t } from "../../i18n";
 import type { Catalogue } from "../economy/catalogue";
 import { type Elimination, matchApi, type Seat, seatName } from "../lobby/lobby";
+import { yearText } from "../technology/time";
 
 export interface Place extends Pick<Seat, "seat_no" | "player" | "you" | "controller"> {
   /** 1 is the best. Nations that lost at the same moment share one. Null for a player who is not ranked. */
@@ -66,21 +69,29 @@ export function dayOf(tick: number): number {
 /** Writes when something happened: "Day 3, in 1512". */
 export function when(tick: number, days: number | null, { catalogue }: Names): string {
   const year = catalogue.knowledge.year(tick, days);
-  return year === undefined ? `Day ${dayOf(tick)}` : `Day ${dayOf(tick)}, in ${year}`;
+  return year === undefined
+    ? t("results.day4", { day: dayOf(tick) })
+    : t("results.dayIn", { day: dayOf(tick), year: yearText(year) });
 }
 
 export function nationOf(place: Place | undefined, { nationName }: Names): string {
-  return place?.nation ? nationName(place.nation) : `Seat ${place?.seat_no ?? "without a nation"}`;
+  if (place?.nation) {
+    return nationName(place.nation);
+  }
+  return place ? t("results.seat", { seat: place.seat_no }) : t("results.seatWithoutANation");
 }
 
 export const playerOf = (place: Place) => seatName(place);
 
-const LOST: Readonly<Record<Elimination, string>> = {
-  military: "Lost its last province",
-  economic: "Went bankrupt",
-  diplomatic: "Became a part of another nation",
-  resigned: "Resigned",
-};
+/** How a nation lost, alone and as a sentence about it. */
+const LOST = {
+  military: ["results.lostItsLastProvince", "results.lostItsLastProvince2"],
+  economic: ["results.wentBankrupt", "results.wentBankrupt2"],
+  diplomatic: ["results.becameAPartOfAnotherNation", "results.becameAPartOfAnotherNation2"],
+  resigned: ["results.resigned", "results.resigned2"],
+} as const satisfies Record<Elimination, readonly [MessageKey, MessageKey]>;
+// The server may be newer than this page.
+const lostAs = (how: Elimination) => LOST[how] ?? (["results.lost", "results.lost2"] as const);
 
 /** How and when a nation lost: "Went bankrupt. Day 3, in 1512". */
 export function howLost(place: Place, days: number | null, names: Names): string {
@@ -88,17 +99,17 @@ export function howLost(place: Place, days: number | null, names: Names): string
   if (!elimination || tick === null) {
     return "";
   }
-  return `${LOST[elimination] ?? "Lost"}. ${when(tick, days, names)}`;
+  return formatFacts([t(lostAs(elimination)[0]), when(tick, days, names)], ". ");
 }
 
 export function howItEnded({ ended_by }: Results): string {
   switch (ended_by) {
     case "time":
-      return "The time of the match was up, so the scores decided.";
+      return t("results.theTimeOfTheMatchWas");
     case "last_nation":
-      return "All other nations had lost. The scores of the winner compare it with nobody but itself.";
+      return t("results.allOtherNationsHadLostThe");
     default:
-      return "No nation was left.";
+      return t("results.noNationWasLeft");
   }
 }
 
@@ -118,8 +129,7 @@ export function timeline({ ranking, events }: Results, names: Names): Entry[] {
     if (!elimination || tick === null || (elimination === "diplomatic" && annexed.has(seat_no))) {
       return [];
     }
-    const text = LOST[elimination] ?? "Lost";
-    return [{ tick, text: `${nation(seat_no)} ${text[0]?.toLowerCase()}${text.slice(1)}.` }];
+    return [{ tick, text: t(lostAs(elimination)[1], { nation: nation(seat_no) }) }];
   });
   const happened = events.map(
     (event): Entry => ({ tick: event.tick, text: describe(event, nation, names) }),
@@ -131,14 +141,18 @@ function describe(event: MatchEvent, nation: (seat: number) => string, names: Na
   const [seat, other] = [nation(event.seat_no), nation(event.other_seat)];
   switch (event.kind) {
     case "annexation":
-      return `${seat} became a part of ${other}.`;
+      return t("results.becameAPartOf", { seat, other });
     case "embargo":
-      return `The Congress adopted an embargo on ${other}, brought by ${seat}.`;
+      return t("results.theCongressAdoptedAnEmbargoOn", { other, seat });
     case "claim":
-      return `The Congress adopted the claim of ${seat} to ${names.catalogue.province(event.province ?? "")}, against ${other}.`;
+      return t("results.theCongressAdoptedTheClaimOf", {
+        seat,
+        province: names.catalogue.province(event.province ?? ""),
+        other,
+      });
     case "condemnation":
-      return `The Congress adopted a condemnation of ${other}, brought by ${seat}.`;
+      return t("results.theCongressAdoptedACondemnationOf", { other, seat });
     default:
-      return "Something happened that this version of the game does not know.";
+      return t("results.somethingHappenedThatThisVersionOf");
   }
 }

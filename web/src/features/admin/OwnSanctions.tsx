@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
+import { formatFacts, t } from "../../i18n";
 import { request } from "../../net/api";
 import { useAction } from "../lobby/useAction";
 import {
@@ -20,16 +21,23 @@ import { useLoaded } from "./useLoaded";
 const WARNING_SHOWN = 30 * 24 * 60 * 60 * 1000;
 
 const APPEALS: Readonly<Record<AppealStatus, string>> = {
-  open: "You have appealed. Somebody else than the moderator who decided this will look at it.",
-  granted: "Your appeal was granted.",
-  rejected: "Your appeal was rejected. This is final.",
+  open: t("admin.youHaveAppealedSomebodyElseThan"),
+  granted: t("admin.yourAppealWasGranted"),
+  rejected: t("admin.yourAppealWasRejectedThisIs"),
 };
 
 /**
  * Tells a player what moderators decided about them, and takes an appeal. It shows nothing to a player without
- * a sanction. `all` also shows what is over.
+ * a sanction. `all` also shows what is over, and `Level` is that
+ * of the heading.
  */
-export function OwnSanctions({ all = false }: { all?: boolean }) {
+export function OwnSanctions({
+  all = false,
+  Level = "h3",
+}: {
+  all?: boolean;
+  Level?: "h2" | "h3";
+}) {
   const { data, error, reload } = useLoaded<{ sanctions: OwnSanction[] }>(OWN_SANCTIONS);
   const shown = data?.sanctions.filter(
     (one) =>
@@ -40,9 +48,9 @@ export function OwnSanctions({ all = false }: { all?: boolean }) {
   if (!shown) {
     return error === undefined ? null : (
       <p role="alert">
-        The decisions of the moderators about your account could not be loaded.{" "}
+        {t("admin.theDecisionsOfTheModeratorsAbout")}{" "}
         <button type="button" className="button quiet" onClick={reload}>
-          Load them again
+          {t("admin.loadThemAgain")}
         </button>
       </p>
     );
@@ -52,7 +60,7 @@ export function OwnSanctions({ all = false }: { all?: boolean }) {
   }
   return (
     <section aria-labelledby="decisions">
-      <h3 id="decisions">Decisions of the moderators</h3>
+      <Level id="decisions">{t("admin.decisionsOfTheModerators")}</Level>
       {shown.map((one) => (
         <Decision key={one.id} sanction={one} onChange={reload} />
       ))}
@@ -74,12 +82,12 @@ function Decision({
       <p>
         <strong>{KINDS[one.kind] ?? one.kind}</strong>{" "}
         <span className="hint">
-          {[`Since ${moment(one.starts_at)}`, lasts(one)].filter(Boolean).join(" · ")}
+          {formatFacts([t("admin.since2", { start: moment(one.starts_at) }), lasts(one)])}
         </span>
       </p>
-      <p>Reason: {one.reason}</p>
-      {one.in_force ? <p>{EFFECTS[one.kind]}</p> : <p>This is over.</p>}
-      {sent && <Outcome text="Your appeal was sent." />}
+      <p>{t("admin.reason", { reason: one.reason })}</p>
+      {one.in_force ? <p>{EFFECTS[one.kind]}</p> : <p>{t("admin.thisIsOver")}</p>}
+      {sent && <Outcome text={t("admin.yourAppealWasSent")} />}
       {appeal && <p>{APPEALS[appeal]}</p>}
       {one.in_force && !appeal && (
         <AppealForm
@@ -107,9 +115,9 @@ function AppealForm({ sanction, onSent }: { sanction: string; onSent: () => void
   }
   return (
     <details>
-      <summary>Appeal against this</summary>
+      <summary>{t("admin.appealAgainstThis")}</summary>
       <form className="stack" onSubmit={send}>
-        <label htmlFor={`${id}-text`}>Why is this decision wrong?</label>
+        <label htmlFor={`${id}-text`}>{t("admin.whyIsThisDecisionWrong")}</label>
         <textarea
           id={`${id}-text`}
           name="text"
@@ -117,13 +125,13 @@ function AppealForm({ sanction, onSent }: { sanction: string; onSent: () => void
           aria-describedby={`${id}-hint ${id}-problem`}
         />
         <p id={`${id}-hint`} className="hint">
-          {`You can appeal once, with at most ${LONGEST} characters. The result will be shown here.`}
+          {t("admin.youCanAppealOnceWithAt", { most: LONGEST })}
         </p>
         <p id={`${id}-problem`} role="alert">
           {problem}
         </p>
         <button type="submit" className="button" disabled={busy}>
-          Send the appeal
+          {t("admin.sendTheAppeal")}
         </button>
       </form>
     </details>

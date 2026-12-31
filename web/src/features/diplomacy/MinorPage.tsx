@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
+import { compareTexts, formatNumber, t } from "../../i18n";
 import {
   MinorFate,
   type MinorNation,
@@ -15,35 +16,39 @@ import { signed } from "./words";
 
 const FATES: Readonly<Record<MinorFate, string>> = {
   [MinorFate.UNSPECIFIED]: "",
-  [MinorFate.JOINED_VIEWER]: "It has joined your nation.",
-  [MinorFate.JOINED_OTHER]: "It has joined another nation.",
-  [MinorFate.GONE]: "It is no more.",
+  [MinorFate.JOINED_VIEWER]: t("diplomacy.itHasJoinedYourNation"),
+  [MinorFate.JOINED_OTHER]: t("diplomacy.itHasJoinedAnotherNation"),
+  [MinorFate.GONE]: t("diplomacy.itIsNoMore"),
 };
 
 /** Money comes in thousandths, and a subsidy in whole ducats. */
 const ducats = (amount: number) => formatMoney(BigInt(amount) * 1000n);
 
 const favourOf = ({ favour }: MinorNation, { catalogue }: PageProps) =>
-  catalogue.minor ? `${favour} of ${catalogue.minor.joins}` : String(favour);
+  catalogue.minor
+    ? t("diplomacy.of", { favour, joins: catalogue.minor.joins })
+    : formatNumber(favour);
 
 /** How the player stands next to the other nations that court it. */
 function rankOf({ rank, favour }: MinorNation): string {
   switch (rank) {
     case SuitorRank.AHEAD:
-      return "You are ahead: no other nation has as much favour.";
+      return t("diplomacy.youAreAheadNoOtherNation");
     case SuitorRank.BEHIND:
-      return "You are behind: another nation has more favour.";
+      return t("diplomacy.youAreBehindAnotherNationHas");
     case SuitorRank.EQUAL:
       return favour > 0
-        ? "You are equal: another nation has as much favour, and none has more."
-        : "No nation has its favour yet.";
+        ? t("diplomacy.youAreEqualAnotherNationHas")
+        : t("diplomacy.noNationHasItsFavourYet");
     default:
       return "";
   }
 }
 
 const describeKind = (nation: string, { eliminated }: PageProps) =>
-  eliminated.has(nation) ? "Minor nation, since its player lost the game" : "Minor nation";
+  eliminated.has(nation)
+    ? t("diplomacy.minorNationSinceItsPlayerLost")
+    : t("diplomacy.minorNation");
 
 /** The minor nations that the player knows, in a group of their own. */
 export function MinorNations(props: PageProps) {
@@ -53,14 +58,14 @@ export function MinorNations(props: PageProps) {
     return null;
   }
   const list = [...minorNations.values()].sort((a, b) =>
-    nationName(a.nation).localeCompare(nationName(b.nation)),
+    compareTexts(nationName(a.nation), nationName(b.nation)),
   );
   return (
-    <section aria-label="Minor nations" {...around}>
+    <section aria-label={t("diplomacy.minorNations")} {...around}>
       <h3 ref={heading} tabIndex={-1}>
-        Minor nations
+        {t("diplomacy.minorNations")}
       </h3>
-      <p className="hint">No player leads these. They join the nation that courts them best.</p>
+      <p className="hint">{t("diplomacy.noPlayerLeadsTheseTheyJoin")}</p>
       <ul className="entries">
         {list.map((minor) => {
           const { nation, fate, subsidy } = minor;
@@ -77,8 +82,8 @@ export function MinorNations(props: PageProps) {
               ) : (
                 <>
                   <p>
-                    Favour: {favourOf(minor, props)}. {rankOf(minor)}
-                    {subsidy > 0 && ` You pay ${ducats(subsidy)} an hour.`}
+                    {t("diplomacy.favour", { favour: favourOf(minor, props) })} {rankOf(minor)}{" "}
+                    {subsidy > 0 && t("diplomacy.youPayAnHour", { subsidy: ducats(subsidy) })}
                   </p>
                   {state && <p className={state.threat ? "blocked" : undefined}>{state.words}</p>}
                 </>
@@ -110,7 +115,7 @@ export function Minor({ minor, ...props }: PageProps & { minor: MinorNation }) {
         <p className="hint">{describeKind(nation, props)}</p>
         <div className="row">
           <button type="button" className="button quiet" onClick={() => diplomacy.setNation("")}>
-            All nations
+            {t("diplomacy.allNations")}
           </button>
           {free && !war && (
             <button
@@ -118,7 +123,7 @@ export function Minor({ minor, ...props }: PageProps & { minor: MinorNation }) {
               className="button danger"
               onClick={() => diplomacy.askWar(nation)}
             >
-              Declare war
+              {t("diplomacy.declareWar")}
             </button>
           )}
           {free && war && (
@@ -128,22 +133,20 @@ export function Minor({ minor, ...props }: PageProps & { minor: MinorNation }) {
               aria-disabled={diplomacy.proposing}
               onClick={() => diplomacy.proposing || diplomacy.offerPeace(nation)}
             >
-              Make peace
+              {t("diplomacy.makePeace")}
             </button>
           )}
         </div>
         {!free && <p>{FATES[fate]}</p>}
         {state && <p className={state.threat ? "blocked" : undefined}>{state.words}</p>}
-        {free && war && (
-          <p className="hint">
-            It accepts peace at once, if nothing else is asked. Everybody keeps the provinces that
-            they own.
-          </p>
-        )}
+        {free && war && <p className="hint">{t("diplomacy.itAcceptsPeaceAtOnceIf")}</p>}
         {free && relation && (
           <div>
-            <p>Relation: {relationOf(relation, props)}.</p>
-            <Causes title={`Why your relation with ${name} is so`} causes={relation.causes} />
+            <p>{t("diplomacy.relation", { relation: relationOf(relation, props) })}</p>
+            <Causes
+              title={t("diplomacy.whyYourRelationWithIsSo", { name })}
+              causes={relation.causes}
+            />
           </div>
         )}
       </section>
@@ -158,25 +161,29 @@ function Favour({ minor, ...props }: PageProps & { minor: MinorNation }) {
   const { minor: rules } = props.catalogue;
   const against = obstacles(minor, props);
   return (
-    <section aria-label="Favour">
-      <h3>Favour</h3>
+    <section aria-label={t("diplomacy.favour2")}>
+      <h3>{t("diplomacy.favour2")}</h3>
       <p>
-        Favour for you: {favourOf(minor, props)}. In the last hour: {signed(minor.change)}.
+        {t("diplomacy.favourForYouInTheLast", {
+          favour: favourOf(minor, props),
+          change: signed(minor.change),
+        })}
       </p>
       <p>{rankOf(minor)}</p>
       {rules && (
         <p className="hint">
-          At {rules.joins} it joins your nation with its land, if you are ahead of all others that
-          it would join. Favour rises with a subsidy and with trade: a point for every{" "}
-          {ducats(rules.trade_per_point)} of goods, at most one an hour. An hour without a rise
-          costs {rules.decay}. A province taken from another minor nation costs {rules.conquest}. It
-          joins nobody while it is at war or a town of it is occupied.
+          {t("diplomacy.atItJoinsYourNationWith", {
+            joins: rules.joins,
+            trade: ducats(rules.trade_per_point),
+            decay: rules.decay,
+            conquest: rules.conquest,
+          })}
         </p>
       )}
       {against.length > 0 && (
         <>
-          <p className="blocked">It would not join you now:</p>
-          <ul className="summary" aria-label="Why it would not join you">
+          <p className="blocked">{t("diplomacy.itWouldNotJoinYouNow")}</p>
+          <ul className="summary" aria-label={t("diplomacy.whyItWouldNotJoinYou")}>
             {against.map((reason) => (
               <li key={reason}>{reason}</li>
             ))}
@@ -192,10 +199,11 @@ function obstacles({ nation }: MinorNation, props: PageProps): string[] {
   const { relations, own, economy, catalogue } = props;
   const least = catalogue.minor?.reputation ?? 0;
   return [
-    isWarWith(nation, props) && "You are at war with it.",
-    economy?.finances.stage === SolvencyStage.BANKRUPT && "Your nation is bankrupt.",
-    (relations.get(own)?.reputation ?? least) < least && `Your reputation is below ${least}.`,
-    (relations.get(nation)?.relation ?? 0) < 0 && "Your relation with it is negative.",
+    isWarWith(nation, props) && t("diplomacy.youAreAtWarWithIt"),
+    economy?.finances.stage === SolvencyStage.BANKRUPT && t("diplomacy.yourNationIsBankrupt"),
+    (relations.get(own)?.reputation ?? least) < least &&
+      t("diplomacy.yourReputationIsBelow", { least }),
+    (relations.get(nation)?.relation ?? 0) < 0 && t("diplomacy.yourRelationWithItIsNegative"),
   ].filter((reason) => reason !== false);
 }
 
@@ -226,17 +234,20 @@ function Subsidy({
     }
   };
   return (
-    <section aria-label="Subsidy">
-      <h3>Subsidy</h3>
+    <section aria-label={t("diplomacy.subsidy")}>
+      <h3>{t("diplomacy.subsidy")}</h3>
       <p>
         {subsidy > 0
-          ? `You pay ${ducats(subsidy)} an hour, which is ${ducats(subsidy * 24)} a day.`
-          : "You pay nothing."}
+          ? t("diplomacy.youPayAnHourWhichIs", {
+              subsidy: ducats(subsidy),
+              daily: ducats(subsidy * 24),
+            })
+          : t("diplomacy.youPayNothing")}
       </p>
-      {unpaid && <p className="blocked">Your last subsidy ended because you could not pay it.</p>}
+      {unpaid && <p className="blocked">{t("diplomacy.yourLastSubsidyEndedBecauseYou")}</p>}
       <form className="stack" noValidate onSubmit={submit}>
         <div>
-          <label htmlFor={id}>Ducats an hour for {name}</label>
+          <label htmlFor={id}>{t("diplomacy.ducatsAnHourFor", { name })}</label>
           <input
             id={id}
             inputMode="numeric"
@@ -248,23 +259,28 @@ function Subsidy({
           />
           <p id={`${id}-hint`} className={wrong ? "blocked" : "hint"}>
             {wrong
-              ? "Write a whole number, such as 100."
+              ? t("diplomacy.writeAWholeNumberSuchAs")
               : rules &&
-                `Every ${rules.subsidy_per_point} ducats bring a point of favour in each hour. The most is ${rules.subsidy_maximum}.`}
+                t("diplomacy.everyDucatsBringAPointOf", {
+                  subsidy: rules.subsidy_per_point,
+                  most: rules.subsidy_maximum,
+                })}
           </p>
         </div>
         {amount > 0 && amount !== subsidy && (
           <p>
-            That costs {ducats(amount * 24)} a day
-            {rules &&
-              amount <= rules.subsidy_maximum &&
-              ` and brings ${signed(Math.floor(amount / rules.subsidy_per_point))} favour an hour`}
-            . It ends by itself if you cannot pay.
+            {rules && amount <= rules.subsidy_maximum
+              ? t("diplomacy.thatCostsADayAndBrings", {
+                  amount: ducats(amount * 24),
+                  favour: signed(Math.floor(amount / rules.subsidy_per_point)),
+                })
+              : t("diplomacy.thatCostsADay", { amount: ducats(amount * 24) })}{" "}
+            {t("diplomacy.itEndsByItselfIfYou")}
           </p>
         )}
         <div className="row">
           <button type="submit" className="button" aria-disabled={busy || !right}>
-            Set the subsidy
+            {t("diplomacy.setTheSubsidy")}
           </button>
           {subsidy > 0 && (
             <button
@@ -273,10 +289,10 @@ function Subsidy({
               aria-disabled={busy}
               onClick={() => send(0)}
             >
-              Stop the subsidy
+              {t("diplomacy.stopTheSubsidy")}
             </button>
           )}
-          {busy && <span className="hint">Sent…</span>}
+          {busy && <span className="hint">{t("diplomacy.sent")}</span>}
         </div>
       </form>
     </section>

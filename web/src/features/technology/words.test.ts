@@ -28,10 +28,10 @@ test("has words for effects and values that a newer server may send", () => {
   );
   expect(say({ kind: "unlock_unit" })).toBe("Lets you recruit .");
   expect(say({ kind: "unlock_building" })).toBe("Lets you build: .");
-  expect(say({ kind: "output" })).toBe("Output of  +0%.");
-  expect(say({ kind: "balance", number: "new" })).toBe("A number of your nation +0%.");
-  expect(say({ kind: "balance" })).toBe("A number of your nation +0%.");
-  expect(say({ kind: "unit", class: "navy" })).toBe("A value of navy units +0%.");
+  expect(say({ kind: "output" })).toBe("Output of  0%.");
+  expect(say({ kind: "balance", number: "new" })).toBe("A number of your nation 0%.");
+  expect(say({ kind: "balance" })).toBe("A number of your nation 0%.");
+  expect(say({ kind: "unit", class: "navy" })).toBe("A value of navy units 0%.");
   expect(say({ kind: "other" })).toBe("Changes something in your nation.");
   expect(describeBranch("seafaring")).toBe("Seafaring");
   expect(describeBranch("alchemy")).toBe("Other");

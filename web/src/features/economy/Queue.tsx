@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { t } from "../../i18n";
 import type { WaitReason } from "../../net/gen/imperyalismo/v1/server_pb";
 import { isStuck } from "./words";
 
@@ -50,7 +51,8 @@ export function Queue({
 export function QueueEntry({
   order: { done, needed, wait },
   name,
-  verb,
+  earlier,
+  later,
   words,
   place,
   last,
@@ -61,8 +63,9 @@ export function QueueEntry({
 }: {
   order: { readonly done: number; readonly needed: number; readonly wait: WaitReason };
   name: string;
-  /** What the queue does with its entries, for the names of the buttons. */
-  verb: string;
+  /** The names of the buttons that move it, which say what the queue does with its entries. */
+  earlier: string;
+  later: string;
   /** Why it waits. */
   words: string;
   place: number;
@@ -73,48 +76,48 @@ export function QueueEntry({
   move: (position: number) => void;
   cancel: () => void;
 }) {
-  const sent = leaving ? "Cancelling…" : moving ? "Moving…" : "";
+  const sent = leaving ? t("economy.cancelling") : moving ? t("economy.moving") : "";
   // A button that is disabled loses the focus, so while an order is under way they only do nothing.
   const act = (action: () => void) => () => sent || action();
   return (
     <li>
       <strong>{name}</strong>
       <p>
-        {done} of {needed} min done.{" "}
+        {t("economy.ofMinDone", { done, needed })}{" "}
         <span className={isStuck(wait) ? "blocked" : undefined}>{words}</span>
       </p>
-      <progress value={done} max={needed} aria-label={`Progress of ${name}`} />
+      <progress value={done} max={needed} aria-label={t("economy.progressOf", { name })} />
       <div className="row">
         {place > 0 && (
           <button
             type="button"
             className="button quiet"
-            aria-label={`${verb} ${name} earlier`}
+            aria-label={earlier}
             aria-disabled={sent !== ""}
             onClick={act(() => move(place - 1))}
           >
-            Earlier
+            {t("economy.earlier")}
           </button>
         )}
         {!last && (
           <button
             type="button"
             className="button quiet"
-            aria-label={`${verb} ${name} later`}
+            aria-label={later}
             aria-disabled={sent !== ""}
             onClick={act(() => move(place + 1))}
           >
-            Later
+            {t("economy.later")}
           </button>
         )}
         <button
           type="button"
           className="button danger"
-          aria-label={`Cancel ${name}`}
+          aria-label={t("economy.cancel2", { name })}
           aria-disabled={sent !== ""}
           onClick={act(cancel)}
         >
-          Cancel
+          {t("economy.cancel")}
         </button>
         {sent && <span className="hint">{sent}</span>}
       </div>

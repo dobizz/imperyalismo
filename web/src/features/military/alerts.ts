@@ -3,6 +3,7 @@
  * the view does not. Everything here is pure, and its clock is the tick of the view.
  */
 import { distance } from "../../game/path";
+import { t } from "../../i18n";
 import { SupplyStage } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Unit, View } from "../../net/view";
 import { townsOf } from "../governance/model";
@@ -316,121 +317,127 @@ export function describeAlert(
   nationName: (key: string) => string,
 ): string {
   const who = nationName(nation);
-  const near = place && ` near ${place}`;
+  const count = units.length;
   switch (kind) {
     case "attack":
-      return units.length === 1
-        ? `One of your units is under attack${near}.`
-        : `${units.length} of your units are under attack${near}.`;
+      return place
+        ? t("military.yourUnitsAreUnderAttackNear", { count, place })
+        : t("military.yourUnitsAreUnderAttack", { count });
     case "losses":
-      return units.length === 1
-        ? `You have lost a unit${near}.`
-        : `You have lost ${units.length} units${near}.`;
+      return place
+        ? t("military.youHaveLostUnitsNear", { count, place })
+        : t("military.youHaveLostUnits", { count });
     case "siege":
-      return `${who} besieges ${place}.`;
+      return t("military.besieges", { who, place });
     case "blockade":
-      return `${who} blockades the port of ${place}.`;
+      return t("military.blockadesThePortOf", { who, place });
     case "cargoLost":
-      return `${nation ? who : "An unknown fleet"} has captured cargo on its way to you.`;
+      return nation
+        ? t("military.hasCapturedCargoOnItsWay", { nation: who })
+        : t("military.anUnknownFleetHasCaptured");
     case "cargoCaptured":
-      return "Your ships have captured cargo.";
+      return t("military.yourShipsHaveCapturedCargo");
     case "townTaken":
-      return `${place}: the town has fallen to you.`;
+      return t("military.theTownHasFallenToYou", { place });
     case "townLost":
-      return `${place}: the town has fallen to ${who}.`;
+      return t("military.theTownHasFallenTo", { place, who });
     case "townBack":
-      return `${place}: the town is yours again.`;
+      return t("military.theTownIsYoursAgain", { place });
     case "townLeft":
-      return `${place}: you no longer hold the town.`;
+      return t("military.youNoLongerHoldTheTown", { place });
     case "provinceGained":
-      return `${place} belongs to your nation now.`;
+      return t("military.belongsToYourNationNow", { place });
     case "provinceLost":
-      return `${place} no longer belongs to your nation.`;
+      return t("military.noLongerBelongsToYourNation", { place });
     case "notice":
-      return `${who} has given you notice of war.`;
+      return t("military.hasGivenYouNoticeOfWar", { who });
     case "war":
-      return `${who} has declared war on you.`;
+      return t("military.hasDeclaredWarOnYou", { who });
     case "call":
-      return `${who} calls you to war.`;
+      return t("military.callsYouToWar", { who });
     case "message":
-      return `${who} has written to you.`;
+      return t("military.hasWrittenToYou", { who });
     case "proposal":
-      return `${who} has sent you a proposal.`;
+      return t("military.hasSentYouAProposal", { who });
     case "counter":
-      return `${who} has answered your proposal with other terms.`;
+      return t("military.hasAnsweredYourProposalWithOther", { who });
     case "accepted":
-      return `${who} has accepted your proposal.`;
+      return t("military.hasAcceptedYourProposal", { who });
     case "declined":
-      return `${who} has declined your proposal.`;
+      return t("military.hasDeclinedYourProposal", { who });
     case "lapsed":
-      return `${who} has not answered your proposal in time.`;
+      return t("military.hasNotAnsweredYourProposalIn", { who });
     case "missed":
-      return `The proposal of ${who} has lapsed.`;
+      return t("military.theProposalOfHasLapsed", { who });
     case "closed":
-      return `Your proposal to ${who} is closed.`;
+      return t("military.yourProposalToIsClosed", { who });
     case "broken":
-      return `${who} has broken a treaty with you.`;
+      return t("military.hasBrokenATreatyWithYou", { who });
     case "talks":
-      return "Your enemies have opened a peace conference on you.";
+      return t("military.yourEnemiesHaveOpenedAPeace");
     case "talksJoin":
-      return `A peace conference on ${who} is open, and you can take part.`;
+      return t("military.aPeaceConferenceOnIsOpen", { who });
     case "talksDemands":
-      return "The demands on you in the peace conference have changed.";
+      return t("military.theDemandsOnYouInThe");
     case "talksPeace":
-      return `The peace conference on ${nation ? who : "you"} has ended with peace.`;
+      return nation
+        ? t("military.thePeaceConferenceOnHasEnded", { nation: who })
+        : t("military.thePeaceConferenceOnYouHasEnded");
     case "talksMissed":
-      return `The peace conference on ${who} has ended with peace for those who took part. You are still at war.`;
+      return t("military.thePeaceConferenceOnHasEnded2", { who });
     case "talksRefused":
-      return `${who} has refused the peace conference. The war goes on.`;
+      return t("military.hasRefusedThePeaceConferenceThe", { who });
     case "talksLapsed":
-      return `The peace conference on ${who} has ended without a result.`;
+      return t("military.thePeaceConferenceOnHasEnded3", { who });
     case "unpaid":
-      return `You could not pay the subsidy for ${who}, so it has ended.`;
+      return t("military.youCouldNotPayTheSubsidy", { who });
     case "minorJoined":
-      return `${who} has joined your nation.`;
+      return t("military.hasJoinedYourNation", { who });
     case "minorLost":
-      return `${who}, which you courted, has joined another nation.`;
+      return t("military.whichYouCourtedHasJoinedAnother", { who });
     case "sold":
-      return "Your goods were sold to avert a bankruptcy.";
+      return t("military.yourGoodsWereSoldToAvert");
     case "lost":
-      return `${who} has lost the game.`;
+      return t("military.hasLostTheGame", { who });
     case "lostToMinor":
-      return `${who} has lost the game. It is a minor nation now.`;
+      return t("military.hasLostTheGameItIs", { who });
     case "vote":
-      return `The Congress votes on a resolution against ${who}, and waits for your vote.`;
+      return t("military.theCongressVotesOnAResolution", { who });
     case "accused":
-      return "The Congress votes on a resolution against you.";
+      return t("military.theCongressVotesOnAResolution2");
     case "adopted":
-      return `The Congress has adopted the resolution against ${who}.`;
+      return t("military.theCongressHasAdoptedTheResolution", { who });
     case "adoptedAgainst":
-      return "The Congress has adopted the resolution against you.";
+      return t("military.theCongressHasAdoptedTheResolution2");
     case "rejected":
-      return `The Congress has rejected the resolution against ${nation ? who : "you"}.`;
+      return nation
+        ? t("military.theCongressHasRejectedTheResolution", { nation: who })
+        : t("military.theCongressHasRejectedAgainstYou");
     case "voteLapsed":
-      return "The vote of the Congress has ended without a result.";
+      return t("military.theVoteOfTheCongressHas");
     case "question":
-      return "An event of history waits for your decision. It is under History.";
+      return t("military.anEventOfHistoryWaitsFor");
     case "embargoOver":
-      return "The embargo of the Congress on you is over.";
+      return t("military.theEmbargoOfTheCongressOn");
     case "becameVassal":
-      return `Your nation is the vassal of ${who} now.`;
+      return t("military.yourNationIsTheVassalOf", { who });
     case "gotVassal":
-      return `${who} is your vassal now.`;
+      return t("military.isYourVassalNow", { who });
     case "freed":
-      return `You are no longer the vassal of ${who}.`;
+      return t("military.youAreNoLongerTheVassal", { who });
     case "vassalLost":
-      return `${who} is no longer your vassal.`;
+      return t("military.isNoLongerYourVassal", { who });
     case "brokeAway":
-      return `${who} has broken away and is no longer your vassal.`;
+      return t("military.hasBrokenAwayAndIsNo", { who });
     case "unprotected":
-      return `${who} has not protected you. You are no longer its vassal.`;
+      return t("military.hasNotProtectedYouYouAre", { who });
     case "notProtected":
-      return `You have not protected ${who}. It is no longer your vassal.`;
+      return t("military.youHaveNotProtectedItIs", { who });
     case "ended":
-      return `Your nation has become a part of ${who}.`;
+      return t("military.yourNationHasBecomeAPart", { who });
     case "gained":
-      return `${who} has become a part of your nation.`;
+      return t("military.hasBecomeAPartOfYour", { who });
     case "annexed":
-      return `${who} has become a part of ${nationName(overlord)}.`;
+      return t("military.hasBecomeAPartOf", { who, overlord: nationName(overlord) });
   }
 }

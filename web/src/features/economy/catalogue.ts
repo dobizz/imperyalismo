@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatList, inText, t } from "../../i18n";
 import { request } from "../../net/api";
 import {
   type ConferenceData,
@@ -166,16 +167,15 @@ export function listAmounts(list: readonly Amount[], catalogue: Catalogue): stri
     list.map(({ good, amount }) =>
       good === ""
         ? formatMoney(amount)
-        : `${formatAmount(amount)} ${catalogue.good(good).toLowerCase()}`,
+        : t("economy.goodAmount", {
+            amount: formatAmount(amount),
+            good: inText(catalogue.good(good)),
+          }),
     ),
   );
 }
 
-const list = new Intl.ListFormat("en");
-
-export function joined(parts: readonly string[]): string {
-  return list.format(parts);
-}
+export const joined = formatList;
 
 const EMPTY = newCatalogue();
 

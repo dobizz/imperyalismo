@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import { inText, t } from "../../i18n";
+import { Rich } from "../../i18n/Rich";
 import type { Unit, View } from "../../net/view";
 import { formatAmount, formatShare } from "../economy/amounts";
 import { type Catalogue, joined } from "../economy/catalogue";
+import { SeatLetter } from "../match/SeatLetter";
 import { atWar, foreignAt } from "./orders";
 import { describeOrder, describeQuarters, describeStance, describeSupply } from "./words";
 
@@ -26,12 +29,13 @@ export function UnitDetails({
 
 /** The names of what a type uses besides food. */
 const goodsOf = (type: string, { military, good }: Catalogue) =>
-  joined(
-    (military.units.get(type)?.supplies ?? []).map((supply) => good(supply.good).toLowerCase()),
-  );
+  joined((military.units.get(type)?.supplies ?? []).map((supply) => inText(good(supply.good))));
 
 const strengthOf = ({ strength = 0, fullStrength = strength }: Unit) =>
-  `${formatAmount(BigInt(strength))} of ${formatAmount(BigInt(fullStrength))}`;
+  t("units.of", {
+    strength: formatAmount(BigInt(strength)),
+    fullStrength: formatAmount(BigInt(fullStrength)),
+  });
 
 function OneUnit({ view, unit, catalogue }: { view: View; unit: Unit; catalogue: Catalogue }) {
   const { id, type, strength, morale, stance, supply, lacksGoods, aboard, routed } = unit;
@@ -40,24 +44,28 @@ function OneUnit({ view, unit, catalogue }: { view: View; unit: Unit; catalogue:
   const ship = aboard === undefined ? undefined : view.units.get(aboard);
   return (
     <dl className="unit">
-      <Fact name="Unit">{catalogue.knowledge.unit(type)}</Fact>
+      <Fact name={t("units.unit")}>{catalogue.knowledge.unit(type)}</Fact>
       {strength !== undefined && (
         <>
-          <Fact name="Strength">{strengthOf(unit)}</Fact>
-          <Fact name="Morale">{formatShare(morale ?? 0)}</Fact>
-          <Fact name="Supply" bad={supply !== undefined || lacksGoods}>
+          <Fact name={t("units.strength")}>{strengthOf(unit)}</Fact>
+          <Fact name={t("units.morale")}>{formatShare(morale ?? 0)}</Fact>
+          <Fact name={t("units.supply")} bad={supply !== undefined || lacksGoods}>
             {describeSupply(unit, goodsOf(type, catalogue))}
           </Fact>
         </>
       )}
-      <Fact name="Order" bad={routed}>
-        {describeOrder(unit)}
-        {ship && `: ${catalogue.knowledge.unit(ship.type)}`}
+      <Fact name={t("units.order")} bad={routed}>
+        {ship
+          ? t("units.onShip", {
+              order: describeOrder(unit),
+              ship: catalogue.knowledge.unit(ship.type),
+            })
+          : describeOrder(unit)}
       </Fact>
-      {aboard === undefined && <Fact name="Stance">{describeStance(stance)}</Fact>}
+      {aboard === undefined && <Fact name={t("units.stance")}>{describeStance(stance)}</Fact>}
       {places !== undefined && (
-        <Fact name="Aboard">
-          {passengers.length} of {places}
+        <Fact name={t("units.aboard")}>
+          {t("units.of2", { length: passengers.length, places })}
           {passengers.length > 0 &&
             `: ${joined(passengers.map((other) => catalogue.knowledge.unit(other.type)))}`}
         </Fact>
@@ -86,37 +94,49 @@ function Fact({
 function ManyUnits({ units, catalogue }: { units: readonly Unit[]; catalogue: Catalogue }) {
   const types = Map.groupBy(units, ({ type }) => type);
   return (
-    <ul className="summary" aria-label="Selected units">
+    <ul className="summary" aria-label={t("units.selectedUnits")}>
       {[...types].map(([type, group]) => {
         const sum = (value: (unit: Unit) => number | undefined) =>
           group.reduce((total, unit) => total + (value(unit) ?? 0), 0);
         const fighters = group.filter(({ strength }) => strength !== undefined);
         const strength = sum((unit) => unit.strength);
+        const goods = goodsOf(type, catalogue) || t("units.supplies");
+        const count = (trouble: (unit: Unit) => unknown) => group.filter(trouble).length;
         const troubles = [
-          [group.filter(({ routed }) => routed).length, "routed"],
-          [group.filter(({ supply }) => supply).length, "short of food"],
+          [count(({ routed }) => routed), (count: number) => t("units.countRouted", { count })],
           [
-            group.filter(({ lacksGoods }) => lacksGoods).length,
-            `without ${goodsOf(type, catalogue) || "supplies"}`,
+            count(({ supply }) => supply),
+            (count: number) => t("units.countShortOfFood", { count }),
           ],
-          [group.filter(({ aboard }) => aboard !== undefined).length, "aboard"],
+          [
+            count(({ lacksGoods }) => lacksGoods),
+            (count: number) => t("units.countWithout", { count, goods }),
+          ],
+          [
+            count(({ aboard }) => aboard !== undefined),
+            (count: number) => t("units.countAboard", { count }),
+          ],
         ] as const;
-        const words = troubles.flatMap(([count, what]) => (count > 0 ? `${count} ${what}` : []));
+        const words = troubles.flatMap(([count, say]) => (count > 0 ? say(count) : []));
         return (
           <li key={type}>
             <strong>
-              {group.length} × {catalogue.knowledge.unit(type)}
+              {t("units.unitsOfType", {
+                count: group.length,
+                type: catalogue.knowledge.unit(type),
+              })}
             </strong>
             {fighters.length > 0 && (
               <>
                 {" "}
-                {strengthOf({
-                  ...(group[0] as Unit),
-                  strength,
-                  fullStrength: sum((unit) => unit.fullStrength ?? unit.strength),
-                })}{" "}
-                strength, {formatShare(Math.round(sum((unit) => unit.morale) / fighters.length))}{" "}
-                morale
+                {t("units.strengthMorale", {
+                  strength: strengthOf({
+                    ...(group[0] as Unit),
+                    strength,
+                    fullStrength: sum((unit) => unit.fullStrength ?? unit.strength),
+                  }),
+                  morale: formatShare(Math.round(sum((unit) => unit.morale) / fighters.length)),
+                })}
               </>
             )}
             {words.length > 0 && <span className="blocked"> ({joined(words)})</span>}
@@ -155,16 +175,26 @@ export function ForeignHex({
   return (
     <div className="foreign">
       <p>
-        <strong>{catalogue.province(province)}</strong>
-        {owner && `, ${nationName(owner)}`}
-        {occupier && `, occupied by ${nationName(occupier)}`}
+        <SeatLetter nation={owner} />
+        <Rich
+          text={!owner ? "units.place" : occupier ? "units.placeOfOccupiedBy" : "units.placeOf"}
+          values={{
+            province: <strong>{catalogue.province(province)}</strong>,
+            nation: nationName(owner),
+            occupier: nationName(occupier),
+          }}
+        />
       </p>
       {units.length > 0 && (
-        <ul className="summary" aria-label="Foreign units">
+        <ul className="summary" aria-label={t("units.foreignUnits")}>
           {units.map(({ id, owner, type, strength }) => (
             <li key={id}>
-              {nationName(owner)}: {catalogue.knowledge.unit(type)}
-              {strength !== undefined && `, ${describeQuarters(strength)}`}
+              <SeatLetter nation={owner} />
+              {t("units.unitOf", {
+                nation: nationName(owner),
+                unit: catalogue.knowledge.unit(type),
+              })}
+              {strength !== undefined && <> · {describeQuarters(strength)}</>}
             </li>
           ))}
         </ul>
@@ -173,7 +203,7 @@ export function ForeignHex({
         {nations.map((nation) =>
           atWar(view, nation) ? (
             <span key={nation} className="blocked">
-              You are at war with {nationName(nation)}.
+              {t("units.youAreAtWarWith", { nation: nationName(nation) })}
             </span>
           ) : (
             <button
@@ -182,7 +212,7 @@ export function ForeignHex({
               className="button danger"
               onClick={() => declare(nation)}
             >
-              Declare war on {nationName(nation)}…
+              {t("units.declareWarOn", { nation: nationName(nation) })}
             </button>
           ),
         )}

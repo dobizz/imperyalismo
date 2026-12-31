@@ -25,6 +25,14 @@ export interface GameEvents {
   view: readonly Box[];
   /** React to Phaser: look at this place, in fractions of the map. */
   centreOn: Point;
+  /** React to Phaser: make the map larger by this factor around its middle. */
+  zoom: number;
+  /** React to Phaser: move the camera by whole hexes. */
+  step: Point;
+  /** React to Phaser: the keyboard points at the middle of the screen, or no longer does. */
+  aiming: boolean;
+  /** React to Phaser: a click on the middle of the screen, with Shift or without. */
+  clickMiddle: { readonly add: boolean };
   /** React to Phaser: false while a panel or dialog owns the mouse and keyboard. */
   inputEnabled: boolean;
   /** Phaser to React: a click or tap on the map, without a drag. */

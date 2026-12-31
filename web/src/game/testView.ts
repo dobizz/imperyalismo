@@ -22,6 +22,9 @@ export function decodeMessage(bytes: Uint8Array) {
   return fromBinary(ServerMessageSchema, bytes).message;
 }
 
+export const decodeClientMessage = (bytes: Uint8Array) =>
+  fromBinary(ClientMessageSchema, bytes).message;
+
 export function encodeClientMessage(
   message: MessageInitShape<typeof ClientMessageSchema>["message"],
 ) {

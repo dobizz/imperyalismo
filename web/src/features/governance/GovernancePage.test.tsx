@@ -167,7 +167,7 @@ test("estimates what a province of others would add, with the people that the pl
   fireEvent.change(people, { target: { value: "80" } });
   expect(row("Load")).toBe("Load32139");
   expect(row("Overextension")).toBe("Overextension0%39%");
-  expect(row("Unrest")).toBe("Unrest an hour+0+3");
+  expect(row("Unrest")).toBe("Unrest an hour0+3");
   fireEvent.change(people, { target: { value: "" } });
   expect(people.getAttribute("aria-invalid")).toBe("true");
   expect(within(add).queryByRole("table")).toBeNull();
@@ -313,7 +313,7 @@ test("tells by how much the others' load falls if they measure from a nearer pro
   );
   choose("brno");
   expect(region("Add a province").textContent).toContain(
-    "your other provinces' load changes by -7.",
+    "your other provinces' load changes by −7.",
   );
 });
 

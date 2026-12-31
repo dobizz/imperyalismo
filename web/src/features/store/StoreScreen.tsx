@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { subscribe } from "../../app/usePath";
+import { t } from "../../i18n";
+import { Rich } from "../../i18n/Rich";
 import { request } from "../../net/api";
 import { leave } from "../../net/leave";
 import { moment } from "../admin/moderation";
@@ -49,10 +51,10 @@ export function StoreScreen() {
     <>
       <PageHeading>{STORE_TITLE}</PageHeading>
       <p>{PROMISE}</p>
-      {!data && !error && <p role="status">Loading the store…</p>}
+      {!data && !error && <p role="status">{t("store.loadingTheStore")}</p>}
       {error !== undefined && (
         <p role="alert">
-          {isRefusal(error) ? explain(error) : "The game server cannot be reached. Trying again."}
+          {isRefusal(error) ? explain(error) : t("store.theGameServerCannotBeReached")}
         </p>
       )}
       {data && returned !== null && <Returned sale={sale} />}
@@ -68,7 +70,9 @@ export function StoreScreen() {
 function Returned({ sale }: { sale: Sale | undefined }) {
   return (
     <section className="notice" aria-labelledby="returned">
-      <h3 id="returned">{sale ? `Your order: ${sale.title}` : "Unknown order"}</h3>
+      <h3 id="returned">
+        {sale ? t("store.yourOrder", { title: sale.title }) : t("store.unknownOrder")}
+      </h3>
       <p role="status">{sale ? saleText(sale) : UNKNOWN_SALE}</p>
     </section>
   );
@@ -77,17 +81,19 @@ function Returned({ sale }: { sale: Sale | undefined }) {
 function Account({ has }: { has: Right[] }) {
   return (
     <section aria-labelledby="account">
-      <h3 id="account">Your account</h3>
+      <h3 id="account">{t("store.yourAccount")}</h3>
       {has.length === 0 ? (
-        <p>You have a free account.</p>
+        <p>{t("store.youHaveAFreeAccount")}</p>
       ) : (
         <>
-          <p>Besides all that is free, you have:</p>
+          <p>{t("store.besidesAllThatIsFreeYou")}</p>
           <ul>
             {has.map((right) => (
               <li key={`${right.key} ${right.item}`}>
                 {giftText(right)}
-                {right.until && <span className="hint">{` until ${moment(right.until)}`}</span>}
+                {right.until && (
+                  <span className="hint"> {t("store.until", { until: moment(right.until) })}</span>
+                )}
               </li>
             ))}
           </ul>
@@ -100,13 +106,13 @@ function Account({ has }: { has: Right[] }) {
 function Comparison() {
   return (
     <section aria-labelledby="compare">
-      <h3 id="compare">Free and premium</h3>
+      <h3 id="compare">{t("store.freeAndPremium")}</h3>
       <table className="compare">
         <thead>
           <tr>
             <td />
-            <th scope="col">Free</th>
-            <th scope="col">Premium</th>
+            <th scope="col">{t("store.free")}</th>
+            <th scope="col">{t("store.premium")}</th>
           </tr>
         </thead>
         <tbody>
@@ -125,12 +131,12 @@ function Comparison() {
 
 function Offers({ store: { open, products } }: { store: Store }) {
   if (!open || products.length === 0) {
-    return <p className="notice">{open ? "Nothing is for sale at the moment." : CLOSED}</p>;
+    return <p className="notice">{open ? t("store.nothingIsForSaleAtThe") : CLOSED}</p>;
   }
   return (
     <>
       <section aria-labelledby="offers">
-        <h3 id="offers">For sale</h3>
+        <h3 id="offers">{t("store.forSale")}</h3>
         <ul className="cards">
           {products.map((offer) => (
             <OfferCard key={offer.key} offer={offer} />
@@ -138,7 +144,7 @@ function Offers({ store: { open, products } }: { store: Store }) {
         </ul>
       </section>
       <section aria-labelledby="before">
-        <h3 id="before">Before you pay</h3>
+        <h3 id="before">{t("store.beforeYouPay")}</h3>
         <ul>
           {BEFORE_PAYING.map((line) => (
             <li key={line}>{line}</li>
@@ -163,7 +169,10 @@ function OfferCard({ offer }: { offer: Offer }) {
     <li>
       <h4>{offer.title}</h4>
       <p>
-        <span className="amount">{priceText(offer)}</span>, any tax included
+        <Rich
+          text="store.priceWithTax"
+          values={{ price: <span className="amount">{priceText(offer)}</span> }}
+        />
       </p>
       <ul>
         {gifts(offer.gives).map((gift) => (

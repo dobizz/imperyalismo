@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { type Stock, WaitReason } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Economy } from "../../net/view";
 import type { Catalogue } from "./catalogue";
@@ -12,22 +13,22 @@ export function shortages(economy: Economy, catalogue: Catalogue): Map<string, s
     const place = catalogue.province(province.province);
     for (const { building, lacking } of province.buildings) {
       if (lacking) {
-        add(lacking, `${catalogue.building(building)} in ${place}`);
+        add(lacking, t("economy.in", { building: catalogue.building(building), place }));
       }
     }
     const orders: [string, { wait: WaitReason; missing: Stock[] } | undefined][] = [
       ...province.queue.map((order): [string, typeof order] => [
-        `building ${catalogue.building(order.building)} in ${place}`,
+        t("economy.buildingIn", { building: catalogue.building(order.building), place }),
         order,
       ]),
       ...province.recruitment.map((order): [string, typeof order] => [
-        `training ${catalogue.knowledge.unit(order.unit)} in ${place}`,
+        t("economy.trainingIn", { unit: catalogue.knowledge.unit(order.unit), place }),
         order,
       ]),
-      [`training artisans in ${place}`, province.artisanTraining],
-      [`training masters in ${place}`, province.masterTraining],
-      [`surveying ${place}`, province.survey],
-      [`moving the capital to ${place}`, province.capitalMove],
+      [t("economy.trainingArtisansIn", { place }), province.artisanTraining],
+      [t("economy.trainingMastersIn", { place }), province.masterTraining],
+      [t("economy.surveying", { place }), province.survey],
+      [t("economy.movingTheCapitalTo", { place }), province.capitalMove],
     ];
     for (const [what, order] of orders) {
       if (order?.wait === WaitReason.RESOURCES) {

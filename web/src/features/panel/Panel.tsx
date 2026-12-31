@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useEffect, useId, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { PageHeading } from "../lobby/PageHeading";
 import type { Panels } from "./usePanels";
@@ -26,7 +27,7 @@ export function PanelButton({
       className="button quiet"
       aria-expanded={open}
       data-guide={`panel ${name}`}
-      aria-label={waiting > 0 ? `${name} (${waiting}), waiting for you` : undefined}
+      aria-label={waiting > 0 ? t("panel.waitingForYou", { name, waiting }) : undefined}
       onClick={() => panels.show(open ? "" : name)}
     >
       {name}
@@ -73,11 +74,11 @@ export function Panel<Page extends string>({
           <PageHeading>{title}</PageHeading>
         </div>
         <button type="button" className="button quiet" onClick={close}>
-          Close
+          {t("panel.close")}
         </button>
       </div>
       <fieldset className="row">
-        <legend className="unseen">Show</legend>
+        <legend className="unseen">{t("panel.show")}</legend>
         {pages.map((name) => (
           <button
             key={name}
@@ -91,18 +92,18 @@ export function Panel<Page extends string>({
           </button>
         ))}
       </fieldset>
-      {stale && <p className="notice">There is no connection. This is what was last known.</p>}
+      {stale && <p className="notice">{t("panel.thereIsNoConnectionThisIs")}</p>}
       {names.failed && (
         <div className="row" role="alert">
-          The names and costs could not be loaded.
+          {t("panel.theNamesAndCostsCouldNot")}
           <button type="button" className="button quiet" onClick={names.retry}>
-            Try again
+            {t("panel.tryAgain")}
           </button>
         </div>
       )}
       {/* Read out when they change. Nothing else in the panel is, because it changes by itself. */}
       <p role="status" className="hint message">
-        {waiting ? "Sent. Waiting for the server…" : ""}
+        {waiting ? t("panel.sentWaitingForTheServer") : ""}
       </p>
       {problem && <p role="alert">{problem}</p>}
       {children}

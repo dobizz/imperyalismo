@@ -1,13 +1,12 @@
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import type { EventBridge } from "../../game/bridge";
+import { formatFacts, formatSigned, t } from "../../i18n";
 import { PactKind } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { View } from "../../net/view";
 import { keepFocus } from "../panel/keepFocus";
 import { formatTicks } from "../technology/time";
 import { noticeOwed, type WarNoticeTerms } from "../units/orders";
 import type { WarCosts } from "./catalogue";
-
-const signed = (points: number) => (points < 0 ? `−${-points}` : `+${points}`);
 
 /**
  * Asks before the player's nation declares war: on whom, with what cause and at what cost, or until when a
@@ -60,10 +59,10 @@ export function WarDialog({
   const protector = view.vassals.get(nation)?.overlord ?? "";
   const vassalage =
     protector === view.nation
-      ? "your vassal"
+      ? "vassal"
       : view.vassals.get(view.nation)?.overlord === nation
-        ? "your overlord"
-        : "";
+        ? "overlord"
+        : undefined;
 
   const key = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
@@ -86,51 +85,55 @@ export function WarDialog({
       >
         <h2 id={`${id}-title`}>
           {truce
-            ? `There is a truce with ${name}`
+            ? t("military.thereIsATruceWith", { name })
             : given
-              ? `You have given ${name} notice of war`
+              ? t("military.youHaveGivenNoticeOfWar", { name })
               : notice
-                ? `Give ${name} notice of war?`
-                : `Declare war on ${name}?`}
+                ? t("military.giveNoticeOfWar", { name })
+                : t("military.declareWarOn", { name })}
         </h2>
         <div id={`${id}-text`} className="stack">
           {truce ? (
             <p>
-              Neither of you can declare war on the other for another{" "}
-              {formatTicks(until - view.tick)}.
+              {t("military.neitherOfYouCanDeclareWar", { time: formatTicks(until - view.tick) })}
             </p>
           ) : given ? (
             <p>
-              The war starts by itself in {formatTicks(given.startTick - view.tick)}. You cannot
-              take the notice back. It lapses if the two of you sign a pact before then.
+              {t("military.theWarStartsByItselfIn", {
+                time: formatTicks(given.startTick - view.tick),
+              })}
             </p>
           ) : (
             <>
-              {attacks && <p>Your nation is at peace with {name}, so your units cannot attack.</p>}
+              {attacks && <p>{t("military.yourNationIsAtPeaceWith", { name })}</p>}
               {notice && <Notice {...{ notice, costs, name, vassalage }} />}
               {protector && protector !== view.nation && (
                 <p className="blocked">
-                  {name} is the vassal of {nationName(protector)}, who is called to protect it.
+                  {t("military.isTheVassalOfWhoIs", { name, protector: nationName(protector) })}
                 </p>
               )}
               <p className={cause ? undefined : "blocked"}>
-                {cause
-                  ? "You have a cause for this war."
-                  : "You have no cause for this war, which costs more."}
-                {notice && " What counts is whether you have one when the war starts."}
+                {cause ? t("military.youHaveACauseForThis") : t("military.youHaveNoCauseForThis")}
+                {notice && <> {t("military.whatCountsIsWhetherYouHave")}</>}
               </p>
               {costs && <Costs {...{ cause, costs, name }} />}
               <p>
-                {notice ? "Once there is war, trade" : "Trade"} between you closes, and all your{" "}
-                {notice ? "other " : ""}treaties with {name} end as broken by you.
-                {costs && ` If you have any, that costs ${broken(costs)} as well.`} Only a peace
-                that both sign ends the war.
+                {formatFacts(
+                  [
+                    notice
+                      ? t("military.onceThereIsWarTradeCloses", { name })
+                      : t("military.tradeCloses", { name }),
+                    costs && t("military.ifYouHaveAnyThatCosts", { costs: broken(costs) }),
+                    t("military.onlyAPeaceThatBothSign"),
+                  ],
+                  " ",
+                )}
               </p>
               {attacks && (
                 <p>
                   {notice
-                    ? "The attack does not follow by itself. Order it again once there is war."
-                    : "The attack follows as soon as the war has begun."}
+                    ? t("military.theAttackDoesNotFollowBy")
+                    : t("military.theAttackFollowsAsSoonAs")}
                 </p>
               )}
             </>
@@ -139,7 +142,7 @@ export function WarDialog({
         {problem && <p role="alert">{problem}</p>}
         <div className="row">
           <button ref={safe} type="button" className="button quiet" onClick={close}>
-            {settled ? "Close" : "Stay at peace"}
+            {settled ? t("military.close") : t("military.stayAtPeace")}
           </button>
           {!settled && (
             <button
@@ -150,11 +153,11 @@ export function WarDialog({
             >
               {notice
                 ? busy
-                  ? "Giving notice…"
-                  : "Give notice"
+                  ? t("military.givingNotice")
+                  : t("military.giveNotice")
                 : busy
-                  ? "Declaring war…"
-                  : "Declare war"}
+                  ? t("military.declaringWar")
+                  : t("military.declareWar")}
             </button>
           )}
         </div>
@@ -164,14 +167,29 @@ export function WarDialog({
 }
 
 const broken = (costs: WarCosts) =>
-  `${signed(costs.reputationTreatyBroken)} reputation and ${signed(costs.relationTreatyBroken)} relation`;
+  t("military.reputationAndRelation", {
+    reputation: formatSigned(costs.reputationTreatyBroken),
+    relation: formatSigned(costs.relationTreatyBroken),
+  });
 
-const PACTS: Readonly<Record<PactKind, string>> = {
-  [PactKind.UNSPECIFIED]: "",
-  [PactKind.NON_AGGRESSION]: "a non-aggression pact",
-  [PactKind.DEFENSIVE]: "a defensive pact",
-  [PactKind.ALLIANCE]: "an alliance",
-};
+/** Why a declaration only gives notice. */
+function reasonOf(kind: PactKind, vassalage: "vassal" | "overlord" | undefined, name: string) {
+  if (vassalage) {
+    return t(vassalage === "vassal" ? "military.isYourVassal" : "military.isYourOverlord", {
+      name,
+    });
+  }
+  switch (kind) {
+    case PactKind.NON_AGGRESSION:
+      return t("military.youHaveANonAggressionPact", { name });
+    case PactKind.DEFENSIVE:
+      return t("military.youHaveADefensivePact", { name });
+    case PactKind.ALLIANCE:
+      return t("military.youHaveAnAlliance", { name });
+    default:
+      return t("military.youLeftAPactWithA", { name });
+  }
+}
 
 /** Says that a declaration only gives notice, why, and what it does at once. */
 function Notice({
@@ -183,26 +201,25 @@ function Notice({
   notice: WarNoticeTerms;
   costs: WarCosts | undefined;
   name: string;
-  /** What the other nation is to the player's in a vassalage, or empty. */
-  vassalage: string;
+  /** What the other nation is to the player's in a vassalage, if there is one. */
+  vassalage: "vassal" | "overlord" | undefined;
 }) {
   const breaks = vassalage || kind > PactKind.NON_AGGRESSION;
   return (
     <>
       <p>
-        {vassalage
-          ? `${name} is ${vassalage}`
-          : kind === PactKind.UNSPECIFIED
-            ? `You left a pact with ${name} a short while ago`
-            : `You have ${PACTS[kind]} with ${name}`}
-        , so this only gives notice: the war starts by itself in {formatTicks(ticks)}. You cannot
-        take the notice back.
+        {reasonOf(kind, vassalage, name)}{" "}
+        {t("military.soThisOnlyGivesNoticeThe", { time: formatTicks(ticks) })}
       </p>
-      {kind === PactKind.NON_AGGRESSION && !breaks && <p>The pact ends at once, without blame.</p>}
+      {kind === PactKind.NON_AGGRESSION && !breaks && (
+        <p>{t("military.thePactEndsAtOnceWithout")}</p>
+      )}
       {breaks && (
         <p className="blocked">
-          The notice breaks {vassalage ? "the vassalage" : "that treaty"} at once
-          {costs && `, which costs ${broken(costs)}`}.
+          {vassalage
+            ? t("military.theNoticeEndsTheVassalage")
+            : t("military.theNoticeBreaksThatTreaty")}
+          {costs && <> {t("military.whichCosts", { costs: broken(costs) })}</>}
         </p>
       )}
     </>
@@ -212,14 +229,14 @@ function Notice({
 function Costs({ cause, costs, name }: { cause: boolean; costs: WarCosts; name: string }) {
   return (
     <dl className="facts">
-      <dt>Relation with {name}</dt>
-      <dd>{signed(cause ? costs.relation : costs.relationNoCause)}</dd>
+      <dt>{t("military.relationWith", { name })}</dt>
+      <dd>{formatSigned(cause ? costs.relation : costs.relationNoCause)}</dd>
       {!cause && (
         <>
-          <dt>Your reputation</dt>
-          <dd>{signed(costs.reputationNoCause)}</dd>
-          <dt>Unrest in your provinces</dt>
-          <dd>{signed(costs.unrestNoCause)}</dd>
+          <dt>{t("military.yourReputation")}</dt>
+          <dd>{formatSigned(costs.reputationNoCause)}</dd>
+          <dt>{t("military.unrestInYourProvinces")}</dt>
+          <dd>{formatSigned(costs.unrestNoCause)}</dd>
         </>
       )}
     </dl>

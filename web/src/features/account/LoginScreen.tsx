@@ -1,16 +1,18 @@
 // The server accepts only these names, and Keycloak shows its own page for one it does not know.
+import { t } from "../../i18n";
+
 const providers = [
-  { hint: "google", name: "Google" },
-  { hint: "microsoft", name: "Microsoft" },
-  { hint: "apple", name: "Apple" },
+  { hint: "google", name: t("account.google") },
+  { hint: "microsoft", name: t("account.microsoft") },
+  { hint: "apple", name: t("account.apple") },
 ];
 
 // The reasons that the server gives after a login that did not work.
 const reasons = new Map([
-  ["failed", "Signing in did not work. Please try again."],
-  ["cancelled", "Signing in was cancelled."],
-  ["blocked", "This account cannot sign in."],
-  ["unavailable", "The sign-in service cannot be reached. Please try again later."],
+  ["failed", t("account.signingInDidNotWorkPlease")],
+  ["cancelled", t("account.signingInWasCancelled")],
+  ["blocked", t("account.thisAccountCannotSignIn")],
+  ["unavailable", t("account.theSignInServiceCannotBe")],
 ]);
 
 /** Where a login starts. Afterwards the server returns the player to the current page. */
@@ -26,19 +28,19 @@ export function LoginScreen() {
   const reason = reasons.get(new URLSearchParams(window.location.search).get("login") ?? "");
   return (
     <section aria-labelledby="sign-in">
-      <h2 id="sign-in">Sign in to play</h2>
+      <h2 id="sign-in">{t("account.signInToPlay")}</h2>
       {reason && <p role="alert">{reason}</p>}
       <ul className="choices">
         {providers.map(({ hint, name }) => (
           <li key={hint}>
             <a className="button" href={loginAddress(hint)}>
-              Continue with {name}
+              {t("account.continueWith", { name })}
             </a>
           </li>
         ))}
         <li>
           <a className="button quiet" href={loginAddress()}>
-            Other ways to sign in
+            {t("account.otherWaysToSignIn")}
           </a>
         </li>
       </ul>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../../i18n";
 import { formatMinutes, TICKS_PER_MINUTE } from "../technology/time";
 import { type PageProps, Question, timeTo, useFocusAfter } from "./shared";
 import { BreakQuestion } from "./TreatyEntry";
@@ -26,12 +27,15 @@ export function Annexed({ nation, ...props }: PageProps & { nation: string }) {
   if (!one) {
     return null;
   }
-  const who = nation === own ? "Your nation" : nationName(nation);
-  const heir = one.by === own ? "your nation" : nationName(one.by);
+  const [name, heir, time] = [nationName(nation), nationName(one.by), since(one.tick, minute)];
   const before = formatMinutes(Math.round((one.tick - one.vassalSinceTick) / TICKS_PER_MINUTE));
   return (
     <p className="notice">
-      {who} has been a part of {heir} for {since(one.tick, minute)}, after {before} as a vassal.
+      {nation === own
+        ? t("diplomacy.yourNationHasBeenAPartOf", { heir, time, before })
+        : one.by === own
+          ? t("diplomacy.hasBeenAPartOfYou", { name, time, before })
+          : t("diplomacy.hasBeenAPartOfFor", { name, heir, time, before })}
     </p>
   );
 }
@@ -48,39 +52,43 @@ export function Vassalage({ nation, bond, ...props }: PageProps & { nation: stri
   const close = () => setAsking(false);
   const possible = vassal.annexableTick <= minute * TICKS_PER_MINUTE;
   return (
-    <section aria-label="Vassalage">
+    <section aria-label={t("diplomacy.vassalage")}>
       <h3 ref={heading} tabIndex={-1}>
-        {rules ? `${name} is your vassal` : `${name} is your overlord`}
+        {rules ? t("diplomacy.isYourVassal", { name }) : t("diplomacy.isYourOverlord", { name })}
       </h3>
       <dl className="facts">
-        <dt>For</dt>
+        <dt>{t("diplomacy.for")}</dt>
         <dd>{since(vassal.sinceTick, minute)}</dd>
         {about && (
           <>
-            <dt>Tribute</dt>
+            <dt>{t("diplomacy.tribute")}</dt>
             <dd>
-              {about.tribute}% of {rules ? "their" : "your"} taxes every hour
+              {t(rules ? "diplomacy.theirTribute" : "diplomacy.yourTribute", {
+                percent: about.tribute,
+              })}
             </dd>
           </>
         )}
-        <dt>Annexation</dt>
+        <dt>{t("diplomacy.annexation")}</dt>
         <dd>
           {possible
-            ? "possible now, by a treaty that both sign"
-            : `possible in ${timeTo(vassal.annexableTick, minute)}, by a treaty that both sign`}
+            ? t("diplomacy.possibleNowByATreatyThat")
+            : t("diplomacy.possibleInByATreatyThat", {
+                time: timeTo(vassal.annexableTick, minute),
+              })}
         </dd>
       </dl>
       <p className="hint">
         {rules
-          ? "You are called when somebody declares war on them. If you refuse or do not answer, they are free at once."
-          : "They are called when somebody declares war on you. You cannot declare war on others, or sign a defensive pact, an alliance or another vassalage."}
+          ? t("diplomacy.youAreCalledWhenSomebodyDeclares")
+          : t("diplomacy.theyAreCalledWhenSomebodyDeclares")}
       </p>
       {asking && !busy ? (
         rules ? (
           <Question
-            title={`Release ${name}?`}
-            yes="Yes, release them"
-            no="Keep the vassal"
+            title={t("diplomacy.release", { name })}
+            yes={t("diplomacy.yesReleaseThem")}
+            no={t("diplomacy.keepTheVassal")}
             danger
             onYes={() => {
               close();
@@ -88,10 +96,7 @@ export function Vassalage({ nation, bond, ...props }: PageProps & { nation: stri
             }}
             onNo={close}
           >
-            <p>
-              {name} is free at once. They pay you no more tribute, and you need not protect them.
-              It costs neither of you relation or reputation.
-            </p>
+            <p>{t("diplomacy.isFreeAtOnceTheyPay", { name })}</p>
           </Question>
         ) : (
           about && <BreakQuestion {...props} treaty={about.treaty} close={close} />
@@ -105,9 +110,9 @@ export function Vassalage({ nation, bond, ...props }: PageProps & { nation: stri
               aria-disabled={busy}
               onClick={() => busy || setAsking(true)}
             >
-              {rules ? "Release" : "Break away"}
+              {rules ? t("diplomacy.release2") : t("diplomacy.breakAway")}
             </button>
-            {busy && <span className="hint">Sent…</span>}
+            {busy && <span className="hint">{t("diplomacy.sent")}</span>}
           </div>
         )
       )}

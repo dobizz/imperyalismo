@@ -1,4 +1,6 @@
 import { type ReactNode, useId } from "react";
+import { compareTexts, t } from "../../i18n";
+import { Rich } from "../../i18n/Rich";
 import type {
   RulePreview,
   StandingOrders,
@@ -31,15 +33,15 @@ export const settingsOf = ({ rules, reserves }: StandingOrders) => [
 export function PreviewStatus({ preview, minute }: { preview: Preview; minute: number }) {
   const { tick, working, problem, again } = preview;
   const age = tick === undefined ? 0 : minute - Math.floor(tick / TICKS_PER_MINUTE);
-  const old = `This preview is ${formatMinutes(age)} old. The rules have run since then.`;
+  const old = t("orders.thisPreviewIsOldTheRules", { age: formatMinutes(age) });
   return (
     <div className="row">
       <div role="status" className="grow">
-        {working && <span className="hint">Working out what the rules would do now…</span>}
+        {working && <span className="hint">{t("orders.workingOutWhatTheRulesWould")}</span>}
         {problem && <span className="blocked">{problem}</span>}
         {!working && !problem && age > 0 && <span>{old}</span>}
         {!working && !problem && age <= 0 && tick !== undefined && (
-          <span className="hint">The preview is up to date.</span>
+          <span className="hint">{t("orders.thePreviewIsUpToDate")}</span>
         )}
       </div>
       <button
@@ -48,26 +50,21 @@ export function PreviewStatus({ preview, minute }: { preview: Preview; minute: n
         aria-disabled={working}
         onClick={working ? undefined : again}
       >
-        Look again
+        {t("orders.lookAgain")}
       </button>
     </div>
   );
 }
 
 export function PreviewNote() {
-  return (
-    <p className="hint">
-      The server works out what your rules would do if all of them ran at this moment. It cannot say
-      what others do before the next run, so that can turn out differently.
-    </p>
-  );
+  return <p className="hint">{t("orders.theServerWorksOutWhatYour")}</p>;
 }
 
 /** What one rule would do now. */
 export function Now({
   shown,
   names,
-  title = "Now",
+  title = t("orders.now"),
 }: {
   shown: RulePreview;
   names: Names;
@@ -75,7 +72,10 @@ export function Now({
 }) {
   return (
     <p>
-      <strong>{title}:</strong> {describePreview(shown, names)}
+      <Rich
+        text="orders.previewOf"
+        values={{ title: <strong>{title}</strong>, preview: describePreview(shown, names) }}
+      />
     </p>
   );
 }
@@ -84,7 +84,7 @@ export function Risks({ kind }: { kind: StandingRule["kind"] }) {
   const risks = risksOf(kind);
   return (
     risks.length > 0 && (
-      <ul className="risks" aria-label="What this rule risks">
+      <ul className="risks" aria-label={t("orders.whatThisRuleRisks")}>
         {risks.map((risk) => (
           <li key={risk}>{risk}</li>
         ))}
@@ -140,7 +140,7 @@ export type Option = readonly [key: string, name: string];
 export const optionsOf = (keys: Iterable<string>, name: (key: string) => string): Option[] =>
   [...new Set(keys)]
     .map((key): Option => [key, name(key)])
-    .sort(([, a], [, b]) => a.localeCompare(b));
+    .sort(([, a], [, b]) => compareTexts(a, b));
 
 export function SelectField({
   label,
@@ -178,7 +178,9 @@ export function SelectField({
         onChange={(event) => set(event.target.value)}
       >
         {none !== undefined && <option value="">{none}</option>}
-        {!known && <option value={value}>{value.replaceAll("_", " ")} (gone)</option>}
+        {!known && (
+          <option value={value}>{t("orders.gone", { name: value.replaceAll("_", " ") })}</option>
+        )}
         <Options options={options} />
         {groups.map((group) => (
           <optgroup key={group.title} label={group.title}>

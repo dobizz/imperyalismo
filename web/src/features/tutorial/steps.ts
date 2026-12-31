@@ -2,6 +2,8 @@
  * The steps of the tutorial, and how the guide knows from the player's own view and from the controls on the screen what
  * is done. It knows nothing else, so orders count whenever and however the player gave them.
  */
+
+import { t } from "../../i18n";
 import { Connection, SolvencyStage } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { View } from "../../net/view";
 
@@ -131,8 +133,8 @@ function build(view: Seen, buildings: readonly string[]): Move[] {
     if (best) {
       const keys = fit.map(({ province }) => province);
       return [
-        panel("Economy"),
-        page("Provinces"),
+        panel(t("economy.economy")),
+        page(t("economy.provinces")),
         choose("province", best.province, (value) => keys.includes(value)),
         choose("building", building, (value) => buildings.includes(value)),
         send("build"),
@@ -151,8 +153,8 @@ export function movesOf(step: StepId, view: Seen): Move[] {
     case "trade":
       return market && economy?.finances.stage === SolvencyStage.SOLVENT
         ? [
-            panel("Market"),
-            page("New offer"),
+            panel(t("market.market")),
+            page(t("market.newOffer")),
             { kind: "buy", target: "buy", pick: "", done: ({ on }) => on },
             choose("good", "timber", (value) => value !== ""),
             type("quantity", "10"),
@@ -168,8 +170,8 @@ export function movesOf(step: StepId, view: Seen): Move[] {
       return pick === undefined
         ? []
         : [
-            panel("Economy"),
-            page("Provinces"),
+            panel(t("economy.economy")),
+            page(t("economy.provinces")),
             choose("unit", pick, (value) => units.includes(value)),
             send("train"),
           ];
@@ -177,16 +179,16 @@ export function movesOf(step: StepId, view: Seen): Move[] {
     case "governance":
       return economy?.governance
         ? [
-            panel("Economy"),
-            page("Governance"),
+            panel(t("economy.economy")),
+            page(t("economy.governance")),
             { kind: "look", target: "load", pick: "", done: never },
           ]
         : [];
     case "reserve":
       return standingOrders
         ? [
-            panel("Standing orders"),
-            page("Reserves"),
+            panel(t("orders.standingOrders")),
+            page(t("orders.reserves")),
             choose("reserve", "grain", (value) => value !== ""),
             type("keep", "500"),
             send("set"),

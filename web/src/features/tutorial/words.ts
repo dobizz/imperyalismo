@@ -1,35 +1,33 @@
 /** All that the tutorial says. Names of the content are marked, so that they open their pages. */
+
+import { inText, t } from "../../i18n";
 import type { Catalogue } from "../economy/catalogue";
 import { formatMinutes } from "../technology/time";
 import type { Move, Seen, StepId } from "./steps";
 
-export const TITLE = "Tutorial";
+export const TITLE = t("tutorial.tutorial");
 /** The button that shows and hides the guide. */
-export const GUIDE = "Guide";
-export const PLAY = "Play the tutorial";
+export const GUIDE = t("tutorial.guide");
+export const PLAY = t("tutorial.playTheTutorial");
 
 export const OFFER = {
-  title: "New here?",
-  text:
-    "Learn the game in a short match of your own against a computer player. A guide shows you each step. It takes about " +
-    "15 minutes, is free, and counts for nothing. You can stop at any time.",
-  later: "Not now",
-  running: "Your tutorial goes on. You can come back to it for two days after it has begun.",
-  proceed: "Continue the tutorial",
-  end: "End the tutorial",
+  title: t("tutorial.newHere"),
+  text: t("tutorial.learnTheGameInAShort"),
+  later: t("tutorial.notNow"),
+  running: t("tutorial.yourTutorialGoesOnYouCan"),
+  proceed: t("tutorial.continueTheTutorial"),
+  end: t("tutorial.endTheTutorial"),
 } as const;
 
 export const LEAVE = {
-  title: "End the tutorial?",
-  text: "This match ends, and nothing of it is kept. You can start a new tutorial at any time.",
+  title: t("tutorial.endTheTutorial2"),
+  text: t("tutorial.thisMatchEndsAndNothingOf"),
 } as const;
 
 export const OVER = {
-  title: "The tutorial is over",
-  text:
-    "A tutorial has no results and counts for nothing. You can play it again, or go on to a match with other players " +
-    "or with computer players.",
-  again: "Play the tutorial again",
+  title: t("tutorial.theTutorialIsOver"),
+  text: t("tutorial.aTutorialHasNoResultsAnd"),
+  again: t("tutorial.playTheTutorialAgain"),
 } as const;
 
 export interface Names {
@@ -47,131 +45,134 @@ interface StepWords {
   readonly stuck?: string;
 }
 
-/** The name of a good in the middle of a sentence. */
-const inText = (name: string) => name.toLowerCase();
 const time = (building: string, { catalogue }: Names) => {
   const info = catalogue.info(building);
-  return info ? formatMinutes(info.minutes) : "a while";
+  return info ? formatMinutes(info.minutes) : t("tutorial.aWhile");
 };
 
 export const STEP_WORDS: Readonly<Record<StepId, StepWords>> = {
   welcome: {
-    title: "Welcome",
+    title: t("tutorial.welcome"),
     why: ({ nationName }, { nation }) => [
-      `You lead ${nationName(nation)}, and a computer player leads another nation. This guide shows you how to feed your people, trade, defend yourself and govern.`,
-      "The game runs in real time, day and night, also while you are away. So you give orders, and they are carried out over minutes and hours.",
-      "The buttons at the top open everything you need. The guide puts a frame around what you need next.",
+      t("tutorial.youLeadAndAComputerPlayer", { nation: nationName(nation) }),
+      t("tutorial.theGameRunsInRealTime"),
+      t("tutorial.theButtonsAtTheTopOpen"),
     ],
   },
   food: {
-    title: "Feed your people",
+    title: t("tutorial.feedYourPeople"),
     why: ({ catalogue }) => [
-      `Your people eat every minute. Without food they work less, riot and die. One more farm gives you more ${inText(catalogue.good("grain"))} and lets your people grow in number.`,
+      t("tutorial.yourPeopleEatEveryMinuteWithout", { good: inText(catalogue.good("grain")) }),
     ],
-    after: (names) =>
-      `Done: the order is in the queue. It takes ${time("grain_farm", names)}, and you do not have to wait for it.`,
-    stuck:
-      "No province of yours has a free place for a farm now. That is fine: skip this step, and look at it again later.",
+    after: (names) => t("tutorial.doneTheOrderIsInThe", { time: time("grain_farm", names) }),
+    stuck: t("tutorial.noProvinceOfYoursHasA"),
   },
   trade: {
-    title: "Buy on the world market",
+    title: t("tutorial.buyOnTheWorldMarket"),
     why: ({ catalogue }) => [
-      `No nation has everything. What you lack, you buy from others, and what you have too much of, you sell. You need ${inText(catalogue.good("timber"))} for almost every building.`,
-      "An offer to buy names the most that you pay. The money is set aside until somebody sells.",
+      t("tutorial.noNationHasEverythingWhatYou", { good: inText(catalogue.good("timber")) }),
+      t("tutorial.anOfferToBuyNamesThe"),
     ],
-    after: () =>
-      "Done: your offer is on the market. When a nation sells at your price, the goods travel to you. The page “Your offers” shows it.",
-    stuck:
-      "Your nation has debts, so it cannot offer to buy now. Wait until taxes have paid them, or skip this step.",
+    after: () => t("tutorial.doneYourOfferIsOnThe", { page: t("market.yourOffers") }),
+    stuck: t("tutorial.yourNationHasDebtsSoIt"),
   },
   sawmill: {
-    title: "Prepare your defence",
+    title: t("tutorial.prepareYourDefence"),
     why: ({ catalogue }) => [
-      `Soldiers need equipment. For your first ones you need ${inText(catalogue.good("lumber"))}, which a sawmill makes from ${inText(catalogue.good("timber"))}. So a defence begins with the economy.`,
+      t("tutorial.soldiersNeedEquipmentForYourFirst", {
+        good: inText(catalogue.good("lumber")),
+        input: inText(catalogue.good("timber")),
+      }),
     ],
-    after: (names) =>
-      `Done: the sawmill is in the queue, and takes ${time("sawmill", names)} once its turn comes. You can order the soldiers already.`,
-    stuck:
-      "No province of yours has a free place for a sawmill now. Skip this step, and look at it again later.",
+    after: (names) => t("tutorial.doneTheSawmillIsInThe", { time: time("sawmill", names) }),
+    stuck: t("tutorial.noProvinceOfYoursHasA2"),
   },
   soldiers: {
-    title: "Train soldiers",
-    why: () => [
-      "A town with soldiers in it holds out much longer. An order can also wait: if something is missing, the queue says what, and the training begins when it is there.",
-    ],
-    after: () =>
-      "Done: your soldiers are on their way. They appear in the town, and the list in the panel says what they wait for.",
-    stuck: "Your nation can train no soldiers now. Skip this step, and look at it again later.",
+    title: t("tutorial.trainSoldiers"),
+    why: () => [t("tutorial.aTownWithSoldiersInIt")],
+    after: () => t("tutorial.doneYourSoldiersAreOnTheir"),
+    stuck: t("tutorial.yourNationCanTrainNoSoldiers"),
   },
   attack: {
-    title: "What an attack looks like",
+    title: t("tutorial.whatAnAttackLooksLike"),
     why: () => [
-      "Nobody can attack you without declaring war, and you are told at once. The page “Account” can also send you alerts while you are away.",
-      "Then enemies march to a town and besiege it. That takes hours, and longest for your capital. A message at the top right shows it, and a click on it shows the place on the map.",
-      "What helps: soldiers in the town, a fort, and allies. Click a unit of yours on the map to give it orders. In this short match you may never see an attack.",
+      t("tutorial.nobodyCanAttackYouWithoutDeclaring", { page: t("app.account") }),
+      t("tutorial.thenEnemiesMarchToATown"),
+      t("tutorial.whatHelpsSoldiersInTheTown"),
     ],
   },
   governance: {
-    title: "Do not grow too fast",
-    why: () => [
-      "Each province adds to the load of your government. While the load is within the capacity, all is well. Beyond it, less tax comes in, your army costs more and people become restless. A province with too much unrest rebels.",
-      "So look here before you take more land.",
-    ],
-    stuck: "The numbers are not here yet.",
+    title: t("tutorial.doNotGrowTooFast"),
+    why: () => [t("tutorial.eachProvinceAddsToTheLoad"), t("tutorial.soLookHereBeforeYouTake")],
+    stuck: t("tutorial.theNumbersAreNotHereYet"),
   },
   reserve: {
-    title: "Rule while you sleep",
+    title: t("tutorial.ruleWhileYouSleep"),
     why: ({ catalogue }) => [
-      `Standing orders are rules that work while you are away: they can build, buy and sell for you. First you say what they must never touch. Keep some ${inText(catalogue.good("grain"))}, so that no rule sells the food of your people.`,
+      t("tutorial.standingOrdersAreRulesThatWork", { good: inText(catalogue.good("grain")) }),
     ],
-    after: () =>
-      "Done: no rule goes below this reserve. On the page “Write a rule” you can add your first rule later.",
-    stuck: "Standing orders are not here yet.",
+    after: () => t("tutorial.doneNoRuleGoesBelowThis", { page: t("orders.writeARule") }),
+    stuck: t("tutorial.standingOrdersAreNotHereYet"),
   },
   end: {
-    title: "You are ready",
+    title: t("tutorial.youAreReady"),
     why: () => [
-      "You know the four things that keep a nation alive: food from your land, goods from the market, soldiers before you need them, and no more land than you can govern.",
-      "A real match goes the same way, with more nations and for days or weeks. A few minutes are enough each time you look in. The link “Encyclopedia” at the top explains everything else.",
-      "You can play on here as long as this match lasts, or end it now.",
+      t("tutorial.youKnowTheFourThingsThat"),
+      t("tutorial.aRealMatchGoesTheSame", { page: t("encyclopedia.encyclopedia") }),
+      t("tutorial.youCanPlayOnHereAs"),
     ],
   },
 };
 
-/** One thing to do, as a sentence. */
+/** One thing to do, as a sentence. It calls every control by the text that stands on it. */
 export function describeMove({ kind, pick }: Move, { catalogue }: Names): string {
   switch (kind) {
     case "panel":
-      return `Open “${pick}” at the top.`;
+      return t("tutorial.openAtTheTop", { name: pick });
     case "page":
-      return `Go to the page “${pick}”.`;
+      return t("tutorial.goToThePage", { name: pick });
     case "province":
-      return `Choose ${catalogue.province(pick)} in the list “Province”. It has a free place.`;
+      return t("tutorial.chooseInTheListProvinceIt", {
+        choice: catalogue.province(pick),
+        list: t("economy.province"),
+      });
     case "building":
-      return `Choose “${catalogue.building(pick)}” in the list “New building”.`;
+      return t("tutorial.chooseQuotedInTheList", {
+        choice: catalogue.building(pick),
+        list: t("economy.newBuilding"),
+      });
     case "build":
-      return "Click “Add to the queue”.";
+      return t("tutorial.click", { name: t("economy.addToTheQueue") });
     case "buy":
-      return "Choose “Buy”.";
+      return t("tutorial.choose", { name: t("market.buy") });
     case "good":
-      return `Choose ${catalogue.good(pick)} in the list “Good”.`;
+      return t("tutorial.chooseInTheList", {
+        choice: catalogue.good(pick),
+        list: t("market.good"),
+      });
     case "quantity":
-      return `Type ${pick} as the quantity.`;
+      return t("tutorial.typeAsTheQuantity", { amount: pick });
     case "price":
-      return `Type ${pick} as the price. That is one ducat for each.`;
+      return t("tutorial.typeAsThePriceThatIs", { amount: pick });
     case "post":
-      return "Click “Post offer”.";
+      return t("tutorial.click", { name: t("market.postOffer") });
     case "unit":
-      return `Choose “${catalogue.knowledge.unit(pick)}” in the list “New unit”.`;
+      return t("tutorial.chooseQuotedInTheList", {
+        choice: catalogue.knowledge.unit(pick),
+        list: t("military.newUnit"),
+      });
     case "train":
-      return "Click “Train”.";
+      return t("tutorial.click", { name: t("military.train") });
     case "look":
-      return "Compare the load with the capacity, in the frame. Then go on.";
+      return t("tutorial.compareTheLoadWithTheCapacity");
     case "reserve":
-      return `Choose ${catalogue.good(pick)} in the list “Reserve of”.`;
+      return t("tutorial.chooseInTheList", {
+        choice: catalogue.good(pick),
+        list: t("orders.reserveOf"),
+      });
     case "keep":
-      return `Type ${pick} as the amount to keep.`;
+      return t("tutorial.typeAsTheAmountToKeep", { amount: pick });
     case "set":
-      return "Click “Set the reserve”.";
+      return t("tutorial.click", { name: t("orders.setTheReserve") });
   }
 }

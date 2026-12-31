@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { compareTexts, t } from "../../i18n";
 import type { CausePoints, Relation } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { TreatyTerm } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import type { View } from "../../net/view";
@@ -53,13 +54,13 @@ export function othersOf({
 }: Pick<PageProps, "relations" | "minorNations" | "own" | "nationName">): Readonly<Relation>[] {
   return [...relations.values()]
     .filter(({ nation }) => nation !== own && !minorNations.has(nation))
-    .sort((a, b) => nationName(a.nation).localeCompare(nationName(b.nation)));
+    .sort((a, b) => compareTexts(nationName(a.nation), nationName(b.nation)));
 }
 
 const COLUMNS: readonly (readonly [Direction, string])[] = [
-  ["give", "You give"],
-  ["get", "You get"],
-  ["both", "Both of you"],
+  ["give", t("diplomacy.youGive")],
+  ["get", t("diplomacy.youGet")],
+  ["both", t("diplomacy.bothOfYou")],
 ];
 
 /** The terms of a treaty by who gives them. `note` says how one stands. */
@@ -85,12 +86,12 @@ export function Terms({
             <div key={direction} className="fact-row">
               <dt>{title}</dt>
               <dd>
-                {list.length === 0 && "nothing"}
+                {list.length === 0 && t("diplomacy.nothing")}
                 <ul className="summary">
                   {list.map(({ words, note, position }) => (
                     <li key={position}>
                       {words}
-                      {note && <span className="hint">: {note}</span>}
+                      {note && <span className="hint"> · {note}</span>}
                     </li>
                   ))}
                 </ul>
@@ -112,7 +113,7 @@ export function Causes({ title, causes }: { title: string; causes: readonly Caus
     <ul className="summary" aria-label={title}>
       {causes.map(({ cause, points }) => (
         <li key={cause}>
-          {describeCause(cause)}: {signed(points)}
+          {t("diplomacy.causeOf", { cause: describeCause(cause), points: signed(points) })}
         </li>
       ))}
     </ul>
