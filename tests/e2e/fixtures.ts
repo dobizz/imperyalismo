@@ -97,3 +97,26 @@ export async function withoutProvider(page: Page, provider: string) {
     },
   );
 }
+
+/**
+ * Where the match bar and the open panel are, both in one frame as the browser paints it. measureBar.ts moves the panel after
+ * the bar has changed and before that is seen, so a test that looks in between, or at one after the other, sees what no player
+ * does. An observer that begins later is told later, so this one looks after that.
+ */
+export async function paintedBoxes(page: Page): Promise<{ bar: DOMRect; panel: DOMRect }> {
+  const [bar, panel] = await page.locator(".match-bar").evaluate(
+    (element) =>
+      new Promise<(DOMRect | undefined)[]>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          const boxes = [element, document.querySelector(".panel")];
+          resolve(boxes.map((box) => box?.getBoundingClientRect().toJSON()));
+        });
+        observer.observe(element);
+      }),
+  );
+  if (!bar || !panel) {
+    throw new Error("there is no bar or no panel");
+  }
+  return { bar, panel };
+}

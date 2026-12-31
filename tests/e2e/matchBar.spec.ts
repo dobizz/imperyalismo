@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, nationsByLength, signIn, test } from "./fixtures";
+import { expect, nationsByLength, paintedBoxes, signIn, test } from "./fixtures";
 import { ID, playServer, snapshot } from "./playServer";
 
 // A panel begins where the match bar ends, however high the bar is. How high depends on the names in it, on the counts
@@ -24,11 +24,12 @@ async function openLongBar(page: Page) {
     ...{ relations: nations.map(({ key }) => ({ nation: key })), historicalEvents: { questions } },
   };
   const view = () => snapshot({ nation, ...parts });
-  await playServer(page, view, { nation, nations });
+  const server = await playServer(page, view, { nation, nations });
   await page.goto(`/match/${ID}`);
   await expect(page.locator(".match-bar")).toContainText(`You play ${name}`);
   await expect(page.locator(".match-bar")).toContainText("History (12)");
   await expect(page.getByText("Loading the map…")).toHaveCount(0);
+  return server;
 }
 
 /** What cannot be clicked in the bar, although it was scrolled to. Empty is good. */
@@ -50,23 +51,8 @@ const unreachable = (page: Page) =>
 
 /** The panel leaves the bar alone, and has a good part of the screen itself. */
 async function expectPanelBelowBar(page: Page) {
-  // Both as the browser paints them. The bar grows and shrinks when the connection is lost and comes back, and measureBar.ts
-  // moves the panel before that is seen. An observer that begins later is told later, so this one looks after that.
-  const [bar, panel] = await page.locator(".match-bar").evaluate(
-    (element) =>
-      new Promise<(DOMRect | undefined)[]>((resolve) => {
-        const observer = new ResizeObserver(() => {
-          observer.disconnect();
-          const boxes = [element, document.querySelector(".panel")];
-          resolve(boxes.map((box) => box?.getBoundingClientRect().toJSON()));
-        });
-        observer.observe(element);
-      }),
-  );
+  const { bar, panel } = await paintedBoxes(page);
   const height = page.viewportSize()?.height ?? 0;
-  if (!bar || !panel) {
-    throw new Error("there is no bar or no panel");
-  }
   expect(panel.top).toBeGreaterThanOrEqual(bar.bottom);
   expect(panel.bottom).toBeCloseTo(height, 0);
   expect(panel.height).toBeGreaterThan(height / 2);
@@ -128,5 +114,27 @@ test("an open panel follows the match bar when that grows and shrinks", async ({
   // Text of twice the size, as a player can choose in the browser.
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
   expect(await height()).toBeGreaterThan(before);
+  await expectPanelBelowBar(page);
+});
+
+test("an open panel follows the match bar when the connection is lost and comes back", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const server = await openLongBar(page);
+  const bar = page.locator(".match-bar");
+  const height = async () => (await bar.boundingBox())?.height ?? 0;
+  await page.getByRole("button", { name: "Economy" }).click();
+  await expectPanelBelowBar(page);
+  const before = await height();
+  // The bar says so in words that need another line, which puts its last buttons where the panel was.
+  await server.disconnect();
+  await expect(bar).toContainText("Connection lost. Reconnecting…");
+  expect(await height()).toBeGreaterThan(before);
+  await expectPanelBelowBar(page);
+  await page.screenshot({ path: testInfo.outputPath("lost.png") });
+  await server.reconnect();
+  await expect(bar).toContainText("Live");
+  expect(await height()).toBe(before);
   await expectPanelBelowBar(page);
 });
