@@ -79,6 +79,11 @@ func (w *agentWorld) Say(context.Context, mcpserver.Acting, string, *pb.SendChat
 	return 0, mcpserver.ErrNotRunning
 }
 
+// Talk is never called here, for the same reason. TestTheAgentReadsTheChatOfTheBrowser in cmd/gameserver compares what it says.
+func (w *agentWorld) Talk(context.Context, mcpserver.Seat) (mcpserver.Talk, error) {
+	return mcpserver.Talk{}, mcpserver.ErrNotRunning
+}
+
 func (w *agentWorld) Try(_ context.Context, at mcpserver.Acting, command *pb.Command) (*pb.CommandResult, error) {
 	s, err := w.of(at.Seat)
 	if err != nil {
@@ -107,7 +112,7 @@ var agentsAt = time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 var agents = sync.OnceValue(func() *agentWorld {
 	w := &agentWorld{Everyone: mcptest.Everyone{Match: agentMatch, Seat: 1, More: orderScopes}, issuer: mcptest.NewIssuer(), seen: map[store.UserID]sight{}}
 	server, err := mcpserver.New(mcpserver.Config{
-		URL: "http://localhost:8080/mcp", Issuer: w.issuer.URL, PublicURL: "http://localhost:5173", Players: w, Grants: w, Views: w, Orders: w,
+		URL: "http://localhost:8080/mcp", Issuer: w.issuer.URL, PublicURL: "http://localhost:5173", Players: w, Grants: w, Views: w, Orders: w, Chats: w,
 		Catalogue: mcptest.Catalogue(), HasAccess: w.HasAccess, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return agentsAt },
 	})

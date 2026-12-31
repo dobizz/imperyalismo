@@ -105,6 +105,7 @@ func addDiplomacyTools(s *Server) {
 		"revision":  number("for accept: the revision of the conference, so that nobody accepts demands that have changed"),
 	}, []string{"action"}, conferenceCall.command)
 	addChatTool(s)
+	addMessagesTool(s)
 }
 
 func (c proposalCall) command() (*pb.Command, error) {

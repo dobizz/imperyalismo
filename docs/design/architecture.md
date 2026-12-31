@@ -1020,6 +1020,7 @@ Players write to everyone in the match, or to one nation. The chat is outside th
 - **A muted player:** a [sanction](anti-cheat.md#sanctions) of the kind `chat_mute` makes the server refuse what the player writes, with `FORBIDDEN`. Nobody else is told.
 - **Bots** can be written to and never answer. A nation that has lost can not: that gives `INVALID_NATION`.
 - **Lost connections:** the client never sends a message again by itself, because the server may have it. The history shows whether it does.
+- **Agents** of a player read the same history with [a tool](mcp-server.md#reading-the-chat), in fields that are marked as text by other people.
 - **Secrets:** the text is never in a log, an error or a metric.
 
 ### The time away

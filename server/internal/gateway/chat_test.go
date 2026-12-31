@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -59,7 +60,7 @@ func (f *fakeStore) SaveChat(ctx context.Context, _ store.MatchID, user store.Us
 		f.mu.Unlock()
 		return store.ChatMessage{}, "", err
 	}
-	m := store.ChatMessage{Sender: own.No, Recipient: recipient, Body: body, SentAt: time.Now()}
+	m := store.ChatMessage{Sender: own.No, Author: user, Recipient: recipient, Body: body, SentAt: time.Now()}
 	f.chat.messages = append(f.chat.messages, fakeMessage{ChatMessage: m, from: user, to: other.User})
 	f.mu.Unlock()
 	if hold != nil {
@@ -482,4 +483,82 @@ func TestChatToAFullClient(t *testing.T) {
 	if got := context.Cause(ctx); !errors.Is(got, errTooSlow) {
 		t.Errorf("ended with %v", got)
 	}
+}
+
+// An agent reads what a new socket of its player gets, without waiting for those who write, and the names of the seat list.
+func TestAnAgentReadsTheChat(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		seats := s.match.Seats()
+		for i := range seats {
+			seats[i].PlayerName = "Name of " + seats[i].Nation // Of the bot too: the player that it stands in for.
+		}
+		s.match.set(append(seats, store.Seat{No: 5, Nation: "spain", User: "carol", Controller: store.ControllerHuman}))
+		alice, bob := s.connect("alice"), s.connect("bob")
+		for _, p := range []*player{alice, bob} {
+			p.say(hello(protocolVersion))
+			p.chatUntil(0)
+		}
+		bob.say(sendChat(1, toEverybody, "to all"))
+		bob.say(sendChat(2, aliceNation, "to alice"))
+		bob.say(sendChat(3, "spain", "to carol"))
+		synctest.Wait()
+		if _, _, err := s.store.SaveChat(t.Context(), matchID, "carol", 0, "from carol"); err != nil {
+			t.Fatal(err)
+		}
+		wantTalk := func(when string, muted []string, lines ...string) {
+			t.Helper()
+			talk, err := s.gateway.Talk(t.Context(), aliceAgent)
+			var got []string
+			for i, m := range talk.History.GetMessages() {
+				by := talk.Writers[i]
+				got = append(got, fmt.Sprintf("%s (%s, %t)", line(m), by.Name, by.Own))
+			}
+			if err != nil || !slices.Equal(got, lines) || talk.Nation != aliceNation || !slices.Equal(talk.History.GetMuted(), muted) {
+				t.Errorf("%s: %q for %s, muted %v, %v", when, got, talk.Nation, talk.History.GetMuted(), err)
+			}
+		}
+		wantTalk("before a mute", nil, "ming_china>: to all (Name of ming_china, false)", "ming_china>venice: to alice (Name of ming_china, false)", "spain>: from carol (, false)")
+		alice.say(mute(1, bobNation, true))
+		synctest.Wait()
+		wantTalk("after a mute", []string{bobNation}, "spain>: from carol (, false)")
+
+		// Alice writes, and then has the nation in which carol wrote: that is still not hers, and has no name.
+		if _, _, err := s.store.SaveChat(t.Context(), matchID, "alice", 0, "from alice"); err != nil {
+			t.Fatal(err)
+		}
+		wantTalk("after her own", []string{bobNation}, "spain>: from carol (, false)", "venice>: from alice (Name of venice, true)")
+		changed := s.match.Seats()
+		s.store.set(func() {
+			for i := range s.store.chat.messages {
+				if m := &s.store.chat.messages[i]; m.Body == "from carol" {
+					m.Sender = 1
+				}
+			}
+		})
+		wantTalk("after a takeover", []string{bobNation}, "venice>: from carol (, false)", "venice>: from alice (Name of venice, true)")
+		for i := range changed {
+			if changed[i].No == 5 {
+				changed[i].User, changed[i].PlayerName = "dora", "Dora"
+			}
+		}
+		s.store.set(func() {
+			for i := range s.store.chat.messages {
+				if m := &s.store.chat.messages[i]; m.Body == "from carol" {
+					m.Sender = 5
+				}
+			}
+		})
+		s.match.set(changed)
+		wantTalk("after a takeover by another", []string{bobNation}, "spain>: from carol (, false)", "venice>: from alice (Name of venice, true)")
+
+		for want, at := range map[error]AgentSeat{ErrNotHere: {Match: "another", User: "alice", No: 1}, ErrNoSeat: {Match: matchID, User: "alice", No: 2}} {
+			if _, err := s.gateway.Talk(t.Context(), at); !errors.Is(err, want) {
+				t.Errorf("%+v: %v", at, err)
+			}
+		}
+		s.store.set(func() { s.store.chat.err = errors.New("no database") })
+		if _, err := s.gateway.Talk(t.Context(), aliceAgent); err == nil {
+			t.Error("no error without a database")
+		}
+	})
 }

@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -143,7 +144,12 @@ func (s *socket) sendHistory(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	seats := s.match.Seats()
+	s.room.readers[s] = known.Muted
+	s.tell(&pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{ChatHistory: viewHistory(s.match.Seats(), known)}})
+	return nil
+}
+
+func viewHistory(seats []store.Seat, known store.Chat) *pb.ChatHistory {
 	history := &pb.ChatHistory{}
 	for _, m := range known.Messages {
 		history.Messages = append(history.Messages, viewChat(seats, m))
@@ -151,9 +157,51 @@ func (s *socket) sendHistory(ctx context.Context) error {
 	for _, seat := range known.Muted {
 		history.Muted = append(history.Muted, nationOf(seats, seat))
 	}
-	s.room.readers[s] = known.Muted
-	s.tell(&pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{ChatHistory: history}})
-	return nil
+	return history
+}
+
+// Talk is the chat of a match for an agent of a player.
+type Talk struct {
+	// Nation is the key of the player's nation.
+	Nation string
+	// History is what the browser of the player would get with a new connection.
+	History *pb.ChatHistory
+	// Writers has who wrote each message of the history.
+	Writers []Writer
+}
+
+// Writer is who wrote a message. The seat does not say it: a player can leave, and another one take over the nation.
+type Writer struct {
+	// Own says that it was the player who reads.
+	Own bool
+	// Name is the display name from the seat list, or empty if the writer has none or does not play the nation any more.
+	Name string
+}
+
+// Talk returns the chat for an agent. Right is not needed. It does not wait for the lock of the room, so no agent can hold up those
+// who write. The errors are ErrNotHere and ErrNoSeat.
+func (g *Gateway) Talk(ctx context.Context, at AgentSeat) (Talk, error) {
+	running, _, err := g.find(at)
+	if err != nil {
+		return Talk{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	known, err := g.config.Store.Chat(ctx, at.Match, at.User, historyLength)
+	if err != nil {
+		return Talk{}, fmt.Errorf("read the chat for an agent: %w", err)
+	}
+	seats := running.Seats()
+	writers := make([]Writer, len(known.Messages))
+	for i, m := range known.Messages {
+		writers[i].Own = m.Author == at.User
+		for _, s := range seats {
+			if s.No == m.Sender && s.User == m.Author && s.Controller == store.ControllerHuman {
+				writers[i].Name = s.PlayerName
+			}
+		}
+	}
+	return Talk{Nation: nationOf(seats, at.No), History: viewHistory(seats, known), Writers: writers}, nil
 }
 
 // tell sends something about the chat. A client that does not take it in time is cut off.

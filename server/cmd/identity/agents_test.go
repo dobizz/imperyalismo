@@ -122,6 +122,8 @@ type noViews struct{ mcpserver.Views }
 
 type noOrders struct{ mcpserver.Orders }
 
+type noChats struct{ mcpserver.Chats }
+
 func (a alice) UserOf(_ context.Context, identity store.Identity) (store.User, error) {
 	if identity.Subject != a.subject {
 		return store.User{}, store.ErrNotFound
@@ -154,7 +156,7 @@ func TestAgentsSignIn(t *testing.T) {
 	resource := game.URL + mcpserver.Path
 	paid := true
 	server, err := mcpserver.New(mcpserver.Config{
-		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Views: noViews{}, Orders: noOrders{}, Catalogue: mcptest.Catalogue(),
+		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Views: noViews{}, Orders: noOrders{}, Chats: noChats{}, Catalogue: mcptest.Catalogue(),
 		Logger:    slog.New(slog.DiscardHandler),
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { return paid, nil },
 	})
@@ -197,7 +199,7 @@ func TestAgentsSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text, _ := json.Marshal(result.StructuredContent); string(text) != `{"client_id":"imperyalismo-agent","display_name":"Alice","scopes":["game:read"]}` {
+	if text, _ := json.Marshal(result.StructuredContent); string(text) != `{"client_id":"imperyalismo-agent","scopes":["game:read"],"untrusted_display_name":{"untrusted_text":"Alice","written_by":"your_player"}}` {
 		t.Errorf("whoami = %s", text)
 	}
 	if me.consented != 1 {
@@ -218,7 +220,9 @@ func TestAgentsSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	claims := claimsOf(t, token.AccessToken)
-	if claims["aud"] != resource || claims["typ"] != "Bearer" || claims["azp"] != agentClient || claims["exp"].(float64)-claims["iat"].(float64) != 300 {
+	// Keycloak reads the clock once for each of the two, so a second can begin in between.
+	lasts := claims["exp"].(float64) - claims["iat"].(float64)
+	if claims["aud"] != resource || claims["typ"] != "Bearer" || claims["azp"] != agentClient || lasts != 300 && lasts != 301 {
 		t.Errorf("the access token says %v", claims)
 	}
 	for _, personal := range []string{"email", "name", "given_name", "family_name", "preferred_username", "realm_access", "resource_access"} {

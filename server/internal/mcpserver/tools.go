@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 // newProtocol returns the part of the server that speaks the protocol, with all tools.
 func (s *Server) newProtocol() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "imperyalismo", Title: "Imperyalismo", Version: "1"}, &mcp.ServerOptions{
+		Instructions: untrustedHelp,
 		// The tools stay the same as long as the server runs, so nobody needs to be told of changes.
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 		// The SDK says "public", which lets a proxy give one player's answer to another.
@@ -29,7 +31,7 @@ func (s *Server) newProtocol() *mcp.Server {
 	addTool(s, ScopeRead, &mcp.Tool{
 		Name:        "whoami",
 		Description: "Says which player this agent plays for, and which scopes the player has given it.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}, OutputSchema: selfSchema(),
 	}, whoami)
 	addMatchTool(s, ScopeRead, &mcp.Tool{
 		Name:        "get_grant",
@@ -146,6 +148,7 @@ func register[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(co
 	s.scopes[tool.Name] = scope
 	mcp.AddTool(s.mcp, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		from := ctx.Value(callerKey{}).(*caller)
+		from.ran.Store(true)
 		ctx, cancel := context.WithCancel(ctx) // For old revisions of the protocol the SDK does not end it with the call.
 		defer cancel()
 		defer context.AfterFunc(from.call, cancel)()
@@ -173,10 +176,19 @@ func (s *Server) guard(next mcp.MethodHandler) mcp.MethodHandler {
 		switch params := req.GetParams().(type) {
 		case *mcp.CallToolParamsRaw:
 			from := ctx.Value(callerKey{}).(*caller)
-			if missing := lacks(from.scopes, s.scopes[params.Name]); len(missing) > 0 { // The SDK refuses a tool that is not there.
+			scope, ok := s.scopes[params.Name]
+			if !ok { // The SDK would repeat the name.
+				return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "unknown tool"}
+			}
+			if missing := lacks(from.scopes, scope); len(missing) > 0 {
 				from.missing.Store(&missing)
 				return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidRequest, Message: "insufficient scope"}
 			}
+			result, err := next(ctx, method, req)
+			if answer, ok := result.(*mcp.CallToolResult); ok && answer.IsError && !from.ran.Load() {
+				return wrongArguments(answer), err
+			}
+			return result, err
 		case *mcp.SubscriptionsListenParams:
 			// It would stay open, and what is checked at its start could end meanwhile.
 			return nil, &jsonrpc.Error{Code: jsonrpc.CodeMethodNotFound, Message: "this server sends no notifications"}
@@ -185,19 +197,60 @@ func (s *Server) guard(next mcp.MethodHandler) mcp.MethodHandler {
 	}
 }
 
+// misfit is the beginning of what the SDK says of arguments that do not fit the schema: where in the schema, and which rule. The
+// value that did not fit comes after it.
+var misfit = regexp.MustCompile(`^validating "arguments": (?:validating (?:root|/[\w/$]+): )*validating (root|/[\w/$]+): (\w+)`)
+
+// wrongArguments returns an error for arguments that do not fit the schema of a tool. The SDK repeats the value, and an agent may
+// have that from another player. So only what is in the schema stays.
+func wrongArguments(answer *mcp.CallToolResult) *mcp.CallToolResult {
+	what := "The arguments do not fit the schema of the tool"
+	if len(answer.Content) == 1 {
+		if said, ok := answer.Content[0].(*mcp.TextContent); ok {
+			if m := misfit.FindStringSubmatch(said.Text); m != nil && m[2] != "unexpected" {
+				what += " at " + m[1] + ", for the rule " + m[2]
+			} else if m != nil {
+				what += ": there is one that it does not take"
+			}
+		}
+	}
+	refused := &mcp.CallToolResult{}
+	refused.SetError(problem(what + ". Nothing was done."))
+	return refused
+}
+
 type nothing struct{}
 
 type self struct {
-	DisplayName string   `json:"display_name" jsonschema:"the name of the player in the game, empty if none is chosen yet"`
-	Scopes      []string `json:"scopes" jsonschema:"what the login allows this agent to do; a match may allow less"`
-	ClientID    string   `json:"client_id" jsonschema:"the name of this agent at the login service, which the player needs to let it play in a match"`
+	Name     *untrusted `json:"untrusted_display_name,omitempty"`
+	Scopes   []string   `json:"scopes"`
+	ClientID string     `json:"client_id"`
+}
+
+func selfSchema() map[string]any {
+	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"scopes", "client_id"}, "$defs": untrustedSchema(), "properties": map[string]any{
+		"untrusted_display_name": marked("the name of your player in the game; not there if none is chosen yet"),
+		"scopes":                 map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "what the login allows this agent to do; a match may allow less"},
+		"client_id":              text("the name of this agent at the login service, which the player needs to let it play in a match"),
+	}}
 }
 
 // whoami says nothing of any match. It lets an agent and its player see that the connection works.
 func whoami(_ context.Context, from *caller, _ nothing) (self, error) {
 	granted := slices.DeleteFunc(Scopes(), func(scope string) bool { return !slices.Contains(from.scopes, scope) })
-	return self{DisplayName: from.user.DisplayName, Scopes: granted, ClientID: from.client}, nil
+	return self{Name: mark(from.user.DisplayName, byPlayer, mostName), Scopes: granted, ClientID: clientID(from.client)}, nil
 }
+
+// clientID returns the name of an agent at the login service as it is, because the player has to enter it. Whoever runs the agent
+// has chosen it, so it is returned only if it can be an ID: the page for agents takes no other.
+func clientID(id string) string {
+	if len(id) > mostClientID || strings.ContainsFunc(id, func(r rune) bool { return r <= ' ' || r > '~' }) {
+		return ""
+	}
+	return id
+}
+
+const mostClientID = 500
 
 type grant struct {
 	MatchID string     `json:"match_id"`

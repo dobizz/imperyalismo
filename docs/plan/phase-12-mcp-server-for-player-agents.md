@@ -54,7 +54,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-07: Untrusted text handling
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-04
 - **Files:** `server/internal/mcpserver`
 - **Do:** Mark chat and names as untrusted and keep them out of other tools.

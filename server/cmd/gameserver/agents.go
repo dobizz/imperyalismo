@@ -44,7 +44,7 @@ func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gat
 	}
 	endpoint, err := mcpserver.New(mcpserver.Config{
 		URL: cfg.MCPURL, Issuer: cfg.OIDCIssuer, PublicURL: cfg.PublicURL, Players: s, Grants: s, HasAccess: hasAccess, Logger: logger,
-		Views: agentViews{running: host.Match, visits: s}, Orders: agentOrders{sockets}, Catalogue: catalogue,
+		Views: agentViews{running: host.Match, visits: s}, Orders: agentOrders{sockets}, Chats: agentOrders{sockets}, Catalogue: catalogue,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -143,6 +143,16 @@ func (o agentOrders) Try(ctx context.Context, at mcpserver.Acting, command *pb.C
 func (o agentOrders) Say(ctx context.Context, at mcpserver.Acting, id string, say *pb.SendChat) (pb.ChatResultCode, error) {
 	code, err := o.gateway.Say(ctx, agentSeat(at), id, say)
 	return code, orderError(err)
+}
+
+// Talk returns what the browser of the player gets of the chat.
+func (o agentOrders) Talk(ctx context.Context, at mcpserver.Seat) (mcpserver.Talk, error) {
+	talk, err := o.gateway.Talk(ctx, gateway.AgentSeat{Match: at.Match, User: at.User, No: at.No})
+	writers := make([]mcpserver.Writer, len(talk.Writers))
+	for i, w := range talk.Writers {
+		writers[i] = mcpserver.Writer(w)
+	}
+	return mcpserver.Talk{Nation: talk.Nation, History: talk.History, Writers: writers}, orderError(err)
 }
 
 func agentSeat(at mcpserver.Acting) gateway.AgentSeat {

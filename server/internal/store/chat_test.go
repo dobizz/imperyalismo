@@ -60,7 +60,7 @@ func (c *talking) say(user store.UserID, recipient int, body string) store.UserI
 	if err != nil {
 		c.Fatalf("%q: %v", body, err)
 	}
-	if m.Recipient != recipient || m.Body != body || m.Sender == 0 || time.Since(m.SentAt).Abs() > time.Minute {
+	if m.Author != user || m.Recipient != recipient || m.Body != body || m.Sender == 0 || time.Since(m.SentAt).Abs() > time.Minute {
 		c.Errorf("saved %+v", m)
 	}
 	return reader
@@ -116,6 +116,9 @@ func TestChatIsForThoseItWasWrittenTo(t *testing.T) {
 	// Dora takes over the seat of alice: she reads only what is for all, and alice, who left, nothing.
 	c.exec("UPDATE match_seats SET user_id = $2 WHERE match_id = $1 AND seat_no = 1", c.match, c.dora)
 	c.want("the new player", c.dora, nil, "1>0 to all")
+	if got, err := c.store.Chat(t.Context(), c.match, c.dora, 1); err != nil || got.Messages[0].Author != c.alice {
+		t.Errorf("the message from before is %+v, %v", got.Messages, err)
+	}
 	c.want("the old player", c.alice, nil)
 	c.want("the other side", c.bob, nil, "1>0 to all", "2>1 secret")
 	if got := c.say(c.bob, 1, "to the new one"); got != c.dora {
@@ -136,6 +139,9 @@ func TestChatIsForThoseItWasWrittenTo(t *testing.T) {
 	c.exec("UPDATE matches SET host_user_id = $2 WHERE id = $1", c.match, c.dora)
 	c.exec("DELETE FROM users WHERE id = $1", c.alice)
 	c.want("after the account is gone", c.dora, nil, "1>0 to all", "2>1 to the new one", "1>2 hello?")
+	if got, err := c.store.Chat(t.Context(), c.match, c.dora, 100); err != nil || got.Messages[0].Author != "" || got.Messages[2].Author != c.dora {
+		t.Errorf("the authors are wrong: %+v, %v", got.Messages, err)
+	}
 }
 
 func TestMuteChat(t *testing.T) {

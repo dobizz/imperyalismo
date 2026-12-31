@@ -13,6 +13,8 @@ import (
 // never log it.
 type ChatMessage struct {
 	Sender int // The number of a seat.
+	// Author is the account that wrote it, or empty if that is deleted. Another one may have the seat now. No player may learn it.
+	Author UserID
 	// Recipient is the number of a seat, or 0 for everyone.
 	Recipient int
 	Body      string
@@ -88,7 +90,7 @@ func (s *Store) saveChat(
 		text := agent.ID.String()
 		id, grant, scopes = &text, &agent.Right.Grant, agent.Right.Scopes
 	}
-	m := ChatMessage{Recipient: recipient, Body: body}
+	m := ChatMessage{Author: user, Recipient: recipient, Body: body}
 	var reader UserID
 	var muted bool
 	if err := s.pool.QueryRow(ctx, `
@@ -141,7 +143,7 @@ func (s *Store) saveChat(
 func (s *Store) Chat(ctx context.Context, match MatchID, user UserID, most int) (Chat, error) {
 	var chat Chat
 	rows, _ := s.pool.Query(ctx, `
-		SELECT sender_seat, coalesce(recipient_seat, 0), body, created_at FROM (
+		SELECT sender_seat, coalesce(sender_user_id::text, ''), coalesce(recipient_seat, 0), body, created_at FROM (
 			SELECT c.* FROM chat_messages c
 			JOIN match_seats s ON s.match_id = c.match_id AND s.user_id = $2 AND s.controller = 'human'
 			WHERE c.match_id = $1 AND (c.recipient_seat IS NULL

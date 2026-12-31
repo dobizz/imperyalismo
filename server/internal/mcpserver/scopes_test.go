@@ -35,17 +35,7 @@ func designed(t *testing.T) map[string][]string {
 // examples has a call of every tool that is allowed if the scopes are, without what all calls have. Those that act have one in the
 // shared table.
 func examples() map[string]map[string]any {
-	calls := map[string]map[string]any{
-		"whoami": {}, "get_grant": {}, "list_matches": {}, "get_nation_overview": {"part": "economy"}, "get_map_region": {"column": 1, "row": 1},
-		"list_units": {}, "list_provinces": {}, "get_market": {}, "get_diplomacy": {}, "get_events_since": {}, "get_rules": {"topic": "goods"},
-		"send_message": {"to": "everyone", "body": "hello"},
-	}
-	for _, c := range mcptest.Cases() {
-		if calls[c.Tool] == nil {
-			calls[c.Tool], _ = c.Order(mcptest.SmallBoard())
-		}
-	}
-	return calls
+	return mcptest.Examples(mcptest.SmallBoard())
 }
 
 // aboutNoMatch are the tools that are not about one match, so that no grant is asked for its scopes.
