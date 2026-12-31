@@ -25,7 +25,7 @@ export const agents = {
   itSeesOnlyWhatYouSee:
     "It sees only what you see, follows the same rules and has no advantage over other players.",
   othersSeeALabel:
-    "The others in the match see at your seat that you may use an AI agent. They see this from the moment you allow it until you revoke it, also during a pause. They never see whether an agent is connected, which one it is or what it may do.",
+    "The others in the match see at your seat that you may use an AI agent. They see this from the moment you allow it until you revoke it or its time is over, also during a pause. They never see whether an agent is connected, which one it is or what it may do.",
   youCanStopItAtAnyTime:
     "You can pause or revoke it here at any time. That counts from its next request on.",
   noMatches: "You are in no match. Join one first, and then allow an agent here.",
