@@ -1,0 +1,19 @@
+# A real agent client
+
+`make agents` connects [MCP Inspector](https://github.com/modelcontextprotocol/inspector), a real MCP client, to a real game server, with a login at a real Keycloak. It takes under a minute once the packages are there, and prints no tokens.
+
+It needs Docker, Go, Node.js, Python 3 and internet access, because it downloads the client from npm. That is why it is not part of `make check`.
+
+It starts everything itself, on free ports, and removes it at the end: a Keycloak with the realm from `deploy/keycloak`, a database on the PostgreSQL for tests, and the game server. It never touches the Keycloak of `make up`.
+
+| Step | Must happen |
+| --- | --- |
+| Without a token | 401, which leads to the metadata and from there to Keycloak |
+| Alice signs in as an agent, but was never on the website | Refused, `no account` |
+| Alice has an account | Refused, `no agent access` |
+| Alice has `mcp_access` | `whoami` answers with her name and `game:read` |
+| At the end | No token in the log of the game server |
+
+The pages of Keycloak are read by the script, which signs in as `alice` and agrees. In the realm only the address of the endpoint differs from the file, because the port is another one.
+
+`make check` covers the same without Keycloak: `TestAnAgentConnects` in `server/cmd/gameserver` uses the client of the official Go SDK. `TestAgentsSignIn` in `server/cmd/identity` signs in at the Keycloak of `make up`, in a realm of its own.

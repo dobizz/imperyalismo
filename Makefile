@@ -62,7 +62,7 @@ migrate-down: ## Roll back the newest database migration
 	cd server && go run ./cmd/migrate down
 
 .PHONY: identity
-identity: ## Set up Google and Microsoft sign-in in Keycloak, see docs/runbooks/identity.md
+identity: ## Set up Google and Microsoft sign-in, and with MCP_URL agents, in Keycloak. See docs/runbooks/identity.md
 	cd server && go run ./cmd/identity
 
 dev: up ## Run the game server and web client together
@@ -202,10 +202,15 @@ hostile: test-database ## Attack a server of its own on this computer with forge
 	cd server && go test -run '^$$' -fuzz '^FuzzClientMessage$$' -fuzztime $(or $(HOSTILE_FUZZ),2m) -fuzzminimizetime 5x ./internal/gateway
 	cd server && go test -run '^$$' -fuzz '^FuzzCommand$$' -fuzztime $(or $(HOSTILE_FUZZ),2m) -fuzzminimizetime 5x ./internal/sim/state
 	@cd server/cmd/gameserver && pids=; code=0; \
-	for attack in 'Client$$/^forged_identity$$' 'Client$$/^replay$$' 'Client$$/^message_flood$$' 'Client$$/^socket_flood$$' 'Client$$/^slow_client$$' 'ClientWhoResigned$$'; do \
+	for attack in 'Client$$/^forged_identity$$' 'Client$$/^replay$$' 'Client$$/^message_flood$$' 'Client$$/^socket_flood$$' 'Client$$/^slow_client$$' 'Client$$/^agent_endpoint$$' 'ClientWhoResigned$$'; do \
 		HOSTILE_CLOCK=real HOSTILE_ROUNDS=1 ../../bin/hostile.test -test.v -test.timeout 20m -test.run "^TestHostile$$attack" & pids="$$pids $$!"; \
 	done; \
 	for pid in $$pids; do wait $$pid || code=1; done; exit $$code
+
+.PHONY: agents
+# Not in `check`, because it downloads the client. See tests/agents/README.md.
+agents: test-database ## Connect a real MCP client to a game server and a Keycloak of its own. Takes about a minute
+	python3 tests/agents/run.py
 
 .PHONY: test-e2e lint-e2e
 E2E := pnpm --dir tests/e2e

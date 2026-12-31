@@ -126,6 +126,7 @@ HOSTILE_SEED=7 go test -count=1 -v -run '^TestHostileClient$/^replay$/^7$' ./cmd
 | `message_flood` | Sends up to 2,000 messages without a pause: pings, commands, chat and previews |
 | `socket_flood` | Asks for 400 tickets, opens a socket with each that it gets, and leaves in four ways |
 | `slow_client` | Says no hello, begins a message and does not end it, and reads nothing, silent or not |
+| `agent_endpoint` | Calls [`/mcp`](../../docs/design/mcp-server.md#the-endpoint) with 300 invented tokens, which may reach the login service only once in 10 seconds. With a good one sends broken calls, bodies of up to 16 MiB, and 20 at once that never end |
 
 `TestHostileClientWhoResigned` goes on sending after the end of the game.
 
@@ -137,7 +138,7 @@ After each attack this must hold:
 - **The limits hold:** Mallory got no more commands into the match than 100 and one for each 50 ms. Each message got an answer or closed the socket with 4000. Each attack also checks its own limits and close codes, see [rate limits](../../docs/design/architecture.md#rate-limits).
 - **Nothing hidden shows:** an order to something of Alice's gets the same answer as one to something that does not exist or, for a province, to one that is nobody's. Which provinces there are is public.
 
-Time in these tests is not real: it passes only when nobody has anything to do, so 20 minutes of a match take seconds and a slow computer changes nothing. Connections are in memory. The game data differs in one thing: archers cost grain and take a minute, so that there are units. The last part of `make hostile` runs five of the attacks and the one after resigning with a real clock and TCP, where a view may skip up to 5 ticks, and answers may take 30 seconds. `every_field` and `noise` are not among them, because the limits make them last 10 minutes and more. `HOSTILE_CLOCK=real` runs them that way too.
+Time in these tests is not real: it passes only when nobody has anything to do, so 20 minutes of a match take seconds and a slow computer changes nothing. Connections are in memory. The game data differs in one thing: archers cost grain and take a minute, so that there are units. The last part of `make hostile` runs six of the attacks and the one after resigning with a real clock and TCP, where a view may skip up to 5 ticks, and answers may take 30 seconds. `every_field` and `noise` are not among them, because the limits make them last 10 minutes and more. `HOSTILE_CLOCK=real` runs them that way too.
 
 ### Attacks on the rules
 

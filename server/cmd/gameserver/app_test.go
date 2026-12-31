@@ -101,6 +101,8 @@ func TestServesWithoutDatabaseAndShutsDown(t *testing.T) {
 		{"alerts of a player need a session", public, "/api/account/alerts", http.StatusUnauthorized},
 		{"no socket without the origin", public, "/ws/matches/1", http.StatusForbidden},
 		{"not ready while the database is down", public, "/readyz", http.StatusServiceUnavailable},
+		{"no agents while they are off", public, "/mcp", http.StatusNotFound},
+		{"no description for agents while they are off", public, "/.well-known/oauth-protected-resource/mcp", http.StatusNotFound},
 		{"no metrics on the public port", public, "/metrics", http.StatusNotFound},
 		{"no profiles on the public port", public, "/debug/pprof/", http.StatusNotFound},
 		{"no variables on the public port", public, "/debug/vars", http.StatusNotFound},
@@ -180,6 +182,11 @@ func TestStartupErrors(t *testing.T) {
 		{"invalid database URL", func(c *config.Config) { c.DatabaseURL = "postgres://a:hunter2@h:x/" }, "database URL"},
 		{"mail server without a port", func(c *config.Config) { c.SMTPAddr, c.SMTPPassword = "smtp.example", "hunter2" }, "SMTP_ADDR"},
 		{"no sender", func(c *config.Config) { c.SMTPAddr, c.SMTPPassword = "smtp.example:587", "hunter2" }, "MAIL_FROM"},
+		{"address for agents without a path", func(c *config.Config) { c.MCPURL, c.OIDCIssuer = "https://play.example", "https://id.example" }, "MCP_URL"},
+		{"agents without a login service", func(c *config.Config) { c.MCPURL = "https://play.example/mcp" }, "OIDC_ISSUER"},
+		{"agents with the login service of local development", func(c *config.Config) {
+			c.MCPURL, c.OIDCIssuer = "https://play.example/mcp", "http://localhost:8081/realms/imperyalismo"
+		}, "OIDC_ISSUER"},
 		{"no game data", func(c *config.Config) { c.ContentDir = "missing" }, "CONTENT_DIR"},
 	}
 	for _, tt := range tests {

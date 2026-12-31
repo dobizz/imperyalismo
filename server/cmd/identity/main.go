@@ -1,5 +1,5 @@
-// Command identity sets up Google and Microsoft sign-in in Keycloak from environment variables.
-// See docs/runbooks/identity.md.
+// Command identity sets up Google and Microsoft sign-in and the login of AI agents in Keycloak from environment variables.
+// See docs/runbooks/identity.md and docs/runbooks/agents.md.
 package main
 
 import (

@@ -103,6 +103,14 @@ func (s *Store) User(ctx context.Context, id UserID) (User, error) {
 	return user, wrap("get user", err)
 }
 
+// UserOf returns the account of an identity, or ErrNotFound. Unlike [Store.SignIn] it creates none and records nothing.
+func (s *Store) UserOf(ctx context.Context, identity Identity) (User, error) {
+	user, err := scanUser(s.pool.QueryRow(ctx, `
+		SELECT `+userColumns+` FROM users u JOIN user_identities i ON i.user_id = u.id
+		WHERE i.issuer = $1 AND i.subject = $2`, identity.Issuer, identity.Subject))
+	return user, wrap("get user of identity", err)
+}
+
 // SetDisplayName gives a player a name. It returns ErrNameTaken if another player has a name
 // like it, and ErrNotFound if there is no such player.
 func (s *Store) SetDisplayName(ctx context.Context, id UserID, name string) error {

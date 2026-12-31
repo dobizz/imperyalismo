@@ -197,6 +197,7 @@ var planted = []struct {
 	{"internal/match/ruleset/planted.go", "internal/billing", true},
 	{"internal/gateway/planted.go", "internal/billing", true},
 	{"internal/bots/driver/planted.go", "internal/billing", true},
+	{"internal/mcpserver/planted.go", "internal/billing", true}, // cmd/gameserver tells it who has agent access.
 	{"internal/content/planted.go", "internal/billing", true},
 	{"internal/store/planted.go", "internal/billing", true},
 	{"internal/httpapi/planted.go", "internal/billing", true},
@@ -206,6 +207,7 @@ var planted = []struct {
 	{"internal/lobby/planted.go", "internal/sim/kernel", false},
 	{"cmd/gameserver/planted.go", "internal/billing/paypal", false},
 	{"internal/httpapi/planted_test.go", "internal/billing", false},
+	{"internal/mcpserver/planted.go", "internal/store", false},
 	{"internal/billing/planted_test.go", "internal/httpapi", false},
 	{"internal/billing/paypal/planted.go", "internal/store", false},
 	{"internal/sim/state/planted.go", "internal/content", false},

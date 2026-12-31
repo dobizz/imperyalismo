@@ -56,6 +56,8 @@ It prints `on` or `off` for each provider. Run it again after any change, for ex
 
 A provider without variables is turned **off**, so always pass both providers. It is never deleted, because Keycloak would then forget which player belongs to which login. If only one of the two variables is set, the command stops and changes nothing.
 
+With `MCP_URL` the same command also prepares the realm for the [agents of players](agents.md).
+
 While a provider is off, its button in the game leads to Keycloak's own login page.
 
 ## 5. Check it

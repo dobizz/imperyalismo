@@ -18,6 +18,8 @@ import (
 
 const testSecret = "made-up-secret"
 
+const agentsOff = "agents: not changed, because MCP_URL is not set\n"
+
 func env(values map[string]string) func(string) string {
 	return func(name string) string { return values[name] }
 }
@@ -27,10 +29,9 @@ var bothSet = map[string]string{
 	"MICROSOFT_CLIENT_ID": "microsoft-id", "MICROSOFT_CLIENT_SECRET": testSecret,
 }
 
-// TestRealKeycloak uses a realm of its own in the local Keycloak, and removes it afterwards.
-func TestRealKeycloak(t *testing.T) {
-	t.Parallel()
-	base, _, _ := strings.Cut(cmp.Or(os.Getenv("TEST_OIDC_ISSUER"), "http://localhost:8081/realms/imperyalismo"), "/realms/")
+// newRealm makes a realm in the local Keycloak and removes it after the test. Without a Keycloak it skips the test.
+func newRealm(t *testing.T, base string) (*keycloak, string) {
+	t.Helper()
 	realm := "test-" + strings.ToLower(rand.Text())
 	admin := func(ctx context.Context) *keycloak {
 		t.Helper()
@@ -56,6 +57,14 @@ func TestRealKeycloak(t *testing.T) {
 			t.Errorf("remove the test realm: %v", err)
 		}
 	})
+	return admin(t.Context()), realm
+}
+
+// TestRealKeycloak uses a realm of its own in the local Keycloak, and removes it afterwards.
+func TestRealKeycloak(t *testing.T) {
+	t.Parallel()
+	base, _, _ := strings.Cut(cmp.Or(os.Getenv("TEST_OIDC_ISSUER"), "http://localhost:8081/realms/imperyalismo"), "/realms/")
+	_, realm := newRealm(t, base)
 	issuer := base + "/realms/" + realm
 
 	// follow says where a button of the game leads, stopping before the provider itself.
@@ -102,12 +111,12 @@ func TestRealKeycloak(t *testing.T) {
 			t.Errorf("printed %q, want %q", &out, want)
 		}
 	}
-	const off = "google: off, because GOOGLE_CLIENT_ID is not set\nmicrosoft: off, because MICROSOFT_CLIENT_ID is not set\n"
+	const off = "google: off, because GOOGLE_CLIENT_ID is not set\nmicrosoft: off, because MICROSOFT_CLIENT_ID is not set\n" + agentsOff
 
 	configure(nil, off)
 	wantOwnPage("never set up", "google")
 
-	configure(bothSet, "google: on\nmicrosoft: on\n")
+	configure(bothSet, "google: on\nmicrosoft: on\n"+agentsOff)
 	for hint, want := range map[string]string{
 		"google": "accounts.google.com/", "microsoft": "login.microsoftonline.com/common/",
 	} {
@@ -119,7 +128,10 @@ func TestRealKeycloak(t *testing.T) {
 	}
 
 	// A new secret must replace the old one, and other settings must survive.
-	k = admin(t.Context())
+	k, err := signIn(t.Context(), base, realm, "admin", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
 	const google = "/identity-provider/instances/google"
 	settings := map[string]any{}
 	if _, err := k.call(t.Context(), http.MethodGet, google, nil, &settings); err != nil {
@@ -133,7 +145,7 @@ func TestRealKeycloak(t *testing.T) {
 		t.Fatal(err)
 	}
 	configure(map[string]string{"GOOGLE_CLIENT_ID": "new-id", "GOOGLE_CLIENT_SECRET": testSecret},
-		"google: on\nmicrosoft: off, because MICROSOFT_CLIENT_ID is not set\n")
+		"google: on\nmicrosoft: off, because MICROSOFT_CLIENT_ID is not set\n"+agentsOff)
 	if got := follow("google").Query().Get("client_id"); got != "new-id" {
 		t.Errorf("client ID after a change = %q", got)
 	}

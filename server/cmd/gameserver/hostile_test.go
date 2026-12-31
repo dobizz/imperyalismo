@@ -45,6 +45,7 @@ var attacks = []struct {
 	{"message_flood", messageFlood},
 	{"socket_flood", socketFlood},
 	{"slow_client", slowClient},
+	{"agent_endpoint", agentEndpoint},
 }
 
 // Run one attack with one seed again with HOSTILE_SEED=7 and -run '^TestHostileClient$/^replay$/^7$'.

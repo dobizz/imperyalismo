@@ -38,6 +38,9 @@ type Config struct {
 	OIDCIssuer       string
 	OIDCClientID     string
 	OIDCClientSecret Secret
+	// MCPURL is the address where AI agents connect, as they know it. There is no such address while it is empty, which is the
+	// default. See docs/runbooks/agents.md.
+	MCPURL string
 	// ContentDir is the directory with the game data.
 	ContentDir string
 	// PayPal is empty while payments are off, which is the default.
@@ -75,6 +78,7 @@ func Load() Config {
 		OIDCIssuer:       envOr("OIDC_ISSUER", "http://localhost:8081/realms/imperyalismo"),
 		OIDCClientID:     envOr("OIDC_CLIENT_ID", "imperyalismo-server"),
 		OIDCClientSecret: Secret(envOr("OIDC_CLIENT_SECRET", "local-dev-only")),
+		MCPURL:           os.Getenv("MCP_URL"),
 		// For commands started in server/, like those in the Makefile.
 		ContentDir: envOr("CONTENT_DIR", "../content"),
 		PayPal: PayPal{

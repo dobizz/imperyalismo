@@ -50,7 +50,7 @@ Payment reaches a match only through the lobby, as the nation that a seat has. T
 - **Tests may do more.** A test may import both through the API or the lobby, but no test of `sim` may reach `billing`, and no test of `billing` may import `sim` itself.
 - **The guard is checked too:** the lint job gives the linter a module with forbidden imports, and fails unless all of them are refused.
 - **`cmd/gameserver` knows both,** because it puts the server together. No import rule can see what it hands to a match. The last test does, because it runs that very server.
-- **Something new that must ask for an entitlement,** such as the connection of agents, has to be added to both lists, in `.golangci.yml` and `billing/imports_test.go`.
+- **Something new that must ask for an entitlement** gets a function from `cmd/gameserver` that answers only its own question. The [endpoint for agents](mcp-server.md#the-endpoint) does so, and has no way to `billing`. Otherwise it has to be added to both lists, in `.golangci.yml` and `billing/imports_test.go`.
 
 ## How it works
 

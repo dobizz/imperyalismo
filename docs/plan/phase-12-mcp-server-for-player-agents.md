@@ -14,7 +14,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-02: Endpoint and token checks
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-01, P1-12
 - **Files:** `server/internal/mcpserver`
 - **Do:** Serve `/mcp`, publish resource metadata, and check issuer, audience, expiry, scope and entitlement on every call.
