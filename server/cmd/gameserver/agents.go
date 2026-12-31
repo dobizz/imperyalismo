@@ -2,13 +2,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
+	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
+	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -16,8 +20,8 @@ import (
 // MCP_URL is not set. One that is only half configured is an error.
 //
 // Neither may know the payments, see "Fairness guard" in docs/design/monetization.md. So they get only the answer to the one
-// question that they have.
-func newAgents(cfg config.Config, s *store.Store, gate httpapi.Gate, logger *slog.Logger) (*httpapi.Agents, *mcpserver.Server, error) {
+// question that they have. The endpoint gets the views of the matches of a host, and the catalogue that browsers get.
+func newAgents(cfg config.Config, s *store.Store, host *match.Host, catalogue []byte, gate httpapi.Gate, logger *slog.Logger) (*httpapi.Agents, *mcpserver.Server, error) {
 	entitlements := billing.NewEntitlements(s)
 	hasAccess := func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
 		return entitlements.Has(ctx, user, billing.MCPAccess, now)
@@ -30,10 +34,70 @@ func newAgents(cfg config.Config, s *store.Store, gate httpapi.Gate, logger *slo
 	}
 	endpoint, err := mcpserver.New(mcpserver.Config{
 		URL: cfg.MCPURL, Issuer: cfg.OIDCIssuer, PublicURL: cfg.PublicURL, Players: s, Grants: s, HasAccess: hasAccess, Logger: logger,
+		Views: agentViews{running: host.Match, visits: s}, Catalogue: catalogue,
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	logger.Info("agent access is on", "address", cfg.MCPURL)
 	return page, endpoint, nil
+}
+
+// agentViews shows agents what the browser of their player would get, from the matches that run on this server.
+type agentViews struct {
+	running func(store.MatchID) (*match.Running, bool)
+	visits  interface {
+		LastVisit(ctx context.Context, match store.MatchID, user store.UserID) (store.Visit, error)
+	}
+}
+
+// at returns the running match and the seat. The seats of the match are asked again after the database, as for a browser: a
+// player who has just lost the seat has none, whatever the grant says.
+func (v agentViews) at(at mcpserver.Seat) (*match.Running, kernel.Seat, error) {
+	running, ok := v.running(at.Match)
+	if !ok {
+		return nil, 0, mcpserver.ErrNotRunning
+	}
+	for _, s := range running.Seats() {
+		if at.User != "" && s.No == at.No && s.User == at.User && s.Controller == store.ControllerHuman {
+			return running, kernel.Seat(s.No), nil //nolint:gosec // The database allows 1 to 16.
+		}
+	}
+	return nil, 0, mcpserver.ErrNoSeat
+}
+
+func (v agentViews) View(ctx context.Context, at mcpserver.Seat) (*pb.ViewSnapshot, error) {
+	running, seat, err := v.at(at)
+	if err != nil {
+		return nil, err
+	}
+	view, err := running.Look(ctx, seat)
+	return view, viewError(err)
+}
+
+func (v agentViews) Report(ctx context.Context, at mcpserver.Seat, after uint32) (*pb.AwayReport, error) {
+	running, seat, err := v.at(at)
+	if err != nil {
+		return nil, err
+	}
+	visit, err := v.visits.LastVisit(ctx, at.Match, at.User)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, mcpserver.ErrNoSeat
+	}
+	if err != nil {
+		return nil, err
+	}
+	report, err := running.ReportSince(ctx, seat, kernel.Tick(visit.Joined), kernel.Tick(after))
+	return report, viewError(err)
+}
+
+// viewError says for the endpoint why a match shows nothing.
+func viewError(err error) error {
+	switch {
+	case errors.Is(err, match.ErrGameOver):
+		return mcpserver.ErrNoSeat
+	case errors.Is(err, match.ErrNoView), errors.Is(err, match.ErrStopped):
+		return mcpserver.ErrNotRunning
+	}
+	return err
 }

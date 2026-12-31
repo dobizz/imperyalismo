@@ -28,6 +28,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
+	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -112,6 +113,13 @@ func (a alice) AgentSeat(context.Context, store.UserID, string, string) (store.A
 	return store.AgentSeat{}, store.ErrNotFound
 }
 
+func (a alice) AgentPlaces(context.Context, store.UserID, string) ([]store.AgentPlace, error) {
+	return nil, nil
+}
+
+// noViews is for a server without matches.
+type noViews struct{ mcpserver.Views }
+
 func (a alice) UserOf(_ context.Context, identity store.Identity) (store.User, error) {
 	if identity.Subject != a.subject {
 		return store.User{}, store.ErrNotFound
@@ -144,7 +152,8 @@ func TestAgentsSignIn(t *testing.T) {
 	resource := game.URL + mcpserver.Path
 	paid := true
 	server, err := mcpserver.New(mcpserver.Config{
-		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Logger: slog.New(slog.DiscardHandler),
+		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Views: noViews{}, Catalogue: mcptest.Catalogue(),
+		Logger:    slog.New(slog.DiscardHandler),
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { return paid, nil },
 	})
 	if err != nil {

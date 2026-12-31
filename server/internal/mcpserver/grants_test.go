@@ -152,7 +152,8 @@ func TestNoToolForgetsTheGrant(t *testing.T) {
 	})
 
 	// Add a tool here only if it tells nothing about any match. All others get addMatchTool, and are refused without a grant.
-	free := []string{"whoami"}
+	// list_matches has only matches with a grant, see TestListMatches.
+	free := []string{"whoami", "get_rules", "list_matches"}
 	status, body, _ := w.call(w.token(nil), `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
 	var list struct {
 		Result struct {

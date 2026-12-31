@@ -10,14 +10,15 @@ import (
 const ours = "github.com/dobizz/imperyalismo/server/"
 
 var (
-	// may are the packages that the code here may import, besides the standard library. They are those of .golangci.yml.
+	// may are the packages that the code here may import, besides the standard library. They are those of .golangci.yml. The
+	// messages of the protocol are the form in which sim/vision hands out a view. They have no way to get at anything else.
 	may = []string{
 		"github.com/coreos/go-oidc/v3/oidc", "github.com/modelcontextprotocol/go-sdk/jsonrpc", "github.com/modelcontextprotocol/go-sdk/mcp",
-		"github.com/modelcontextprotocol/go-sdk/oauthex", ours + "internal/sim/vision", ours + "internal/store",
+		"github.com/modelcontextprotocol/go-sdk/oauthex", "google.golang.org/protobuf/reflect/protoreflect", ours + "internal/gen/imperyalismo/v1", ours + "internal/sim/vision", ours + "internal/store",
 	}
 	// mayComeAlong are those of this module that others bring. sim/vision makes views from the state, so it brings the rest of
 	// the simulation, but nothing here can name that.
-	mayComeAlong = []string{ours + "internal/content", ours + "internal/gen/imperyalismo/v1", ours + "internal/sim/", ours + "migrations"}
+	mayComeAlong = []string{ours + "internal/content", ours + "internal/sim/", ours + "migrations"}
 )
 
 // refused returns the imports that the code here must not have.
@@ -37,7 +38,7 @@ func TestImports(t *testing.T) {
 	if bad := refused(here.Imports); len(bad) > 0 {
 		t.Errorf("the endpoint for agents may not import %v", bad)
 	}
-	for _, p := range []string{"sim/state", "sim/world", "sim/kernel", "match", "gateway", "lobby", "billing", "httpapi", "mcpserver/mcptest"} {
+	for _, p := range []string{"sim/state", "sim/world", "sim/kernel", "content", "match", "gateway", "lobby", "billing", "httpapi", "mcpserver/mcptest"} {
 		if len(refused([]string{ours + "internal/" + p})) == 0 {
 			t.Errorf("importing %s is not refused", p)
 		}

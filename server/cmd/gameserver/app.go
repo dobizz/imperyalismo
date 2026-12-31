@@ -113,7 +113,8 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		Matches: botMatches(host), Content: set, Limits: limits, Brain: planner.New,
 		Caretaker: planner.Caretaker, Metrics: metrics.Bots(), Logger: logger,
 	})
-	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), httpapi.NewCatalogue(set, login), httpapi.NewEncyclopedia(set, login), httpapi.NewModeration(data, login, logger), sockets}
+	catalogue := httpapi.NewCatalogue(set, login)
+	features := []httpapi.Routes{login, httpapi.NewMatches(rooms, login, logger), catalogue, httpapi.NewEncyclopedia(set, login), httpapi.NewModeration(data, login, logger), sockets}
 	mail, err := mailSender(cfg, logger)
 	if err != nil {
 		db.Close()
@@ -129,7 +130,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, fmt.Errorf("set up payments: %w", err)
 	}
 	features = append(features, billing.NewRoutes(payments, login))
-	page, agents, err := newAgents(cfg, data, login, logger)
+	page, agents, err := newAgents(cfg, data, host, catalogue.JSON(), login, logger)
 	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("set up agent access: %w", err)

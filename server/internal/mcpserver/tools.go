@@ -36,6 +36,7 @@ func (s *Server) newProtocol() *mcp.Server {
 		Description: "Says what the player allows this agent to do in a match, and until when.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, getGrant)
+	addReadTools(s)
 	return server
 }
 
@@ -120,10 +121,12 @@ func (s *Server) seatOf(ctx context.Context, from *caller, match, scope string) 
 		s.cfg.Logger.InfoContext(ctx, "agent refused", "reason", "scope of the grant", "subject", from.subject)
 		return seat{}, problem("The player has not allowed this in this match. It needs " + scope + ".")
 	}
-	both := slices.DeleteFunc(Scopes(), func(scope string) bool {
-		return !slices.Contains(from.scopes, scope) || !slices.Contains(granted.Scopes, scope)
-	})
-	return seat{user: from.user.ID, match: granted.Match, no: granted.No, scopes: both, endsAt: granted.EndsAt}, nil
+	return seat{user: from.user.ID, match: granted.Match, no: granted.No, scopes: common(from.scopes, granted.Scopes), endsAt: granted.EndsAt}, nil
+}
+
+// common returns the scopes that are in both lists.
+func common(a, b []string) []string {
+	return slices.DeleteFunc(Scopes(), func(scope string) bool { return !slices.Contains(a, scope) || !slices.Contains(b, scope) })
 }
 
 // register adds a tool together with the scope that it needs, so that none can be without one. The tool must stop when its

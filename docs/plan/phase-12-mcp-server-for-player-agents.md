@@ -30,7 +30,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-04: Read tools
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-03, P3-04, P6-14
 - **Files:** `server/internal/mcpserver`
 - **Do:** Implement the read tools with paging and size limits.

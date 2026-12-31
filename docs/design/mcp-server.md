@@ -14,7 +14,7 @@ The Model Context Protocol (MCP) server lets a paying player connect their own A
 
 | Item | Choice |
 | --- | --- |
-| State | Players can let agents play and take that back. Agents can sign in, and ask who they play for and what they may do in a match. The tools that show or do something in a match come with P12-04 to P12-08 |
+| State | Players can let agents play and take that back. Agents can sign in and read a match as their player sees it. The tools that do something come with P12-05 to P12-08 |
 | Library | Official Go SDK, `github.com/modelcontextprotocol/go-sdk` |
 | Transport | Streamable HTTP at `/mcp` |
 | Protocol | Revision 2026-07-28, which has no protocol sessions |
@@ -24,7 +24,7 @@ The Model Context Protocol (MCP) server lets a paying player connect their own A
 
 [Decision 0002](../decisions/0002-mcp-protocol-and-login.md) has the reasons, the checks on every call and a recorded login.
 
-No session exists in the protocol, so each tool takes an explicit `match_id`. Any server can answer; it forwards to the process that owns the match.
+No session exists in the protocol, so each tool takes an explicit `match_id`. Any server is to answer and to forward to the process that owns the match. Forwarding is not built, because only one game server runs so far: a match that runs elsewhere is "not running now".
 
 ## The endpoint
 
@@ -55,7 +55,7 @@ Nothing is remembered between calls. Every call is checked in this order, and th
 - **No streams:** each answer is complete, and `subscriptions/listen` is refused. A stream would outlive what was checked at its start.
 - **Browsers** get no CORS headers, so no other website can call the endpoint.
 - **Payment:** the package does not know `billing`. `cmd/gameserver` gives it a function that says whether a player has agent access, see the [guard](monetization.md#fairness-guard).
-- **A match:** the package may import `sim/vision` and nothing else of the simulation. `internal/mcpserver/imports_test.go` and the linter refuse the rest.
+- **A match:** the package may import `sim/vision` and the messages of the protocol, which are the form of a view, and nothing else of the simulation. `internal/mcpserver/imports_test.go` and the linter refuse the rest, also `internal/match`: `cmd/gameserver` passes a function that gives the view of a seat.
 
 ## Grants
 
@@ -80,7 +80,7 @@ A login lets an agent call the server. It lets it into no match. For that the pl
 
 Every tool that is about a match is added with `addMatchTool`. That takes the ID from the call, asks the database for the grant, and only then runs the tool, with the seat that it found. Nothing is kept for the next call, so whatever the player does counts from then on, also for a token that is still good. The clock is that of the database.
 
-- **No tool can forget it.** Adding a tool with an argument `match_id` in any other way stops the server at its start, and so does `addMatchTool` without that argument. A test lists the tools that are about no match, and calls all others without a grant.
+- **No tool can forget it.** Adding a tool with an argument `match_id` in any other way stops the server at its start, and so does `addMatchTool` without that argument. A test lists the tools that are about no match, and calls all others without a grant. `list_matches` names matches without asking for one: it has only those with a grant.
 - **One answer** for a match that does not exist, one of others, another agent, a pause, a revoked grant, one that is over, a seat that is lost and a match that has ended. Only the agent that has a grant learns that a scope is missing in it.
 - **Errors** of a tool that are not meant for the agent go to the log. The agent reads that something went wrong.
 - A call that is running when the player revokes the grant is still answered. **Whoever adds a tool that acts** must see to it that nothing is ordered after that.
@@ -117,25 +117,26 @@ The calls of agents so far only read, and are no contact of the player: a [caret
 
 ## Tools
 
-Two tools exist, and neither says anything about what happens in a match:
+These exist. All need `game:read`, carry the read-only annotation and change nothing:
+
+| Tool | Returns |
+| --- | --- |
+| `whoami` | Which player the agent plays for, what the login allows, and `client_id`, the name that the player needs to allow this agent |
+| `get_grant` | For a match: the number of the seat, what the agent may do there, and until when |
+| `list_matches` | The matches with a grant of this agent that counts now: ID, name, status, tutorial, nation and number of the seat, scopes, end |
+| `get_nation_overview` | One part of the nation. `economy`: finances, administration, transport, stock, flows, unrest and hunger by province, sieges, occupations, blockades. The others are `technology`, `recruitment`, `espionage`, `standing_orders` and `history` |
+| `get_map_region` | Known hexes, towns, all units in sight and units seen last in an area, by column and row or around a province |
+| `list_units` | The nation's own units |
+| `list_provinces` | The nation's own provinces with people, buildings, queues and deposits |
+| `get_market` | Open offers, own offers, cargo, tariffs, raids and prices, or only those of one good |
+| `get_diplomacy` | Relations, treaties and proposals, loans, wars, truces, pacts, calls to war, peace talks, embassies, minor nations, vassals, the Congress, the scoreboard |
+| `get_events_since` | What happened to the nation after a tick |
+| `get_rules` | One topic of the public catalogue: goods, buildings, units, technologies, nations, provinces, historical events, or the numbers that belong to none of them |
+
+These are planned:
 
 | Tool | Scope | Purpose |
 | --- | --- | --- |
-| `whoami` | `game:read` | Which player the agent plays for, what the login allows, and `client_id`, the name that the player needs to allow this agent |
-| `get_grant` | `game:read` | For a `match_id`: the number of the seat, what the agent may do there, and until when |
-
-The others are planned:
-
-| Tool | Scope | Purpose |
-| --- | --- | --- |
-| `list_matches` | `game:read` | Matches this agent may play |
-| `get_nation_overview` | `game:read` | Treasury, stock, unrest, overextension, alerts |
-| `get_map_region` | `game:read` | Known hexes in an area, limited in size |
-| `list_units`, `list_provinces` | `game:read` | Own assets, paged |
-| `get_market` | `game:read` | Offers and recent prices |
-| `get_diplomacy` | `game:read` | Relations, treaties, proposals |
-| `get_events_since` | `game:read` | Changes after a tick, for polling |
-| `get_rules` | `game:read` | Goods, recipes, units, technologies |
 | `queue_construction`, `set_production`, `post_trade_offer`, `set_research` | `game:economy` | Economy |
 | `order_units`, `recruit_units` | `game:military` | Military |
 | `propose_treaty`, `respond_treaty`, `declare_war` | `game:diplomacy` | Diplomacy |
@@ -144,8 +145,62 @@ The others are planned:
 
 - Each action takes a `client_command_id`, so a retry is safe.
 - Each action accepts `dry_run`, which validates using only what the player knows.
-- Read tools carry read-only annotations. `declare_war` is marked destructive so agents ask first.
+- `declare_war` is marked destructive so agents ask first.
 - Errors are short and say how to fix the call. They follow the same hidden-target rule as the browser.
+
+## Read tools
+
+### Where the data comes from
+
+Every tool about a match gets the whole view of the seat from the running match, leaves out what it is not about, and writes the rest as JSON. No tool decides what a player may see. That was done in `sim/vision` before the tool has the view.
+
+- **The view** is the first message that a new socket of the player would get now (`match.Look`). It is made between two ticks, after the browsers have been shown the last one, so an agent never knows a tick before its player can. It is made once for each seat and tick: asking more often shows nothing new.
+- **Looking is no visit.** The player does not count as present, a [caretaker](gameplay.md#the-caretaker) stays, and the report for the player's next visit is not touched.
+- **`get_events_since`** makes the report that a player gets after being away, from the same journal, for the time after `tick`. It has at most 12 lines and 8 counts, goes back 7 days of play at most, and never to the time before the player had the seat. To follow a match, an agent asks again with the `to_tick` of the last answer.
+- **`list_matches`** reads the database, with the same condition as the check of a grant. Names of other players are not in it.
+- **`get_rules`** has the bytes that the website gives to browsers, and nothing of a match.
+
+If a match does not run on this server, because it is in the lobby, paused or on another one, a tool says that it is not running now. It says so only after the grant was found, and `list_matches` has the status anyway. A seat that is lost or whose game is over gets the answer for a missing grant.
+
+### The form of an answer
+
+- Each tool has a schema for its answer, made from the messages in `proto/`. A field that is added to a message is in the answer as well. A test fails for a field of the view that is in no tool and not left out on purpose.
+- Fields have the names of the protocol. A field that is 0, false or empty is left out. Values of enums are in small letters without their prefix. IDs of 64 bits are text.
+- `tick` and `nation` are on every page.
+
+**Left out:**
+
+| What | Why |
+| --- | --- |
+| `supply_reach` | Thousands of hexes that only the map draws |
+| Chat | It needs `game:chat`, see P12-07 |
+| Names of other players | No tool needs them. A seat has its nation |
+| A list of alerts | The view has none. Unrest, hunger, sieges and the stage of the finances are in the overview, and events that still go on have `going` |
+| The encyclopedia | It is long text for people, and public |
+
+### Text by other people
+
+Only `name` in `list_matches` was written by a person: the host of the match. Descriptions, instructions and errors of tools are fixed text and never repeat what a player or an agent has sent. The one exception is an argument that does not fit its schema, where the library may quote the agent's own value back to it.
+
+### Pages
+
+| Limit | Value |
+| --- | --- |
+| Entries of a page, over all its lists | 100, or as `limit` says, at most 200 |
+| Size of a page | It ends after 32 KiB of entries. A larger entry comes alone |
+| Region of the map | 20 × 15 hexes, at most 40 × 30 |
+
+The protocol sends each answer twice, as text and as data, so a full page has about 70 KB on the wire. A test keeps every answer of a very large nation, with 600 units and 250 provinces, under 100 KB. `get_events_since` and the numbers of the rules have no pages, because their size has a limit by itself.
+
+- **Order:** by key, such as the ID of a unit. Lists whose order means something, such as the research queue, keep it.
+- **`next_cursor`** names the last entry of the page and not its number. So if the match goes on between two pages, nothing that is there all the time is missing or comes twice. The pages may be from different ticks, and each says its own. Facts that are there once, such as the finances, are only on the first page.
+- **A cursor is signed** and belongs to the tool, match, player, seat and arguments that it came from. Any other use is refused, always with the same words. The key is made when the server starts, so after a restart an agent has to begin again.
+- **It holds no secret:** the key in it was on the page. Even a forged one could only choose where to begin in what the agent may read anyway.
+
+### What proves it
+
+- `mcpserver/mcptest` works out from a view what every tool must say, without the code of the tools. It checks made-up views with something in every field, the matches of the non-interference test, and a socket and an agent at the same tick of a real server. A tool about a match without such a check fails `TestEveryToolIsChecked`.
+- The [non-interference test](anti-cheat.md#side-channels) asks every tool in both worlds, with refused calls and all pages, and compares the bytes. Every planted leak that gets into a view is found through the tools too.
 
 ## Security
 
@@ -159,9 +214,9 @@ The others are planned:
 
 ## Limits, starting values
 
-Already in force: 4 calls at once per player, 2 agents per seat, and 100 times in 24 hours that a player allows, changes or resumes one.
+Already in force: the [pages](#pages), 4 calls at once per player, 2 agents per seat, and 100 times in 24 hours that a player allows, changes or resumes one.
 
-With the tools for a match: 60 reads and 20 actions per minute per seat, with small bursts.
+To come with P12-08: 60 reads and 20 actions per minute per seat, with small bursts.
 
 ## Still open
 
