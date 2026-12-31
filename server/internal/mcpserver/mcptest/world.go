@@ -50,3 +50,24 @@ func (e Everyone) AgentPlaces(ctx context.Context, user store.UserID, client str
 
 // HasAccess says that everybody has paid.
 func (Everyone) HasAccess(context.Context, store.UserID, time.Time) (bool, error) { return true, nil }
+
+// Unlimited lets agents call as often as they like, and writes nothing down.
+type Unlimited struct{}
+
+// AgentCall never lets a player wait.
+func (Unlimited) AgentCall(string) time.Duration { return 0 }
+
+// AgentRead never lets a player wait.
+func (Unlimited) AgentRead(store.UserID) time.Duration { return 0 }
+
+// Read always has a token.
+func (Unlimited) Read(store.MatchID, int) error { return nil }
+
+// Add forgets a call.
+func (Unlimited) Add(store.AgentCall) {}
+
+// Called counts nothing.
+func (Unlimited) Called(string, string) {}
+
+// Refused counts nothing.
+func (Unlimited) Refused(string) {}

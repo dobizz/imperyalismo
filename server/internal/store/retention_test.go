@@ -27,6 +27,7 @@ func (c *talking) played(name string, days int) store.MatchID {
 	c.exec("INSERT INTO agent_grants (user_id, match_id, client_id, scopes) VALUES ($1, $2, 'agent', '{game:read}')", c.alice, id)
 	c.exec("INSERT INTO agent_grant_events (grant_id, action, scopes) SELECT id, 'granted', scopes FROM agent_grants WHERE match_id = $1", id)
 	c.exec("INSERT INTO agent_requests (grant_id, client_command_id, payload, shown, expires_at) SELECT id, id, '', '{}', now() FROM agent_grants WHERE match_id = $1", id)
+	c.exec("INSERT INTO agent_calls (grant_id, tool, outcome, created_at, last_at) SELECT id, 'get_grant', 'answered', now(), now() FROM agent_grants, generate_series(1, 2) WHERE match_id = $1", id)
 	c.exec("INSERT INTO alert_marks (user_id, match_id, tick) VALUES ($1, $2, 5)", c.alice, id)
 	c.exec("INSERT INTO match_leases VALUES ($1, 'somebody', 4, now())", id)
 	c.exec("INSERT INTO match_pauses (match_id, tick, details, resumed_at) VALUES ($1, 600, '{}', now())", id)
@@ -119,13 +120,13 @@ func TestClearMatch(t *testing.T) {
 	}
 
 	c.wantExpired(older, old)
-	c.clear(old, store.Cleared{Snapshots: 3, Messages: 3, Grants: 1})
-	c.clear(old, store.Cleared{Commands: 3, Hashes: 3})
+	c.clear(old, store.Cleared{Snapshots: 3, Messages: 3, Calls: 2})
+	c.clear(old, store.Cleared{Commands: 3, Hashes: 3, Grants: 1})
 	c.wantExpired(older, old) // It is not known yet that nothing is left.
 	c.clear(old, store.Cleared{})
 	c.wantExpired(older)
 	c.clear(old, store.Cleared{})
-	for _, want := range []store.Cleared{{Snapshots: 3, Messages: 3, Grants: 1}, {Commands: 3, Hashes: 3}, {}} {
+	for _, want := range []store.Cleared{{Snapshots: 3, Messages: 3, Calls: 2}, {Commands: 3, Hashes: 3, Grants: 1}, {}} {
 		c.clear(older, want)
 	}
 	c.wantExpired()
@@ -167,12 +168,12 @@ func TestClearMatchInParts(t *testing.T) {
 	c.exec("DELETE FROM chat_messages")
 	c.fill(id, 5001)
 	c.exec("DELETE FROM match_snapshots WHERE tick > 25")
-	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000, Grants: 1})
+	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000, Calls: 2})
 	var oldest int64
 	if err := c.pool.QueryRow(t.Context(), "SELECT min(tick) FROM match_snapshots").Scan(&oldest); err != nil || oldest != 21 {
 		t.Errorf("the oldest snapshot is at tick %d, %v", oldest, err)
 	}
-	c.clear(id, store.Cleared{Snapshots: 5, Messages: 1})
+	c.clear(id, store.Cleared{Snapshots: 5, Messages: 1, Grants: 1})
 	c.clear(id, store.Cleared{Commands: 5000, Hashes: 5000})
 	c.clear(id, store.Cleared{Commands: 1, Hashes: 1})
 	c.wantExpired(id)
@@ -188,14 +189,14 @@ func TestClearMatchWithAReport(t *testing.T) {
 	c.exec("INSERT INTO player_reports (reporter_id, reported_id, match_id, reason) VALUES ($1, $2, $3, 'cheating'), ($1, $2, $3, 'other')", c.bob, c.alice, id)
 	c.exec("UPDATE player_reports SET status = 'dismissed' WHERE reason = 'other'")
 	other := c.played("another", 91) // A report about one match does not hold another one.
-	c.clear(other, store.Cleared{Snapshots: 3, Messages: 3, Grants: 1})
+	c.clear(other, store.Cleared{Snapshots: 3, Messages: 3, Calls: 2})
 	c.exec("DELETE FROM matches WHERE id = $1", other)
-	for _, want := range []store.Cleared{{Messages: 3, Grants: 1}, {}} {
+	for _, want := range []store.Cleared{{Messages: 3, Calls: 2}, {Grants: 1}, {}} {
 		if got, err := c.store.ClearMatch(t.Context(), id); err != nil || got != want {
 			t.Errorf("cleared %+v, %v, want %+v", got, err, want)
 		}
 	}
-	for _, table := range []string{"agent_grant_events", "agent_requests"} {
+	for _, table := range []string{"agent_grant_events", "agent_requests", "agent_calls"} {
 		if n := count(t, c.pool, table); n != 0 {
 			t.Errorf("%d rows are left in %s", n, table)
 		}
@@ -241,7 +242,7 @@ func TestClearMatchOnSeveralServers(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.exec("DELETE FROM match_snapshots WHERE tick > 20")
-	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000, Grants: 1})
+	c.clear(id, store.Cleared{Snapshots: 20, Messages: 5000, Calls: 2})
 	for range 5 {
 		if _, err := c.store.ClearMatch(t.Context(), id); err != nil {
 			t.Fatal(err)

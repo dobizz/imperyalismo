@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -174,7 +175,7 @@ const everyone = "everyone"
 
 // chatAdvice says what became of a message that was not sent.
 var chatAdvice = map[pb.ChatResultCode]string{
-	pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED:   "Too many messages, and the player at the browser counts too. Try again in some seconds, with the same client_command_id.",
+	pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED:   "Too many messages at once. This one was not sent. Try again in a few seconds, with the same client_command_id.",
 	pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_TEXT:   "A message must have 1 to 500 characters.",
 	pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION: "No player reads messages for this nation in the match.",
 	pb.ChatResultCode_CHAT_RESULT_CODE_FORBIDDEN:      "The player may not write at the moment.",
@@ -201,11 +202,11 @@ func addChatTool(s *Server) {
 			"body":              text("1 to 500 characters"),
 		}, matchArgument, "client_command_id", "to", "body"),
 		OutputSchema: map[string]any{
-			"type": "object", "additionalProperties": false, "required": []string{"result", "client_command_id"}, "properties": map[string]any{
+			"type": "object", "additionalProperties": false, "required": []string{"result", "client_command_id"}, "properties": spentSchema(map[string]any{
 				"client_command_id": text("the message that this is about"),
 				"result":            map[string]any{"type": "string", "enum": names, "description": "done if it was sent"},
 				"advice":            text("why it was not sent"),
-			},
+			}),
 		},
 	}, func(ctx context.Context, at seat, in messageCall) (map[string]any, error) {
 		say := &pb.SendChat{Recipient: in.To, Body: in.Body}
@@ -217,6 +218,11 @@ func addChatTool(s *Server) {
 		}
 		acting := Acting{Seat{at.match, at.user, at.no}, store.AgentRight{Grant: at.grant, Scopes: []string{ScopeChat}}}
 		code, err := s.cfg.Orders.Say(ctx, acting, in.ClientCommandID, say)
+		if spent, ok := errors.AsType[*Spent](err); ok {
+			out := spent.fields()
+			out["client_command_id"] = in.ClientCommandID
+			return out, nil
+		}
 		if err != nil {
 			return nil, orderProblem(err)
 		}

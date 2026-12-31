@@ -27,8 +27,6 @@ var (
 	ErrIDUsed = errors.New("the command ID belongs to another command")
 	// ErrForgotten reports a command that was given so long ago that nobody knows its result any more.
 	ErrForgotten = errors.New("the result of the command is forgotten")
-	// ErrTooManyRequests reports that the player has too much to confirm already.
-	ErrTooManyRequests = errors.New("too many requests to the player")
 )
 
 // Held is the error for an order that waits for the player, or that the player has not confirmed.
@@ -64,8 +62,8 @@ type Acting struct {
 }
 
 // Orders takes the commands of agents to the matches, on the way that the commands of browsers take. Its errors are ErrNotRunning,
-// ErrNoSeat, also if the grant does not count any more when the match takes the command, those above, and a *Held for an order that
-// needs the player.
+// ErrNoSeat, also if the grant does not count any more when the match takes the command, those above, a *Spent if
+// a budget is used up, and a *Held for an order that needs the player.
 type Orders interface {
 	// Order gives a command and returns its result, no sooner than a browser would get it. The same command with the same ID
 	// acts only once.
@@ -77,11 +75,10 @@ type Orders interface {
 }
 
 const (
-	wrongCommandID   = problem("client_command_id must be a new UUID in small letters, such as 1f0c4a52-9d3e-4b7a-8c61-2e5f7a90b3d4. Choose one for each order.")
-	usedCommandID    = problem("This client_command_id was used for something else, which stays as it is. This order was not given. Choose a new UUID for it.")
-	forgotten        = problem("This order was given long ago, and its result is not known any more. It was not given again.")
-	tooMuchToConfirm = problem("The player has too many of your orders to confirm, or had today. This one was not given, and the player was not asked. Wait for the answers.")
-	notTried         = problem("This cannot be tried, because the answer would tell more than the player knows. Nothing has happened. Call it without dry_run to do it.")
+	wrongCommandID = problem("client_command_id must be a new UUID in small letters, such as 1f0c4a52-9d3e-4b7a-8c61-2e5f7a90b3d4. Choose one for each order.")
+	usedCommandID  = problem("This client_command_id was used for something else, which stays as it is. This order was not given. Choose a new UUID for it.")
+	forgotten      = problem("This order was given long ago, and its result is not known any more. It was not given again.")
+	notTried       = problem("This cannot be tried, because the answer would tell more than the player knows. Nothing has happened. Call it without dry_run to do it.")
 	// lostOrder is for a match that stops before the result is known, too.
 	lostOrder = problem("The match is not running now. If you gave an order, it may still count. Repeat it with the same client_command_id later to find out: it never acts twice.")
 )
@@ -98,8 +95,6 @@ func orderProblem(err error) error {
 		return usedCommandID
 	case errors.Is(err, ErrForgotten):
 		return forgotten
-	case errors.Is(err, ErrTooManyRequests):
-		return tooMuchToConfirm
 	}
 	return err
 }
@@ -116,7 +111,7 @@ func (o ordering) order() ordering { return o }
 // advice says what each refusal means, in words that are the same whatever stands in the way.
 var advice = map[pb.CommandResultCode]string{
 	pb.CommandResultCode_COMMAND_RESULT_CODE_MALFORMED:      "The order makes no sense in any match: something is missing, out of range or not in the rules. Compare it with get_rules.",
-	pb.CommandResultCode_COMMAND_RESULT_CODE_RATE_LIMITED:   "Too many orders at once, and the player at the browser counts too. This one was not given. Try again in a few seconds, with the same client_command_id.",
+	pb.CommandResultCode_COMMAND_RESULT_CODE_RATE_LIMITED:   "Too many orders at once. This one was not given. Try again in a few seconds, with the same client_command_id.",
 	pb.CommandResultCode_COMMAND_RESULT_CODE_INVALID_TARGET: "There is no such target, or it is not the player's, not known to the player, or has no place for this. Which one it is cannot be told.",
 	pb.CommandResultCode_COMMAND_RESULT_CODE_NOT_ABLE:       "The player's nation cannot do this now: it lacks the goods, the money or a technology, or has reached a limit. The tools that read show which.",
 }
@@ -141,14 +136,14 @@ func addOrderTool[In interface {
 		tool.Annotations = &mcp.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true}
 	}
 	tool.InputSchema = arguments(own, append([]string{matchArgument}, required...)...)
-	tool.OutputSchema = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"result", "dry_run"}, "properties": map[string]any{
+	tool.OutputSchema = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"result", "dry_run"}, "properties": spentSchema(map[string]any{
 		"client_command_id": text("the order that this is about"),
 		"dry_run":           map[string]any{"type": "boolean", "description": "nothing has happened, and the result is what it would be now"},
 		"result":            map[string]any{"type": "string", "enum": append(results(), heldNames()...)},
 		"expires_at":        text("until when the player can confirm it, for awaits_player"),
 		"tick":              whole("when the order ran; not there if that is only a repetition, or if it did not run"),
 		"advice":            text("what a refusal means"),
-	}}
+	})}
 	tool.Description += " " + ordersHelp
 	addMatchTool(s, scope, tool, func(ctx context.Context, at seat, in In) (map[string]any, error) {
 		c, err := command(in)
@@ -168,6 +163,14 @@ func addOrderTool[In interface {
 		result, err := give(ctx, acting, c)
 		if held, ok := errors.AsType[*Held](err); ok {
 			return heldAnswer(held, how)
+		}
+		if spent, ok := errors.AsType[*Spent](err); ok {
+			out := spent.fields()
+			out["dry_run"] = how.DryRun
+			if !how.DryRun {
+				out["client_command_id"] = how.ClientCommandID
+			}
+			return out, nil
 		}
 		if err != nil {
 			return nil, orderProblem(err)

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/hostile"
+	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
@@ -321,8 +323,8 @@ func TestAgentsInEveryMatchType(t *testing.T) {
 	}
 }
 
-// agentCall sends a call of an agent and returns the status and the answer.
-func (a *arena) agentCall(token, body string) (int, string) {
+// agentOnce sends a call of an agent and returns the status, the answer and its header.
+func (a *arena) agentOnce(token, body string) (int, string, http.Header) {
 	a.t.Helper()
 	ctx, cancel := context.WithTimeout(a.t.Context(), arenaTime)
 	defer cancel()
@@ -340,7 +342,36 @@ func (a *arena) agentCall(token, body string) (int, string) {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	return res.StatusCode, string(text)
+	return res.StatusCode, string(text), res.Header
+}
+
+var retryField = regexp.MustCompile(`"(?:imperyalismo/)?retry_after_seconds":(\d+)`)
+
+// toldToWait returns how long an answer says that the agent has to wait, or 0. That the player has too much to confirm does not
+// count: nobody waits for that here.
+func toldToWait(status int, text string, h http.Header) time.Duration {
+	wait := ""
+	if status == http.StatusTooManyRequests {
+		wait = h.Get("Retry-After")
+	} else if m := retryField.FindStringSubmatch(text); m != nil && !strings.Contains(text, `"limit":"requests"`) {
+		wait = m[1]
+	}
+	n, _ := strconv.Atoi(wait)
+	return time.Duration(n) * time.Second
+}
+
+// agentCall is agentOnce for an agent that does what it is told: if it was too fast, it waits as long as the answer says, and
+// tries again.
+func (a *arena) agentCall(token, body string) (int, string) {
+	a.t.Helper()
+	for {
+		status, text, h := a.agentOnce(token, body)
+		wait := toldToWait(status, text, h)
+		if wait == 0 {
+			return status, text
+		}
+		time.Sleep(wait)
+	}
 }
 
 // Two matches are the same, and a rival with a grant sits in each. The agent of one never comes. That of the other connects,
@@ -444,6 +475,18 @@ func TestNobodyLearnsWhetherAnAgentPlays(t *testing.T) {
 			if i%10 == 0 {
 				same("the agent calls")
 			}
+			if i == 70 { // It goes far beyond what it may.
+				refused := 0
+				for range 100 {
+					if status, _, _ := a.agentOnce(token, get(busy.ID)); status == http.StatusTooManyRequests {
+						refused++
+					}
+				}
+				if refused < 50 {
+					t.Errorf("only %d of 100 calls at once were refused", refused)
+				}
+				same("the agent calls too fast")
+			}
 			time.Sleep(200 * time.Millisecond)
 		}
 		time.Sleep(10 * time.Second)
@@ -489,9 +532,27 @@ func (a *arena) asAgent(p *player, m store.Match, more ...string) mcptest.Agent 
 			}
 			status, text := a.agentCall(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), string(body))
 			w.WriteHeader(status)
-			_, _ = io.WriteString(w, text)
+			_, _ = io.WriteString(w, text) //nolint:gosec // No browser reads it.
 		}),
 	}
+}
+
+// eager returns an agent for the same token that no budget holds back, so that it can ask everything within one tick. All else is as
+// on the server.
+func (a *arena) eager(agent mcptest.Agent) mcptest.Agent {
+	a.t.Helper()
+	endpoint, err := mcpserver.New(mcpserver.Config{
+		URL: arenaAgents, Issuer: a.issuer.URL, PublicURL: testOrigin, Players: a.data, Grants: a.data, HasAccess: mcptest.Everyone{}.HasAccess,
+		Views: agentViews{running: a.app.matches.Match, visits: a.data}, Orders: agentOrders{a.app.sockets}, Chats: agentOrders{a.app.sockets},
+		Budgets: mcptest.Unlimited{}, Log: mcptest.Unlimited{}, Metrics: mcptest.Unlimited{},
+		Catalogue: httpapi.NewCatalogue(a.set, nil).JSON(), Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	endpoint.Register(mux)
+	return mcptest.Agent{Token: agent.Token, Endpoint: mux}
 }
 
 // The check of task P12-04 on the whole server: with every tool the agent reads exactly what the browser of the same player gets
@@ -504,7 +565,7 @@ func TestAgentSeesWhatTheBrowserSees(t *testing.T) {
 		alice, bob := a.player("alice"), a.player("bob")
 		m := a.startAs([]string{"venice", "ming_china"}, []*player{alice, bob}, "hard", "hard")
 		running := a.running(m.ID)
-		agents := map[*player]mcptest.Agent{alice: a.asAgent(alice, m), bob: a.asAgent(bob, m)}
+		agents := map[*player]mcptest.Agent{alice: a.eager(a.asAgent(alice, m)), bob: a.eager(a.asAgent(bob, m))}
 		for _, tick := range []kernel.Tick{1, 302, 1203} {
 			for running.Tick() < tick {
 				time.Sleep(50 * time.Millisecond)
@@ -577,7 +638,7 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 	}
 	good := a.issuer.Sign(a.issuer.Claims("mallory", arenaAgents, mcpserver.ScopeRead, time.Now()))
 	const whoami = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami"}}`
-	call := func(token string, body io.Reader) (int, string) {
+	once := func(token string, body io.Reader) (int, string, http.Header) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), arenaTime)
 		defer cancel()
@@ -588,11 +649,27 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 		r.Header = http.Header{"Authorization": {"Bearer " + token}, "Content-Type": {"application/json"}, "Accept": {"application/json, text/event-stream"}}
 		res, err := a.client.Do(r)
 		if err != nil {
-			return 0, err.Error() // The server may hang up on somebody who still sends.
+			return 0, err.Error(), nil // The server may hang up on somebody who still sends.
 		}
 		defer func() { _ = res.Body.Close() }()
 		text, _ := io.ReadAll(res.Body)
-		return res.StatusCode, string(text)
+		return res.StatusCode, string(text), res.Header
+	}
+	// call waits as long as the server says if it was too fast. On a real clock that would take too long for the budgets of the seat,
+	// so there it is content with being refused by them.
+	call := func(token string, body io.ReadSeeker) (int, string) {
+		t.Helper()
+		for {
+			status, text, h := once(token, body)
+			wait := toldToWait(status, text, h)
+			if wait == 0 || status == http.StatusOK && !a.fakeTime {
+				return status, text
+			}
+			time.Sleep(wait)
+			if _, err := body.Seek(0, io.SeekStart); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	works := func(when string) {
 		t.Helper()
@@ -697,6 +774,33 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 			t.Errorf("%d bytes: %d %s", size, status, text)
 		}
 	}
+
+	// A flood of calls, with every way to be refused. All but a few cost the server no question to the database, and each says when to
+	// come back. The agent of another player does not notice.
+	paid := a.asAgent(a.alice, a.attacked)
+	refused, flood := 0, []string{whoami, "{", strings.Replace(whoami, "whoami", "x", 1), strings.Replace(whoami, `"whoami"`, `"get_grant","arguments":{}`, 1)}
+	start = time.Now()
+	for n := range 1000 {
+		status, text, h := once(good, strings.NewReader(flood[n%len(flood)]))
+		if status == http.StatusTooManyRequests {
+			refused++
+			if !strings.Contains(text, `"too_fast"`) || h.Get("Retry-After") != "1" {
+				t.Fatalf("a call too many: %d %s, %v", status, text, h)
+			}
+		} else if status >= 500 || status == 0 {
+			t.Errorf("in a flood: %d %s", status, text)
+		}
+		if n%250 == 0 {
+			if got, err := paid.Call("get_grant", map[string]any{"match_id": string(a.attacked.ID)}); err != nil || got.Problem != "" {
+				t.Errorf("another player during a flood: %+v, %v", got, err)
+			}
+		}
+	}
+	if most := 1000 - 40 - 4*int(time.Since(start)/time.Second+1); refused < most {
+		t.Errorf("%d of 1000 calls were refused, want at least %d", refused, most)
+	}
+	works("after a flood")
+	time.Sleep(11 * time.Second) // All calls are back.
 
 	// Bodies that never end. With a token they take up all calls that mallory may have at once, and nobody else's.
 	for _, token := range []string{"invented", good} {

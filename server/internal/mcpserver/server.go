@@ -75,6 +75,11 @@ type Config struct {
 	Orders Orders
 	// Chats is where get_messages gets what players write.
 	Chats Chats
+	// Budgets says how often agents may call.
+	Budgets Budgets
+	// Log gets what agents do in matches, for their players.
+	Log     Log
+	Metrics Metrics
 	// Catalogue is the public data of the game as JSON, the same that the website gives to browsers.
 	Catalogue []byte
 	// HasAccess reports whether the player has paid for agent access at the given time. It is asked on every call.
@@ -96,6 +101,7 @@ type Server struct {
 	cursorKey []byte
 	// scopes has the scopes that each tool needs, with spaces between them.
 	scopes map[string]string
+	tools  map[string]*mcp.Tool
 	// metadataURL is where a client without a token learns where to get one.
 	metadataURL string
 	bodyTime    time.Duration
@@ -107,7 +113,7 @@ func New(cfg Config) (*Server, error) {
 	if err := CheckAddresses(cfg.URL, cfg.Issuer); err != nil {
 		return nil, err
 	}
-	if cfg.PublicURL == "" || cfg.Players == nil || cfg.Grants == nil || cfg.Views == nil || cfg.Orders == nil || cfg.Chats == nil || cfg.HasAccess == nil || cfg.Logger == nil {
+	if cfg.PublicURL == "" || cfg.Players == nil || cfg.Grants == nil || cfg.Views == nil || cfg.Orders == nil || cfg.Chats == nil || cfg.Budgets == nil || cfg.Log == nil || cfg.Metrics == nil || cfg.HasAccess == nil || cfg.Logger == nil {
 		return nil, errors.New("a setting of the MCP server is missing")
 	}
 	if cfg.Now == nil {
@@ -124,6 +130,7 @@ func New(cfg Config) (*Server, error) {
 		tokens:      newTokens(cfg.Issuer, cfg.URL, cfg.Now),
 		calls:       &calls{running: map[string]int{}},
 		scopes:      map[string]string{},
+		tools:       map[string]*mcp.Tool{},
 		metadataURL: strings.TrimSuffix(cfg.URL, Path) + metadataPath,
 		bodyTime:    bodyTime,
 		callTime:    callTime,

@@ -6,6 +6,7 @@ import { request } from "../../net/api";
 import { moment } from "../admin/moderation";
 import { useAction } from "../lobby/useAction";
 import { STORE } from "../store/store";
+import { AgentCalls } from "./AgentCalls";
 import { AgentRequests } from "./AgentRequests";
 import {
   AGENTS_API,
@@ -129,6 +130,12 @@ export function AgentMatchCard({ match, agents, onChange }: Props) {
         <p>
           <Link to={STORE}>{t("agents.goToTheStore")}</Link>
         </p>
+      )}
+      {match.history.length > 0 && (
+        <AgentCalls
+          match={match.id}
+          clients={[...new Set(match.history.map((event) => event.client_id))].sort()}
+        />
       )}
       {match.history.length > 0 && <History events={match.history} />}
     </article>

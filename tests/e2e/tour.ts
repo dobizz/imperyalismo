@@ -96,6 +96,24 @@ const agentMatch = (id: string, agents: unknown[], changes = {}) => ({
   ...changes,
 });
 
+const agentCall = (id: string, tool: string, outcome: string, changes = {}) => ({
+  ...{ id, client_id: AGENT, tool, outcome, arguments: {}, calls: 1 },
+  ...{ first_at: NOW, last_at: NOW, ...changes },
+});
+const CALLS = {
+  calls: [
+    agentCall("c1", "order_units", "accepted", {
+      arguments: { action: "move", units: ["81064793292668929", "81064793292668930"], column: 81 },
+    }),
+    agentCall("c2", "send_message", "done", { client_id: `https://${AGENT}/x` }),
+    agentCall("c3", "get_nation_overview", "limited_reads", { calls: 1234, last_at: LATER }),
+  ],
+  next: "c3",
+  budgets: ["reads", "actions", "chat"].map((budget, left) => ({
+    ...{ budget, left, most: 20, full_in_seconds: left },
+  })),
+};
+
 const GIVING = [
   { vassalage: { vassal: "TREATY_SIDE_SENDER", tributePercent: 20 } },
   { annexation: { vassal: "TREATY_SIDE_SENDER" } },
@@ -172,6 +190,9 @@ const ANSWERS: Record<string, unknown> = {
     })),
   },
   [`/api/agents/matches/${ID}/requests`]: { waiting: 1 },
+  ...Object.fromEntries(
+    [ID, TUTORIAL, OPEN, OVER].map((id) => [`/api/agents/matches/${id}/calls`, CALLS]),
+  ),
   "/api/agents": {
     ...{ address: "https://play.example/mcp", client: AGENT, access: true, max_agents: 2 },
     matches: [

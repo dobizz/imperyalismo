@@ -157,6 +157,7 @@ func TestAgentsSignIn(t *testing.T) {
 	paid := true
 	server, err := mcpserver.New(mcpserver.Config{
 		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Views: noViews{}, Orders: noOrders{}, Chats: noChats{}, Catalogue: mcptest.Catalogue(),
+		Budgets: mcptest.Unlimited{}, Log: mcptest.Unlimited{}, Metrics: mcptest.Unlimited{},
 		Logger:    slog.New(slog.DiscardHandler),
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { return paid, nil },
 	})

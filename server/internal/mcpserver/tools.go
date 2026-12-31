@@ -53,7 +53,9 @@ func (p problem) Error() string { return string(p) }
 const (
 	// noGrant is the same for a match that does not exist, one of others, and every reason for which a grant has no effect.
 	noGrant = problem("No such match, or the player does not allow this agent to play in it. The player can change that in the game, on the page AI agents.")
-	failure = problem("Something went wrong. Try again later.")
+	// grantLacks is the beginning of the answer if a grant has not all scopes that a tool needs.
+	grantLacks = "The player has not allowed this in this match. It needs "
+	failure    = problem("Something went wrong. Try again later.")
 )
 
 // matchArgument is the name of the argument that says which match a tool is about.
@@ -84,7 +86,16 @@ func addTool[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(con
 	if namesMatch(reflect.TypeFor[In]()) {
 		panic("the tool " + tool.Name + " is about a match, but would not ask for a grant")
 	}
-	register(s, scope, tool, call)
+	if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+		panic("the tool " + tool.Name + " acts, but is about no match, so that no seat would pay for it")
+	}
+	register(s, scope, tool, func(ctx context.Context, from *caller, in In) (Out, error) {
+		if wait := s.cfg.Budgets.AgentRead(from.user.ID); wait > 0 {
+			var none Out
+			return none, &Spent{Budget: "reads", Wait: wait}
+		}
+		return call(ctx, from, in)
+	})
 }
 
 // addMatchTool adds a tool that is about one match. The tool gets a seat only if the player allows this agent to play in that
@@ -94,13 +105,25 @@ func addMatchTool[In interface{ match() string }, Out any](s *Server, scope stri
 	if !namesMatch(reflect.TypeFor[In]()) {
 		panic("the tool " + tool.Name + " does not say which match it is about")
 	}
+	if tool.Annotations == nil {
+		panic("the tool " + tool.Name + " does not say whether it acts")
+	}
 	register(s, scope, tool, func(ctx context.Context, from *caller, in In) (Out, error) {
 		var none Out
-		at, err := s.seatOf(ctx, from, in.match(), scope)
+		at, err := s.seatOf(ctx, from, in.match(), tool.Name, scope)
 		if err != nil {
 			return none, err
 		}
-		return call(ctx, at, in)
+		// What acts pays for itself where the commands of the browser do, see Orders.
+		if tool.Annotations.ReadOnlyHint {
+			err = s.cfg.Budgets.Read(at.match, at.no)
+		}
+		var out Out
+		if err == nil {
+			out, err = call(ctx, at, in)
+		}
+		s.note(from, at.grant, tool, outcomeOf(from, any(out), err))
+		return out, err
 	})
 }
 
@@ -116,7 +139,7 @@ func namesMatch(arguments reflect.Type) bool {
 }
 
 // seatOf returns the seat for which the caller may act in a match, or a problem.
-func (s *Server) seatOf(ctx context.Context, from *caller, match, scope string) (seat, error) {
+func (s *Server) seatOf(ctx context.Context, from *caller, match, tool, scope string) (seat, error) {
 	granted, err := s.cfg.Grants.AgentSeat(ctx, from.user.ID, match, from.client)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -127,7 +150,8 @@ func (s *Server) seatOf(ctx context.Context, from *caller, match, scope string) 
 	}
 	if missing := lacks(granted.Scopes, scope); len(missing) > 0 {
 		s.cfg.Logger.InfoContext(ctx, "agent refused", "reason", "scope of the grant", "subject", from.subject)
-		return seat{}, problem("The player has not allowed this in this match. It needs " + strings.Join(missing, " and ") + ".")
+		s.note(from, granted.Grant, s.tools[tool], outcomeNoScope)
+		return seat{}, problem(grantLacks + strings.Join(missing, " and ") + ".")
 	}
 	return seat{user: from.user.ID, match: granted.Match, no: granted.No, grant: granted.Grant, scopes: common(from.scopes, granted.Scopes), endsAt: granted.EndsAt}, nil
 }
@@ -145,7 +169,7 @@ func common(a, b []string) []string {
 // register adds a tool together with the scope that it needs, so that none can be without one. The tool must stop when its
 // context ends, because the SDK waits for it even when nobody wants the answer any more. Use addTool or addMatchTool.
 func register[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(context.Context, *caller, In) (Out, error)) {
-	s.scopes[tool.Name] = scope
+	s.scopes[tool.Name], s.tools[tool.Name] = scope, tool
 	mcp.AddTool(s.mcp, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		from := ctx.Value(callerKey{}).(*caller)
 		from.ran.Store(true)
@@ -153,6 +177,10 @@ func register[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(co
 		defer cancel()
 		defer context.AfterFunc(from.call, cancel)()
 		out, err := call(ctx, from, in)
+		s.cfg.Metrics.Called(tool.Name, outcomeOf(from, any(out), err))
+		if spent, ok := errors.AsType[*Spent](err); ok {
+			return spent.answer(), out, nil
+		}
 		if _, ok := errors.AsType[problem](err); err != nil && !ok {
 			if ctx.Err() == nil {
 				s.cfg.Logger.ErrorContext(ctx, "agent not answered", "tool", tool.Name, "error", err)
@@ -180,12 +208,15 @@ func (s *Server) guard(next mcp.MethodHandler) mcp.MethodHandler {
 			if !ok { // The SDK would repeat the name.
 				return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "unknown tool"}
 			}
+			from.arguments = params.Arguments
 			if missing := lacks(from.scopes, scope); len(missing) > 0 {
 				from.missing.Store(&missing)
+				s.noteUnread(ctx, from, params.Name, outcomeNoScope)
 				return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidRequest, Message: "insufficient scope"}
 			}
 			result, err := next(ctx, method, req)
 			if answer, ok := result.(*mcp.CallToolResult); ok && answer.IsError && !from.ran.Load() {
+				s.noteUnread(ctx, from, params.Name, outcomeWrongArguments)
 				return wrongArguments(answer), err
 			}
 			return result, err

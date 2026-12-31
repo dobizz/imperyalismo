@@ -531,7 +531,7 @@ JSON over REST, in `billing`. The rules are in [monetization.md](monetization.md
 
 ### Agents API
 
-JSON over REST, in `httpapi/agents.go`, for the page `/agents`. The rules are in [mcp-server.md](mcp-server.md#grants). The routes exist also while agent access is off. Every success but the last answers 200 with the same overview, and doing something again changes nothing.
+JSON over REST, in `httpapi/agents.go`, for the page `/agents`. The rules are in [mcp-server.md](mcp-server.md#grants). The routes exist also while agent access is off. Every success but the last two answers 200 with the same overview, and doing something again changes nothing.
 
 | Request | Does |
 | --- | --- |
@@ -542,12 +542,14 @@ JSON over REST, in `httpapi/agents.go`, for the page `/agents`. The rules are in
 | `DELETE /api/agents/{grant}` | Revokes it for good |
 | `POST /api/agents/requests/{id}/confirm` | Runs what an agent asked for and only the player can allow. The overview then has `result`, the name of what the match answered |
 | `POST /api/agents/requests/{id}/decline` | Refuses it |
+| `GET /api/agents/matches/{id}/calls` with `agent`, `only` (`orders` or `refused`) and `before`, all optional | Nothing. Answers what the agents did there, see below |
 | `GET /api/agents/matches/{id}/requests` | Nothing. Answers only `waiting`, how many requests wait in the match |
 
 - **The overview** has `address` (null while agent access is off), `client` (the name of the agent that all players can use), `access` (the player has `mcp_access`), `max_agents` and `matches`. A match has `id`, `name`, `status`, `tutorial`, `open` (the player still plays in it), `agents`, `history`, the newest first, and `requests`, the oldest first. It lists the matches in which the player can allow an agent, and those in which one was allowed.
 - An agent has `id`, `client_id`, `scopes`, `state` (`active`, `paused` or `over`), `granted_at` and `ends_at`. An entry of the history has `action` (`granted`, `changed`, `paused`, `resumed` or `revoked`), `client_id`, `scopes`, `ends_at` and `at`. The newest 200 entries of a player are sent.
 - A request has `id`, `client_id`, `created_at`, `expires_at`, `confirmed` (the player has confirmed it, and the match has not answered) and `shown`: `kind` (`propose`, `counter`, `accept` or `conference`), `nation`, `terms` as messages `TreatyTerm`, and `conference` as a message `PeaceConference`, both in the JSON form of Protobuf. See [ceding land](mcp-server.md#ceding-land).
-- **Errors:** 400 `bad_request`, `invalid_client`, `invalid_scopes` or `invalid_end`, 403 `agent_access_required`, 404 `not_found` (no such match or grant, one of somebody else, or the match is over for the player), 409 `too_many_agents`, `request_answered` or `match_not_running`, 429 `too_many_changes`, 503 `agents_off`. Pausing and revoking need no access and have no limit.
+- **The calls** have `calls`, the newest 50, `next`, which is `before` for the page after it or null, and `budgets`. A call has `id`, `client_id`, `tool`, `outcome`, `arguments`, `calls` (how many the entry counts), `first_at` and `last_at`. A budget has `budget` (`reads`, `actions` or `chat`), `left`, `most` and `full_in_seconds`. `budgets` is null if this server does not run the match. A match of others looks like one in which no agent ever was. What it means is in [mcp-server.md](mcp-server.md#call-log).
+- **Errors:** 400 `bad_request`, `invalid_client`, `invalid_scopes` or `invalid_end`, 403 `agent_access_required`, 404 `not_found` (no such match or grant, one of somebody else, or the match is over for the player), 409 `too_many_agents`, `request_answered` or `match_not_running`, 429 `too_many_changes` or, for the calls, `rate_limited` with `Retry-After`, 503 `agents_off`. Pausing and revoking need no access and have no limit.
 
 ### Selecting and ordering units
 
@@ -704,7 +706,7 @@ An error is `{"error": "<code>"}`:
 | 404 | `not_found`: no such match, or the player may not know about it. A private match without its code gives the same answer. So does asking for a ticket without controlling a seat. |
 | 409 | `match_closed` (it started too long ago, is starting, is over or was cancelled), `match_full` (no free seat, or no bot to take over from), `left_match` (this player has left it), `inspected_match` (this moderator has [opened the case](anti-cheat.md#the-seat-check) of somebody in it), `eliminated`, `too_many_matches`, `nation_taken`, `too_few_players`, `match_not_running` (a ticket is only for a running match), `no_results` (the match is not over, or it ended before there were results) |
 | 413 | `too_large` |
-| 429 | `rate_limited`: only for a ticket, see [rate limits](#rate-limits). The header `Retry-After` says in whole seconds, at least 1, when to ask again |
+| 429 | `rate_limited`: only for a ticket and for the [log of agents](#agents-api), see [rate limits](#rate-limits). The header `Retry-After` says in whole seconds, at least 1, when to ask again |
 | 503 | `too_few_nations`: the game data has fewer nations than the match has seats |
 
 ### Moderation API
@@ -1066,7 +1068,7 @@ The link in an email leads to `/alerts/stop#<token>`. What is behind the `#` rea
 
 ### Rate limits
 
-Each limit is a token bucket: it holds a number of tokens and gains one at a steady pace. The buckets of messages and sockets belong to a **seat of a match**, not to a connection, so reconnecting does not fill them, and MCP connections (P12) will share them (`gateway.Limits`). The numbers are constants in `gateway/limits.go`.
+Each limit is a token bucket: it holds a number of tokens and gains one at a steady pace. The buckets of messages and sockets belong to a **seat of a match**, not to a connection, so reconnecting does not fill them, and the [agents](mcp-server.md#limits) of the player share them (`gateway.Limits`). The numbers are constants in `gateway/limits.go`.
 
 | Bucket | Holds | Gains one | When it is empty |
 | --- | --- | --- | --- |
@@ -1077,6 +1079,10 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 | Sockets a seat opens | 10 | every 3 seconds | 429 |
 | Sockets of a seat closed for 4000 or 1009 | 5 | every minute | 429: the seat opens no socket until one is forgotten, which is a minute at most |
 | Tickets a player asks for | 20 | every 2 seconds | 429 |
+| What the agents of a seat read | 20 | every second | The tool says so, [with the time to wait](mcp-server.md#when-a-limit-is-reached). The same numbers hold for what the agents of a player read outside of a match |
+| What the agents of a seat order, try and write | 5 | every 3 seconds | The same. It costs a token for messages too, and for the chat or a preview |
+| Calls of the agents of a player | 40 | every 250 ms | 429 |
+| Pages of the log of agents that a player opens | 20 | every second | 429 |
 
 - Every message after `Hello` costs a token before it is parsed, whatever it is. A ping of the WebSocket protocol costs one too, because it costs an answer; browsers send none.
 - **Why these numbers:** a player who clicks fast sends a few messages a second. After a reconnect a client sends up to 32 unanswered commands at once, which is a third of the bucket. A client is cut off only if it sends 300 messages beyond what has come back, for example at 60 a second for about 13 seconds, or all at once. Up to 40 a second it is only limited. A client should send `SetViewport` only a few times a second.
@@ -1087,7 +1093,7 @@ Each limit is a token bucket: it holds a number of tokens and gains one at a ste
 - The limit for tickets is checked before anything else about the match. All limits depend only on what that seat or player has sent, so they reveal nothing.
 - Only memory holds the buckets. Full ones are forgotten, and a restart forgets all. With several servers each counts for itself; only the one that runs a match knows the buckets of its seats.
 
-[Agents](mcp-server.md#the-endpoint) have 4 calls at once per player, 64 KiB for a call, 10 seconds to send it and 20 seconds for the answer. These are not buckets, and the numbers are constants in `mcpserver/endpoint.go`. Their answers come in [pages](mcp-server.md#pages).
+[Agents](mcp-server.md#the-endpoint) have 4 calls at once per player, 64 KiB for a call, 10 seconds to send it and 20 seconds for the answer. These are not buckets, and the numbers are constants in `mcpserver/endpoint.go`. An agent leaves 50 of the 100 messages and 2 of the 5 chat messages for the browser. Their answers come in [pages](mcp-server.md#pages).
 
 ## Authentication
 
@@ -1127,6 +1133,7 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 - `/healthz` says the process is alive. `/readyz` also needs the database.
 - Prometheus metrics are served only on `METRICS_ADDR`, which must stay private.
 - `alert_messages_total` counts emails with alerts that were `sent` or `failed`, and `alert_events_total` the events that were `grouped` into the email of another or `dropped`, because the player came back or opted out, or the proposal was gone. Both have the labels `channel` and `outcome`, and say nothing about whom. The server never hears of notifications in the browser.
+- `agent_calls_total`, `agent_requests_refused_total` and `agent_calls_not_logged_total` count what the agents of players do, see the [runbook](../runbooks/agents.md#what-to-watch). The labels are names of tools, outcomes and codes.
 - `match_ledger_mismatches_total` counts the matches that this server stopped because their [ledger](#ledger-audit) did not add up. Any increase needs a person. `match_ledger_mismatch_tick` has the ID of the match as `match` and the tick as its value, until the match runs there again or the server restarts. The database has it for longer.
 
 ## Security baseline

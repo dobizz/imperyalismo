@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/chat"
 	"github.com/dobizz/imperyalismo/server/internal/content"
@@ -124,13 +125,17 @@ func TestHostileTextIsOnlyInMarkedFields(t *testing.T) {
 				}
 			}
 			for _, err := range []error{
-				errors.New(text), ErrNotRunning, ErrNoSeat, ErrCommandID, ErrIDUsed, ErrForgotten, ErrTooManyRequests,
+				errors.New(text), ErrNotRunning, ErrNoSeat, ErrCommandID, ErrIDUsed, ErrForgotten,
+				&Spent{Budget: "actions", Wait: 3}, &Spent{Budget: "chat", Wait: 3}, &Spent{Budget: "dry_runs", Wait: 3}, &Spent{Budget: "requests", Wait: 3},
 				&Held{State: "waiting", Until: w.now}, &Held{State: "declined"}, &Held{State: "expired"}, &Held{State: text},
 			} {
 				w.change(func() { w.blind, w.refused = err, err })
 				_, _ = asks("an error", about(nil))
 			}
 			calm()
+			w.change(func() { w.spent, w.mustRest = &Spent{Budget: "reads", Wait: time.Second}, time.Second })
+			_, _ = asks("too many reads", about(nil))
+			w.change(func() { w.spent, w.mustRest = nil, 0 })
 			w.change(func() { w.broken = errors.New(text); w.granted = nil })
 			if !slices.Contains(aboutNoMatch, tool.Name) {
 				w.server.cfg.HasAccess = allowsAll

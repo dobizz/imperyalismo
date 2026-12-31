@@ -47,6 +47,7 @@ func newSite(t *testing.T, nations ...string) *site {
 	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1", NationNames: map[string]string{"france": "France"}, Minor: []lobby.Nation{{Key: "kilwa", Name: "Kilwa"}}})
 	entitlements := billing.NewEntitlements(s.store)
 	s.agents = NewAgents(AgentsConfig{
+		MayReadLog: func(store.UserID) time.Duration { return 0 }, Budgets: func(store.MatchID, store.UserID) []AgentBudget { return nil },
 		Store: s.store, Gate: gate, Logger: logger, Address: "https://play.example/mcp", Client: "imperyalismo-agent", Scopes: mcpserver.Scopes(),
 		HasAccess: func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
 			return entitlements.Has(ctx, user, billing.MCPAccess, now)

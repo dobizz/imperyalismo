@@ -129,6 +129,7 @@ type Store interface {
 	PruneCommands(ctx context.Context, lease store.Lease) (removed int, err error)
 	ExpiredMatches(ctx context.Context) ([]store.MatchID, error)
 	ClearMatch(ctx context.Context, id store.MatchID) (store.Cleared, error)
+	PruneAgentCalls(ctx context.Context) (int, error)
 }
 
 // recovery brings one match back to where it was.

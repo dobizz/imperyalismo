@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 // newAgents returns the page where players let AI agents play, and the endpoint for these agents. The endpoint is nil while
@@ -24,7 +26,7 @@ import (
 // Neither may know the payments, see "Fairness guard" in docs/design/monetization.md. So they get only the answer to the one
 // question that they have. The endpoint gets the views of the matches of a host, the way that the commands of browsers
 // take, and the catalogue that browsers get.
-func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gateway.Gateway, catalogue []byte, gate httpapi.Gate, logger *slog.Logger) (*httpapi.Agents, *mcpserver.Server, error) {
+func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gateway.Gateway, limits *gateway.Limits, record *mcpserver.CallLog, metrics *telemetry.Agents, catalogue []byte, gate httpapi.Gate, logger *slog.Logger) (*httpapi.Agents, *mcpserver.Server, error) {
 	entitlements := billing.NewEntitlements(s)
 	hasAccess := func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
 		return entitlements.Has(ctx, user, billing.MCPAccess, now)
@@ -38,6 +40,10 @@ func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gat
 		Decline: func(ctx context.Context, user store.UserID, request string) error {
 			return answerError(sockets.Decline(ctx, user, request))
 		},
+		MayReadLog: limits.ReadLog,
+		Budgets: func(id store.MatchID, user store.UserID) []httpapi.AgentBudget {
+			return budgetsOf(host.Match, limits, id, user)
+		},
 	})
 	if cfg.MCPURL == "" {
 		return page, nil, nil
@@ -45,12 +51,43 @@ func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gat
 	endpoint, err := mcpserver.New(mcpserver.Config{
 		URL: cfg.MCPURL, Issuer: cfg.OIDCIssuer, PublicURL: cfg.PublicURL, Players: s, Grants: s, HasAccess: hasAccess, Logger: logger,
 		Views: agentViews{running: host.Match, visits: s}, Orders: agentOrders{sockets}, Chats: agentOrders{sockets}, Catalogue: catalogue,
+		Budgets: agentBudgets{limits, sockets}, Log: record, Metrics: metrics,
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	logger.Info("agent access is on", "address", cfg.MCPURL)
 	return page, endpoint, nil
+}
+
+// budgetsOf returns what the agents of a player may still do now in a match, or nil if it does not run here: the budgets are in the
+// memory of the server that runs it.
+func budgetsOf(match func(store.MatchID) (*match.Running, bool), limits *gateway.Limits, id store.MatchID, user store.UserID) []httpapi.AgentBudget {
+	running, ok := match(id)
+	if !ok {
+		return nil
+	}
+	for _, s := range running.Seats() {
+		if s.User != user || s.Controller != store.ControllerHuman {
+			continue
+		}
+		var budgets []httpapi.AgentBudget
+		for _, left := range limits.AgentsLeft(id, kernel.Seat(s.No)) { //nolint:gosec // The database allows 1 to 16.
+			budgets = append(budgets, httpapi.AgentBudget{Budget: string(left.Budget), Left: left.Left, Most: left.Most, Full: int(math.Ceil(left.Full.Seconds()))})
+		}
+		return budgets
+	}
+	return nil
+}
+
+// agentBudgets counts the calls of agents in the limits of the seats.
+type agentBudgets struct {
+	*gateway.Limits
+	gateway *gateway.Gateway
+}
+
+func (b agentBudgets) Read(match store.MatchID, seat int) error {
+	return orderError(b.gateway.Read(match, seat))
 }
 
 // answerError translates why the player could not answer a request of an agent.
@@ -164,9 +201,10 @@ func orderError(err error) error {
 	if held, ok := errors.AsType[*gateway.Held](err); ok {
 		return &mcpserver.Held{State: string(held.State), Until: held.Until}
 	}
+	if spent, ok := errors.AsType[*gateway.Spent](err); ok {
+		return &mcpserver.Spent{Budget: string(spent.Budget), Wait: spent.Wait}
+	}
 	switch {
-	case errors.Is(err, gateway.ErrTooManyRequests):
-		return mcpserver.ErrTooManyRequests
 	case errors.Is(err, gateway.ErrNoSeat), errors.Is(err, gateway.ErrNotAllowed):
 		return mcpserver.ErrNoSeat
 	case errors.Is(err, gateway.ErrNotHere):
