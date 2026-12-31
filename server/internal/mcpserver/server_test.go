@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -49,6 +50,8 @@ type world struct {
 	users  map[string]store.User // By subject.
 	paid   map[store.UserID]time.Time
 	broken error
+	// granted has the grants that count now.
+	granted map[grantKey]store.AgentSeat
 	// asked counts the questions about accounts.
 	asked int
 }
@@ -60,7 +63,7 @@ func newWorld(t *testing.T) *world {
 	w.users = map[string]store.User{"alice-id": {ID: "alice", DisplayName: "Alice", Status: store.StatusActive}}
 	w.paid = map[store.UserID]time.Time{"alice": w.now.Add(time.Hour)}
 	server, err := New(Config{
-		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Logger: slog.New(slog.NewTextHandler(&w.logs, nil)),
+		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Logger: slog.New(slog.NewTextHandler(&w.logs, nil)),
 		Now: func() time.Time { w.mu.Lock(); defer w.mu.Unlock(); return w.now },
 		HasAccess: func(_ context.Context, user store.UserID, now time.Time) (bool, error) {
 			w.mu.Lock()
@@ -85,6 +88,20 @@ func (w *world) UserOf(_ context.Context, identity store.Identity) (store.User, 
 		return store.User{}, store.ErrNotFound
 	}
 	return user, nil
+}
+
+type grantKey struct {
+	user          store.UserID
+	match, client string
+}
+
+func (w *world) AgentSeat(_ context.Context, user store.UserID, match, client string) (store.AgentSeat, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if seat, ok := w.granted[grantKey{user, match, client}]; ok {
+		return seat, nil
+	}
+	return store.AgentSeat{}, cmp.Or(w.broken, store.ErrNotFound)
 }
 
 // change changes the world while nobody looks at it.
@@ -609,9 +626,14 @@ func TestNew(t *testing.T) {
 	if s, err := New(full); err != nil || time.Since(s.cfg.Now()) > time.Minute {
 		t.Errorf("without a clock: %v", err)
 	}
-	full.Players = nil
-	if _, err := New(full); err == nil {
-		t.Error("a server without players")
+	for what, forget := range map[string]func(*Config){
+		"players": func(c *Config) { c.Players = nil }, "grants": func(c *Config) { c.Grants = nil },
+	} {
+		cfg := full
+		forget(&cfg)
+		if _, err := New(cfg); err == nil {
+			t.Errorf("a server without %s", what)
+		}
 	}
 }
 
@@ -621,7 +643,7 @@ func FuzzAuthorization(f *testing.F) {
 	f.Cleanup(issuer.Close)
 	now := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 	server, err := New(Config{
-		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
+		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { panic("a token was accepted") },
 	})
 	if err != nil {
@@ -646,6 +668,10 @@ func FuzzAuthorization(f *testing.F) {
 
 type nobody struct{}
 
+func (nobody) AgentSeat(context.Context, store.UserID, string, string) (store.AgentSeat, error) {
+	panic("a token was accepted")
+}
+
 func (nobody) UserOf(context.Context, store.Identity) (store.User, error) {
 	panic("a token was accepted")
 }
@@ -660,7 +686,7 @@ func TestWhoami(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &answer); err != nil {
 		t.Fatal(err)
 	}
-	if got := answer.Result.StructuredContent; got.DisplayName != "Alice" || !slices.Equal(got.Scopes, []string{ScopeRead, ScopeChat}) {
+	if got := answer.Result.StructuredContent; got.DisplayName != "Alice" || got.ClientID != "imperyalismo-agent" || !slices.Equal(got.Scopes, []string{ScopeRead, ScopeChat}) {
 		t.Errorf("%+v in %s", got, body)
 	}
 }

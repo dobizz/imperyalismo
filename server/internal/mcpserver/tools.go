@@ -2,12 +2,18 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"reflect"
 	"runtime/debug"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
 // newProtocol returns the part of the server that speaks the protocol, with all tools.
@@ -25,12 +31,104 @@ func (s *Server) newProtocol() *mcp.Server {
 		Description: "Says which player this agent plays for, and which scopes the player has given it.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, whoami)
+	addMatchTool(s, ScopeRead, &mcp.Tool{
+		Name:        "get_grant",
+		Description: "Says what the player allows this agent to do in a match, and until when.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, getGrant)
 	return server
 }
 
-// addTool adds a tool together with the scope that it needs, so that none can be without one. The tool must stop when its context
-// ends, because the SDK waits for it even when nobody wants the answer any more.
+// problem is an error that the agent gets to read. Of any other error it learns only that something went wrong.
+type problem string
+
+func (p problem) Error() string { return string(p) }
+
+const (
+	// noGrant is the same for a match that does not exist, one of others, and every reason for which a grant has no effect.
+	noGrant = problem("No such match, or the player does not allow this agent to play in it. The player can change that in the game, on the page AI agents.")
+	failure = problem("Something went wrong. Try again later.")
+)
+
+// matchArgument is the name of the argument that says which match a tool is about.
+const matchArgument = "match_id"
+
+// inMatch is part of the arguments of every tool that is about a match.
+type inMatch struct {
+	MatchID string `json:"match_id" jsonschema:"the ID of the match"`
+}
+
+func (m inMatch) match() string { return m.MatchID }
+
+// seat is the player's place in a match, for which the agent may act during one call.
+type seat struct {
+	user  store.UserID
+	match store.MatchID
+	no    int
+	// scopes are those that both the login and the grant allow.
+	scopes []string
+	endsAt *time.Time
+}
+
+// addTool adds a tool that is not about a match. It panics if an argument names a match, because only addMatchTool checks that
+// the player allows the agent to play there.
 func addTool[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(context.Context, *caller, In) (Out, error)) {
+	if namesMatch(reflect.TypeFor[In]()) {
+		panic("the tool " + tool.Name + " is about a match, but would not ask for a grant")
+	}
+	register(s, scope, tool, call)
+}
+
+// addMatchTool adds a tool that is about one match. The tool gets a seat only if the player allows this agent to play in that
+// match now, and with this scope. It does not run otherwise. That is asked on every call, so a change of the player takes effect
+// on the next one. The seat must not be kept for later.
+func addMatchTool[In interface{ match() string }, Out any](s *Server, scope string, tool *mcp.Tool, call func(context.Context, seat, In) (Out, error)) {
+	if !namesMatch(reflect.TypeFor[In]()) {
+		panic("the tool " + tool.Name + " does not say which match it is about")
+	}
+	register(s, scope, tool, func(ctx context.Context, from *caller, in In) (Out, error) {
+		var none Out
+		at, err := s.seatOf(ctx, from, in.match(), scope)
+		if err != nil {
+			return none, err
+		}
+		return call(ctx, at, in)
+	})
+}
+
+// namesMatch reports whether one of the arguments of a tool is the ID of a match.
+func namesMatch(arguments reflect.Type) bool {
+	if arguments.Kind() != reflect.Struct {
+		return false
+	}
+	return slices.ContainsFunc(reflect.VisibleFields(arguments), func(f reflect.StructField) bool {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		return strings.EqualFold(name, matchArgument)
+	})
+}
+
+// seatOf returns the seat for which the caller may act in a match, or a problem.
+func (s *Server) seatOf(ctx context.Context, from *caller, match, scope string) (seat, error) {
+	granted, err := s.cfg.Grants.AgentSeat(ctx, from.user.ID, match, from.client)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		s.cfg.Logger.InfoContext(ctx, "agent refused", "reason", "no grant", "subject", from.subject)
+		return seat{}, noGrant
+	case err != nil:
+		return seat{}, err
+	case !slices.Contains(granted.Scopes, scope):
+		s.cfg.Logger.InfoContext(ctx, "agent refused", "reason", "scope of the grant", "subject", from.subject)
+		return seat{}, problem("The player has not allowed this in this match. It needs " + scope + ".")
+	}
+	both := slices.DeleteFunc(Scopes(), func(scope string) bool {
+		return !slices.Contains(from.scopes, scope) || !slices.Contains(granted.Scopes, scope)
+	})
+	return seat{user: from.user.ID, match: granted.Match, no: granted.No, scopes: both, endsAt: granted.EndsAt}, nil
+}
+
+// register adds a tool together with the scope that it needs, so that none can be without one. The tool must stop when its
+// context ends, because the SDK waits for it even when nobody wants the answer any more. Use addTool or addMatchTool.
+func register[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(context.Context, *caller, In) (Out, error)) {
 	s.scopes[tool.Name] = scope
 	mcp.AddTool(s.mcp, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		from := ctx.Value(callerKey{}).(*caller)
@@ -38,6 +136,12 @@ func addTool[In, Out any](s *Server, scope string, tool *mcp.Tool, call func(con
 		defer cancel()
 		defer context.AfterFunc(from.call, cancel)()
 		out, err := call(ctx, from, in)
+		if _, ok := errors.AsType[problem](err); err != nil && !ok {
+			if ctx.Err() == nil {
+				s.cfg.Logger.ErrorContext(ctx, "agent not answered", "tool", tool.Name, "error", err)
+			}
+			err = failure
+		}
 		return nil, out, err
 	})
 }
@@ -71,11 +175,24 @@ type nothing struct{}
 
 type self struct {
 	DisplayName string   `json:"display_name" jsonschema:"the name of the player in the game, empty if none is chosen yet"`
-	Scopes      []string `json:"scopes" jsonschema:"what the player allows this agent to do"`
+	Scopes      []string `json:"scopes" jsonschema:"what the login allows this agent to do; a match may allow less"`
+	ClientID    string   `json:"client_id" jsonschema:"the name of this agent at the login service, which the player needs to let it play in a match"`
 }
 
 // whoami says nothing of any match. It lets an agent and its player see that the connection works.
 func whoami(_ context.Context, from *caller, _ nothing) (self, error) {
 	granted := slices.DeleteFunc(Scopes(), func(scope string) bool { return !slices.Contains(from.scopes, scope) })
-	return self{DisplayName: from.user.DisplayName, Scopes: granted}, nil
+	return self{DisplayName: from.user.DisplayName, Scopes: granted, ClientID: from.client}, nil
+}
+
+type grant struct {
+	MatchID string     `json:"match_id"`
+	SeatNo  int        `json:"seat_no" jsonschema:"the number of the player's seat"`
+	Scopes  []string   `json:"scopes" jsonschema:"what this agent may do in this match"`
+	EndsAt  *time.Time `json:"ends_at" jsonschema:"when that ends, null if it lasts as long as the match"`
+}
+
+// getGrant says nothing of what happens in the match, only what the player knows from the page Agents.
+func getGrant(_ context.Context, at seat, _ inMatch) (grant, error) {
+	return grant{MatchID: string(at.match), SeatNo: at.no, Scopes: at.scopes, EndsAt: at.endsAt}, nil
 }

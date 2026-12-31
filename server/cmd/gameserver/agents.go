@@ -7,27 +7,33 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
-// newAgents returns the endpoint for AI agents, or nil while MCP_URL is not set. One that is only half configured is an error.
+// newAgents returns the page where players let AI agents play, and the endpoint for these agents. The endpoint is nil while
+// MCP_URL is not set. One that is only half configured is an error.
 //
-// The endpoint must not know the payments, see "Fairness guard" in docs/design/monetization.md. So it gets only the answer to
-// the one question that it has.
-func newAgents(cfg config.Config, s *store.Store, logger *slog.Logger) (*mcpserver.Server, error) {
-	if cfg.MCPURL == "" {
-		return nil, nil
-	}
+// Neither may know the payments, see "Fairness guard" in docs/design/monetization.md. So they get only the answer to the one
+// question that they have.
+func newAgents(cfg config.Config, s *store.Store, gate httpapi.Gate, logger *slog.Logger) (*httpapi.Agents, *mcpserver.Server, error) {
 	entitlements := billing.NewEntitlements(s)
-	agents, err := mcpserver.New(mcpserver.Config{
-		URL: cfg.MCPURL, Issuer: cfg.OIDCIssuer, PublicURL: cfg.PublicURL, Players: s, Logger: logger,
-		HasAccess: func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
-			return entitlements.Has(ctx, user, billing.MCPAccess, now)
-		},
-	})
-	if err == nil {
-		logger.Info("agent access is on", "address", cfg.MCPURL)
+	hasAccess := func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
+		return entitlements.Has(ctx, user, billing.MCPAccess, now)
 	}
-	return agents, err
+	page := httpapi.NewAgents(httpapi.AgentsConfig{
+		Store: s, Gate: gate, Address: cfg.MCPURL, Client: mcpserver.DefaultClient, Scopes: mcpserver.Scopes(), HasAccess: hasAccess, Logger: logger,
+	})
+	if cfg.MCPURL == "" {
+		return page, nil, nil
+	}
+	endpoint, err := mcpserver.New(mcpserver.Config{
+		URL: cfg.MCPURL, Issuer: cfg.OIDCIssuer, PublicURL: cfg.PublicURL, Players: s, Grants: s, HasAccess: hasAccess, Logger: logger,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.Info("agent access is on", "address", cfg.MCPURL)
+	return page, endpoint, nil
 }

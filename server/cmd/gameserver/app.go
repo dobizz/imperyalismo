@@ -129,11 +129,12 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, fmt.Errorf("set up payments: %w", err)
 	}
 	features = append(features, billing.NewRoutes(payments, login))
-	agents, err := newAgents(cfg, data, logger)
+	page, agents, err := newAgents(cfg, data, login, logger)
 	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("set up agent access: %w", err)
 	}
+	features = append(features, page)
 	if agents != nil {
 		features = append(features, agents)
 	}

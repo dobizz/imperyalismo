@@ -23,6 +23,10 @@ const Path = "/mcp"
 // metadataPath is where RFC 9728 puts the description of a resource with that path.
 const metadataPath = "/.well-known/oauth-protected-resource" + Path
 
+// DefaultClient is the name at the login service that all agents share which cannot say themselves who they are. cmd/identity
+// makes it.
+const DefaultClient = "imperyalismo-agent"
+
 // The scopes that a player can give an agent. See "Tools" in docs/design/mcp-server.md.
 const (
 	ScopeRead      = "game:read"
@@ -43,6 +47,13 @@ type Players interface {
 	UserOf(ctx context.Context, identity store.Identity) (store.User, error)
 }
 
+// Grants knows what players allow agents in their matches. *store.Store is one.
+type Grants interface {
+	// AgentSeat returns the seat for which the agent with this client ID may act in a match now, or store.ErrNotFound. The match
+	// is whatever the agent sent.
+	AgentSeat(ctx context.Context, user store.UserID, match, client string) (store.AgentSeat, error)
+}
+
 // Config is what a Server needs. All fields but Now must be set.
 type Config struct {
 	// URL is the address of the endpoint as agents know it, such as "https://play.example/mcp". Tokens must name exactly
@@ -53,6 +64,8 @@ type Config struct {
 	// PublicURL is the address of the game in the browser, the only page that may send requests here.
 	PublicURL string
 	Players   Players
+	// Grants is asked on every call of a tool that is about a match.
+	Grants Grants
 	// HasAccess reports whether the player has paid for agent access at the given time. It is asked on every call.
 	HasAccess func(ctx context.Context, user store.UserID, now time.Time) (bool, error)
 	Logger    *slog.Logger
@@ -80,7 +93,7 @@ func New(cfg Config) (*Server, error) {
 	if err := CheckAddresses(cfg.URL, cfg.Issuer); err != nil {
 		return nil, err
 	}
-	if cfg.PublicURL == "" || cfg.Players == nil || cfg.HasAccess == nil || cfg.Logger == nil {
+	if cfg.PublicURL == "" || cfg.Players == nil || cfg.Grants == nil || cfg.HasAccess == nil || cfg.Logger == nil {
 		return nil, errors.New("a setting of the MCP server is missing")
 	}
 	if cfg.Now == nil {
