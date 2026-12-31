@@ -22,7 +22,7 @@ const isExpired = `m.status = 'finished' AND m.cleared_at IS NULL AND m.finished
 const isHeld = `EXISTS (SELECT FROM player_reports r WHERE r.match_id = m.id AND r.status = 'open')`
 
 // Cleared is how much of a match was removed.
-type Cleared struct{ Commands, Hashes, Snapshots, Messages int }
+type Cleared struct{ Commands, Hashes, Snapshots, Messages, Grants int }
 
 // ExpiredMatches returns the matches that ended so long ago that ClearMatch may remove something, the one that ended first
 // at the beginning.
@@ -32,18 +32,18 @@ func (s *Store) ExpiredMatches(ctx context.Context) ([]MatchID, error) {
 	return matches, wrap("list expired matches", err)
 }
 
-// ClearMatch removes some of what is kept only for a time after the end of a match: its chat, and its log, which is the
-// commands, the state hashes and the snapshots. Call it again until nothing is removed. It does nothing in a match that has
-// not ended or did so more recently. Several servers may call it at once: it never waits for a lock, so one that comes second
-// does nothing. The results are not touched.
+// ClearMatch removes some of what is kept only for a time after the end of a match: its chat, what agents were allowed to do
+// in it, and its log, which is the commands, the state hashes and the snapshots. Call it again until nothing is removed. It does
+// nothing in a match that has not ended or did so more recently. Several servers may call it at once: it never waits for a lock,
+// so one that comes second does nothing. The results are not touched.
 //
 // The snapshots go first, the oldest of them at the beginning, and the rest of the log only once none is left. So whoever finds
 // a snapshot has all commands that belong to it, and half a log never looks like one that was altered.
 func (s *Store) ClearMatch(ctx context.Context, id MatchID) (Cleared, error) {
 	var c Cleared
 	// All parts see the database as it was before the statement. So the match is cleared only if there was nothing left then.
-	// Naming the match by $2 in each part keeps the search in its rows. The messages are locked one by one because the deletion
-	// of an account changes them too, in another order. ORDER BY and LIMIT look up what is left by the index. For EXISTS
+	// Naming the match by $2 in each part keeps the search in its rows. The messages and the grants are locked one by one because
+	// the deletion of an account changes them too, in another order. ORDER BY and LIMIT look up what is left by the index. For EXISTS
 	// PostgreSQL may read the whole table instead: it expects to come across a row of the match soon, but there is none.
 	err := s.pool.QueryRow(ctx, `
 		WITH expired AS (
@@ -52,6 +52,10 @@ func (s *Store) ClearMatch(ctx context.Context, id MatchID) (Cleared, error) {
 			DELETE FROM chat_messages WHERE match_id = $2 AND id = ANY(ARRAY(
 				SELECT c.id FROM chat_messages c WHERE c.match_id = (SELECT id FROM expired)
 				ORDER BY c.id LIMIT $3 FOR UPDATE SKIP LOCKED)) RETURNING id
+		), grants AS (
+			DELETE FROM agent_grants WHERE match_id = $2 AND id = ANY(ARRAY(
+				SELECT g.id FROM agent_grants g WHERE g.match_id = (SELECT id FROM expired)
+				ORDER BY g.id LIMIT $3 FOR UPDATE SKIP LOCKED)) RETURNING id
 		), snapshots AS (
 			DELETE FROM match_snapshots WHERE match_id = $2 AND tick = ANY(ARRAY(
 				SELECT x.tick FROM match_snapshots x WHERE x.match_id = (SELECT id FROM expired WHERE NOT held)
@@ -70,9 +74,10 @@ func (s *Store) ClearMatch(ctx context.Context, id MatchID) (Cleared, error) {
 				AND (SELECT seq FROM match_commands WHERE match_id = $2 ORDER BY seq LIMIT 1) IS NULL
 				AND (SELECT tick FROM match_state_hashes WHERE match_id = $2 ORDER BY tick LIMIT 1) IS NULL
 				AND (SELECT id FROM chat_messages WHERE match_id = $2 ORDER BY id LIMIT 1) IS NULL
+				AND (SELECT id FROM agent_grants WHERE match_id = $2 ORDER BY id LIMIT 1) IS NULL
 		)
 		SELECT (SELECT count(*) FROM commands), (SELECT count(*) FROM hashes), (SELECT count(*) FROM snapshots),
-			(SELECT count(*) FROM messages)`, keptAfterEnd, id, pruneBatch, clearSnapshots).
-		Scan(&c.Commands, &c.Hashes, &c.Snapshots, &c.Messages)
+			(SELECT count(*) FROM messages), (SELECT count(*) FROM grants)`, keptAfterEnd, id, pruneBatch, clearSnapshots).
+		Scan(&c.Commands, &c.Hashes, &c.Snapshots, &c.Messages, &c.Grants)
 	return c, wrap("clear match", err)
 }

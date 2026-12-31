@@ -52,6 +52,11 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 					'daily_scores', (
 						SELECT coalesce(jsonb_agg(jsonb_build_object('tick', d.tick, 'total_score', d.total_score) ORDER BY d.tick), '[]')
 						FROM match_daily_scores d WHERE d.match_id = p.match_id AND d.seat_no = p.seat_no),
+					'agent_grants', (
+						SELECT coalesce(jsonb_agg(to_jsonb(g) - 'user_id' - 'match_id' || jsonb_build_object('history', (
+							SELECT coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'grant_id' ORDER BY e.created_at, e.id), '[]')
+							FROM agent_grant_events e WHERE e.grant_id = g.id)) ORDER BY g.created_at, g.id), '[]')
+						FROM agent_grants g WHERE g.match_id = m.id AND g.user_id = u.id),
 					'chat_messages', (
 						SELECT coalesce(jsonb_agg(to_jsonb(c) - 'match_id' - 'sender_user_id' - 'recipient_user_id' ORDER BY c.id), '[]')
 						FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id),
@@ -64,7 +69,8 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 				LEFT JOIN match_departures d ON d.match_id = m.id AND d.user_id = u.id
 				LEFT JOIN match_results r ON r.match_id = p.match_id AND r.seat_no = p.seat_no
 				WHERE p.user_id = u.id OR d.user_id = u.id OR m.host_user_id = u.id
-					OR EXISTS (SELECT FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id))
+					OR EXISTS (SELECT FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id)
+					OR EXISTS (SELECT FROM agent_grants g WHERE g.match_id = m.id AND g.user_id = u.id))
 		))
 		FROM users u WHERE u.id = $1`, id).Scan(&document)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -86,7 +92,8 @@ func (s *Store) DeleteUser(ctx context.Context, id UserID) error {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-			UPDATE matches SET status = 'cancelled' WHERE host_user_id = $1 AND status = 'lobby'`, id); err != nil {
+			WITH cancelled AS (UPDATE matches SET status = 'cancelled' WHERE host_user_id = $1 AND status = 'lobby' RETURNING id)
+			DELETE FROM agent_grants WHERE match_id IN (SELECT id FROM cancelled)`, id); err != nil {
 			return err
 		}
 		// Hosts like to name a match after themselves. One who has left it is not its host any more.

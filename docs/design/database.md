@@ -457,21 +457,36 @@ The provider is always asked for the current state, and `version` makes the newe
 ## MCP agents
 
 ```sql
--- Which agent may act for which seat, and how far.
+-- Which agent of a player may act in which match, and how far.
 CREATE TABLE agent_grants (
   id           uuid PRIMARY KEY DEFAULT uuidv7(),
   user_id      uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   match_id     uuid NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
-  client_id    text NOT NULL,                                      -- OAuth client
+  client_id    text NOT NULL CHECK (char_length(client_id) BETWEEN 1 AND 500), -- OAuth client
   scopes       text[] NOT NULL CHECK (
                  cardinality(scopes) > 0 AND
                  scopes <@ ARRAY['game:read', 'game:economy', 'game:military', 'game:diplomacy', 'game:chat']),
   created_at   timestamptz NOT NULL DEFAULT now(),
+  paused_at    timestamptz,                                        -- NULL while it is not paused
+  ends_at      timestamptz,                                        -- NULL means as long as the match and the seat
   revoked_at   timestamptz
 );
 CREATE UNIQUE INDEX agent_grants_active_key ON agent_grants (user_id, match_id, client_id)
   WHERE revoked_at IS NULL;
+CREATE INDEX agent_grants_match_idx ON agent_grants (match_id);
 
+-- What the player did with a grant, and what it allowed from then on. A row is never changed.
+CREATE TABLE agent_grant_events (
+  id          uuid PRIMARY KEY DEFAULT uuidv7(),
+  grant_id    uuid NOT NULL REFERENCES agent_grants (id) ON DELETE CASCADE,
+  action      text NOT NULL CHECK (action IN ('granted', 'changed', 'paused', 'resumed', 'revoked')),
+  scopes      text[] NOT NULL,
+  ends_at     timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX agent_grant_events_grant_idx ON agent_grant_events (grant_id, created_at);
+
+-- Planned for P12-08.
 CREATE TABLE agent_calls (
   id          uuid PRIMARY KEY DEFAULT uuidv7(),
   grant_id    uuid NOT NULL REFERENCES agent_grants (id) ON DELETE CASCADE,
@@ -482,6 +497,8 @@ CREATE TABLE agent_calls (
 );
 CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 ```
+
+What a grant means and what ends it is in [mcp-server.md](mcp-server.md#grants). A revoked grant is never used again: allowing the same agent once more makes a new row. A grant from a lobby that the player leaves or the host cancels is deleted, because nothing was played.
 
 ## Retention
 
@@ -495,7 +512,7 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 | When emails with alerts were sent | 24 hours, and then until the next look, once an hour. What they said is not stored |
 | Up to which tick a player was told of a match | Until the match is over or the player leaves it, looked at once an hour |
 | Socket tickets | 30 seconds, then until the next one is issued |
-| Chat, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
+| Chat, grants to agents with their history, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
 | Who has left a match | As long as the match and the account |
 | Why a match was paused | As long as the match. There are few |
 | Results with their timeline | As long as the match. They are written only when it ends |
@@ -506,7 +523,7 @@ CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
 
 ### What goes 90 days after the end
 
-Every server looks once an hour for matches that ended more than 90 days ago, by `finished_at` and the clock of the database. `store.ClearMatch` removes their chat, commands, state hashes and snapshots, in statements that remove 5,000 rows of each at most, and 20 snapshots, because those are large. A statement takes 10 to 20 ms with 1.5 million commands in the log, because it finds the rows by their match. The look for matches uses `matches_uncleared_idx`, which leaves out those that are done.
+Every server looks once an hour for matches that ended more than 90 days ago, by `finished_at` and the clock of the database. `store.ClearMatch` removes their chat, grants to agents, commands, state hashes and snapshots, in statements that remove 5,000 rows of each at most, and 20 snapshots, because those are large. A statement takes 10 to 20 ms with 1.5 million commands in the log, because it finds the rows by their match. The look for matches uses `matches_uncleared_idx`, which leaves out those that are done.
 
 - **Only a match that has ended loses anything:** its status is `finished` and it has a `finished_at`. Results, timeline, daily scores, seats, departures and mutes are not touched. An infinite match that has ended counts as well, and until its 90 days are over nothing more is removed from it.
 - **The snapshots go first, the oldest at the beginning,** and the rest of the log only when none is left. So whoever finds a snapshot still has every command that it needs. [Verification](architecture.md#match-lifecycle-and-persistence) of a match without snapshots cannot tell, and does not take half a log for an altered one.
@@ -514,8 +531,8 @@ Every server looks once an hour for matches that ended more than 90 days ago, by
 - **Several servers** can do this at once. A statement locks the match and never waits for a lock, so one that comes second does nothing. It needs no lease, because nobody runs a match that has ended.
 - **A failure** is logged, and tried again an hour later.
 - **`cleared_at`** is set once nothing is left.
-- **An open report** about a match keeps its commands, hashes and snapshots, by the condition `isHeld` in `store/retention.go`. They go within an hour or so after the last report is closed. The chat goes after 90 days even so, as the table says.
-- **Agent calls** do not exist yet either. Whoever adds `agent_calls` adds them to `store.ClearMatch`.
+- **An open report** about a match keeps its commands, hashes and snapshots, by the condition `isHeld` in `store/retention.go`. They go within an hour or so after the last report is closed. The chat and the grants to agents go after 90 days even so, as the table says.
+- **Agent calls** do not exist yet either. They will go with the grants, but a grant can have many, so whoever adds `agent_calls` removes them in `store.ClearMatch` first, some at a time.
 
 For checkouts, subscriptions and purchases, the table does not say how long the law requires them. Nothing removes them.
 
