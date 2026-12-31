@@ -27,6 +27,7 @@ type fakeChat struct {
 
 type fakeMessage struct {
 	store.ChatMessage
+	id       store.CommandID // Of an agent.
 	from, to store.UserID
 }
 
@@ -59,7 +60,7 @@ func (f *fakeStore) SaveChat(ctx context.Context, _ store.MatchID, user store.Us
 		return store.ChatMessage{}, "", err
 	}
 	m := store.ChatMessage{Sender: own.No, Recipient: recipient, Body: body, SentAt: time.Now()}
-	f.chat.messages = append(f.chat.messages, fakeMessage{m, user, other.User})
+	f.chat.messages = append(f.chat.messages, fakeMessage{ChatMessage: m, from: user, to: other.User})
 	f.mu.Unlock()
 	if hold != nil {
 		<-hold

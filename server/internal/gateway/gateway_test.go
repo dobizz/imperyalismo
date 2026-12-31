@@ -57,6 +57,7 @@ type fakeStore struct {
 	chat    fakeChat
 	visits  fakeVisits
 	log     *fakeLog // Of the only match.
+	asked   []store.AgentRequest
 }
 
 func (f *fakeStore) set(change func()) {
@@ -216,7 +217,7 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	running, err := match.Start(ctx, match.Config{
-		Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders, Try: s.game.Try, Journal: s.game.Journal,
+		Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders, Try: s.game.Try, Cedes: s.game.Cedes, Journal: s.game.Journal,
 		Over:  func(seat kernel.Seat) *pb.GameOver { return match.GameOver(s.game, seat) },
 		Ended: func() bool { _, over := s.game.Over(); return over },
 	})

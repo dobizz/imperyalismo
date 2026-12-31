@@ -27,7 +27,7 @@ const (
 // room is the chat of one match. Whoever saves a message holds the lock until everybody has it, so all readers get the
 // messages in the order in which they were saved, and nobody misses one while the history is read.
 type room struct {
-	sockets int // How many sockets have it. The lock of the gateway guards it.
+	users int // How many sockets and calls of agents have it. The lock of the gateway guards it.
 
 	mu sync.Mutex
 	// readers are the sockets that have the history, each with the seats that its player has muted.
@@ -41,15 +41,15 @@ func (g *Gateway) enterRoom(id store.MatchID) *room {
 		r = &room{readers: map[*socket][]int{}}
 		g.rooms[id] = r
 	}
-	r.sockets++
+	r.users++
 	return r
 }
 
-// leaveRoom forgets the room of a match with its last socket. The caller holds the lock.
-func (g *Gateway) leaveRoom(s *socket) {
-	s.room.sockets--
-	if s.room.sockets == 0 {
-		delete(g.rooms, s.ticket.Match)
+// leaveRoom forgets the room of a match with its last user. The caller holds the lock.
+func (g *Gateway) leaveRoom(id store.MatchID, r *room) {
+	r.users--
+	if r.users == 0 {
+		delete(g.rooms, id)
 	}
 }
 
@@ -101,17 +101,7 @@ func (s *socket) chat() error {
 		case <-s.ctx.Done():
 			return nil
 		case t := <-s.talk:
-			code := pb.ChatResultCode_CHAT_RESULT_CODE_DONE
-			switch err := s.withRoom(func(ctx context.Context) error { return s.carryOut(ctx, t) }); {
-			case errors.Is(err, chat.ErrText):
-				code = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_TEXT
-			case errors.Is(err, store.ErrNotFound):
-				code = pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION
-			case errors.Is(err, store.ErrMuted):
-				code = pb.ChatResultCode_CHAT_RESULT_CODE_FORBIDDEN
-			case err != nil:
-				code = pb.ChatResultCode_CHAT_RESULT_CODE_FAILED
-			}
+			code := chatResult(s.withRoom(func(ctx context.Context) error { return s.carryOut(ctx, t) }))
 			if err := s.answerChat(t.nonce, code); err != nil {
 				return err
 			}
@@ -121,16 +111,24 @@ func (s *socket) chat() error {
 
 // withRoom does something while no other message of the match is saved, and logs why it could not be done.
 func (s *socket) withRoom(do func(context.Context) error) error {
-	s.room.mu.Lock()
-	defer s.room.mu.Unlock()
-	ctx, cancel := context.WithTimeout(s.ctx, storeTimeout)
+	return s.gateway.inRoom(s.ctx, s.ticket.Match, s.room, do)
+}
+
+func (g *Gateway) inRoom(within context.Context, id store.MatchID, r *room, do func(context.Context) error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ctx, cancel := context.WithTimeout(within, storeTimeout)
 	defer cancel()
 	err := do(ctx)
-	expected := errors.Is(err, chat.ErrText) || errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrMuted)
-	if err != nil && s.ctx.Err() == nil && !expected {
-		s.gateway.config.Logger.Error("chat failed", "match", string(s.ticket.Match), "error", err)
+	if err != nil && within.Err() == nil && !slices.ContainsFunc(chatRefusals, func(e error) bool { return errors.Is(err, e) }) {
+		g.config.Logger.Error("chat failed", "match", string(id), "error", err)
 	}
 	return err
+}
+
+// chatRefusals are the errors that tell the writer something.
+var chatRefusals = []error{
+	chat.ErrText, store.ErrNotFound, store.ErrMuted, store.ErrNotGranted, store.ErrSaid, store.ErrSaidOther,
 }
 
 // stopReading takes the socket out of the room.
@@ -178,14 +176,32 @@ func (s *socket) carryOut(ctx context.Context, t talk) error {
 		}
 		return s.sendHistory(ctx)
 	}
-	text, err := chat.Clean(t.say.GetBody())
+	return s.gateway.say(ctx, message{s.room, s.ticket.Match, s.ticket.User, seats, t.say}, func(ctx context.Context, recipient int, text string) (store.ChatMessage, store.UserID, error) {
+		return config.Store.SaveChat(ctx, s.ticket.Match, s.ticket.User, recipient, text)
+	})
+}
+
+// message is what a player says, by a socket or an agent.
+type message struct {
+	room  *room
+	match store.MatchID
+	user  store.UserID
+	seats []store.Seat
+	say   *pb.SendChat
+}
+
+// say saves a message and gives it to everybody who may read it, also to the sockets of the sender. The room is locked.
+func (g *Gateway) say(
+	ctx context.Context, m message, save func(ctx context.Context, recipient int, text string) (store.ChatMessage, store.UserID, error),
+) error {
+	text, err := chat.Clean(m.say.GetBody())
 	if err != nil {
 		return err
 	}
 	recipient := 0
-	if key := t.say.GetRecipient(); key != "" {
+	if key := m.say.GetRecipient(); key != "" {
 		var ok bool
-		if recipient, ok = seatWith(seats, key); !ok || eliminated(seats, recipient) {
+		if recipient, ok = seatWith(m.seats, key); !ok || eliminated(m.seats, recipient) {
 			return store.ErrNotFound
 		}
 	}
@@ -195,20 +211,81 @@ func (s *socket) carryOut(ctx context.Context, t talk) error {
 	// The database may keep the message even if the sender leaves right now, so the others must still get it.
 	saving, cancel := context.WithTimeout(context.WithoutCancel(ctx), storeTimeout)
 	defer cancel()
-	m, reader, err := config.Store.SaveChat(saving, s.ticket.Match, s.ticket.User, recipient, text)
+	saved, reader, err := save(saving, recipient, text)
 	if err != nil {
 		return err
 	}
-	message := &pb.ServerMessage{Message: &pb.ServerMessage_ChatMessage{ChatMessage: viewChat(seats, m)}}
-	s.tell(message) // Whether others get it plays no part in when the sender does.
-	for other, muted := range s.room.readers {
+	told := &pb.ServerMessage{Message: &pb.ServerMessage_ChatMessage{ChatMessage: viewChat(m.seats, saved)}}
+	// First the sender, so whether others get it plays no part in when the sender does.
+	for reading := range m.room.readers {
+		if reading.ticket.User == m.user {
+			reading.tell(told)
+		}
+	}
+	for other, muted := range m.room.readers {
 		mayRead := recipient == 0 || other.ticket.User == reader
 		// The socket of somebody who has lost the seat may be open for one more moment.
-		if other != s && mayRead && other.controlsSeat() && !slices.Contains(muted, m.Sender) {
-			other.tell(message)
+		if other.ticket.User != m.user && mayRead && other.controlsSeat() && !slices.Contains(muted, saved.Sender) {
+			other.tell(told)
 		}
 	}
 	return nil
+}
+
+// chatResult is the answer to somebody who wrote.
+func chatResult(err error) pb.ChatResultCode {
+	switch {
+	case err == nil:
+		return pb.ChatResultCode_CHAT_RESULT_CODE_DONE
+	case errors.Is(err, chat.ErrText):
+		return pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_TEXT
+	case errors.Is(err, store.ErrNotFound):
+		return pb.ChatResultCode_CHAT_RESULT_CODE_INVALID_NATION
+	case errors.Is(err, store.ErrMuted):
+		return pb.ChatResultCode_CHAT_RESULT_CODE_FORBIDDEN
+	}
+	return pb.ChatResultCode_CHAT_RESULT_CODE_FAILED
+}
+
+// Say writes a message for an agent of a player. The limits, the checks of the text, the sanctions of moderators and the readers
+// are those of a socket, and the player sees the message at the browser too. Nobody is told that an agent wrote it. Repeating a
+// message with the same ID stores nothing more. The errors are ErrNotHere, ErrNoSeat, ErrCommandID, ErrNotAllowed and ErrIDUsed.
+func (g *Gateway) Say(ctx context.Context, at AgentSeat, clientID string, say *pb.SendChat) (pb.ChatResultCode, error) {
+	running, seat, err := g.find(at)
+	if err != nil {
+		return 0, err
+	}
+	allowed := g.config.Limits.Agent(at.Match, seat) && g.config.Limits.AgentChat(at.Match, seat)
+	id, ok := parseID(clientID)
+	switch {
+	case !ok:
+		return 0, ErrCommandID
+	case !allowed:
+		return pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED, nil
+	}
+	g.mu.Lock()
+	r := g.enterRoom(at.Match)
+	g.mu.Unlock()
+	defer func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		g.leaveRoom(at.Match, r)
+	}()
+	from := store.AgentMessage{Right: at.Right, ID: store.CommandID(id)}
+	err = g.inRoom(ctx, at.Match, r, func(ctx context.Context) error {
+		return g.say(ctx, message{r, at.Match, at.User, running.Seats(), say}, func(ctx context.Context, recipient int, text string) (store.ChatMessage, store.UserID, error) {
+			return g.config.Store.SaveAgentChat(ctx, at.Match, at.User, from, recipient, text)
+		})
+	})
+	switch {
+	case errors.Is(err, store.ErrSaid):
+		return pb.ChatResultCode_CHAT_RESULT_CODE_DONE, nil
+	case errors.Is(err, store.ErrSaidOther):
+		return 0, ErrIDUsed
+	case errors.Is(err, store.ErrNotGranted):
+		return 0, ErrNotAllowed
+	}
+	return chatResult(err), nil
 }
 
 func viewChat(seats []store.Seat, m store.ChatMessage) *pb.ChatMessage {

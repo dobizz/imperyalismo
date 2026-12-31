@@ -239,14 +239,83 @@ func TestAnOrderSendsTheCaretakerAway(t *testing.T) {
 	})
 }
 
+// What the player confirms at a page is a command of the player, waits for its result like an order of an agent, and sends the
+// caretaker away.
+func TestConfirm(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGame(t, func(c *Config) {
+			feedAll(c)
+			c.CaretakerAfter, c.LastVisit = 10, never
+		})
+		g.pass(10)
+		gone := 0
+		g.caretake(t, 1, &eye{}, func() { gone++ })
+		confirm := func() <-chan ranAnswer {
+			result := make(chan ranAnswer, 1)
+			go func() {
+				ran, err := g.Confirm(t.Context(), 1, kernel.CommandID{1}, []byte("ok"))
+				result <- ranAnswer{ran, err}
+			}()
+			synctest.Wait()
+			return result
+		}
+		first := confirm()
+		if c := g.log.stored[0]; c.Source != store.SourceWeb || c.Agent != nil {
+			t.Errorf("the log got %+v", c)
+		}
+		waits(t, "before the tick", first)
+		g.pass(2)
+		wantRan(t, "the command", first, Ran{kernel.CommandID{1}, 12, kernel.Accepted}, nil)
+		if gone != 1 || g.Away(1) || g.present[1].here != 0 {
+			t.Errorf("dismissed %d times, away %v", gone, g.Away(1))
+		}
+		wantRan(t, "a repeat", confirm(), Ran{ID: kernel.CommandID{1}, Result: kernel.Accepted}, nil)
+		if len(g.log.stored) != 1 {
+			t.Errorf("%d commands are in the log", len(g.log.stored))
+		}
+		g.stop(t)
+	})
+}
+
+func TestCedes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGame(t, func(c *Config) {
+			c.Cedes = func(seat kernel.Seat, payload []byte) (gives, unsure bool) {
+				return seat == 1, string(payload) == "later"
+			}
+			c.Over = func(seat kernel.Seat) *pb.GameOver {
+				if seat == 3 {
+					return &pb.GameOver{}
+				}
+				return nil
+			}
+		})
+		if gives, unsure, err := g.Cedes(t.Context(), 1, []byte("later")); !gives || !unsure || err != nil {
+			t.Errorf("Cedes() = %t, %t, %v", gives, unsure, err)
+		}
+		if gives, unsure, err := g.Cedes(t.Context(), 2, nil); gives || unsure || err != nil {
+			t.Errorf("Cedes() = %t, %t, %v", gives, unsure, err)
+		}
+		if _, _, err := g.Cedes(t.Context(), 3, nil); !errors.Is(err, ErrGameOver) {
+			t.Errorf("a nation that has lost: %v", err)
+		}
+		g.stop(t)
+		blind := newGame(t, nil)
+		if _, _, err := blind.Cedes(t.Context(), 1, nil); !errors.Is(err, ErrNoView) {
+			t.Errorf("a match that cannot say: %v", err)
+		}
+		blind.stop(t)
+	})
+}
+
 func TestARefusedOrderIsNoContact(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := lonely(t, never)
-		g.byAgents[7] = true
+		g.contacts[7] = true
 		g.config.Commands = outcomes{g.config.Commands, []kernel.Outcome{{Seat: 1, ID: kernel.CommandID{1}, Sequence: 7, Result: kernel.NotAble}}}
 		g.pass(10)
-		if !g.Away(1) || len(g.byAgents) != 0 {
-			t.Errorf("away %v, %v left", g.Away(1), g.byAgents)
+		if !g.Away(1) || len(g.contacts) != 0 {
+			t.Errorf("away %v, %v left", g.Away(1), g.contacts)
 		}
 		g.stop(t)
 	})

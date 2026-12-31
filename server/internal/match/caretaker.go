@@ -14,7 +14,7 @@ var ErrNotAway = errors.New("the player of the seat is not away")
 // presence is what the match itself has seen of whoever controls a seat.
 type presence struct {
 	here int         // Viewers that are attached.
-	left kernel.Tick // When the last one went, or an agent of the player gave an order.
+	left kernel.Tick // When the last one went, or the player gave an order without one.
 }
 
 // Away reports whether the player of a seat has been away for so long that a caretaker looks after the nation. Nobody else may
@@ -54,7 +54,7 @@ func (m *Match) relieve(seat kernel.Seat) {
 	}
 }
 
-// contact notes that an agent of the player has just given an order. That is no visit, but the nation is looked after, so its
+// contact notes that an agent of the player has just given an order, or the player has confirmed one. That is no visit, but the nation is looked after, so its
 // caretaker goes, and none comes for as long as after a visit. It runs in the goroutine of the match.
 func (m *Match) contact(seat kernel.Seat) {
 	m.presenceLock.Lock()

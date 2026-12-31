@@ -305,6 +305,7 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 		Feed:          game.Feed,
 		Preview:       game.PreviewOrders,
 		Try:           game.Try,
+		Cedes:         game.Cedes,
 		Journal:       game.Journal,
 		SnapshotEvery: h.config.SnapshotEvery,
 		StateHash:     func() (store.StateHash, error) { return r.hash(game) },

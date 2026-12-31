@@ -409,6 +409,8 @@ func (g testGame) Feed(seat kernel.Seat) (*vision.Feed, bool) { return testFeed(
 
 func (g testGame) Journal(kernel.Seat) ([]vision.Entry, bool) { return nil, true }
 
+func (g testGame) Cedes(kernel.Seat, []byte) (gives, unsure bool) { return false, false }
+
 func (g testGame) Try(kernel.Seat, []byte) (func() (kernel.Result, error), bool, error) {
 	return func() (kernel.Result, error) { return kernel.Accepted, nil }, true, nil
 }

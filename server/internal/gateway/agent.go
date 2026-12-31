@@ -28,6 +28,8 @@ var (
 	ErrIDUsed = errors.New("the ID belongs to another command")
 	// ErrForgotten reports a command that was given so long ago that its result is forgotten.
 	ErrForgotten = errors.New("the result of the command is forgotten")
+	// ErrPlayerOnly reports a command that no agent can give, not even with the consent of the player.
+	ErrPlayerOnly = errors.New("only the player can give the command")
 )
 
 // AgentSeat is the seat for which an agent gives a command, and why it may.
@@ -55,6 +57,8 @@ func (g *Gateway) find(at AgentSeat) (Match, kernel.Seat, error) {
 // sooner. Repeating a command with the same ID returns the first result instead of acting twice, for as long as the log has the
 // command and the match remembers the result, also after a restart of the server. Besides the errors above it returns
 // ErrCommandID. After any other error the command may still run, and repeating it tells.
+//
+// A command that gives away the land of the player does not run. It waits for the player, and the error is a *Held.
 func (g *Gateway) Order(ctx context.Context, at AgentSeat, c *pb.Command) (*pb.CommandResult, error) {
 	running, seat, err := g.find(at)
 	if err != nil {
@@ -67,6 +71,9 @@ func (g *Gateway) Order(ctx context.Context, at AgentSeat, c *pb.Command) (*pb.C
 		return nil, err
 	case !allowed:
 		return commandResult(id, kernel.RateLimited, 0), nil
+	}
+	if result, done, err := g.hold(ctx, running, at, id, c, payload); done || err != nil {
+		return result, err
 	}
 	ran, err := running.Order(ctx, seat, at.Right, id, payload)
 	switch {
@@ -119,7 +126,8 @@ func (g *Gateway) sameCommand(ctx context.Context, at AgentSeat, id kernel.Comma
 }
 
 // Try says what would become of a command of an agent if it ran now. Nothing happens, and the ID of the command does not matter.
-// It costs what an order costs and a preview of the standing orders too, because it is the same work.
+// It costs what an order costs and a preview of the standing orders too, because it is the same work. The error is a *Held if
+// the match would accept the command, but it has to wait for the player.
 func (g *Gateway) Try(ctx context.Context, at AgentSeat, c *pb.Command) (*pb.CommandResult, error) {
 	running, seat, err := g.find(at)
 	if err != nil {
@@ -129,19 +137,39 @@ func (g *Gateway) Try(ctx context.Context, at AgentSeat, c *pb.Command) (*pb.Com
 	if err != nil {
 		return nil, err
 	}
-	key := seatKey{at.Match, seat}
-	if !g.config.Limits.Agent(at.Match, seat) || !g.config.Limits.Preview(at.Match, seat) || !g.beginPreview(key) {
+	if !g.config.Limits.Agent(at.Match, seat) {
 		return &pb.CommandResult{Code: pb.CommandResultCode_COMMAND_RESULT_CODE_RATE_LIMITED}, nil
+	}
+	gives, _, err := running.Cedes(ctx, seat, payload)
+	if err != nil {
+		return nil, agentError(err)
+	}
+	result, err := g.try(ctx, running, at, payload)
+	if err != nil {
+		return nil, err
+	}
+	if gives && result == kernel.Accepted {
+		return nil, &Held{State: store.RequestWaiting}
+	}
+	return &pb.CommandResult{Code: pb.CommandResultCode(result)}, nil // The numbers are the same.
+}
+
+// try is Try for a payload.
+func (g *Gateway) try(ctx context.Context, running Match, at AgentSeat, payload []byte) (kernel.Result, error) {
+	seat := kernel.Seat(at.No) //nolint:gosec // The number of a seat of the match.
+	key := seatKey{at.Match, seat}
+	if !g.config.Limits.Preview(at.Match, seat) || !g.beginPreview(key) {
+		return kernel.RateLimited, nil
 	}
 	defer g.endPreview(key)
 	result, err := running.Try(ctx, seat, payload)
 	if err != nil {
-		return nil, agentError(err)
+		return 0, agentError(err)
 	}
 	if result == kernel.InvalidTarget { // Or an agent could look for hidden targets without a trace.
 		g.config.Signals.InvalidTarget(at.Match, at.User, running.Tick())
 	}
-	return &pb.CommandResult{Code: pb.CommandResultCode(result)}, nil // The numbers are the same.
+	return result, nil
 }
 
 func agentError(err error) error {

@@ -54,7 +54,9 @@ type pendingCommand struct {
 	source store.Source
 	// agent is asked for only by the first write. If that fails, nobody knows whether the command is stored, and to refuse one
 	// that is would make the match another one than its log.
-	agent   *store.AgentRight
+	agent *store.AgentRight
+	// contact says that the player has nobody else at the match, but looks after the nation with this command.
+	contact bool
 	done    chan struct{} // Closed once the fields below are final.
 	receipt kernel.Receipt
 	err     error
@@ -180,8 +182,8 @@ func (m *Match) finishSave(result saveResult) error {
 		if err != nil {
 			return err
 		}
-		if c.Source == store.SourceMCP {
-			m.byAgents[sequence] = true
+		if m.log.pending[sequence].contact {
+			m.contacts[sequence] = true
 		}
 		m.answer(sequence, kernel.Receipt{Tick: kernel.Tick(c.Tick), Sequence: sequence}, nil)
 	}
