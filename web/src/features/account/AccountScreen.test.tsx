@@ -42,6 +42,8 @@ test("shows the account and offers the data", () => {
   expect(link.getAttribute("href")).toBe("/api/account/export");
   const store = screen.getByRole("link", { name: "See, buy or cancel in the store" });
   expect(store.getAttribute("href")).toBe("/store");
+  const agents = screen.getByRole("link", { name: "AI agents in your matches" });
+  expect(agents.getAttribute("href")).toBe("/agents");
 });
 
 test("shows an account with nothing in it", () => {

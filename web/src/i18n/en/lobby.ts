@@ -62,6 +62,7 @@ export const lobby = {
   randomNation: "Random nation",
   noNation: "No nation",
   players: "Players",
+  mayUseAnAgent: "May use an AI agent",
   hasLost: "Has lost",
   hasWon: "Has won",
   joinThisMatch: "Join this match",

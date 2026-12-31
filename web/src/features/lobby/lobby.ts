@@ -37,6 +37,8 @@ export interface Seat {
   nation: string | null;
   /** The player reserved the nation. */
   picked: boolean;
+  /** The player lets an AI agent play. It says nothing of whether one is there. */
+  agent: boolean;
   /** The nation has lost the game. */
   eliminated: boolean;
   /** How and when, in ticks. Null for the seats of others, too. */

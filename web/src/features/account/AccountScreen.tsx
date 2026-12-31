@@ -3,6 +3,7 @@ import { Link } from "../../app/Link";
 import { t } from "../../i18n";
 import { ApiError, request } from "../../net/api";
 import { OwnSanctions } from "../admin/OwnSanctions";
+import { AGENTS } from "../agents/agents";
 import { PageHeading } from "../lobby/PageHeading";
 import { STORE } from "../store/store";
 import { AlertsForm } from "./AlertsForm";
@@ -39,6 +40,10 @@ export function AccountScreen({ user, onDeleted }: Props) {
       <h3>{t("account.purchasesAndSubscription")}</h3>
       <p>
         <Link to={STORE}>{t("account.seeBuyOrCancelInThe")}</Link>
+      </p>
+      <h3>{t("agents.aiAgents")}</h3>
+      <p>
+        <Link to={AGENTS}>{t("agents.letAnAgentPlay")}</Link>
       </p>
       <LanguageChoice />
       <AlertsForm email={user.email} />
