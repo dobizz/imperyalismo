@@ -2,7 +2,7 @@
 
 Players with the entitlement `mcp_access` can connect an AI agent of their own to `/mcp`. This page says how to turn that on. What an agent can do is in [mcp-server.md](../design/mcp-server.md), and why it signs in this way is in [decision 0002](../decisions/0002-mcp-protocol-and-login.md).
 
-**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it. There are no tools yet that do something in a match, and no limit on calls per minute, so leave this off on a public host.
+**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it, and run the economy of the nation. There are no other tools yet that do something in a match, and no limit on calls per minute, so leave this off on a public host.
 
 In the examples the game is at `https://play.example` and Keycloak at `https://id.example`.
 
@@ -65,7 +65,7 @@ FROM agent_grant_events e JOIN agent_grants g ON g.id = e.grant_id
 WHERE g.match_id = 'MATCH_ID' ORDER BY e.created_at;
 ```
 
-Whether the agent made a call at that time is not recorded yet. Tell nobody but the player: others may know only the label at the seat.
+The orders that an agent gave are in `match_commands` with the `source` `mcp`, but not which agent of the player it was. Whether it only read at that time is not recorded yet. Tell nobody but the player: others may know only the label at the seat.
 
 ## When an agent is refused
 
@@ -77,7 +77,7 @@ The game server logs `agent refused` with a `reason` and the `subject`, the play
 | 401 `invalid_token` | `token: ...` | If it is about the audience for everybody, `MCP_URL` differs from the address in the realm |
 | 403 `account_refused` | `no account`, or `account is ...` | The player signs in on the website, or reads there what the sanction is |
 | 403 `agent_access_required` | `no agent access` | The entitlement is missing or over |
-| 403 `insufficient_scope` | `scope` | The player signs the agent in again and allows more |
+| 403 `insufficient_scope` | `scope` | The player signs the agent in again and allows more. Most clients ask for that by themselves |
 | 200, the tool says that there is no such match or no permission | `no grant` | The player looks at the page `/agents`: is this agent allowed in this match, under the `client_id` that `whoami` says, and neither paused nor over? |
 | 200, the tool names a scope | `scope of the grant` | The player allows more in this match, on the same page |
 | 503 `unavailable` | An error, `agent not answered` | The game server cannot reach Keycloak |

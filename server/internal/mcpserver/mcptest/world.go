@@ -25,6 +25,8 @@ func Catalogue() []byte {
 type Everyone struct {
 	Match store.MatchID
 	Seat  int
+	// More holds the scopes that every agent has besides game:read.
+	More []string
 }
 
 // UserOf returns a player with the name of the subject.
@@ -37,7 +39,7 @@ func (e Everyone) AgentSeat(_ context.Context, _ store.UserID, match, _ string) 
 	if match != string(e.Match) {
 		return store.AgentSeat{}, store.ErrNotFound
 	}
-	return store.AgentSeat{Match: e.Match, No: e.Seat, Scopes: []string{"game:read"}}, nil
+	return store.AgentSeat{Match: e.Match, No: e.Seat, Scopes: append([]string{"game:read"}, e.More...)}, nil
 }
 
 // AgentPlaces returns the one match.

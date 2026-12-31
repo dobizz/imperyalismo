@@ -41,6 +41,8 @@ type agentWorld struct {
 type sight struct {
 	view    *pb.ViewSnapshot
 	journal []vision.Entry
+	// try is Match.Try for the seat, with its result. It may be nil.
+	try func(payload []byte) (kernel.Result, error)
 }
 
 func (w *agentWorld) of(at mcpserver.Seat) (sight, error) {
@@ -66,6 +68,24 @@ func (w *agentWorld) Report(_ context.Context, at mcpserver.Seat, after uint32) 
 	return summary(s, after), nil
 }
 
+// Order is never called here: an order would change the match.
+func (w *agentWorld) Order(context.Context, mcpserver.Acting, *pb.Command) (*pb.CommandResult, error) {
+	return nil, mcpserver.ErrNotRunning
+}
+
+func (w *agentWorld) Try(_ context.Context, at mcpserver.Acting, command *pb.Command) (*pb.CommandResult, error) {
+	s, err := w.of(at.Seat)
+	if err != nil {
+		return nil, err
+	}
+	payload, err := proto.Marshal(command)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.try(payload)
+	return &pb.CommandResult{Code: pb.CommandResultCode(result)}, err
+}
+
 // summary is what match.ReportSince makes of a journal.
 func summary(s sight, after uint32) *pb.AwayReport {
 	now := kernel.Tick(s.view.GetTick())
@@ -77,9 +97,9 @@ var agentsAt = time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 
 // agents is one server for all tests here.
 var agents = sync.OnceValue(func() *agentWorld {
-	w := &agentWorld{Everyone: mcptest.Everyone{Match: agentMatch, Seat: 1}, issuer: mcptest.NewIssuer(), seen: map[store.UserID]sight{}}
+	w := &agentWorld{Everyone: mcptest.Everyone{Match: agentMatch, Seat: 1, More: []string{mcpserver.ScopeEconomy}}, issuer: mcptest.NewIssuer(), seen: map[store.UserID]sight{}}
 	server, err := mcpserver.New(mcpserver.Config{
-		URL: "http://localhost:8080/mcp", Issuer: w.issuer.URL, PublicURL: "http://localhost:5173", Players: w, Grants: w, Views: w,
+		URL: "http://localhost:8080/mcp", Issuer: w.issuer.URL, PublicURL: "http://localhost:5173", Players: w, Grants: w, Views: w, Orders: w,
 		Catalogue: mcptest.Catalogue(), HasAccess: w.HasAccess, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return agentsAt },
 	})
@@ -95,7 +115,7 @@ var agents = sync.OnceValue(func() *agentWorld {
 // player returns an agent, and what shows it a view. Two matches that are compared need the same name, because a cursor is bound
 // to it, and so must not use it at the same time.
 func (w *agentWorld) player(name string) (mcptest.Agent, func(sight)) {
-	claims := w.issuer.Claims(name, "http://localhost:8080/mcp", mcpserver.ScopeRead, agentsAt)
+	claims := w.issuer.Claims(name, "http://localhost:8080/mcp", mcpserver.ScopeRead+" "+mcpserver.ScopeEconomy, agentsAt)
 	return mcptest.Agent{Endpoint: w.handler, Token: w.issuer.Sign(claims)}, func(s sight) {
 		w.mu.Lock()
 		defer w.mu.Unlock()
@@ -139,10 +159,10 @@ func questions(view *pb.ViewSnapshot, wholeMap bool) []question {
 	return asked
 }
 
-// read returns every byte that an agent gets if it asks all the questions and turns all pages.
-func read(t *testing.T, agent mcptest.Agent, view *pb.ViewSnapshot, wholeMap bool) (got []delivery) {
+// read returns every byte that an agent gets if it asks these questions and turns all pages.
+func read(t *testing.T, agent mcptest.Agent, view *pb.ViewSnapshot, asked []question) (got []delivery) {
 	t.Helper()
-	for _, q := range questions(view, wholeMap) {
+	for _, q := range asked {
 		q.with["match_id"] = agentMatch
 		var all bytes.Buffer
 		for {
@@ -172,6 +192,13 @@ func TestAgentsAreAskedEverything(t *testing.T) {
 	if got := slices.Sorted(maps.Keys(asked)); !slices.Equal(got, mcptest.Checked()) {
 		t.Errorf("asked %v, want %v", got, mcptest.Checked())
 	}
+	clear(asked)
+	for _, q := range tried(&pb.ViewSnapshot{}) {
+		asked[q.tool] = true
+	}
+	if got := slices.Sorted(maps.Keys(asked)); !slices.Equal(got, mcptest.Ordering()) {
+		t.Errorf("tried %v, want %v", got, mcptest.Ordering())
+	}
 }
 
 // leaksToAgent says whether an agent can tell the two matches of a pair apart by a leak that is in the views, and whether the
@@ -193,7 +220,7 @@ func (p *pair) leaksToAgent(name string) (inView, toAgent bool) {
 				return false, false // The leak is only in how many bytes there are, and agents do not get those.
 			}
 			show(sight{view: view})
-			got[side] = read(p.t, agent, view, true)
+			got[side] = read(p.t, agent, view, questions(view, true))
 		}
 		if inView = true; firstDifference(got[0], got[1]) != "" {
 			return true, true
@@ -218,5 +245,5 @@ func (p *pair) readAsAgent(now sight) []delivery {
 			p.t.Error(err)
 		}
 	}
-	return read(p.t, agent, now.view, some)
+	return read(p.t, agent, now.view, questions(now.view, some))
 }

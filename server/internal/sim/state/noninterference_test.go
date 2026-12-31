@@ -2364,7 +2364,7 @@ func (p *pair) deliver(s *side, batch []delivery, planted map[string]leak) {
 		p.journaled = max(p.journaled, len(journal))
 		batch = append(batch, delivery{"journal", tick, fmt.Appendf(nil, "%+v", journal)})
 		if planted == nil { // The leaks have a look of their own, see leaksToAgent.
-			s.read = append(s.read, p.readAsAgent(sight{view, journal})...)
+			s.read = append(s.read, p.readAsAgent(sight{view: view, journal: journal})...)
 		}
 	}
 	for name, change := range planted {
@@ -2510,6 +2510,32 @@ func (p *pair) previews() (difference string, ok bool) {
 	return "", true
 }
 
+// tryEvery is the share of the pairs in which the agent of the player tries orders.
+const tryEvery = 10
+
+// tries has the agent of the player try orders in both matches, and returns how it could tell them apart. ok is false if one of
+// the matches cannot be copied, as for previews.
+func (p *pair) tries() (difference string, ok bool) {
+	p.t.Helper()
+	agent, show := agents().player(fmt.Sprintf("tries-%p", p))
+	var answers [2][]delivery
+	for i, s := range []*side{p.plain, p.other} {
+		view, _ := s.View(p.seat)
+		broken := false
+		show(sight{view: view, try: func(payload []byte) (kernel.Result, error) {
+			result, err := s.tryNow(p.seat, payload)
+			if broken = broken || errors.Is(err, kernel.ErrEncoding); err != nil && !broken {
+				p.t.Error(err)
+			}
+			return result, err
+		}})
+		if answers[i] = read(p.t, agent, view, tried(view)); broken {
+			return "", false
+		}
+	}
+	return firstDifference(answers[0], answers[1]), true
+}
+
 // This is the check of task P3-05. Run one pair again with -run 'TestNonInterference/pairs/17$'.
 func TestNonInterference(t *testing.T) {
 	t.Parallel()
@@ -2525,6 +2551,7 @@ func TestNonInterference(t *testing.T) {
 	spied := map[string]int{}    // Pairs in which a mission of the player succeeded, by mission.
 	found := 0                   // Pairs in which the survey of the player found something.
 	previews := 0                // Pairs in which the player asked for previews.
+	tries := 0                   // Pairs in which the agent of the player tried orders.
 	signed := 0                  // Pairs in which a rule of another nation signed a treaty.
 	former, running := 0, 0      // Pairs with hidden changes after the end of an alliance, and during one.
 	t.Run("pairs", func(t *testing.T) {
@@ -2540,6 +2567,10 @@ func TestNonInterference(t *testing.T) {
 				if difference == "" && n%previewEvery == 0 {
 					difference, asked = p.previews()
 				}
+				triedOrders := false
+				if difference == "" && n%tryEvery == 1 {
+					difference, triedOrders = p.tries()
+				}
 				if difference != "" {
 					t.Errorf("%s can tell what is hidden: %s. Changes: %v", p.keys[p.player], difference, slices.Sorted(maps.Keys(p.used)))
 				}
@@ -2551,6 +2582,9 @@ func TestNonInterference(t *testing.T) {
 				ran++
 				if asked {
 					previews++
+				}
+				if triedOrders {
+					tries++
 				}
 				if p.own > 0 {
 					acted++
@@ -2649,6 +2683,10 @@ func TestNonInterference(t *testing.T) {
 	t.Logf("the player asked for previews in %d pairs", previews)
 	if previews < pairCount/previewEvery/2 {
 		t.Errorf("the player asked for previews in only %d pairs", previews)
+	}
+	t.Logf("the agent of the player tried orders in %d pairs", tries)
+	if tries < pairCount/tryEvery/2 {
+		t.Errorf("the agent of the player tried orders in only %d pairs", tries)
 	}
 	t.Logf("the player found something in %d pairs", found)
 	if found < pairCount/2 {

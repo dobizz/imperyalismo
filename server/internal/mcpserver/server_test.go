@@ -62,6 +62,10 @@ type world struct {
 	// looked has the seats of which the view or the report was asked for, and since the ticks of those reports.
 	looked []Seat
 	since  []uint32
+	// ordered has the commands of agents, and tried those that they only tried. Each gets the result, unless refused says why not.
+	ordered, tried []givenOrder
+	result         *pb.CommandResult
+	refused        error
 	// asked counts the questions about accounts.
 	asked int
 }
@@ -73,7 +77,7 @@ func newWorld(t *testing.T) *world {
 	w.users = map[string]store.User{"alice-id": {ID: "alice", DisplayName: "Alice", Status: store.StatusActive}}
 	w.paid = map[store.UserID]time.Time{"alice": w.now.Add(time.Hour)}
 	server, err := New(Config{
-		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Views: w, Catalogue: mcptest.Catalogue(),
+		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Views: w, Orders: w, Catalogue: mcptest.Catalogue(),
 		Logger: slog.New(slog.NewTextHandler(&w.logs, nil)),
 		Now:    func() time.Time { w.mu.Lock(); defer w.mu.Unlock(); return w.now },
 		HasAccess: func(_ context.Context, user store.UserID, now time.Time) (bool, error) {
@@ -362,12 +366,16 @@ func TestScopes(t *testing.T) {
 	header := func(scope string) string {
 		return `Bearer error="insufficient_scope", ` + strings.Replace(challenge, ScopeRead, scope, 1)
 	}
-	for _, scope := range []any{nil, "", "openid", ScopeChat, "game:readx", "game:", ScopeMilitary} {
-		w.wantRefused("whoami", w.token(map[string]any{"scope": scope}), http.StatusForbidden, "insufficient_scope", header(ScopeRead), "reason=scope")
+	// The challenge has what the login allows already, because the next one replaces it.
+	for scope, all := range map[any]string{
+		nil: ScopeRead, "": ScopeRead, "openid": ScopeRead, "game:readx": ScopeRead, "game:": ScopeRead,
+		ScopeChat: ScopeRead + " " + ScopeChat, ScopeMilitary: ScopeRead + " " + ScopeMilitary,
+	} {
+		w.wantRefused("whoami", w.token(map[string]any{"scope": scope}), http.StatusForbidden, "insufficient_scope", header(all), "reason=scope")
 	}
 	march := strings.Replace(callWhoami, "whoami", "march", 1)
 	status, body, h := w.call(w.token(nil), march)
-	if status != http.StatusForbidden || !strings.Contains(body, `"insufficient_scope"`) || h.Get("WWW-Authenticate") != header(ScopeMilitary) || called > 0 {
+	if status != http.StatusForbidden || !strings.Contains(body, `"insufficient_scope"`) || h.Get("WWW-Authenticate") != header(ScopeRead+" "+ScopeMilitary) || called > 0 {
 		t.Errorf("without its scope: %d %s %v, called %d times", status, body, h, called)
 	}
 	if status, body, _ = w.call(w.token(map[string]any{"scope": ScopeRead + " " + ScopeMilitary}), march); status != http.StatusOK || called != 1 {
@@ -680,7 +688,8 @@ func FuzzAuthorization(f *testing.F) {
 	f.Cleanup(issuer.Close)
 	now := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 	server, err := New(Config{
-		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Views: nobody{}, Catalogue: mcptest.Catalogue(), Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
+		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Views: nobody{}, Orders: nobody{},
+		Catalogue: mcptest.Catalogue(), Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { panic("a token was accepted") },
 	})
 	if err != nil {
@@ -703,7 +712,10 @@ func FuzzAuthorization(f *testing.F) {
 	})
 }
 
-type nobody struct{ Views }
+type nobody struct {
+	Views
+	Orders
+}
 
 func (nobody) AgentPlaces(context.Context, store.UserID, string) ([]store.AgentPlace, error) {
 	panic("a token was accepted")

@@ -120,6 +120,8 @@ func (a alice) AgentPlaces(context.Context, store.UserID, string) ([]store.Agent
 // noViews is for a server without matches.
 type noViews struct{ mcpserver.Views }
 
+type noOrders struct{ mcpserver.Orders }
+
 func (a alice) UserOf(_ context.Context, identity store.Identity) (store.User, error) {
 	if identity.Subject != a.subject {
 		return store.User{}, store.ErrNotFound
@@ -152,7 +154,7 @@ func TestAgentsSignIn(t *testing.T) {
 	resource := game.URL + mcpserver.Path
 	paid := true
 	server, err := mcpserver.New(mcpserver.Config{
-		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Views: noViews{}, Catalogue: mcptest.Catalogue(),
+		URL: resource, Issuer: issuer, PublicURL: "http://localhost:5173", Players: alice{users["alice"]}, Grants: alice{}, Views: noViews{}, Orders: noOrders{}, Catalogue: mcptest.Catalogue(),
 		Logger:    slog.New(slog.DiscardHandler),
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { return paid, nil },
 	})
