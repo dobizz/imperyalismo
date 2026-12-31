@@ -84,6 +84,8 @@ type Running struct {
 	mu     sync.Mutex
 	stored []store.Seat  // As in the database.
 	visits map[int]int64 // As in the database, by seat. Nobody but the match may learn them.
+	// orders holds the last order of an agent of each seat that is in the log from before the match ran here.
+	orders map[int]int64
 	losers []store.Elimination
 	saved  int // How many of the losers the database has.
 }
@@ -292,6 +294,9 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 	if err != nil {
 		return err
 	}
+	if running.orders, err = h.config.Store.LastAgentCommands(ctx, lease.Match); err != nil {
+		return fmt.Errorf("%w: %w", errStorage, err)
+	}
 	running.lost(losers(game)) // The server before may have stopped before it could save them.
 	game = &hashedGame{Game: game}
 	tick := game.Tick() // The match owns the game from here on.
@@ -299,6 +304,7 @@ func (h *Host) run(ctx context.Context, lease store.Lease, running *Running, log
 		Simulation: game, Commands: game, Log: matchLog{h.config.Store, lease}, Clock: h.config.Clock, Logger: logger,
 		Feed:          game.Feed,
 		Preview:       game.PreviewOrders,
+		Try:           game.Try,
 		Journal:       game.Journal,
 		SnapshotEvery: h.config.SnapshotEvery,
 		StateHash:     func() (store.StateHash, error) { return r.hash(game) },

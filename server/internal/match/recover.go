@@ -58,6 +58,9 @@ type Game interface {
 	// PreviewOrders copies the game quickly. run says what the standing orders of a seat would do now, in any
 	// goroutine. ok is false for a seat without a nation.
 	PreviewOrders(seat kernel.Seat, request *pb.PreviewOrders) (run func() (*pb.OrdersPreview, error), ok bool, err error)
+	// Try copies the game quickly. run says what would become of a command from a seat now, in any goroutine. ok is false for
+	// a seat without a nation.
+	Try(seat kernel.Seat, payload []byte) (run func() (kernel.Result, error), ok bool, err error)
 }
 
 // Setup is what a new game depends on besides the rules and the game data.
@@ -108,6 +111,7 @@ type Store interface {
 	ReleaseLease(ctx context.Context, lease store.Lease) error
 	Match(ctx context.Context, id store.MatchID) (store.Match, error)
 	LastVisits(ctx context.Context, id store.MatchID) (map[int]int64, error)
+	LastAgentCommands(ctx context.Context, id store.MatchID) (map[int]int64, error)
 	MatchToRun(ctx context.Context, id store.MatchID) (store.MatchToRun, error)
 	SnapshotBefore(ctx context.Context, id store.MatchID, tick int64) (store.Snapshot, error)
 	CommandsAfter(ctx context.Context, id store.MatchID, sequence int64) ([]store.Command, error)

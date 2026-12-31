@@ -13,8 +13,8 @@ var ErrNotAway = errors.New("the player of the seat is not away")
 
 // presence is what the match itself has seen of whoever controls a seat.
 type presence struct {
-	here int // Viewers that are attached.
-	left kernel.Tick
+	here int         // Viewers that are attached.
+	left kernel.Tick // When the last one went, or an agent of the player gave an order.
 }
 
 // Away reports whether the player of a seat has been away for so long that a caretaker looks after the nation. Nobody else may
@@ -41,12 +41,28 @@ func (m *Match) arrive(seat kernel.Seat) {
 	seen.here++
 	m.present[seat] = seen
 	m.presenceLock.Unlock()
+	m.relieve(seat)
+}
+
+// relieve sends the caretaker of a seat away. It runs in the goroutine of the match.
+func (m *Match) relieve(seat kernel.Seat) {
 	for _, c := range m.cares {
 		if c.watching.seat == seat {
 			c.end()
 			c.dismissed()
 		}
 	}
+}
+
+// contact notes that an agent of the player has just given an order. That is no visit, but the nation is looked after, so its
+// caretaker goes, and none comes for as long as after a visit. It runs in the goroutine of the match.
+func (m *Match) contact(seat kernel.Seat) {
+	m.presenceLock.Lock()
+	seen := m.present[seat]
+	seen.left = m.Tick()
+	m.present[seat] = seen
+	m.presenceLock.Unlock()
+	m.relieve(seat)
 }
 
 func (m *Match) leave(seat kernel.Seat) {
@@ -90,7 +106,7 @@ func (m *Match) Caretake(ctx context.Context, seat kernel.Seat, v Viewer, dismis
 // Submit is like [Match.Submit] for a command of the caretaker. It returns ErrNotAway, and the command never runs, if the
 // player has come back. A command that was accepted before that runs in its tick, which is a few ahead.
 func (c *Care) Submit(ctx context.Context, id kernel.CommandID, payload []byte) (kernel.Receipt, error) {
-	return c.match.submit(ctx, c.watching.seat, store.SourceBot, id, payload, func() error {
+	return c.match.submit(ctx, c.watching.seat, pendingCommand{source: store.SourceBot}, id, payload, func() error {
 		if !c.match.cares.has(c) || !c.match.Away(c.watching.seat) {
 			return ErrNotAway
 		}
