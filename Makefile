@@ -122,14 +122,31 @@ test-web: ## Run web client tests
 
 cover: cover-server cover-web ## Run tests and fail if coverage is too low
 
-# Counts statements, leaving out generated code. A profile line ends in
-# "<statements> <times run>".
-# Runs without the race detector, which makes counting very slow. test-server covers races.
-cover-server: test-database ## Go tests with a coverage minimum
-	cd server && go test -count=1 -coverprofile=coverage.out ./...
-	@awk -v min=$(COVER_MIN) 'NR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
+# Runs without the race detector, which makes counting very slow. test-server covers races. In two parts, which
+# CI measures side by side: the tests of sim/state need about as much processor time as all others together.
+# Every package is in exactly one part and is only measured by its own tests, so the parts add up to the whole.
+COVER_TEST := mkdir -p bin && go test -count=1 -timeout 15m
+
+cover-server: cover-server-state cover-server-other ## Go tests with a coverage minimum
+	@$(MAKE) --no-print-directory cover-server-check
+
+.PHONY: cover-server-state cover-server-other cover-server-check
+cover-server-state: test-database
+	cd server && $(COVER_TEST) -coverprofile=bin/coverage-state.out ./internal/sim/state
+
+cover-server-other: test-database
+	cd server && $(COVER_TEST) -coverprofile=bin/coverage-other.out $$(go list ./... | grep -v '/internal/sim/state$$')
+
+# Counts the statements of both parts together, leaving out generated code. A profile line ends in
+# "<statements> <times run>". A missing part fails, so that the minimum always holds for all of the code.
+cover-server-check:
+	@cd server && for part in state other; do \
+		test -s bin/coverage-$$part.out || { echo "server/bin/coverage-$$part.out is missing. Run 'make cover-server-$$part'." >&2; exit 1; }; \
+	done
+	@cd server && awk -v min=$(COVER_MIN) 'FNR > 1 && $$1 !~ /\/internal\/gen\// { all += $$2; if ($$3 > 0) hit += $$2 } \
 		END { if (!all) { print "No statements measured."; exit 1 } \
-		pct = 100 * hit / all; printf "Server coverage: %.1f%% (minimum %d%%)\n", pct, min; exit pct < min }' server/coverage.out
+		pct = 100 * hit / all; printf "Server coverage: %.1f%% (minimum %d%%)\n", pct, min; exit pct < min }' \
+		bin/coverage-state.out bin/coverage-other.out
 
 cover-web: ## Web tests with a coverage minimum (set in web/vite.config.ts)
 	$(WEB) run test --coverage

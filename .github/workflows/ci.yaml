@@ -69,9 +69,13 @@ jobs:
       - run: make test-server-${{ matrix.part }}
 
   # Beside test-server, not after it: each runs every test once.
-  cover-server:
+  cover-server-part:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20 # a slow runner takes almost twice as long as a fast one
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [state, other]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,7 +86,32 @@ jobs:
           cache-dependency-path: server/go.*
       # The tests sign in at the real login page, so they need the same stack as developers.
       - run: make up
-      - run: make cover-server
+      - run: make cover-server-${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cover-server-${{ matrix.part }}
+          path: server/bin/coverage-${{ matrix.part }}.out
+          if-no-files-found: error
+          overwrite: true # when the job is run again
+          retention-days: 7
+
+  # Checks the minimum over both parts together. It also runs after a part has failed, and then fails because the
+  # profile of that part is missing: a skipped job would count as passed.
+  cover-server:
+    needs: cover-server-part
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cover-server-*
+          path: server/bin
+          merge-multiple: true
+      - run: make cover-server-check
 
   test-web:
     runs-on: ubuntu-24.04
