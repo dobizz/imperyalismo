@@ -149,12 +149,14 @@ def follow(url, issuer):
         say(f"      browser: {error}")
 
 
-def inspector(home, issuer, resource):
-    """Runs MCP Inspector in a terminal of its own, with a login of its own, and returns its exit code and output."""
-    home.mkdir()
+def inspector(home, issuer, resource, tool="whoami", **arguments):
+    """Runs MCP Inspector in a terminal of its own and returns its exit code and output. A home that was used before keeps its login."""
+    home.mkdir(exist_ok=True)
     command = ["npx", "--yes", INSPECTOR, "--cli", "--server-url", resource, "--transport", "http",
                "--callback-url", f"http://127.0.0.1:{free_port()}/oauth/callback", "--client-id", "imperyalismo-agent",
-               "--protocol-era", "modern", "--method", "tools/call", "--tool-name", "whoami"]
+               "--protocol-era", "modern", "--method", "tools/call", "--tool-name", tool]
+    for name, value in arguments.items():
+        command += ["--tool-arg", f"{name}={value}"]
     env = {k: os.environ[k] for k in ("PATH", "LANG", "TMPDIR") if k in os.environ}
     env |= {"HOME": str(home), "TERM": "xterm-256color", "MCP_AUTO_OPEN_ENABLED": "false", "MCP_STORAGE_DIR": str(home / "inspector"),
             "npm_config_cache": str(home.parent / "npm"), "npm_config_update_notifier": "false", "npm_config_progress": "false"}
@@ -208,17 +210,24 @@ def start_keycloak(temp, port, resource):
                     IMAGE, "start-dev", "--import-realm"], check=True, stdout=subprocess.DEVNULL)
 
 
+def ask(site, cookies, method, path, body=None):
+    """Sends what a page of the game would send, and returns the answer."""
+    status, _, text = request(method, site + path, body={} if body is None and method != "GET" else body,
+                              headers={"Origin": site, "Content-Type": "application/json"}, cookies=cookies)
+    if status >= 300:
+        raise RuntimeError(f"{method} {path}: the website answered {status}: {text}")
+    return json.loads(text) if text else None
+
+
 def sign_in_on_the_website(site, issuer):
-    """Makes alice's account, as her first visit to the game does, and returns its ID."""
+    """Makes alice's account, as her first visit to the game does, and returns its ID and the cookies of her browser."""
     cookies = {}
     _, headers, _ = request("GET", f"{site}/api/auth/login", cookies=cookies)
     status, _, text = request("GET", browse(headers["Location"], issuer), cookies=cookies)
     if status not in (302, 303):
         raise RuntimeError(f"the website answered {status}: {text}")
-    status, _, text = request("PUT", f"{site}/api/account/name", body={"name": "Alice"}, headers={"Origin": site, "Content-Type": "application/json"}, cookies=cookies)
-    if status >= 300:
-        raise RuntimeError(f"the website answered {status}: {text}")
-    return json.loads(request("GET", f"{site}/api/account/export", cookies=cookies)[2])["account"]["id"]
+    ask(site, cookies, "PUT", "/api/account/name", {"name": "Alice"})
+    return ask(site, cookies, "GET", "/api/account/export")["account"]["id"], cookies
 
 
 def main():
@@ -266,13 +275,34 @@ def main():
         refused("stranger", "no account")
 
         say("== a player with an account but without agent access")
-        user = sign_in_on_the_website(site, issuer)
+        user, cookies = sign_in_on_the_website(site, issuer)
         refused("unpaid", "no agent access")
 
         say("== a player with agent access")
         grant("30")
         code, output = inspector(temp / "paid", issuer, resource)
         check("MCP Inspector logs in and calls the tool", code == 0 and re.search(r'"display_name": ?"Alice"', output) is not None)
+
+        say("== a match, with one login from here on")
+        match = ask(site, cookies, "POST", "/api/matches/tutorial")["id"]
+
+        def plays(what, allowed):
+            before = len(log.read_text())
+            _, output = inspector(temp / "paid", issuer, resource, "get_grant", match_id=match)
+            reasons = re.findall(r'"agent refused","reason":"([^"]+)"', log.read_text()[before:])
+            answered = re.search(r'"seat_no": ?1', output) is not None
+            check(what, answered and not reasons if allowed else not answered and reasons == ["no grant"] and "does not allow this agent" in output)
+
+        plays("without a grant the tool of a match is refused", False)
+        page = ask(site, cookies, "PUT", f"/api/agents/matches/{match}", {"client_id": "imperyalismo-agent", "scopes": ["game:read"], "days": None})
+        allowed = page["matches"][0]["agents"][0]["id"]
+        plays("with a grant it answers", True)
+        ask(site, cookies, "POST", f"/api/agents/{allowed}/pause")
+        plays("during a pause it is refused", False)
+        ask(site, cookies, "POST", f"/api/agents/{allowed}/resume")
+        plays("after the pause it answers again", True)
+        ask(site, cookies, "DELETE", f"/api/agents/{allowed}")
+        plays("after revoking it is refused", False)
 
         check("the log of the game server has no token", "eyJ" not in log.read_text())
     finally:

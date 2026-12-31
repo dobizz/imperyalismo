@@ -13,6 +13,7 @@ const economyServerPort = await stablePort("E2E_ECONOMY_SERVER_PORT", 20_000);
 const moderationServerPort = await stablePort("E2E_MODERATION_SERVER_PORT", 20_000);
 const storeServerPort = await stablePort("E2E_STORE_SERVER_PORT", 20_000);
 const tutorialServerPort = await stablePort("E2E_TUTORIAL_SERVER_PORT", 20_000);
+const agentsServerPort = await stablePort("E2E_AGENTS_SERVER_PORT", 20_000);
 const cashierPort = await stablePort("E2E_CASHIER_PORT", 20_000);
 const devPort = await stablePort("E2E_DEV_PORT", 23_000);
 const previewPort = await stablePort("E2E_PREVIEW_PORT", 26_000);
@@ -21,6 +22,7 @@ const economyPort = await stablePort("E2E_ECONOMY_PORT", 26_000);
 const moderationPort = await stablePort("E2E_MODERATION_PORT", 26_000);
 const storePort = await stablePort("E2E_STORE_PORT", 26_000);
 const tutorialPort = await stablePort("E2E_TUTORIAL_PORT", 26_000);
+const agentsPort = await stablePort("E2E_AGENTS_PORT", 26_000);
 
 const devClient = `http://127.0.0.1:${devPort}`;
 const previewClient = `http://127.0.0.1:${previewPort}`;
@@ -28,6 +30,7 @@ const economyClient = `http://127.0.0.1:${economyPort}`;
 const moderationClient = `http://127.0.0.1:${moderationPort}`;
 const storeClient = `http://127.0.0.1:${storePort}`;
 const tutorialClient = `http://127.0.0.1:${tutorialPort}`;
+const agentsClient = `http://127.0.0.1:${agentsPort}`;
 
 // The game trusts one public address, so each client gets a game server of its own. Each also gets
 // a database of its own, so both can test the same players at the same time.
@@ -41,6 +44,7 @@ const economyDatabase = databaseURL("economy");
 const moderationDatabase = databaseURL("moderation");
 const storeDatabase = databaseURL("store");
 const tutorialDatabase = databaseURL("tutorial");
+const agentsDatabase = databaseURL("agents");
 // Read by database.ts and players.ts.
 process.env.E2E_DATABASE_URLS = JSON.stringify([
   devDatabase,
@@ -49,6 +53,7 @@ process.env.E2E_DATABASE_URLS = JSON.stringify([
   storeDatabase,
   tutorialDatabase,
   economyDatabase,
+  agentsDatabase,
 ]);
 
 // Building takes long in the real game, so some tests have a server with other game data. Read by
@@ -63,6 +68,7 @@ const economyCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-economy" };
 const moderationCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-moderation" };
 const storeCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-store" };
 const tutorialCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-tutorial" };
+const agentsCache = { WEB_CACHE_DIR: "node_modules/.vite-e2e-agents" };
 
 const isCI = Boolean(process.env.CI);
 /** The tests that need the game data of quickContent.ts. */
@@ -89,7 +95,9 @@ const STORE = "store.spec.ts";
 const TUTORIAL = "tutorial.spec.ts";
 /** Starts a match, which takes a seat for good. On the server of the tutorial alice has seats left. */
 const KEYBOARD_MATCH = "keyboardMatch.spec.ts";
-const OWN_SERVER = [...QUICK, MODERATION, STORE, TUTORIAL, KEYBOARD_MATCH];
+/** Lets agents play, on the only server where that is switched on. */
+const AGENTS = "agents.spec.ts";
+const OWN_SERVER = [...QUICK, MODERATION, STORE, TUTORIAL, KEYBOARD_MATCH, AGENTS];
 
 export default defineConfig({
   testDir: ".",
@@ -132,6 +140,11 @@ export default defineConfig({
       testMatch: [TUTORIAL, KEYBOARD_MATCH],
       use: { ...devices["Desktop Chrome"], baseURL: tutorialClient },
     },
+    {
+      name: "agents",
+      testMatch: AGENTS,
+      use: { ...devices["Desktop Chrome"], baseURL: agentsClient },
+    },
   ],
   // Playwright stops only the processes it started. `make test-e2e` builds both programs first.
   webServer: [
@@ -150,6 +163,7 @@ export default defineConfig({
     gameServer("moderation server", moderationServerPort, moderationClient, moderationDatabase),
     withCashier(gameServer("store server", storeServerPort, storeClient, storeDatabase)),
     gameServer("tutorial server", tutorialServerPort, tutorialClient, tutorialDatabase),
+    withAgents(gameServer("agents server", agentsServerPort, agentsClient, agentsDatabase)),
     {
       name: "development client",
       command: "node_modules/.bin/vite --host 127.0.0.1",
@@ -172,6 +186,10 @@ export default defineConfig({
       env: { ...storeCache, GAME_SERVER_URL: `http://127.0.0.1:${storeServerPort}` },
     },
     {
+      ...preview("agents client", agentsPort, agentsClient, agentsServerPort),
+      env: { ...agentsCache, GAME_SERVER_URL: `http://127.0.0.1:${agentsServerPort}` },
+    },
+    {
       ...preview("tutorial client", tutorialPort, tutorialClient, tutorialServerPort),
       env: { ...tutorialCache, GAME_SERVER_URL: `http://127.0.0.1:${tutorialServerPort}` },
     },
@@ -189,6 +207,12 @@ function withCashier(server: ReturnType<typeof gameServer>) {
       BILLING_CATALOGUE: "../../tests/e2e/storeCatalogue.json",
     },
   };
+}
+
+/** The same server with the address for agents. No test signs an agent in here. `make agents` does. */
+function withAgents(server: ReturnType<typeof gameServer>) {
+  const address = `http://127.0.0.1:${agentsServerPort}/mcp`;
+  return { ...server, env: { ...server.env, MCP_URL: address } };
 }
 
 /** Serves the files that players download. */

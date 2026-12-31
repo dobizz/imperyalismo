@@ -14,17 +14,20 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
-var errUsage = errors.New("usage: e2edb create|drop DATABASE_URL [DATABASE_URL], e2edb premium|moderator DATABASE_URL USER_ID, " +
+var errUsage = errors.New("usage: e2edb create|drop DATABASE_URL [DATABASE_URL], e2edb premium|moderator|agents DATABASE_URL USER_ID, " +
 	"or e2edb shorten DATABASE_URL MATCH_ID TICKS")
 
 // testName is the only kind of name accepted, so a mistake cannot touch a developer's data.
 var testName = regexp.MustCompile(`^imperyalismo_e2e_[a-z0-9_]+$`)
 
-// run creates and migrates, or drops, the database that each URL names, lets a player pick a nation, makes one
+// run creates and migrates, or drops, the database that each URL names, lets a player pick a nation or connect agents, makes one
 // a moderator, or makes a match short.
 func run(ctx context.Context, args []string) error {
 	if len(args) == 3 && args[0] == "premium" {
-		return premium(ctx, args[1], args[2])
+		return grant(ctx, args[1], args[2], billing.NationPick)
+	}
+	if len(args) == 3 && args[0] == "agents" {
+		return grant(ctx, args[1], args[2], billing.MCPAccess)
 	}
 	if len(args) == 3 && args[0] == "moderator" {
 		return moderator(ctx, args[1], args[2])
@@ -64,8 +67,8 @@ func testDatabase(databaseURL string) (*url.URL, error) {
 	return u, nil
 }
 
-// premium lets a player of a test database pick a nation.
-func premium(ctx context.Context, databaseURL, user string) error {
+// grant gives a player of a test database what the game would sell.
+func grant(ctx context.Context, databaseURL, user string, key billing.Key) error {
 	if _, err := testDatabase(databaseURL); err != nil {
 		return err
 	}
@@ -74,7 +77,7 @@ func premium(ctx context.Context, databaseURL, user string) error {
 		return err
 	}
 	defer pool.Close()
-	err = billing.NewEntitlements(store.New(pool)).Grant(ctx, store.UserID(user), billing.NationPick, "browser test", time.Now(), 0)
+	err = billing.NewEntitlements(store.New(pool)).Grant(ctx, store.UserID(user), key, "browser test", time.Now(), 0)
 	if errors.Is(err, store.ErrDuplicate) {
 		return nil // Given in an earlier test on the same database.
 	}
