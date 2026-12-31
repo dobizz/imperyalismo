@@ -2,7 +2,7 @@
 
 Players with the entitlement `mcp_access` can connect an AI agent of their own to `/mcp`. This page says how to turn that on. What an agent can do is in [mcp-server.md](../design/mcp-server.md), and why it signs in this way is in [decision 0002](../decisions/0002-mcp-protocol-and-login.md).
 
-**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it and play it. There is no limit on calls per minute yet, so leave this off on a public host.
+**State:** Agents can connect, and players can let them into a match on the page `/agents`. They can read a match as their player sees it and play it, within the [limits](../design/mcp-server.md#limits), and the player reads there what they did. So far it was tried with a few agents and not with many at once, and the guide for players (P12-10) is missing. Try it on a private host first.
 
 In the examples the game is at `https://play.example` and Keycloak at `https://id.example`.
 
@@ -65,7 +65,7 @@ FROM agent_grant_events e JOIN agent_grants g ON g.id = e.grant_id
 WHERE g.match_id = 'MATCH_ID' ORDER BY e.created_at;
 ```
 
-The orders that an agent gave are in `match_commands` with the `source` `mcp`, but not which agent of the player it was. What gives land away is there with the `source` `web`, because the player confirmed it. Whether an agent had asked for it, and when the player answered, is in `agent_requests`:
+The orders that an agent gave are in `match_commands` with the `source` `mcp`. Which agent it was, and what it read or was refused, is in `agent_calls`, below. What gives land away is there with the `source` `web`, because the player confirmed it. Whether an agent had asked for it, and when the player answered, is in `agent_requests`:
 
 ```sql
 SELECT g.client_id, r.created_at, r.shown, r.decision, r.decided_at, r.result_tick
@@ -73,7 +73,15 @@ FROM agent_requests r JOIN agent_grants g ON g.id = r.grant_id
 WHERE g.match_id = 'MATCH_ID' ORDER BY r.created_at;
 ```
 
-Whether an agent only read at that time is not recorded yet. Tell nobody but the player: others may know only the label at the seat.
+What an agent did, the newest first. A row with a `counted_hour` counts all calls of that kind in the hour, and `calls` says how many. The page has the same:
+
+```sql
+SELECT g.client_id, c.created_at, c.last_at, c.tool, c.outcome, c.calls, c.arguments, c.command_id
+FROM agent_calls c JOIN agent_grants g ON g.id = c.grant_id
+WHERE g.match_id = 'MATCH_ID' AND g.user_id = 'USER_ID' ORDER BY c.last_at DESC LIMIT 200;
+```
+
+`command_id` is the `client_command_id` in `match_commands`. Look only if the player has asked for help, and tell nobody but the player: others may know only the label at the seat. There is no page for it on the site of the moderators. The rows go [90 days after the match](../design/database.md#retention).
 
 ## When an agent is refused
 
@@ -86,6 +94,24 @@ The game server logs `agent refused` with a `reason` and the `subject`, the play
 | 403 `account_refused` | `no account`, or `account is ...` | The player signs in on the website, or reads there what the sanction is |
 | 403 `agent_access_required` | `no agent access` | The entitlement is missing or over |
 | 403 `insufficient_scope` | `scope` | The player signs the agent in again and allows more. Most clients ask for that by themselves |
+| 429 `too_fast` | `calls per second` | The agent makes more than 4 calls a second for a while. Nothing, unless a player complains. It is told when to come back |
+| 429 `too_many_calls` | `calls at once` | More than 4 calls at once. The same |
+| 200, `rate_limited` or "Too many reads" | None. It is in the metrics and in the log that the player reads | The agent has used up what its seat has. The player sees on the page how much is left |
 | 200, the tool says that there is no such match or no permission | `no grant` | The player looks at the page `/agents`: is this agent allowed in this match, under the `client_id` that `whoami` says, and neither paused nor over? |
 | 200, the tool names a scope | `scope of the grant` | The player allows more in this match, on the same page |
 | 503 `unavailable` | An error, `agent not answered` | The game server cannot reach Keycloak |
+
+## What to watch
+
+The metrics, on `METRICS_ADDR`, name no player, match or agent:
+
+| Metric | Means |
+| --- | --- |
+| `agent_calls_total{tool,outcome}` | Calls that reached a tool. An outcome with `limited_` hit a limit of the seat |
+| `agent_requests_refused_total{code}` | Requests that were refused as a whole, by the code of the table above |
+| `agent_calls_not_logged_total` | Calls that are missing in the log for the players, because the database was away or too slow. It should stay 0. The game server also logs `calls of agents not logged`. Nothing is missing in the match itself |
+
+- **Many `too_fast`:** one player's program goes wrong, or somebody attacks. The log line has the `subject`. It costs the server little. If it still hurts, take the entitlement away, or ban the account.
+- **Many `limited_reads` or `limited_actions` for all players** say that the limits are too low for how agents work. They are in `server/internal/gateway/limits.go`, and changing them needs a new release.
+- **A flood without good tokens** shows as `invalid_token`. The game server has no limit per address, so that is for the proxy.
+- **A restart** makes all limits full again, which is one burst for each seat.

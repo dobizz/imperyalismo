@@ -62,7 +62,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-08: Limits and call log
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-05
 - **Files:** `server/internal/mcpserver`, `web/src/features/agents`
 - **Do:** Shared budgets, clear retry errors, and a log the player can read.

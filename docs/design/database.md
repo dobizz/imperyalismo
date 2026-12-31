@@ -507,19 +507,25 @@ CREATE TABLE agent_requests (
   CHECK (result IS NULL OR decision = 'confirmed')
 );
 
--- Planned for P12-08.
+-- What agents did, for their player to read: an order in each row, or how often a tool had the same outcome in an hour.
 CREATE TABLE agent_calls (
-  id          uuid PRIMARY KEY DEFAULT uuidv7(),
-  grant_id    uuid NOT NULL REFERENCES agent_grants (id) ON DELETE CASCADE,
-  tool        text NOT NULL,
-  arguments   jsonb NOT NULL,
-  outcome     text NOT NULL,
-  created_at  timestamptz NOT NULL DEFAULT now()
+  id            uuid PRIMARY KEY DEFAULT uuidv7(),
+  grant_id      uuid NOT NULL REFERENCES agent_grants (id) ON DELETE CASCADE,
+  tool          text NOT NULL,
+  outcome       text NOT NULL,                       -- a fixed name, such as 'answered', 'accepted' or 'limited_reads'
+  arguments     jsonb NOT NULL DEFAULT '{}',         -- of an order: keys, numbers and IDs, never the text of a message
+  command_id    uuid,                                -- client_command_id in match_commands, agent_requests or chat_messages
+  counted_hour  timestamptz,                         -- the hour, if the row counts calls. NULL for an order
+  calls         integer NOT NULL DEFAULT 1 CHECK (calls > 0),
+  created_at    timestamptz NOT NULL,                -- when the first of these calls was answered
+  last_at       timestamptz NOT NULL                 -- and the last one
 );
-CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, created_at DESC);
+CREATE INDEX agent_calls_grant_idx ON agent_calls (grant_id, last_at DESC, id DESC);
+CREATE UNIQUE INDEX agent_calls_counted_key ON agent_calls (grant_id, counted_hour, tool, outcome)
+  WHERE counted_hour IS NOT NULL;
 ```
 
-What a grant means and what ends it is in [mcp-server.md](mcp-server.md#grants). A revoked grant is never used again: allowing the same agent once more makes a new row. A grant from a lobby that the player leaves or the host cancels is deleted, because nothing was played. A request goes with its grant, see [mcp-server.md](mcp-server.md#ceding-land). That it ran out is worked out from the clock of the database, so nobody has to look for old ones.
+What a grant means and what ends it is in [mcp-server.md](mcp-server.md#grants). A revoked grant is never used again: allowing the same agent once more makes a new row. A grant from a lobby that the player leaves or the host cancels is deleted, because nothing was played. A request goes with its grant, see [mcp-server.md](mcp-server.md#ceding-land). That it ran out is worked out from the clock of the database, so nobody has to look for old ones. What `agent_calls` has and leaves out is in [mcp-server.md](mcp-server.md#call-log). It is not needed to replay a match.
 
 ## Retention
 
@@ -534,6 +540,7 @@ What a grant means and what ends it is in [mcp-server.md](mcp-server.md#grants).
 | Up to which tick a player was told of a match | Until the match is over or the player leaves it, looked at once an hour |
 | Socket tickets | 30 seconds, then until the next one is issued |
 | Chat, grants to agents with their history and their requests to the player, agent calls | 90 days after the end. See [below](#what-goes-90-days-after-the-end) |
+| Calls of agents, infinite match | 90 days after they were stored, looked at once an hour. The grants and the chat of such a match stay, see [#82](https://github.com/dobizz/imperyalismo/issues/82) |
 | Who has left a match | As long as the match and the account |
 | Why a match was paused | As long as the match. There are few |
 | Results with their timeline | As long as the match. They are written only when it ends |
@@ -553,7 +560,7 @@ Every server looks once an hour for matches that ended more than 90 days ago, by
 - **A failure** is logged, and tried again an hour later.
 - **`cleared_at`** is set once nothing is left.
 - **An open report** about a match keeps its commands, hashes and snapshots, by the condition `isHeld` in `store/retention.go`. They go within an hour or so after the last report is closed. The chat and the grants to agents go after 90 days even so, as the table says.
-- **Agent calls** do not exist yet either. They will go with the grants, but a grant can have many, so whoever adds `agent_calls` removes them in `store.ClearMatch` first, some at a time.
+- **Agent calls** go before the grants, because a grant can have many: 5,000 at a time, and a grant only when none of its calls is left.
 
 For checkouts, subscriptions and purchases, the table does not say how long the law requires them. Nothing removes them.
 
