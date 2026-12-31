@@ -89,7 +89,14 @@ func (a *arena) inStep(alice, bob *player, rivals ...*player) (browser, agent st
 func resign(a *arena, l *line, n int) {
 	a.says(l, orderID(n), &pb.Command{Intention: &pb.Command_Resign{Resign: &pb.Resign{}}})
 	a.t.Helper()
-	time.Sleep(5 * time.Second)
+	a.pause(5 * time.Second)
+}
+
+// pause waits, and then until both matches have run the ticks that are due. Without that, whoever wakes in the moment of a tick may
+// find one match before it and the other after it.
+func (a *arena) pause(d time.Duration) {
+	a.t.Helper()
+	time.Sleep(d)
 	a.settle()
 }
 
@@ -100,7 +107,7 @@ func (a *arena) both(lines [2]*line, id string, command *pb.Command) {
 	for _, l := range lines {
 		l.say(hostile.Encode(&pb.ClientMessage{Message: &pb.ClientMessage_Command{Command: command}}))
 	}
-	time.Sleep(time.Second)
+	a.pause(time.Second)
 }
 
 // The check of tasks P12-05 and P12-06. In two matches that are the same, a browser gives all orders of the shared table over its socket,
@@ -178,7 +185,7 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 			if !c.NoDryRun && (tried.Result != got.Result || tried.Advice != got.Advice) {
 				t.Errorf("%s: the dry run said %+v, and then it was %+v", name, tried, got)
 			}
-			time.Sleep(7 * time.Second) // The agents of a seat have one order in 3 seconds, and a dry run is one. Whoever waits is not in step.
+			a.pause(7 * time.Second) // The agents of a seat have one order in 3 seconds, and a dry run is one. Whoever waits is not in step.
 		}
 		ready := false
 		for _, c := range mcptest.Cases() {
@@ -186,7 +193,7 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 				continue // The match counts commands, so this comes after the hashes.
 			}
 			for c.Tool == "order_units" && !ready { // The recruits of the first cases, and the archers of carol.
-				time.Sleep(time.Second)
+				a.pause(time.Second)
 				ready = len(a.view(alice, one).GetUnits()) >= 5
 			}
 			if c.Meanwhile != nil {
@@ -201,8 +208,7 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 		}
 
 		// The match over a restart is in the tests of internal/match. Here the hashes of both have to be the same to the end.
-		time.Sleep(61 * time.Second)
-		a.settle()
+		a.pause(61 * time.Second)
 		hashes := func(m store.Match) []store.StateHash {
 			list, err := a.data.StateHashesAfter(t.Context(), m.ID, 0)
 			if err != nil {
