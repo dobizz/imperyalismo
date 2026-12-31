@@ -65,6 +65,9 @@ test("alice lets an agent play, and bob sees only that she may", async ({
   await alice.reload();
   await match.getByText("What you allowed, and when").click();
   await expect(match.getByText(`You paused ${AGENT}.`)).toBeVisible();
+  // The log comes from the real server. No agent has called here: `make agents` has that.
+  await match.getByText("What your agents did").click();
+  await expect(match.getByText("There is nothing here yet.")).toBeVisible();
   for (const [kind, width] of [
     ["phone", 320],
     ["desktop", 1280],

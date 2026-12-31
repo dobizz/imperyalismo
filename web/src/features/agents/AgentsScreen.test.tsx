@@ -7,12 +7,15 @@ import { said } from "../encyclopedia/testSaid";
 import { AgentsScreen } from "./AgentsScreen";
 import {
   type Agent,
+  type AgentCall,
+  type AgentCalls,
   type AgentEvent,
   type AgentMatch,
   type AgentRequest,
   type Agents,
   SCOPES,
 } from "./agents";
+import { becameOf } from "./calls";
 
 vi.mock("../../net/api", async (original) => ({
   ...(await original<typeof import("../../net/api")>()),
@@ -23,6 +26,7 @@ const NOW = "2026-10-05T10:00:00Z";
 const SOON = "2026-10-06T09:00:00Z";
 const LATER = "2026-10-12T10:00:00Z";
 const CLIENT = "imperyalismo-agent";
+const OTHER = "zebra-1";
 
 const agent = (changes: Partial<Agent> = {}): Agent => ({
   id: "g1",
@@ -71,6 +75,12 @@ const agents = (changes: Partial<Agents> = {}): Agents => ({
   ...changes,
 });
 
+const call = (id: string, changes: Partial<AgentCall> = {}): AgentCall => ({
+  ...{ id, client_id: CLIENT, tool: "declare_war", outcome: "accepted", arguments: {}, calls: 1 },
+  ...{ first_at: NOW, last_at: NOW, ...changes },
+});
+
+let log: (query: URLSearchParams) => AgentCalls | Error;
 let shown: Agents | Error;
 let changed: Agents | Error;
 
@@ -82,6 +92,13 @@ beforeEach(() => {
     }
     if (path === "/api/catalogue") {
       return sentCatalogue;
+    }
+    if (path.includes("/calls?")) {
+      const page = log(new URL(path, "http://x").searchParams);
+      if (page instanceof Error) {
+        throw page;
+      }
+      return page;
     }
     const answer = method === "GET" ? shown : changed;
     if (answer instanceof Error) {
@@ -373,4 +390,112 @@ test("shows what peace would cost", async () => {
   expect(card().textContent).not.toMatch(/nanjing/i);
   expect(card().textContent).toMatch("You pay ");
   expect(card().textContent).toMatch("You lose nothing and have peace.");
+});
+
+const openLog = async () => {
+  const details = summary("What your agents did") as HTMLDetailsElement;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  await settle();
+  return details;
+};
+const asked = () =>
+  vi
+    .mocked(request)
+    .mock.calls.flatMap(([, path]) =>
+      path.includes("/calls?") ? [path.slice(path.indexOf("?"))] : [],
+    );
+const choose = async (within_: HTMLElement, name: string, value: string) => {
+  fireEvent.change(within(within_).getByRole("combobox", { name }), { target: { value } });
+  await settle();
+};
+
+test("shows what the agents did, page by page, and what they may still do", async () => {
+  const history = [event(), event({ client_id: OTHER }), event({ action: "paused" })];
+  await open(agents({ matches: [match({ agents: [agent()], history })] }));
+  expect(asked()).toEqual([]);
+  log = (query) =>
+    query.get("before")
+      ? { calls: [call("c3", { client_id: OTHER })], next: null, budgets: null }
+      : {
+          calls: [
+            call("c1", { arguments: { nation: "japan" } }),
+            call("c2", {
+              ...{ tool: "list_units", outcome: "limited_reads", calls: 1200, last_at: SOON },
+            }),
+          ],
+          next: "c2",
+          budgets: [
+            { budget: "reads", left: 3, most: 20, full_in_seconds: 17 },
+            { budget: "actions", left: 5, most: 5, full_in_seconds: 0 },
+            { budget: "chat", left: 1, most: 1, full_in_seconds: 1 },
+          ],
+        };
+  const list = await openLog();
+  const entry = (n: number) => within(list).getAllByRole("listitem").at(n)?.textContent;
+  expect(entry(0)).toBe("3 of 20 questions. All are back in 17 seconds.");
+  expect(entry(1)).toBe("5 of 5 orders. ");
+  expect(entry(2)).toBe("1 of 1 message. All are back in 1 second.");
+  expect(entry(3)).toBe(
+    `${moment(NOW)}: ${CLIENT} used declare_war. The match accepted it.It asked for: {"nation":"japan"}`,
+  );
+  expect(entry(4)).toBe(
+    `${moment(NOW)} to ${moment(SOON)}: ${CLIENT} used list_units 1,200 times. Refused: it asked too many questions at once. It was told when to try again.`,
+  );
+  await press("Show older ones", list);
+  expect(asked()).toEqual(["?agent=&only=&before=", "?agent=&only=&before=c2"]);
+  expect(entry(-1)).toContain(`${OTHER} used declare_war.`);
+  expect(entry(0)).toContain("japan");
+  expect(list.textContent).toMatch("not running at the moment, so there are no limits");
+  expect(button("Show older ones")).toBeNull();
+
+  log = () => ({ calls: [], next: null, budgets: [] });
+  await choose(list, "What to show", "refused");
+  await choose(list, "Of which agent?", OTHER);
+  expect(list.textContent).toMatch("There is nothing here yet.");
+  await press("Load it again", list);
+  expect(asked().slice(2)).toEqual([
+    "?agent=&only=refused&before=",
+    `?agent=${OTHER}&only=refused&before=`,
+    `?agent=${OTHER}&only=refused&before=`,
+  ]);
+});
+
+test("says why the log does not come, and tries again", async () => {
+  await open(agents({ matches: [match({ open: false, history: [event()] })] }));
+  log = () => new ApiError("rate_limited", 1);
+  const list = await openLog();
+  expect(alerts()).toMatch("too often");
+  expect(within(list).queryByRole("combobox", { name: "Of which agent?" })).toBeNull();
+  log = () => new ApiError("internal");
+  await press("Try again", list);
+  expect(alerts()).toMatch("could not be loaded");
+  log = () => ({ calls: [call("c1")], next: "c1", budgets: null });
+  await press("Try again", list);
+  expect(alerts()).toBe("");
+  expect(list.textContent).toMatch("used declare_war");
+  // What is there stays if an older page does not come.
+  log = () => new TypeError("offline");
+  await press("Show older ones", list);
+  expect(alerts()).not.toBe("");
+  expect(list.textContent).toMatch("used declare_war");
+});
+
+test("there is no log where no agent ever was", async () => {
+  await open(agents());
+  expect(summary("What your agents did")).toBeUndefined();
+});
+
+test("has words for every outcome of the server, and for a newer one", () => {
+  const known = [
+    ..."answered accepted done awaits_player declined_by_player expired".split(" "),
+    ..."malformed invalid_target not_able invalid_text invalid_nation forbidden".split(" "),
+    ..."limited_reads limited_actions limited_chat limited_dry_runs limited_requests".split(" "),
+    ..."wrong_arguments missing_scope cannot_be_tried no_grant not_running".split(" "),
+    ..."wrong_id id_used forgotten failed no_answer".split(" "),
+  ];
+  const words = known.map(becameOf);
+  expect(new Set(words).size).toBe(known.length);
+  expect(words).not.toContain(becameOf("new"));
+  expect(becameOf("toString")).toBe(becameOf("new"));
 });

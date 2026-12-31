@@ -72,6 +72,37 @@ export interface Agents {
   result?: string;
 }
 
+/** One order of an agent, or all calls of one kind in an hour that were no orders. */
+export interface AgentCall {
+  id: string;
+  client_id: string;
+  /** The name of the tool, one of a fixed list. */
+  tool: string;
+  /** What became of it, see calls.ts. */
+  outcome: string;
+  /** Only keys, numbers and IDs. What the agent wrote is in the chat. */
+  arguments: Record<string, unknown>;
+  calls: number;
+  first_at: string;
+  last_at: string;
+}
+
+export interface AgentBudget {
+  budget: "reads" | "actions" | "chat";
+  left: number;
+  most: number;
+  full_in_seconds: number;
+}
+
+export interface AgentCalls {
+  /** The newest first. */
+  calls: AgentCall[];
+  /** What to ask for as "before" to get older ones. Null if there are none. */
+  next: string | null;
+  /** Null if the match is not running on the server that was asked. */
+  budgets: AgentBudget[] | null;
+}
+
 /** Part of every grant. */
 export const READ = "game:read";
 
