@@ -499,7 +499,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
 - `open` holds the newest 100 public matches that the player can join, also those that run and take [late joins](gameplay.md#joining-late-and-leaving), as long as a server runs them. `mine` holds the player's active matches, and `finished` the last 20 that are over, for a free player only those of the last [30 days](monetization.md#what-is-sold).
 - A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private`, `created_at` and `late_join`: the match runs, is young enough and has a bot whose nation is in the game.
-- **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked` and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null, and `ended_by`: `time`, `last_nation`, `nobody`, or null while the match goes on.
+- **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked`, `agent` (its player [lets an agent play](mcp-server.md#what-others-see)) and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null, and `ended_by`: `time`, `last_nation`, `nobody`, or null while the match goes on.
 - **A tutorial** has `tutorial` true. It is in `mine` while it goes on, and never in `open` or `finished`. It has no `invite_code` and no `late_join`, joining it is refused with 404, and its results with 409 `no_results`. When its player ends it, the row is `finished` at once, and the server that runs it stops it: it is told, and it also finds out with the next renewal of the lease.
 - The host takes seat 1. Joining twice changes nothing and succeeds.
 - A player who has [lost](gameplay.md#elimination) keeps the seat and can still see the details. Joining again is refused with 409 `eliminated`, by ID and by code. The match is no longer in `mine` and does not count as active.
@@ -526,6 +526,22 @@ JSON over REST, in `billing`. The rules are in [monetization.md](monetization.md
 - A price has `minor`, `currency` and `places`. The client must not take the places from the browser, which gives some currencies other ones.
 - `state` of a right is `now`, `later` or `over`, so that the client needs no clock.
 - The store reads only our own records. Only starting and cancelling ask the provider.
+
+### Agents API
+
+JSON over REST, in `httpapi/agents.go`, for the page `/agents`. The rules are in [mcp-server.md](mcp-server.md#grants). The routes exist also while agent access is off. Every success answers 200 with the same overview, and doing something again changes nothing.
+
+| Request | Does |
+| --- | --- |
+| `GET /api/agents` | Nothing |
+| `PUT /api/agents/matches/{id}` with `client_id`, `scopes` and `days` (1, 7 or null) | Allows an agent in a match, or changes what it may do. A pause stays |
+| `POST /api/agents/{grant}/pause` | Pauses it |
+| `POST /api/agents/{grant}/resume` | Ends the pause |
+| `DELETE /api/agents/{grant}` | Revokes it for good |
+
+- **The overview** has `address` (null while agent access is off), `client` (the name of the agent that all players can use), `access` (the player has `mcp_access`), `max_agents` and `matches`. A match has `id`, `name`, `status`, `tutorial`, `open` (the player still plays in it), `agents` and `history`, the newest first. It lists the matches in which the player can allow an agent, and those in which one was allowed.
+- An agent has `id`, `client_id`, `scopes`, `state` (`active`, `paused` or `over`), `granted_at` and `ends_at`. An entry of the history has `action` (`granted`, `changed`, `paused`, `resumed` or `revoked`), `client_id`, `scopes`, `ends_at` and `at`. The newest 200 entries of a player are sent.
+- **Errors:** 400 `bad_request`, `invalid_client`, `invalid_scopes` or `invalid_end`, 403 `agent_access_required`, 404 `not_found` (no such match or grant, one of somebody else, or the match is over for the player), 409 `too_many_agents`, 429 `too_many_changes`, 503 `agents_off`. Pausing and revoking need no access and have no limit.
 
 ### Selecting and ordering units
 

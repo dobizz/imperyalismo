@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
+	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
@@ -32,6 +34,8 @@ type site struct {
 	pool    *pgxpool.Pool
 	handler http.Handler
 	log     *bytes.Buffer
+	// agents can be changed before a request.
+	agents *Agents
 }
 
 func newSite(t *testing.T, nations ...string) *site {
@@ -41,7 +45,14 @@ func newSite(t *testing.T, nations ...string) *site {
 	logger := telemetry.NewLogger(s.log)
 	gate := auth.New(auth.Config{PublicURL: testOrigin}, s.store, logger)
 	l := lobby.New(s.store, billing.NewEntitlements(s.store), lobby.Config{Nations: nations, ContentHash: []byte{1}, RulesetVersion: "1", NationNames: map[string]string{"france": "France"}, Minor: []lobby.Nation{{Key: "kilwa", Name: "Kilwa"}}})
-	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger), NewModeration(s.store, gate, logger)))
+	entitlements := billing.NewEntitlements(s.store)
+	s.agents = NewAgents(AgentsConfig{
+		Store: s.store, Gate: gate, Logger: logger, Address: "https://play.example/mcp", Client: "imperyalismo-agent", Scopes: mcpserver.Scopes(),
+		HasAccess: func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
+			return entitlements.Has(ctx, user, billing.MCPAccess, now)
+		},
+	})
+	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger), NewModeration(s.store, gate, logger), s.agents))
 	return s
 }
 
@@ -155,8 +166,8 @@ func TestCreateListAndJoin(t *testing.T) {
 	at, _ := json.Marshal(created["created_at"])
 	common := `"created_at":` + string(at) + `,"duration_days":7,"host":"alice","id":"` + id + `",`
 	detailed := strings.Replace(common, `"host"`, `"ended_by":null,"host"`, 1)
-	aliceSeat := `{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"alice","seat_no":1,"you":%t},`
-	botSeat := `{"bot_level":"hard","controller":"bot","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
+	aliceSeat := `{"agent":false,"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"alice","seat_no":1,"you":%t},`
+	botSeat := `{"agent":false,"bot_level":"hard","controller":"bot","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":null,"seat_no":2,"you":false}`
 	s.equal("created", created, `{"bots":1,`+detailed+`"invite_code":"`+code+
 		`","is_host":true,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, true)+botSeat+
 		`],"seats_taken":2,"status":"lobby","tutorial":false,"winner":null}`)
@@ -176,7 +187,7 @@ func TestCreateListAndJoin(t *testing.T) {
 	joined := s.want(http.StatusOK, "bob", post, path+"/join", `{"invite_code":"`+code+`"}`)
 	s.equal("joined", joined, `{"bots":1,`+detailed+
 		`"is_host":false,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats":[`+fmt.Sprintf(aliceSeat, false)+botSeat+
-		`,{"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby","tutorial":false,"winner":null}`)
+		`,{"agent":false,"bot_level":null,"controller":"human","eliminated":false,"eliminated_tick":null,"elimination":null,"nation":null,"picked":false,"player":"bob","seat_no":3,"you":true}],"seats_taken":3,"status":"lobby","tutorial":false,"winner":null}`)
 	s.equal("seen again", s.want(http.StatusOK, "bob", get, path, ""), func() string { b, _ := json.Marshal(joined); return string(b) }())
 	s.equal("bob's list after joining", s.want(http.StatusOK, "bob", get, matchesPath, ""), `{"finished":[],"mine":[{"bots":1,`+common+
 		`"is_host":false,"late_join":false,"max_seats":4,"name":"Friday game","private":true,"seats_taken":3,"status":"lobby","tutorial":false}],"open":[]}`)

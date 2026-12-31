@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
@@ -89,6 +90,8 @@ type seatView struct {
 	Nation     *string `json:"nation"`
 	// Picked says that the player reserved the nation.
 	Picked bool `json:"picked"`
+	// Agent says that the player lets an AI agent play. It depends only on that, not on whether an agent has ever come.
+	Agent bool `json:"agent"`
 	// Eliminated says that the nation has lost the game, which everybody in the match may know.
 	Eliminated bool `json:"eliminated"`
 	// Elimination and EliminatedTick are how and when it lost. They are only for its own player, and null for others.
@@ -129,7 +132,8 @@ func summarizeAll(matches []store.Match, viewer store.UserID) []matchSummary {
 	return views
 }
 
-func details(m store.Match, viewer store.UserID) matchDetails {
+// details needs the numbers of the seats with an agent.
+func details(m store.Match, viewer store.UserID, agents []int) matchDetails {
 	view := matchDetails{matchSummary: summarize(m, viewer), Seats: make([]seatView, 0, len(m.Seats)), Winner: orNull(m.WinnerSeat), EndedBy: orNull(m.EndedBy)}
 	if view.IsHost && !m.Tutorial {
 		view.InviteCode = m.InviteCode
@@ -141,7 +145,7 @@ func details(m store.Match, viewer store.UserID) matchDetails {
 		one := seatView{
 			No: seat.No, Player: orNull(seat.PlayerName), You: seat.User == viewer, Controller: seat.Controller,
 			BotLevel: orNull(seat.BotLevel), Nation: orNull(seat.Nation), Picked: seat.Picked,
-			Eliminated: seat.Elimination != "",
+			Agent: slices.Contains(agents, seat.No), Eliminated: seat.Elimination != "",
 		}
 		if one.You {
 			one.Elimination, one.EliminatedTick = orNull(seat.Elimination), orNull(seat.EliminatedTick)
@@ -262,11 +266,15 @@ func (h *Matches) start(w http.ResponseWriter, r *http.Request, user store.User)
 
 // answer sends the match, or the error if there is one.
 func (h *Matches) answer(w http.ResponseWriter, r *http.Request, status int, user store.User, m store.Match, err error) {
+	var agents []int
+	if err == nil {
+		agents, err = h.lobby.SeatsWithAgents(r.Context(), m.ID)
+	}
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	sendJSON(w, status, details(m, user.ID))
+	sendJSON(w, status, details(m, user.ID, agents))
 }
 
 // refusalStatus is the status of each refusal that is not a conflict with the state of the match.
