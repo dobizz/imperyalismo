@@ -188,6 +188,20 @@ func TestOrdersThatDoNotReachTheMatch(t *testing.T) {
 			m := train(1, s.province(1))
 			m.GetCommand().ClientCommandId = id
 			give("the ID "+id, aliceAgent, m, ErrCommandID)
+			s.rest()
+		}
+		// Once the budget is used up nothing else is looked at, or the log of the player would get an entry that nobody has paid for.
+		for s.gateway.config.Limits.Agent(matchID, 1, BudgetActions) == nil {
+			continue
+		}
+		for _, id := range []string{"", "7", FormatCommandID(kernel.CommandID{9})} {
+			c := &pb.Command{ClientCommandId: id}
+			_, err := s.gateway.Order(t.Context(), aliceAgent, c)
+			s.wantSpent("an order with the ID "+id, err, BudgetActions, actionEvery)
+			_, err = s.gateway.Try(t.Context(), aliceAgent, c)
+			s.wantSpent("a try with the ID "+id, err, BudgetActions, actionEvery)
+			_, err = s.gateway.Say(t.Context(), aliceAgent, id, &pb.SendChat{Body: "hello"})
+			s.wantSpent("a message with the ID "+id, err, BudgetActions, actionEvery)
 		}
 		if len(s.sources()) > 0 {
 			t.Error("a command is in the log")

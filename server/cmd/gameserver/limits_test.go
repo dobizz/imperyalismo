@@ -116,6 +116,16 @@ func TestAgentsAndTheBrowserShareTheSeat(t *testing.T) {
 		if again := train(1); again > 0 {
 			t.Errorf("after the time that it was told it has to wait for %v more", again)
 		}
+		// What is wrong with an order does not matter once the budget is used up, or an agent could fill the log for nothing.
+		for train(0) == 0 {
+			continue
+		}
+		for _, more := range []map[string]any{{"client_command_id": "no ID"}, {}, {"dry_run": true}} {
+			more["province"], more["artisans"], more["masters"] = home, 0, 0
+			if text, wait := call(0, "set_production", more); wait == 0 {
+				t.Errorf("without a token: %s", text)
+			}
+		}
 		// The person at the browser goes on as if there were no agents, however hard these try.
 		for i := range 10 {
 			_, _ = train(0), train(1)

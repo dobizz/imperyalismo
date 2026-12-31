@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -72,9 +71,12 @@ func (g *Gateway) Order(ctx context.Context, at AgentSeat, c *pb.Command) (*pb.C
 	if err != nil {
 		return nil, err
 	}
-	limited := g.config.Limits.Agent(at.Match, seat, BudgetActions) // Even what is malformed costs a token, as for a socket.
+	// First, so that even what is malformed costs a token, as for a socket, and nothing gets into the log of the player for free.
+	if err := g.config.Limits.Agent(at.Match, seat, BudgetActions); err != nil {
+		return nil, err
+	}
 	id, payload, err := EncodeCommand(c)
-	if err := cmp.Or(err, limited); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	if result, done, err := g.hold(ctx, running, at, id, c, payload); done || err != nil {
@@ -139,11 +141,11 @@ func (g *Gateway) Try(ctx context.Context, at AgentSeat, c *pb.Command) (*pb.Com
 	if err != nil {
 		return nil, err
 	}
-	_, payload, err := EncodeCommand(&pb.Command{ClientCommandId: FormatCommandID(kernel.CommandID{}), Intention: c.GetIntention()})
-	if err != nil {
+	if err := g.config.Limits.Agent(at.Match, seat, BudgetDryRuns); err != nil {
 		return nil, err
 	}
-	if err := g.config.Limits.Agent(at.Match, seat, BudgetDryRuns); err != nil {
+	_, payload, err := EncodeCommand(&pb.Command{ClientCommandId: FormatCommandID(kernel.CommandID{}), Intention: c.GetIntention()})
+	if err != nil {
 		return nil, err
 	}
 	gives, _, err := running.Cedes(ctx, seat, payload)

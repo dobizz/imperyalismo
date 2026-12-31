@@ -56,7 +56,7 @@ var outcomes = map[problem]string{
 }
 
 // free are the outcomes of a tool that acts for which no seat has paid, so that only the limit for all calls holds them back. They are
-// counted like reads.
+// counted like reads. Whoever adds a way to refuse an order before Orders takes a token must add it here, or the log has no bound.
 var free = []string{outcomeWrongArguments, outcomeNoScope, outcomeNoTry, outcomeNoGrant, outcomeNotRunning}
 
 // outcomeOf returns the fixed name of what became of a call.

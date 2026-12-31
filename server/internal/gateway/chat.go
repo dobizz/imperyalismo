@@ -304,13 +304,12 @@ func (g *Gateway) Say(ctx context.Context, at AgentSeat, clientID string, say *p
 	if err != nil {
 		return 0, err
 	}
-	limited := g.config.Limits.Agent(at.Match, seat, BudgetChat)
+	if err := g.config.Limits.Agent(at.Match, seat, BudgetChat); err != nil {
+		return 0, err
+	}
 	id, ok := parseID(clientID)
-	switch {
-	case !ok:
+	if !ok {
 		return 0, ErrCommandID
-	case limited != nil:
-		return 0, limited
 	}
 	g.mu.Lock()
 	r := g.enterRoom(at.Match)

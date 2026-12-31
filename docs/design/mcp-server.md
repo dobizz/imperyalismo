@@ -517,6 +517,7 @@ The player sees on the page `/agents` what each agent did in each match. The tab
 | An order, a dry run or a message that a budget was paid for | An entry of its own: when, which agent, the tool, what became of it, the arguments and the ID of the command |
 | Everything else: reads, and what was refused before it cost anything | Counted: one entry for each agent, tool, outcome and hour, with the number of calls, the first time and the last |
 
+- **The budget is asked first,** before anything about the order is looked at. So every entry of its own has been paid for, and even an agent that sends nonsense cannot fill the log faster than the limits allow.
 - **Reads are counted** because an agent may make 86,400 a day. One by one they would bury the orders, and nobody would look at them. That an agent looked at the units 300 times between two and three o'clock says as much.
 - **What is not there:** calls that are about no match, calls without a grant that counts, and requests that were refused as a whole, such as `too_fast`. For the first two there is no match of the player to show them with. All are in the [metrics](../runbooks/agents.md#what-to-watch).
 - **Arguments** are kept only if nobody can have written them: keys, numbers, IDs and choices. Anything else becomes `?`, because an agent may repeat what another player wrote. The text of a message is left out, and is in the chat. More than 1,000 bytes are shortened. **Never there** are the token and what others wrote.
