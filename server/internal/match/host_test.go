@@ -130,6 +130,18 @@ func (s *memory) LastVisits(context.Context, store.MatchID) (map[int]int64, erro
 	return maps.Clone(s.visits), err
 }
 
+func (s *memory) LastAgentCommands(context.Context, store.MatchID) (map[int]int64, error) {
+	end, err := s.begin("orders")
+	defer end()
+	ticks := map[int]int64{}
+	for _, c := range s.stored {
+		if c.Source == store.SourceMCP {
+			ticks[c.Seat] = max(ticks[c.Seat], c.Tick)
+		}
+	}
+	return ticks, err
+}
+
 func (s *memory) MatchToRun(context.Context, store.MatchID) (store.MatchToRun, error) {
 	end, err := s.begin("setup")
 	defer end()
@@ -396,6 +408,10 @@ func (g testGame) Capture() (func() ([]byte, error), error) { return world.Captu
 func (g testGame) Feed(seat kernel.Seat) (*vision.Feed, bool) { return testFeed(g.Loop, seat) }
 
 func (g testGame) Journal(kernel.Seat) ([]vision.Entry, bool) { return nil, true }
+
+func (g testGame) Try(kernel.Seat, []byte) (func() (kernel.Result, error), bool, error) {
+	return func() (kernel.Result, error) { return kernel.Accepted, nil }, true, nil
+}
 
 func (g testGame) PreviewOrders(seat kernel.Seat, request *pb.PreviewOrders) (func() (*pb.OrdersPreview, error), bool, error) {
 	tick := uint32(g.Tick()) //nolint:gosec // A test is short.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/gateway"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/httpapi"
 	"github.com/dobizz/imperyalismo/server/internal/match"
@@ -20,8 +21,9 @@ import (
 // MCP_URL is not set. One that is only half configured is an error.
 //
 // Neither may know the payments, see "Fairness guard" in docs/design/monetization.md. So they get only the answer to the one
-// question that they have. The endpoint gets the views of the matches of a host, and the catalogue that browsers get.
-func newAgents(cfg config.Config, s *store.Store, host *match.Host, catalogue []byte, gate httpapi.Gate, logger *slog.Logger) (*httpapi.Agents, *mcpserver.Server, error) {
+// question that they have. The endpoint gets the views of the matches of a host, the way that the commands of browsers
+// take, and the catalogue that browsers get.
+func newAgents(cfg config.Config, s *store.Store, host *match.Host, sockets *gateway.Gateway, catalogue []byte, gate httpapi.Gate, logger *slog.Logger) (*httpapi.Agents, *mcpserver.Server, error) {
 	entitlements := billing.NewEntitlements(s)
 	hasAccess := func(ctx context.Context, user store.UserID, now time.Time) (bool, error) {
 		return entitlements.Has(ctx, user, billing.MCPAccess, now)
@@ -34,7 +36,7 @@ func newAgents(cfg config.Config, s *store.Store, host *match.Host, catalogue []
 	}
 	endpoint, err := mcpserver.New(mcpserver.Config{
 		URL: cfg.MCPURL, Issuer: cfg.OIDCIssuer, PublicURL: cfg.PublicURL, Players: s, Grants: s, HasAccess: hasAccess, Logger: logger,
-		Views: agentViews{running: host.Match, visits: s}, Catalogue: catalogue,
+		Views: agentViews{running: host.Match, visits: s}, Orders: agentOrders{sockets}, Catalogue: catalogue,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -98,6 +100,40 @@ func viewError(err error) error {
 		return mcpserver.ErrNoSeat
 	case errors.Is(err, match.ErrNoView), errors.Is(err, match.ErrStopped):
 		return mcpserver.ErrNotRunning
+	}
+	return err
+}
+
+// agentOrders gives the commands of agents to the gateway, which takes those of browsers too.
+type agentOrders struct{ gateway *gateway.Gateway }
+
+func (o agentOrders) Order(ctx context.Context, at mcpserver.Acting, command *pb.Command) (*pb.CommandResult, error) {
+	result, err := o.gateway.Order(ctx, agentSeat(at), command)
+	return result, orderError(err)
+}
+
+func (o agentOrders) Try(ctx context.Context, at mcpserver.Acting, command *pb.Command) (*pb.CommandResult, error) {
+	result, err := o.gateway.Try(ctx, agentSeat(at), command)
+	return result, orderError(err)
+}
+
+func agentSeat(at mcpserver.Acting) gateway.AgentSeat {
+	return gateway.AgentSeat{Match: at.Match, User: at.User, No: at.No, Right: at.Right}
+}
+
+// orderError says for the endpoint why the gateway did not take a command.
+func orderError(err error) error {
+	switch {
+	case errors.Is(err, gateway.ErrNoSeat), errors.Is(err, gateway.ErrNotAllowed):
+		return mcpserver.ErrNoSeat
+	case errors.Is(err, gateway.ErrNotHere):
+		return mcpserver.ErrNotRunning
+	case errors.Is(err, gateway.ErrCommandID):
+		return mcpserver.ErrCommandID
+	case errors.Is(err, gateway.ErrIDUsed):
+		return mcpserver.ErrIDUsed
+	case errors.Is(err, gateway.ErrForgotten):
+		return mcpserver.ErrForgotten
 	}
 	return err
 }

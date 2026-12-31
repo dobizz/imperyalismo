@@ -324,7 +324,10 @@ func TestNothingAboutPaymentReachesAMatch(t *testing.T) {
 		reflect.TypeFor[match.Setup]():    {"Seed", "Seats", "Days", "EndTick"},
 		reflect.TypeFor[state.Config]():   {"Content", "Seed", "Seats", "Days", "EndTick"},
 		reflect.TypeFor[kernel.Command](): {"Tick", "Sequence", "Seat", "ID", "Payload"},
-		reflect.TypeFor[store.Command]():  {"Sequence", "Tick", "Seat", "Source", "ID", "Payload"},
+		// Agent is for the write to the log alone, which asks whether the player still lets the agent act. It is not stored, and
+		// it knows the grant and its scopes, not whether the player has paid for agent access.
+		reflect.TypeFor[store.Command]():    {"Sequence", "Tick", "Seat", "Source", "ID", "Payload", "Agent"},
+		reflect.TypeFor[store.AgentRight](): {"Grant", "Scopes"},
 	} {
 		var got []string
 		for _, field := range reflect.VisibleFields(of) {

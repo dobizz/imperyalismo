@@ -45,6 +45,9 @@ func (m *Match) dismiss() {
 		}
 		return over != nil
 	})
+	if m.ended() { // There will be no other time to tell them.
+		m.tellWaiters()
+	}
 }
 
 // ended reports whether the whole match is over, so that there is nothing left to run.
@@ -102,14 +105,15 @@ func (r *Running) merge() {
 	r.seats.Store(&seats)
 }
 
-// lastVisit returns the last visit to a seat that the database knows, and whether a player controls the seat.
+// lastVisit returns the last visit to a seat, or order of an agent, that the database knew when the match began to run here, or
+// has heard of since, and whether a player controls the seat.
 func (r *Running) lastVisit(seat kernel.Seat) (kernel.Tick, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, s := range r.stored {
 		if s.No == int(seat) && s.Controller == store.ControllerHuman && s.User != "" {
 			tick, ok := r.visits[s.No]
-			return kernel.Tick(tick), ok
+			return kernel.Tick(max(tick, r.orders[s.No])), ok
 		}
 	}
 	return 0, false

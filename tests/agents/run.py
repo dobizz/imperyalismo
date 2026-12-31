@@ -30,6 +30,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REALM = ROOT / "deploy/keycloak/realm-imperyalismo.json"
@@ -167,7 +168,7 @@ def inspector(home, issuer, resource, tool="whoami", **arguments):
         os.chdir(home)
         os.execvpe(command[0], command, env)
     fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 4000, 0, 0))
-    output, followed, deadline = "", False, time.time() + 60
+    output, followed, agreed, deadline = "", False, False, time.time() + 60
     while time.time() < deadline:
         if select.select([terminal], [], [], 1)[0]:
             try:
@@ -178,6 +179,9 @@ def inspector(home, issuer, resource, tool="whoami", **arguments):
                 break
             output += data.decode(errors="replace")
         found = re.search(re.escape(issuer) + r"/protocol/openid-connect/auth\?[^\s\x07\x1b\"]+(?=[\s\x07\x1b\"])", output)
+        if "step-up authorization? [y/N]" in output and not agreed:
+            agreed = True
+            os.write(terminal, b"y\n")
         if found and not followed:
             followed = True
             # Beside this loop, because the client stops when nobody reads what it prints.
@@ -256,7 +260,8 @@ def fields_of(data):
 
 
 def first_view(site, cookies, match):
-    """Opens the socket of the match as the page of the game does, and returns the stock and the provinces of the nation there."""
+    """Opens the socket of the match as the page of the game does, and returns the stock and the provinces of the nation there,
+    and how many entries the construction queue of each province has."""
     ticket = ask(site, cookies, "POST", f"/api/matches/{match}/ticket")["ticket"]
     host = urllib.parse.urlsplit(site)
     with socket.create_connection((host.hostname, host.port), timeout=20) as conn, conn.makefile("rb") as stream:
@@ -292,7 +297,9 @@ def first_view(site, cookies, match):
         if number == 2:
             entry = dict(fields_of(value))
             stock[entry.get(1, b"").decode()] = entry.get(2, 0)
-    return {"stock": stock, "provinces": sorted(dict(fields_of(value))[1].decode() for number, value in economy if number == 4)}
+    provinces = [fields_of(value) for number, value in economy if number == 4]
+    queues = {dict(p)[1].decode(): sum(number == 3 for number, _ in p) for p in provinces}  # ProvinceEconomy.queue
+    return {"stock": stock, "provinces": sorted(queues)}, queues
 
 
 def main():
@@ -365,9 +372,9 @@ def main():
 
         say("== the agent reads what the browser gets")
         for _ in range(5):  # Until the nation has the same before and after, because a minute of the game may pass in between.
-            before = first_view(site, cookies, match)
+            before, _ = first_view(site, cookies, match)
             _, output = inspector(temp / "paid", issuer, resource, "get_nation_overview", match_id=match)
-            if first_view(site, cookies, match) == before:
+            if first_view(site, cookies, match)[0] == before:
                 break
         try:
             told = json.loads(output[output.index("{"):output.rindex("}") + 1])["structuredContent"]
@@ -380,7 +387,28 @@ def main():
         _, output = inspector(temp / "paid", issuer, resource, "list_matches")
         check("the list of matches has this one", match in output)
 
+        say("== the agent gives an order, for which it signs in again and asks for more")
+        ask(site, cookies, "PUT", f"/api/agents/matches/{match}", {"client_id": "imperyalismo-agent", "scopes": ["game:read", "game:economy"], "days": None})
+        _, queues = first_view(site, cookies, match)
+        province = min(queues)
+
+        def orders(what, result, queue, **arguments):
+            """Lets the agent order a sawmill, and checks what it is told and how many more entries the browser sees in the queue."""
+            _, output = inspector(temp / "paid", issuer, resource, "queue_construction", match_id=match, action="build", province=province, **arguments)
+            _, now = first_view(site, cookies, match)
+            say(f"      browser: {now[province]} entries in the queue of {province}, {queues[province]} before")
+            check(what, re.search(result, output) is not None and now[province] == queues[province] + queue)
+
+        accepted = r'"result": ?"accepted"'
+        order = str(uuid.uuid4())
+        orders("a dry run is accepted and changes nothing", accepted, 0, building="sawmill", dry_run="true")
+        orders("the order is accepted and the browser sees it", accepted, 1, building="sawmill", client_command_id=order)
+        orders("the same order again is accepted and acts only once", accepted, 1, building="sawmill", client_command_id=order)
+        orders("another order with the same ID is refused", "was used for something else", 1, building="tool_workshop", client_command_id=order)
+        plays("the agent can still read", True)
+
         ask(site, cookies, "POST", f"/api/agents/{allowed}/pause")
+        orders("during a pause no order is taken", "does not allow this agent", 1, building="sawmill", client_command_id=str(uuid.uuid4()))
         plays("during a pause it is refused", False)
         ask(site, cookies, "POST", f"/api/agents/{allowed}/resume")
         plays("after the pause it answers again", True)

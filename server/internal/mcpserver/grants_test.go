@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
@@ -174,6 +175,9 @@ func TestNoToolForgetsTheGrant(t *testing.T) {
 		if !slices.Contains(tool.InputSchema.Required, matchArgument) {
 			t.Errorf("%s does not need the ID of a match", tool.Name)
 			continue
+		}
+		if slices.Contains(mcptest.Ordering(), tool.Name) {
+			continue // It needs more arguments. See TestOrdersNeedTheScope.
 		}
 		if got := w.tool(all, tool.Name, testMatch); !got.IsError || got.Content[0].Text != string(noGrant) {
 			t.Errorf("%s without a grant: %+v", tool.Name, got)

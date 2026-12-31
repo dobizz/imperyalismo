@@ -45,13 +45,17 @@ type Store interface {
 	// LastVisit returns when the player was connected last, and since when the seat is theirs.
 	LastVisit(ctx context.Context, match store.MatchID, user store.UserID) (store.Visit, error)
 	SaveVisit(ctx context.Context, match store.MatchID, user store.UserID, tick int64) error
+	// CommandWithID returns the command for which a seat has used an ID, or store.ErrNotFound.
+	CommandWithID(ctx context.Context, match store.MatchID, seat int, id store.CommandID) (store.Command, error)
 }
 
 // Match is a match that runs on this server, such as [match.Running].
 type Match interface {
 	Attach(ctx context.Context, seat kernel.Seat, v match.Viewer) (detach func(), err error)
 	Submit(ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte) (kernel.Receipt, error)
+	Order(ctx context.Context, seat kernel.Seat, right store.AgentRight, id kernel.CommandID, payload []byte) (match.Ran, error)
 	Preview(ctx context.Context, seat kernel.Seat, request *pb.PreviewOrders) (*pb.OrdersPreview, error)
+	Try(ctx context.Context, seat kernel.Seat, payload []byte) (kernel.Result, error)
 	AwayReport(ctx context.Context, seat kernel.Seat, visitor store.UserID, visit store.Visit) (*pb.AwayReport, error)
 	Seats() []store.Seat
 	Tick() kernel.Tick
@@ -89,7 +93,8 @@ type Config struct {
 type Signals interface {
 	// Malformed is called once for each socket that closed over malformed input.
 	Malformed(match store.MatchID, user store.UserID, tick kernel.Tick)
-	// InvalidTarget is called for each command from a browser whose target was missing, hidden or not under the player's control.
+	// InvalidTarget is called for each command from a browser or an agent, also one that the agent only tries, whose target
+	// was missing, hidden or not under the player's control.
 	InvalidTarget(match store.MatchID, user store.UserID, tick kernel.Tick)
 }
 
@@ -114,7 +119,7 @@ type Gateway struct {
 	newest map[seatKey]*socket
 	// rooms holds the chat of each match that has a socket.
 	rooms map[store.MatchID]*room
-	// previews holds the seats for which a preview of the standing orders is worked out.
+	// previews holds the seats for which a preview of the standing orders is worked out, or an order tried.
 	previews map[seatKey]bool
 }
 

@@ -37,6 +37,7 @@ func (s *Server) newProtocol() *mcp.Server {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, getGrant)
 	addReadTools(s)
+	addEconomyTools(s)
 	return server
 }
 
@@ -66,6 +67,8 @@ type seat struct {
 	user  store.UserID
 	match store.MatchID
 	no    int
+	// grant is the ID of the grant.
+	grant string
 	// scopes are those that both the login and the grant allow.
 	scopes []string
 	endsAt *time.Time
@@ -121,7 +124,7 @@ func (s *Server) seatOf(ctx context.Context, from *caller, match, scope string) 
 		s.cfg.Logger.InfoContext(ctx, "agent refused", "reason", "scope of the grant", "subject", from.subject)
 		return seat{}, problem("The player has not allowed this in this match. It needs " + scope + ".")
 	}
-	return seat{user: from.user.ID, match: granted.Match, no: granted.No, scopes: common(from.scopes, granted.Scopes), endsAt: granted.EndsAt}, nil
+	return seat{user: from.user.ID, match: granted.Match, no: granted.No, grant: granted.Grant, scopes: common(from.scopes, granted.Scopes), endsAt: granted.EndsAt}, nil
 }
 
 // common returns the scopes that are in both lists.

@@ -44,6 +44,14 @@ func (m *benchMatch) Preview(context.Context, kernel.Seat, *pb.PreviewOrders) (*
 	return nil, match.ErrNoView
 }
 
+func (m *benchMatch) Order(context.Context, kernel.Seat, store.AgentRight, kernel.CommandID, []byte) (match.Ran, error) {
+	return match.Ran{}, match.ErrStopped
+}
+
+func (m *benchMatch) Try(context.Context, kernel.Seat, []byte) (kernel.Result, error) {
+	return 0, match.ErrNoView
+}
+
 func (m *benchMatch) AwayReport(context.Context, kernel.Seat, store.UserID, store.Visit) (*pb.AwayReport, error) {
 	return nil, nil //nolint:nilnil // As in a match that has just begun.
 }

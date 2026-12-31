@@ -112,6 +112,8 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | An error of an agent's tool reveals a match, a province or a grant | One answer for every match that the agent may not read, and one for every province that the player does not know |
 | An agent learns of a change before a browser could, or by asking more often | It gets the view that a new socket would get, made once per tick after the browsers were shown it |
 | An agent that reads counts as its player being there | Reading is no visit: a caretaker stays, and nobody is told |
+| A dry run of an agent tells what is hidden, or lets it probe without a trace | Only commands whose result follows from what the player sees can be tried. A hidden and a missing target get the same `INVALID_TARGET`. A dry run costs more of the seat's limits than the command, and aiming at such targets gives the same signal, see [mcp-server.md](mcp-server.md#dry-runs) |
+| A repeated order of an agent tells what somebody else has ordered | The ID of an order is looked up only among those of the own seat. One that another seat has used is as good as new |
 | Map seed | Never sent before the match ends; it would reveal all deposits |
 | Replays | Available only after the match ends |
 | State hashes | They come from the whole hidden state, so they stay in the database and with the operator. No message or view has them |
@@ -570,7 +572,7 @@ Prevention is absolute where possible. The rest produces signals for review.
 - **Hidden or missing:** the server does not tell the two apart, and a signal does not say which it was. The command log and a replay do.
 - **Reaction times:** the server cannot know what a player reacts to. The pace of the commands is the nearest that it has. A script with random pauses passes, but not without rest.
 - **Market price:** what the market says a unit is worth in a [liquidation](gameplay.md#solvency), before anybody trades it in that tick. The tariff does not count as money for the seller. Gifts by treaty are no trades, so they raise nothing.
-- **Who is meant:** the account that sent the message, or that had the seat at the trade. A trade gives a signal to each of the two. What bots, caretakers and agents do in a seat raises nothing. Agents are the permitted route, so they may be steady and tireless. Aiming at hidden targets may mean probing by an agent too, so its tools have to report that when they are built (P12).
+- **Who is meant:** the account that sent the message, or that had the seat at the trade. A trade gives a signal to each of the two. What bots and caretakers do in a seat raises nothing. Agents are the permitted route, so they may be steady and tireless, and what they do raises only one signal: aiming at hidden targets may mean probing by an agent too, so its orders and its dry runs are reported like the commands of a browser.
 - **Tutorials** raise nothing. A player alone with a bot in a match that counts for nothing can gain nothing, and a beginner may well try odd things.
 - **The evidence** has counts, ticks and seat numbers, and never a name, an account or an address. The log of the match has the rest for as long as it is kept.
 - **Once a day:** the same kind about the same player in the same match, and for trades the same partner, is stored at most once in 24 hours.

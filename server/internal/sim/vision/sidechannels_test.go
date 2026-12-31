@@ -67,6 +67,10 @@ var sideChannels = map[string][]string{
 	"An error of an agent's tool reveals a match, a province or a grant":          {"mcpserver TestRefusalsLookTheSame", "mcpserver TestNoViewOfAMatch", "mcpserver TestRegions"},
 	"An agent learns of a change before a browser could, or by asking more often": {"match TestLookIsTheFirstMessageOfAViewer", "../cmd/gameserver TestAgentSeesWhatTheBrowserSees"},
 	"An agent that reads counts as its player being there":                        {"match TestLookIsNoVisit", "../cmd/gameserver TestNobodyLearnsWhetherAnAgentPlays"},
+	"A dry run of an agent tells what is hidden, or lets it probe without a trace": {
+		"sim/state TestTryTellsNothingHidden", "sim/state TestNonInterference", "gateway TestTriesCost",
+	},
+	"A repeated order of an agent tells what somebody else has ordered": {"gateway TestAnIDIsForOneOrder"},
 	"Map seed": {"httpapi TestNoAnswerHasTheSeedOrAHash", "gateway TestNoMessageHasTheSeedOrAHash", "gateway TestNoFieldForTheSeedOrAHash"},
 	"Replays":  {"httpapi TestMatchResults"},
 	"A move of the capital, or where it is now": {"sim/vision TestCapitalMoveShowsOnlyToItsNation", "sim/state TestCapitalCommands", "sim/state TestNonInterference"},

@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -75,7 +77,7 @@ func TestAnAgentConnects(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		if len(tools.Tools) != 11 {
+		if len(tools.Tools) != 15 {
 			t.Errorf("%d tools", len(tools.Tools))
 		}
 		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "whoami"})
@@ -462,18 +464,19 @@ func TestNobodyLearnsWhetherAnAgentPlays(t *testing.T) {
 	})
 }
 
-// asAgent returns an agent of a player in this arena, who has paid and allowed it to read a match.
-func (a *arena) asAgent(p *player, m store.Match) mcptest.Agent {
+// asAgent returns an agent of a player in this arena, who has paid and allowed it to read a match, and more if there are scopes.
+func (a *arena) asAgent(p *player, m store.Match, more ...string) mcptest.Agent {
 	a.t.Helper()
 	if err := billing.NewEntitlements(a.data).Grant(a.t.Context(), p.user, billing.MCPAccess, "for "+string(m.ID), time.Now().Add(-time.Hour), 0); err != nil {
 		a.t.Fatal(err)
 	}
-	grant := store.NewAgentGrant{User: p.user, Match: m.ID, Client: mcpserver.DefaultClient, Scopes: []string{mcpserver.ScopeRead}}
+	scopes := append([]string{mcpserver.ScopeRead}, more...)
+	grant := store.NewAgentGrant{User: p.user, Match: m.ID, Client: mcpserver.DefaultClient, Scopes: scopes}
 	if err := a.data.GrantAgent(a.t.Context(), grant); err != nil {
 		a.t.Fatal(err)
 	}
 	return mcptest.Agent{
-		Token: a.issuer.Sign(a.issuer.Claims(p.name, arenaAgents, mcpserver.ScopeRead, time.Now())),
+		Token: a.issuer.Sign(a.issuer.Claims(p.name, arenaAgents, strings.Join(scopes, " "), time.Now())),
 		Endpoint: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
@@ -628,18 +631,19 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 		}
 	}
 
-	// Calls of the tools that read, with a grant for one match and nonsense in every argument. No answer is of the other match.
-	reader := a.asAgent(a.mallory, a.attacked)
-	reader.Token = good
+	// Calls of the tools with a grant for one match and nonsense in every argument. No answer is of the other match.
+	reader := a.asAgent(a.mallory, a.attacked, mcpserver.ScopeEconomy)
+	strong := a.issuer.Sign(a.issuer.Claims("mallory", arenaAgents, mcpserver.ScopeRead+" "+mcpserver.ScopeEconomy, time.Now()))
+	reader.Token = strong
 	first, err := reader.Call("list_provinces", map[string]any{"match_id": string(a.attacked.ID), "limit": 1})
 	if err != nil || first.Problem != "" {
 		t.Fatalf("%+v, %v", first, err)
 	}
-	for n := range 200 {
+	for n := range 400 {
 		_, garbage := f.Garbage(hostile.Kinds())
 		text := string(garbage[:min(len(garbage), 300)])
 		values := []any{text, n * 1000003, -n, nil, []any{text}, map[string]any{"match_id": a.other.ID}, true, 1e300, first.Next() + "A", base64.RawURLEncoding.EncodeToString(garbage[:min(len(garbage), 300)])}
-		tools := append(mcptest.Checked(), "get_rules", "list_matches")
+		tools := slices.Concat(mcptest.Checked(), []string{"get_rules", "list_matches"}, mcptest.Ordering())
 		arguments := map[string]any{"match_id": string(a.attacked.ID)}
 		for i, name := range []string{"cursor", "limit", "part", "province", "column", "row", "good", "tick", "topic"} {
 			if (n>>(i%6))&1 == 0 {
@@ -650,11 +654,26 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 			arguments["match_id"] = string(a.other.ID)
 		}
 		tool := tools[n%len(tools)]
+		if slices.Contains(mcptest.Ordering(), tool) { // Mostly right, or it would never get past the schema.
+			board := mcptest.Board{Own: a.view(a.mallory, a.attacked), Rival: a.view(a.alice, a.attacked)}
+			cases := slices.DeleteFunc(mcptest.Cases(), func(c mcptest.Case) bool { return c.Tool != tool })
+			with, _ := cases[n%len(cases)].Order(board)
+			for i, name := range slices.Sorted(maps.Keys(with)) {
+				if (n>>i)&3 == 3 {
+					with[name] = values[(n+i)%len(values)]
+				}
+			}
+			with["match_id"], with["dry_run"], with["client_command_id"] = arguments["match_id"], n%3 == 0, orderID(n)
+			if n%7 == 0 {
+				with["client_command_id"] = text
+			}
+			arguments = with
+		}
 		body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": arguments}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		status, answer := call(good, bytes.NewReader(body))
+		status, answer := call(strong, bytes.NewReader(body))
 		if status != http.StatusOK || strings.Contains(answer, "internal error") || strings.Contains(answer, "Something went wrong") ||
 			n%4 == 0 && strings.Contains(answer, `"structuredContent"`) {
 			t.Errorf("%s with %v: %d %s", tool, arguments, status, answer)

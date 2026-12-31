@@ -76,6 +76,9 @@ type Config struct {
 	// Preview may be nil. It copies the state and returns what works out, in any goroutine, what the standing orders of a
 	// seat would do now, and whether the seat has a nation.
 	Preview func(seat kernel.Seat, request *pb.PreviewOrders) (run func() (*pb.OrdersPreview, error), ok bool, err error)
+	// Try may be nil. It copies the state and returns what finds out, in any goroutine, what would become of a command, and
+	// whether the seat has a nation.
+	Try func(seat kernel.Seat, payload []byte) (run func() (kernel.Result, error), ok bool, err error)
 	// Journal may be nil. It returns a copy of what a seat may read about the last days, and whether the seat has a nation.
 	Journal func(seat kernel.Seat) ([]vision.Entry, bool)
 	// Over may be nil. It returns how the game is over for a seat, or nil while its nation plays.
@@ -121,6 +124,9 @@ type Match struct {
 	// cares holds the caretakers, whose viewers are among the others.
 	cares cares
 	looks looks
+	// waiters are the agents that wait for the result of an order, and byAgents has the orders of agents that have not run yet.
+	waiters  []*waiter
+	byAgents map[kernel.Sequence]bool
 	// snapshots holds the result of a save. It has room for the only one, so that the saver never waits.
 	snapshots    chan error
 	snapshotting bool
@@ -150,7 +156,7 @@ func Start(ctx context.Context, config Config) (*Match, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	m := &Match{
 		config: config, requests: make(chan func()), cancel: cancel, done: make(chan struct{}), log: newCommandLog(),
-		told: map[kernel.Seat]told{}, present: map[kernel.Seat]presence{},
+		told: map[kernel.Seat]told{}, present: map[kernel.Seat]presence{}, byAgents: map[kernel.Sequence]bool{},
 		snapshots: make(chan error, 1), nextSnapshot: config.Simulation.Tick() + config.SnapshotEvery,
 		hashes: hashLog{saved: make(chan error, 1)},
 	}

@@ -16,7 +16,12 @@ It starts everything itself, on free ports, and removes it at the end: a Keycloa
 | She allows the agent | `get_grant` answers with her seat |
 | The page of the game opens its socket, and the agent calls `get_nation_overview` | The stock and the provinces are the same |
 | The agent calls `list_matches` | The tutorial is there |
-| She pauses it, resumes it and revokes it | The next call is refused, answered and refused, with the login that the agent has |
+| She allows `game:economy` too, and the agent calls `queue_construction` with `dry_run` | The client signs in again for the new scope. The answer is `accepted`, and the page sees nothing new in the queue |
+| The agent gives the order | `accepted`, and the page sees one more entry |
+| The same call again | `accepted`, and still one more entry |
+| Another order with the same ID | Refused, and still one more entry |
+| She pauses the agent, and it gives a new order | Refused, and still one more entry |
+| During the pause, after it, and after revoking the agent | The next call is refused, answered and refused, with the login that the agent has |
 | At the end | No token in the log of the game server |
 
 The pages of Keycloak are read by the script, which signs in as `alice` and agrees. In the realm only the address of the endpoint differs from the file, because the port is another one.

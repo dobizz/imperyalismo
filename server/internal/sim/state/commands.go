@@ -143,14 +143,17 @@ func decode(payload []byte) (order, error) {
 func newQueue(decode decoder) (*queue, error) {
 	return kernel.NewQueue(kernel.Rules[*State, order]{
 		Decode: decode,
-		Owns: func(s *State, seat kernel.Seat, o order) bool {
-			nation, ok := s.Nation(seat)
-			_, over := s.Roll.Over()
-			return ok && !over && !s.Roll.Resigning(nation) && o.owns(s, nation)
-		},
+		Owns:   mayOrder,
 		Apply: func(s *State, tick kernel.Tick, random *kernel.Stream, seat kernel.Seat, o order) (kernel.Result, error) {
 			nation, _ := s.Nation(seat)
 			return o.apply(s, tick, random, nation)
 		},
 	})
+}
+
+// mayOrder reports whether the nation of a seat still plays, and everything that an order is about exists and belongs to it.
+func mayOrder(s *State, seat kernel.Seat, o order) bool {
+	nation, ok := s.Nation(seat)
+	_, over := s.Roll.Over()
+	return ok && !over && !s.Roll.Resigning(nation) && o.owns(s, nation)
 }

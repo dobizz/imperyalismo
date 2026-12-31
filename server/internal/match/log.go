@@ -21,7 +21,8 @@ const (
 )
 
 // ErrRefused reports a command that the log does not take: the seat is empty, or it has used the ID for a
-// command so long ago that the result is forgotten. The command never runs.
+// command so long ago that the result is forgotten, or the grant of the agent does not count any more. The
+// command never runs.
 var ErrRefused = errors.New("the command log refused the command")
 
 // Log stores commands before they run. [store.Store] implements it for each match.
@@ -50,7 +51,10 @@ type commandLog struct {
 
 // pendingCommand is a reserved command that somebody waits for.
 type pendingCommand struct {
-	source  store.Source
+	source store.Source
+	// agent is asked for only by the first write. If that fails, nobody knows whether the command is stored, and to refuse one
+	// that is would make the match another one than its log.
+	agent   *store.AgentRight
 	done    chan struct{} // Closed once the fields below are final.
 	receipt kernel.Receipt
 	err     error
@@ -77,13 +81,13 @@ func newCommandLog() commandLog {
 func (m *Match) Submit(
 	ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte,
 ) (kernel.Receipt, error) {
-	return m.submit(ctx, seat, source, id, payload, func() error { return nil })
+	return m.submit(ctx, seat, pendingCommand{source: source}, id, payload, func() error { return nil })
 }
 
 // submit is Submit, unless refuse returns an error. That is called in the goroutine of the match, right before the match takes
 // the command.
 func (m *Match) submit(
-	ctx context.Context, seat kernel.Seat, source store.Source, id kernel.CommandID, payload []byte, refuse func() error,
+	ctx context.Context, seat kernel.Seat, from pendingCommand, id kernel.CommandID, payload []byte, refuse func() error,
 ) (receipt kernel.Receipt, err error) {
 	var pending *pendingCommand
 	if callErr := m.call(ctx, func() {
@@ -92,7 +96,8 @@ func (m *Match) submit(
 		}
 		var fresh bool
 		if receipt, fresh, err = m.config.Commands.Reserve(seat, id, payload); fresh {
-			m.log.pending[receipt.Sequence] = &pendingCommand{source: source, done: make(chan struct{})}
+			from.done = make(chan struct{})
+			m.log.pending[receipt.Sequence] = &from
 			m.save()
 		}
 		pending = m.log.pending[receipt.Sequence] // Also that of a repeat, or nil.
@@ -127,10 +132,12 @@ func (m *Match) save() {
 	}
 	commands := make([]store.Command, len(placed))
 	for i, c := range placed {
+		pending := m.log.pending[c.Sequence]
 		commands[i] = store.Command{
 			Sequence: int64(c.Sequence), Tick: int64(c.Tick), Seat: int(c.Seat),
-			Source: m.log.pending[c.Sequence].source, ID: store.CommandID(c.ID), Payload: c.Payload,
+			Source: pending.source, ID: store.CommandID(c.ID), Payload: c.Payload, Agent: pending.agent,
 		}
+		pending.agent = nil
 	}
 	m.log.saving = true
 	go func() {
@@ -153,13 +160,18 @@ func (m *Match) finishSave(result saveResult) error {
 		m.log.retry = m.config.Clock.After(saveRetry)
 		return nil
 	}
-	for _, c := range result.commands {
-		sequence := kernel.Sequence(c.Sequence)
-		if !slices.Contains(result.saved, c.Sequence) {
-			m.config.Commands.Release(sequence)
-			m.answer(sequence, kernel.Receipt{}, ErrRefused)
-			continue
+	// First what the log has refused, or a command that comes too late would keep it for the next write, which does not ask for
+	// the grant of an agent again.
+	stored := slices.DeleteFunc(result.commands, func(c store.Command) bool {
+		refused := !slices.Contains(result.saved, c.Sequence)
+		if refused {
+			m.config.Commands.Release(kernel.Sequence(c.Sequence))
+			m.answer(kernel.Sequence(c.Sequence), kernel.Receipt{}, ErrRefused)
 		}
+		return refused
+	})
+	for _, c := range stored {
+		sequence := kernel.Sequence(c.Sequence)
 		err := m.config.Commands.Commit(sequence)
 		if errors.Is(err, kernel.ErrTooLate) {
 			m.log.delay = min(2*m.log.delay, maxDelay)
@@ -167,6 +179,9 @@ func (m *Match) finishSave(result saveResult) error {
 		}
 		if err != nil {
 			return err
+		}
+		if c.Source == store.SourceMCP {
+			m.byAgents[sequence] = true
 		}
 		m.answer(sequence, kernel.Receipt{Tick: kernel.Tick(c.Tick), Sequence: sequence}, nil)
 	}

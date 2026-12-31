@@ -38,7 +38,7 @@ A paid way to let your own AI agent play for you.
 
 ## P12-05: Economy tools
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-04, P4-11, P6-12
 - **Files:** `server/internal/mcpserver`
 - **Do:** Implement the economy tools with dry run and repeat safety.

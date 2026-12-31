@@ -104,8 +104,8 @@ func received(t *testing.T, m *Match, seat kernel.Seat) (messages [][]byte) {
 	add(view)
 	journal, _ := m.Journal(seat)
 	agent, show := agents().player(t.Name())
-	show(sight{view, journal})
-	for _, answer := range read(t, agent, view, false) {
+	show(sight{view, journal, func(payload []byte) (kernel.Result, error) { return m.tryNow(seat, payload) }})
+	for _, answer := range read(t, agent, view, append(questions(view, false), tried(view)...)) {
 		messages = append(messages, answer.data)
 	}
 	return messages

@@ -95,9 +95,20 @@ func (m *Match) forget(watching *viewer) bool {
 	return len(m.viewers) < before
 }
 
-// noteOutcomes keeps the results of a tick for the viewers that they belong to.
+// noteOutcomes keeps the results of a tick for the viewers and agents that they belong to.
 func (m *Match) noteOutcomes(tick kernel.Tick) {
 	for _, o := range m.config.Commands.Outcomes() {
+		if m.byAgents[o.Sequence] {
+			delete(m.byAgents, o.Sequence)
+			if o.Result == kernel.Accepted {
+				m.contact(o.Seat)
+			}
+		}
+		for _, w := range m.waiters {
+			if w.seat == o.Seat && w.id == o.ID {
+				w.outcome = &Ran{o.ID, tick, o.Result}
+			}
+		}
 		for _, v := range m.viewers {
 			if v.seat == o.Seat {
 				v.ran = append(v.ran, Ran{o.ID, tick, o.Result})
@@ -113,4 +124,5 @@ func (m *Match) show() {
 		v.View(v.feed, v.ran)
 		v.ran = nil
 	}
+	m.tellWaiters()
 }

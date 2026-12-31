@@ -55,10 +55,13 @@ var (
 	internal  = refusal{status: http.StatusInternalServerError, code: "internal", hint: "Something went wrong."}
 )
 
-func insufficientScope(scope string) refusal {
+// insufficientScope asks for a scope that a call needs. The new login replaces the old one, so the challenge names what the
+// agent has already too, or it would lose that.
+func insufficientScope(scope string, has []string) refusal {
+	all := slices.DeleteFunc(Scopes(), func(s string) bool { return s != scope && !slices.Contains(has, s) })
 	return refusal{
 		status: http.StatusForbidden, code: "insufficient_scope", hint: "The player has not allowed this. It needs " + scope + ".",
-		reason: "scope", challenge: "insufficient_scope", scope: scope,
+		reason: "scope", challenge: "insufficient_scope", scope: strings.Join(all, " "),
 	}
 }
 
@@ -143,7 +146,7 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, connection *http
 		return token.subject, why
 	}
 	if !slices.Contains(from.scopes, ScopeRead) {
-		return token.subject, new(insufficientScope(ScopeRead))
+		return token.subject, new(insufficientScope(ScopeRead, from.scopes))
 	}
 	if r.Method == http.MethodPost {
 		body, why := readCall(w, r)
@@ -164,7 +167,7 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, connection *http
 	result := &recorder{header: http.Header{}}
 	s.protocol.ServeHTTP(result, r)
 	if scope := from.missing.Load(); scope != nil {
-		return token.subject, new(insufficientScope(*scope))
+		return token.subject, new(insufficientScope(*scope, from.scopes))
 	}
 	if ctx.Err() != nil { // The answer is missing, or says only that the tool was stopped.
 		return token.subject, &tookLong

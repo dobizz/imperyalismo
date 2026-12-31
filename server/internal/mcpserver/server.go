@@ -71,6 +71,8 @@ type Config struct {
 	Grants Grants
 	// Views is where the tools about a match get all that they say of it.
 	Views Views
+	// Orders is where the tools that act give their orders.
+	Orders Orders
 	// Catalogue is the public data of the game as JSON, the same that the website gives to browsers.
 	Catalogue []byte
 	// HasAccess reports whether the player has paid for agent access at the given time. It is asked on every call.
@@ -103,7 +105,7 @@ func New(cfg Config) (*Server, error) {
 	if err := CheckAddresses(cfg.URL, cfg.Issuer); err != nil {
 		return nil, err
 	}
-	if cfg.PublicURL == "" || cfg.Players == nil || cfg.Grants == nil || cfg.Views == nil || cfg.HasAccess == nil || cfg.Logger == nil {
+	if cfg.PublicURL == "" || cfg.Players == nil || cfg.Grants == nil || cfg.Views == nil || cfg.Orders == nil || cfg.HasAccess == nil || cfg.Logger == nil {
 		return nil, errors.New("a setting of the MCP server is missing")
 	}
 	if cfg.Now == nil {

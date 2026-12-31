@@ -403,3 +403,83 @@ func TestAgentPlaces(t *testing.T) {
 		t.Errorf("%+v, %v, want %v", places, err, want)
 	}
 }
+
+// A command of an agent gets into the log only with a grant that counts at that moment, for that seat and what it does.
+func TestCommandsOfAgents(t *testing.T) {
+	t.Parallel()
+	c := newTalking(t)
+	leases := claim(t, c.store, "first")
+	if len(leases) != 1 {
+		t.Fatalf("leases = %+v", leases)
+	}
+	var sequence int64
+	give := func(when string, want bool, seat int, right *store.AgentRight) {
+		t.Helper()
+		sequence++
+		of := command(sequence, 10*sequence, seat, byte(sequence)) //nolint:gosec // Few.
+		of.Source, of.Agent = store.SourceMCP, right
+		browser := command(sequence+100, 10*sequence, 1, byte(sequence+100)) //nolint:gosec // In the same write, and never in the way.
+		saved, err := c.store.SaveCommands(t.Context(), leases[0], []store.Command{of, browser})
+		if err != nil || slices.Contains(saved, sequence) != want || !slices.Contains(saved, sequence+100) {
+			t.Errorf("%s: saved %v, %v, want %v", when, saved, err, want)
+		}
+		logged, err := c.store.CommandWithID(t.Context(), c.match, seat, of.ID)
+		if !want {
+			wantErr(t, when, err, store.ErrNotFound)
+			return
+		}
+		of.Agent = nil
+		if err != nil || !reflect.DeepEqual(logged, of) {
+			t.Errorf("%s: the log has %+v, %v, want %+v", when, logged, err, of)
+		}
+	}
+	if err := c.grant(c.alice, agent, plays, 0); err != nil {
+		t.Fatal(err)
+	}
+	c.mustGrant(c.bob, agent)
+	id := c.grantOf(c.alice, agent)
+	economy := &store.AgentRight{Grant: id, Scopes: []string{"game:economy"}}
+	change := func(f func(context.Context, store.UserID, string) error) {
+		t.Helper()
+		if err := f(t.Context(), c.alice, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	give("with a grant", true, 1, economy)
+	give("the seat of another player", false, 2, economy)
+	give("a scope that was not granted", false, 1, &store.AgentRight{Grant: id, Scopes: []string{"game:economy", "game:military"}})
+	give("a grant that is only for reading", false, 2, &store.AgentRight{Grant: c.grantOf(c.bob, agent), Scopes: []string{"game:economy"}})
+	give("no such grant", false, 1, &store.AgentRight{Grant: string(unknownUser), Scopes: []string{"game:economy"}})
+	change(c.store.PauseAgent)
+	give("paused", false, 1, economy)
+	change(c.store.ResumeAgent)
+	give("resumed", true, 1, economy)
+
+	// A write that failed is repeated without asking again, because the command may be in the log.
+	again := command(sequence, 1000, 1, byte(sequence)) //nolint:gosec // Few.
+	again.Source = store.SourceMCP
+	change(c.store.RevokeAgent)
+	if saved, err := c.store.SaveCommands(t.Context(), leases[0], []store.Command{again}); err != nil || len(saved) != 1 {
+		t.Errorf("repeated after the grant was revoked: %v, %v", saved, err)
+	}
+	give("revoked", false, 1, economy)
+
+	ticks, err := c.store.LastAgentCommands(t.Context(), c.match)
+	if err != nil || !reflect.DeepEqual(ticks, map[int]int64{1: 1000}) {
+		t.Errorf("LastAgentCommands() = %v, %v", ticks, err)
+	}
+	if ticks, err := c.store.LastAgentCommands(t.Context(), store.MatchID(unknownUser)); err != nil || len(ticks) > 0 {
+		t.Errorf("LastAgentCommands() of no match = %v, %v", ticks, err)
+	}
+	if _, err := c.store.CommandWithID(t.Context(), c.match, 2, again.ID); err == nil {
+		t.Error("another seat has the command too")
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := c.store.CommandWithID(ended, c.match, 1, again.ID); err == nil {
+		t.Error("CommandWithID() without a database")
+	}
+	if _, err := c.store.LastAgentCommands(ended, c.match); err == nil {
+		t.Error("LastAgentCommands() without a database")
+	}
+}

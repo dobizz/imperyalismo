@@ -120,6 +120,7 @@ func TestEveryToolIsChecked(t *testing.T) {
 func unchecked(tools []string) error {
 	var missing []string
 	checked := append(mcptest.Checked(), "whoami", "get_grant", "list_matches", "get_rules")
+	checked = append(checked, mcptest.Ordering()...) // Whoever acts is checked by TestEveryOrderHasCases.
 	for _, tool := range tools {
 		if !slices.Contains(checked, tool) {
 			missing = append(missing, tool)
