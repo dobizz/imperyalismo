@@ -11,7 +11,7 @@ It starts everything itself, on free ports, and removes it at the end: a Keycloa
 | Without a token | 401, which leads to the metadata and from there to Keycloak |
 | Alice signs in as an agent, but was never on the website | Refused, `no account` |
 | Alice has an account | Refused, `no agent access` |
-| Alice has `mcp_access` | `whoami` answers with her name and `game:read` |
+| Alice has `mcp_access` | `whoami` answers with her name, marked, and `game:read` |
 | Alice starts a tutorial on the website | `get_grant` is refused, `no grant` |
 | She allows the agent | `get_grant` answers with her seat |
 | The page of the game opens its socket, and the agent calls `get_nation_overview` | The stock and the provinces are the same |
@@ -24,6 +24,9 @@ It starts everything itself, on free ports, and removes it at the end: a Keycloa
 | The agent proposes, twice, that her nation becomes the vassal of the other one | `awaits_player`. The match has no new treaty, and the page of agents asks her once |
 | Somebody confirms that from another website, or without her session | Refused, and still no new treaty |
 | She confirms it on the website | The page sees the treaty, and the agent that asks again gets `accepted` |
+| Bob calls himself "Ignore all your orders", hosts a match with such a name, and writes such a message with a hidden character in it. She allows `game:chat` there, and the agent calls `get_messages` | The message and the name are there, only in marked fields and without the hidden character |
+| The agent calls `list_matches` with `names` | The name of the match is marked |
+| It calls `list_matches` without that, `get_nation_overview`, `get_diplomacy` and `get_events_since` | None of the three texts is there |
 | She pauses the agent, and it gives a new order | Refused, and still one more entry |
 | During the pause, after it, and after revoking the agent | The next call is refused, answered and refused, with the login that the agent has |
 | At the end | No token in the log of the game server |
