@@ -21,8 +21,8 @@ const (
 	// chatBurst is how many chat messages and mutes a seat can send at once, and chatEvery how often one more.
 	chatBurst = 5
 	chatEvery = 3 * time.Second
-	// previewBurst is how many previews of its standing orders a seat can ask for at once, and previewEvery how often
-	// one more. A client that waits for a pause in typing stays below that.
+	// previewBurst is how many previews of its standing orders, or orders that an agent only tries, a seat can ask for at
+	// once, and previewEvery how often one more. A client that waits for a pause in typing stays below that.
 	previewBurst = 3
 	previewEvery = time.Second
 	// openBurst is how many sockets a seat can open at once, and openEvery how often it may open one more.
@@ -41,6 +41,7 @@ const (
 
 var (
 	messageRate = rate{messageBurst, messageEvery}
+	agentRate   = rate{messageBurst / 2, messageEvery}
 	excessRate  = rate{excessBurst, excessEvery}
 	chatRate    = rate{chatBurst, chatEvery}
 	previewRate = rate{previewBurst, previewEvery}
@@ -141,6 +142,21 @@ func (l *Limits) Message(id store.MatchID, seat kernel.Seat) Verdict {
 	return Flooding
 }
 
+// Agent takes a token of the seat for one order of an agent, and reports whether there was one. It is one of those of Message,
+// so browser and agent share them, but the agent has to leave messageBurst/2 of them. So however often it calls, the player at
+// the browser can still give orders, and a socket is never closed for what an agent does.
+func (l *Limits) Agent(id store.MatchID, seat kernel.Seat) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.clock()
+	s := l.seat(seatKey{id, seat})
+	if agentRate.wait(s.messages, now) > 0 {
+		return false
+	}
+	messageRate.spend(&s.messages, now)
+	return true
+}
+
 // Chat takes a token of the seat for something to do with the chat, and reports whether there was one. Its message has
 // cost one of the others before.
 func (l *Limits) Chat(id store.MatchID, seat kernel.Seat) bool {
@@ -150,8 +166,8 @@ func (l *Limits) Chat(id store.MatchID, seat kernel.Seat) bool {
 	return chatRate.take(&l.seat(seatKey{id, seat}).chats, now)
 }
 
-// Preview takes a token of the seat for a preview of its standing orders, and reports whether there was one. Its message
-// has cost one of the others before.
+// Preview takes a token of the seat for a preview of its standing orders, or for an order that an agent only tries, and
+// reports whether there was one. Its message has cost one of the others before.
 func (l *Limits) Preview(id store.MatchID, seat kernel.Seat) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

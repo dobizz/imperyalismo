@@ -56,12 +56,29 @@ type fakeStore struct {
 	err     error
 	chat    fakeChat
 	visits  fakeVisits
+	log     *fakeLog // Of the only match.
 }
 
 func (f *fakeStore) set(change func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	change()
+}
+
+func (f *fakeStore) CommandWithID(_ context.Context, _ store.MatchID, seat int, id store.CommandID) (store.Command, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return store.Command{}, f.err
+	}
+	f.log.mu.Lock()
+	defer f.log.mu.Unlock()
+	for _, c := range f.log.stored {
+		if c.Seat == seat && c.ID == id {
+			return c, nil
+		}
+	}
+	return store.Command{}, store.ErrNotFound
 }
 
 func (f *fakeStore) IssueTicket(context.Context, []byte, []byte, store.MatchID, time.Duration) error {
@@ -199,7 +216,7 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	running, err := match.Start(ctx, match.Config{
-		Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders, Journal: s.game.Journal,
+		Simulation: s.game, Commands: s.game, Log: s.log, Feed: s.game.Feed, Preview: s.game.PreviewOrders, Try: s.game.Try, Journal: s.game.Journal,
 		Over:  func(seat kernel.Seat) *pb.GameOver { return match.GameOver(s.game, seat) },
 		Ended: func() bool { _, over := s.game.Over(); return over },
 	})
@@ -212,6 +229,7 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 		{No: 3, Nation: "ottoman_empire", User: "", Controller: store.ControllerBot},
 		{No: 4, Nation: "france", User: "dora", Controller: store.ControllerBot}, // Not possible today, but it must not matter.
 	}}
+	s.store.log = s.log
 	s.store.chat = fakeChat{match: s.match, muted: map[store.UserID][]int{}}
 	s.gateway = New(Config{
 		PublicURL: origin, Store: s.store, Gate: openGate{}, Lobby: nil,

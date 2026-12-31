@@ -482,11 +482,15 @@ func (s *socket) answer(id kernel.CommandID, r kernel.Result, tick kernel.Tick) 
 }
 
 func result(id kernel.CommandID, r kernel.Result, tick kernel.Tick) *pb.ServerMessage {
-	return &pb.ServerMessage{Message: &pb.ServerMessage_CommandResult{CommandResult: &pb.CommandResult{
+	return &pb.ServerMessage{Message: &pb.ServerMessage_CommandResult{CommandResult: commandResult(id, r, tick)}}
+}
+
+func commandResult(id kernel.CommandID, r kernel.Result, tick kernel.Tick) *pb.CommandResult {
+	return &pb.CommandResult{
 		ClientCommandId: formatID(id),
 		Code:            pb.CommandResultCode(r), // The numbers are the same.
 		Tick:            uint32(tick),            //nolint:gosec // As in join.
-	}}}
+	}
 }
 
 // View implements [match.Viewer]. It only puts messages into the outbox, and write turns them into bytes.
