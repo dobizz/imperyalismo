@@ -483,3 +483,54 @@ func TestChatToAFullClient(t *testing.T) {
 		t.Errorf("ended with %v", got)
 	}
 }
+
+// An agent reads what a new socket of its player gets, without waiting for those who write, and the names of the seat list.
+func TestAnAgentReadsTheChat(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *site) {
+		seats := s.match.Seats()
+		for i := range seats {
+			seats[i].PlayerName = "Name of " + seats[i].Nation // Of the bot too: the player that it stands in for.
+		}
+		s.match.set(append(seats, store.Seat{No: 5, Nation: "spain", User: "carol", Controller: store.ControllerHuman}))
+		alice, bob := s.connect("alice"), s.connect("bob")
+		for _, p := range []*player{alice, bob} {
+			p.say(hello(protocolVersion))
+			p.chatUntil(0)
+		}
+		bob.say(sendChat(1, toEverybody, "to all"))
+		bob.say(sendChat(2, aliceNation, "to alice"))
+		bob.say(sendChat(3, "spain", "to carol"))
+		synctest.Wait()
+		if _, _, err := s.store.SaveChat(t.Context(), matchID, "carol", 0, "from carol"); err != nil {
+			t.Fatal(err)
+		}
+		wantTalk := func(when string, muted []string, lines ...string) {
+			t.Helper()
+			history, nation, names, err := s.gateway.Talk(t.Context(), aliceAgent)
+			var got []string
+			for _, m := range history.GetMessages() {
+				got = append(got, line(m))
+			}
+			if err != nil || !slices.Equal(got, lines) || nation != aliceNation || !slices.Equal(history.GetMuted(), muted) {
+				t.Errorf("%s: %q for %s, muted %v, %v", when, got, nation, history.GetMuted(), err)
+			}
+			if len(names) != 2 || names[bobNation] != "Name of ming_china" || names[aliceNation] != "Name of venice" {
+				t.Errorf("%s: the names are %v", when, names)
+			}
+		}
+		wantTalk("before a mute", nil, "ming_china>: to all", "ming_china>venice: to alice", "spain>: from carol")
+		alice.say(mute(1, bobNation, true))
+		synctest.Wait()
+		wantTalk("after a mute", []string{bobNation}, "spain>: from carol")
+
+		for want, at := range map[error]AgentSeat{ErrNotHere: {Match: "another", User: "alice", No: 1}, ErrNoSeat: {Match: matchID, User: "alice", No: 2}} {
+			if _, _, _, err := s.gateway.Talk(t.Context(), at); !errors.Is(err, want) {
+				t.Errorf("%+v: %v", at, err)
+			}
+		}
+		s.store.set(func() { s.store.chat.err = errors.New("no database") })
+		if _, _, _, err := s.gateway.Talk(t.Context(), aliceAgent); err == nil {
+			t.Error("no error without a database")
+		}
+	})
+}

@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -143,7 +144,12 @@ func (s *socket) sendHistory(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	seats := s.match.Seats()
+	s.room.readers[s] = known.Muted
+	s.tell(&pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{ChatHistory: viewHistory(s.match.Seats(), known)}})
+	return nil
+}
+
+func viewHistory(seats []store.Seat, known store.Chat) *pb.ChatHistory {
 	history := &pb.ChatHistory{}
 	for _, m := range known.Messages {
 		history.Messages = append(history.Messages, viewChat(seats, m))
@@ -151,9 +157,32 @@ func (s *socket) sendHistory(ctx context.Context) error {
 	for _, seat := range known.Muted {
 		history.Muted = append(history.Muted, nationOf(seats, seat))
 	}
-	s.room.readers[s] = known.Muted
-	s.tell(&pb.ServerMessage{Message: &pb.ServerMessage_ChatHistory{ChatHistory: history}})
-	return nil
+	return history
+}
+
+// Talk returns what the browser of a player would get of the chat with a new connection, for an agent of the player, with the key
+// of the player's nation and the names of the players by their nations. The names are those of the seat list: none for a bot.
+// Right is not needed. It does not wait for the lock of the room, so no agent can hold up those who write. The errors are
+// ErrNotHere and ErrNoSeat.
+func (g *Gateway) Talk(ctx context.Context, at AgentSeat) (history *pb.ChatHistory, nation string, names map[string]string, err error) {
+	running, _, err := g.find(at)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	known, err := g.config.Store.Chat(ctx, at.Match, at.User, historyLength)
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("read the chat for an agent: %w", err)
+	}
+	seats := running.Seats()
+	names = map[string]string{}
+	for _, s := range seats {
+		if s.Controller == store.ControllerHuman && s.PlayerName != "" {
+			names[s.Nation] = s.PlayerName
+		}
+	}
+	return viewHistory(seats, known), nationOf(seats, at.No), names, nil
 }
 
 // tell sends something about the chat. A client that does not take it in time is cut off.
