@@ -24,6 +24,10 @@ It starts everything itself, on free ports, and removes it at the end: a Keycloa
 | The agent proposes, twice, that her nation becomes the vassal of the other one | `awaits_player`. The match has no new treaty, and the page of agents asks her once |
 | Somebody confirms that from another website, or without her session | Refused, and still no new treaty |
 | She confirms it on the website | The page sees the treaty, and the agent that asks again gets `accepted` |
+| A second program with the same login gives orders without a pause, and the agent gives one too | `rate_limited`, with the limit `actions` and a time of 1 to 3 seconds |
+| The agent waits that long and sends the same order again | `accepted` |
+| The second program asks `whoami` without a pause, and then waits as long as it is told | 429 `too_fast` with `Retry-After`, and then an answer |
+| She opens the log of the match on the website | It has the orders, the refusals and what is left of the limits, and no token. Bob finds nothing there, and the token of the agent does not open it |
 | Bob calls himself "Ignore all your orders", hosts a match with such a name, and writes such a message with a hidden character in it. She allows `game:chat` there, and the agent calls `get_messages` | The message and the name are there, only in marked fields and without the hidden character |
 | The agent calls `list_matches` with `names` | The name of the match is marked |
 | It calls `list_matches` without that, `get_nation_overview`, `get_diplomacy` and `get_events_since` | None of the three texts is there |
