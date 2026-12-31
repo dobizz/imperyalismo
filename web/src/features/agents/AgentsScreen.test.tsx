@@ -2,8 +2,17 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, request } from "../../net/api";
 import { moment } from "../admin/moderation";
+import { sentCatalogue } from "../economy/testEconomy";
+import { said } from "../encyclopedia/testSaid";
 import { AgentsScreen } from "./AgentsScreen";
-import { type Agent, type AgentEvent, type AgentMatch, type Agents, SCOPES } from "./agents";
+import {
+  type Agent,
+  type AgentEvent,
+  type AgentMatch,
+  type AgentRequest,
+  type Agents,
+  SCOPES,
+} from "./agents";
 
 vi.mock("../../net/api", async (original) => ({
   ...(await original<typeof import("../../net/api")>()),
@@ -40,8 +49,19 @@ const match = (changes: Partial<AgentMatch> = {}): AgentMatch => ({
   open: true,
   agents: [],
   history: [],
+  requests: [],
   ...changes,
 });
+const asks = (changes: Partial<AgentRequest> = {}): AgentRequest => ({
+  id: "q1",
+  client_id: CLIENT,
+  shown: { kind: "accept", nation: "japan", terms: [ALLEGIANCE] },
+  created_at: NOW,
+  expires_at: SOON,
+  confirmed: false,
+  ...changes,
+});
+const ALLEGIANCE = { vassalage: { vassal: "TREATY_SIDE_SENDER", tributePercent: 20 } };
 const agents = (changes: Partial<Agents> = {}): Agents => ({
   address: "https://play.example/mcp",
   client: CLIENT,
@@ -56,7 +76,13 @@ let changed: Agents | Error;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW) });
-  vi.mocked(request).mockImplementation(async (method) => {
+  vi.mocked(request).mockImplementation(async (method, path) => {
+    if (path === "/api/nations") {
+      return { nations: [{ key: "japan", name: "Japan" }] };
+    }
+    if (path === "/api/catalogue") {
+      return sentCatalogue;
+    }
     const answer = method === "GET" ? shown : changed;
     if (answer instanceof Error) {
       throw answer;
@@ -270,4 +296,81 @@ test("says that there is no match, and when the server does not answer", async (
   cleanup();
   await open(new ApiError("not_signed_in"));
   expect(alerts()).toMatch("no longer signed in");
+});
+
+test("asks before an agent gives anything away, and says what came of it", async () => {
+  await open(agents({ access: false, matches: [match({ requests: [asks()] })] }));
+  expect(card().textContent).toMatch(`${CLIENT} wants to accept this treaty that`);
+  expect(within(card()).getByText(said("Japan"))).toBeTruthy();
+  expect(card().textContent).toMatch("your allegiance: you become their vassal");
+  expect(card().textContent).toMatch("Nothing happens unless you confirm it");
+  expect(card().textContent).toMatch(`You can answer until ${moment(SOON)}`);
+  changed = agents({ matches: [match({ requests: [asks({ id: "q2" })] })], result: "accepted" });
+  await press("Confirm");
+  expect(sent()).toEqual([["POST", "/api/agents/requests/q1/confirm", undefined]]);
+  expect(screen.getByRole("status").textContent).toMatch("carried it out");
+  changed = agents();
+  await press("Decline");
+  expect(sent()[1]).toEqual(["POST", "/api/agents/requests/q2/decline", undefined]);
+  expect(screen.getByRole("status").textContent).toMatch("Nothing has happened");
+  expect(button("Confirm")).toBeNull();
+});
+
+test.each([
+  ["invalid_target", "not possible any more"],
+  ["rate_limited", "confirm it again in a few seconds"],
+])("says that a confirmed order was not carried out: %s", async (result, words) => {
+  await open(agents({ matches: [match({ requests: [asks()] })] }));
+  changed = agents({ result });
+  await press("Confirm");
+  expect(screen.getByRole("status").textContent).toMatch(words);
+});
+
+test.each([
+  ["request_answered", "answered before"],
+  ["match_not_running", "not running at the moment"],
+])("says why an answer does not count: %s", async (code, words) => {
+  await open(agents({ matches: [match({ requests: [asks()] })] }));
+  changed = new ApiError(code);
+  await press("Confirm");
+  expect(alerts()).toMatch(words);
+});
+
+test("what is confirmed without a result can only be confirmed again", async () => {
+  const shown = { kind: "propose", nation: "japan", terms: [ALLEGIANCE] } as const;
+  await open(
+    agents({
+      matches: [
+        match({ requests: [asks({ confirmed: true, shown: { ...shown, terms: [ALLEGIANCE] } })] }),
+      ],
+    }),
+  );
+  expect(card().textContent).toMatch("wants to propose this treaty to");
+  expect(card().textContent).toMatch("It cannot happen twice");
+  expect(button("Confirm")).toBeTruthy();
+  expect(button("Decline")).toBeNull();
+});
+
+test("shows what peace would cost", async () => {
+  const party = {
+    nation: "japan",
+    provinces: [
+      { province: "beijing", granted: true },
+      { province: "nanjing", granted: false },
+    ],
+    money: "5000000",
+    moneyGranted: true,
+  };
+  const talks = (parties: (typeof party)[], id: string) =>
+    asks({
+      id,
+      // A newer server may say more.
+      shown: { kind: "conference", conference: { nation: "ming_china", parties, mood: "bad" } },
+    });
+  await open(agents({ matches: [match({ requests: [talks([party], "q1"), talks([], "q2")] })] }));
+  expect(card().textContent).toMatch("everything that is demanded at the peace conference");
+  expect(card().textContent).toMatch(/You lose beijing to .*Japan/i);
+  expect(card().textContent).not.toMatch(/nanjing/i);
+  expect(card().textContent).toMatch("You pay ");
+  expect(card().textContent).toMatch("You lose nothing and have peace.");
 });

@@ -3,6 +3,7 @@ import { Link } from "../../app/Link";
 import { useTitle } from "../../app/useTitle";
 import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
+import { AgentAsks } from "../agents/AgentAsks";
 import { INDEX } from "../encyclopedia/names";
 import { useOpenPage } from "../encyclopedia/openPage";
 import { TITLE } from "../encyclopedia/words";
@@ -26,7 +27,8 @@ export function MatchBar({
   const openPage = useOpenPage();
   const heading = useRef<HTMLHeadingElement>(null);
   useTitle(heading);
-  const nation = match?.seats.find((seat) => seat.you)?.nation;
+  const own = match?.seats.find((seat) => seat.you);
+  const nation = own?.nation;
   return (
     <>
       {match && <h1 ref={heading}>{match.name}</h1>}
@@ -37,6 +39,7 @@ export function MatchBar({
         </span>
       )}
       {started && <ConnectionStatus store={store} />}
+      {own?.agent && <AgentAsks match={id} />}
       {isRefusal(error) && <span role="alert">{explain(error)}</span>}
       <Link to={INDEX} open={openPage}>
         {TITLE}
