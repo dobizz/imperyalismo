@@ -9,5 +9,6 @@
 // See docs/design/mcp-server.md.
 //
 // The package has no way to the state of a match, and does not know the payments. Its tools get what a player may see from
-// sim/vision, and cmd/gameserver tells it who has agent access and takes the commands to the gateway. imports_test.go and .golangci.yml keep it so.
+// sim/vision, and cmd/gameserver tells it who has agent access and takes the commands to the gateway.
+// imports_test.go and .golangci.yml keep it so.
 package mcpserver

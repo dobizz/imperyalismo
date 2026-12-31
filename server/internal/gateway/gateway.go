@@ -93,7 +93,8 @@ type Config struct {
 type Signals interface {
 	// Malformed is called once for each socket that closed over malformed input.
 	Malformed(match store.MatchID, user store.UserID, tick kernel.Tick)
-	// InvalidTarget is called for each command from a browser or an agent, also one that the agent only tries, whose target was missing, hidden or not under the player's control.
+	// InvalidTarget is called for each command from a browser or an agent, also one that the agent only tries, whose target
+	// was missing, hidden or not under the player's control.
 	InvalidTarget(match store.MatchID, user store.UserID, tick kernel.Tick)
 }
 

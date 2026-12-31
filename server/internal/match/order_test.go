@@ -170,6 +170,36 @@ func TestOrderAsksForTheGrantOnce(t *testing.T) {
 	})
 }
 
+// The log refuses an order in a write in which another command comes too late for its tick. The next write, which has that one
+// again, must not bring the refused one back: it would not be asked for its grant any more.
+func TestARefusedOrderStaysRefused(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newGame(t, nil)
+		var hold [4]chan struct{}
+		for i := range hold {
+			hold[i] = make(chan struct{})
+		}
+		g.log.before = func(write int) error { <-hold[min(write, 3)]; return nil }
+		g.log.refuses = func(c store.Command) bool { return c.Agent != nil }
+		first := g.send(t.Context(), 1, 1) // Alone in the first write, so the next two are together in the second.
+		late, refused := g.send(t.Context(), 1, 2), g.orderAs(t.Context(), 1, 3)
+		close(hold[1])
+		synctest.Wait()
+		g.pass(5)
+		close(hold[2])
+		wantRan(t, "the order", refused, Ran{}, ErrRefused)
+		close(hold[3])
+		synctest.Wait()
+		if a, b := <-first, <-late; a.err != nil || b.err != nil {
+			t.Errorf("the other commands: %v, %v", a.err, b.err)
+		}
+		if slices.ContainsFunc(g.log.stored, func(c store.Command) bool { return c.Source == store.SourceMCP }) || g.log.writes != 3 {
+			t.Errorf("after %d writes the log has %+v", g.log.writes, g.log.stored)
+		}
+		g.stop(t)
+	})
+}
+
 // An order of an agent keeps the caretaker away like a visit, but only one that the match accepts, and it is no visit.
 func TestAnOrderSendsTheCaretakerAway(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

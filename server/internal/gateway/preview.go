@@ -7,8 +7,8 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/match"
 )
 
-// maxPreviews is how many previews of standing orders, and tries of the orders of agents, this server works out at the same time, for all matches. One
-// takes a core for some hundredths of a second, which the matches need too.
+// maxPreviews is how many previews of standing orders, and tries of the orders of agents, this server works out at the same
+// time, for all matches. One takes a core for some hundredths of a second, which the matches need too.
 const maxPreviews = 2
 
 // preview answers what the standing orders of the player would do now. It is not a command: the match does not change,

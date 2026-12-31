@@ -21,7 +21,8 @@ const (
 )
 
 // ErrRefused reports a command that the log does not take: the seat is empty, or it has used the ID for a
-// command so long ago that the result is forgotten, or the grant of the agent does not count any more. The command never runs.
+// command so long ago that the result is forgotten, or the grant of the agent does not count any more. The
+// command never runs.
 var ErrRefused = errors.New("the command log refused the command")
 
 // Log stores commands before they run. [store.Store] implements it for each match.
@@ -159,13 +160,18 @@ func (m *Match) finishSave(result saveResult) error {
 		m.log.retry = m.config.Clock.After(saveRetry)
 		return nil
 	}
-	for _, c := range result.commands {
-		sequence := kernel.Sequence(c.Sequence)
-		if !slices.Contains(result.saved, c.Sequence) {
-			m.config.Commands.Release(sequence)
-			m.answer(sequence, kernel.Receipt{}, ErrRefused)
-			continue
+	// First what the log has refused, or a command that comes too late would keep it for the next write, which does not ask for
+	// the grant of an agent again.
+	stored := slices.DeleteFunc(result.commands, func(c store.Command) bool {
+		refused := !slices.Contains(result.saved, c.Sequence)
+		if refused {
+			m.config.Commands.Release(kernel.Sequence(c.Sequence))
+			m.answer(kernel.Sequence(c.Sequence), kernel.Receipt{}, ErrRefused)
 		}
+		return refused
+	})
+	for _, c := range stored {
+		sequence := kernel.Sequence(c.Sequence)
 		err := m.config.Commands.Commit(sequence)
 		if errors.Is(err, kernel.ErrTooLate) {
 			m.log.delay = min(2*m.log.delay, maxDelay)

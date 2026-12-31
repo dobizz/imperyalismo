@@ -83,7 +83,7 @@ Every tool that is about a match is added with `addMatchTool`. That takes the ID
 - **No tool can forget it.** Adding a tool with an argument `match_id` in any other way stops the server at its start, and so does `addMatchTool` without that argument. A test lists the tools that are about no match, and calls all others without a grant. `list_matches` names matches without asking for one: it has only those with a grant.
 - **One answer** for a match that does not exist, one of others, another agent, a pause, a revoked grant, one that is over, a seat that is lost and a match that has ended. Only the agent that has a grant learns that a scope is missing in it.
 - **Errors** of a tool that are not meant for the agent go to the log. The agent reads that something went wrong.
-- A call that is running when the player revokes the grant is still answered, but nothing is ordered after that: the grant is [checked again](#how-an-order-reaches-the-match) by the very write that puts a command into the log.
+- A call that is running when the player revokes the grant is still answered, but gives no order any more: the grant is [checked again](#how-an-order-reaches-the-match) by the very write that puts a command into the log.
 
 ### What ends a grant
 
@@ -232,7 +232,7 @@ A tool turns its arguments into the protocol message that the browser would send
 
 - **`mcpserver` knows no rules.** An argument that makes no sense goes on as it is, and the match says `malformed`. Only what no message could say is refused by the tool itself: an `offer` that is no number, or an argument that the action does not take, which the agent would otherwise believe to count.
 - **The simulation cannot tell** who gave a command. That it was an agent is only in the column `source` of the log, beside the payload. So a log replays to the same hash, and no new ruleset version was needed.
-- **The grant is checked twice:** by the call, and by the statement that stores the command. That one locks the grant, so once a player has paused or revoked an agent, no order of it is added to the log. One that is in the log already still runs. If a write failed, it is repeated without the check, because nobody can know whether the command was stored.
+- **The grant is checked twice:** by the call, and by the statement that stores the command. That one locks the grant, so once a player has paused or revoked an agent, no order of it is added to the log. One that is in the log already still runs. There is one exception. If the database fails during that write, nobody can know whether the command was stored, and to refuse one that is would make the match another one than its log. So the write is repeated without the check. An order that was given just before such a fault can then still run after the player has revoked the agent.
 - **Aiming at a target that is hidden or missing** gives the [signal](anti-cheat.md#detection) that it gives for a browser.
 
 ### Arguments and answers
