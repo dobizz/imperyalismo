@@ -191,8 +191,11 @@ func TestLimitsOfRequests(t *testing.T) {
 	all.Wait()
 	refused := 0
 	for range 8 {
-		if errors.Is(<-results, store.ErrTooManyRequests) {
+		if full, ok := errors.AsType[*store.TooManyRequests](<-results); ok {
 			refused++
+			if full.Wait < 23*time.Hour || full.Wait > 24*time.Hour { // When the first of them runs out.
+				t.Errorf("wait %v", full.Wait)
+			}
 		}
 	}
 	if refused != 8-store.MaxWaiting {
@@ -213,8 +216,10 @@ func TestLimitsOfRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.right.Grant = c.grantOf(c.alice, agent)
-	if _, err := c.ask(40); !errors.Is(err, store.ErrTooManyRequests) {
-		t.Errorf("the eleventh of a day: %v", err)
+	c.exec("UPDATE agent_requests SET created_at = now() - interval '20 hours' WHERE id = (SELECT id FROM agent_requests ORDER BY id LIMIT 1)")
+	_, err := c.ask(40)
+	if full, ok := errors.AsType[*store.TooManyRequests](err); !ok || full.Wait < 3*time.Hour || full.Wait > 4*time.Hour {
+		t.Errorf("the eleventh of a day: %+v", err)
 	}
 	c.exec("UPDATE agent_requests SET created_at = now() - interval '25 hours'")
 	c.mustAsk(41)

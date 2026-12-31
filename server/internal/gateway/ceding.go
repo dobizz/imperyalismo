@@ -26,8 +26,6 @@ import (
 const confirmTime = 10 * time.Second
 
 var (
-	// ErrTooManyRequests reports an agent that has asked the player for too much. The command is not kept.
-	ErrTooManyRequests = errors.New("too many requests to the player")
 	// ErrNoRequest reports a request that the player does not have, or not any more.
 	ErrNoRequest = errors.New("no such request")
 	// ErrAnswered reports a request that has another answer already, or ran out.
@@ -88,6 +86,9 @@ func (g *Gateway) hold(
 		return nil, false, errors.Join(err, ErrIDUsed)
 	}
 	// The player should not be asked for what cannot be.
+	if !g.config.Limits.Preview(at.Match, seat) {
+		return nil, false, g.config.Limits.later(seatKey{at.Match, seat}, BudgetDryRuns)
+	}
 	switch would, err := g.try(ctx, running, at, payload); {
 	case err != nil:
 		return nil, false, err
@@ -104,11 +105,11 @@ func (g *Gateway) hold(
 	asked, err := g.config.Store.AskPlayer(ctx, store.NewAgentRequest{
 		Match: at.Match, User: at.User, Right: at.Right, ID: store.CommandID(id), Payload: payload, Shown: question,
 	})
-	switch {
+	switch full, tooMany := errors.AsType[*store.TooManyRequests](err); {
+	case tooMany:
+		return nil, false, &Spent{BudgetRequests, full.Wait}
 	case errors.Is(err, store.ErrNotFound):
 		return nil, false, ErrNotAllowed
-	case errors.Is(err, store.ErrTooManyRequests):
-		return nil, false, ErrTooManyRequests
 	case err != nil:
 		return nil, false, err
 	}

@@ -19,12 +19,16 @@ const (
 	requestLasts = 24 * time.Hour
 )
 
-var (
-	// ErrTooManyRequests reports a seat with too many requests of agents that wait, or within a day.
-	ErrTooManyRequests = errors.New("too many requests of agents")
-	// ErrAnswered reports a request that has the other answer already, or that ran out.
-	ErrAnswered = errors.New("the request has another answer or ran out")
-)
+// ErrAnswered reports a request that has the other answer already, or that ran out.
+var ErrAnswered = errors.New("the request has another answer or ran out")
+
+// TooManyRequests is the error for a seat with too many requests of agents that wait, or within a day.
+type TooManyRequests struct {
+	// Wait is how long it takes until there is room again. If too many wait, it can be sooner, because the player may answer.
+	Wait time.Duration
+}
+
+func (t *TooManyRequests) Error() string { return "too many requests of agents" }
 
 // RequestState is what became of a request of an agent.
 type RequestState string
@@ -105,7 +109,7 @@ type NewAgentRequest struct {
 
 // AskPlayer keeps a command of an agent until the player answers. If an agent of the player has used the ID already, it returns
 // that request and changes nothing. It returns ErrNotFound if the grant of the agent does not count any more, and
-// ErrTooManyRequests.
+// a *TooManyRequests.
 func (s *Store) AskPlayer(ctx context.Context, n NewAgentRequest) (r AgentRequest, err error) {
 	return r, wrap("ask player", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The requests of one player come one after the other. Whoever changes a grant has this lock too.
@@ -117,23 +121,31 @@ func (s *Store) AskPlayer(ctx context.Context, n NewAgentRequest) (r AgentReques
 		}
 		var allowed bool
 		var waiting, today int
+		var untilAnswered, untilTomorrow time.Duration
 		// Those of grants that are revoked count too, or a new grant would start again from none.
 		if err := tx.QueryRow(ctx, `
 			SELECT EXISTS (
 					SELECT FROM agent_grants g JOIN matches m ON m.id = g.match_id
 						JOIN match_seats s ON s.match_id = g.match_id AND s.user_id = g.user_id
 					WHERE g.id::text = $1 AND g.user_id = $2 AND g.match_id = $3 AND g.scopes @> $4 AND `+agentMayPlay+`),
-				(SELECT count(*) `+requestPlaces+` WHERE g.user_id = $2 AND g.match_id = $3 AND `+requestWaits+`),
-				(SELECT count(*) FROM agent_requests r JOIN agent_grants g ON g.id = r.grant_id
-					WHERE g.user_id = $2 AND g.match_id = $3 AND r.created_at > now() - interval '24 hours')`,
-			n.Right.Grant, n.User, n.Match, n.Right.Scopes).Scan(&allowed, &waiting, &today); err != nil {
+				w.count, w.wait, d.count, d.wait
+			FROM (SELECT count(*), coalesce(min(r.expires_at) - now(), '0') AS wait `+requestPlaces+` WHERE g.user_id = $2 AND g.match_id = $3 AND `+requestWaits+`) w,
+				(SELECT count(*), coalesce(min(r.created_at) + interval '24 hours' - now(), '0') AS wait FROM agent_requests r JOIN agent_grants g ON g.id = r.grant_id
+					WHERE g.user_id = $2 AND g.match_id = $3 AND r.created_at > now() - interval '24 hours') d`,
+			n.Right.Grant, n.User, n.Match, n.Right.Scopes).Scan(&allowed, &waiting, &untilAnswered, &today, &untilTomorrow); err != nil {
 			return err
 		}
 		switch {
 		case !allowed:
 			return ErrNotFound
-		case waiting >= MaxWaiting, today >= maxRequests:
-			return ErrTooManyRequests
+		case waiting < MaxWaiting:
+			if today >= maxRequests {
+				return &TooManyRequests{untilTomorrow}
+			}
+		case today < maxRequests:
+			return &TooManyRequests{untilAnswered}
+		default:
+			return &TooManyRequests{max(untilAnswered, untilTomorrow)}
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO agent_requests (grant_id, client_command_id, payload, shown, expires_at) VALUES ($1, $2, $3, $4, now() + $5::interval)`,

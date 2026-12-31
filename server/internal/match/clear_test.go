@@ -76,3 +76,26 @@ func TestHostClearsMatchesThatEndedLongAgo(t *testing.T) {
 		}
 	})
 }
+
+// What agents did in matches that go on goes after 90 days too, whether a match has ended or not.
+func TestHostRemovesOldCallsOfAgents(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newMemory()
+		s.oldCalls = []int{5000, 7}
+		v := startServer(t, s, nil)
+		v.clock.advance(clearEvery)
+		v.wantLog(t, "old calls of agents removed")
+		v.wantLog(t, "agent_calls=5007")
+		s.set(func() {
+			s.fail = func(operation string) error {
+				if operation == "prune calls" {
+					return errDatabase
+				}
+				return nil
+			}
+		})
+		v.clock.advance(clearEvery)
+		v.wantLog(t, "old calls of agents not removed")
+		v.stop()
+	})
+}

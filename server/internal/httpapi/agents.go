@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,10 @@ type AgentsConfig struct {
 	// The errors are store.ErrNotFound, store.ErrAnswered and ErrNotRunning.
 	Confirm func(ctx context.Context, user store.UserID, request string) (result string, err error)
 	Decline func(ctx context.Context, user store.UserID, request string) error
+	// MayReadLog takes a token of the player for a page of the log of agents. It returns how long to wait if there is none, or 0.
+	MayReadLog func(user store.UserID) time.Duration
+	// Budgets returns what the agents of the player may still do now in a match, or nil if this server does not run it.
+	Budgets func(match store.MatchID, user store.UserID) []AgentBudget
 	Logger  *slog.Logger
 }
 
@@ -54,6 +59,7 @@ func (h *Agents) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/agents/{grant}/resume", h.cfg.Gate.RequireUser(h.resume))
 	mux.HandleFunc("DELETE /api/agents/{grant}", h.cfg.Gate.RequireUser(h.revoke))
 	mux.HandleFunc("GET /api/agents/matches/{id}/requests", h.cfg.Gate.RequireUser(h.waiting))
+	mux.HandleFunc("GET /api/agents/matches/{id}/calls", h.cfg.Gate.RequireUser(h.calls))
 	mux.HandleFunc("POST /api/agents/requests/{request}/confirm", h.cfg.Gate.RequireUser(h.confirm))
 	mux.HandleFunc("POST /api/agents/requests/{request}/decline", h.cfg.Gate.RequireUser(h.decline))
 }
@@ -265,6 +271,72 @@ func (h *Agents) waiting(w http.ResponseWriter, r *http.Request, user store.User
 		return
 	}
 	sendJSON(w, http.StatusOK, map[string]int{"waiting": len(requests)})
+}
+
+// AgentBudget is how much the agents of a seat may still do now.
+type AgentBudget struct {
+	// Budget is "reads", "actions" or "chat".
+	Budget string `json:"budget"`
+	Left   int    `json:"left"`
+	Most   int    `json:"most"`
+	// Full is in how many seconds all of it is back.
+	Full int `json:"full_in_seconds"`
+}
+
+type agentCallView struct {
+	ID       string `json:"id"`
+	ClientID string `json:"client_id"`
+	// Tool and Outcome are names of fixed lists.
+	Tool    string `json:"tool"`
+	Outcome string `json:"outcome"`
+	// Arguments has only keys, numbers and IDs.
+	Arguments json.RawMessage `json:"arguments"`
+	// Calls is how many calls the entry counts.
+	Calls   int       `json:"calls"`
+	FirstAt time.Time `json:"first_at"`
+	LastAt  time.Time `json:"last_at"`
+}
+
+type agentCallsView struct {
+	// Calls are the newest first.
+	Calls []agentCallView `json:"calls"`
+	// Next is what to give as before for the next page, or null at the end.
+	Next *string `json:"next"`
+	// Budgets is null if the match does not run on this server now.
+	Budgets []AgentBudget `json:"budgets"`
+}
+
+// calls returns a page of what the agents of the player did in a match. A match of others is as empty as one without agents. No
+// agent gets here, because its token opens no route of this API, and no other player, because only the grants of the player count.
+func (h *Agents) calls(w http.ResponseWriter, r *http.Request, user store.User) {
+	id, query := r.PathValue("id"), r.URL.Query()
+	filter := store.CallFilter{Client: query.Get("agent"), Only: query.Get("only"), Before: query.Get("before")}
+	switch {
+	case !lobby.ValidID(id):
+		h.fail(w, r, store.ErrNotFound)
+		return
+	case !slices.Contains([]string{"", "refused", "orders"}, filter.Only), len(filter.Client) > maxClientID, filter.Before != "" && !lobby.ValidID(filter.Before):
+		sendError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if wait := h.cfg.MayReadLog(user.ID); wait > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int((wait+time.Second-1)/time.Second))))
+		sendError(w, http.StatusTooManyRequests, "rate_limited")
+		return
+	}
+	calls, more, err := h.cfg.Store.AgentCalls(r.Context(), user.ID, id, filter)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	view := agentCallsView{Calls: make([]agentCallView, len(calls)), Budgets: h.cfg.Budgets(store.MatchID(id), user.ID)}
+	for i, c := range calls {
+		view.Calls[i] = agentCallView{ID: c.ID, ClientID: c.Client, Tool: c.Tool, Outcome: c.Outcome, Arguments: c.Arguments, Calls: c.Calls, FirstAt: c.First, LastAt: c.Last}
+	}
+	if more {
+		view.Next = &calls[len(calls)-1].ID
+	}
+	sendJSON(w, http.StatusOK, view)
 }
 
 // confirm runs what an agent has asked for. Only the session of a browser gets here: a token of an agent opens no route of this

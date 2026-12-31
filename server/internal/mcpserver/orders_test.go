@@ -239,8 +239,8 @@ func TestResultsOfOrders(t *testing.T) {
 	}
 	for err, want := range map[error]problem{
 		ErrNotRunning: lostOrder, ErrNoSeat: noGrant, ErrCommandID: wrongCommandID, ErrIDUsed: usedCommandID, ErrForgotten: forgotten,
-		ErrTooManyRequests: tooMuchToConfirm, &Held{State: "a new one"}: "",
-		errors.New("SECRET"): "",
+		&Held{State: "a new one"}: "",
+		errors.New("SECRET"):      "",
 	} {
 		w.change(func() { w.refused = err })
 		got := ask(t, agent, "set_production", train)

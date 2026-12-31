@@ -113,6 +113,7 @@ var agents = sync.OnceValue(func() *agentWorld {
 	w := &agentWorld{Everyone: mcptest.Everyone{Match: agentMatch, Seat: 1, More: orderScopes}, issuer: mcptest.NewIssuer(), seen: map[store.UserID]sight{}}
 	server, err := mcpserver.New(mcpserver.Config{
 		URL: "http://localhost:8080/mcp", Issuer: w.issuer.URL, PublicURL: "http://localhost:5173", Players: w, Grants: w, Views: w, Orders: w, Chats: w,
+		Budgets: mcptest.Unlimited{}, Log: mcptest.Unlimited{}, Metrics: mcptest.Unlimited{},
 		Catalogue: mcptest.Catalogue(), HasAccess: w.HasAccess, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return agentsAt },
 	})

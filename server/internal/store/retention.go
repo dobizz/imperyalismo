@@ -22,7 +22,7 @@ const isExpired = `m.status = 'finished' AND m.cleared_at IS NULL AND m.finished
 const isHeld = `EXISTS (SELECT FROM player_reports r WHERE r.match_id = m.id AND r.status = 'open')`
 
 // Cleared is how much of a match was removed.
-type Cleared struct{ Commands, Hashes, Snapshots, Messages, Grants int }
+type Cleared struct{ Commands, Hashes, Snapshots, Messages, Calls, Grants int }
 
 // ExpiredMatches returns the matches that ended so long ago that ClearMatch may remove something, the one that ended first
 // at the beginning.
@@ -33,11 +33,11 @@ func (s *Store) ExpiredMatches(ctx context.Context) ([]MatchID, error) {
 }
 
 // ClearMatch removes some of what is kept only for a time after the end of a match: its chat, what agents were allowed to do
-// in it, and its log, which is the commands, the state hashes and the snapshots. Call it again until nothing is removed. It does
+// in it and did, and its log, which is the commands, the state hashes and the snapshots. Call it again until nothing is removed. It does
 // nothing in a match that has not ended or did so more recently. Several servers may call it at once: it never waits for a lock,
 // so one that comes second does nothing. The results are not touched.
 //
-// The snapshots go first, the oldest of them at the beginning, and the rest of the log only once none is left. So whoever finds
+// A grant goes only once none of its calls is left, because there can be many. The snapshots go first, the oldest of them at the beginning, and the rest of the log only once none is left. So whoever finds
 // a snapshot has all commands that belong to it, and half a log never looks like one that was altered.
 func (s *Store) ClearMatch(ctx context.Context, id MatchID) (Cleared, error) {
 	var c Cleared
@@ -52,9 +52,14 @@ func (s *Store) ClearMatch(ctx context.Context, id MatchID) (Cleared, error) {
 			DELETE FROM chat_messages WHERE match_id = $2 AND id = ANY(ARRAY(
 				SELECT c.id FROM chat_messages c WHERE c.match_id = (SELECT id FROM expired)
 				ORDER BY c.id LIMIT $3 FOR UPDATE SKIP LOCKED)) RETURNING id
+		), calls AS (
+			DELETE FROM agent_calls WHERE id = ANY(ARRAY(
+				SELECT c.id FROM agent_calls c JOIN agent_grants g ON g.id = c.grant_id WHERE g.match_id = (SELECT id FROM expired)
+				LIMIT $3 FOR UPDATE OF c SKIP LOCKED)) RETURNING id
 		), grants AS (
 			DELETE FROM agent_grants WHERE match_id = $2 AND id = ANY(ARRAY(
 				SELECT g.id FROM agent_grants g WHERE g.match_id = (SELECT id FROM expired)
+					AND (SELECT c.id FROM agent_calls c WHERE c.grant_id = g.id ORDER BY c.last_at LIMIT 1) IS NULL
 				ORDER BY g.id LIMIT $3 FOR UPDATE SKIP LOCKED)) RETURNING id
 		), snapshots AS (
 			DELETE FROM match_snapshots WHERE match_id = $2 AND tick = ANY(ARRAY(
@@ -77,7 +82,7 @@ func (s *Store) ClearMatch(ctx context.Context, id MatchID) (Cleared, error) {
 				AND (SELECT id FROM agent_grants WHERE match_id = $2 ORDER BY id LIMIT 1) IS NULL
 		)
 		SELECT (SELECT count(*) FROM commands), (SELECT count(*) FROM hashes), (SELECT count(*) FROM snapshots),
-			(SELECT count(*) FROM messages), (SELECT count(*) FROM grants)`, keptAfterEnd, id, pruneBatch, clearSnapshots).
-		Scan(&c.Commands, &c.Hashes, &c.Snapshots, &c.Messages, &c.Grants)
+			(SELECT count(*) FROM messages), (SELECT count(*) FROM calls), (SELECT count(*) FROM grants)`, keptAfterEnd, id, pruneBatch, clearSnapshots).
+		Scan(&c.Commands, &c.Hashes, &c.Snapshots, &c.Messages, &c.Calls, &c.Grants)
 	return c, wrap("clear match", err)
 }

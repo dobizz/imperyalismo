@@ -96,7 +96,7 @@ func TestScopesOfAGrant(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	var ran []seat
-	addMatchTool(w.server, ScopeMilitary, &mcp.Tool{Name: "march"}, func(_ context.Context, at seat, _ inMatch) (nothing, error) {
+	addMatchTool(w.server, ScopeMilitary, reading("march"), func(_ context.Context, at seat, _ inMatch) (nothing, error) {
 		ran = append(ran, at)
 		return nothing{}, nil
 	})
@@ -140,16 +140,26 @@ func TestNoToolForgetsTheGrant(t *testing.T) {
 		add()
 	}
 	fails("a tool that names a match", func() {
-		addTool(w.server, ScopeRead, &mcp.Tool{Name: "a"}, func(context.Context, *caller, deep) (nothing, error) { return nothing{}, nil })
+		addTool(w.server, ScopeRead, reading("a"), func(context.Context, *caller, deep) (nothing, error) { return nothing{}, nil })
 	})
 	fails("a tool that names a match in its own way", func() {
 		type own struct {
 			ID string `json:"Match_ID,omitempty"`
 		}
-		addTool(w.server, ScopeRead, &mcp.Tool{Name: "b"}, func(context.Context, *caller, own) (nothing, error) { return nothing{}, nil })
+		addTool(w.server, ScopeRead, reading("b"), func(context.Context, *caller, own) (nothing, error) { return nothing{}, nil })
 	})
 	fails("a tool of a match that does not name it", func() {
-		addMatchTool(w.server, ScopeRead, &mcp.Tool{Name: "c"}, func(context.Context, seat, unnamed) (nothing, error) { return nothing{}, nil })
+		addMatchTool(w.server, ScopeRead, reading("c"), func(context.Context, seat, unnamed) (nothing, error) { return nothing{}, nil })
+	})
+	acting := &mcp.Tool{Name: "d", Annotations: &mcp.ToolAnnotations{}}
+	fails("a tool that acts, but not in a match", func() {
+		addTool(w.server, ScopeRead, acting, func(context.Context, *caller, nothing) (nothing, error) { return nothing{}, nil })
+	})
+	fails("a tool that does not say whether it acts", func() {
+		addTool(w.server, ScopeRead, &mcp.Tool{Name: "e"}, func(context.Context, *caller, nothing) (nothing, error) { return nothing{}, nil })
+	})
+	fails("a tool of a match that does not say whether it acts", func() {
+		addMatchTool(w.server, ScopeRead, &mcp.Tool{Name: "f"}, func(context.Context, seat, inMatch) (nothing, error) { return nothing{}, nil })
 	})
 
 	// Add a tool here only if it tells nothing about any match. All others get addMatchTool, and are refused without a grant.
@@ -193,10 +203,10 @@ func (unnamed) match() string { return testMatch }
 func TestErrorsOfTools(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	addTool(w.server, ScopeRead, &mcp.Tool{Name: "secret"}, func(context.Context, *caller, nothing) (nothing, error) {
+	addTool(w.server, ScopeRead, reading("secret"), func(context.Context, *caller, nothing) (nothing, error) {
 		return nothing{}, errors.New("a fleet is hidden at 3,4")
 	})
-	addTool(w.server, ScopeRead, &mcp.Tool{Name: "open"}, func(context.Context, *caller, nothing) (nothing, error) {
+	addTool(w.server, ScopeRead, reading("open"), func(context.Context, *caller, nothing) (nothing, error) {
 		return nothing{}, problem("You have no port.")
 	})
 	for name, want := range map[string]string{"secret": string(failure), "open": "You have no port."} {

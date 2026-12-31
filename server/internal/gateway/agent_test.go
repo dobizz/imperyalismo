@@ -41,6 +41,22 @@ func (s *site) orderSoon(m *pb.ClientMessage) <-chan agentAnswer {
 	return got
 }
 
+// wantSpent checks that an error says that a budget is used up, and that the wait for it is as long as it takes.
+func (s *site) wantSpent(when string, err error, budget Budget, wait time.Duration) {
+	s.t.Helper()
+	if spent, ok := errors.AsType[*Spent](err); !ok || *spent != (Spent{budget, wait}) {
+		s.t.Errorf("%s: %+v, want %s and %v", when, err, budget, wait)
+	}
+}
+
+// rest fills all buckets, as if nobody had done anything for long.
+func (s *site) rest() {
+	l := s.gateway.config.Limits
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	clear(l.seats)
+}
+
 func (s *site) wantOrder(when string, got agentAnswer, n int, code pb.CommandResultCode, tick uint32, err error) {
 	s.t.Helper()
 	var want *pb.CommandResult
@@ -117,6 +133,7 @@ func TestAnIDIsForOneOrder(t *testing.T) {
 		bob, _ := s.join("bob")
 		bob.say(train(3, s.province(2)))
 		bob.result()
+		s.rest()
 		used := <-s.orderSoon(train(3, own))
 		s.wantOrder("an ID of bob", used, 3, codeAccepted, used.result.GetTick(), nil)
 		if used.result.GetTick() == 0 {
@@ -185,57 +202,6 @@ func TestOrdersThatDoNotReachTheMatch(t *testing.T) {
 	})
 }
 
-// However often an agent calls, the player at the browser can still give orders, and the socket stays open.
-func TestAnAgentLeavesRoomForTheBrowser(t *testing.T) {
-	inBubble(t, func(t *testing.T, s *site) {
-		own := s.province(1)
-		s.wantOrder("before", <-s.orderSoon(train(1, own)), 1, codeAccepted, 2, nil)
-		time.Sleep(time.Minute)
-		allowed := 0
-		for range 10 * messageBurst {
-			result, err := s.gateway.Order(t.Context(), aliceAgent, train(1, own).GetCommand()) // It answers at once.
-			if err != nil {
-				t.Fatal(err)
-			}
-			if result.GetCode() == codeAccepted {
-				allowed++
-			}
-		}
-		if allowed != messageBurst/2 {
-			t.Errorf("%d of the orders were allowed", allowed)
-		}
-		s.wantOrder("too many", <-s.orderSoon(train(2, own)), 2, codeRateLimited, 0, nil)
-		p, _ := s.join("alice") // Its Hello costs one.
-		for range messageBurst/2 - 1 {
-			p.say(train(1, own))
-			p.wantResult(1, codeAccepted, 0)
-		}
-		s.wantOrder("while the browser uses the rest", <-s.orderSoon(train(2, own)), 2, codeRateLimited, 0, nil)
-		_ = p.conn.CloseNow()
-		time.Sleep(messageEvery * messageBurst)
-		later := <-s.orderSoon(train(2, own))
-		s.wantOrder("the refused one, later", later, 2, codeAccepted, later.result.GetTick(), nil)
-	})
-}
-
-func TestAgentLimit(t *testing.T) {
-	t.Parallel()
-	l, pass := testLimits()
-	spendMessages(t, l, messageBurst/2, Allowed)
-	if l.Agent(matchID, 1) {
-		t.Error("the agent takes what is left for the browser")
-	}
-	pass(messageEvery)
-	if !l.Agent(matchID, 1) || l.Agent(matchID, 1) {
-		t.Error("the agent does not get exactly the one that came back")
-	}
-	if !l.Agent(matchID, 2) {
-		t.Error("another seat pays for it")
-	}
-	spendMessages(t, l, messageBurst/2, Allowed)
-	spendMessages(t, l, excessBurst, Limited) // The agent never spends any of these.
-}
-
 func (s *site) try(m *pb.ClientMessage) (pb.CommandResultCode, error) {
 	result, err := s.gateway.Try(s.t.Context(), aliceAgent, m.GetCommand())
 	if result.GetTick() != 0 || result.GetClientCommandId() != "" {
@@ -261,13 +227,16 @@ func TestTriesCost(t *testing.T) {
 		want("the province of bob", train(1, s.province(2)), codeInvalid)
 		want("no province", train(1, "atlantis"), codeInvalid)
 		w.want(t, "invalid target match-1 alice", "invalid target match-1 alice")
-		want("too many tries", nameless, codeRateLimited)
+		_, err := s.try(nameless)
+		s.wantSpent("too many tries", err, BudgetDryRuns, previewEvery)
 		time.Sleep(previewEvery)
 		want("a second later", nameless, codeAccepted)
 		time.Sleep(time.Minute)
-		for s.gateway.config.Limits.Agent(matchID, 1) {
+		for s.gateway.config.Limits.Agent(matchID, 1, BudgetActions) == nil {
+			continue
 		}
-		want("too many orders", nameless, codeRateLimited)
+		_, err = s.try(nameless)
+		s.wantSpent("too many orders", err, BudgetActions, actionEvery)
 		time.Sleep(time.Minute)
 
 		order := <-s.orderSoon(train(1, s.province(1)))
@@ -301,9 +270,8 @@ func TestOneTryAtATime(t *testing.T) {
 		done := make(chan error)
 		go func() { _, err := s.try(train(1, "x")); done <- err }()
 		synctest.Wait()
-		if got, err := s.try(train(1, "x")); err != nil || got != codeRateLimited {
-			t.Errorf("the second try: %v, %v", got, err)
-		}
+		_, err := s.try(train(1, "x"))
+		s.wantSpent("the second try", err, BudgetDryRuns, time.Second)
 		close(m.hold)
 		if err := <-done; !errors.Is(err, match.ErrPanic) {
 			t.Errorf("a try that fails: %v", err)

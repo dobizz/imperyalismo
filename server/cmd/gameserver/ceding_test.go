@@ -97,7 +97,7 @@ func TestAnAgentCannotCede(t *testing.T) {
 				time.Sleep(time.Second)
 				got, problem := gives(t, agent, two, c.tool, orderID(100+i), c.with)
 				if i == len(commands)-1 {
-					if !strings.Contains(problem, "too many of your orders to confirm") {
+					if got.Result != "rate_limited" || got.Limit != "requests" || got.Retry < 86000 || got.Retry > 86400 || problem != "" {
 						t.Errorf("one too many: %+v %s", got, problem)
 					}
 				} else if got.Result != "awaits_player" || got.Tick != 0 {

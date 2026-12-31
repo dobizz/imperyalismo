@@ -57,7 +57,9 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 							SELECT coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'grant_id' ORDER BY e.created_at, e.id), '[]')
 							FROM agent_grant_events e WHERE e.grant_id = g.id), 'requests', (
 							SELECT coalesce(jsonb_agg(to_jsonb(q) - 'id' - 'grant_id' - 'payload' ORDER BY q.created_at, q.id), '[]')
-							FROM agent_requests q WHERE q.grant_id = g.id)) ORDER BY g.created_at, g.id), '[]')
+							FROM agent_requests q WHERE q.grant_id = g.id), 'calls', (
+							SELECT coalesce(jsonb_agg(to_jsonb(a) - 'id' - 'grant_id' - 'counted_hour' ORDER BY a.created_at, a.id), '[]')
+							FROM (SELECT * FROM agent_calls c WHERE c.grant_id = g.id ORDER BY c.last_at DESC, c.id DESC LIMIT $2) a)) ORDER BY g.created_at, g.id), '[]')
 						FROM agent_grants g WHERE g.match_id = m.id AND g.user_id = u.id),
 					'chat_messages', (
 						SELECT coalesce(jsonb_agg(to_jsonb(c) - 'match_id' - 'sender_user_id' - 'recipient_user_id' ORDER BY c.id), '[]')
@@ -74,7 +76,7 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 					OR EXISTS (SELECT FROM chat_messages c WHERE c.match_id = m.id AND c.sender_user_id = u.id)
 					OR EXISTS (SELECT FROM agent_grants g WHERE g.match_id = m.id AND g.user_id = u.id))
 		))
-		FROM users u WHERE u.id = $1`, id).Scan(&document)
+		FROM users u WHERE u.id = $1`, id, exportedCalls).Scan(&document)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

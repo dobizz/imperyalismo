@@ -225,13 +225,13 @@ func TestBucketsAreForgotten(t *testing.T) {
 		l.malformed(seatKey{matchID, 2})
 	}
 	l.ticket("bob")
-	if len(l.seats) != 1 || len(l.tickets) != 1 {
-		t.Errorf("%d seats and %d players are kept", len(l.seats), len(l.tickets))
+	if len(l.seats) != 1 || len(l.users) != 1 {
+		t.Errorf("%d seats and %d players are kept", len(l.seats), len(l.users))
 	}
 	pass(strikeBurst * strikeEvery)
 	l.openWait(aliceSeat) // Looking is enough, and creates nothing.
-	if len(l.seats) != 0 || len(l.tickets) != 0 {
-		t.Errorf("%d seats and %d players are left", len(l.seats), len(l.tickets))
+	if len(l.seats) != 0 || len(l.users) != 0 {
+		t.Errorf("%d seats and %d players are left", len(l.seats), len(l.users))
 	}
 }
 

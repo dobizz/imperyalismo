@@ -214,6 +214,7 @@ func TestAgentsNeedASessionAndTheOrigin(t *testing.T) {
 		{post, agentsPath + "/" + missingUUID + "/resume"},
 		{del, agentsPath + "/" + missingUUID},
 		{get, agentsPath + "/matches/" + missingUUID + "/requests"},
+		{get, agentsPath + "/matches/" + missingUUID + "/calls"},
 		{post, agentsPath + "/requests/" + missingUUID + "/confirm"},
 		{post, agentsPath + "/requests/" + missingUUID + "/decline"},
 	} {
@@ -302,4 +303,95 @@ func TestTheLabelIsForThoseWhoSeeTheSeats(t *testing.T) {
 	if now := s.asked("carol", path); now != before {
 		t.Errorf("carol gets\n%s\nand before it\n%s", now, before)
 	}
+}
+
+// A player reads what the agents did, page by page, and nobody else can.
+func TestCallsOfAgents(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, "england", "france", "mali")
+	path := s.running()
+	id := strings.TrimPrefix(path, matchesPath+"/")
+	alice := s.userOf("alice")
+	for _, client := range []string{"a", "b"} {
+		if err := s.store.GrantAgent(t.Context(), store.NewAgentGrant{User: alice, Match: store.MatchID(id), Client: client, Scopes: []string{"game:read"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	matches, err := s.store.AgentMatches(t.Context(), alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
+	var all []store.AgentCall
+	for _, g := range matches[0].Grants {
+		all = append(all, store.AgentCall{Grant: g.ID, Tool: "list_units", Outcome: "limited_reads", Calls: 9, Counted: true, First: at, Last: at.Add(time.Minute)})
+	}
+	for range 60 {
+		all = append(all, store.AgentCall{Grant: matches[0].Grants[0].ID, Tool: "declare_war", Outcome: "accepted", Arguments: json.RawMessage(`{"nation":"mali"}`), Calls: 1, First: at, Last: at})
+	}
+	if err := s.store.SaveAgentCalls(t.Context(), all); err != nil {
+		t.Fatal(err)
+	}
+	calls := agentsPath + "/matches/" + id + "/calls"
+	page := func(player, query string) agentCallsView {
+		t.Helper()
+		var view agentCallsView
+		text, _ := json.Marshal(s.want(http.StatusOK, player, get, calls+query, ""))
+		if err := json.Unmarshal(text, &view); err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	first := page("alice", "")
+	if len(first.Calls) != 50 || first.Next == nil || first.Budgets != nil {
+		t.Fatalf("%d calls, then %v, budgets %v", len(first.Calls), first.Next, first.Budgets)
+	}
+	if rest := page("alice", "?before="+*first.Next); len(rest.Calls) != 12 || rest.Next != nil {
+		t.Errorf("%d calls on the second page, then %v", len(rest.Calls), rest.Next)
+	}
+	refused := page("alice", "?only=refused")
+	if len(refused.Calls) != 2 {
+		t.Fatalf("refused: %+v", refused)
+	}
+	if c := refused.Calls[0]; c.Tool != "list_units" || c.Outcome != "limited_reads" || c.Calls != 9 || !c.FirstAt.Equal(at) || !c.LastAt.Equal(at.Add(time.Minute)) {
+		t.Errorf("%+v", c)
+	}
+	if got := page("alice", "?only=refused&agent=b"); len(got.Calls) != 1 || got.Calls[0].ClientID != "b" {
+		t.Errorf("one agent: %+v", got)
+	}
+	s.exec("UPDATE matches SET status = 'finished', finished_at = now()") // It stays there when the match is over.
+	if got := page("alice", ""); len(got.Calls) != 50 {
+		t.Errorf("after the match: %d calls", len(got.Calls))
+	}
+
+	// A match that is not theirs looks like one without agents, and like one that is not there.
+	const none = `{"budgets":null,"calls":[],"next":null}`
+	s.equal("bob", s.want(http.StatusOK, "bob", get, calls, ""), none)
+	s.equal("bob, with an ID", s.want(http.StatusOK, "bob", get, calls+"?before="+*first.Next, ""), none)
+	s.equal("no match", s.want(http.StatusOK, "bob", get, agentsPath+"/matches/"+missingUUID+"/calls", ""), none)
+
+	s.refuse(http.StatusNotFound, "not_found", "alice", get, agentsPath+"/matches/x/calls", "")
+	for _, query := range []string{"?only=reads", "?before=x", "?agent=" + strings.Repeat("a", maxClientID+1)} {
+		s.refuse(http.StatusBadRequest, "bad_request", "alice", get, calls+query, "")
+	}
+
+	var asked []string
+	s.agents.cfg.Budgets = func(match store.MatchID, user store.UserID) []AgentBudget {
+		asked = append(asked, string(match)+" "+string(user))
+		return []AgentBudget{{Budget: "reads", Left: 3, Most: 20, Full: 17}}
+	}
+	s.equal("budgets", s.want(http.StatusOK, "alice", get, calls+"?agent=c", ""), `{"budgets":[{"budget":"reads","full_in_seconds":17,"left":3,"most":20}],"calls":[],"next":null}`)
+	if len(asked) != 1 || asked[0] != id+" "+string(alice) {
+		t.Errorf("asked for the budgets of %v", asked)
+	}
+	s.agents.cfg.MayReadLog = func(user store.UserID) time.Duration {
+		if user != alice {
+			t.Errorf("the reader is %s", user)
+		}
+		return 1200 * time.Millisecond
+	}
+	s.refuse(http.StatusTooManyRequests, "rate_limited", "alice", get, calls, "")
+	s.agents.cfg.MayReadLog = func(store.UserID) time.Duration { return 0 }
+	s.exec("DROP TABLE agent_calls")
+	s.refuse(http.StatusInternalServerError, "internal", "alice", get, calls, "")
 }

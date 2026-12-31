@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,8 @@ type refusal struct {
 	challenge string
 	// scope is what the token needs.
 	scope string
+	// wait is when to try again, for a status that says so. The least is a second.
+	wait time.Duration
 }
 
 var (
@@ -47,6 +50,7 @@ var (
 	noAccount = refusal{status: http.StatusForbidden, code: "account_refused", hint: "This account cannot play. Sign in on the website to find out more."}
 	noAccess  = refusal{status: http.StatusForbidden, code: "agent_access_required", hint: "This player has no agent access."}
 	tooMany   = refusal{status: http.StatusTooManyRequests, code: "too_many_calls", hint: "Wait for the answers to earlier calls.", reason: "calls at once"}
+	tooFast   = refusal{status: http.StatusTooManyRequests, code: "too_fast", hint: "Too many calls. Wait for as many seconds as the header Retry-After says.", reason: "calls per second"}
 	tooLarge  = refusal{status: http.StatusRequestEntityTooLarge, code: "too_large", hint: "The call is too long.", reason: "size"}
 	tooSlow   = refusal{status: http.StatusRequestTimeout, code: "too_slow", hint: "The call did not arrive in time.", reason: "body"}
 	batch     = refusal{status: http.StatusBadRequest, code: "one_call_only", hint: "Send each call in a request of its own.", reason: "batch"}
@@ -75,10 +79,13 @@ func (s *Server) refuse(w http.ResponseWriter, why refusal) {
 		w.Header().Set("WWW-Authenticate", challenge)
 	}
 	if why.status == http.StatusTooManyRequests || why.status == http.StatusServiceUnavailable {
-		w.Header().Set("Retry-After", "1")
+		w.Header().Set("Retry-After", strconv.Itoa(seconds(why.wait)))
 	}
 	writeJSON(w, why.status, map[string]string{"error": why.code, "error_description": why.hint})
 }
+
+// seconds returns a time to wait in whole seconds, never too few, and at least 1.
+func seconds(wait time.Duration) int { return max(1, int((wait+time.Second-1)/time.Second)) }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -92,6 +99,8 @@ type caller struct {
 	// subject and client are the names of the player and the agent at the login service.
 	subject, client string
 	scopes          []string
+	// arguments are those of the call as the agent sent them.
+	arguments json.RawMessage
 	// call ends when the answer is given up.
 	call context.Context
 	// missing is the scope that the call turned out to need.
@@ -114,6 +123,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if why == nil {
 		return
 	}
+	s.cfg.Metrics.Refused(why.code)
 	// The first call of every client has no token. The access log has it anyway.
 	if why.reason != "" && r.Context().Err() == nil {
 		s.cfg.Logger.InfoContext(r.Context(), "agent refused", "reason", why.reason, "subject", subject)
@@ -138,7 +148,12 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, connection *http
 	if err != nil {
 		return "", s.failed(r.Context(), outage, err)
 	}
-	// Before the first question to the database.
+	// Before the first question to the database. Whatever becomes of the call, it counts.
+	if wait := s.cfg.Budgets.AgentCall(token.subject); wait > 0 {
+		why := tooFast
+		why.wait = wait
+		return token.subject, &why
+	}
 	if !s.calls.begin(token.subject) {
 		return token.subject, &tooMany
 	}

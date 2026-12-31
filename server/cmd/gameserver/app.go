@@ -28,6 +28,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/match/ruleset"
+	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/notify"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -47,6 +48,7 @@ type app struct {
 	bots    *driver.Driver
 	signals *anticheat.Recorder
 	alerts  *notify.Notifier
+	calls   *mcpserver.CallLog
 	// payments is nil while no payment provider is configured.
 	payments reconciler
 }
@@ -130,7 +132,9 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, fmt.Errorf("set up payments: %w", err)
 	}
 	features = append(features, billing.NewRoutes(payments, login))
-	page, agents, err := newAgents(cfg, data, host, sockets, catalogue.JSON(), login, logger)
+	agentMetrics := metrics.Agents()
+	calls := mcpserver.NewCallLog(data, logger, agentMetrics.Dropped)
+	page, agents, err := newAgents(cfg, data, host, sockets, limits, calls, agentMetrics, catalogue.JSON(), login, logger)
 	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("set up agent access: %w", err)
@@ -150,7 +154,7 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		db.Close()
 		return nil, errors.Join(fmt.Errorf("listen on METRICS_ADDR: %w", err), public.listener.Close())
 	}
-	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players, signals: signals, alerts: alerts}
+	a := &app{logger: logger, db: db, public: public, metrics: private, matches: host, sockets: sockets, bots: players, signals: signals, alerts: alerts, calls: calls}
 	if payments.Open() {
 		a.payments = payments
 	}
@@ -218,6 +222,10 @@ func (a *app) serve(ctx context.Context) error {
 	wg.Go(func() { a.bots.Run(background) })
 	wg.Go(func() { a.signals.Run(background) })
 	wg.Go(func() { a.alerts.Run(background) })
+	// This one goes on until the last request is answered, so that nothing that an agent did is missing.
+	recording, stopRecording := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopRecording()
+	wg.Go(func() { a.calls.Run(recording) })
 	if a.payments != nil {
 		wg.Go(func() { keepReconciling(background, a.payments, reconcileEvery, a.logger) })
 	}

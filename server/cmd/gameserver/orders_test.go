@@ -27,6 +27,9 @@ type ordered struct {
 	Result string
 	Tick   uint32
 	Advice string
+	// Limit and Retry are there if a budget was used up.
+	Limit string
+	Retry int `json:"retry_after_seconds"`
 }
 
 // gives lets an agent call a tool that acts, with an ID, or without anything happening if there is none.
@@ -175,7 +178,7 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 			if !c.NoDryRun && (tried.Result != got.Result || tried.Advice != got.Advice) {
 				t.Errorf("%s: the dry run said %+v, and then it was %+v", name, tried, got)
 			}
-			time.Sleep(time.Second) // A seat may try one order a second.
+			time.Sleep(7 * time.Second) // The agents of a seat have one order in 3 seconds, and a dry run is one. Whoever waits is not in step.
 		}
 		ready := false
 		for _, c := range mcptest.Cases() {

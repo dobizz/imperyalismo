@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -73,6 +74,15 @@ type world struct {
 	talk Talk
 	// asked counts the questions about accounts.
 	asked int
+	// mustWait and mustRest are how long a player has to wait before any call, and before something about no match. spent is what the
+	// budget for reading in a match says. paid by whom is in calls, rests and reads.
+	mustWait, mustRest time.Duration
+	spent              error
+	calls, rests       []string
+	reads              []string
+	// written is the log for the players, and counted has what the metrics count.
+	written []store.AgentCall
+	counted []string
 }
 
 func newWorld(t *testing.T) *world {
@@ -82,7 +92,7 @@ func newWorld(t *testing.T) *world {
 	w.users = map[string]store.User{"alice-id": {ID: "alice", DisplayName: "Alice", Status: store.StatusActive}}
 	w.paid = map[store.UserID]time.Time{"alice": w.now.Add(time.Hour)}
 	server, err := New(Config{
-		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Views: w, Orders: w, Chats: w, Catalogue: mcptest.Catalogue(),
+		URL: testURL, Issuer: w.issuer.URL, PublicURL: testGame, Players: w, Grants: w, Views: w, Orders: w, Chats: w, Budgets: w, Log: w, Metrics: w, Catalogue: mcptest.Catalogue(),
 		Logger: slog.New(slog.NewTextHandler(&w.logs, nil)),
 		Now:    func() time.Time { w.mu.Lock(); defer w.mu.Unlock(); return w.now },
 		HasAccess: func(_ context.Context, user store.UserID, now time.Time) (bool, error) {
@@ -97,6 +107,11 @@ func newWorld(t *testing.T) *world {
 	w.server = server
 	server.Register(w.mux)
 	return w
+}
+
+// reading returns a tool that only reads.
+func reading(name string) *mcp.Tool {
+	return &mcp.Tool{Name: name, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}
 }
 
 func (w *world) UserOf(_ context.Context, identity store.Identity) (store.User, error) {
@@ -152,6 +167,43 @@ func (w *world) Talk(_ context.Context, at Seat) (Talk, error) {
 	defer w.mu.Unlock()
 	w.looked = append(w.looked, at)
 	return w.talk, w.blind
+}
+
+func (w *world) AgentCall(subject string) time.Duration {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.calls = append(w.calls, subject)
+	return w.mustWait
+}
+
+func (w *world) AgentRead(user store.UserID) time.Duration {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.rests = append(w.rests, string(user))
+	return w.mustRest
+}
+
+func (w *world) Read(match store.MatchID, no int) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.reads = append(w.reads, fmt.Sprint(match, " ", no))
+	return w.spent
+}
+
+func (w *world) Add(call store.AgentCall) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.written = append(w.written, call)
+}
+
+func (w *world) Called(tool, outcome string) { w.count(tool + " " + outcome) }
+
+func (w *world) Refused(code string) { w.count("refused " + code) }
+
+func (w *world) count(what string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.counted = append(w.counted, what)
 }
 
 // change changes the world while nobody looks at it.
@@ -371,7 +423,7 @@ func TestScopes(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	called := 0
-	addTool(w.server, ScopeMilitary, &mcp.Tool{Name: "march"}, func(context.Context, *caller, nothing) (nothing, error) {
+	addTool(w.server, ScopeMilitary, reading("march"), func(context.Context, *caller, nothing) (nothing, error) {
 		called++
 		return nothing{}, nil
 	})
@@ -532,12 +584,12 @@ func TestCallsAtOnceAndSlowTools(t *testing.T) {
 	w.users["bob-id"], w.paid["bob"] = store.User{ID: "bob", DisplayName: "Alice", Status: store.StatusActive}, w.now.Add(time.Hour)
 	w.server.callTime = time.Second
 	started := make(chan bool, maxCalls)
-	addTool(w.server, ScopeRead, &mcp.Tool{Name: "wait"}, func(ctx context.Context, _ *caller, _ nothing) (nothing, error) {
+	addTool(w.server, ScopeRead, reading("wait"), func(ctx context.Context, _ *caller, _ nothing) (nothing, error) {
 		started <- true
 		<-ctx.Done()
 		return nothing{}, ctx.Err()
 	})
-	addTool(w.server, ScopeRead, &mcp.Tool{Name: "fall"}, func(context.Context, *caller, nothing) (nothing, error) { panic("over") })
+	addTool(w.server, ScopeRead, reading("fall"), func(context.Context, *caller, nothing) (nothing, error) { panic("over") })
 	alice, bob := w.token(nil), w.token(map[string]any{"sub": "bob-id"})
 	var answers sync.WaitGroup
 	for range maxCalls {
@@ -683,6 +735,7 @@ func TestNew(t *testing.T) {
 	for what, forget := range map[string]func(*Config){
 		"players": func(c *Config) { c.Players = nil }, "grants": func(c *Config) { c.Grants = nil },
 		"views": func(c *Config) { c.Views = nil }, "a catalogue": func(c *Config) { c.Catalogue = nil },
+		"budgets": func(c *Config) { c.Budgets = nil }, "a log": func(c *Config) { c.Log = nil }, "metrics": func(c *Config) { c.Metrics = nil },
 		"goods in the catalogue": func(c *Config) { c.Catalogue = []byte(`{}`) },
 		"keys in the catalogue":  func(c *Config) { c.Catalogue = bytes.ReplaceAll(c.Catalogue, []byte(`"key"`), []byte(`"name"`)) },
 	} {
@@ -701,7 +754,7 @@ func FuzzAuthorization(f *testing.F) {
 	now := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 	server, err := New(Config{
 		URL: testURL, Issuer: issuer.URL, PublicURL: testGame, Players: nobody{}, Grants: nobody{}, Views: nobody{}, Orders: nobody{}, Chats: nobody{},
-		Catalogue: mcptest.Catalogue(), Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
+		Budgets: mcptest.Unlimited{}, Log: mcptest.Unlimited{}, Metrics: mcptest.Unlimited{}, Catalogue: mcptest.Catalogue(), Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
 		HasAccess: func(context.Context, store.UserID, time.Time) (bool, error) { panic("a token was accepted") },
 	})
 	if err != nil {

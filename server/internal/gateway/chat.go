@@ -297,19 +297,20 @@ func chatResult(err error) pb.ChatResultCode {
 
 // Say writes a message for an agent of a player. The limits, the checks of the text, the sanctions of moderators and the readers
 // are those of a socket, and the player sees the message at the browser too. Nobody is told that an agent wrote it. Repeating a
-// message with the same ID stores nothing more. The errors are ErrNotHere, ErrNoSeat, ErrCommandID, ErrNotAllowed and ErrIDUsed.
+// message with the same ID stores nothing more. The errors are ErrNotHere, ErrNoSeat, ErrCommandID, ErrNotAllowed,
+// ErrIDUsed and a *Spent.
 func (g *Gateway) Say(ctx context.Context, at AgentSeat, clientID string, say *pb.SendChat) (pb.ChatResultCode, error) {
 	running, seat, err := g.find(at)
 	if err != nil {
 		return 0, err
 	}
-	allowed := g.config.Limits.Agent(at.Match, seat) && g.config.Limits.AgentChat(at.Match, seat)
+	limited := g.config.Limits.Agent(at.Match, seat, BudgetChat)
 	id, ok := parseID(clientID)
 	switch {
 	case !ok:
 		return 0, ErrCommandID
-	case !allowed:
-		return pb.ChatResultCode_CHAT_RESULT_CODE_RATE_LIMITED, nil
+	case limited != nil:
+		return 0, limited
 	}
 	g.mu.Lock()
 	r := g.enterRoom(at.Match)

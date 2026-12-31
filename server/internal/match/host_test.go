@@ -43,7 +43,9 @@ type memory struct {
 	prunable []int
 	prunings int
 	// expired are the matches that ended long ago, with what each call of ClearMatch removes, and clearings the calls.
-	expired   map[store.MatchID][]store.Cleared
+	expired map[store.MatchID][]store.Cleared
+	// oldCalls has how many entries of the log of agents each call of PruneAgentCalls removes.
+	oldCalls  []int
 	clearings []store.MatchID
 	// visits holds the last visits, by seat.
 	visits map[int]int64
@@ -296,6 +298,18 @@ func (s *memory) ClearMatch(_ context.Context, id store.MatchID) (store.Cleared,
 	}
 	removed := s.expired[id][0]
 	s.expired[id] = s.expired[id][1:]
+	return removed, nil
+}
+
+// PruneAgentCalls removes one of the numbers that the test put there.
+func (s *memory) PruneAgentCalls(context.Context) (int, error) {
+	end, err := s.begin("prune calls")
+	defer end()
+	if err != nil || len(s.oldCalls) == 0 {
+		return 0, err
+	}
+	removed := s.oldCalls[0]
+	s.oldCalls = s.oldCalls[1:]
 	return removed, nil
 }
 

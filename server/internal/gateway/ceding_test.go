@@ -59,7 +59,7 @@ func (f *fakeStore) AskPlayer(_ context.Context, n store.NewAgentRequest) (store
 	case n.Right.Grant != "grant":
 		return store.AgentRequest{}, store.ErrNotFound
 	case waiting >= store.MaxWaiting:
-		return store.AgentRequest{}, store.ErrTooManyRequests
+		return store.AgentRequest{}, &store.TooManyRequests{Wait: 7 * time.Hour}
 	}
 	f.asked = append(f.asked, store.AgentRequest{
 		ID: commandID(900 + len(f.asked)), Match: n.Match, Client: n.ID.String(), Payload: n.Payload, Shown: n.Shown,
@@ -231,13 +231,13 @@ func TestCedingThatIsNotConfirmed(t *testing.T) {
 			s.wantHeld("asked", propose(20+n, "ming_china", vassalage(sender)), store.RequestWaiting)
 			time.Sleep(time.Minute)
 		}
-		s.wantOrder("too many", <-s.orderSoon(propose(30, "ming_china", vassalage(sender))), 0, 0, 0, ErrTooManyRequests)
+		s.wantSpent("too many", (<-s.orderSoon(propose(30, "ming_china", vassalage(sender)))).err, BudgetRequests, 7*time.Hour)
 		resign := treaty(31, &pb.Command{Intention: &pb.Command_Resign{Resign: &pb.Resign{}}})
 		s.wantOrder("resign", <-s.orderSoon(resign), 0, 0, 0, ErrPlayerOnly)
-		s.wantOrder("tries cost", <-s.orderSoon(propose(32, "ming_china", vassalage(sender))), 0, 0, 0, ErrTooManyRequests)
+		s.wantSpent("tries cost", (<-s.orderSoon(propose(32, "ming_china", vassalage(sender)))).err, BudgetRequests, 7*time.Hour)
 		for s.gateway.config.Limits.Preview(matchID, 1) {
 		}
-		s.wantOrder("too fast", <-s.orderSoon(propose(33, "ming_china", vassalage(sender))), 33, codeRateLimited, 0, nil)
+		s.wantSpent("too fast", (<-s.orderSoon(propose(33, "ming_china", vassalage(sender)))).err, BudgetDryRuns, previewEvery)
 		time.Sleep(time.Minute)
 		if len(s.sources()) > 0 {
 			t.Error("a command is in the log")
