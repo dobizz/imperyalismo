@@ -88,9 +88,19 @@ export async function playServer(
     }),
   );
   await page.route("**/api/nations", (route) => route.fulfill({ json: { nations } }));
-  await page.route("**/ticket", (route) => route.fulfill({ status: 201, json: { ticket: "t" } }));
+  // The requests that wait while the connection is lost.
+  let waiting: (() => Promise<void>)[] | undefined;
+  await page.route("**/ticket", async (route) => {
+    const answer = () => route.fulfill({ status: 201, json: { ticket: "t" } });
+    if (waiting) {
+      waiting.push(answer);
+    } else {
+      await answer();
+    }
+  });
   const open = new Set<WebSocketRoute>();
   let sockets = 0;
+  let pings = 0;
   const commands: Command["intention"][] = [];
   await page.routeWebSocket(/\/ws\/matches\//, (socket) => {
     sockets++;
@@ -108,6 +118,13 @@ export async function playServer(
         );
         return;
       }
+      if (sent.case === "ping") {
+        pings++;
+        // The client gives up a connection that says nothing for 15 seconds, which a test on a slow machine takes.
+        const { nonce } = sent.value;
+        socket.send(Buffer.from(encodeMessage({ case: "pong", value: { nonce, tick: 101 } })));
+        return;
+      }
       if (sent.case !== "hello") {
         return;
       }
@@ -121,6 +138,19 @@ export async function playServer(
         socket.send(bytes);
       }
     },
+    /** The connection is lost, and stays lost until {@link reconnect}. */
+    async disconnect() {
+      waiting = [];
+      await Promise.all([...open].map((socket) => socket.close()));
+      open.clear();
+    },
+    async reconnect() {
+      const answers = waiting ?? [];
+      waiting = undefined;
+      await Promise.all(answers.map((answer) => answer()));
+    },
+    /** How often the client has asked for a sign of life. */
+    pings: () => pings,
     /** What the player has ordered so far. */
     commands,
     /** How many sockets were opened so far, and how many still are. */

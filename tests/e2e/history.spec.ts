@@ -1,4 +1,4 @@
-import { expect, nationsByLength, test } from "./fixtures";
+import { expect, nationsByLength, paintedBoxes, test } from "./fixtures";
 import { call, player } from "./players";
 
 const SECOND = 1000;
@@ -61,9 +61,8 @@ test("a player reads a historical event, decides, and finds it among the past on
     await page.setViewportSize({ width, height: 844 });
     expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
     // The panel begins below the match bar, which has one button more now.
-    const bar = await page.locator(".match-bar").boundingBox();
-    const top = (await panel.boundingBox())?.y ?? 0;
-    expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top);
+    const boxes = await paintedBoxes(page);
+    expect(boxes.bar.bottom).toBeLessThanOrEqual(boxes.panel.top);
     await page.screenshot({ path: testInfo.outputPath(`question-${name}.png`) });
   }
   await page.setViewportSize({ width: 390, height: 844 });
