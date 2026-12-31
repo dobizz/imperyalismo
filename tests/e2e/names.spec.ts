@@ -1,6 +1,7 @@
 import { expect, nationsByLength, test, tick } from "./fixtures";
 import { look } from "./look";
 import { call, player } from "./players";
+import { calmLoadedMap } from "./tour";
 
 const SECOND = 1000;
 const PATIENCE = 30 * SECOND;
@@ -38,6 +39,7 @@ test("in a match a name of each kind opens its page, and the match goes on", asy
   const dialog = page.getByRole("dialog", { name: "Encyclopedia" });
   await expect(button("Economy")).toBeVisible({ timeout: PATIENCE });
   await expect(page.getByText("Loading the map…")).toHaveCount(0);
+  await calmLoadedMap(page);
   // A new map would be another element.
   await page
     .locator("canvas")

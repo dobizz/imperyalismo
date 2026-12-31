@@ -351,13 +351,19 @@ export async function enterMatch(page: Page, { id = ID, language = "" } = {}) {
 type Look = (name: string) => Promise<void>;
 
 /**
- * Makes the map draw twice a second only. Without a graphics card it takes most of the time of a test, and these look at what
- * lies over it.
+ * Makes the map draw twice a second only. Without a graphics card it takes most of the time of a test: each call to the page
+ * waits for the frame that is being drawn, and a click for several. For tests that look at what lies over the map.
  */
 export const calmMap = (page: Page) =>
   page.evaluate(() => {
     window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 500);
   });
+
+/** The same, once the map of a match is there. A page that is loaded again draws as often as before, so call it again. */
+export async function calmLoadedMap(page: Page) {
+  await page.locator('[data-testid="minimap-view"]').first().waitFor({ timeout: 60_000 });
+  await calmMap(page);
+}
 
 const press = (page: Page, key: string) => page.keyboard.press(key);
 

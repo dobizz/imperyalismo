@@ -1,5 +1,6 @@
 import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import { chooseName, expect, nextMinute, signIn, test } from "./fixtures";
+import { calmLoadedMap } from "./tour";
 
 // The economy moves once a minute, and the server of this test builds a farm in one of them.
 const MINUTE = 60_000;
@@ -84,6 +85,7 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   await chooseName(page, "Lapulapu");
   const views = await lateViews(page);
   await page.goto(`/match/${await startMatch(page, baseURL ?? "")}`);
+  await calmLoadedMap(page);
 
   await button(page, "Economy").click({ timeout: 30_000 });
   const panel = page.getByRole("region", { name: "Economy" });

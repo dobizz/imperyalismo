@@ -1,5 +1,6 @@
 import { expect, nationsByLength, paintedBoxes, test } from "./fixtures";
 import { call, player } from "./players";
+import { calmLoadedMap } from "./tour";
 
 const SECOND = 1000;
 const PATIENCE = 30 * SECOND;
@@ -28,6 +29,7 @@ test("a player reads a historical event, decides, and finds it among the past on
   await call(page, origin, "put", `/api/matches/${id}/nation`, { nation });
   await call(page, origin, "post", `/api/matches/${id}/start`);
   await page.goto(`/match/${id}`);
+  await calmLoadedMap(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
 
   await button("Knowledge").click({ timeout: PATIENCE });

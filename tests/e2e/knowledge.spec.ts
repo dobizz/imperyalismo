@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { chooseName, expect, signIn, test } from "./fixtures";
 import { call } from "./players";
+import { calmLoadedMap } from "./tour";
 
 // Research moves once a minute. The player gets any nation, so the test takes whatever that one can
 // research and steal.
@@ -57,6 +58,7 @@ test("a player researches a technology and sends a spy to steal one", async ({
   });
   await call(page, origin, "post", `/api/matches/${id}/start`);
   await page.goto(`/match/${id}`);
+  await calmLoadedMap(page);
 
   await button(page, "Knowledge").click({ timeout: PATIENCE });
   const panel = page.getByRole("region", { name: "Knowledge" });
