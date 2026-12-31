@@ -147,8 +147,12 @@ func (o agentOrders) Say(ctx context.Context, at mcpserver.Acting, id string, sa
 
 // Talk returns what the browser of the player gets of the chat.
 func (o agentOrders) Talk(ctx context.Context, at mcpserver.Seat) (mcpserver.Talk, error) {
-	history, nation, names, err := o.gateway.Talk(ctx, gateway.AgentSeat{Match: at.Match, User: at.User, No: at.No})
-	return mcpserver.Talk{Nation: nation, History: history, Names: names}, orderError(err)
+	talk, err := o.gateway.Talk(ctx, gateway.AgentSeat{Match: at.Match, User: at.User, No: at.No})
+	writers := make([]mcpserver.Writer, len(talk.Writers))
+	for i, w := range talk.Writers {
+		writers[i] = mcpserver.Writer(w)
+	}
+	return mcpserver.Talk{Nation: talk.Nation, History: talk.History, Writers: writers}, orderError(err)
 }
 
 func agentSeat(at mcpserver.Acting) gateway.AgentSeat {

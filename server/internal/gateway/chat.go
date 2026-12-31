@@ -160,29 +160,48 @@ func viewHistory(seats []store.Seat, known store.Chat) *pb.ChatHistory {
 	return history
 }
 
-// Talk returns what the browser of a player would get of the chat with a new connection, for an agent of the player, with the key
-// of the player's nation and the names of the players by their nations. The names are those of the seat list: none for a bot.
-// Right is not needed. It does not wait for the lock of the room, so no agent can hold up those who write. The errors are
-// ErrNotHere and ErrNoSeat.
-func (g *Gateway) Talk(ctx context.Context, at AgentSeat) (history *pb.ChatHistory, nation string, names map[string]string, err error) {
+// Talk is the chat of a match for an agent of a player.
+type Talk struct {
+	// Nation is the key of the player's nation.
+	Nation string
+	// History is what the browser of the player would get with a new connection.
+	History *pb.ChatHistory
+	// Writers has who wrote each message of the history.
+	Writers []Writer
+}
+
+// Writer is who wrote a message. The seat does not say it: a player can leave, and another one take over the nation.
+type Writer struct {
+	// Own says that it was the player who reads.
+	Own bool
+	// Name is the display name from the seat list, or empty if the writer has none or does not play the nation any more.
+	Name string
+}
+
+// Talk returns the chat for an agent. Right is not needed. It does not wait for the lock of the room, so no agent can hold up those
+// who write. The errors are ErrNotHere and ErrNoSeat.
+func (g *Gateway) Talk(ctx context.Context, at AgentSeat) (Talk, error) {
 	running, _, err := g.find(at)
 	if err != nil {
-		return nil, "", nil, err
+		return Talk{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
 	known, err := g.config.Store.Chat(ctx, at.Match, at.User, historyLength)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("read the chat for an agent: %w", err)
+		return Talk{}, fmt.Errorf("read the chat for an agent: %w", err)
 	}
 	seats := running.Seats()
-	names = map[string]string{}
-	for _, s := range seats {
-		if s.Controller == store.ControllerHuman && s.PlayerName != "" {
-			names[s.Nation] = s.PlayerName
+	writers := make([]Writer, len(known.Messages))
+	for i, m := range known.Messages {
+		writers[i].Own = m.Author == at.User
+		for _, s := range seats {
+			if s.No == m.Sender && s.User == m.Author && s.Controller == store.ControllerHuman {
+				writers[i].Name = s.PlayerName
+			}
 		}
 	}
-	return viewHistory(seats, known), nationOf(seats, at.No), names, nil
+	return Talk{Nation: nationOf(seats, at.No), History: viewHistory(seats, known), Writers: writers}, nil
 }
 
 // tell sends something about the chat. A client that does not take it in time is cut off.

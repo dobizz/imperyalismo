@@ -52,7 +52,7 @@ func (w *world) plant(text string) {
 			{AgentSeat: store.AgentSeat{Match: "a", No: 1, Scopes: Scopes()}, Name: text, Status: store.StatusRunning},
 			{AgentSeat: store.AgentSeat{Match: "b", No: 1, Scopes: Scopes()}, Name: text, Status: store.StatusRunning},
 		}
-		w.talk = Talk{Nation: "venice", Names: map[string]string{"venice": text, "ming_china": text}, History: &pb.ChatHistory{Muted: []string{"france"}, Messages: []*pb.ChatMessage{
+		w.talk = Talk{Nation: "venice", Writers: []Writer{{Name: text}, {Own: true, Name: text}}, History: &pb.ChatHistory{Muted: []string{"france"}, Messages: []*pb.ChatMessage{
 			{Sender: "ming_china", Body: text, SentAt: 5}, {Sender: "venice", Recipient: "ming_china", Body: text, SentAt: 5},
 		}}}
 	})
@@ -454,7 +454,7 @@ func TestMessagesInPages(t *testing.T) {
 	}
 	show := func() {
 		w.change(func() {
-			w.talk = Talk{Nation: "venice", History: &pb.ChatHistory{Messages: slices.Clone(history.GetMessages())}}
+			w.talk = Talk{Nation: "venice", History: &pb.ChatHistory{Messages: slices.Clone(history.GetMessages())}, Writers: make([]Writer, len(history.GetMessages()))}
 		})
 	}
 	show()

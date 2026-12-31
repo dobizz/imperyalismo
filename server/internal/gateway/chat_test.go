@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -59,7 +60,7 @@ func (f *fakeStore) SaveChat(ctx context.Context, _ store.MatchID, user store.Us
 		f.mu.Unlock()
 		return store.ChatMessage{}, "", err
 	}
-	m := store.ChatMessage{Sender: own.No, Recipient: recipient, Body: body, SentAt: time.Now()}
+	m := store.ChatMessage{Sender: own.No, Author: user, Recipient: recipient, Body: body, SentAt: time.Now()}
 	f.chat.messages = append(f.chat.messages, fakeMessage{ChatMessage: m, from: user, to: other.User})
 	f.mu.Unlock()
 	if hold != nil {
@@ -506,30 +507,57 @@ func TestAnAgentReadsTheChat(t *testing.T) {
 		}
 		wantTalk := func(when string, muted []string, lines ...string) {
 			t.Helper()
-			history, nation, names, err := s.gateway.Talk(t.Context(), aliceAgent)
+			talk, err := s.gateway.Talk(t.Context(), aliceAgent)
 			var got []string
-			for _, m := range history.GetMessages() {
-				got = append(got, line(m))
+			for i, m := range talk.History.GetMessages() {
+				by := talk.Writers[i]
+				got = append(got, fmt.Sprintf("%s (%s, %t)", line(m), by.Name, by.Own))
 			}
-			if err != nil || !slices.Equal(got, lines) || nation != aliceNation || !slices.Equal(history.GetMuted(), muted) {
-				t.Errorf("%s: %q for %s, muted %v, %v", when, got, nation, history.GetMuted(), err)
-			}
-			if len(names) != 2 || names[bobNation] != "Name of ming_china" || names[aliceNation] != "Name of venice" {
-				t.Errorf("%s: the names are %v", when, names)
+			if err != nil || !slices.Equal(got, lines) || talk.Nation != aliceNation || !slices.Equal(talk.History.GetMuted(), muted) {
+				t.Errorf("%s: %q for %s, muted %v, %v", when, got, talk.Nation, talk.History.GetMuted(), err)
 			}
 		}
-		wantTalk("before a mute", nil, "ming_china>: to all", "ming_china>venice: to alice", "spain>: from carol")
+		wantTalk("before a mute", nil, "ming_china>: to all (Name of ming_china, false)", "ming_china>venice: to alice (Name of ming_china, false)", "spain>: from carol (, false)")
 		alice.say(mute(1, bobNation, true))
 		synctest.Wait()
-		wantTalk("after a mute", []string{bobNation}, "spain>: from carol")
+		wantTalk("after a mute", []string{bobNation}, "spain>: from carol (, false)")
+
+		// Alice writes, and then has the nation in which carol wrote: that is still not hers, and has no name.
+		if _, _, err := s.store.SaveChat(t.Context(), matchID, "alice", 0, "from alice"); err != nil {
+			t.Fatal(err)
+		}
+		wantTalk("after her own", []string{bobNation}, "spain>: from carol (, false)", "venice>: from alice (Name of venice, true)")
+		changed := s.match.Seats()
+		s.store.set(func() {
+			for i := range s.store.chat.messages {
+				if m := &s.store.chat.messages[i]; m.Body == "from carol" {
+					m.Sender = 1
+				}
+			}
+		})
+		wantTalk("after a takeover", []string{bobNation}, "venice>: from carol (, false)", "venice>: from alice (Name of venice, true)")
+		for i := range changed {
+			if changed[i].No == 5 {
+				changed[i].User, changed[i].PlayerName = "dora", "Dora"
+			}
+		}
+		s.store.set(func() {
+			for i := range s.store.chat.messages {
+				if m := &s.store.chat.messages[i]; m.Body == "from carol" {
+					m.Sender = 5
+				}
+			}
+		})
+		s.match.set(changed)
+		wantTalk("after a takeover by another", []string{bobNation}, "spain>: from carol (, false)", "venice>: from alice (Name of venice, true)")
 
 		for want, at := range map[error]AgentSeat{ErrNotHere: {Match: "another", User: "alice", No: 1}, ErrNoSeat: {Match: matchID, User: "alice", No: 2}} {
-			if _, _, _, err := s.gateway.Talk(t.Context(), at); !errors.Is(err, want) {
+			if _, err := s.gateway.Talk(t.Context(), at); !errors.Is(err, want) {
 				t.Errorf("%+v: %v", at, err)
 			}
 		}
 		s.store.set(func() { s.store.chat.err = errors.New("no database") })
-		if _, _, _, err := s.gateway.Talk(t.Context(), aliceAgent); err == nil {
+		if _, err := s.gateway.Talk(t.Context(), aliceAgent); err == nil {
 			t.Error("no error without a database")
 		}
 	})

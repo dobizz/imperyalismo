@@ -236,7 +236,7 @@ No other tool has any, not in answers, dry runs or errors, nor when an order wai
 `get_messages` returns what the browser of the player would get with a new connection, through the same code (`gateway.Talk`) and the same query, and nothing earlier: the newest 100 messages to everyone or between the player and one other, without those of nations that the player has muted, and none after the nation has lost.
 
 - **The newest come first,** so an agent that follows the chat asks with a small `limit`.
-- **`from` and `to`** are keys of nations. The name is that of the player who has the nation now, as in the seat list. Bots have none.
+- **`from` and `to`** are keys of nations. Whoever joins late takes over a nation, and can read what the player before wrote to everyone from it. So `written_by` goes by the account and not by the nation: only what the agent's own player wrote is `your_player`. The name comes from the seat list, and is left out if the writer does not play the nation any more, because it would be that of somebody else.
 - **Nothing is counted.** The answer does not say how many messages there are, whom the player has muted, or that something is left out. Nothing says who has muted the player, as in the browser. A cursor has the time of the last message and its number among those of the same second that the player can read, not an ID of the database, whose gaps would tell of the messages of others.
 - **While pages are read,** new messages change nothing on the older pages. Only if more than 100 have been written, or the player ends a mute, in the middle of a second that a page ended in, can a message be there twice or be missing.
 - **It is no contact** of the player, and needs the match to run.

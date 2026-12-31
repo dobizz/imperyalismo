@@ -17,8 +17,16 @@ type Talk struct {
 	Nation string
 	// History is the message that a new socket of the player would get.
 	History *pb.ChatHistory
-	// Names has the display names of those who have the nations now, by the key of the nation.
-	Names map[string]string
+	// Writers has who wrote each message of the history.
+	Writers []Writer
+}
+
+// Writer is who wrote a message. The nation does not say it: a player can leave, and another one take over the nation.
+type Writer struct {
+	// Own says that it was the player whom the agent plays for.
+	Own bool
+	// Name is the display name of the writer, or empty if there is none or the writer does not play the nation any more.
+	Name string
 }
 
 // Chats has the messages of the matches that run here. It returns ErrNotRunning and ErrNoSeat.
@@ -54,10 +62,10 @@ func addMessagesTool(s *Server) {
 			"nation": text("the key of your nation"),
 			"messages": map[string]any{"type": "array", "items": map[string]any{
 				"type": "object", "additionalProperties": false, "required": []string{"from", "to", "sent_at", "untrusted_body"}, "properties": map[string]any{
-					"from":                  text("the key of the nation that wrote it"),
+					"from":                  text("the key of the nation that wrote it. Another player may have had it then, also your own: see written_by"),
 					"to":                    text("the key of the nation that it is for, or " + everyone),
 					"sent_at":               text("when it was sent"),
-					"untrusted_sender_name": marked("the name of the player who has that nation now; not there for a bot, or if none is chosen"),
+					"untrusted_sender_name": marked("the name of the player who wrote it; not there if that player has left the nation or has chosen none"),
 					"untrusted_body":        marked("the message"),
 				},
 			}},
@@ -87,7 +95,7 @@ func lines(talk Talk) []entry {
 		}
 		entries[i] = entry{list: "messages", key: fmt.Sprintf("%020d%s%05d", math.MaxInt64-second, separator, historyMost-same), value: func() any {
 			by, to := byOther, m.GetRecipient()
-			if m.GetSender() == talk.Nation {
+			if talk.Writers[i].Own {
 				by = byPlayer
 			}
 			if to == "" {
@@ -95,7 +103,7 @@ func lines(talk Talk) []entry {
 			}
 			return line{
 				From: m.GetSender(), To: to, SentAt: time.Unix(m.GetSentAt(), 0).UTC().Format(time.RFC3339),
-				Name: mark(talk.Names[m.GetSender()], by, mostName), Body: mark(m.GetBody(), by, mostBody),
+				Name: mark(talk.Writers[i].Name, by, mostName), Body: mark(m.GetBody(), by, mostBody),
 			}
 		}}
 	}

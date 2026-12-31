@@ -387,7 +387,7 @@ func (s *Store) Evidence(ctx context.Context, moderator, account UserID, id Matc
 		}
 		// A private message is for two accounts only. The one who reports it is one of them.
 		rows, _ = tx.Query(ctx, `
-			SELECT c.sender_seat, coalesce(c.recipient_seat, 0), c.body, c.created_at FROM chat_messages c
+			SELECT c.sender_seat, coalesce(c.sender_user_id::text, ''), coalesce(c.recipient_seat, 0), c.body, c.created_at FROM chat_messages c
 			WHERE c.match_id = $1 AND c.sender_user_id = $2 AND (c.recipient_seat IS NULL OR EXISTS (
 				SELECT FROM player_reports r WHERE r.match_id = c.match_id AND r.reported_id = $2 AND r.reporter_id = c.recipient_user_id))
 			ORDER BY c.id DESC LIMIT $3`, id, account, maxCaseMessages)
