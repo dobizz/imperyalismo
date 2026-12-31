@@ -413,6 +413,7 @@ func TestAnAgentWrites(t *testing.T) {
 		}
 		alice, _ := s.join("alice")
 		bob, _ := s.join("bob")
+		synctest.Wait() // Until both have the history, or the message could come with it.
 		say("to one", 2, "ming_china", "a\nsecret", done, nil)
 		for name, p := range map[string]*player{"alice": alice, "bob": bob} {
 			got := p.until("what the agent wrote", func(m *pb.ServerMessage) bool { return m.GetChatMessage() != nil }).GetChatMessage()
