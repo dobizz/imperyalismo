@@ -70,9 +70,9 @@ A paid way to let your own AI agent play for you.
 
 ## P12-09: Full agent match
 
-- [ ] Done
+- [x] Done
 - **Depends on:** P12-06, P12-07, P12-08
-- **Files:** `tests/e2e`
+- **Files:** `server/cmd/gameserver/agentmatch_test.go`
 - **Do:** Script an MCP client through an accelerated match without any model.
 - **Verify:** It completes, and its log replays to the same hash.
 

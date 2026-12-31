@@ -65,6 +65,7 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make migrate-down` | Rolls back the newest migration |
 | `make identity` | Sets up Google and Microsoft sign-in in Keycloak, and the login of agents if `MCP_URL` is set |
 | `make agents` | Connects a real MCP client to a server and a Keycloak of its own. Needs internet access |
+| `make agent-match` | Lets three agents without a model play a match of 70 minutes through `/mcp`, and replays its log |
 | `make test` | Runs all unit tests |
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |

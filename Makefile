@@ -207,6 +207,11 @@ hostile: test-database ## Attack a server of its own on this computer with forge
 	done; \
 	for pid in $$pids; do wait $$pid || code=1; done; exit $$code
 
+.PHONY: agent-match
+# `check` has the same with 5 minutes, in which nothing happens that comes once an hour. At most 10080 minutes, which are 7 days.
+agent-match: test-database ## Let three agents without a model play a match of 70 minutes through /mcp, and replay its log. Takes about 80 seconds
+	cd server && AGENT_MATCH_MINUTES=$(or $(AGENT_MATCH_MINUTES),70) go test -count=1 -v -timeout 12h -run '^TestAgentsPlayAWholeMatch$$' ./cmd/gameserver
+
 .PHONY: agents
 # Not in `check`, because it downloads the client. See tests/agents/README.md.
 agents: test-database ## Connect a real MCP client to a game server and a Keycloak of its own. Takes about a minute

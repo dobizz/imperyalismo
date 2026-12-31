@@ -535,6 +535,16 @@ The player sees on the page `/agents` what each agent did in each match. The tab
 - **A flood** of refused calls is part of `make hostile`.
 - **A real client** is told to wait, waits and succeeds in `make agents`.
 
+## A whole match
+
+`TestAgentsPlayAWholeMatch` in `server/cmd/gameserver` lets agents without a model play a match from its start to its results. It is part of `make check`.
+
+- **Who plays:** three players, each with an agent on a seat of their own, and a bot. Each agent is the client of the official Go SDK with a fixed plan. It finds the match with `list_matches`, and knows nothing of it but the answers of the tools.
+- **What they do:** build, train, trade, research, recruit, march, set standing orders, write and read messages, declare war and ask for a peace conference. One becomes the vassal of another, which its player confirms. Another one offers the same, and its player declines.
+- **How it is fast:** the whole server runs on a clock that goes on as soon as nobody has anything to do. That clock drives the ticks and the [limits](#limits) alike, so an agent has as many calls for each tick as in the game, and nothing is turned off. The agents never pause by themselves. The one thing that is easier than in the game is that archers cost only grain and are trained in a minute, as in all tests of the whole server. The agents are refused hundreds of times, wait exactly as long as the answer says, and the next try must work.
+- **How long it is:** 5 minutes of play, because a match of 7 days has 3 million ticks. What happens once an hour or once a day does not happen in it. `make agent-match` plays 70 minutes, and more with `AGENT_MATCH_MINUTES`.
+- **What is compared,** all of it after the end: the [replay](architecture.md#match-lifecycle-and-persistence) gives every recorded hash up to that of the last tick, and does not without the commands of the agents. Each order is in the log of the match with the `source` `mcp` and the tick that the agent was told, and the confirmed one with `web`. The [call log](#call-log) has every call that the agents made, no more and no less.
+
 ## Still open
 
 For the owner to decide:
