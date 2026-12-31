@@ -2518,6 +2518,7 @@ const tryEvery = 10
 func (p *pair) tries() (difference string, ok bool) {
 	p.t.Helper()
 	agent, show := agents().player(fmt.Sprintf("tries-%p", p))
+	defer show(sight{}) // Or the server of all tests would keep both matches until the last pair is done.
 	var answers [2][]delivery
 	for i, s := range []*side{p.plain, p.other} {
 		view, _ := s.View(p.seat)
