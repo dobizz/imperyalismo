@@ -55,7 +55,9 @@ func (s *Store) ExportUser(ctx context.Context, id UserID) ([]byte, error) {
 					'agent_grants', (
 						SELECT coalesce(jsonb_agg(to_jsonb(g) - 'user_id' - 'match_id' || jsonb_build_object('history', (
 							SELECT coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'grant_id' ORDER BY e.created_at, e.id), '[]')
-							FROM agent_grant_events e WHERE e.grant_id = g.id)) ORDER BY g.created_at, g.id), '[]')
+							FROM agent_grant_events e WHERE e.grant_id = g.id), 'requests', (
+							SELECT coalesce(jsonb_agg(to_jsonb(q) - 'id' - 'grant_id' - 'payload' ORDER BY q.created_at, q.id), '[]')
+							FROM agent_requests q WHERE q.grant_id = g.id)) ORDER BY g.created_at, g.id), '[]')
 						FROM agent_grants g WHERE g.match_id = m.id AND g.user_id = u.id),
 					'chat_messages', (
 						SELECT coalesce(jsonb_agg(to_jsonb(c) - 'match_id' - 'sender_user_id' - 'recipient_user_id' ORDER BY c.id), '[]')

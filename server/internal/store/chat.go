@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -31,6 +32,62 @@ type Chat struct {
 // the match is not running, the player controls no seat in it, or there is no such other seat. A seat whose nation has
 // lost counts as none. It returns ErrMuted if a moderator has forbidden the player to write.
 func (s *Store) SaveChat(ctx context.Context, match MatchID, user UserID, recipient int, body string) (ChatMessage, UserID, error) {
+	return s.saveChat(ctx, match, user, nil, recipient, body)
+}
+
+// AgentMessage says that an agent writes a message for its player.
+type AgentMessage struct {
+	Right AgentRight
+	// ID is what the agent chose, so that it can repeat a call.
+	ID CommandID
+}
+
+var (
+	// ErrNotGranted reports an agent whose grant does not count any more.
+	ErrNotGranted = errors.New("the grant of the agent does not count any more")
+	// ErrSaidOther reports an ID with which the player's agent has written something else. Nothing is stored.
+	ErrSaidOther = errors.New("the ID belongs to another message")
+	// ErrSaid reports an ID with which it has written the same. Nothing more is stored.
+	ErrSaid = errors.New("the message is stored already")
+)
+
+// SaveAgentChat is SaveChat for a message that an agent of the player writes. Nobody who reads the chat learns that. It asks for the
+// grant in the same statement as SaveCommands does. Besides the errors of SaveChat it returns those above.
+func (s *Store) SaveAgentChat(
+	ctx context.Context, match MatchID, user UserID, from AgentMessage, recipient int, body string,
+) (ChatMessage, UserID, error) {
+	return s.saveChat(ctx, match, user, &from, recipient, body)
+}
+
+// writtenBefore returns nil unless the player has a message with the ID.
+func (s *Store) writtenBefore(ctx context.Context, match MatchID, user UserID, id CommandID, recipient int, body string) error {
+	var same bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT coalesce(recipient_seat, 0) = $4 AND body = $5 FROM chat_messages
+		WHERE match_id = $1 AND sender_user_id = $2 AND client_message_id = $3`, match, user, id.String(), recipient, body).Scan(&same)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return wrap("find chat message", err)
+	case same:
+		return ErrSaid
+	}
+	return ErrSaidOther
+}
+
+func (s *Store) saveChat(
+	ctx context.Context, match MatchID, user UserID, agent *AgentMessage, recipient int, body string,
+) (ChatMessage, UserID, error) {
+	var id, grant *string
+	scopes := []string{}
+	if agent != nil {
+		if err := s.writtenBefore(ctx, match, user, agent.ID, recipient, body); err != nil {
+			return ChatMessage{}, "", err
+		}
+		text := agent.ID.String()
+		id, grant, scopes = &text, &agent.Right.Grant, agent.Right.Scopes
+	}
 	m := ChatMessage{Recipient: recipient, Body: body}
 	var reader UserID
 	var muted bool
@@ -41,20 +98,41 @@ func (s *Store) SaveChat(ctx context.Context, match MatchID, user UserID, recipi
 	if muted {
 		return ChatMessage{}, "", ErrMuted
 	}
+	granted := false
+	var sender *int
+	var sentAt *time.Time
+	var to *string
 	err := s.pool.QueryRow(ctx, `
-		INSERT INTO chat_messages (match_id, sender_seat, sender_user_id, recipient_seat, recipient_user_id, body)
-		SELECT m.id, s.seat_no, s.user_id, r.seat_no, CASE WHEN r.controller = 'human' THEN r.user_id END, $4
+		WITH granted AS (
+			SELECT g.id FROM agent_grants g JOIN matches m ON m.id = g.match_id
+				JOIN match_seats s ON s.match_id = m.id AND s.user_id = g.user_id
+			WHERE g.id::text = $6 AND g.match_id = $1 AND g.user_id = $2 AND g.scopes @> $7 AND `+agentMayPlay+` FOR SHARE OF g
+		), saved AS (
+		INSERT INTO chat_messages (match_id, sender_seat, sender_user_id, recipient_seat, recipient_user_id, body, client_message_id)
+		SELECT m.id, s.seat_no, s.user_id, r.seat_no, CASE WHEN r.controller = 'human' THEN r.user_id END, $4, $5
 		FROM matches m
 		JOIN match_seats s ON s.match_id = m.id AND s.user_id = $2 AND s.controller = 'human' AND s.eliminated_tick IS NULL
 		LEFT JOIN match_seats r ON r.match_id = m.id AND r.seat_no = $3 AND r.seat_no <> s.seat_no
 			AND r.eliminated_tick IS NULL
 		WHERE m.id = $1 AND m.status = 'running' AND ($3 = 0 OR r.seat_no IS NOT NULL)
-		RETURNING sender_seat, created_at, coalesce(recipient_user_id::text, '')`,
-		match, user, recipient, body).Scan(&m.Sender, &m.SentAt, &reader)
-	if errors.Is(err, pgx.ErrNoRows) {
+			AND ($6::text IS NULL OR EXISTS (SELECT FROM granted))
+		ON CONFLICT (match_id, sender_user_id, client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
+		RETURNING sender_seat, created_at, coalesce(recipient_user_id::text, '') AS reader)
+		SELECT $6::text IS NULL OR EXISTS (SELECT FROM granted), x.sender_seat, x.created_at, x.reader
+		FROM (SELECT) one LEFT JOIN saved x ON true`,
+		match, user, recipient, body, id, grant, scopes).Scan(&granted, &sender, &sentAt, &to)
+	switch {
+	case err != nil:
+		return ChatMessage{}, "", wrap("save chat message", err)
+	case !granted:
+		return ChatMessage{}, "", ErrNotGranted
+	case sender == nil && agent != nil: // Perhaps two calls with the same ID came at once.
+		return ChatMessage{}, "", cmp.Or(s.writtenBefore(ctx, match, user, agent.ID, recipient, body), ErrNotFound)
+	case sender == nil:
 		return ChatMessage{}, "", ErrNotFound
 	}
-	return m, reader, wrap("save chat message", err)
+	m.Sender, m.SentAt, reader = *sender, *sentAt, UserID(*to)
+	return m, reader, nil
 }
 
 // Chat returns the newest messages that a player may read in a match, up to a number, and the seats that the player
