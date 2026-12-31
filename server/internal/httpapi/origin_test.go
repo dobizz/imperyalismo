@@ -52,11 +52,12 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
-func TestOnlyWebhooksNeedNoOrigin(t *testing.T) {
+func TestOnlyWebhooksAndAgentsNeedNoOrigin(t *testing.T) {
 	for path, want := range map[string]bool{
 		"/api/billing/webhooks/paypal": true, "/api/billing/webhooks/": false, "/api/billing/webhooks": false,
 		"/api/billing/webhooks/paypal/x": false, "/api/billing/webhooks/../checkouts": false,
 		"/api/billing/checkouts": false, "/x/api/billing/webhooks/paypal": false,
+		"/mcp": true, "/mcp/": false, "/mcp/x": false, "/x/mcp": false, "/MCP": false,
 	} {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
 		r.URL.Path = path

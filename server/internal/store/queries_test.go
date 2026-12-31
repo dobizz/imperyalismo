@@ -77,6 +77,17 @@ func TestSignIn(t *testing.T) {
 	}
 	_, err = s.User(t.Context(), unknownUser)
 	wantErr(t, "unknown user", err, store.ErrNotFound)
+
+	alice := store.Identity{Issuer: "https://id.example", Subject: "alice"}
+	if got, err := s.UserOf(t.Context(), alice); err != nil || got != hidden {
+		t.Errorf("UserOf() = %+v, %v", got, err)
+	}
+	for _, unknown := range []store.Identity{{Issuer: alice.Issuer, Subject: "carol"}, {Issuer: "https://third.example", Subject: alice.Subject}, {}} {
+		for range 2 { // The first must not have made an account.
+			_, err = s.UserOf(t.Context(), unknown)
+			wantErr(t, "unknown identity", err, store.ErrNotFound)
+		}
+	}
 }
 
 func TestSimultaneousFirstLoginsShareOneAccount(t *testing.T) {

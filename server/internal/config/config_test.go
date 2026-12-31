@@ -31,6 +31,7 @@ func TestLoad(t *testing.T) {
 		OIDCIssuer:       "https://id.example",
 		OIDCClientID:     "client",
 		OIDCClientSecret: "s3cret",
+		MCPURL:           "https://play.example/mcp",
 		ContentDir:       "/content",
 
 		PayPal:           PayPal{Environment: "live", ClientID: "a", ClientSecret: "b", WebhookID: "c", MerchantID: "d"},
@@ -55,6 +56,7 @@ func TestLoad(t *testing.T) {
 			t.Setenv("OIDC_ISSUER", tt.env.OIDCIssuer)
 			t.Setenv("OIDC_CLIENT_ID", tt.env.OIDCClientID)
 			t.Setenv("OIDC_CLIENT_SECRET", tt.env.OIDCClientSecret.Reveal())
+			t.Setenv("MCP_URL", tt.env.MCPURL)
 			t.Setenv("CONTENT_DIR", tt.env.ContentDir)
 			t.Setenv("PAYPAL_ENVIRONMENT", tt.env.PayPal.Environment)
 			t.Setenv("PAYPAL_CLIENT_ID", tt.env.PayPal.ClientID)

@@ -30,6 +30,11 @@ func withContent(t *testing.T, pool *pgxpool.Pool, logger *slog.Logger, dir stri
 	t.Helper()
 	cfg := testConfig()
 	cfg.ContentDir = dir
+	return serving(t, cfg, pool, logger)
+}
+
+func serving(t *testing.T, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (a *app, stop func()) {
+	t.Helper()
 	cfg.DatabaseURL = config.Secret(pool.Config().ConnString())
 	ctx, cancel := context.WithCancel(t.Context())
 	a, err := newApp(ctx, cfg, logger)

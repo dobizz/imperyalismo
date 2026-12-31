@@ -35,6 +35,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/match/ruleset"
+	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
@@ -49,12 +50,16 @@ import (
 //
 // With HOSTILE_CLOCK=real, which `make hostile` uses for its last part, the clock is real too, and the connections are TCP.
 type arena struct {
-	t        *testing.T
-	app      *app
-	set      *content.Set
-	data     *store.Store
-	public   net.Addr
-	client   *http.Client
+	t      *testing.T
+	app    *app
+	set    *content.Set
+	data   *store.Store
+	public net.Addr
+	client *http.Client
+	// connect opens a connection for an attack that no HTTP client would make.
+	connect func(ctx context.Context) (net.Conn, error)
+	// issuer is where the tokens of agents come from. It is outside of the arena, like the database.
+	issuer   *mcptest.Issuer
 	logs     lockedBuffer
 	stop     func()
 	started  time.Time
@@ -65,6 +70,9 @@ type arena struct {
 	attacked, other            store.Match
 	honest                     []*witness
 }
+
+// arenaAgents is the address of the endpoint for agents, as far as tokens know.
+const arenaAgents = "http://localhost:8080/mcp"
 
 // arenaTime is long enough for whatever has to happen, on a real clock too.
 const arenaTime = 2 * time.Minute
@@ -156,11 +164,13 @@ func inArena(t *testing.T, test func(t *testing.T, a *arena)) {
 // inEmptyArena starts a server without matches.
 func inEmptyArena(t *testing.T, test func(t *testing.T, a *arena)) {
 	t.Helper()
-	databaseURL, contentDir := migrated(t), quickContent(t)
+	databaseURL, contentDir, issuer := migrated(t), quickContent(t), mcptest.NewIssuer()
+	t.Cleanup(issuer.Close)
 	run := func(t *testing.T) {
-		a := &arena{t: t, fakeTime: !realClock()}
+		a := &arena{t: t, issuer: issuer, fakeTime: !realClock()}
 		cfg := testConfig()
 		cfg.DatabaseURL, cfg.ContentDir = config.Secret(databaseURL), contentDir
+		cfg.MCPURL, cfg.OIDCIssuer = arenaAgents, issuer.URL
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var err error
@@ -180,6 +190,7 @@ func inEmptyArena(t *testing.T, test func(t *testing.T, a *arena)) {
 			inMemory(t, a.app.metrics)
 			dial = func(ctx context.Context, _, _ string) (net.Conn, error) { return public.dial(ctx) }
 		}
+		a.connect = func(ctx context.Context) (net.Conn, error) { return dial(ctx, "tcp", a.public.String()) }
 		a.client = &http.Client{Transport: &http.Transport{
 			DisableKeepAlives: true,
 			DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -278,7 +289,7 @@ func (p *player) session() []byte {
 
 func (a *arena) player(name string) *player {
 	a.t.Helper()
-	user, err := a.data.SignIn(a.t.Context(), store.Identity{Issuer: "test", Subject: name}, "")
+	user, err := a.data.SignIn(a.t.Context(), store.Identity{Issuer: a.issuer.URL, Subject: name}, "")
 	if err != nil {
 		a.t.Fatal(err)
 	}

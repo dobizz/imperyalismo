@@ -129,6 +129,14 @@ func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger) (*app, 
 		return nil, fmt.Errorf("set up payments: %w", err)
 	}
 	features = append(features, billing.NewRoutes(payments, login))
+	agents, err := newAgents(cfg, data, logger)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("set up agent access: %w", err)
+	}
+	if agents != nil {
+		features = append(features, agents)
+	}
 	handler := telemetry.Middleware(logger, metrics, httpapi.NewHandler(db, cfg.PublicURL, features...))
 	public, err := listen(ctx, "public", cfg.HTTPAddr, handler, logger)
 	if err != nil {
