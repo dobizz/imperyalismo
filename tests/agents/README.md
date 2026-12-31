@@ -14,6 +14,8 @@ It starts everything itself, on free ports, and removes it at the end: a Keycloa
 | Alice has `mcp_access` | `whoami` answers with her name and `game:read` |
 | Alice starts a tutorial on the website | `get_grant` is refused, `no grant` |
 | She allows the agent | `get_grant` answers with her seat |
+| The page of the game opens its socket, and the agent calls `get_nation_overview` | The stock and the provinces are the same |
+| The agent calls `list_matches` | The tutorial is there |
 | She pauses it, resumes it and revokes it | The next call is refused, answered and refused, with the login that the agent has |
 | At the end | No token in the log of the game server |
 
