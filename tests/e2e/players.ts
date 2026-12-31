@@ -26,7 +26,7 @@ export async function makeModerator(page: Page) {
 /** Lets a signed-in player connect agents, in the database of agents.spec.ts. */
 export async function giveAgentAccess(page: Page) {
   const { account } = await (await page.request.get("/api/account/export")).json();
-  execFileSync(program, ["agents", database("agents"), account.id]);
+  execFileSync(program, ["agents", database("moderation"), account.id]);
 }
 
 /** Makes a match that has not started end after some ticks, of which there are 5 in a second. */
