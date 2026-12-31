@@ -571,6 +571,12 @@ func (t *Treaties) lastNumber(a, b world.NationID) (int, pairNumber) {
 	return place, pair
 }
 
+// LastNumber returns the number of the newest proposal that there ever was between two nations, or 0. All later ones are higher.
+func (t *Treaties) LastNumber(a, b world.NationID) uint32 {
+	_, pair := t.lastNumber(a, b)
+	return pair.last
+}
+
 // pay moves everything or nothing. Any error but ErrCannotPay means that the state cannot be trusted.
 func pay(ledger *economy.Ledger, transfers []economy.Transfer) error {
 	err := ledger.Move(transfers...)

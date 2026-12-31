@@ -11,12 +11,19 @@ import (
 var ErrNotTried = errors.New("this kind of command cannot be tried")
 
 // canBeTried lists the commands that a player may try as often as the limits allow. Their results follow from what the player
-// sees of the own nation, and from which nations the player knows. Before a kind is added here, make sure of that, and add it
-// to TestTryTellsNothingHidden: a command that is given leaves a trace and has a price, and one that is tried does not.
+// sees or knows. Before a kind is added here, make sure of that, and add it to TestTryTellsNothingHidden or
+// TestTryOrdersOfWarAndPeace: a command that is given leaves a trace and has a price, and one that is tried does not.
+//
+// setDemands is not here. Its result tells what a province costs, and so where the capital of the enemy is now, which others
+// can learn only by demands that all who take part see.
 func canBeTried(o order) bool {
 	switch o.(type) {
 	case queueBuilding, moveConstruction, cancelConstruction, trainWorkers, prospect, cancelProspecting,
-		postOffer, cancelOffer, queueResearch, moveResearch, cancelResearch:
+		postOffer, cancelOffer, queueResearch, moveResearch, cancelResearch,
+		moveUnits, stopUnits, attackUnit, patrolUnits, guardUnits, setStance, embarkUnits, disembarkShips,
+		recruitUnit, moveRecruitment, cancelRecruitment, disbandUnit,
+		treatyOrder, declareWar, answerCall, openConference, answerConference,
+		putRule, moveRule, removeRule:
 		return true
 	}
 	return false
