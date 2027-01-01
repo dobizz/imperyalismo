@@ -118,7 +118,7 @@ function Comparison() {
         <tbody>
           {COMPARISON.map(([subject, free, premium]) => (
             <tr key={subject}>
-              <th scope="row">{subject}</th>
+              <th scope="row">{t(subject)}</th>
               <td>{free}</td>
               <td>{premium}</td>
             </tr>

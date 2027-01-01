@@ -3,32 +3,42 @@ import type { EventBridge } from "../../game/bridge";
 import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { PageHeading } from "../lobby/PageHeading";
+import {
+  PAGES,
+  type PageOf,
+  type PanelKey,
+  pageGuide,
+  pageName,
+  panelGuide,
+  panelName,
+} from "./panels";
 import type { Panels } from "./usePanels";
 
 /** The button in the match bar that opens a panel and closes it again. */
 export function PanelButton({
-  name,
+  panel,
   panels,
   button,
   waiting = 0,
 }: {
-  name: string;
+  panel: PanelKey;
   panels: Panels;
   /** How many things in the panel wait for an answer of the player. */
   waiting?: number;
   /** Gets the focus back when the panel closes. */
   button: RefObject<HTMLButtonElement | null>;
 }) {
-  const open = panels.open === name;
+  const open = panels.open === panel;
+  const name = panelName(panel);
   return (
     <button
       type="button"
       ref={button}
       className="button quiet"
       aria-expanded={open}
-      data-guide={`panel ${name}`}
+      data-guide={panelGuide(panel)}
       aria-label={waiting > 0 ? t("panel.waitingForYou", { name, waiting }) : undefined}
-      onClick={() => panels.show(open ? "" : name)}
+      onClick={() => panels.show(open ? "" : panel)}
     >
       {name}
       {waiting > 0 && ` (${waiting})`}
@@ -37,9 +47,8 @@ export function PanelButton({
 }
 
 /** A panel over the map with pages, and what every panel says about the connection and the orders. */
-export function Panel<Page extends string>({
-  title,
-  pages,
+export function Panel<Key extends PanelKey>({
+  panel,
   page,
   setPage,
   close,
@@ -49,10 +58,9 @@ export function Panel<Page extends string>({
   problem,
   children,
 }: {
-  title: string;
-  pages: readonly Page[];
-  page: Page;
-  setPage: (page: Page) => void;
+  panel: Key;
+  page: PageOf<Key>;
+  setPage: (page: PageOf<Key>) => void;
   close: () => void;
   store: MatchStore;
   bridge: EventBridge;
@@ -63,6 +71,7 @@ export function Panel<Page extends string>({
   children: ReactNode;
 }) {
   const id = useId();
+  const pages: readonly PageOf<Key>[] = PAGES[panel];
   const stale = useSyncExternalStore(store.subscribe, () => store.getState().stale);
   const waiting = useSyncExternalStore(store.subscribe, () => store.getState().pending.length > 0);
   useMapOff(bridge);
@@ -71,7 +80,7 @@ export function Panel<Page extends string>({
     <section className="panel stack" aria-labelledby={id}>
       <div className="row">
         <div id={id} className="grow">
-          <PageHeading>{title}</PageHeading>
+          <PageHeading>{panelName(panel)}</PageHeading>
         </div>
         <button type="button" className="button quiet" onClick={close}>
           {t("panel.close")}
@@ -79,16 +88,16 @@ export function Panel<Page extends string>({
       </div>
       <fieldset className="row">
         <legend className="unseen">{t("panel.show")}</legend>
-        {pages.map((name) => (
+        {pages.map((one) => (
           <button
-            key={name}
+            key={one}
             type="button"
             className="button quiet"
-            aria-pressed={page === name}
-            data-guide={`page ${name}`}
-            onClick={() => setPage(name)}
+            aria-pressed={page === one}
+            data-guide={pageGuide(one)}
+            onClick={() => setPage(one)}
           >
-            {name}
+            {pageName(one)}
           </button>
         ))}
       </fieldset>

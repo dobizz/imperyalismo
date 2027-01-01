@@ -6,6 +6,7 @@ import type { Economy } from "../../net/view";
 import { GovernancePage } from "../governance/GovernancePage";
 import { type Governance, useGovernance } from "../governance/useGovernance";
 import { Panel, PanelButton } from "../panel/Panel";
+import type { PageOf } from "../panel/panels";
 import type { Panels } from "../panel/usePanels";
 import { BudgetPage } from "./BudgetPage";
 import { useCatalogue } from "./catalogue";
@@ -13,14 +14,7 @@ import { ProvincePage } from "./ProvincePage";
 import { StockPage } from "./StockPage";
 import { useOrders } from "./useOrders";
 
-const NAME = t("economy.economy");
-const PAGES = [
-  t("economy.stock"),
-  t("economy.provinces"),
-  t("economy.budget"),
-  t("economy.governance"),
-] as const;
-type Page = (typeof PAGES)[number];
+type Page = PageOf<"economy">;
 
 /** A button that opens the economy of the player's nation over the map. It shows once there is one. */
 export function EconomyPanel({
@@ -39,11 +33,11 @@ export function EconomyPanel({
   );
   const button = useRef<HTMLButtonElement>(null);
   // The page to open on, which is another than the first only after a province was chosen on the map.
-  const [first, setFirst] = useState<Page>(t("economy.stock"));
+  const [first, setFirst] = useState<Page>("stock");
   const { show } = panels;
   const picked = useCallback(() => {
-    setFirst(t("economy.governance"));
-    show(NAME);
+    setFirst("governance");
+    show("economy");
   }, [show]);
   const governance = useGovernance(store, bridge, picked);
   // Another panel means that the player has turned to something else.
@@ -57,14 +51,14 @@ export function EconomyPanel({
     return null;
   }
   const close = () => {
-    setFirst(t("economy.stock"));
+    setFirst("stock");
     panels.show("");
     button.current?.focus();
   };
   return (
     <>
-      <PanelButton name={NAME} panels={panels} button={button} />
-      {panels.open === NAME && (
+      <PanelButton panel="economy" panels={panels} button={button} />
+      {panels.open === "economy" && (
         <Pages
           {...{ store, bridge, economy, close, first }}
           governance={{
@@ -118,11 +112,12 @@ function Pages({
   const orders = useOrders(store);
   return (
     <Panel
-      {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}
+      panel="economy"
+      {...{ page, setPage, close, store, bridge, names }}
       problem={orders.problem}
     >
-      {page === t("economy.stock") && <StockPage economy={economy} catalogue={catalogue} />}
-      {page === t("economy.provinces") && (
+      {page === "stock" && <StockPage economy={economy} catalogue={catalogue} />}
+      {page === "provinces" && (
         <ProvincePage
           economy={economy}
           catalogue={catalogue}
@@ -132,12 +127,8 @@ function Pages({
           store={store}
         />
       )}
-      {page === t("economy.budget") && (
-        <BudgetPage economy={economy} catalogue={catalogue} store={store} />
-      )}
-      {page === t("economy.governance") && (
-        <GovernancePage {...{ store, economy, catalogue, governance }} />
-      )}
+      {page === "budget" && <BudgetPage economy={economy} catalogue={catalogue} store={store} />}
+      {page === "governance" && <GovernancePage {...{ store, economy, catalogue, governance }} />}
     </Panel>
   );
 }

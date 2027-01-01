@@ -19,15 +19,15 @@ export const PREMIUM_MATCHES = 6;
 export const FREE_HISTORY_DAYS = 30;
 export const GRACE_DAYS = 7;
 
-/** What an account gives: the subject, then free, then premium. */
+/** What an account gives: the key of the subject, then free, then premium. */
 export const COMPARISON = [
-  [t("store.matchesOf714And30"), t("store.yes"), t("store.yes")],
-  [t("store.theFullMapAllNationsAnd"), t("store.yes"), t("store.yes")],
-  [t("store.yourNation"), t("store.drawnAtRandom"), t("store.youMayReserveOneBeforeThe")],
-  [t("store.matchesWithoutAnEnd"), t("store.join"), t("store.joinAndHost")],
-  [t("store.activeMatchesAtOnce"), formatNumber(FREE_MATCHES), formatNumber(PREMIUM_MATCHES)],
+  ["store.matchesOf714And30", t("store.yes"), t("store.yes")],
+  ["store.theFullMapAllNationsAnd", t("store.yes"), t("store.yes")],
+  ["store.yourNation", t("store.drawnAtRandom"), t("store.youMayReserveOneBeforeThe")],
+  ["store.matchesWithoutAnEnd", t("store.join"), t("store.joinAndHost")],
+  ["store.activeMatchesAtOnce", formatNumber(FREE_MATCHES), formatNumber(PREMIUM_MATCHES)],
   [
-    t("store.resultsOfFinishedMatches"),
+    "store.resultsOfFinishedMatches",
     t("store.forDaysAfterTheEnd", { days: FREE_HISTORY_DAYS }),
     t("store.asLongAsTheGameKeeps"),
   ],

@@ -290,7 +290,7 @@ test("stops choosing on the map with the button, Escape or another panel", async
   await click("Economy");
   await click("Governance");
   await click("Choose on the map");
-  await act(async () => panels.show("Market"));
+  await act(async () => panels.show("market"));
   expect(picking.at(-1)).toBe(false);
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 });

@@ -1,11 +1,11 @@
 import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
-import { t } from "../../i18n";
 import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import { type TreatyTerm, TreatyTermSchema } from "../../net/gen/imperyalismo/v1/treaty_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
 import { treatyKey } from "../military/treatyAlerts";
+import type { PageOf } from "../panel/panels";
 import { counterDraft, EMPTY_DRAFT, type TreatyDraft } from "./drafts";
 import { useMessages } from "./useMessages";
 import { describeDiplomacyProblem } from "./words";
@@ -31,17 +31,6 @@ const NO_RESOLUTION: ResolutionDraft = { kind: ResolutionKind.EMBARGO, nation: "
 
 const PEACE = create(TreatyTermSchema, { term: { case: "peace", value: {} } });
 
-export const PAGES = [
-  t("diplomacy.nations"),
-  t("diplomacy.proposals"),
-  t("diplomacy.writeATreaty"),
-  t("diplomacy.calls"),
-  t("diplomacy.congress"),
-  t("diplomacy.standings"),
-  t("diplomacy.messages"),
-] as const;
-export type Page = (typeof PAGES)[number];
-
 /** Names a treaty or proposal of the player's nation: the other nation, and the number between the two. */
 export interface TreatyKey {
   readonly nation: string;
@@ -51,7 +40,7 @@ export interface TreatyKey {
 /** What the player does in diplomacy. It outlives the panel, so that closing that loses no draft. */
 export function useDiplomacy(store: MatchStore) {
   const orders = useOrders(store);
-  const [page, setPage] = useState<Page>(t("diplomacy.nations"));
+  const [page, setPage] = useState<PageOf<"diplomacy">>("nations");
   /** The nation that is shown in full, or empty. */
   const [nation, setNation] = useState("");
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -69,7 +58,7 @@ export function useDiplomacy(store: MatchStore) {
   function write(next: TreatyDraft) {
     orders.forget();
     setDraft(next);
-    setPage(t("diplomacy.writeATreaty"));
+    setPage("writeATreaty");
   }
 
   /** Sends the draft, as a new proposal or as the answer to one. */
@@ -82,7 +71,7 @@ export function useDiplomacy(store: MatchStore) {
     );
     if (accepted) {
       setDraft((now) => (now === draft ? EMPTY_DRAFT : now));
-      setPage((now) => (now === t("diplomacy.writeATreaty") ? t("diplomacy.proposals") : now));
+      setPage((now) => (now === "writeATreaty" ? "proposals" : now));
     }
   }
 
@@ -191,7 +180,7 @@ export function useDiplomacy(store: MatchStore) {
     /** Turns to the messages with a nation. */
     writeTo(nation: string) {
       messages.setWith(nation);
-      setPage(t("diplomacy.messages"));
+      setPage("messages");
     },
     problem: messages.problem || orders.problem,
     forget() {

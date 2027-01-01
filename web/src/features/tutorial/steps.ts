@@ -3,9 +3,9 @@
  * is done. It knows nothing else, so orders count whenever and however the player gave them.
  */
 
-import { t } from "../../i18n";
 import { Connection, SolvencyStage } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { View } from "../../net/view";
+import { type PageKey, type PageOf, type PanelKey, pageGuide, panelGuide } from "../panel/panels";
 
 export const STEPS = [
   "welcome",
@@ -71,40 +71,42 @@ export interface Control {
 }
 
 /** One thing to do in a step. */
-export interface Move {
-  readonly kind:
-    | "panel"
-    | "page"
-    | "province"
-    | "building"
-    | "build"
-    | "buy"
-    | "good"
-    | "quantity"
-    | "price"
-    | "post"
-    | "unit"
-    | "train"
-    | "look"
-    | "reserve"
-    | "keep"
-    | "set";
+export type Move = {
   /** The `data-guide` of the control. */
   readonly target: string;
-  /** What to choose or type there: a key of the content, or a text. */
-  readonly pick: string;
   readonly done: (control: Control) => boolean;
-}
+} & (
+  | { readonly kind: "panel"; readonly pick: PanelKey }
+  | { readonly kind: "page"; readonly pick: PageKey }
+  | {
+      readonly kind: OtherKind;
+      /** What to choose or type there: a key of the content, or a text. */
+      readonly pick: string;
+    }
+);
+type OtherKind =
+  | "province"
+  | "building"
+  | "build"
+  | "buy"
+  | "good"
+  | "quantity"
+  | "price"
+  | "post"
+  | "unit"
+  | "train"
+  | "look"
+  | "reserve"
+  | "keep"
+  | "set";
 
 const never = () => false;
-const panel = (name: string): Move => ({
-  ...{ kind: "panel", target: `panel ${name}`, pick: name },
-  done: ({ on }) => on,
-});
-const page = (name: string): Move => ({
-  ...{ kind: "page", target: `page ${name}`, pick: name },
-  done: ({ on }) => on,
-});
+const isOn = ({ on }: Control) => on;
+/** Opens a panel, and then one of its pages. */
+const open = <Key extends PanelKey>(panel: Key, page: PageOf<Key>): Move[] => [
+  { kind: "panel", target: panelGuide(panel), pick: panel, done: isOn },
+  { kind: "page", target: pageGuide(page), pick: page, done: isOn },
+];
 const choose = (
   kind: "province" | "building" | "good" | "unit" | "reserve",
   pick: string,
@@ -133,8 +135,7 @@ function build(view: Seen, buildings: readonly string[]): Move[] {
     if (best) {
       const keys = fit.map(({ province }) => province);
       return [
-        panel(t("economy.economy")),
-        page(t("economy.provinces")),
+        ...open("economy", "provinces"),
         choose("province", best.province, (value) => keys.includes(value)),
         choose("building", building, (value) => buildings.includes(value)),
         send("build"),
@@ -153,9 +154,8 @@ export function movesOf(step: StepId, view: Seen): Move[] {
     case "trade":
       return market && economy?.finances.stage === SolvencyStage.SOLVENT
         ? [
-            panel(t("market.market")),
-            page(t("market.newOffer")),
-            { kind: "buy", target: "buy", pick: "", done: ({ on }) => on },
+            ...open("market", "newOffer"),
+            { kind: "buy", target: "buy", pick: "", done: isOn },
             choose("good", "timber", (value) => value !== ""),
             type("quantity", "10"),
             type("price", "1"),
@@ -170,8 +170,7 @@ export function movesOf(step: StepId, view: Seen): Move[] {
       return pick === undefined
         ? []
         : [
-            panel(t("economy.economy")),
-            page(t("economy.provinces")),
+            ...open("economy", "provinces"),
             choose("unit", pick, (value) => units.includes(value)),
             send("train"),
           ];
@@ -179,16 +178,14 @@ export function movesOf(step: StepId, view: Seen): Move[] {
     case "governance":
       return economy?.governance
         ? [
-            panel(t("economy.economy")),
-            page(t("economy.governance")),
+            ...open("economy", "governance"),
             { kind: "look", target: "load", pick: "", done: never },
           ]
         : [];
     case "reserve":
       return standingOrders
         ? [
-            panel(t("orders.standingOrders")),
-            page(t("orders.reserves")),
+            ...open("orders", "reserves"),
             choose("reserve", "grain", (value) => value !== ""),
             type("keep", "500"),
             send("set"),

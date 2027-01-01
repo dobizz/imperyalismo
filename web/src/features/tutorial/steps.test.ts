@@ -112,9 +112,9 @@ test("the next move is the first that is not done", () => {
   const at = (controls: Record<string, Control>) =>
     moves[nextMove(moves, (target) => controls[target])]?.kind;
   expect(at({})).toBe("panel");
-  const open = { "panel Market": control({ on: true }), "page New offer": control({ on: true }) };
-  expect(at({ "panel Market": control() })).toBe("panel");
-  expect(at({ ...open, "page New offer": control() })).toBe("page");
+  const open = { "panel market": control({ on: true }), "page newOffer": control({ on: true }) };
+  expect(at({ "panel market": control() })).toBe("panel");
+  expect(at({ ...open, "page newOffer": control() })).toBe("page");
   expect(at({ ...open, buy: control() })).toBe("buy");
   const chosen = { ...open, buy: control({ on: true }), good: control({ value: "timber" }) };
   expect(at({ ...chosen, good: control() })).toBe("good");

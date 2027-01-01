@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { EventBridge } from "../../game/bridge";
+import { t } from "../../i18n";
+import { loadEnglish, loadMessages, TEST_LANGUAGES } from "../../i18n/testLanguages";
 import { ApiError, request } from "../../net/api";
 import type { Intention } from "../../net/matchStore";
 import { EconomyPanel } from "../economy/EconomyPanel";
@@ -40,8 +42,9 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await loadEnglish();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.clear();
@@ -245,6 +248,32 @@ test("takes the player to the control, through the panel and the page", async ()
   expect(target()?.dataset.guide).toBe("building");
   expect(document.activeElement).toBe(target());
 });
+
+test.each(TEST_LANGUAGES)(
+  "finds the panel, the page and the control in %s",
+  async (_, messages) => {
+    await loadMessages(messages);
+    await begin();
+    const click = async (text: string) => {
+      const buttons = [...document.querySelectorAll<HTMLElement>(".guide button")];
+      fireEvent.click(buttons.find((one) => one.textContent === text) as HTMLElement);
+      await wait();
+    };
+    await click(t("tutorial.goOn"));
+    expect(target()?.dataset.guide).toBe("panel economy");
+    // It calls the button by the text that stands on it.
+    const said = () => document.querySelector(".guide .next [role=status]")?.textContent;
+    expect(said()).toBe(t("tutorial.openAtTheTop", { name: target()?.textContent ?? "" }));
+    fireEvent.click(target() as HTMLElement);
+    await wait();
+    expect(target()?.dataset.guide).toBe("page provinces");
+    expect(said()).toBe(t("tutorial.goToThePage", { name: target()?.textContent ?? "" }));
+    await click(t("tutorial.takeMeThere"));
+    await wait();
+    expect(target()?.dataset.guide).toBe("building");
+    expect(document.activeElement).toBe(target());
+  },
+);
 
 test("finds another way when what it points at is lost, and says so when there is none", async () => {
   await begin({ provinces: [graz({ freeSlots: 0 }), capital()] });

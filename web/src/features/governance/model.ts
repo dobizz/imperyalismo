@@ -1,7 +1,7 @@
 /** What the governance page and its overlay take from the player's view. */
 import { CHOSEN_LOOK, type OverlayArea, type OverlayLook } from "../../game/overlayLooks";
 import { MAP_COLUMNS } from "../../game/worldMap";
-import { t } from "../../i18n";
+import type { PlainKey } from "../../i18n";
 import { Connection, type ProvinceEconomy } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { HexRow, View } from "../../net/view";
 import { type Candidate, type Load, type OwnProvince, totalLoad } from "./rules";
@@ -59,10 +59,10 @@ export function candidateAt(view: View, index: number): string | undefined {
 /** What the map can be coloured by. */
 export type Measure = "load" | "unrest";
 
-/** The three steps of each measure, from best to worst, in words. */
-export const STEPS: Record<Measure, readonly [string, string, string]> = {
-  load: [t("governance.loadUpTo19"), t("governance.load20To29"), t("governance.load30OrMore")],
-  unrest: [t("governance.noUnrest"), t("governance.unrest1To49"), t("governance.unrest50OrMore")],
+/** The three steps of each measure, from best to worst, as the keys of their texts. */
+export const STEPS: Record<Measure, readonly [PlainKey, PlainKey, PlainKey]> = {
+  load: ["governance.loadUpTo19", "governance.load20To29", "governance.load30OrMore"],
+  unrest: ["governance.noUnrest", "governance.unrest1To49", "governance.unrest50OrMore"],
 };
 
 export function stepOf(measure: Measure, province: ProvinceEconomy): 0 | 1 | 2 {

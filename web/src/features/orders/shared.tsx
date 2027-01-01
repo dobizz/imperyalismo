@@ -157,7 +157,11 @@ export function SelectField({
   set: (value: string) => void;
   options: readonly Option[];
   /** More options below a heading. */
-  groups?: readonly { readonly title: string; readonly options: readonly Option[] }[];
+  groups?: readonly {
+    readonly key: string;
+    readonly title: string;
+    readonly options: readonly Option[];
+  }[];
   /** What it says when nothing is chosen. */
   none?: string;
   hint?: ReactNode;
@@ -183,7 +187,7 @@ export function SelectField({
         )}
         <Options options={options} />
         {groups.map((group) => (
-          <optgroup key={group.title} label={group.title}>
+          <optgroup key={group.key} label={group.title}>
             <Options options={group.options} />
           </optgroup>
         ))}

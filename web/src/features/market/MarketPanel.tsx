@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { EventBridge } from "../../game/bridge";
-import { compareTexts, t } from "../../i18n";
+import { compareTexts } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import type { Economy, Market } from "../../net/view";
 import { useCatalogue } from "../economy/catalogue";
@@ -12,16 +12,7 @@ import { OffersPage } from "./OffersPage";
 import { OwnPage } from "./OwnPage";
 import { PartnersPage } from "./PartnersPage";
 import { PricesPage } from "./PricesPage";
-import { type Page, type Trading, useTrading } from "./useTrading";
-
-const NAME = t("market.market");
-const PAGES: readonly Page[] = [
-  t("market.offers"),
-  t("market.yourOffers"),
-  t("market.newOffer"),
-  t("market.prices"),
-  t("market.partners"),
-];
+import { type Trading, useTrading } from "./useTrading";
 
 /** A button that opens the world market over the map. It shows once there is one. */
 export function MarketPanel({
@@ -47,7 +38,7 @@ export function MarketPanel({
   if (!market || !economy) {
     return null;
   }
-  const open = panels.open === NAME;
+  const open = panels.open === "market";
   const close = () => {
     trading.forget();
     panels.show("");
@@ -55,7 +46,7 @@ export function MarketPanel({
   };
   return (
     <>
-      <PanelButton name={NAME} panels={panels} button={button} />
+      <PanelButton panel="market" panels={panels} button={button} />
       {open && <Pages {...{ store, bridge, market, economy, inDefault, trading, close }} />}
       {/* The answer to an order can come after the panel has closed. */}
       {!open && trading.problem && <span role="alert">{trading.problem}</span>}
@@ -93,14 +84,12 @@ function Pages({
   const goods = [...keys].sort((a, b) => compareTexts(catalogue.good(a), catalogue.good(b)));
   const shared = { market, catalogue, nationName, goods, trading };
   return (
-    <Panel {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names, problem }}>
-      {page === t("market.offers") && <OffersPage {...shared} good={good} setGood={setGood} />}
-      {page === t("market.yourOffers") && <OwnPage {...shared} store={store} />}
-      {page === t("market.newOffer") && <OfferForm {...shared} {...{ economy, inDefault }} />}
-      {page === t("market.prices") && (
-        <PricesPage {...shared} good={good} setGood={setGood} store={store} />
-      )}
-      {page === t("market.partners") && <PartnersPage {...shared} store={store} />}
+    <Panel panel="market" {...{ page, setPage, close, store, bridge, names, problem }}>
+      {page === "offers" && <OffersPage {...shared} good={good} setGood={setGood} />}
+      {page === "yourOffers" && <OwnPage {...shared} store={store} />}
+      {page === "newOffer" && <OfferForm {...shared} {...{ economy, inDefault }} />}
+      {page === "prices" && <PricesPage {...shared} good={good} setGood={setGood} store={store} />}
+      {page === "partners" && <PartnersPage {...shared} store={store} />}
     </Panel>
   );
 }

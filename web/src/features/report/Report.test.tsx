@@ -60,6 +60,8 @@ test("shows all of the report of 500 events", async () => {
   expect(lines).toHaveLength(12);
   const critical = lines.filter((one) => one.textContent?.includes("Critical: "));
   expect(critical).toEqual(lines.slice(0, 5));
+  // The style sheet marks them by this, in every language.
+  expect(lines.filter((one) => one.dataset.level === "CRITICAL")).toEqual(critical);
   expect(critical[1]?.textContent).toBe(
     "!!Critical: 9 provinces lost: Graz (to Bavaria), Linz (to Bavaria), Brno (to Bavaria), and 6 moreAbout2 h ago",
   );
@@ -131,7 +133,7 @@ test("a line leads to its place or its panel", async () => {
   await click("While you were away");
   await click(/Your rule 4/);
   expect(dialog()).toBeNull();
-  expect(show).toHaveBeenCalledWith("Standing orders");
+  expect(show).toHaveBeenCalledWith("orders");
 });
 
 test("knows where each kind of line leads", () => {
@@ -144,10 +146,10 @@ test("knows where each kind of line leads", () => {
   expect(lead(AwayEvent.HUNGER, { province: "nowhere" }, { province: "graz" })).toEqual({
     hex: 77,
   });
-  expect(lead(AwayEvent.PROPOSAL_WAITING, { nation: "mali" })).toEqual({ panel: "Diplomacy" });
-  expect(lead(AwayEvent.CONGRESS_DECIDED, { province: "graz" })).toEqual({ panel: "Diplomacy" });
-  expect(lead(AwayEvent.GOODS_SOLD)).toEqual({ panel: "Market" });
-  expect(lead(AwayEvent.CARGO_LOST, { nation: "mali" })).toEqual({ panel: "Market" });
+  expect(lead(AwayEvent.PROPOSAL_WAITING, { nation: "mali" })).toEqual({ panel: "diplomacy" });
+  expect(lead(AwayEvent.CONGRESS_DECIDED, { province: "graz" })).toEqual({ panel: "diplomacy" });
+  expect(lead(AwayEvent.GOODS_SOLD)).toEqual({ panel: "market" });
+  expect(lead(AwayEvent.CARGO_LOST, { nation: "mali" })).toEqual({ panel: "market" });
   expect(lead(AwayEvent.PORT_BLOCKADED, { province: "graz" })).toEqual({ hex: 77 });
   expect(lead(AwayEvent.HUNGER, { province: "nowhere" })).toBeUndefined();
 });

@@ -703,7 +703,7 @@ code {
   text-align: center;
 }
 
-.report [data-level="Critical"] .mark {
+.report [data-level="CRITICAL"] .mark {
   color: var(--error);
 }
 
