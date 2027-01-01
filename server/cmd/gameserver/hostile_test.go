@@ -874,10 +874,9 @@ func learnNothing(t *testing.T, a *arena, seed uint64) {
 	a.mallory = a.player("mallory")
 	nations := []string{"ming_china", "venice", "mughal_empire"}
 	// The rival is alice in the match in which nothing happens, and bob in the other one.
-	quiet, busy := a.startAs(nations, []*player{alice, a.mallory, carol}), a.startAs(nations, []*player{bob, a.mallory, carol})
-	for a.running(quiet.ID).Tick() == 0 || a.running(quiet.ID).Tick() != a.running(busy.ID).Tick() {
-		time.Sleep(10 * time.Millisecond)
-	}
+	quiet, busy := a.together(func() (quiet, busy store.Match) {
+		return a.startAs(nations, []*player{alice, a.mallory, carol}), a.startAs(nations, []*player{bob, a.mallory, carol})
+	})
 	f, rival := hostile.NewForger(seed, hostile.Known{}), a.open(bob, busy.ID)
 	a.recruit(f, bob, busy, rival)
 	lines := [2]*line{a.open(a.mallory, quiet.ID), a.open(a.mallory, busy.ID)}

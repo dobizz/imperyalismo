@@ -19,6 +19,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // fastClock makes a match tick 40 times as fast as in the game.
@@ -126,11 +127,11 @@ func TestPlantedErrorPausesOnlyThatMatch(t *testing.T) {
 			reach := func(host *match.Host, tick kernel.Tick, ids ...store.MatchID) {
 				t.Helper()
 				for _, id := range ids {
-					wait(t, func() bool { m, ok := host.Match(id); return ok && m.Tick() >= tick })
+					wait.Until(t, 2*time.Minute, fmt.Sprintf("tick %d", tick), func() bool { m, ok := host.Match(id); return ok && m.Tick() >= tick })
 				}
 			}
 			reach(host, 700, ids[0], ids[2])
-			wait(t, func() bool { return status(victim) == store.StatusPaused })
+			wait.Until(t, 2*time.Minute, "the match to be paused", func() bool { return status(victim) == store.StatusPaused })
 
 			pauses, err := s.OpenPauses(t.Context())
 			if err != nil || len(pauses) != 1 || pauses[0].Match != victim || pauses[0].Tick != 600 {
@@ -188,13 +189,4 @@ func serve(t *testing.T, s *store.Store, rules match.Rules, logs *bytes.Buffer) 
 	stopped := make(chan struct{})
 	go func() { host.Run(ctx); close(stopped) }()
 	return host, func() { cancel(); <-stopped }
-}
-
-func wait(t *testing.T, happened func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(2 * time.Minute); !happened(); time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("it does not happen")
-		}
-	}
 }

@@ -319,6 +319,19 @@ func TestAwayReport(t *testing.T) {
 	})
 }
 
+// reach lets time pass until a match has run a tick.
+func (g *game) reach(t *testing.T, tick kernel.Tick) {
+	t.Helper()
+	// Ends without a limit: each round has to run a tick, or the test fails.
+	for before := g.Tick(); before < tick; before = g.Tick() {
+		g.clock.advance(MaxCatchUp * TickLength)
+		synctest.Wait()
+		if now := g.Tick(); now <= before {
+			t.Fatalf("the match stays at tick %d on its way to %d, with the error %v", now, tick, g.Err())
+		}
+	}
+}
+
 func TestAwayReportTellsOfTheCaretaker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		for after, want := range map[kernel.Tick]uint32{0: 0, AwayTicks + 1: 0, AwayTicks: 1, AwayTicks - 1: 1} {
@@ -326,10 +339,7 @@ func TestAwayReportTellsOfTheCaretaker(t *testing.T) {
 				c.Journal = func(kernel.Seat) ([]vision.Entry, bool) { return nil, true }
 				c.CaretakerAfter = after
 			})
-			for g.Tick() < AwayTicks+1 {
-				g.clock.advance(MaxCatchUp * TickLength)
-				synctest.Wait()
-			}
+			g.reach(t, AwayTicks+1)
 			last := g.Tick() - AwayTicks
 			if want > 0 {
 				want = uint32(last + after) //nolint:gosec // Small.
@@ -369,10 +379,7 @@ func TestAwayReportBeginsWithTheSeat(t *testing.T) {
 			}
 		}
 		before := g.Tick()
-		for g.Tick() < joined+AwayTicks {
-			g.clock.advance(MaxCatchUp * TickLength)
-			synctest.Wait()
-		}
+		g.reach(t, joined+AwayTicks)
 		r, err := g.AwayReport(t.Context(), 1, "dora", store.Visit{Last: joined - 50, Joined: joined})
 		if err != nil || len(r.GetLines()) != 0 || r.GetLastVisitTick() != joined || before >= g.Tick() {
 			t.Errorf("AwayReport() = %v, %v", r, err)

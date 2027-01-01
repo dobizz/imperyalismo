@@ -19,6 +19,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // benchMatch is a match whose ticks the benchmark runs itself, so that it can time their parts.
@@ -112,11 +113,7 @@ func benchmarkSockets(b *testing.B, every int) {
 	g.Register(mux)
 	server := httptest.NewServer(mux)
 	b.Cleanup(func() { cancel(); <-stopped; server.Close() })
-	for ready := false; !ready; time.Sleep(time.Millisecond) {
-		g.mu.Lock()
-		ready = g.ctx != nil
-		g.mu.Unlock()
-	}
+	wait.Until(b, 30*time.Second, "the gateway to run", g.running)
 
 	var received atomic.Int64
 	var viewers []match.Viewer

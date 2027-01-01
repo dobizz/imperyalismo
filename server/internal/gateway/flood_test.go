@@ -20,6 +20,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // send writes n messages.
@@ -267,9 +268,7 @@ func TestFloodLeavesOthersTheirLatency(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newSite(t, set, func() {})
-	for !s.gateway.running() {
-		time.Sleep(time.Millisecond)
-	}
+	wait.Until(t, 30*time.Second, "the gateway to run", s.gateway.running)
 	t.Cleanup(s.stop)
 	bob, _ := s.join("bob")
 	nonce := uint32(0)
@@ -277,6 +276,7 @@ func TestFloodLeavesOthersTheirLatency(t *testing.T) {
 		t.Helper()
 		var times []time.Duration
 		// At most 60, so that bob stays within the limit.
+		// Ends without a limit: 60 pongs are enough, and the wait for each has one.
 		for len(times) < 30 || len(times) < 60 && !until() {
 			nonce++
 			start := time.Now()
@@ -326,6 +326,7 @@ func TestFloodLeavesOthersTheirLatency(t *testing.T) {
 // many sockets it got and how many of them were closed for flooding.
 func (s *site) flood(stop, refused chan struct{}) (cutOff, sockets int) {
 	var once sync.Once
+	// Ends without a limit: the test closes stop.
 	for sent := 0; ; {
 		select {
 		case <-stop:

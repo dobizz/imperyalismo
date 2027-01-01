@@ -364,13 +364,12 @@ func toldToWait(status int, text string, h http.Header) time.Duration {
 // tries again.
 func (a *arena) agentCall(token, body string) (int, string) {
 	a.t.Helper()
-	for {
+	for start := time.Now(); ; {
 		status, text, h := a.agentOnce(token, body)
 		wait := toldToWait(status, text, h)
-		if wait == 0 {
+		if wait == 0 || !a.comeBack("an agent", start, wait) {
 			return status, text
 		}
-		time.Sleep(wait)
 	}
 }
 
@@ -383,10 +382,9 @@ func TestNobodyLearnsWhetherAnAgentPlays(t *testing.T) {
 	inEmptyArena(t, func(t *testing.T, a *arena) {
 		alice, bob, mallory := a.player("alice"), a.player("bob"), a.player("mallory")
 		nations := []string{"ming_china", "venice"}
-		quiet, busy := a.startAs(nations, []*player{alice, mallory}, "easy"), a.startAs(nations, []*player{bob, mallory}, "easy")
-		for a.running(quiet.ID).Tick() == 0 || a.running(quiet.ID).Tick() != a.running(busy.ID).Tick() {
-			time.Sleep(10 * time.Millisecond)
-		}
+		quiet, busy := a.together(func() (quiet, busy store.Match) {
+			return a.startAs(nations, []*player{alice, mallory}, "easy"), a.startAs(nations, []*player{bob, mallory}, "easy")
+		})
 		if err := billing.NewEntitlements(a.data).Grant(t.Context(), bob.user, billing.MCPAccess, "test", time.Now().Add(-time.Hour), 0); err != nil {
 			t.Fatal(err)
 		}
@@ -567,9 +565,7 @@ func TestAgentSeesWhatTheBrowserSees(t *testing.T) {
 		running := a.running(m.ID)
 		agents := map[*player]mcptest.Agent{alice: a.eager(a.asAgent(alice, m)), bob: a.eager(a.asAgent(bob, m))}
 		for _, tick := range []kernel.Tick{1, 302, 1203} {
-			for running.Tick() < tick {
-				time.Sleep(50 * time.Millisecond)
-			}
+			a.reach(running, tick)
 			for _, p := range []*player{alice, bob} {
 				seat, _ := m.SeatOf(p.user)
 				l := a.open(p, m.ID)
@@ -659,13 +655,12 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 	// so there it is content with being refused by them.
 	call := func(token string, body io.ReadSeeker) (int, string) {
 		t.Helper()
-		for {
+		for start := time.Now(); ; {
 			status, text, h := once(token, body)
 			wait := toldToWait(status, text, h)
-			if wait == 0 || status == http.StatusOK && !a.fakeTime {
+			if wait == 0 || status == http.StatusOK && !a.fakeTime || !a.comeBack("an agent", start, wait) {
 				return status, text
 			}
-			time.Sleep(wait)
 			if _, err := body.Seek(0, io.SeekStart); err != nil {
 				t.Fatal(err)
 			}
@@ -815,8 +810,12 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 					return
 				}
 				defer func() { _ = conn.Close() }()
+				if err := conn.SetDeadline(time.Now().Add(arenaTime)); err != nil {
+					t.Error(err)
+				}
 				go func() {
 					_, err := fmt.Fprintf(conn, "POST /mcp HTTP/1.1\r\nHost: localhost:8080\r\nAuthorization: Bearer %s\r\nContent-Length: 1000\r\n\r\n", token)
+					// Ends without a limit: the connection has a deadline.
 					for err == nil {
 						time.Sleep(time.Second)
 						_, err = conn.Write([]byte(" "))

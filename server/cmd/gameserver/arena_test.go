@@ -41,6 +41,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/testdb"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // An arena is the whole server of this command, with a database of its own, for the attacks in hostile_test.go. Nothing in it
@@ -283,7 +284,49 @@ func (a *arena) settle() {
 
 func (a *arena) eventually(what string, happened func() bool) {
 	a.t.Helper()
-	within(a.t, arenaTime, what, happened)
+	wait.Until(a.t, arenaTime, what, happened)
+}
+
+// reach waits until a match has run a tick, for as long as that may take.
+func (a *arena) reach(m *match.Running, tick kernel.Tick) {
+	a.t.Helper()
+	limit := arenaTime + time.Duration(max(0, tick-m.Tick()))*match.TickLength
+	wait.Until(a.t, limit, fmt.Sprintf("tick %d", tick), func() bool { return m.Tick() >= tick },
+		func() string { return fmt.Sprintf("the match is at tick %d, and its error is %v", m.Tick(), m.Err()) })
+}
+
+// together lets a function start two matches, and returns once both have run their first ticks. They are at the same tick then, and
+// stay so whenever the arena has settled.
+//
+// The host looks for new matches once in a second. If it looked between the two starts, one match would stay a second ahead of the
+// other for good. So this waits until the host has looked. It looks again only after time has passed, and none does while the
+// function starts the matches.
+func (a *arena) together(start func() (first, second store.Match)) (first, second store.Match) {
+	a.t.Helper()
+	a.settle()
+	began := time.Now()
+	first, second = start()
+	if passed := time.Since(began); passed > 0 {
+		a.t.Fatalf("%v passed between the starts of two matches, so they may not run in step", passed)
+	}
+	one, two := a.running(first.ID), a.running(second.ID)
+	a.pause(match.TickLength)
+	if one.Tick() == 0 || one.Tick() != two.Tick() {
+		a.t.Fatalf("two matches that started together are at ticks %d and %d, with the errors %v and %v", one.Tick(), two.Tick(), one.Err(), two.Err())
+	}
+	return first, second
+}
+
+// comeBack waits as long as the server has told somebody to, who has been trying since then. If that takes too long the test has
+// failed, and it returns false.
+func (a *arena) comeBack(who string, since time.Time, wait time.Duration) bool {
+	a.t.Helper()
+	if tried := time.Since(since); tried+wait > arenaTime {
+		a.t.Errorf("%s has tried for %v, and is told to wait for %v more", who, tried, wait)
+		return false
+	}
+	time.Sleep(wait)
+	return true
 }
 
 // player is an account with a session. Its token is the name.
@@ -435,11 +478,10 @@ func retryAfter(res *http.Response) time.Duration {
 // ticket asks for a ticket until the limits give one.
 func (a *arena) ticket(p *player, id store.MatchID) string {
 	a.t.Helper()
-	for {
+	for start := time.Now(); ; {
 		status, body, wait := a.request(p, http.MethodPost, "/api/matches/"+string(id)+"/ticket")
 		switch {
-		case status == http.StatusTooManyRequests && wait > 0:
-			time.Sleep(wait)
+		case status == http.StatusTooManyRequests && wait > 0 && a.comeBack(p.name, start, wait):
 			continue
 		case status != http.StatusCreated:
 			a.t.Fatalf("%s gets no ticket: %d %s", p.name, status, body)
@@ -530,10 +572,9 @@ func read(conn *websocket.Conn, hear func(*pb.ServerMessage)) *line {
 // open opens a socket for a player, waiting as long as the limits say, and says hello.
 func (a *arena) open(p *player, id store.MatchID) *line {
 	a.t.Helper()
-	for {
+	for start := time.Now(); ; {
 		conn, err := a.dial(id, a.ticket(p, id), testOrigin)
-		if refused, ok := errors.AsType[*refusal](err); ok && refused.wait > 0 {
-			time.Sleep(refused.wait)
+		if refused, ok := errors.AsType[*refusal](err); ok && refused.wait > 0 && a.comeBack(p.name, start, refused.wait) {
 			continue
 		}
 		if err != nil {
@@ -575,9 +616,14 @@ func (l *line) ended() bool {
 	}
 }
 
-// code returns the close code of a socket that has ended, or -1 if there was none.
+// code returns the close code of a socket that the server ends, or -1 if there was none.
 func (l *line) code() websocket.StatusCode {
-	<-l.closed
+	select {
+	case <-l.closed:
+	case <-time.After(arenaTime):
+		l.hangUp()
+		l.end = fmt.Errorf("the server did not end the socket in %v: %w", arenaTime, l.end)
+	}
 	return websocket.CloseStatus(l.end)
 }
 
@@ -633,6 +679,7 @@ func (a *arena) watch(p *player, m store.Match) *witness {
 	w.line.say(helloMessage)
 	a.eventually("the first view of "+p.name, func() bool { return w.line.snapshot() != nil })
 	w.work.Go(func() {
+		// Ends without a limit: finish closes stop.
 		for n := uint32(1); ; n++ {
 			w.mu.Lock()
 			w.pinged = n
@@ -648,6 +695,7 @@ func (a *arena) watch(p *player, m store.Match) *witness {
 					Intention:       &pb.Command_SetReserve{SetReserve: &pb.SetReserve{Good: "grain", Amount: int64(n) * 1000}},
 				}}}))
 			}
+			// Ends without a limit: an answer that is late is a complaint, and ends it too.
 			for deadline := time.Now().Add(patience); ; {
 				select {
 				case <-w.stop:

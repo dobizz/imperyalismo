@@ -18,6 +18,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // withDatabase serves an app on the database of a test, until the returned function is called.
@@ -53,17 +54,7 @@ func serving(t *testing.T, cfg config.Config, pool *pgxpool.Pool, logger *slog.L
 
 func eventually(t *testing.T, what string, happened func() bool) {
 	t.Helper()
-	within(t, 30*time.Second, what, happened)
-}
-
-// within is eventually for something that takes long.
-func within(t *testing.T, limit time.Duration, what string, happened func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(limit); !happened(); time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("still waiting for %s", what)
-		}
-	}
+	wait.Until(t, 30*time.Second, what, happened)
 }
 
 func TestMatchStartedInTheLobbyRunsAndSurvivesARestart(t *testing.T) {
