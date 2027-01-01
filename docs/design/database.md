@@ -361,7 +361,7 @@ CREATE INDEX audit_events_target_idx ON audit_events (target, created_at DESC);
 ```
 
 - **Whether a player is suspended or banned** follows from the sanctions in force at that moment (`standing` in `store/sanctions.go`), so it ends without a job. `users.status` has only what an operator sets by hand, and counts first.
-- **An audit event is never changed or deleted.** The triggers `audit_events_keep` and `audit_events_keep_all` refuse it, except for removing a deleted account: `actor_id` becomes null, and the target `user:deleted`. `actor_id` is also null for an operator with `cmd/admin`. `target` is `user:<id>` or `none`, and `details` never names a player.
+- **An audit event is never changed or deleted.** The triggers `audit_events_keep` and `audit_events_keep_all` refuse it, except for removing a deleted account: `actor_id` becomes null, and the target `user:deleted`. `actor_id` is also null for an operator with `cmd/admin`, and `details` does not say who that was. `target` is `user:<id>` or `none`, and `details` never names a player. What the commands of an operator write is in [anti-cheat.md](anti-cheat.md#the-audit-trail).
 
 ## Billing
 

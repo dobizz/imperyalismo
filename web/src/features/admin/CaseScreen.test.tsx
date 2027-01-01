@@ -232,10 +232,17 @@ test("shows the history", async () => {
         created_at: NOW,
       },
       { action: "role.set", actor: null, details: { role: "player" }, created_at: NOW },
+      {
+        action: "entitlement.grant",
+        actor: null,
+        details: { key: "nation_pick", ends_at: null },
+        created_at: NOW,
+      },
     ],
   });
   await open();
   const lines = within(screen.getByRole("region", { name: "History" })).getAllByRole("listitem");
   expect(lines[0]?.textContent).toMatch(/Mod: Issued a sanction kind: Banned, days: 0$/);
   expect(lines[1]?.textContent).toMatch(/–: An operator changed the role role: player$/);
+  expect(lines[2]?.textContent).toMatch(/–: An operator gave a paid right key: nation pick$/);
 });

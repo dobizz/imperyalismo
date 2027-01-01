@@ -32,4 +32,10 @@ A case shows the events about its account. For everything, ask the database:
 SELECT created_at, actor_id, action, target, details FROM audit_events ORDER BY created_at DESC LIMIT 100;
 ```
 
+Events without an `actor_id` come from an operator with `cmd/admin`, or from an account that is deleted. `role.set` and `entitlement.grant` have the account as `target`. `match.resume` has the match in `details`:
+
+```sql
+SELECT created_at, details FROM audit_events WHERE action = 'match.resume' AND details->>'match' = 'MATCH_ID' ORDER BY created_at;
+```
+
 An event cannot be changed or deleted, also not by hand, as long as its triggers are there.

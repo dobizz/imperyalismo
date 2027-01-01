@@ -42,19 +42,27 @@ func (s *Store) OpenPauses(ctx context.Context) ([]Pause, error) {
 	return list, wrap("read pauses", err)
 }
 
-// ResumeMatch lets a paused match run again. A server takes it within a second or so, and plays the ticks since its last
-// snapshot again. It returns ErrNotPaused if there is nothing to resume.
+// ResumeMatch lets a paused match run again, and writes that to the audit trail, both or neither. A server takes the match within a
+// second or so, and plays the ticks since its last snapshot again. It returns ErrNotPaused if there is nothing to resume. Only an
+// operator can do this, with cmd/admin.
 func (s *Store) ResumeMatch(ctx context.Context, id MatchID) error {
-	var resumed bool
-	err := s.pool.QueryRow(ctx, `
-		WITH resumed AS (
-			UPDATE matches SET status = 'running' WHERE id = $1 AND status = 'paused' RETURNING id
-		), noted AS (
-			UPDATE match_pauses p SET resumed_at = now() FROM resumed WHERE p.match_id = resumed.id AND p.resumed_at IS NULL
-		)
-		SELECT EXISTS (SELECT FROM resumed)`, id).Scan(&resumed)
-	if err == nil && !resumed {
-		return ErrNotPaused
-	}
-	return wrap("resume match", err)
+	return wrap("resume match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var match string // As the database writes the ID. The operator can have typed it in another way.
+		err := tx.QueryRow(ctx, `
+			UPDATE matches SET status = 'running' WHERE id = $1 AND status = 'paused' RETURNING id::text`, id).Scan(&match)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotPaused
+		}
+		if err != nil {
+			return err
+		}
+		// The details of the pause are secret and stay where they are. The tick is enough to find them.
+		var tick *int64
+		if err := tx.QueryRow(ctx, `
+			WITH noted AS (UPDATE match_pauses SET resumed_at = now() WHERE match_id = $1 AND resumed_at IS NULL RETURNING tick)
+			SELECT max(tick) FROM noted`, id).Scan(&tick); err != nil {
+			return err
+		}
+		return writeEvent(ctx, tx, "", event{action: "match.resume", details: map[string]any{"match": match, "tick": tick}})
+	}))
 }

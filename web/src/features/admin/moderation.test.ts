@@ -16,6 +16,10 @@ test("writes facts in one line without IDs", () => {
     "kind: Banned, days: 1,200",
   );
   expect(facts({})).toBe("");
+  const ends = "2026-10-05T10:00:00Z";
+  expect(facts({ key: "mcp_access", source: "admin:x", ends_at: ends })).toBe(
+    `key: mcp access, ends at: ${moment(ends)}`,
+  );
 });
 
 test("says how long a sanction lasts", () => {

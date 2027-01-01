@@ -63,13 +63,14 @@ func TestHas(t *testing.T) {
 
 func TestGrantRefusals(t *testing.T) {
 	t.Parallel()
-	s := store.New(storetest.New(t))
+	pool := storetest.New(t)
+	s := store.New(pool)
 	e := billing.NewEntitlements(s)
 	user, err := s.SignIn(t.Context(), store.Identity{Issuer: "i", Subject: "alice"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Grant(t.Context(), user.ID, billing.MCPAccess, "a", time.Now(), 0); err != nil {
+	if err := e.Grant(t.Context(), user.ID, billing.MCPAccess, "a", time.Date(2027, 1, 1, 0, 0, 0, 1999, time.UTC), time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -88,5 +89,13 @@ func TestGrantRefusals(t *testing.T) {
 		if err := e.Grant(t.Context(), c.user, c.key, "a", time.Now(), c.lasting); !errors.Is(err, c.want) {
 			t.Errorf("%s: error = %v, want %v", c.name, err, c.want)
 		}
+	}
+	// The first grant has more digits than the database keeps. Its event has the times of the row.
+	var events, same int
+	if err := pool.QueryRow(t.Context(), `
+		SELECT count(*), count(e.id) FROM audit_events a LEFT JOIN entitlements e
+			ON e.starts_at = (a.details->>'starts_at')::timestamptz AND e.ends_at = (a.details->>'ends_at')::timestamptz`).
+		Scan(&events, &same); err != nil || events != 1 || same != 1 {
+		t.Errorf("%d events, %d of them like their grant, %v, want only that of the first grant", events, same, err)
 	}
 }

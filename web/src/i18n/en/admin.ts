@@ -154,6 +154,7 @@ export const admin = {
   markedSignalsAsLookedAt: "Marked signals as looked at",
   decidedAboutAnAppeal: "Decided about an appeal",
   anOperatorChangedTheRole: "An operator changed the role",
+  anOperatorGaveAPaidRight: "An operator gave a paid right",
   liftedOn: "Lifted on {liftedat}",
   until: "Until {endsat}",
   withoutAnEnd: "Without an end",
