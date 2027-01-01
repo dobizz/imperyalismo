@@ -20,6 +20,8 @@ export interface Literal {
   readonly of: string;
   /** For the key of a text, what the text itself is given to, in the same way. */
   readonly textFor: string;
+  /** For the key of a text, how the code compares the text or looks something up by it, such as "===". Empty if it does not. */
+  readonly textAs: string;
 }
 
 interface Node {
@@ -50,6 +52,51 @@ const HAS_LETTER = /\p{L}/u;
 const WRAPS = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"]);
 const ENDS = /Statement$|Declaration$|Function|^VariableDeclarator$|^PropertyDefinition$/;
 
+/** The nodes around a node, the nearest first, each with the name of the part that leads here. */
+type Inside = readonly { readonly node: Node; readonly part: string }[];
+
+/** Functions that compare what they are given with what they have, or find something by it. */
+const LOOKS_UP = new Set(["includes", "indexOf", "lastIndexOf", "has", "get", "delete"]);
+
+/** What is done with the text of `t(…)` itself, seen from its key: how it is compared, or empty. */
+function comparison(inside: Inside): string {
+  const from = inside.findIndex(({ node }) => node.type === "CallExpression");
+  for (const { node, part } of inside.slice(from + 1)) {
+    const isValue =
+      WRAPS.has(node.type) ||
+      node.type === "ParenthesizedExpression" ||
+      node.type === "LogicalExpression" ||
+      node.type === "TemplateLiteral" ||
+      (node.type === "ConditionalExpression" && part !== "test") ||
+      (node.type === "BinaryExpression" && node.operator === "+");
+    if (isValue) {
+      continue; // The text, or one with it in it, goes on from here.
+    }
+    if (node.type === "BinaryExpression") {
+      return node.operator as string;
+    }
+    if (
+      (node.type === "SwitchCase" && part === "test") ||
+      (node.type === "SwitchStatement" && part === "discriminant")
+    ) {
+      return "switch";
+    }
+    if (
+      (node.type === "MemberExpression" && part === "property") ||
+      (node.type === "Property" && part === "key")
+    ) {
+      return "[]";
+    }
+    const { callee } = node;
+    if (node.type === "CallExpression" && part === "arguments" && isNode(callee)) {
+      const name = isNode(callee.property) ? (callee.property.name as string) : "";
+      return LOOKS_UP.has(name) ? name : "";
+    }
+    return "";
+  }
+  return "";
+}
+
 export function literalsOf(file: string, source: string): Literal[] {
   const found: Literal[] = [];
   const textOf = (node: Node): string => {
@@ -64,8 +111,7 @@ export function literalsOf(file: string, source: string): Literal[] {
     return node.type === "JSXText" ? (node.value as string).replace(/\s+/g, " ").trim() : "";
   };
   const wordOf = (node: unknown) => (isNode(node) ? source.slice(node.start, node.end) : "");
-  /** `inside` holds the nodes around it, the nearest first, each with the name of the part that leads here. */
-  const walk = (node: Node, inside: readonly { node: Node; part: string }[]) => {
+  const walk = (node: Node, inside: Inside) => {
     if (
       (node.type.startsWith("TS") && !WRAPS.has(node.type)) ||
       /^(Import|Export)All/.test(node.type)
@@ -114,6 +160,7 @@ export function literalsOf(file: string, source: string): Literal[] {
         around: near.map((one) => one.node.type),
         of,
         textFor: of === "t" ? next : "",
+        textAs: of === "t" ? comparison(inside) : "",
       });
     }
     for (const [part, value] of Object.entries(node)) {
@@ -141,7 +188,7 @@ const READ =
  */
 const CODE = new RegExp(
   `^(${[
-    "t|className|id|htmlFor|rel|aria-(describedby|labelledby|controls|owns)|border|outline|d|viewBox|points|key|fontFamily",
+    "t|className|id|htmlFor|rel|data-[\\w-]+|aria-(describedby|labelledby|controls|owns)|border|outline|d|viewBox|points|key|fontFamily",
     // The protocol: addresses, and the names and values of headers.
     "request|(.*\\.)?fetch|URL|URLSearchParams|WebSocket|Headers|(.*\\.)?headers\\.(get|has|set|append|delete)",
     "RegExp|\\w*Error|console\\.\\w+|(.*\\.)?(add|remove)EventListener|(Custom)?Event",
@@ -167,7 +214,8 @@ export function isText({ kind, text, around, of }: Literal): boolean {
 }
 
 /** Whether this is the key of a text for players that is used as something else, which a translation would break. */
-export const isTextInCode = ({ textFor }: Literal): boolean => CODE.test(textFor);
+export const isTextInCode = ({ textFor, textAs }: Literal): boolean =>
+  textAs !== "" || CODE.test(textFor);
 
 /** Whether the screen would show this as it is written here, if the code put it there by mistake. */
 export const isShownAsIs = ({ of }: Literal): boolean => !CODE.test(of);

@@ -1,10 +1,4 @@
 export const report = {
-  economy: "Economy",
-  market: "Market",
-  standingOrders: "Standing orders",
-  knowledge: "Knowledge",
-  diplomacy: "Diplomacy",
-  history: "History",
   whileYouWereAway: "While you were away",
   continue: "Continue",
   aMoment: "a moment",

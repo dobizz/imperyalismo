@@ -180,7 +180,7 @@ export function OfferForm({
               className="button quiet"
               onClick={() => {
                 setDraft(EMPTY_DRAFT);
-                trading.setPage(t("market.yourOffers"));
+                trading.setPage("yourOffers");
               }}
             >
               {t("market.leaveItAsItIs")}

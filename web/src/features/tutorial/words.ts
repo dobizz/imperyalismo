@@ -2,6 +2,7 @@
 
 import { inText, t } from "../../i18n";
 import type { Catalogue } from "../economy/catalogue";
+import { pageName, panelName } from "../panel/panels";
 import { formatMinutes } from "../technology/time";
 import type { Move, Seen, StepId } from "./steps";
 
@@ -128,9 +129,9 @@ export const STEP_WORDS: Readonly<Record<StepId, StepWords>> = {
 export function describeMove({ kind, pick }: Move, { catalogue }: Names): string {
   switch (kind) {
     case "panel":
-      return t("tutorial.openAtTheTop", { name: pick });
+      return t("tutorial.openAtTheTop", { name: panelName(pick) });
     case "page":
-      return t("tutorial.goToThePage", { name: pick });
+      return t("tutorial.goToThePage", { name: pageName(pick) });
     case "province":
       return t("tutorial.chooseInTheListProvinceIt", {
         choice: catalogue.province(pick),

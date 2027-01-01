@@ -8,7 +8,11 @@ import {
 } from "react";
 import type { EventBridge } from "../../game/bridge";
 
-import type { AwayLine, AwayReport } from "../../net/gen/imperyalismo/v1/server_pb";
+import {
+  AwayImportance,
+  type AwayLine,
+  type AwayReport,
+} from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import { useCatalogue } from "../economy/catalogue";
 import { AboutNames } from "../encyclopedia/NameLink";
@@ -158,7 +162,7 @@ function Line({
 }) {
   const [mark, level] = IMPORTANCE[line.importance] ?? IMPORTANCE[0];
   return (
-    <li data-level={level}>
+    <li data-level={AwayImportance[line.importance]}>
       <span className="mark" title={level} aria-hidden="true">
         {mark}
       </span>

@@ -120,7 +120,7 @@ export function BuilderPage({ store, ...props }: PageProps & { store: MatchStore
               className="button quiet"
               onClick={() => {
                 setForm(EMPTY_FORM);
-                orders.setPage(t("orders.rules"));
+                orders.setPage("rules");
               }}
             >
               {t("orders.leaveItAsItIs")}
@@ -377,10 +377,15 @@ function UnitFields({
           options={[]}
           groups={[
             {
+              key: "own",
               title: t("orders.yourProvinces"),
               options: optionsOf(economy.provinces.keys(), catalogue.province),
             },
-            { title: t("orders.elsewhere"), options: optionsOf(elsewhere, catalogue.province) },
+            {
+              key: "elsewhere",
+              title: t("orders.elsewhere"),
+              options: optionsOf(elsewhere, catalogue.province),
+            },
           ]}
           none={t("orders.chooseAPlace")}
           hint={t("orders.theRuleIsAboutTheUnits")}

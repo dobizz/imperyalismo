@@ -11,13 +11,12 @@ import { type Details, matchApi } from "../lobby/lobby";
 import { useNations } from "../lobby/useNations";
 import { usePolled } from "../lobby/usePolled";
 import { Panel, PanelButton } from "../panel/Panel";
+import type { PageOf } from "../panel/panels";
 import type { Panels } from "../panel/usePanels";
 import { formatTicks, yearText } from "../technology/time";
 import { choiceName, type EventEffect, type EventInfo } from "./catalogue";
 import { describeEffect } from "./words";
 
-export const HISTORY = t("history.history");
-const PAGES = [t("history.decisions"), t("history.pastEvents")] as const;
 /** How long a match lasts never changes, so it is rarely asked for again. */
 const PAUSE = 600_000;
 const NONE: readonly never[] = [];
@@ -45,7 +44,7 @@ export function HistoryPanel({
   if (!known) {
     return null;
   }
-  const open = panels.open === HISTORY;
+  const open = panels.open === "history";
   const close = () => {
     orders.forget();
     panels.show("");
@@ -55,7 +54,7 @@ export function HistoryPanel({
   const happened = events?.happened ?? NONE;
   return (
     <>
-      <PanelButton name={HISTORY} panels={panels} button={button} waiting={questions.length} />
+      <PanelButton panel="history" panels={panels} button={button} waiting={questions.length} />
       {open && <Pages {...{ match, store, bridge, questions, happened, orders, close }} />}
       {/* The answer to an order can come after the panel has closed. */}
       {!open && orders.problem && <span role="alert">{orders.problem}</span>}
@@ -80,7 +79,7 @@ function Pages({
   orders: Orders;
   close: () => void;
 }) {
-  const [page, setPage] = useState<(typeof PAGES)[number]>(t("history.decisions"));
+  const [page, setPage] = useState<PageOf<"history">>("decisions");
   const { catalogue, ...loading } = useCatalogue();
   const { nationName } = useNations();
   const { data } = usePolled<Details>(matchApi(match), PAUSE);
@@ -95,13 +94,14 @@ function Pages({
   const past = happened.filter(({ event }) => !questions.some((q) => q.event === event));
   return (
     <Panel
-      {...{ title: HISTORY, pages: PAGES, page, setPage, close, store, bridge, names: loading }}
+      panel="history"
+      {...{ page, setPage, close, store, bridge, names: loading }}
       problem={orders.problem}
     >
       <p ref={message} role="status" tabIndex={-1}>
         {done}
       </p>
-      {page === t("history.decisions") &&
+      {page === "decisions" &&
         (questions.length > 0 ? (
           questions.map((question) => (
             <Decision key={question.event} {...{ question, names, orders, store, decided }} />
@@ -109,10 +109,8 @@ function Pages({
         ) : (
           <p>{t("history.noEventWaitsForADecision")}</p>
         ))}
-      {page === t("history.pastEvents") && past.length === 0 && (
-        <p>{t("history.yourNationKnowsOfNoEvent")}</p>
-      )}
-      {page === t("history.pastEvents") &&
+      {page === "pastEvents" && past.length === 0 && <p>{t("history.yourNationKnowsOfNoEvent")}</p>}
+      {page === "pastEvents" &&
         past
           .toReversed()
           .map((event) => (

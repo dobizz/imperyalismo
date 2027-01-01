@@ -1,35 +1,33 @@
 /** Where a click on a line of the report leads. */
 
-import { t } from "../../i18n";
 import { AwayEvent, type AwayLine } from "../../net/gen/imperyalismo/v1/server_pb";
+import type { PanelKey } from "../panel/panels";
 
-/** A hex to look at, or the name of a panel to open. */
+/** A hex to look at, or a panel to open. */
 export type Target =
-  { readonly hex: number; readonly panel?: undefined } | { readonly panel: string };
+  { readonly hex: number; readonly panel?: undefined } | { readonly panel: PanelKey };
 
-const PANELS: ReadonlyMap<AwayEvent, string> = new Map([
+const PANELS: ReadonlyMap<AwayEvent, PanelKey> = new Map([
   ...[
     AwayEvent.INSOLVENCY,
     AwayEvent.BANKRUPTCY,
     AwayEvent.LIQUIDATED,
     AwayEvent.WORKERS_TRAINED,
     AwayEvent.BUILDING_FINISHED,
-  ].map((event) => [event, t("report.economy")] as const),
+  ].map((event) => [event, "economy"] as const),
   ...[
     AwayEvent.GOODS_BOUGHT,
     AwayEvent.GOODS_SOLD,
     AwayEvent.CARGO_LOST,
     AwayEvent.CARGO_CAPTURED,
-  ].map((event) => [event, t("report.market")] as const),
-  ...[AwayEvent.RULE_FAILED, AwayEvent.RULE_ACTED].map(
-    (event) => [event, t("report.standingOrders")] as const,
-  ),
+  ].map((event) => [event, "market"] as const),
+  ...[AwayEvent.RULE_FAILED, AwayEvent.RULE_ACTED].map((event) => [event, "orders"] as const),
   ...[
     AwayEvent.TECHNOLOGY_LEARNED,
     AwayEvent.SPY_CAUGHT,
     AwayEvent.SPY_LOST,
     AwayEvent.MISSION_DONE,
-  ].map((event) => [event, t("report.knowledge")] as const),
+  ].map((event) => [event, "knowledge"] as const),
   ...[
     AwayEvent.CONFERENCE_OPENED,
     AwayEvent.DEMANDS_CHANGED,
@@ -39,9 +37,9 @@ const PANELS: ReadonlyMap<AwayEvent, string> = new Map([
     AwayEvent.CONGRESS_AGAINST,
     AwayEvent.CONGRESS_DECIDED,
     AwayEvent.CONGRESS_EMBARGO_OVER,
-  ].map((event) => [event, t("report.diplomacy")] as const),
+  ].map((event) => [event, "diplomacy"] as const),
   ...[AwayEvent.HISTORY_QUESTION, AwayEvent.HISTORY_HAPPENED, AwayEvent.HISTORY_DECIDED].map(
-    (event) => [event, t("report.history")] as const,
+    (event) => [event, "history"] as const,
   ),
 ]);
 
@@ -60,5 +58,5 @@ export function targetOf(line: AwayLine, towns: ReadonlyMap<string, number>): Ta
       return { hex: at };
     }
   }
-  return line.subjects.some(({ nation }) => nation) ? { panel: t("report.diplomacy") } : undefined;
+  return line.subjects.some(({ nation }) => nation) ? { panel: "diplomacy" } : undefined;
 }

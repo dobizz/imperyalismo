@@ -1,4 +1,4 @@
-import { compareTexts, formatFacts, t } from "../../i18n";
+import { compareTexts, formatFacts, type PlainKey, t } from "../../i18n";
 import { Rich } from "../../i18n/Rich";
 import { type NationBands, ScoreBand, type Season } from "../../net/gen/imperyalismo/v1/score_pb";
 import { formatMinutes, TICKS_PER_MINUTE } from "../technology/time";
@@ -14,18 +14,14 @@ const WORDS = new Map([
   [LEADING, t("diplomacy.leading")],
 ]);
 
-const CATEGORIES: readonly (readonly [string, (bands: NationBands) => ScoreBand, string])[] = [
+const CATEGORIES: readonly (readonly [PlainKey, (bands: NationBands) => ScoreBand, PlainKey])[] = [
+  ["diplomacy.economy", ({ economy }) => economy, "diplomacy.moneyGoodsAndBuildingsIncomeFood"],
   [
-    t("diplomacy.economy"),
-    ({ economy }) => economy,
-    t("diplomacy.moneyGoodsAndBuildingsIncomeFood"),
-  ],
-  [
-    t("diplomacy.diplomacy"),
+    "diplomacy.diplomacy",
     ({ diplomacy }) => diplomacy,
-    t("diplomacy.reputationTreatiesVassalsAnnexedNationsAnd"),
+    "diplomacy.reputationTreatiesVassalsAnnexedNationsAnd",
   ],
-  [t("diplomacy.military"), ({ military }) => military, t("diplomacy.armyAndNavyPointsInWars")],
+  ["diplomacy.military", ({ military }) => military, "diplomacy.armyAndNavyPointsInWars"],
 ];
 
 const wordOf = (band: ScoreBand) => WORDS.get(band) ?? t("diplomacy.unknown");
@@ -79,7 +75,7 @@ export function StandingsPage({ scoreboard, own, nationName, minute }: PageProps
                   <dl className="facts">
                     {CATEGORIES.map(([title, bandOf]) => (
                       <div key={title} className="fact-row">
-                        <dt>{title}</dt>
+                        <dt>{t(title)}</dt>
                         <dd>{wordOf(bandOf(bands))}</dd>
                       </div>
                     ))}
@@ -110,7 +106,7 @@ export function StandingsPage({ scoreboard, own, nationName, minute }: PageProps
       <ul className="summary">
         {CATEGORIES.map(([title, , about]) => (
           <li key={title}>
-            {title}: {about}
+            {t(title)}: {t(about)}
           </li>
         ))}
       </ul>

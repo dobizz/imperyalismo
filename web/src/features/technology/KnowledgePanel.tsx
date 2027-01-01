@@ -10,12 +10,11 @@ import { type Details, matchApi } from "../lobby/lobby";
 import { useNations } from "../lobby/useNations";
 import { usePolled } from "../lobby/usePolled";
 import { Panel, PanelButton } from "../panel/Panel";
+import type { PageOf } from "../panel/panels";
 import type { Panels } from "../panel/usePanels";
 import { TechnologiesPage } from "./TechnologiesPage";
 import { yearText } from "./time";
 
-const NAME = t("technology.knowledge");
-const PAGES = [t("technology.technologies"), t("technology.spies")] as const;
 /** How long a match lasts never changes, so it is rarely asked for again. */
 const PAUSE = 600_000;
 
@@ -45,7 +44,7 @@ export function KnowledgePanel({
   if (!technology || !espionage) {
     return null;
   }
-  const open = panels.open === NAME;
+  const open = panels.open === "knowledge";
   const close = () => {
     orders.forget();
     panels.show("");
@@ -53,7 +52,7 @@ export function KnowledgePanel({
   };
   return (
     <>
-      <PanelButton name={NAME} panels={panels} button={button} />
+      <PanelButton panel="knowledge" panels={panels} button={button} />
       {open && <Pages {...{ match, store, bridge, technology, espionage, orders, close }} />}
       {/* The answer to an order can come after the panel has closed. */}
       {!open && orders.problem && <span role="alert">{orders.problem}</span>}
@@ -78,7 +77,7 @@ function Pages({
   orders: Orders;
   close: () => void;
 }) {
-  const [page, setPage] = useState<(typeof PAGES)[number]>(t("technology.technologies"));
+  const [page, setPage] = useState<PageOf<"knowledge">>("technologies");
   const { catalogue, ...names } = useCatalogue();
   const { nationName } = useNations();
   const { data } = usePolled<Details>(matchApi(match), PAUSE);
@@ -98,17 +97,18 @@ function Pages({
   );
   return (
     <Panel
-      {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names }}
+      panel="knowledge"
+      {...{ page, setPage, close, store, bridge, names }}
       problem={orders.problem}
     >
       {year !== undefined && <p>{t("technology.itIsTheYear", { year: yearText(year) })}</p>}
-      {page === t("technology.technologies") && (
+      {page === "technologies" && (
         <TechnologiesPage
           {...{ technology, catalogue, year, orders }}
           reports={espionage.reports}
         />
       )}
-      {page === t("technology.spies") && (
+      {page === "spies" && (
         <SpiesPage
           {...{ espionage, technology, catalogue, nationName, rivals, year, orders, store }}
         />

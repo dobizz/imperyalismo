@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
-import { compareTexts, formatNumber, formatSigned, t } from "../../i18n";
+import { compareTexts, formatNumber, formatSigned, type PlainKey, t } from "../../i18n";
 import { Connection } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { MatchStore } from "../../net/matchStore";
 import type { Economy, View } from "../../net/view";
@@ -105,7 +105,7 @@ function Overlay({ governance }: { governance: Governance }) {
         <legend className="unseen">{t("governance.colourMyProvincesBy")}</legend>
         {MEASURES.map(([value, name]) => (
           <button
-            key={name}
+            key={value ?? "off"}
             type="button"
             className="button quiet"
             aria-pressed={measure === value}
@@ -120,7 +120,7 @@ function Overlay({ governance }: { governance: Governance }) {
           {STEPS[measure].map((words, step) => (
             <li key={words}>
               <Swatch look={step as 0 | 1 | 2} />
-              {words}
+              {t(words)}
             </li>
           ))}
           {chosen && (
@@ -236,13 +236,13 @@ function Addition({
   );
 }
 
-const ROWS: readonly (readonly [string, (j: Judgement) => string])[] = [
-  [t("governance.load"), (j) => formatNumber(j.load)],
-  [t("governance.capacity"), (j) => formatNumber(j.capacity)],
-  [t("governance.overextension"), (j) => percent(j.overextension)],
-  [t("governance.taxesThatComeIn"), (j) => percent(j.taxEfficiency)],
-  [t("governance.armyAndNavyUpkeep"), (j) => percent(j.armyUpkeep)],
-  [t("governance.unrestAnHour"), (j) => formatSigned(j.unrestPerHour)],
+const ROWS: readonly (readonly [PlainKey, (j: Judgement) => string])[] = [
+  ["governance.load", (j) => formatNumber(j.load)],
+  ["governance.capacity", (j) => formatNumber(j.capacity)],
+  ["governance.overextension", (j) => percent(j.overextension)],
+  ["governance.taxesThatComeIn", (j) => percent(j.taxEfficiency)],
+  ["governance.armyAndNavyUpkeep", (j) => percent(j.armyUpkeep)],
+  ["governance.unrestAnHour", (j) => formatSigned(j.unrestPerHour)],
 ];
 
 function Estimated({
@@ -309,7 +309,7 @@ function Estimated({
             <tbody>
               {ROWS.map(([what, value]) => (
                 <tr key={what}>
-                  <th scope="row">{what}</th>
+                  <th scope="row">{t(what)}</th>
                   <td>{value(result.before)}</td>
                   <td>{value(result.after)}</td>
                 </tr>

@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import type { EventBridge } from "../../game/bridge";
-import { t } from "../../i18n";
 import type { MatchStore } from "../../net/matchStore";
 import { useCatalogue } from "../economy/catalogue";
 import { useNations } from "../lobby/useNations";
@@ -11,9 +10,7 @@ import { BuilderPage } from "./BuilderPage";
 import { ReservesPage } from "./ReservesPage";
 import { RulesPage } from "./RulesPage";
 import type { PageProps } from "./shared";
-import { PAGES, useStandingOrders } from "./useStandingOrders";
-
-const NAME = t("orders.standingOrders");
+import { useStandingOrders } from "./useStandingOrders";
 
 const PARTS = ["nation", "standingOrders", "economy", "relations", "minorNations"] as const;
 
@@ -39,7 +36,7 @@ export function OrdersPanel({
   if (!parts?.standingOrders || !parts.economy) {
     return null;
   }
-  const open = panels.open === NAME;
+  const open = panels.open === "orders";
   const close = () => {
     orders.forget();
     panels.show("");
@@ -49,7 +46,7 @@ export function OrdersPanel({
   const shown = { own, standing, economy, relations, minorNations, minute };
   return (
     <>
-      <PanelButton name={NAME} panels={panels} button={button} />
+      <PanelButton panel="orders" panels={panels} button={button} />
       {open && <Pages {...{ ...shown, store, bridge, orders, close }} />}
       {/* The answer to an order can come after the panel has closed. */}
       {!open && orders.problem && <span role="alert">{orders.problem}</span>}
@@ -63,10 +60,10 @@ function Pages({ bridge, close, store, ...parts }: Shown) {
   const { page, setPage, problem } = parts.orders;
   const props = { ...parts, store, catalogue, nationName };
   return (
-    <Panel {...{ title: NAME, pages: PAGES, page, setPage, close, store, bridge, names, problem }}>
-      {page === t("orders.rules") && <RulesPage {...props} />}
-      {page === t("orders.writeARule") && <BuilderPage {...props} />}
-      {page === t("orders.reserves") && <ReservesPage {...props} />}
+    <Panel panel="orders" {...{ page, setPage, close, store, bridge, names, problem }}>
+      {page === "rules" && <RulesPage {...props} />}
+      {page === "writeARule" && <BuilderPage {...props} />}
+      {page === "reserves" && <ReservesPage {...props} />}
     </Panel>
   );
 }

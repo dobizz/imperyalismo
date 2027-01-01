@@ -24,7 +24,7 @@ const bare = (text: string) => text.replace(TAGS, "");
 const CONTENT: ReadonlySet<string> = new Set([
   ...["archers", "grain", "paper", "sawmill", "timber", "UTC"],
   ...["A coast", "A quiet year", "Long war", "north sea", "Too early.", "Wuyi hills"],
-  ...["hello all", "I know where you live"],
+  ...["hello all", "I know where you live", "All decisions of the moderators"],
   "<script>alert(1)</script> https://evil.example **bold**",
 ]);
 

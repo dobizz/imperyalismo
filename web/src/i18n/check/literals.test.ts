@@ -38,11 +38,16 @@ test("no text for players stands in the source", () => {
   ).toEqual([]);
 });
 
-test("no text for players is used as an address, a header, a key or an error", () => {
+test("no text for players is used as an address, a header, a key or an error, or compared", () => {
   const wrong = allLiterals("src")
     .filter(isTextInCode)
-    .map(({ file, line, text, textFor }) => `src/${file}:${line} ${text} ${textFor}`);
-  expect(wrong, "A translation would break this. Write the string in the source.").toEqual([]);
+    .map(
+      ({ file, line, text, textFor, textAs }) => `src/${file}:${line} ${text} ${textAs || textFor}`,
+    );
+  expect(
+    wrong,
+    "A translation would break this. Write the string in the source, and compare keys instead of texts.",
+  ).toEqual([]);
 });
 
 test("the list of exceptions has nothing that is gone", () => {
@@ -108,6 +113,21 @@ test.each([
   "throw new Error(t('a.b'))",
   "class A extends Error { constructor() { super(t('a.b')) } }",
   "<p className={t('a.b')} />",
+  "<p data-guide={t('a.b')} />",
+  "<p data-guide={`page ${t('a.b')}`} />",
+  "const a = b === t('a.b')",
+  "if (t('a.b') !== b) { c() }",
+  "<p>{a === t('a.b') && b}</p>",
+  "const a = b === (c ? t('a.b') : d)",
+  "const a = b === `${t('a.b')} c`",
+  "const a = b === (t('a.b') as C)",
+  "switch (a) { case t('a.b'): b() }",
+  "switch (t('a.b')) { case a: b() }",
+  "const a = b[t('a.b')]",
+  "const a = { [t('a.b')]: b }",
+  "const a = b.includes(t('a.b'))",
+  "const a = b?.get(t('a.b'))",
+  "const a = b === t('a.b', { c: d })",
 ])("finds the text that is used as code in %s", (source) => {
   expect(keysInCode(source)).toContain("a.b");
 });
@@ -118,6 +138,13 @@ test.each([
   "class A extends Scene { constructor() { super(t('a.b')) } }",
   "t('a.b', { name: t('a.c') })",
   "request('POST', path, { name: t('a.b') })",
+  "const a = b === c ? t('a.b') : t('a.c')",
+  "const a = b === c && t('a.b')",
+  "const a = { title: t('a.b') }[c]",
+  "const a = b.push(t('a.b'))",
+  "const a = b.map((c) => c === d ? t('a.b') : c)",
+  "switch (a) { case 'b': c(t('a.b')) }",
+  "a === b(t('a.b'))",
 ])("finds no text that is used as code in %s", (source) => {
   expect(keysInCode(source)).toEqual([]);
 });

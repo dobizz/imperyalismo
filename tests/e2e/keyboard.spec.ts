@@ -199,7 +199,7 @@ test("a player trades, signs a treaty and answers an event", async ({ page }) =>
   await calmMap(page);
   const bar = (panel: string) => page.locator(`.match-bar > [data-guide="panel ${panel}"]`);
   const tab = (name: string | RegExp) => page.locator(".panel").getByRole("button", { name });
-  await use(page, bar("Market"));
+  await use(page, bar("market"));
   await use(page, tab("New offer"));
   await reach(page, page.getByLabel("Sell", { exact: true }));
   await press(page, "ArrowDown"); // To "Buy".
@@ -213,7 +213,7 @@ test("a player trades, signs a treaty and answers an event", async ({ page }) =>
   await expect.poll(() => server.commands.at(-1)?.case).toBe("postOffer");
   await press(page, "Escape");
 
-  await use(page, bar("Diplomacy"));
+  await use(page, bar("diplomacy"));
   await use(page, tab(/^Proposals/));
   await use(
     page,
@@ -226,7 +226,7 @@ test("a player trades, signs a treaty and answers an event", async ({ page }) =>
   await expect.poll(() => server.commands.at(-1)?.case).toBe("acceptTreaty");
   await press(page, "Escape");
 
-  await use(page, bar("History"));
+  await use(page, bar("history"));
   const choice = page.locator('.panel form input[type="radio"]').first();
   await reach(page, choice);
   await press(page, " ");
@@ -238,7 +238,7 @@ test("typing in a field gives no orders", async ({ page }) => {
   const server = await enterMatch(page);
   await calmMap(page);
   await press(page, "n");
-  await use(page, page.locator('[data-guide="panel Diplomacy"]'));
+  await use(page, page.locator('[data-guide="panel diplomacy"]'));
   await use(page, page.locator(".panel").getByRole("button", { name: "Messages" }));
   const words = page.locator(".panel textarea");
   await reach(page, words);
