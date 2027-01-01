@@ -2,6 +2,8 @@
 
 The Model Context Protocol (MCP) server lets a paying player connect their own AI agent to play for their nation. The player supplies and pays for the agent. We run no model.
 
+Players read the [guide](../guides/mcp.md). Tests compare its tools, scopes, limits, refusals and the words of the pages with the code, so a change of one of them needs a change there.
+
 ## Rules
 
 1. An agent sees exactly what its player may see. It uses the same `sim/vision` output.
@@ -231,7 +233,7 @@ No other tool has any, not in answers, dry runs or errors, nor when an order wai
 
 **What this does not do.** A mark does not stop a model from doing what a text says. It lets a careful client and model tell it apart from what the game and the player say, and lets a person find it. A text can also lie without giving orders, such as a message that promises peace. Another player's *acts* reach the agent too: an offer or a proposal can be a trap without any text. What limits the damage are the scopes of the grant, the [player's word](#ceding-land) before land is given away, and that everything an agent does can be seen.
 
-**For the player guide (P12-10):** say that messages and names are written by others and can try to give the agent orders. Allow `game:chat` only if the agent needs it. Tell the agent in its own prompt to treat fields that begin with `untrusted_` as data. Do not let it read messages and act without a person when that would hurt, such as declaring war. Whoever builds a client should show these fields as quotes and keep them out of the system prompt. And tell players that their own display name goes to the company behind the agent that somebody else uses to read the chat.
+**The [guide for players](../guides/mcp.md#stay-safe) says so** too: what such texts can try, to allow `game:chat` only if the agent needs it, to tell the agent in its own prompt that fields that begin with `untrusted_` are data, and that names and messages go to the companies behind the agents of others. Whoever builds a client should show these fields as quotes and keep them out of the system prompt.
 
 ### Reading the chat
 
