@@ -74,16 +74,14 @@ func (a *arena) says(l *line, id string, command *pb.Command) *pb.CommandResult 
 	return result
 }
 
-// inStep starts two matches that are the same, with alice in one, bob in the other and the same rivals in both, and waits until
-// they are at the same tick. There are no bots: they think beside the match, so the tick of their orders is not always the same.
+// inStep starts two matches that are the same, with alice in one, bob in the other and the same rivals in both, and keeps them
+// at the same tick. There are no bots: they think beside the match, so the tick of their orders is not always the same.
 func (a *arena) inStep(alice, bob *player, rivals ...*player) (browser, agent store.Match) {
 	a.t.Helper()
 	nations := []string{"venice", "ming_china", "ottoman_empire"}[:1+len(rivals)]
-	browser, agent = a.startAs(nations, append([]*player{alice}, rivals...)), a.startAs(nations, append([]*player{bob}, rivals...))
-	for a.running(browser.ID).Tick() == 0 || a.running(browser.ID).Tick() != a.running(agent.ID).Tick() {
-		time.Sleep(10 * time.Millisecond)
-	}
-	return browser, agent
+	return a.together(func() (browser, agent store.Match) {
+		return a.startAs(nations, append([]*player{alice}, rivals...)), a.startAs(nations, append([]*player{bob}, rivals...))
+	})
 }
 
 func resign(a *arena, l *line, n int) {
@@ -163,6 +161,7 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 			order := id()
 			done := make(chan ordered, 1)
 			go func() {
+				defer close(done) // Also if the call ends this goroutine.
 				got, problem := gives(t, agent, two, c.Tool, order, with)
 				if problem != "" {
 					t.Errorf("%s: the agent gets %s", name, problem)
@@ -187,14 +186,17 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 			}
 			a.pause(7 * time.Second) // The agents of a seat have one order in 3 seconds, and a dry run is one. Whoever waits is not in step.
 		}
-		ready := false
+		ready, began := false, time.Now()
 		for _, c := range mcptest.Cases() {
 			if c.NoTick {
 				continue // The match counts commands, so this comes after the hashes.
 			}
 			for c.Tool == "order_units" && !ready { // The recruits of the first cases, and the archers of carol.
 				a.pause(time.Second)
-				ready = len(a.view(alice, one).GetUnits()) >= 5
+				units := len(a.view(alice, one).GetUnits())
+				if ready = units >= 5; !ready && time.Since(began) > 10*time.Minute {
+					t.Fatalf("alice sees %d units after %v, want 5", units, time.Since(began))
+				}
 			}
 			if c.Meanwhile != nil {
 				a.both(rivals, id(), c.Meanwhile(mcptest.Board{Own: a.view(alice, one), Rival: a.view(mallory, one)}))
@@ -297,11 +299,13 @@ func TestAnOrderActsOnce(t *testing.T) {
 		answers := make(chan ordered, 3)
 		for range cap(answers) {
 			go func() {
-				got, problem := gives(t, agent, m, "queue_construction", orderID(1), build("sawmill"))
+				var got ordered
+				var problem string
+				defer func() { answers <- got }() // Also if the call ends this goroutine.
+				got, problem = gives(t, agent, m, "queue_construction", orderID(1), build("sawmill"))
 				if problem != "" {
 					t.Error(problem)
 				}
-				answers <- got
 			}()
 		}
 		for range cap(answers) {

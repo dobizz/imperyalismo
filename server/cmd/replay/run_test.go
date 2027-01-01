@@ -23,6 +23,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const contentDir = "../../../content"
@@ -78,15 +79,7 @@ func play(t *testing.T, s *store.Store, commands int, pause kernel.Tick, config 
 	go func() { host.Run(ctx); close(stopped) }()
 	defer func() { cancel(); <-stopped }()
 	var running *match.Running
-	wait := func(what string, happened func() bool) {
-		t.Helper()
-		for deadline := time.Now().Add(time.Minute); !happened(); time.Sleep(time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatalf("still waiting for %s", what)
-			}
-		}
-	}
-	wait("the match to run", func() (ok bool) { running, ok = host.Match(id); return ok })
+	wait.Until(t, time.Minute, "the match to run", func() (ok bool) { running, ok = host.Match(id); return ok })
 	for n := range commands {
 		receipt, err := running.Submit(
 			t.Context(), kernel.Seat(n%2+1), store.SourceWeb, kernel.CommandID{byte(n + 1)}, reserve(t, int64(1000+n)), //nolint:gosec // Few.
@@ -94,7 +87,7 @@ func play(t *testing.T, s *store.Store, commands int, pause kernel.Tick, config 
 		if err != nil {
 			t.Fatal(err)
 		}
-		wait("the command to run", func() bool { return running.Tick() >= receipt.Tick+pause })
+		wait.Until(t, time.Minute, "the command to run", func() bool { return running.Tick() >= receipt.Tick+pause })
 	}
 	return id
 }

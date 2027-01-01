@@ -46,6 +46,7 @@ func (c *fakeClock) After(d time.Duration) <-chan time.Time {
 func (c *fakeClock) advance(d time.Duration) {
 	synctest.Wait()
 	c.now = c.now.Add(d)
+	// Ends without a limit: whoever wakes waits for a later moment, and the clock stands still.
 	for {
 		var waiting []timer
 		fired := false

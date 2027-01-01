@@ -192,7 +192,10 @@ func TestACaretakerComesAndLeavesAtOnce(t *testing.T) {
 		}
 
 		slow.Store(true)
-		for !deciding.Load() {
+		for waited := time.Duration(0); !deciding.Load(); waited += match.TickLength {
+			if waited > time.Minute {
+				t.Fatalf("the caretaker has decided nothing in %v, with %d games", waited, len(games))
+			}
 			run(match.TickLength)
 		}
 		before := len(b.log())

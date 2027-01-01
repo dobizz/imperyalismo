@@ -151,21 +151,21 @@ func playPaidAndUnpaid(t *testing.T, a *arena) {
 			}
 		}, []*player{host, carol, dora})
 	}
-	paid := start(payer, func(rooms *lobby.Lobby, m store.Match) {
-		if _, err := rooms.PickNation(t.Context(), payer.user, string(m.ID), nation); err != nil {
-			t.Fatal(err)
-		}
-	})
-	unpaid := start(miser, func(rooms *lobby.Lobby, m store.Match) {
-		if _, err := rooms.PickNation(t.Context(), miser.user, string(m.ID), nation); !errors.Is(err, lobby.ErrPremiumRequired) {
-			t.Fatalf("a nation without premium: %v", err)
-		}
-		a.reserve(m, miser, nation)
+	paid, unpaid := a.together(func() (paid, unpaid store.Match) {
+		paid = start(payer, func(rooms *lobby.Lobby, m store.Match) {
+			if _, err := rooms.PickNation(t.Context(), payer.user, string(m.ID), nation); err != nil {
+				t.Fatal(err)
+			}
+		})
+		unpaid = start(miser, func(rooms *lobby.Lobby, m store.Match) {
+			if _, err := rooms.PickNation(t.Context(), miser.user, string(m.ID), nation); !errors.Is(err, lobby.ErrPremiumRequired) {
+				t.Fatalf("a nation without premium: %v", err)
+			}
+			a.reserve(m, miser, nation)
+		})
+		return paid, unpaid
 	})
 	matches := [2]store.Match{paid, unpaid}
-	for a.running(paid.ID).Tick() == 0 || a.running(paid.ID).Tick() != a.running(unpaid.ID).Tick() {
-		time.Sleep(10 * time.Millisecond)
-	}
 	var lines [3][2]*line // By seat and match.
 	for seat, players := range [3][2]*player{{payer, miser}, {carol, carol}, {dora, dora}} {
 		for i, p := range players {

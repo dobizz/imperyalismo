@@ -183,6 +183,7 @@ func TestAnAgentCannotCede(t *testing.T) {
 		// The player confirms, and the other player does the same without an agent, with the same ID.
 		confirmed := make(chan string, 1)
 		go func() {
+			defer close(confirmed) // Also if the request ends this goroutine.
 			_, result := a.requests(bob, http.MethodPost, "/api/agents/requests/"+list[0].ID+"/confirm")
 			confirmed <- result
 		}()

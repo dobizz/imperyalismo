@@ -153,7 +153,13 @@ func TestServerWaitsForPaymentCheck(t *testing.T) {
 	defer stop()
 	done := make(chan error, 1)
 	go func() { done <- a.serve(ctx) }()
-	<-started
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("serve() = %v before the first check", err)
+	case <-time.After(15 * time.Second):
+		t.Fatal("no check has started")
+	}
 	stop()
 	if err := waitFor(t, done); err != nil || !finished {
 		t.Errorf("serve() = %v with the check finished = %v", err, finished)

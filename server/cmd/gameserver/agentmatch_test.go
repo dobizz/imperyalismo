@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -38,7 +39,7 @@ func (p *polite) RoundTrip(r *http.Request) (*http.Response, error) {
 	if time.Since(p.signed) > 4*time.Minute { // A token lasts 5 minutes.
 		p.token, p.signed = p.sign(), time.Now()
 	}
-	for {
+	for start := time.Now(); ; {
 		again := r.Clone(r.Context())
 		again.Header.Set("Authorization", "Bearer "+p.token)
 		if r.GetBody != nil {
@@ -53,7 +54,11 @@ func (p *polite) RoundTrip(r *http.Request) (*http.Response, error) {
 			return res, err
 		}
 		_ = res.Body.Close()
-		time.Sleep(retryAfter(res))
+		wait := retryAfter(res)
+		if tried := time.Since(start); tried+wait > arenaTime {
+			return nil, fmt.Errorf("the agent has tried for %v, and is told to wait for %v more", tried, wait)
+		}
+		time.Sleep(wait)
 	}
 }
 
@@ -163,6 +168,8 @@ func (s *scripted) call(tool string, with fields) (fields, string) {
 		}
 		if s.waits++; try > 0 {
 			s.t.Errorf("%s: %s: after the time that it was told the agent has to wait for %v more: %s", s.name, tool, wait, outcome)
+			s.over = true
+			return nil, ""
 		}
 		time.Sleep(wait)
 	}
