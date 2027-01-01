@@ -98,7 +98,7 @@ func TestHarmlessValuesAreKept(t *testing.T) {
 
 func TestLoggerAddsRequestID(t *testing.T) {
 	var out bytes.Buffer
-	ctx := context.WithValue(t.Context(), requestIDKey{}, "abc")
+	ctx := context.WithValue(t.Context(), requestKey{}, &request{id: "abc"})
 	NewLogger(&out).With("area", "test").InfoContext(ctx, "m")
 	var line map[string]any
 	if err := json.Unmarshal(out.Bytes(), &line); err != nil {

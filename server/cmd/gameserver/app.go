@@ -58,6 +58,20 @@ type endpoint struct {
 	name     string
 	server   *http.Server
 	listener net.Listener
+	// cut ends all requests. They see its argument as the cause, which tells this from a client that left.
+	cut context.CancelCauseFunc
+}
+
+var errCut = errors.New("the server stops and waits no longer for this request")
+
+// stop lets the requests end until ctx does, and then ends them.
+func (e *endpoint) stop(ctx context.Context) error {
+	err := e.server.Shutdown(ctx)
+	if err == nil {
+		return nil
+	}
+	e.cut(errCut) // Before the connections close.
+	return errors.Join(fmt.Errorf("shut down %s: %w", e.name, err), e.server.Close())
 }
 
 func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
@@ -197,11 +211,15 @@ func listen(ctx context.Context, name, addr string, handler http.Handler, logger
 	if err != nil {
 		return nil, err
 	}
+	// Not the end of ctx, because requests may go on for a moment while the server shuts down.
+	requests, cut := context.WithCancelCause(context.WithoutCancel(ctx))
 	return &endpoint{
 		name:     name,
 		listener: listener,
+		cut:      cut,
 		server: &http.Server{
 			Handler:           handler,
+			BaseContext:       func(net.Listener) context.Context { return requests },
 			ReadHeaderTimeout: 5 * time.Second,
 			ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 		},
@@ -253,9 +271,7 @@ func (a *app) serve(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
 	for _, e := range endpoints {
-		if err := e.server.Shutdown(shutdownCtx); err != nil {
-			errs = append(errs, fmt.Errorf("shut down %s: %w", e.name, err), e.server.Close())
-		}
+		errs = append(errs, e.stop(shutdownCtx))
 	}
 	return errors.Join(errs...)
 }

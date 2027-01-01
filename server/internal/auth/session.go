@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 // UserHandler answers a request from a signed-in player.
@@ -191,6 +192,6 @@ func (a *Auth) revokeSession(w http.ResponseWriter, r *http.Request, user store.
 }
 
 func (a *Auth) internalError(w http.ResponseWriter, r *http.Request, err error) {
-	a.logger.ErrorContext(r.Context(), "request failed", "error", err)
+	telemetry.LogFailure(r.Context(), a.logger, "request failed", err)
 	writeError(w, http.StatusInternalServerError, "internal")
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 // maxLobbyBody is the largest request body that the lobby reads, in bytes.
@@ -301,7 +302,7 @@ func (h *Matches) fail(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		sendError(w, status, string(refusal))
 	default:
-		h.logger.ErrorContext(r.Context(), "request failed", "error", err)
+		telemetry.LogFailure(r.Context(), h.logger, "request failed", err)
 		sendError(w, http.StatusInternalServerError, "internal")
 	}
 }

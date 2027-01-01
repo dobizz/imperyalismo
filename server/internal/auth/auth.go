@@ -16,6 +16,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const (
@@ -156,7 +157,9 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 
 // fail returns the browser to the game, which explains the reason. The cause goes only to the log.
 func (a *Auth) fail(w http.ResponseWriter, r *http.Request, reason string, cause error) {
-	a.logger.WarnContext(r.Context(), "login failed", "reason", reason, "error", cause)
+	if !telemetry.Cancelled(r.Context(), cause) {
+		a.logger.WarnContext(r.Context(), "login failed", "reason", reason, "error", cause)
+	}
 	http.Redirect(w, r, "/?login="+reason, http.StatusSeeOther)
 }
 

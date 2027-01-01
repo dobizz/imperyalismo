@@ -29,7 +29,7 @@ var (
 	// simMay and billingMay are all that the two consist of, with everything that comes along. They have nothing in common,
 	// so that no package can carry something from one to the other.
 	simMay     = []string{"internal/content", "internal/gen/imperyalismo/v1", "internal/sim"}
-	billingMay = []string{"internal/auth", "internal/billing", "internal/store", "migrations"}
+	billingMay = []string{"internal/auth", "internal/billing", "internal/store", "internal/telemetry", "migrations"}
 )
 
 // imports has the packages of this module that each of its packages imports, without the path of the module.

@@ -12,6 +12,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const maxBody = 4 << 10
@@ -122,7 +123,7 @@ func (h *Routes) stop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Routes) fail(w http.ResponseWriter, r *http.Request, err error) {
-	h.logger.ErrorContext(r.Context(), "request failed", "error", err)
+	telemetry.LogFailure(r.Context(), h.logger, "request failed", err)
 	answer(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 }
 

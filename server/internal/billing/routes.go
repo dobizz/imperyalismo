@@ -10,6 +10,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/auth"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const (
@@ -68,7 +69,7 @@ func (h *Routes) start(w http.ResponseWriter, r *http.Request, user store.User) 
 	case errors.Is(err, ErrClosed):
 		answer(w, http.StatusServiceUnavailable, map[string]string{"error": "payments_off"})
 	case err != nil:
-		h.service.Logger.ErrorContext(ctx, "checkout not started", "error", err)
+		telemetry.LogFailure(ctx, h.service.Logger, "checkout not started", err)
 		answer(w, http.StatusBadGateway, map[string]string{"error": "unavailable"})
 	default:
 		answer(w, http.StatusCreated, map[string]string{"url": url})
@@ -79,7 +80,7 @@ func (h *Routes) start(w http.ResponseWriter, r *http.Request, user store.User) 
 func (h *Routes) overview(w http.ResponseWriter, r *http.Request, user store.User) {
 	overview, err := h.service.Overview(r.Context(), user.ID)
 	if err != nil {
-		h.service.Logger.ErrorContext(r.Context(), "store not shown", "error", err)
+		telemetry.LogFailure(r.Context(), h.service.Logger, "store not shown", err)
 		answer(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
@@ -98,7 +99,7 @@ func (h *Routes) cancel(w http.ResponseWriter, r *http.Request, user store.User)
 	case errors.Is(err, ErrClosed):
 		answer(w, http.StatusServiceUnavailable, map[string]string{"error": "payments_off"})
 	case err != nil:
-		h.service.Logger.ErrorContext(ctx, "subscription not cancelled", "error", err)
+		telemetry.LogFailure(ctx, h.service.Logger, "subscription not cancelled", err)
 		answer(w, http.StatusBadGateway, map[string]string{"error": "unavailable"})
 	default:
 		h.overview(w, r, user)
@@ -122,7 +123,7 @@ func (h *Routes) notify(w http.ResponseWriter, r *http.Request) {
 		h.service.Logger.WarnContext(ctx, "payment notification refused", "error", err)
 		answer(w, http.StatusBadRequest, map[string]string{"error": "not_genuine"})
 	case err != nil:
-		h.service.Logger.ErrorContext(ctx, "payment notification not processed", "error", err)
+		telemetry.LogFailure(ctx, h.service.Logger, "payment notification not processed", err)
 		answer(w, http.StatusServiceUnavailable, map[string]string{"error": "unavailable"})
 	default:
 		w.WriteHeader(http.StatusNoContent)

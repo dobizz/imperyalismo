@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const (
@@ -40,6 +41,8 @@ type refusal struct {
 	scope string
 	// wait is when to try again, for a status that says so. The least is a second.
 	wait time.Duration
+	// left says that the client has cancelled the call, so nobody is refused anything.
+	left bool
 }
 
 var (
@@ -117,13 +120,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	// A deadline of the connection, so it needs the real clock. The server waits for some of the body even of a call that is
 	// refused, and clears the deadline before the next request. Not every ResponseWriter of a test has one.
 	connection := http.NewResponseController(w)
-	_ = connection.SetReadDeadline(time.Now().Add(s.bodyTime))
+	if r.Body != http.NoBody { // Without a body net/http is reading already, to notice a client that leaves, and would take the deadline for that.
+		_ = connection.SetReadDeadline(time.Now().Add(s.bodyTime))
+	}
 
 	subject, why := s.answer(w, r, connection)
 	if why == nil {
 		return
 	}
-	s.cfg.Metrics.Refused(why.code)
+	if !why.left {
+		s.cfg.Metrics.Refused(why.code)
+	}
 	// The first call of every client has no token. The access log has it anyway.
 	if why.reason != "" && r.Context().Err() == nil {
 		s.cfg.Logger.InfoContext(r.Context(), "agent refused", "reason", why.reason, "subject", subject)
@@ -187,7 +194,9 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, connection *http
 		return token.subject, new(insufficientScope(*missing, from.scopes))
 	}
 	if ctx.Err() != nil { // The answer is missing, or says only that the tool was stopped.
-		return token.subject, &tookLong
+		why := tookLong
+		why.left = telemetry.Cancelled(r.Context(), ctx.Err())
+		return token.subject, &why
 	}
 	for name, values := range result.header {
 		if name != "Cache-Control" {
@@ -230,9 +239,8 @@ func because(why refusal, reason string) *refusal {
 
 // failed logs what went wrong on our side, unless the client has just left.
 func (s *Server) failed(ctx context.Context, why refusal, err error) *refusal {
-	if ctx.Err() == nil {
-		s.cfg.Logger.ErrorContext(ctx, "agent not answered", "error", err)
-	}
+	telemetry.LogFailure(ctx, s.cfg.Logger, "agent not answered", err)
+	why.left = telemetry.Cancelled(ctx, err)
 	return &why
 }
 
