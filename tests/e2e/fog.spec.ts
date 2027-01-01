@@ -363,8 +363,8 @@ test("a unit moves smoothly although views arrive up to 150 ms late", async ({ p
 
 test("3,000 moving units leave most of each frame free", async ({ page }) => {
   onlyInProduction();
-  // A very busy computer draws only two frames a second. Then it takes 140 seconds, and 100 more to measure again.
-  test.setTimeout(300_000);
+  // A very busy computer draws only two frames a second. Then it takes up to 175 seconds, and 130 more to measure again.
+  test.setTimeout(420_000);
   // Imitating a graphics card takes far longer than our own work, and more so for each pixel.
   await page.setViewportSize({ width: 480, height: 300 });
   await measureFrames(page);
