@@ -56,16 +56,26 @@ func (s *Store) HasEntitlement(ctx context.Context, user UserID, key string, now
 	return has, wrap("check entitlement", err)
 }
 
-// GrantEntitlement stores an entitlement. It returns ErrDuplicate if the source has already given
-// it, and ErrNotFound if there is no such player.
+// GrantEntitlement stores what an operator gives a player, and writes it to the audit trail, both or neither. What a player buys
+// comes through [Store.Settle] instead. It returns ErrDuplicate if the source has already given it, and ErrNotFound if
+// there is no such player.
 func (s *Store) GrantEntitlement(ctx context.Context, e Entitlement) error {
 	var endsAt *time.Time
 	if !e.EndsAt.IsZero() {
-		endsAt = &e.EndsAt
+		endsAt = new(e.EndsAt.UTC())
 	}
-	_, err := s.pool.Exec(ctx, `
-		INSERT INTO entitlements (user_id, key, item_key, source, starts_at, ends_at)
-		VALUES ($1, $2, nullif($3, ''), $4, $5, $6)`, e.User, e.Key, e.Item, e.Source, e.StartsAt, endsAt)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO entitlements (user_id, key, item_key, source, starts_at, ends_at)
+			VALUES ($1, $2, nullif($3, ''), $4, $5, $6)`, e.User, e.Key, e.Item, e.Source, e.StartsAt, endsAt); err != nil {
+			return err
+		}
+		details := map[string]any{"key": e.Key, "source": e.Source, "starts_at": e.StartsAt.UTC(), "ends_at": endsAt}
+		if e.Item != "" {
+			details["item"] = e.Item
+		}
+		return writeEvent(ctx, tx, "", event{action: "entitlement.grant", account: e.User, details: details})
+	})
 	switch {
 	case violates(err, "entitlements_user_id_key_item_key_source_key"):
 		return ErrDuplicate

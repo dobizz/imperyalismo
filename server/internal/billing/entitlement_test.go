@@ -63,7 +63,8 @@ func TestHas(t *testing.T) {
 
 func TestGrantRefusals(t *testing.T) {
 	t.Parallel()
-	s := store.New(storetest.New(t))
+	pool := storetest.New(t)
+	s := store.New(pool)
 	e := billing.NewEntitlements(s)
 	user, err := s.SignIn(t.Context(), store.Identity{Issuer: "i", Subject: "alice"}, "")
 	if err != nil {
@@ -88,5 +89,9 @@ func TestGrantRefusals(t *testing.T) {
 		if err := e.Grant(t.Context(), c.user, c.key, "a", time.Now(), c.lasting); !errors.Is(err, c.want) {
 			t.Errorf("%s: error = %v, want %v", c.name, err, c.want)
 		}
+	}
+	var events int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM audit_events").Scan(&events); err != nil || events != 1 {
+		t.Errorf("%d events, %v, want only that of the first grant", events, err)
 	}
 }

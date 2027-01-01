@@ -107,7 +107,7 @@ If a refund or dispute event does not lead to a sale, only the regular check fin
 
 | Log message or state | Meaning |
 | --- | --- |
-| `a payment does not match the sale` | Money arrived, but too little, in another currency, for another plan or for another account. Nothing was granted. Look at the payment at PayPal and refund it, or grant by hand with `cmd/admin`. |
+| `a payment does not match the sale` | Money arrived, but too little, in another currency, for another plan or for another account. Nothing was granted. Look at the payment at PayPal and refund it, or grant by hand with `cmd/admin grant`, which writes `entitlement.grant` to the [audit trail](moderation.md#read-the-audit-trail). |
 | `payment not taken` | The player approved a payment that does not match, or for something they already have, or the account is deleted. No money moved. With `pending` or `another payment` as the problem it is tried again. |
 | `a player paid for something they already had` | See [paid twice](#paid-twice). |
 | `payment page not closed` | An old payment page may still be open. Nothing to do: if it is paid, the rules for paying twice apply. |

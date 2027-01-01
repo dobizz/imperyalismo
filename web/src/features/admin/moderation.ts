@@ -187,6 +187,7 @@ const WORDS = new Map([
   ["signals.review", t("admin.markedSignalsAsLookedAt")],
   ["appeal.decide", t("admin.decidedAboutAnAppeal")],
   ["role.set", t("admin.anOperatorChangedTheRole")],
+  ["entitlement.grant", t("admin.anOperatorGaveAPaidRight")],
 ]);
 
 /** The words for a key of the server, or the key itself if it is newer than this client. */
@@ -199,16 +200,22 @@ export function wordsFor(key: string): string {
   );
 }
 
-const INTERNAL = new Set(["match", "report", "sanction", "appeal"]);
+const INTERNAL = new Set(["match", "report", "sanction", "appeal", "source"]);
+
+function factText(key: string, value: unknown): string {
+  if (typeof value !== "string") {
+    return formatNumber(Number(value));
+  }
+  return key.endsWith("_at") ? moment(value) : wordsFor(value);
+}
 
 /** Writes the facts of a signal or an event of the audit trail in one line. IDs are left out. */
 export function facts(details: Record<string, unknown>): string {
   const all = Object.entries(details)
     .filter(([key, value]) => !INTERNAL.has(key) && value !== null && value !== "")
-    .map(([key, value]) => {
-      const text = typeof value === "string" ? wordsFor(value) : formatNumber(Number(value));
-      return t("admin.fact", { name: key.replaceAll("_", " "), value: text });
-    });
+    .map(([key, value]) =>
+      t("admin.fact", { name: key.replaceAll("_", " "), value: factText(key, value) }),
+    );
   return formatFacts(all, ", ");
 }
 

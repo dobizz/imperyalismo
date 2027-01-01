@@ -652,6 +652,19 @@ Reports, signals, sanctions with appeals, and the audit events about the account
 
 Everything a moderator does through these tools is an event in `audit_events`, also looking: the list, a search, a case, evidence, and every decision. The event is written in the same transaction, so there is no act without its event. A refused attempt leaves none. A trigger refuses to change, delete or truncate events, except for forgetting an account that is deleted. Events name accounts, matches and rows by ID and never contain a text. A case shows the events about its account, without those that name an own match of the moderator.
 
+Every command of `cmd/admin` that changes something writes an event in the same way:
+
+| Command | `action` | `target` | `details` |
+| --- | --- | --- | --- |
+| `grant` | `entitlement.grant` | The account | `key`, `source`, `starts_at`, and `ends_at`, which is null for ever. `source` is that of the row in `entitlements` |
+| `resume` | `match.resume` | `none` | `match`, and `tick`, the one that went wrong. What did not add up is secret and stays in `match_pauses` |
+| `role` | `role.set` | The account | `role` |
+
+- **They do not say who the operator was.** An operator has no account, so `actor_id` is null. The name of the user or the computer would prove nothing, because whoever can run the command can choose it, and it would be personal data that nobody can delete.
+- **`paused` writes none,** because it changes nothing.
+- **What a player buys** is not an admin action. Its record is the sale, in `checkouts`, `purchases` and `subscriptions`.
+- `TestEveryChangeIsInTheAuditTrail` in `cmd/admin` runs every command, also without a working audit trail, and compares all tables before and after. A new command has to be added to it, or it fails.
+
 ### What moderation does not do
 
 - **The list can hint.** Before opening a case, a moderator sees that somebody has reports or signals and since when, but not in which match, and may still join one. The moderator would have to guess.

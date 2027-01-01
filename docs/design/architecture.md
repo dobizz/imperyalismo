@@ -1157,4 +1157,4 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 
 ## Security baseline
 
-Command validation and vision rules are in [anti-cheat.md](anti-cheat.md). In addition: state-changing REST calls check `Origin`; chat and names are rendered as text only; secrets come from the environment; every admin action is written to `audit_events`.
+Command validation and vision rules are in [anti-cheat.md](anti-cheat.md). In addition: state-changing REST calls check `Origin`; chat and names are rendered as text only; secrets come from the environment; every admin action is written to `audit_events`, see [the audit trail](anti-cheat.md#the-audit-trail).

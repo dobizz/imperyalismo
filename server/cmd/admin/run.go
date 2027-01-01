@@ -24,30 +24,57 @@ var errUsage = errors.New(`usage: admin COMMAND
 
 const maxDays = 3650
 
-func run(ctx context.Context, args []string, out io.Writer, databaseURL string) error {
-	var command func(*store.Store) error
-	switch {
-	case len(args) == 4 && args[0] == "grant":
-		lasting, err := duration(args[3])
-		if err != nil {
-			return err
+// action is a command with its arguments. Whatever it changes, the store writes to the audit trail in the same transaction.
+type action func(ctx context.Context, s *store.Store, out io.Writer) error
+
+// commands reads the arguments of each command. TestEveryChangeIsInTheAuditTrail runs all of them, and fails for a new one until
+// it knows how to run it.
+var commands = map[string]func(args []string) (action, error){
+	"grant": func(args []string) (action, error) {
+		if len(args) != 3 {
+			return nil, errUsage
 		}
-		command = func(s *store.Store) error { return grant(ctx, s, args[1], args[2], lasting, args[3], out) }
-	case len(args) == 1 && args[0] == "paused":
-		command = func(s *store.Store) error { return paused(ctx, s, out) }
-	case len(args) == 2 && args[0] == "resume":
-		command = func(s *store.Store) error { return resume(ctx, s, args[1], out) }
-	case len(args) == 3 && args[0] == "role" && slices.Contains([]string{store.RolePlayer, store.RoleModerator, store.RoleAdmin}, args[2]):
-		command = func(s *store.Store) error { return setRole(ctx, s, store.UserID(args[1]), args[2], out) }
-	default:
+		lasting, err := duration(args[2])
+		return func(ctx context.Context, s *store.Store, out io.Writer) error {
+			return grant(ctx, s, args[0], args[1], lasting, args[2], out)
+		}, err
+	},
+	"paused": func(args []string) (action, error) {
+		if len(args) != 0 {
+			return nil, errUsage
+		}
+		return paused, nil
+	},
+	"resume": func(args []string) (action, error) {
+		if len(args) != 1 {
+			return nil, errUsage
+		}
+		return func(ctx context.Context, s *store.Store, out io.Writer) error { return resume(ctx, s, args[0], out) }, nil
+	},
+	"role": func(args []string) (action, error) {
+		if len(args) != 2 || !slices.Contains([]string{store.RolePlayer, store.RoleModerator, store.RoleAdmin}, args[1]) {
+			return nil, errUsage
+		}
+		return func(ctx context.Context, s *store.Store, out io.Writer) error {
+			return setRole(ctx, s, store.UserID(args[0]), args[1], out)
+		}, nil
+	},
+}
+
+func run(ctx context.Context, args []string, out io.Writer, databaseURL string) error {
+	if len(args) == 0 || commands[args[0]] == nil {
 		return errUsage
+	}
+	command, err := commands[args[0]](args[1:])
+	if err != nil {
+		return err
 	}
 	pool, err := store.OpenPool(ctx, databaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	return command(store.New(pool))
+	return command(ctx, store.New(pool), out)
 }
 
 // duration reads a number of days, or returns 0 for "forever".

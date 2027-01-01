@@ -51,7 +51,7 @@ To give a player agent access, take their ID from the export on the **Account** 
 cd server && go run ./cmd/admin grant USER_ID mcp_access 30
 ```
 
-The player must have signed in on the website once. An agent never makes an account.
+The grant is in the [audit trail](moderation.md#read-the-audit-trail). The player must have signed in on the website once. An agent never makes an account.
 
 The [guide for players](../guides/mcp.md#connect-your-agent) has the commands for the clients that we have tried.
 

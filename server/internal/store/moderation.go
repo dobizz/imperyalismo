@@ -57,7 +57,7 @@ const mayReview = `(u.id <> $1 AND (u.role = 'player' OR (SELECT role FROM users
 // account. What is left is a player who was reported in the lobby and is not in the match any more.
 const mayShow = `(x.match_id IS NULL OR x.match_id NOT IN (SELECT id FROM own))`
 
-// event is what a call of a moderator leaves in the audit trail.
+// event is what a call of a moderator or a command of an operator leaves in the audit trail.
 type event struct {
 	action string
 	// account is whom it is about, or empty.

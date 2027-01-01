@@ -54,6 +54,13 @@ func TestPauseAndResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	want(store.StatusRunning, 599, 0)
+	// What was refused above left no event, and the event has nothing of the secret details.
+	var events string
+	if err := pool.QueryRow(t.Context(), `
+		SELECT string_agg(concat_ws(' ', action, target, actor_id IS NULL, details), ', ') FROM audit_events`).Scan(&events); err != nil ||
+		events != `match.resume none t {"tick": 600, "match": "`+string(lease.Match)+`"}` {
+		t.Errorf("audit trail: %s, %v", events, err)
+	}
 	got := claim(t, s, "second")
 	if len(got) != 1 {
 		t.Fatalf("claimed %+v", got)
