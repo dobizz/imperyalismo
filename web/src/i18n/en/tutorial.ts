@@ -90,6 +90,8 @@ export const tutorial = {
   openAtTheTop: "Open “{name}” at the top.",
   goToThePage: "Go to the page “{name}”.",
   chooseInTheListProvinceIt: "Choose {choice} in the list “{list}”. It has a free place.",
+  theRulesValueAUnitOf:
+    "The rules of the game value a unit of {good} at {price}. If you offer more, you find a seller more easily.",
   typeAsTheQuantity: "Type {amount} as the quantity.",
   typeAsThePriceThatIs: "Type {amount} as the price. That is one ducat for each.",
   compareTheLoadWithTheCapacity: "Compare the load with the capacity, in the frame. Then go on.",

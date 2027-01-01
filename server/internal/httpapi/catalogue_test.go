@@ -102,13 +102,10 @@ func TestCatalogue(t *testing.T) {
 			land++
 		}
 	}
-	goods := 0
-	for range set.Goods.All() {
-		goods++
+	if len(got.Provinces) != land {
+		t.Errorf("%d provinces, want %d", len(got.Provinces), land)
 	}
-	if len(got.Provinces) != land || len(got.Goods) != goods {
-		t.Errorf("%d provinces and %d goods, want %d and %d", len(got.Provinces), len(got.Goods), land, goods)
-	}
+	checkGoods(t, set, got)
 	checkGovernance(t, set, got)
 	checkEvents(t, set, got)
 	move := got.Movement
@@ -145,6 +142,22 @@ func TestCatalogue(t *testing.T) {
 		t.Errorf("minor = %+v", got.Minor)
 	}
 	checkTechs(t, set, got)
+}
+
+// checkGoods compares the goods. Each has the price that the scores and a liquidation use.
+func checkGoods(t *testing.T, set *content.Set, got catalogueView) {
+	t.Helper()
+	want := []goodView{}
+	for key, g := range set.Goods.All() {
+		price, ok := set.Balance.Get("liquidation_price_" + key)
+		if !ok || price.Value <= 0 {
+			t.Errorf("%s has no reference price", key)
+		}
+		want = append(want, goodView{namedView{key, g.Name}, price.Value})
+	}
+	if !slices.Equal(got.Goods, want) {
+		t.Errorf("goods = %+v\nwant    %+v", got.Goods, want)
+	}
 }
 
 func checkGovernance(t *testing.T, set *content.Set, got catalogueView) {

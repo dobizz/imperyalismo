@@ -4,7 +4,7 @@ import type { MatchStore } from "../../net/matchStore";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { describeHour, HOURS, historyOf, hourOf, lastPrice } from "./history";
 import { PriceChart } from "./PriceChart";
-import { GoodSelect, type PageProps } from "./shared";
+import { GoodSelect, type PageProps, ReferencePrice } from "./shared";
 
 /** What a good cost in each of the last 48 hours. */
 export function PricesPage({
@@ -54,7 +54,10 @@ export function PricesPage({
           </table>
         </>
       ) : (
-        <p>{t("market.wasNotTradedInTheLast", { name, hours: HOURS })}</p>
+        <>
+          <p>{t("market.wasNotTradedInTheLast", { name, hours: HOURS })}</p>
+          <ReferencePrice {...{ catalogue, good: shown }} />
+        </>
       )}
       <p className="hint">{t("market.pricesAreWhatBuyersPaidFor")}</p>
     </>

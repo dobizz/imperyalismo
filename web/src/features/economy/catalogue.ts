@@ -37,7 +37,7 @@ export interface SentAmount {
 
 /** The answer to `GET /api/catalogue`. */
 export interface SentCatalogue extends SentKnowledge, SentMilitary {
-  goods: Named[];
+  goods: (Named & { reference_price?: number })[];
   provinces: (Named & { culture?: string })[];
   nations?: { key: string; culture: string; capital?: string; provinces?: string[] }[];
   governance?: SentRules;
@@ -83,6 +83,8 @@ export interface Catalogue {
   /** The same for buildings. */
   readonly buildings: readonly string[];
   readonly good: (key: string) => string;
+  /** What the rules take a unit of a good to be worth, in thousandths of a ducat. It is no price of the market. */
+  readonly referencePrice: (good: string) => bigint | undefined;
   readonly building: (key: string) => string;
   readonly province: (key: string) => string;
   /** Undefined until the data has loaded. */
@@ -137,10 +139,14 @@ export function newCatalogue(sent?: SentCatalogue): Catalogue {
       },
     ]),
   );
+  const references = new Map(
+    sent?.goods.flatMap(({ key, reference_price: price }) => (price ? [[key, BigInt(price)]] : [])),
+  );
   return {
     goods: sent?.goods.map(({ key }) => key) ?? [],
     buildings: [...buildings.keys()],
     good: names(sent?.goods),
+    referencePrice: (key) => references.get(key),
     building: names(sent?.buildings),
     province: names(sent?.provinces),
     info: (key) => buildings.get(key),
