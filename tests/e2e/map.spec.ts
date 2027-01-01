@@ -11,6 +11,7 @@ import {
 import { HEX_WIDTH, hexCentre } from "../../web/src/game/hex";
 import { MAP_COLUMNS, MAP_ROWS, TERRAIN_LETTERS } from "../../web/src/game/worldMap";
 import { expect, test } from "./fixtures";
+import { forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { colours, readColours, world } from "./pixels";
 
 // These tests compare the pixels on the screen with the map file instead of with stored images.
@@ -200,45 +201,19 @@ test("a map that cannot load says so", async ({ browser, baseURL }) => {
 });
 
 test("panning leaves most of each frame free", async ({ page }) => {
-  await page.addInitScript(() => {
-    const original = window.requestAnimationFrame.bind(window);
-    window.frames60 = { work: [], times: [] };
-    window.requestAnimationFrame = (callback) =>
-      original((time) => {
-        const start = performance.now();
-        callback(time);
-        window.frames60.work.push(performance.now() - start);
-        window.frames60.times.push(time);
-      });
-  });
+  await measureFrames(page);
   await openMap(page);
   await page.keyboard.down("d");
   await page.waitForTimeout(1000); // The first frames draw the names of towns.
-  await page.evaluate(() => {
-    window.frames60 = { work: [], times: [] };
-  });
+  await forgetFrames(page);
   await expect
-    .poll(() => page.evaluate(() => window.frames60.times.length), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.frameCost.times.length), { timeout: 20_000 })
     .toBeGreaterThan(60);
-  const { work, times } = await page.evaluate(() => window.frames60);
+  const { ratio, report } = await frameCost(page);
   await page.keyboard.up("d");
-
-  const part = (values: number[], share: number) =>
-    values.sort((a, b) => a - b)[Math.floor(values.length * share)] ?? Number.NaN;
-  const intervals = times.slice(1).map((time, i) => time - (times[i] ?? 0));
-  const numbers = [part(work, 0.5), part(work, 0.95), part(intervals, 0.5), part(intervals, 0.95)];
-  const [median, high, interval, longInterval] = numbers.map((value) => value.toFixed(1));
-  const report = `script per frame ${median} ms (95%: ${high}), frame time ${interval} ms (95%: ${longInterval})`;
   test.info().annotations.push({ type: "frame times", description: report });
   console.log(`[${test.info().project.name}] ${report}`);
-
-  // A frame lasts 16.7 ms at 60 fps. Only our own work has a limit here: test machines have no
-  // graphics card, so the time between frames says how fast they imitate one.
-  expect(part(work, 0.5)).toBeLessThan(8);
+  // Only our own work has a limit here: test machines have no graphics card, so the time between frames says how fast they
+  // imitate one. It is 0.4 to 0.65, and up to 1.65 for the 3,000 moving units in fog.spec.ts.
+  expect(ratio).toBeLessThan(1);
 });
-
-declare global {
-  interface Window {
-    frames60: { work: number[]; times: number[] };
-  }
-}

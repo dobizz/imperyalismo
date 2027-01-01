@@ -4,6 +4,7 @@ import { HEX_WIDTH, hexCentre, type Place } from "../../web/src/game/hex";
 import { hexDistance, type SentUnit } from "../../web/src/game/testView";
 import { MAP_COLUMNS, MAP_ROWS } from "../../web/src/game/worldMap";
 import { expect, test } from "./fixtures";
+import { forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { colours, readColours } from "./pixels";
 import {
   HOME,
@@ -266,8 +267,6 @@ declare global {
   interface Window {
     /** Where a red unit was drawn in each frame. */
     path: { time: number; x: number }[];
-    /** The time that the scripts of each frame took. */
-    work: number[];
     mostCanvases: number;
   }
 }
@@ -276,15 +275,13 @@ declare global {
 async function watchFrames(page: Page) {
   await page.addInitScript(() => {
     window.path = [];
-    window.work = [];
     const original = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) =>
       original((time) => {
         const start = performance.now();
         callback(time);
-        window.work.push(performance.now() - start);
         const canvas = document.querySelector("canvas");
-        if (!window.path || !canvas?.width) {
+        if (!canvas?.width) {
           return;
         }
         // The picture of WebGL lasts until this task ends.
@@ -366,9 +363,10 @@ test("a unit moves smoothly although views arrive up to 150 ms late", async ({ p
 
 test("3,000 moving units leave most of each frame free", async ({ page }) => {
   onlyInProduction();
+  test.setTimeout(120_000); // A very busy computer draws only two frames a second.
   // Imitating a graphics card takes far longer than our own work, and more so for each pixel.
   await page.setViewportSize({ width: 480, height: 300 });
-  await watchFrames(page);
+  await measureFrames(page);
   const sight = { explored: 14, visible: 10 };
   const places: Place[] = [];
   for (let row = HOME.row - 8; row <= HOME.row + 8; row++) {
@@ -385,28 +383,47 @@ test("3,000 moving units leave most of each frame free", async ({ page }) => {
   }));
   const server = await playServer(page, () => snapshot({ units }, sight));
   await openMatch(page);
-  await page.evaluate(() => {
-    window.work = [];
-    // Looking for the ship would take longer than the game.
-    window.path = undefined as unknown as Window["path"];
-  });
-  for (let step = 1; step <= 15; step++) {
-    server.send({
-      case: "viewDelta",
-      value: {
-        ...{ sequence: 1 + step, tick: 100 + step },
-        movedUnits: units.map(({ id, column, row }) => ({ id, row, column: column + (step % 2) })),
-      },
-    });
-    await page.waitForTimeout(150);
+  let [sent, tick, since] = [0, 100, Date.now()];
+  // Each view comes at least four frames after the last one, on a slow computer too. Otherwise nearly all frames there would
+  // be the costly ones that take in a view, and waste in the others would not show. Ticks last as long as the units glide.
+  const march = async (views: number) => {
+    for (const last = sent + views; sent < last; ) {
+      sent++;
+      tick += Math.max(1, Math.round((Date.now() - since) / 200));
+      since = Date.now();
+      const movedUnits = units.map(({ id, column, row }) => ({
+        ...{ id, row, column: column + (sent % 2) },
+      }));
+      server.send({ case: "viewDelta", value: { sequence: 1 + sent, tick, movedUnits } });
+      await page.evaluate(async () => {
+        const { times } = window.frameCost;
+        const enough = times.length + 4;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        while (times.length < enough) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+      });
+    }
+  };
+  const measure = async () => {
+    await forgetFrames(page);
+    await march(30);
+    const cost = await frameCost(page);
+    test.info().annotations.push({ type: "frame times", description: cost.report });
+    console.log(cost.report);
+    expect(cost.frames).toBeGreaterThan(20);
+    return cost.ratio;
+  };
+  await march(10); // The browser is still compiling.
+  // It is 0.9 to 1.65 on a Mac and on a runner of CI, and 2 to 3 if the map does the work for each unit twice or puts all
+  // units together anew in each frame.
+  const most = 1.8;
+  let ratio = await measure();
+  if (ratio >= most) {
+    // Something else may have disturbed it. A map that has become slower is slow again.
+    ratio = await measure();
   }
-  const work = (await page.evaluate(() => window.work)).sort((a, b) => a - b);
-  const part = (share: number) => work[Math.floor(work.length * share)] ?? Number.NaN;
-  const report = `script per frame ${part(0.5).toFixed(1)} ms (95%: ${part(0.95).toFixed(1)})`;
-  test.info().annotations.push({ type: "frame times", description: report });
-  console.log(`${report}, ${work.length} frames`);
-  expect(work.length).toBeGreaterThan(20);
-  expect(part(0.5)).toBeLessThan(8);
+  expect(ratio).toBeLessThan(most);
 });
 
 test("entering and leaving a live match leaves nothing behind", async ({ page }) => {

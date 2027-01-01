@@ -3,6 +3,7 @@ import { hexCentre, type Place } from "../../web/src/game/hex";
 import type { SentUnit } from "../../web/src/game/testView";
 import { OrderKind } from "../../web/src/net/gen/imperyalismo/v1/server_pb";
 import { expect, test } from "./fixtures";
+import { forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { HOME, ID, playServer, snapshot } from "./playServer";
 
 // A made-up server sends the views of a battle, because a real one of this size takes hours to set up.
@@ -30,7 +31,7 @@ function onScreen(place: Place) {
 
 declare global {
   interface Window {
-    fight: { work: number[]; times: number[]; made: number; sounds: number };
+    fight: { made: number; sounds: number };
     /** Places on the map where a mark would show, while they are watched. */
     marks: {
       spots: { x: number; y: number }[];
@@ -88,8 +89,9 @@ async function startWatching(page: Page, spots: { x: number; y: number }[]) {
 
 /** Measures the scripts of each frame, and counts the sounds and what is made on the graphics card. */
 async function measure(page: Page) {
+  await measureFrames(page);
   await page.addInitScript(() => {
-    window.fight = { work: [], times: [], made: 0, sounds: 0 };
+    window.fight = { made: 0, sounds: 0 };
     const { prototype } = WebGLRenderingContext;
     for (const name of ["createTexture", "createBuffer", "createProgram"] as const) {
       const original = prototype[name] as () => WebGLBuffer;
@@ -103,14 +105,6 @@ async function measure(page: Page) {
       window.fight.sounds += Number(!this.loop); // Music loops.
       start.apply(this, when);
     };
-    const original = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (callback) =>
-      original((time) => {
-        const start = performance.now();
-        callback(time);
-        window.fight.work.push(performance.now() - start);
-        window.fight.times.push(time);
-      });
   });
 }
 
@@ -204,21 +198,18 @@ test("200 fighting units leave most of each frame free, and make nothing new", a
   await round(2);
   const before = await page.evaluate(() => {
     const { made } = window.fight;
-    window.fight = { work: [], times: [], made: 0, sounds: 0 };
+    window.fight = { made: 0, sounds: 0 };
     return made;
   });
+  await forgetFrames(page);
   // The counter counts.
   expect(before).toBeGreaterThan(0);
   for (let number = 3; number <= 9; number++) {
     await round(number);
   }
-  const { work, times, made, sounds } = await page.evaluate(() => window.fight);
+  const { ratio, report: cost, frames, times } = await frameCost(page);
+  const { made, sounds } = await page.evaluate(() => window.fight);
 
-  const part = (values: number[], share: number) =>
-    [...values].sort((a, b) => a - b)[Math.floor(values.length * share)] ?? Number.NaN;
-  const intervals = times.slice(1).map((time, i) => time - (times[i] ?? 0));
-  const numbers = [part(work, 0.5), part(work, 0.95), part(intervals, 0.5), part(intervals, 0.95)];
-  const [median, high, interval, longInterval] = numbers.map((value) => value.toFixed(1));
   const seconds = ((times.at(-1) ?? 0) - (times[0] ?? 0)) / 1000;
   const renderer = await page.evaluate(() => {
     const gl = document.createElement("canvas").getContext("webgl");
@@ -226,20 +217,18 @@ test("200 fighting units leave most of each frame free, and make nothing new", a
     return names ? String(gl?.getParameter(names.UNMASKED_RENDERER_WEBGL)) : "unknown";
   });
   const report = [
-    `script per frame ${median} ms (95%: ${high})`,
-    `frame time ${interval} ms (95%: ${longInterval})`,
-    `${(intervals.length / seconds).toFixed(1)} fps over ${seconds.toFixed(1)} s`,
-    `${intervals.filter((time) => time > 25).length} of ${intervals.length} frames late`,
+    cost,
+    `${(frames / seconds).toFixed(1)} fps over ${seconds.toFixed(1)} s`,
     `${sounds} sounds`,
     renderer,
   ].join(", ");
   test.info().annotations.push({ type: "frame times", description: report });
   console.log(`[${test.info().project.name}] ${report}`);
 
-  expect(work.length).toBeGreaterThan(20);
+  expect(frames).toBeGreaterThan(20);
   expect(made).toBe(0);
-  // As in map.spec.ts: a frame lasts 16.7 ms at 60 fps, and only our own work has a limit here.
-  expect(part(work, 0.5)).toBeLessThan(8);
+  // As in map.spec.ts. It is 0.4 to 0.65 here too.
+  expect(ratio).toBeLessThan(1);
   // 200 units at a time, and still only a few sounds a second.
   expect(sounds).toBeGreaterThan(0);
   expect(sounds / seconds).toBeLessThan(8);
