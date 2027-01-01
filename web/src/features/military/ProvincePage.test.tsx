@@ -199,3 +199,22 @@ test("the page of a province tells of its siege and its occupation", async () =>
   await see({ occupations: new Map([["graz", occupation({ province: "graz" })]]) });
   expect(screen.queryByRole("region", { name: "Siege" })).toBeNull();
 });
+
+test("the first unit is on its way until the view has it, and so is its end", async () => {
+  await open();
+  choose("archers");
+  await click("Train");
+  await act(async () => fake.answer({ status: "accepted", tick: 11 }));
+  const sent = "Archers: sent, not yet in the queue.";
+  expect(training().textContent).toContain(sent);
+  expect(training().textContent).not.toContain("No unit is being trained.");
+  act(() => fake.show(recruits([{ id: 1, unit: "archers", needed: 2 }]), 11));
+  expect(training().textContent).not.toContain(sent);
+  await click("Cancel Archers");
+  await act(async () => fake.answer({ status: "accepted", tick: 12 }));
+  expect(training().textContent).toContain("Cancelling…");
+  await click("Cancel Archers");
+  expect(fake.sent).toHaveLength(2);
+  act(() => fake.show(recruits(), 12));
+  expect(training().textContent).toContain("No unit is being trained.");
+});

@@ -306,6 +306,7 @@ export const diplomacy = {
   nobodyHasProposedAnythingToYou: "Nobody has proposed anything to you.",
   fromYou: "From you",
   youHaveNoOpenProposals: "You have no open proposals.",
+  yourProposalHasBeenSent: "Your proposal to {name} has been sent.",
   ofAtMost: "{length} of at most {most}.",
   economy: "Economy",
   moneyGoodsAndBuildingsIncomeFood: "money, goods and buildings, income, food and luxuries",

@@ -11,13 +11,15 @@ import {
   SolvencyStage,
   ViewSnapshotSchema,
 } from "../../net/gen/imperyalismo/v1/server_pb";
-import type {
-  CommandOutcome,
-  Intention,
-  MatchState,
-  MatchStore,
-  PreviewOutcome,
-  PreviewRequest,
+import {
+  afterAccepted,
+  afterView,
+  type CommandOutcome,
+  type Intention,
+  type MatchState,
+  type MatchStore,
+  type PreviewOutcome,
+  type PreviewRequest,
 } from "../../net/matchStore";
 import { type Economy, fromSnapshot, type Market } from "../../net/view";
 import type { SentCatalogue } from "./catalogue";
@@ -152,6 +154,11 @@ export class FakeStore {
   };
   #listeners = new Set<() => void>();
   #answers: ((outcome: CommandOutcome) => void)[] = [];
+  /** The tick of the newest view, or of a newer command that has run. */
+  get #latest() {
+    const { view, pending } = this.#state;
+    return Math.max(view?.tick ?? 10, ...pending.map(({ shownAt = 0 }) => shownAt));
+  }
 
   readonly subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
@@ -159,14 +166,18 @@ export class FakeStore {
   };
   readonly getState = () => this.#state;
 
+  /** Changes the state. Like the real store, it forgets the commands that the view shows, and all when it ends. */
   set(changes: Partial<MatchState>) {
-    this.#state = { ...this.#state, ...changes };
+    const { view, pending, connection } = { ...this.#state, ...changes };
+    const left = connection.phase === "ended" ? [] : afterView(pending, view?.tick ?? 0);
+    this.#state = { ...this.#state, ...changes, pending: left };
     for (const listener of this.#listeners) {
       listener();
     }
   }
 
-  show(next: Economy | null, tick = 10, market: Market | null = null) {
+  /** Shows a view, by default the first one that has all that the server accepted. */
+  show(next: Economy | null, tick = this.#latest, market: Market | null = null) {
     const empty = fromSnapshot(create(ViewSnapshotSchema, { tick }));
     this.set({ view: { ...empty, economy: next, market } });
   }
@@ -182,7 +193,14 @@ export class FakeStore {
 
   /** Answers the oldest command. */
   answer(outcome: CommandOutcome = { status: "accepted", tick: 11 }) {
-    this.set({ pending: this.#state.pending.slice(1) });
+    const { pending, view } = this.#state;
+    const oldest = pending.find(({ shownAt }) => shownAt === undefined);
+    this.set({
+      pending:
+        oldest && outcome.status === "accepted"
+          ? afterAccepted(pending, oldest.id, outcome.tick, view?.tick ?? 0)
+          : pending.filter((one) => one !== oldest),
+    });
     this.#answers.shift()?.(outcome);
   }
 

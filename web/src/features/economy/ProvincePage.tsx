@@ -8,10 +8,10 @@ import { SiegeSection } from "../military/SiegeSection";
 import { formatMoney, formatShare } from "./amounts";
 import { CapitalSection } from "./CapitalSection";
 import { ConstructionSection } from "./ConstructionSection";
+import { moveOfCapital } from "./capitalMove";
 import { type Catalogue, listAmounts } from "./catalogue";
 import { ProspectingSection } from "./ProspectingSection";
 import { countBlocked } from "./shortages";
-import { useCapitalMove } from "./useCapitalMove";
 import type { Orders } from "./useOrders";
 import { WorkersSection } from "./WorkersSection";
 import {
@@ -40,7 +40,7 @@ export function ProvincePage({
   select: (province: string) => void;
   store: MatchStore;
 }) {
-  const move = useCapitalMove(store, orders);
+  const move = moveOfCapital(orders);
   const occupations = useSyncExternalStore(
     store.subscribe,
     () => store.getState().view?.occupations,

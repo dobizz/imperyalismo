@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { CommandOutcome, Intention, MatchStore } from "../../net/matchStore";
+import type { Intention, MatchStore } from "../../net/matchStore";
 import { describeProblem } from "./words";
 
 /** The intentions of the panels that use this. */
@@ -50,15 +50,12 @@ type OrderCase =
 type Order<Case extends OrderCase> = Extract<Intention, { case: Case }>["value"];
 
 export interface Orders {
-  /** The orders of a kind that the server has not answered. */
+  /** The orders of a kind that the server has not answered, or that the view does not show yet. */
   readonly pending: <Case extends OrderCase>(kind: Case) => Order<Case>[];
   /** Sends an order, and says whether the server accepted it. `describe` puts a refusal into words. */
   readonly send: (intention: Intention, describe?: typeof describeProblem) => Promise<boolean>;
-  /** Like `send`, but says all that the server answered. */
-  readonly ask: (
-    intention: Intention,
-    describe?: typeof describeProblem,
-  ) => Promise<CommandOutcome>;
+  /** Like `send`, but ends only once the view shows what the order did. For what would show the old state until then. */
+  readonly sendAndSee: Orders["send"];
   /** Why the last order did not work, or empty. */
   readonly problem: string;
   /** Forgets the problem, once the player has seen it. */
@@ -66,16 +63,13 @@ export interface Orders {
 }
 
 /**
- * Waits until the view shows what a command did that ran at a tick. The answer to a command comes before that view,
- * and may overtake others that are on their way. It also ends when no view will come any more.
+ * Waits until a command that was sent is not pending any more: the server has refused it, or the view shows what it did. It
+ * also ends when no view will come any more.
  */
-export function untilShown(store: MatchStore, ran: number): Promise<void> {
-  // The answer to a command that was sent twice has no tick. The next view shows what it did.
-  const tick = ran || (store.getState().view?.tick ?? 0) + 1;
+export function untilShown(store: MatchStore, sent: Intention): Promise<void> {
   return new Promise((resolve) => {
     const look = () => {
-      const { view, connection } = store.getState();
-      if (!view || view.tick >= tick || connection.phase === "ended") {
+      if (!store.getState().pending.some(({ intention }) => intention === sent)) {
         stop();
         resolve();
       }
@@ -96,13 +90,13 @@ export function useOrders(store: MatchStore): Orders {
       mounted.current = false;
     };
   }, []);
-  async function ask(intention: Intention, describe = describeProblem) {
+  async function send(intention: Intention, describe = describeProblem) {
     setProblem("");
     const outcome = await store.send(intention);
     if (mounted.current) {
       setProblem(describe(intention, outcome));
     }
-    return outcome;
+    return outcome.status === "accepted";
   }
   return {
     pending: <Case extends OrderCase>(kind: Case) =>
@@ -111,7 +105,11 @@ export function useOrders(store: MatchStore): Orders {
       ),
     problem,
     forget: () => setProblem(""),
-    ask,
-    send: async (intention, describe) => (await ask(intention, describe)).status === "accepted",
+    send,
+    async sendAndSee(intention, describe) {
+      const accepted = await send(intention, describe);
+      await untilShown(store, intention);
+      return accepted;
+    },
   };
 }

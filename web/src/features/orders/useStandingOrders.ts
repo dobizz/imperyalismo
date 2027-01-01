@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { StandingRule } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Intention, MatchStore } from "../../net/matchStore";
-import { untilShown, useOrders } from "../economy/useOrders";
+import { useOrders } from "../economy/useOrders";
 import type { PageOf } from "../panel/panels";
 import { EMPTY_FORM, formOf, type RuleForm, type RuleKind } from "./rules";
 import { describeOrdersProblem } from "./words";
@@ -21,29 +21,16 @@ export function useStandingOrders(store: MatchStore) {
   const [page, setPage] = useState<PageOf<"orders">>("rules");
   const [form, setForm] = useState(EMPTY_FORM);
   const [reserve, setReserve] = useState(EMPTY_RESERVE);
-  /** What was sent and does not show yet. */
-  const [waiting, setWaiting] = useState<readonly Intention[]>([]);
-  const busy = new Set<number | undefined>();
-  const keeping: (string | undefined)[] = [];
-  for (const { case: kind, value } of waiting) {
-    if (kind === "putRule" || kind === "moveRule" || kind === "removeRule") {
-      busy.add(value.rule);
-    } else if (kind === "setReserve") {
-      keeping.push(value.good);
-    }
-  }
+  const busy = new Set(
+    [
+      ...orders.pending("putRule"),
+      ...orders.pending("moveRule"),
+      ...orders.pending("removeRule"),
+    ].map(({ rule }) => rule),
+  );
 
   /** Sends an order, and says whether the server accepted it, once the view shows what it did. */
-  async function send(intention: Intention): Promise<boolean> {
-    setWaiting((now) => [...now, intention]);
-    const outcome = await orders.ask(intention, describeOrdersProblem);
-    const accepted = outcome.status === "accepted";
-    if (accepted) {
-      await untilShown(store, outcome.tick);
-    }
-    setWaiting((now) => now.filter((one) => one !== intention));
-    return accepted;
-  }
+  const send = (intention: Intention) => orders.sendAndSee(intention, describeOrdersProblem);
 
   function write(next: RuleForm) {
     orders.forget();
@@ -83,7 +70,7 @@ export function useStandingOrders(store: MatchStore) {
     },
     release: (good: string) => send({ case: "setReserve", value: { good, amount: 0n } }),
     /** The goods, or "" for money, of which the reserve is being changed. */
-    keeping,
+    keeping: orders.pending("setReserve").map(({ good }) => good),
     problem: orders.problem,
     forget: orders.forget,
   };

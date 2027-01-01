@@ -245,3 +245,34 @@ test("a recognised claim makes a province cheap in a conference", () => {
   expect(cost("ming", "niani")).toBe(20);
   expect(cost("ming", "gao", EMBARGO)).toBe(20);
 });
+
+// The server answers an order before it sends the view with its effect.
+test("the first resolution is not missing before the view has it", async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText("Which nation"), { target: { value: "mali" } });
+  await click("Propose it");
+  const none = "Nobody has proposed anything yet.";
+  expect(text("Resolutions")).not.toMatch(none);
+  await answer({ status: "accepted", tick: 301 });
+  expect(text("Resolutions")).not.toMatch(none);
+  expect(text("Resolutions")).toMatch("Sent…");
+  const proposals = [{ kind: EMBARGO, proposer: "ming", nation: "mali" }];
+  await act(async () => fake.set({ view: { ...see({ proposals }), tick: 301 } }));
+  expect(text("Resolutions")).not.toMatch("Sent…");
+  await click("Withdraw your resolution");
+  await answer({ status: "accepted", tick: 302 });
+  await click("Withdraw your resolution");
+  expect(fake.sent).toHaveLength(2);
+  await act(async () => fake.set({ view: { ...see(), tick: 302 } }));
+  expect(text("Resolutions")).toMatch(none);
+});
+
+test("a vote cannot be sent again before the view has it", async () => {
+  await open({ motion, mayVote: true });
+  await click("Vote for it");
+  await answer({ status: "accepted", tick: 301 });
+  await click("Vote for it");
+  await click("Vote against it");
+  expect(fake.sent).toHaveLength(1);
+  expect(text("The vote")).toMatch("Sent…");
+});

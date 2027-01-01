@@ -169,3 +169,13 @@ test("says when it does not know what an event does", () => {
     describeEffect({ kind: "relation", nation: "mali", other: "japan", points: 10 }, names),
   ).toBe("The relation between mali and japan changes by +10.");
 });
+
+test("a decision cannot be sent again before the view has it", async () => {
+  await open();
+  fireEvent.click(screen.getByLabelText("Flee"));
+  await click("Decide");
+  await answer({ status: "accepted", tick: 601 });
+  expect(button("Decide").getAttribute("aria-disabled")).toBe("true");
+  await click("Decide");
+  expect(fake.sent).toHaveLength(1);
+});

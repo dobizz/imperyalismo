@@ -494,7 +494,7 @@ test("opens again after closing, as React does in strict mode", async () => {
   expect(phase(store)).toBe("live");
 });
 
-test("a command is pending until the server accepts it", async () => {
+test("a command is pending until the server has accepted it and the view shows it", async () => {
   const store = await live();
   const result = track(store.send(train));
   const [id] = last().commandIds;
@@ -506,6 +506,13 @@ test("a command is pending until the server accepts it", async () => {
   answer(id);
   await settle();
   expect(result.outcome).toEqual({ status: "accepted", tick: 12 });
+  expect(store.getState().pending).toEqual([{ id, intention: train, shownAt: 12 }]);
+  last().receive(delta(2, 11));
+  expect(store.getState().pending).toHaveLength(1);
+  const before = store.getState().pending;
+  last().receive(delta(3, 11, { towns: [] }));
+  expect(store.getState().pending).toBe(before); // So that nothing is drawn again.
+  last().receive(delta(4, 12));
   expect(store.getState().pending).toEqual([]);
 });
 
@@ -519,6 +526,7 @@ test("a rejected command gives the code", async () => {
     code: CommandResultCode.NOT_ABLE,
     tick: 14,
   });
+  expect(store.getState().pending).toEqual([]); // There is nothing to wait for.
 });
 
 test("resends unanswered commands in order with the same IDs after connecting again", async () => {
@@ -549,6 +557,7 @@ test("sends at most 32 commands without a result and queues the rest", async () 
   await expect(store.send(train)).resolves.toEqual({ status: "not-sent", reason: "queue-full" });
   answer(last().commandIds[0]);
   expect(last().commandIds).toHaveLength(33);
+  last().receive(delta(2, 12));
   expect(store.getState().pending).toHaveLength(127);
   store.close();
   await settle();

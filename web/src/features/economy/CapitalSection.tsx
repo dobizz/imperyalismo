@@ -6,8 +6,8 @@ import {
   type ProvinceEconomy,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Economy } from "../../net/view";
+import type { CapitalMove } from "./capitalMove";
 import { type Catalogue, listAmounts } from "./catalogue";
-import type { CapitalMove } from "./useCapitalMove";
 import { describeWait, isStuck } from "./words";
 
 /** Whether a province is the capital, and the order to move the capital to it. */

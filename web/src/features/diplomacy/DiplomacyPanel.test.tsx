@@ -528,3 +528,73 @@ test("without the catalogue and the economy it still works", async () => {
   type("How many ducats", "5");
   expect(text("What it means")).not.toMatch("It stays open");
 });
+
+// The server answers an order before it sends the view with its effect.
+const LATE: CommandOutcome = { status: "accepted", tick: 302 };
+const at = (tick: number, changes: Sent = {}) => show({ ...diplomaticView(changes), tick });
+
+test("the first proposal is on its way until the view has it", async () => {
+  await open({}, "Write a treaty");
+  type("With", "mali");
+  await add("You get");
+  type("How many ducats", "5");
+  await click("Send proposal");
+  await click("Proposals");
+  const sent = "Your proposal to Mali has been sent.";
+  expect(text("From you")).toMatch(sent);
+  expect(text("From you")).not.toMatch("You have no open proposals.");
+  await answer(LATE);
+  expect(text("From you")).toMatch(sent);
+  await at(301); // It was on its way already.
+  expect(text("From you")).toMatch(sent);
+  await click("Close");
+  await click("Diplomacy");
+  expect(text("From you")).toMatch(sent);
+  await at(302, treaties(paper([ducats(OTHER, 5_000n)], { proposed: true })));
+  expect(text("From you")).not.toMatch(sent);
+  expect(text("From you")).toMatch("You propose to Mali");
+});
+
+test("a proposal that the server refuses is not on its way", async () => {
+  await open({}, "Write a treaty");
+  type("With", "mali");
+  await add("You get");
+  type("How many ducats", "5");
+  await click("Send proposal");
+  await answer(refusal(CommandResultCode.NOT_ABLE));
+  await click("Proposals");
+  expect(text("From you")).toMatch("You have no open proposals.");
+});
+
+test("a counter-proposal is on its way too, while the one that it answers is busy", async () => {
+  await open(treaties(swap), "Proposals");
+  await click(/^Counter/);
+  await click("Send answer");
+  await answer(LATE);
+  expect(text("From you")).toMatch("Your proposal to Mali has been sent.");
+  expect(text("To you")).toMatch("Sent…");
+  await click(/^Accept/);
+  expect(screen.queryByText("Sign this with Mali?")).toBeNull();
+});
+
+test.each([
+  ["signed", /^Accept/, "Yes, sign", swap],
+  ["declined", /^Decline/, "", swap],
+  ["withdrawn", /^Withdraw/, "", paper([], { proposed: true })],
+])(
+  "a proposal that is %s takes no other order until the view shows it",
+  async (_, name, yes, one) => {
+    await open(treaties(one), "Proposals");
+    await click(name);
+    if (yes) {
+      await click(yes);
+    }
+    await answer(LATE);
+    expect(text()).toMatch("Sent…");
+    await click(name);
+    expect(screen.queryByText("Sign this with Mali?")).toBeNull();
+    expect(fake.sent).toHaveLength(1);
+    await at(302);
+    expect(text()).not.toMatch("Sent…");
+  },
+);

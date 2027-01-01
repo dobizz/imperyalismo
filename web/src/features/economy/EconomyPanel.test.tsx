@@ -329,6 +329,7 @@ test("trains workers", async () => {
   await click("Set training");
   expect(screen.queryByRole("alert")).toBeNull();
   await answer();
+  await act(async () => fake.show(ordered(2)));
   expect(masters.value).toBe("0"); // Back to what the server says.
 });
 
@@ -665,4 +666,123 @@ test("does not offer a move to an occupied province", async () => {
   expect(screen.queryByRole("button", { name: "Move the capital here" })).toBeNull();
   occupied(true); // By the own nation, as before the province changes hands.
   expect(button("Move the capital here")).toBeTruthy();
+});
+
+// The server answers an order before it sends the view with its effect.
+const SENT = "Sent. Waiting for the server…";
+const status = () => screen.getByRole("status").textContent;
+
+test("the first building is on its way until the view has it in the queue", async () => {
+  await open(economy(), "Provinces");
+  change("New building", "sawmill");
+  await click("Add to the queue");
+  await answer({ status: "accepted", tick: 12 });
+  const sent = "Sawmill: sent, not yet in the queue.";
+  expect(text()).toContain(sent);
+  expect(text()).not.toContain("Nothing is being built.");
+  expect(status()).toBe(SENT);
+  show(economy(), 11); // It was on its way already.
+  expect(text()).toContain(sent);
+  await click("Close");
+  await click("Economy");
+  await click("Provinces");
+  expect(text()).toContain(sent);
+  show(withQueue(2), 12);
+  expect(text()).not.toContain(sent);
+  expect(button("Cancel Sawmill").getAttribute("aria-disabled")).toBe("false");
+  expect(status()).toBe("");
+});
+
+test("a building that the server refuses is not on its way", async () => {
+  await open(economy(), "Provinces");
+  change("New building", "sawmill");
+  await click("Add to the queue");
+  await answer(refusal(CommandResultCode.NOT_ABLE));
+  expect(text()).toContain("Nothing is being built.");
+  expect(status()).toBe("");
+});
+
+test("two buildings are on their way, each until the view has it", async () => {
+  await open(economy(), "Provinces");
+  for (const building of ["sawmill", "grain_farm"]) {
+    change("New building", building);
+    await click("Add to the queue");
+  }
+  await answer({ status: "accepted", tick: 11 });
+  await answer({ status: "accepted", tick: 12 });
+  expect(text()).toContain("Sawmill: sent, not yet in the queue.");
+  expect(text()).toContain("Grain farm: sent, not yet in the queue.");
+  show(withQueue(2), 11);
+  expect(text()).not.toContain("Sawmill: sent, not yet in the queue.");
+  expect(text()).toContain("Grain farm: sent, not yet in the queue.");
+  show(withQueue(2, 1), 12);
+  expect(text()).not.toContain("not yet in the queue");
+});
+
+test.each([
+  ["moved", "Build Sawmill earlier", "Moving…", [2, 1, 3]],
+  ["cancelled", "Cancel Sawmill", "Cancelling…", [1, 3]],
+])(
+  "an entry that is %s takes no other order until the view shows it",
+  async (_, name, words, after) => {
+    await open(withQueue(1, 2, 3), "Provinces");
+    await click(name);
+    await answer();
+    expect(text()).toContain(words);
+    await click("Build Sawmill later");
+    await click("Cancel Sawmill");
+    expect(fake.sent).toHaveLength(1);
+    show(withQueue(...after), 11);
+    expect(text()).not.toContain(words);
+  },
+);
+
+test("the numbers of a training do not jump back before the view has them", async () => {
+  const ordered = (workers: number) =>
+    economy({ provinces: [province({ artisanTraining: { workers } })] });
+  await open(ordered(3), "Provinces");
+  const artisans = screen.getByLabelText("Laborers to train as artisans") as HTMLInputElement;
+  change("Laborers to train as artisans", "5");
+  await click("Set training");
+  await answer();
+  expect(artisans.value).toBe("5");
+  expect(text()).toContain("Sent: 5 artisans and 0 masters.");
+  await click("Set training");
+  expect(fake.sent).toHaveLength(1);
+  await act(async () => fake.show(ordered(5), 11));
+  expect(artisans.value).toBe("5");
+  expect(text()).not.toContain("Sent: ");
+  await act(async () => fake.show(ordered(4), 12));
+  expect(artisans.value).toBe("4"); // The field follows the view again.
+});
+
+test("a survey is on its way until the view shows it, and so is its end", async () => {
+  const survey = { done: 0, needed: 30 };
+  await open(economy(), "Provinces");
+  await click("Survey the province");
+  await answer();
+  const prospecting = screen.getByRole("region", { name: "Prospecting" });
+  expect(prospecting.textContent).toContain("Sent…");
+  await click("Survey the province");
+  expect(fake.sent).toHaveLength(1);
+  show(economy({ provinces: [province({ survey })] }), 11);
+  await click("Cancel survey");
+  await answer({ status: "accepted", tick: 12 });
+  expect(prospecting.textContent).toContain("Cancelling…");
+  await click("Cancel survey");
+  expect(fake.sent).toHaveLength(2);
+  show(economy(), 12);
+  expect(button("Survey the province").getAttribute("aria-disabled")).toBe("false");
+});
+
+test("the move of the capital is still on its way after the panel was closed", async () => {
+  await open(twoProvinces({}), "Provinces");
+  await click("Move the capital here");
+  await click("Close");
+  await answer();
+  await click("Economy");
+  await click("Provinces");
+  expect(capital().textContent).toContain("Sent…");
+  await click("Move the capital here");
+  expect(fake.sent).toHaveLength(1);
 });
