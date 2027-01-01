@@ -303,6 +303,10 @@ assets: ## Draw the placeholder visuals and sounds in web/public/assets
 units: ## Tell the client the class of each unit type in content/units
 	$(WEB) run units
 
+.PHONY: guide
+guide: ## Write docs/guides/mcp.md from the guide for players in the web client
+	$(WEB) exec vitest run src/features/agents/guide.test.ts --update
+
 # Compares a fresh copy with the working tree, so uncommitted work is judged as it is and never changed.
 proto-check: $(BUF) ## Lint proto/ and fail if generated code is stale
 	$(BUF) lint

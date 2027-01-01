@@ -11,8 +11,8 @@ import (
 )
 
 // The tests in this file keep the guide for players, docs/guides/mcp.md, true: what it says of tools, scopes, refusals and pages is
-// compared with the server. Its other numbers are checked in internal/gateway and internal/store, and the words of the pages in
-// web/src/features/agents/guide.test.ts.
+// compared with the server. Its other numbers are checked in internal/gateway and internal/store. The document is written from what
+// the page /agents/guide shows, and web/src/features/agents/guide.test.ts fails if the two differ, so this holds for the page too.
 
 func guide(t *testing.T) string {
 	t.Helper()
@@ -82,7 +82,7 @@ func TestTheGuideNamesOnlyWhatExists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := map[string]bool{"mcp_access": true} // What a player buys, see billing.
+	known := map[string]bool{}
 	for _, word := range regexp.MustCompile(`[a-z_]+`).FindAllString(string(schemas), -1) {
 		known[word] = true
 	}
@@ -126,7 +126,7 @@ func TestTheGuideHasTheRefusals(t *testing.T) {
 	for _, words := range []string{
 		string(noGrant), string(notRunning), string(wrongCommandID), grantLacks + ScopeEconomy + ".", (&Spent{Budget: "reads"}).advice(),
 	} {
-		if !strings.Contains(text, `"`+words+`"`) {
+		if !strings.Contains(text, "“"+words+"”") {
 			t.Errorf("the guide does not have the words %q", words)
 		}
 	}

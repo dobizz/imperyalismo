@@ -8,6 +8,7 @@ import { economy } from "./economy";
 import { encyclopedia } from "./encyclopedia";
 import { espionage } from "./espionage";
 import { governance } from "./governance";
+import { guide } from "./guide";
 import { history } from "./history";
 import { lobby } from "./lobby";
 import { map } from "./map";
@@ -33,6 +34,7 @@ export const en = {
   encyclopedia,
   espionage,
   governance,
+  guide,
   history,
   lobby,
   map,

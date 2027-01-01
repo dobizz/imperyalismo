@@ -6,7 +6,7 @@ import { PageHeading } from "../lobby/PageHeading";
 import { usePolled } from "../lobby/usePolled";
 import { STORE } from "../store/store";
 import { AgentMatchCard } from "./AgentMatchCard";
-import { AGENTS_API, type Agents } from "./agents";
+import { AGENTS_API, AGENTS_GUIDE, type Agents } from "./agents";
 
 const PAUSE = 30_000;
 
@@ -17,6 +17,12 @@ export function AgentsScreen() {
     <>
       <PageHeading>{t("agents.aiAgents")}</PageHeading>
       <p>{t("agents.anAiAgentIsAProgram")}</p>
+      <p>
+        <Rich
+          text="agents.readTheGuide"
+          values={{ guide: <Link to={AGENTS_GUIDE}>{t("guide.title")}</Link> }}
+        />
+      </p>
       {!data && error === undefined && <p role="status">{t("agents.loading")}</p>}
       {error !== undefined && (
         <p role="alert">
@@ -60,16 +66,9 @@ function Connect({ address, client }: { address: string; client: string }) {
       <ol>
         <li>
           {t("agents.addThisAddress")}
-          <label htmlFor="agent-address">{t("agents.address")}</label>
-          <div className="row">
-            <input
-              id="agent-address"
-              readOnly
-              translate="no"
-              value={address}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-          </div>
+          <ToCopy id="agent-address" label={t("agents.address")} value={address} />
+          <ToCopy id="agent-client" label={t("agents.clientId")} value={client} />
+          <p className="hint">{t("agents.noSecret")}</p>
         </li>
         <li>{t("agents.signInWhenItAsks")}</li>
         <li>{t("agents.thenAllowIt")}</li>
@@ -78,10 +77,26 @@ function Connect({ address, client }: { address: string; client: string }) {
         <Rich
           text="agents.yourAgentShowsItsName"
           values={{ client: <code translate="no">{client}</code> }}
-        />{" "}
-        {t("agents.aGuideWillFollow")}
+        />
       </p>
     </section>
+  );
+}
+
+function ToCopy({ id, label, value }: { id: string; label: string; value: string }) {
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <div className="row">
+        <input
+          id={id}
+          readOnly
+          translate="no"
+          value={value}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      </div>
+    </>
   );
 }
 

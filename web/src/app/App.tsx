@@ -10,7 +10,8 @@ import { CasesScreen } from "../features/admin/CasesScreen";
 import { CASES_PAGE } from "../features/admin/moderation";
 import { OwnSanctions } from "../features/admin/OwnSanctions";
 import { AgentsScreen } from "../features/agents/AgentsScreen";
-import { AGENTS } from "../features/agents/agents";
+import { AGENTS, AGENTS_GUIDE } from "../features/agents/agents";
+import { GuideScreen } from "../features/agents/GuideScreen";
 import { EncyclopediaScreen } from "../features/encyclopedia/EncyclopediaScreen";
 import { INDEX, readPath } from "../features/encyclopedia/names";
 import { TITLE } from "../features/encyclopedia/words";
@@ -134,6 +135,9 @@ function Page({ path, user, reload, onDeleted }: PageProps) {
   // The same, so that an agent can always be stopped.
   if (path === AGENTS) {
     return <AgentsScreen />;
+  }
+  if (path === AGENTS_GUIDE) {
+    return <GuideScreen />;
   }
   if (!user.display_name) {
     return <NameForm onSaved={reload} />;

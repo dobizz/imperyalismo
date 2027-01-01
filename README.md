@@ -49,7 +49,7 @@ To send alerts by email, follow the [runbook for alerts](docs/runbooks/alerts.md
 
 To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).
 
-To let players connect AI agents, follow the [runbook for agent access](docs/runbooks/agents.md). It is off by default. Players find in the [guide](docs/guides/mcp.md) how to connect an agent and what to watch out for.
+To let players connect AI agents, follow the [runbook for agent access](docs/runbooks/agents.md). It is off by default. Players find in the [guide](docs/guides/mcp.md), which is also in the game at `/agents/guide`, how to connect an agent and what to watch out for. To try it yourself, see [agents on your own computer](docs/guides/mcp-local.md).
 
 Tests create and drop their databases on a PostgreSQL of their own, which keeps everything in memory and never syncs to disk. Your data is on the other one. `make up` starts both, and the test commands start the one for tests if it is missing. If your `.env` is older and sets `TEST_DATABASE_URL` to port 5432, change it to 5433. Databases that a killed run left there are dropped by a later run after 6 hours.
 
@@ -91,7 +91,7 @@ CI runs the slow Go tests in parts side by side. The jobs `cover-server-part (st
 | `deploy/` | Keycloak and PostgreSQL setup |
 | `tests/` | End-to-end and load tests, and a real agent client |
 | `docs/design/` | How the game and system work |
-| `docs/guides/` | Guides for players |
+| `docs/guides/` | The guide for players who connect an agent, and how to try that on your own computer |
 | `docs/plan/` | What to build, in order |
 
 ## Documentation

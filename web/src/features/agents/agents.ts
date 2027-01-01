@@ -4,7 +4,9 @@ import type { MatchStatus } from "../lobby/lobby";
 
 /** Where a player says which agents may play. */
 export const AGENTS = "/agents";
-/** The routes behind it, see docs/design/architecture.md. */
+/** How to do that, step by step. */
+export const AGENTS_GUIDE = "/agents/guide";
+/** The routes behind the page, see docs/design/architecture.md. */
 export const AGENTS_API = "/api/agents";
 
 export interface Agent {

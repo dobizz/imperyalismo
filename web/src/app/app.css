@@ -962,6 +962,36 @@ h4 .hint {
   min-width: 100%;
 }
 
+/* The guide for agents. Its tables have whole sentences, and a command may take several lines. */
+.agent-guide :is(th, td, thead th:not(:first-child)) {
+  min-width: 6rem;
+  padding-inline: 0 0.75rem;
+  overflow-wrap: break-word;
+  text-align: start;
+  white-space: normal;
+}
+
+/* A name of a tool stays in one piece. On a phone the table scrolls instead. */
+.agent-guide .wide table {
+  width: 100%;
+}
+
+.agent-guide table code {
+  overflow-wrap: break-word;
+}
+
+.agent-guide tbody th {
+  font-weight: normal;
+}
+
+.agent-guide pre {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .wide .ranking :is(th, td) {
   padding-inline-end: 0.5rem;
   padding-inline-start: 0.5rem;
