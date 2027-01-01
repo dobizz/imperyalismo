@@ -475,3 +475,53 @@ test("offers no nation that has lost the game to a spy", async () => {
   select("Mission", String(SpyMission.STEAL_TECHNOLOGY));
   expect(options("Nation").slice(1)).toEqual(["Japan"]);
 });
+
+// The server answers an order before it sends the view with its effect.
+const later = (): CommandOutcome => ({
+  status: "accepted",
+  tick: (fake.getState().view?.tick ?? 0) + 1,
+});
+const next = (changes: Parameters<typeof knowledgeView>[0]) =>
+  show({ ...knowledgeView(changes), tick: (fake.getState().view?.tick ?? 0) + 1 });
+
+test("the first research is on its way until the view has it, and then a move of it", async () => {
+  await open();
+  select("Branch", "warfare");
+  await click("Queue Gunpowder");
+  await answer(later());
+  const sent = "Gunpowder: sent, not yet in the queue.";
+  expect(region("Research queue").textContent).toContain(sent);
+  expect(region("Research queue").textContent).not.toContain("Nothing is being researched");
+  await click("Queue Gunpowder");
+  expect(fake.sent).toHaveLength(1);
+  const queue = [{ technology: "gunpowder" }, { technology: "musket" }];
+  next({ technology: { queue } });
+  expect(region("Research queue").textContent).not.toContain(sent);
+  await click("Research Musket earlier");
+  await answer(later());
+  await click("Cancel Musket");
+  expect(fake.sent).toHaveLength(2);
+  next({ technology: { queue: queue.toReversed() } });
+  await click("Cancel Musket");
+  expect(fake.sent).toHaveLength(3);
+});
+
+test("a spy is hired and recalled until the view shows it", async () => {
+  await open(knowledgeView({ espionage: { spies: [] } }), "Spies");
+  await click("Hire a spy for 200 ducats");
+  await answer(later());
+  screen.getByText("Hiring…");
+  await click("Hire a spy for 200 ducats");
+  expect(fake.sent).toHaveLength(1);
+  const spy = { id: 1, skill: 1, mission: SpyMission.SCOUT, province: "graz", endTick: 90_000 };
+  next({ espionage: { spies: [spy] } });
+  expect(screen.queryByText("Hiring…")).toBeNull();
+  await click("Recall spy 1");
+  await click("Yes, recall");
+  await answer(later());
+  screen.getByText("Waiting…");
+  await click("Dismiss spy 1");
+  expect(screen.queryByText(/for good\?/)).toBeNull();
+  next({ espionage: { spies: [{ id: 1, skill: 1 }] } });
+  expect(screen.queryByText("Waiting…")).toBeNull();
+});

@@ -91,6 +91,34 @@ export type PreviewOutcome = Readonly<OrdersPreview> | "unanswered" | "not-sent"
 export interface PendingCommand {
   readonly id: string;
   readonly intention: Intention;
+  /** The server has accepted it, and a view of this tick or a later one has what it did. */
+  readonly shownAt?: number;
+}
+
+/**
+ * The commands that are still pending once the server has accepted one that ran at a tick. Its answer comes before the view
+ * with its effect, and may overtake others that are on their way. It is 0 for a command that had run before it was sent again:
+ * the next view has what that did.
+ */
+export function afterAccepted(
+  pending: readonly PendingCommand[],
+  id: string,
+  ran: number,
+  now: number,
+): readonly PendingCommand[] {
+  const shownAt = ran || now + 1;
+  return pending.flatMap((one) =>
+    one.id !== id ? [one] : shownAt > now ? [{ ...one, shownAt }] : [],
+  );
+}
+
+/** The commands that are still pending with the view of a tick. It is the same list if they all are. */
+export function afterView(
+  pending: readonly PendingCommand[],
+  tick: number,
+): readonly PendingCommand[] {
+  const left = pending.filter(({ shownAt }) => shownAt === undefined || shownAt > tick);
+  return left.length === pending.length ? pending : left;
 }
 
 export interface MatchState {
@@ -99,7 +127,7 @@ export interface MatchState {
   readonly view: View | null;
   /** The view is from a connection that is gone, so it is out of date. */
   readonly stale: boolean;
-  /** The commands without a result, oldest first. */
+  /** The commands without a result, and those that the server accepted and the view does not show yet, oldest first. */
   readonly pending: readonly PendingCommand[];
   /** What the players say, or null before the server has told it. */
   readonly chat: ChatLog | null;
@@ -109,7 +137,8 @@ export interface MatchState {
   readonly over: GameOver | null;
 }
 
-interface Command extends PendingCommand {
+interface Command {
+  readonly id: string;
   readonly bytes: Uint8Array<ArrayBuffer>;
   readonly settle: (outcome: CommandOutcome) => void;
   /** Sent on this connection and not answered. */
@@ -222,7 +251,8 @@ export class MatchStore {
 
   /**
    * Asks the server to do something, and says what became of it. It stays pending until the server
-   * answers, over new connections if need be. The client never guesses the result.
+   * answers, over new connections if need be, and if it was accepted until the view shows what it did. The client never
+   * guesses the result.
    */
   send(intention: Intention): Promise<CommandOutcome> {
     const { phase } = this.#state.connection;
@@ -238,9 +268,9 @@ export class MatchStore {
       return Promise.resolve({ status: "not-sent", reason: "too-large" });
     }
     return new Promise((resolve) => {
-      this.#commands.push({ id, intention, bytes, settle: resolve, sent: false, retries: 0 });
+      this.#commands.push({ id, bytes, settle: resolve, sent: false, retries: 0 });
       this.#flush();
-      this.#publishPending();
+      this.#set({ pending: [...this.#state.pending, { id, intention }] });
     });
   }
 
@@ -493,10 +523,13 @@ export class MatchStore {
       this.#liveSince = Date.now();
       this.#flush();
     }
+    const { connection, pending } = this.#state;
     this.#set({
-      connection: first ? { phase: "live" } : this.#state.connection,
+      connection: first ? { phase: "live" } : connection,
       view,
       stale: false,
+      // The first view of a connection is newer than every answer on the ones before it, whatever its tick is.
+      pending: afterView(pending, first ? Number.POSITIVE_INFINITY : view.tick),
     });
   }
 
@@ -547,22 +580,20 @@ export class MatchStore {
     }
     this.#commands.splice(this.#commands.indexOf(command), 1);
     this.#flush();
-    this.#publishPending();
-    command.settle(
-      code === CommandResultCode.ACCEPTED
-        ? { status: "accepted", tick }
-        : { status: "rejected", code, tick },
-    );
+    const accepted = code === CommandResultCode.ACCEPTED;
+    const { pending, view } = this.#state;
+    this.#set({
+      pending: accepted
+        ? afterAccepted(pending, command.id, tick, view?.tick ?? 0)
+        : pending.filter(({ id }) => id !== command.id),
+    });
+    command.settle(accepted ? { status: "accepted", tick } : { status: "rejected", code, tick });
   }
 
   #takeCommands(): Command[] {
     const commands = this.#commands;
     this.#commands = [];
     return commands;
-  }
-
-  #publishPending() {
-    this.#set({ pending: this.#commands.map(({ id, intention }) => ({ id, intention })) });
   }
 
   /** Changes the state and tells the listeners, who may call the store again. So call it last. */

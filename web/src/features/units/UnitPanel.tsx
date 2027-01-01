@@ -116,7 +116,9 @@ export function UnitPanel({
   const [looked, setLooked] = useState<number>();
   const [war, setWar] = useState<AskedWar>();
   const [warProblem, setWarProblem] = useState("");
-  const [declaring, setDeclaring] = useState(false);
+  const declaring = useSyncExternalStore(store.subscribe, () =>
+    store.getState().pending.some(({ intention }) => intention.case === "declareWar"),
+  );
   /** An attack that waits until its war is in the view. */
   const [waiting, setWaiting] = useState<AskedWar>();
   const groups = useRef(new Map<string, ReadonlySet<bigint>>());
@@ -385,9 +387,7 @@ export function UnitPanel({
   }, [view, waiting, send]);
   const declare = async (asked: AskedWar) => {
     const notice = noticeOwed(view as View, asked.nation); // The dialog needs a view.
-    setDeclaring(true);
     const outcome = await store.send({ case: "declareWar", value: { nation: asked.nation } });
-    setDeclaring(false);
     const words = describeRefusal("declareWar", outcome);
     setWarProblem(words);
     if (!words) {

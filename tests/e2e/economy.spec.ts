@@ -113,9 +113,16 @@ test("a player builds a farm and sees its output rise", async ({ page, baseURL }
   // A road takes an hour, so the farm behind it waits, however many minutes the steps up to here take.
   await building.selectOption("Road");
   const queue = panel.getByRole("region", { name: "Construction" });
+  // Between the answer of the server and the view with the road, the queue must not look as if nothing had been ordered.
+  const answered = views.afterResult();
   await button(page, "Add to the queue").click();
-  await expect(queue.getByRole("listitem")).toHaveCount(1);
+  await answered;
+  await expect(building).toHaveValue("");
+  await expect(queue).toContainText("Road: sent, not yet in the queue.");
+  await expect(queue).not.toContainText("Nothing is being built.");
+  views.release();
   await expect(button(page, "Cancel Road")).toBeVisible();
+  await expect(queue.getByRole("listitem")).toHaveCount(1);
   await building.selectOption("Grain farm");
   await expect(panel).toContainText("Costs 80 ducats and 5 timber and takes 1 minute.");
   await button(page, "Add to the queue").click();

@@ -279,3 +279,23 @@ test("nothing is left to do with a nation that lost without land", async () => {
   await click("Write a treaty");
   expect([...(screen.getByLabelText("With") as HTMLSelectElement).options]).toHaveLength(1);
 });
+
+// The server answers an order before it sends the view with its effect.
+test("the field of a subsidy does not jump back before the view has the new one", async () => {
+  await open(see(kilwa()), "Kilwa");
+  type("120");
+  await click("Set the subsidy");
+  await answer({ status: "accepted", tick: 301 });
+  const field = () => (screen.getByLabelText(/^Ducats an hour/) as HTMLInputElement).value;
+  expect(field()).toBe("120");
+  expect(part("Subsidy").textContent).toContain("Sent…");
+  await click("Set the subsidy");
+  expect(fake.sent).toHaveLength(1);
+  const after = (subsidy: number, tick: number) =>
+    act(async () => fake.set({ view: { ...see(kilwa({ subsidy })), tick } }));
+  await after(120, 301);
+  expect(field()).toBe("120");
+  expect(part("Subsidy").textContent).not.toContain("Sent…");
+  await after(0, 302);
+  expect(field()).toBe(""); // The field follows the view again.
+});

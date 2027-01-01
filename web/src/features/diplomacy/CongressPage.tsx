@@ -202,7 +202,7 @@ function Proposals({ congress, votes, ...props }: WithCongress & { votes: boolea
       <h3 ref={heading} tabIndex={-1}>
         {t("diplomacy.resolutions")}
       </h3>
-      {proposals.length === 0 && <p>{t("diplomacy.nobodyHasProposedAnythingYet")}</p>}
+      {proposals.length === 0 && !busy && <p>{t("diplomacy.nobodyHasProposedAnythingYet")}</p>}
       <ol className="entries">
         {proposals.map((one, place) => (
           <li key={one.proposer}>

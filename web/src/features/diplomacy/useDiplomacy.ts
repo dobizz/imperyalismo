@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { useState } from "react";
 import { ResolutionKind } from "../../net/gen/imperyalismo/v1/congress_pb";
 import { type TreatyTerm, TreatyTermSchema } from "../../net/gen/imperyalismo/v1/treaty_pb";
-import type { MatchStore } from "../../net/matchStore";
+import type { Intention, MatchStore } from "../../net/matchStore";
 import { useOrders } from "../economy/useOrders";
 import { treatyKey } from "../military/treatyAlerts";
 import type { PageOf } from "../panel/panels";
@@ -50,9 +50,14 @@ export function useDiplomacy(store: MatchStore) {
   const [demands, setDemands] = useState<DemandsDraft>();
   const [resolution, setResolution] = useState(NO_RESOLUTION);
   const messages = useMessages(store);
-  function send(intention: Parameters<typeof orders.send>[0]) {
+  function send(intention: Intention) {
     messages.forget();
     return orders.send(intention, describeDiplomacyProblem);
+  }
+  /** Like `send`, but ends only once the view shows what the order did. */
+  function sendAndSee(intention: Intention) {
+    messages.forget();
+    return orders.sendAndSee(intention, describeDiplomacyProblem);
   }
 
   function write(next: TreatyDraft) {
@@ -75,6 +80,9 @@ export function useDiplomacy(store: MatchStore) {
     }
   }
 
+  const proposedTo = [...orders.pending("proposeTreaty"), ...orders.pending("counterTreaty")].map(
+    ({ nation = "" }) => nation,
+  );
   const keysOf = (list: { nation?: string; number?: number }[]) =>
     list.map((one) => treatyKey(one as TreatyKey));
   const busy = new Set([
@@ -101,7 +109,9 @@ export function useDiplomacy(store: MatchStore) {
       write(counterDraft(nation, number, terms));
     },
     propose,
-    proposing: orders.pending("proposeTreaty").length + orders.pending("counterTreaty").length > 0,
+    /** The nations to which a proposal is on its way, which the view does not show yet. */
+    proposedTo,
+    proposing: proposedTo.length > 0,
     accept: ({ nation, number }: TreatyKey) =>
       send({ case: "acceptTreaty", value: { nation, number } }),
     closeProposal: ({ nation, number }: TreatyKey) =>
@@ -111,7 +121,7 @@ export function useDiplomacy(store: MatchStore) {
     /** Lets a vassal go. */
     release: (nation: string) => send({ case: "releaseVassal", value: { nation } }),
     releasing: orders.pending("releaseVassal").length > 0,
-    /** Whether the server has not answered yet what the player did with a treaty. */
+    /** Whether the view does not show yet what the player did with a treaty. */
     isBusy: (key: TreatyKey) => busy.has(treatyKey(key)),
     answerCall: (caller: string, enemy: string, join: boolean) =>
       send({ case: "answerCall", value: { caller, enemy, join } }),
@@ -125,7 +135,7 @@ export function useDiplomacy(store: MatchStore) {
     },
     async demand(nation: string, provinces: readonly string[], money: bigint) {
       const value = { nation, provinces: [...provinces], money };
-      if (await send({ case: "setDemands", value })) {
+      if (await sendAndSee({ case: "setDemands", value })) {
         // What the player has changed since stays.
         setDemands((now) => (now === demands ? undefined : now));
       }
@@ -158,9 +168,9 @@ export function useDiplomacy(store: MatchStore) {
     castVote: (session: number, favour: boolean) =>
       send({ case: "castVote", value: { session, favour } }),
     voting: orders.pending("castVote").length > 0,
-    /** Sets what the player's nation pays a minor one in every hour, or ends that with 0. */
+    /** Sets what the player's nation pays a minor one in every hour, or ends that with 0. Ends once the view shows it. */
     subsidize: (nation: string, ducats: number) =>
-      send({ case: "subsidizeMinorNation", value: { nation, ducats } }),
+      sendAndSee({ case: "subsidizeMinorNation", value: { nation, ducats } }),
     subsidizing: orders.pending("subsidizeMinorNation").length > 0,
     /** Proposes nothing but peace, which a minor nation accepts at once. */
     offerPeace: (nation: string) =>

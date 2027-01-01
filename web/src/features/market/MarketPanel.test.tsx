@@ -614,6 +614,7 @@ test("sets a tariff, and goes back to the usual one", async () => {
   expect(off("Mali", "Set tariff")).toBe("false");
   await answer();
   expect(rate("Japan").value).toBe("");
+  show(market());
   await press("Japan", "Back to the usual tariff");
   expect(fake.sent[1]).toEqual({ case: "setTariff", value: { nation: "japan" } });
   setRate("Japan", "7"); // What is typed meanwhile is kept.
@@ -662,6 +663,8 @@ test("closes trade only after asking", async () => {
   expect(screen.queryByRole("button", { name: "Yes, close trade" })).toBeNull();
   expect(entry("Japan").textContent).toMatch("Sent…");
   await answer();
+  expect(off("Japan", "Close trade")).toBe("true"); // The view does not show it yet.
+  show(market());
   expect(off("Japan", "Close trade")).toBe("false");
 });
 
@@ -700,4 +703,86 @@ test("counts down until the embargo can change again", async () => {
   expect(off("Japan", "Close trade")).toBe("false");
   act(() => fake.set({ view: null }));
   expect(screen.queryByRole("region")).toBeNull();
+});
+
+// The server answers an order before it sends the view with its effect.
+test("the first offer is on its way until the view has it", async () => {
+  const none = market({ ownOffers: [] });
+  await open(none);
+  await click("New offer");
+  fill("timber", "10", "3");
+  await click("Post offer");
+  await answer();
+  expect(heading("Your offers")).toBeTruthy();
+  const sent = "Sell timber: sent, not yet on the market.";
+  expect(text()).toMatch(sent);
+  expect(text()).not.toMatch("Your nation has no open offers.");
+  show(none, 10); // It was on its way already.
+  expect(text()).toMatch(sent);
+  await click("Close");
+  await click("Market");
+  expect(text()).toMatch(sent);
+  show(market(), 11);
+  expect(text()).not.toMatch(sent);
+  expect(button("Edit Sell timber at 2.5")).toBeTruthy();
+});
+
+test("an offer that the server refuses is not on its way", async () => {
+  await open(market({ ownOffers: [] }));
+  await click("New offer");
+  fill("timber", "10", "3");
+  await click("Post offer");
+  await answer(refusal(CommandResultCode.NOT_ABLE));
+  await click("Your offers");
+  expect(text()).toMatch("Your nation has no open offers.");
+});
+
+test("an offer that is cancelled takes no other order until the view is without it", async () => {
+  await open(market(), "Your offers");
+  await click("Cancel Sell timber at 2.5");
+  await answer();
+  expect(text()).toMatch("Cancelling…");
+  await click("Cancel Sell timber at 2.5");
+  await click("Edit Sell timber at 2.5");
+  expect(fake.sent).toHaveLength(1);
+  expect(heading("Your offers")).toBeTruthy();
+  show(market({ ownOffers: [] }), 11);
+  expect(text()).toMatch("Your nation has no open offers.");
+});
+
+test("a changed offer shows as cancelled and as sent until the view has the new one", async () => {
+  await open(market(), "Your offers");
+  await click("Edit Sell timber at 2.5");
+  await click("Save changes");
+  await answer({ status: "accepted", tick: 11 }); // The new one does not wait for a view.
+  expect(fake.sent).toHaveLength(2);
+  await answer({ status: "accepted", tick: 12 });
+  expect(text()).toMatch("Cancelling…");
+  expect(text()).toMatch("Sell timber: sent, not yet on the market.");
+  show(market({ ownOffers: [] }), 11);
+  expect(text()).not.toMatch("Cancelling…");
+  expect(text()).toMatch("Sell timber: sent, not yet on the market.");
+  show(market(), 12);
+  expect(text()).not.toMatch("not yet on the market");
+});
+
+test("a tariff and an embargo stay busy until the view shows them", async () => {
+  await open(market(), "Partners");
+  setRate("Japan", "15");
+  await press("Japan", "Set tariff");
+  await press("Ming", "Open trade");
+  await answer();
+  await answer();
+  for (const [nation, name] of [
+    ["Japan", "Set tariff"],
+    ["Japan", "Back to the usual tariff"],
+    ["Ming", "Open trade"],
+  ] as const) {
+    expect(off(nation, name)).toBe("true");
+    await press(nation, name);
+  }
+  expect(fake.sent).toHaveLength(2);
+  show(market(), 11);
+  expect(off("Japan", "Set tariff")).toBe("false");
+  expect(off("Ming", "Open trade")).toBe("false");
 });

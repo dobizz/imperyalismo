@@ -601,7 +601,7 @@ The camera keeps its controls: dragging, the arrow keys and WASD, the wheel and 
 
 **The page of a province** in the economy panel has the queue for units below that for buildings: what a unit costs, how many people and how long it takes, its strength and upkeep, and which technology a locked one needs. Orders in the queue can be moved and cancelled, and say why they wait. These numbers are in the view, because technologies change them for each nation.
 
-Its capital section offers to [move the capital](gameplay.md#moving-the-capital) there, with the cost and time of the catalogue, or shows how far the move is and cancels it. An order shows as sent until the view has what it did, not only until the server has answered (`untilShown` in `useOrders.ts`, which the standing orders share).
+Its capital section offers to [move the capital](gameplay.md#moving-the-capital) there, with the cost and time of the catalogue, or shows how far the move is and cancels it. An order shows as sent until the view has what it did, as in all panels, see [client store](#client-store).
 
 **The market panel** in `web/src/features/market` shows offers, prices, cargo, raids and partners from the store and sends `PostOffer`, `CancelOffer`, `SetTariff` and `SetEmbargo`. It explains the rules but decides nothing.
 
@@ -1063,12 +1063,23 @@ The link in an email leads to `/alerts/stop#<token>`. What is behind the `#` rea
 
 `MatchStore` in `web/src/net` is the only client code that talks to the socket. It uses neither React nor Phaser, and both subscribe to it.
 
-- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are pending. A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes. The market is another, for the market panel.
+- **State:** the connection (`connecting`, `live`, `reconnecting`, or `ended` with a reason), the view, whether that view is stale, and the commands that are [pending](#pending-commands). A connection is live once its first view has arrived. Parts of the view that a delta does not touch stay the same objects, down to each row of hexes, so only what changed is drawn again. The economy is such a part, and its panel draws again only when it changes. The market is another, for the market panel.
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.
 - **Lasting ends:** the ticket answers `not_signed_in`, `not_found`, `match_not_running`, `match_paused`, `eliminated`, `match_over` and `foreign_origin`, and the close codes 1009, 4000, 4001, 4003, 4004, 4005 and 4010. When the game is over for the player, the store forgets the view, the chat and the report, and the page shows only how it ended. If the socket has not said that, the page asks the lobby API. After 4005 the player can ask to play here again.
 - **Commands:** at most 32 are sent without a result and at most 128 are pending. Those without a result go again, in order and with the same IDs, after a new connection. A rate limited one goes again after 1, 2, 4, 8 and 16 s, and the ones not yet sent wait for it. When the connection ends for good, or the store is closed, pending commands settle as unanswered: they may or may not have run.
+
+##### Pending commands
+
+The server answers a command before it sends the view with its effect, and the answer may overtake views that are on their way. So a command that was accepted stays in the `pending` of the store until the view has reached the tick of the answer, or the next view if the answer has none. Until then the panels show it as sent, and what it changes takes no other order. This is only display: nothing says what the result will be. All panels read it with `useOrders` in `web/src/features/economy`. A form that would fall back to the old state waits for the view with `sendAndSee`.
+
+No command stays pending for good. These end it, whichever comes first:
+
+- a refusal, at once
+- a view of that tick or a later one, also if it came before the answer
+- the first view of a new connection, whatever its tick is, because it is newer than every answer before it
+- the end of the connection for good, or closing the store
 
 ### Rate limits
 

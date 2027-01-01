@@ -286,3 +286,46 @@ test("the numbers may come without nations", () => {
   expect(data?.isCapital("niani")).toBe(false);
   expect(data?.hadAtStart("mali", "niani")).toBe(false);
 });
+
+// The server answers an order before it sends the view with its effect.
+const LATE: CommandOutcome = { status: "accepted", tick: 301 };
+const next = (view: View) => show({ ...view, tick: 301 });
+
+test("a conference that was opened is on its way until the view has it", async () => {
+  await open(atWar(30, 20));
+  await click("Open a peace conference");
+  await answer(LATE);
+  expect(text("Peace conference")).toMatch("Sent…");
+  await click("Open a peace conference");
+  expect(fake.sent).toHaveLength(1);
+  await next(atWar(30, 20, table({ nation: "ming" })));
+  expect(text("Peace conference")).not.toMatch("Sent…");
+});
+
+test("demands do not fall back to the old ones before the view has the new ones", async () => {
+  await open(atWar(60, 0, table({ nation: "ming" })));
+  tick(/^gao/);
+  await click("Change your demands");
+  await answer(LATE);
+  const gao = () => screen.getByRole("checkbox", { name: /^gao/ }) as HTMLInputElement;
+  expect(gao().checked).toBe(true);
+  expect(text("Peace conference")).toMatch("Sent…");
+  await click("Change your demands");
+  expect(fake.sent).toHaveLength(1);
+  const provinces = [{ province: "gao", cost: 20, granted: true }];
+  await next(atWar(60, 0, table({ nation: "ming", provinces })));
+  expect(gao().checked).toBe(true);
+  expect(text("Peace conference")).not.toMatch("Sent…");
+  await show({ ...atWar(60, 0, table({ nation: "ming" })), tick: 302 });
+  expect(gao().checked).toBe(false); // The form follows the view again.
+});
+
+test("a conference takes one answer until the view shows what it did", async () => {
+  await open(onUs(7), false);
+  await click("Refuse the demands");
+  await click("Yes, refuse");
+  await answer(LATE);
+  await click("Accept the demands");
+  expect(screen.queryByText("Yes, accept")).toBeNull();
+  expect(text(ours)).toMatch("Sent…");
+});

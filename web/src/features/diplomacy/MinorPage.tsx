@@ -224,7 +224,7 @@ function Subsidy({
   const busy = diplomacy.subsidizing;
   const send = async (value: number) => {
     if (!busy && (await diplomacy.subsidize(nation, value))) {
-      setDraft(undefined);
+      setDraft((now) => (now === draft ? undefined : now)); // The player may have typed meanwhile.
     }
   };
   const submit = (event: FormEvent) => {

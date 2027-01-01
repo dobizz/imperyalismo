@@ -70,7 +70,7 @@ export function QueueEntry({
   words: string;
   place: number;
   last: boolean;
-  /** The player has asked to cancel or to move it, and the server has not answered. */
+  /** The player has asked to cancel or to move it, and the view does not show it yet. */
   leaving: boolean;
   moving: boolean;
   move: (position: number) => void;

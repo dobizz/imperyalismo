@@ -116,7 +116,7 @@ function TrainingForm({
       return;
     }
     const wanted = { ...ordered, ...draft };
-    const accepted = await orders.send({
+    const accepted = await orders.sendAndSee({
       case: "trainWorkers",
       value: {
         province: province.province,
@@ -125,7 +125,8 @@ function TrainingForm({
       },
     });
     if (accepted) {
-      setDraft({});
+      // The player may have typed meanwhile.
+      setDraft((now) => (now === draft ? {} : now));
     }
   }
   const field = (kind: "artisans" | "masters", label: string, cost: Catalogue["artisanCost"]) => (

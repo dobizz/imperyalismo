@@ -90,12 +90,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Gives the panel a view with these units on a strip of ten hexes of plains. */
+/** Gives the panel a view with these units on a strip of ten hexes of plains, and with what the last orders did. */
 const show = (...units: Unit[]) =>
   act(() => {
     const view = fromSnapshot(
       create(ViewSnapshotSchema, {
         nation: "ming",
+        tick: Math.max(0, ...fake.getState().pending.map(({ shownAt = 0 }) => shownAt)),
         hexes: [{ column: 0, row: 0, terrain: new Array(10).fill(1) }],
       }),
     );
@@ -811,4 +812,19 @@ test("the dialog does without the costs until they are there", async () => {
   await see(pacts(PactKind.DEFENSIVE, { noticeTicks: 600 }));
   expect(dialog()?.textContent).toContain("breaks that treaty at once.");
   expect(dialog()?.textContent).not.toContain("reputation");
+});
+
+test("a war cannot be declared again before the view shows it", async () => {
+  await open(ONE);
+  await own({ 3: { owner: "korea", province: "paris" } });
+  await click({ hex: 3 });
+  await press("Declare war on KOREA…");
+  await press("Declare war");
+  await act(async () => fake.answer({ status: "accepted", tick: 500 }));
+  expect(dialog()).toBeNull();
+  await press("Declare war on KOREA…");
+  await press("Declaring war…");
+  expect(fake.sent).toHaveLength(1);
+  await see({ tick: 500 });
+  expect(button("Declare war")).toBeTruthy();
 });
