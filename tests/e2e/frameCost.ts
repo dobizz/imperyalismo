@@ -9,7 +9,13 @@ import type { Page } from "@playwright/test";
 
 declare global {
   interface Window {
-    frameCost: { work: number[]; yardstick: number[]; times: number[] };
+    frameCost: {
+      work: number[];
+      yardstick: number[];
+      times: number[];
+      /** How many bytes of vertices each frame has sent to the graphics card. */
+      sent: number[];
+    };
   }
 }
 
@@ -65,18 +71,34 @@ export async function measureFrames(page: Page) {
       }
     };
 
-    window.frameCost = { work: [], yardstick: [], times: [] };
+    let bytes = 0;
+    const { prototype } = WebGLRenderingContext;
+    const size = (data: unknown) =>
+      typeof data === "number" ? 0 : ((data as ArrayBufferView | null)?.byteLength ?? 0);
+    const { bufferData, bufferSubData } = prototype;
+    prototype.bufferData = function (target: number, data: unknown, usage: number) {
+      bytes += size(data);
+      bufferData.call(this, target, data as BufferSource, usage);
+    };
+    prototype.bufferSubData = function (target, offset, data) {
+      bytes += size(data);
+      bufferSubData.call(this, target, offset, data);
+    };
+
+    window.frameCost = { work: [], yardstick: [], times: [], sent: [] };
     const original = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) =>
       original((time) => {
         const before = performance.now();
         yardstick();
+        bytes = 0;
         const start = performance.now();
         callback(time);
         const end = performance.now();
         window.frameCost.yardstick.push(start - before);
         window.frameCost.work.push(end - start);
         window.frameCost.times.push(time);
+        window.frameCost.sent.push(bytes);
       });
   });
 }
@@ -84,8 +106,32 @@ export async function measureFrames(page: Page) {
 /** Forgets the frames so far, such as those in which the browser was still compiling. */
 export const forgetFrames = (page: Page) =>
   page.evaluate(() => {
-    window.frameCost = { work: [], yardstick: [], times: [] };
+    window.frameCost = { work: [], yardstick: [], times: [], sent: [] };
   });
+
+/**
+ * Waits until the page has drawn some more frames, and at least for a time in milliseconds. A wait for a time alone says
+ * nothing about a busy computer, which may draw two frames a second. Needs {@link measureFrames}.
+ *
+ * Playwright looks at the page before and after each call to it for its trace, `waitForTimeout` included, and each look
+ * waits for a frame or so. So wait once for many frames, and not often for a few.
+ */
+export const drawFrames = (page: Page, frames: number, least = 0) =>
+  page.evaluate(
+    async ([frames, least, limit]) => {
+      const { times } = window.frameCost;
+      const enough = times.length + frames;
+      const began = performance.now();
+      const passed = () => performance.now() - began;
+      while (times.length < enough || passed() < least) {
+        if (passed() > limit) {
+          throw new Error(`${frames - enough + times.length} of ${frames} frames in ${limit} ms`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    },
+    [frames, least, 60_000] as const,
+  );
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 const part = (values: number[], share: number) =>
@@ -96,7 +142,7 @@ const part = (values: number[], share: number) =>
  * longer than the others, and with few frames a second they are more than half, so the median would jump.
  */
 export async function frameCost(page: Page) {
-  const { work, yardstick, times } = await page.evaluate(() => window.frameCost);
+  const { work, yardstick, times, sent } = await page.evaluate(() => window.frameCost);
   const intervals = times.slice(1).map((time, i) => time - (times[i] ?? 0));
   const ratio = mean(work) / mean(yardstick);
   const [median, high, interval, longInterval] = [
@@ -108,7 +154,8 @@ export async function frameCost(page: Page) {
     `median ${median} ms (95%: ${high})`,
     `frame time ${interval} ms (95%: ${longInterval})`,
     `${work.length} frames`,
+    `${(mean(sent) / 1000).toFixed(1)} kB per frame`,
     cpus()[0]?.model ?? "unknown processor",
   ].join(", ");
-  return { ratio, report, frames: work.length, times };
+  return { ratio, report, frames: work.length, times, sent: mean(sent) };
 }

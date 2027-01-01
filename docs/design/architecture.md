@@ -1155,10 +1155,19 @@ At 60 fps a frame lasts 16.7 ms, and the scripts of the map may take half of it,
 | Test | Normal | Limit |
 | --- | --- | --- |
 | 3,000 units that all move, `fog.spec.ts` | 0.9 to 1.65 yardsticks | 1.8, in one of two measurements |
-| 200 units that fight, `fight.spec.ts` | 0.4 to 0.65 | 1 |
-| Panning, `map.spec.ts` | 0.4 to 0.65 | 1 |
+| 200 units that fight, `fight.spec.ts` | 0.4 to 0.75 | 1 |
+| Panning, `map.spec.ts` | 0.4 to 0.75 | 1 |
 
 With 3,000 units it is 2 to 2.3 if the map does its work for each unit twice, and 2.3 to 3.1 if it puts them together anew in each frame. Only a computer so busy that it draws two or three frames a second can hide that. A yardstick takes about 1 ms on an Apple M1 Pro, so the limit for 3,000 units is about 2 ms there. If a change makes the map slower for a good reason, measure the 60 fps again on a real computer before you raise a limit.
+
+Building all land in view anew in each frame gives only 0.9 to 1.05 in the last two tests, too near their limit to be found each time. So they also count the vertices that a frame sends to the graphics card, which is the same on every computer:
+
+| Test | Normal | Limit | All land in view built anew in each frame |
+| --- | --- | --- | --- |
+| 200 units that fight | 22 to 25 kB | 50 kB | 480 kB |
+| Panning | 8 kB | 30 kB | 490 kB |
+
+Marks of fights that stay when they are over also show there, with 210 kB. A test that needs frames waits until they are drawn, with `drawFrames`, and not for a time.
 
 ## Health and metrics
 
