@@ -86,7 +86,7 @@ export function Risks({ kind }: { kind: StandingRule["kind"] }) {
     risks.length > 0 && (
       <ul className="risks" aria-label={t("orders.whatThisRuleRisks")}>
         {risks.map((risk) => (
-          <li key={risk}>{risk}</li>
+          <li key={risk}>{t(risk)}</li>
         ))}
       </ul>
     )

@@ -1,6 +1,6 @@
 /** The results of a match that is over, from `GET /api/matches/{id}/results`, and the words for them. */
 
-import { formatFacts, type MessageKey, t } from "../../i18n";
+import { formatFacts, type Line, type MessageKey, t } from "../../i18n";
 import type { Catalogue } from "../economy/catalogue";
 import { type Elimination, matchApi, type Seat, seatName } from "../lobby/lobby";
 import { yearText } from "../technology/time";
@@ -113,9 +113,8 @@ export function howItEnded({ ended_by }: Results): string {
   }
 }
 
-export interface Entry {
-  tick: number;
-  text: string;
+export interface Entry extends Line {
+  readonly tick: number;
 }
 
 /** What everybody could see happen in the match, in order: the nations that lost, and what the Congress adopted. */
@@ -129,10 +128,20 @@ export function timeline({ ranking, events }: Results, names: Names): Entry[] {
     if (!elimination || tick === null || (elimination === "diplomatic" && annexed.has(seat_no))) {
       return [];
     }
-    return [{ tick, text: t(lostAs(elimination)[1], { nation: nation(seat_no) }) }];
+    return [
+      {
+        key: `lost ${seat_no}`,
+        tick,
+        text: t(lostAs(elimination)[1], { nation: nation(seat_no) }),
+      },
+    ];
   });
   const happened = events.map(
-    (event): Entry => ({ tick: event.tick, text: describe(event, nation, names) }),
+    (event, i): Entry => ({
+      key: `event ${i}`, // The list of a match that is over never changes.
+      tick: event.tick,
+      text: describe(event, nation, names),
+    }),
   );
   return [...happened, ...lost].sort((a, b) => a.tick - b.tick);
 }

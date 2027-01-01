@@ -3,7 +3,7 @@
  * currencies and periods of products are not here, because they come from the server.
  */
 
-import { formatCurrency, formatList, formatNumber, t } from "../../i18n";
+import { formatCurrency, formatList, formatNumber, type Line, t } from "../../i18n";
 import { moment } from "../admin/moderation";
 import type { Item, Money, Offer, Right, Sale } from "./store";
 
@@ -43,11 +43,13 @@ export const giftText = ({ key, item }: Item): string =>
   key === "cosmetic" ? t("store.cosmetic", { item }) : (GIVES[key] ?? key);
 
 /** All that some things give together. The server counts an account as premium with either of the first two. */
-export function gifts(items: readonly Item[]): string[] {
+export function gifts(items: readonly Item[]): Line[] {
   const premium = items.some(({ key }) => key === "nation_pick" || key === "infinite_match");
   return [
-    ...items.map(giftText),
-    ...(premium ? [t("store.upToActiveMatchesAtOnce", { matches: PREMIUM_MATCHES })] : []),
+    ...items.map((item) => ({ key: `${item.key} ${item.item}`, text: giftText(item) })),
+    ...(premium
+      ? [{ key: "matches", text: t("store.upToActiveMatchesAtOnce", { matches: PREMIUM_MATCHES }) }]
+      : []),
   ];
 }
 
@@ -119,13 +121,13 @@ export function obstacleText({ obstacle, covered_until: until, recurring }: Offe
 }
 
 /** What a buyer should know. The rules for refunds are still missing in the design, see "Before charging anyone" there. */
-export const BEFORE_PAYING = [
-  t("store.thePriceIsAllThatYou"),
-  t("store.youPayOnThePageOf"),
-  t("store.whenYouCancelASubscriptionYou"),
-  t("store.ifARenewalCannotBePaid", { days: GRACE_DAYS }),
-  t("store.ifAPaymentIsRefundedOr"),
-  t("store.ifPremiumEndsYouStayIn"),
+export const BEFORE_PAYING: readonly Line[] = [
+  { key: "price", text: t("store.thePriceIsAllThatYou") },
+  { key: "paying", text: t("store.youPayOnThePageOf") },
+  { key: "cancelling", text: t("store.whenYouCancelASubscriptionYou") },
+  { key: "renewal", text: t("store.ifARenewalCannotBePaid", { days: GRACE_DAYS }) },
+  { key: "refund", text: t("store.ifAPaymentIsRefundedOr") },
+  { key: "end", text: t("store.ifPremiumEndsYouStayIn") },
 ];
 
 const TAKEN_BACK = t("store.thePaymentWasRefundedOrIs");

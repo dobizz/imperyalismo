@@ -96,8 +96,8 @@ function Shown({ id, results, names }: { id: string; results: Results; names: Na
         <h3 id="timeline">{t("results.whatHappened")}</h3>
         {events.length === 0 && <p className="hint">{t("results.noNationLostAndTheCongress")}</p>}
         <ol className="timeline">
-          {events.map(({ tick, text }) => (
-            <li key={`${tick} ${text}`}>
+          {events.map(({ key, tick, text }) => (
+            <li key={key}>
               <span className="hint">{when(tick, length, names)}</span> {text}
             </li>
           ))}

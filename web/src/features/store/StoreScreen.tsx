@@ -146,8 +146,8 @@ function Offers({ store: { open, products } }: { store: Store }) {
       <section aria-labelledby="before">
         <h3 id="before">{t("store.beforeYouPay")}</h3>
         <ul>
-          {BEFORE_PAYING.map((line) => (
-            <li key={line}>{line}</li>
+          {BEFORE_PAYING.map(({ key, text }) => (
+            <li key={key}>{text}</li>
           ))}
         </ul>
       </section>
@@ -175,8 +175,8 @@ function OfferCard({ offer }: { offer: Offer }) {
         />
       </p>
       <ul>
-        {gifts(offer.gives).map((gift) => (
-          <li key={gift}>{gift}</li>
+        {gifts(offer.gives).map(({ key, text }) => (
+          <li key={key}>{text}</li>
         ))}
       </ul>
       <p>{termsText(offer)}</p>

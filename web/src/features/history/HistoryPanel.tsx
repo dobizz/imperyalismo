@@ -283,10 +283,10 @@ export function Effects({
   }
   return (
     <ul>
-      {effects.map((effect) => {
-        const words = describeEffect(effect, names);
-        return <li key={words}>{words}</li>;
-      })}
+      {effects.map((effect, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: effects have only their place, and two can read the same.
+        <li key={i}>{describeEffect(effect, names)}</li>
+      ))}
     </ul>
   );
 }
