@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   ObligationsSchema,
   SupplyStage,
+  UnitEnd,
   WarfareSchema,
 } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Unit, View } from "../../net/view";
@@ -100,6 +101,55 @@ test("tells of units that are lost, but not of those that the player disbands", 
   ]);
   expect(words(after([{ units }, { units: army() }], new Set([1n, 2n])), "")).toEqual([
     "You have lost a unit.",
+  ]);
+});
+
+test.each([
+  [
+    UnitEnd.FELL,
+    "2 of your units have fallen in fights",
+    "One of your units has fallen in a fight",
+  ],
+  [
+    UnitEnd.STARVED,
+    ...["2 of your units have starved", "One of your units has starved"],
+    ...[
+      ", because they were out of supply for too long",
+      ", because it was out of supply for too long",
+    ],
+  ],
+  [
+    UnitEnd.WENT_DOWN,
+    ...["2 of your units went down", "One of your units went down"],
+    ...[" with the ships that carried them", " with the ship that carried it"],
+  ],
+])("says how units were lost if the view does: %s", (end, many, one, more = "", less = "") => {
+  const units = army(unit(1n, 1), unit(2n, 2));
+  const gone = (...ids: bigint[]) => ({
+    units: new Map([...units].filter(([id]) => !ids.includes(id))),
+    lostUnits: new Map(ids.map((id) => [id, end])),
+  });
+  const two = after([{ units }, gone(1n, 2n)]);
+  expect(words(two)).toEqual([`${many} near Graz${more}.`]);
+  expect(words(two, "")).toEqual([`${many}${more}.`]);
+  // The server knows better than the orders of the player: the unit was gone before it could be sent home.
+  const alone = after([{ units }, gone(1n)], new Set([1n]));
+  expect(words(alone)).toEqual([`${one} near Graz${less}.`]);
+  expect(words(alone, "")).toEqual([`${one}${less}.`]);
+});
+
+test("units that went in different ways are told apart, and one that was sent home is not told", () => {
+  const units = army(unit(1n, 1), unit(2n, 1), unit(3n, 1), unit(4n, 1));
+  const lostUnits = new Map([
+    [1n, UnitEnd.FELL],
+    [2n, UnitEnd.STARVED],
+    [3n, UnitEnd.DISBANDED],
+  ]);
+  const { list } = after([{ units }, { units: army(), lostUnits }]);
+  expect(list.map(({ kind, units }) => [kind, units])).toEqual([
+    ["fallen", [1n]],
+    ["starved", [2n]],
+    ["losses", [4n]],
   ]);
 });
 

@@ -151,6 +151,18 @@ export const military = {
     "{count, plural, one {One of your units is under attack near {place}.} other {# of your units are under attack near {place}.}}",
   youHaveLostUnitsNear:
     "{count, plural, one {You have lost a unit near {place}.} other {You have lost # units near {place}.}}",
+  yourUnitsFell:
+    "{count, plural, one {One of your units has fallen in a fight.} other {# of your units have fallen in fights.}}",
+  yourUnitsFellNear:
+    "{count, plural, one {One of your units has fallen in a fight near {place}.} other {# of your units have fallen in fights near {place}.}}",
+  yourUnitsStarved:
+    "{count, plural, one {One of your units has starved, because it was out of supply for too long.} other {# of your units have starved, because they were out of supply for too long.}}",
+  yourUnitsStarvedNear:
+    "{count, plural, one {One of your units has starved near {place}, because it was out of supply for too long.} other {# of your units have starved near {place}, because they were out of supply for too long.}}",
+  yourUnitsWentDown:
+    "{count, plural, one {One of your units went down with the ship that carried it.} other {# of your units went down with the ships that carried them.}}",
+  yourUnitsWentDownNear:
+    "{count, plural, one {One of your units went down near {place} with the ship that carried it.} other {# of your units went down near {place} with the ships that carried them.}}",
   anUnknownFleetHasCaptured: "An unknown fleet has captured cargo on its way to you.",
   thePeaceConferenceOnYouHasEnded: "The peace conference on you has ended with peace.",
   theCongressHasRejectedAgainstYou: "The Congress has rejected the resolution against you.",

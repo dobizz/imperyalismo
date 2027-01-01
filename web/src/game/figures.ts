@@ -49,9 +49,11 @@ export interface Figure<Unit extends Drawable = Drawable> {
   slot: Readonly<Slot>;
 }
 
+/** Of a figure that has its hex to itself. */
+export const ALONE: Slot = { x: 0, y: 0, size: 46 };
 /** By the number of figures on a hex. Four fill it; more than that share the last place. */
 const SLOTS: readonly (readonly Slot[])[] = [
-  [{ x: 0, y: 0, size: 46 }],
+  [ALONE],
   [
     { x: -15, y: 0, size: 32 },
     { x: 15, y: 0, size: 32 },

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   OrderKind,
   SupplyStage,
+  UnitEnd,
   UnitOrderSchema,
   WarfareSchema,
 } from "../net/gen/imperyalismo/v1/server_pb";
@@ -23,12 +24,22 @@ const foreign = (id: bigint, changes: Partial<Unit> = {}): Unit => ({
 const attacking = (target: bigint): Partial<Unit> => ({
   order: create(UnitOrderSchema, { kind: OrderKind.ATTACK, target }),
 });
-const view = (tick: number, units: Unit[], warfare = war("mali", "ming")): FightView => ({
-  ...{ tick, nation: "ming", warfare, units: new Map(units.map((unit) => [unit.id, unit])) },
+type Told = { strikes?: [bigint, bigint][]; lostUnits?: [bigint, UnitEnd][] };
+const view = (
+  units: Unit[],
+  warfare: FightView["warfare"] = war("mali", "ming"),
+  { strikes = [], lostUnits = [] }: Told = {},
+): FightView => ({
+  ...{ nation: "ming", warfare, units: new Map(units.map((unit) => [unit.id, unit])) },
+  ...{ strikes: new Map(strikes), lostUnits: new Map(lostUnits) },
 });
-/** What happens when the first units become the second within one round. */
-const between = (before: Unit[], after: Unit[], warfare = war("mali", "ming")) =>
-  fightEvents(view(11, before, warfare), view(12, after, warfare));
+/** What happens when the first units become the second, with what the server says of it. */
+const between = (
+  before: Unit[],
+  after: Unit[],
+  warfare: FightView["warfare"] = war("mali", "ming"),
+  told?: Told,
+) => fightEvents(view(before, warfare), view(after, warfare, told));
 const kinds = (events: ReturnType<typeof between>) => events.map(({ kind }) => kind);
 
 const hit = [own(1n), own(1n, { strength: 7900 })] as const;
@@ -36,9 +47,7 @@ const damage = { kind: "damage", unit: 1n };
 
 test("a unit that loses strength is marked, also if nobody is there who could have done it", () => {
   expect(between([hit[0]], [hit[1]])).toEqual([damage]);
-  expect(fightEvents(view(11, [hit[0]]), { ...view(12, [hit[1]]), warfare: null })).toEqual([
-    damage,
-  ]);
+  expect(between([hit[0]], [hit[1]], null)).toEqual([damage]);
   expect(between([foreign(2n)], [foreign(2n, { strength: 2 })])).toEqual([
     { kind: "damage", unit: 2n },
   ]);
@@ -50,7 +59,7 @@ test.each<[string, Unit[], Unit[]]>([
   ["moves", [own(1n)], [own(1n, { column: 21 })]],
   ["is repaired", [hit[1]], [hit[0]]],
   // Whether it fell or went out of sight is not known.
-  ["is gone", [own(1n), foreign(2n, { strength: 1 })], [own(1n)]],
+  ["is a foreign one and gone", [own(1n), foreign(2n, { strength: 1 })], [own(1n)]],
   ["comes into view", [own(1n)], [own(1n), foreign(2n, { strength: 1 })]],
   ["is another one now", [foreign(2n)], [foreign(2n, { type: "lancers", strength: 1 })]],
   ["is aboard a ship", [own(1n)], [own(1n, { strength: 1, routed: true, aboard: 5n })]],
@@ -90,36 +99,47 @@ test("a unit that is short of supply may have lost strength to hunger", () => {
   expect(between([hit[0], foreign(2n)], [hungry, foreign(2n)])).toEqual([damage]);
 });
 
-test("own units that flee or only march are not shown as attacking", () => {
-  const enemies = [foreign(2n), foreign(2n, { strength: 2 })] as const;
-  const marching = create(UnitOrderSchema, { kind: OrderKind.MOVE });
-  for (const changes of [{ routed: true }, { order: marching }]) {
-    const unit = own(1n, changes);
-    expect(kinds(between([unit, enemies[0]], [unit, enemies[1]]))).toEqual(["damage"]);
-  }
-  expect(kinds(between([own(1n), enemies[0]], [own(1n), enemies[1]]))).toEqual([
-    "attack",
-    "damage",
-  ]);
+test("an own unit is shown as attacking whom the server says that it struck", () => {
+  const units = [own(1n), foreign(2n), foreign(3n)];
+  const told = { strikes: [[1n, 3n]] as [bigint, bigint][] };
+  const attack = { kind: "attack", unit: 1n, target: 3n, by: "infantry" };
+  // Also if the target has lost less than a quarter, which does not show.
+  expect(between(units, units, undefined, told)).toEqual([attack]);
+  const after = [own(1n), foreign(2n), foreign(3n, { strength: 2 })];
+  expect(between(units, after, undefined, told)).toEqual([attack, { kind: "damage", unit: 3n }]);
+  // What is not in the view cannot be pointed at.
+  expect(between(units, [own(1n)], undefined, told)).toEqual([]);
 });
 
-test("an own unit with the order to attack is marked once a round while it reaches its target", () => {
+test("nobody guesses that an own unit attacked", () => {
   const units = [own(1n, attacking(2n)), foreign(2n)];
-  const at = (from: number, to: number, now = units) => fightEvents(view(from, now), view(to, now));
-  const attack = { kind: "attack", unit: 1n, target: 2n, by: "infantry" };
-  expect(at(10, 14)).toEqual([]);
-  expect(at(14, 15)).toEqual([attack]);
-  expect(at(14, 26)).toEqual([attack]);
-  expect(at(14, 15, [own(1n, attacking(2n)), foreign(2n, { column: 23 })])).toEqual([]);
-  // The target is out of sight, so there is nothing to point at.
-  expect(at(14, 15, [own(1n, attacking(2n))])).toEqual([]);
-  expect(at(14, 15, [own(1n, { ...attacking(2n), routed: true }), foreign(2n)])).toEqual([]);
+  expect(between(units, units)).toEqual([]);
+  const after = [units[0] as Unit, foreign(2n, { strength: 2 })];
+  expect(kinds(between(units, after))).toEqual(["damage"]);
+  // It may have struck without the server saying so. So another one that is there is not certain either.
+  const third = foreign(3n, { owner: "siam", column: 22 });
+  const wars = create(WarfareSchema, {
+    wars: [
+      { aggressor: "mali", defender: "ming" },
+      { aggressor: "mali", defender: "siam" },
+    ],
+  });
+  expect(kinds(between([...units, third], [...after, third], wars))).toEqual(["damage"]);
 });
 
-test("a target that an order names is not pointed at twice", () => {
-  const before = [own(1n, attacking(2n)), foreign(2n)];
-  const after = [before[0] as Unit, foreign(2n, { strength: 2 })];
-  expect(kinds(fightEvents(view(14, before), view(15, after)))).toEqual(["attack", "damage"]);
+test("an own unit that is gone is marked where it was, unless it was sent home", () => {
+  const at = { column: 20, row: 20 };
+  const gone = (end: UnitEnd, unit = own(1n)) =>
+    between([unit], [], undefined, { lostUnits: [[1n, end]] });
+  for (const end of [UnitEnd.FELL, UnitEnd.STARVED, UnitEnd.WENT_DOWN]) {
+    expect(gone(end)).toEqual([{ kind: "loss", unit: 1n, at }]);
+  }
+  expect(gone(UnitEnd.DISBANDED)).toEqual([]);
+  // It was not on the map, and its ship has the mark.
+  expect(gone(UnitEnd.WENT_DOWN, own(1n, { aboard: 5n }))).toEqual([]);
+  expect(between([own(1n)], [])).toEqual([]);
+  // The unit came and went between two views.
+  expect(between([], [], undefined, { lostUnits: [[1n, UnitEnd.FELL]] })).toEqual([]);
 });
 
 test("the rout of an own unit is marked once, and comes first", () => {

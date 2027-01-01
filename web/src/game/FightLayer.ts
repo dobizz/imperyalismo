@@ -6,12 +6,14 @@ import { EFFECT_PIXELS } from "./effectSheet";
 import { EFFECTS, type Effect, EffectPool, type Look, lookAt, PUSH } from "./effects";
 import type { FightEvent } from "./fights";
 import type { Slot } from "./figures";
-import { shortWay } from "./hex";
+import { type Place, shortWay } from "./hex";
 import type { CombatSound } from "./sound";
 
 /** The width of a mark, in figures. Both reach out from under the figure, which hides the middle. */
 const DAMAGE_SIZE = 1.65;
 const ROUT_SIZE = 1.9;
+/** It reaches out from under a unit that has taken the place of the one that is gone. */
+const LOSS_SIZE = 1.4;
 /** How much of the width of the two figures an attack leaves out, so that it shows between them. */
 const CLEAR = 0.66;
 /** An attack that is shorter than this on the screen could not be read, so it is left out. */
@@ -22,6 +24,8 @@ const HIDDEN = 1000;
 export interface FightDeps {
   /** Where the figure of a unit is drawn, if it is on the map. */
   figure(id: bigint, zoom: number): Slot | undefined;
+  /** Where the figure of a unit would be that is alone on a hex. */
+  place(hex: Place, zoom: number): Slot;
   /** Plays a sound of a unit. */
   play(name: CombatSound, unit: bigint): void;
   /** Whether the player asked for no motion, now. */
@@ -93,7 +97,10 @@ export class FightLayer {
   /** Marks something that happened, if it is on the screen. What cannot be seen is not heard either. */
   #start(event: FightEvent, view: View, screen: Size, now: number): void {
     const { zoom } = view;
-    const at = this.#deps.figure(event.unit, zoom);
+    const at =
+      event.kind === "loss"
+        ? this.#deps.place(event.at, zoom)
+        : this.#deps.figure(event.unit, zoom);
     if (!at) {
       return;
     }
@@ -103,6 +110,11 @@ export class FightLayer {
       return;
     }
     const still = this.#deps.still.matches;
+    if (event.kind === "loss") {
+      // It has no sound. What the player has lost is also told beside the map.
+      this.#pool.start("loss", at, size * LOSS_SIZE, 0, now, still);
+      return;
+    }
     if (event.kind !== "attack") {
       const damage = event.kind === "damage";
       const width = size * (damage ? DAMAGE_SIZE : ROUT_SIZE);

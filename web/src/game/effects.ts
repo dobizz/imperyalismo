@@ -3,13 +3,17 @@
 import type { Point } from "./hex";
 
 /** The marks, in the order of their frames. Each has a shape of its own, so that none is told by colour. */
-export const EFFECTS = ["rout", "attack", "damage"] as const;
+export const EFFECTS = ["rout", "attack", "damage", "loss"] as const;
 export type EffectKind = (typeof EFFECTS)[number];
 
 /** How many marks of a kind there are at most. What is beyond that is left out. */
-export const MOST: Readonly<Record<EffectKind, number>> = { rout: 40, attack: 200, damage: 200 };
+export const MOST: Readonly<Record<EffectKind, number>> = {
+  ...{ rout: 40, attack: 200, damage: 200, loss: 40 },
+};
 /** How long a mark stays, in milliseconds. None comes back at its place earlier, so nothing flashes fast. */
-export const LIFE: Readonly<Record<EffectKind, number>> = { rout: 2000, attack: 700, damage: 700 };
+export const LIFE: Readonly<Record<EffectKind, number>> = {
+  ...{ rout: 2000, attack: 700, damage: 700, loss: 3000 },
+};
 /** The same without motion. It is longer than a round of combat, so that the mark of a fight stays put. */
 export const STILL_LIFE = 1300;
 
@@ -113,7 +117,7 @@ export function lookAt(effect: Effect, now: number, look: Look): void {
     look.y = y + Math.sin(angle) * way;
   } else if (kind === "damage") {
     look.size = size * (0.85 + 0.15 * part);
-  } else {
+  } else if (kind === "rout") {
     look.y = y + 0.12 * size * part;
   }
 }

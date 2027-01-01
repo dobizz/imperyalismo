@@ -58,6 +58,7 @@ import type {
   TradePartner,
   Transport,
   Treaty,
+  UnitEnd,
   UnitMove,
   UnitOrder,
   UnitTerms,
@@ -277,12 +278,22 @@ export interface View {
   readonly historicalEvents: Readonly<HistoricalEvents> | null;
   /** The treaties and open proposals of the player's nation, by the other nation and number. */
   readonly treaties: readonly Readonly<Treaty>[];
+  /**
+   * Whom units of the player struck in the last round of combat, by the ID of the unit. It is of the last message alone, so
+   * the next view has others or none. Both units are in the view. One that struck may be missing, and the server does not
+   * say so.
+   */
+  readonly strikes: ReadonlyMap<bigint, bigint>;
+  /** How units of the player went that are gone since the view before, by their IDs. It is of the last message alone too. */
+  readonly lostUnits: ReadonlyMap<bigint, UnitEnd>;
 }
 
 /** A view that cannot be applied, so what the client has is not what the server thinks. */
 export class ViewError extends Error {}
 
 const HEXES = MAP_COLUMNS * MAP_ROWS;
+/** The same object each time, because most messages have none. */
+const NOTHING: ReadonlyMap<bigint, never> = new Map<bigint, never>();
 const EMPTY_ROW: HexRow = new Array<Hex | undefined>(MAP_COLUMNS).fill(undefined);
 
 export function fromSnapshot(snapshot: ViewSnapshot): View {
@@ -315,6 +326,8 @@ export function fromSnapshot(snapshot: ViewSnapshot): View {
     scoreboard: snapshot.scoreboard ?? null,
     historicalEvents: snapshot.historicalEvents ?? null,
     treaties: snapshot.treaties?.treaties ?? [],
+    // A snapshot says what is, not what happened.
+    ...{ strikes: NOTHING, lostUnits: NOTHING },
   });
   draft.addHexes(snapshot.hexes);
   draft.addTowns(snapshot.towns);
@@ -429,6 +442,14 @@ export function applyDelta(view: View, delta: ViewDelta): View {
   if (delta.treaties) {
     draft.view.treaties = delta.treaties.treaties; // It replaces the part.
   }
+  draft.view.strikes =
+    delta.strikes.length > 0
+      ? new Map(delta.strikes.map(({ unit, target }) => [unit, target]))
+      : NOTHING;
+  draft.view.lostUnits =
+    delta.lostUnits.length > 0
+      ? new Map(delta.lostUnits.map(({ unit, reason }) => [unit, reason]))
+      : NOTHING;
   return draft.view;
 }
 

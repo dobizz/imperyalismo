@@ -344,6 +344,9 @@ test("says where the figure of a unit is, also as a dot, and not for one that is
   expect(units.figure(1n, 1)).toEqual({ x: x - 15, y, size: 32 });
   expect(units.figure(3n, 1)).toEqual({ x: x + 15, y, size: 32 });
   expect(units.figure(1n, 0.1)).toEqual({ x, y, size: 70 });
+  // A unit that is gone has no figure, but the place where it would be.
+  expect(units.place({ column: 20, row: 20 }, 0.1)).toEqual({ x, y, size: 70 });
+  expect(units.place({ column: 20, row: 20 }, 1)).toEqual({ x, y, size: 46 });
   expect([2n, 9n].map((id) => units.figure(id, 1))).toEqual([undefined, undefined]);
   expect([2n, 9n].map((id) => units.has(id))).toEqual([true, false]);
 });
