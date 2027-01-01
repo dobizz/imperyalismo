@@ -1,11 +1,12 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: these are pieces of source.
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { allLiterals, isText, literalsOf } from "./literals";
+import { allLiterals, isText, isTextInCode, literalsOf } from "./literals";
 
 /**
- * Everything in the source that looks like a text and is none, by its file. Nothing else may be here: a text for players goes
- * into `src/i18n/en`, see "Language and text" in docs/design/architecture.md.
+ * Everything in the source that looks like a text and is none, by its file, with the reason. A text for players goes into
+ * `src/i18n/en` and never here. What is no text, such as a name of a protocol, goes here and never into `src/i18n/en`. See
+ * "Strings that are no texts" in docs/design/architecture.md.
  */
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // A command for the operator, who reads English.
@@ -30,7 +31,18 @@ test("no text for players stands in the source", () => {
     .filter(isText)
     .filter(({ file, text }) => !ALLOWED[file]?.includes(text))
     .map(({ file, line, text, of }) => `src/${file}:${line} ${JSON.stringify(text)} ${of}`);
-  expect(wrong).toEqual([]);
+  expect(
+    wrong,
+    "A text for players goes into src/i18n/en. Anything else, such as a name of a protocol, stays in the source and goes " +
+      "into ALLOWED with its reason.",
+  ).toEqual([]);
+});
+
+test("no text for players is used as an address, a header, a key or an error", () => {
+  const wrong = allLiterals("src")
+    .filter(isTextInCode)
+    .map(({ file, line, text, textFor }) => `src/${file}:${line} ${text} ${textFor}`);
+  expect(wrong, "A translation would break this. Write the string in the source.").toEqual([]);
 });
 
 test("the list of exceptions has nothing that is gone", () => {
@@ -66,6 +78,9 @@ test.each([
   "<p className='two words' id='a b'>{b}</p>",
   "<p>{t('market.buy')}</p>",
   "throw new Error('for the developer')",
+  "class A extends BaseError { constructor() { super('for the developer') } }",
+  "response.headers.get('Retry-After')",
+  "new Headers({ a }).get(b) ?? fetch('/api/Two words')",
   "a.kind === 'Two words'",
   "type A = 'Two words'",
   "import a from './Two words'",
@@ -75,4 +90,34 @@ test.each([
   "<p>·</p>",
 ])("finds no text in %s", (source) => {
   expect(textsOf(source)).toEqual([]);
+});
+
+const keysInCode = (source: string) =>
+  literalsOf("a.tsx", source)
+    .filter(isTextInCode)
+    .map(({ text }) => text);
+
+test.each([
+  "response.headers.get(t('a.b'))",
+  "fetch(t('a.b'))",
+  "window.fetch(`/api/${t('a.b')}`)",
+  "request('GET', c ? t('a.b') : d)",
+  "new WebSocket(t('a.b'))",
+  "window.localStorage.getItem(t('a.b'))",
+  "window.addEventListener(t('a.b'), c)",
+  "throw new Error(t('a.b'))",
+  "class A extends Error { constructor() { super(t('a.b')) } }",
+  "<p className={t('a.b')} />",
+])("finds the text that is used as code in %s", (source) => {
+  expect(keysInCode(source)).toContain("a.b");
+});
+
+test.each([
+  "<p title={t('a.b')}>{t('a.b')}</p>",
+  "setProblem(t('a.b'))",
+  "class A extends Scene { constructor() { super(t('a.b')) } }",
+  "t('a.b', { name: t('a.c') })",
+  "request('POST', path, { name: t('a.b') })",
+])("finds no text that is used as code in %s", (source) => {
+  expect(keysInCode(source)).toEqual([]);
 });

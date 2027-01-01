@@ -765,6 +765,8 @@ Every text of the client is in `web/src/i18n/en`, one file for each area, and is
 - Plurals follow `Intl.PluralRules`, so the message of another language may have other branches than English.
 - Texts on the map, in notifications, in the title of the page and in labels are no exception. Errors for developers are: they stay in the source, in English.
 
+**Strings that are no texts** stay in the source: names of headers, addresses, keys of storage, names of events, selectors and errors for developers. They never go into `en/`, because a translation would break them, and nothing may depend on what a text says. The check of the source knows most places where such a string stands, such as `headers.get(…)`, `fetch(…)` or `new Error(…)`, from the list `CODE` in `web/src/i18n/check/literals.ts`. It accepts any string there and fails for a `t(…)` there. If it takes another such string for a text, add the string to `ALLOWED` in `literals.test.ts` with its reason, or the place to `CODE` if more strings will stand there.
+
 **To add a language:** copy `en/` to a directory for it, translate the messages, and add a line to `LANGUAGES` in `languages.ts` with its own name, its direction and how to load it. No component changes. TypeScript names every message that is missing. The client takes the stored language, or else the first one of the browser that it has, sets `lang` and `dir` on the page before it draws anything, and offers the choice on the account page as soon as there are two. A change loads the page again.
 
 **Right to left** is prepared and not done: `dir` is set, and the style sheet names sides of text by direction (`text-align: start`, `margin-inline-start`). The places of panels over the map are still left and right.
@@ -775,11 +777,11 @@ Every text of the client is in `web/src/i18n/en`, one file for each area, and is
 
 | Check | Where | What it sees | What it cannot see |
 | --- | --- | --- | --- |
-| Source | `web/src/i18n/check`, in `make test-web` | Every string in the source that looks like a text or stands where a text belongs. Exceptions are listed in `literals.test.ts` with their reason | A single small word used as a value and shown elsewhere |
+| Source | `web/src/i18n/check`, in `make test-web` | Every string in the source that looks like a text or stands where a text belongs, and every text that is given directly to code, such as the name of a header. Exceptions are listed in `literals.test.ts` with their reason | A single small word used as a value and shown elsewhere, and a text that reaches code through a variable |
 | Screens in tests | `testTexts.ts`, in every component test | Every text and label on the screen after each change that is in the source but did not come from a message | Screens that no test shows |
 | Pseudo-language | `everywhere.spec.ts`, in `make test-e2e` | On all pages, panels and dialogs, 320 and 1280 pixels wide, every text whose letters have no accents and which is not game data | States that the tour does not open, and text on the canvas |
 
-The **pseudo-language** `en-XA` is made from English: `⟦Ţŕáđé ··⟧` for "Trade", with accents, brackets and about 40% more length. The development build offers it on the account page, and the files for players do not contain it. A text with plain letters is not translated, one without its brackets is cut off, and brackets in the middle of a sentence that are not around a value show that the sentence is put together from parts.
+The **pseudo-language** `en-XA` is made from English: `⟦Ţŕáđé ··⟧` for "Trade", with accents, brackets and about 40% more length. The development build offers it on the account page, and the files for players do not contain it. A text with plain letters is not translated, one without its brackets is cut off, and brackets in the middle of a sentence that are not around a value show that the sentence is put together from parts. The unit tests of the calls to the API run in English and in the pseudo-language, so a header or an address that is translated fails there too.
 
 ## Accessibility
 
