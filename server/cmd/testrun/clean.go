@@ -1,0 +1,178 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// runName matches what follows the prefix in the name of a run, or of one of its databases. Names from before this program, such
+// as imperyalismo_e2e_0195b25557995789_dev, do not match: those runs held no lock, so nobody can tell whether they are alive.
+var runName = regexp.MustCompile(`^([0-9]{9,11}_[a-z0-9]{16})(_[a-z0-9]+)?$`)
+
+// runOf returns the run that a directory or database belongs to, or nothing.
+func runOf(name, prefix string) string {
+	rest, ok := strings.CutPrefix(name, prefix)
+	if parts := runName.FindStringSubmatch(rest); ok && parts != nil {
+		return prefix + parts[1]
+	}
+	return ""
+}
+
+// sweep removes what dead runs left behind. A run is dead if nobody holds its lock. Age would not do: a run can take an hour on a
+// busy machine, or be suspended for a night.
+func (p place) sweep(ctx context.Context) error {
+	conn, err := pgx.Connect(ctx, p.server.String())
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	rows, _ := conn.Query(ctx, "SELECT datname::text FROM pg_database WHERE starts_with(datname, $1)", p.prefix)
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	entries, dirErr := os.ReadDir(os.TempDir())
+	err = errors.Join(err, dirErr)
+	for _, entry := range entries {
+		if runOf(entry.Name(), p.prefix) != entry.Name() {
+			continue
+		}
+		// The lock of a run on another server is not to be seen here.
+		if server, err := os.ReadFile(filepath.Join(os.TempDir(), entry.Name(), serverFile)); err == nil && string(server) == p.server.Host {
+			names = append(names, entry.Name())
+		}
+	}
+	for i, name := range names {
+		names[i] = runOf(name, p.prefix)
+	}
+	slices.Sort(names)
+	for _, name := range slices.Compact(names) {
+		if name == "" {
+			continue
+		}
+		dead, lockErr := tryLock(ctx, conn, name)
+		if lockErr != nil {
+			return errors.Join(err, lockErr)
+		}
+		if !dead {
+			continue
+		}
+		// The lock stays until this connection closes, so that two sweeps do not work on the same run.
+		fmt.Fprintln(os.Stderr, "testrun: removing what a dead run left behind:", name)
+		err = errors.Join(err, kill(ctx, name, 0), p.clean(ctx, name))
+	}
+	return err
+}
+
+// clean removes the containers, the databases and the directory of a run whose processes are gone.
+func (p place) clean(ctx context.Context, name string) error {
+	return errors.Join(removeContainers(ctx, name), p.dropDatabases(ctx, name), os.RemoveAll(filepath.Join(os.TempDir(), name)))
+}
+
+func (p place) dropDatabases(ctx context.Context, run string) error {
+	conn, err := pgx.Connect(ctx, p.server.String())
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	rows, _ := conn.Query(ctx, "SELECT datname::text FROM pg_database WHERE starts_with(datname, $1)", run+"_")
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, name := range names {
+		_, dropErr := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
+		err = errors.Join(err, dropErr)
+	}
+	return err
+}
+
+// removeContainers removes the containers that have the run as a label.
+func removeContainers(ctx context.Context, run string) error {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		return nil //nolint:nilerr // Then the run had none.
+	}
+	ids, err := exec.CommandContext(ctx, docker, "ps", "--all", "--quiet", "--filter", "label="+runVariable+"="+run).Output() //nolint:gosec // The name of a run.
+	if err != nil {
+		return fmt.Errorf("list the containers of the run: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	args := append([]string{"rm", "--force", "--volumes"}, strings.Fields(string(ids))...)
+	if out, err := exec.CommandContext(ctx, docker, args...).CombinedOutput(); err != nil { //nolint:gosec // IDs from Docker.
+		return fmt.Errorf("remove the containers of the run: %w: %s", err, out)
+	}
+	return nil
+}
+
+// kill ends the processes of a run, and looks again until there are none, because one may just have started another.
+func kill(ctx context.Context, run string, root int) error {
+	for {
+		pids, err := processes(ctx, run, root)
+		if err != nil {
+			return fmt.Errorf("list the processes of the run: %w", err)
+		}
+		if len(pids) == 0 {
+			return nil
+		}
+		for _, pid := range pids {
+			_ = syscall.Kill(pid, syscall.SIGKILL) // It may have ended by itself.
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the processes %v of the run do not end", pids)
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// processes returns those that have the run in their environment, the process root unless it is 0, and all that these started.
+// macOS does not show the environment of its own programs, such as make and bash, so those are found only as relatives.
+func processes(ctx context.Context, run string, root int) ([]int, error) {
+	list, err := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,ppid=,stat=,command=").Output()
+	if err != nil {
+		return nil, err
+	}
+	return find(string(list), run, root), nil
+}
+
+// find picks the processes out of a list with the number, the parent, the state and the command with its environment.
+func find(list, run string, root int) (found []int) {
+	children := map[int][]int{}
+	running := map[int]bool{}
+	for line := range strings.Lines(list) {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		pid, err := strconv.Atoi(fields[0])
+		parent, parentErr := strconv.Atoi(fields[1])
+		if err != nil || parentErr != nil || strings.HasPrefix(fields[2], "Z") {
+			continue // It has ended, and only waits for its parent.
+		}
+		running[pid] = true
+		children[parent] = append(children[parent], pid)
+		if slices.Contains(fields[3:], runVariable+"="+run) {
+			found = append(found, pid)
+		}
+	}
+	if running[root] && !slices.Contains(found, root) {
+		found = append(found, root)
+	}
+	for i := 0; i < len(found); i++ {
+		for _, child := range children[found[i]] {
+			if !slices.Contains(found, child) {
+				found = append(found, child)
+			}
+		}
+	}
+	return found
+}

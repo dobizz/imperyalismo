@@ -39,6 +39,18 @@ test-database:
 	@$(COMPOSE) up --detach --wait --no-recreate postgres-test || $(COMPOSE) up --detach --wait --no-recreate postgres-test || \
 		echo "The PostgreSQL for tests did not start. Tests that need it are skipped." >&2
 
+# Starts a command with a guard, which removes its processes, containers, databases and temporary files when it ends, also after
+# kill -9. See tests/README.md.
+TEST_RUN := $(CURDIR)/server/bin/testrun run
+
+.PHONY: testrun test-leftovers
+testrun:
+	@cd server && go build -o bin/testrun ./cmd/testrun
+
+# Lists both servers of docker-compose.yaml, or those in DATABASE_URL and TEST_DATABASE_URL.
+test-leftovers: testrun ## List old test databases and directories, also on the server with your own data. DROP=yes removes those that are left over
+	@server/bin/testrun leftovers $(if $(filter yes,$(DROP)),-drop)
+
 down: ## Stop the containers and keep their data, except that of tests
 	$(COMPOSE) down
 
@@ -208,12 +220,15 @@ bot-caretaker: ## Leave 50 nations to a caretaker for 5 days, in peace, wars and
 bot-signals: test-database ## Let 16 bots play two matches of 7 days as if they were people, and count the abuse signals. Takes about 8 minutes
 	cd server && SIGNAL_TRIAL_HOURS=$(or $(SIGNAL_TRIAL_HOURS),168) go test -count=1 -v -timeout 2h -run '^TestBotMatchesRaiseAlmostNothing$$' ./internal/anticheat
 
-.PHONY: hostile
+.PHONY: hostile hostile-attacks
 # Not in `check`, which has the same attacks with few seeds. See tests/load/README.md. HOSTILE_SEED is the first seed, and
 # HOSTILE_ROUNDS multiplies how many there are. Like BOT_TRIAL_DAYS they have their defaults here. The last part has a real clock
 # and real connections, a process for each attack so that they can run side by side, and leaves out the two attacks that the
 # limits make last for more than a quarter of an hour.
-hostile: test-database ## Attack a server of its own on this computer with forged, broken, repeated and far too many messages. Takes about 15 minutes
+hostile: test-database testrun ## Attack a server of its own on this computer with forged, broken, repeated and far too many messages. Takes about 15 minutes
+	@$(TEST_RUN) $(MAKE) --no-print-directory hostile-attacks
+
+hostile-attacks:
 	cd server && go build ./... && go test -c -o bin/hostile.test ./cmd/gameserver
 	cd server && HOSTILE_ROUNDS=$(or $(HOSTILE_ROUNDS),20) go test -count=1 -v -timeout 2h -run '^TestHostile' ./internal/sim/state ./cmd/gameserver
 	cd server && go test -run '^$$' -fuzz '^FuzzClientMessage$$' -fuzztime $(or $(HOSTILE_FUZZ),2m) -fuzzminimizetime 5x ./internal/gateway
@@ -226,24 +241,24 @@ hostile: test-database ## Attack a server of its own on this computer with forge
 
 .PHONY: agent-match
 # `check` has the same with 5 minutes, in which nothing happens that comes once an hour. At most 10080 minutes, which are 7 days.
-agent-match: test-database ## Let three agents without a model play a match of 70 minutes through /mcp, and replay its log. Takes about 80 seconds
-	cd server && AGENT_MATCH_MINUTES=$(or $(AGENT_MATCH_MINUTES),70) go test -count=1 -v -timeout 12h -run '^TestAgentsPlayAWholeMatch$$' ./cmd/gameserver
+agent-match: test-database testrun ## Let three agents without a model play a match of 70 minutes through /mcp, and replay its log. Takes about 80 seconds
+	cd server && AGENT_MATCH_MINUTES=$(or $(AGENT_MATCH_MINUTES),70) $(TEST_RUN) go test -count=1 -v -timeout 12h -run '^TestAgentsPlayAWholeMatch$$' ./cmd/gameserver
 
 .PHONY: agents
 # Not in `check`, because it downloads the client. See tests/agents/README.md.
-agents: test-database ## Connect a real MCP client to a game server and a Keycloak of its own. Takes about a minute
-	python3 tests/agents/run.py
+agents: test-database testrun ## Connect a real MCP client to a game server and a Keycloak of its own. Takes about a minute
+	$(TEST_RUN) python3 tests/agents/run.py
 
 .PHONY: test-e2e lint-e2e
 E2E := pnpm --dir tests/e2e
 # Extra Playwright arguments, for example E2E_ARGS="home.spec.ts --headed".
 E2E_ARGS ?=
 
-test-e2e: build test-database ## Run the browser tests on free ports, beside anything already running. Needs `make up`
+test-e2e: build test-database testrun ## Run the browser tests on free ports, beside anything already running. Needs `make up`
 	$(E2E) install --frozen-lockfile
 	$(E2E) exec playwright install --only-shell chromium
 	cd server && go build -o bin/e2edb ./cmd/e2edb && go build -tags e2e -o bin/gameserver-e2e ./cmd/gameserver
-	$(E2E) exec playwright test $(E2E_ARGS)
+	$(TEST_RUN) $(E2E) exec playwright test $(E2E_ARGS)
 
 lint-e2e: ## Type-check and lint the browser tests
 	$(E2E) install --frozen-lockfile

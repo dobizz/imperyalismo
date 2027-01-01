@@ -4,7 +4,7 @@
 
 It needs Docker, Go, Node.js, Python 3 and internet access, because it downloads the client from npm. That is why it is not part of `make check`.
 
-It starts everything itself, on free ports, and removes it at the end: a Keycloak with the realm from `deploy/keycloak`, a database on the PostgreSQL for tests, and the game server. It never touches the Keycloak of `make up`.
+It starts everything itself, on free ports, and [its guard](../README.md#what-a-run-leaves-behind) removes it at the end: a Keycloak with the realm from `deploy/keycloak`, a database on the PostgreSQL for tests, and the game server. It never touches the Keycloak of `make up`.
 
 | Step | Must happen |
 | --- | --- |
