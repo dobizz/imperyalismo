@@ -147,6 +147,9 @@ test("says how to connect and what others see, and offers to allow an agent", as
   expect(address.value).toBe("https://play.example/mcp");
   fireEvent.focus(address);
   expect(address.selectionEnd).toBe(address.value.length);
+  const client = screen.getByRole<HTMLInputElement>("textbox", { name: "Client ID" });
+  expect([client.value, client.readOnly]).toEqual([CLIENT, true]);
+  expect(document.body.textContent).toMatch("There is no client secret.");
   expect(document.body.textContent).toMatch("They never see whether an agent is connected");
   expect(card().textContent).toMatch("No agent may play in this match.");
   expect(summary("Allow an agent")?.open).toBe(false);
@@ -254,6 +257,9 @@ test.each([
   const link = screen.queryByRole("link", { name: "Go to the store" });
   expect(link?.getAttribute("href")).toBe(store ? "/store" : undefined);
   expect(screen.queryByRole("region", { name: "How to connect an agent" })).toBeNull();
+  // What agents are for can be read before paying.
+  const guide = screen.getByRole("link", { name: "Let an AI agent play for you" });
+  expect(guide.getAttribute("href")).toBe("/agents/guide");
   expect(button(`Pause ${CLIENT}`)).toBeTruthy();
   expect(button("Revoke other")).toBeTruthy();
   expect(button("Resume other")).toBeNull();
@@ -296,12 +302,12 @@ test("explains why something did not work", async () => {
     changed = new ApiError(code);
     await press("Allow this agent");
     expect(alerts()).toMatch(text);
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(within(card()).queryByRole("link")).toBeNull();
   }
   changed = new ApiError("agent_access_required");
   await press("Allow this agent");
   expect(alerts()).toMatch("does not have agent access");
-  expect(screen.getByRole("link").getAttribute("href")).toBe("/store");
+  expect(within(card()).getByRole("link").getAttribute("href")).toBe("/store");
 });
 
 test("says that there is no match, and when the server does not answer", async () => {

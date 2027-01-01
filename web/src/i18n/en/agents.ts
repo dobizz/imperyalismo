@@ -10,15 +10,18 @@ export const agents = {
     "Your account does not have agent access, so no agent can play for you now. You can still pause or revoke what you have allowed.",
   goToTheStore: "Go to the store",
   howToConnect: "How to connect an agent",
-  addThisAddress: "In your agent, add a remote MCP server with this address.",
+  addThisAddress: "In your agent, add a remote MCP server with this address and this client ID.",
   address: "Address for agents",
+  clientId: "Client ID",
+  noSecret: "There is no client secret. If your agent asks for one, leave it empty.",
   signInWhenItAsks:
     "Sign in when the agent sends you to the login page, and agree to what it may do.",
   thenAllowIt:
     "Allow it in a match below. Until you do, it can sign in but sees and does nothing in any match.",
   yourAgentShowsItsName:
     "Most agents use the name {client}. If yours has another one, its tool “whoami” says which.",
-  aGuideWillFollow: "A guide with the steps for common agents will follow.",
+  readTheGuide:
+    "The guide “{guide}” has the steps for common agents, what you can allow, the limits, and how to stay safe.",
   whatToKnow: "What to know before you allow one",
   itPlaysInYourName:
     "It plays in your name. What it orders counts as your order, and you answer for what it writes.",

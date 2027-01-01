@@ -2,7 +2,9 @@
 
 The Model Context Protocol (MCP) server lets a paying player connect their own AI agent to play for their nation. The player supplies and pays for the agent. We run no model.
 
-Players read the [guide](../guides/mcp.md). Tests compare its tools, scopes, limits, refusals and the words of the pages with the code, so a change of one of them needs a change there.
+Players read the guide in the game, at `/agents/guide`. The page `/agents` links to it and has the address and the client ID for their program, as `GET /api/agents` gives them. The guide puts the same two into its commands.
+
+**One source.** The sentences of the guide are in `web/src/i18n/en/guide.ts`, like all texts for players, and their order is in `web/src/features/agents/guide.ts`. `make guide` writes [docs/guides/mcp.md](../guides/mcp.md) from them, with the address of a game on the own computer. A test of the web client fails if that document is out of date, and tests of the server compare the tools, scopes, limits, refusals and the client ID in it with the code. So a change of one of them needs a change of the guide, and the page and the document cannot differ. Words of other pages are taken from their texts. What only developers need, such as the commands of `make`, is in [mcp-local.md](../guides/mcp-local.md) and never on the page.
 
 ## Rules
 

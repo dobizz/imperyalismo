@@ -146,6 +146,8 @@ const CODE = new RegExp(
     "request|(.*\\.)?fetch|URL|URLSearchParams|WebSocket|Headers|(.*\\.)?headers\\.(get|has|set|append|delete)",
     "RegExp|\\w*Error|console\\.\\w+|(.*\\.)?(add|remove)EventListener|(Custom)?Event",
     "(.*\\.)?(local|session)Storage\\.(get|set|remove)Item",
+    // What programs write and say, in the guide for agents.
+    "asCode|asSaid|codes|tools|claude|codex|inspector",
     ".*\\.(querySelector(All)?|getElementById|matches|closest|matchMedia|getContext|test)",
   ].join("|")})$`,
   "s",

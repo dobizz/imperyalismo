@@ -36,9 +36,29 @@ test("alice lets an agent play, and bob sees only that she may", async ({
   await expect(alice.getByRole("link", { name: "Go to the store" })).toBeVisible();
   await expect(alice.getByText("Allow an agent")).toHaveCount(0);
 
+  // The guide has the address and the client ID of this server, and its links lead to its parts and back.
+  await alice.getByRole("link", { name: "Let an AI agent play for you" }).click();
+  await expect(alice).toHaveURL(/\/agents\/guide$/);
+  await expect(alice.getByRole("heading", { name: "Let an AI agent play for you" })).toBeFocused();
+  const connect = alice.getByRole("region", { name: "Connect your agent" });
+  await expect(connect.getByRole("row", { name: /The address for agents/ })).toContainText("/mcp");
+  await expect(connect.getByRole("row", { name: /client ID/ })).toContainText(AGENT);
+  await alice.getByRole("listitem").getByRole("link", { name: "Limits" }).first().click();
+  await expect(alice.getByRole("heading", { name: "Limits" })).toBeFocused();
+  await expect(alice.getByRole("heading", { name: "Limits" })).toBeInViewport();
+  for (const [kind, width] of [
+    ["phone", 320],
+    ["desktop", 1280],
+  ] as const) {
+    await alice.setViewportSize({ width, height: 800 });
+    await alice.screenshot({ path: testInfo.outputPath(`guide-${kind}.png`), fullPage: true });
+  }
+  await alice.getByRole("link", { name: "AI agents" }).first().click();
+
   await giveAgentAccess(alice);
   await alice.reload();
   await expect(alice.getByLabel("Address for agents")).toHaveValue(/^http.*\/mcp$/);
+  await expect(alice.getByLabel("Client ID")).toHaveValue(AGENT);
   const match = alice.getByRole("article", { name: "With agents" });
   await match.getByText("Allow an agent").click();
   await match.getByLabel("Run your economy").check();

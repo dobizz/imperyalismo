@@ -316,6 +316,12 @@ async function agentsPage(page: Page) {
   }
 }
 
+/** With the whole guide, which comes after an answer of the server. */
+async function guidePage(page: Page) {
+  await go("/agents/guide")(page);
+  await page.locator("main pre").last().waitFor();
+}
+
 /** The pages outside a match. */
 export const PAGES: readonly Screen[] = [
   { name: "lobby", open: go("/") },
@@ -324,6 +330,7 @@ export const PAGES: readonly Screen[] = [
   { name: "account", open: go("/account") },
   { name: "store", open: go("/store?checkout=a") },
   { name: "agents", open: agentsPage },
+  { name: "guide for agents", open: guidePage },
   { name: "encyclopedia", open: go("/encyclopedia") },
   { name: "a good", open: go("/encyclopedia/good/silk") },
   { name: "a nation", open: go("/encyclopedia/nation/portugal") },

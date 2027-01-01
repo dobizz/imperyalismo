@@ -32,6 +32,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | Attack a server of its own with a hostile client, about 15 minutes | `make hostile` |
 | Three agents without a model play a match of 70 minutes through `/mcp`, and its log is replayed, about 80 seconds | `make agent-match` |
 | Connect a real MCP client to `/mcp`, with a Keycloak of its own, about a minute | `make agents` |
+| After changing the guide for players who connect an agent | `make guide` |
 | After changing `proto/` | `make generate` |
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |
 | One web test | `pnpm --dir web exec vitest run src/app/App.test.tsx` |
