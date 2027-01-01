@@ -78,3 +78,10 @@ repos:
         entry: docker compose config --quiet
         files: ^(docker-compose\.yaml|\.env\.example)$
         pass_filenames: false
+
+      - id: compose-check
+        name: docker-compose.yaml means the same in every worktree
+        language: system
+        entry: make compose-check
+        files: ^(docker-compose\.yaml|Makefile)$
+        pass_filenames: false

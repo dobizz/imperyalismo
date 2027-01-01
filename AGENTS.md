@@ -38,7 +38,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 | One Go package | `cd server && go test -race ./internal/sim/kernel` |
 | One web test | `pnpm --dir web exec vitest run src/app/App.test.tsx` |
 
-`make lint` checks tracked files only, so `git add` new files first. Never run `make reset-data` unless asked: it deletes the developer's data.
+`make lint` checks tracked files only, so `git add` new files first. Never run `make reset-data` unless asked: it deletes the developer's data. All worktrees share the containers, so `make down` and `make keycloak` also interrupt other sessions.
 
 ## Rules that must never break
 

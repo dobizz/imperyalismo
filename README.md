@@ -37,7 +37,7 @@ The first `git commit` or `make lint` takes a few minutes while the hooks are bu
 
 Keycloak has three test players: `alice`, `bob` and `carol`, all with password `password`. Every button on the login screen leads to Keycloak's own page until you set up a provider. All these passwords are for local use only.
 
-Keycloak reads `deploy/keycloak/realm-imperyalismo.json` only when the realm does not exist yet. If a login or a browser test shows "Invalid parameter: redirect_uri", your realm is older than that file. Open the Keycloak admin page, choose the realm `imperyalismo`, delete it under **Realm settings > Action**, and run `docker compose restart keycloak`. This removes only local logins; the test players return with the same IDs.
+Start the containers with `make up`, not with `docker compose up`, which lacks the files that they need.
 
 To give a player a premium feature locally, run `cd server && go run ./cmd/admin grant USER_ID nation_pick 30` for 30 days.
 
@@ -55,12 +55,32 @@ Tests create and drop their databases on a PostgreSQL of their own, which keeps 
 
 To change a port or password, copy `.env.example` to `.env`.
 
+### The local login realm
+
+Keycloak reads `deploy/keycloak/realm-imperyalismo.json` only when the realm does not exist yet. Your realm is older than that file if a login or a browser test shows "Invalid parameter: redirect_uri". `make up` also says so when Keycloak was started with another version of the file. To use the version of your worktree:
+
+1. Open the Keycloak admin page, choose the realm `imperyalismo` and delete it under **Realm settings > Action**. This removes only local logins. The test players return with the same IDs.
+2. Run `make keycloak`. It replaces the Keycloak container, so logins of other worktrees fail for about 15 seconds. `docker compose restart keycloak` is not enough, because the container keeps the file it was started with.
+
+### Several git worktrees
+
+All worktrees share one set of containers and their data.
+
+- `make up` leaves running containers alone if their configuration in `docker-compose.yaml` and `.env` is the same. If it differs, for example in the version of an image, it replaces them and keeps the data, except that of tests.
+- The files in `deploy/` are copied into a container when `make up` starts it. A worktree with another version of them does not replace it.
+- `make down` stops the containers for every worktree. `make reset-data` deletes the data of every worktree.
+- Worktrees on commits from before this was so still replace the containers, and the next `make up` from a newer one replaces them once more. That also happens the first time you run `make up` after updating. Connections break for about 20 seconds, but data and logins stay. Merge or rebase older branches to end it.
+
+To give a worktree containers and data of its own, create a `.env` there from `.env.example`. Set `COMPOSE_PROJECT_NAME` to a name of your choice, and change the three ports of the containers and the addresses that repeat them. Run `make down` there before you delete the worktree, or `make reset-data` to delete its data too.
+
 ## Commands
 
 | Command | Does |
 | --- | --- |
 | `make help` | Lists every command |
-| `make up` / `make down` | Starts or stops the containers |
+| `make up` / `make down` | Starts or stops the containers, which all worktrees share |
+| `make keycloak` | Replaces the Keycloak container, see [the local login realm](#the-local-login-realm) |
+| `make compose-check` | Checks that `docker-compose.yaml` means the same in every worktree. Part of `make lint` |
 | `make migrate` | Applies all pending database migrations |
 | `make migrate-down` | Rolls back the newest migration |
 | `make identity` | Sets up Google and Microsoft sign-in in Keycloak, and the login of agents if `MCP_URL` is set |
@@ -77,7 +97,7 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make image-platforms` | Checks that the image builds for amd64 and arm64 |
 | `make generate` | Regenerates code after a change in `proto/` |
 | `make check` | Runs everything CI does |
-| `make reset-data` | Deletes all local data, after asking |
+| `make reset-data` | Deletes all local data, of all worktrees, after asking |
 
 CI runs the slow Go tests in parts side by side. The jobs `cover-server-part (state)` and `cover-server-part (other)` measure the coverage, and the job `cover-server` checks the minimum over both together, as `make cover` does.
 
