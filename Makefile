@@ -28,8 +28,32 @@ setup: ## Install dependencies and git hooks
 	$(WEB) install --frozen-lockfile
 	pre-commit install
 
+REALM_FILE := deploy/keycloak/realm-imperyalismo.json
+# Hands the files to Compose, see docker-compose.yaml.
+WITH_FILES := INIT_KEYCLOAK_DB_SQL="$$(cat deploy/postgres/init-keycloak-db.sql)" KEYCLOAK_REALM_JSON="$$(cat $(REALM_FILE))"
+
+# All worktrees share the containers. One that runs with the same configuration is left alone, even if the realm file
+# here is another version. Then this says so.
 up: ## Start PostgreSQL, the one for tests and Keycloak and wait until healthy
-	$(COMPOSE) up --detach --wait
+	$(WITH_FILES) $(COMPOSE) up --detach --wait
+	@if [ "$$($(COMPOSE) exec -T keycloak cat /opt/keycloak/data/import/realm-imperyalismo.json)" != "$$(cat $(REALM_FILE))" ]; then \
+		echo "Note: Keycloak runs with another version of $(REALM_FILE), perhaps from another worktree, and keeps it."; \
+		echo "To use the version of this worktree, see 'The local login realm' in README.md."; \
+	fi
+
+.PHONY: keycloak
+keycloak: ## Replace the Keycloak container of all worktrees by one with the realm file from here. See README.md
+	$(WITH_FILES) $(COMPOSE) up --detach --wait --force-recreate --no-deps keycloak
+
+# Renders the configuration as if it were in two directories, which need not exist. Any difference is a path, which would
+# make worktrees replace each other's containers. Needs the docker command, but no running Docker.
+.PHONY: compose-check
+compose-check: ## Check that docker-compose.yaml means the same in every worktree
+	@set -euo pipefail; \
+	one="$$($(COMPOSE) --file docker-compose.yaml --project-directory /worktree-one config)"; \
+	two="$$($(COMPOSE) --file docker-compose.yaml --project-directory /worktree-two config)"; \
+	diff <(echo "$$one") <(echo "$$two") || \
+		{ echo "docker-compose.yaml depends on its directory, so 'make up' would replace the containers of other worktrees." >&2; exit 1; }
 
 # The tests that need a database call this, so that they do not skip where the containers are older than
 # postgres-test. It never replaces a running container, which another worktree may be using. The second try is
@@ -51,11 +75,11 @@ testrun:
 test-leftovers: testrun ## List old test databases and directories, also on the server with your own data. DROP=yes removes those that are left over
 	@server/bin/testrun leftovers $(if $(filter yes,$(DROP)),-drop)
 
-down: ## Stop the containers and keep their data, except that of tests
+down: ## Stop the containers of all worktrees and keep their data, except that of tests
 	$(COMPOSE) down
 
-reset-data: ## Delete ALL local database and Keycloak data (asks first)
-	@read -r -p "Delete all local Imperyalismo data? [y/N] " answer; \
+reset-data: ## Delete ALL local database and Keycloak data, of all worktrees (asks first)
+	@read -r -p "Delete all local Imperyalismo data in the Compose project $${COMPOSE_PROJECT_NAME:-imperyalismo}, which ALL worktrees share? [y/N] " answer; \
 	if [ "$$answer" = "y" ]; then $(COMPOSE) down --volumes; else echo "Cancelled."; fi
 
 ps: ## Show container status

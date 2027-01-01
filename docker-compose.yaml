@@ -1,5 +1,9 @@
 # Local development dependencies. The game server and web client run on the host
 # (`make dev`), so the browser and the server see Keycloak at the same issuer URL.
+#
+# All git worktrees share these containers. Compose replaces a container whose configuration differs, and a path on
+# this computer differs in every worktree. So never mount a file or directory from here: `make compose-check` refuses
+# it. Compose copies the configs below into the containers instead, and does not compare their content.
 name: imperyalismo
 
 services:
@@ -13,8 +17,10 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
+    configs:
       # Runs only when the data volume is created.
-      - ./deploy/postgres/init-keycloak-db.sql:/docker-entrypoint-initdb.d/10-keycloak.sql:ro
+      - source: init-keycloak-db
+        target: /docker-entrypoint-initdb.d/10-keycloak.sql
     healthcheck:
       # -h forces TCP: the image's temporary init server listens on the socket only.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -57,9 +63,10 @@ services:
       KC_HEALTH_ENABLED: "true"
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
-    volumes:
+    configs:
       # Imported only if the realm does not exist yet.
-      - ./deploy/keycloak/realm-imperyalismo.json:/opt/keycloak/data/import/realm-imperyalismo.json:ro
+      - source: keycloak-realm
+        target: /opt/keycloak/data/import/realm-imperyalismo.json
     healthcheck:
       # The image has no curl, so use bash's /dev/tcp on the management port.
       test:
@@ -75,6 +82,13 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+
+# The text of two files in deploy/. `make up` puts it into these variables. Without them the containers do not start.
+configs:
+  init-keycloak-db:
+    environment: INIT_KEYCLOAK_DB_SQL
+  keycloak-realm:
+    environment: KEYCLOAK_REALM_JSON
 
 volumes:
   postgres-data:
