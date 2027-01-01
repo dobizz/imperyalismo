@@ -5,6 +5,7 @@ import { EventBridge, type SiegeMark } from "../../game/bridge";
 import { hexCentre, WORLD_HEIGHT, WORLD_TOP, WORLD_WIDTH } from "../../game/hex";
 import type { OverlayArea } from "../../game/overlayLooks";
 import { request } from "../../net/api";
+import { UnitEnd } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Unit, View } from "../../net/view";
 import { EconomyPanel } from "../economy/EconomyPanel";
 import { FakeStore } from "../economy/testEconomy";
@@ -116,6 +117,17 @@ test("an alert on a hex that nobody owns names no place", async () => {
   open();
   await see(army());
   expect(alerts()).toEqual(["You have lost a unit.×", "You have lost a unit.×"]);
+});
+
+test("says how a unit was lost, and nothing of one that went home", async () => {
+  await see(army(unit(1n), unit(2n), unit(3n)));
+  open();
+  const lostUnits = new Map([
+    [1n, UnitEnd.FELL],
+    [2n, UnitEnd.DISBANDED],
+  ]);
+  await see({ ...army(unit(3n)), lostUnits });
+  expect(alerts()).toEqual(["One of your units has fallen in a fight near Graz.×"]);
 });
 
 test("a unit that the player disbands is no loss, also when it goes later than the answer", async () => {

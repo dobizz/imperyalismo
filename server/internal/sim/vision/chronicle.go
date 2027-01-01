@@ -6,6 +6,7 @@ import (
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -16,13 +17,15 @@ import (
 // object, so most ticks cost almost nothing.
 
 // News is what happened since the last call, which the view of a nation shows only by its results. A call forgets it, so
-// it is no part of the state: the journals take it at the end of every tick. A nation learns only of its own.
+// it is no part of the state: vision takes it at the end of every tick. A nation learns only of its own.
 type News interface {
 	// Acts returns what the standing orders did.
 	Acts() []orders.Act
 	Deals() []trade.Deal
-	// Disbanded returns the units that their nations sent home, which are not lost.
-	Disbanded() []world.UnitID
+	// Ended returns the units that are gone, and why.
+	Ended() []military.Ended
+	// Strikes returns who struck whom in the round of combat of this tick, if there was one. It is secret, see fights.go.
+	Strikes() []military.Strike
 }
 
 // highUnrest is from how many points of unrest on a nation should hear of it. It is what the client calls high, and half
@@ -74,10 +77,8 @@ func (v *Vision) writeJournals() {
 	if v.books.Economy == nil {
 		return
 	}
-	var disbanded []world.UnitID
 	acts, deals := map[world.NationID][]orders.Act{}, map[world.NationID][]trade.Deal{} // For lookup only.
 	if v.books.News != nil {
-		disbanded = v.books.News.Disbanded()
 		for _, a := range v.books.News.Acts() {
 			acts[a.Nation] = append(acts[a.Nation], a)
 		}
@@ -103,7 +104,7 @@ func (v *Vision) writeJournals() {
 		}
 		s.read = now
 	}
-	v.writeUnits(disbanded)
+	v.writeUnits()
 }
 
 // chronicle writes the journal of one nation in one update.
@@ -932,10 +933,10 @@ type tally struct {
 
 // writeUnits writes about the own units that are new, lost or hit, which every nation sees. In a battle there are
 // hundreds in one tick, so they are counted first.
-func (v *Vision) writeUnits(disbanded []world.UnitID) {
+func (v *Vision) writeUnits() {
 	for i := range v.gone {
 		u := &v.gone[i].source
-		if v.gone[i].stays || slices.Contains(disbanded, u.ID) {
+		if v.gone[i].stays || v.disbandedNow(u.ID) {
 			continue
 		}
 		if _, exists := v.world.Unit(u.ID); !exists { // Or another nation has it now.

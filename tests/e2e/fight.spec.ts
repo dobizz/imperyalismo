@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { hexCentre, type Place } from "../../web/src/game/hex";
 import type { SentUnit } from "../../web/src/game/testView";
-import { OrderKind } from "../../web/src/net/gen/imperyalismo/v1/server_pb";
+import { OrderKind, UnitEnd } from "../../web/src/net/gen/imperyalismo/v1/server_pb";
 import { expect, test } from "./fixtures";
 import { forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { HOME, ID, playServer, snapshot } from "./playServer";
@@ -109,7 +109,7 @@ async function measure(page: Page) {
 }
 
 type Sent = Parameters<Awaited<ReturnType<typeof playServer>>["send"]>[0];
-type Moved = NonNullable<Extract<Sent, { case: "viewDelta" }>["value"]["movedUnits"]>[number];
+type Delta = Extract<Sent, { case: "viewDelta" }>["value"];
 
 async function openBattle(page: Page, units: SentUnit[]) {
   // The player's own town, so that the map starts there. The land is flat, for the colours.
@@ -125,10 +125,10 @@ async function openBattle(page: Page, units: SentUnit[]) {
   await expect(page.getByLabel("Minimap")).toBeVisible();
   return {
     /** Sends the next view. */
-    next(movedUnits: Moved[] = []) {
+    next(changes: Delta = {}) {
       server.send({
         case: "viewDelta",
-        value: { sequence: ++sequence, tick: ++tick, movedUnits },
+        value: { ...changes, sequence: ++sequence, tick: ++tick },
       });
       return tick;
     },
@@ -167,17 +167,23 @@ test("200 fighting units leave most of each frame free, and make nothing new", a
   // The interface asks the browser for permission to make sound with this, as a player would.
   await page.mouse.click(5, screen.height / 2);
 
+  const isRouted = (id: bigint, number: number) => (Number(id) + number) % 10 === 0;
   /** A second of the battle: every unit is hit once, and a few own ones rout. */
   const round = async (number: number) => {
     for (let i = 0; i < 5; i++) {
       battle.next(
         i > 0
-          ? []
-          : units.map(({ id = 0n, column = 0, row = 0, owner }) => ({
-              ...{ id, column, row },
-              strength: owner === "ming" ? FULL - 100 * number : 4 - (number % 4),
-              ...(owner === "ming" ? { routed: (Number(id) + number) % 10 === 0 } : {}),
-            })),
+          ? {}
+          : {
+              movedUnits: units.map(({ id = 0n, column = 0, row = 0, owner }) => ({
+                ...{ id, column, row },
+                strength: owner === "ming" ? FULL - 100 * number : 4 - (number % 4),
+                ...(owner === "ming" ? { routed: isRouted(id, number) } : {}),
+              })),
+              strikes: units
+                .filter(({ id = 0n, owner }) => owner === "ming" && !isRouted(id, number))
+                .map(({ id = 0n }) => ({ unit: id, target: id + 100n })),
+            },
       );
       await page.waitForTimeout(200);
     }
@@ -243,40 +249,50 @@ test("200 fighting units leave most of each frame free, and make nothing new", a
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`shows an attack, damage and a rout, with motion: ${reducedMotion}`, async ({ page }) => {
+  test(`shows an attack, damage, a rout and a loss, with motion: ${reducedMotion}`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ reducedMotion });
     await watchMarks(page);
     const attacker = { column: HOME.column, row: HOME.row - 3 };
     const target = { column: HOME.column + 1, row: HOME.row - 3 };
     const fleeing = { column: HOME.column - 3, row: HOME.row };
     const lonely = { column: HOME.column, row: HOME.row + 3 };
+    const falling = { column: HOME.column + 3, row: HOME.row };
     const own = { type: "pikemen", owner: "ming", strength: FULL, fullStrength: FULL, morale: 500 };
     const battle = await openBattle(page, [
       { ...own, ...attacker, id: 1n, order: { kind: OrderKind.ATTACK, target: 2n } },
       { ...target, id: 2n, type: "archers", owner: "mali", strength: 4 },
       { ...own, ...fleeing, id: 3n },
       { ...own, ...lonely, id: 4n },
+      { ...own, ...falling, id: 5n },
     ]);
-    // Between the two, beside the unit that is hit by nobody in sight, and beside the arms of a rout.
+    // Between the two, beside the unit that is hit by nobody in sight, beside the arms of a rout, and
+    // at the end of a stroke that reaches out from where the lost unit was.
     const between = onScreen(attacker);
     const spots = [
       { x: between.x + 24, y: between.y },
       { x: onScreen(lonely).x, y: onScreen(lonely).y - 20 },
       { x: onScreen(fleeing).x - 23, y: onScreen(fleeing).y + 1 },
+      { x: onScreen(falling).x + 14, y: onScreen(falling).y + 14 },
     ];
     battle.next();
     await startWatching(page, spots);
     const marks = () => page.evaluate(() => window.marks);
 
-    // Until the tick of the next round, in which the attack goes on.
     for (let i = 1; i <= 6; i++) {
-      battle.next([
-        { id: 3n, ...fleeing, routed: true },
-        { id: 4n, ...lonely, strength: FULL - i },
-      ]);
+      battle.next({
+        movedUnits: [
+          { id: 3n, ...fleeing, routed: true },
+          { id: 4n, ...lonely, strength: FULL - i },
+        ],
+        // The server names them with the round.
+        strikes: i === 5 ? [{ unit: 1n, target: 2n }] : [],
+        ...(i === 5 ? { removedUnits: [5n], lostUnits: [{ unit: 5n, reason: UnitEnd.FELL }] } : {}),
+      });
     }
-    await expect.poll(async () => (await marks()).ever).toEqual([true, true, true]);
+    await expect.poll(async () => (await marks()).ever).toEqual([true, true, true, true]);
     // When nothing more happens, nothing is left of it.
-    await expect.poll(async () => (await marks()).now).toEqual([false, false, false]);
+    await expect.poll(async () => (await marks()).now).toEqual([false, false, false, false]);
   });
 }

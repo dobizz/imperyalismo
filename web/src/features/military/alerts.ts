@@ -4,7 +4,7 @@
  */
 import { distance } from "../../game/path";
 import { t } from "../../i18n";
-import { SupplyStage } from "../../net/gen/imperyalismo/v1/server_pb";
+import { SupplyStage, UnitEnd } from "../../net/gen/imperyalismo/v1/server_pb";
 import type { Unit, View } from "../../net/view";
 import { townsOf } from "../governance/model";
 import { TICKS_PER_MINUTE } from "../technology/time";
@@ -21,6 +21,7 @@ import { type VassalAlertKind, vassalEvents } from "./vassalAlerts";
 export type AlertKind =
   | "attack"
   | "losses"
+  | LossAlertKind
   | "siege"
   | "townTaken"
   | "townLost"
@@ -40,6 +41,16 @@ export type AlertKind =
   | CongressAlertKind
   | FleetAlertKind
   | HistoryAlertKind;
+
+/** Losses of which the view says the reason. */
+type LossAlertKind = "fallen" | "starved" | "sunk";
+
+/** The ends of a unit that are news. One that the player has sent home is none. */
+const ENDS: Partial<Record<UnitEnd, LossAlertKind>> = {
+  [UnitEnd.FELL]: "fallen",
+  [UnitEnd.STARVED]: "starved",
+  [UnitEnd.WENT_DOWN]: "sunk",
+};
 
 interface Event {
   readonly kind: AlertKind;
@@ -125,7 +136,10 @@ function withEvents(alerts: Alerts, events: readonly Event[], tick: number): Ale
   return changed ? { list, next } : alerts;
 }
 
-const isSmall = ({ kind }: Event) => kind === "attack" || kind === "losses" || kind === "message";
+const SMALL: ReadonlySet<AlertKind> = new Set<AlertKind>([
+  ...(["attack", "losses", "fallen", "starved", "sunk", "message"] as const),
+]);
+const isSmall = ({ kind }: Event) => SMALL.has(kind);
 
 export function dismiss(alerts: Alerts, id: number): Alerts {
   return {
@@ -199,8 +213,11 @@ function unitEvents(before: View, now: View, gone: ReadonlySet<bigint>): Event[]
       continue;
     }
     if (!unit) {
-      if (!gone.has(id)) {
-        events.push({ kind: "losses", hex: hexOf(old), units: [id] });
+      const end = now.lostUnits.get(id);
+      // Without a reason, as after a new connection, only the player's own orders say that it was sent home.
+      const kind = end === undefined ? !gone.has(id) && "losses" : ENDS[end];
+      if (kind) {
+        events.push({ kind, hex: hexOf(old), units: [id] });
       }
     } else if ((unit.strength ?? 0) < (old.strength ?? 0) && wasHit(now, unit)) {
       events.push({ kind: "attack", hex: hexOf(unit), units: [id] });
@@ -327,6 +344,18 @@ export function describeAlert(
       return place
         ? t("military.youHaveLostUnitsNear", { count, place })
         : t("military.youHaveLostUnits", { count });
+    case "fallen":
+      return place
+        ? t("military.yourUnitsFellNear", { count, place })
+        : t("military.yourUnitsFell", { count });
+    case "starved":
+      return place
+        ? t("military.yourUnitsStarvedNear", { count, place })
+        : t("military.yourUnitsStarved", { count });
+    case "sunk":
+      return place
+        ? t("military.yourUnitsWentDownNear", { count, place })
+        : t("military.yourUnitsWentDown", { count });
     case "siege":
       return t("military.besieges", { who, place });
     case "blockade":

@@ -169,6 +169,7 @@ The tools with `game:read` and `get_messages` carry the read-only annotation and
 Every tool about a match gets the whole view of the seat from the running match, leaves out what it is not about, and writes the rest as JSON. No tool decides what a player may see. That was done in `sim/vision` before the tool has the view.
 
 - **The view** is the first message that a new socket of the player would get now (`match.Look`). It is made between two ticks, after the browsers have been shown the last one, so an agent never knows a tick before its player can. It is made once for each seat and tick: asking more often shows nothing new.
+- **What happened in a round** is not in it: whom units struck, and how those went that are gone. A browser is told both, and only in the message of that tick, see [who strikes whom](anti-cheat.md#who-strikes-whom). Only changes of views have them, and an agent gets none.
 - **Looking is no visit.** The player does not count as present, a [caretaker](gameplay.md#the-caretaker) stays, and the report for the player's next visit is not touched.
 - **`get_events_since`** makes the report that a player gets after being away, from the same journal, for the time after `tick`. It has at most 12 lines and 8 counts, goes back 7 days of play at most, and never to the time before the player had the seat. To follow a match, an agent asks again with the `to_tick` of the last answer.
 - **`list_matches`** reads the database, with the same condition as the check of a grant.

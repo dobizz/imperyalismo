@@ -54,6 +54,8 @@ function view(...units: Unit[]): View {
     scoreboard: null,
     historicalEvents: null,
     treaties: [],
+    strikes: new Map(),
+    lostUnits: new Map(),
   };
 }
 

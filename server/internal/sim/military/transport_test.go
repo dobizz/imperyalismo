@@ -152,6 +152,27 @@ func TestEmbarkRefuses(t *testing.T) {
 	}
 }
 
+// Those aboard a ship that is gone went down with it, however it went, and nobody hears of the units of a nation that is gone.
+func TestReasonsOfAShipWithUnits(t *testing.T) {
+	t.Parallel()
+	for _, why := range []EndReason{Fell, Starved, 0} {
+		p := newPort(t)
+		ship := p.add(p.france, "junks", p.sea)
+		man := p.add(p.france, "pikemen", p.sea)
+		p.load(ship, man)
+		if err := p.m.remove(p.w, ship.ID, why); err != nil {
+			t.Fatal(err)
+		}
+		want := []Ended{{ship.ID, why}, {man.ID, WentDown}}
+		if why == 0 {
+			want = nil
+		}
+		if got := p.m.TakeEnded(); !slices.Equal(got, want) {
+			t.Errorf("%v, want %v", got, want)
+		}
+	}
+}
+
 func TestEmbarkEnds(t *testing.T) {
 	t.Parallel()
 	start := func() (*port, world.Unit, world.Unit) {
@@ -171,7 +192,7 @@ func TestEmbarkEnds(t *testing.T) {
 	})
 	t.Run("the ship is gone", func(t *testing.T) {
 		p, ship, man := start()
-		if err := p.m.remove(p.w, ship.ID); err != nil {
+		if err := p.m.remove(p.w, ship.ID, Fell); err != nil {
 			t.Fatal(err)
 		}
 		p.run(1)

@@ -2,6 +2,7 @@
   "brand.logo": "branding/imperyalismo-logo.svg",
   "effect.attack": "sprites/effect-attack.svg",
   "effect.damage": "sprites/effect-damage.svg",
+  "effect.loss": "sprites/effect-loss.svg",
   "effect.rout": "sprites/effect-rout.svg",
   "heraldry.colours": "sprites/heraldic-colours.json",
   "heraldry.shield": "sprites/shield.svg",

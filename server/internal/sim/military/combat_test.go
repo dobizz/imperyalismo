@@ -782,6 +782,33 @@ func TestFelled(t *testing.T) {
 	}
 }
 
+// A round says once who struck whom, as the units stood before it, and without the forts. What fell is told with its reason.
+func TestStrikesOfARound(t *testing.T) {
+	t.Parallel()
+	a := newArena(t)
+	_, id := a.home("france")
+	town := a.town(id)
+	first, second := a.post(a.england, "musketeers", town), a.post(a.england, "musketeers", town)
+	victim := a.set(a.post(a.france, "pikemen", town), 1, world.FullMorale)
+	sight := a.sight()
+	sight.Fortified = func(p world.ProvinceID) bool { return p == id }
+	sight.Owner = func(world.NationID, world.ProvinceID) (world.NationID, bool) { return a.france, true }
+	sight.Occupier = func(world.NationID, world.ProvinceID) world.NationID { return 0 }
+	if err := a.m.Fight(a.w, sight, RoundTicks); err != nil {
+		t.Fatal(err)
+	}
+	got := a.m.TakeStrikes()
+	if len(got) != 3 || got[0].Unit != first.ID || got[1] != (Strike{second.ID, victim.ID}) || got[0].Target != victim.ID || got[2].Unit != victim.ID {
+		t.Errorf("the strikes are %v", got)
+	}
+	if want := []Ended{{victim.ID, Fell}}; !slices.Equal(a.m.TakeEnded(), want) {
+		t.Errorf("want %v", want)
+	}
+	if len(a.m.TakeStrikes())+len(a.m.TakeEnded()) != 0 {
+		t.Error("told twice")
+	}
+}
+
 // A fort counts for whoever holds its town, if the owner of the unit knows who that is.
 func TestFelledByFort(t *testing.T) {
 	t.Parallel()

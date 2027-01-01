@@ -274,6 +274,15 @@ var secretParts = map[string]func(*pb.ViewSnapshot) bool{
 	"historical_events": func(v *pb.ViewSnapshot) bool { return len(v.GetHistoricalEvents().GetQuestions()) > 0 },
 }
 
+// The fields that only a delta has. Those in mapChanges follow from the joint sight, like the parts that they change.
+var (
+	mapChanges = []string{"new_hexes", "new_towns", "changed_hexes", "moved_units", "removed_units"}
+	secretNews = map[string]func(*pb.ViewDelta) bool{
+		"strikes":    func(d *pb.ViewDelta) bool { return len(d.GetStrikes()) > 0 },
+		"lost_units": func(d *pb.ViewDelta) bool { return len(d.GetLostUnits()) > 0 },
+	}
+)
+
 // unitSecrets says for each thing that is only for the owner of a unit whether a unit of France has it.
 var unitSecrets = map[string]func(*pb.Unit) bool{
 	"order": func(u *pb.Unit) bool { return u.GetOrder() != nil }, "route": func(u *pb.Unit) bool { return u.GetRoute() != nil },
@@ -325,12 +334,27 @@ func TestAnAllianceSharesOnlySight(t *testing.T) {
 			t.Errorf("nothing says whether allies share %q", name)
 		}
 	}
+	deltas := (&pb.ViewDelta{}).ProtoReflect().Descriptor().Fields()
+	for i := range deltas.Len() {
+		name := deltas.Get(i).Name()
+		if fields.ByName(name) == nil && secretNews[string(name)] == nil && !slices.Contains(mapChanges, string(name)) {
+			t.Errorf("nothing says whether allies share %q of a delta", name)
+		}
+	}
 	had, ofUnits := map[string]bool{}, map[string]bool{}
+	ours, theirs := watch(t, allied, english), watch(t, allied, french)
 	raided, shown := false, false
 	for end := allied.Tick() + 3*kernel.Tick(kernel.Economy); allied.Tick() < end; {
 		for _, m := range []*Match{allied, bound} {
 			capture(t, m)
 			steps(t, m, m.Tick()+10)
+		}
+		told, news := ours.Next().GetViewDelta(), theirs.Next().GetViewDelta()
+		for name, has := range secretNews { // England has lost no unit and fights nobody.
+			had[name] = had[name] || has(news)
+			if has(told) {
+				t.Fatalf("tick %d: England is told of %s: %v", allied.Tick(), name, told)
+			}
 		}
 		got, _ := allied.View(english)
 		want, _ := bound.View(english)
@@ -370,6 +394,11 @@ func TestAnAllianceSharesOnlySight(t *testing.T) {
 	for name := range secretParts {
 		if !had[name] {
 			t.Errorf("France has no secret in %q, so this does not test it", name)
+		}
+	}
+	for name := range secretNews {
+		if !had[name] {
+			t.Errorf("France was told nothing in %q, so this does not test it", name)
 		}
 	}
 	for name := range unitSecrets {

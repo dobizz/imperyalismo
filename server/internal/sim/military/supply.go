@@ -386,7 +386,7 @@ func (m *Military) supply(
 	m.shortages = next
 	// A unit without strength is gone, and its people with it, like one that fell in battle.
 	for _, id := range starved {
-		if err := m.remove(w, id); err != nil {
+		if err := m.remove(w, id, Starved); err != nil {
 			return nil, err
 		}
 	}

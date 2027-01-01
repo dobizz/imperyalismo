@@ -40,7 +40,12 @@ function start(figures: Record<string, Slot>, still = false) {
     { add: { image } } as unknown as Scene,
     "effects",
     { damage: 1, attacks: 2 },
-    { figure: (id) => figures[String(id)], play, still: { matches: still } },
+    {
+      figure: (id) => figures[String(id)],
+      place: ({ column }) => ({ ...here, x: here.x + column }),
+      play,
+      still: { matches: still },
+    },
   );
   layer.draw(view, screen, 0);
   const shown = () => images.filter(({ visible }) => visible);
@@ -71,6 +76,17 @@ test("marks damage and a rout around the figure and under it", () => {
   layer.draw(view, screen, 800);
   expect(shown()).toMatchObject([{ frame: 0 }]);
   layer.draw(view, screen, 2100);
+  expect(shown()).toEqual([]);
+});
+
+test("marks where a unit was that is not on the map any more, without a sound", () => {
+  const { layer, shown, play } = start({});
+  layer.show([{ kind: "loss", unit: 1n, at: { column: 0, row: 4 } }], 10);
+  layer.draw(view, screen, 16);
+  expect(shown()).toMatchObject([{ frame: 3, x: 1000, y: 1000, depth: 1 }]);
+  expect((shown()[0]?.scale ?? 0) * 128).toBeGreaterThan(here.size);
+  expect(play).not.toHaveBeenCalled();
+  layer.draw(view, screen, 3100);
   expect(shown()).toEqual([]);
 });
 
@@ -157,6 +173,7 @@ test("a long battle of 200 units makes no object after the start", () => {
     events.push({ kind: "damage", unit: BigInt(i) });
     events.push({ kind: "attack", unit: BigInt(i), target: BigInt(i ^ 1), by: "infantry" });
     events.push({ kind: "rout", unit: BigInt(i) });
+    events.push({ kind: "loss", unit: BigInt(i), at: { column: i, row: 0 } });
   }
   const { layer, image, images, shown } = start(figures);
   const made = image.mock.calls.length;
@@ -172,9 +189,9 @@ test("a long battle of 200 units makes no object after the start", () => {
   }
   expect(image.mock.calls.length).toBe(made);
   expect(images).toEqual(objects);
-  expect(made).toBe(440);
-  // Every unit has its marks, but routs have a limit that they reach here.
-  expect(most).toBe(440);
+  expect(made).toBe(480);
+  // Every unit has its marks, but routs and losses have a limit that they reach here.
+  expect(most).toBe(480);
 });
 
 test.each([

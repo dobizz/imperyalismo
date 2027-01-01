@@ -1,6 +1,11 @@
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Terrain, ViewDeltaSchema, ViewSnapshotSchema } from "../net/gen/imperyalismo/v1/server_pb";
+import {
+  Terrain,
+  UnitEnd,
+  ViewDeltaSchema,
+  ViewSnapshotSchema,
+} from "../net/gen/imperyalismo/v1/server_pb";
 import type { MatchState } from "../net/matchStore";
 import { applyDelta, fromSnapshot, type View } from "../net/view";
 import type { FightEvent } from "./fights";
@@ -207,6 +212,26 @@ test("tells what has happened to units between two views, but not over a lost co
   set({ stale: true });
   set({ view: viewOf({ units: [{ ...pikes, strength: 100 }], tick: 60 }), stale: false });
   expect(showFights).toHaveBeenCalledOnce();
+});
+
+test("tells whom a unit of the player struck and that it fell, each with the view that says so", async () => {
+  const pikes = { ...scout, strength: 9000, fullStrength: 9000 };
+  const foe = { ...scout, id: 8n, owner: "mali", strength: 4 };
+  const view = viewOf({ units: [pikes, foe] });
+  const { showFights, set } = await follow({ view });
+  const delta = (changes: MessageInitShape<typeof ViewDeltaSchema>) =>
+    create(ViewDeltaSchema, changes);
+  const second = applyDelta(view, delta({ tick: 5, strikes: [{ unit: 7n, target: 8n }] }));
+  set({ view: second });
+  const third = applyDelta(second, delta({ tick: 6 }));
+  set({ view: third });
+  expect(showFights.mock.calls).toEqual([
+    [[expect.objectContaining({ kind: "attack", unit: 7n, target: 8n })]],
+  ]);
+  const { column, row } = scout;
+  const lostUnits = [{ unit: 7n, reason: UnitEnd.FELL }];
+  set({ view: applyDelta(third, delta({ tick: 10, removedUnits: [7n], lostUnits })) });
+  expect(showFights).toHaveBeenLastCalledWith([{ kind: "loss", unit: 7n, at: { column, row } }]);
 });
 
 test("a map that starts while the connection is lost shows the last view, at a standstill", async () => {

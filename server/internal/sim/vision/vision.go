@@ -7,6 +7,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -109,6 +110,11 @@ type Vision struct {
 	// had lost when it was made.
 	scoreboard      *pb.Scoreboard
 	scoreboardFalls int
+
+	// struckAt is the tick of the last round of combat, whose strikes the nations have in sight.strikes, and ended lists the
+	// units that went a short while ago, by tick. Only feeds use them, and they are no part of the state. See fights.go.
+	struckAt kernel.Tick
+	ended    []ending
 }
 
 // state is the part of a world that vision depends on.
@@ -237,6 +243,11 @@ type sight struct {
 	// reach is where its supply reaches, made from reachStamp. Use [Vision.reach].
 	reach      *pb.SupplyReach
 	reachStamp reachStamp
+
+	// strikes are those of its own units in the last round that it may know of, and glimpses are the foreign units that it
+	// saw before a round, which are empty between two updates.
+	strikes  []military.Strike
+	glimpses []glimpse
 
 	// journal is what the nation may read later, and read the parts of its view that it was last written from.
 	journal journal
@@ -377,8 +388,10 @@ func (v *Vision) advance(tick kernel.Tick, next state) {
 	if newOwners {
 		v.ownersRevision++
 	}
+	strikes := v.takeFights(tick)
 	v.look(tick, next)
 	v.number()
+	v.tellStrikes(strikes)
 	v.dropFallen()
 	v.updateEconomy(newOwners)
 	v.updateMarket()

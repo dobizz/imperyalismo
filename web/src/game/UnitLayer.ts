@@ -1,8 +1,8 @@
 import type { GameObjects, Scene, Types } from "phaser";
 import { type Box, isVisible, type Size, type View, wrap } from "./camera";
-import { arrange, type Drawable, type Figure, type Slot } from "./figures";
+import { ALONE, arrange, type Drawable, type Figure, type Slot } from "./figures";
 import { seatLetter } from "./heraldry";
-import { HEX_WIDTH, hexIndexAt, type Point, placeCentre, shortWay } from "./hex";
+import { HEX_WIDTH, hexIndexAt, type Place, type Point, placeCentre, shortWay } from "./hex";
 import type { SeenUnits } from "./mapSource";
 import { Motion } from "./motion";
 import {
@@ -151,6 +151,11 @@ export class UnitLayer {
     return zoom < FIGURES_FROM
       ? { x, y, size: dotSize(zoom) }
       : { x: x + spot.x, y: y + spot.y, size: spot.size };
+  }
+
+  /** Where the figure of a unit would be drawn that is alone on a hex. */
+  place(hex: Place, zoom: number): Slot {
+    return { ...placeCentre(hex), size: zoom < FIGURES_FROM ? dotSize(zoom) : ALONE.size };
   }
 
   /** The player's own units whose figure has its middle in a box, which may reach over the seam. */

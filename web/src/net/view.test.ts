@@ -16,6 +16,7 @@ import {
   Terrain,
   TreatyTermKind,
   UnitBranch,
+  UnitEnd,
   type UnitMoveSchema,
   ViewDeltaSchema,
   ViewSnapshotSchema,
@@ -1063,6 +1064,23 @@ test("minor nations change one by one", () => {
   const after = applyDelta(before, change);
   expect(after.minorNations.get("kilwa")).toMatchObject({ favour: 4, change: 4 });
   expect(after.minorNations.get("brunei")).toBe(before.minorNations.get("brunei"));
+});
+
+test("a view has the strikes and losses of the last message only", () => {
+  const first = start();
+  expect([first.strikes.size, first.lostUnits.size]).toEqual([0, 0]);
+  const second = applyDelta(
+    first,
+    delta({
+      strikes: [{ unit: 7n, target: 8n }],
+      lostUnits: [{ unit: 9n, reason: UnitEnd.STARVED }],
+    }),
+  );
+  expect([...second.strikes]).toEqual([[7n, 8n]]);
+  expect([...second.lostUnits]).toEqual([[9n, UnitEnd.STARVED]]);
+  const third = applyDelta(second, delta({ tick: 12 }));
+  expect(third.strikes).toBe(first.strikes);
+  expect(third.lostUnits).toBe(first.lostUnits);
 });
 
 test("nations that have lost are added and never go", () => {

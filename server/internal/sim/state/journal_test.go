@@ -17,8 +17,8 @@ import (
 func journalOf(t *testing.T, m *Match, seat kernel.Seat) []vision.Entry {
 	t.Helper()
 	news := newsBook{m.State()}
-	if acts, deals, units := news.Acts(), news.Deals(), news.Disbanded(); len(acts)+len(deals)+len(units) > 0 {
-		t.Errorf("not yet in the journals: %v, %v and %v", acts, deals, units)
+	if acts, deals, units, strikes := news.Acts(), news.Deals(), news.Ended(), news.Strikes(); len(acts)+len(deals)+len(units)+len(strikes) > 0 {
+		t.Errorf("vision has not taken %v, %v, %v and %v", acts, deals, units, strikes)
 	}
 	list, ok := m.Journal(seat)
 	if !ok {

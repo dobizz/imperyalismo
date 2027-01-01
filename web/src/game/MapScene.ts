@@ -356,6 +356,7 @@ export class MapScene extends Scene {
     effects.refresh();
     this.#fights = new FightLayer(this, "effects", DEPTH, {
       figure: (id, zoom) => this.#units.figure(id, zoom),
+      place: (hex, zoom) => this.#units.place(hex, zoom),
       play: (name, id) => sound.playEvent(name, id, this.#units),
       still: window.matchMedia("(prefers-reduced-motion: reduce)"),
     });

@@ -44,6 +44,9 @@ const MARKERS: Record<string, string> = {
 const FIGHT_MARKS: Record<string, string> = {
   // An arrow to the east, from the unit that attacks to its target.
   attack: `<path fill="#fff" stroke="#1c1b22" stroke-width="4" stroke-linejoin="round" d="M4 25h30V11l26 21-26 21V39H4l7-7z"/>`,
+  // Two crossed strokes where a unit was. They slant, so that they are not a cross of any faith.
+  loss: `<path fill="none" stroke="#1c1b22" stroke-width="13" stroke-linecap="round" d="M15 15l34 34M49 15L15 49"/>
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" d="M15 15l34 34M49 15L15 49"/>`,
   // Rays around a unit, whose figure covers the middle.
   damage: `<path fill="#ffe2a0" stroke="#1c1b22" stroke-width="2.5" stroke-linejoin="round" d="${rays(12, 30, 19)}"/>`,
   // Two wide angles that point down and out from under a unit.

@@ -62,7 +62,8 @@ type Books struct {
 	Relations Relations
 	// Treaties may be nil, and then no view has treaties or proposals.
 	Treaties Treaties
-	// News may be nil, and then the journals miss what the rules did, trades, and that a unit was disbanded.
+	// News may be nil, and then the journals miss what the rules did, trades, and that a unit was disbanded, and nobody
+	// is told whom its units struck and how those went that are gone.
 	News News
 }
 
