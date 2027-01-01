@@ -82,22 +82,40 @@ var sideChannels = map[string][]string{
 	"Message size or timing":                                               {"gateway TestViewsAtAFixedPace", "sim/vision TestHiddenThingsChangeNothing"},
 }
 
-// sideChannelRows returns the first cells of the first table under "Side channels".
-func sideChannelRows(t *testing.T) (rows []string) {
+// allianceRows lists the tests of each row of the table under "What an alliance shows" in the same document, as in sideChannels.
+// Each of them fails when an ally is given more than its row says. What the table does not name, such as contracts, votes,
+// historical events and the journal, is in TestAnAllianceSharesOnlySight too, which fails for a new part of the view.
+var allianceRows = map[string][]string{
+	"IDs": {"sim/vision TestAlliesSeeWithTheirOwnEyes", "sim/vision TestSharedVisionEqualsRecomputed"},
+	"Following units through fog, attack orders": {"sim/vision TestSharedVisionEqualsRecomputed", "sim/state TestAttackOnWhatAnAllySaw"},
+	"Errors": {"sim/state TestSharedVisionEndsWithTheAlliance"},
+	"Paths, reactions, retreat, standing orders":    {"sim/vision TestWaysFollowTheJointSight", "sim/vision TestSharedVisionEqualsRecomputed"},
+	"Reach of supply, known owners, causes for war": {"sim/vision TestSupplyReachFollowsAllies", "sim/vision TestAlliesSeeWithTheirOwnEyes"},
+	"Orders, stance, route, morale, supply and exact strength of an ally's units, and who is aboard": {
+		"sim/state TestAnAllianceSharesOnlySight", "sim/vision TestPassengersOfAnAllyAreUnseen",
+	},
+	"Economy, deposits, surveys, unrest, research, offers, tariffs": {"sim/state TestAnAllianceSharesOnlySight"},
+	"Spies":           {"sim/vision TestAlliesSeeWithTheirOwnEyes", "sim/state TestAnAllianceSharesOnlySight"},
+	"Sieges":          {"sim/vision TestSiegesAreSecretToAllies", "sim/state TestAnAllianceSharesOnlySight"},
+	"Embassy figures": {"sim/state TestEmbassyOfAnAllyIsRounded"},
+	"Message size":    {"sim/state TestNonInterference"},
+}
+
+// tableRows returns the first cells of the first table with a head in a section of docs/design/anti-cheat.md.
+func tableRows(t *testing.T, section, head string) (rows []string) {
 	t.Helper()
 	doc, err := os.ReadFile("../../../../docs/design/anti-cheat.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, ok := strings.Cut(string(doc), "\n### Side channels\n")
+	_, text, ok := strings.Cut(string(doc), "\n### "+section+"\n")
 	if !ok {
-		t.Fatal("no section about side channels")
+		t.Fatalf("no section %q", section)
 	}
-	section, _, _ = strings.Cut(section, "\n### ")
-	const head = "| Leak | Rule |\n| --- | --- |\n"
-	_, table, ok := strings.Cut(section, head)
+	text, _, _ = strings.Cut(text, "\n### ")
+	_, table, ok := strings.Cut(text, head+"\n| --- | --- |\n")
 	if !ok {
-		t.Fatal("no table of side channels")
+		t.Fatalf("no table in %q", section)
 	}
 	for line := range strings.Lines(table) {
 		if !strings.HasPrefix(line, "|") {
@@ -108,12 +126,17 @@ func sideChannelRows(t *testing.T) (rows []string) {
 	return rows
 }
 
-// Every row of the table has tests that exist, so a new one makes this fail until somebody writes them.
+// Every row of these tables has tests that exist, so a new one makes this fail until somebody writes them.
 func TestEverySideChannelHasATest(t *testing.T) {
 	t.Parallel()
-	rows := sideChannelRows(t)
+	checkRows(t, tableRows(t, "Side channels", "| Leak | Rule |"), sideChannels)
+	checkRows(t, tableRows(t, "What an alliance shows", "| Side channel | What an alliance changes |"), allianceRows)
+}
+
+func checkRows(t *testing.T, rows []string, listed map[string][]string) {
+	t.Helper()
 	for i, row := range rows {
-		if len(sideChannels[row]) == 0 {
+		if len(listed[row]) == 0 {
 			t.Errorf("no test for %q", row)
 		}
 		if slices.Contains(rows[:i], row) {
@@ -121,7 +144,7 @@ func TestEverySideChannelHasATest(t *testing.T) {
 		}
 	}
 	sources := map[string]string{} // By package.
-	for row, tests := range sideChannels {
+	for row, tests := range listed {
 		if !slices.Contains(rows, row) {
 			t.Errorf("%q is not in the table", row)
 		}

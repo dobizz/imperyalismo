@@ -155,6 +155,41 @@ func TestSiegesAreForTheirSides(t *testing.T) {
 	}
 }
 
+// An ally of the holder or of a besieger sees who occupies the town, and is told nothing of the siege, nor is its journal.
+func TestSiegesAreSecretToAllies(t *testing.T) {
+	t.Parallel()
+	w := worldtest.New()
+	town := at(0, 22) // Of nation 2.
+	id := w.Tile(town).Province
+	occupy(t, w, id, 3)
+	addUnit(t, w, 1, town)
+	addUnit(t, w, 3, town)
+	var l leagues
+	l.set(3, 4, true) // With the holder.
+	l.set(1, 5, true) // With a besieger.
+	v := start(w, l.params(1))
+	v.books.Sieges = &fakeSieges{
+		{Province: id, Besieger: 1, Progress: 5, Needed: 9, Pace: 100}, {Province: id, Besieger: 2, Progress: 1, Needed: 9, Pace: 25},
+	}
+	feeds := map[world.NationID]*Feed{}
+	for nation := world.NationID(1); nation <= 5; nation++ {
+		feeds[nation], _ = v.Feed(nation)
+		feeds[nation].Next()
+	}
+	v.Update(1)
+	for nation, want := range map[world.NationID]int{1: 1, 2: 1, 3: 2, 4: 0, 5: 0} {
+		if got := snapshot(t, v, nation).GetSieges(); len(got) != want {
+			t.Errorf("nation %d sees %v, want %d", nation, got, want)
+		}
+		if got := feeds[nation].Next().GetViewDelta().GetSieges().GetSieges(); len(got) != want {
+			t.Errorf("nation %d is sent %v, want %d", nation, got, want)
+		}
+		if run := runAt(snapshot(t, v, nation), town); nation != 2 && (!run.GetVisible() || run.GetOccupier() != "nation_c") {
+			t.Errorf("nation %d has %v of the town, want the occupier", nation, run)
+		}
+	}
+}
+
 // The owner of a port and each blockader learn of a blockade, each blockader only of its own, whether there is a port or
 // not. Nobody else learns anything.
 func TestBlockadesAreForTheirSides(t *testing.T) {
