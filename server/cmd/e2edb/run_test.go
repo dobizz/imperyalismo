@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"net/url"
@@ -21,6 +22,13 @@ func TestCreateAndDrop(t *testing.T) {
 	}
 	u.Path = "/imperyalismo_e2e_" + strings.ToLower(rand.Text())
 	databaseURL := u.String()
+	t.Cleanup(func() {
+		admin := *u
+		admin.Path = "/postgres"
+		if err := execute(context.Background(), admin.String(), "DROP DATABASE IF EXISTS "+u.Path[1:]+" WITH (FORCE)"); err != nil {
+			t.Error(err)
+		}
+	})
 	if err := run(t.Context(), []string{"create", databaseURL}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,14 +70,6 @@ func TestCreateAndDrop(t *testing.T) {
 		t.Errorf("the moderator is %+v, %v", got, err)
 	}
 	shortens(t, databaseURL, store.New(pool), user.ID)
-	for _, when := range []string{"while it is in use", "when it is gone"} {
-		if err := run(t.Context(), []string{"drop", databaseURL}); err != nil {
-			t.Errorf("dropping %s: %v", when, err)
-		}
-	}
-	if err := pool.Ping(t.Context()); err == nil {
-		t.Error("the database still exists")
-	}
 }
 
 // shortens checks that a match that has not started can be made to end soon.
@@ -94,14 +94,14 @@ func shortens(t *testing.T, databaseURL string, s *store.Store, host store.UserI
 
 func TestRefusals(t *testing.T) {
 	const nowhere = "postgres://u@127.0.0.1:1/"
-	for _, args := range [][]string{nil, {"create"}, {"reset", nowhere + "imperyalismo_e2e_a"}} {
+	for _, args := range [][]string{nil, {"create"}, {"drop", nowhere + "imperyalismo_e2e_a"}} {
 		if err := run(t.Context(), args); !errors.Is(err, errUsage) {
 			t.Errorf("run(%q) = %v, want usage", args, err)
 		}
 	}
 	for _, name := range []string{"", "imperyalismo", "imperyalismo_e2e_", "imperyalismo_e2e_a;b", "x_imperyalismo_e2e_a", "%zz"} {
-		if err := run(t.Context(), []string{"drop", nowhere + name}); err == nil || !strings.Contains(err.Error(), "must start with") {
-			t.Errorf("drop %q: %v, want the name refused", name, err)
+		if err := run(t.Context(), []string{"create", nowhere + name}); err == nil || !strings.Contains(err.Error(), "must start with") {
+			t.Errorf("create %q: %v, want the name refused", name, err)
 		}
 	}
 	if err := run(t.Context(), []string{"create", nowhere + "imperyalismo_e2e_a"}); err == nil {

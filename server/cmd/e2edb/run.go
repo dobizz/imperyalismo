@@ -14,13 +14,13 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store"
 )
 
-var errUsage = errors.New("usage: e2edb create|drop DATABASE_URL [DATABASE_URL], e2edb premium|moderator|agents DATABASE_URL USER_ID, " +
+var errUsage = errors.New("usage: e2edb create DATABASE_URL [DATABASE_URL], e2edb premium|moderator|agents DATABASE_URL USER_ID, " +
 	"or e2edb shorten DATABASE_URL MATCH_ID TICKS")
 
 // testName is the only kind of name accepted, so a mistake cannot touch a developer's data.
 var testName = regexp.MustCompile(`^imperyalismo_e2e_[a-z0-9_]+$`)
 
-// run creates and migrates, or drops, the database that each URL names, lets a player pick a nation or connect agents, makes one
+// run creates and migrates the database that each URL names, lets a player pick a nation or connect agents, makes one
 // a moderator, or makes a match short.
 func run(ctx context.Context, args []string) error {
 	if len(args) == 3 && args[0] == "premium" {
@@ -35,7 +35,7 @@ func run(ctx context.Context, args []string) error {
 	if len(args) == 4 && args[0] == "shorten" {
 		return shorten(ctx, args[1], args[2], args[3])
 	}
-	if len(args) < 2 || (args[0] != "create" && args[0] != "drop") {
+	if len(args) < 2 || args[0] != "create" {
 		return errUsage
 	}
 	for _, databaseURL := range args[1:] {
@@ -44,15 +44,13 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		name := u.Path[1:]
-		// Databases are created and dropped from the maintenance database.
+		// Databases are created from the maintenance database.
 		u.Path = "/postgres"
-		if args[0] == "drop" {
-			err = execute(ctx, u.String(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
-		} else if err = execute(ctx, u.String(), "CREATE DATABASE "+name); err == nil {
+		if err = execute(ctx, u.String(), "CREATE DATABASE "+name); err == nil {
 			err = migrate(ctx, databaseURL)
 		}
 		if err != nil {
-			return fmt.Errorf("%s %s: %w", args[0], name, err)
+			return fmt.Errorf("create %s: %w", name, err)
 		}
 	}
 	return nil

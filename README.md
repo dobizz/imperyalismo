@@ -51,7 +51,7 @@ To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks
 
 To let players connect AI agents, follow the [runbook for agent access](docs/runbooks/agents.md). It is off by default. Players find in the [guide](docs/guides/mcp.md), which is also in the game at `/agents/guide`, how to connect an agent and what to watch out for. To try it yourself, see [agents on your own computer](docs/guides/mcp-local.md).
 
-Tests create and drop their databases on a PostgreSQL of their own, which keeps everything in memory and never syncs to disk. Your data is on the other one. `make up` starts both, and the test commands start the one for tests if it is missing. If your `.env` is older and sets `TEST_DATABASE_URL` to port 5432, change it to 5433. Databases that a killed run left there are dropped by a later run after 6 hours.
+Tests create and drop their databases on a PostgreSQL of their own, which keeps everything in memory and never syncs to disk. Your data is on the other one. `make up` starts both, and the test commands start the one for tests if it is missing. If your `.env` is older and sets `TEST_DATABASE_URL` to port 5432, change it to 5433. A later run removes what a killed run left behind. `make test-leftovers` lists old test databases, also those on the server with your data. See [what a run leaves behind](tests/README.md#what-a-run-leaves-behind).
 
 To change a port or password, copy `.env.example` to `.env`.
 
@@ -70,6 +70,7 @@ To change a port or password, copy `.env.example` to `.env`.
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |
 | `make test-e2e` | Runs the browser tests. Needs `make up`. Downloads Chromium the first time |
+| `make test-leftovers` | Lists old test databases and directories. With `DROP=yes` it removes those that are left over |
 | `make lint-e2e` | Type-checks and lints the browser tests |
 | `make image` | Builds the server container image. Its second program, `/migrate`, runs with `docker run --rm -e DATABASE_URL=... --entrypoint /migrate imperyalismo-server:dev up` |
 | `make test-image` | Builds the image, starts it and checks it |

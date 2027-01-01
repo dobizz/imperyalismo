@@ -1,8 +1,16 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+
+// The guard of a run removes its servers, databases and files, also after kill -9. See ../README.md.
+const run = process.env.IMPERYALISMO_TEST_RUN;
+if (!run) {
+  throw new Error(
+    "Nothing would clean up after this run. Start the browser tests with `make test-e2e`.",
+  );
+}
 
 // Every run gets free ports, so it can run beside `make dev` and beside other
 // runs. Playwright loads this file again in each worker process. Those inherit
@@ -34,7 +42,6 @@ const tutorialClient = `http://127.0.0.1:${tutorialPort}`;
 const databaseServer =
   process.env.TEST_DATABASE_URL ||
   "postgres://imperyalismo:imperyalismo@127.0.0.1:5433/postgres?sslmode=disable";
-process.env.E2E_RUN ||= randomBytes(8).toString("hex");
 const devDatabase = databaseURL("dev");
 const previewDatabase = databaseURL("preview");
 const economyDatabase = databaseURL("economy");
@@ -51,10 +58,9 @@ process.env.E2E_DATABASE_URLS = JSON.stringify([
   economyDatabase,
 ]);
 
-// Building takes long in the real game, so some tests have a server with other game data. Read by
-// database.ts, which removes it.
-const quickContent = join(tmpdir(), `imperyalismo_e2e_${process.env.E2E_RUN}`);
-process.env.E2E_QUICK_CONTENT = quickContent;
+// Building takes long in the real game, so some tests have a server with other game data. Every run has a
+// directory of its own for temporary files.
+const quickContent = join(tmpdir(), "quick-content");
 
 // Vite refuses to start twice with one cache directory, so do not share `make dev`'s. That goes for the
 // previews as well.
@@ -252,7 +258,7 @@ function gameServer(
 // creates it before the first test. Never use the developer's own.
 function databaseURL(client: string): string {
   const url = new URL(databaseServer);
-  url.pathname = `/imperyalismo_e2e_${process.env.E2E_RUN}_${client}`;
+  url.pathname = `/${run}_${client}`;
   return url.href;
 }
 
