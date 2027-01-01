@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const readinessTimeout = 2 * time.Second
@@ -36,6 +38,7 @@ func NewHandler(db Pinger, publicURL string, features ...Routes) http.Handler {
 		defer cancel()
 		// The cause stays out of the response: this endpoint is public.
 		if err := db.Ping(ctx); err != nil {
+			telemetry.Cancelled(r.Context(), err) // So that it does not count as an outage.
 			writeStatus(w, http.StatusServiceUnavailable, "unavailable")
 			return
 		}

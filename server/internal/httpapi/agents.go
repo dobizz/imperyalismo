@@ -13,6 +13,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 // maxClientID is the longest name of an agent at the login service. It can be an address.
@@ -386,7 +387,7 @@ func (h *Agents) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrTooManyChanges):
 		sendError(w, http.StatusTooManyRequests, "too_many_changes")
 	default:
-		h.cfg.Logger.ErrorContext(r.Context(), "request failed", "error", err)
+		telemetry.LogFailure(r.Context(), h.cfg.Logger, "request failed", err)
 		sendError(w, http.StatusInternalServerError, "internal")
 	}
 }

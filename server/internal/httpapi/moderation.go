@@ -13,6 +13,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/chat"
 	"github.com/dobizz/imperyalismo/server/internal/lobby"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const (
@@ -117,7 +118,7 @@ func (h *Moderation) fail(w http.ResponseWriter, r *http.Request, err error) {
 			return
 		}
 	}
-	h.logger.ErrorContext(r.Context(), "request failed", "error", err)
+	telemetry.LogFailure(r.Context(), h.logger, "request failed", err)
 	sendError(w, http.StatusInternalServerError, "internal")
 }
 

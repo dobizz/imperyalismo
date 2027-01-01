@@ -14,7 +14,7 @@ var (
 	// messages of the protocol are the form in which sim/vision hands out a view. They have no way to get at anything else.
 	may = []string{
 		"github.com/coreos/go-oidc/v3/oidc", "github.com/modelcontextprotocol/go-sdk/jsonrpc", "github.com/modelcontextprotocol/go-sdk/mcp",
-		"github.com/modelcontextprotocol/go-sdk/oauthex", "google.golang.org/protobuf/reflect/protoreflect", ours + "internal/gen/imperyalismo/v1", ours + "internal/sim/vision", ours + "internal/store",
+		"github.com/modelcontextprotocol/go-sdk/oauthex", "google.golang.org/protobuf/reflect/protoreflect", ours + "internal/gen/imperyalismo/v1", ours + "internal/sim/vision", ours + "internal/store", ours + "internal/telemetry",
 	}
 	// mayComeAlong are those of this module that others bring. sim/vision makes views from the state, so it brings the rest of
 	// the simulation, but nothing here can name that.

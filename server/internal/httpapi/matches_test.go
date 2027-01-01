@@ -34,13 +34,14 @@ type site struct {
 	pool    *pgxpool.Pool
 	handler http.Handler
 	log     *bytes.Buffer
+	metrics *telemetry.Metrics
 	// agents can be changed before a request.
 	agents *Agents
 }
 
 func newSite(t *testing.T, nations ...string) *site {
 	t.Helper()
-	s := &site{t: t, pool: storetest.New(t), log: &bytes.Buffer{}}
+	s := &site{t: t, pool: storetest.New(t), log: &bytes.Buffer{}, metrics: telemetry.NewMetrics()}
 	s.store = store.New(s.pool)
 	logger := telemetry.NewLogger(s.log)
 	gate := auth.New(auth.Config{PublicURL: testOrigin}, s.store, logger)
@@ -65,7 +66,7 @@ func newSite(t *testing.T, nations ...string) *site {
 			return err
 		},
 	})
-	s.handler = telemetry.Middleware(logger, telemetry.NewMetrics(), NewHandler(nil, testOrigin, NewMatches(l, gate, logger), NewModeration(s.store, gate, logger), s.agents))
+	s.handler = telemetry.Middleware(logger, s.metrics, NewHandler(nil, testOrigin, NewMatches(l, gate, logger), NewModeration(s.store, gate, logger), s.agents))
 	return s
 }
 

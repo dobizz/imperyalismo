@@ -21,6 +21,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/telemetry"
 )
 
 const (
@@ -221,7 +222,7 @@ func (g *Gateway) issue(w http.ResponseWriter, r *http.Request, user store.User,
 		err = g.config.Store.IssueTicket(r.Context(), hash(ticket), session, m.ID, ticketTime)
 	}
 	if err != nil {
-		g.config.Logger.ErrorContext(r.Context(), "ticket not issued", "error", err)
+		telemetry.LogFailure(r.Context(), g.config.Logger, "ticket not issued", err)
 		refuse(w, http.StatusInternalServerError, "internal")
 		return
 	}
@@ -241,7 +242,7 @@ func (g *Gateway) accept(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	ticket, err := g.config.Store.RedeemTicket(ctx, hash(offeredTicket(r)))
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		g.config.Logger.ErrorContext(r.Context(), "ticket not redeemed", "error", err)
+		telemetry.LogFailure(r.Context(), g.config.Logger, "ticket not redeemed", err)
 		refuse(w, http.StatusInternalServerError, "internal")
 		return
 	}

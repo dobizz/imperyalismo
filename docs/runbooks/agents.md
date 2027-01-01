@@ -112,7 +112,7 @@ The metrics, on `METRICS_ADDR`, name no player, match or agent:
 | Metric | Means |
 | --- | --- |
 | `agent_calls_total{tool,outcome}` | Calls that reached a tool. An outcome with `limited_` hit a limit of the seat |
-| `agent_requests_refused_total{code}` | Requests that were refused as a whole, by the code of the table above |
+| `agent_requests_refused_total{code}` | Requests that were refused as a whole, by the code of the table above. A call that the agent cancels is not among them: it has status 499 in [`http_requests_total`](../design/architecture.md#health-and-metrics) |
 | `agent_calls_not_logged_total` | Calls that are missing in the log for the players, because the database was away or too slow. It should stay 0. The game server also logs `calls of agents not logged`. Nothing is missing in the match itself |
 
 - **Many `too_fast`:** one player's program goes wrong, or somebody attacks. The log line has the `subject`. It costs the server little. If it still hurts, take the entitlement away, or ban the account.
