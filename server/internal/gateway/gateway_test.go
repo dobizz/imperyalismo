@@ -907,7 +907,7 @@ func TestSilentClient(t *testing.T) {
 		go func() { reading <- p.wantClosed(errMatchStopped) }()
 		time.Sleep(time.Minute) // A client that answers stays.
 		_ = s.match.Stop()
-		if stayed := <-reading; stayed != time.Minute {
+		if stayed := wait.Receive(t, patienceForEnd+time.Minute, "the end of the socket", reading); stayed != time.Minute {
 			t.Errorf("stayed %v", stayed)
 		}
 	})
@@ -1044,7 +1044,7 @@ func TestShutdownClosesSockets(t *testing.T) {
 		}
 		start := time.Now()
 		s.stop()
-		readers.Wait()
+		wait.Done(t, patienceForEnd+time.Minute, "the sockets to end", readers.Wait)
 		if took := time.Since(start); took > closeTimeout {
 			t.Errorf("stopping took %v", took)
 		}

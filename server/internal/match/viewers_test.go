@@ -6,12 +6,14 @@ import (
 	"slices"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // testFeed returns a feed for seats 1 and 2, whose nations have the same numbers.
@@ -127,7 +129,7 @@ func TestAttachRefuses(t *testing.T) {
 		// The match may take the request in the same moment as the context ends, so it needs to be busy.
 		busy, free := make(chan struct{}), make(chan struct{})
 		go func() { _ = g.call(t.Context(), func() { close(busy); <-free }) }()
-		<-busy
+		wait.Receive(t, time.Minute, "the match to be busy", busy)
 		if _, err := g.Attach(ended, 1, &nobody); !errors.Is(err, context.Canceled) {
 			t.Errorf("Attach() with an ended context = %v", err)
 		}

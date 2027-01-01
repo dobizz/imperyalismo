@@ -17,6 +17,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/config"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // catalogueFile writes the example of the runbook to a file, so the example always works.
@@ -126,7 +127,7 @@ func TestKeepReconciling(t *testing.T) {
 		}()
 		time.Sleep(16 * time.Minute)
 		stop()
-		<-done
+		wait.Receive(t, time.Minute, "the checks to stop", done)
 		if runs != 4 {
 			t.Errorf("%d checks in 16 minutes, want one at the start and three after", runs)
 		}

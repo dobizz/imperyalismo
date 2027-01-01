@@ -157,7 +157,7 @@ func TestFloodOfProtocolPings(t *testing.T) {
 			}
 			cancel()
 		}
-		<-closed
+		wait.Receive(t, patienceForEnd+time.Minute, "the end of the flooding socket", closed)
 		if answered < messageBurst || answered > messageBurst+10 {
 			t.Errorf("%d pings were answered", answered)
 		}

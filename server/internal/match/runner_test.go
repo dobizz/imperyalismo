@@ -14,6 +14,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // Every test runs in a synctest bubble. There synctest.Wait returns once the match has nothing left to
@@ -67,6 +68,12 @@ func (c *fakeClock) advance(d time.Duration) {
 		}
 		synctest.Wait()
 	}
+}
+
+// held holds up a part that a test has replaced, such as a slow database, until the test lets it go on.
+func held(release <-chan struct{}) {
+	// Ends without a limit: the test closes release or sends to it, in a bubble.
+	<-release
 }
 
 type testWorld = *world.World
@@ -201,7 +208,7 @@ func TestLateTicking(t *testing.T) {
 func TestEarlyTimer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newGame(t, nil)
-		early := <-g.clock.pending
+		early := wait.Receive(t, time.Minute, "the first timer", g.clock.pending)
 		early.wake <- g.clock.now
 		g.wantTick(t, 0)
 		g.clock.advance(TickLength)
@@ -276,7 +283,7 @@ func TestFailureStopsOneMatch(t *testing.T) {
 				broken.clock.advance(TickLength)
 				healthy.clock.advance(TickLength)
 			}
-			<-broken.Done()
+			wait.Receive(t, time.Minute, "the broken match to stop", broken.Done())
 			if !errors.Is(broken.Err(), want) || !errors.Is(broken.Stop(), want) {
 				t.Errorf("%s: error = %v, want %v", payload, broken.Err(), want)
 			}
@@ -333,7 +340,7 @@ func TestStopping(t *testing.T) {
 			t.Fatal(err)
 		}
 		g.clock.advance(5 * TickLength)
-		<-m.Done()
+		wait.Receive(t, time.Minute, "the match to stop", m.Done())
 		if err := m.Stop(); err != nil || loop.Tick() != 2 {
 			t.Errorf("stopped at tick %d with %v, want 2", loop.Tick(), err)
 		}
@@ -357,8 +364,7 @@ func (*slowCommands) Release(kernel.Sequence)            {}
 
 func (s *slowCommands) Reserve(kernel.Seat, kernel.CommandID, []byte) (kernel.Receipt, bool, error) {
 	close(s.entered)
-	// Ends without a limit: the test closes release, in a bubble.
-	<-s.release
+	held(s.release)
 	if s.panics {
 		panic("bug in the queue")
 	}
@@ -378,7 +384,7 @@ func TestCallsDuringAStop(t *testing.T) {
 				}
 				result <- err
 			}()
-			<-slow.entered
+			wait.Receive(t, time.Minute, "the match to take the command", slow.entered)
 			// The match is busy, so another caller can give up.
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
@@ -387,7 +393,7 @@ func TestCallsDuringAStop(t *testing.T) {
 			}
 			g.cancel()
 			close(slow.release)
-			err := <-result
+			err := wait.Receive(t, time.Minute, "the answer", result)
 			if panics && (!errors.Is(err, ErrStopped) || !errors.Is(g.Stop(), ErrPanic)) {
 				t.Errorf("a panic: the call got %v, the match %v", err, g.Stop())
 			}

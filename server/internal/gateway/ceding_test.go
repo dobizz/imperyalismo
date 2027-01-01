@@ -164,7 +164,7 @@ func TestCedingWaitsForThePlayer(t *testing.T) {
 		if err := protojson.Unmarshal(q.Terms[0], &term); err != nil || term.GetVassalage().GetVassal() != sender {
 			t.Errorf("the term is %v, %v", &term, err)
 		}
-		s.wantOrder("another with the ID", <-s.orderSoon(accept(1, "ottoman_empire", 1)), 0, 0, 0, ErrIDUsed)
+		s.wantOrder("another with the ID", s.order(accept(1, "ottoman_empire", 1)), 0, 0, 0, ErrIDUsed)
 
 		// Nobody else can answer, and nothing that the agent knows names the request.
 		for user, id := range map[store.UserID]string{"bob": commandID(900), "alice": commandID(1)} {
@@ -187,7 +187,7 @@ func TestCedingWaitsForThePlayer(t *testing.T) {
 		if err := s.gateway.Decline(t.Context(), "alice", commandID(900)); !errors.Is(err, ErrAnswered) {
 			t.Errorf("no after yes: %v", err)
 		}
-		s.wantOrder("the agent asks what became of it", <-s.orderSoon(yes), 1, codeAccepted, first.GetTick(), nil)
+		s.wantOrder("the agent asks what became of it", s.order(yes), 1, codeAccepted, first.GetTick(), nil)
 		if got := s.sources(); !slices.Equal(got, []store.Source{store.SourceWeb, store.SourceWeb}) {
 			t.Errorf("the log has commands from %v", got)
 		}
@@ -223,7 +223,7 @@ func TestCedingThatIsNotConfirmed(t *testing.T) {
 			propose(10, "atlantis", vassalage(sender)), accept(11, "ming_china", 5),
 			treaty(12, &pb.Command{Intention: &pb.Command_AnswerConference{AnswerConference: &pb.AnswerConference{Accept: true, Revision: 1 << 30}}}),
 		} {
-			s.wantOrder("impossible", <-s.orderSoon(m), 10+n, codeInvalid, 0, nil)
+			s.wantOrder("impossible", s.order(m), 10+n, codeInvalid, 0, nil)
 			time.Sleep(time.Minute)
 		}
 		w.want(t, "invalid target match-1 alice", "invalid target match-1 alice", "invalid target match-1 alice")
@@ -232,12 +232,12 @@ func TestCedingThatIsNotConfirmed(t *testing.T) {
 			s.wantHeld("asked", propose(20+n, "ming_china", vassalage(sender)), store.RequestWaiting)
 			time.Sleep(time.Minute)
 		}
-		s.wantSpent("too many", (<-s.orderSoon(propose(30, "ming_china", vassalage(sender)))).err, BudgetRequests, 7*time.Hour)
+		s.wantSpent("too many", s.order(propose(30, "ming_china", vassalage(sender))).err, BudgetRequests, 7*time.Hour)
 		resign := treaty(31, &pb.Command{Intention: &pb.Command_Resign{Resign: &pb.Resign{}}})
-		s.wantOrder("resign", <-s.orderSoon(resign), 0, 0, 0, ErrPlayerOnly)
-		s.wantSpent("tries cost", (<-s.orderSoon(propose(32, "ming_china", vassalage(sender)))).err, BudgetRequests, 7*time.Hour)
+		s.wantOrder("resign", s.order(resign), 0, 0, 0, ErrPlayerOnly)
+		s.wantSpent("tries cost", s.order(propose(32, "ming_china", vassalage(sender))).err, BudgetRequests, 7*time.Hour)
 		wait.UseUp(t, "the budget for previews", func() bool { return s.gateway.config.Limits.Preview(matchID, 1) })
-		s.wantSpent("too fast", (<-s.orderSoon(propose(33, "ming_china", vassalage(sender)))).err, BudgetDryRuns, previewEvery)
+		s.wantSpent("too fast", s.order(propose(33, "ming_china", vassalage(sender))).err, BudgetDryRuns, previewEvery)
 		time.Sleep(time.Minute)
 		if len(s.sources()) > 0 {
 			t.Error("a command is in the log")
@@ -252,7 +252,7 @@ func TestCedingThatIsNotConfirmed(t *testing.T) {
 		alice, _ := s.join("alice")
 		alice.say(propose(50, "ming_china", vassalage(sender)))
 		alice.wantResult(50, codeAccepted, uint32(s.match.Tick()+2)) //nolint:gosec // Few.
-		s.wantOrder("the ID of the browser", <-s.orderSoon(propose(50, "ming_china", vassalage(sender))), 0, 0, 0, ErrIDUsed)
+		s.wantOrder("the ID of the browser", s.order(propose(50, "ming_china", vassalage(sender))), 0, 0, 0, ErrIDUsed)
 	})
 }
 
@@ -310,7 +310,7 @@ func TestCedingWhenThingsFail(t *testing.T) {
 		m.cedes, m.look = nil, match.ErrStopped
 		order("the match stops", accept(1, "ming_china", 1), ErrNotHere)
 		m.look, m.view = nil, &pb.ViewSnapshot{}
-		s.wantOrder("the proposal has just gone", <-s.orderSoon(accept(1, "ming_china", 1)), 1, codeInvalid, 0, nil)
+		s.wantOrder("the proposal has just gone", s.order(accept(1, "ming_china", 1)), 1, codeInvalid, 0, nil)
 		talks := &pb.Command{Intention: &pb.Command_AnswerConference{AnswerConference: &pb.AnswerConference{Accept: true, Revision: 5}}}
 		if _, ok, err := s.gateway.question(t.Context(), m, 1, talks); ok || err != nil {
 			t.Errorf("the conference has just gone: %t, %v", ok, err)

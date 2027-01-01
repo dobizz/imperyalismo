@@ -7,10 +7,12 @@ import (
 	"slices"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 var errDatabase = errors.New("the database is gone")
@@ -127,7 +129,7 @@ func TestNoUnsavedCommandRuns(t *testing.T) {
 				}
 				return nil
 			}
-			g.log.before = func(write int) error { <-release; return fail(write) }
+			g.log.before = func(write int) error { held(release); return fail(write) }
 			g.log.after = fail
 			var answers []<-chan answer
 			for i := range 200 {
@@ -199,7 +201,7 @@ func TestSlowWriteMovesCommands(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
 		g := newGame(t, nil)
-		g.log.before = func(int) error { <-release; return nil }
+		g.log.before = func(int) error { held(release); return nil }
 		first := g.send(t.Context(), 1, 1)
 		g.clock.advance(TickLength)
 		second := g.send(t.Context(), 2, 2) // While the first is being written.
@@ -233,7 +235,7 @@ func TestVerySlowWritesSucceedInTheEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
 		g := newGame(t, nil)
-		g.log.before = func(int) error { <-release; return nil }
+		g.log.before = func(int) error { held(release); return nil }
 		a := g.send(t.Context(), 1, 1)
 		for range 8 {
 			for range saveTimeout / TickLength {
@@ -244,7 +246,7 @@ func TestVerySlowWritesSucceedInTheEnd(t *testing.T) {
 			default:
 			}
 		}
-		if got := <-a; got.err != nil {
+		if got := wait.Receive(t, time.Minute, "the answer", a); got.err != nil {
 			t.Error(got.err)
 		}
 		if g.log.writes != 5 { // 2, 4, 8, 16 and 32 ticks ahead, of which 25 pass.
@@ -280,7 +282,7 @@ func TestRefusedCommandNeverRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		g.log.refuses = func(c store.Command) bool { return c.Seat == 5 }
-		if got := <-g.send(t.Context(), 5, 1); !errors.Is(got.err, ErrRefused) {
+		if got := wait.Receive(t, time.Minute, "the answer", g.send(t.Context(), 5, 1)); !errors.Is(got.err, ErrRefused) {
 			t.Errorf("got %+v", got)
 		}
 		wantReceipt(t, "another seat", g.send(t.Context(), 1, 1), kernel.Receipt{Tick: 2, Sequence: 2})
@@ -298,11 +300,11 @@ func TestCallerStopsWaiting(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
 		g := newGame(t, nil)
-		g.log.before = func(int) error { <-release; return nil }
+		g.log.before = func(int) error { held(release); return nil }
 		ctx, cancel := context.WithCancel(t.Context())
 		a := g.send(ctx, 1, 1)
 		cancel()
-		if got := <-a; !errors.Is(got.err, context.Canceled) {
+		if got := wait.Receive(t, time.Minute, "the answer", a); !errors.Is(got.err, context.Canceled) {
 			t.Errorf("got %+v", got)
 		}
 		close(release)
@@ -317,7 +319,7 @@ func TestStopWaitsForTheWrite(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			release := make(chan struct{})
 			g := newGame(t, nil)
-			g.log.before = func(int) error { <-release; return nil }
+			g.log.before = func(int) error { held(release); return nil }
 			a := g.send(t.Context(), 1, 1)
 			b := g.send(t.Context(), 1, 2) // Its write has not begun.
 			if !inTime {
@@ -331,13 +333,13 @@ func TestStopWaitsForTheWrite(t *testing.T) {
 			default:
 			}
 			close(release)
-			<-g.Done()
+			wait.Receive(t, time.Minute, "the match to stop", g.Done())
 			if inTime {
 				wantReceipt(t, "stored", a, kernel.Receipt{Tick: 2, Sequence: 1})
-			} else if got := <-a; !errors.Is(got.err, ErrStopped) {
+			} else if got := wait.Receive(t, time.Minute, "the answer", a); !errors.Is(got.err, ErrStopped) {
 				t.Errorf("stored too late: %+v", got)
 			}
-			if got := <-b; !errors.Is(got.err, ErrStopped) {
+			if got := wait.Receive(t, time.Minute, "the answer to the second command", b); !errors.Is(got.err, ErrStopped) {
 				t.Errorf("not stored: %+v", got)
 			}
 			if g.log.writes != 1 || g.Stop() != nil {
@@ -355,7 +357,7 @@ func (brokenQueue) Commit(kernel.Sequence) error { return kernel.ErrCommand }
 func TestQueueThatRefusesAStoredCommandStopsTheMatch(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) { c.Commands = brokenQueue{c.Commands} })
-		if got := <-g.send(t.Context(), 1, 1); !errors.Is(got.err, ErrStopped) {
+		if got := wait.Receive(t, time.Minute, "the answer", g.send(t.Context(), 1, 1)); !errors.Is(got.err, ErrStopped) {
 			t.Errorf("got %+v", got)
 		}
 		if err := g.Stop(); !errors.Is(err, kernel.ErrCommand) {

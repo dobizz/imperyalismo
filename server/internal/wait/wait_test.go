@@ -53,7 +53,7 @@ func TestUntil(t *testing.T) {
 					defer close(done)
 					Until(f, time.Minute, "a miracle", func() bool { return c.happened(start) }, c.seen...)
 				}()
-				<-done
+				Receive(t, time.Hour, "the part to end", done)
 				if took := time.Since(start); took != c.took || f.said != c.said {
 					t.Errorf("it took %v and said %q, want %v and %q", took, f.said, c.took, c.said)
 				}
@@ -213,7 +213,7 @@ func TestEndless(t *testing.T) {
 // No test of the server may wait without a limit. One that did ran for 25 minutes in CI and said nothing. The helpers that tests
 // share are read too, which are the other files that import testing.
 func TestNoTestWaitsForEver(t *testing.T) {
-	files, packages, read := token.NewFileSet(), map[string][]*ast.File{}, 0
+	files, tests := token.NewFileSet(), []*ast.File{}
 	err := filepath.WalkDir("../..", func(path string, _ fs.DirEntry, err error) error {
 		if err != nil || !strings.HasSuffix(path, ".go") {
 			return err
@@ -223,25 +223,21 @@ func TestNoTestWaitsForEver(t *testing.T) {
 			return err
 		}
 		if slices.ContainsFunc(file.Imports, func(i *ast.ImportSpec) bool { return i.Path.Value == `"testing"` }) || strings.HasSuffix(path, "_test.go") {
-			read++
-			packages[filepath.Dir(path)] = append(packages[filepath.Dir(path)], file)
+			tests = append(tests, file)
 		}
 		return nil
 	})
-	if err != nil || read < 100 {
-		t.Errorf("%d files with tests were read, %v", read, err)
+	if err != nil || len(tests) < 100 {
+		t.Errorf("%d files with tests were read, %v", len(tests), err)
 	}
-	for _, pkg := range packages {
-		inBubble := bubbles(pkg)
-		for _, file := range pkg {
-			for use, lines := range map[string][]int{
-				"waits in a loop without a limit. Use wait.Until":         endless(files, file),
-				"waits without a limit. Use wait.Receive or wait.Done":    blocked(files, file, inBubble),
-				"asks in a loop until the answer changes. Use wait.UseUp": asking(files, file),
-			} {
-				for _, line := range lines {
-					t.Errorf("%s:%d %s, or say in a comment why it ends: %s...", files.Position(file.Pos()).Filename, line, use, reason)
-				}
+	for _, file := range tests {
+		for use, lines := range map[string][]int{
+			"waits in a loop without a limit. Use wait.Until":         endless(files, file),
+			"waits without a limit. Use wait.Receive or wait.Done":    blocked(files, file),
+			"asks in a loop until the answer changes. Use wait.UseUp": asking(files, file),
+		} {
+			for _, line := range lines {
+				t.Errorf("%s:%d %s, or say in a comment why it ends: %s...", files.Position(file.Pos()).Filename, line, use, reason)
 			}
 		}
 	}
