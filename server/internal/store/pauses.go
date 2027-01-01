@@ -47,12 +47,14 @@ func (s *Store) OpenPauses(ctx context.Context) ([]Pause, error) {
 // operator can do this, with cmd/admin.
 func (s *Store) ResumeMatch(ctx context.Context, id MatchID) error {
 	return wrap("resume match", pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE matches SET status = 'running' WHERE id = $1 AND status = 'paused'`, id)
+		var match string // As the database writes the ID. The operator can have typed it in another way.
+		err := tx.QueryRow(ctx, `
+			UPDATE matches SET status = 'running' WHERE id = $1 AND status = 'paused' RETURNING id::text`, id).Scan(&match)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotPaused
+		}
 		if err != nil {
 			return err
-		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotPaused
 		}
 		// The details of the pause are secret and stay where they are. The tick is enough to find them.
 		var tick *int64
@@ -61,6 +63,6 @@ func (s *Store) ResumeMatch(ctx context.Context, id MatchID) error {
 			SELECT max(tick) FROM noted`, id).Scan(&tick); err != nil {
 			return err
 		}
-		return writeEvent(ctx, tx, "", event{action: "match.resume", details: map[string]any{"match": id, "tick": tick}})
+		return writeEvent(ctx, tx, "", event{action: "match.resume", details: map[string]any{"match": match, "tick": tick}})
 	}))
 }

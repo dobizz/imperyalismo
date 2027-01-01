@@ -148,7 +148,7 @@ func TestPausedAndResume(t *testing.T) {
 	}
 }
 
-const pausedMatch = "00000000-0000-4000-8000-000000000001"
+const pausedMatch = "00000000-0000-4000-8000-00000000000a"
 
 func pauseMatch(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
@@ -183,7 +183,8 @@ func contents(t *testing.T, pool *pgxpool.Pool) map[string]string {
 	return all
 }
 
-// Every command that changes anything writes one event, and changes nothing if it cannot. A new command needs an example here.
+// Every command that changes anything writes one event, and changes nothing if it cannot. The event has the ID as the database
+// writes it, also if the operator typed it in capitals, or nobody would find it and it would outlive a deleted account. A new command needs an example here.
 func TestEveryChangeIsInTheAuditTrail(t *testing.T) {
 	t.Parallel()
 	examples := map[string]struct {
@@ -192,7 +193,7 @@ func TestEveryChangeIsInTheAuditTrail(t *testing.T) {
 	}{
 		"grant":  {func(user string) []string { return []string{user, "nation_pick", "30"} }, true},
 		"paused": {func(string) []string { return nil }, false},
-		"resume": {func(string) []string { return []string{pausedMatch} }, true},
+		"resume": {func(string) []string { return []string{strings.ToUpper(pausedMatch)} }, true},
 		"role":   {func(user string) []string { return []string{user, store.RoleModerator} }, true},
 	}
 	for name := range commands {
@@ -219,7 +220,7 @@ func TestEveryChangeIsInTheAuditTrail(t *testing.T) {
 				}
 			}
 			admin := func() error {
-				return run(t.Context(), append([]string{name}, example.args(string(user.ID))...), &bytes.Buffer{}, pool.Config().ConnString())
+				return run(t.Context(), append([]string{name}, example.args(strings.ToUpper(string(user.ID)))...), &bytes.Buffer{}, pool.Config().ConnString())
 			}
 			before := contents(t, pool)
 
@@ -238,17 +239,18 @@ func TestEveryChangeIsInTheAuditTrail(t *testing.T) {
 			if changed := !maps.Equal(contents(t, pool), before); changed != example.changes {
 				t.Errorf("changed something: %v, want %v", changed, example.changes)
 			}
-			var events, byNobody int
-			if err := pool.QueryRow(t.Context(), "SELECT count(*), count(*) FILTER (WHERE actor_id IS NULL) FROM audit_events").
-				Scan(&events, &byNobody); err != nil {
+			var events, right int
+			if err := pool.QueryRow(t.Context(), `
+				SELECT count(*), count(*) FILTER (WHERE actor_id IS NULL AND (target = 'user:' || $1::text OR target = 'none' AND details->>'match' = $2))
+				FROM audit_events`, string(user.ID), pausedMatch).Scan(&events, &right); err != nil {
 				t.Fatal(err)
 			}
 			want := 0
 			if example.changes {
 				want = 1
 			}
-			if events != want || byNobody != want {
-				t.Errorf("%d events, %d of them without an actor, want %d", events, byNobody, want)
+			if events != want || right != want {
+				t.Errorf("%d events, %d of them without an actor and about the right thing, want %d", events, right, want)
 			}
 		})
 	}

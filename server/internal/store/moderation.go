@@ -74,13 +74,11 @@ func writeEvent(ctx context.Context, tx pgx.Tx, actor UserID, e event) error {
 	if e.details == nil {
 		details = []byte("{}")
 	}
-	target := "none"
-	if e.account != "" {
-		target = "user:" + string(e.account)
-	}
+	// The database accepts an ID in capitals or braces. The cast writes it in the one form that Case and DeleteUser look for.
 	_, err = tx.Exec(ctx, `
-		INSERT INTO audit_events (actor_id, action, target, details) VALUES (nullif($1, '')::uuid, $2, $3, $4)`,
-		string(actor), e.action, target, details)
+		INSERT INTO audit_events (actor_id, action, target, details)
+		VALUES (nullif($1, '')::uuid, $2, coalesce('user:' || nullif($3, '')::uuid::text, 'none'), $4)`,
+		string(actor), e.action, string(e.account), details)
 	return err
 }
 
