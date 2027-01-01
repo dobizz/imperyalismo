@@ -29,9 +29,9 @@ export const sentCatalogue: SentCatalogue = {
     { key: "grain", name: "Grain" },
     { key: "lumber", name: "Lumber" },
     { key: "paper", name: "Paper" },
-    { key: "tea", name: "Tea" },
-    { key: "silk", name: "Silk" },
-    { key: "timber", name: "Timber" },
+    { key: "tea", name: "Tea", reference_price: 500 },
+    { key: "silk", name: "Silk", reference_price: 1_000 },
+    { key: "timber", name: "Timber", reference_price: 250 },
   ],
   provinces: [
     { key: "graz", name: "Graz" },

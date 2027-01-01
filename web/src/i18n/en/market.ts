@@ -21,6 +21,8 @@ export const market = {
   theLeastYouGetAfterThe: "The least you get, after the tariff of the buyer.",
   lastPriceTheAverageOfAn: "Last price: {price}, the average of an hour.",
   noPriceIsKnownFromThe: "No price is known from the last 48 hours.",
+  theRulesValueAUnitAt:
+    "The rules of the game value a unit at {price}, for example in the scores. That is not a market price: nations may ask or pay more or less.",
   whoMayTakePart: "Who may take part?",
   onlyNationsThatIChoose: "Only nations that I choose",
   everyone: "Everyone",

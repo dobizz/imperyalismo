@@ -14,7 +14,7 @@ import {
   setAside,
   type Typed,
 } from "./offers";
-import { GoodSelect, type PageProps, useFallbackFocus } from "./shared";
+import { GoodSelect, type PageProps, ReferencePrice, useFallbackFocus } from "./shared";
 
 /** Posts an offer, or replaces one. */
 export function OfferForm({
@@ -129,6 +129,7 @@ export function OfferForm({
                 : t("market.noPriceIsKnownFromThe")}
             </p>
           )}
+          {good && !last && <ReferencePrice {...{ catalogue, good }} />}
         </Field>
         <fieldset>
           <legend>{t("market.whoMayTakePart")}</legend>

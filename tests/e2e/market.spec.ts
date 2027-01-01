@@ -13,6 +13,8 @@ const MINUTE = 60 * SECOND;
 const QUANTITY = 50;
 /** So much that taxes and upkeep are small beside it. */
 const PRICE = 8;
+/** What the screen says of timber while nobody has traded it. */
+const VALUE = "The rules of the game value a unit at 0.25 ducats";
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: true });
@@ -74,6 +76,11 @@ test("two players trade, and both see what became of it", async ({
     await expect(market(page).getByRole("heading", { name: "Market" })).toBeFocused();
   }
 
+  await button(buyer, "Prices").click();
+  await market(buyer).getByLabel("Good", { exact: true }).selectOption("timber");
+  await expect(market(buyer)).toContainText(VALUE);
+  await shot(buyer, "no-prices");
+
   // The seller posts an offer for the bot alone, changes it, and then one for everybody.
   const own = market(seller).getByRole("region", { name: "Your offers" });
   const timber = await has(seller, "Sell");
@@ -90,6 +97,9 @@ test("two players trade, and both see what became of it", async ({
       await partner.check();
     }
   }
+  // Nobody has traded yet, so the form says what the rules value timber at. So does the page of prices.
+  await expect(market(seller)).toContainText("No price is known from the last 48 hours.");
+  await expect(market(seller)).toContainText(VALUE);
   await shot(seller, "new-offer");
   await button(seller, "Post offer").click();
   await expect(own.getByRole("listitem")).toContainText("3 left, for at least 1.5 ducats each.");
@@ -162,6 +172,7 @@ test("two players trade, and both see what became of it", async ({
     await expect(row).toContainText(String(QUANTITY));
     expect(Number(await row.getByRole("cell").first().innerText())).toBeCloseTo(limit, 2);
   }
+  await expect(market(buyer)).not.toContainText("The rules of the game value");
   await shot(buyer, "prices");
 
   // The offer that nobody took goes back.

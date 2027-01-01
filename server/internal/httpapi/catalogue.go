@@ -21,7 +21,7 @@ type Catalogue struct {
 // All amounts are in thousandths, and the good of money is empty, as in the game protocol.
 type (
 	catalogueView struct {
-		Goods     []namedView    `json:"goods"`
+		Goods     []goodView     `json:"goods"`
 		Buildings []buildingView `json:"buildings"`
 		// Provinces are those on land.
 		Provinces []provinceView `json:"provinces"`
@@ -61,6 +61,12 @@ type (
 		Events []historyView `json:"events"`
 		// Calendar says how fast the years of a match pass.
 		Calendar calendarView `json:"calendar"`
+	}
+	goodView struct {
+		namedView
+		// ReferencePrice is what a unit counts for in the scores, and what the price in a liquidation starts from. It is a
+		// fixed number of the rules, in thousandths of a ducat, and says nothing of what anybody has paid in a match.
+		ReferencePrice int64 `json:"reference_price"`
 	}
 	unitView struct {
 		namedView
@@ -295,8 +301,9 @@ func (c *Catalogue) Register(mux *http.ServeMux) {
 func (c *Catalogue) JSON() []byte { return c.body.plain }
 
 func newCatalogueView(set *content.Set) catalogueView {
+	number := numbersOf(set)
 	view := catalogueView{
-		Goods: []namedView{}, Buildings: []buildingView{}, Provinces: []provinceView{}, Units: []unitView{},
+		Goods: []goodView{}, Buildings: []buildingView{}, Provinces: []provinceView{}, Units: []unitView{},
 		Nations: []cultureView{}, Governance: newGovernanceView(set), Carries: map[string]int64{},
 	}
 	for key, n := range set.Nations.All() {
@@ -307,7 +314,7 @@ func newCatalogueView(set *content.Set) catalogueView {
 		view.Nations = append(view.Nations, nation)
 	}
 	for key, g := range set.Goods.All() {
-		view.Goods = append(view.Goods, namedView{key, g.Name})
+		view.Goods = append(view.Goods, goodView{namedView{key, g.Name}, number("liquidation_price_" + key)})
 	}
 	for key, b := range set.Buildings.All() {
 		building := buildingView{

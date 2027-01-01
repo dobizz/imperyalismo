@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { t } from "../../i18n";
 import type { Market } from "../../net/view";
+import { formatMoney } from "../economy/amounts";
 import type { Catalogue } from "../economy/catalogue";
 import { AboutNames } from "../encyclopedia/NameLink";
 import { formatMinutes } from "../technology/time";
@@ -53,6 +54,14 @@ export function useFallbackFocus() {
       },
     },
   };
+}
+
+/** What the rules value a good at, for who knows no price of the market. It is the same in every match. */
+export function ReferencePrice({ catalogue, good }: { catalogue: Catalogue; good: string }) {
+  const price = catalogue.referencePrice(good);
+  return price === undefined ? null : (
+    <p>{t("market.theRulesValueAUnitAt", { price: formatMoney(price) })}</p>
+  );
 }
 
 export function GoodSelect({

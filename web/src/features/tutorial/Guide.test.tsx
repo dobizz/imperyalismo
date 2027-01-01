@@ -137,6 +137,9 @@ test("a player who does only what the guide says gets to the end", async () => {
   });
 
   expect(title()).toContain("Buy on the world market");
+  expect(guide().textContent).toContain(
+    "The rules of the game value a unit of timber at 0.25 ducats. If you offer more,",
+  );
   expect(guide().textContent).toContain("Done: the order is in the queue. It takes 20 min");
   expect(
     await order({ market: { ownOffers: [{ id: 1n, side: 1, good: "timber" }] } }),

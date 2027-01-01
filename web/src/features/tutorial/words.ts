@@ -1,6 +1,7 @@
 /** All that the tutorial says. Names of the content are marked, so that they open their pages. */
 
 import { inText, t } from "../../i18n";
+import { formatMoney } from "../economy/amounts";
 import type { Catalogue } from "../economy/catalogue";
 import { pageName, panelName } from "../panel/panels";
 import { formatMinutes } from "../technology/time";
@@ -70,10 +71,15 @@ export const STEP_WORDS: Readonly<Record<StepId, StepWords>> = {
   },
   trade: {
     title: t("tutorial.buyOnTheWorldMarket"),
-    why: ({ catalogue }) => [
-      t("tutorial.noNationHasEverythingWhatYou", { good: inText(catalogue.good("timber")) }),
-      t("tutorial.anOfferToBuyNamesThe"),
-    ],
+    why: ({ catalogue }) => {
+      const good = inText(catalogue.good("timber"));
+      const price = catalogue.referencePrice("timber");
+      return [
+        t("tutorial.noNationHasEverythingWhatYou", { good }),
+        t("tutorial.anOfferToBuyNamesThe"),
+        ...(price ? [t("tutorial.theRulesValueAUnitOf", { good, price: formatMoney(price) })] : []),
+      ];
+    },
     after: () => t("tutorial.doneYourOfferIsOnThe", { page: t("market.yourOffers") }),
     stuck: t("tutorial.yourNationHasDebtsSoIt"),
   },

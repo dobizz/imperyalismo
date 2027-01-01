@@ -260,10 +260,26 @@ test("says that a nation with a debt cannot buy, and what a good cost last", asy
   type("Good", "tea");
   expect(text()).toMatch("Last price: 3.1 ducats");
   expect(text()).toMatch("The most you pay");
+  expect(text()).not.toMatch("The rules of the game value"); // What nations pay says more.
   type("Good", "silk");
   expect(text()).toMatch("No price is known");
+  expect(text()).toMatch(
+    "The rules of the game value a unit at 1 ducat, for example in the scores.",
+  );
   tick("Sell");
   expect(text()).toMatch("You have 0 silk.");
+});
+
+test("says what the rules value a good at only for goods that have such a number", async () => {
+  await open(market(), "New offer");
+  expect(text()).not.toMatch("The rules of the game value"); // No good is chosen.
+  type("Good", "timber");
+  expect(text()).toMatch("a unit at 0.25 ducats");
+  expect(text()).toMatch("That is not a market price: nations may ask or pay more or less.");
+  expect(value(/^Price/)).toBe(""); // The player decides what to type.
+  type("Good", "grain"); // A server of before has no number.
+  expect(text()).toMatch("No price is known");
+  expect(text()).not.toMatch("The rules of the game value");
 });
 
 test("says that a nation in default on a loan cannot buy", async () => {
@@ -488,6 +504,7 @@ test("shows the prices of a good as a chart with gaps, and as a table", async ()
   await open(market({ prices }), "Prices", economy(), 5 * TICKS_PER_HOUR + 1);
   expect(value("Good")).toBe("tea"); // It is the first good with a price.
   expect(text()).toMatch("Last price: 3.5 ducats");
+  expect(text()).not.toMatch("The rules of the game value");
   const chart = screen.getByRole("img", { name: /3 to 4 ducats/ });
   expect(chart.querySelectorAll(".dot, .volume")).toHaveLength(6);
   // Two lines: one for hours 1 and 2, and one for hour 5.
@@ -497,6 +514,7 @@ test("shows the prices of a good as a chart with gaps, and as a table", async ()
   expect(rows.map((row) => row.textContent)).toEqual(["This hour3.51", "3 h ago48", "4 h ago32"]);
   type("Good", "silk");
   expect(text()).toMatch("Silk was not traded in the last 48 hours.");
+  expect(text()).toMatch("The rules of the game value a unit at 1 ducat,");
 });
 
 test("one price is drawn too, and one that is too old is not", async () => {

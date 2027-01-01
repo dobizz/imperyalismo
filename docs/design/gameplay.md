@@ -166,6 +166,8 @@ The price is halfway between the buyer's limit and the least that gives the sell
 
 **What players see:** offers that they may take part in, with good, side, quantity, price and nation. Their own offers, cargo, tariffs and embargoes, and those of others against them. The latest 20 raids that took their cargo or that they made. The average price and the volume of each good per hour for 48 hours, counting only trades between two offers that were open to everyone. An offer for certain partners is shown to them alone, and they do not learn who the others are.
 
+**While no price is known** from the 48 hours, the form for an offer and the page of prices name the reference price of the good: the fixed number that the [scores](#score) count and that a [liquidation](#solvency) starts from. It tells a new nation whether a unit is worth 0.2 or 20 ducats. The screen says that it is a value of the rules and no market price, and fills in nothing. While nobody has traded a good, bots and minor nations ask about that much, and in trials the first open trades of bots were at 1.1 to 1.5 times that price. It is the same in every match, so it says nothing about this one. Once a price is known, that is shown instead.
+
 **Changing an offer** cancels it and posts a new one, so it loses its place among offers with the same price. If the new one is refused, the old one is gone all the same, and the screen says so.
 
 ### Solvency
