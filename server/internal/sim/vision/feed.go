@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 )
 
@@ -76,9 +77,10 @@ type Feed struct {
 	nation world.NationID
 	sight  *sight
 
-	sequence uint32 // Of the last message.
-	based    bool   // Whether the client has a view.
-	position uint64 // Up to where in the log the client is.
+	sequence uint32      // Of the last message.
+	based    bool        // Whether the client has a view.
+	tick     kernel.Tick // Of the last message.
+	position uint64      // Up to where in the log the client is.
 	units    []visibleUnit
 	economy  *pb.Economy
 	market   *pb.Market
@@ -138,7 +140,7 @@ func (f *Feed) Next() *pb.ServerMessage {
 	if f.based && f.position >= f.sight.log.dropped {
 		delta = f.delta(f.spare, f.units)
 	}
-	f.based, f.position = true, f.sight.log.end()
+	f.based, f.position, f.tick = true, f.sight.log.end(), f.vision.tick
 	f.economy, f.market = f.sight.economy, f.sight.market
 	f.technology, f.espionage = f.sight.technology, f.sight.espionage
 	f.embassies, f.sieges = f.sight.embassies, f.sight.sieges
@@ -168,6 +170,7 @@ func (f *Feed) surelySmaller(delta *pb.ViewDelta) bool {
 	return f.sight.known >= proto.Size(&pb.ViewDelta{
 		NewHexes: delta.NewHexes, NewTowns: delta.NewTowns,
 		ChangedHexes: delta.ChangedHexes, RemovedUnits: delta.RemovedUnits,
+		Strikes: delta.Strikes, LostUnits: delta.LostUnits,
 		Economy: onlyGone(delta.Economy), Market: onlyGoneMarket(delta.Market), Technology: onlyWrapped(delta.Technology),
 		Espionage: onlyGoneSpies(delta.Espionage), Embassies: onlyGoneEmbassies(delta.Embassies),
 		Contracts:   onlyGoneContracts(delta.Contracts),
@@ -183,6 +186,7 @@ func (f *Feed) delta(before, now []visibleUnit) *pb.ViewDelta {
 	}
 	f.addHexes(delta)
 	f.addUnits(delta, before, now)
+	f.addFights(delta, before, now)
 	delta.Economy = economyDelta(f.economy, f.sight.economy)
 	delta.Market = marketDelta(f.market, f.sight.market)
 	delta.Technology = technologyDelta(f.technology, f.sight.technology)

@@ -16,7 +16,7 @@ import (
 //
 // This is an allow-list: only what the code below, in economy.go, market.go, technology.go, espionage.go,
 // embassy.go, siege.go, standing.go, war.go, army.go, obligations.go, treaties.go, peace.go, minors.go, vassals.go, eliminations.go, congress.go, blockade.go,
-// scoreboard.go, history.go and feed.go copies is sent.
+// scoreboard.go, history.go, fights.go and feed.go copies is sent.
 // TestEveryFieldHasADecision records the decision for every field in the state, and fails for a field that
 // has none.
 //

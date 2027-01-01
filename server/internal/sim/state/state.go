@@ -98,12 +98,13 @@ func (s *State) books() vision.Books {
 	}
 }
 
-// newsBook hands over to the journals what happened in a tick. Reading it forgets it.
+// newsBook hands over to vision what happened in a tick. Reading it forgets it.
 type newsBook struct{ state *State }
 
-func (b newsBook) Acts() []orders.Act        { return b.state.Standing.TakeActs() }
-func (b newsBook) Deals() []trade.Deal       { return b.state.Market.TakeDeals() }
-func (b newsBook) Disbanded() []world.UnitID { return b.state.Military.TakeDisbanded() }
+func (b newsBook) Acts() []orders.Act         { return b.state.Standing.TakeActs() }
+func (b newsBook) Deals() []trade.Deal        { return b.state.Market.TakeDeals() }
+func (b newsBook) Ended() []military.Ended    { return b.state.Military.TakeEnded() }
+func (b newsBook) Strikes() []military.Strike { return b.state.Military.TakeStrikes() }
 
 // armyBook shows vision what a nation recruits and where its supply reaches.
 type armyBook struct{ state *State }

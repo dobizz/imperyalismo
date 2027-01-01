@@ -53,15 +53,22 @@ func passengers(w *world.World, ship world.UnitID) iter.Seq[world.Unit] {
 }
 
 // remove takes a unit off the world for good, and forgets about it. A ship takes all who are aboard with it, and
-// their people. Every unit that falls, starves or is disbanded goes this way. One that is gone already is left.
-func (m *Military) remove(w *world.World, unit world.UnitID) error {
+// their people. Every unit that falls or starves goes this way, and those of a nation that is gone, for which there is no
+// reason. One that is gone already is left.
+func (m *Military) remove(w *world.World, unit world.UnitID, why EndReason) error {
 	if _, ok := w.Unit(unit); !ok {
 		return nil
 	}
 	for u := range passengers(w, unit) {
 		m.bury(u.ID)
+		if why != 0 {
+			m.ended = append(m.ended, Ended{u.ID, WentDown})
+		}
 	}
 	m.bury(unit)
+	if why != 0 {
+		m.ended = append(m.ended, Ended{unit, why})
+	}
 	return w.RemoveUnit(unit)
 }
 

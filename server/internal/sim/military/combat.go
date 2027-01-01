@@ -164,7 +164,12 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 	t := m.turn(w, sight, tick)
 	fighters := t.fighters()
 	foes := t.foes(fighters)
-	strikes := append(t.strikes(fighters, foes), t.fortStrikes(foes)...)
+	strikes := t.strikes(fighters, foes)
+	m.struck = make([]Strike, 0, len(strikes))
+	for _, s := range strikes {
+		m.struck = append(m.struck, Strike{s.from.ID, s.at.ID})
+	}
+	strikes = append(strikes, t.fortStrikes(foes)...)
 	lost, err := t.losses(strikes)
 	if err != nil {
 		return err
@@ -178,6 +183,19 @@ func (m *Military) Fight(w *world.World, sight Sight, tick kernel.Tick) error {
 		}
 	}
 	return nil
+}
+
+// Strike is a unit that struck another in a round.
+type Strike struct{ Unit, Target world.UnitID }
+
+// TakeStrikes returns who struck whom in the last round, by the unit that struck, and forgets it. Each unit strikes once. The
+// strikes of forts are not among them.
+//
+// This is secret: whoever passes it on decides who may know of which strike.
+func (m *Military) TakeStrikes() []Strike {
+	list := m.struck
+	m.struck = nil
+	return list
 }
 
 // Felled is a unit that fell in a round, and one nation that struck it then. If several did, there is one for each.
@@ -231,7 +249,7 @@ func (t *turn) witnessed(s strike, seen []foe) bool {
 // Whoever guards or attacks it notices in the next tick, as with any unit that goes.
 func (m *Military) harm(w *world.World, u world.Unit, lost kernel.Quantity) error {
 	if lost >= u.Strength {
-		return m.remove(w, u.ID)
+		return m.remove(w, u.ID, Fell)
 	}
 	if err := w.SetStrength(u.ID, u.Strength-lost); err != nil {
 		return err

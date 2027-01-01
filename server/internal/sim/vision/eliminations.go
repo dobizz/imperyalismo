@@ -38,6 +38,6 @@ func (v *Vision) dropFallen() {
 		s.economy, s.market, s.technology, s.espionage, s.standing = nil, nil, nil, nil, nil
 		s.embassies, s.contracts, s.sieges, s.occupations = nil, nil, nil, nil
 		s.warfare, s.obligations, s.relations, s.treaties, s.peace, s.minors, s.reach = nil, nil, nil, nil, nil, nil, nil
-		s.congress, s.claims, s.blockades = nil, nil, nil
+		s.congress, s.claims, s.blockades, s.strikes = nil, nil, nil, nil
 	}
 }

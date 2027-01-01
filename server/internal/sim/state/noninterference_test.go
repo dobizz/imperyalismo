@@ -85,7 +85,9 @@ type side struct {
 	*Match
 	units []world.UnitID // Those that are in both matches, in the same order.
 	feed  *vision.Feed
-	got   []delivery
+	// tap has what happened in the last tick, for the planted leaks.
+	tap *tap
+	got []delivery
 	// leaked is what the player would have received instead with each planted leak.
 	leaked map[string][]delivery
 	// read is what the agent of the player gets.
@@ -97,6 +99,23 @@ type side struct {
 	feud        [2]world.NationID
 	// Those of the siege are hostile to each other too.
 	siege [2]world.NationID
+}
+
+// tap hands the news on to vision and keeps a copy of who struck whom and which units went, until the next tick.
+type tap struct {
+	vision.News
+	strikes []military.Strike
+	ended   []military.Ended
+}
+
+func (t *tap) Strikes() []military.Strike {
+	t.strikes = t.News.Strikes()
+	return slices.Clone(t.strikes)
+}
+
+func (t *tap) Ended() []military.Ended {
+	t.ended = t.News.Ended()
+	return slices.Clone(t.ended)
 }
 
 // delivery is one thing that the player receives.
@@ -272,6 +291,8 @@ type pair struct {
 	own       int             // Commands of the player that were accepted.
 	journaled int             // The most lines that the journal of the player had.
 	reacted   bool            // Whether a unit of the player went after another by itself.
+	// strikes and ends say whether the player was told of a strike, and of how a unit went.
+	strikes, ends bool
 	// The player surveys the first of its provinces, and orders and cancels a survey of the second, if it has
 	// one. Deposits differ everywhere in the second match but in the first of them.
 	surveyed, abandoned world.ProvinceID
@@ -2265,6 +2286,10 @@ func (p *pair) encourage(s *side) {
 func (p *pair) play(last kernel.Tick, planted map[string]leak) {
 	p.t.Helper()
 	for _, s := range []*side{p.plain, p.other} {
+		books := s.State().books()
+		s.tap = &tap{News: books.News}
+		books.News = s.tap
+		s.vision.Vision().Follow(books)
 		var ok bool
 		if s.feed, ok = s.Feed(p.seat); !ok {
 			p.t.Fatal("the player has no feed")
@@ -2353,7 +2378,10 @@ func (p *pair) deliver(s *side, batch []delivery, planted map[string]leak) {
 	}
 	// Idle ticks look the same, so after a while only some of them are looked at.
 	if len(batch) > 0 || tick < 20 || tick%5 == 0 && tick < 400 || tick%300 == 0 {
-		batch = append(batch, delivery{"feed", tick, p.encode(s.feed.Next())})
+		message := s.feed.Next()
+		p.strikes = p.strikes || len(message.GetViewDelta().GetStrikes()) > 0
+		p.ends = p.ends || len(message.GetViewDelta().GetLostUnits()) > 0
+		batch = append(batch, delivery{"feed", tick, p.encode(message)})
 	}
 	if tick%100 == 0 && tick < 400 || tick%6000 == 0 {
 		view, _ := s.View(p.seat)
@@ -2558,6 +2586,7 @@ func TestNonInterference(t *testing.T) {
 	armies, hiddenArmies := 0, 0 // Pairs in which units were trained, of the player and of others.
 	journals := 0                // Pairs in which the journal of the player told something.
 	reacted := 0                 // Pairs in which a unit of the player went after another by itself.
+	strikes, ends := 0, 0        // Pairs in which the player was told of its strikes, and of how a unit of its own went.
 	struck, hit := 0, 0          // Pairs in which units of the player harmed others, and in which they were harmed.
 	traded, hiddenTrades := 0, 0 // Pairs with cargo for the player, and with cargo for others in the second match only.
 	spied := map[string]int{}    // Pairs in which a mission of the player succeeded, by mission.
@@ -2612,6 +2641,12 @@ func TestNonInterference(t *testing.T) {
 				}
 				if p.reacted {
 					reacted++
+				}
+				if p.strikes {
+					strikes++
+				}
+				if p.ends {
+					ends++
 				}
 				if p.plain.lost(func(u world.Unit) bool { return u.Owner != p.player }) > 0 {
 					struck++
@@ -2673,6 +2708,10 @@ func TestNonInterference(t *testing.T) {
 	t.Logf("units of the player harmed others in %d pairs and were harmed in %d", struck, hit)
 	if struck < minUses || hit < minUses {
 		t.Errorf("units of the player harmed others in only %d pairs, or were harmed in only %d", struck, hit)
+	}
+	t.Logf("the player was told of its strikes in %d pairs, and of how a unit went in %d", strikes, ends)
+	if strikes < minUses || ends < pairCount/2 {
+		t.Errorf("the player was told of its strikes in only %d pairs, or of how a unit went in only %d", strikes, ends)
 	}
 	t.Logf("the player traded in %d pairs, and others in secret in %d", traded, hiddenTrades)
 	if traded < pairCount/2 || hiddenTrades < minUses {
@@ -2778,6 +2817,24 @@ var leaks = map[string]leak{
 				for _, x := range s.State().Courts.Suits(rival) {
 					view.MinorNations = append(view.MinorNations, &pb.MinorNation{Favour: uint32(x.Favour)}) //nolint:gosec // Small.
 				}
+			}
+		})
+	},
+	// The next two are in the feed only, like what they are mistakes in.
+	"strikes of the units of others": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeDelta(batch, func(delta *pb.ViewDelta) {
+			for _, x := range s.tap.strikes {
+				if u, alive := s.State().World.Unit(x.Unit); alive && u.Owner != p.player {
+					delta.Strikes = append(delta.Strikes, &pb.Strike{})
+				}
+			}
+		})
+	},
+	"how the units of others went": func(p *pair, s *side, batch []delivery) []delivery {
+		return p.changeDelta(batch, func(delta *pb.ViewDelta) {
+			delta.LostUnits = nil
+			for _, x := range s.tap.ended {
+				delta.LostUnits = append(delta.LostUnits, &pb.LostUnit{Reason: pb.UnitEnd(x.Why)})
 			}
 		})
 	},
@@ -3264,6 +3321,24 @@ func (p *pair) changeView(batch []delivery, change func(*pb.ViewSnapshot)) []del
 		}
 		change(view)
 		batch[i].data = p.encode(view)
+	}
+	return batch
+}
+
+// changeDelta changes every delta of a batch.
+func (p *pair) changeDelta(batch []delivery, change func(*pb.ViewDelta)) []delivery {
+	for i := range batch {
+		if batch[i].what != "feed" {
+			continue
+		}
+		message := &pb.ServerMessage{}
+		if err := proto.Unmarshal(batch[i].data, message); err != nil {
+			p.t.Fatal(err)
+		}
+		if delta := message.GetViewDelta(); delta != nil {
+			change(delta)
+			batch[i].data = p.encode(message)
+		}
 	}
 	return batch
 }

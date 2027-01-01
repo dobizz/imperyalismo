@@ -11,6 +11,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/sim/military"
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
@@ -515,14 +516,16 @@ func TestRulesInAJournal(t *testing.T) {
 
 // fakeNews hands over what a test sets, once.
 type fakeNews struct {
-	acts      []orders.Act
-	deals     []trade.Deal
-	disbanded []world.UnitID
+	acts    []orders.Act
+	deals   []trade.Deal
+	ended   []military.Ended
+	strikes []military.Strike
 }
 
-func (f *fakeNews) Acts() []orders.Act        { return take(&f.acts) }
-func (f *fakeNews) Deals() []trade.Deal       { return take(&f.deals) }
-func (f *fakeNews) Disbanded() []world.UnitID { return take(&f.disbanded) }
+func (f *fakeNews) Acts() []orders.Act         { return take(&f.acts) }
+func (f *fakeNews) Deals() []trade.Deal        { return take(&f.deals) }
+func (f *fakeNews) Ended() []military.Ended    { return take(&f.ended) }
+func (f *fakeNews) Strikes() []military.Strike { return take(&f.strikes) }
 
 func take[T any](list *[]T) []T {
 	taken := *list
@@ -579,7 +582,7 @@ func TestJournalsInUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 	removeUnit(t, m.w, ids[1])
-	news.disbanded = []world.UnitID{ids[1]}
+	news.ended = []military.Ended{{Unit: ids[1], Why: military.Disbanded}}
 	news.deals = []trade.Deal{{Nation: 1, Bought: true, Good: "grain", Quantity: 5}, {Nation: 2, Good: "grain", Quantity: 5}}
 	next()
 	kinds(1, About{Kind: GoodsBought, Thing: "grain"}, near(UnitsAttacked))

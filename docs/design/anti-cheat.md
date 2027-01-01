@@ -71,6 +71,8 @@ Removing hidden units is not enough. Each leak below has at least one test that 
 | What a unit in sight had when it was new, and whether it lacks gunpowder | Sent only to its owner. The first would tell which technologies its nation had |
 | Recruitment and the reach of supply | Sent only to the nation itself. The reach follows from its own provinces, the towns it occupies and the map as it knows it, with unexplored hexes at their guessed cost, so it says nothing about hidden land or units |
 | Morale and strength of a unit in sight | Morale is sent only to its owner. Of the strength others get the quarters that are left, see [below](#what-a-fight-shows) |
+| Whom units strike, and how a unit went | Sent only to the owner of the unit that struck or is gone, and only about a target in its view, see [below](#who-strikes-whom) |
+| A strike that is left out tells that its target fell | No strike is told near a foreign unit that has just gone out of view, whatever became of it, see [below](#who-strikes-whom) |
 | Luck in a fight tells that others fight elsewhere | Strikes draw from no shared sequence. Their luck follows from a secret of the match, the tick, the hexes and the nations |
 | How soon a unit starts tells how busy others are | Each nation has its own budget for planning ways. A nation's own long searches delay its own later units, which an observer of those could notice; it says nothing about the map or about anyone's units |
 | "Why can I not build here?" reveals a deposit | A deposit that the nation has not found is treated as missing |
@@ -224,8 +226,24 @@ A player sees how many quarters of its strength a foreign unit in sight has left
 - Units choose their targets only by what their nation sees, also among the quarters.
 - A foreign unit that falls looks like one that went out of view.
 - That a foreign unit is routed is not said. Others see only that it moves away, and do not learn whether it was told to. So they can guess that its morale is gone.
-- The client [marks fights](architecture.md#marking-fights) from the view alone, in pictures and sounds. A mark names only units in the view, and there is none for a foreign rout or for a unit that is gone.
+- The client [marks fights](architecture.md#marking-fights) from the view alone, in pictures and sounds. A mark names only units in the view or the player's own that are gone. There is none for a foreign rout or for a foreign unit that is gone.
 - A routed unit flees by what its nation sees and knows, so a unit hidden from that nation cannot be found by the way that it takes. Another player who sees the flight may guess something about what the fleeing nation knows, as with any order that it gives. So the non-interference test keeps the units of others near the player from fleeing. The searches for those ways do not count against the budget for orders, or hidden units that flee would delay the ones that others see.
+
+### Who strikes whom
+
+After each round of combat a player is told whom its own units struck, in `strikes`, and of each own unit that is gone how it went, in `lost_units`: it fell, starved, was disbanded, or went down with its ship. Nobody else is told either, neither the owner of the target nor an ally. Nobody is told that something was left out.
+
+- **Why it tells nothing new:** a unit chooses its target only by what its nation saw, and by rules that are public. The player knows what it lost, too. So it could work out both, and is spared the guess.
+- **After the round:** a strike is told only if its target is in the player's view once the tick is over, with its ID in that view. The view before the round would name a unit that the player sees no more, and tell that it was struck in the moment in which it went.
+- **The silence near a unit that is gone:** to leave out just that one strike would tell the same. A unit strikes whoever is in reach, so if an enemy still stands next to it and no strike is told, it struck the one that is gone. Therefore no strike is told for an own unit within 2 hexes of the place where a foreign unit was seen that went out of view in the tick of the round. 2 hexes are as far as two units can be that were next to each other, if both moved. It does not matter whether that unit fell, left, boarded a ship or was struck at all, or whose it was. So the silence follows from what the player sees and says nothing.
+- The [points of a war](gameplay.md#war-and-peace) do tell a nation that a unit fell to it, and always have. The strikes add nothing to that.
+- **Strikes of forts** are not told, and a unit that changes its owner in the tick is left out.
+- **Only in a delta:** both are events, not a part of what is. A snapshot has neither, so bots and agents, who read snapshots, get neither. A player who was away gets neither. A client that is behind gets the strikes of the last round alone, judged by the view that it gets with them.
+- A nation that is gone is not told how its units went, nor is one whose units go to an heir.
+
+**Not built, and for the owner of the game to decide:** strikes of foreign units are not told, neither those on the player's units nor those between others ([issue 138](https://github.com/dobizz/imperyalismo/issues/138)). A strike on an own unit could come from a unit that the player does not see, so it must be left out, and the silence would say that there is one. Strikes between others tell whom a nation sees and what it has ordered. Whoever builds them must decide whether a player may know that.
+
+`TestStrikesAreForTheOwnerOfTheStriker`, `TestHowAUnitWentIsForTheOwner` and `TestAStrikeDoesNotTellThatItsTargetFell` check these rules, and `TestPlantedLeaksAreFound` shows that the non-interference test notices when one is broken.
 
 ### What embarking and landing show
 
@@ -413,6 +431,7 @@ While an alliance holds, each of the two is shown the hexes that the other sees 
 | Paths, reactions, retreat, standing orders | They follow the joint sight, because it is what the nation sees |
 | Reach of supply, known owners, causes for war | They follow what the nation saw, also through the ally, and later what it remembers of that |
 | Orders, stance, route, morale, supply and exact strength of an ally's units, and who is aboard | Nothing. They are sent only to the owner |
+| Whom units strike, and how a unit went | Nothing. Both are sent only to the owner of the unit, see [above](#who-strikes-whom) |
 | Economy, deposits, surveys, unrest, research, offers, tariffs | Nothing |
 | Spies | Nothing. An ally is never shown what a spy shows, because that would tell where the spy is |
 | Sieges | An ally sees who occupies a town, but gets no progress of a siege in which it has no part |

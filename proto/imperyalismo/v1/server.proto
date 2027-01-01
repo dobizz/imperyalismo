@@ -720,7 +720,8 @@ message SupplyReach {
 // for a new ViewSnapshot. The rule for new fields in ViewSnapshot applies here too.
 //
 // The result of applying it is the ViewSnapshot of the same tick, apart from the order of the lists.
-// An empty one says that nothing changed.
+// An empty one says that nothing changed. Only strikes and lost_units are no part of a snapshot: they say what has
+// happened, and not what is.
 message ViewDelta {
   uint32 sequence = 1;
   uint32 tick = 2;
@@ -781,6 +782,39 @@ message ViewDelta {
   Scoreboard scoreboard = 39;
   // All of it anew, in place of the last. Not set if it is the same.
   HistoricalEvents historical_events = 40;
+  // Whom units of the nation itself struck in the last round of combat since the message before, by the ID of the unit. All
+  // that are named here are in the view after this message. There is never anything here about the strikes of others.
+  //
+  // A unit that struck may be missing. None is here that was within 2 hexes of a foreign unit that went out of view in the
+  // tick of the round, whether that unit died or went away and whether or not it was struck.
+  repeated Strike strikes = 41;
+  // Why units of the nation itself are in removed_units, by ID. There is never anything here about a foreign unit.
+  repeated LostUnit lost_units = 42;
+}
+
+// Strike is a unit of the nation that struck a foreign one in a round of combat.
+message Strike {
+  fixed64 unit = 1;
+  fixed64 target = 2;
+}
+
+// LostUnit is a unit of the nation that is gone.
+message LostUnit {
+  fixed64 unit = 1;
+  UnitEnd reason = 2;
+}
+
+// UnitEnd says how a unit of the nation itself went.
+enum UnitEnd {
+  UNIT_END_UNSPECIFIED = 0;
+  // It lost its last strength in a fight.
+  UNIT_END_FELL = 1;
+  // It was out of supply for too long.
+  UNIT_END_STARVED = 2;
+  // The nation disbanded it.
+  UNIT_END_DISBANDED = 3;
+  // It was aboard a ship that is gone.
+  UNIT_END_WENT_DOWN = 4;
 }
 
 // Vassalages is public, like the wars. What a vassal pays is only in the treaty, which the two have.

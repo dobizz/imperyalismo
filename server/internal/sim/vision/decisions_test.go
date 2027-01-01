@@ -572,8 +572,14 @@ var decisions = map[string]decision{
 	"diplomacy.prize.province":        withheld("only the sum is told"),
 	"diplomacy.prize.points":          sentAs("WarPoints.own", "WarPoints.other"),
 	"diplomacy.prize.won":             withheld("only for the rules"),
-	"military.Military.disbanded":     withheld("empty after each tick. The journal of the owner leaves them out"),
-	"military.Military.felled":        withheld("empty after each tick. What counts of it is in the points"),
+	// Both are empty after each tick. Vision tells the owner of the unit, and nobody else.
+	"military.Military.struck": decidedInside(),
+	"military.Strike.Unit":     sentAs("Strike.unit"),   // Only by the own ID of its owner.
+	"military.Strike.Target":   sentAs("Strike.target"), // Only if the owner of the other unit sees it afterwards.
+	"military.Military.ended":  decidedInside(),
+	"military.Ended.Unit":      sentAs("LostUnit.unit"),
+	"military.Ended.Why":       sentAs("LostUnit.reason"),
+	"military.Military.felled": withheld("empty after each tick. What counts of it is in the points"),
 
 	// Only to a nation about itself, and only for minor nations whose land it has seen, see "What minor nations tell" in
 	// docs/design/anti-cheat.md.

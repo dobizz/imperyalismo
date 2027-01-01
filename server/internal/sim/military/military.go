@@ -55,8 +55,10 @@ type Military struct {
 
 	// felled is what the last round of combat brought down, until [Military.TakeFelled]. It is not part of the state.
 	felled []Felled
-	// disbanded is the same for the units that a command sent home, until [Military.TakeDisbanded].
-	disbanded []world.UnitID
+	// struck is the same for who struck whom in that round, until [Military.TakeStrikes].
+	struck []Strike
+	// ended is the same for the units that are gone, until [Military.TakeEnded].
+	ended []Ended
 
 	// revision is not part of the state. See [Military.Revision].
 	revision uint64
@@ -198,18 +200,41 @@ func (m *Military) Disband(w *world.World, e *economy.Economy, u world.Unit) (ke
 		return 0, err
 	}
 	m.bury(u.ID)
-	m.disbanded = append(m.disbanded, u.ID)
+	m.ended = append(m.ended, Ended{u.ID, Disbanded})
 	return kernel.Accepted, w.RemoveUnit(u.ID)
 }
 
-// TakeDisbanded returns the units that their nations have disbanded since the last call, and forgets them.
-func (m *Military) TakeDisbanded() []world.UnitID {
-	list := m.disbanded
-	m.disbanded = nil
+// EndReason says how a unit went. The numbers are those of pb.UnitEnd.
+type EndReason uint8
+
+// The ways in which a unit can go.
+const (
+	// Fell is a unit that lost its last strength in a fight.
+	Fell EndReason = iota + 1
+	// Starved is one that lost it because it was out of supply for too long.
+	Starved
+	// Disbanded is one that its nation sent home.
+	Disbanded
+	// WentDown is one that was aboard a ship that is gone.
+	WentDown
+)
+
+// Ended is a unit that is gone, and why.
+type Ended struct {
+	Unit world.UnitID
+	Why  EndReason
+}
+
+// TakeEnded returns the units that are gone since the last call, by unit, and forgets them. It leaves out those of a nation
+// that is gone itself.
+func (m *Military) TakeEnded() []Ended {
+	list := m.ended
+	m.ended = nil
+	slices.SortFunc(list, func(a, b Ended) int { return cmp.Compare(a.Unit, b.Unit) })
 	return list
 }
 
-// Dismiss removes every unit of a nation that is gone. Nobody takes their people in.
+// Dismiss removes every unit of a nation that is gone. Nobody takes their people in, and nobody is left to be told why.
 func (m *Military) Dismiss(w *world.World, nation world.NationID) error {
 	var units []world.UnitID
 	for u := range w.Units() {
@@ -218,7 +243,7 @@ func (m *Military) Dismiss(w *world.World, nation world.NationID) error {
 		}
 	}
 	for _, id := range units {
-		if err := m.remove(w, id); err != nil {
+		if err := m.remove(w, id, 0); err != nil {
 			return err
 		}
 	}
