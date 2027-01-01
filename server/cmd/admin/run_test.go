@@ -54,10 +54,8 @@ func TestGrant(t *testing.T) {
 	var events, same int
 	if err := pool.QueryRow(t.Context(), `
 		SELECT count(*), count(e.id) FROM audit_events a LEFT JOIN entitlements e
-			ON a.action = 'entitlement.grant' AND a.actor_id IS NULL AND a.target = 'user:' || e.user_id AND a.details = jsonb_build_object(
-				'key', e.key, 'source', e.source, 'starts_at', a.details->'starts_at', 'ends_at', a.details->'ends_at')
-			AND (a.details->>'starts_at')::timestamptz = e.starts_at
-			AND (a.details->>'ends_at')::timestamptz IS NOT DISTINCT FROM e.ends_at`).Scan(&events, &same); err != nil || events != 2 || same != 2 {
+			ON a.action = 'entitlement.grant' AND a.actor_id IS NULL AND a.target = 'user:' || e.user_id
+			AND a.details = to_jsonb(e) - 'id' - 'user_id' - 'item_key' - 'revoked_at' || '{"item": null}'`).Scan(&events, &same); err != nil || events != 2 || same != 2 {
 		t.Errorf("%d events, %d of them like their grant, %v, want 2", events, same, err)
 	}
 }

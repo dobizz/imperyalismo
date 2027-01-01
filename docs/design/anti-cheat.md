@@ -656,7 +656,7 @@ Every command of `cmd/admin` that changes something writes an event in the same 
 
 | Command | `action` | `target` | `details` |
 | --- | --- | --- | --- |
-| `grant` | `entitlement.grant` | The account | `key`, `source`, `starts_at`, and `ends_at`, which is null for ever. `source` is that of the row in `entitlements` |
+| `grant` | `entitlement.grant` | The account | `key`, `source`, `starts_at` and `ends_at` of the row in `entitlements`. `ends_at` is null for ever. `item` is null, except for a cosmetic item |
 | `resume` | `match.resume` | `none` | `match`, and `tick`, the one that went wrong. What did not add up is secret and stays in `match_pauses` |
 | `role` | `role.set` | The account | `role` |
 
