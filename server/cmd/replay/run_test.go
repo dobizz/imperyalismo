@@ -77,7 +77,7 @@ func play(t *testing.T, s *store.Store, commands int, pause kernel.Tick, config 
 	ctx, cancel := context.WithCancel(t.Context())
 	stopped := make(chan struct{})
 	go func() { host.Run(ctx); close(stopped) }()
-	defer func() { cancel(); <-stopped }()
+	defer func() { cancel(); wait.Receive(t, time.Minute, "the host to stop", stopped) }()
 	var running *match.Running
 	wait.Until(t, time.Minute, "the match to run", func() (ok bool) { running, ok = host.Match(id); return ok })
 	for n := range commands {

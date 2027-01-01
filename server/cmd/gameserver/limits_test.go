@@ -11,6 +11,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // loggedCalls is what the page of the player gets of the log.
@@ -71,7 +72,7 @@ func TestAgentsAndTheBrowserShareTheSeat(t *testing.T) {
 			if status != http.StatusOK {
 				t.Fatalf("%s: %d %s", tool, status, text)
 			}
-			wait, outcome := toldToWait(status, text, h), "answered"
+			pause, outcome := toldToWait(status, text, h), "answered"
 			switch {
 			case strings.Contains(text, `"result":"rate_limited"`) && strings.Contains(text, `"limit":"actions"`):
 				outcome = "limited_actions"
@@ -80,46 +81,44 @@ func TestAgentsAndTheBrowserShareTheSeat(t *testing.T) {
 			case strings.Contains(text, `"result":"accepted"`):
 				outcome = "accepted"
 			}
-			if (wait > 0) != strings.HasPrefix(outcome, "limited_") {
-				t.Fatalf("%s: %v, %s", tool, wait, text)
+			if (pause > 0) != strings.HasPrefix(outcome, "limited_") {
+				t.Fatalf("%s: %v, %s", tool, pause, text)
 			}
 			tally[clients[agent]+" "+tool+" "+outcome]++
-			return text, wait
+			return text, pause
 		}
 		// An order is answered with the tick after it, so time passes.
 		n := 0
 		train := func(agent int) time.Duration {
 			n++
-			_, wait := call(agent, "set_production", map[string]any{"province": home, "artisans": n % 2, "masters": 0, "client_command_id": orderID(n)})
-			return wait
+			_, pause := call(agent, "set_production", map[string]any{"province": home, "artisans": n % 2, "masters": 0, "client_command_id": orderID(n)})
+			return pause
 		}
-		start, given, wait := time.Now(), 0, time.Duration(0)
-		for wait == 0 {
-			if wait = train(given % 2); wait == 0 {
-				given++
-			}
-		}
+		start, next, pause := time.Now(), 0, time.Duration(0)
+		given := wait.UseUp(t, "the budget of both agents for orders", func() bool {
+			pause = train(next % 2)
+			next++
+			return pause == 0
+		})
 		if most := 5 + int(time.Since(start)/(3*time.Second)); given != most {
 			t.Errorf("both agents together gave %d orders in %v, want %d", given, time.Since(start), most)
 		}
 		if train((given+1)%2) == 0 {
 			t.Error("the other agent has a budget of its own")
 		}
-		if wait > time.Second {
-			time.Sleep(wait - time.Second)
+		if pause > time.Second {
+			time.Sleep(pause - time.Second)
 			if train(0) == 0 {
 				t.Error("the agent was told to wait for too long")
 			}
-			wait = time.Second
+			pause = time.Second
 		}
-		time.Sleep(wait)
+		time.Sleep(pause)
 		if again := train(1); again > 0 {
 			t.Errorf("after the time that it was told it has to wait for %v more", again)
 		}
 		// What is wrong with an order does not matter once the budget is used up, or an agent could fill the log for nothing.
-		for train(0) == 0 {
-			continue
-		}
+		wait.UseUp(t, "the budget of an agent for orders", func() bool { return train(0) == 0 })
 		for _, more := range []map[string]any{{"client_command_id": "no ID"}, {}, {"dry_run": true}} {
 			more["province"], more["artisans"], more["masters"] = home, 0, 0
 			if text, wait := call(0, "set_production", more); wait == 0 {

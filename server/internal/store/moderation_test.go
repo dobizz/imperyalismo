@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // moderator makes dora one. She has no seat in the match.
@@ -107,7 +108,7 @@ func TestOpeningACaseAndJoiningAtOnce(t *testing.T) {
 		var opened, joined error
 		wg.Go(func() { _, opened = c.store.Case(t.Context(), c.dora, c.alice) })
 		wg.Go(func() { joined = c.store.JoinMatch(t.Context(), id, c.dora, allowJoin) })
-		wg.Wait()
+		wait.Done(t, time.Minute, "the case and the join", wg.Wait)
 		if (opened == nil) == (joined == nil) || opened != nil && !errors.Is(opened, store.ErrNotFound) || joined != nil && !errors.Is(joined, store.ErrInspected) {
 			t.Fatalf("opening: %v, joining: %v", opened, joined)
 		}

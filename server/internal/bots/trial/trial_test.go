@@ -431,7 +431,7 @@ func TestAloneForAWholeMatch(t *testing.T) {
 		}()
 	}
 	for range list {
-		<-done
+		<-done // Ends without a limit: these matches take as long as they take, and the run has a limit of its own.
 	}
 	var table strings.Builder
 	for i := range results {

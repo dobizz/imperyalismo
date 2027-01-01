@@ -10,6 +10,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // testLimits returns limits with a clock that moves only when the test says so.
@@ -262,7 +263,7 @@ func TestLimitsFromManyGoroutines(t *testing.T) {
 			}
 		})
 	}
-	work.Wait()
+	wait.Done(t, time.Minute, "the calls to end", work.Wait)
 	if allowed.Load() != messageBurst || limited.Load() != excessBurst || sockets.Load() != openBurst || tickets.Load() != ticketBurst {
 		t.Errorf("%d allowed, %d limited, %d sockets, %d tickets", allowed.Load(), limited.Load(), sockets.Load(), tickets.Load())
 	}

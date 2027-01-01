@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // mailServer answers one connection, and keeps what it was told. refuse is the command that it does not accept.
@@ -105,7 +107,7 @@ func TestSMTP(t *testing.T) {
 	if err := s.Send(t.Context(), m); err != nil {
 		t.Fatal(err)
 	}
-	heard := <-server.heard
+	heard := wait.Receive(t, time.Minute, "the end of the mail", server.heard)
 	_, data, _ := strings.Cut(heard, "DATA\r\n")
 	data, _, _ = strings.Cut(data, "\r\n.\r\nQUIT")
 	got, err := mail.ReadMessage(strings.NewReader(data))
@@ -156,14 +158,14 @@ func TestSMTPEncrypts(t *testing.T) {
 	if err := send(good, true); err != nil {
 		t.Error(err)
 	}
-	if heard := <-good.heard; !strings.Contains(heard, "STARTTLS\r\nEHLO") || strings.Contains(heard, "AUTH") {
+	if heard := wait.Receive(t, time.Minute, "the end of the encrypted mail", good.heard); !strings.Contains(heard, "STARTTLS\r\nEHLO") || strings.Contains(heard, "AUTH") {
 		t.Errorf("the server heard %s", heard)
 	}
 	for name, server := range map[string]*mailServer{"unknown certificate": newMailServer(t, "", secure), "in the clear": newMailServer(t, "", nil)} {
 		if err := send(server, false); err == nil || !strings.Contains(err.Error(), "encrypt") {
 			t.Errorf("%s: %v", name, err)
 		}
-		if heard := <-server.heard; strings.Contains(heard, "RCPT") {
+		if heard := wait.Receive(t, time.Minute, "the end of the refused mail", server.heard); strings.Contains(heard, "RCPT") {
 			t.Errorf("%s: the server heard %s", name, heard)
 		}
 	}

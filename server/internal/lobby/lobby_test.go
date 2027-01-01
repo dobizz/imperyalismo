@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const unknownMatch = "00000000-0000-4000-8000-000000000000"
@@ -114,7 +115,8 @@ func wantErr(t *testing.T, what string, got, want error) {
 }
 
 // race runs do n times at once and returns how often each error came back.
-func race(n int, do func(i int) error) map[error]int {
+func race(t *testing.T, n int, do func(i int) error) map[error]int {
+	t.Helper()
 	errs := make([]error, n)
 	start := make(chan struct{})
 	var wg sync.WaitGroup
@@ -125,7 +127,7 @@ func race(n int, do func(i int) error) map[error]int {
 		})
 	}
 	close(start)
-	wg.Wait()
+	wait.Done(t, 2*time.Minute, "all at once", wg.Wait)
 	counts := map[error]int{}
 	for _, err := range errs {
 		var refusal Refusal
@@ -465,7 +467,7 @@ func TestSimultaneousJoinsFillExactlyTheFreeSeats(t *testing.T) {
 	m := c.create(c.player("host"), nil)
 	guests := c.players("guest", 20)
 
-	got := race(len(guests), func(i int) error { return c.join(guests[i], m) })
+	got := race(t, len(guests), func(i int) error { return c.join(guests[i], m) })
 	if got[nil] != 15 || got[ErrMatchFull] != 5 {
 		t.Errorf("results = %v, want 15 joins and 5 refusals", got)
 	}
@@ -488,7 +490,7 @@ func TestSimultaneousJoinsRespectTheActiveMatchLimit(t *testing.T) {
 	}
 	user := c.player("eager")
 	// Half of the requests join and half create.
-	got := race(2*len(matches), func(i int) error {
+	got := race(t, 2*len(matches), func(i int) error {
 		if i%2 == 0 {
 			return c.join(user, matches[i/2])
 		}
@@ -508,7 +510,7 @@ func TestSimultaneousJoinsByOnePlayer(t *testing.T) {
 	t.Parallel()
 	c := newClub(t)
 	m, user := c.create(c.player("host"), nil), c.player("eager")
-	if got := race(10, func(int) error { return c.join(user, m) }); got[nil] != 10 {
+	if got := race(t, 10, func(int) error { return c.join(user, m) }); got[nil] != 10 {
 		t.Errorf("results = %v, want only successes", got)
 	}
 	if n := len(c.reload(m).Seats); n != 2 {

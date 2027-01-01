@@ -30,6 +30,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const (
@@ -601,14 +602,14 @@ func TestCallsAtOnceAndSlowTools(t *testing.T) {
 		})
 	}
 	for range maxCalls {
-		<-started
+		wait.Receive(t, time.Minute, "a call to start", started)
 	}
 	before := w.asked
 	if status, body, h := w.call(alice, callWhoami); status != http.StatusTooManyRequests || h.Get("Retry-After") == "" || w.asked != before {
 		t.Errorf("one too many: %d %s, after %d questions to the database", status, body, w.asked-before)
 	}
 	w.wantAnswered("another player meanwhile", bob)
-	answers.Wait()
+	wait.Done(t, time.Minute, "the calls to time out", answers.Wait)
 	w.wantAnswered("afterwards", alice)
 	if len(w.server.calls.running) > 0 {
 		t.Errorf("still running: %v", w.server.calls.running)
@@ -631,7 +632,7 @@ func TestKeysAreAskedForSparingly(t *testing.T) {
 	for range maxCalls { // All of them need the keys, which only one fetches.
 		first.Go(func() { w.wantAnswered("first", good) })
 	}
-	first.Wait()
+	wait.Done(t, time.Minute, "the first calls", first.Wait)
 	w.issuer.Rotate("second") // Everything signed from here on has an unknown key.
 	for range 50 {
 		_, _, _ = w.call(w.token(nil), callWhoami)

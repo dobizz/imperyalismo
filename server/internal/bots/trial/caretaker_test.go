@@ -452,7 +452,7 @@ func TestFiftyCaretakers(t *testing.T) {
 		}()
 	}
 	for range 2 * runs {
-		<-done
+		<-done // Ends without a limit: these matches take as long as they take, and the run has a limit of its own.
 	}
 	type sum struct{ hungry, indebted, insolvent, fell, occupied, lost, ceded, soldiers int }
 	sums := map[string]*[2]sum{}

@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/billing"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // stub is a provider whose answers a test writes by hand.
@@ -337,16 +338,17 @@ func TestSlowOldAnswerLoses(t *testing.T) {
 		s.stub.read = func() (billing.State, error) { return refunded, nil }
 		s.stub.mu.Unlock()
 		close(read)
+		// Ends without a limit: the test closes release, and has a limit itself.
 		<-release
 		return paid, nil
 	}
 	slow := make(chan error, 1)
 	go func() { slow <- s.notify() }()
-	<-read
+	wait.Receive(t, time.Minute, "the provider to be asked", read)
 	s.stub.event = billing.Event{ID: "newer", Hint: oldEvent.Hint}
 	s.mustNotify()
 	close(release)
-	if err := <-slow; err != nil {
+	if err := wait.Receive(t, time.Minute, "the slow answer to be taken", slow); err != nil {
 		t.Fatal(err)
 	}
 	s.has(billing.Cosmetic, false, "refunded while the old answer was on its way")

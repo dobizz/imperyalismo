@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const agent = "imperyalismo-agent"
@@ -305,7 +306,7 @@ func TestLimitsOfAgentGrants(t *testing.T) {
 	for i := range cap(results) {
 		all.Go(func() { results <- c.grant(c.alice, fmt.Sprintf("agent %d", i/2), reads, 0) })
 	}
-	all.Wait()
+	wait.Done(t, time.Minute, "the grants", all.Wait)
 	close(results)
 	refused := 0
 	for err := range results {

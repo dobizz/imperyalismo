@@ -26,6 +26,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 var loadContent = sync.OnceValues(func() (*content.Set, error) {
@@ -137,6 +138,7 @@ func newTable(t *testing.T) *table {
 
 // server is a driver for one table.
 type server struct {
+	t       *testing.T
 	driver  *Driver
 	metrics *telemetry.Metrics
 	logs    *logs
@@ -173,7 +175,7 @@ func serve(t *testing.T, b *table, change func(*Config)) *server {
 		change(&config)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &server{driver: New(config), metrics: metrics, logs: output, cancel: cancel, done: make(chan struct{})}
+	s := &server{t: t, driver: New(config), metrics: metrics, logs: output, cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(s.done)
 		s.driver.Run(ctx)
@@ -183,7 +185,7 @@ func serve(t *testing.T, b *table, change func(*Config)) *server {
 
 func (s *server) stop() {
 	s.cancel()
-	<-s.done
+	wait.Receive(s.t, time.Minute, "the driver to stop", s.done) // On the clock of the bubble, which its timers would move for ever.
 }
 
 // want checks metrics.

@@ -30,6 +30,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/state"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // Most tests run a real match on the real game data in a synctest bubble, over connections in memory. Time
@@ -116,6 +117,7 @@ type fakeLog struct {
 
 func (l *fakeLog) SaveCommands(_ context.Context, commands []store.Command) (saved []int64, err error) {
 	if l.hold != nil {
+		// Ends without a limit: the test closes hold, in a bubble.
 		<-l.hold
 	}
 	l.mu.Lock()
@@ -247,8 +249,9 @@ func newSite(t *testing.T, set *content.Set, settle func()) *site {
 	s.stop = func() {
 		cancel()
 		_ = s.server.Close()
-		work.Wait()
-		<-running.Done()
+		// In a bubble the limit is on its clock, which the match would move for ever.
+		wait.Done(t, time.Minute, "the gateway and its server to stop", work.Wait)
+		wait.Receive(t, time.Minute, "the match to stop", running.Done())
 	}
 	return s
 }

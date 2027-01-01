@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func orderID(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012x", n) }
@@ -169,7 +170,7 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 				done <- got
 			}()
 			told := a.says(browser, order, command)
-			got := <-done
+			got := wait.Receive(t, arenaTime, "the answer to the agent", done)
 			if told.GetCode() != want {
 				t.Errorf("%s: the browser gets %v, want %v", name, told, want)
 			}
@@ -309,7 +310,7 @@ func TestAnOrderActsOnce(t *testing.T) {
 			}()
 		}
 		for range cap(answers) {
-			if got := <-answers; got.Result != "accepted" {
+			if got := wait.Receive(t, arenaTime, "the answer to an order", answers); got.Result != "accepted" {
 				t.Errorf("at once: %+v", got)
 			}
 		}

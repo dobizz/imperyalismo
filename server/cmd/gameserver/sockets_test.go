@@ -24,6 +24,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // browser is a signed-in player at a running server. The session token is the name.
@@ -312,7 +313,7 @@ func TestPlayersConnectToARunningMatch(t *testing.T) {
 	closed := make(chan struct{})
 	go func() { defer close(closed); bob.wantClosed(websocket.StatusGoingAway) }()
 	stop()
-	<-closed
+	wait.Receive(t, time.Minute, "the socket of bob to end", closed)
 	var signals string
 	if err := pool.QueryRow(t.Context(), "SELECT string_agg(concat_ws(' ', user_id, match_id, kind), ', ') FROM cheat_signals").Scan(&signals); err != nil ||
 		signals != string(mallory.user)+" "+string(m.ID)+" malformed_messages" {

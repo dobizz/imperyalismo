@@ -64,6 +64,7 @@ func (f *fakeStore) SaveChat(ctx context.Context, _ store.MatchID, user store.Us
 	f.chat.messages = append(f.chat.messages, fakeMessage{ChatMessage: m, from: user, to: other.User})
 	f.mu.Unlock()
 	if hold != nil {
+		// Ends without a limit: the test closes hold, in a bubble.
 		<-hold
 	}
 	if err := ctx.Err(); err != nil {
@@ -76,6 +77,7 @@ func (f *fakeStore) Chat(_ context.Context, _ store.MatchID, user store.UserID, 
 	f.mu.Lock()
 	hold := f.chat.holdHistory
 	if hold != nil {
+		// Ends without a limit: as above.
 		defer func() { <-hold }()
 	}
 	defer f.mu.Unlock() // Runs before the wait.

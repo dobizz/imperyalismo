@@ -188,5 +188,5 @@ func serve(t *testing.T, s *store.Store, rules match.Rules, logs *bytes.Buffer) 
 	ctx, cancel := context.WithCancel(t.Context())
 	stopped := make(chan struct{})
 	go func() { host.Run(ctx); close(stopped) }()
-	return host, func() { cancel(); <-stopped }
+	return host, func() { cancel(); wait.Receive(t, time.Minute, "the host to stop", stopped) }
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func TestRepeatedBillingEventsAreStoredOnce(t *testing.T) {
@@ -38,7 +39,7 @@ func TestRepeatedBillingEventsAreStoredOnce(t *testing.T) {
 			}
 		})
 	}
-	wg.Wait()
+	wait.Done(t, time.Minute, "the event to be stored", wg.Wait)
 	if n := count(t, pool, "billing_events"); n != 1 {
 		t.Fatalf("%d events stored, want 1", n)
 	}
@@ -88,7 +89,7 @@ func TestClaimBillingEvents(t *testing.T) {
 	for range 4 {
 		wg.Go(func() { claimed.Add(int64(len(claim(now, 5)))) })
 	}
-	wg.Wait()
+	wait.Done(t, time.Minute, "the claims", wg.Wait)
 	claimed.Add(int64(len(claim(now, 100))))
 	if claimed.Load() != 20 {
 		t.Errorf("claimed %d events, want each of the 20 due ones once", claimed.Load())

@@ -14,6 +14,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/hostile"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // asked is a request of an agent as the page of the player gets it.
@@ -188,7 +189,7 @@ func TestAnAgentCannotCede(t *testing.T) {
 			confirmed <- result
 		}()
 		told := a.says(a.open(alice, one.ID), list[0].ID, &pb.Command{Intention: &pb.Command_AcceptTreaty{AcceptTreaty: &pb.AcceptTreaty{Nation: "ming_china", Number: 1}}})
-		if result := <-confirmed; result != "accepted" || told.GetCode() != pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED {
+		if result := wait.Receive(t, arenaTime, "the answer to the page", confirmed); result != "accepted" || told.GetCode() != pb.CommandResultCode_COMMAND_RESULT_CODE_ACCEPTED {
 			t.Errorf("the page says %s, and the browser gets %v", result, told)
 		}
 		same("the player has confirmed")

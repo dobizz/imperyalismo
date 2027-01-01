@@ -305,7 +305,7 @@ func TestFloodLeavesOthersTheirLatency(t *testing.T) {
 		}
 	})
 	close(stop)
-	work.Wait()
+	wait.Done(t, time.Minute, "the flood to end", work.Wait)
 	took := time.Since(start)
 
 	t.Logf("median %v then %v, 9 in 10 within %v then %v; %d sockets, %d cut off", calm, under, calmHigh, underHigh, sockets, cutOff)
@@ -368,6 +368,7 @@ func (s *site) flood(stop, refused chan struct{}) (cutOff, sockets int) {
 			}
 		}
 		_ = conn.CloseNow()
+		// Ends without a limit: the line above closes the connection, which ends the reading.
 		if got, ok := errors.AsType[websocket.CloseError](<-closed); ok && got.Code == errFlooding.code {
 			cutOff++
 		}

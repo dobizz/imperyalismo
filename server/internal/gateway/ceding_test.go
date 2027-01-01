@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // The requests of the fake store behave like those of the database, which internal/store tests. All are for alice.
@@ -235,8 +236,7 @@ func TestCedingThatIsNotConfirmed(t *testing.T) {
 		resign := treaty(31, &pb.Command{Intention: &pb.Command_Resign{Resign: &pb.Resign{}}})
 		s.wantOrder("resign", <-s.orderSoon(resign), 0, 0, 0, ErrPlayerOnly)
 		s.wantSpent("tries cost", (<-s.orderSoon(propose(32, "ming_china", vassalage(sender)))).err, BudgetRequests, 7*time.Hour)
-		for s.gateway.config.Limits.Preview(matchID, 1) {
-		}
+		wait.UseUp(t, "the budget for previews", func() bool { return s.gateway.config.Limits.Preview(matchID, 1) })
 		s.wantSpent("too fast", (<-s.orderSoon(propose(33, "ming_china", vassalage(sender)))).err, BudgetDryRuns, previewEvery)
 		time.Sleep(time.Minute)
 		if len(s.sources()) > 0 {
@@ -357,9 +357,7 @@ func TestCedingWhenThingsFail(t *testing.T) {
 		if s.store.asked[0].State != store.RequestWaiting {
 			t.Error("the player cannot try again")
 		}
-		for s.gateway.config.Limits.Message(matchID, 1) == Allowed {
-			continue
-		}
+		wait.UseUp(t, "the budget for messages", func() bool { return s.gateway.config.Limits.Message(matchID, 1) == Allowed })
 		if result, err := s.gateway.Confirm(t.Context(), "alice", commandID(900)); err != nil || result.GetCode() != codeRateLimited {
 			t.Errorf("too many messages: %v, %v", result, err)
 		}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const unknownUser = store.UserID("00000000-0000-4000-8000-000000000000")
@@ -107,7 +108,7 @@ func TestSimultaneousFirstLoginsShareOneAccount(t *testing.T) {
 			ids[i] = user.ID
 		})
 	}
-	wg.Wait()
+	wait.Done(t, time.Minute, "the first logins", wg.Wait)
 	if distinct := len(slices.Compact(slices.Sorted(slices.Values(ids)))); distinct != 1 {
 		t.Errorf("%d accounts, want 1", distinct)
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/victory"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // lastTick is that of the matches in these tests.
@@ -170,7 +171,7 @@ func serveToTheEnd(t *testing.T, data match.Store, id store.MatchID, done func()
 	})
 	stopped := make(chan struct{})
 	go func() { host.Run(ctx); close(stopped) }()
-	defer func() { cancel(); <-stopped }()
+	defer func() { cancel(); wait.Receive(t, time.Minute, "the host to stop", stopped) }()
 	first := uint32(firstUnit(shortMatch(t)))
 	config := fullMatch()
 	nations := slices.Sorted(maps.Values(config.Seats))

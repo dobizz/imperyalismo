@@ -78,7 +78,9 @@ func TestCancelledRequests(t *testing.T) {
 				_, _ = io.WriteString(w, "internal")
 			})
 			rec := httptest.NewRecorder()
-			Middleware(logger, metrics, mux).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/x", nil))
+			wait.Done(t, time.Minute, "the answer", func() {
+				Middleware(logger, metrics, mux).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/x", nil))
+			})
 
 			// What is sent is the same for all, because nobody knows for sure that it reaches nobody.
 			if want := map[bool]int{false: fail, true: http.StatusOK}[tt.begun]; rec.Code != want || !strings.HasSuffix(rec.Body.String(), "internal") {

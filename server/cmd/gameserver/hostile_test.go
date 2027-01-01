@@ -15,6 +15,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/hostile"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // This is the hostile client of task P10-02. tests/load/README.md says what each attack does, how to run one, and what is
@@ -590,7 +591,7 @@ func replay(t *testing.T, a *arena, f *hostile.Forger) {
 	}
 	sockets := 0
 	for range cap(got) {
-		if conn := <-got; conn != nil {
+		if conn := wait.Receive(t, arenaTime, "the answer to a ticket", got); conn != nil {
 			sockets++
 			_ = conn.CloseNow()
 		}

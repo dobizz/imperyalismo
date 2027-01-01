@@ -112,7 +112,7 @@ func benchmarkSockets(b *testing.B, every int) {
 	mux := http.NewServeMux()
 	g.Register(mux)
 	server := httptest.NewServer(mux)
-	b.Cleanup(func() { cancel(); <-stopped; server.Close() })
+	b.Cleanup(func() { cancel(); wait.Receive(b, time.Minute, "the gateway to stop", stopped); server.Close() })
 	wait.Until(b, 30*time.Second, "the gateway to run", g.running)
 
 	var received atomic.Int64
@@ -139,7 +139,8 @@ func benchmarkSockets(b *testing.B, every int) {
 				received.Add(int64(len(data)))
 			}
 		}()
-		feeds, viewers = append(feeds, <-m.feeds), append(viewers, <-m.viewers)
+		feeds = append(feeds, wait.Receive(b, time.Minute, "the feed of "+key, m.feeds))
+		viewers = append(viewers, wait.Receive(b, time.Minute, "the viewer of "+key, m.viewers))
 	}
 	show := func() time.Duration {
 		start := time.Now()

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 var ceding = []string{"game:diplomacy"}
@@ -188,10 +189,11 @@ func TestLimitsOfRequests(t *testing.T) {
 	for i := range byte(8) {
 		all.Go(func() { _, err := c.ask(i + 1); results <- err })
 	}
-	all.Wait()
+	wait.Done(t, time.Minute, "the requests", all.Wait)
+	close(results)
 	refused := 0
-	for range 8 {
-		if full, ok := errors.AsType[*store.TooManyRequests](<-results); ok {
+	for err := range results {
+		if full, ok := errors.AsType[*store.TooManyRequests](err); ok {
 			refused++
 			if full.Wait < 23*time.Hour || full.Wait > 24*time.Hour { // When the first of them runs out.
 				t.Errorf("wait %v", full.Wait)
@@ -258,10 +260,11 @@ func TestChatOfAgents(t *testing.T) {
 	for range 4 {
 		all.Go(func() { _, err := say(0, "at once"); results <- err })
 	}
-	all.Wait()
+	wait.Done(t, time.Minute, "the messages", all.Wait)
+	close(results)
 	stored := 0
-	for range 4 {
-		switch err := <-results; {
+	for err := range results {
+		switch {
 		case err == nil:
 			stored++
 		case !errors.Is(err, store.ErrSaid):

@@ -12,6 +12,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // within checks that what was allowed, by its times in order, is never more than a bucket gives in any window, however long.
@@ -167,16 +168,12 @@ func TestBudgetsAreForOneSeat(t *testing.T) {
 	l, pass := testLimits()
 	kinds := []Budget{BudgetReads, BudgetActions, BudgetChat, BudgetDryRuns}
 	for _, what := range kinds {
-		for l.Agent(matchID, 1, what) == nil {
-			continue
-		}
+		wait.UseUp(t, "the budget for "+string(what), func() bool { return l.Agent(matchID, 1, what) == nil })
 	}
-	for l.AgentCall("alice-id") == 0 && l.AgentRead("alice") == 0 && l.ReadLog("alice") == 0 {
-		continue
-	}
-	for l.AgentCall("alice-id") == 0 {
-		continue
-	}
+	wait.UseUp(t, "one of the budgets of alice", func() bool {
+		return l.AgentCall("alice-id") == 0 && l.AgentRead("alice") == 0 && l.ReadLog("alice") == 0
+	})
+	wait.UseUp(t, "the budget for calls", func() bool { return l.AgentCall("alice-id") == 0 })
 	for _, key := range []seatKey{{matchID, 2}, {"match-2", 1}} {
 		for _, what := range kinds {
 			if err := l.Agent(key.match, key.seat, what); err != nil {

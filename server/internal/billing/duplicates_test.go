@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/billing/billingtest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const tillProducts = `{"products": [
@@ -162,7 +163,7 @@ func TestStartAtTheSameMoment(t *testing.T) {
 				}
 			})
 		}
-		wg.Wait()
+		wait.Done(t, time.Minute, "the payment pages", wg.Wait)
 		slices.Sort(urls)
 		if n := len(slices.Compact(urls)); n != 1 || s.count("checkouts") != 1 {
 			t.Errorf("%s: %d payment pages and %d checkouts, want one", product, n, s.count("checkouts"))
@@ -253,7 +254,7 @@ func TestDuplicatesAtTheSameMoment(t *testing.T) {
 				}
 			})
 		}
-		wg.Wait()
+		wait.Done(t, time.Minute, "the two notifications", wg.Wait)
 		// The one that had to wait for the other is looked at again.
 		s.advance(15 * time.Minute)
 		s.reconcile()

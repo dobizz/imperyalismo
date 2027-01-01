@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // ticketFor returns a store with a ticket "t" of alice, whose session is "s", for a match.
@@ -47,7 +48,7 @@ func TestTicketWorksOnce(t *testing.T) {
 			redeemed++
 		})
 	}
-	wg.Wait()
+	wait.Done(t, time.Minute, "the tickets to be used", wg.Wait)
 	if redeemed != 1 {
 		t.Errorf("redeemed %d times", redeemed)
 	}
