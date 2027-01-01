@@ -6,10 +6,12 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // logTables are those that ClearMatch empties, in the order of the fields of store.Cleared.
@@ -286,7 +288,7 @@ func TestClearMatchOnSeveralServers(t *testing.T) {
 			}
 		})
 	}
-	servers.Wait()
+	wait.Done(t, 5*time.Minute, "the servers to clear the match", servers.Wait)
 	if want := (store.Cleared{Commands: 12_000, Hashes: 12_000, Snapshots: 70, Messages: 12_001}); total != want {
 		t.Errorf("cleared %+v, want %+v", total, want)
 	}

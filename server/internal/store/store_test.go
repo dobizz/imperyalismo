@@ -9,10 +9,12 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dobizz/imperyalismo/server/internal/store/testdb"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 	"github.com/dobizz/imperyalismo/server/migrations"
 )
 
@@ -196,7 +198,7 @@ func TestConcurrentMigrationsApplyOnce(t *testing.T) {
 		m := openTestMigrator(t, databaseURL, sampleMigrations())
 		wg.Go(func() { applied[i], errs[i] = m.Up(context.Background()) })
 	}
-	wg.Wait()
+	wait.Done(t, 2*time.Minute, "the migrations", wg.Wait)
 	for _, err := range errs {
 		if err != nil {
 			t.Fatal(err)

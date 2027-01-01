@@ -33,6 +33,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // bearer adds a token to every request, as an agent does.
@@ -830,7 +831,7 @@ func agentEndpoint(t *testing.T, a *arena, f *hostile.Forger) {
 				statuses <- res.StatusCode
 			})
 		}
-		slow.Wait()
+		wait.Done(t, 2*arenaTime, "the server to end the bodies", slow.Wait) // Twice, because the connections have a limit themselves.
 		close(statuses)
 		counted := map[int]int{}
 		for status := range statuses {

@@ -103,7 +103,9 @@ func TestReadinessCancelledByTheClient(t *testing.T) {
 			}
 			s := &site{t: t, metrics: telemetry.NewMetrics()}
 			handler := telemetry.Middleware(telemetry.NewLogger(t.Output()), s.metrics, NewHandler(slow, testOrigin))
-			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, get, "/readyz", nil))
+			wait.Done(t, time.Minute, "the answer", func() {
+				handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, get, "/readyz", nil))
+			})
 			if counted := s.counted(); !strings.Contains(counted, tt.want) {
 				t.Errorf("counted %s, want %s", counted, tt.want)
 			}

@@ -23,6 +23,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // childDatabase and childMatch tell a copy of this test program that it is the server to kill.
@@ -93,7 +94,7 @@ func serve(ctx context.Context, t *testing.T, s *store.Store, id store.MatchID, 
 		}
 	}
 	cancel()
-	<-stopped
+	wait.Receive(t, time.Minute, "the host to stop", stopped)
 }
 
 // TestServerToKill is not a test of its own, but the program that TestKilledServerLosesNothing starts.
@@ -166,7 +167,8 @@ func runAndKill(t *testing.T, database string, id store.MatchID) (confirmed []st
 		confirmed = append(confirmed, lines.Text())
 	}
 	var ended *exec.ExitError
-	if err := child.Wait(); !errors.As(err, &ended) || ended.Exited() {
+	wait.Done(t, time.Minute, "the killed server to end", func() { err = child.Wait() })
+	if !errors.As(err, &ended) || ended.Exited() {
 		t.Errorf("the server was not killed: %v\n%s", err, &logs)
 	}
 	if strings.Contains(logs.String(), "level=ERROR") {

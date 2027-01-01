@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const (
@@ -218,7 +219,10 @@ func run(t *testing.T, m *memory, logs *bytes.Buffer) (r *Recorder, stop func())
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { r.Run(ctx); close(done) }()
-	return r, func() { cancel(); <-done }
+	return r, func() {
+		cancel()
+		wait.Receive(t, time.Minute, "the recorder to stop", done) // On the clock of the bubble, which its timers would move for ever.
+	}
 }
 
 func raise(r *Recorder, user store.UserID) {

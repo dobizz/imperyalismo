@@ -210,7 +210,7 @@ func TestSimultaneousLateJoinsShareNoSeat(t *testing.T) {
 	c := newClub(t)
 	m := c.begin(c.player("host"), withBots(5))
 	guests := c.players("guest", 12)
-	got := race(len(guests), func(i int) error { return c.join(guests[i], m) })
+	got := race(t, len(guests), func(i int) error { return c.join(guests[i], m) })
 	if got[nil] != 5 || got[ErrMatchFull] != 7 {
 		t.Errorf("results = %v, want 5 joins and 7 refusals", got)
 	}
@@ -239,7 +239,7 @@ func TestSimultaneousJoinsAndLeaves(t *testing.T) {
 		}
 	}
 	late := c.players("late", 4)
-	got := race(13, func(i int) error {
+	got := race(t, 13, func(i int) error {
 		switch {
 		case i < 4:
 			return c.Leave(t.Context(), guests[i], string(m.ID))

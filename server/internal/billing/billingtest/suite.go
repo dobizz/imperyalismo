@@ -294,7 +294,14 @@ func cases() []testCase {
 			for i := range 4 {
 				wg.Go(func() { s.deliver([]message{m, other}[i%2]) })
 			}
-			wg.Wait()
+			// As wait.Done, which this package may not import: TestPaymentAndMatchesShareNoCode keeps the list of what it knows short.
+			taken := make(chan struct{})
+			go func() { wg.Wait(); close(taken) }()
+			select {
+			case <-taken:
+			case <-time.After(time.Minute):
+				s.t.Fatal("still waiting for the copies to be taken after a minute")
+			}
 			s.want(true, "after copies at the same moment")
 			s.wantRows(1, "entitlements")
 			s.wantRows(2, "billing_events WHERE processed_at IS NOT NULL")

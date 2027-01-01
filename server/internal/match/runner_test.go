@@ -51,7 +51,7 @@ func (c *fakeClock) advance(d time.Duration) {
 		var waiting []timer
 		fired := false
 		for len(c.pending) > 0 {
-			t := <-c.pending
+			t := <-c.pending // Ends without a limit: only this takes from it, and it is not empty.
 			if t.at.After(c.now) {
 				waiting = append(waiting, t)
 				continue
@@ -357,6 +357,7 @@ func (*slowCommands) Release(kernel.Sequence)            {}
 
 func (s *slowCommands) Reserve(kernel.Seat, kernel.CommandID, []byte) (kernel.Receipt, bool, error) {
 	close(s.entered)
+	// Ends without a limit: the test closes release, in a bubble.
 	<-s.release
 	if s.panics {
 		panic("bug in the queue")

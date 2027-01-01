@@ -11,6 +11,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // storedMatch returns a database with one match that has left the lobby.
@@ -46,7 +47,7 @@ func launch(t *testing.T, pool *pgxpool.Pool, id store.MatchID, clock Clock) (m 
 	go func() { h.Run(ctx); close(done) }()
 	for range 3000 {
 		if m, ok := h.Match(id); ok {
-			return m, func() { cancel(); <-done }
+			return m, func() { cancel(); wait.Receive(t, time.Minute, "the host to stop", done) }
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -85,7 +86,7 @@ func TestPausedOwnerCannotWrite(t *testing.T) {
 			}
 
 			wake(t, old, stopOld)
-			<-old.Done()
+			wait.Receive(t, time.Minute, "the old owner to stop", old.Done())
 			if !errors.Is(old.Err(), store.ErrLeaseLost) {
 				t.Errorf("the old owner stopped with %v", old.Err())
 			}

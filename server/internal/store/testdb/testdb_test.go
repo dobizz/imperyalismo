@@ -14,6 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // Port 1 is reserved and has no listener.
@@ -42,13 +44,13 @@ func (f *fakeTB) Fatalf(format string, args ...any) {
 	runtime.Goexit()
 }
 
-func runNew(f *fakeTB) (databaseURL string) {
+func runNew(t *testing.T, f *fakeTB) (databaseURL string) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		databaseURL = New(f)
 	}()
-	<-done
+	wait.Receive(t, time.Minute, "New to return", done)
 	return databaseURL
 }
 
@@ -63,7 +65,7 @@ func TestNewWithoutPostgreSQL(t *testing.T) {
 			t.Setenv("TEST_DATABASE_URL", tt.url)
 			t.Setenv("CI", tt.ci)
 			f := &fakeTB{TB: t}
-			runNew(f)
+			runNew(t, f)
 			if f.outcome != tt.outcome || !strings.Contains(f.message, tt.message) {
 				t.Errorf("New() ended with %s %q, want %s %q", f.outcome, f.message, tt.outcome, tt.message)
 			}
@@ -74,7 +76,7 @@ func TestNewWithoutPostgreSQL(t *testing.T) {
 func TestDatabaseIsDropped(t *testing.T) {
 	New(t) // Skips here if PostgreSQL is absent.
 	f := &fakeTB{TB: t}
-	databaseURL := runNew(f)
+	databaseURL := runNew(t, f)
 	if err := exec(databaseURL, "SELECT 1"); err != nil {
 		t.Fatal(err)
 	}

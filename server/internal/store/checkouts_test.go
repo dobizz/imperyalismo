@@ -10,6 +10,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
 	"github.com/dobizz/imperyalismo/server/internal/store/testdb"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func newCheckout(t *testing.T, s *store.Store, user store.UserID, ref string, now time.Time) store.Checkout {
@@ -110,7 +111,7 @@ func TestPeriodsSettledTogetherDoNotOverlap(t *testing.T) {
 			}
 		})
 	}
-	wg.Wait()
+	wait.Done(t, time.Minute, "the periods to be settled", wg.Wait)
 	var last time.Time
 	if err := pool.QueryRow(t.Context(), "SELECT max(ends_at) FROM entitlements").Scan(&last); err != nil {
 		t.Fatal(err)

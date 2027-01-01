@@ -11,6 +11,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // An agent that leaves while a tool works, or before it, is neither refused nor told of an outage.
@@ -32,7 +33,7 @@ func TestAgentLeaves(t *testing.T) {
 		leave = cancel
 		r := w.post(strings.NewReader(strings.Replace(callWhoami, "whoami", tool, 1))).WithContext(ctx)
 		r.Header.Set("Authorization", "Bearer "+w.token(nil))
-		handler.ServeHTTP(httptest.NewRecorder(), r)
+		wait.Done(t, time.Minute, "the end of the call", func() { handler.ServeHTTP(httptest.NewRecorder(), r) })
 	}
 	send("wait")
 	w.server.cfg.HasAccess = func(ctx context.Context, _ store.UserID, _ time.Time) (bool, error) {

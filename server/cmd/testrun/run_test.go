@@ -119,6 +119,13 @@ type live struct {
 	said *os.File
 }
 
+// end waits for the run to end, and returns what its Wait does.
+func (l *live) end(t *testing.T) (err error) {
+	t.Helper()
+	wait.Done(t, limit, "the run to end", func() { err = l.cmd.Wait() })
+	return err
+}
+
 func (l *live) output(t *testing.T) string {
 	t.Helper()
 	text, err := os.ReadFile(l.said.Name())
@@ -148,7 +155,7 @@ func start(t *testing.T, p place) *live {
 	}
 	t.Cleanup(func() {
 		_ = syscall.Kill(-l.cmd.Process.Pid, syscall.SIGKILL)
-		_ = l.cmd.Wait()
+		_ = l.end(t)
 	})
 	wait.Until(t, limit, "the run to start", func() bool {
 		text, err := os.ReadFile(ready) //nolint:gosec // In the directory of the test.
@@ -216,7 +223,7 @@ func TestNextRunRemovesWhatADeadRunLeft(t *testing.T) {
 	for _, pid := range []int{dead.guard, dead.cmd.Process.Pid} {
 		_ = syscall.Kill(pid, syscall.SIGKILL)
 	}
-	_ = dead.cmd.Wait()
+	_ = dead.end(t)
 	// The run may have had the time to notice, or not. So leave something for certain.
 	if err := os.MkdirAll(filepath.Join(os.TempDir(), dead.name), 0o700); err != nil {
 		t.Fatal(err)
@@ -265,7 +272,7 @@ func TestRunWithoutItsGuardStops(t *testing.T) {
 	if err := syscall.Kill(l.guard, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
-	if err := l.cmd.Wait(); err == nil || !strings.Contains(l.output(t), "the run was stopped") {
+	if err := l.end(t); err == nil || !strings.Contains(l.output(t), "the run was stopped") {
 		t.Errorf("the run ended with %v and said %q", err, l.output(t))
 	}
 	l.check(t, p, false)
@@ -280,7 +287,7 @@ func TestRunWithoutItsLockStops(t *testing.T) {
 		WHERE locktype = 'advisory' AND (classid::bigint << 32 | objid::bigint) = key`, l.name).Scan(&ended); err != nil || !ended {
 		t.Fatal(ended, err)
 	}
-	if err := l.cmd.Wait(); err == nil || !strings.Contains(l.output(t), "the lock of the run broke") {
+	if err := l.end(t); err == nil || !strings.Contains(l.output(t), "the lock of the run broke") {
 		t.Errorf("the run ended with %v and said %q", err, l.output(t))
 	}
 	l.check(t, p, false)
@@ -293,7 +300,7 @@ func TestRunPassesSignalsOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ended *exec.ExitError
-	if err := l.cmd.Wait(); !errors.As(err, &ended) || ended.ExitCode() != 128+int(syscall.SIGTERM) {
+	if err := l.end(t); !errors.As(err, &ended) || ended.ExitCode() != 128+int(syscall.SIGTERM) {
 		t.Errorf("the run ended with %v and said %q", err, l.output(t))
 	}
 	l.check(t, p, false)
@@ -346,11 +353,11 @@ func TestGuard(t *testing.T) {
 	if err := in.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-end; err != nil {
+	if err := wait.Receive(t, limit, "the guard to end", end); err != nil {
 		t.Errorf("the guard ended with %v", err)
 	}
 	stop()
-	if err := <-otherEnd; err == nil {
+	if err := wait.Receive(t, limit, "the guard that is stopped to end", otherEnd); err == nil {
 		t.Error("a guard that is stopped reports no error")
 	}
 	if got, left := p.databases(t), directories(t); len(got)+len(left) > 0 {

@@ -482,7 +482,11 @@ func startServer(t *testing.T, s *memory, change func(*HostConfig)) *server {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { v.Run(ctx); close(done) }()
-	v.stop = func() { cancel(); <-done }
+	v.stop = func() {
+		cancel()
+		// Ends without a limit: the clock stands still, so a host that does not stop is a deadlock of the bubble.
+		<-done
+	}
 	synctest.Wait()
 	return v
 }

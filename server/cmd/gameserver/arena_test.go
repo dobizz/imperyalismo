@@ -629,6 +629,7 @@ func (l *line) code() websocket.StatusCode {
 
 func (l *line) hangUp() {
 	_ = l.conn.CloseNow()
+	// Ends without a limit: without the connection the reading ends, whatever the server does.
 	<-l.closed
 }
 
@@ -762,7 +763,7 @@ func (w *witness) hear(m *pb.ServerMessage, delay, skipped uint32) {
 func (w *witness) finish(t *testing.T) {
 	t.Helper()
 	close(w.stop)
-	w.work.Wait()
+	wait.Done(t, 2*arenaTime, w.name+" to stop playing", w.work.Wait) // Twice, because a message has a limit itself.
 	if w.line.ended() {
 		t.Errorf("%s was cut off: %v", w.name, w.line.end)
 	}

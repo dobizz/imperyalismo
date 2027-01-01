@@ -6,8 +6,10 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func newSchool(t *testing.T) *club {
@@ -60,7 +62,7 @@ func TestTutorialIsARealMatchOfOnePlayer(t *testing.T) {
 			}
 		})
 	}
-	all.Wait()
+	wait.Done(t, time.Minute, "the tutorials", all.Wait)
 	if ids = slices.Compact(ids); len(ids) != 1 || ids[0] == m.ID {
 		t.Errorf("bob got %v", ids)
 	}

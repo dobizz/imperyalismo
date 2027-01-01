@@ -62,13 +62,11 @@ func TestUntil(t *testing.T) {
 	}
 }
 
-// reason begins a comment right before a loop, or in its first line, that says why the loop ends without a limit.
+// reason begins a comment right before a loop or another wait, or in its first line, that says why it ends without a limit.
 const reason = "// Ends without a limit: "
 
-// endless returns the lines of the loops in a file that wait without a limit. A loop waits if it sleeps, lets a bubble settle or
-// receives from time.After. It has a limit if a condition in it reads the clock or compares what it counts, or if it is that of a
-// benchmark. This is no proof. It is to remind whoever writes such a loop.
-func endless(files *token.FileSet, file *ast.File) (lines []int) {
+// excuses returns the lines of a file that a reason is for.
+func excuses(files *token.FileSet, file *ast.File) map[int]bool {
 	excused := map[int]bool{}
 	for _, group := range file.Comments {
 		for _, c := range group.List {
@@ -78,6 +76,14 @@ func endless(files *token.FileSet, file *ast.File) (lines []int) {
 			}
 		}
 	}
+	return excused
+}
+
+// endless returns the lines of the loops in a file that wait without a limit. A loop waits if it sleeps, lets a bubble settle or
+// receives from time.After. It has a limit if a condition in it reads the clock or compares what it counts, or if it is that of a
+// benchmark. This is no proof. It is to remind whoever writes such a loop.
+func endless(files *token.FileSet, file *ast.File) (lines []int) {
+	excused := excuses(files, file)
 	ast.Inspect(file, func(n ast.Node) bool {
 		loop, ok := n.(*ast.ForStmt)
 		if !ok {
@@ -204,25 +210,39 @@ func TestEndless(t *testing.T) {
 	}
 }
 
-// No test of the server may wait in a loop without a limit. One that did ran for 25 minutes in CI and said nothing.
+// No test of the server may wait without a limit. One that did ran for 25 minutes in CI and said nothing. The helpers that tests
+// share are read too, which are the other files that import testing.
 func TestNoTestWaitsForEver(t *testing.T) {
-	read := 0
+	files, packages, read := token.NewFileSet(), map[string][]*ast.File{}, 0
 	err := filepath.WalkDir("../..", func(path string, _ fs.DirEntry, err error) error {
-		if err != nil || !strings.HasSuffix(path, "_test.go") {
+		if err != nil || !strings.HasSuffix(path, ".go") {
 			return err
 		}
-		read++
-		files := token.NewFileSet()
 		file, err := parser.ParseFile(files, path, nil, parser.ParseComments)
 		if err != nil {
 			return err
 		}
-		for _, line := range endless(files, file) {
-			t.Errorf("%s:%d waits in a loop without a limit. Use wait.Until, or say in a comment why it ends: %s...", path, line, reason)
+		if slices.ContainsFunc(file.Imports, func(i *ast.ImportSpec) bool { return i.Path.Value == `"testing"` }) || strings.HasSuffix(path, "_test.go") {
+			read++
+			packages[filepath.Dir(path)] = append(packages[filepath.Dir(path)], file)
 		}
 		return nil
 	})
 	if err != nil || read < 100 {
 		t.Errorf("%d files with tests were read, %v", read, err)
+	}
+	for _, pkg := range packages {
+		inBubble := bubbles(pkg)
+		for _, file := range pkg {
+			for use, lines := range map[string][]int{
+				"waits in a loop without a limit. Use wait.Until":         endless(files, file),
+				"waits without a limit. Use wait.Receive or wait.Done":    blocked(files, file, inBubble),
+				"asks in a loop until the answer changes. Use wait.UseUp": asking(files, file),
+			} {
+				for _, line := range lines {
+					t.Errorf("%s:%d %s, or say in a comment why it ends: %s...", files.Position(file.Pos()).Filename, line, use, reason)
+				}
+			}
+		}
 	}
 }

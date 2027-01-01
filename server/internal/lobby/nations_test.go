@@ -82,7 +82,7 @@ func TestSimultaneousClaimsForOneNation(t *testing.T) {
 	// A match has 16 seats, so 50 claims need several from each player. Every player asks for the
 	// contested nation, and only the winner may repeat it with success.
 	winners := make([]store.UserID, 50)
-	got := race(len(winners), func(i int) error {
+	got := race(t, len(winners), func(i int) error {
 		user := guests[i%len(guests)]
 		err := c.pick(user, m, "nation_01")
 		if err == nil {
@@ -116,7 +116,7 @@ func TestSimultaneousChangesOfNation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := race(40, func(i int) error {
+	got := race(t, 40, func(i int) error {
 		return c.pick(users[i%4], m, fmt.Sprintf("nation_%02d", 1+(i+i/4)%4))
 	})
 	if got[nil]+got[ErrNationTaken] != 40 {
@@ -198,7 +198,7 @@ func TestStartRacesWithJoinsAndPicks(t *testing.T) {
 		t.Fatal(err)
 	}
 	guests := c.players("guest", 10)
-	got := race(21, func(i int) error {
+	got := race(t, 21, func(i int) error {
 		switch {
 		case i < 10:
 			return c.join(guests[i], m)

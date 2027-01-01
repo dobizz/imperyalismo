@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // expire makes all leases run out.
@@ -67,7 +68,7 @@ func TestOnlyOneServerGetsAMatch(t *testing.T) {
 			claimed[i] = len(leases)
 		})
 	}
-	wg.Wait()
+	wait.Done(t, time.Minute, "the claims", wg.Wait)
 	slices.Sort(claimed)
 	if claimed[7] != 1 || claimed[6] != 0 {
 		t.Errorf("claimed %v, want one to get it", claimed)
@@ -154,7 +155,7 @@ func TestWriteDuringATakeover(t *testing.T) {
 	if err := takeover.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-result; !errors.Is(err, store.ErrLeaseLost) || count(t, pool, "match_commands") != 0 {
+	if err := wait.Receive(t, time.Minute, "the write of the old owner", result); !errors.Is(err, store.ErrLeaseLost) || count(t, pool, "match_commands") != 0 {
 		t.Errorf("error = %v, and %d commands are stored", err, count(t, pool, "match_commands"))
 	}
 }

@@ -35,7 +35,7 @@ func waits(t *testing.T, when string, answers ...<-chan ranAnswer) {
 	synctest.Wait()
 	for i, a := range answers {
 		if len(a) > 0 {
-			t.Errorf("%s: order %d has the answer %+v already", when, i, <-a)
+			t.Errorf("%s: order %d has the answer %+v already", when, i, <-a) // Ends without a limit: the answer is there.
 		}
 	}
 }

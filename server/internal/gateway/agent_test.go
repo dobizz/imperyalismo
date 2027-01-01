@@ -15,6 +15,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const (
@@ -47,6 +48,12 @@ func (s *site) wantSpent(when string, err error, budget Budget, wait time.Durati
 	if spent, ok := errors.AsType[*Spent](err); !ok || *spent != (Spent{budget, wait}) {
 		s.t.Errorf("%s: %+v, want %s and %v", when, err, budget, wait)
 	}
+}
+
+// useUp leaves nothing of a budget for the agents of alice.
+func (s *site) useUp(budget Budget) {
+	s.t.Helper()
+	wait.UseUp(s.t, "the budget for "+string(budget), func() bool { return s.gateway.config.Limits.Agent(matchID, 1, budget) == nil })
 }
 
 // rest fills all buckets, as if nobody had done anything for long.
@@ -191,9 +198,7 @@ func TestOrdersThatDoNotReachTheMatch(t *testing.T) {
 			s.rest()
 		}
 		// Once the budget is used up nothing else is looked at, or the log of the player would get an entry that nobody has paid for.
-		for s.gateway.config.Limits.Agent(matchID, 1, BudgetActions) == nil {
-			continue
-		}
+		s.useUp(BudgetActions)
 		for _, id := range []string{"", "7", FormatCommandID(kernel.CommandID{9})} {
 			c := &pb.Command{ClientCommandId: id}
 			_, err := s.gateway.Order(t.Context(), aliceAgent, c)
@@ -246,9 +251,7 @@ func TestTriesCost(t *testing.T) {
 		time.Sleep(previewEvery)
 		want("a second later", nameless, codeAccepted)
 		time.Sleep(time.Minute)
-		for s.gateway.config.Limits.Agent(matchID, 1, BudgetActions) == nil {
-			continue
-		}
+		s.useUp(BudgetActions)
 		_, err = s.try(nameless)
 		s.wantSpent("too many orders", err, BudgetActions, actionEvery)
 		time.Sleep(time.Minute)
@@ -272,6 +275,7 @@ type slowTries struct {
 }
 
 func (m slowTries) Try(context.Context, kernel.Seat, []byte) (kernel.Result, error) {
+	// Ends without a limit: the test closes hold, in a bubble.
 	<-m.hold
 	return kernel.Accepted, m.err
 }
