@@ -1,5 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
-import { compareTexts, formatNumber, t } from "../../i18n";
+import { compareTexts, formatNumber, type Line, t } from "../../i18n";
 import {
   MinorFate,
   type MinorNation,
@@ -184,8 +184,8 @@ function Favour({ minor, ...props }: PageProps & { minor: MinorNation }) {
         <>
           <p className="blocked">{t("diplomacy.itWouldNotJoinYouNow")}</p>
           <ul className="summary" aria-label={t("diplomacy.whyItWouldNotJoinYou")}>
-            {against.map((reason) => (
-              <li key={reason}>{reason}</li>
+            {against.map(({ key, text }) => (
+              <li key={key}>{text}</li>
             ))}
           </ul>
         </>
@@ -195,15 +195,23 @@ function Favour({ minor, ...props }: PageProps & { minor: MinorNation }) {
 }
 
 /** What the player can see that keeps a minor nation from joining, whatever its favour is. */
-function obstacles({ nation }: MinorNation, props: PageProps): string[] {
+function obstacles({ nation }: MinorNation, props: PageProps): Line[] {
   const { relations, own, economy, catalogue } = props;
   const least = catalogue.minor?.reputation ?? 0;
   return [
-    isWarWith(nation, props) && t("diplomacy.youAreAtWarWithIt"),
-    economy?.finances.stage === SolvencyStage.BANKRUPT && t("diplomacy.yourNationIsBankrupt"),
-    (relations.get(own)?.reputation ?? least) < least &&
-      t("diplomacy.yourReputationIsBelow", { least }),
-    (relations.get(nation)?.relation ?? 0) < 0 && t("diplomacy.yourRelationWithItIsNegative"),
+    isWarWith(nation, props) && { key: "war", text: t("diplomacy.youAreAtWarWithIt") },
+    economy?.finances.stage === SolvencyStage.BANKRUPT && {
+      key: "bankrupt",
+      text: t("diplomacy.yourNationIsBankrupt"),
+    },
+    (relations.get(own)?.reputation ?? least) < least && {
+      key: "reputation",
+      text: t("diplomacy.yourReputationIsBelow", { least }),
+    },
+    (relations.get(nation)?.relation ?? 0) < 0 && {
+      key: "relation",
+      text: t("diplomacy.yourRelationWithItIsNegative"),
+    },
   ].filter((reason) => reason !== false);
 }
 

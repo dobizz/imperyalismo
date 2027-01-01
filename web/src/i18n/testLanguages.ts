@@ -15,12 +15,15 @@ const changed = (change: (text: string, key: string) => string): Messages =>
     ]),
   ) as unknown as Messages;
 
+/** Every text without values is the same word. */
+export const ONE_WORD = changed((text) => (text.includes("{") ? text : "Word"));
+
 /** What a test can be run in, each with its name. */
 export const TEST_LANGUAGES: readonly (readonly [name: string, messages: Messages])[] = [
   ["the pseudo-language", pseudo(en)],
   // "Economy" on a button and "Economy" in a list are then two words.
   ["a language with other words for each text", changed((text, key) => `${text} <${key}>`)],
-  ["a language with one word for all", changed((text) => (text.includes("{") ? text : "Word"))],
+  ["a language with one word for all", ONE_WORD],
 ];
 
 /** Uses these messages until `loadTexts(SOURCE)`. Texts that a module keeps from its start stay English. */

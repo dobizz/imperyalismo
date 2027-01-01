@@ -26,6 +26,12 @@ export type PlainKey = {
   [Key in MessageKey]: keyof ValuesOf<TextOf<Key>> extends never ? Key : never;
 }[MessageKey];
 
+/** A text of a list. Its key is the key of React as well: two texts can be the same in another language, and keys never are. */
+export interface Line {
+  readonly key: string;
+  readonly text: string;
+}
+
 const STORED = "language";
 
 let language = SOURCE;

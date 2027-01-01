@@ -1,6 +1,6 @@
 /** Says in plain words what standing orders want, do and risk. All words of the feature about rules are here. */
 
-import { formatChoice, formatFacts, formatNumber, inText, t } from "../../i18n";
+import { formatChoice, formatFacts, formatNumber, inText, type PlainKey, t } from "../../i18n";
 import {
   CommandResultCode,
   PreviewResultCode,
@@ -334,43 +334,40 @@ export function describePreview(
 const PACTS = [TreatyTermKind.DEFENSIVE_PACT, TreatyTermKind.ALLIANCE];
 
 /** What a rule can lead to that the player may not expect, see "What these rules risk" in docs/design/gameplay.md. */
-export function risksOf(kind: StandingRule["kind"]): string[] {
-  const risks: string[] = [];
-  const add = (applies: boolean, risk: string) => applies && risks.push(risk);
+export function risksOf(kind: StandingRule["kind"]): PlainKey[] {
+  const risks: PlainKey[] = [];
+  const add = (applies: boolean, risk: PlainKey) => applies && risks.push(risk);
   if (kind.case === "recruit") {
-    add(true, t("orders.itReplacesUnitsThatMarchAway"));
+    add(true, "orders.itReplacesUnitsThatMarchAway");
   }
   if (kind.case === "stance") {
-    add(true, t("orders.whileItIsOnItOverrides"));
+    add(true, "orders.whileItIsOnItOverrides");
   }
   if (kind.case === "fallBack" && kind.value.strengthPercent !== 0) {
-    add(true, t("orders.theEnemyCanStillStrikeUnits"));
+    add(true, "orders.theEnemyCanStillStrikeUnits");
   }
   if (kind.case === "answerProposals" && kind.value.answer === RuleAnswer.ACCEPT) {
     const { terms, nation } = kind.value;
     const pact = PACTS.some((term) => terms.includes(term));
-    add(pact, t("orders.aDefensivePactOrAnAlliance"));
-    add(
-      pact || terms.includes(TreatyTermKind.NON_AGGRESSION_PACT),
-      t("orders.eachPactDelaysAWarOf"),
-    );
-    add(terms.includes(TreatyTermKind.ALLIANCE), t("orders.anAllySeesAllThatYou"));
-    add(terms.includes(TreatyTermKind.PEACE), t("orders.peaceGivesBackAllLandThat"));
-    add(terms.includes(TreatyTermKind.EMBASSY), t("orders.anEmbassyShowsRoughFiguresAbout"));
+    add(pact, "orders.aDefensivePactOrAnAlliance");
+    add(pact || terms.includes(TreatyTermKind.NON_AGGRESSION_PACT), "orders.eachPactDelaysAWarOf");
+    add(terms.includes(TreatyTermKind.ALLIANCE), "orders.anAllySeesAllThatYou");
+    add(terms.includes(TreatyTermKind.PEACE), "orders.peaceGivesBackAllLandThat");
+    add(terms.includes(TreatyTermKind.EMBASSY), "orders.anEmbassyShowsRoughFiguresAbout");
     add(!nation && terms.length > 0, ANYBODY);
   }
   if (kind.case === "answerCalls") {
     const { answer, attacked, nation } = kind.value;
     const joins = answer === RuleAnswer.ACCEPT;
-    add(joins, t("orders.aJoinedCallIsAWar"));
-    add(joins && !attacked, t("orders.thisAlsoTakesYouIntoEvery"));
+    add(joins, "orders.aJoinedCallIsAWar");
+    add(joins && !attacked, "orders.thisAlsoTakesYouIntoEvery");
     add(joins && !nation, ANYBODY);
-    add(answer === RuleAnswer.REFUSE, t("orders.toRefuseACallThatBinds"));
+    add(answer === RuleAnswer.REFUSE, "orders.toRefuseACallThatBinds");
   }
   return risks;
 }
 
-const ANYBODY = t("orders.aGoodRelationCanBeMade");
+const ANYBODY = "orders.aGoodRelationCanBeMade";
 
 /** A warning if rules that are on accept pacts and join calls, or nothing. */
 export function describeChain(kinds: readonly StandingRule["kind"][]): string {

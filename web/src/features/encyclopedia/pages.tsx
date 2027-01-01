@@ -1,5 +1,5 @@
 import { type ReactNode, useId } from "react";
-import { formatFacts, t } from "../../i18n";
+import { formatFacts, type Line, t } from "../../i18n";
 import { formatAmount, formatMoney } from "../economy/amounts";
 import { type Amount, amounts, type Catalogue, joined } from "../economy/catalogue";
 import { describeWork } from "../economy/words";
@@ -104,24 +104,39 @@ function GoodPage({ id, catalogue, records }: PageProps) {
   ];
   const changes = [...catalogue.knowledge.techs.values()].flatMap(({ key, name, effects }) => {
     const own = effects.filter((effect) => effect.kind === "output" && effect.good === id);
-    return own.map((effect) => ({
-      key,
-      words: t("encyclopedia.changeBy", { name, effect: describeEffect(effect, catalogue) }),
+    return own.map((effect, i) => ({
+      key: `${key} ${i}`,
+      text: t("encyclopedia.changeBy", { name, effect: describeEffect(effect, catalogue) }),
     }));
   });
   const makers = workOf("outputs");
   const users = workOf("inputs");
-  const uses = [
-    good.tier === "food" && t("encyclopedia.peopleAndUnitsEatIt"),
-    good.luxury && t("encyclopedia.artisansAndMastersConsumeItAs"),
-    coin > 0 && t("encyclopedia.itBecomesMoneyForEachUnit", { coin: formatMoney(BigInt(coin)) }),
-    good.research && t("encyclopedia.researchUsesItUp"),
-    built.length > 0 && t("encyclopedia.building", { built: joined(built) }),
-    recruited.length > 0 &&
-      t("encyclopedia.recruitingBeforeTechnologiesChangeIt", { recruited: joined(recruited) }),
-    supplied.length > 0 &&
-      t("encyclopedia.suppliesOfAUnitEachMinute", { supplied: joined(supplied) }),
-    trained.length > 0 && t("encyclopedia.training", { trained: joined(trained) }),
+  const uses: Line[] = [
+    good.tier === "food" && { key: "food", text: t("encyclopedia.peopleAndUnitsEatIt") },
+    good.luxury && { key: "luxury", text: t("encyclopedia.artisansAndMastersConsumeItAs") },
+    coin > 0 && {
+      key: "money",
+      text: t("encyclopedia.itBecomesMoneyForEachUnit", { coin: formatMoney(BigInt(coin)) }),
+    },
+    good.research && { key: "research", text: t("encyclopedia.researchUsesItUp") },
+    built.length > 0 && {
+      key: "building",
+      text: t("encyclopedia.building", { built: joined(built) }),
+    },
+    recruited.length > 0 && {
+      key: "recruiting",
+      text: t("encyclopedia.recruitingBeforeTechnologiesChangeIt", {
+        recruited: joined(recruited),
+      }),
+    },
+    supplied.length > 0 && {
+      key: "supplies",
+      text: t("encyclopedia.suppliesOfAUnitEachMinute", { supplied: joined(supplied) }),
+    },
+    trained.length > 0 && {
+      key: "training",
+      text: t("encyclopedia.training", { trained: joined(trained) }),
+    },
   ].filter((use) => use !== false);
   return (
     <>
@@ -138,8 +153,8 @@ function GoodPage({ id, catalogue, records }: PageProps) {
       <Section title={t("encyclopedia.whatUsesIt")}>
         <WorkList list={users} good="" catalogue={catalogue} />
         <ul className="summary">
-          {uses.map((use) => (
-            <li key={use}>{use}</li>
+          {uses.map(({ key, text }) => (
+            <li key={key}>{text}</li>
           ))}
         </ul>
         {users.length + uses.length === 0 && <p>{t("encyclopedia.nothingItCanBeTraded")}</p>}
@@ -147,8 +162,8 @@ function GoodPage({ id, catalogue, records }: PageProps) {
       {changes.length > 0 && (
         <Section title={t("encyclopedia.technologies")}>
           <ul className="summary">
-            {changes.map(({ key, words }) => (
-              <li key={key}>{words}</li>
+            {changes.map(({ key, text }) => (
+              <li key={key}>{text}</li>
             ))}
           </ul>
         </Section>
@@ -324,10 +339,10 @@ function TechnologyPage({ id, catalogue, records }: PageProps) {
       <Section title={t("encyclopedia.whatItDoes")}>
         {tech.effects.length > 0 ? (
           <ul className="summary">
-            {tech.effects.map((effect) => {
-              const words = describeEffect(effect, catalogue);
-              return <li key={words}>{words}</li>;
-            })}
+            {tech.effects.map((effect, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: effects have only their place, and two can read the same.
+              <li key={i}>{describeEffect(effect, catalogue)}</li>
+            ))}
           </ul>
         ) : (
           <p>{t("encyclopedia.itChangesNoNumbers")}</p>

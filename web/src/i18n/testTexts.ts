@@ -18,7 +18,7 @@ const ATTRIBUTES = [
 /** Unicode tags mark names, see names.ts. */
 const TAGS = /[\u{E0000}-\u{E007F}]|\u{E0001}/gu;
 const HAS_WORD = /\p{L}{2}/u;
-const bare = (text: string) => text.replace(TAGS, "");
+export const bare = (text: string) => text.replace(TAGS, "");
 
 /** What tests make up as content although a word of it stands in the source too: keys of the content, and what players wrote. */
 const CONTENT: ReadonlySet<string> = new Set([
@@ -28,7 +28,8 @@ const CONTENT: ReadonlySet<string> = new Set([
   "<script>alert(1)</script> https://evil.example **bold**",
 ]);
 
-const heard = new Set<string>();
+/** Every text that this file of tests has made so far. */
+export const heard: ReadonlySet<string> & { add: (text: string) => void } = new Set<string>();
 const literals = new Set(inject("literals"));
 
 /** What is left of a text without all that was heard, the longest first. */

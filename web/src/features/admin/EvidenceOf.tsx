@@ -15,16 +15,6 @@ export function EvidenceOf({ account, match }: { account: string; match: MatchRe
       <p role="alert">{problemText(error)}</p>
     );
   }
-  const commands = data.commands.map((c) =>
-    t("admin.ordersByFromTickTo", {
-      count: c.count,
-      source: c.source,
-      from: String(c.first_tick),
-      since: moment(c.first_at),
-      to: String(c.last_tick),
-      until: moment(c.last_at),
-    }),
-  );
   return (
     <section aria-label={t("admin.evidenceFrom", { name: match.name })}>
       <p>
@@ -41,8 +31,17 @@ export function EvidenceOf({ account, match }: { account: string; match: MatchRe
       </p>
       {data.log_gone && <p>{t("admin.theOrdersAndMessagesWereRemoved")}</p>}
       <ul>
-        {commands.map((text) => (
-          <li key={text}>{text}</li>
+        {data.commands.map((c) => (
+          <li key={c.source}>
+            {t("admin.ordersByFromTickTo", {
+              count: c.count,
+              source: c.source,
+              from: String(c.first_tick),
+              since: moment(c.first_at),
+              to: String(c.last_tick),
+              until: moment(c.last_at),
+            })}
+          </li>
         ))}
       </ul>
       {!data.log_gone && (

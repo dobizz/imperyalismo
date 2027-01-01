@@ -43,15 +43,17 @@ test.each([
 });
 
 test("says what a product gives, and more of premium only with premium", () => {
-  expect(gifts([{ key: "infinite_match", item: "" }]).join()).toMatch(
-    "Up to 6 active matches at once",
-  );
+  expect(
+    gifts([{ key: "infinite_match", item: "" }])
+      .map(({ text }) => text)
+      .join(),
+  ).toMatch("Up to 6 active matches at once");
   expect(
     gifts([
       { key: "mcp_access", item: "" },
       { key: "cosmetic", item: "flag" },
       { key: "new_thing", item: "" },
-    ]),
+    ]).map(({ text }) => text),
   ).toEqual(["Connect an AI agent", "Cosmetic: flag", "new_thing"]);
 });
 

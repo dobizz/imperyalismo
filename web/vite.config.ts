@@ -25,9 +25,13 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // Every text in every test comes from the translation files, and every name opens its page.
+    // Every text in every test comes from the translation files, and every name opens its page. No key of React is a text.
     globalSetup: ["src/i18n/check/setupLiterals.ts"],
-    setupFiles: ["src/i18n/testTexts.ts", "src/features/encyclopedia/testNames.ts"],
+    setupFiles: [
+      "src/i18n/testTexts.ts",
+      "src/i18n/testKeys.ts",
+      "src/features/encyclopedia/testNames.ts",
+    ],
     // Otherwise style sheets read as empty, and app.css.test.ts could not check the colors.
     css: true,
     coverage: {

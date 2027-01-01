@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { expect, test } from "vitest";
+import { t } from "../../i18n";
 import {
   CommandResultCode,
   PreviewResultCode,
@@ -240,7 +241,10 @@ test("a preview tells the cost, the rest and why nothing happens", () => {
 });
 
 test("rules say what they risk", () => {
-  const risks = (kind: SentKind) => risksOf(made(kind)).join(" ");
+  const risks = (kind: SentKind) =>
+    risksOf(made(kind))
+      .map((risk) => t(risk))
+      .join(" ");
   expect(risks(train)).toBe("");
   expect(risks({ case: "recruit", value: { unit: "archers" } })).toContain("march away");
   expect(risks({ case: "stance", value: { scope: land } })).toContain("overrides");
