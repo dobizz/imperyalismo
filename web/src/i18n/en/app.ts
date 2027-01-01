@@ -14,8 +14,6 @@ export const app = {
   thereIsNoSuchPage: "There is no such page",
   signOut: "Sign out",
   signingOutDidNotWorkPlease: "Signing out did not work. Please try again.",
-  theServerAnswered: "the server answered {code}",
-  retryAfter: "Retry-After",
   titleOf: "{page} – Imperyalismo",
   skipToTheContent: "Skip to the content",
 } as const;

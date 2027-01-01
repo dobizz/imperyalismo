@@ -18,6 +18,8 @@ export interface Literal {
   readonly around: readonly string[];
   /** The function that it is given to, or the attribute, property or constructor that it is for. */
   readonly of: string;
+  /** For the key of a text, what the text itself is given to, in the same way. */
+  readonly textFor: string;
 }
 
 interface Node {
@@ -89,18 +91,29 @@ export function literalsOf(file: string, source: string): Literal[] {
           inside.findIndex((one) => ENDS.test(one.node.type)),
         ),
       );
-      const to = near.find(
-        (one) =>
-          (/^(Call|New)Expression$/.test(one.node.type) && one.part === "arguments") ||
-          /^(JSXAttribute|Property)$/.test(one.node.type),
-      )?.node;
+      const [of = "", next = ""] = near
+        .filter(
+          (one) =>
+            (/^(Call|New)Expression$/.test(one.node.type) && one.part === "arguments") ||
+            /^(JSXAttribute|Property)$/.test(one.node.type),
+        )
+        .map(({ node: to }) =>
+          // What is given to `super` is for the class above, such as "Error".
+          isNode(to.callee) && to.callee.type === "Super"
+            ? wordOf(
+                inside.find((one) => /^Class(Declaration|Expression)$/.test(one.node.type))?.node
+                  .superClass,
+              )
+            : wordOf(to.callee ?? to.name ?? to.key),
+        );
       found.push({
         file,
         kind: node.type,
         line: source.slice(0, node.start).split("\n").length,
         text,
         around: near.map((one) => one.node.type),
-        of: to ? wordOf(to.callee ?? to.name ?? to.key) : "",
+        of,
+        textFor: of === "t" ? next : "",
       });
     }
     for (const [part, value] of Object.entries(node)) {
@@ -122,9 +135,21 @@ export const allLiterals = (root: string): Literal[] =>
 /** Attributes that a player reads or hears. */
 const READ =
   /^(title|alt|placeholder|label|summary|aria-(label|description|valuetext|roledescription|placeholder))$/;
-/** What these take is for the browser, the server or developers, whatever it looks like. */
-const CODE =
-  /^(t|className|id|htmlFor|rel|aria-(describedby|labelledby|controls|owns)|border|outline|d|viewBox|points|key|fontFamily|RegExp|request|\w*Error|console\.\w+|.*\.(querySelector(All)?|matches|closest|matchMedia|getContext|test))$/;
+/**
+ * What these take is for the browser, the server or developers, whatever it looks like. It stands in the source, and no text
+ * for players may go there.
+ */
+const CODE = new RegExp(
+  `^(${[
+    "t|className|id|htmlFor|rel|aria-(describedby|labelledby|controls|owns)|border|outline|d|viewBox|points|key|fontFamily",
+    // The protocol: addresses, and the names and values of headers.
+    "request|(.*\\.)?fetch|URL|URLSearchParams|WebSocket|Headers|(.*\\.)?headers\\.(get|has|set|append|delete)",
+    "RegExp|\\w*Error|console\\.\\w+|(.*\\.)?(add|remove)EventListener|(Custom)?Event",
+    "(.*\\.)?(local|session)Storage\\.(get|set|remove)Item",
+    ".*\\.(querySelector(All)?|getElementById|matches|closest|matchMedia|getContext|test)",
+  ].join("|")})$`,
+  "s",
+);
 /** Two words, or one with a capital letter. */
 const WORDS = /\p{L}{2,}[,:;]?\s+\p{L}{2,}|^\P{L}*\p{Lu}\p{Ll}/u;
 
@@ -138,6 +163,9 @@ export function isText({ kind, text, around, of }: Literal): boolean {
   }
   return !CODE.test(of) && WORDS.test(text);
 }
+
+/** Whether this is the key of a text for players that is used as something else, which a translation would break. */
+export const isTextInCode = ({ textFor }: Literal): boolean => CODE.test(textFor);
 
 /** Whether the screen would show this as it is written here, if the code put it there by mistake. */
 export const isShownAsIs = ({ of }: Literal): boolean => !CODE.test(of);

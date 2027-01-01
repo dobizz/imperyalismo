@@ -1,5 +1,4 @@
 import { type Cameras, type GameObjects, Scene, type Types } from "phaser";
-import { t } from "../i18n";
 import { type AssetName, assetUrl, MANIFEST_URL, type Manifest } from "./assets";
 import type { EventBridge, GameEvents } from "./bridge";
 import {
@@ -235,7 +234,7 @@ export class MapScene extends Scene {
   }
 
   preload(): void {
-    this.load.on("loaderror", () => this.#fail(t("map.anAssetIsMissing")));
+    this.load.on("loaderror", () => this.#fail(new Error("an asset is missing")));
     this.load.on("filecomplete-json-manifest", (_key: string, _type: string, files: Manifest) => {
       for (const terrain of TERRAINS) {
         this.load.svg(tileName(terrain), assetUrl(files, tileName(terrain)));
