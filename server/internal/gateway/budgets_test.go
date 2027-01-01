@@ -144,7 +144,7 @@ func TestAFloodOfAgentsIsNoFasterThanABrowser(t *testing.T) {
 				t.Errorf("order %d of the browser: %v", n, got)
 			}
 		}
-		agents.Wait()
+		wait.Done(t, time.Minute, "the agents to end their orders", agents.Wait)
 		fromAgents, fromBrowser := 0, 0
 		for _, source := range s.sources() {
 			if source == store.SourceMCP {
@@ -237,7 +237,7 @@ func TestAFullMatchSaysWhenToTryAgain(t *testing.T) {
 		}
 		refused := 0
 		for _, answer := range answers {
-			if got := <-answer; got.err != nil {
+			if got := wait.Receive(s.t, time.Minute, "the answer to an order", answer); got.err != nil {
 				refused++
 				s.wantSpent("one too many", got.err, BudgetActions, time.Second)
 			} else if got.result.GetCode() != codeAccepted {

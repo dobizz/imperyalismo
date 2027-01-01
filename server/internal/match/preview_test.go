@@ -5,9 +5,11 @@ import (
 	"errors"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 type previewRun = func() (*pb.OrdersPreview, error)
@@ -70,7 +72,7 @@ func TestPreviewDoesNotHoldUpTheMatch(t *testing.T) {
 					if request.GetNonce() == 1 {
 						t.Error("worked out for nobody")
 					}
-					<-hold
+					held(hold)
 					return &pb.OrdersPreview{}, nil
 				}, true, nil
 			}
@@ -85,7 +87,7 @@ func TestPreviewDoesNotHoldUpTheMatch(t *testing.T) {
 		g.wantTick(t, 1)
 		g.stop(t) // Does not wait for it either.
 		close(hold)
-		if err := <-done; err != nil {
+		if err := wait.Receive(t, time.Minute, "the preview", done); err != nil {
 			t.Errorf("a preview that outlived the match: %v", err)
 		}
 	})

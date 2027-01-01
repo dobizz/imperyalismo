@@ -37,7 +37,8 @@ func Until(t testing.TB, limit time.Duration, what string, happened func() bool,
 }
 
 // Receive returns what comes from a channel, or the zero value once that is closed. After the limit it ends the test, and says what
-// it has waited for. Like Fatalf it is only for the goroutine of the test.
+// it has waited for. Like Fatalf it is only for the goroutine of the test. In a bubble of testing/synctest the limit is on its clock, so
+// it costs no time, and it ends also a wait beside a timer that goes on for ever.
 func Receive[T any](t testing.TB, limit time.Duration, what string, from <-chan T) (got T) {
 	t.Helper()
 	timer := time.NewTimer(limit)

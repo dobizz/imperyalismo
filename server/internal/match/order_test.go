@@ -6,10 +6,12 @@ import (
 	"slices"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 type ranAnswer struct {
@@ -138,7 +140,7 @@ func TestOrderAtTheEnd(t *testing.T) {
 		}
 		g.pass(2)
 		wantRan(t, "in the last tick", last, Ran{kernel.CommandID{1}, 5, kernel.Accepted}, nil)
-		<-g.Done()
+		wait.Receive(t, time.Minute, "the match to end", g.Done())
 	})
 }
 
@@ -160,7 +162,7 @@ func TestOrderAsksForTheGrantOnce(t *testing.T) {
 			g.pass(1)
 		}
 		synctest.Wait()
-		if got := <-second; got.err != nil || got.ran.Result != kernel.Accepted {
+		if got := wait.Receive(t, time.Minute, "the answer to the second order", second); got.err != nil || got.ran.Result != kernel.Accepted {
 			t.Errorf("after a failed write: %+v", got)
 		}
 		if !slices.Equal(asked, []bool{true, true, false}) {
@@ -179,7 +181,7 @@ func TestARefusedOrderStaysRefused(t *testing.T) {
 		for i := range hold {
 			hold[i] = make(chan struct{})
 		}
-		g.log.before = func(write int) error { <-hold[min(write, 3)]; return nil }
+		g.log.before = func(write int) error { held(hold[min(write, 3)]); return nil }
 		g.log.refuses = func(c store.Command) bool { return c.Agent != nil }
 		first := g.send(t.Context(), 1, 1) // Alone in the first write, so the next two are together in the second.
 		late, refused := g.send(t.Context(), 1, 2), g.orderAs(t.Context(), 1, 3)
@@ -190,7 +192,7 @@ func TestARefusedOrderStaysRefused(t *testing.T) {
 		wantRan(t, "the order", refused, Ran{}, ErrRefused)
 		close(hold[3])
 		synctest.Wait()
-		if a, b := <-first, <-late; a.err != nil || b.err != nil {
+		if a, b := wait.Receive(t, time.Minute, "the first answer", first), wait.Receive(t, time.Minute, "the late answer", late); a.err != nil || b.err != nil {
 			t.Errorf("the other commands: %v, %v", a.err, b.err)
 		}
 		if slices.ContainsFunc(g.log.stored, func(c store.Command) bool { return c.Source == store.SourceMCP }) || g.log.writes != 3 {
@@ -222,7 +224,7 @@ func TestAnOrderSendsTheCaretakerAway(t *testing.T) {
 			t.Errorf("after the order: dismissed %d times, %v, away %v", gone, err, g.Away(1))
 		}
 		g.pass(5)
-		<-g.orderAs(t.Context(), 1, 1) // A repeat is no new contact.
+		wait.Receive(t, time.Minute, "the answer to a repeat", g.orderAs(t.Context(), 1, 1)) // A repeat is no new contact.
 		g.pass(4)
 		if g.Away(1) {
 			t.Error("away too soon after the order")
@@ -344,7 +346,7 @@ func TestARestartKnowsTheOrdersOfAgents(t *testing.T) {
 		}()
 		synctest.Wait()
 		v.ticks(2)
-		if err := <-done; err != nil {
+		if err := wait.Receive(t, time.Minute, "the answer to the order", done); err != nil {
 			t.Fatal(err)
 		}
 		v.stop()

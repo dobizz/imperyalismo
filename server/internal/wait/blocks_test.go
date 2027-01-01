@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -46,6 +45,7 @@ func TestDone(t *testing.T) {
 			said  string
 		}{
 			{"later", func() { time.Sleep(time.Second) }, time.Second, ""},
+			// Ends without a limit: the test closes never.
 			{"never", func() { <-never }, time.Minute, "still waiting for the server to stop after 1m0s"},
 		} {
 			start := time.Now()
@@ -89,52 +89,17 @@ func ending(t *testing.T, part func(t testing.TB)) string {
 	return f.said
 }
 
-// bubbles returns the functions of a package, such as inBubble, that run the function they are given in a bubble of
-// testing/synctest.
-func bubbles(pkg []*ast.File) (names []string) {
-	for _, file := range pkg {
-		for _, d := range file.Decls {
-			function, ok := d.(*ast.FuncDecl)
-			if !ok || function.Body == nil {
-				continue
-			}
-			given := map[string]bool{}
-			for _, p := range function.Type.Params.List {
-				if _, ok := p.Type.(*ast.FuncType); ok {
-					for _, name := range p.Names {
-						given[name.Name] = true
-					}
-				}
-			}
-			ast.Inspect(function.Body, func(n ast.Node) bool {
-				if on, name := called(n); on != "synctest" || name != "Test" {
-					return true
-				}
-				ast.Inspect(n, func(n ast.Node) bool {
-					if call, ok := n.(*ast.CallExpr); ok {
-						if x, ok := call.Fun.(*ast.Ident); ok && given[x.Name] {
-							names = append(names, function.Name.Name)
-						}
-					}
-					return true
-				})
-				return true
-			})
-		}
-	}
-	return names
-}
-
 // blocked returns the lines of a file where a test blocks without a limit: where it receives from a channel outside of a select, or
 // calls the Wait of a wait group or a process. It leaves out
 //
-//   - what is written in a bubble. There a wait that cannot end is a deadlock, which ends the test, unless a timer goes on for ever;
 //   - other goroutines, because whoever waits for them has a limit, and what Done calls;
 //   - <-time.After(...), which ends, and <-ctx.Done(), with which a stand-in waits until its caller gives up.
 //
-// Like endless it goes by names and sees no types, so it does not know that a helper is called in bubbles only, and does not see a
-// range over a channel or a select that lacks a case for the limit.
-func blocked(files *token.FileSet, file *ast.File, inBubble []string) (lines []int) {
+// What is written in a bubble of testing/synctest counts too. There a wait that cannot end is a deadlock, which ends the test, but not
+// if a timer goes on for ever, such as that of a match. A limit in a bubble is on its clock and costs no time.
+//
+// Like endless it goes by names and sees no types, and does not see a range over a channel or a select that lacks a case for the limit.
+func blocked(files *token.FileSet, file *ast.File) (lines []int) {
 	excused := excuses(files, file)
 	var look func(n ast.Node) bool
 	parts := func(nodes ...ast.Node) {
@@ -177,11 +142,8 @@ func blocked(files *token.FileSet, file *ast.File, inBubble []string) (lines []i
 			}
 		case *ast.CallExpr:
 			on, name := called(x)
-			if f, ok := x.Fun.(*ast.Ident); ok && slices.Contains(inBubble, f.Name) {
-				return others(x)
-			}
 			switch {
-			case on == "synctest" && name == "Test", on == "wait" && name == "Done", name == "Go":
+			case on == "wait" && name == "Done", name == "Go":
 				return others(x)
 			case name == "Wait" && on != "synctest" && len(x.Args) == 0:
 				note(x)
@@ -235,13 +197,11 @@ func asking(files *token.FileSet, file *ast.File) (lines []int) {
 	return lines
 }
 
-// parsed returns a file with statements in a function, and with the helper inBubble.
+// parsed returns a file with statements in a function.
 func parsed(t *testing.T, statements string) (*token.FileSet, *ast.File) {
 	t.Helper()
 	files := token.NewFileSet()
 	file, err := parser.ParseFile(files, "", `package p
-func inBubble(t *testing.T, test func(t *testing.T)) { synctest.Test(t, func(t *testing.T) { test(t) }) }
-func twice(t *testing.T, test func(t *testing.T)) { synctest.Test(t, func(t *testing.T) {}); test(t) }
 func f() {
 `+statements+"\n}", parser.ParseComments)
 	if err != nil {
@@ -263,9 +223,10 @@ func TestBlocked(t *testing.T) {
 		{"waits for a match", "<-match.Done()", true},
 		{"waits for a wait group", "all.Wait()", true},
 		{"waits for a process", "err := l.cmd.Wait()", true},
-		{"receives after a bubble", "synctest.Test(t, func(t *testing.T) {}); <-done", true},
+		{"receives in a bubble", "synctest.Test(t, func(t *testing.T) { <-done })", true},
+		{"receives in a bubble of a helper", "inBubble(t, func(t *testing.T) { <-done })", true},
+		{"waits for a wait group in a bubble", "synctest.Test(t, func(t *testing.T) { all.Wait() })", true},
 		{"receives in a subtest", "t.Run(name, func(t *testing.T) { <-done })", true},
-		{"receives in what only looks like a bubble", "twice(t, func(t *testing.T) { <-done })", true},
 		{"receives what it starts something with", "go run(<-first)", true},
 		{"has another reason", "<-done // It ends.", true},
 
@@ -276,8 +237,8 @@ func TestBlocked(t *testing.T) {
 		{"sleeps", "<-time.After(1)", false},
 		{"is a stand-in", "<-ctx.Done()", false},
 		{"is a handler", "<-r.Context().Done()", false},
-		{"is in a bubble", "synctest.Test(t, func(t *testing.T) { <-done; all.Wait() })", false},
-		{"is in a bubble of a helper", "inBubble(t, func(t *testing.T) { <-done })", false},
+		{"has a limit in a bubble", `synctest.Test(t, func(t *testing.T) { wait.Receive(t, 1, "it", done) })`, false},
+		{"is another goroutine in a bubble", "synctest.Test(t, func(t *testing.T) { go func() { <-start }() })", false},
 		{"lets a bubble settle", "synctest.Wait()", false},
 		{"is another goroutine", "go func() { <-start }()", false},
 		{"is a goroutine of a wait group", "all.Go(func() { <-start })", false},
@@ -285,7 +246,7 @@ func TestBlocked(t *testing.T) {
 		{"is excused in its line", "<-done " + reason + "the test closes it.", false},
 	} {
 		files, file := parsed(t, c.code)
-		if got := len(blocked(files, file, bubbles([]*ast.File{file}))) > 0; got != c.want {
+		if got := len(blocked(files, file)) > 0; got != c.want {
 			t.Errorf("code that %s: blocked = %v, want %v", c.name, got, c.want)
 		}
 	}

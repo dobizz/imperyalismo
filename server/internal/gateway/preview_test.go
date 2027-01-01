@@ -13,6 +13,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const (
@@ -154,7 +155,7 @@ func TestPreviewOfAPlayerWhoLeaves(t *testing.T) {
 }
 
 func TestPreviewDuringAShutdown(t *testing.T) {
-	inBubble(t, func(_ *testing.T, s *site) {
+	inBubble(t, func(t *testing.T, s *site) {
 		s.slowPreviews(nil)
 		p, _ := s.join("alice")
 		p.say(askPreview(1))
@@ -162,7 +163,7 @@ func TestPreviewDuringAShutdown(t *testing.T) {
 		closed := make(chan struct{})
 		go func() { defer close(closed); p.wantClosed(errGoingAway) }()
 		s.stop() // Would hang if a preview did.
-		<-closed
+		wait.Receive(t, patienceForEnd+time.Minute, "the end of the socket", closed)
 	})
 }
 

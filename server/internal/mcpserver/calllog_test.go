@@ -15,6 +15,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // Nothing that a person could have written gets into the log, whatever an agent repeats.
@@ -160,7 +161,7 @@ func TestCallLog(t *testing.T) {
 		}
 		log.Add(read(9))
 		stop()
-		<-done
+		wait.Receive(t, time.Minute, "the log of the calls to stop", done)
 		wants("the rest at the end", "list_units 1 9m0s 9m0s")
 	})
 }

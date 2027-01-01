@@ -42,6 +42,13 @@ func (s *site) orderSoon(m *pb.ClientMessage) <-chan agentAnswer {
 	return got
 }
 
+// order gives an order of an agent and waits for the result. The limit is on the clock of the bubble, which the match would move for
+// ever.
+func (s *site) order(m *pb.ClientMessage) agentAnswer {
+	s.t.Helper()
+	return wait.Receive(s.t, time.Minute, "the answer to the order "+m.GetCommand().GetClientCommandId(), s.orderSoon(m))
+}
+
 // wantSpent checks that an error says that a budget is used up, and that the wait for it is as long as it takes.
 func (s *site) wantSpent(when string, err error, budget Budget, wait time.Duration) {
 	s.t.Helper()
@@ -92,18 +99,18 @@ func TestAnAgentOrdersLikeASocket(t *testing.T) {
 		s.gateway.config.Signals = w
 		order := train(1, s.province(1))
 		order.GetCommand().GetTrainWorkers().Artisans = 3
-		s.wantOrder("the order", <-s.orderSoon(order), 1, codeAccepted, 2, nil)
+		s.wantOrder("the order", s.order(order), 1, codeAccepted, 2, nil)
 		alice, view := s.join("alice")
 		if !slices.ContainsFunc(view.GetEconomy().GetProvinces(), func(p *pb.ProvinceEconomy) bool { return p.GetArtisanTraining().GetWorkers() == 3 }) {
 			t.Error("the browser does not see what the agent has ordered")
 		}
-		s.wantOrder("the same again", <-s.orderSoon(order), 1, codeAccepted, 0, nil)
+		s.wantOrder("the same again", s.order(order), 1, codeAccepted, 0, nil)
 		alice.say(order)
 		alice.wantResult(1, codeAccepted, 0)
 		w.want(t)
-		hidden := <-s.orderSoon(train(2, s.province(2)))
+		hidden := s.order(train(2, s.province(2)))
 		s.wantOrder("the province of bob", hidden, 2, codeInvalid, hidden.result.GetTick(), nil)
-		missing := <-s.orderSoon(train(3, "atlantis"))
+		missing := s.order(train(3, "atlantis"))
 		s.wantOrder("no province", missing, 3, codeInvalid, missing.result.GetTick(), nil)
 		w.want(t, "invalid target match-1 alice", "invalid target match-1 alice")
 		if got := s.sources(); !slices.Equal(got, []store.Source{store.SourceMCP, store.SourceMCP, store.SourceMCP}) {
@@ -120,13 +127,13 @@ func TestAnIDIsForOneOrder(t *testing.T) {
 		other.GetCommand().GetTrainWorkers().Artisans = 3
 		// At once: one of them is in the log first, and the other one is refused.
 		one, two := s.orderSoon(train(1, own)), s.orderSoon(other)
-		a, b := <-one, <-two
+		a, b := wait.Receive(t, time.Minute, "the answer to the one order", one), wait.Receive(t, time.Minute, "the answer to the other one", two)
 		if a.err != nil {
 			a, b, other = b, a, train(1, own)
 		}
 		s.wantOrder("the first", a, 1, codeAccepted, 2, nil)
 		s.wantOrder("another at the same time", b, 0, 0, 0, ErrIDUsed)
-		s.wantOrder("another later", <-s.orderSoon(other), 0, 0, 0, ErrIDUsed)
+		s.wantOrder("another later", s.order(other), 0, 0, 0, ErrIDUsed)
 		if n := len(s.sources()); n != 1 {
 			t.Errorf("%d commands are in the log", n)
 		}
@@ -134,14 +141,14 @@ func TestAnIDIsForOneOrder(t *testing.T) {
 		alice, _ := s.join("alice")
 		alice.say(train(2, own))
 		alice.result()
-		s.wantOrder("the same as the browser", <-s.orderSoon(train(2, own)), 2, codeAccepted, 0, nil)
-		s.wantOrder("another than the browser", <-s.orderSoon(train(2, "atlantis")), 0, 0, 0, ErrIDUsed)
+		s.wantOrder("the same as the browser", s.order(train(2, own)), 2, codeAccepted, 0, nil)
+		s.wantOrder("another than the browser", s.order(train(2, "atlantis")), 0, 0, 0, ErrIDUsed)
 		// What bob has used is as new to alice as what nobody has.
 		bob, _ := s.join("bob")
 		bob.say(train(3, s.province(2)))
 		bob.result()
 		s.rest()
-		used := <-s.orderSoon(train(3, own))
+		used := s.order(train(3, own))
 		s.wantOrder("an ID of bob", used, 3, codeAccepted, used.result.GetTick(), nil)
 		if used.result.GetTick() == 0 {
 			t.Error("an ID that bob has used looks like a repetition")
@@ -166,11 +173,11 @@ func TestTheLogRefusesAnOrder(t *testing.T) {
 	inBubble(t, func(_ *testing.T, s *site) {
 		own := s.province(1)
 		s.log.refuse = true
-		s.wantOrder("without a grant", <-s.orderSoon(train(1, own)), 0, 0, 0, ErrNotAllowed)
+		s.wantOrder("without a grant", s.order(train(1, own)), 0, 0, 0, ErrNotAllowed)
 		id, payload, _ := EncodeCommand(train(2, own).GetCommand())
 		s.log.stored = append(s.log.stored, store.Command{Seat: 1, ID: store.CommandID(id), Payload: payload})
-		s.wantOrder("forgotten", <-s.orderSoon(train(2, own)), 0, 0, 0, ErrForgotten)
-		s.wantOrder("another than the forgotten one", <-s.orderSoon(train(2, "atlantis")), 0, 0, 0, ErrIDUsed)
+		s.wantOrder("forgotten", s.order(train(2, own)), 0, 0, 0, ErrForgotten)
+		s.wantOrder("another than the forgotten one", s.order(train(2, "atlantis")), 0, 0, 0, ErrIDUsed)
 		s.log.refuse = false
 	})
 }
@@ -256,7 +263,7 @@ func TestTriesCost(t *testing.T) {
 		s.wantSpent("too many orders", err, BudgetActions, actionEvery)
 		time.Sleep(time.Minute)
 
-		order := <-s.orderSoon(train(1, s.province(1)))
+		order := s.order(train(1, s.province(1)))
 		s.wantOrder("tries have used no ID", order, 1, codeAccepted, order.result.GetTick(), nil)
 		if order.result.GetTick() == 0 {
 			t.Error("a try has used the ID")
@@ -291,7 +298,7 @@ func TestOneTryAtATime(t *testing.T) {
 		_, err := s.try(train(1, "x"))
 		s.wantSpent("the second try", err, BudgetDryRuns, time.Second)
 		close(m.hold)
-		if err := <-done; !errors.Is(err, match.ErrPanic) {
+		if err := wait.Receive(t, time.Minute, "the try to end", done); !errors.Is(err, match.ErrPanic) {
 			t.Errorf("a try that fails: %v", err)
 		}
 		if len(s.gateway.previews) != 0 {

@@ -7,9 +7,11 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // lonely is a match whose players the caretaker replaces after 10 ticks.
@@ -179,7 +181,7 @@ func TestNoCommandAfterThePlayerIsBack(t *testing.T) {
 			}
 			g.attach(t, 1, &eye{})
 			back.Store(true)
-			work.Wait()
+			wait.Done(t, time.Minute, "the commands of the caretaker", work.Wait)
 			if _, err := care.Submit(ctx, kernel.CommandID{9}, []byte("ok")); !errors.Is(err, ErrNotAway) {
 				t.Errorf("Submit() = %v", err)
 			}

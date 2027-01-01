@@ -22,6 +22,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const matchID = store.MatchID("match-1")
@@ -484,8 +485,7 @@ func startServer(t *testing.T, s *memory, change func(*HostConfig)) *server {
 	go func() { v.Run(ctx); close(done) }()
 	v.stop = func() {
 		cancel()
-		// Ends without a limit: the clock stands still, so a host that does not stop is a deadlock of the bubble.
-		<-done
+		wait.Receive(t, time.Minute, "the host to stop", done)
 	}
 	synctest.Wait()
 	return v
@@ -826,7 +826,7 @@ func TestSeatsChangeAtOnce(t *testing.T) {
 		for range 10 {
 			both.Go(func() { v.SeatsChanged(t.Context(), matchID) })
 		}
-		both.Wait()
+		wait.Done(t, time.Minute, "the seats to be read", both.Wait)
 		if got := v.running(t).Seats()[1]; got.Controller != store.ControllerBot {
 			t.Errorf("seat %+v", got)
 		}
@@ -900,7 +900,7 @@ func TestSlowSnapshots(t *testing.T) {
 			c.SnapshotEvery = 2
 			c.Capture = func() (func(context.Context) error, error) {
 				started++
-				return func(context.Context) error { <-release; return nil }, nil
+				return func(context.Context) error { held(release); return nil }, nil
 			}
 		})
 		for range 7 {
@@ -1081,7 +1081,7 @@ func TestLostLeaseStopsARecovery(t *testing.T) {
 			c.Rules.Restore = func(snapshot []byte, end kernel.Tick) (Game, error) {
 				if !once {
 					once = true
-					<-slow
+					held(slow)
 				}
 				return restore(snapshot, end)
 			}

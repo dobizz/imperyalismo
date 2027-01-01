@@ -107,7 +107,7 @@ func TestSlowHashes(t *testing.T) {
 					ticks = append(ticks, h.Tick)
 				}
 				writes = append(writes, ticks)
-				<-release
+				held(release)
 				return nil
 			}
 		})

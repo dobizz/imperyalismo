@@ -11,6 +11,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/match"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func resign(n int) *pb.ClientMessage {
@@ -86,7 +87,7 @@ func TestEverybodyLearnsOfTheEnd(t *testing.T) {
 		s.wantOver("alice", alice.over(), &pb.GameOver{
 			Route: pb.EliminationRoute_ELIMINATION_ROUTE_RESIGNED, MatchOver: true, Winner: bobNation,
 		})
-		<-s.match.Done()
+		wait.Receive(t, time.Minute, "the match to end", s.match.Done())
 		time.Sleep(time.Second) // Bob was slow to read, and the match has ended long ago.
 		s.wantOver("bob", bob.over(), &pb.GameOver{MatchOver: true, Won: true, Winner: bobNation})
 		late := s.connect("bob")
