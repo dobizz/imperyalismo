@@ -403,7 +403,7 @@ Somebody in two matches learns nothing about the one that goes on, because each 
 
 ### What an alliance shows
 
-While an alliance holds, each of the two is shown the hexes that the other sees by its own eyes. A hex that is shown is like any other visible hex, so all rules above for units, owners and occupiers in sight apply. Nothing in a view says who shows a hex.
+While an alliance holds, each of the two is shown the hexes that the other sees by its own eyes. A hex that is shown is like any other visible hex, so all rules above for units, owners and occupiers in sight apply. Nothing in a view says who shows a hex. The tests of each row below are listed in `sidechannels_test.go` too, and a row without one fails.
 
 | Side channel | What an alliance changes |
 | --- | --- |

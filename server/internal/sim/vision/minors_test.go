@@ -46,9 +46,12 @@ func minorWorld(t *testing.T) *world.World {
 	return w
 }
 
+// The first two nations are allies. Each is told only of its own dealings with a minor nation.
 func TestMinorNationsInViews(t *testing.T) {
 	const small, tiny = 4, 5
-	v := start(minorWorld(t), ranges(1))
+	var l leagues
+	l.set(1, 2, true)
+	v := start(minorWorld(t), l.params(1))
 	minors := &fakeMinors{suits: map[world.NationID][]diplomacy.Suit{}}
 	relations := &fakeRelations{list: map[world.NationID][]diplomacy.Standing{}}
 	wars := &fakeWars{

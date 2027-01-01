@@ -9,6 +9,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/dobizz/imperyalismo/server/internal/sim/diplomacy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world"
 	"github.com/dobizz/imperyalismo/server/internal/sim/world/worldtest"
@@ -154,6 +155,109 @@ func TestAlliesSeeWithTheirOwnEyes(t *testing.T) {
 	if again := targets(v, 1)[stranger]; again == 0 || again == before {
 		t.Errorf("number %d again, and it was %d", again, before)
 	}
+}
+
+// Ways, reactions, retreats, standing orders and causes for war go by what Known, Contacts, KnownOwner and KnownOccupier say. That
+// is the joint sight, and nothing that an ally knows otherwise.
+func TestWaysFollowTheJointSight(t *testing.T) {
+	t.Parallel()
+	w := worldtest.New()
+	home := func(n world.NationID) world.ProvinceID { x, _ := w.Nation(n); return x.Capital }
+	town := func(n world.NationID) world.Hex {
+		p, _ := w.Province(home(n))
+		x, _ := w.Town(p.Town)
+		return x.Hex
+	}
+	there, beyond := at(100, 142), at(140, 142)
+	scouts := []world.UnitID{addUnit(t, w, 1, beyond), addUnit(t, w, 1, town(5))}
+	addUnit(t, w, 2, there)
+	addUnit(t, w, 3, beyond)
+	var l leagues
+	l.set(1, 2, true)
+	l.set(2, 3, true)
+	params := l.params(3)
+	// Nation 1 has explored the land of nation 5, and not that of nation 4. Spies of nation 2 show both.
+	params.Watched = func(yield func(world.Watch) bool) {
+		_ = yield(world.Watch{Nation: 2, Province: home(4)}) && yield(world.Watch{Nation: 2, Province: home(5)})
+	}
+	v := start(w, params)
+	for _, id := range scouts {
+		removeUnit(t, w, id)
+	}
+	v.Update(1)
+
+	// Nation 4 has a unit beside that of nation 2, one beside that of nation 3, and one where only the spy looks.
+	shown, byOthers, bySpy := at(101, 142), at(141, 142), town(5)
+	units := map[world.UnitID]bool{}
+	for _, h := range []world.Hex{shown, byOthers, bySpy} {
+		units[addUnit(t, w, 4, h)] = h == shown
+	}
+	occupy(t, w, home(5), 4)
+	v.Update(2)
+	if v.Level(2, byOthers) != Visible || v.KnownOccupier(2, home(5)) != 4 || v.Level(1, byOthers) != Explored || v.Level(1, bySpy) != Explored {
+		t.Fatal("the ally does not see these places, or nation 1 has not explored them, so this tests nothing")
+	}
+	blocks := func(owner world.NationID) bool { return owner == 4 }
+	check := func(when string) {
+		t.Helper()
+		known := v.Known(1, blocks)
+		for h, want := range map[world.Hex]bool{shown: false, byOthers: true, bySpy: true} {
+			if _, passable := known(h); passable != want {
+				t.Errorf("%s: nation 1 can pass %v: %t, want %t", when, h, passable, want)
+			}
+		}
+		if _, known := v.KnownOwner(1, home(4)); known || v.KnownOccupier(1, home(5)) != 0 {
+			t.Errorf("%s: nation 1 knows who holds the land that only a spy of its ally shows", when)
+		}
+	}
+	check("allied")
+	if owner, known := v.KnownOwner(1, home(2)); !known || owner != 2 {
+		t.Errorf("nation 1 knows nation %d to hold the capital of its ally: %t", owner, known)
+	}
+	seen := targets(v, 1)
+	for id, want := range units {
+		if (seen[id] != 0) != want {
+			t.Errorf("nation 1 can react to unit %d: %t, want %t", id, seen[id] != 0, want)
+		}
+	}
+	v.books.Wars = claims{&fakeWars{}, home(4)}
+	v.Update(3)
+	for nation, want := range map[world.NationID]int{1: 0, 2: 1} {
+		if got := snapshot(t, v, nation).GetWarfare().GetCauses(); len(got) != want {
+			t.Errorf("nation %d has the causes %v, want %d", nation, got, want)
+		}
+	}
+
+	// Once the alliance is over the unit still blocks where it was last seen, even if it is gone, and nothing more is learnt.
+	l.set(1, 2, false)
+	gone := at(100, 141)
+	for id, was := range units {
+		if was {
+			moveUnit(t, w, id, gone)
+		}
+	}
+	occupy(t, w, home(2), 4)
+	v.Update(4)
+	check("afterwards")
+	if _, passable := v.Known(1, blocks)(gone); !passable {
+		t.Error("nation 1 knows where the unit went")
+	}
+	if got := v.KnownOccupier(1, home(2)); got != 0 {
+		t.Errorf("nation 1 knows that nation %d occupies the capital of its former ally", got)
+	}
+}
+
+// claims gives every nation a cause against nation 4 while it knows that one to own a province.
+type claims struct {
+	*fakeWars
+	province world.ProvinceID
+}
+
+func (c claims) Causes(_ kernel.Tick, _ world.NationID, owner diplomacy.KnownOwner) uint64 {
+	if holder, known := owner(c.province); known && holder == 4 {
+		return 1 << 4
+	}
+	return 0
 }
 
 func TestPassengersOfAnAllyAreUnseen(t *testing.T) {
