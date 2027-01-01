@@ -135,7 +135,7 @@ The map has 360 columns and 150 rows and wraps east to west. Hexes have a point 
 - **Last seen:** these units are faint, stand still and have no link to a unit in view.
 - **Interpolation:** `Motion` in `web/src/game` draws units 400 ms in the past. A unit on a step glides along it, from the tick when it left to the tick when it arrives, as the view says. Other units glide between their hexes in two views that have both arrived. One tick of the delay is needed for that; the other 200 ms are for views that come late. The view with the least delay in the last five seconds sets the clock. If the delay is wrong, units go up to 10% faster or slower until it is right again. A step that was stopped or changed ends where the unit is drawn, and the unit glides back.
 - **No guessing:** units are never drawn further than the server has said for the time of the newest view, and stand still if none comes or the view is stale. A new unit appears and a removed one disappears with the newest view, without a glide. A unit also does not glide after a new connection, a gap of more than a second between two views, or a way of more than three hexes.
-- **Cost:** with 3,000 units that all move in every tick, the scripts of a frame take 1.7 ms at p50 and 4.4 ms at p95, and the map keeps 60 fps at 1440 by 900 pixels. Taking in such a view takes about 3 ms more, five times a second. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fog.spec.ts` checks the scripts.
+- **Cost:** with 3,000 units that all move in every tick, the scripts of a frame take 1.7 ms at p50 and 4.4 ms at p95, and the map keeps 60 fps at 1440 by 900 pixels. Taking in such a view takes about 3 ms more, five times a second. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fog.spec.ts` [checks the scripts](#scripts-of-a-frame).
 
 ### Marking fights
 
@@ -154,7 +154,7 @@ The map marks attacks, damage and routs, with a sound for each. The marks are de
 - **Nothing flashes fast:** a mark is not started again while it is there, which is at least 0.7 seconds. With `prefers-reduced-motion` marks neither move nor fade, and stay for as long as the fight goes on.
 - **Sound:** a mark that is on the screen has a sound, always equally loud and from the middle. At most four sounds of fights play at once, and those of one kind start at least 0.7 to 1.5 seconds apart. Volume, mute and the wait for the first click are those of all sounds.
 - **Tone:** marks are abstract. A siege, a raid and the fall of a town have none.
-- **Cost:** all 440 marks (200 attacks, 200 of damage, 40 routs) are made with the map, share one texture and are used again. What is beyond that is left out. With 200 units that fight, the scripts of a frame take 0.4 ms at p50 and 0.6 ms at p95, 0.1 to 0.2 ms more than when they stand still, and the map keeps 60 fps at 1440 by 900 pixels. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fight.spec.ts` checks the scripts, and that nothing new is made on the graphics card.
+- **Cost:** all 440 marks (200 attacks, 200 of damage, 40 routs) are made with the map, share one texture and are used again. What is beyond that is left out. With 200 units that fight, the scripts of a frame take 0.4 ms at p50 and 0.6 ms at p95, 0.1 to 0.2 ms more than when they stand still, and the map keeps 60 fps at 1440 by 900 pixels. Measured in Chrome on an Apple M1 Pro. `tests/e2e/fight.spec.ts` [checks the scripts](#scripts-of-a-frame), and that nothing new is made on the graphics card.
 
 ## Match lifecycle and persistence
 
@@ -1142,6 +1142,18 @@ The Go server is a confidential OIDC client (authorization code with PKCE). The 
 | Traffic per player, average | Under 5 KB/s |
 | Recovery after a crash | Under 60 s |
 | Client frame rate on a mid-range laptop | 60 fps |
+
+### Scripts of a frame
+
+At 60 fps a frame lasts 16.7 ms, and the scripts of the map may take half of it, 8 ms. The browser tests do not compare with that number, because the same client took 4.4 to 8.1 ms on the runners of CI and 1.5 ms on an Apple M1 Pro. They measure a fixed piece of work in the same page just before each frame, the yardstick in `tests/e2e/frameCost.ts`, and compare the means of both. So a slow or busy computer does not fail a test, and a map that has become slower fails it on a fast one too.
+
+| Test | Normal | Limit |
+| --- | --- | --- |
+| 3,000 units that all move, `fog.spec.ts` | 0.9 to 1.65 yardsticks | 1.8, in one of two measurements |
+| 200 units that fight, `fight.spec.ts` | 0.4 to 0.65 | 1 |
+| Panning, `map.spec.ts` | 0.4 to 0.65 | 1 |
+
+With 3,000 units it is 2 to 2.3 if the map does its work for each unit twice, and 2.3 to 3.1 if it puts them together anew in each frame. Only a computer so busy that it draws two or three frames a second can hide that. A yardstick takes about 1 ms on an Apple M1 Pro, so the limit for 3,000 units is about 2 ms there. If a change makes the map slower for a good reason, measure the 60 fps again on a real computer before you raise a limit.
 
 ## Health and metrics
 
