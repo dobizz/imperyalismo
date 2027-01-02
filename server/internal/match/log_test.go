@@ -99,7 +99,7 @@ func wantReceipt(t *testing.T, name string, a <-chan answer, want kernel.Receipt
 // This is the check of task P2-10. The store is slow and unreliable in every way.
 func TestNoUnsavedCommandRuns(t *testing.T) {
 	for seed := range uint64(20) {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			random := rand.New(rand.NewPCG(seed, 10)) //nolint:gosec // A repeatable test.
 			release := make(chan struct{})
 			var g *game
@@ -198,7 +198,7 @@ func replay(t *testing.T, commands []store.Command, hashes []kernel.Hash) {
 }
 
 func TestSlowWriteMovesCommands(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		release := make(chan struct{})
 		g := newGame(t, nil)
 		g.log.before = func(int) error { held(release); return nil }
@@ -232,7 +232,7 @@ func TestSlowWriteMovesCommands(t *testing.T) {
 }
 
 func TestVerySlowWritesSucceedInTheEnd(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		release := make(chan struct{})
 		g := newGame(t, nil)
 		g.log.before = func(int) error { held(release); return nil }
@@ -257,7 +257,7 @@ func TestVerySlowWritesSucceedInTheEnd(t *testing.T) {
 }
 
 func TestFailedWriteIsRepeated(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		g.log.after = func(write int) error {
 			if write == 1 {
@@ -279,7 +279,7 @@ func TestFailedWriteIsRepeated(t *testing.T) {
 }
 
 func TestRefusedCommandNeverRuns(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		g.log.refuses = func(c store.Command) bool { return c.Seat == 5 }
 		if got := wait.Receive(t, time.Minute, "the answer", g.send(t.Context(), 5, 1)); !errors.Is(got.err, ErrRefused) {
@@ -297,7 +297,7 @@ func TestRefusedCommandNeverRuns(t *testing.T) {
 }
 
 func TestCallerStopsWaiting(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		release := make(chan struct{})
 		g := newGame(t, nil)
 		g.log.before = func(int) error { held(release); return nil }
@@ -316,7 +316,7 @@ func TestCallerStopsWaiting(t *testing.T) {
 // A match that stops waits for its last write, so nothing is written after it has ended.
 func TestStopWaitsForTheWrite(t *testing.T) {
 	for _, inTime := range []bool{true, false} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			release := make(chan struct{})
 			g := newGame(t, nil)
 			g.log.before = func(int) error { held(release); return nil }
@@ -355,7 +355,7 @@ type brokenQueue struct{ Commands }
 func (brokenQueue) Commit(kernel.Sequence) error { return kernel.ErrCommand }
 
 func TestQueueThatRefusesAStoredCommandStopsTheMatch(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) { c.Commands = brokenQueue{c.Commands} })
 		if got := wait.Receive(t, time.Minute, "the answer", g.send(t.Context(), 1, 1)); !errors.Is(got.err, ErrStopped) {
 			t.Errorf("got %+v", got)

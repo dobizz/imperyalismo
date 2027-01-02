@@ -187,11 +187,17 @@ func (b *lockedBuffer) String() string {
 // inBubble runs a test on a site in a bubble.
 func inBubble(t *testing.T, test func(t *testing.T, s *site)) {
 	t.Helper()
+	inLongBubble(t, wait.BubbleTime, test)
+}
+
+// inLongBubble is inBubble for a test that lets more time pass, see wait.LongBubble.
+func inLongBubble(t *testing.T, limit time.Duration, test func(t *testing.T, s *site)) {
+	t.Helper()
 	set, err := gameData()
 	if err != nil {
 		t.Fatal(err)
 	}
-	synctest.Test(t, func(t *testing.T) {
+	wait.LongBubble(t, limit, func(t *testing.T) {
 		s := newSite(t, set, synctest.Wait)
 		test(t, s)
 		s.stop()

@@ -5,12 +5,11 @@ import (
 	"go/parser"
 	"go/token"
 	"testing"
-	"testing/synctest"
 	"time"
 )
 
 func TestReceive(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	Bubble(t, func(t *testing.T) {
 		answers, closed, never := make(chan int), make(chan int), make(chan int)
 		go func() { time.Sleep(time.Second); answers <- 7 }()
 		close(closed)
@@ -35,7 +34,7 @@ func TestReceive(t *testing.T) {
 }
 
 func TestDone(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	Bubble(t, func(t *testing.T) {
 		never := make(chan struct{})
 		defer close(never) // Or the bubble would not end.
 		for _, c := range []struct {

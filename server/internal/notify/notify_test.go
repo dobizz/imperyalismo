@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,6 +22,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/store/storetest"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // testClock shows the time that a test sets.
@@ -498,7 +498,7 @@ func (s *flakyStore) AlertSeats(context.Context, []store.MatchID) ([]store.Alert
 func (s *flakyStore) TidyAlerts(context.Context, time.Time) error { s.tidied++; return s.err }
 
 func TestRun(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.LongBubble(t, 4*time.Hour, func(t *testing.T) {
 		var logs bytes.Buffer
 		s := &flakyStore{err: errors.New("down")}
 		n := New(Config{

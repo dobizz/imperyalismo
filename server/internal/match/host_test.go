@@ -580,7 +580,7 @@ func (s *memory) wantStraight(t *testing.T) {
 }
 
 func TestHostRunsAndResumesAMatch(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, func(c *HostConfig) { c.SnapshotEvery = 40 })
 		if s.match.Status != store.StatusRunning || len(s.snapshots) != 1 {
@@ -672,7 +672,7 @@ func TestRecoveryAfterACrash(t *testing.T) {
 		// The server had stored the command, but was too late and died before it could move it.
 		"late command": {func(s *memory) { s.stored[2].Tick = 79 }, 82, "tick=82"},
 	} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := crash(t)
 			tt.change(s)
 			v := startServer(t, s, nil)
@@ -709,7 +709,7 @@ func TestMatchesThatCannotRun(t *testing.T) {
 			c.Rules.New = func(Setup) (Game, error) { return nil, errBroken }
 		}, errBroken.Error()},
 	} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := crash(t)
 			attempts := 0
 			s.fail = func(operation string) error {
@@ -737,7 +737,7 @@ func TestMatchesThatCannotRun(t *testing.T) {
 
 func TestHostTriesAgainWhenTheDatabaseIsBack(t *testing.T) {
 	for _, operation := range []string{"claim", "setup", "snapshot", "commands", "seats", "log", "begin"} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := crash(t)
 			s.stored[2].Tick = 79 // Needs the log.
 			if operation == "begin" {
@@ -760,7 +760,7 @@ func TestHostTriesAgainWhenTheDatabaseIsBack(t *testing.T) {
 			v.stop()
 		})
 	}
-	synctest.Test(t, func(t *testing.T) { // The log answers, but refuses the late command.
+	wait.Bubble(t, func(t *testing.T) { // The log answers, but refuses the late command.
 		s := crash(t)
 		s.stored[2].Tick = 79
 		s.refuses = func(store.Command) bool { return true }
@@ -771,7 +771,7 @@ func TestHostTriesAgainWhenTheDatabaseIsBack(t *testing.T) {
 }
 
 func TestFailedMatchIsLeftAlone(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		v.ticks(5)
@@ -786,7 +786,7 @@ func TestFailedMatchIsLeftAlone(t *testing.T) {
 }
 
 func TestSeatsFollowTheDatabase(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		if got := v.running(t).Seats(); len(got) != 2 || got[0].User != "alice" {
@@ -818,7 +818,7 @@ func TestSeatsFollowTheDatabase(t *testing.T) {
 
 // The lobby says when a seat has passed on, and then nobody has to wait for the next renewal.
 func TestSeatsChangeAtOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		swap := func(user store.UserID, controller, level string) {
@@ -866,7 +866,7 @@ func TestSeatsChangeAtOnce(t *testing.T) {
 
 // The player of a tutorial has ended it, which only the database knows. Another match in that state goes on: its results are still to come.
 func TestAnEndedTutorialStops(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		running := v.running(t)
@@ -888,7 +888,7 @@ func TestAnEndedTutorialStops(t *testing.T) {
 }
 
 func TestSnapshotFailures(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		v.ticks(1450)
@@ -912,7 +912,7 @@ func TestSnapshotFailures(t *testing.T) {
 }
 
 func TestSlowSnapshots(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		started := 0
 		release := make(chan struct{})
 		g := newGame(t, func(c *Config) {
@@ -946,7 +946,7 @@ func TestSlowSnapshots(t *testing.T) {
 
 func TestFailedCaptureStopsTheMatch(t *testing.T) {
 	for _, every := range []kernel.Tick{1, 100} { // During the match, and at its end.
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			g := newGame(t, func(c *Config) {
 				c.SnapshotEvery = every
 				c.Capture = func() (func(context.Context) error, error) { return nil, errBroken }
@@ -960,7 +960,7 @@ func TestFailedCaptureStopsTheMatch(t *testing.T) {
 }
 
 func TestRecoveryCanBeInterrupted(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := crash(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
@@ -1027,7 +1027,7 @@ func TestLostLeaseStopsTheMatch(t *testing.T) {
 		"snapshot":   func(_ *testing.T, v *server) { v.ticks(20) },
 		"state hash": func(_ *testing.T, v *server) { v.ticks(5) },
 	} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := newMemory()
 			v := startServer(t, s, func(c *HostConfig) {
 				if c.SnapshotEvery = 20; name == "state hash" {
@@ -1061,7 +1061,7 @@ func TestLostLeaseStopsTheMatch(t *testing.T) {
 }
 
 func TestLeaseRunsOutWithoutADatabase(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		m := v.running(t)
@@ -1091,7 +1091,7 @@ func TestLeaseRunsOutWithoutADatabase(t *testing.T) {
 
 // A lease that is lost during a long recovery ends it.
 func TestLostLeaseStopsARecovery(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := crash(t)
 		slow := make(chan struct{})
 		once := false

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
@@ -62,7 +61,7 @@ func (g *game) attach(t *testing.T, seat kernel.Seat, v Viewer) (detach func()) 
 }
 
 func TestViewersSeeTheirSeat(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := watchedGame(t)
 		var one, two, late eye
 		detach := g.attach(t, 1, &one)
@@ -107,7 +106,7 @@ func TestViewersSeeTheirSeat(t *testing.T) {
 }
 
 func TestAttachRefuses(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := watchedGame(t)
 		blind := newGame(t, nil)
 		ended, cancel := context.WithCancel(t.Context())

@@ -157,7 +157,7 @@ func (g *game) submit(t *testing.T, id byte, payload string) kernel.Receipt {
 }
 
 func TestSteadyTicking(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) { c.SnapshotEvery = 5 }) // Without Capture there are none.
 		g.clock.advance(TickLength - 1)
 		g.wantTick(t, 0)
@@ -173,7 +173,7 @@ func TestSteadyTicking(t *testing.T) {
 }
 
 func TestLateTicking(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		g.clock.advance(3*TickLength + TickLength/2) // Up to 5 ticks are caught up.
 		g.wantTick(t, 3)
@@ -206,7 +206,7 @@ func TestLateTicking(t *testing.T) {
 
 // A timer may fire early, for example on another clock than Now.
 func TestEarlyTimer(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		early := wait.Receive(t, time.Minute, "the first timer", g.clock.pending)
 		early.wake <- g.clock.now
@@ -218,7 +218,7 @@ func TestEarlyTimer(t *testing.T) {
 }
 
 func TestPausedTicking(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		g.clock.advance(TickLength)
 		for range 2 { // Doing either twice changes nothing.
@@ -251,7 +251,7 @@ func TestPausedTicking(t *testing.T) {
 }
 
 func TestCommandsReachTheSimulation(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		if got := g.submit(t, 9, "ok"); got != (kernel.Receipt{Tick: 2, Sequence: 1}) {
 			t.Errorf("receipt = %+v", got)
@@ -273,7 +273,7 @@ func TestCommandsReachTheSimulation(t *testing.T) {
 
 func TestFailureStopsOneMatch(t *testing.T) {
 	for payload, want := range map[string]error{"fail": errBroken, "panic": ErrPanic} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			broken, healthy := newGame(t, nil), newGame(t, nil)
 			broken.submit(t, 1, payload)
 			if err := broken.Err(); err != nil {
@@ -304,7 +304,7 @@ func TestFailureStopsOneMatch(t *testing.T) {
 }
 
 func TestOnTick(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		failing := newGame(t, func(c *Config) {
 			c.OnTick = func(kernel.Tick, []kernel.Outcome) error { return errBroken }
 		})
@@ -321,7 +321,7 @@ func TestOnTick(t *testing.T) {
 }
 
 func TestStopping(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		// Stopping during a catch-up ends it after the tick that is running.
 		ctx, cancel := context.WithCancel(t.Context())
 		var loop Simulation
@@ -373,7 +373,7 @@ func (s *slowCommands) Reserve(kernel.Seat, kernel.CommandID, []byte) (kernel.Re
 
 func TestCallsDuringAStop(t *testing.T) {
 	for _, panics := range []bool{false, true} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			slow := &slowCommands{make(chan struct{}), make(chan struct{}), panics}
 			g := newGame(t, func(c *Config) { c.Commands = slow })
 			result := make(chan error, 1)
@@ -406,7 +406,7 @@ func TestCallsDuringAStop(t *testing.T) {
 
 // Inside the bubble the system clock is a fake one too, so this takes no time.
 func TestSystemClock(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) { c.Clock, c.Logger = nil, nil })
 		time.Sleep(time.Minute + TickLength/2)
 		g.wantTick(t, 300)

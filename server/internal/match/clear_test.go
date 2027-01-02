@@ -4,14 +4,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func TestHostClearsMatchesThatEndedLongAgo(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		s.expired = map[store.MatchID][]store.Cleared{
 			"old-1": {{Snapshots: 20, Messages: 1}, {Commands: 5000, Hashes: 7}, {Commands: 20}},
@@ -79,7 +79,7 @@ func TestHostClearsMatchesThatEndedLongAgo(t *testing.T) {
 
 // What agents did in matches that go on goes after 90 days too, whether a match has ended or not.
 func TestHostRemovesOldCallsOfAgents(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		s.oldCalls = []int{5000, 7}
 		v := startServer(t, s, nil)

@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 )
 
@@ -47,7 +46,7 @@ func TestUntil(t *testing.T) {
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
+			Bubble(t, func(t *testing.T) {
 				f, start, done := &failing{TB: t}, time.Now(), make(chan struct{})
 				go func() {
 					defer close(done)
@@ -233,6 +232,7 @@ func TestNoTestWaitsForEver(t *testing.T) {
 	for _, file := range tests {
 		for use, lines := range map[string][]int{
 			"waits in a loop without a limit. Use wait.Until":         endless(files, file),
+			"runs in a bubble that nobody watches. Use wait.Bubble":   unwatched(files, file),
 			"waits without a limit. Use wait.Receive or wait.Done":    blocked(files, file),
 			"asks in a loop until the answer changes. Use wait.UseUp": asking(files, file),
 		} {
