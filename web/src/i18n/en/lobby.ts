@@ -47,6 +47,9 @@ export const lobby = {
   ofSeatsTaken: "{taken} of {seats} seats taken",
   private: "Private",
   started: "Started",
+  suspended: "Suspended",
+  thisMatchIsSuspendedBecause:
+    "This match is suspended, because the game was updated after it began. It stands still and waits for the operator of the game.",
   loadingTheMatch: "Loading the match…",
   twoDaysAtMost: "Two days at most",
   openToEveryone: "Open to everyone",

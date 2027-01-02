@@ -38,6 +38,9 @@ export function MatchBar({
           <span>{t("match.youPlay", { nation: nationName(nation) })}</span>
         </span>
       )}
+      {match?.suspended && !started && (
+        <span role="status">{t("match.thisMatchIsSuspendedBecause")}</span>
+      )}
       {started && <ConnectionStatus store={store} />}
       {own?.agent && <AgentAsks match={id} />}
       {isRefusal(error) && <span role="alert">{explain(error)}</span>}

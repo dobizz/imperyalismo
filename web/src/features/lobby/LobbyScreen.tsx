@@ -58,6 +58,7 @@ export function LobbyScreen() {
       {data && (
         <TutorialEntry
           running={tutorial?.id}
+          suspended={tutorial?.suspended}
           isNew={mine.length === 0 && !data.finished?.length}
           onEnd={() => update({ ...data, mine })}
         />
@@ -169,6 +170,7 @@ function MatchItem(props: {
       <div>
         {title}
         <p className="hint">{summary(match, canJoin ?? false)}</p>
+        {match.suspended && <p>{t("lobby.thisMatchIsSuspendedBecause")}</p>}
       </div>
       {children}
     </li>
@@ -190,6 +192,7 @@ function summary(match: Summary, canJoin: boolean): string {
       bots: match.bots,
     }),
     match.private && t("lobby.private"),
-    isUnderWay(match.status) && (canJoin ? LATE_JOIN : t("lobby.started")),
+    isUnderWay(match.status) &&
+      (match.suspended ? t("lobby.suspended") : canJoin ? LATE_JOIN : t("lobby.started")),
   ]);
 }

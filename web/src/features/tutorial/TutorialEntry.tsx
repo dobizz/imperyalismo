@@ -34,11 +34,14 @@ export function PlayTutorial({ quiet = false, text = PLAY }: { quiet?: boolean; 
 /** The tutorial in the lobby: offered to a new player, a way back while it goes on, and otherwise a button. */
 export function TutorialEntry({
   running,
+  suspended = false,
   isNew,
   onEnd,
 }: {
   /** The ID of the tutorial that goes on. */
   running: string | undefined;
+  /** The game was updated since it began, so it stands still. */
+  suspended?: boolean | undefined;
   /** The player has no match and never finished one. */
   isNew: boolean;
   /** Runs once the player has ended it. */
@@ -55,7 +58,7 @@ export function TutorialEntry({
     return (
       <section aria-labelledby="tutorial" className="notice stack">
         <h3 id="tutorial">{TITLE}</h3>
-        <p>{OFFER.running}</p>
+        <p>{suspended ? OFFER.suspended : OFFER.running}</p>
         <div className="row">
           <Link to={mapPage(running)} className="button">
             {OFFER.proceed}

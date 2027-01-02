@@ -339,6 +339,17 @@ test("a match in progress can be joined late, without a look at who plays", asyn
   expect(window.location.pathname).toBe(`/match/${ID}`);
 });
 
+test("says that a match is suspended, until it goes on", async () => {
+  const text = /is suspended, because the game was updated.*waits for the operator of the game/;
+  answers[`GET ${API}`] = match({ status: "running", suspended: true });
+  await open();
+  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open the map" })).toBeTruthy();
+  answers[`GET ${API}`] = match({ status: "running" });
+  await nextLook();
+  expect(screen.queryByText(text)).toBeNull();
+});
+
 test("the players of a match in progress can still invite others", async () => {
   const running = { status: "running", late_join: true, private: true } as const;
   answers[`GET ${API}`] = match({ ...running, invite_code: "CODE" });

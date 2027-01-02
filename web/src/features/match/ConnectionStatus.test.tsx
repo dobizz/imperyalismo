@@ -49,6 +49,7 @@ test.each<[EndReason, RegExp]>([
   ["over", /over for you/],
   ["not-running", /no longer running/],
   ["paused", /is paused/],
+  ["suspended", /is suspended, because the game was updated.*waits for the operator/],
   ["refused", /does not accept/],
   ["seat-taken", /bot plays your seat/],
   ["replaced", /opened somewhere else/],

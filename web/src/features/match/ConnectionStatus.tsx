@@ -8,6 +8,7 @@ const ENDINGS: Record<EndReason, string> = {
   over: t("match.theMatchIsOverForYou"),
   "not-running": t("match.thisMatchIsNoLongerRunning"),
   paused: t("match.thisMatchIsPausedReloadThe"),
+  suspended: t("match.thisMatchIsSuspendedBecause"),
   refused: t("match.theGameWasOpenedAtAn"),
   "seat-taken": t("match.aBotPlaysYourSeatNow"),
   replaced: t("match.thisMatchWasOpenedSomewhereElse"),

@@ -76,6 +76,7 @@ export function MatchLobby({ id }: { id: string }) {
           )}
         </p>
       )}
+      {match.suspended && <p className="notice">{t("lobby.thisMatchIsSuspendedBecause")}</p>}
       {canJoinLate && <p className="notice">{t("lobby.thisMatchIsInProgressIf")}</p>}
       {isUnderWay(match.status) && !canJoinLate && (
         <p className="notice">

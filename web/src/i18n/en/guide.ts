@@ -258,7 +258,7 @@ export const guide = {
   emptyList: "{list_matches} answers with an empty list",
   theSame: "The same. A pause and an end that has passed look like this too",
   tickMore: "Open what you have allowed on the page, and tick more",
-  notRunning: "The match is still in the lobby, or it is paused. Wait until it runs",
+  notRunning: "The match is still in the lobby, or it is paused or suspended. Wait until it runs",
   notAble: "Your nation lacks goods, money or a technology, or is at a limit",
   invalidTarget:
     "The target does not exist, is not yours, is not known to you, or has no place for this. The game does not say which",
