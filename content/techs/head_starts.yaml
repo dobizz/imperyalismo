@@ -284,8 +284,16 @@
   name: Highland plough farming
   branch: agriculture
   sources:
-    - "\"The Agricultural Foundation of the Aksumite Empire, Ethiopia: An Interim Report\", in The Exploitation of Plant Resources in Ancient Africa (Springer, 1999), 137-147, https://doi.org/10.1007/978-1-4757-6730-8_12" # the ox plough by the middle of the first millennium BC at the latest
-    - "\"The use of the marasha ard plough for conservation agriculture in Northern Ethiopia\", Agronomy for Sustainable Development, https://doi.org/10.1051/agro/2010014"
+    - "Sheila Boardman, \"The Agricultural Foundation of the Aksumite Empire, Ethiopia: An Interim Report\", in The Exploitation of Plant Resources in Ancient Africa (Springer, 1999), 137-147, abstract, https://doi.org/10.1007/978-1-4757-6730-8_12" # the plant remains imply the ox plough by the middle of the first millennium BC at the latest
+    - "Jan Nyssen et al., \"The use of the marasha ard plough for conservation agriculture in Northern Ethiopia\", Agronomy for Sustainable Development 31 (2011), 287-297, abstract, https://doi.org/10.1051/agro/2010014" # furrows that keep soil and water on the field
+    - "Abiye Astatke and Ferew Kelemu, \"Modifying the traditional plough - Maresha - for better management of Vertisols\", in Improved management of Vertisols for sustainable crop-livestock production in the Ethiopian highlands (Technical Committee of the Joint Vertisol Project, 1993), chapter 6, https://www.fao.org/4/x5456e/x5456e08.htm" # the plough and its use, the two accounts of its origin, and why new ploughs failed
+  text: >-
+    The plough of the Ethiopian highlands, the maresha, is made of wood with a metal point and pulled by a pair of oxen.
+    It breaks the soil without turning it over, and one person can carry it to the field. Burnt plant remains from Aksum
+    imply that people there farmed with ox ploughs by about 500 BC at the latest. Where the plough came from is
+    disputed: one account has it brought from South Arabia, another has it developed earlier in Nubia. Farmers also
+    draw furrows with it that keep soil and water on the field. Several new ploughs that were meant to replace it in the
+    twentieth century did not succeed, one of them because it was too heavy to carry to the field easily.
   ahistorical: true
   explanation: >-
     Farmers in many lands ploughed with oxen. What was special about the Ethiopian highlands was the
