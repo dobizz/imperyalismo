@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -61,6 +62,23 @@ func newPlace(t *testing.T) place {
 		}
 	})
 	return p
+}
+
+// newLocalPlace is newPlace for runs without databases and containers, and needs no PostgreSQL.
+func newLocalPlace(t *testing.T) place {
+	t.Helper()
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv("TEST_DATABASE_URL", "nonsense")
+	p := place{prefix: "imperyalismo_sweep_" + strings.ToLower(rand.Text()[:8]) + "_", without: noContainers}
+	t.Setenv(prefixVariable, p.prefix)
+	return p
+}
+
+// forEachPlace runs a test for runs with databases and for those without.
+func forEachPlace(t *testing.T, test func(t *testing.T, p place)) {
+	t.Helper()
+	t.Run("with databases", func(t *testing.T) { test(t, newPlace(t)) })
+	t.Run("without databases", func(t *testing.T) { test(t, newLocalPlace(t)) })
 }
 
 func (p place) connect(t *testing.T) *pgx.Conn {
@@ -146,8 +164,13 @@ func start(t *testing.T, p place) *live {
 	}
 	defer func() { _ = said.Close() }()
 	l := &live{said: said}
-	l.cmd = exec.Command(os.Args[0], "run", "/bin/sh", "-c", //nolint:gosec // This program.
+	args := []string{"run"}
+	if p.without != "" {
+		args = append(args, withoutFlag+p.without)
+	}
+	args = append(args, "/bin/sh", "-c",
 		`"$1" stand-in & echo "$IMPERYALISMO_TEST_RUN $$ $!" > "$2.new"; mv "$2.new" "$2"; wait; :`, "sh", os.Args[0], ready)
+	l.cmd = exec.Command(os.Args[0], args...) //nolint:gosec // This program.
 	l.cmd.Stderr = said
 	l.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := l.cmd.Start(); err != nil {
@@ -172,19 +195,24 @@ func start(t *testing.T, p place) *live {
 	if l.guard, err = strconv.Atoi(strings.TrimSpace(string(guards))); err != nil {
 		t.Fatal(err)
 	}
-	execute(t, p, "CREATE DATABASE "+l.name+"_dev")
+	if p.server != nil {
+		execute(t, p, "CREATE DATABASE "+l.name+"_dev")
+	}
 	return l
 }
 
 // check says whether everything of a run is there, or nothing.
 func (l *live) check(t *testing.T, p place, there bool) {
 	t.Helper()
-	for what, got := range map[string]bool{
+	parts := map[string]bool{
 		"the server":    running(t, l.server),
 		"the command":   running(t, l.command),
-		"the database":  strings.Contains(strings.Join(p.databases(t), " "), l.name+"_dev"),
-		"the directory": strings.Contains(strings.Join(directories(t), " "), l.name),
-	} {
+		"the directory": slices.Contains(directories(t), l.name),
+	}
+	if p.server != nil {
+		parts["the database"] = slices.Contains(p.databases(t), l.name+"_dev")
+	}
+	for what, got := range parts {
 		if got != there {
 			t.Errorf("%s of %s is there: %v, want %v", what, l.name, got, there)
 		}
@@ -196,8 +224,10 @@ func (l *live) guardEnds(t *testing.T) {
 	wait.Until(t, limit, "the guard to end", func() bool { return !running(t, l.guard) })
 }
 
-func TestKilledRunLeavesNothing(t *testing.T) {
-	p := newPlace(t)
+func TestKilledRunLeavesNothing(t *testing.T) { forEachPlace(t, killedRunLeavesNothing) }
+
+func killedRunLeavesNothing(t *testing.T, p place) {
+	t.Helper()
 	other := start(t, p)
 	for name, target := range map[string]func(*live) int{
 		"the process": func(l *live) int { return l.cmd.Process.Pid },
@@ -217,7 +247,11 @@ func TestKilledRunLeavesNothing(t *testing.T) {
 }
 
 func TestNextRunRemovesWhatADeadRunLeft(t *testing.T) {
-	p := newPlace(t)
+	forEachPlace(t, nextRunRemovesWhatADeadRunLeft)
+}
+
+func nextRunRemovesWhatADeadRunLeft(t *testing.T, p place) {
+	t.Helper()
 	alive, dead := start(t, p), start(t, p)
 	// The guard first, so that it cannot clean up.
 	for _, pid := range []int{dead.guard, dead.cmd.Process.Pid} {
@@ -228,7 +262,11 @@ func TestNextRunRemovesWhatADeadRunLeft(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(os.TempDir(), dead.name), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(os.TempDir(), dead.name, serverFile), []byte(p.server.Host), 0o600); err != nil { //nolint:gosec // The directory of the test.
+	file, text := lockFile, noContainers
+	if p.server != nil {
+		file, text = serverFile, p.server.Host
+	}
+	if err := os.WriteFile(filepath.Join(os.TempDir(), dead.name, file), []byte(text), 0o600); err != nil { //nolint:gosec // The directory of the test.
 		t.Fatal(err)
 	}
 	code, err := p.run([]string{"true"})
@@ -266,8 +304,10 @@ func TestSweepKeepsWhatItCannotJudge(t *testing.T) {
 	}
 }
 
-func TestRunWithoutItsGuardStops(t *testing.T) {
-	p := newPlace(t)
+func TestRunWithoutItsGuardStops(t *testing.T) { forEachPlace(t, runWithoutItsGuardStops) }
+
+func runWithoutItsGuardStops(t *testing.T, p place) {
+	t.Helper()
 	l := start(t, p)
 	if err := syscall.Kill(l.guard, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
@@ -293,8 +333,10 @@ func TestRunWithoutItsLockStops(t *testing.T) {
 	l.check(t, p, false)
 }
 
-func TestRunPassesSignalsOn(t *testing.T) {
-	p := newPlace(t)
+func TestRunPassesSignalsOn(t *testing.T) { forEachPlace(t, runPassesSignalsOn) }
+
+func runPassesSignalsOn(t *testing.T, p place) {
+	t.Helper()
 	l := start(t, p)
 	if err := l.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
@@ -387,7 +429,7 @@ func TestContainersOfARun(t *testing.T) {
 		t.Error("no error when Docker fails")
 	}
 	t.Setenv("PATH", t.TempDir())
-	if err := removeContainers(t.Context(), "some_run"); err != nil {
+	if err := removeContainers(t.Context(), "some_run"); !errors.Is(err, exec.ErrNotFound) {
 		t.Errorf("without Docker: %v", err)
 	}
 	if err := kill(t.Context(), "some_run", 0); err == nil {
@@ -538,10 +580,11 @@ func TestListedNames(t *testing.T) {
 }
 
 func TestRefusals(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir()) // The list is not about the real leftovers.
 	const nowhere = "postgres://u@127.0.0.1:1/x?sslmode=disable"
 	t.Setenv("TEST_DATABASE_URL", nowhere)
 	t.Setenv("DATABASE_URL", nowhere)
-	for _, args := range [][]string{nil, {"run"}, {"guard", "x"}, {"leftovers", "-all"}, {"drop"}} {
+	for _, args := range [][]string{nil, {"run"}, {"guard", "x"}, {"leftovers", "-all"}, {"drop"}, {"run", "-without=databases"}, {"run", "-without=files", "true"}} {
 		if code, err := command(runPrefix, args); code != 2 || !errors.Is(err, errUsage) {
 			t.Errorf("command(%q) = %d, %v, want usage", args, code, err)
 		}

@@ -168,7 +168,7 @@ def claims(raw):
 def start_keycloak(temp, port, features):
     realm = temp / "realm-imperyalismo.json"
     realm.write_text((ROOT / "deploy/keycloak/realm-imperyalismo.json").read_text())
-    subprocess.run(["docker", "run", "--detach", "--rm", "--name", CONTAINER, "--publish", f"127.0.0.1:{port}:8080",
+    subprocess.run(["docker", "run", "--detach", "--rm", "--name", CONTAINER, "--label", f"IMPERYALISMO_TEST_RUN={os.environ['IMPERYALISMO_TEST_RUN']}", "--publish", f"127.0.0.1:{port}:8080",
                     "--env", "KC_BOOTSTRAP_ADMIN_USERNAME=admin", "--env", "KC_BOOTSTRAP_ADMIN_PASSWORD=admin",
                     "--env", f"KC_HOSTNAME=http://localhost:{port}",
                     "--volume", f"{realm}:/opt/keycloak/data/import/realm-imperyalismo.json:ro",
@@ -439,4 +439,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if "IMPERYALISMO_TEST_RUN" not in os.environ:  # Starts again with a guard, which cleans up even after kill -9. See tests/README.md.
+        subprocess.run(["make", "-C", ROOT, "testrun"], check=True)
+        guarded = [str(ROOT / "server/bin/testrun"), "run", "-without=databases", sys.executable, *sys.argv]
+        os.execv(guarded[0], guarded)
     sys.exit(main())

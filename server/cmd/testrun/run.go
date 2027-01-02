@@ -16,24 +16,26 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 const (
 	// runVariable tells a command the name of its run. Every process that it starts inherits it, by which they are found later.
 	runVariable = "IMPERYALISMO_TEST_RUN"
-	// serverFile is in the directory of a run and names the PostgreSQL server that has the lock of the run.
-	serverFile = "server"
+	// noDatabases and noContainers say what a run goes without. Such a run needs no PostgreSQL, and the second kind no Docker.
+	noDatabases, noContainers = "databases", "databases,containers"
 	// cleanLimit is long, because dropping a database can take half a minute on a busy machine.
 	cleanLimit = 5 * time.Minute
 )
 
-// place is where runs happen: on this computer and on a PostgreSQL server.
+// place is where runs happen: on this computer and on a PostgreSQL server, which is nil for runs without databases.
 type place struct {
-	server *url.URL
-	prefix string
+	server  *url.URL
+	prefix  string
+	without string
 }
+
+// directory returns where a run has its temporary files.
+func directory(name string) string { return filepath.Join(os.TempDir(), name) }
 
 // run starts the command and returns its exit code.
 //
@@ -49,6 +51,9 @@ func (p place) run(args []string) (int, error) {
 		return 1, err
 	}
 	guard := exec.Command(self, "guard") //nolint:gosec // This program.
+	if p.without != "" {
+		guard.Args = append(guard.Args, withoutFlag+p.without)
+	}
 	// A session of its own, so that neither Ctrl-C nor killing the process group of the run reaches the guard.
 	guard.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	guard.Stderr = os.Stderr
@@ -90,7 +95,7 @@ func (p place) run(args []string) (int, error) {
 			_, _ = fmt.Fprintln(toGuard, 0)
 			_ = toGuard.Close()
 			if err := <-guardEnd; err != nil {
-				return max(code, 1), errors.Join(err, p.sweepNow())
+				return max(code, 1), errors.Join(err, p.sweepNow(context.Background()))
 			}
 			return code, nil
 		case err := <-guardEnd:
@@ -99,14 +104,14 @@ func (p place) run(args []string) (int, error) {
 			defer cancel()
 			killed := kill(ctx, name, child.Process.Pid)
 			<-childEnd
-			return 1, errors.Join(errors.New("the guard of the run ended, so the run was stopped"), err, killed, p.sweepNow())
+			return 1, errors.Join(errors.New("the guard of the run ended, so the run was stopped"), err, killed, p.sweepNow(ctx))
 		}
 	}
 }
 
-// sweepNow removes what a guard that failed has left of its run, which is dead without it.
-func (p place) sweepNow() error {
-	ctx, cancel := context.WithTimeout(context.Background(), cleanLimit)
+// sweepNow sweeps with a limit. After a guard that failed, that removes what it has left of its run, which is dead without it.
+func (p place) sweepNow(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, cleanLimit)
 	defer cancel()
 	return p.sweep(ctx)
 }
@@ -131,43 +136,22 @@ func exitCode(err error) int {
 // guard begins a run, prints its directory, and removes everything of the run once in ends. From in it reads the process of the
 // command, or 0 once that has ended.
 func (p place) guard(ctx context.Context, in io.Reader, out io.Writer) (err error) {
-	lock, err := pgx.Connect(ctx, p.server.String())
-	if err != nil {
-		return fmt.Errorf("PostgreSQL for tests, see `make test-database`: %w", err)
-	}
-	watch, stopWatching := context.WithCancel(context.WithoutCancel(ctx))
-	lost := make(chan error, 1)
-	watching := false
-	// Last of all, after everything of the run is gone.
-	defer func() {
-		stopWatching()
-		for watching {
-			_, watching = <-lost
-		}
-		_ = lock.Close(context.WithoutCancel(ctx))
-	}()
 	name := fmt.Sprintf("%s%d_%s", p.prefix, time.Now().Unix(), strings.ToLower(rand.Text()[:16]))
-	// Before anything else of the run exists, so that whatever exists without a lock belongs to a dead run.
-	if alive, err := tryLock(ctx, lock, name); err != nil || !alive {
-		return errors.Join(errors.New("cannot lock the name of the run"), err)
+	lost, free, err := p.begin(ctx, name)
+	if err != nil {
+		return err
 	}
+	defer free() // Last of all, after everything of the run is gone.
 	root := 0
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanLimit)
 		defer cancel()
 		err = errors.Join(err, kill(ctx, name, root), p.clean(ctx, name))
 	}()
-	dir := filepath.Join(os.TempDir(), name)
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, serverFile), []byte(p.server.Host), 0o600); err != nil {
-		return err
-	}
-	if err := p.sweep(ctx); err != nil {
+	if err := p.sweepNow(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "testrun: removing what dead runs left behind:", err) // No fault of this run.
 	}
-	if _, err := fmt.Fprintln(out, dir); err != nil {
+	if _, err := fmt.Fprintln(out, directory(name)); err != nil {
 		return err
 	}
 
@@ -179,13 +163,6 @@ func (p place) guard(ctx context.Context, in io.Reader, out io.Writer) (err erro
 			roots <- pid
 		}
 	}()
-	// Nobody notifies, so this returns when the connection breaks, and the lock with it.
-	go func() {
-		defer close(lost)
-		_, err := lock.WaitForNotification(watch)
-		lost <- err
-	}()
-	watching = true
 	for {
 		select {
 		case pid, more := <-roots:
@@ -199,11 +176,4 @@ func (p place) guard(ctx context.Context, in io.Reader, out io.Writer) (err erro
 			return fmt.Errorf("the connection that holds the lock of the run broke: %w", err)
 		}
 	}
-}
-
-// tryLock takes the lock that says that a run is alive, unless another connection has it. PostgreSQL gives it back when the
-// connection ends, for whatever reason.
-func tryLock(ctx context.Context, conn *pgx.Conn, name string) (ok bool, err error) {
-	err = conn.QueryRow(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1, 0))", name).Scan(&ok)
-	return ok, err
 }

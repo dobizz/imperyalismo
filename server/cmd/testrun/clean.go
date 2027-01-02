@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,32 +31,63 @@ func runOf(name, prefix string) string {
 	return ""
 }
 
+// runDirectories returns the runs that have a directory here.
+func runDirectories(prefix string) (names []string, err error) {
+	entries, err := os.ReadDir(os.TempDir())
+	for _, entry := range entries {
+		if runOf(entry.Name(), prefix) == entry.Name() {
+			names = append(names, entry.Name())
+		}
+	}
+	return names, err
+}
+
 // sweep removes what dead runs left behind. A run is dead if nobody holds its lock. Age would not do: a run can take an hour on a
-// busy machine, or be suspended for a night.
+// busy machine, or be suspended for a night. A run without databases cannot judge those that have some, and leaves them alone.
 func (p place) sweep(ctx context.Context) error {
+	names, err := runDirectories(p.prefix)
+	for _, name := range names {
+		err = errors.Join(err, p.sweepDirectory(ctx, name))
+	}
+	if p.server != nil {
+		err = errors.Join(err, p.sweepServer(ctx, names))
+	}
+	return err
+}
+
+// sweepDirectory removes a run without databases if it is dead.
+func (p place) sweepDirectory(ctx context.Context, name string) error {
+	file, without, err := claim(directory(name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // It has databases, or is about to begin, or somebody else has just removed it.
+	}
+	if err != nil || file == nil {
+		return err
+	}
+	defer func() { _ = file.Close() }() // Only then, so that two sweeps do not work on the same run.
+	return place{prefix: p.prefix, without: without}.remove(ctx, name)
+}
+
+// sweepServer removes the dead runs with databases on this server. The names are those of the runs that have a directory.
+func (p place) sweepServer(ctx context.Context, names []string) error {
 	conn, err := pgx.Connect(ctx, p.server.String())
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 	rows, _ := conn.Query(ctx, "SELECT datname::text FROM pg_database WHERE starts_with(datname, $1)", p.prefix)
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	entries, dirErr := os.ReadDir(os.TempDir())
-	err = errors.Join(err, dirErr)
-	for _, entry := range entries {
-		if runOf(entry.Name(), p.prefix) != entry.Name() {
-			continue
-		}
+	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, name := range names {
 		// The lock of a run on another server is not to be seen here.
-		if server, err := os.ReadFile(filepath.Join(os.TempDir(), entry.Name(), serverFile)); err == nil && string(server) == p.server.Host {
-			names = append(names, entry.Name())
+		if server, err := os.ReadFile(filepath.Join(directory(name), serverFile)); err == nil && string(server) == p.server.Host {
+			found = append(found, name)
 		}
 	}
-	for i, name := range names {
-		names[i] = runOf(name, p.prefix)
+	for i, name := range found {
+		found[i] = runOf(name, p.prefix)
 	}
-	slices.Sort(names)
-	for _, name := range slices.Compact(names) {
+	slices.Sort(found)
+	for _, name := range slices.Compact(found) {
 		if name == "" {
 			continue
 		}
@@ -67,15 +99,33 @@ func (p place) sweep(ctx context.Context) error {
 			continue
 		}
 		// The lock stays until this connection closes, so that two sweeps do not work on the same run.
-		fmt.Fprintln(os.Stderr, "testrun: removing what a dead run left behind:", name)
-		err = errors.Join(err, kill(ctx, name, 0), p.clean(ctx, name))
+		err = errors.Join(err, p.remove(ctx, name))
 	}
 	return err
 }
 
-// clean removes the containers, the databases and the directory of a run whose processes are gone.
-func (p place) clean(ctx context.Context, name string) error {
-	return errors.Join(removeContainers(ctx, name), p.dropDatabases(ctx, name), os.RemoveAll(filepath.Join(os.TempDir(), name)))
+// remove removes everything of a dead run.
+func (p place) remove(ctx context.Context, name string) error {
+	fmt.Fprintln(os.Stderr, "testrun: removing what a dead run left behind:", name)
+	return errors.Join(kill(ctx, name, 0), p.clean(ctx, name))
+}
+
+// clean removes the containers, the databases and the directory of a run whose processes are gone. The directory stays if
+// something else does, because a later sweep finds the run by it.
+func (p place) clean(ctx context.Context, name string) (err error) {
+	if p.without != noContainers {
+		err = removeContainers(ctx, name)
+		if p.without == "" && errors.Is(err, exec.ErrNotFound) {
+			err = nil // Without Docker the run had none.
+		}
+	}
+	if p.server != nil {
+		err = errors.Join(err, p.dropDatabases(ctx, name))
+	}
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(directory(name))
 }
 
 func (p place) dropDatabases(ctx context.Context, run string) error {
@@ -97,7 +147,7 @@ func (p place) dropDatabases(ctx context.Context, run string) error {
 func removeContainers(ctx context.Context, run string) error {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
-		return nil //nolint:nilerr // Then the run had none.
+		return err
 	}
 	ids, err := exec.CommandContext(ctx, docker, "ps", "--all", "--quiet", "--filter", "label="+runVariable+"="+run).Output() //nolint:gosec // The name of a run.
 	if err != nil {
