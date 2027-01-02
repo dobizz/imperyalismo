@@ -14,6 +14,7 @@ import { expect, test } from "./fixtures";
 import { drawFrames, forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { colours, readColours, world } from "./pixels";
 import { mapReady, screenReady } from "./ready";
+import { calmMap } from "./tour";
 
 // These tests compare the pixels on the screen with the map file instead of with stored images.
 // Text and smooth edges differ between macOS and Linux, but the flat colour of a hex does not, and
@@ -160,6 +161,7 @@ test("drag, keys and wheel move the camera within its limits", async ({ page }) 
     .poll(top, { message: "the key moves the map to its top", timeout: 60_000 })
     .toBeCloseTo(0, 5);
   await page.keyboard.up("w");
+  await calmMap(page);
 
   // As far out as possible, the whole height of the map fills the screen, and nothing more.
   for (let i = 0; i < 7; i++) {

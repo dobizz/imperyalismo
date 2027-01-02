@@ -139,6 +139,10 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
   const baseURL = url ?? "";
   const neighbour = await another(browser, baseURL);
   const stranger = await another(browser, baseURL);
+  // Those two only look on. Without a graphics card each pixel costs time, and all pages share one imitation of it.
+  for (const onlooker of [neighbour, stranger]) {
+    await onlooker.page.setViewportSize({ width: 480, height: 360 });
+  }
   const mover = follow(page);
   const watcher = follow(neighbour.page);
   const far = follow(stranger.page);
