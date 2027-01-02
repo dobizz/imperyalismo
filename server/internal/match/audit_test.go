@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/economy"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // lost is what an audit finds when five ducats are gone.
@@ -50,7 +50,7 @@ func (s *memory) wantPause(t *testing.T, tick, good kernel.Tick) {
 }
 
 func TestMismatchPausesTheMatch(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, with(lostFrom(450), t)) // Found at the next tick of the economy.
 		v.ticks(599)
@@ -106,7 +106,7 @@ func TestMismatchPausesTheMatch(t *testing.T) {
 
 // A check of the rules can fail in the middle of a tick, and in any tick.
 func TestMismatchThatTheRulesFind(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		p := lostFrom(0)
 		p.step = func(tick kernel.Tick) error {
@@ -127,7 +127,7 @@ func TestMismatchThatTheRulesFind(t *testing.T) {
 
 // If the rules or the log are the cause, the ticks that a recovery plays again are wrong again.
 func TestMismatchDuringRecovery(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := crash(t)
 		s.match.CurrentTick = 700
 		v := startServer(t, s, with(lostFrom(250), t))
@@ -151,7 +151,7 @@ func TestPauseIsStoredAsSoonAsPossible(t *testing.T) {
 			return nil
 		}
 	}
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		failing(s, errDatabase)
 		v := startServer(t, s, with(lostFrom(1), t))
@@ -167,7 +167,7 @@ func TestPauseIsStoredAsSoonAsPossible(t *testing.T) {
 		}
 		v.stop()
 	})
-	synctest.Test(t, func(t *testing.T) { // The server stops before it worked.
+	wait.Bubble(t, func(t *testing.T) { // The server stops before it worked.
 		s := newMemory()
 		failing(s, errDatabase)
 		v := startServer(t, s, with(lostFrom(1), t))
@@ -183,7 +183,7 @@ func TestPauseIsStoredAsSoonAsPossible(t *testing.T) {
 		s.wantPause(t, 300, 0)
 		v.stop()
 	})
-	synctest.Test(t, func(t *testing.T) { // Another server has the match, and has to judge for itself.
+	wait.Bubble(t, func(t *testing.T) { // Another server has the match, and has to judge for itself.
 		s := newMemory()
 		failing(s, store.ErrLeaseLost)
 		v := startServer(t, s, with(lostFrom(1), t))
@@ -196,7 +196,7 @@ func TestPauseIsStoredAsSoonAsPossible(t *testing.T) {
 		s.wantPause(t, 300, 0)
 		v.stop()
 	})
-	synctest.Test(t, func(t *testing.T) { // The lease is lost while it tries.
+	wait.Bubble(t, func(t *testing.T) { // The lease is lost while it tries.
 		s := newMemory()
 		failing(s, errDatabase)
 		v := startServer(t, s, with(lostFrom(1), t))
@@ -265,7 +265,7 @@ func TestRecordOfAMismatchIsShort(t *testing.T) {
 
 // The alarm must not wait for the database.
 func TestMismatchIsLoggedAtOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		s.fail = func(operation string) error {
 			if operation == "pause" {

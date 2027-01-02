@@ -74,7 +74,7 @@ If the design is unclear or wrong, ask. If you change behaviour the design descr
 
 ## Code conventions
 
-- **Go:** keep packages small, wrap errors with context, use table tests. A test waits with `wait.Until`, `wait.Receive` or `wait.Done` and empties a budget with `wait.UseUp`, never without a limit. SQL lives only in `internal/store`. Never edit a merged migration.
+- **Go:** keep packages small, wrap errors with context, use table tests. A test waits with `wait.Until`, `wait.Receive` or `wait.Done` and empties a budget with `wait.UseUp`, never without a limit. A bubble is a `wait.Bubble`, not a `synctest.Test`. SQL lives only in `internal/store`. Never edit a merged migration.
 - **TypeScript:** strict mode, no `any`. React owns menus and panels; Phaser owns the map. The client displays rules but never decides them.
 - **Text for players** goes in `web/src/i18n/en`, as whole sentences. See [language and text](docs/design/architecture.md#language-and-text).
 - **Balance numbers** go in `content/balance`, not in code.

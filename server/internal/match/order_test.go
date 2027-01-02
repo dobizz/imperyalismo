@@ -56,7 +56,7 @@ func wantRan(t *testing.T, when string, a <-chan ranAnswer, want Ran, wantErr er
 }
 
 func TestOrderWaitsLikeABrowser(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, feedAll)
 		var browser eye
 		g.attach(t, 1, &browser)
@@ -97,7 +97,7 @@ func TestOrderWaitsLikeABrowser(t *testing.T) {
 
 // A late match runs several ticks before it shows anything. The agent has to wait for that too.
 func TestOrderIsNotToldBeforeTheViewers(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		var answer <-chan ranAnswer
 		g := newGame(t, func(c *Config) {
 			feedAll(c)
@@ -117,7 +117,7 @@ func TestOrderIsNotToldBeforeTheViewers(t *testing.T) {
 }
 
 func TestOrderAtTheEnd(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		var lost, over bool
 		g := newGame(t, func(c *Config) {
 			feedAll(c)
@@ -146,7 +146,7 @@ func TestOrderAtTheEnd(t *testing.T) {
 
 // The grant is asked for with the first write. When that failed, the command may be in the log, so then nobody may refuse it.
 func TestOrderAsksForTheGrantOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		var asked []bool
 		g.log.refuses = func(c store.Command) bool { asked = append(asked, c.Agent != nil); return c.ID == store.CommandID{1} }
@@ -175,7 +175,7 @@ func TestOrderAsksForTheGrantOnce(t *testing.T) {
 // The log refuses an order in a write in which another command comes too late for its tick. The next write, which has that one
 // again, must not bring the refused one back: it would not be asked for its grant any more.
 func TestARefusedOrderStaysRefused(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, nil)
 		var hold [4]chan struct{}
 		for i := range hold {
@@ -204,7 +204,7 @@ func TestARefusedOrderStaysRefused(t *testing.T) {
 
 // An order of an agent keeps the caretaker away like a visit, but only one that the match accepts, and it is no visit.
 func TestAnOrderSendsTheCaretakerAway(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) {
 			feedAll(c)
 			c.CaretakerAfter, c.LastVisit = 10, never
@@ -244,7 +244,7 @@ func TestAnOrderSendsTheCaretakerAway(t *testing.T) {
 // What the player confirms at a page is a command of the player, waits for its result like an order of an agent, and sends the
 // caretaker away.
 func TestConfirm(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) {
 			feedAll(c)
 			c.CaretakerAfter, c.LastVisit = 10, never
@@ -280,7 +280,7 @@ func TestConfirm(t *testing.T) {
 }
 
 func TestCedes(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) {
 			c.Cedes = func(seat kernel.Seat, payload []byte) (gives, unsure bool) {
 				return seat == 1, string(payload) == "later"
@@ -311,7 +311,7 @@ func TestCedes(t *testing.T) {
 }
 
 func TestARefusedOrderIsNoContact(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := lonely(t, never)
 		g.contacts[7] = true
 		g.config.Commands = outcomes{g.config.Commands, []kernel.Outcome{{Seat: 1, ID: kernel.CommandID{1}, Sequence: 7, Result: kernel.NotAble}}}
@@ -333,7 +333,7 @@ func (o outcomes) Outcomes() []kernel.Outcome { return o.list }
 
 // The contact survives a restart, because the log says which commands were given by an agent. So does the ID of an order.
 func TestARestartKnowsTheOrdersOfAgents(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		s.visits = map[int]int64{1: 0}
 		care := func(c *HostConfig) { c.CaretakerAfter = 40 }
@@ -382,7 +382,7 @@ func TestARestartKnowsTheOrdersOfAgents(t *testing.T) {
 }
 
 func TestTry(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		var crash string
 		g := newGame(t, func(c *Config) {
 			c.Try = func(seat kernel.Seat, payload []byte) (func() (kernel.Result, error), bool, error) {

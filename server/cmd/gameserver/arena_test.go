@@ -165,11 +165,11 @@ func inArena(t *testing.T, test func(t *testing.T, a *arena)) {
 // inEmptyArena starts a server without matches.
 func inEmptyArena(t *testing.T, test func(t *testing.T, a *arena)) {
 	t.Helper()
-	inArenaWith(t, quickContent(t), test)
+	inArenaWith(t, wait.BubbleTime, quickContent(t), test)
 }
 
-// inArenaWith is inEmptyArena with another copy of the game data.
-func inArenaWith(t *testing.T, contentDir string, test func(t *testing.T, a *arena)) {
+// inArenaWith is inEmptyArena with another limit, see wait.LongBubble, and another copy of the game data.
+func inArenaWith(t *testing.T, limit time.Duration, contentDir string, test func(t *testing.T, a *arena)) {
 	t.Helper()
 	databaseURL, issuer := migrated(t), mcptest.NewIssuer()
 	t.Cleanup(issuer.Close)
@@ -223,7 +223,7 @@ func inArenaWith(t *testing.T, contentDir string, test func(t *testing.T, a *are
 		run(t)
 		return
 	}
-	synctest.Test(t, run)
+	wait.LongBubble(t, limit, run)
 }
 
 // quickContent returns a copy of the game data in which a new nation can have archers and ships after minutes, so that there are

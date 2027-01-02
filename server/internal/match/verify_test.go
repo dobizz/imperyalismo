@@ -7,10 +7,10 @@ import (
 	"math"
 	"slices"
 	"testing"
-	"testing/synctest"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func verify(t *testing.T, archive Archive, rules Rules) (Verdict, error) {
@@ -79,7 +79,7 @@ func TestVerifyFindsWhatWasAltered(t *testing.T) {
 		// No hash was recorded after the last command, so all that can be said is that nobody checked it.
 		"command after the last hash": {change: func(s *memory) { s.stored[2].ID[5]++ }, hashes: 3, tick: -1},
 	} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := crash(t)
 			tt.change(s)
 			rules := testGames(t)
@@ -111,7 +111,7 @@ func TestVerifyFindsWhatWasAltered(t *testing.T) {
 }
 
 func TestVerifyAFinishedMatch(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s, p := newMemory(), plot{timed: 30}
 		v := startPlot(t, s, p)
 		v.ticks(5)
@@ -127,7 +127,7 @@ func TestVerifyAFinishedMatch(t *testing.T) {
 
 // A write that is late makes the match place later commands before earlier ones once the database is quick again.
 func TestVerifyCommandsOutOfTheOrderOfTheirTicks(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		v.ticks(2)
@@ -232,7 +232,7 @@ func TestVerifyCannotTell(t *testing.T) {
 			r.New = func(s Setup) (Game, error) { g, err := build(s); return halfGame{Game: g, hash: errBroken}, err }
 		}, errBroken},
 	} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s, rules := crash(t), testGames(t)
 			tt.change(s, &rules)
 			if got, err := verify(t, s, rules); !errors.Is(err, tt.want) {
@@ -240,7 +240,7 @@ func TestVerifyCannotTell(t *testing.T) {
 			}
 		})
 	}
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		if _, err := Verify(ctx, crash(t), testGames(t), matchID, slog.New(slog.DiscardHandler)); !errors.Is(err, context.Canceled) {

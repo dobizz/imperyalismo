@@ -41,7 +41,7 @@ func (g *game) caretake(t *testing.T, seat kernel.Seat, v Viewer, dismissed func
 }
 
 func TestCaretakerComesAndGoes(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := lonely(t, never)
 		var bot, player eye
 		refused := func(when string) {
@@ -109,7 +109,7 @@ func TestCaretakerComesAndGoes(t *testing.T) {
 }
 
 func TestWhoNeedsACaretaker(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		var gone atomic.Bool
 		g := lonely(t, func(seat kernel.Seat) (kernel.Tick, bool) {
 			return map[kernel.Seat]kernel.Tick{1: 0, 2: 15}[seat], !gone.Load() // Seat 2 was taken over at tick 15.
@@ -157,7 +157,7 @@ func TestWhoNeedsACaretaker(t *testing.T) {
 // Whatever a caretaker does while the player comes back, no command of it is taken after the player has seen the first view.
 func TestNoCommandAfterThePlayerIsBack(t *testing.T) {
 	for range 200 {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			g := lonely(t, never)
 			g.pass(10)
 			care := g.caretake(t, 1, &eye{}, func() {})
@@ -191,7 +191,7 @@ func TestNoCommandAfterThePlayerIsBack(t *testing.T) {
 }
 
 func TestHostKnowsWhoIsAway(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		s.visits = map[int]int64{1: 30}
 		broken := false

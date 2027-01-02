@@ -233,7 +233,7 @@ func raise(r *Recorder, user store.UserID) {
 
 func TestRunStoresSignals(t *testing.T) {
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
+	wait.LongBubble(t, 2*time.Hour, func(t *testing.T) {
 		m, logs := &memory{}, &bytes.Buffer{}
 		r, stop := run(t, m, logs)
 		raise(r, "alice")
@@ -259,7 +259,7 @@ func TestRunStoresSignals(t *testing.T) {
 // Without a database nobody waits, nothing is said about who it is, and the signals are there once it is back.
 func TestADatabaseThatFails(t *testing.T) {
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
+	wait.LongBubble(t, 2*time.Hour, func(t *testing.T) {
 		m, logs := &memory{hang: true}, &bytes.Buffer{}
 		r, stop := run(t, m, logs)
 		raise(r, "alice")

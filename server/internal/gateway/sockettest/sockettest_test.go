@@ -5,10 +5,10 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func view() *pb.ServerMessage {
@@ -45,7 +45,7 @@ func TestUntilHasALimitForTheWholeWait(t *testing.T) {
 		"silence": func(ctx context.Context) (*pb.ServerMessage, error) { <-ctx.Done(); return nil, ctx.Err() },
 	} {
 		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
+			wait.Bubble(t, func(t *testing.T) {
 				start := time.Now()
 				err := Until(t.Context(), 30*time.Second, "a word", read, never)
 				if took := time.Since(start); took < 30*time.Second || took > 31*time.Second || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "for a word, but got") {

@@ -3,15 +3,15 @@ package match
 import (
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/store"
 	"github.com/dobizz/imperyalismo/server/internal/telemetry"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func TestSuspendedMatchesAreToldOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		older := store.Ruleset{Version: "0", ContentHash: []byte{9}}
 		s.waiting = []store.SuspendedMatch{
@@ -48,7 +48,7 @@ func TestSuspendedMatchesAreToldOnce(t *testing.T) {
 // A database that fails here must not keep a match from running, and is in the log once.
 func TestSuspendedMatchesCannotBeRead(t *testing.T) {
 	for _, operation := range []string{"mark", "suspended"} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := newMemory()
 			s.fail = func(o string) error {
 				if o == operation {

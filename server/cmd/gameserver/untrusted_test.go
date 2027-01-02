@@ -14,6 +14,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver/mcptest"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 type markedText struct {
@@ -52,7 +53,7 @@ func TestTheAgentReadsTheChatOfTheBrowser(t *testing.T) {
 	if err := mcptest.PlantNation(contentDir); err != nil {
 		t.Fatal(err)
 	}
-	inArenaWith(t, contentDir, func(t *testing.T, a *arena) {
+	inArenaWith(t, wait.BubbleTime, contentDir, func(t *testing.T, a *arena) {
 		alice, bob, carol := a.player("alice"), a.player("bob"), a.player("carol")
 		exec := func(sql string, args ...any) {
 			t.Helper()

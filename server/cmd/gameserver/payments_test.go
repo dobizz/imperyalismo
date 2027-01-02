@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/dobizz/imperyalismo/server/internal/billing"
@@ -106,7 +105,7 @@ func (f reconcileFunc) Reconcile(ctx context.Context, limit int) (billing.Report
 }
 
 func TestKeepReconciling(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		var logs bytes.Buffer
 		runs := 0
 		payments := reconcileFunc(func(context.Context, int) (billing.Report, error) {

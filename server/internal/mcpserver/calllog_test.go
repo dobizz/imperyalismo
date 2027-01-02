@@ -109,7 +109,7 @@ func (s *shelf) SaveAgentCalls(ctx context.Context, calls []store.AgentCall) err
 
 func TestCallLog(t *testing.T) {
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		to, dropped := &shelf{}, 0
 		log := NewCallLog(to, slog.New(slog.DiscardHandler), func(n int) { dropped += n })
 		ctx, stop := context.WithCancel(t.Context())

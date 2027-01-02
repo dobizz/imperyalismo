@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-	"testing/synctest"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/trade"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 type tradeList []string
@@ -19,7 +19,7 @@ func (l *tradeList) Sold(match store.MatchID, tick kernel.Tick, buyer, seller st
 
 // Only trades between two seats that players control are told, once for each economy tick.
 func TestTradesBetweenPlayersAreTold(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s, told := newMemory(), &tradeList{}
 		v := startServer(t, s, func(c *HostConfig) {
 			c.Trades = told

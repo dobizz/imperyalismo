@@ -15,7 +15,7 @@ import (
 type previewRun = func() (*pb.OrdersPreview, error)
 
 func TestPreview(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) {
 			c.Preview = func(seat kernel.Seat, request *pb.PreviewOrders) (previewRun, bool, error) {
 				switch request.GetNonce() {
@@ -60,7 +60,7 @@ func TestPreview(t *testing.T) {
 
 // The slow part runs outside the match, and not at all for somebody who has gone.
 func TestPreviewDoesNotHoldUpTheMatch(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		ctx, leave := context.WithCancel(t.Context())
 		hold := make(chan struct{})
 		g := newGame(t, func(c *Config) {

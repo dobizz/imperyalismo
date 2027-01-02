@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func treaty(nation string, number uint32, terms ...*pb.TreatyTerm) *pb.Treaty {
@@ -146,7 +147,7 @@ func farm() *pb.Command {
 }
 
 func TestACaretakerComesAndLeavesAtOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		var games []bots.Game
 		var refused atomic.Int32
@@ -238,7 +239,7 @@ func (silent) Over(*pb.GameOver, []match.Ran) {}
 
 // A caretaker that crashes says so in the logs, but not whose seat it is.
 func TestLogsDoNotTellWhoIsAway(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		s := serve(t, b, func(c *Config) {
 			c.Caretaker = brain(func(context.Context, bots.Turn) []*pb.Command { panic("a bug") })
@@ -255,7 +256,7 @@ func TestLogsDoNotTellWhoIsAway(t *testing.T) {
 
 // A seat whose player leaves it for good gets the bot of its level, and no caretaker.
 func TestACaretakerGivesWayToABot(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		var cared, played atomic.Int32
 		s := serve(t, b, func(c *Config) {

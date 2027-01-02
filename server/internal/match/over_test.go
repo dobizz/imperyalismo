@@ -11,6 +11,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // startPlot is startServer with nations that lose.
@@ -37,7 +38,7 @@ func (s *memory) wantSeat(t *testing.T, no int, route string, tick int64) {
 
 // A nation that has lost sees nothing more, and the match goes on without it, also after a restart.
 func TestLoserIsDismissed(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s, p := newMemory(), plot{second: 5}
 		v := startPlot(t, s, p)
 		var stays, loses, late eye
@@ -129,7 +130,7 @@ func TestMatchEnds(t *testing.T) {
 	} {
 		for _, fails := range []string{"", "losers", "finish"} {
 			t.Run(name+" "+fails, func(t *testing.T) {
-				synctest.Test(t, func(t *testing.T) {
+				wait.Bubble(t, func(t *testing.T) {
 					s := newMemory()
 					v := startPlot(t, s, tt.plot)
 					m := v.running(t)
@@ -186,7 +187,7 @@ func TestMatchEnds(t *testing.T) {
 
 // Commands that came too late to run do not carry a match beyond its end.
 func TestReplayStopsAtTheEnd(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := crash(t) // The last command is at tick 92.
 		s.match.CurrentTick = 97
 		v := startPlot(t, s, plot{second: 90, wins: true})
@@ -199,7 +200,7 @@ func TestReplayStopsAtTheEnd(t *testing.T) {
 
 // What is written down is what the game says, in the words of the database.
 func TestResultsAreStored(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		for _, tt := range []struct {
 			plot  plot
 			ended string
@@ -235,7 +236,7 @@ func TestResultsAreStored(t *testing.T) {
 
 // Results that cannot be worked out are a mistake that another try does not mend, and nothing half done is written.
 func TestBrokenResultsAreNotStored(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startPlot(t, s, plot{second: 3, wins: true, broken: true})
 		v.ticks(20)
@@ -249,7 +250,7 @@ func TestBrokenResultsAreNotStored(t *testing.T) {
 
 // Nobody is told how the match ended before that is safe, because it could end in another way after a crash.
 func TestTheEndIsToldOnlyOnceItIsSaved(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		// It ends one tick before the host looks for matches. At the same moment, the host could recover the match before the
 		// database is back, and then it would be over for good by the time that this test looks for it.

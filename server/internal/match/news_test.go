@@ -10,11 +10,12 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // News is what the journal of the nation has, which is made from its view alone, and no more than numbers.
 func TestNewsComesFromTheJournal(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		siege := once(5, vision.About{Kind: vision.TownBesieged, Nation: "secret", Province: "secret"})
 		siege.Going = true
 		siege.Spans = append(siege.Spans, vision.Span{From: 9, To: 9, Count: 1})

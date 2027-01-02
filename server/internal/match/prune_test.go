@@ -7,13 +7,13 @@ import (
 	"math"
 	"slices"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // endlessGames are the rules of testGames for a match without an end.
@@ -37,7 +37,7 @@ func endlessGames(t *testing.T) Rules {
 }
 
 func TestHostPrunesMatchesWithoutAnEnd(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		s.match.DurationDays, s.match.EndTick = 0, 0
 		s.prunable = []int{5000, 20}
@@ -79,7 +79,7 @@ func TestHostPrunesMatchesWithoutAnEnd(t *testing.T) {
 }
 
 func TestHostNeverPrunesTimedMatches(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		v.clock.advance(3 * pruneEvery)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 func (s *memory) hashTicks() []int64 { return slices.Sorted(maps.Keys(s.hashes)) }
@@ -42,7 +43,7 @@ func (s *memory) wantStraightHashes(t *testing.T, ticks ...int64) {
 }
 
 func TestHostRecordsAHashEveryMinute(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, nil)
 		v.ticks(100)
@@ -60,7 +61,7 @@ func TestHostRecordsAHashEveryMinute(t *testing.T) {
 
 // The last tick of a match has its hash too, if one is due.
 func TestHashOfTheLastTick(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s, p := newMemory(), plot{timed: 20}
 		v := startServer(t, s, func(c *HostConfig) { c.Rules, c.HashEvery = p.rules(t), 10 })
 		v.ticks(30)
@@ -74,7 +75,7 @@ func TestHashOfTheLastTick(t *testing.T) {
 
 // As with snapshots, the match goes on without the database. The next write that works has all hashes.
 func TestHashesAreStoredLater(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := newMemory()
 		v := startServer(t, s, func(c *HostConfig) { c.HashEvery = 10 })
 		s.failOn("hash")
@@ -95,7 +96,7 @@ func TestHashesAreStoredLater(t *testing.T) {
 }
 
 func TestSlowHashes(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		var writes [][]int64
 		release := make(chan struct{})
 		g := newGame(t, func(c *Config) {
@@ -134,7 +135,7 @@ func TestSlowHashes(t *testing.T) {
 }
 
 func TestHashThatCannotBeWorkedOutStopsTheMatch(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) {
 			c.HashEvery = 1
 			c.StateHash = func() (store.StateHash, error) { return store.StateHash{}, errBroken }
@@ -193,7 +194,7 @@ func TestRecoveryRecordsHashesAgain(t *testing.T) {
 		"some are lost": {func(s *memory) { delete(s.hashes, 90); delete(s.hashes, 100) }, all, ""},
 		"no write":      {func(s *memory) { delete(s.hashes, 100); s.failOn("hash") }, all[:9], "state hashes not saved"},
 	} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := crashWithHashes(t, 10)
 			tt.change(s)
 			v := startServer(t, s, func(c *HostConfig) { c.HashEvery = 10 })
@@ -214,7 +215,7 @@ func TestRecoveryRecordsHashesAgain(t *testing.T) {
 // If the replay gives another hash than the match before, the first one stays as evidence, the operator hears of it, and the
 // match goes on. The log does not say what the hashes are.
 func TestRecoveryThatGivesAnotherHash(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := crashWithHashes(t, 10)
 		before := s.hashes[90]
 		delete(s.snapshots, 80)
@@ -240,7 +241,7 @@ func TestRecoveryThatGivesAnotherHash(t *testing.T) {
 // The server stored a command, but later than its tick and a hash after it, and died before it could move it. Players saw a
 // match without the command, so it has its turn after that.
 func TestRecoveryMovesCommandsThatAHashLacks(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := crashWithHashes(t, 10)
 		s.stored[2].Tick = 90 // It ran at 92, so the hash at tick 90 is without it.
 		if last := s.hashes[90].LastSequence; last != 2 {
@@ -271,7 +272,7 @@ func TestPostpone(t *testing.T) {
 
 func TestRecoveryNeedsTheHashesAndTheLease(t *testing.T) {
 	for operation, want := range map[string]error{"hashes": errDatabase, "hash": store.ErrLeaseLost} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := crashWithHashes(t, 10)
 			s.fail = func(o string) error {
 				if o == operation {
@@ -285,7 +286,7 @@ func TestRecoveryNeedsTheHashesAndTheLease(t *testing.T) {
 			}
 		})
 	}
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s, rules := crashWithHashes(t, 10), testGames(t)
 		restore := rules.Restore
 		rules.Restore = func(data []byte, end kernel.Tick) (Game, error) {
@@ -340,7 +341,7 @@ func TestVerifyWithTheLogOfHashes(t *testing.T) {
 		},
 		"from before there was a log": {func(s *memory) { clear(s.hashes) }, 3, 80, -1, 1, nil},
 	} {
-		synctest.Test(t, func(t *testing.T) {
+		wait.Bubble(t, func(t *testing.T) {
 			s := crashWithHashes(t, 10)
 			tt.change(s)
 			got, err := verify(t, s, testGames(t))
@@ -365,7 +366,7 @@ func TestVerifyWithTheLogOfHashes(t *testing.T) {
 }
 
 func TestVerifyRefusesHashesOfOtherRules(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		s := crashWithHashes(t, 10)
 		h := s.hashes[30]
 		h.RulesetVersion = "0"

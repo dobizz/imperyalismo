@@ -16,6 +16,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/sim/orders"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 const (
@@ -269,7 +270,7 @@ func TestReportExplains(t *testing.T) {
 }
 
 func TestAwayReport(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		asked := 0
 		g := newGame(t, func(c *Config) {
 			c.Journal = func(seat kernel.Seat) ([]vision.Entry, bool) {
@@ -333,7 +334,7 @@ func (g *game) reach(t *testing.T, tick kernel.Tick) {
 }
 
 func TestAwayReportTellsOfTheCaretaker(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		for after, want := range map[kernel.Tick]uint32{0: 0, AwayTicks + 1: 0, AwayTicks: 1, AwayTicks - 1: 1} {
 			g := newGame(t, func(c *Config) {
 				c.Journal = func(kernel.Seat) ([]vision.Entry, bool) { return nil, true }
@@ -357,7 +358,7 @@ func TestAwayReportTellsOfTheCaretaker(t *testing.T) {
 
 // Who takes a seat over hears nothing from before, whatever the last visit is.
 func TestAwayReportBeginsWithTheSeat(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		const joined = 100
 		merged := once(10, vision.About{Kind: vision.UnitsAttacked, Province: "secret"})
 		merged.Spans[0].To, merged.Spans[0].Count = 2*joined, 50

@@ -116,7 +116,7 @@ func TestAnAgentOrdersLikeTheBrowser(t *testing.T) {
 	if realClock() {
 		t.Skip("the two matches run in step only if time is not real")
 	}
-	inEmptyArena(t, func(t *testing.T, a *arena) {
+	inArenaWith(t, time.Hour, quickContent(t), func(t *testing.T, a *arena) {
 		alice, bob, mallory, carol := a.player("alice"), a.player("bob"), a.player("mallory"), a.player("carol")
 		one, two := a.inStep(alice, bob, mallory, carol)
 		agent := a.asAgent(bob, two, mcpserver.Scopes()[1:]...)

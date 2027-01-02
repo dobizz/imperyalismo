@@ -24,6 +24,7 @@ import (
 	"github.com/dobizz/imperyalismo/server/internal/mcpserver"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/store"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // polite sends the requests of an agent over the network of an arena. It gets a new token before the old one runs out, and whoever is
@@ -394,7 +395,8 @@ func TestAgentsPlayAWholeMatch(t *testing.T) {
 	if realClock() {
 		t.Skip("the match would take as long as in the game")
 	}
-	inEmptyArena(t, playWithAgents)
+	limit := time.Duration(agentMatchLength(t))*match.TickLength + wait.BubbleTime
+	inArenaWith(t, limit, quickContent(t), playWithAgents)
 }
 
 func playWithAgents(t *testing.T, a *arena) {

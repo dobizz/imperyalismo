@@ -11,6 +11,7 @@ import (
 	pb "github.com/dobizz/imperyalismo/server/internal/gen/imperyalismo/v1"
 	"github.com/dobizz/imperyalismo/server/internal/sim/kernel"
 	"github.com/dobizz/imperyalismo/server/internal/sim/vision"
+	"github.com/dobizz/imperyalismo/server/internal/wait"
 )
 
 // first keeps the first message that a viewer gets.
@@ -24,7 +25,7 @@ func (f *first) View(feed *vision.Feed, _ []Ran) {
 func (*first) Over(*pb.GameOver, []Ran) {}
 
 func TestLookIsTheFirstMessageOfAViewer(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		made, lost := 0, false
 		var crash bool
 		g := newGame(t, func(c *Config) {
@@ -98,7 +99,7 @@ func TestLookIsTheFirstMessageOfAViewer(t *testing.T) {
 
 // A look is no visit, so whoever looks does not keep a caretaker away or change what the player is told later.
 func TestLookIsNoVisit(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		g := newGame(t, func(c *Config) {
 			feedAll(c)
 			c.Journal = func(kernel.Seat) ([]vision.Entry, bool) { return nil, true }
@@ -122,7 +123,7 @@ func TestLookIsNoVisit(t *testing.T) {
 }
 
 func TestReportSince(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		journals := map[kernel.Seat][]vision.Entry{
 			1: {
 				once(1, vision.About{Kind: vision.WarDeclared, Nation: "a"}), once(3, vision.About{Kind: vision.TownLost, Nation: "b"}),

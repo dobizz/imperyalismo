@@ -230,7 +230,7 @@ func TestRepeatedMalformedInputKeepsTheSeatOut(t *testing.T) {
 // The same for a client that takes nothing, sends more than the limit and hangs up. The server cannot send a view then either,
 // and which of the two it notices first must not matter: every one of these sockets counts.
 func TestHangingUpAfterAnOversizedMessageDoesNotHelp(t *testing.T) {
-	inBubble(t, func(t *testing.T, s *site) {
+	inLongBubble(t, 2*time.Hour, func(t *testing.T, s *site) {
 		for range 10 {
 			for range strikeBurst {
 				p, _ := s.join("alice")

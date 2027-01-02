@@ -227,7 +227,7 @@ func embargo(nation string) *pb.Command {
 }
 
 func TestASlowBotDoesNotDelayATick(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 1, 2)
 		var calls atomic.Int32
@@ -264,7 +264,7 @@ func TestASlowBotDoesNotDelayATick(t *testing.T) {
 }
 
 func TestBotCommandsAreLoggedAndReplayed(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 2)
 		var turns []bots.Turn
@@ -326,7 +326,7 @@ func TestBotCommandsAreLoggedAndReplayed(t *testing.T) {
 }
 
 func TestBotsDecideByTicks(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.LongBubble(t, 2*time.Hour, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("easy", 2)
 		var ticks []uint32
@@ -354,7 +354,7 @@ func TestBotsDecideByTicks(t *testing.T) {
 }
 
 func TestBotsFollowTheSeats(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		var games []bots.Game
 		var turns atomic.Int32
@@ -396,7 +396,7 @@ func TestBotsFollowTheSeats(t *testing.T) {
 }
 
 func TestASeatThatPassedToAPersonGetsNoCommand(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 1)
 		s := serve(t, b, func(c *Config) {
@@ -417,7 +417,7 @@ func TestASeatThatPassedToAPersonGetsNoCommand(t *testing.T) {
 
 // A person takes the seat in the middle of a turn and leaves before the driver looks again.
 func TestASeatThatComesBackAtOnceGetsANewBot(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 1)
 		var brains, turns atomic.Int32
@@ -444,7 +444,7 @@ func TestASeatThatComesBackAtOnceGetsANewBot(t *testing.T) {
 }
 
 func TestAFloodingBotHasTheLimitsOfAPlayer(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 1)
 		var results []bots.Result
@@ -475,7 +475,7 @@ func TestAFloodingBotHasTheLimitsOfAPlayer(t *testing.T) {
 }
 
 func TestACrashedBotStartsAfreshAtItsNextTurn(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("hard", 1)
 		var started []time.Time
@@ -499,7 +499,7 @@ func TestACrashedBotStartsAfreshAtItsNextTurn(t *testing.T) {
 }
 
 func TestAnAnswerAfterTheDeadlineIsThrownAway(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("medium", 1)
 		var budget time.Duration
@@ -522,7 +522,7 @@ func TestAnAnswerAfterTheDeadlineIsThrownAway(t *testing.T) {
 }
 
 func TestOnlySoManyBrainsThinkAtOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 1, 2)
 		var now, most, calls atomic.Int32
@@ -564,7 +564,7 @@ func TestStoppingWhileBrainsThinkOrWait(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
+			wait.Bubble(t, func(t *testing.T) {
 				b := newTable(t)
 				b.sit("insane", 1, 2)
 				s := serve(t, b, func(c *Config) {
@@ -587,7 +587,7 @@ func TestStoppingWhileBrainsThinkOrWait(t *testing.T) {
 }
 
 func TestWhatTheMatchAnswers(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 1)
 		var sent []time.Time
@@ -640,7 +640,7 @@ func TestStoppingWhileACommandWaitsForItsTurn(t *testing.T) {
 		"match":  func(b *table, _ *server) { _ = b.Stop() },
 	} {
 		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
+			wait.Bubble(t, func(t *testing.T) {
 				b := newTable(t)
 				b.sit("insane", 1)
 				var sent atomic.Int32
@@ -668,7 +668,7 @@ func TestStoppingWhileACommandWaitsForItsTurn(t *testing.T) {
 }
 
 func TestASeatWithoutANationHasNoBot(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.seats.Store(&[]store.Seat{{No: 9, Controller: store.ControllerBot, BotLevel: "easy"}})
 		s := serve(t, b, nil)
@@ -688,7 +688,7 @@ func TestASeatWithoutANationHasNoBot(t *testing.T) {
 
 // A bot whose nation has lost stops, and is not started again, whether the driver learns it from the match or the seats.
 func TestABotThatHasLostStops(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	wait.Bubble(t, func(t *testing.T) {
 		b := newTable(t)
 		b.sit("insane", 1, 2)
 		turns := 0
