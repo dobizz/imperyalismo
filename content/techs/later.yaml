@@ -261,7 +261,18 @@
   name: Sweet potato cultivation
   branch: agriculture
   sources:
-    - "\"Challenging National Narratives: On the Origins of Sweet Potato in China as Global Commodity During the Early Modern Period\", in Global History and New Polycentric Approaches (Palgrave Macmillan, 2018), 53-80, https://doi.org/10.1007/978-981-10-4053-5_4" # recognised in China in 1594
+    - "Manuel Perez Garcia, \"Challenging National Narratives: On the Origins of Sweet Potato in China as Global Commodity During the Early Modern Period\", in Global History and New Polycentric Approaches (Palgrave Macmillan, 2018), 53-80, https://doi.org/10.1007/978-981-10-4053-5_4, open copy at https://rio.upo.es/bitstreams/19fd9085-ce05-4b6e-85c0-3af03247710e/download" # pp. 62-65 Chen Zhenlong, the famine and the year 1594; p. 67 the spread; pp. 70-73 poor land, population and erosion
+    - "Ruixue Jia, \"Weather Shocks, Sweet Potatoes and Peasant Revolts in Historical China\", HiCN Working Paper 93 (2011), pp. 6-8, https://hicn.org/wp-content/uploads/2012/06/wp93.pdf" # drought, yields, food of the poor, and the open question of population; it puts the arrival in the middle of the 17th century, which the text does not follow
+  text: >-
+    The best supported account of how the sweet potato came to China is that of Chen Zhenlong, who had lived in the
+    Philippines and brought it to Fujian in 1593. When a famine struck in 1594, the governor of Fujian handed out
+    instructions for growing it. It withstood drought better than rice and wheat, gave more food from the same land, and
+    grew even in sand and poor mountain soil. By the middle of the eighteenth century it had spread through the south
+    and reached the north, and it was above all a food of the poor.
+
+    Historians disagree on how much it added to the growth of China's population. Some also point to the harm: where
+    mountains were cleared for the new crops from the Americas, forests were lost, soil washed away and floods became
+    frequent.
   ahistorical: true
   explanation: >-
     The sweet potato is a crop of the Americas, where people grew it long before 1500. The year is that

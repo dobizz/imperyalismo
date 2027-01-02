@@ -45,13 +45,12 @@ func TestRepositoryGoods(t *testing.T) {
 	}
 }
 
-// TestRepositoryTexts lists what still has no text, so that nobody takes the encyclopedia for complete.
+// TestRepositoryTexts checks that every good, nation, technology and topic has a text with sources.
 func TestRepositoryTexts(t *testing.T) {
 	set := mustLoad(t, repositoryFS(t))
-	empty := map[Kind][]string{}
 	check := func(kind Kind, key, text string, sources []string) {
 		if text == "" {
-			empty[kind] = append(empty[kind], key)
+			t.Errorf("%s %s has no text", kind, key)
 			return
 		}
 		if len(sources) == 0 {
@@ -74,13 +73,6 @@ func TestRepositoryTexts(t *testing.T) {
 	}
 	for key, topic := range set.Topics.All() {
 		check(KindTopics, key, topic.Text, topic.Sources)
-	}
-	want := map[Kind][]string{
-		// Their sources could not be opened when the texts were written.
-		KindTechs: {"highland_plough_farming", "sweet_potato_cultivation"},
-	}
-	if !reflect.DeepEqual(empty, want) {
-		t.Errorf("without a text: %v, want %v", empty, want)
 	}
 	// docs/design/world-and-history.md promises this one.
 	if topic, ok := set.Topics.Get("trade_in_enslaved_people"); !ok || !topic.Ahistorical {
