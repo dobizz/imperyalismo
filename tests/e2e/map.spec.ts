@@ -11,7 +11,7 @@ import {
 import { HEX_WIDTH, hexCentre } from "../../web/src/game/hex";
 import { MAP_COLUMNS, MAP_ROWS, TERRAIN_LETTERS } from "../../web/src/game/worldMap";
 import { expect, test } from "./fixtures";
-import { forgetFrames, frameCost, measureFrames } from "./frameCost";
+import { drawFrames, forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { colours, readColours, world } from "./pixels";
 
 // These tests compare the pixels on the screen with the map file instead of with stored images.
@@ -22,7 +22,7 @@ import { colours, readColours, world } from "./pixels";
 // 30 s would be tight on a busy machine.
 const screen: Size = { width: 800, height: 450 };
 test.use({ viewport: screen });
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ timeout: 120_000 }); // A very busy computer draws only a few frames a second.
 // Both builds draw the same. match.spec.ts covers starting and stopping in the development build.
 test.beforeEach(() => {
   test.skip(test.info().project.name !== "production", "the same in both builds");
@@ -35,8 +35,8 @@ const minimap = (page: Page) => page.getByLabel("Minimap");
 
 async function openMap(page: Page) {
   await page.goto("/match");
-  await expect(minimap(page)).toBeVisible();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(minimap(page)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 30_000 });
 }
 
 /** Clicks the minimap and returns the view that must follow. */
@@ -204,16 +204,17 @@ test("panning leaves most of each frame free", async ({ page }) => {
   await measureFrames(page);
   await openMap(page);
   await page.keyboard.down("d");
-  await page.waitForTimeout(1000); // The first frames draw the names of towns.
+  await drawFrames(page, 20); // The first frames draw the names of towns.
   await forgetFrames(page);
-  await expect
-    .poll(() => page.evaluate(() => window.frameCost.times.length), { timeout: 20_000 })
-    .toBeGreaterThan(60);
-  const { ratio, report } = await frameCost(page);
+  await drawFrames(page, 60);
+  const { ratio, report, sent } = await frameCost(page);
   await page.keyboard.up("d");
   test.info().annotations.push({ type: "frame times", description: report });
   console.log(`[${test.info().project.name}] ${report}`);
   // Only our own work has a limit here: test machines have no graphics card, so the time between frames says how fast they
-  // imitate one. It is 0.4 to 0.65, and up to 1.65 for the 3,000 moving units in fog.spec.ts.
+  // imitate one. It is 0.4 to 0.75, and up to 1.65 for the 3,000 moving units in fog.spec.ts.
   expect(ratio).toBeLessThan(1);
+  // Only land that comes into view is built. It is 8 kB a frame, and 490 kB if all land in view is built anew each time,
+  // which the time above does not always show.
+  expect(sent).toBeLessThan(30_000);
 });

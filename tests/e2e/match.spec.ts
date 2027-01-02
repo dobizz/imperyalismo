@@ -38,8 +38,9 @@ test("a match runs in one canvas that fills the page", async ({ page }) => {
 });
 
 test("entering and leaving a match 20 times leaves nothing behind", async ({ page }) => {
-  // Each round draws the whole map, which takes about a second without a graphics card.
-  test.setTimeout(90_000);
+  // Each round draws the whole map, which takes about a second without a graphics card, and four on a very busy
+  // computer.
+  test.setTimeout(240_000);
   const warnings: string[] = [];
   page.on("console", (message) => {
     // Chromium warns when canvases that nobody uses keep their graphics contexts.

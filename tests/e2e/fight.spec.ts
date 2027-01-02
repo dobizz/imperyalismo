@@ -1,17 +1,21 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "@playwright/test";
 import { hexCentre, type Place } from "../../web/src/game/hex";
 import type { SentUnit } from "../../web/src/game/testView";
 import { OrderKind, UnitEnd } from "../../web/src/net/gen/imperyalismo/v1/server_pb";
-import { expect, test } from "./fixtures";
-import { forgetFrames, frameCost, measureFrames } from "./frameCost";
+import { expect as baseExpect, test } from "./fixtures";
+import { drawFrames, forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { HOME, ID, playServer, snapshot } from "./playServer";
 
 // A made-up server sends the views of a battle, because a real one of this size takes hours to set up.
 // See fog.spec.ts for how the map draws them.
 
-const screen = { width: 1440, height: 900 };
+// Just large enough for the two armies. Imitating a graphics card takes longer for each pixel.
+const screen = { width: 1040, height: 520 };
 test.use({ viewport: screen });
-test.describe.configure({ timeout: 60_000 });
+// A very busy computer draws only two frames a second. Then the long test here takes a minute.
+test.describe.configure({ timeout: 180_000 });
+const expect = baseExpect.configure({ timeout: 30_000 });
 
 const ZOOM = 0.75; // That of the map at the start.
 /** All that the player sees is around HOME. */
@@ -185,8 +189,10 @@ test("200 fighting units leave most of each frame free, and make nothing new", a
                 .map(({ id = 0n }) => ({ unit: id, target: id + 100n })),
             },
       );
-      await page.waitForTimeout(200);
+      await sleep(200);
     }
+    // So that a busy computer also draws frames in which nothing starts.
+    await drawFrames(page, 4);
   };
   // Above each figure, where only the rays of damage reach.
   const spots = units.map(({ column = 0, row = 0 }) => {
@@ -213,38 +219,35 @@ test("200 fighting units leave most of each frame free, and make nothing new", a
   for (let number = 3; number <= 9; number++) {
     await round(number);
   }
-  const { ratio, report: cost, frames, times } = await frameCost(page);
+  const { ratio, report: cost, frames, times, sent } = await frameCost(page);
   const { made, sounds } = await page.evaluate(() => window.fight);
 
   const seconds = ((times.at(-1) ?? 0) - (times[0] ?? 0)) / 1000;
-  const renderer = await page.evaluate(() => {
-    const gl = document.createElement("canvas").getContext("webgl");
-    const names = gl?.getExtension("WEBGL_debug_renderer_info");
-    return names ? String(gl?.getParameter(names.UNMASKED_RENDERER_WEBGL)) : "unknown";
-  });
   const report = [
     cost,
     `${(frames / seconds).toFixed(1)} fps over ${seconds.toFixed(1)} s`,
     `${sounds} sounds`,
-    renderer,
   ].join(", ");
   test.info().annotations.push({ type: "frame times", description: report });
   console.log(`[${test.info().project.name}] ${report}`);
 
   expect(frames).toBeGreaterThan(20);
   expect(made).toBe(0);
-  // As in map.spec.ts. It is 0.4 to 0.65 here too.
+  // As in map.spec.ts. It is 0.4 to 0.75 here too.
   expect(ratio).toBeLessThan(1);
+  // It is 22 to 25 kB. Marks that stay when they are over make it grow with each round, to 210 kB here.
+  expect(sent).toBeLessThan(50_000);
   // 200 units at a time, and still only a few sounds a second.
   expect(sounds).toBeGreaterThan(0);
   expect(sounds / seconds).toBeLessThan(8);
 
   // All that would say little if there were no marks. The unit in the town stands beside its spot.
   await watch(true);
-  for (let number = 10; number < 14; number++) {
+  let marked = 0;
+  for (let number = 10; number < 14 && marked < 199; number++) {
     await round(number);
+    marked = await page.evaluate(() => window.marks.ever.filter(Boolean).length);
   }
-  const marked = await page.evaluate(() => window.marks.ever.filter(Boolean).length);
   expect(marked).toBeGreaterThanOrEqual(199);
 });
 

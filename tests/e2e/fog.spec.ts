@@ -4,7 +4,7 @@ import { HEX_WIDTH, hexCentre, type Place } from "../../web/src/game/hex";
 import { hexDistance, type SentUnit } from "../../web/src/game/testView";
 import { MAP_COLUMNS, MAP_ROWS } from "../../web/src/game/worldMap";
 import { expect, test } from "./fixtures";
-import { forgetFrames, frameCost, measureFrames } from "./frameCost";
+import { drawFrames, forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { colours, readColours } from "./pixels";
 import {
   HOME,
@@ -22,7 +22,7 @@ import {
 
 const screen: Size = { width: 800, height: 450 };
 test.use({ viewport: screen });
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ timeout: 120_000 }); // A very busy computer draws only a few frames a second.
 
 const SEA = { terrain: colours.length - 1, province: "sea", owner: "" };
 const START: View = { ...hexCentre(HOME.column, HOME.row), zoom: 0.75 };
@@ -51,8 +51,8 @@ const onlyInProduction = () =>
 
 async function openMatch(page: Page) {
   await page.goto(`/match/${ID}`);
-  await expect(page.getByLabel("Minimap")).toBeVisible();
-  await expect(page.getByText("Loading the map…")).toHaveCount(0);
+  await expect(page.getByLabel("Minimap")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Loading the map…")).toHaveCount(0, { timeout: 30_000 });
 }
 
 /** Points on a hex, none nearer to its edge than a sixth of its width. */
@@ -363,7 +363,8 @@ test("a unit moves smoothly although views arrive up to 150 ms late", async ({ p
 
 test("3,000 moving units leave most of each frame free", async ({ page }) => {
   onlyInProduction();
-  test.setTimeout(120_000); // A very busy computer draws only two frames a second.
+  // A very busy computer draws only two frames a second. Then it takes up to 175 seconds, and 130 more to measure again.
+  test.setTimeout(420_000);
   // Imitating a graphics card takes far longer than our own work, and more so for each pixel.
   await page.setViewportSize({ width: 480, height: 300 });
   await measureFrames(page);
@@ -395,14 +396,7 @@ test("3,000 moving units leave most of each frame free", async ({ page }) => {
         ...{ id, row, column: column + (sent % 2) },
       }));
       server.send({ case: "viewDelta", value: { sequence: 1 + sent, tick, movedUnits } });
-      await page.evaluate(async () => {
-        const { times } = window.frameCost;
-        const enough = times.length + 4;
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        while (times.length < enough) {
-          await new Promise((resolve) => setTimeout(resolve, 5));
-        }
-      });
+      await drawFrames(page, 4, 150);
     }
   };
   const measure = async () => {
