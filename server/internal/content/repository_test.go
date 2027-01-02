@@ -45,6 +45,49 @@ func TestRepositoryGoods(t *testing.T) {
 	}
 }
 
+// TestRepositoryTexts lists what still has no text, so that nobody takes the encyclopedia for complete.
+func TestRepositoryTexts(t *testing.T) {
+	set := mustLoad(t, repositoryFS(t))
+	empty := map[Kind][]string{}
+	check := func(kind Kind, key, text string, sources []string) {
+		if text == "" {
+			empty[kind] = append(empty[kind], key)
+			return
+		}
+		if len(sources) == 0 {
+			t.Errorf("%s %s has no source", kind, key)
+		}
+		for paragraph := range strings.SplitSeq(text, "\n") {
+			if !strings.HasSuffix(paragraph, ".") || strings.TrimSpace(paragraph) != paragraph || strings.Contains(paragraph, "  ") {
+				t.Errorf("%s %s has a paragraph that is no whole sentence: %q", kind, key, paragraph)
+			}
+		}
+	}
+	for key, g := range set.Goods.All() {
+		check(KindGoods, key, g.Text, g.Sources)
+	}
+	for key, n := range set.Nations.All() {
+		check(KindNations, key, n.Text, n.Sources)
+	}
+	for key, tech := range set.Techs.All() {
+		check(KindTechs, key, tech.Text, tech.Sources)
+	}
+	for key, topic := range set.Topics.All() {
+		check(KindTopics, key, topic.Text, topic.Sources)
+	}
+	want := map[Kind][]string{
+		// Their sources could not be opened when the texts were written.
+		KindTechs: {"highland_plough_farming", "sweet_potato_cultivation"},
+	}
+	if !reflect.DeepEqual(empty, want) {
+		t.Errorf("without a text: %v, want %v", empty, want)
+	}
+	// docs/design/world-and-history.md promises this one.
+	if topic, ok := set.Topics.Get("trade_in_enslaved_people"); !ok || !topic.Ahistorical {
+		t.Errorf("the trade in enslaved people = %+v", topic)
+	}
+}
+
 func TestRepositoryExampleRecipes(t *testing.T) {
 	set := mustLoad(t, repositoryFS(t))
 	type list = []Ingredient

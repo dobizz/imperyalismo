@@ -9,6 +9,12 @@
     - "Wikipedia, \"Madurai\", https://en.wikipedia.org/wiki/Madurai (revision 1392493813)"
     - "Robert Sewell, A Forgotten Empire (Vijayanagar), Project Gutenberg no. 3310, https://www.gutenberg.org/ebooks/3310" # the chronicle of Nuniz: Narasa kept the government; a note lists Nayakas of Madurai from 1499
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 28, \"Vijayanagar\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Vijayanagar (revision 12061329)"
+  text: >-
+    The brothers Harihara and Bukka founded this empire in southern India in 1336, and European
+    travellers later described its power and wealth. It was named after its capital, whose ruins
+    near Hampi are a World Heritage Site today. In 1500 the general Tuluva Narasa Nayaka governed as
+    regent for a young emperor, and defended the empire against the Gajapatis and the Bahmani
+    sultans.
   # The emperor reigned in name, and the regent ruled.
   culture: kannada
   rulers:
@@ -33,6 +39,11 @@
     - "Wikipedia, \"Jaunpur, Uttar Pradesh\", https://en.wikipedia.org/wiki/Jaunpur,_Uttar_Pradesh (revision 1383905669)"
     - "Wikipedia, \"Lahore\", https://en.wikipedia.org/wiki/Lahore (revision 1392387177)" # Sikandar changed its governor in 1500
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 7, \"Delhi\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Delhi (revision 9040001)"
+  text: >-
+    Sultans had ruled from Delhi since 1206. The Lodi dynasty, which came from an Afghan family,
+    held the throne from 1451. Sikandar Lodi put his son in charge of Jaunpur, made the governors of
+    Bihar pay tribute and raised new buildings in Agra. He also had temples destroyed, above all
+    around Mathura. In 1526 Babur defeated his son and founded the Mughal Empire.
   # Delhi was still the capital: Sikandar moved to Agra a few years later.
   culture: hindustani
   rulers:
@@ -58,6 +69,12 @@
     - "Wikipedia, \"Soconusco\", https://en.wikipedia.org/wiki/Soconusco (revision 1384372438)" # Xoconochco, taken by Ahuitzotl
     - "Wikipedia, \"Tepecoacuilco de Trujano\", https://en.wikipedia.org/wiki/Tepecoacuilco_de_Trujano (revision 1377607866)" # a tributary province with a garrison
     - "Tim L. Merrill and Ramón Miró, eds., Mexico: A Country Study (Library of Congress, 1996), \"The Aztec\", https://countrystudies.us/mexico/5.htm"
+  text: >-
+    In 1428 the cities of Tenochtitlan, Texcoco and Tlacopan defeated their overlord Azcapotzalco
+    and joined in an alliance that came to control most of central Mexico. Conquered cities could
+    often keep their rulers if they paid tribute and sent soldiers. They sent cacao, cotton, maize,
+    feathers, precious stones and jaguar skins. Many people captured in war were sacrificed to the
+    gods.
   # Many conquered towns kept their own rulers and paid tribute; others had Aztec governors. Texcoco
   # and Tlacopan, the partners in the alliance, also had their own rulers.
   circa: true
@@ -98,6 +115,11 @@
     - "Mary Van Buren and Claire R. Cohen, \"Technological Changes in Silver Production after the Spanish Conquest in Porco, Bolivia\", Boletín del Museo Chileno de Arte Precolombino 15, no. 2 (2010), 29-46, http://www.redalyc.org/articulo.oa?id=359933363003" # its silver adorned the temple in Cusco
     - "Wikipedia, \"Lupaca\", https://en.wikipedia.org/wiki/Lupaca (revision 1391417802)" # Chucuito, capital of an Inca province from about 1463
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Peru\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Peru (revision 14328419)"
+  text: >-
+    The Inca called their empire Tawantinsuyu, the realm of the four parts. From Cusco it had spread
+    along the Andes since about 1438, by conquest and by agreement. Roads joined its parts, and
+    officials kept their records on knotted cords called khipu. Everything was built without iron,
+    without the wheel and without a system of writing.
   # The dates of the conquests far from Cusco come from later chronicles and are uncertain. Radiocarbon
   # dates suggest that some in the south came decades earlier. The people of Quilmes resisted the Inca,
   # and no source found dates Inca rule over the town itself or over Porco.

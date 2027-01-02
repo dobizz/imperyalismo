@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 import { namesIn, type PageId, pagePath, partsOf } from "./names";
 import { useOpenPage } from "./openPage";
 
-/** The name of a good, nation, technology or event, which opens its page. */
+/** The name of a good, nation, technology, event or topic, which opens its page. */
 export function NameLink({ page, name, label }: { page: PageId; name: string; label?: string }) {
   const open = useOpenPage();
   return (

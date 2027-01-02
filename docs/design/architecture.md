@@ -681,13 +681,13 @@ The server writes the answer once, when it starts, and keeps it compressed too (
 
 What its pages say, and why they say nothing about a match, is in [world and history](world-and-history.md#encyclopedia). The code is in `web/src/features/encyclopedia`.
 
-**`GET /api/encyclopedia`** has what only its pages show: the sources, the differences from history, rulers, lands, head starts and leanings of the nations, the regions of the deposits, the years of the events and the goods that recruiting costs. It is served like the catalogue, takes 136 KB, or 32 KB compressed, and is asked for only when a page opens. So the catalogue, which every match loads, does not grow.
+**`GET /api/encyclopedia`** has what only its pages show: the texts about goods, nations and technologies, the topics, the sources, the differences from history, rulers, lands, head starts and leanings of the nations, the regions of the deposits, the years of the events and the goods that recruiting costs. It is served like the catalogue, takes 205 KB, or 57 KB compressed, and is asked for only when a page opens. So the catalogue, which every match loads, does not grow.
 
-**Addresses:** `/encyclopedia` is the index with the search, and `/encyclopedia/<good|nation|technology|event>/<key>` a page. The search runs in the client over names, texts, rulers and provinces. It ignores capitals, accents and apostrophes, and lists matches in the name first.
+**Addresses:** `/encyclopedia` is the index with the search, and `/encyclopedia/<good|nation|technology|event|topic>/<key>` a page. The search runs in the client over names, texts, rulers and provinces. It ignores capitals, accents and apostrophes, and lists matches in the name first.
 
 **Every name opens its page** through one mechanism, so that a new panel needs no code for it:
 
-1. `useCatalogue` and `useNations`, the only two places that ask the server for names, put an invisible mark around each name of a good, nation, technology or event. It is made of Unicode tag characters and holds the kind and the key. It goes through sentences, lists and small letters unharmed.
+1. `useCatalogue` and `useNations`, the only two places that ask the server for names, put an invisible mark around each name of a good, nation, technology or event. The records of the encyclopedia do it for the names of topics. The mark is made of Unicode tag characters and holds the kind and the key. It goes through sentences, lists and small letters unharmed.
 2. The client's own JSX runtime (`jsx/`, set as `jsxImportSource`) turns each marked name in the text of an element into a link. Attributes, buttons, choices of a list, SVG and text for screen readers only cannot hold a link, so there it takes the mark off.
 3. Beside a button or a list with a name stands `AboutNames`, a small link "About" to the page. In a list it is that of the chosen entry.
 
@@ -776,7 +776,7 @@ Every text of the client is in `web/src/i18n/en`, one file for each area, and is
 
 **Right to left** is prepared and not done: `dir` is set, and the style sheet names sides of text by direction (`text-align: start`, `margin-inline-start`). The places of panels over the map are still left and right.
 
-**What the server sends** is not in these files. For refusals it sends a code, and the client has the message. Names and texts of goods, nations, technologies and events are game data, with their sources, and appear as they are in `content/`. To translate them, `content/` would get a directory for each language with the same keys, and the catalogue and the encyclopedia would be served by language, with English for what is missing. Such a translation of historical text needs the same review as the original. The store shows titles and prices from the catalogue of the operator. Emails have their texts in the server.
+**What the server sends** is not in these files. For refusals it sends a code, and the client has the message. Names and texts of goods, nations, technologies, events and topics are game data, with their sources, and appear as they are in `content/`. To translate them, `content/` would get a directory for each language with the same keys, and the catalogue and the encyclopedia would be served by language, with English for what is missing. Such a translation of historical text needs the same review as the original. The store shows titles and prices from the catalogue of the operator. Emails have their texts in the server.
 
 **How it is checked.** None of these checks alone would prove that no text is left out:
 

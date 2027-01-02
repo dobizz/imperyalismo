@@ -2,13 +2,14 @@
 
 The loader in [server/internal/content](../server/internal/content) reads every file here and rejects all of it if anything is invalid. Its tests check these files.
 
-Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `units`, `techs`, `events` and `balance`. Files end in `.yaml`, have lowercase names, and hold a list of entries. You may split a kind over many files and subdirectories; only the entries matter.
+Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `units`, `techs`, `events`, `topics` and `balance`. Files end in `.yaml`, have lowercase names, and hold a list of entries. You may split a kind over many files and subdirectories; only the entries matter.
 
 ```yaml
 - key: example_tech            # unique in its kind: lowercase words joined by _
   name: Example technology
   sources:                     # a citable reference for each claim
     - "Author, Title (Publisher, year), page"
+  text: What it was            # optional: about its history
   circa: true                  # optional: the date is uncertain
   ahistorical: true            # optional: a game rule differs from history
   explanation: How it differs  # required if ahistorical is true, else not allowed
@@ -23,16 +24,41 @@ Each kind of data has a directory: `map`, `nations`, `goods`, `buildings`, `unit
 | --- | --- | --- |
 | `map` (provinces) | `key`, `name`, `sources`, `type`, `tiles`; on land also `culture`, `town` | history |
 | `events` | `key`, `name`, `sources`, `text`, `window`, `actors`, and at least one of `effects` and `choices` | history, `conditions`, `times`, `every_years`, `default`, `timeout_hours` |
-| `nations` | `key`, `name`, `sources`, `culture` | history, `rulers`, `head_start` (technology), `regional` (technologies), `capital` and `provinces` (land provinces), `leaning` |
-| `techs` | `key`, `name`, `sources`, `branch`, `available_from` (year) | history, `common`, `prerequisites` (technologies), `effects` |
+| `topics` | `key`, `name`, `sources`, `text` | history |
+| `nations` | `key`, `name`, `sources`, `culture` | history, `text`, `rulers`, `head_start` (technology), `regional` (technologies), `capital` and `provinces` (land provinces), `leaning` |
+| `techs` | `key`, `name`, `sources`, `branch`, `available_from` (year) | history, `text`, `common`, `prerequisites` (technologies), `effects` |
 | `map/deposits` (regions) | `key`, `name`, `sources`, `good`, `provinces`, `weight`, `min`, `max` | history |
 | `map/rivers` (rivers and canals) | `key`, `name`, `sources`, `provinces` | history |
-| `goods` | `key`, `name`, `tier` | `sources`, history, `deposit`, `luxury`, `coin_value`, `start` |
+| `goods` | `key`, `name`, `tier` | `sources`, history, `text` (needs `sources`), `deposit`, `luxury`, `coin_value`, `start` |
 | `buildings` | `key`, `name`, `cost`, `build_time`, and at least one of `extracts`, `recipes` and `role` | `sources`, history, `upkeep`, `terrain`, `coast`, `requires` |
 | `units` | `key`, `name`; with a `class` also `cost`, `population`, `recruit_time`, `upkeep`, `food`, `speed`, `vision`, `strength` | `sources`, history, `class`, `supplies`, `requires` |
 | `balance` | `key`, `value` | |
 
 "History" means `circa`, `ahistorical` and `explanation`. Later tasks add fields in `types.go`.
+
+### Texts
+
+The `text` of a good, nation or technology tells players about its history, and is shown in the [encyclopedia](../docs/design/world-and-history.md#encyclopedia).
+
+- Every statement in it is in one of the entry's `sources`. Open and read the source before you cite it, and say in a comment behind it what it supports. Without a source that you have read, leave the statement or the whole text out.
+- Write two to six plain sentences about what the thing was and why it mattered. Say where the sources disagree.
+- `explanation` is only for where a rule of the game differs from history.
+- Write about people as people: "enslaved people", not "slaves" as if it were a trade. Name who did what to whom. Give a number only if a source has it, and say if it is an estimate.
+- A blank line in a folded text (`>-`) starts a new paragraph.
+
+### Topics
+
+A topic is a part of history that the encyclopedia has to tell although no rule of the game stands for it. It changes nothing in a match.
+
+```yaml
+- key: example_topic
+  name: Example topic
+  sources: ["Author, Title (Publisher, year), page"]
+  text: >-
+    First paragraph.
+
+    Second paragraph.
+```
 
 ### Provinces
 

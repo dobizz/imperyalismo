@@ -8,6 +8,11 @@
     - "Wikipedia, \"Sijilmasa\", https://en.wikipedia.org/wiki/Sijilmasa (revision 1391553691)" # abandoned from 1393; Leo Africanus, soon after 1500, found it destroyed and the people in villages
     - "Wikipedia, \"Taroudant\", https://en.wikipedia.org/wiki/Taroudant (revision 1392718489)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 18, \"Morocco\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Morocco (revision 9067806)" # the Wattasids "never held sway" over the south
+  text: >-
+    The Wattasids had served as viziers to the Marinid sultans, who were their relatives. In 1465
+    the last Marinid sultan was killed in a revolt in Fez, and a few years later the Wattasids took
+    his place. The Portuguese held many of the ports. When Granada fell in 1492, Muslims from Spain
+    found refuge in Morocco and built the town of Tetuan.
   ahistorical: true
   explanation: >-
     In 1500 the Wattasid sultans ruled little more than Fez and the north. Hintata emirs held
@@ -39,6 +44,11 @@
     - "Wikipedia, \"Oualata\", https://en.wikipedia.org/wiki/Oualata (revision 1391419994)" # Walata, a tributary
     - "Wikipedia, \"Taghaza\", https://en.wikipedia.org/wiki/Taghaza (revision 1378233663)"
     - "BBC World Service, The Story of Africa, \"Songhay\", https://www.bbc.co.uk/worldservice/africa/features/storyofafrica/4chapter4.shtml"
+  text: >-
+    Songhai grew around the trading city of Gao while the empire of Mali declined. Sonni Ali
+    conquered Timbuktu and Djenné. In 1493 Muhammad Ture overthrew his son and founded the dynasty
+    of the Askias, and in 1497 he set out on the pilgrimage to Mecca. Gold, salt, ivory, kola nuts
+    and enslaved people were traded here.
   # The sources place the tribute of Walata and the control of Taghaza under Askia Muhammad, but give
   # no year. Either may have begun a few years after 1500.
   circa: true
@@ -69,6 +79,11 @@
     - "Wikipedia, \"Massawa\", https://en.wikipedia.org/wiki/Massawa (revision 1392487027)" # belonged to the ruler of Dahlak, a vassal of Aden
     - "Alexandros Ph. Lagopoulos and M.-G. Lily Stylianoudi, \"The Symbolism of Space in Ethiopia\", Aethiopica 4 (2001), 55-95, https://doi.org/10.15460/aethiopica.4.1.491" # no fixed capital from 1270 to about 1550
     - "EBSCO Research Starters, \"Ethiopia's Early Solomonic Period\", https://www.ebsco.com/research-starters/history/ethiopias-early-solomonic-period" # Naod, 1494-1508
+  text: >-
+    The emperors of Ethiopia traced their line to King Solomon and the Queen of Sheba. Their dynasty
+    had ruled since 1270, in close union with the Ethiopian Orthodox Church. After the death of the
+    powerful Zara Yaqob in 1468, quarrels over the succession and factions at court weakened the
+    empire, and it was often at war with the sultanate of Adal to the east.
   ahistorical: true
   explanation: >-
     Ethiopia had no fixed capital in 1500. The emperor and his court lived in a great camp that moved
@@ -99,6 +114,12 @@
     - "Royal Museum for Central Africa, \"The Kongo kingdom\", https://www.africamuseum.be/en/discover/history_articles/kongo-kingdom"
     - "South African History Online, \"Kingdom of Kongo 1390-1914\", https://sahistory.org.za/article/kingdom-kongo-1390-1914"
     - "Encyclopedia.com, \"Nzinga Nkuwu\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/nzinga-nkuwu" # died in 1506
+  text: >-
+    According to oral tradition, the kingdom of Kongo was founded at the end of the 14th century.
+    When Portuguese sailors arrived in 1483 they found a strong and centralised state. In 1491 the
+    ambassador of Milan in Lisbon compared its capital Mbanza Kongo with the Portuguese city of
+    Évora, and King Nzinga a Nkuwu was baptised. Cloth of palm fibre, copper and ivory were sold to
+    the Portuguese, and more and more enslaved people.
   # The sources do not agree on the reign: it began in 1470 or 1483 and ended in 1506 or 1509.
   # All of them have him on the throne in 1500. For Luanda Island the evidence is the later tribute.
   circa: true

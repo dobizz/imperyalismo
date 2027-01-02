@@ -8,6 +8,11 @@
     - "Wikipedia, \"Corfu (city)\", https://en.wikipedia.org/wiki/Corfu_(city) (revision 1391581059)" # Venetian from 1386 to 1797
     - "Wikipedia, \"Nicosia\", https://en.wikipedia.org/wiki/Nicosia (revision 1392097265)" # Venetian from 1489
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Venice\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Venice (revision 11058361)"
+  text: >-
+    Venice was a republic with a doge at its head, and one of the great trading and naval powers of
+    Europe. It held much of north-eastern Italy, the coast of Dalmatia, Crete, Cyprus and many Greek
+    islands. The ships came from its Arsenal, a shipyard founded around 1104. In 1499 the republic
+    gained Cremona, and in the same year a new war with the Ottomans began.
   culture: venetian
   rulers:
     - {name: Agostino Barbarigo, title: Doge of Venice, from: 1486}
@@ -32,6 +37,11 @@
     - "Wikipedia, \"Duchy of Styria\", https://en.wikipedia.org/wiki/Duchy_of_Styria (revision 1388122276)"
     - "Wikipedia, \"Duchy of Carniola\", https://en.wikipedia.org/wiki/Duchy_of_Carniola (revision 1378221453)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Maximilian I. (emperor)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Maximilian_I._(emperor) (revision 9329494)"
+  text: >-
+    The Habsburgs had ruled Austria since 1282. Maximilian I inherited its lands in 1493, when his
+    father, the emperor Frederick III, died, and liked best to live in Tyrol. He asked the diet of
+    the German lands again and again for money for his wars. In 1499 he lost a war against the
+    Swiss.
   # The hereditary lands of the Habsburgs around the archduchy. The Burgundian Netherlands had their
   # own ruler, Maximilian's son Philip, and are left out.
   culture: austrian
@@ -64,6 +74,11 @@
     - "Wikipedia, \"Polotsk\", https://en.wikipedia.org/wiki/Polotsk (revision 1392902688)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"John Albert\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/John_Albert (revision 6574071)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Alexander (king of Poland)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Alexander_(king_of_Poland) (revision 11504452)"
+  text: >-
+    Two sons of Casimir IV ruled here in 1500: John Albert in Poland and Alexander in Lithuania.
+    John Albert needed the gentry to grant him taxes, and they used this to win power over the
+    crown. His campaign in Moldavia in 1497 failed. Alexander was at war with Moscow, and in the
+    truce of 1503 Lithuania lost about a third of its land.
   ahistorical: true
   explanation: >-
     In 1500 Poland and Lithuania were two states. When their father died in 1492, Poland elected John
@@ -99,6 +114,10 @@
     - "Wikipedia, \"Great Perm\", https://en.wikipedia.org/wiki/Great_Perm (revision 1392441278)" # Cherdyn: under Moscow, but with its own princes until 1505
     - "Wikipedia, \"Pustozersk\", https://en.wikipedia.org/wiki/Pustozersk (revision 1344917057)" # founded in 1499
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Ivan\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ivan (revision 10261774)"
+  text: >-
+    Ivan III, grand prince from 1462, gathered most of the Russian lands under Moscow. In 1478 he
+    annexed the republic of Novgorod, and in 1480 he refused the tribute that his forefathers had
+    paid to the Tatars. He had the Moscow Kremlin renewed and gave the country a code of law.
   culture: russian
   rulers:
     - {name: Ivan III, title: Grand Prince of Moscow and all Russia, from: 1462}
