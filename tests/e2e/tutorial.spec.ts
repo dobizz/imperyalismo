@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { chooseName, expect, signIn, test } from "./fixtures";
+import { screenReady } from "./ready";
 import { calmLoadedMap } from "./tour";
 
 // A new player plays the tutorial from the first click to the end, and does only what the guide says: the test reads the
@@ -143,11 +144,10 @@ async function named(page: Page, text: string): Promise<{ label: string }> {
 
 async function play(page: Page, info: TestInfo, act: (text: string) => Promise<void>) {
   const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
-  await expect(page.getByRole("region", { name: "New here?" })).toBeVisible();
+  await screenReady(page.getByRole("region", { name: "New here?" }), "the offer of the tutorial");
   await shot("0-offer");
   await page.getByRole("button", { name: "Play the tutorial" }).click();
   await patiently(guide(page)).toBeVisible();
-  await expect(page.getByText("Loading the map…")).toHaveCount(0);
   await calmLoadedMap(page);
   await shot("1-start");
   const goOn = guide(page).getByRole("button", { name: "Go on" });
@@ -227,7 +227,7 @@ for (const { name, user, player, width, height, act } of [
     const results = await page.request.get(`/api/matches/${id}/results`);
     expect(results.ok()).toBe(false);
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Play the tutorial" })).toBeVisible();
+    await screenReady(page.getByRole("button", { name: "Play the tutorial" }), "the home page");
     await expect(page.getByRole("region", { name: "New here?" })).toHaveCount(0);
   });
 }

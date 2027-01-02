@@ -103,6 +103,8 @@ export default defineConfig({
   testDir: ".",
   globalSetup: "./database.ts",
   fullyParallel: true,
+  // Longer than a start may take, see ready.ts, so that a start that hangs is reported as one.
+  timeout: 90_000,
   forbidOnly: isCI,
   reporter: [["list"], ["html", { open: "never" }]],
   use: { trace: "retain-on-failure", screenshot: "only-on-failure" },

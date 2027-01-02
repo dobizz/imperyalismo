@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { chooseName, expect, signIn, test } from "./fixtures";
 import { call } from "./players";
+import { screenReady } from "./ready";
 
 // Players buy from a made-up payment company, which stands in for the real one: it has a page of its own at another address and
 // tells the server about payments through the webhook. See server/internal/billing/billingtest/cashier.go.
@@ -71,12 +72,18 @@ test("alice buys premium, uses it, cancels, and keeps what she has paid for", as
   await look(page, "store", testInfo);
 
   await page.getByRole("button", { name: SUBSCRIBE }).click();
-  await expect(page.getByText("599 minor units of USD, charged again every period")).toBeVisible();
+  await screenReady(
+    page.getByText("599 minor units of USD, charged again every period"),
+    "the payment page",
+  );
   expect(new URL(page.url()).origin).not.toBe(origin);
   await page.getByRole("button", { name: "Agree and pay" }).click();
 
+  await screenReady(
+    part(page, "Your order: Premium, monthly").getByText("It renews on"),
+    "the paid order",
+  );
   await expect(page).toHaveURL(/\/store\?checkout=/);
-  await expect(part(page, "Your order: Premium, monthly").getByText("It renews on")).toBeVisible();
   await expect(part(page, "Your account").getByText("Reserve your nation")).toBeVisible();
   await expect(page.getByRole("button", { name: SUBSCRIBE })).toHaveCount(0);
 
@@ -102,7 +109,7 @@ test("alice buys premium, uses it, cancels, and keeps what she has paid for", as
   );
   await expect(kept).toBeVisible();
   await page.reload();
-  await expect(kept).toBeVisible();
+  await screenReady(kept, "the cancelled subscription");
   await expect(page.getByRole("button", { name: "Cancel the subscription" })).toHaveCount(0);
   await look(page, "cancelled", testInfo);
 
@@ -129,7 +136,7 @@ test("bob goes back without paying, writes addresses of his own, and gains nothi
   await enter(page, "bob", "Humabon");
   const match = await newMatch(page, origin, "Never paid");
   const wantNothing = async () => {
-    await expect(page.getByText(FREE)).toBeVisible();
+    await screenReady(page.getByText(FREE), "what a free player has");
     await expect(part(page, "Your purchases and subscriptions")).toHaveCount(0);
     expect(await reserve(page, origin, match, "france")).toEqual([403, "premium_required"]);
   };
@@ -139,11 +146,11 @@ test("bob goes back without paying, writes addresses of his own, and gains nothi
 
   await page.goto("/store");
   await page.getByRole("button", { name: SUBSCRIBE }).click();
-  await expect(page.getByRole("heading", { name: "Test Cashier" })).toBeVisible();
+  await screenReady(page.getByRole("heading", { name: "Test Cashier" }), "the payment page");
   const paymentPage = page.url();
   await page.getByRole("button", { name: "Cancel and return to the game" }).click();
   await expect(page).toHaveURL(/result=cancelled$/);
-  await expect(unpaid).toBeVisible();
+  await screenReady(unpaid, "the order that was not paid");
   await wantNothing();
   await look(page, "abandoned", testInfo);
 
@@ -152,16 +159,16 @@ test("bob goes back without paying, writes addresses of his own, and gains nothi
   await expect(page).toHaveURL(paymentPage);
   await page.getByRole("button", { name: "Pay later, but go back as if paid" }).click();
   await expect(page).toHaveURL(/result=returned$/);
-  await expect(unpaid).toBeVisible();
+  await screenReady(unpaid, "the order that was not paid");
   await wantNothing();
 
   const { checkouts } = await (await page.request.get("/api/account/export")).json();
   expect(checkouts).toHaveLength(1);
   await page.goto(`/store?checkout=${checkouts[0].id}&result=paid&status=paid&premium=true`);
-  await expect(unpaid).toBeVisible();
+  await screenReady(unpaid, "the order that was not paid");
   await wantNothing();
   await page.goto(`/store?checkout=${FORGED}&result=returned`);
-  await expect(part(page, "Unknown order")).toBeVisible();
+  await screenReady(part(page, "Unknown order"), "the unknown order");
   await wantNothing();
 
   // Nor can he tell the server that he has paid, or name a price.
@@ -188,7 +195,7 @@ test("carol sees a slow payment, a failed renewal and a refund", async ({ page }
   await enter(page, "carol", "Sulayman");
   await page.goto("/store");
   await page.getByRole("button", { name: SUBSCRIBE }).click();
-  await expect(page.getByRole("heading", { name: "Test Cashier" })).toBeVisible();
+  await screenReady(page.getByRole("heading", { name: "Test Cashier" }), "the payment page");
   const paymentPage = page.url();
   await page.getByRole("button", { name: "Pay by slow transfer" }).click();
   const order = part(page, "Your order: Premium, monthly");
@@ -204,7 +211,7 @@ test("carol sees a slow payment, a failed renewal and a refund", async ({ page }
   const own = part(page, "Your purchases and subscriptions");
   await happen(page, paymentPage, "fail a renewal");
   await page.reload();
-  await expect(own.getByText("The last payment did not work. You keep")).toBeVisible();
+  await screenReady(own.getByText("The last payment did not work. You keep"), "the store");
   await look(page, "grace", testInfo);
 
   await happen(page, paymentPage, "give back");

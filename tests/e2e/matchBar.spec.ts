@@ -27,10 +27,9 @@ async function openLongBar(page: Page) {
   const view = () => snapshot({ nation, ...parts });
   const server = await playServer(page, view, { nation, nations });
   await page.goto(`/match/${ID}`);
+  await calmLoadedMap(page);
   await expect(page.locator(".match-bar")).toContainText(`You play ${name}`);
   await expect(page.locator(".match-bar")).toContainText("History (12)");
-  await expect(page.getByText("Loading the map…")).toHaveCount(0);
-  await calmLoadedMap(page);
   return server;
 }
 

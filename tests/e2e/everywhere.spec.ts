@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { screenReady } from "./ready";
 import { tourMap, tourPages, tourPanels, tourTutorial, WRITTEN } from "./tour";
 
 // Goes through every screen, panel and dialog and looks at things that must be so on all of them.
@@ -215,7 +216,10 @@ test("players do not get the pseudo-language", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "production", "the development build has it");
   await page.addInitScript(() => localStorage.setItem("language", "en-XA"));
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Other ways to sign in" })).toBeVisible();
+  await screenReady(
+    page.getByRole("link", { name: "Other ways to sign in" }),
+    "the way to sign in",
+  );
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });

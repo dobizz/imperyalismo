@@ -169,7 +169,6 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
     })
     .toBe("running");
   await Promise.all([neighbour.page.goto(`/match/${id}`), stranger.page.goto(`/match/${id}`)]);
-  // Those two only look on. Only the mover uses the map itself.
   await Promise.all([calmLoadedMap(neighbour.page), calmLoadedMap(stranger.page)]);
   let home: Place | undefined;
   await expect(async () => {
@@ -178,7 +177,7 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
   const from = home as Place;
 
   await page.goto(`/match/${id}`);
-  await expect(page.getByLabel("Minimap")).toBeVisible({ timeout: PATIENCE });
+  await calmLoadedMap(page);
   // Training ends with the first minute of the match.
   await expect.poll(() => mover.view?.units.size, { timeout: 90 * SECOND }).toBe(1);
   await expect

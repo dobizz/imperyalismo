@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { chooseName, expect, signIn, test } from "./fixtures";
 import { another, call, makeModerator } from "./players";
+import { screenReady } from "./ready";
 
 // A player reports another one, a moderator suspends that one, and the player reads why and appeals.
 
@@ -67,7 +68,7 @@ test("a report leads to a sanction, which the player sees and appeals against", 
 
   await alice.setViewportSize({ width: 390, height: 844 });
   await alice.goto("/");
-  await expect(alice.getByRole("heading", { name: "You cannot play now" })).toBeVisible();
+  await screenReady(alice.getByRole("heading", { name: "You cannot play now" }), "the sanction");
   await expect(alice.getByText("Reason: Insults in the chat")).toBeVisible();
   await alice.screenshot({ path: testInfo.outputPath("suspended.png"), fullPage: true });
   await alice.getByText("Appeal against this").click();
@@ -85,7 +86,7 @@ test("a report leads to a sanction, which the player sees and appeals against", 
   await expect(bob.getByText("The sanction is lifted.")).toBeVisible();
 
   await alice.goto("/account");
-  await expect(alice.getByText("Your appeal was granted.")).toBeVisible();
+  await screenReady(alice.getByText("Your appeal was granted."), "the answer to the appeal");
   await alice.getByRole("link", { name: "Home" }).click();
   await expect(alice.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
   await first.close();

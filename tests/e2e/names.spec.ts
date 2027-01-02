@@ -37,9 +37,8 @@ test("in a match a name of each kind opens its page, and the match goes on", asy
   await page.goto(`/match/${id}`);
   const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog", { name: "Encyclopedia" });
-  await expect(button("Economy")).toBeVisible({ timeout: PATIENCE });
-  await expect(page.getByText("Loading the map…")).toHaveCount(0);
   await calmLoadedMap(page);
+  await expect(button("Economy")).toBeVisible({ timeout: PATIENCE });
   // A new map would be another element.
   await page
     .locator("canvas")

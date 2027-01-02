@@ -1,5 +1,6 @@
 import type { Browser, Page, WebSocketRoute } from "@playwright/test";
 import { chooseName, collectErrors, expect, signIn, test, tick } from "./fixtures";
+import { calmLoadedMap } from "./tour";
 
 const phone = { width: 390, height: 844 };
 
@@ -91,7 +92,6 @@ test("two players in two browsers start a match with different nations and see i
   browser,
   baseURL,
 }, testInfo) => {
-  test.setTimeout(90_000);
   const socket = await cuttableSocket(alice);
   await alice.goto("/lobby/new");
   await signIn(alice, "alice");
@@ -118,21 +118,33 @@ test("two players in two browsers start a match with different nations and see i
   await bob.screenshot({ path: testInfo.outputPath("match-phone.png"), fullPage: true });
 
   await button(alice, "Start the match").click();
-  const nations: string[] = [];
-  for (const player of [alice, bob]) {
-    await expect(player).toHaveURL(/\/match\/[0-9a-f-]{36}$/);
-    await expect(player.locator("canvas")).toHaveCount(1);
-    nations.push(await player.getByText(/^You play /).innerText());
-  }
+  // Each look at a page waits until its map is drawn, and without a graphics card two maps take all of a busy computer.
+  const nations = await Promise.all(
+    [alice, bob].map(async (player) => {
+      await calmLoadedMap(player);
+      await expect(player).toHaveURL(/\/match\/[0-9a-f-]{36}$/);
+      await expect(player.locator("canvas")).toHaveCount(1);
+      return player.getByText(/^You play /).innerText();
+    }),
+  );
   expect(nations[0]).not.toBe(nations[1]);
-  await expect(bob.getByLabel("Minimap")).toBeVisible({ timeout: 15_000 });
+  await expect(bob.getByLabel("Minimap")).toBeVisible();
   await bob.screenshot({ path: testInfo.outputPath("map-phone.png") });
 
-  // Both watch the match live. One loses the connection, and gets it back without a reload.
-  await expectLive(bob);
-  await expectLive(alice);
+  // Both watch the match live.
+  await Promise.all([expectLive(bob), expectLive(alice)]);
   expect(socket.count()).toBe(1);
   await alice.screenshot({ path: testInfo.outputPath("live-desktop.png") });
+
+  // Bob sees the same nation on the page of the match.
+  await bob.getByRole("link", { name: "Players" }).click();
+  await expect(bob.getByText("This match has started.")).toBeVisible();
+  await expect(bob.getByRole("listitem").filter({ hasText: "Humabon (you)" })).toContainText(
+    (nations[1] ?? "").replace("You play ", ""),
+  );
+  await second.close();
+
+  // Alice loses the connection, and gets it back without a reload.
   await socket.cut();
   await expect(connection(alice)).toHaveText("Connection lost. Reconnecting…");
   const lost = await tick(alice);
@@ -141,14 +153,6 @@ test("two players in two browsers start a match with different nations and see i
   socket.restore();
   await expectLive(alice, lost);
   expect(socket.count()).toBe(2);
-
-  // Both also see the same result on the page of the match.
-  await bob.getByRole("link", { name: "Players" }).click();
-  await expect(bob.getByText("This match has started.")).toBeVisible();
-  await expect(bob.getByRole("listitem").filter({ hasText: "Humabon (you)" })).toContainText(
-    (nations[1] ?? "").replace("You play ", ""),
-  );
-  await second.close();
 });
 
 test("a public match is found, joined, left and cancelled", async ({
@@ -156,7 +160,6 @@ test("a public match is found, joined, left and cancelled", async ({
   browser,
   baseURL,
 }, testInfo) => {
-  test.setTimeout(60_000);
   await alice.goto("/lobby/new");
   await signIn(alice, "alice");
   await chooseName(alice, "Lapulapu");

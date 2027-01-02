@@ -16,6 +16,8 @@ import {
   snapshot,
   terrainAt,
 } from "./playServer";
+import { mapReady } from "./ready";
+import { calmMap } from "./tour";
 
 // Like map.spec.ts, these tests compare flat colours on the screen with what the server has sent.
 // That is the same on macOS and Linux, which stored images are not.
@@ -51,8 +53,7 @@ const onlyInProduction = () =>
 
 async function openMatch(page: Page) {
   await page.goto(`/match/${ID}`);
-  await expect(page.getByLabel("Minimap")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Loading the map…")).toHaveCount(0, { timeout: 30_000 });
+  await mapReady(page);
 }
 
 /** Points on a hex, none nearer to its edge than a sixth of its width. */
@@ -139,6 +140,7 @@ test("each level of fog looks as the server says, on every hex", async ({ page }
   onlyInProduction();
   await playServer(page, () => snapshot());
   await openMatch(page);
+  await calmMap(page);
   // The town covers its hex, and its name the ones below.
   const places = (await hexesInView(page, START)).filter((place) => hexDistance(place, HOME) > 1);
   await expect(async () => {
@@ -163,6 +165,7 @@ test("the minimap shows the same three levels", async ({ page }) => {
   // All sea, so that only the fog changes the colour.
   await playServer(page, () => snapshot({}, sight, () => SEA));
   await openMatch(page);
+  await calmMap(page);
   const light = (pixels: Colour[]) =>
     pixels.map(([r = 0, g = 0, b = 0]) => 0.3 * r + 0.6 * g + 0.1 * b);
   const area = async (place: Place) => {
@@ -218,6 +221,7 @@ test("units show their owner, stacks, and faded where they were seen last", asyn
   ];
   const server = await playServer(page, () => snapshot({ units, lastSeenUnits }));
   await openMatch(page);
+  await calmMap(page);
 
   const own = at(-2, 0);
   await expect(async () => {
@@ -265,49 +269,83 @@ test("units show their owner, stacks, and faded where they were seen last", asyn
 
 declare global {
   interface Window {
-    /** Where a red unit was drawn in each frame. */
-    path: { time: number; x: number }[];
+    /** How far to the right the red ship was drawn in each frame. */
+    path: number[];
+    /** Stops the clock of the map. From then on, time passes only in {@link playUntil}. */
+    stopTime: () => Promise<void>;
+    /** Lets time pass until so many milliseconds after it was stopped, with a frame every FRAME milliseconds. */
+    playUntil: (time: number) => Promise<void>;
     mostCanvases: number;
   }
 }
 
-/** Calls back in the page after each frame that the game has drawn. */
-async function watchFrames(page: Page) {
-  await page.addInitScript(() => {
+/** The time between two frames that the test draws, in milliseconds. Each tick has five of them. */
+const FRAME = 40;
+
+/**
+ * Lets a test say when frames are drawn and what time it is then, and notes where the ship is in each of them. So how
+ * many frames there are, and how late a view comes, does not depend on how busy the computer is.
+ */
+async function controlTime(page: Page) {
+  await page.addInitScript((frame) => {
     window.path = [];
-    const original = window.requestAnimationFrame.bind(window);
+    const waiting: FrameRequestCallback[] = [];
+    const request = window.requestAnimationFrame.bind(window);
+    const clock = performance.now.bind(performance);
+    const pause = () => new Promise((resolve) => setTimeout(resolve));
+    let stopped: number | undefined;
+    let passed = 0;
+    performance.now = () => (stopped === undefined ? clock() : stopped + passed);
     window.requestAnimationFrame = (callback) =>
-      original((time) => {
-        const start = performance.now();
-        callback(time);
-        const canvas = document.querySelector("canvas");
-        if (!canvas?.width) {
-          return;
+      stopped === undefined ? request(callback) : waiting.push(callback);
+
+    const note = () => {
+      const canvas = document.querySelector("canvas");
+      if (!canvas?.width) {
+        throw new Error("there is no map");
+      }
+      // The picture of WebGL lasts until this task ends.
+      const strip = new OffscreenCanvas(canvas.width, 24);
+      const context = strip.getContext("2d", { willReadFrequently: true });
+      context?.drawImage(canvas, 0, (24 - canvas.height) / 2);
+      const data = context?.getImageData(0, 0, strip.width, 24).data ?? [];
+      let sum = 0;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const [red = 0, green = 0, blue = 0] = [data[i], data[i + 1], data[i + 2]];
+        if (red > 150 && green < 90 && blue < 80) {
+          sum += (i / 4) % strip.width;
+          count++;
         }
-        // The picture of WebGL lasts until this task ends.
-        const strip = new OffscreenCanvas(canvas.width, 24);
-        const context = strip.getContext("2d", { willReadFrequently: true });
-        context?.drawImage(canvas, 0, (24 - canvas.height) / 2);
-        const data = context?.getImageData(0, 0, strip.width, 24).data ?? [];
-        let sum = 0;
-        let count = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          const [red = 0, green = 0, blue = 0] = [data[i], data[i + 1], data[i + 2]];
-          if (red > 150 && green < 90 && blue < 80) {
-            sum += (i / 4) % strip.width;
-            count++;
-          }
+      }
+      window.path.push(sum / count);
+    };
+
+    window.stopTime = async () => {
+      stopped = clock();
+      // The browser still draws the frame that the map has asked it for. The next one waits.
+      while (waiting.length === 0) {
+        await pause();
+      }
+    };
+    let next = frame;
+    window.playUntil = async (time) => {
+      for (; next <= time; next += frame) {
+        passed = next;
+        for (const callback of waiting.splice(0)) {
+          callback(performance.now());
         }
-        if (count > 0) {
-          window.path.push({ time: start, x: sum / count });
-        }
-      });
-  });
+        note();
+        await pause();
+      }
+      passed = time;
+    };
+  }, FRAME);
 }
 
 test("a unit moves smoothly although views arrive up to 150 ms late", async ({ page }) => {
   onlyInProduction();
-  await watchFrames(page);
+  await controlTime(page);
   // Only sea and one ship, so that all red pixels are its own. It starts in the middle.
   const ship = unit(1, 0, 0, "ming", "galleys");
   const sight = { explored: 20, visible: 20 };
@@ -315,50 +353,53 @@ test("a unit moves smoothly although views arrive up to 150 ms late", async ({ p
     snapshot({ units: [ship], towns: [] }, sight, () => SEA),
   );
   await openMatch(page);
-  await expect.poll(() => page.evaluate(() => window.path.length)).toBeGreaterThan(3);
+  await page.evaluate(() => window.stopTime());
+
+  const send = async (sequence: number, tick: number, column: number) => {
+    const movedUnits = [{ id: 1n, column, row: HOME.row }];
+    server.send({ case: "viewDelta", value: { sequence, tick, movedUnits } });
+    // The map has a view before the bar shows its tick.
+    await expect(page.locator(".match-bar"), `the view of tick ${tick} arrives`).toContainText(
+      new RegExp(`tick ${tick}(?!\\d)`, "i"),
+      { timeout: 30_000 },
+    );
+  };
+  // After a gap the map judges anew how late views are. Without this one it would go by the time since the map opened.
+  const first = 200;
+  await send(2, first, HOME.column);
 
   // Seven hexes east and back again, one in each tick.
   const steps = 14;
   const lateness = [90, 0, 150, 20, 140, 0, 70, 150, 10, 120, 150, 0, 60, 150, 30];
-  const began = Date.now();
   for (let step = 1; step <= steps; step++) {
-    const due = began + 200 * step + (lateness[step % lateness.length] ?? 0);
-    await page.waitForTimeout(Math.max(0, due - Date.now()));
-    const column = HOME.column + (step <= steps / 2 ? step : steps - step);
-    const movedUnits = [{ id: 1n, column, row: HOME.row }];
-    server.send({
-      case: "viewDelta",
-      value: { sequence: 1 + step, tick: 100 + step, movedUnits },
-    });
+    const due = 200 * step + (lateness[step] ?? 0);
+    await page.evaluate((due) => window.playUntil(due), due);
+    await send(2 + step, first + step, HOME.column + (step <= steps / 2 ? step : steps - step));
   }
-  await page.waitForTimeout(1000);
+  await page.evaluate((end) => window.playUntil(end), 200 * steps + 1000);
 
   const path = await page.evaluate(() => window.path);
-  const speed = (HEX_WIDTH * START.zoom) / 200;
-  const start = path[0]?.x ?? Number.NaN;
-  const furthest = Math.max(...path.map(({ x }) => x));
-  expect(furthest - start).toBeGreaterThan(6.5 * HEX_WIDTH * START.zoom);
-  expect(Math.abs((path.at(-1)?.x ?? Number.NaN) - start)).toBeLessThan(1);
+  const start = path[0] ?? Number.NaN;
+  const furthest = Math.max(...path);
+  const journey = 7 * HEX_WIDTH * START.zoom;
+  expect(Math.abs(furthest - start - journey)).toBeLessThan(0.1 * journey);
+  expect(Math.abs((path.at(-1) ?? Number.NaN) - start)).toBeLessThan(1);
 
-  const turn = path.findIndex(({ x }) => x === furthest);
-  const moving = path.filter(({ x }) => x > start + 1);
-  let still = 0;
-  for (const [i, { time, x }] of path.entries()) {
-    const last = path[i - 1];
-    if (!last) {
-      continue;
-    }
-    const step = i <= turn ? x - last.x : last.x - x;
-    // Never backwards, and never faster than the unit can go. The middle is known to a pixel or so.
-    expect(step, `frame ${i}`).toBeGreaterThan(-1.5);
-    expect(step, `frame ${i}`).toBeLessThan(1.15 * speed * (time - last.time) + 3);
-    if (moving.includes(path[i] as (typeof path)[number]) && Math.abs(step) < 0.3) {
-      still++;
-    }
+  // From its first step to its last one, the ship moves in every frame, and always at about the same speed. The middle of it is
+  // known to half a pixel or so.
+  const usual = (HEX_WIDTH * START.zoom * FRAME) / 200;
+  const moves = path.slice(1).map((x, i) => x - (path[i] ?? Number.NaN));
+  const moving = moves.slice(
+    moves.findIndex((move) => Math.abs(move) > 1),
+    moves.findLastIndex((move) => Math.abs(move) > 1) + 1,
+  );
+  console.log(`pixels in each frame of movement: ${moving.map((x) => x.toFixed(1)).join(" ")}`);
+  expect(Math.abs(moving.length - (steps * 200) / FRAME)).toBeLessThan(5);
+  for (const [i, move] of moving.entries()) {
+    const ahead = i < moving.length / 2 ? move : -move;
+    expect(ahead, `frame ${i} of movement`).toBeGreaterThan(0.7 * usual);
+    expect(ahead, `frame ${i} of movement`).toBeLessThan(1.3 * usual);
   }
-  console.log(`${moving.length} frames of movement, ${still} of them without a step`);
-  // It may stand for a moment where it turns, or if the test itself was late.
-  expect(still).toBeLessThan(0.25 * moving.length);
 });
 
 test("3,000 moving units leave most of each frame free", async ({ page }) => {
@@ -437,7 +478,7 @@ test("entering and leaving a live match leaves nothing behind", async ({ page })
   await expect(page).toHaveURL("/");
   for (let i = 0; i < 5; i++) {
     await page.goForward();
-    await expect(page.getByLabel("Minimap")).toBeVisible();
+    await mapReady(page);
     expect(server.sockets().open).toBe(1);
     await page.goBack();
     await expect(page.locator("canvas")).toHaveCount(0);

@@ -13,6 +13,7 @@ import { MAP_COLUMNS, MAP_ROWS, TERRAIN_LETTERS } from "../../web/src/game/world
 import { expect, test } from "./fixtures";
 import { drawFrames, forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { colours, readColours, world } from "./pixels";
+import { mapReady, screenReady } from "./ready";
 
 // These tests compare the pixels on the screen with the map file instead of with stored images.
 // Text and smooth edges differ between macOS and Linux, but the flat colour of a hex does not, and
@@ -35,8 +36,7 @@ const minimap = (page: Page) => page.getByLabel("Minimap");
 
 async function openMap(page: Page) {
   await page.goto("/match");
-  await expect(minimap(page)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 30_000 });
+  await mapReady(page);
 }
 
 /** Clicks the minimap and returns the view that must follow. */
@@ -155,7 +155,10 @@ test("drag, keys and wheel move the camera within its limits", async ({ page }) 
       .first()
       .evaluate((area) => Number.parseFloat(area.style.top));
   await page.keyboard.down("w");
-  await expect.poll(top, { timeout: 20_000 }).toBeCloseTo(0, 5);
+  // A key moves the map by 50 ms at most in each frame, so a few frames a second make a long way of it.
+  await expect
+    .poll(top, { message: "the key moves the map to its top", timeout: 60_000 })
+    .toBeCloseTo(0, 5);
   await page.keyboard.up("w");
 
   // As far out as possible, the whole height of the map fills the screen, and nothing more.
@@ -196,7 +199,7 @@ test("a map that cannot load says so", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL });
   await page.route("**/assets/map/world.json", (route) => route.fulfill({ status: 500 }));
   await page.goto("/match");
-  await expect(page.getByRole("alert")).toBeVisible();
+  await screenReady(page.getByRole("alert"), "the message that there is no map");
   await page.close();
 });
 

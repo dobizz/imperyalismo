@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { screenReady } from "./ready";
 
 declare global {
   interface Window {
@@ -39,8 +40,9 @@ test("music starts at the first click, and mute lasts across a reload", async ({
     } as typeof connect;
   });
   await page.goto("/match/01890a5d-ac96-774b-bcce-b302099a8057");
-  await expect(page.getByText("Test match")).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(1);
+  await screenReady(page.getByText("Test match"), "the match bar");
+  // Nobody has signed in, so no map follows. The sound needs only the game.
+  await screenReady(page.locator("canvas"), "the canvas of the game");
   expect(await music(page)).toBeUndefined();
 
   await page.getByText("Volume").click();
@@ -51,6 +53,7 @@ test("music starts at the first click, and mute lasts across a reload", async ({
   await expect.poll(async () => (await music(page))?.gain).toBe(0);
 
   await page.reload();
+  await screenReady(mute(page), "the match bar");
   await expect(mute(page)).toHaveAttribute("aria-pressed", "true");
   await page.getByText("Volume").click();
   await expect.poll(() => music(page)).toEqual({ gain: 0, state: "running" });

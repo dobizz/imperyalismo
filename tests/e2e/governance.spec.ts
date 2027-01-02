@@ -7,6 +7,7 @@ import { fromSnapshot, type View } from "../../web/src/net/view";
 import { expect, test } from "./fixtures";
 import { readColours } from "./pixels";
 import { call, player } from "./players";
+import { calmLoadedMap } from "./tour";
 
 /** A busy machine draws a map slowly. */
 const PATIENCE = 30_000;
@@ -69,6 +70,7 @@ test("a player sees the load by province, the overlay and an estimate", async ({
   await call(page, baseURL, "put", `/api/matches/${id}/nation`, { nation: "castile_and_aragon" });
   await call(page, baseURL, "post", `/api/matches/${id}/start`);
   await page.goto(`/match/${id}`);
+  await calmLoadedMap(page);
   await button(page, "Economy").click({ timeout: PATIENCE });
   const panel = page.getByRole("region", { name: "Economy" });
   await button(page, "Governance").click();
@@ -80,7 +82,6 @@ test("a player sees the load by province, the overlay and an estimate", async ({
   }).toPass({ timeout: PATIENCE });
 
   // A pixel of the hex of the player's home, east of its town and clear of the panel. The map starts there.
-  await expect(page.getByLabel("Minimap")).toBeVisible({ timeout: PATIENCE });
   await expect.poll(() => seen.view, { timeout: PATIENCE }).toBeTruthy();
   const view = seen.view as View;
   const home = homeOf(view) as { col: number; row: number };

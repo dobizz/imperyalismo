@@ -7,6 +7,14 @@
 | [`load/`](load/README.md) | The length of ticks, and hostile clients, `make bench` and `make hostile` |
 | [`balance/`](balance/README.md) | Matches of bots, `make balance` |
 
+## Waiting in the browser tests
+
+The tests must also pass on a very busy computer, which may draw two frames a second.
+
+- After opening a page, wait with `screenReady`, and for a map with `mapReady`, both in `e2e/ready.ts`. They have longer limits than the 5 seconds that `expect` has by itself, and say what they waited for.
+- Once the map is there, use `calmLoadedMap` if the test does not look at movement. Without a graphics card a map takes most of the time of a test, because each call to the page waits for a few frames.
+- Do not let the number of frames decide. Wait for frames with `drawFrames`, or decide yourself when they are drawn, as the test of a moving unit in `e2e/fog.spec.ts` does.
+
 ## What a run leaves behind
 
 `make test-e2e`, `make agents`, `make hostile` and `make agent-match` start their command through `server/cmd/testrun`. It gives the run a name such as `imperyalismo_e2e_1798789779_aarx7zumxrqytezk` and starts a guard for it, which is a process of its own. The command gets the name in `IMPERYALISMO_TEST_RUN`, and a directory with that name as `TMPDIR`.
