@@ -9,6 +9,10 @@
   sources:
     - "National Park Service, \"History of Armour and Weapons Relevant to Jamestown\", https://www.nps.gov/jame/learn/historyculture/history-of-armour-and-weapons-relevant-to-jamestown.htm" # in Spanish service in the middle of the sixteenth century
     - "Hubert Foster, Organization: How Armies Are Formed for War (1911), https://www.gutenberg.org/ebooks/54859" # spread from Spain into Flanders and through Europe
+  text: >-
+    A slow-burning match lit the powder in these guns. The musket was the largest of them. It weighed about 20 pounds,
+    so the soldier laid it on a rest to aim. The Duke of Alba is thought to have brought it into Spanish
+    service in the middle of the 16th century.
   circa: true
   available_from: 1550
   prerequisites: [gunpowder]
@@ -20,6 +24,10 @@
   branch: warfare
   sources:
     - "University of Oregon, \"The Military Revolution\", https://pages.uoregon.edu/dluebke/WesternCiv102/102Week6MilitaryRevolution.htm" # the letter of William Louis of Nassau, 8 December 1594
+  text: >-
+    A musket took long to load. In 1594 William Louis of Nassau wrote to his cousin Maurice how ranks of soldiers
+    could take turns, so that one rank fired while the others loaded. He had the idea from books about the Roman army.
+    At first ten ranks were needed to keep up the fire.
   # The date is that of the Dutch proposal. Use in battle came later.
   available_from: 1594
   prerequisites: [matchlock_musket]
@@ -32,6 +40,9 @@
   sources:
     - "\"Dragoons in Hungary\", https://www.hungarianottomanwars.com/essays/dragoons-in-hungary/" # units ordered in December 1602
     - "National Army Museum, \"Cavalry roles\", https://www.nam.ac.uk/explore/cavalry-roles" # soldiers who rode but fought on foot, named after a firearm
+  text: >-
+    Dragoons rode to the fight and could fight on foot. In December 1602 the war council of the Habsburgs ordered four
+    such units of 100 men each for the war in Hungary. Over a long time dragoons became ordinary cavalry.
   # Infantry on horseback is older. Some authors date dragoons to the 1550s, but no source for that was
   # found that could be read.
   circa: true
@@ -45,6 +56,9 @@
   branch: warfare
   sources:
     - "EBSCO Research Starters, \"Era of Gustavus Adolphus\", https://www.ebsco.com/research-starters/history/era-gustavus-adolphus/" # Breitenfeld, 1631
+  text: >-
+    In the 16th century armies had guns of many sizes. In the 17th guns became lighter and came in a few standard
+    sizes. The Swedish army of Gustavus Adolphus was known for guns that moved with the soldiers.
   circa: true
   available_from: 1631
   prerequisites: [gunpowder]
@@ -56,6 +70,9 @@
   branch: warfare
   sources:
     - "Richard Cannon, Historical Record of the Fourteenth, or the King's, Regiment of Light Dragoons (1847), introduction, https://www.gutenberg.org/ebooks/54939" # a French regiment of hussars in 1693
+  text: >-
+    Hussars were light riders on small horses, first known from Hungary. In 1693 the king of France added a regiment
+    of them to his army. A year later some served with the army of King William in Flanders.
   # The year is that of regular regiments. Hungarian hussars had fought as irregulars since the
   # sixteenth century or earlier.
   available_from: 1693
@@ -69,6 +86,10 @@
   sources:
     - "Hubert Foster, Organization: How Armies Are Formed for War (1911), https://www.gutenberg.org/ebooks/54859" # both general in infantry about 1700
     - "Walter Nelson, \"Modern armies and infantry\", EBSCO Research Starters, https://www.ebsco.com/research-starters/military-history-and-science/modern-armies-and-infantry/" # the socket bayonet at the end of the seventeenth century
+  text: >-
+    In a flintlock a spark from a flint fires the gun, so the soldier needs no burning match. The socket bayonet is a
+    blade that fits around the barrel, so the gun can still fire. By about 1700 a soldier could both shoot and hold
+    off cavalry, and the pike was given up.
   circa: true
   available_from: 1700
   prerequisites: [volley_fire]
@@ -81,6 +102,9 @@
   sources:
     - "Encyclopedia.com, \"Rifle\", https://www.encyclopedia.com/social-sciences-and-law/political-science-and-government/military-affairs-nonnaval/rifle" # first barrels in the sixteenth century; hunters in German service by the 1740s
     - "Hubert Foster, Organization: How Armies Are Formed for War (1911), https://www.gutenberg.org/ebooks/54859"
+  text: >-
+    Spiral grooves in the barrel make a bullet spin, so it flies farther and straighter. The first rifles were made in
+    the 16th century. By the 1740s German states enlisted hunters who brought rifles that could hit at 200 yards.
   # The year is that of the first units, not of the first rifles.
   circa: true
   available_from: 1740
@@ -94,6 +118,10 @@
   sources:
     - "Tom Sharp, \"1780: Mysorean rockets\", The Book of Science, https://sharpgiving.com/Sharp/thebookofscience/items/p1780.html"
     - "Aditi Shah, \"Mysore and the World's First Rockets\", Live History India (2017), https://www.livehistoryindia.com/story/snapshort-histories/mysore-the-worlds-first-rockets" # Pollilur, 10 September 1780
+  text: >-
+    Rockets had been used in war in China since 1232. The army of Mysore under Hyder Ali put the powder into tubes of
+    iron, which drove them up to 2.4 kilometres. At Pollilur in 1780 they threw the troops of the British East India
+    Company into confusion. The British later copied them.
   available_from: 1780
   prerequisites: [field_artillery]
   effects:
@@ -107,6 +135,10 @@
   sources:
     - "Encyclopedia.com, \"Shipbuilding and Navigation\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/shipbuilding-and-navigation" # built in southern Europe from the 1530s
     - "EBSCO Research Starters, \"Evolution of the Galleon\", https://www.ebsco.com/research-starters/history/evolution-galleon/"
+  text: >-
+    The galleon was a ship with several masts, built for the ocean, that carried heavy guns as well as cargo. It was
+    longer and slimmer than older ships. Spain used such ships for its trade with the Americas and in the Armada of
+    1588.
   circa: true
   available_from: 1530
   prerequisites: [gunpowder, ocean_going_caravel]
@@ -119,6 +151,10 @@
   sources:
     - "New World Encyclopedia, \"Turtle ship\", http://www.newworldencyclopedia.org/entry/Turtle_ship" # Admiral Yi's design, 1591-2
     - "HaniSeoul, \"Was the Turtle Ship Really an Iron-Clad Ship?\", https://www.haniseoul.com/blogs/geobukseon-turtle-ship-was-it-ironclad" # no record of the time mentions iron plates
+  text: >-
+    Admiral Yi Sunsin of Korea had these ships built in 1592, as Japan invaded. They had a roof, so that enemies could
+    not board them, and guns on board. They are often called the first ironclads, but no Korean record of the time
+    says that the roof was covered with iron.
   # A ship of this name is mentioned as early as 1413, but its form is not known.
   available_from: 1592
   prerequisites: [boat_building, gunpowder]
@@ -131,6 +167,10 @@
   sources:
     - "Westfries Genootschap, \"Liorne, Pieter Jansz. (1561-1620)\", https://westfriesgenootschap.nl/liorne-pieter-jansz-1561-1620" # Hoorn, 1595
     - "Encyclopedia.com, \"Shipbuilding and Navigation\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/shipbuilding-and-navigation" # Dutch yards in the late sixteenth century
+  text: >-
+    The fluyt was a wide, cheap cargo ship from Holland with simple sails and few guns or none. Ten or twelve sailors
+    could handle one. It carried grain and salt between the Baltic and western Europe, and did much to make the Dutch
+    the great carriers of Europe's goods.
   # Liorne probably improved a type that existed already.
   circa: true
   available_from: 1595
@@ -144,6 +184,9 @@
   branch: seafaring
   sources:
     - "Frederick Leslie Robertson, The Evolution of Naval Armament (1921), https://www.gutenberg.org/ebooks/56777" # the Constant Warwick of 1646, after a Dunkirk privateer
+  text: >-
+    Privateers from Dunkirk sailed faster than the smaller English warships. So in 1646 an English builder copied one
+    that had been captured. The frigate that came of it was made for speed and not for the greatest number of guns.
   # Other authors give 1645 for the Constant Warwick. The privateer that it copied is older.
   circa: true
   available_from: 1646
@@ -156,6 +199,10 @@
   branch: seafaring
   sources:
     - "EBSCO Research Starters, \"Naval development from 1500 to 1850\", https://www.ebsco.com/research-starters/arts-and-entertainment/naval-development-1500-1850/" # the First Anglo-Dutch War; the Gabbard, June 1653
+  text: >-
+    The English navy of the 1650s let its ships sail one behind the other, so that each could fire all the guns of its
+    side. It did so in the war with the Dutch from 1652 to 1654. Before, ships had often fought one by one and tried
+    to board each other.
   available_from: 1653
   prerequisites: [galleon_construction]
   effects:
@@ -166,6 +213,11 @@
   branch: seafaring
   sources:
     - "Royal Museums Greenwich, \"John Hadley, 1682-1744\", https://www.rmg.co.uk/collections/objects/rmgc-object-14205" # shown to the Royal Society in 1731
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Sextant\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Sextant (revision 10834239)" # what it measures, and the trial of 1732
+  text: >-
+    An octant measures angles in the sky, such as the height of the sun above the horizon. John Hadley invented it in
+    1730 and showed it to the Royal Society in London in 1731. The next year the navy tried it at sea and was content
+    with it, but it took long to replace the older instruments.
   available_from: 1731
   prerequisites: [ocean_going_caravel]
   effects:
@@ -177,6 +229,10 @@
   branch: seafaring
   sources:
     - "Royal Museums Greenwich, \"Longitude found: the story of Harrison's timekeepers\", https://www.rmg.co.uk/stories/time/harrisons-clocks-longitude-problem" # the sea trial of H4 began in 1761
+  text: >-
+    To know how far east or west they were, sailors needed a clock that kept the time of home at sea. The British
+    Parliament offered money for a solution in 1714. John Harrison worked on it for decades. His fourth timekeeper
+    looked like a large watch. On a voyage to Jamaica that began in 1761 it foretold land better than the crew did.
   available_from: 1761
   prerequisites: [octant]
   effects:
@@ -189,6 +245,10 @@
   sources:
     - "GlobalSecurity.org, \"Copper Sheathing\", https://www.globalsecurity.org/military/systems/ship/copper-sheathing.htm" # HMS Alarm, 1761
     - "ASM International, \"The Development and Use of Copper Sheathing and Fastenings by the Royal Navy from the 1760s Onwards\" (2022), https://connect.asminternational.org/discussion/history-is-written-by-the-winners-the-development-and-use-of-copper-sheathing-and-fastenings-by-the-royal-navy-from-the-1760s-onwards"
+  text: >-
+    In warm seas shipworms ate the wooden hulls, and weeds and barnacles slowed the ships down. In 1761 the British
+    navy covered the frigate Alarm with sheets of copper. It worked, but where copper touched the iron bolts of the
+    hull, the iron was soon eaten away. Later ships had bolts of copper.
   available_from: 1761
   prerequisites: [copper_working, frigate_construction]
   effects:
@@ -219,6 +279,10 @@
   sources:
     - "John Munro, \"English Agriculture: The New Husbandry, 1560-1740\", lecture, University of Toronto (2012), https://www.economics.utoronto.ca/munro5/L15EnglishAgrarianChangesto1740.pdf"
     - "\"The Norfolk Four Course: Turnips and clovers in revolution\", Progressive Forage, https://www.agproud.com/articles/32060-the-norfolk-four-course-turnips-and-clovers-in-revolution"
+  text: >-
+    Farmers had left part of their land fallow each year to recover. In England between about 1660 and 1740 more and
+    more of them grew turnips and clover there instead. Clover made the soil richer, and both fed more animals, whose
+    manure helped the grain.
   # No source that was read dates the full rotation. Munro puts its spread in England between about 1660
   # and 1740, and its parts in Flanders by the fourteenth century.
   circa: true
@@ -233,6 +297,10 @@
   branch: agriculture
   sources:
     - "Encyclopedia.com, \"The Industrialization of Agriculture\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/industrialization-agriculture" # Jethro Tull, 1701
+  text: >-
+    A drill puts the seed into the ground in straight rows at one depth and covers it. It needs much less seed than
+    throwing it by hand, and farmers can weed between the rows. By the end of the 18th century seed drills were widely
+    accepted.
   ahistorical: true
   explanation: >-
     The year is that of Jethro Tull's drill in England. Devices of this kind had been used since
@@ -247,6 +315,10 @@
   branch: agriculture
   sources:
     - "Iowa State University, Department of Animal Science, \"Robert Bakewell\", https://www.ans.iastate.edu/about/history/people/robert-bakewell" # took over Dishley in 1760
+  text: >-
+    Robert Bakewell of Dishley in England chose with care which sheep and cattle he bred, often from the same family.
+    He was one of the first to breed both for their meat. Many came to his yearly auctions, and he also let his
+    animals to others for breeding.
   # Herders have always chosen which animals to breed. The year stands for Bakewell's systematic method.
   circa: true
   available_from: 1760
@@ -262,6 +334,10 @@
   branch: industry
   sources:
     - "EBSCO Research Starters, \"Invention of Coke-Smelting\", https://www.ebsco.com/research-starters/history/invention-coke-smelting/" # Abraham Darby, 1709
+  text: >-
+    Iron was smelted with charcoal, and wood for it was becoming scarce in Britain. Raw coal spoilt the iron with its
+    sulfur. In 1709 Abraham Darby at Coalbrookdale used coke, which is coal that has been baked to drive the sulfur
+    out.
   # The recipe for iron in the game uses coal from the start, so this technology only raises its output.
   available_from: 1709
   prerequisites: [copper_working]
@@ -273,6 +349,9 @@
   branch: industry
   sources:
     - "EBSCO Research Starters, \"Steam Engine is Developed\", https://www.ebsco.com/research-starters/history/steam-engine-developed/" # Newcomen, 1712, to pump water from coal mines
+  text: >-
+    Thomas Newcomen's engine of about 1712 was one of the first to do useful work with steam. The pressure of the air
+    pushed its piston down. It burned a great deal of coal, but it pumped water out of mines day and night.
   available_from: 1712
   prerequisites: [copper_working]
   effects:
@@ -283,6 +362,9 @@
   branch: industry
   sources:
     - "EBSCO Research Starters, \"John Kay\", https://www.ebsco.com/research-starters/history/john-kay/" # 1733
+  text: >-
+    John Kay's shuttle of 1733 was thrown across the loom by a cord, so one weaver could work a wide loom alone. It
+    doubled what a weaver could make. Workers feared for their jobs and opposed it, and Kay moved to France.
   available_from: 1733
   prerequisites: [weaving]
   effects:
@@ -293,6 +375,10 @@
   branch: industry
   sources:
     - "EBSCO Research Starters, \"James Hargreaves\", https://www.ebsco.com/research-starters/biography/james-hargreaves/" # 1764
+  text: >-
+    One person at a spinning jenny spun many threads at once. James Hargreaves, a weaver in Lancashire, built it in
+    1764, when spinners could not make enough yarn for the weavers. Spinners who feared for their work destroyed his
+    machines in 1768.
   available_from: 1764
   prerequisites: [flying_shuttle]
   effects:
@@ -305,6 +391,10 @@
   branch: statecraft
   sources:
     - "EBSCO Research Starters, \"Dutch East India Company is Founded\", https://www.ebsco.com/research-starters/history/dutch-east-india-company-founded/" # 1602
+  text: >-
+    The Dutch East India Company was founded in 1602, when rival companies were made to join. The state gave it the
+    monopoly of Dutch trade in Asia, and the right to wage war, sign treaties and coin money. It used this power
+    ruthlessly against the peoples of the islands that it ruled.
   # The year is that of the Dutch company. The English East India Company is a little older.
   available_from: 1602
   prerequisites: [double_entry_banking]
@@ -317,6 +407,9 @@
   branch: statecraft
   sources:
     - "EBSCO Research Starters, \"Royal Society\", https://www.ebsco.com/research-starters/history/royal-society/" # London, 1660
+  text: >-
+    The Royal Society was founded in London in 1660. Its motto means that one should take nobody's word for anything.
+    Its members tested claims by experiment, and published them in a journal, the Philosophical Transactions.
   available_from: 1660
   prerequisites: [printing_press]
   effects:
@@ -327,6 +420,10 @@
   branch: statecraft
   sources:
     - "Sveriges Riksbank, \"1668: Sveriges Riksbank is founded\", https://www.riksbank.se/en-gb/about-the-riksbank/history/historical-timeline/1600-1699/sveriges-riksbank-is-founded/"
+  text: >-
+    Stockholms Banco, a private bank in Sweden, issued the first banknotes of Europe in 1661. It printed too many, and
+    they lost their value. In 1668 the estates of the realm took over and founded a bank of their own. Today it is the
+    oldest central bank in the world.
   available_from: 1668
   prerequisites: [double_entry_banking]
   effects:
