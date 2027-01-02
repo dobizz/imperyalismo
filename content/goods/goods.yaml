@@ -2,52 +2,488 @@
 # Horses, iron ore, coal, sulfur and saltpeter are for industry and war, so they are no speciality.
 
 # Food: each unit feeds one unit of population.
-- {key: grain, name: Grain, tier: food, start: staple}
-- {key: fish, name: Fish, tier: food}
-- {key: livestock, name: Livestock, tier: food}
+- key: grain
+  name: Grain
+  tier: food
+  start: staple
+  sources:
+    - "\"Agriculture\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/agriculture" # bread, the crops, the harvests and the work
+    - "\"food and drink\", The Oxford Companion to British History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/food-and-drink" # the diet of most people
+  text: >-
+    In Europe most people lived on grain, above all as bread, and ate little meat. Farmers grew wheat and rye to eat,
+    oats for horses and barley for beer and soup. A harvest gave perhaps four or five times the seed sown. So most
+    people had to work on the land, and even the rich knew seasons of want.
+
+- key: fish
+  name: Fish
+  tier: food
+  sources:
+    - "Poul Holm and others, \"The North Atlantic Fish Revolution (ca. AD 1500)\", Quaternary Research 108 (2022; online 2019), https://www.cambridge.org/core/journals/quaternary-research/article/north-atlantic-fish-revolution-ca-ad-1500/477C3FDE9C0FBB8F09828DCF71DDDC46"
+  text: >-
+    Fresh sea fish was eaten only near the coast. Dried or salted, it travelled far. Around 1500 most of the fish sold
+    in Europe was herring. Then fishers began to cross the Atlantic for the cod off Newfoundland. Historians estimate
+    that catches of cod grew fifteenfold, and that the fish on Europe's markets gave about three times as much protein
+    as before.
+
+- key: livestock
+  name: Livestock
+  tier: food
+  sources:
+    - "\"Agriculture\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/agriculture" # what the animals gave, and the fields
+    - "\"Columbian Exchange\", Gale Encyclopedia of U.S. Economic History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/columbian-exchange" # the animals brought to the Americas
+  text: >-
+    Animals gave meat, milk, wool and hides, and their manure fed the fields. In mountains and other lands of pasture
+    they mattered more than grain. Before 1492 there were no cattle, sheep, pigs, goats or chickens in the Americas.
+    Ships from Europe brought them, and with them diseases to which the people there had no immunity.
 
 # Raw
-- {key: timber, name: Timber, tier: raw, start: staple}
-- {key: wool, name: Wool, tier: raw}
-- {key: cotton, name: Cotton, tier: raw, deposit: visible, start: speciality}
-- {key: iron_ore, name: Iron ore, tier: raw, deposit: hidden}
-- {key: copper, name: Copper, tier: raw, deposit: hidden, start: speciality}
-- {key: tin, name: Tin, tier: raw, deposit: hidden, start: speciality}
-- {key: coal, name: Coal, tier: raw, deposit: hidden}
-- {key: sulfur, name: Sulfur, tier: raw, deposit: hidden}
-- {key: saltpeter, name: Saltpeter, tier: raw, deposit: hidden}
-- {key: horses, name: Horses, tier: raw, deposit: visible}
+- key: timber
+  name: Timber
+  tier: raw
+  start: staple
+  sources:
+    - "\"Forests and Woodlands\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/forests-and-woodlands" # the uses, the shortages and the trade
+  text: >-
+    Wood heated homes and workshops, and was the main material for houses, ships, wagons, barrels and tools. Some
+    lands ran short of it. The Netherlands and England bought huge amounts from Norway, Germany and the Baltic. It was
+    too bulky to go far except by water.
+
+- key: wool
+  name: Wool
+  tier: raw
+  sources:
+    - "\"Textile Industry\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/textile-industry" # the fleeces and the steps from fleece to cloth
+  text: >-
+    Sheep were raised nearly everywhere in Europe, and wool was the most important raw material of its cloth trade.
+    The best fleeces came from England in the 15th century and from the merino sheep of Spain in the 16th. It took
+    about six people to spin enough yarn for one loom. This was the work of women.
+
+- key: cotton
+  name: Cotton
+  tier: raw
+  deposit: visible
+  start: speciality
+  sources:
+    - "\"Cotton\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/cotton" # the species, the old uses and the British industry
+    - "Royal Museums Greenwich, \"The history of the transatlantic slave trade\", https://www.rmg.co.uk/stories/maritime-history/history-transatlantic-slave-trade" # the forced labour
+  text: >-
+    People in India, China, Egypt and the Americas wove cotton long before Europeans valued it. In the 17th century
+    cloth from India became popular in Europe, and British makers began to copy it, against the protests of those who
+    sold wool. In the Americas enslaved Africans were forced to grow cotton for the European market.
+
+- key: iron_ore
+  name: Iron ore
+  tier: raw
+  deposit: hidden
+  sources:
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # iron, the furnaces and the imports
+  text: >-
+    Iron is the most plentiful of metals. Smiths had long worked it into tools and weapons. Blast furnaces, which melt
+    the ore, were first built in China and had reached Europe by about 1500. Swedish and Russian iron was so good and
+    cheap that British makers imported it until late in the 18th century.
+
+- key: copper
+  name: Copper
+  tier: raw
+  deposit: hidden
+  start: speciality
+  sources:
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # Sweden, Cornwall, Japan, and copper for ships, arms and Asia
+  text: >-
+    Copper and bronze went into ships and their guns. Sweden produced most of it in Europe until well into the 17th
+    century, and the southwest of England took the lead after it. European ships carried copper to India and beyond to
+    pay for cloth and spices. There it competed with copper from Japan.
+
+- key: tin
+  name: Tin
+  tier: raw
+  deposit: hidden
+  start: speciality
+  sources:
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # the trade in tin, and Cornwall
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Bronze\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Bronze (revision 6210063)" # what tin does to copper
+  text: >-
+    A little tin makes copper harder and easier to cast: the alloy is bronze. The peoples of the ancient Mediterranean
+    had copper nearby but had to bring tin from afar. The mines of Cornwall and the smelters of Wales led the world's
+    production well into the 19th century.
+
+- key: coal
+  name: Coal
+  tier: raw
+  deposit: hidden
+  sources:
+    - "\"Forests and Woodlands\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/forests-and-woodlands" # London and England
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # coal and coke in the blast furnace
+  text: >-
+    Where wood was dear, people burnt coal. In London it was the cheaper fuel as early as the 1580s, though many
+    disliked its smoke, and before 1700 it gave most of the heat in England. In the 18th century ironmakers replaced
+    charcoal with coal and then coke, and could make far more iron.
+
+- key: sulfur
+  name: Sulfur
+  tier: raw
+  deposit: hidden
+  sources:
+    - "Medieval Gunpowder Research Group, \"Sulphur from Sicily\", Report 7 (2007), https://ahc.leeds.ac.uk/download/downloads/id/82/no-7-sulphur-from-sicily-april-2007.pdf" # Sicily, its mines and the children in them
+    - "\"Medieval Iceland's Most Unusual Export: Sulphur\", Medievalists.net (2026), https://www.medievalists.net/2026/03/medieval-icelands-most-unusual-export-sulphur/" # Iceland and the uses; it reports an article of Natascha Mehler
+  text: >-
+    Sulfur lit fires, served in medicine and made a red pigment. From the later Middle Ages it was wanted above all
+    for gunpowder, of which it is about a tenth. Medieval Europe got most of it from two islands. In Iceland farmers
+    dug it from the ground. In Sicily it was mined, often by young men and children.
+
+- key: saltpeter
+  name: Saltpeter
+  tier: raw
+  deposit: hidden
+  sources:
+    - "Sirajul Islam, \"Saltpetre\", Banglapedia, https://en.banglapedia.org/index.php/Saltpetre" # Bengal and Bihar, the companies and the ballast
+    - "Medieval Gunpowder Research Group, \"Saltpetre from India\", Report 6 (2006), https://ahc.leeds.ac.uk/download/downloads/id/81/no-6-saltpetre-from-india-november-2006.pdf" # the amounts
+    - "\"Gunpowder\", Encyclopedia of the American Revolution: Library of Military History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/gunpowder" # its share in gunpowder
+  text: >-
+    Gunpowder is about three quarters saltpeter, so no army with guns could do without it. Much of Europe's came from
+    Bengal and Bihar, where workers gathered it from sandy ground. The Dutch, English and French companies competed
+    for it and carried it as ballast. England alone brought home about 500 tons a year from the 1660s on.
+
+- key: horses
+  name: Horses
+  tier: raw
+  deposit: visible
+  sources:
+    - "\"Horses\", Gale Encyclopedia of U.S. Economic History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/horses" # the origin, and the Spanish
+    - "\"New, exhaustive study probes hidden history of horses in the American West\", University of Colorado at Boulder, ScienceDaily, 30 March 2023, https://www.sciencedaily.com/releases/2023/03/230330172129.htm" # Indigenous peoples by the first half of the 17th century
+    - "Chandra R. de Silva, \"Empire, Horses and Trade\" (2010), record and first paragraph, https://digitalcommons.odu.edu/history_fac_pubs/72" # the trade across the Arabian Sea
+  text: >-
+    Horses carried riders, soldiers and goods. Ships took them across the Arabian Sea for sale, a trade that the
+    Portuguese tried to control in the 16th century. Horses had died out in the Americas thousands of years before
+    Columbus brought some back. Spanish riders used them to conquer. Native peoples soon raised their own, as far
+    north as Idaho and Wyoming by the first half of the 17th century.
 
 # Regional
-- {key: spices, name: Spices, tier: regional, deposit: visible, luxury: true, start: speciality}
-- {key: sugar, name: Sugar, tier: regional, deposit: visible, start: speciality}
-- {key: tea, name: Tea, tier: regional, deposit: visible, luxury: true, start: speciality}
-- {key: coffee, name: Coffee, tier: regional, deposit: visible, luxury: true, start: speciality}
-- {key: cacao, name: Cacao, tier: regional, deposit: visible, luxury: true, start: speciality}
-- {key: tobacco, name: Tobacco, tier: regional, deposit: visible, luxury: true, start: speciality}
-- {key: silk, name: Silk, tier: regional, deposit: visible, luxury: true, start: speciality}
-- {key: furs, name: Furs, tier: regional, deposit: visible, luxury: true, start: speciality}
-- {key: porcelain_clay, name: Porcelain clay, tier: regional, deposit: hidden, start: speciality}
+- key: spices
+  name: Spices
+  tier: regional
+  deposit: visible
+  luxury: true
+  start: speciality
+  sources:
+    - "\"Moluccas\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/moluccas" # cloves, nutmeg, and who came for them
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Pepper\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Pepper (revision 10849660)" # pepper
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Cloves\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Cloves (revision 14228445)" # the Dutch monopoly
+    - "\"Genocide in the Spice Islands\", chapter 8 of The Cambridge World History of Genocide (Cambridge University Press), summary, https://www.cambridge.org/core/books/abs/cambridge-world-history-of-genocide/genocide-in-the-spice-islands/FB91452701BB794181164C59D08C659C" # Banda in 1621
+    - "Het Scheepvaartmuseum, \"History Banda Islands\", https://www.hetscheepvaartmuseum.com/whats-on/exhibitions/i-love-banda/history-banda-islands" # the plantations and the forced labour
+  text: >-
+    Pepper grew in the forests of Malabar. Until the 16th century cloves came only from a few islands of the Moluccas,
+    and until the 18th nutmeg and mace only from Banda. Merchants of Asia had long sold them at high prices as far as
+    Europe. Then Europeans came to control the trade. In 1621 the Dutch East India Company conquered Banda. It killed
+    or enslaved many of the 15,000 people, and others died in flight. On their land it had nutmeg grown with forced
+    labour.
+
+- key: sugar
+  name: Sugar
+  tier: regional
+  deposit: visible
+  start: speciality
+  sources:
+    - "\"Sugar Cultivation and Trade\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/sugar-cultivation-and-trade" # the early trade, and the plantations
+    - "Royal Museums Greenwich, \"The history of the transatlantic slave trade\", https://www.rmg.co.uk/stories/maritime-history/history-transatlantic-slave-trade" # nearly two thirds of the enslaved
+  text: >-
+    Before 1500 sugar was a rare spice in Europe that only the rich could buy. Then Europeans planted cane on great
+    estates in Brazil and the Caribbean. They first forced Indigenous people to work there, and from 1512 on enslaved
+    Africans. Nearly two thirds of all Africans enslaved in the Americas cut cane. It had to be milled as soon as it
+    was cut, so at harvest the work went on day and night.
+
+- key: tea
+  name: Tea
+  tier: regional
+  deposit: visible
+  luxury: true
+  start: speciality
+  sources:
+    - "\"Tea\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/tea"
+  text: >-
+    People in China were the first to drink tea. Traders took it west pressed into bricks, and monks brought the plant
+    to Japan. Dutch ships landed it in Amsterdam in 1610. The English East India Company bought it in China from 1689
+    on, and by the 1750s most people in Britain could afford it. China forbade taking its seeds out of the country.
+
+- key: coffee
+  name: Coffee
+  tier: regional
+  deposit: visible
+  luxury: true
+  start: speciality
+  sources:
+    - "\"Coffee Cultivation\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/coffee-cultivation" # the origin, Java, Martinique and Brazil
+    - "Folger Shakespeare Library, \"Early modern coffee culture and history in the Islamic world\", Shakespeare & Beyond (2021), https://www.folger.edu/blogs/shakespeare-and-beyond/islamic-history-of-coffee/" # Yemen, and the lands that drank it
+    - "Royal Museums Greenwich, \"The history of the transatlantic slave trade\", https://www.rmg.co.uk/stories/maritime-history/history-transatlantic-slave-trade" # coffee among the goods behind which the trade lay
+  text: >-
+    Coffee probably comes from the highlands of Ethiopia. In the 15th century Sufis in Yemen drank it, and from there
+    it spread through the Islamic world. The Dutch East India Company took plants to Java in the late 17th century and
+    dictated to local rulers what it paid for the harvest. In the 1720s coffee reached Martinique and Brazil, where
+    enslaved people were forced to grow it.
+
+- key: cacao
+  name: Cacao
+  tier: regional
+  deposit: visible
+  luxury: true
+  start: speciality
+  sources:
+    - "\"Cacao\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/cacao"
+  text: >-
+    In Mesoamerica people drank chocolate at ceremonies long before Europeans came, and the beans served as money.
+    Soconusco, far to the south, sent them as tribute to the Aztec ruler in Tenochtitlan. After the conquest the
+    Spaniards forced Indigenous people to grow cacao for them.
+
+- key: tobacco
+  name: Tobacco
+  tier: regional
+  deposit: visible
+  luxury: true
+  start: speciality
+  sources:
+    - "\"Tobacco\", Gale Encyclopedia of U.S. Economic History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/tobacco" # the first Europeans, and Virginia
+    - "National Park Service, \"Tobacco: The Early History of a New World Crop\", Jamestown, https://www.nps.gov/jame/learn/historyculture/tobacco-the-early-history-of-a-new-world-crop.htm" # the use as medicine, and Virginia
+    - "Royal Museums Greenwich, \"The history of the transatlantic slave trade\", https://www.rmg.co.uk/stories/maritime-history/history-transatlantic-slave-trade" # the forced labour
+  text: >-
+    The peoples of the Americas smoked tobacco before Columbus saw it in 1492. Europeans first prized it as a medicine
+    and then smoked it for pleasure. From 1612 on English settlers grew it in Virginia, and it made the colony rich.
+    Enslaved Africans were forced to do much of this work.
+
+- key: silk
+  name: Silk
+  tier: regional
+  deposit: visible
+  luxury: true
+  start: speciality
+  sources:
+    - "\"Silk\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/silk"
+  text: >-
+    Silk is the thread of a caterpillar that feeds on mulberry leaves. People in China first made cloth of it, more
+    than 5,000 years ago. Around 1500 raw silk came to Europe mainly from China, Persia and Bengal, and Italy wove and
+    raised its own. Later the Spanish in Manila and the Portuguese in Macao bought Chinese silk with silver.
+
+- key: furs
+  name: Furs
+  tier: regional
+  deposit: visible
+  luxury: true
+  start: speciality
+  sources:
+    - "Ann M. Carlos and Frank D. Lewis, \"The Economic History of the Fur Trade: 1670 to 1870\", EH.net Encyclopedia, https://eh.net/encyclopedia/the-economic-history-of-the-fur-trade-1670-to-1870/"
+  text: >-
+    Fur was worn as a luxury, and beaver was felted into hats, which became fashionable in Europe in the late 16th
+    century. In North America Indigenous people trapped the animals and traded the pelts for knives, other goods of
+    iron and cloth. French, Dutch and English traders competed for them. In 1670 the English crown gave a charter to
+    the Hudson's Bay Company.
+
+- key: porcelain_clay
+  name: Porcelain clay
+  tier: regional
+  deposit: hidden
+  start: speciality
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Kaolin\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Kaolin (revision 13402995)" # the name, and the finds in Europe
+    - "\"ceramics\", The Oxford Companion to British History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/ceramics" # Cornwall
+  text: >-
+    Porcelain needs a pure white clay, called kaolin after a hill near Jingdezhen in China. In the early 18th century
+    a French missionary there sent samples to Paris, and Europeans learned what porcelain is made of. Such clay was
+    also found in Saxony, in France near Limoges and in Cornwall.
 
 # Precious: gold and silver become money, gems are a luxury.
-- {key: gold, name: Gold, tier: precious, deposit: hidden, coin_value: 20000, start: speciality}
-- {key: silver, name: Silver, tier: precious, deposit: hidden, coin_value: 8000, start: speciality}
-- {key: gems, name: Gems, tier: precious, deposit: hidden, luxury: true, start: speciality}
+- key: gold
+  name: Gold
+  tier: precious
+  deposit: hidden
+  coin_value: 20000
+  start: speciality
+  sources:
+    - "\"Mining, the Americas\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/mining-americas" # the treasure, the labour and Brazil
+  text: >-
+    The wish for gold drove the Spanish conquests in the Americas. On Hispaniola they made Indigenous people pan the
+    rivers for it. In Peru Pizarro had works of art melted down, in 1533 more than 13,000 pounds of gold for the
+    ransom of the Inca ruler Atahualpa. In New Granada enslaved Africans were forced into the mines. From the 1690s on
+    Brazil produced the most.
+
+- key: silver
+  name: Silver
+  tier: precious
+  deposit: hidden
+  coin_value: 8000
+  start: speciality
+  sources:
+    - "\"Mining, the Americas\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/mining-americas" # Potosí, Zacatecas and the mita
+    - "\"Bullion Trade, South and Southeast Asia\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/bullion-trade-south-and-southeast-asia" # the way to Asia, and Japan
+  text: >-
+    From 1545 on the mines of Potosí in the Andes were for a long time the richest in the Spanish empire. Under the
+    mita, a draft that began in 1573, thousands of Indigenous men had to work there each year. Much of the silver went
+    on to Asia, because Europe had little else that buyers there wanted. China and India took in most of it. Japan
+    mined and sold a great deal of silver too.
+
+- key: gems
+  name: Gems
+  tier: precious
+  deposit: hidden
+  luxury: true
+  start: speciality
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Diamond\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Diamond (revision 12317697)"
+  text: >-
+    The large diamonds of old came from India. Its best known mines lay in the Deccan, and the fortress and market of
+    Golconda gave them their name. The French merchant Tavernier wrote that he found 60,000 people at work in one
+    group of mines around 1645. About 1725 diamonds were found in Brazil, and the Indian mines declined.
 
 # Materials
-- {key: lumber, name: Lumber, tier: material}
-- {key: fabric, name: Fabric, tier: material}
-- {key: paper, name: Paper, tier: material}
-- {key: iron, name: Iron, tier: material}
-- {key: bronze, name: Bronze, tier: material}
-- {key: steel, name: Steel, tier: material}
-- {key: gunpowder, name: Gunpowder, tier: material}
+- key: lumber
+  name: Lumber
+  tier: material
+  sources:
+    - "\"Forests and Woodlands\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/forests-and-woodlands" # the uses, and the kinds of wood
+  text: >-
+    Houses, ships, wagons and barrels were made of wood, and each needed its own kind. Shipbuilders looked for curved
+    timbers, which were often scarce even where there was plenty of other wood. Logs were floated down the streams and
+    bound into rafts for long journeys to the towns.
+
+- key: fabric
+  name: Fabric
+  tier: material
+  sources:
+    - "\"Textile Industry\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/textile-industry"
+  text: >-
+    After farming, making cloth was the largest trade of Europe between 1450 and 1800, and no other craft employed
+    more people. Villagers wove rough cloth for themselves. Fine woollens, linen and silk were sold as far as Asia.
+    One piece of good woollen cloth took about twenty people at least six weeks. From the 16th century on merchants
+    gave much of the work to villagers, who did it at home for less pay.
+
+- key: paper
+  name: Paper
+  tier: material
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Paper\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Paper (revision 11920059)"
+  text: >-
+    Paper was invented in China, perhaps in the 2nd century BC. According to an old account Chinese prisoners taught
+    its making in Samarkand in 751, and it spread through the Arab lands. By 1276 there were paper mills in Italy.
+    Much paper was made of linen rags.
+
+- key: iron
+  name: Iron
+  tier: material
+  sources:
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # wrought and cast iron, charcoal and puddling
+  text: >-
+    Wrought iron is tough and can be forged, and most tools and weapons of Europe were made of it. Blast furnaces also
+    gave cast iron, which was too brittle for most uses. Furnaces burnt charcoal until coal and then coke replaced it
+    in the 18th century.
+
+- key: bronze
+  name: Bronze
+  tier: material
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Bronze\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Bronze (revision 6210063)" # the alloy
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Ordnance\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ordnance (revision 14310341)" # bronze guns
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # ancient trade, and ships
+  text: >-
+    Bronze is copper with some tin. It melts more easily than copper, so it is better for casting, and it is harder.
+    Bells, statues and ship parts were made of it. In the 16th century bronze guns came into great favour in Europe.
+
+- key: steel
+  name: Steel
+  tier: material
+  sources:
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Iron and Steel\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Iron_and_Steel (revision 10190298)" # cementation and the crucible
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # steel in large amounts
+  text: >-
+    Steel is iron with a little carbon, harder than wrought iron and stronger than cast iron. Makers baked bars of
+    iron in charcoal for days to make it. About 1740 Benjamin Huntsman in England began to melt steel in small
+    crucibles, which made it much better, but dear. Cheap steel in large amounts came only after 1850.
+
+- key: gunpowder
+  name: Gunpowder
+  tier: material
+  sources:
+    - "\"Firearms\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/firearms" # China, and the way to the west
+    - "\"Gunpowder\", Encyclopedia of the American Revolution: Library of Military History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/gunpowder" # the mixture, and the grains
+  text: >-
+    Chinese alchemists had found gunpowder by the 9th century, and it slowly spread west along the trade routes. It is
+    a mixture of about 75 parts of saltpeter, 15 of charcoal and 10 of sulfur. Around 1450 makers began to form it
+    into grains, which drove a shot faster.
 
 # Finished
-- {key: tools, name: Tools, tier: finished}
-- {key: furniture, name: Furniture, tier: finished, luxury: true}
-- {key: clothing, name: Clothing, tier: finished, luxury: true}
-- {key: arms, name: Arms, tier: finished}
-- {key: cannon, name: Cannon, tier: finished}
-- {key: refined_sugar, name: Refined sugar, tier: finished, luxury: true}
-- {key: porcelain, name: Porcelain, tier: finished, luxury: true}
+- key: tools
+  name: Tools
+  tier: finished
+  sources:
+    - "\"Forests and Woodlands\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/forests-and-woodlands" # ploughs and tools of wood
+    - "\"Mining\", History of World Trade Since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/news-wires-white-papers-and-books/mining" # wrought iron for tools
+    - "\"Agriculture\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/agriculture" # the labour of the harvest
+  text: >-
+    Many tools were made of wood, such as ploughs. What had to be strong was forged from wrought iron. Even with them
+    farming took so many hands that most people in Europe lived by it, above all at the harvest.
+
+- key: furniture
+  name: Furniture
+  tier: finished
+  luxury: true
+  sources:
+    - "\"furniture\", The Oxford Companion to British History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/furniture"
+  text: >-
+    In medieval England even the rich had little furniture, and took chests and folding stools with them from house to
+    house. As people settled, joiners made lighter and finer pieces. In the 17th century walnut, ebony and lacquer
+    came from abroad, and carved cabinets showed the wealth of their owners. Most people had a few plain things.
+
+- key: clothing
+  name: Clothing
+  tier: finished
+  luxury: true
+  sources:
+    - "\"Clothing\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/clothing"
+  text: >-
+    Clothes showed a person's rank. In many lands of Europe laws forbade ordinary people to wear silk or velvet, and
+    also protected local makers. Most people wore linen and wool. Fashions changed quickly among the rich, first after
+    the taste of Italy, then of Spain and, from about 1660, of France.
+
+- key: arms
+  name: Arms
+  tier: finished
+  sources:
+    - "\"Firearms\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/firearms"
+  text: >-
+    In the 15th century bows, crossbows and squares of pikes still decided most battles in Europe, and few soldiers
+    had guns. In the 16th more and more foot soldiers carried an arquebus. It missed often and was slow to load, so
+    they fired in groups, and pikemen protected them.
+
+- key: cannon
+  name: Cannon
+  tier: finished
+  sources:
+    - "\"Firearms\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/firearms" # sieges and new walls
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Ordnance\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ordnance (revision 14310341)" # iron and bronze guns
+  text: >-
+    Large guns could break walls that had stood for centuries. In 1453 the Ottomans used huge ones against
+    Constantinople. Fortresses were then rebuilt with pointed bastions, from which guns could fire along the walls.
+    Guns were first made of wrought iron, and in the 16th century cast in bronze and in iron.
+
+- key: refined_sugar
+  name: Refined sugar
+  tier: finished
+  luxury: true
+  sources:
+    - "\"Sugar Cultivation and Trade\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/sugar-cultivation-and-trade" # the boiling and refining, and the price
+    - "Royal Museums Greenwich, \"The history of the transatlantic slave trade\", https://www.rmg.co.uk/stories/maritime-history/history-transatlantic-slave-trade" # the forced labour
+  text: >-
+    The juice of the cane was boiled until brown sugar formed, with molasses left over, from which rum was made. To
+    get white sugar it was melted, filtered and boiled again. As the plantations grew, the price fell, until people of
+    every rank in Europe ate sugar. It was cheap because enslaved people were forced to grow it.
+
+- key: porcelain
+  name: Porcelain
+  tier: finished
+  luxury: true
+  sources:
+    - "The Museum of Oriental Ceramics, Osaka, \"A Brief History of Chinese Ceramics\", https://www.moco.or.jp/en/intro/history_c/china.php" # the kilns, the court and the trade west
+    - "\"ceramics\", The Oxford Companion to British History, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/ceramics" # the imports and their imitation
+    - "Encyclopædia Britannica, 11th ed. (1911), \"Kaolin\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Kaolin (revision 13402995)" # the secret of the clay
+  text: >-
+    Potters in China made white porcelain by the 7th century. Under the Ming dynasty, which ruled in 1500, the kilns
+    of Jingdezhen worked for the court, and blue and white ware had long been sold as far as the Middle East.
+    Europeans paid high prices for it and could only imitate its look, as in Delft, until they learned in the 18th
+    century how to make it.

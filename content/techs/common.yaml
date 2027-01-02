@@ -9,6 +9,9 @@
   sources:
     - "Juan F. Gibaja et al., \"The first Neolithic boats in the Mediterranean\", PLoS ONE 19(3) (2024), e0299765, https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0299765" # the Neolithic in the Near East from about 10,000 BC
     - "Melinda A. Zeder, \"Domestication and early agriculture in the Mediterranean Basin\", PNAS 105 (2008), 11597-11604, https://pmc.ncbi.nlm.nih.gov/articles/PMC2575338/"
+  text: >-
+    People in the Near East began to farm about 10,000 BC. From there farming spread around the Mediterranean with
+    people who travelled by boat, and reached the coast of Portugal by about 5400 BC.
   circa: true
   available_from: -10000
   common: true
@@ -18,6 +21,10 @@
   branch: industry
   sources:
     - "Margarita Gleba et al., \"Multidisciplinary investigation reveals the earliest textiles and cinnabar-coloured cloth in Iberian Peninsula\", Scientific Reports 11 (2021), 21918, https://pmc.ncbi.nlm.nih.gov/articles/PMC8578544/"
+    - "\"Textile Industry\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/textile-industry" # the spinners and the loom, in Europe
+  text: >-
+    A weaver crosses two sets of threads on a loom. By far the most work was to make the thread: in Europe six people
+    or more had to spin for each loom.
   # The source dates loom-woven cloth in Iberia to the second half of the fourth millennium BC. Weaving
   # is older in other places, so this year is a safe latest date.
   circa: true
@@ -29,6 +36,9 @@
   branch: industry
   sources:
     - "\"Ice-core evidence of earliest extensive copper metallurgy in the Andes 2700 years ago\", Scientific Reports 7 (2017), 41855, https://www.nature.com/articles/srep41855" # possible smelting in South America from about 2000 BC
+  text: >-
+    Copper was among the first metals that people smelted. In the Andes, bogs hold traces of smoke that may be from
+    smelting about 2000 BC, and ice from a glacier in Bolivia shows that much copper was made there from about 700 BC.
   # The year is that of the Andes, where the evidence is disputed. Copper is older in Asia and Europe.
   circa: true
   available_from: -2000
@@ -39,6 +49,10 @@
   branch: industry
   sources:
     - "\"Radiocarbon dating of charcoal and bone collagen associated with early pottery at Yuchanyan Cave, Hunan Province, China\", PNAS 106 (2009), 9595-9600, https://pmc.ncbi.nlm.nih.gov/articles/PMC2689310/" # 18,300 to 15,430 years before 1950
+    - "Museum of Oriental Ceramics, Osaka, \"A Brief History of Chinese Ceramics\", https://www.moco.or.jp/en/intro/history_c/china.php" # more than ten thousand years in China
+  text: >-
+    Pottery is clay that has been shaped and fired. People in China have made pottery for more than ten thousand
+    years.
   circa: true
   available_from: -16300
   common: true
@@ -48,6 +62,9 @@
   branch: seafaring
   sources:
     - "Juan F. Gibaja et al., \"The first Neolithic boats in the Mediterranean\", PLoS ONE 19(3) (2024), e0299765, https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0299765" # the Pesse canoe, 7920-6470 BC
+  text: >-
+    Many of the oldest boats that have been found are canoes, each hollowed from one trunk. One found at Pesse in the
+    Netherlands was made between 7920 and 6470 BC. It was three metres long and carried one person.
   circa: true
   available_from: -7900
   common: true
@@ -57,6 +74,9 @@
   branch: warfare
   sources:
     - "New World Encyclopedia, \"Jericho\", https://www.newworldencyclopedia.org/entry/Jericho" # the stone wall of 8350-7370 BC
+  text: >-
+    Jericho had a wall of stone with a tower more than 9,000 years ago. It is the oldest town wall that has been
+    found. It suggests that the people who lived there were already organised.
   circa: true
   available_from: -8300
   common: true
@@ -66,6 +86,9 @@
   branch: statecraft
   sources:
     - "Brian Muhs, The Ancient Egyptian Economy (Cambridge University Press, 2016), chapter 1, https://www.cambridge.org/core/books/ancient-egyptian-economy/early-dynastic-period-c-30002686-bce/0DB61A5A16C5DC5ABEEDEAEADEE52533"
+  text: >-
+    Rulers took a part of what their subjects produced. The annals of the first kings of Egypt already record counts
+    and surveys of what could be taxed. The state seems to have taxed whole communities rather than single people.
   # The first royal counts that are clearly recorded are of King Ninetjer, in the Second Dynasty (about
   # 2890 to 2686 BC). The author doubts that they covered individual people.
   circa: true

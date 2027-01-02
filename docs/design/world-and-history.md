@@ -12,7 +12,7 @@
 
 This period includes slavery, forced labour, epidemics and the destruction of peoples. The game must not hide this or make it a reward.
 
-- Enslaved people are never a tradable good or a unit. Events and the in-game encyclopedia describe the slave trade plainly, along with resistance to it.
+- Enslaved people are never a tradable good or a unit. Events and the in-game encyclopedia describe the slave trade plainly, along with resistance to it. The encyclopedia has a page of its own for it, in `content/topics`.
 - Peoples outside Europe are full playable nations with their own strengths. No map region is labelled empty when people lived there.
 - Epidemics are events that harm, never a tool a player can use.
 - A reader with relevant expertise reviews nation and event text before release (task P9-09).
@@ -91,16 +91,18 @@ A leaning describes what the government of a state did around 1500, never the ch
 
 ## Encyclopedia
 
-The game has a page with its own address for each good, nation, technology and historical event, for every signed-in player, in a match and outside one. The names in the game open them.
+The game has a page with its own address for each good, nation, technology, historical event and topic of history, for every signed-in player, in a match and outside one. The names in the game open them.
 
 | Page | Shows |
 | --- | --- |
 | Good | Kind, deposit, what makes and uses it, technologies that change its output, and the regions where it can lie with their sources |
 | Nation | Rulers in 1500, culture, capital and provinces at the start, starting technology, [leaning](#leanings-of-the-bots) with its reason, and the events that can concern it |
 | Technology | Branch, year, points, what it needs, leads to and does, and who knows it at the start |
+| Topic | Only its text. Topics are parts of history that no rule of the game stands for. The first is [the trade in enslaved people and the resistance to it](#difficult-history) |
 | Event | Years, how often, whom it concerns, its text, effects, and choices with the default |
 
 - **History comes from `content/` alone.** The pages show its texts, explanations and sources word for word, also those about [difficult history](#difficult-history). The client adds rules of the game, but no statement about history. Where the content gives no source, the page says so.
+- **Texts about history:** a good, nation or technology can have a short text, which says what it was and why it mattered. It is shown first. It needs sources, like every historical statement. Entries without one show only the rules and their sources.
 - **Nothing about a match.** The pages are the same for everybody and at every time, and the server does not know from which match they are read. The page of an event never says whether or when it happened, not even to a nation that was asked. Only the [history panel](gameplay.md#historical-events) tells that, by its own rules.
 - **Conditions of an event** are left out, and the page says that there are some. So are the weights and numbers of [deposits](#resource-placement). Both are in the public repository and no secret, but would read as a promise about the match.
 - **Regions of deposits** are where a good can lie in any match. Regions with a weight of 0 are left out.

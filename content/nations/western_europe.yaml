@@ -10,6 +10,11 @@
     - "Wikipedia, \"Portuguese Empire\", https://en.wikipedia.org/wiki/Portuguese_Empire (revision 1391508079)" # Madeira, the Azores, Cape Verde and Arguin
     - "Wikipedia, \"São Tomé\", https://en.wikipedia.org/wiki/S%C3%A3o_Tom%C3%A9 (revision 1391674902)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 9, \"Emanuel I.\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Emanuel_I. (revision 12122393)"
+  text: >-
+    Portugal had been a kingdom of its own since the 12th century, with its court at Lisbon and its
+    kings from the house of Aviz. Its ships worked their way down the coast of Africa and brought
+    gold, ivory, pepper, sugar and enslaved people to the markets of Europe. In 1498, three years
+    after Manuel I became king, Vasco da Gama reached India by sea.
   culture: portuguese
   rulers:
     - {name: Manuel I, title: King of Portugal, from: 1495}
@@ -36,6 +41,13 @@
     - "Wikipedia, \"Las Palmas\", https://en.wikipedia.org/wiki/Las_Palmas (revision 1389947464)" # island taken by 1483
     - "Wikipedia, \"Santo Domingo\", https://en.wikipedia.org/wiki/Santo_Domingo (revision 1392818421)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 14, \"Isabella of Castile\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Isabella_of_Castile (revision 16092603)"
+  text: >-
+    The crowns of Castile and of Aragon shared their rulers from 1479, when Ferdinand became king of
+    Aragon beside his wife Isabella of Castile. In 1492 they took Granada and paid for the first
+    voyage of Christopher Columbus to the Americas.
+
+    In the same year they expelled the Jews who would not become Christians. Estimates speak of
+    50,000 to 70,000 people driven out of Castile.
   # The two crowns shared their rulers but kept separate laws. The court travelled, so the capital is
   # a city where the kings of Castile resided.
   culture: castilian
@@ -74,6 +86,11 @@
     - "Wikipedia, \"Henry VII of England\", https://en.wikipedia.org/wiki/Henry_VII_of_England (revision 1391484318)"
     - "Wikipedia, \"Lordship of Ireland\", https://en.wikipedia.org/wiki/Lordship_of_Ireland (revision 1391451165)" # direct rule only in the Pale around Dublin
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Henry VII. of England\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Henry_VII._of_England (revision 7954460)"
+  text: >-
+    Henry VII took the throne in 1485, after the long civil wars between the houses of Lancaster and
+    York, and married Elizabeth of York to unite the two. He was the first king of the house of
+    Tudor. He put down pretenders, kept England at peace for most of his reign, encouraged trade and
+    built a naval dock at Portsmouth.
   culture: english
   rulers:
     - {name: Henry VII, title: King of England and Lord of Ireland, from: 1485}
@@ -99,6 +116,10 @@
     - "Wikipedia, \"Duchy of Brittany\", https://en.wikipedia.org/wiki/Duchy_of_Brittany (revision 1385001961)"
     - "Wikipedia, \"Duchy of Milan\", https://en.wikipedia.org/wiki/Duchy_of_Milan (revision 1389425965)" # French from 1499 to 1512
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Louis XII. of France\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Louis_XII._of_France (revision 12141243)"
+  text: >-
+    Under Charles VIII and Louis XII, France turned its armies towards Italy. Louis claimed Milan
+    through his grandmother Valentina Visconti, and Naples besides. At home he was known for keeping
+    order and improving the courts of law.
   # Rennes: Brittany was legally a separate duchy, held by the queen, Anne of Brittany.
   # Como: Louis XII took the Duchy of Milan in 1499. It rose against him and he retook it in 1500.
   culture: french

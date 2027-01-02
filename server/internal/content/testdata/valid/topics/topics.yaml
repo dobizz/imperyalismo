@@ -1,0 +1,8 @@
+- key: example_topic
+  name: Example topic
+  sources: ["Test fixture, not a real source"]
+  text: >-
+    First paragraph,
+    in two lines.
+
+    Second paragraph.

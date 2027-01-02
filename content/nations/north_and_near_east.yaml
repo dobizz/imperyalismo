@@ -7,6 +7,11 @@
     - "Wikipedia, \"Visby\", https://en.wikipedia.org/wiki/Visby (revision 1373680216)" # Gotland, sold to Queen Margaret in 1409
     - "Wikipedia, \"Vardøhus Fortress\", https://en.wikipedia.org/wiki/Vard%C3%B8hus_Fortress (revision 1391530564)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 8, \"Denmark\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Denmark (revision 12051549)"
+  text: >-
+    In 1397 the Union of Kalmar had joined Denmark, Norway and Sweden under one crown. King Hans
+    ruled all three from 1497, but in Sweden his hold was weak. In 1500 his army suffered a crushing
+    defeat by the peasants of Dithmarschen, and the next year the Swedes rose against him. He is
+    remembered as a founder of the Danish fleet.
   # Hans became king of Denmark in 1482, of Norway in 1483 and of Sweden in 1497. The Swedes ended his
   # rule in 1501. The nation is Denmark with Norway, so the Swedish provinces are left out.
   culture: danish
@@ -38,6 +43,11 @@
     - "Wikipedia, \"Rûm Eyalet\", https://en.wikipedia.org/wiki/R%C3%BBm_Eyalet (revision 1392437477)" # Amasya
     - "Wikipedia, \"Trabzon\", https://en.wikipedia.org/wiki/Trabzon (revision 1392262794)" # taken in 1461
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Turkey\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Turkey (revision 15674688)"
+  text: >-
+    The Ottoman state began around 1299 as a small principality in north-western Anatolia, and made
+    Constantinople its capital after the conquest of 1453. It ruled over peoples of many faiths,
+    whose communities ran many of their own affairs. Under Bayezid II it went to war with Venice in
+    1499, won a great battle at sea and took Lepanto.
   culture: turkish
   rulers:
     - {name: Bayezid II, title: Sultan, from: 1481}
@@ -74,6 +84,11 @@
     - "Wikipedia, \"Qus\", https://en.wikipedia.org/wiki/Qus (revision 1386462044)" # the second city of medieval Egypt
     - "Wikipedia, \"Suakin\", https://en.wikipedia.org/wiki/Suakin (revision 1391419516)" # submitted to the Mamluks in 1317, but under the Hedareb from the late 14th century
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 9, \"Egypt\", section 3 History, https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Egypt/3_History (revision 16074065)"
+  text: >-
+    The Mamluks had ruled Egypt and Syria from Cairo since 1250. They were soldiers who had been
+    enslaved, trained for war and then freed, and the sultan came from their ranks. A caliph of the
+    house of Abbas also lived in Cairo, without power of his own. After the death of Sultan Qaitbay
+    in 1496, several sultans followed each other within five years.
   # Suakin is left out, because the Hedareb had taken it over by 1500.
   culture: egyptian
   rulers:
@@ -100,6 +115,10 @@
     - "Wikipedia, \"Musha'sha'\", https://en.wikipedia.org/wiki/Musha'sha' (revision 1390377521)" # Khuzestan, subdued by 1508
     - "New World Encyclopedia, \"Safavid Empire\", https://www.newworldencyclopedia.org/entry/Safavid_Dynasty"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Persia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Persia (revision 14637276)"
+  text: >-
+    The Safavids were first the leaders of a religious order of Sufis in Ardabil. Their young leader
+    Ismail took Tabriz in 1501 and made himself shah. He declared Twelver Shiism the religion of the
+    state and forced the people, most of whom were Sunni, to convert. The dynasty ruled until 1736.
   ahistorical: true
   explanation: >-
     On 1 January 1500 there was no Safavid state. Ismail, aged twelve, led only the Safavid religious

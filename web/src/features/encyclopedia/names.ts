@@ -1,13 +1,13 @@
 /**
  * Names that know their page. The catalogue and the list of nations give each name of a good, nation, technology or event
- * with a mark, so that it can go through any sentence and still open its page: the JSX runtime in `jsx/` turns every marked
+ * with a mark, and so do the records with that of a topic, so that it can go through any sentence and still open its page: the JSX runtime in `jsx/` turns every marked
  * name on the screen into a link.
  *
  * The mark is made of Unicode tag characters, which nobody sees and which sorting ignores. So a name that leaves React,
  * where nothing removes the mark, still looks right.
  */
 
-export const KINDS = ["good", "nation", "technology", "event"] as const;
+export const KINDS = ["good", "nation", "technology", "event", "topic"] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** A page of the encyclopedia, as "good/tea". */

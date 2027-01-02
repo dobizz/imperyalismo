@@ -11,6 +11,7 @@ export const KIND_NAMES: Readonly<Record<Kind, { one: string; many: string }>> =
   nation: { one: t("encyclopedia.nation"), many: t("encyclopedia.nations") },
   technology: { one: t("encyclopedia.technology"), many: t("encyclopedia.technologies") },
   event: { one: t("encyclopedia.historicalEvent"), many: t("encyclopedia.historicalEvents") },
+  topic: { one: t("encyclopedia.topic"), many: t("encyclopedia.topics") },
 };
 
 const TIERS: Partial<Record<string, string>> = {

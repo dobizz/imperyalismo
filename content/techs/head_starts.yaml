@@ -10,6 +10,10 @@
   sources:
     - "Encyclopedia.com, \"Dinís Dias and Cape Verde\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/dinis-dias-and-cape-verde" # caravels to West Africa in 1445; most voyages of the early 1440s were slave raids
     - "Encyclopedia.com, \"Prince Henry the Navigator\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/prince-henry-navigator"
+  text: >-
+    The caravel was a light ship with a rudder and three-cornered sails, quicker and easier to steer than the ships
+    before it. Portuguese captains sailed it down the coast of West Africa. They brought back gold, and most of their
+    voyages in the early 1440s were raids to capture people and sell them as slaves.
   # The ship is a little older: one brought gold dust and enslaved people to Portugal in 1441.
   circa: true
   available_from: 1445
@@ -25,6 +29,10 @@
   sources:
     - "Julius Klein, The Mesta: A Study in Spanish Economic History (Harvard University Press, 1920), pp. 5-6, https://archive.org/details/mestastudyinspan00kleiuoft"
     - "Encyclopedia.com, \"Mesta\", https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/mesta" # chartered in 1273
+  text: >-
+    The flocks of Castile walked each year between summer pastures in the north and winter pastures in the south.
+    Their owners had a guild, the Mesta, which the king chartered in 1273. Ferdinand and Isabella favoured it, because
+    the taxes on sheep and wool filled their treasury.
   # Klein has the breed appear in Castile only "at the very close of the mediaeval period". The year is
   # an estimate from that.
   circa: true
@@ -41,6 +49,10 @@
     - "Wendy R. Childs, \"England's Maritime and Commercial Networks in the Late Middle Ages\", https://brewminate.com/englands-maritime-and-commercial-networks-in-the-late-middle-ages/" # 10,000 to 21,000 broadcloths at Bergen-op-Zoom in 1495-9; much English cloth was dyed and finished
     - "Encyclopedia.com, \"Textile Industry\", https://www.encyclopedia.com/history/modern-europe/ancient-history-middle-ages-and-feudalism/textile-industry" # the opposite view: most was finished in Holland
     - "Encyclopedia.com, \"Woollen industry\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/woollen-industry" # exports rose from the late fifteenth century
+  text: >-
+    Broadcloth was a wide woollen cloth. After weaving it was washed and thickened, brushed, shorn smooth and dyed.
+    England sold more and more of it from the late 15th century on. From 1495 to 1499 between 10,000 and 21,000 pieces
+    reached a single town, Bergen-op-Zoom.
   ahistorical: true
   explanation: >-
     English cloth sold widely by the 1490s, but historians disagree on how much of it was dyed and
@@ -59,6 +71,9 @@
   sources:
     - "Encyclopædia Britannica, 11th ed. (1910), vol. 2, \"Army\", https://www.gutenberg.org/ebooks/34162" # the compagnies d'ordonnance of 1445
     - "EBSCO Research Starters, \"Charles VII\", https://www.ebsco.com/research-starters/history/charles-vii/"
+  text: >-
+    In 1445 King Charles VII of France set up companies of riders, 9,000 men in all, who were paid all year round.
+    They were the first standing army of France. A permanent tax paid for them.
   available_from: 1445
   prerequisites: [tribute_taxation]
   effects:
@@ -72,6 +87,10 @@
   sources:
     - "ICAEW, \"The Earliest Books on Bookkeeping 1494 to 1683\", https://www.icaew.com/library/library-collection/historical-accounting-literature/earliest-books-on-bookkeeping"
     - "Encyclopedia.com, \"Accounting and Bookkeeping\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/accounting-and-bookkeeping" # Genoa in 1340
+  text: >-
+    Each deal is written down twice, once as a debit and once as a credit. If the books are right, both sides add up
+    to the same. So merchants could see what they owned, what they owed and whether they had made a profit, and
+    cheating was harder.
   ahistorical: true
   explanation: >-
     Venice did not invent double entry and was not alone in using it. The first undisputed accounts are
@@ -91,6 +110,10 @@
   sources:
     - "Nikolaus Schobesberger et al., \"European Postal Networks\", in News Networks in Early Modern Europe (Brill, 2016), chapter 2, https://pdfs.semanticscholar.org/0b14/a52b6ad53182211898413c390b0ff555d26e.pdf"
     - "The Low Countries, \"Special Delivery: How One Family Made Brussels Europe's Post Office\", https://www.the-low-countries.com/article/special-delivery-how-one-family-made-brussels-europes-post-office/"
+  text: >-
+    Riders handed the letters on from station to station, where a fresh horse and courier stood ready. The Taxis
+    family from Bergamo ran the posts for the Habsburgs. Their routes came to link Brussels with Innsbruck, Spain,
+    Rome and Naples.
   ahistorical: true
   explanation: >-
     Maximilian I had the Tasso (Taxis) family set up a relay of riders from Innsbruck to Mechelen in
@@ -107,6 +130,9 @@
   branch: agriculture
   sources:
     - "New World Encyclopedia, \"Gdansk\", https://www.newworldencyclopedia.org/entry/Gdansk" # regained in 1466; more grain exported along the Vistula
+  text: >-
+    In 1466, after a war of 13 years, Poland won back Gdansk at the mouth of the Vistula. Grain, timber and tar came
+    down the river to the port and went on by sea. The trade made the city rich.
   available_from: 1466
   prerequisites: [boat_building, crop_farming]
   effects:
@@ -119,6 +145,9 @@
   sources:
     - "Encyclopedia.com, \"Pomestie\", https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/pomestie" # from the annexation of Novgorod in 1478; the word is first recorded in 1499
     - "EBSCO Research Starters, \"Ivan the Great\", https://www.ebsco.com/research-starters/history/ivan-great/"
+  text: >-
+    A horseman got a piece of land, called a pomestie, for as long as he served the ruler. He did not own it. The
+    peasants who lived there paid him rent, and this paid for his service.
   ahistorical: true
   explanation: >-
     Moscow gave horsemen land for as long as they served, at first on estates taken from the elite of
@@ -137,6 +166,10 @@
   branch: statecraft
   sources:
     - "The European Fiscal-Military System 1530-1870 (University of Oxford), \"Having Fun with a Unique Source: The Sound Toll Registers Online\" (2022), https://fiscalmilitary.history.ox.ac.uk/article/having-fun-unique-source-sound-toll-registers-online" # collected from 1429 to 1857
+  text: >-
+    Every ship between the North Sea and the Baltic had to pass the narrow Sound. The kings of Denmark built
+    fortresses on both shores and made each ship pay. They did so from 1429 to 1857, and the books of the toll record
+    some 1.8 million passages.
   available_from: 1429
   prerequisites: [boat_building, tribute_taxation]
   effects:
@@ -150,6 +183,9 @@
   branch: warfare
   sources:
     - "Encyclopedia.com, \"Janissaries\", https://www.encyclopedia.com/history/modern-europe/turkish-and-ottoman-history/janissaries" # formed by Murad I around 1380
+  text: >-
+    The janissaries were the standing infantry of the Ottoman sultans, set up around 1380. They served with bows and
+    later with muskets, and were feared for their fire. At Mohács in 1526 they shot down many of the Hungarian riders.
   ahistorical: true
   explanation: >-
     The janissaries were legally slaves of the sultan. Officials took them as boys from Christian
@@ -171,6 +207,10 @@
     - "G. Rex Smith, Medieval Muslim Horsemanship: A Fourteenth-Century Arabic Cavalry Manual (British Library, 1979), https://archive.org/details/medievalmuslimho0000smit" # only the catalogue record was read
     - "Sotheby's, Arts of the Islamic World (2017), lot 41, \"A two-volume manuscript on Furusiyya, Egypt, Mamluk, 14th century\", https://www.sothebys.com/en/auctions/ecatalogue/2017/arts-of-the-islamic-world-l17220/lot.41.html"
     - "Encyclopedia.com, \"Mamluk\", https://www.encyclopedia.com/history/asia-and-africa/egyptian-history/mamluk" # years of training in military schools
+  text: >-
+    Furusiyya was the art of the mounted warrior: to ride, to shoot and to care for the horse. Books taught it, one of
+    them from the ninth century. Most of the Mamluks, who ruled Egypt, had been enslaved when young, and were trained
+    for years in military schools.
   # The art is older than these manuals.
   circa: true
   available_from: 1300
@@ -185,6 +225,10 @@
   sources:
     - "Ladan Abouali, Jianlin Ni and Jake Kaner, \"The Evolution of Iranian Carpet Designs with the Influence of Islam and Chinese Art\", Journal of History Culture and Art Research 9(1) (2020), 494-506, https://doi.org/10.7596/taksad.v9i1.2560" # carpets at the Timurid court after 1405
     - "Victoria and Albert Museum, \"The Ardabil Carpet\", https://collections.vam.ac.uk/item/O54307/the-ardabil-carpet-carpet-unknown/" # made in 1539-40
+  text: >-
+    The pile of a Persian carpet is made of knots of wool, tied by hand. The Ardabil carpet was finished in 1539 or
+    1540 for a shrine of the family of the shah. It is one of the largest and finest that survive, with about 340
+    knots to the square inch.
   ahistorical: true
   explanation: >-
     Texts describe fine carpets at the Timurid court in the early fifteenth century, but no Persian
@@ -204,6 +248,9 @@
   sources:
     - "212 Daily, \"Inside the Chouara Tannery: The Thousand-Year History of Fez's Leather Craft\", https://212daily.com/fez-tanneries-leather-history-chouara.html" # a tannery attested in the early twelfth century; about a hundred workshops under the Marinids
     - "James Richardson, Travels in Morocco (1860), vol. 2, https://www.gutenberg.org/ebooks/10356" # goat skins, first named after Cordoba
+  text: >-
+    The tanners of Fez soaked hides in stone vats with lime, pigeon droppings and dye, and worked them by hand. A
+    writer of the Middle Ages counted about 86 workshops around 1200, and later there were about a hundred.
   ahistorical: true
   explanation: >-
     Fez had many tanneries long before 1500. Morocco did not work alone: the way of dressing goat skins
@@ -222,6 +269,9 @@
   sources:
     - "Encyclopedia.com, \"Sonni Ali\", https://www.encyclopedia.com/people/history/north-african-history-biographies/sonni-ali" # the river navy of the 1460s and 1470s
     - "EBSCO Research Starters, \"Songhai Empire\", https://www.ebsco.com/research-starters/history/songhai-empire/"
+  text: >-
+    Sonni Ali, who ruled Songhai from 1464 to 1492, used boats on the Niger to carry his troops and to win cities. He
+    besieged Djenné for years. Once he planned a canal across dry land to bring his boats to the town of Walata.
   circa: true
   available_from: 1468
   prerequisites: [boat_building]
@@ -253,6 +303,9 @@
   branch: industry
   sources:
     - "Carlee S. Forbes, Woven History: Raffia Cloth in the Kongo (MA thesis, University of Florida, 2013), p. 9, https://ufdcimages.uflib.ufl.edu/UF/E0/04/55/59/00001/FORBES_C.pdf" # quotes Duarte Pacheco Pereira, 1505-8; plain cloths also served as currency
+  text: >-
+    Weavers in Kongo made cloth from the leaves of the raffia palm. Around 1505 a Portuguese visitor wrote that some
+    of it had a pile like velvet, and that none better was made in Italy. Plain pieces were also used as money.
   # The first description is from 1505-8. A visitor then found velvet-like cloth as good as any made in
   # Italy, so the craft was already mature. Nothing that was read dates its beginning.
   circa: true
@@ -269,6 +322,11 @@
   branch: warfare
   sources:
     - "Robert J. Paradowski, \"Invention of Gunpowder and Guns\", EBSCO Research Starters, https://www.ebsco.com/research-starters/history/invention-gunpowder-and-guns/" # explosive mixtures in the second half of the ninth century
+    - "\"Firearms\", Europe, 1450 to 1789: Encyclopedia of the Early Modern World, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/firearms" # the way of gunpowder to the west, and the sieges
+  text: >-
+    Daoist alchemists in China mixed saltpeter, sulfur and charcoal while they looked for an elixir of long life. By
+    the second half of the ninth century they knew that the mixture could explode. It was soon used in war, and slowly
+    spread west along the trade routes.
   ahistorical: true
   explanation: >-
     Gunpowder was invented in China in the ninth century. By 1500 it was no secret: armies across
@@ -287,6 +345,9 @@
   branch: statecraft
   sources:
     - "Korea.net, \"Joseon metal type revived in exhibit\" (2016), https://www.korea.net/NewsFocus/Culture/view?articleId=137882" # the gyemija type of 1403
+  text: >-
+    King Taejong of Joseon had a set of movable type cast in metal in 1403. His successors had millions more made.
+    With them the court printed books such as Buddhist scriptures and the annals of its kings.
   ahistorical: true
   explanation: >-
     The year is that of the first metal type of the Joseon court. By 1500 printers in Europe also used
@@ -303,6 +364,10 @@
   branch: industry
   sources:
     - "Kazuhiro Nagata, \"Mass and heat balance of pig iron making by Tatara\" (2015), https://os.pennds.org/archaeobib_filestore/pdf_articles/bookchapters/2015_%20Nagata.pdf" # came from China through Korea in the late sixth century
+  text: >-
+    A tatara was a furnace of clay, fed with iron sand and charcoal. One run took about 70 hours and 12 tons of each.
+    It gave pig iron and a lump of steel with much carbon in it. The method is thought to have come from China through
+    Korea in the late sixth century.
   circa: true
   available_from: 575
   prerequisites: [copper_working]
@@ -315,6 +380,10 @@
   branch: agriculture
   sources:
     - "Country Studies (Library of Congress), Thailand, \"Economic Development\", https://country-studies.com/thailand/economic-development.html" # floating rice from Bengal, thirteenth to fifteenth century
+  text: >-
+    Floating rice came to Siam from Bengal between the 13th and the 15th century. It grew on the flood plain of the
+    Chao Phraya, where the water is deep, and there was enough of it to sell abroad. People who owed labour to the
+    king dug canals, and his ships took the rice to China.
   ahistorical: true
   explanation: >-
     Farmers in the flood plain of the Chao Phraya grew a rice that rises with the water. It had come
@@ -331,6 +400,9 @@
   sources:
     - "Sharada Srinivasan, \"Wootz crucible steel: a newly discovered production site in South India\", Papers from the Institute of Archaeology 5 (1994), 49-59" # crucibles at Kodumanal, about the third century BC
     - "Sharada Srinivasan et al., \"South Indian Iron Age iron and higher carbon steel\" (2009), http://paleoecology.uchicago.edu/storage/Srinivasan%20et%20al.%20-%202009%20-%20South%20Indian%20Iron%20Age%20iron%20and%20higher%20carbon%20steel%20with%20reference%20to%20Kadebakele%20and%20comparative%20insights%20from%20Mel-siruvalur.pdf" # the known production sites date from at least the sixteenth century
+  text: >-
+    Smiths sealed iron in a small clay pot and heated it until it took up carbon and became hard steel. Broken pots of
+    this kind have been found at several places in South India. In Europe the steel was known as wootz.
   # The early date is disputed: the well dated workshops are far younger than Kodumanal.
   ahistorical: true
   explanation: >-
@@ -349,6 +421,9 @@
   branch: agriculture
   sources:
     - "Zaheer Baber, The Science of Empire: Scientific Knowledge, Civilization, and Colonial Rule in India (SUNY Press, 1996), excerpt, https://www.cse.iitk.ac.in/users/amit/books/baber-1996-science-of-empire.html" # in wide use in the thirteenth century; Babur describes it in 1525
+  text: >-
+    An ox walks in a circle and turns a wheel, which turns a second one over a well. Ropes with pots hang from it, and
+    the pots pour water into a trough that leads to the fields.
   ahistorical: true
   explanation: >-
     This geared wheel lifts water in a chain of pots. It probably came to India from the Near East, and
@@ -370,6 +445,10 @@
   sources:
     - "Government of Mexico City, \"Chinampa Agricultural System of Mexico City\", FAO GIAHS proposal (2017), pp. 12-14" # the peak in the Aztec period, 1325-1521
     - "Roland Ebel, \"Chinampas: An Urban Farming Model of the Aztecs and a Potential Solution for Modern Megalopolis\" (2019), abstract, https://agris.fao.org/search/en/providers/122436/records/675acddd0ce2cede71d1a475"
+  text: >-
+    A chinampa is a raised field that farmers build from mud and plants in a shallow lake, with canals around it.
+    Water soaks up to the roots, so it needs little watering. Many such fields were built in Lake Xochimilco in the
+    time of the Aztecs.
   # Farming in the lakes is older than the Aztecs. How much older is disputed.
   circa: true
   available_from: 1325
@@ -384,6 +463,9 @@
   sources:
     - "Encyclopedia.com, \"Incas, The\", https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/incas" # Pachacuti and his successors; roads, way stations and runners
     - "Encyclopedia.com, \"Incan Roads in South America\", https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/incan-roads-south-america"
+  text: >-
+    The Inca built nearly 15,000 miles of road to hold their empire together. They had no carts, so the roads were
+    made for people and llamas. Relay runners carried messages, and storehouses along the way fed the army.
   # Parts of the network are older than the Inca. The year stands for the reign of Pachacuti.
   circa: true
   available_from: 1450

@@ -49,13 +49,19 @@ func TestEncyclopedia(t *testing.T) {
 	}
 	// Everything that has a page is there, with every source that content/ gives.
 	if len(got.Goods) != set.Goods.Len() || len(got.Nations) != set.Nations.Len() || len(got.Techs) != set.Techs.Len() ||
-		len(got.Events) != set.Events.Len() || len(got.Units) != set.Units.Len() {
-		t.Errorf("%d goods, %d nations, %d technologies, %d events, %d units",
-			len(got.Goods), len(got.Nations), len(got.Techs), len(got.Events), len(got.Units))
+		len(got.Events) != set.Events.Len() || len(got.Topics) != set.Topics.Len() || len(got.Units) != set.Units.Len() {
+		t.Errorf("%d goods, %d nations, %d technologies, %d events, %d topics, %d units",
+			len(got.Goods), len(got.Nations), len(got.Techs), len(got.Events), len(got.Topics), len(got.Units))
+	}
+	for _, v := range got.Topics {
+		want, _ := set.Topics.Get(v.Key)
+		if v.Text == "" || !reflect.DeepEqual(v, topicPage{recordView{v.Key, want.Sources, want.Circa, want.Explanation}, want.Name, want.Text}) {
+			t.Errorf("%s = %+v", v.Key, v)
+		}
 	}
 	for _, n := range got.Nations {
 		want, _ := set.Nations.Get(n.Key)
-		if n.Name != want.Name || !slices.Equal(n.Sources, want.Sources) || len(n.Rulers) != len(want.Rulers) ||
+		if n.Name != want.Name || n.Text != want.Text || !slices.Equal(n.Sources, want.Sources) || len(n.Rulers) != len(want.Rulers) ||
 			n.Minor != want.Minor || n.Culture != want.Culture || n.Capital != string(want.Capital) ||
 			!slices.Equal(n.Provinces, keysOf(want.Provinces)) || n.Explanation != want.Explanation || n.Circa != want.Circa || (n.Leaning == nil) != want.Minor {
 			t.Errorf("%s = %+v", n.Key, n)
@@ -63,7 +69,7 @@ func TestEncyclopedia(t *testing.T) {
 	}
 	for _, v := range got.Techs {
 		want, _ := set.Techs.Get(v.Key)
-		if !reflect.DeepEqual(v, techPage{recordView{v.Key, want.Sources, want.Circa, want.Explanation}, want.Common}) {
+		if !reflect.DeepEqual(v, techPage{recordView{v.Key, want.Sources, want.Circa, want.Explanation}, want.Text, want.Common}) {
 			t.Errorf("%s = %+v", v.Key, v)
 		}
 	}
@@ -97,6 +103,9 @@ func checkGoodPages(t *testing.T, set *content.Set, got encyclopediaView) {
 		t.Error("paper is for research, and tea a luxury")
 	}
 	for _, g := range got.Goods {
+		if want, _ := set.Goods.Get(g.Key); g.Text != want.Text || !slices.Equal(g.Sources, want.Sources) {
+			t.Errorf("%s = %+v", g.Key, g)
+		}
 		if (g.Deposit != "") != (len(g.Regions) > 0) {
 			t.Errorf("%s has %d regions and deposit %q", g.Key, len(g.Regions), g.Deposit)
 		}

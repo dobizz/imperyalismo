@@ -2,3 +2,5 @@
   name: Lumber
   tier: material
   luxury: true
+  sources: ["Test fixture, not a real source"]
+  text: It exists only in tests.

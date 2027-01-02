@@ -7,7 +7,7 @@ import (
 )
 
 // Encyclopedia serves what the pages of the encyclopedia show beyond the [Catalogue]: sources, dates, rulers and what
-// else content/ says about each nation, good, technology and event. Like the catalogue it is the same for everybody and
+// else content/ says about each nation, good, technology, event and topic. Like the catalogue it is the same for everybody and
 // has nothing from any match. It is apart from it because only those who open a page need it.
 type Encyclopedia struct {
 	gate Gate
@@ -20,6 +20,7 @@ type (
 		Nations []nationPage `json:"nations"`
 		Techs   []techPage   `json:"techs"`
 		Events  []eventPage  `json:"events"`
+		Topics  []topicPage  `json:"topics"`
 		// Units have the goods that it takes to recruit one before any technology changes that.
 		Units []unitCostView `json:"units"`
 	}
@@ -34,6 +35,8 @@ type (
 	}
 	goodPage struct {
 		recordView
+		// Text is about history, here and below. It is empty if content/ has none.
+		Text string `json:"text"`
 		Tier string `json:"tier"`
 		// Deposit is visible, hidden or empty, and Start staple, speciality or empty.
 		Deposit string `json:"deposit"`
@@ -53,6 +56,7 @@ type (
 	nationPage struct {
 		recordView
 		Name      string      `json:"name"`
+		Text      string      `json:"text"`
 		Minor     bool        `json:"minor"`
 		Culture   string      `json:"culture"`
 		Capital   string      `json:"capital"`
@@ -76,6 +80,7 @@ type (
 	}
 	techPage struct {
 		recordView
+		Text string `json:"text"`
 		// Common says that every nation knows it at the start.
 		Common bool `json:"common"`
 	}
@@ -91,6 +96,11 @@ type (
 		// Times is how often it can happen in a match, and EveryYears the shortest time between two, or 0.
 		Times      int64 `json:"times"`
 		EveryYears int64 `json:"every_years"`
+	}
+	topicPage struct {
+		recordView
+		Name string `json:"name"`
+		Text string `json:"text"`
 	}
 	unitCostView struct {
 		Key  string       `json:"key"`
@@ -110,7 +120,8 @@ func (e *Encyclopedia) Register(mux *http.ServeMux) {
 
 func newEncyclopediaView(set *content.Set) encyclopediaView {
 	view := encyclopediaView{
-		Goods: []goodPage{}, Nations: []nationPage{}, Techs: []techPage{}, Events: []eventPage{}, Units: []unitCostView{},
+		Goods: []goodPage{}, Nations: []nationPage{}, Techs: []techPage{}, Events: []eventPage{}, Topics: []topicPage{},
+		Units: []unitCostView{},
 	}
 	regions := map[string][]regionView{}
 	for key, r := range set.Deposits.All() {
@@ -122,13 +133,13 @@ func newEncyclopediaView(set *content.Set) encyclopediaView {
 	for key, g := range set.Goods.All() {
 		research, _ := set.Balance.Get("research_" + key + "_per_value")
 		view.Goods = append(view.Goods, goodPage{
-			recordView: newRecord(key, g.Sources, g.Accuracy), Tier: g.Tier, Deposit: g.Deposit, Start: g.Start,
+			recordView: newRecord(key, g.Sources, g.Accuracy), Text: g.Text, Tier: g.Tier, Deposit: g.Deposit, Start: g.Start,
 			Luxury: g.Luxury, CoinValue: g.CoinValue, Research: research.Value > 0, Regions: orEmpty(regions[key]),
 		})
 	}
 	for key, n := range set.Nations.All() {
 		nation := nationPage{
-			recordView: newRecord(key, n.Sources, n.Accuracy), Name: n.Name, Minor: n.Minor, Culture: n.Culture,
+			recordView: newRecord(key, n.Sources, n.Accuracy), Name: n.Name, Text: n.Text, Minor: n.Minor, Culture: n.Culture,
 			Capital: string(n.Capital), Provinces: keysOf(n.Provinces), Rulers: []rulerView{},
 			HeadStart: string(n.HeadStart), Regional: keysOf(n.Regional),
 		}
@@ -141,13 +152,16 @@ func newEncyclopediaView(set *content.Set) encyclopediaView {
 		view.Nations = append(view.Nations, nation)
 	}
 	for key, t := range set.Techs.All() {
-		view.Techs = append(view.Techs, techPage{newRecord(key, t.Sources, t.Accuracy), t.Common})
+		view.Techs = append(view.Techs, techPage{newRecord(key, t.Sources, t.Accuracy), t.Text, t.Common})
 	}
 	for key, e := range set.Events.All() {
 		view.Events = append(view.Events, eventPage{
 			Key: key, Circa: e.Circa, From: e.Window.From, To: e.Window.To, Actors: keysOf(e.Actors),
 			Default: e.Default, Hours: e.TimeoutHours, Times: max(e.Times, 1), EveryYears: e.EveryYears,
 		})
+	}
+	for key, t := range set.Topics.All() {
+		view.Topics = append(view.Topics, topicPage{newRecord(key, t.Sources, t.Accuracy), t.Name, t.Text})
 	}
 	for key, u := range set.Units.All() {
 		view.Units = append(view.Units, unitCostView{key, viewIngredients(u.Cost.Goods)})

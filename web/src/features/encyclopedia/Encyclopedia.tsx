@@ -44,6 +44,8 @@ function nameOf(kind: Kind, key: string, { catalogue, records }: Content): strin
       return records.techs.has(key) ? catalogue.knowledge.tech(key) : undefined;
     case "event":
       return records.events.has(key) ? catalogue.history.event(key) : undefined;
+    case "topic":
+      return records.topics.has(key) ? records.topicName(key) : undefined;
   }
 }
 
@@ -110,7 +112,7 @@ function Index({
           onChange={(event) => setQuery(event.target.value)}
         />
         <p id={`${id}-hint`} className="hint">
-          {t("encyclopedia.goodsNationsTechnologiesAndHistoricalEvents")}
+          {t("encyclopedia.goodsNationsTechnologiesEventsAndTopics")}
         </p>
         <p role="status" className="message">
           {wanted && describeResults(wanted, found.length)}

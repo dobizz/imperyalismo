@@ -120,6 +120,7 @@ export const sentCatalogue: SentCatalogue = {
 
 const good = {
   ...record,
+  text: "",
   sources: [],
   tier: "material",
   deposit: "",
@@ -131,6 +132,7 @@ const good = {
 };
 const nation = {
   ...record,
+  text: "",
   minor: false,
   culture: "",
   capital: "",
@@ -151,6 +153,7 @@ export const sentEncyclopedia: SentEncyclopedia = {
       deposit: "visible",
       luxury: true,
       start: "speciality",
+      text: "People drank it hot.",
       explanation: "The game knows one tea.",
       regions: [
         { ...record, key: "tea_hills", name: "Wuyi hills", sources: ["A book of tea"] },
@@ -170,6 +173,7 @@ export const sentEncyclopedia: SentEncyclopedia = {
       sources: ["A chronicle (https://example.org/Mali_(empire))."],
       circa: true,
       explanation: "Its lands were wider.",
+      text: "Griots told its past.",
       culture: "upper_mande",
       capital: "timbuktu",
       provinces: ["timbuktu", "djenne"],
@@ -191,16 +195,24 @@ export const sentEncyclopedia: SentEncyclopedia = {
     },
   ],
   techs: [
-    { ...record, key: "water_saw", sources: ["On saws"], common: true },
-    { ...record, key: "fine_saw", sources: ["On saws"], common: false, circa: true },
+    { ...record, key: "water_saw", sources: ["On saws"], common: true, text: "" },
+    {
+      ...record,
+      key: "fine_saw",
+      sources: ["On saws"],
+      common: false,
+      circa: true,
+      text: "It cut thin boards.",
+    },
     {
       ...record,
       key: "steam_saw",
       sources: ["On steam"],
+      text: "",
       common: false,
       explanation: "Others had it too.",
     },
-    { ...record, key: "tales", sources: [], common: false },
+    { ...record, key: "tales", sources: [], common: false, text: "" },
   ],
   events: [
     {
@@ -224,6 +236,16 @@ export const sentEncyclopedia: SentEncyclopedia = {
       hours: 0,
       times: 1,
       every_years: 0,
+    },
+  ],
+  topics: [
+    {
+      ...record,
+      key: "great_wrong",
+      name: "A great wrong",
+      text: "It was done to many.\nThey resisted it.",
+      sources: ["Testimonies, https://example.org/testimonies"],
+      explanation: "No rule stands for it.",
     },
   ],
   units: [{ key: "pikemen", cost: [{ good: "arms", amount: 1_000 }] }],

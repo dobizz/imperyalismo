@@ -55,15 +55,20 @@ export function entriesOf(catalogue: Catalogue, records: Records): Entry[] {
       }))
       .sort((a, b) => compareTexts(a.words, b.words));
   const { good, province, knowledge, history } = catalogue;
-  const { goods, nations, techs, events, nationName } = records;
+  const { goods, nations, techs, events, topics, nationName, topicName } = records;
   return [
     ...list("good", catalogue.goods, good, (key) => {
       const record = goods.get(key);
-      return [describeTier(record?.tier ?? ""), ...(record?.regions ?? []).map((r) => r.name)];
+      return [
+        record?.text,
+        describeTier(record?.tier ?? ""),
+        ...(record?.regions ?? []).map((r) => r.name),
+      ];
     }),
     ...list("nation", nations.keys(), nationName, (key) => {
       const record = nations.get(key);
       return [
+        record?.text,
         record?.explanation,
         record?.leaning?.reason,
         record?.culture,
@@ -72,12 +77,17 @@ export function entriesOf(catalogue: Catalogue, records: Records): Entry[] {
       ];
     }),
     ...list("technology", knowledge.techs.keys(), knowledge.tech, (key) => [
+      techs.get(key)?.text,
       techs.get(key)?.explanation,
     ]),
     ...list("event", events.keys(), history.event, (key) => {
       const info = history.info(key);
       return [info?.text, info?.explanation, ...(info?.choices ?? []).map((choice) => choice.name)];
     }),
+    ...list("topic", topics.keys(), topicName, (key) => [
+      topics.get(key)?.text,
+      topics.get(key)?.explanation,
+    ]),
   ];
 }
 

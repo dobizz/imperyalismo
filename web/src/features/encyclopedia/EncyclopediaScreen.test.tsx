@@ -38,14 +38,17 @@ const follow = (name: string) =>
   act(async () => fireEvent.click(screen.getAllByRole("link", { name })[0] as HTMLElement));
 
 test("every page renders, has the focus on its heading and shows its sources", async () => {
-  const { goods, nations, techs, events } = sentEncyclopedia;
+  const { goods, nations, techs, events, topics } = sentEncyclopedia;
   const pages = [
     ...sentCatalogue.goods.map(({ key, name }) => [`/good/${key}`, name]),
     ...nations.map(({ key, name }) => [`/nation/${key}`, name]),
     ...(sentCatalogue.techs ?? []).map(({ key, name }) => [`/technology/${key}`, name]),
     ...(sentCatalogue.events ?? []).map(({ key, name }) => [`/event/${key}`, name]),
+    ...topics.map(({ key, name }) => [`/topic/${key}`, name]),
   ];
-  expect(pages).toHaveLength(goods.length + nations.length + techs.length + events.length);
+  expect(pages).toHaveLength(
+    [goods, nations, techs, events, topics].reduce((sum, list) => sum + list.length, 0),
+  );
   for (const [page, name] of pages) {
     await open(page);
     expect(heading().textContent).toBe(name);
@@ -173,10 +176,34 @@ test("an event shows its text, choices and sources, and nothing of a match", asy
   expect(describeTimes(3, 0)).toBe("Up to 3 times");
 });
 
+test("a topic shows its paragraphs and sources", async () => {
+  await open("/topic/great_wrong");
+  screen.getByText("Topic of history");
+  screen.getByText("It was done to many.");
+  screen.getByText("They resisted it.");
+  expect(section("Where the game differs from history")).toMatch("No rule stands for it.");
+  expect(section("Sources")).toBe("SourcesTestimonies, https://example.org/testimonies");
+  cleanup();
+  await open("/topic/nothing");
+  expect(heading().textContent).toBe("There is no such page");
+});
+
+test("goods, nations and technologies show what the content says about them", async () => {
+  for (const [page, text] of [
+    ["/good/tea", "People drank it hot."],
+    ["/nation/mali", "Griots told its past."],
+    ["/technology/fine_saw", "It cut thin boards."],
+  ] as const) {
+    await open(page);
+    screen.getByText(text);
+    cleanup();
+  }
+});
+
 test("the index lists all pages, and the search says what it found", async () => {
   await open();
   expect(heading().textContent).toBe("Encyclopedia");
-  expect(within(article()).getAllByRole("link")).toHaveLength(15);
+  expect(within(article()).getAllByRole("link")).toHaveLength(16);
   const box = screen.getByRole("searchbox", { name: "Search" });
   const type = (value: string) => fireEvent.change(box, { target: { value } });
   type("dai viet");

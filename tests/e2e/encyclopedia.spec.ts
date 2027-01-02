@@ -1,7 +1,7 @@
 import { chooseName, expect, nationsByLength, signIn, test } from "./fixtures";
 import { look } from "./look";
 
-test("every good, nation, technology and event has a page with an address", async ({
+test("every good, nation, technology, event and topic has a page with an address", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "production", "the same in both builds");
@@ -15,14 +15,17 @@ test("every good, nation, technology and event has a page with an address", asyn
   const all = await links.evaluateAll((list) =>
     list.map((link) => [link.getAttribute("href") ?? "", link.textContent ?? ""] as const),
   );
-  // What the game shows, from the two answers that it takes its names from.
+  // What the game shows, from the answers that it takes its names from.
   const catalogue = await (await page.request.get("/api/catalogue")).json();
   const nations = await (await page.request.get("/api/nations")).json();
+  const { topics } = await (await page.request.get("/api/encyclopedia")).json();
+  expect(topics.length).toBeGreaterThan(0);
   const paths = [
     ...catalogue.goods.map(({ key }: { key: string }) => `/encyclopedia/good/${key}`),
     ...[...nations.nations, ...nations.minor].map(({ key }) => `/encyclopedia/nation/${key}`),
     ...catalogue.techs.map(({ key }: { key: string }) => `/encyclopedia/technology/${key}`),
     ...catalogue.events.map(({ key }: { key: string }) => `/encyclopedia/event/${key}`),
+    ...topics.map(({ key }: { key: string }) => `/encyclopedia/topic/${key}`),
   ];
   expect(all.map(([path]) => path).sort()).toEqual(paths.sort());
   await look(page, "index", (file) => testInfo.outputPath(file));
@@ -32,6 +35,7 @@ test("every good, nation, technology and event has a page with an address", asyn
     ["/encyclopedia/good/silver", "Silver"],
     ["/encyclopedia/technology/janissary_corps", "Janissary corps"],
     ["/encyclopedia/event/silver_of_potosi", ""],
+    ["/encyclopedia/topic/trade_in_enslaved_people", ""],
     [`/encyclopedia/nation/${(await nationsByLength(page))[0].key}`, ""],
   ] as const) {
     await page.goto(path);

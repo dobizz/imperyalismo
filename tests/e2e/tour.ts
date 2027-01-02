@@ -336,6 +336,7 @@ export const PAGES: readonly Screen[] = [
   { name: "a nation", open: go("/encyclopedia/nation/portugal") },
   { name: "a technology", open: go("/encyclopedia/technology/gunpowder") },
   { name: "an event", open: go("/encyclopedia/event/portuguese_voyages_to_india") },
+  { name: "a topic", open: go("/encyclopedia/topic/trade_in_enslaved_people") },
   { name: "results", open: go(`/results/${OVER}`) },
   { name: "a lost match", open: go(`/match/${LOST}`) },
   { name: "a finished match", open: go(`/match/${OVER}`) },

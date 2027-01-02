@@ -20,6 +20,7 @@ type Set struct {
 	Units     Table[Unit]
 	Techs     Table[Tech]
 	Events    Table[Event]
+	Topics    Table[Topic]
 	Balance   Table[Parameter]
 
 	// Hash identifies the loaded values. See the package documentation.
@@ -38,6 +39,7 @@ func (s *Set) kinds() []kindTable {
 		{KindRivers, &s.Rivers},
 		{KindNations, &s.Nations},
 		{KindTechs, &s.Techs},
+		{KindTopics, &s.Topics},
 		{KindUnits, &s.Units},
 	}
 }

@@ -11,6 +11,11 @@
     - "Wikipedia, \"Edinburgh\", https://en.wikipedia.org/wiki/Edinburgh (revision 1392747852)" # seen as the capital since the 15th century
     - "Wikipedia, \"Lord of the Isles\", https://en.wikipedia.org/wiki/Lord_of_the_Isles (revision 1386883161)" # forfeited to the king in 1493
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"James IV. of Scotland\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/James_IV._of_Scotland (revision 4819325)"
+  text: >-
+    James IV became king in 1488, when his father was killed in a revolt of the nobles. He was
+    popular, got on well with the nobles and at times went among his people unknown. Scotland's
+    court gained in learning and manners, and the kingdom counted for more in the politics of Europe
+    than before. Edinburgh had become its capital in the second half of the 15th century.
   culture: scots
   minor: true
   rulers:
@@ -27,6 +32,11 @@
     - "Wikipedia, \"Cluj-Napoca\", https://en.wikipedia.org/wiki/Cluj-Napoca (revision 1392964272)" # in the kingdom until 1541
     - "Wikipedia, \"Belgrade\", https://en.wikipedia.org/wiki/Belgrade (revision 1392405339)" # Hungarian from 1427 to 1521
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Hungary\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hungary (revision 9932014)"
+  text: >-
+    King Matthias Corvinus, who died in 1490, ruled Hungary with a firm hand and led many successful
+    campaigns. The nobles then chose a mild king, Vladislaus II, who was already king of Bohemia,
+    because they wanted a ruler they could control. By one estimate, about a third of the gold and
+    silver of the known world had come from the mines of the kingdom.
   # The king also ruled Bohemia, and Croatia in a union with Hungary. Both kept their own estates, so their land
   # is left out.
   culture: hungarian
@@ -41,6 +51,11 @@
   sources:
     - "Wikipedia, \"Republic of Florence\", https://en.wikipedia.org/wiki/Republic_of_Florence (revision 1387762032)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 10, \"Florence (Italy)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Florence_(Italy) (revision 9567196)"
+  text: >-
+    Florence grew rich as a city of trade and banking, and its gold coin, the florin, was used
+    across western Europe. The Medici family controlled the republic until 1494, when Charles VIII
+    of France marched into Italy. After their fall the friar Girolamo Savonarola led the city for a
+    time.
   # The Medici had been driven out in 1494. The gonfaloniere, the head of the government, still changed every
   # two months in 1500, so no ruler is listed.
   culture: tuscan
@@ -58,6 +73,11 @@
     - "Wikipedia, \"Corsica\", https://en.wikipedia.org/wiki/Corsica (revision 1392498601)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 11, \"Genoa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Genoa (revision 13402716)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 7, \"Corsica\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Corsica (revision 10168155)"
+  text: >-
+    Genoa was a republic of sailors, traders and bankers. It had once had colonies all around the
+    Mediterranean and the Black Sea, but had lost many of them by 1500, among them those in Crimea,
+    and turned more and more to banking. The Bank of Saint George, founded in 1407, also governed
+    the island of Corsica, where it fought the local lords for decades.
   ahistorical: true
   explanation: >-
     After Louis XII of France took Milan in 1499, Genoa accepted a French governor. The republic kept its own
@@ -73,6 +93,11 @@
     - "Wikipedia, \"Papal States\", https://en.wikipedia.org/wiki/Papal_States (revision 1393595004)"
     - "Wikipedia, \"Pope Alexander VI\", https://en.wikipedia.org/wiki/Pope_Alexander_VI (revision 1393027612)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Alexander (popes)\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Alexander_(popes) (revision 11184525)"
+  text: >-
+    In this state the pope ruled not only the Church but also land and people, as popes had done
+    since the 8th century. Alexander VI, of the Borgia family, had bought many of the votes by which
+    he was elected in 1492. His son Cesare set out to subdue the small lordships of Romagna. In the
+    jubilee year 1500, crowds of pilgrims came to Rome.
   culture: italian
   minor: true
   rulers:
@@ -88,6 +113,11 @@
     - "Wikipedia, \"Bari\", https://en.wikipedia.org/wiki/Bari (revision 1378543451)"
     - "Wikipedia, \"Isabella of Aragon, Duchess of Milan\", https://en.wikipedia.org/wiki/Isabella_of_Aragon,_Duchess_of_Milan (revision 1386085320)" # duchess of Bari from April 1500
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 19, \"Naples, Kingdom of\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Naples,_Kingdom_of (revision 12556623)"
+  text: >-
+    The kings of Naples came from a branch of the house of Aragon, which had taken the kingdom in
+    1442. Charles VIII of France conquered it in 1495 without much difficulty, but could not hold
+    it. King Frederick came to the throne in 1496. Five years later France and Spain agreed to
+    divide his kingdom between them, and then fought over it until Spain won.
   # Bari was a duchy that the kings of Naples had granted to the Sforza.
   culture: neapolitan
   minor: true
@@ -103,6 +133,11 @@
     - "Wikipedia, \"Tagsatzung\", https://en.wikipedia.org/wiki/Tagsatzung (revision 1343868376)" # the diet of the cantons, which met in varying places
     - "Wikipedia, \"Bern\", https://en.wikipedia.org/wiki/Bern (revision 1393514263)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Switzerland/History\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Switzerland/History (revision 12776329)"
+  text: >-
+    The Swiss were a league of cantons for defence against a common enemy, the Habsburgs. Each
+    canton governed itself, and the envoys who met in their Diet could decide little without orders
+    from home. The league became a power in Europe through its victories over Burgundy in the 1470s.
+    The war of 1499 made it independent of the Holy Roman Empire in practice.
   # A league of cantons without a ruler or a capital. Bern, one of them, stands for it because it has the town
   # of the province.
   culture: swiss
@@ -116,6 +151,11 @@
     - "Wikipedia, \"State of the Teutonic Order\", https://en.wikipedia.org/wiki/State_of_the_Teutonic_Order (revision 1392673961)"
     - "Wikipedia, \"Königsberg\", https://en.wikipedia.org/wiki/K%C3%B6nigsberg (revision 1391914437)" # seat of the grand master from 1457
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Teutonic Order, The\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Teutonic_Order,_The (revision 12142033)"
+  text: >-
+    The Teutonic Order, a brotherhood of German knights, began the conquest of Prussia in 1229 and
+    built up a state with many towns there. Poland and Lithuania defeated it at Grunwald in 1410. In
+    the Peace of Thorn of 1466 it lost the west of Prussia to Poland, and its grand masters kept the
+    east only as vassals of the Polish king.
   # It had held Prussia as a fief of Poland since 1466. Frederick was chosen in the hope of ending that. The
   # Livonian branch went its own way, so its land is left out.
   culture: german
@@ -132,6 +172,11 @@
     - "Wikipedia, \"Stephen the Great\", https://en.wikipedia.org/wiki/Stephen_the_Great (revision 1386534496)"
     - "Wikipedia, \"Suceava\", https://en.wikipedia.org/wiki/Suceava (revision 1390429068)" # the capital from 1388 to 1564
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 23, \"Rumania\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Rumania (revision 16295308)"
+  text: >-
+    Stephen the Great ruled Moldavia from 1457 to 1504 and made it a power that Ottomans, Poles and
+    Hungarians had to reckon with. In January 1475 he won a great victory over an Ottoman army near
+    Vaslui. In 1484 he lost the fortresses of Chilia and Cetatea Albă to the sultan. Slavery existed
+    in the country: a document of 1470 tells how he freed a Tatar slave named Oană.
   # It paid a yearly tribute to the Ottoman sultan from 1486, but kept its own prince and policy.
   culture: romanian
   minor: true
@@ -147,6 +192,11 @@
     - "Wikipedia, \"Radu IV the Great\", https://en.wikipedia.org/wiki/Radu_IV_the_Great (revision 1360455682)"
     - "Wikipedia, \"Târgoviște\", https://en.wikipedia.org/wiki/T%C3%A2rgovi%C8%99te (revision 1389576832)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 23, \"Rumania\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Rumania (revision 16295308)"
+  text: >-
+    Wallachia lay between the Carpathians and the Danube. Its princes paid tribute to the Ottoman
+    sultan but governed the country themselves. Through much of the 15th century rival branches of
+    the ruling house and leagues of the great landowners, the boyars, fought over the throne. Radu
+    the Great, who ruled from 1495 to 1508, came to terms with the boyars and brought some calm.
   # Its princes had accepted the suzerainty of the Ottoman sultan, but ruled the land themselves.
   culture: romanian
   minor: true
@@ -163,6 +213,11 @@
     - "Wikipedia, \"Kilwa Sultanate\", https://en.wikipedia.org/wiki/Kilwa_Sultanate (revision 1376448338)"
     - "Wikipedia, \"Kilwa Kisiwani\", https://en.wikipedia.org/wiki/Kilwa_Kisiwani (revision 1392129988)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Kilwa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Kilwa (revision 10383995)"
+  text: >-
+    Kilwa was one of the rich trading cities of the Swahili coast of East Africa. Its wealth came
+    above all from the gold and ivory that reached the sea at Sofala. Tradition names a prince from
+    Shiraz in Persia as its founder, while its people were of African, Persian and Arab descent. A
+    Portuguese fleet anchored there in 1500, and in 1505 the Portuguese occupied the city.
   # The towns along the coast that once obeyed it, such as Sofala, no longer did after Emir Ibrahim took power
   # from the sultan. He ruled when Portuguese ships came in 1500, but the sources give no year for his coup, so
   # no ruler is listed.
@@ -177,6 +232,11 @@
     - "Wikipedia, \"Hafsid dynasty\", https://en.wikipedia.org/wiki/Hafsid_dynasty (revision 1392713029)" # took Tripolitania in 1458
     - "Wikipedia, \"Abu Abdallah Muhammad IV al-Mutawakkil\", https://en.wikipedia.org/wiki/Abu_Abdallah_Muhammad_IV_al-Mutawakkil (revision 1330157671)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Tunisia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Tunisia (revision 12699485)"
+  text: >-
+    The Hafsids first governed Tunis for the Almohad caliphs, and then made themselves independent
+    in 1229. In the 13th century they extended their power from Tunis. The historian Ibn Khaldun was
+    born in the city under their rule. In the 16th century they were caught between Spain, which
+    propped them up, and the Ottomans, who ended the dynasty in 1574.
   # No source found says how firmly it held Tripoli in 1500.
   culture: tunisian_arab
   minor: true
@@ -191,6 +251,11 @@
     - "Wikipedia, \"Kingdom of Tlemcen\", https://en.wikipedia.org/wiki/Kingdom_of_Tlemcen (revision 1389005589)"
     - "Wikipedia, \"Zayyanid dynasty\", https://en.wikipedia.org/wiki/Zayyanid_dynasty (revision 1384513990)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Tlemçen\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Tlem%C3%A7en (revision 13588994)"
+  text: >-
+    The kingdom of Tlemcen arose in 1235, when the empire of the Almohads fell apart. Its capital
+    lay on the trade route between the port of Oran and the lands south of the Sahara. At its height
+    the city had a brilliant court and a wide trade. In 1509 the Spanish took Oran, which did great
+    harm to its trade with Europe.
   # Its power had shrunk to the land around the town, so Algiers is left out.
   culture: algerian_arab
   minor: true
@@ -205,6 +270,11 @@
     - "Wikipedia, \"Kingdom of Hormuz\", https://en.wikipedia.org/wiki/Kingdom_of_Hormuz (revision 1386264984)"
     - "Wikipedia, \"Muscat\", https://en.wikipedia.org/wiki/Muscat (revision 1392031115)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Hormuz\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hormuz (revision 12558489)"
+  text: >-
+    The port of Hormuz lay on a small island at the mouth of the Persian Gulf. Its people had moved
+    there around 1300 to escape raids on their town on the mainland. Goods from India were sold on
+    from here to all of Persia, and a Russian traveller of about 1470 called it a market of the
+    whole world. In 1507 a Portuguese fleet under Afonso de Albuquerque appeared before the city.
   # Muscat was a dependency until the time of the Portuguese. The sources name no king for 1500.
   culture: persian
   minor: true
@@ -218,6 +288,11 @@
     - "Wikipedia, \"Aden\", https://en.wikipedia.org/wiki/Aden (revision 1393634960)"
     - "Wikipedia, \"Zabid\", https://en.wikipedia.org/wiki/Zabid (revision 1386754883)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Aden\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Aden (revision 13272716)" # only for the port in the years after 1500
+  text: >-
+    The Tahirids had served the Rasulid sultans of Yemen and were often called in to put down
+    revolts. They took the place of that dynasty in 1454. Their port of Aden was one of the great
+    markets of the trade between Europe and Asia. Their rule lasted 63 years, until the Mamluks of
+    Egypt ended it.
   # Zabid was the winter capital. The Zaydi imams held Sanaa until 1504, so it is left out.
   culture: yemeni_arab
   minor: true
@@ -233,6 +308,11 @@
     - "Wikipedia, \"Constantine II of Georgia\", https://en.wikipedia.org/wiki/Constantine_II_of_Georgia (revision 1390618902)"
     - "Wikipedia, \"Tbilisi\", https://en.wikipedia.org/wiki/Tbilisi (revision 1392282819)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 11, \"Georgia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Georgia (revision 13009076)"
+  text: >-
+    Kartli was the heart of the old kingdom of Georgia, which the armies of Timur had laid waste in
+    the late 14th century. In the 15th century the kingdom broke up in civil wars. Constantine II
+    became its king in 1478, but early in the 1490s he had to accept rival kings in Imereti and
+    Kakheti, and kept only Kartli.
   # He became king of all Georgia in 1478, and had to accept the other Georgian kingdoms in the early 1490s.
   culture: georgian
   minor: true
@@ -249,6 +329,10 @@
     - "Wikipedia, \"Balkh\", https://en.wikipedia.org/wiki/Balkh (revision 1390050144)"
     - "Wikipedia, \"Merv\", https://en.wikipedia.org/wiki/Merv (revision 1391549217)" # Timurid until the Uzbeks took it in 1505
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Herat\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Herat (revision 9819359)"
+  text: >-
+    Husayn Bayqara ruled at Herat from 1469 to 1506. He was a prince of the house of Timur, and his
+    splendid court was famous for its support of art and learning. His reign has been called a
+    second Timurid renaissance. He was the last important ruler of his dynasty in Khorasan.
   # His son Badi' al-Zaman governed Balkh, and rose against him in the 1490s.
   culture: persian
   minor: true
@@ -264,6 +348,11 @@
     - "Wikipedia, \"Ozolua\", https://en.wikipedia.org/wiki/Ozolua (revision 1385164660)"
     - "Wikipedia, \"Benin City\", https://en.wikipedia.org/wiki/Benin_City (revision 1393580579)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 3, \"Benin\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Benin (revision 14417046)"
+  text: >-
+    Benin was a kingdom of the Edo people in the forests of what is now southern Nigeria. Its ruler
+    had the title Oba, and in the 15th century Oba Ewuare enlarged the state. Its artists worked in
+    brass and ivory with great skill. Portuguese traders arrived in about 1485, and bought enslaved
+    people here whom they sold on at Elmina.
   culture: edo
   minor: true
   rulers:
@@ -280,6 +369,11 @@
     - "Wikipedia, \"Zeila\", https://en.wikipedia.org/wiki/Zeila (revision 1391878651)"
     - "Wikipedia, \"Berbera\", https://en.wikipedia.org/wiki/Berbera (revision 1385618386)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 13, \"Harrar\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Harrar (revision 4790145)"
+  text: >-
+    The sultanate of Adal arose on the plateau of Harar after the fall of the older sultanate of
+    Ifat. Its towns and ports, such as Zeila and Berbera, were part of the trade of the Red Sea and
+    the Indian Ocean. Grain, cattle, gold, ivory and enslaved people were traded there. It fought
+    many wars with the Christian empire of Ethiopia.
   # The capital was Dakkar, probably very close to Harar. Much of the power was with emirs such as Mahfuz.
   culture: somali
   minor: true
@@ -295,6 +389,11 @@
     - "Wikipedia, \"Ngazargamu\", https://en.wikipedia.org/wiki/Ngazargamu (revision 1393468341)"
     - "Wikipedia, \"Idris III Katagarmabe\", https://en.wikipedia.org/wiki/Idris_III_Katagarmabe (revision 1376438093)" # from about 1503
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 4, \"Bornu\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Bornu (revision 13472922)"
+  text: >-
+    The empire began in Kanem, to the north-east of Lake Chad, and turned to Islam in the 11th
+    century. After a long time of unrest its ruler Ali Gaji founded a new capital, Ngazargamu. It
+    controlled trade routes through the Sahara. Much of its wealth came from raids on its
+    neighbours, and from people it enslaved and sold in exchange for horses.
   # The sources do not say for certain who ruled in 1500, between Ali Gaji and Idris Katagarmabe.
   culture: kanuri
   minor: true
@@ -307,6 +406,12 @@
     - "Wikipedia, \"Mali Empire\", https://en.wikipedia.org/wiki/Mali_Empire (revision 1391204714)"
     - "Wikipedia, \"Kangaba\", https://en.wikipedia.org/wiki/Kangaba (revision 1384689591)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Mandingo\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Mandingo (revision 12615443)"
+  text: >-
+    Sundiata Keita founded the empire of Mali in the 13th century. Its ruler Mansa Musa gave away so
+    much gold on his pilgrimage to Mecca in the 1320s that prices rose in Egypt. In the 1450s the
+    traveller Cadamosto still described it as the most powerful kingdom of its region, and as a
+    market for gold and enslaved people. Songhai had taken Mema in 1465 and Timbuktu, once a city of
+    Mali, in 1468.
   # By 1500 it had lost its north to Songhai. Kangaba lay in its heartland. The sources do not say where the
   # capital was in 1500, nor when the reign of Mansa Mahmud, known from 1487, began.
   culture: mandinka
@@ -320,6 +425,12 @@
     - "Wikipedia, \"Mutapa Empire\", https://en.wikipedia.org/wiki/Mutapa_Empire (revision 1392664557)"
     - "Wikipedia, \"Zvongombe\", https://en.wikipedia.org/wiki/Zvongombe (revision 1337050693)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 18, \"Monomotapa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Monomotapa (revision 12261678)"
+  text: >-
+    The Mutapa state was founded in the 15th century on the north of the Zimbabwean plateau.
+    Tradition tells of Mutota, an elephant hunter who gained power there. His successor Matope
+    controlled the trade along the Zambezi, where Muslim merchants from the Swahili coast came to
+    trade. Portuguese writers of the 16th century called the ruler Monomotapa, after his title
+    Mwenemutapa.
   # The capital moved often. Zvongombe is the first that tradition names.
   culture: shona
   minor: true
@@ -337,6 +448,11 @@
     - "Wikipedia, \"Alauddin Husain Shah\", https://en.wikipedia.org/wiki/Alauddin_Husain_Shah (revision 1393231506)"
     - "Wikipedia, \"Gauḍa (city)\", https://en.wikipedia.org/wiki/Gau%E1%B8%8Da_(city) (revision 1393286620)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 3, \"Bengal\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Bengal (revision 5194953)"
+  text: >-
+    The governors of Bengal had broken away from Delhi around 1340 and ruled as sultans of their
+    own. Merchants from Bengal sailed to Malacca, China and the Maldives, and foreigners described
+    it as the richest country to trade with. In 1500 its capital Gaur was one of the largest cities
+    in the world.
   # Chittagong is left out: it was contested with Arakan, and Bengal took it between 1512 and 1516.
   culture: bengali
   minor: true
@@ -353,6 +469,10 @@
     - "Wikipedia, \"Ahmedabad\", https://en.wikipedia.org/wiki/Ahmedabad (revision 1393351390)"
     - "Wikipedia, \"Junagadh\", https://en.wikipedia.org/wiki/Junagadh (revision 1386952812)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 12, \"Gujarat\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Gujarat (revision 9694294)"
+  text: >-
+    Gujarat had become a sultanate of its own around 1400. It owed much of its importance to its
+    ports, such as Cambay and Broach. Under Mahmud Begada it was at the height of its wealth. He
+    subdued most of the Rajput chiefs of the land and built up a fleet at Diu.
   culture: gujarati
   minor: true
   rulers:
@@ -368,6 +488,11 @@
     - "Wikipedia, \"Bidar\", https://en.wikipedia.org/wiki/Bidar (revision 1388090537)"
     - "Wikipedia, \"Warangal\", https://en.wikipedia.org/wiki/Warangal (revision 1391683608)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 14, \"India\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/India (revision 12089134)"
+  text: >-
+    In 1347 the Bahmani sultans broke away from Delhi and ruled the Deccan, later from the city of
+    Bidar. Under the minister Mahmud Gawan the state reached its greatest extent. At court, nobles
+    who had come from abroad and nobles from the Deccan were rivals, and Gawan was executed in that
+    quarrel in 1481. Five separate kingdoms later took the place of the sultanate.
   # The governors of the west and north had made themselves independent from 1490 on, but still acknowledged the
   # sultan. Telangana broke away only in 1518.
   culture: kannada
@@ -385,6 +510,11 @@
     - "Wikipedia, \"Cuttack\", https://en.wikipedia.org/wiki/Cuttack (revision 1392693220)"
     - "Wikipedia, \"Rajahmundry\", https://en.wikipedia.org/wiki/Rajahmundry (revision 1391506677)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 20, \"Orissa\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Orissa (revision 7023616)"
+  text: >-
+    The Gajapati kings followed the Eastern Gangas as rulers of the land of Odisha. Under the
+    founder Kapilendra Deva, in the 15th century, their lands reached from the lower Ganges to the
+    Kaveri in the south. They supported art and literature, and the worship of Jagannath, whose
+    temple at Puri is still famous. In the early 16th century they lost much of the south again.
   culture: odia
   minor: true
   rulers:
@@ -399,6 +529,11 @@
     - "Wikipedia, \"Rana Raimal\", https://en.wikipedia.org/wiki/Rana_Raimal (revision 1379967397)"
     - "Wikipedia, \"Chittor Fort\", https://en.wikipedia.org/wiki/Chittor_Fort (revision 1391424299)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 27, \"Udaipur\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Udaipur (revision 12061182)"
+  text: >-
+    Mewar was a Rajput kingdom with its seat in the hill fort of Chittor. The sultan of Delhi took
+    the fort in 1303, but from 1326 the Sisodia family ruled the land again. Rana Kumbha enlarged
+    the kingdom in the 15th century in wars with the sultans of Malwa and Gujarat, and built a tower
+    of victory at Chittor in 1448, which still stands.
   culture: rajput
   minor: true
   rulers:
@@ -413,6 +548,11 @@
     - "Wikipedia, \"Zamorin\", https://en.wikipedia.org/wiki/Zamorin (revision 1391134129)"
     - "Wikipedia, \"Kozhikode\", https://en.wikipedia.org/wiki/Kozhikode (revision 1391132083)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 5, \"Calicut\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Calicut (revision 5345981)"
+  text: >-
+    The port of Calicut on the Malabar coast was the gate to southern India for merchants from
+    Persia, Arabia and China. Its ruler was called the Zamorin. Vasco da Gama landed here in May
+    1498 and met with hostility from the Zamorin. Two years later the Portuguese set up a trading
+    post, which was soon destroyed in a fight with Muslim merchants of the town.
   # Its rulers had the title Zamorin. The sources do not give the name and years of the one who met Vasco da
   # Gama in 1498.
   culture: malayali
@@ -427,6 +567,11 @@
     - "Wikipedia, \"Parakramabahu VIII\", https://en.wikipedia.org/wiki/Parakramabahu_VIII (revision 1358599135)"
     - "Wikipedia, \"Sri Jayawardenepura Kotte\", https://en.wikipedia.org/wiki/Sri_Jayawardenepura_Kotte (revision 1376908641)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 5, \"Ceylon\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ceylon (revision 6224450)"
+  text: >-
+    Parakramabahu VI made Kotte his capital in 1415, and by 1450 he had brought the whole island of
+    Sri Lanka under his rule. The kingdom of Jaffna in the north won back its freedom in 1467.
+    Cinnamon from the island had been famous since the 14th century. When the Portuguese landed in
+    1505, they found the island divided among several kingdoms.
   culture: sinhalese
   minor: true
   rulers:
@@ -442,6 +587,11 @@
     - "Wikipedia, \"Sultanate of Brunei (1368–1888)\", https://en.wikipedia.org/wiki/Sultanate_of_Brunei_(1368%E2%80%931888) (revision 1393179063)"
     - "Wikipedia, \"Bolkiah\", https://en.wikipedia.org/wiki/Bolkiah (revision 1385354444)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 4, \"Brunei\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Brunei (revision 12762562)"
+  text: >-
+    Brunei was a Malay sultanate on the north coast of Borneo. In the 14th century it had paid
+    tribute in camphor to the Javanese empire of Majapahit. Under Sultan Bolkiah its power is said
+    to have reached along the coast of Borneo and to the Sulu islands. It grew further after the
+    Portuguese took Malacca in 1511.
   # How far it ruled over Borneo and the islands to the north, and from when, is not certain, so it has only the
   # land around its capital. The dates of the reign come from later genealogies.
   culture: malay
@@ -459,6 +609,11 @@
     - "Wikipedia, \"Hanoi\", https://en.wikipedia.org/wiki/Hanoi (revision 1392864738)"
     - "Wikipedia, \"Huế\", https://en.wikipedia.org/wiki/Hu%E1%BA%BF (revision 1391260215)" # in Thuận Hóa, which Champa ceded in 1306
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 2, \"Annam\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Annam (revision 13234758)"
+  text: >-
+    The Ming emperors of China occupied Đại Việt from 1407 to 1427. Lê Lợi, who came from the region
+    of Thanh Hóa, led the war that drove them out, and became emperor in 1428. His family ruled from
+    the city that is now Hanoi. Lê Hiến Tông, emperor in 1500, put into force the code of law of his
+    father Lê Thánh Tông. After his death in 1504 the country fell into a long crisis.
   culture: vietnamese
   minor: true
   rulers:
@@ -472,6 +627,11 @@
     - "Wikipedia, \"Hanthawaddy kingdom\", https://en.wikipedia.org/wiki/Hanthawaddy_kingdom (revision 1381579652)"
     - "Wikipedia, \"Binnya Ran II\", https://en.wikipedia.org/wiki/Binnya_Ran_II (revision 1358513896)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Pegu\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Pegu (revision 6298905)"
+  text: >-
+    This kingdom of the Mon people in lower Burma arose in 1287, after the fall of the empire of
+    Pagan. From the 1420s it was the richest and strongest of the kingdoms that had followed Pagan.
+    It lived well from trade with other countries, and was a famous centre of Theravada Buddhism.
+    Shin Sawbu and Dhammazedi are counted among its most gifted rulers.
   culture: mon
   minor: true
   rulers:
@@ -485,6 +645,12 @@
     - "Wikipedia, \"Malacca Sultanate\", https://en.wikipedia.org/wiki/Malacca_Sultanate (revision 1383926482)"
     - "Wikipedia, \"Mahmud Shah of Malacca\", https://en.wikipedia.org/wiki/Mahmud_Shah_of_Malacca (revision 1388007458)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Malacca\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Malacca (revision 10389694)"
+  text: >-
+    Malacca was founded around 1400 and grew into one of the most important ports of its time. Ships
+    met here to pass goods on from one sea to another, and merchants of many peoples and faiths
+    lived in the city. Its rulers paid tribute to the emperor of China, who protected them from
+    Siam. It was also a centre of Islamic learning and of Malay literature. The Portuguese took it
+    in 1511.
   # It also had vassals on the peninsula and on Sumatra. The borders are uncertain, so it has only the land
   # around its capital.
   culture: malay
@@ -501,6 +667,11 @@
     - "Wikipedia, \"Ali Mughayat Syah\", https://en.wikipedia.org/wiki/Ali_Mughayat_Syah (revision 1367982682)"
     - "Wikipedia, \"Banda Aceh\", https://en.wikipedia.org/wiki/Banda_Aceh (revision 1393002692)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 1, \"Achin\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Achin (revision 5170361)"
+  text: >-
+    Three port kingdoms shared the northern end of Sumatra in the 15th century, and Aceh was still
+    small beside them. When a Portuguese captain came in 1506 it depended on its neighbour Pedir, a
+    land of pepper. Under Ali Mughayat Syah it conquered Daya, Pedir and Pasai between 1520 and
+    1524, and became a great power on the Strait of Malacca.
   # In 1500 it was young and depended on its neighbour Pedir. The sources do not agree on when Ali Mughayat
   # Syah, its first sultan, began to rule.
   culture: acehnese
@@ -514,6 +685,11 @@
     - "Wikipedia, \"Maynila (historical polity)\", https://en.wikipedia.org/wiki/Maynila_(historical_polity) (revision 1392092834)"
     - "Wikipedia, \"Tondo (historical polity)\", https://en.wikipedia.org/wiki/Tondo_(historical_polity) (revision 1393039502)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Manila\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Manila (revision 12089086)"
+  text: >-
+    Maynila and Tondo lay on opposite banks of the mouth of the Pasig river. Together they
+    controlled the trade in Chinese goods among the islands. Maynila had close ties with the
+    sultanate of Brunei. In 1571 the Spaniard Miguel López de Legazpi came with his forces, and made
+    it the Spanish city of Manila.
   # Two polities on the two banks of the Pasig, too close to each other for two provinces. Tondo is known from
   # the year 900. Maynila arose around 1500. The names and years of the rulers of that time are uncertain, so
   # none is listed.
@@ -528,6 +704,10 @@
     - "Wikipedia, \"Sultanate of Sulu\", https://en.wikipedia.org/wiki/Sultanate_of_Sulu (revision 1391659782)"
     - "Wikipedia, \"Jolo, Sulu\", https://en.wikipedia.org/wiki/Jolo,_Sulu (revision 1384365661)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 21, \"Philippine Islands\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Philippine_Islands (revision 12089239)" # only for the Moros of Jolo
+  text: >-
+    The sultanate of Sulu lay on the islands between Borneo and Mindanao. Pearls were traded from
+    there, and in 1369 its people had plundered Brunei. Muslim traders and teachers had brought
+    Islam to the islands, and a sultanate was founded in the 15th century.
   # Founded in the 15th century, and perhaps a vassal of Brunei. The sources name no sultan for 1500.
   culture: tausug
   minor: true
@@ -540,6 +720,11 @@
     - "Wikipedia, \"Sultanate of Ternate\", https://en.wikipedia.org/wiki/Sultanate_of_Ternate (revision 1391109201)"
     - "Wikipedia, \"Zainal Abidin of Ternate\", https://en.wikipedia.org/wiki/Zainal_Abidin_of_Ternate (revision 1390045753)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 26, \"Ternate\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Ternate (revision 11300490)"
+  text: >-
+    Ternate is a small island in the Moluccas. Together with its neighbour and rival Tidore it grew
+    most of the world's cloves, which made its rulers rich and powerful. The royal family became
+    Muslim in the second half of the 15th century. Zainal Abidin was the first to call himself
+    sultan, and brought in Islamic law.
   # The traditional year of his death is 1500. Another account has about 1510.
   culture: ternatean
   minor: true
@@ -555,6 +740,11 @@
     - "Wikipedia, \"Shō Shin\", https://en.wikipedia.org/wiki/Sh%C5%8D_Shin (revision 1380027791)"
     - "Wikipedia, \"Shuri, Okinawa\", https://en.wikipedia.org/wiki/Shuri,_Okinawa (revision 1389982219)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Luchu Archipelago\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Luchu_Archipelago (revision 13025173)"
+  text: >-
+    The island of Okinawa was united into one kingdom in 1429. Despite its small size the kingdom
+    was at the centre of trade in this part of the world. Its ships carried goods between China,
+    Japan, Korea and the ports of Southeast Asia, such as Malacca and Siam. It paid tribute to the
+    Ming emperors. The reign of Shō Shin is known as its golden age.
   culture: ryukyuan
   minor: true
   rulers:
@@ -570,6 +760,12 @@
     - "Wikipedia, \"Kʼicheʼ kingdom of Qʼumarkaj\", https://en.wikipedia.org/wiki/K%CA%BCiche%CA%BC_kingdom_of_Q%CA%BCumarkaj (revision 1389526152)"
     - "Wikipedia, \"Qʼumarkaj\", https://en.wikipedia.org/wiki/Q%CA%BCumarkaj (revision 1391549482)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 12, \"Guatemala\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guatemala (revision 10729370)"
+  text: >-
+    The Kʼicheʼ Maya ruled from the fortified town of Qʼumarkaj. Under King Kʼiqʼab, in the 15th
+    century, they controlled much of the highlands of Guatemala, until a revolt in 1470 shook their
+    rule. Their book, the Popol Vuh, tells of the creation of the world and of the descent of their
+    kings. In 1524 the Spaniard Pedro de Alvarado seized the lords of the town and had them burned
+    alive.
   # One of several Maya states in the highlands. All years of its rulers are approximate.
   culture: kiche_maya
   minor: true
@@ -584,6 +780,11 @@
     - "Wikipedia, \"Tutul-Xiu\", https://en.wikipedia.org/wiki/Tutul-Xiu (revision 1389526528)"
     - "Wikipedia, \"Maní, Yucatán\", https://en.wikipedia.org/wiki/Man%C3%AD,_Yucat%C3%A1n (revision 1376408495)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 17, \"Maya\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Maya (revision 9912331)"
+  text: >-
+    After the fall of the city of Mayapan in 1441, the land of the Maya in Yucatán broke up into a
+    number of small states. The Xiu family ruled one of them from the town of Maní. Other old
+    families lived in the province beside them. When the Spanish invaded Yucatán, the Maya there
+    resisted fiercely.
   # One of the Maya states that followed the fall of Mayapan in 1441. The sources name no ruler for 1500.
   culture: yucatec_maya
   minor: true
@@ -596,6 +797,11 @@
     - "Wikipedia, \"Nojpetén\", https://en.wikipedia.org/wiki/Nojpet%C3%A9n (revision 1382613746)"
     - "Wikipedia, \"Itza people\", https://en.wikipedia.org/wiki/Itza_people (revision 1385886636)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 12, \"Guatemala\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guatemala (revision 10729370)" # for the Itzas as a Maya people of Petén
+  text: >-
+    The Itza had once ruled from the city of Chichén Itzá in the north of Yucatán, and built up a
+    wide trade. In the 15th century they settled around Lake Petén Itzá. Their capital Nojpetén lay
+    on an island in the lake, and its white houses and temples could be seen from far off. The
+    Spanish conquered it only in 1697.
   # It stayed independent until 1697. The sources name no ruler for 1500.
   culture: itza_maya
   minor: true
@@ -608,6 +814,11 @@
     - "Wikipedia, \"Purépecha Empire\", https://en.wikipedia.org/wiki/Pur%C3%A9pecha_Empire (revision 1392861998)"
     - "Wikipedia, \"Tzintzuntzan (Mesoamerican site)\", https://en.wikipedia.org/wiki/Tzintzuntzan_(Mesoamerican_site) (revision 1370142415)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 18, \"Mexico\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Mexico (revision 12265290)" # for the Tarascos, as the Spanish called them
+  text: >-
+    The Purépecha empire had its centre around Lake Pátzcuaro in western Mexico. It was a rival of
+    the Aztec empire, which attacked it in the 1470s and was beaten. The Purépecha guarded their
+    border with fortifications. They were among the few peoples of the region who used metal for
+    tools and even for weapons.
   # It had beaten back the Aztec Triple Alliance. The sources used give no years for its ruler in 1500.
   culture: purepecha
   minor: true
@@ -622,6 +833,11 @@
     - "Wikipedia, \"Quemuenchatocha\", https://en.wikipedia.org/wiki/Quemuenchatocha (revision 1340523922)"
     - "Wikipedia, \"Funza\", https://en.wikipedia.org/wiki/Funza (revision 1375882686)" # the site of Bacatá
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 6, \"Colombia\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Colombia (revision 11120697)"
+  text: >-
+    The Muisca lived on the high plains of the Andes around today's Bogotá and Tunja. They did not
+    form one state. Smaller chiefs recognised a greater one, and there were four such groups. A new
+    ruler in the south was covered in gold dust at a sacred lake, and from this came the Spanish
+    legend of El Dorado. The Spanish conquered the Muisca in the late 1530s.
   # Several independent rulers, who fought each other. The two strongest are listed. Their years come from a
   # chronicle of the 17th century.
   culture: muisca
@@ -639,6 +855,11 @@
     - "Wikipedia, \"Mapuche history\", https://en.wikipedia.org/wiki/Mapuche_history (revision 1393323046)"
     - "Wikipedia, \"Arauco War\", https://en.wikipedia.org/wiki/Arauco_War (revision 1392679037)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 2, \"Araucanians\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Araucanians (revision 6237726)"
+  text: >-
+    The Mapuche lived in what is now central and southern Chile. In the 15th century they held off
+    the Inca, so that most of them never came under Inca rule. In war they chose a common leader,
+    called a toki. They are known for their weaving. They later resisted the Spanish for some two
+    centuries, until Spain recognised their independence.
   ahistorical: true
   explanation: >-
     The Mapuche had no state, ruler or capital. Families followed their own chiefs, and joined under a war

@@ -1,0 +1,57 @@
+# Parts of history that no rule of the game stands for. See "Difficult history" in docs/design/world-and-history.md.
+# Figures are given with their source and with how certain it says they are. People are named as people.
+
+- key: trade_in_enslaved_people
+  name: The trade in enslaved people, and resistance to it
+  sources:
+    - "David Eltis, \"Atlantic Slave Trading and World History\", chapter 1 of Atlantic Cataclysm: Rethinking the Atlantic Slave Trades (Cambridge University Press, 2025), https://doi.org/10.1017/9781009518963.003" # 1450 to 1867, close to 13 million, almost 2 million deaths at sea, killing at the capture, no common identity, the Leusden, about 60 revolts, two thirds to Latin America, Haiti, and what is known of other trades
+    - "Joseph Miller, \"The Transatlantic Slave Trade and the Middle Passage\", Encyclopedia Virginia (2020), https://encyclopediavirginia.org/entries/transatlantic-slave-trade-the/" # 12.5 million, about 40% to Brazil, and more than half in the 1700s
+    - "Philip Misevich, Daniel Domingues, David Eltis, Nafees M. Khan and Nicholas Radburn, \"This digital archive of slave voyages details the largest forced migration in history\", PBS News, 1 May 2017, https://www.pbs.org/newshour/nation/digital-archive-slave-voyages-details-largest-forced-migration-history" # how the numbers are known: nearly 36,000 voyages, perhaps three of four
+    - "Royal Museums Greenwich, \"The history of the transatlantic slave trade\", https://www.rmg.co.uk/stories/maritime-history/history-transatlantic-slave-trade" # the demand and the African leaders, the ships, sugar, resistance, and abolition in Britain
+    - "Nzinga Mbemba (Afonso I of Kongo), letter to João III of Portugal, 1526, World History Commons, https://worldhistorycommons.org/excerpt-letter-nzinga-mbemba-portuguese-king-joao-iii"
+    - "Olaudah Equiano, The Interesting Narrative of the Life of Olaudah Equiano, or Gustavus Vassa, the African (1789), chapter 2, Project Gutenberg, https://www.gutenberg.org/ebooks/15399" # below deck, and those who jumped
+    - "Mary Turner, \"Slave Worker Rebellions and Revolution in the Americas to 1804\", The Cambridge World History of Slavery, vol. 3 (Cambridge University Press, 2011), summary, https://doi.org/10.1017/CHOL9780521840682.028" # revolts on as many as one ship in ten
+    - "Joan E. Meznar, \"Slaves Resist Europeans at Palmares\", EBSCO Research Starters (2022), https://www.ebsco.com/research-starters/history/slaves-resist-europeans-palmares"
+    - "\"History of the Maroons\", Berkman Klein Center, Harvard University, https://cyber.harvard.edu/eon/marroon/history.html" # the war and the treaties in Jamaica
+    - "Paul E. Lovejoy, \"The Export Trade in Slaves, 1600-1800\", Transformations in Slavery (Cambridge University Press, 2011), summary, https://doi.org/10.1017/CBO9781139014946.007" # the estimate of the trade to Islamic lands in the 16th century
+    - "\"Slave Trade, Indian Ocean\", Encyclopedia of Western Colonialism since 1450, Encyclopedia.com, https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/slave-trade-indian-ocean" # how little of it has been studied, and the Europeans in it
+  ahistorical: true
+  explanation: >-
+    The game has no trade in people, and nobody in it is enslaved. This is not because it mattered little. Enslaved people
+    grew much of the sugar, tobacco and cotton that Europe bought. But people are not goods, and the game does not
+    let a player treat them so. That makes its farms, mines and trade look more harmless than they were.
+  text: >-
+    Between about 1450 and 1867 Europeans and their descendants carried off and enslaved some 12.5 to 13 million people
+    from Africa. More than half of them were taken in the 1700s. The number is an estimate. Historians have found records
+    of nearly 36,000 voyages, perhaps three of every four, and have reckoned the rest. Almost 2 million people died at sea.
+    Others were killed when they were captured or on the way to the coast.
+
+    There was slavery in Africa before, as in much of the world. But the Europeans wanted so many people that traders
+    searched far inland and devastated the region. Powerful African leaders sold captives for cloth, beads and alcohol.
+    They did not see them as their own people, for the peoples of Africa did not yet think of themselves as one. Some
+    objected. In 1526 King Afonso of Kongo wrote to the king of Portugal that merchants took his people every day, even his own
+    relatives, and that his country was being emptied. He wanted no trade in slaves there.
+
+    On the ships men, women and children were separated and crowded into very small spaces. Most of those who died had
+    dysentery. Olaudah Equiano, who published the story of his life in 1789, wrote of the stench, the heat and the
+    chains, and of two men, chained together, who jumped into the sea. In 1738 the Dutch ship Leusden foundered off
+    Suriname. Its captain had the hatches nailed shut over 664 people before he left it.
+
+    Those who lived were sold as property. About 40% of them were taken to Brazil, and most others to the Caribbean. Nearly
+    two thirds of the enslaved cut sugar cane, and very many of them died of the work and the cruelty. Others were forced to grow tobacco and
+    cotton.
+
+    This was not the only such trade. People were also taken across the Sahara, the Red Sea and the Indian Ocean, and
+    Europeans bought and sold people in Asia too. Far less is known about these trades. For the 16th century one historian
+    puts the trade to Islamic lands at 750,000 people, but says that it may have been 500,000 or 1,000,000.
+
+    The enslaved resisted everywhere. They rose on as many as one ship in ten. Most of these revolts failed and were
+    punished with great cruelty, but about sixty times captives held the ship, at least for a while. On the plantations
+    they broke tools, damaged crops, fled and planned uprisings. Some who fled built free communities. Palmares in Brazil
+    had an estimated 20,000 to 30,000 people in the 1650s and held out against Dutch and Portuguese attacks for nearly a
+    century, until about 1694. In Jamaica the Maroons fought the British until the treaties of 1739, which also bound them
+    to hand over others who fled. In 1791 the enslaved of Saint-Domingue rose, and in 1804 they founded Haiti.
+
+    In Britain people who had been enslaved, such as Equiano, and many others campaigned against the trade. Hundreds of
+    petitions reached Parliament. Britain forbade it to its subjects in 1807. Yet a quarter of all the people were carried
+    across the Atlantic after that year, and in the British colonies the enslaved were not fully free until 1838.

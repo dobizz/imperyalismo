@@ -10,6 +10,11 @@
     - "Wikipedia, \"Yinchuan\", https://en.wikipedia.org/wiki/Yinchuan (revision 1391164542)" # Ningxia
     - "Wikipedia, \"Liaoyang\", https://en.wikipedia.org/wiki/Liaoyang (revision 1390629071)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 6, \"China\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/China (revision 12762558)"
+  text: >-
+    The Ming dynasty had ruled China since 1368, from Beijing since the early 15th century.
+    Officials were chosen by examinations. The Hongzhi Emperor let his ministers speak openly and
+    even criticise him, and curbed the power of the eunuchs at court. During his reign the floods of
+    the Yellow River were brought under control.
   culture: han_chinese
   rulers:
     - {name: Hongzhi (Zhu Youcheng), title: Emperor, from: 1487}
@@ -55,6 +60,11 @@
     - "Wikipedia, \"Hoeryong\", https://en.wikipedia.org/wiki/Hoeryong (revision 1374326984)" # one of the six garrisons on the northern border
     - "Wikipedia, \"Jeju-mok Government Office\", https://en.wikipedia.org/wiki/Jeju-mok_Government_Office (revision 1391649645)"
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 15, \"Korea\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Korea (revision 11692381)"
+  text: >-
+    The Joseon kingdom was founded in 1392 and soon made the place that is now Seoul its capital.
+    Its teaching was that of Confucius, and it pushed Buddhism back. King Yeonsangun, who ruled in
+    1500, quarrelled with the scholars from the start and had many of them punished in purges, the
+    first in 1498. He was deposed in 1506.
   culture: korean
   rulers:
     - {name: Yeonsangun, title: King of Joseon, from: 1495}
@@ -87,6 +97,12 @@
     - "Wikipedia, \"Hiraizumi\", https://en.wikipedia.org/wiki/Hiraizumi (revision 1373629683)" # an obscure town after its destruction in 1189
     - "Hiroko Nishida, \"The trade activities of sixteenth-century Christian daimyo Ōtomo Sōrin\", in Tamara H. Bentley, ed., Picturing Commerce in and from the East Asian Maritime Circuits, 1550-1800 (Amsterdam University Press, 2019), 113-124, https://doi.org/10.1017/9789048535446.004" # the Ōtomo clan held Hakata by 1471
     - "Columbia University, Asia for Educators, \"Timelines: Japan\", https://afe.easia.columbia.edu/timelines/japan_timeline.htm"
+  text: >-
+    The shoguns of the Ashikaga family had ruled from Kyoto since the 14th century, beside an
+    emperor who held little power. In 1467 a quarrel between great families led to the Ōnin War,
+    which lasted ten years and spread from Kyoto to the provinces. It opened the long age of civil
+    war that is called the Sengoku period. The shoguns were also patrons of the arts, which drew on
+    Zen Buddhism.
   # No source found says who held Hiraizumi in 1500. Hakata was contested between several clans.
   ahistorical: true
   explanation: >-
@@ -120,6 +136,10 @@
     - "Wikipedia, \"Nakhon Si Thammarat\", https://en.wikipedia.org/wiki/Nakhon_Si_Thammarat (revision 1381579166)"
     - "Wikipedia, \"Tanintharyi (town)\", https://en.wikipedia.org/wiki/Tanintharyi_(town) (revision 1376949889)" # Tenasserim
     - "Encyclopædia Britannica, 11th ed. (1911), vol. 25, \"Siam\", https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Siam (revision 12561854)"
+  text: >-
+    The kingdom of Ayutthaya is traditionally dated from 1351. It grew out of several port towns of
+    the lower Chao Phraya, and lived by trade as much as by the land behind them. In 1500 King
+    Ramathibodi II had a giant image of the Buddha cast for the temple of Wat Phra Si Sanphet.
   culture: thai
   rulers:
     - {name: Ramathibodi II, title: King of Ayutthaya, from: 1491}
