@@ -64,7 +64,7 @@ test-database:
 		echo "The PostgreSQL for tests did not start. Tests that need it are skipped." >&2
 
 # Starts a command with a guard, which removes its processes, containers, databases and temporary files when it ends, also after
-# kill -9. See tests/README.md.
+# kill -9. The guard needs the PostgreSQL for tests, unless the command goes without databases. See tests/README.md.
 TEST_RUN := $(CURDIR)/server/bin/testrun run
 
 .PHONY: testrun test-leftovers
@@ -72,7 +72,7 @@ testrun:
 	@cd server && go build -o bin/testrun ./cmd/testrun
 
 # Lists both servers of docker-compose.yaml, or those in DATABASE_URL and TEST_DATABASE_URL.
-test-leftovers: testrun ## List old test databases and directories, also on the server with your own data. DROP=yes removes those that are left over
+test-leftovers: testrun ## List old test databases, directories and containers, also on the server with your own data. DROP=yes removes those that are left over
 	@server/bin/testrun leftovers $(if $(filter yes,$(DROP)),-drop)
 
 down: ## Stop the containers of all worktrees and keep their data, except that of tests
@@ -123,7 +123,9 @@ test: test-server test-web ## Run all unit tests
 # Go does not notice changes in content/, which is outside its module, so -count=1 turns off cached
 # results. With the race detector the simulation tests can take longer than the 10 minutes that Go gives a
 # package, where packages share few processors.
-RACE_TEST := go test -count=1 -race -timeout 25m
+# Their databases are not those of the run: each test drops its own, and a later one those of killed tests.
+GO_TEST_RUN := $(TEST_RUN) -without=databases,containers
+RACE_TEST := $(GO_TEST_RUN) go test -count=1 -race -timeout 25m
 
 # In parts one after the other, so that each has the time limit and the processors to itself.
 test-server: test-server-state test-server-secrecy test-server-leaks test-server-sim test-server-other ## Run Go tests with the race detector
@@ -132,25 +134,25 @@ test-server: test-server-state test-server-secrecy test-server-leaks test-server
 # much of that for the test that views give nothing away. CI runs that one in halves. Only cover-server and
 # test-server, which run it whole, check its totals.
 .PHONY: test-server-state test-server-secrecy test-server-secrecy-even test-server-secrecy-odd test-server-leaks test-server-sim test-server-other
-test-server-state: test-database
+test-server-state: test-database testrun
 	cd server && $(RACE_TEST) -skip '^(TestNonInterference$$|TestPlantedLeaks)' ./internal/sim/state
 
-test-server-secrecy:
+test-server-secrecy: testrun
 	cd server && $(RACE_TEST) -run '^TestNonInterference$$' ./internal/sim/state
 
-test-server-secrecy-even:
+test-server-secrecy-even: testrun
 	cd server && $(RACE_TEST) -run '^TestNonInterference$$/^pairs$$/[02468]$$' ./internal/sim/state
 
-test-server-secrecy-odd:
+test-server-secrecy-odd: testrun
 	cd server && $(RACE_TEST) -run '^TestNonInterference$$/^pairs$$/[13579]$$' ./internal/sim/state
 
-test-server-leaks:
+test-server-leaks: testrun
 	cd server && $(RACE_TEST) -run '^TestPlantedLeaks' ./internal/sim/state
 
-test-server-sim:
+test-server-sim: testrun
 	cd server && $(RACE_TEST) $$(go list ./internal/sim/... | grep -v '/internal/sim/state$$')
 
-test-server-other: test-database
+test-server-other: test-database testrun
 	cd server && $(RACE_TEST) $$(go list ./... | grep -v /internal/sim/)
 
 test-web: ## Run web client tests
@@ -161,16 +163,16 @@ cover: cover-server cover-web ## Run tests and fail if coverage is too low
 # Runs without the race detector, which makes counting very slow. test-server covers races. In two parts, which
 # CI measures side by side: the tests of sim/state need about as much processor time as all others together.
 # Every package is in exactly one part and is only measured by its own tests, so the parts add up to the whole.
-COVER_TEST := mkdir -p bin && go test -count=1 -timeout 15m
+COVER_TEST := mkdir -p bin && $(GO_TEST_RUN) go test -count=1 -timeout 15m
 
 cover-server: cover-server-state cover-server-other ## Go tests with a coverage minimum
 	@$(MAKE) --no-print-directory cover-server-check
 
 .PHONY: cover-server-state cover-server-other cover-server-check
-cover-server-state: test-database
+cover-server-state: test-database testrun
 	cd server && $(COVER_TEST) -coverprofile=bin/coverage-state.out ./internal/sim/state
 
-cover-server-other: test-database
+cover-server-other: test-database testrun
 	cd server && $(COVER_TEST) -coverprofile=bin/coverage-other.out $$(go list ./... | grep -v '/internal/sim/state$$')
 
 # Counts the statements of both parts together, leaving out generated code. A profile line ends in
@@ -289,7 +291,7 @@ lint-e2e: ## Type-check and lint the browser tests
 	$(E2E) run typecheck
 	cd tests/e2e && ../../web/node_modules/.bin/biome check .
 
-.PHONY: image image-platforms test-image
+.PHONY: image image-platforms test-image test-image-checks
 IMAGE ?= imperyalismo-server:dev
 
 image: ## Build the server container image
@@ -300,12 +302,16 @@ image-platforms: ## Check that the server image builds for amd64 and arm64
 	docker build --build-context content=content --platform linux/arm64 --output type=cacheonly server
 
 # Uses a free port, a read-only disk and no privileges. The container is
-# disposable: Docker discards it once it stops, and nothing else is touched.
-test-image: image ## Build the server image, start it and check it
+# disposable: Docker discards it once it stops, or the guard of the run does,
+# and nothing else is touched. Needs no PostgreSQL.
+test-image: image testrun ## Build the server image, start it and check it
+	@$(TEST_RUN) -without=databases $(MAKE) --no-print-directory test-image-checks
+
+test-image-checks:
 	@set -euo pipefail; \
-	id="$$(docker run --detach --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+	label="IMPERYALISMO_TEST_RUN=$${IMPERYALISMO_TEST_RUN:?is unset, so nothing would clean up. Use make test-image}"; \
+	id="$$(docker run --detach --rm --label "$$label" --read-only --cap-drop ALL --security-opt no-new-privileges \
 		--publish 127.0.0.1::8080 $(IMAGE))"; \
-	trap 'docker stop "$$id" > /dev/null 2>&1 || true' EXIT; \
 	fail() { echo "FAIL: $$1" >&2; docker logs "$$id" >&2 || true; exit 1; }; \
 	url="http://$$(docker port "$$id" 8080/tcp)"; \
 	status="$$(curl --silent --output /dev/null --write-out '%{http_code}' \
@@ -319,7 +325,7 @@ test-image: image ## Build the server image, start it and check it
 	docker stop --time 15 "$$id" > /dev/null; \
 	read -r code <&3; \
 	[ "$$code" = 0 ] || fail "SIGTERM ended the server with code $$code"; \
-	usage="$$(docker run --rm --network none --entrypoint /migrate $(IMAGE) 2>&1 || true)"; \
+	usage="$$(docker run --rm --label "$$label" --network none --entrypoint /migrate $(IMAGE) 2>&1 || true)"; \
 	[[ "$$usage" == *"usage: migrate up|down"* ]] || fail "/migrate answered: $$usage"; \
 	echo "The image is healthy, not root, keeps metrics private, stops on SIGTERM and can migrate."
 

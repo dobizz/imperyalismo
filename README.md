@@ -92,7 +92,7 @@ To give a worktree containers and data of its own, create a `.env` there from `.
 | `make lint` | Formats and lints all tracked files |
 | `make cover` | Runs all unit tests and fails if coverage is under 90% |
 | `make test-e2e` | Runs the browser tests. Needs `make up`. Downloads Chromium the first time |
-| `make test-leftovers` | Lists old test databases and directories. With `DROP=yes` it removes those that are left over |
+| `make test-leftovers` | Lists old test databases, directories and containers. With `DROP=yes` it removes those that are left over |
 | `make lint-e2e` | Type-checks and lints the browser tests |
 | `make image` | Builds the server container image. Its second program, `/migrate`, runs with `docker run --rm -e DATABASE_URL=... --entrypoint /migrate imperyalismo-server:dev up` |
 | `make test-image` | Builds the image, starts it and checks it |

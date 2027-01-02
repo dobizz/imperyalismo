@@ -11,12 +11,15 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 )
 
 const (
 	// runPrefix starts the name of every run, and so of its directory and its databases.
 	runPrefix = "imperyalismo_e2e_"
+	// withoutFlag says what a run goes without.
+	withoutFlag = "-without="
 	// The servers of docker-compose.yaml: the one for tests alone, and the one with the developer's own data.
 	//
 	//nolint:gosec // Local container passwords.
@@ -24,7 +27,7 @@ const (
 		"postgres://imperyalismo:imperyalismo@127.0.0.1:5432/imperyalismo?sslmode=disable"
 )
 
-var errUsage = errors.New("usage: testrun run COMMAND [ARGUMENT]..., or testrun leftovers [-drop]")
+var errUsage = errors.New("usage: testrun run [-without=databases|-without=databases,containers] COMMAND [ARGUMENT]..., or testrun leftovers [-drop]")
 
 func main() {
 	code, err := command(runPrefix, os.Args[1:])
@@ -39,26 +42,36 @@ func command(prefix string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 2, errUsage
 	}
-	tests, err := maintenance(cmp.Or(os.Getenv("TEST_DATABASE_URL"), testServer))
-	if err != nil {
-		return 1, err
+	p, rest := place{prefix: prefix}, args[1:]
+	if len(rest) > 0 && args[0] != "leftovers" {
+		if without, ok := strings.CutPrefix(rest[0], withoutFlag); ok {
+			if without != noDatabases && without != noContainers {
+				return 2, errUsage
+			}
+			p.without, rest = without, rest[1:]
+		}
 	}
-	p := place{server: tests, prefix: prefix}
+	var err error
+	if p.without == "" {
+		if p.server, err = maintenance(cmp.Or(os.Getenv("TEST_DATABASE_URL"), testServer)); err != nil {
+			return 1, err
+		}
+	}
 	switch {
-	case args[0] == "run" && len(args) > 1:
-		return p.run(args[1:])
-	case args[0] == "guard" && len(args) == 1: // Only run starts this.
+	case args[0] == "run" && len(rest) > 0:
+		return p.run(rest)
+	case args[0] == "guard" && len(rest) == 0: // Only run starts this.
 		// Nobody may read what it prints any more, which must not end it.
 		signal.Ignore(syscall.SIGPIPE)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		defer stop()
 		err = p.guard(ctx, os.Stdin, os.Stdout)
-	case args[0] == "leftovers" && (len(args) == 1 || len(args) == 2 && args[1] == "-drop"):
+	case args[0] == "leftovers" && (len(rest) == 0 || len(rest) == 1 && rest[0] == "-drop"):
 		own, badURL := maintenance(cmp.Or(os.Getenv("DATABASE_URL"), ownServer))
 		if badURL != nil {
 			return 1, badURL
 		}
-		err = leftovers(context.Background(), os.Stdout, len(args) == 2, prefix, tests, own)
+		err = leftovers(context.Background(), os.Stdout, len(rest) == 1, prefix, p.server, own)
 	default:
 		return 2, errUsage
 	}

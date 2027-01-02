@@ -33,8 +33,8 @@ type database struct {
 	Broken bool
 }
 
-// oldDirectory matches the temporary directories of runs from before this program. Branches from that time still make them. Those
-// of newer runs are removed by sweep.
+// oldDirectory matches the temporary directories of runs from before this program. Branches from that time still make them.
+// For newer runs see leftRuns.
 var oldDirectory = regexp.MustCompile(`^imperyalismo(_e2e_[0-9a-f]{16}|-agents-[a-z0-9_]+)$`)
 
 // oldDirectories lists those, and removes them with drop if they are old. Their runs read or write them only at the start, or
@@ -66,9 +66,10 @@ func oldDirectories(out io.Writer, drop bool, now time.Time) error {
 	return err
 }
 
-// leftovers lists the test databases on each server and says which are left over. With drop it drops those.
+// leftovers lists the runs that have a directory or a container, and the test databases on each server, and says which are left
+// over. With drop it removes those.
 func leftovers(ctx context.Context, out io.Writer, drop bool, prefix string, servers ...*url.URL) error {
-	err := oldDirectories(out, drop, time.Now())
+	err := errors.Join(oldDirectories(out, drop, time.Now()), leftRuns(ctx, out, drop, prefix, servers))
 	seen := map[string]bool{}
 	for _, server := range servers {
 		if !seen[server.Host] {
