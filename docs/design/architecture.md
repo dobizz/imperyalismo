@@ -161,7 +161,7 @@ The map marks attacks, damage, routs and losses, with a sound for each but the l
 
 ## Match lifecycle and persistence
 
-States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `cancelled` from `lobby`.
+States: `lobby` → `starting` → `running` ⇄ `paused` → `finished`, or `cancelled` from `lobby`. A match that is `starting` or `running` can also be [suspended](#matches-of-other-rules), which is no state of its own.
 
 1. The gateway checks a command's shape, session and rate limit.
 2. The match assigns it a sequence number and an execution tick at least 2 ticks ahead.
@@ -208,7 +208,7 @@ A match without an end would fill the log for ever, so its server removes [old c
 - **The results are written exactly once.** `store.FinishMatch` is one SQL statement. It makes a `running` match `finished`, and the winner, the losers, `match_results`, `match_events` and `match_daily_scores` all hang on that change. So there is all of it or nothing, and a second attempt finds a finished match and changes nothing. The fencing token keeps out a server that has lost the match.
 - **After a crash** another server finds the match still `running` and recovers it. From the last snapshot, or from an older one and the command log, it comes to the same end, since the results depend on nothing but the state. `TestResultsAreWrittenExactlyOnce` lets a server die at each of these moments.
 
-A match that fails for any other reason than the database is left alone until the server restarts, because it would fail again in the same way. That includes one with [other rules](#ruleset-version).
+A match that fails for any other reason than the database is left alone until the server restarts, because it would fail again in the same way. One with [other rules](#matches-of-other-rules) is not even claimed.
 
 The simulation does not know who controls a seat: a seat keeps its nation for the whole match. Who does is in `match_seats` and nowhere else, so a recovered match goes by the database too. If a player deletes the account or leaves, `DeleteUser` or the lobby turns the seat into a bot, and joining late turns a bot into a person. `Running.Seats` in `match` tells the gateway and the bots who may send commands for which seat.
 
@@ -267,7 +267,39 @@ A server refuses a match that was started with another `content_hash` or `rulese
 
 **What it does not notice** is a rule that its match does not touch: peace conferences, annexation, the end of a move of the capital and the change of owner after an occupation, which take 12 hours or more, all but a few of the historical events, rebellion, seasons, most technologies, buildings and units, and rare cases of any rule. After such a change, raise the number by hand and leave the fingerprint. Every kind of command must be in the script or have a reason why not, or another test fails.
 
-**Matches that run when the version is raised** do not go on. A new server logs `ErrOtherRules` and leaves each as it is, `running` in the database, at the tick that it had reached. Nothing is lost, and a server of the old release can take it up again, but its players cannot enter until one does. The same holds for a change of `content/`. So a release with another version strands every running match, unless a server of the old release runs them to their end beside it. A match that is still in the lobby gets the version of the server that starts it. To carry a match over, a deploy would have to drain it, snapshot it, and start the new version from that snapshot. That last step [does not exist yet](https://github.com/dobizz/imperyalismo/issues/77).
+**Matches that run when the version is raised** do not go on, and neither do they after a change of `content/`. They are [suspended](#matches-of-other-rules). A match that is still in the lobby gets the version of the server that starts it.
+
+### Matches of other rules
+
+A release with another `ruleset_version` or `content_hash` cannot run the matches that began before it. They are **suspended**: they stand still at the tick that they had reached, with everything that they had, until a server with their rules takes them or an operator ends them.
+
+- **A server claims only matches with its own rules and game data.** `store.ClaimMatches` compares both, so a new server never holds the lease of a match that it would refuse, not even for a moment. The check when a match is loaded stays as a second one, and gives the lease back at once.
+- **The mark** is `suspended_since` in `matches`. Once a second each server marks the matches that have no valid lease and need other rules than its own. It changes nothing else. `ruleset_version` and `content_hash` of the same row say which server the match needs.
+- **A match counts as suspended** 15 seconds after the mark, and only as long as nobody has a valid lease. So nobody is told anything when a server of the old release restarts, or while it runs its matches beside a new one. Every reader uses the same condition, `isSuspended` in `store/suspended.go`.
+- **It ends by itself** when a server that fits claims the match, which takes about a second. The claim removes the mark in the same statement and looks at no mark before. An old server that does not know the mark ends it too, because its lease counts.
+- **Why it is no pause:** nobody claims a match whose status is `paused` until an operator resumes it, which is right for a [ledger](#ledger-audit) that does not add up. Here a server that fits must be able to go on without being asked. A row in `match_pauses` also needs the tick that went wrong, and its details are secret.
+
+**Who is told:**
+
+- **Players:** the lists and details of the [lobby API](#lobby-api) have `suspended`, and a ticket is refused with 409 `match_suspended`, whichever seat asks. A player who has lost gets `eliminated` and a stranger `not_found`, as always. The pages say that the game was updated and that the match waits for the operator. Agents find `suspended` in `list_matches`. Nobody can join a suspended match, as with a paused one.
+- **No email and no notification.** There is none for a paused match either, and the alerts come from a server that runs the match.
+- **Operators:** one warning in the log, `matches are suspended, because they began with other rules or game data than this program has`, with the matches, what they need and what the program has. It comes when a server finds new ones, so also once after each start, and not every second. Besides that there are the [metric](#health-and-metrics) `matches_suspended`, `cmd/admin suspended`, and the [runbook](../runbooks/suspended-match.md).
+
+**What time does meanwhile.** Whatever counts in ticks stands still, and is not caught up. What counts on the clock goes on:
+
+| Stands still | Goes on |
+| --- | --- |
+| The length of the match, its calendar and the time for late joins | The 24 hours in which a player can confirm a [request of an agent](mcp-server.md#how-it-goes). It then lapses, and the agent has to ask again |
+| The terms of treaties, loans, proposals, notices of war, calls to arms, congresses and conferences | The end of a grant to an agent, if the player chose one |
+| Work, research, marches, sieges and standing orders | What is paid for: a subscription, its 7 days of grace, and agent access |
+| The 24 hours to bankruptcy and the 72 hours until a [caretaker](gameplay.md#the-caretaker) comes | Mutes and other sanctions |
+| The days that a [tutorial](gameplay.md#tutorial) lasts | The 90 days after which an infinite match may drop old commands. Nothing is dropped while it is suspended, and the newest 12 snapshots keep what they need |
+
+- **No nation loses anything in the game by a suspension.** When the match goes on, everything in it has the time left that it had. There are no turns, so there is no time for one to run out.
+- **A suspended match still counts** towards the [active matches](monetization.md#what-is-sold) of a player, like a paused one. Leaving it is possible and final, as always, except for one that was `starting`.
+- **Nobody is told when it goes on.** The caretaker then comes 72 hours of the match after the last visit, as usual.
+
+**What does not exist yet:** a deployment that keeps a server of the old release for its matches, and carrying a match over to new rules, for which it would have to be drained, saved, and started again from that snapshot, by a [verifier](#match-lifecycle-and-persistence) that knows where the rules changed. See [#77](https://github.com/dobizz/imperyalismo/issues/77).
 
 ## Bots
 
@@ -503,7 +535,7 @@ JSON over REST, for signed-in players only. The rules are in `lobby` and the end
 
 - `name` has 3 to 60 printable characters. `duration_days` is 7, 14 or 30, or null for an infinite match. `max_seats` is 2 to 16 and counts everyone. `bots` lists one level per bot: `easy`, `medium`, `hard` or `insane`.
 - `open` holds the newest 100 public matches that the player can join, also those that run and take [late joins](gameplay.md#joining-late-and-leaving), as long as a server runs them. `mine` holds the player's active matches, and `finished` the last 20 that are over, for a free player only those of the last [30 days](monetization.md#what-is-sold).
-- A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private`, `created_at` and `late_join`: the match runs, is young enough and has a bot whose nation is in the game.
+- A **summary** has `id`, `name`, `host` (a display name or null), `is_host`, `status`, `duration_days`, `max_seats`, `seats_taken`, `bots`, `private`, `created_at`, `late_join`: the match runs, is young enough and has a bot whose nation is in the game, and `suspended`: it stands still because the [game was updated](#matches-of-other-rules), whatever its `status`.
 - **Details** add `seats`, and `invite_code` for the host of a private match. A seat has `seat_no`, `player` (a display name or null), `you`, `controller` (`human` or `bot`), `bot_level`, `nation`, `picked`, `agent` (its player [lets an agent play](mcp-server.md#what-others-see)) and `eliminated`. For the player's own seat it also has `elimination` (`military`, `economic`, `diplomatic` or `resigned`) and `eliminated_tick`, which are null for others and as long as the nation is in the game. Details also have `winner`: the `seat_no` that has won, or null, and `ended_by`: `time`, `last_nation`, `nobody`, or null while the match goes on.
 - **A tutorial** has `tutorial` true. It is in `mine` while it goes on, and never in `open` or `finished`. It has no `invite_code` and no `late_join`, joining it is refused with 404, and its results with 409 `no_results`. When its player ends it, the row is `finished` at once, and the server that runs it stops it: it is told, and it also finds out with the next renewal of the lease.
 - The host takes seat 1. Joining twice changes nothing and succeeds.
@@ -1072,7 +1104,7 @@ The link in an email leads to `/alerts/stop#<token>`. What is behind the `#` rea
 - **Never guess:** a gap in the numbers, a delta that does not fit the view, or a message it cannot read ends the connection. The next one starts with a snapshot, and until then the last view stays, marked as stale.
 - **Waiting:** 0.5 s, doubled after each failure up to 30 s, less a random part of up to half. A view resets it. After 1011, 4006 or a gap the waits keep growing until a connection has lasted 30 s. After 4009 it waits 30 to 60 s, and after 429 at least as long as `Retry-After` says. When the browser reports that the network is back, only those two minimums are kept.
 - **Silence:** after 5 s without a message it sends a `Ping`. After 15 s, also while connecting, it gives the connection up.
-- **Lasting ends:** the ticket answers `not_signed_in`, `not_found`, `match_not_running`, `match_paused`, `eliminated`, `match_over` and `foreign_origin`, and the close codes 1009, 4000, 4001, 4003, 4004, 4005 and 4010. When the game is over for the player, the store forgets the view, the chat and the report, and the page shows only how it ended. If the socket has not said that, the page asks the lobby API. After 4005 the player can ask to play here again.
+- **Lasting ends:** the ticket answers `not_signed_in`, `not_found`, `match_not_running`, `match_paused`, `match_suspended`, `eliminated`, `match_over` and `foreign_origin`, and the close codes 1009, 4000, 4001, 4003, 4004, 4005 and 4010. When the game is over for the player, the store forgets the view, the chat and the report, and the page shows only how it ended. If the socket has not said that, the page asks the lobby API. After 4005 the player can ask to play here again.
 - **Commands:** at most 32 are sent without a result and at most 128 are pending. Those without a result go again, in order and with the same IDs, after a new connection. A rate limited one goes again after 1, 2, 4, 8 and 16 s, and the ones not yet sent wait for it. When the connection ends for good, or the store is closed, pending commands settle as unanswered: they may or may not have run.
 
 ##### Pending commands
@@ -1180,6 +1212,7 @@ Marks of fights that stay when they are over also show there, with 210 kB. A tes
 - `alert_messages_total` counts emails with alerts that were `sent` or `failed`, and `alert_events_total` the events that were `grouped` into the email of another or `dropped`, because the player came back or opted out, or the proposal was gone. Both have the labels `channel` and `outcome`, and say nothing about whom. The server never hears of notifications in the browser.
 - `agent_calls_total`, `agent_requests_refused_total` and `agent_calls_not_logged_total` count what the agents of players do, see the [runbook](../runbooks/agents.md#what-to-watch). The labels are names of tools, outcomes and codes.
 - `match_ledger_mismatches_total` counts the matches that this server stopped because their [ledger](#ledger-audit) did not add up. Any increase needs a person. `match_ledger_mismatch_tick` has the ID of the match as `match` and the tick as its value, until the match runs there again or the server restarts. The database has it for longer.
+- `matches_suspended` is how many matches in the database no server runs and this one cannot, because of [other rules](#matches-of-other-rules). Every server counts all of them, so take the maximum and not the sum. Anything above 0 for some minutes needs a person, see the [runbook](../runbooks/suspended-match.md).
 
 ## Security baseline
 

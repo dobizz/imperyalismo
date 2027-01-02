@@ -963,7 +963,7 @@ The occupier gets no goods and no sight. The town is a source of land supply for
 
 **Joining late:** a person can take over the nation of a computer player while a match runs, but only early.
 
-- **When:** in the first tenth of its length, which is 16.8 hours, 33.6 hours or 3 days. A match without an end has the pace of one of 30 days, so it is open for 3 days too. A paused match takes nobody. Time is counted in ticks.
+- **When:** in the first tenth of its length, which is 16.8 hours, 33.6 hours or 3 days. A match without an end has the pace of one of 30 days, so it is open for 3 days too. A paused or [suspended](architecture.md#matches-of-other-rules) match takes nobody. Time is counted in ticks.
 - **Which seat:** the game draws one at random among the computer players whose nations are still in the game, for everybody alike. Nobody can choose, also not with premium. If there is none, the match is full.
 - **Who:** anybody for a public match, and with the invitation for a private one. The match counts towards the [active matches](monetization.md#what-is-sold). Nobody who has lost or left the match can join it again.
 - **What one gets:** the nation as it is, with its money, units, debts, treaties, wars, research, standing orders and queues. Nothing personal comes with it: no private messages that an earlier player got or sent, nothing that they muted, and no [report](#while-you-were-away) of the time before. Messages to everybody can be read.
