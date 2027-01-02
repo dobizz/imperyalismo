@@ -139,6 +139,10 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
   const baseURL = url ?? "";
   const neighbour = await another(browser, baseURL);
   const stranger = await another(browser, baseURL);
+  // Those two only look on. Without a graphics card each pixel costs time, and all pages share one imitation of it.
+  for (const onlooker of [neighbour, stranger]) {
+    await onlooker.page.setViewportSize({ width: 480, height: 360 });
+  }
   const mover = follow(page);
   const watcher = follow(neighbour.page);
   const far = follow(stranger.page);
@@ -169,7 +173,6 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
     })
     .toBe("running");
   await Promise.all([neighbour.page.goto(`/match/${id}`), stranger.page.goto(`/match/${id}`)]);
-  // Those two only look on. Only the mover uses the map itself.
   await Promise.all([calmLoadedMap(neighbour.page), calmLoadedMap(stranger.page)]);
   let home: Place | undefined;
   await expect(async () => {
@@ -178,7 +181,7 @@ test("a unit moves for its player, is seen by a neighbour and by nobody far away
   const from = home as Place;
 
   await page.goto(`/match/${id}`);
-  await expect(page.getByLabel("Minimap")).toBeVisible({ timeout: PATIENCE });
+  await calmLoadedMap(page);
   // Training ends with the first minute of the match.
   await expect.poll(() => mover.view?.units.size, { timeout: 90 * SECOND }).toBe(1);
   await expect

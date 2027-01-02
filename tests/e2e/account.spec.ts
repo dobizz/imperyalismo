@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 import type { Request } from "@playwright/test";
 import { chooseName, expect, signIn, test, withoutProvider } from "./fixtures";
+import { screenReady } from "./ready";
 
 test("alice signs in and out", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await screenReady(page.getByRole("link", { name: "Continue with Google" }), "the way to sign in");
   await signIn(page, "alice");
   await expect(page).toHaveURL("/");
 
@@ -12,13 +13,13 @@ test("alice signs in and out", async ({ page }) => {
   expect(session).toMatchObject({ httpOnly: true, sameSite: "Lax" });
   await chooseName(page, "Lapulapu");
   await page.reload();
-  await expect(page.getByRole("navigation").getByText("Lapulapu")).toBeVisible();
+  await screenReady(page.getByRole("navigation").getByText("Lapulapu"), "the name of the player");
 
   await page.getByRole("button", { name: "Sign out" }).click();
   // Keycloak asks before it ends its own session.
   await page.getByRole("button", { name: "Logout" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await screenReady(page.getByRole("link", { name: "Continue with Google" }), "the way to sign in");
 });
 
 test("signing out while the page still asks for the matches leaves no failed request", async ({
@@ -50,14 +51,14 @@ test("signing out while the page still asks for the matches leaves no failed req
   await held.promise;
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("button", { name: "Logout" }).click();
-  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await screenReady(page.getByRole("link", { name: "Continue with Google" }), "the way to sign in");
 });
 
 test("a provider that is not set up leads to the ordinary login page", async ({ page }) => {
   await withoutProvider(page, "google");
   await page.goto("/");
   await page.getByRole("link", { name: "Continue with Google" }).click();
-  await expect(page.getByLabel("Username or email")).toBeVisible();
+  await screenReady(page.getByLabel("Username or email"), "the login page");
 });
 
 // Keep this the only test of carol: it deletes her account.
@@ -78,6 +79,7 @@ test("carol takes her data and deletes her account", async ({ page }) => {
   await page.getByRole("button", { name: "Save alerts" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.reload();
+  await screenReady(email, "the account");
   await expect(email.getByLabel("Sieges of your towns")).toBeChecked();
   await expect(page.getByLabel("Until")).toHaveValue("07:00");
 
@@ -95,7 +97,7 @@ test("carol takes her data and deletes her account", async ({ page }) => {
   await page.getByRole("button", { name: "Logout" }).click();
   await expect(page).toHaveURL("/");
   await signIn(page, "carol");
-  await expect(page.getByRole("heading", { name: "Choose your name" })).toBeVisible();
+  await screenReady(page.getByRole("heading", { name: "Choose your name" }), "the first page");
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -106,7 +108,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await withoutProvider(page, "google");
     await page.goto("/");
     const google = page.getByRole("link", { name: "Continue with Google" });
-    await expect(google).toBeVisible();
+    await screenReady(google, "the way to sign in");
     await page.keyboard.press("Tab"); // The link that skips to the content.
     await page.keyboard.press("Tab");
     await expect(google).toBeFocused();
@@ -114,6 +116,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(background).toBe(colorScheme === "dark" ? "rgb(22, 25, 29)" : "rgb(250, 247, 240)");
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("Username or email")).toBeVisible();
+    await screenReady(page.getByLabel("Username or email"), "the login page");
   });
 }

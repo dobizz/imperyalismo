@@ -6,6 +6,7 @@ import { OrderKind, UnitEnd } from "../../web/src/net/gen/imperyalismo/v1/server
 import { expect as baseExpect, test } from "./fixtures";
 import { drawFrames, forgetFrames, frameCost, measureFrames } from "./frameCost";
 import { HOME, ID, playServer, snapshot } from "./playServer";
+import { mapReady } from "./ready";
 
 // A made-up server sends the views of a battle, because a real one of this size takes hours to set up.
 // See fog.spec.ts for how the map draws them.
@@ -126,7 +127,7 @@ async function openBattle(page: Page, units: SentUnit[]) {
   const first = () => snapshot({ units, warfare: WAR, tick, sequence }, SIGHT, plain);
   const server = await playServer(page, first);
   await page.goto(`/match/${ID}`);
-  await expect(page.getByLabel("Minimap")).toBeVisible();
+  await mapReady(page);
   return {
     /** Sends the next view. */
     next(changes: Delta = {}) {

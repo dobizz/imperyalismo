@@ -1,5 +1,6 @@
 import { chooseName, expect, signIn, test } from "./fixtures";
 import { button, press, reach, use } from "./keys";
+import { calmLoadedMap } from "./tour";
 
 // A real match with the keyboard alone. A started match counts towards the limit of its player for good, so this runs on
 // the server of the tutorial, where alice does nothing else.
@@ -27,6 +28,7 @@ test("a player creates a match, starts it and leaves it", async ({ page, baseURL
   await expect(page.getByRole("heading", { name })).toBeFocused();
   await use(page, button(page, /^Start/));
   await expect(page).toHaveURL(/\/match\//, { timeout: 30_000 });
+  await calmLoadedMap(page);
   await use(page, button(page, "Leave match…"));
   // The dialog keeps the focus, and Escape gives it back.
   await expect(button(page, "Keep playing")).toBeFocused();

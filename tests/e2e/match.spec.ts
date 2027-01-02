@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { mapReady, screenReady } from "./ready";
+import { calmLoadedMap } from "./tour";
 
-const loading = (page: Page) => page.getByRole("status");
 const canvas = (page: Page) => page.locator("canvas");
 const home = (page: Page) => page.getByRole("heading", { name: "Imperyalismo" });
 
@@ -27,13 +28,13 @@ async function openHome(page: Page) {
     window.history.back();
   });
   await expect(page).toHaveURL("/");
-  await expect(home(page)).toBeVisible();
+  await screenReady(home(page), "the home page");
 }
 
 test("a match runs in one canvas that fills the page", async ({ page }) => {
   await page.goto("/match");
+  await calmLoadedMap(page);
   await expect(canvas(page)).toHaveCount(1);
-  await expect(loading(page)).toHaveCount(0);
   expect(await canvas(page).boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
 });
 
@@ -51,8 +52,7 @@ test("entering and leaving a match 20 times leaves nothing behind", async ({ pag
   await openHome(page);
   for (let i = 0; i < 20; i++) {
     await page.goForward();
-    await expect(canvas(page)).toHaveCount(1);
-    await expect(loading(page)).toHaveCount(0);
+    await mapReady(page);
     await page.goBack();
     await expect(home(page)).toBeVisible();
     await expect(canvas(page)).toHaveCount(0);
@@ -79,8 +79,7 @@ test("leaving a match while it is still starting leaves nothing behind", async (
   }
   await expect(home(page)).toBeVisible();
   await page.goForward();
-  await expect(canvas(page)).toHaveCount(1);
-  await expect(loading(page)).toHaveCount(0);
+  await mapReady(page);
   expect(await page.evaluate(() => window.mostCanvases)).toBe(1);
 });
 
@@ -107,6 +106,6 @@ test("only a match downloads Phaser", async ({ page }) => {
     window.history.pushState(null, "", "/match");
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  await expect(canvas(page)).toHaveCount(1);
+  await mapReady(page);
   expect(await loadedPhaser()).toBe(true);
 });

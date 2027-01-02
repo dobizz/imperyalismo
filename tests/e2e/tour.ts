@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { nationsByLength, signIn } from "./fixtures";
 import { ID, playServer } from "./playServer";
+import { mapReady, screenReady } from "./ready";
 import { PROVINCES, richChat, richReport, richView } from "./richView";
 
 // Every screen, panel and dialog of the client, full of data, for the tests that look at all of them. The game data comes
@@ -313,7 +314,7 @@ async function answer(page: Page, changes: Record<string, unknown> = {}) {
 
 const go = (path: string) => async (page: Page) => {
   await page.goto(path);
-  await page.locator("main h2, main.shell p").first().waitFor();
+  await screenReady(page.locator("main h2, main.shell p").first(), `the page ${path}`);
 };
 
 /** With everything unfolded that a player can unfold. */
@@ -335,7 +336,7 @@ async function guidePage(page: Page) {
 /** A match that no server can run since the game was updated. One that was starting never asks for a socket. */
 async function suspendedMatch(page: Page) {
   await page.goto(`/match/${SUSPENDED}`);
-  await page.locator(".match-bar [role=status]").first().waitFor();
+  await screenReady(page.locator(".match-bar [role=status]").first(), "the match bar");
 }
 
 /** The pages outside a match. */
@@ -414,12 +415,11 @@ export async function enterMatch(page: Page, { id = ID, language = "" } = {}) {
     route.fulfill({ json: ANSWERS[`/api/matches/${ID}`] }),
   );
   await page.goto(`/match/${id}`);
-  await page.locator("canvas").first().waitFor();
+  await mapReady(page);
   await page
     .locator('[data-guide^="panel "]')
     .nth(PANELS.length - 1)
     .waitFor();
-  await page.locator('[data-testid="minimap-view"]').first().waitFor({ timeout: 60_000 });
   server.send(richChat(WRITTEN.words));
   return server;
 }
@@ -437,7 +437,7 @@ export const calmMap = (page: Page) =>
 
 /** The same, once the map of a match is there. A page that is loaded again draws as often as before, so call it again. */
 export async function calmLoadedMap(page: Page) {
-  await page.locator('[data-testid="minimap-view"]').first().waitFor({ timeout: 60_000 });
+  await mapReady(page);
   await calmMap(page);
 }
 
@@ -546,7 +546,7 @@ export async function tourTutorial(page: Page, look: Look, language = "") {
     await buttons.first().click();
   }
   await page.goto("/match");
-  await page.locator(".minimap").waitFor();
+  await mapReady(page);
   await look("the map of the world");
 }
 

@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { screenReady } from "./ready";
 
 export { expect };
 
@@ -35,13 +36,13 @@ export async function signIn(page: Page, username: "alice" | "bob" | "carol") {
   await page.getByLabel("Username or email").fill(username);
   await page.getByLabel("Password", { exact: true }).fill("password");
   await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await screenReady(page.getByRole("button", { name: "Sign out" }), "the button to sign out");
 }
 
 /** Gives a player a name, unless an earlier test on the same database has done so. */
 export async function chooseName(page: Page, name: string) {
   const nav = page.getByRole("navigation");
-  await expect(nav).toBeVisible();
+  await screenReady(nav, "the navigation");
   if (await nav.getByText("New player").isVisible()) {
     await page.getByLabel("Name", { exact: true }).fill(name);
     await page.getByRole("button", { name: "Save name" }).click();

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { chooseName, expect, signIn, test } from "./fixtures";
 import { another, call, giveAgentAccess } from "./players";
+import { screenReady } from "./ready";
 
 // A player lets an agent play, pauses it and takes it back. The others see that one may play, and nothing else.
 
@@ -57,6 +58,7 @@ test("alice lets an agent play, and bob sees only that she may", async ({
 
   await giveAgentAccess(alice);
   await alice.reload();
+  await screenReady(alice.getByLabel("Address for agents"), "the page for agents");
   await expect(alice.getByLabel("Address for agents")).toHaveValue(/^http.*\/mcp$/);
   await expect(alice.getByLabel("Client ID")).toHaveValue(AGENT);
   const match = alice.getByRole("article", { name: "With agents" });
@@ -65,7 +67,7 @@ test("alice lets an agent play, and bob sees only that she may", async ({
   await match.getByLabel("For how long?").selectOption("7 days");
   await bob.goto(`/lobby/${id}`);
   const seat = bob.getByRole("listitem").filter({ hasText: "Lapulapu" });
-  await expect(seat).toBeVisible();
+  await screenReady(seat, "the match");
   await expect(bob.getByText(LABEL)).toHaveCount(0);
 
   await match.getByRole("button", { name: "Allow this agent" }).click();
@@ -78,6 +80,7 @@ test("alice lets an agent play, and bob sees only that she may", async ({
   await expect(match.getByText("It is paused.")).toBeVisible();
   // Bob does not learn of the pause, on a page that has just asked.
   await bob.reload();
+  await screenReady(seat, "the match");
   await expect(seat.getByText(LABEL)).toBeVisible();
   await match.getByRole("button", { name: `Resume ${AGENT}` }).click();
   await expect(match.getByText("It may play now.")).toBeVisible();

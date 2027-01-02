@@ -1,5 +1,6 @@
 import { chooseName, expect, nationsByLength, signIn, test } from "./fixtures";
 import { look } from "./look";
+import { screenReady } from "./ready";
 
 test("every good, nation, technology, event and topic has a page with an address", async ({
   page,
@@ -39,6 +40,7 @@ test("every good, nation, technology, event and topic has a page with an address
     [`/encyclopedia/nation/${(await nationsByLength(page))[0].key}`, ""],
   ] as const) {
     await page.goto(path);
+    await screenReady(page.getByRole("article"), `the page ${path}`);
     const heading = page.getByRole("heading", { level: 2 });
     await expect(heading).not.toHaveText("There is no such page");
     await expect(page.getByRole("article")).toContainText("ources");
