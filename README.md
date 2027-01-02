@@ -45,6 +45,8 @@ To check a stored match against the hashes that were recorded while it ran, run 
 
 If a server has paused a match because its goods or money did not add up, follow the [runbook for paused matches](docs/runbooks/paused-match.md).
 
+If you change a game rule or anything in `content/`, or pull such a change, your local matches that have started are suspended. They began with other rules, so the server leaves them alone. Its log says so once, with `matches are suspended`, and the game says it when you open one. Matches in the lobby are not affected. To play on, go back to the commit from before. To be rid of them, run `cd server && go run ./cmd/admin suspended` for the list and `go run ./cmd/admin end MATCH_ID` for each. See the [runbook for suspended matches](docs/runbooks/suspended-match.md).
+
 To send alerts by email, follow the [runbook for alerts](docs/runbooks/alerts.md).
 
 To sign in with Google or Microsoft, follow the [identity runbook](docs/runbooks/identity.md).

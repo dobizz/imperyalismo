@@ -105,6 +105,7 @@ CREATE TABLE matches (
   created_at       timestamptz NOT NULL DEFAULT now(),
   started_at       timestamptz,
   finished_at      timestamptz,
+  suspended_since  timestamptz,                                    -- a server found it without one that can run it, see "Matches of other rules" in architecture.md
   winner_seat      smallint CHECK (winner_seat BETWEEN 1 AND 16),  -- NULL while the match goes on, or if nobody won
   finished_tick    bigint CHECK (finished_tick > 0),
   ended_by         text CHECK (ended_by IN ('time', 'last_nation', 'nobody')),
@@ -117,6 +118,7 @@ CREATE TABLE matches (
   CONSTRAINT matches_cleared_check CHECK (cleared_at IS NULL OR (status = 'finished' AND finished_at IS NOT NULL))
 );
 CREATE INDEX matches_status_idx ON matches (status, created_at DESC);
+CREATE INDEX matches_suspended_idx ON matches (suspended_since) WHERE suspended_since IS NOT NULL;
 CREATE INDEX matches_uncleared_idx ON matches (finished_at) WHERE status = 'finished' AND cleared_at IS NULL;
 
 CREATE TABLE match_seats (

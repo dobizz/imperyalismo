@@ -65,7 +65,7 @@ func TestMatchResults(t *testing.T) {
 	s.exec("DELETE FROM match_results")
 	s.exec("UPDATE matches SET status = 'running', winner_seat = NULL")
 
-	leases, err := s.store.ClaimMatches(t.Context(), "server", time.Minute, nil)
+	leases, err := s.store.ClaimMatches(t.Context(), "server", store.Ruleset{Version: "1", ContentHash: []byte{1}}, time.Minute, nil)
 	if err != nil || len(leases) != 1 {
 		t.Fatalf("claimed %+v, %v", leases, err)
 	}

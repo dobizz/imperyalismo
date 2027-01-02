@@ -14,6 +14,8 @@ export const tutorial = {
   learnTheGameInAShort:
     "Learn the game in a short match of your own against a computer player. A guide shows you each step. It takes about 15 minutes, is free, and counts for nothing. You can stop at any time.",
   notNow: "Not now",
+  yourTutorialIsSuspendedBecause:
+    "Your tutorial is suspended, because the game was updated after it began. It stands still and waits for the operator of the game. You can end it and begin a new one.",
   yourTutorialGoesOnYouCan:
     "Your tutorial goes on. You can come back to it for two days after it has begun.",
   continueTheTutorial: "Continue the tutorial",

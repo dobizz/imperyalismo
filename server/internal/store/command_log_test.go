@@ -25,13 +25,20 @@ func started(t *testing.T) (*store.Store, *pgxpool.Pool, store.Lease) {
 	return s, pool, leases[0]
 }
 
+// theRules are those that startMatch starts a match with.
+var theRules = store.Ruleset{Version: "7", ContentHash: []byte{2}}
+
 func claim(t *testing.T, s *store.Store, owner string, except ...store.MatchID) []store.Lease {
 	t.Helper()
-	leases, err := s.ClaimMatches(t.Context(), owner, time.Hour, except)
-	if err != nil {
-		t.Fatal(err)
+	var all []store.Lease
+	for _, rules := range []store.Ruleset{theRules, {Version: "1", ContentHash: []byte{1}}} { // Those of newMatch too.
+		leases, err := s.ClaimMatches(t.Context(), owner, rules, time.Hour, except)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, leases...)
 	}
-	return leases
+	return all
 }
 
 func startMatch(t *testing.T, s *store.Store, host store.UserID) store.MatchID {

@@ -5,6 +5,8 @@ export const match = {
   thisMatchIsNoLongerRunning: "This match is no longer running.",
   thisMatchIsPausedReloadThe:
     "This match is paused. Reload the page later to see whether it goes on.",
+  thisMatchIsSuspendedBecause:
+    "This match is suspended, because the game was updated after it began. It stands still and waits for the operator of the game. Reload the page later to see whether it goes on.",
   theGameWasOpenedAtAn: "The game was opened at an address that the server does not accept.",
   aBotPlaysYourSeatNow: "A bot plays your seat now.",
   thisMatchWasOpenedSomewhereElse: "This match was opened somewhere else.",

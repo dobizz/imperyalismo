@@ -103,7 +103,7 @@ func TestRunningMatchReportsDatabaseErrors(t *testing.T) {
 	s, pool, lease := started(t)
 	check := func(ctx context.Context) {
 		t.Helper()
-		_, claim := s.ClaimMatches(ctx, "x", 0, nil)
+		_, claim := s.ClaimMatches(ctx, "x", theRules, 0, nil)
 		_, setup := s.MatchToRun(ctx, lease.Match)
 		_, snapshot := s.SnapshotBefore(ctx, lease.Match, 1)
 		_, commands := s.CommandsAfter(ctx, lease.Match, 0)

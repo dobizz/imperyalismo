@@ -147,6 +147,31 @@ test("asks the lobby soon how it ended when the socket has not said it", async (
   vi.unstubAllGlobals();
 });
 
+test.each([
+  ["a match that had run", "running", 1],
+  ["one that never began", "starting", 0],
+] as const)("says that it is suspended: %s", async (_, status, asked) => {
+  vi.useFakeTimers();
+  const seats = [seat(1, { you: true, nation: "ming" }), seat(2)];
+  let tickets = 0;
+  vi.mocked(request).mockImplementation(async (_, path) => {
+    if (path.endsWith("/ticket")) {
+      tickets++;
+      throw new ApiError("match_suspended");
+    }
+    return path === "/api/nations" ? { nations: [] } : match({ status, suspended: true, seats });
+  });
+  render(<MatchScreen id={ID} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect([...document.querySelectorAll(".match-bar [role=status]")].map((e) => e.textContent)) //
+    .toContain(
+      "This match is suspended, because the game was updated after it began. It stands still and waits for the operator of the game. Reload the page later to see whether it goes on.",
+    );
+  expect(document.body.textContent?.match(/is suspended/g)).toHaveLength(1);
+  expect(tickets).toBe(asked);
+});
+
 test("who can still join a match goes to where they can", async () => {
   const open = vi.spyOn(MatchStore.prototype, "open").mockImplementation(() => {});
   vi.mocked(request).mockImplementation(async (_, path) =>

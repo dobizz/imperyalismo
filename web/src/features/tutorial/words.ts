@@ -17,6 +17,7 @@ export const OFFER = {
   text: t("tutorial.learnTheGameInAShort"),
   later: t("tutorial.notNow"),
   running: t("tutorial.yourTutorialGoesOnYouCan"),
+  suspended: t("tutorial.yourTutorialIsSuspendedBecause"),
   proceed: t("tutorial.continueTheTutorial"),
   end: t("tutorial.endTheTutorial"),
 } as const;

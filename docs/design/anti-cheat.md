@@ -675,12 +675,13 @@ Every command of `cmd/admin` that changes something writes an event in the same 
 
 | Command | `action` | `target` | `details` |
 | --- | --- | --- | --- |
+| `end` | `match.end` | `none` | `match`, and `tick`, the last one that it is known to have reached. Only for a [suspended](architecture.md#matches-of-other-rules) match |
 | `grant` | `entitlement.grant` | The account | `key`, `source`, `starts_at` and `ends_at` of the row in `entitlements`. `ends_at` is null for ever. `item` is null, except for a cosmetic item |
 | `resume` | `match.resume` | `none` | `match`, and `tick`, the one that went wrong. What did not add up is secret and stays in `match_pauses` |
 | `role` | `role.set` | The account | `role` |
 
 - **They do not say who the operator was.** An operator has no account, so `actor_id` is null. The name of the user or the computer would prove nothing, because whoever can run the command can choose it, and it would be personal data that nobody can delete.
-- **`paused` writes none,** because it changes nothing.
+- **`paused` and `suspended` write none,** because they change nothing.
 - **What a player buys** is not an admin action. Its record is the sale, in `checkouts`, `purchases` and `subscriptions`.
 - `TestEveryChangeIsInTheAuditTrail` in `cmd/admin` runs every command, also without a working audit trail, and compares all tables before and after. A new command has to be added to it, or it fails.
 

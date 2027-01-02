@@ -108,7 +108,12 @@ func TestIssueTicket(t *testing.T) {
 	s.exec(t, "UPDATE matches SET status = 'paused'")
 	want("paused", "alice", id, http.StatusConflict, "match_paused")
 	want("somebody else's paused match", "mallory", id, http.StatusNotFound, "not_found")
-	s.exec(t, "UPDATE matches SET status = 'running'")
+	for _, status := range []string{"starting", "running"} {
+		s.exec(t, "UPDATE matches SET suspended_since = now() - interval '1 hour', status = '"+status+"'")
+		want("suspended while "+status, "alice", id, http.StatusConflict, "match_suspended")
+		want("somebody else's suspended match", "mallory", id, http.StatusNotFound, "not_found")
+	}
+	s.exec(t, "UPDATE matches SET suspended_since = NULL")
 	want("signed out", "", id, http.StatusUnauthorized, "not_signed_in")
 	want("somebody else's match", "mallory", id, http.StatusNotFound, "not_found")
 	want("missing match", "alice", missing, http.StatusNotFound, "not_found")

@@ -32,7 +32,14 @@ const seats = [
 const match = (id: string, changes = {}) => ({
   ...{ id, name: WRITTEN.match, host: WRITTEN.player, is_host: true, status: "lobby" },
   ...{ duration_days: 14, max_seats: 6, seats_taken: 4, bots: 1, private: true, tutorial: false },
-  ...{ late_join: false, winner: null, ended_by: null, invite_code: "ABCD2345", seats },
+  ...{
+    late_join: false,
+    suspended: false,
+    winner: null,
+    ended_by: null,
+    invite_code: "ABCD2345",
+    seats,
+  },
   ...changes,
 });
 const other = (digit: number) => ID.replace(/.$/, String(digit));
@@ -40,6 +47,7 @@ const OPEN = other(1);
 const OVER = other(2);
 const LOST = other(3);
 const TUTORIAL = other(4);
+const SUSPENDED = other(5);
 
 const sanction = (changes = {}) => ({
   ...{ id: "s1", kind: "warning", reason: WRITTEN.words, starts_at: NOW, ends_at: null },
@@ -149,6 +157,7 @@ const ANSWERS: Record<string, unknown> = {
     mine: [
       match(ID, { status: "running" }),
       match(OPEN),
+      match(SUSPENDED, { status: "starting", suspended: true }),
       match(TUTORIAL, { status: "running", tutorial: true }),
     ],
     open: [match(LOST, { is_host: false, host: null, duration_days: null, private: false })],
@@ -156,6 +165,7 @@ const ANSWERS: Record<string, unknown> = {
   },
   [`/api/matches/${ID}`]: match(ID, { status: "running" }),
   [`/api/matches/${OPEN}`]: match(OPEN),
+  [`/api/matches/${SUSPENDED}`]: match(SUSPENDED, { status: "starting", suspended: true }),
   [`/api/matches/${OVER}`]: match(OVER, { status: "finished", winner: 1, ended_by: "time" }),
   [`/api/matches/${LOST}`]: match(LOST, {
     status: "running",
@@ -322,11 +332,19 @@ async function guidePage(page: Page) {
   await page.locator("main pre").last().waitFor();
 }
 
+/** A match that no server can run since the game was updated. One that was starting never asks for a socket. */
+async function suspendedMatch(page: Page) {
+  await page.goto(`/match/${SUSPENDED}`);
+  await page.locator(".match-bar [role=status]").first().waitFor();
+}
+
 /** The pages outside a match. */
 export const PAGES: readonly Screen[] = [
   { name: "lobby", open: go("/") },
   { name: "new match", open: go("/lobby/new") },
   { name: "match before its start", open: go(`/lobby/${OPEN}`) },
+  { name: "suspended match", open: go(`/lobby/${SUSPENDED}`) },
+  { name: "entering a suspended match", open: suspendedMatch },
   { name: "account", open: go("/account") },
   { name: "store", open: go("/store?checkout=a") },
   { name: "agents", open: agentsPage },

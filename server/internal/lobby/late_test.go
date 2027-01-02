@@ -74,6 +74,7 @@ func TestJoinLateIsRefused(t *testing.T) {
 		{"too late", "UPDATE matches SET current_tick = 302400 WHERE id = $1", "", ErrMatchClosed, true},
 		{"starting", "UPDATE matches SET status = 'starting' WHERE id = $1", "", ErrMatchClosed, true},
 		{"paused", "UPDATE matches SET status = 'paused' WHERE id = $1", "", ErrMatchClosed, true},
+		{"suspended", "WITH stopped AS (DELETE FROM match_leases WHERE match_id = $1) UPDATE matches SET suspended_since = now() - interval '1 hour' WHERE id = $1", "", ErrMatchClosed, true},
 		{"finished", "UPDATE matches SET status = 'finished' WHERE id = $1", "", ErrMatchClosed, true},
 		{"no bot in the game", "UPDATE match_seats SET eliminated_tick = 1, elimination = 'military' WHERE match_id = $1 AND controller = 'bot'", "", ErrMatchFull, true},
 		{"too many matches", "UPDATE matches SET current_tick = 5 WHERE id = $1", busy, ErrTooManyMatches, false},

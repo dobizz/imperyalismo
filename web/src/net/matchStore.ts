@@ -58,6 +58,8 @@ export type EndReason =
   | "over"
   | "not-running"
   | "paused"
+  /** The game was updated since the match began, and no server can run it now. */
+  | "suspended"
   | "refused"
   | "seat-taken"
   | "replaced"
@@ -152,6 +154,7 @@ const REFUSALS = new Map<string, EndReason>([
   ["not_found", "no-seat"],
   ["match_not_running", "not-running"],
   ["match_paused", "paused"],
+  ["match_suspended", "suspended"],
   ["eliminated", "over"],
   ["match_over", "over"],
   ["foreign_origin", "refused"],

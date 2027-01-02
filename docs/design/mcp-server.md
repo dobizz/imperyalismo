@@ -135,7 +135,7 @@ This table is complete, and a test compares it with the server: a tool that is n
 | --- | --- | --- |
 | `whoami` | `game:read` | The [marked](#text-by-other-people) name of the player, what the login allows, and `client_id`, the name that the player needs to allow this agent |
 | `get_grant` | `game:read` | For a match: the number of the seat, what the agent may do there, and until when |
-| `list_matches` | `game:read` | The matches with a grant of this agent that counts now: ID, status, tutorial, nation and number of the seat, scopes, end. With `names` also the [marked](#text-by-other-people) name of each |
+| `list_matches` | `game:read` | The matches with a grant of this agent that counts now: ID, status, whether it is [suspended](architecture.md#matches-of-other-rules), tutorial, nation and number of the seat, scopes, end. With `names` also the [marked](#text-by-other-people) name of each |
 | `get_nation_overview` | `game:read` | One part of the nation. `economy`: finances, administration, transport, stock, flows, unrest and hunger by province, sieges, occupations, blockades. The others are `technology`, `recruitment`, `espionage`, `standing_orders` and `history` |
 | `get_map_region` | `game:read` | Known hexes, towns, all units in sight and units seen last in an area, by column and row or around a province |
 | `list_units` | `game:read` | The nation's own units |
@@ -175,7 +175,7 @@ Every tool about a match gets the whole view of the seat from the running match,
 - **`list_matches`** reads the database, with the same condition as the check of a grant.
 - **`get_rules`** has the bytes that the website gives to browsers, and nothing of a match.
 
-If a match does not run on this server, because it is in the lobby, paused or on another one, a tool says that it is not running now. It says so only after the grant was found, and `list_matches` has the status anyway. A seat that is lost or whose game is over gets the answer for a missing grant.
+If a match does not run on this server, because it is in the lobby, paused, suspended or on another one, a tool says that it is not running now. It says so only after the grant was found, and `list_matches` has the status anyway. A seat that is lost or whose game is over gets the answer for a missing grant.
 
 ### The form of an answer
 

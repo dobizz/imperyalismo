@@ -244,7 +244,7 @@ These codes are for whoever writes the program: 403 `foreign_origin`, 413 `too_l
 | “No such match, or the player does not allow this agent to play in it. The player can change that in the game, on the page AI agents.” | Look at the page **AI agents**. Is the agent allowed in this match, under the name that `whoami` gives as `client_id`? Is it paused, or is its time over? |
 | `list_matches` answers with an empty list | The same. A pause and an end that has passed look like this too |
 | “The player has not allowed this in this match. It needs game:economy.” | Open what you have allowed on the page, and tick more |
-| “The match is not running now. The tool list_matches has its status.” | The match is still in the lobby, or it is paused. Wait until it runs |
+| “The match is not running now. The tool list_matches has its status.” | The match is still in the lobby, or it is paused or suspended. Wait until it runs |
 | `not_able` | Your nation lacks goods, money or a technology, or is at a limit |
 | `invalid_target` | The target does not exist, is not yours, is not known to you, or has no place for this. The game does not say which |
 | `malformed` | The order makes no sense in any match. The agent should look at `get_rules` |

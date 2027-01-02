@@ -71,6 +71,8 @@ func TestUsage(t *testing.T) {
 		{"grant", "u", "nation_pick"},
 		{"paused", "now"},
 		{"resume"},
+		{"suspended", "now"},
+		{"end"},
 		{"role", "u"},
 		{"role", "u", "owner"},
 	} {
@@ -146,6 +148,44 @@ func TestPausedAndResume(t *testing.T) {
 	}
 }
 
+func TestSuspendedAndEnd(t *testing.T) {
+	t.Parallel()
+	pool := storetest.New(t)
+	admin := func(args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(t.Context(), args, &out, pool.Config().ConnString())
+		return out.String(), err
+	}
+	if got, err := admin("suspended"); err != nil || got != "0 suspended\n" {
+		t.Errorf("suspended = %q, %v", got, err)
+	}
+	suspendMatch(t, pool)
+	if got, err := admin("suspended"); err != nil || !strings.HasPrefix(got, suspendedMatch+" suspended at tick 900 since ") ||
+		!strings.HasSuffix(got, ": it needs rules 1 with content 0a\n1 suspended\n") {
+		t.Errorf("suspended = %q, %v", got, err)
+	}
+	if got, err := admin("end", suspendedMatch); err != nil || got != "ended "+suspendedMatch+"\n" {
+		t.Errorf("end = %q, %v", got, err)
+	}
+	if got, err := admin("suspended"); err != nil || got != "0 suspended\n" {
+		t.Errorf("then suspended = %q, %v", got, err)
+	}
+	if _, err := admin("end", suspendedMatch); !errors.Is(err, store.ErrNotSuspended) {
+		t.Errorf("a second end: %v", err)
+	}
+}
+
+const suspendedMatch = "00000000-0000-4000-8000-00000000000b"
+
+func suspendMatch(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO matches (id, name, status, ruleset_version, content_hash, seed, current_tick, suspended_since)
+		VALUES ($1, 'Old', 'running', '1', '\x0a', '0123456789abcdef', 900, now() - interval '1 hour')`, suspendedMatch); err != nil {
+		t.Fatal(err)
+	}
+}
+
 const pausedMatch = "00000000-0000-4000-8000-00000000000a"
 
 func pauseMatch(t *testing.T, pool *pgxpool.Pool) {
@@ -189,10 +229,12 @@ func TestEveryChangeIsInTheAuditTrail(t *testing.T) {
 		args    func(user string) []string
 		changes bool
 	}{
-		"grant":  {func(user string) []string { return []string{user, "nation_pick", "30"} }, true},
-		"paused": {func(string) []string { return nil }, false},
-		"resume": {func(string) []string { return []string{strings.ToUpper(pausedMatch)} }, true},
-		"role":   {func(user string) []string { return []string{user, store.RoleModerator} }, true},
+		"grant":     {func(user string) []string { return []string{user, "nation_pick", "30"} }, true},
+		"end":       {func(string) []string { return []string{strings.ToUpper(suspendedMatch)} }, true},
+		"suspended": {func(string) []string { return nil }, false},
+		"paused":    {func(string) []string { return nil }, false},
+		"resume":    {func(string) []string { return []string{strings.ToUpper(pausedMatch)} }, true},
+		"role":      {func(user string) []string { return []string{user, store.RoleModerator} }, true},
 	}
 	for name := range commands {
 		if !strings.Contains(errUsage.Error(), "\n  "+name+" ") {
@@ -211,6 +253,7 @@ func TestEveryChangeIsInTheAuditTrail(t *testing.T) {
 				t.Fatal(err)
 			}
 			pauseMatch(t, pool)
+			suspendMatch(t, pool)
 			exec := func(sql string) {
 				t.Helper()
 				if _, err := pool.Exec(t.Context(), sql); err != nil {
@@ -237,10 +280,14 @@ func TestEveryChangeIsInTheAuditTrail(t *testing.T) {
 			if changed := !maps.Equal(contents(t, pool), before); changed != example.changes {
 				t.Errorf("changed something: %v, want %v", changed, example.changes)
 			}
+			about := pausedMatch
+			if name == "end" {
+				about = suspendedMatch
+			}
 			var events, right int
 			if err := pool.QueryRow(t.Context(), `
 				SELECT count(*), count(*) FILTER (WHERE actor_id IS NULL AND (target = 'user:' || $1::text OR target = 'none' AND details->>'match' = $2))
-				FROM audit_events`, string(user.ID), pausedMatch).Scan(&events, &right); err != nil {
+				FROM audit_events`, string(user.ID), about).Scan(&events, &right); err != nil {
 				t.Fatal(err)
 			}
 			want := 0

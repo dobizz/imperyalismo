@@ -21,6 +21,8 @@ export interface Summary {
   tutorial: boolean;
   /** It runs, and a player can still take over a nation of a computer player. */
   late_join: boolean;
+  /** The game was updated since it began, so it stands still until the operator does something. */
+  suspended: boolean;
 }
 
 /** How a nation lost the game. */

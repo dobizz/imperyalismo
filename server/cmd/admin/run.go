@@ -18,6 +18,8 @@ var errUsage = errors.New(`usage: admin COMMAND
   grant USER_ID KEY DAYS   give a player a paid right
     KEY   nation_pick, infinite_match or mcp_access
     DAYS  1 to 3650, or "forever"
+  end MATCH_ID             end a match that is suspended, for good and without results, see docs/runbooks/suspended-match.md
+  suspended                list the matches that wait for a server with their rules or game data
   paused                   list the matches that a server paused, and why. This is secret
   resume MATCH_ID          let a paused match go on, see docs/runbooks/paused-match.md
   role USER_ID ROLE        make an account a player, a moderator or an admin, see docs/runbooks/moderation.md`)
@@ -38,6 +40,18 @@ var commands = map[string]func(args []string) (action, error){
 		return func(ctx context.Context, s *store.Store, out io.Writer) error {
 			return grant(ctx, s, args[0], args[1], lasting, args[2], out)
 		}, err
+	},
+	"end": func(args []string) (action, error) {
+		if len(args) != 1 {
+			return nil, errUsage
+		}
+		return func(ctx context.Context, s *store.Store, out io.Writer) error { return end(ctx, s, args[0], out) }, nil
+	},
+	"suspended": func(args []string) (action, error) {
+		if len(args) != 0 {
+			return nil, errUsage
+		}
+		return suspended, nil
 	},
 	"paused": func(args []string) (action, error) {
 		if len(args) != 0 {
@@ -110,6 +124,29 @@ func paused(ctx context.Context, s *store.Store, out io.Writer) error {
 		}
 	}
 	_, err = fmt.Fprintf(out, "%d paused\n", len(list))
+	return err
+}
+
+func suspended(ctx context.Context, s *store.Store, out io.Writer) error {
+	list, err := s.SuspendedMatches(ctx)
+	if err != nil {
+		return err
+	}
+	for _, m := range list {
+		if _, err := fmt.Fprintf(out, "%s suspended at tick %d since %s: it needs rules %s with content %x\n",
+			m.ID, m.Tick, m.Since.UTC().Format(time.RFC3339), m.Needs.Version, m.Needs.ContentHash); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintf(out, "%d suspended\n", len(list))
+	return err
+}
+
+func end(ctx context.Context, s *store.Store, id string, out io.Writer) error {
+	if err := s.EndSuspendedMatch(ctx, store.MatchID(id)); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintf(out, "ended %s\n", id)
 	return err
 }
 

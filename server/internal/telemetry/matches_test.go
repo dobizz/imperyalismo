@@ -16,6 +16,9 @@ func TestLedgerMismatchNamesMatchAndTick(t *testing.T) {
 		}
 	}
 	want("match_ledger_mismatches_total 0", true) // From the start, so that an alert sees the first one.
+	want("matches_suspended 0", true)
+	x.Suspended(3)
+	want("matches_suspended 3", true)
 	x.Mismatch("a", 600)
 	x.Mismatch("b", 900)
 	want("match_ledger_mismatches_total 2", true)

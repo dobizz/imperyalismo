@@ -545,13 +545,14 @@ func (a area) cut(view *pb.ViewSnapshot) *pb.ViewSnapshot {
 type place struct {
 	MatchID string `json:"match_id"`
 	// Name was written by a player, so it may say anything. It is there only for an agent that asks for it.
-	Name     *untrusted `json:"untrusted_match_name,omitempty"`
-	Status   string     `json:"status"`
-	Tutorial bool       `json:"tutorial"`
-	SeatNo   int        `json:"seat_no"`
-	Nation   string     `json:"nation"`
-	Scopes   []string   `json:"scopes"`
-	EndsAt   *time.Time `json:"ends_at"`
+	Name      *untrusted `json:"untrusted_match_name,omitempty"`
+	Status    string     `json:"status"`
+	Suspended bool       `json:"suspended"`
+	Tutorial  bool       `json:"tutorial"`
+	SeatNo    int        `json:"seat_no"`
+	Nation    string     `json:"nation"`
+	Scopes    []string   `json:"scopes"`
+	EndsAt    *time.Time `json:"ends_at"`
 }
 
 func matchesSchema() map[string]any {
@@ -560,6 +561,7 @@ func matchesSchema() map[string]any {
 			"match_id":             text("the ID for the other tools"),
 			"untrusted_match_name": marked("what the host has called the match, if the argument names is true"),
 			"status":               map[string]any{"type": "string", "enum": []string{store.StatusLobby, store.StatusStarting, store.StatusRunning, store.StatusPaused}},
+			"suspended":            map[string]any{"type": "boolean", "description": "the match stands still because the game was updated, until the operator does something, whatever its status"},
 			"tutorial":             map[string]any{"type": "boolean"},
 			"seat_no":              whole("the number of the player's seat"),
 			"nation":               text("the key of the player's nation, empty as long as there is none"),
@@ -584,7 +586,7 @@ func (s *Server) listMatches(ctx context.Context, from *caller, in matchesCall) 
 			if in.Names {
 				name = mark(p.Name, byHost, mostMatchName)
 			}
-			return place{string(p.Match), name, p.Status, p.Tutorial, p.No, p.Nation, common(from.scopes, p.Scopes), p.EndsAt}
+			return place{string(p.Match), name, p.Status, p.Suspended, p.Tutorial, p.No, p.Nation, common(from.scopes, p.Scopes), p.EndsAt}
 		}})
 	}
 	out := map[string]any{"matches": []any{}}

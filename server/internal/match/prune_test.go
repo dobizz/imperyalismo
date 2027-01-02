@@ -106,7 +106,7 @@ func newLongMatch(t *testing.T) *longMatch {
 	pool, id := storedMatch(t)
 	m := &longMatch{t: t, pool: pool, store: store.New(pool)}
 	m.exec("UPDATE matches SET duration_days = NULL, end_tick = NULL")
-	leases, err := m.store.ClaimMatches(t.Context(), "first", time.Hour, nil)
+	leases, err := m.store.ClaimMatches(t.Context(), "first", endlessGames(t).id(), time.Hour, nil)
 	if err != nil || len(leases) != 1 || leases[0].Match != id {
 		t.Fatalf("leases %+v, %v", leases, err)
 	}

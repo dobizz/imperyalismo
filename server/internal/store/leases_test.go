@@ -61,7 +61,7 @@ func TestOnlyOneServerGetsAMatch(t *testing.T) {
 	claimed := make([]int, 8)
 	for i := range claimed {
 		wg.Go(func() {
-			leases, err := s.ClaimMatches(t.Context(), "someone", time.Hour, nil)
+			leases, err := s.ClaimMatches(t.Context(), "someone", theRules, time.Hour, nil)
 			if err != nil {
 				t.Error(err)
 			}

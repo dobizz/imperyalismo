@@ -71,6 +71,8 @@ type Match struct {
 	EndedBy string
 	// Young says that the match runs and has not yet lasted so long that nobody can join it any more.
 	Young bool
+	// Suspended says that the match stands still until a server with its rules runs it. The game was updated since it began.
+	Suspended bool
 	// Seats are the taken seats in order of their number.
 	Seats []Seat `db:"-"`
 }
@@ -275,9 +277,9 @@ func (s *Store) InvitedMatch(ctx context.Context, inviteCode string) (MatchID, e
 	return id, wrap("find invited match", err)
 }
 
-// isYoung holds for a match m that runs and has not lasted for a tenth of its length. A match without an end counts as one of
+// isYoung holds for a match m that runs, is not suspended and has not lasted for a tenth of its length. A match without an end counts as one of
 // 30 days, whose pace it has.
-const isYoung = `(m.status = 'running' AND m.current_tick * 10 < coalesce(m.end_tick, 30 * 24 * 60 * 60 * 5))`
+const isYoung = `(m.status = 'running' AND NOT ` + isSuspended + ` AND m.current_tick * 10 < coalesce(m.end_tick, 30 * 24 * 60 * 60 * 5))`
 
 // OpenMatches lists the newest public matches that the player can join: those in the lobby with a free seat, and the young
 // ones in which a bot has a nation. Those that the player is in, has left or has looked into as a moderator are not among them,
@@ -369,7 +371,7 @@ func readMatches(ctx context.Context, q querier, rest string, args ...any) ([]Ma
 		SELECT m.id, m.name, coalesce(m.host_user_id::text, '') AS host, m.status,
 			coalesce(m.duration_days, 0) AS duration_days, m.max_seats, m.is_private AS private,
 			coalesce(m.invite_code, '') AS invite_code, m.is_tutorial AS tutorial, m.created_at, m.finished_at,
-			coalesce(m.winner_seat, 0) AS winner_seat, coalesce(m.ended_by, '') AS ended_by, `+isYoung+` AS young
+			coalesce(m.winner_seat, 0) AS winner_seat, coalesce(m.ended_by, '') AS ended_by, `+isYoung+` AS young, `+isSuspended+` AS suspended
 		FROM matches m `+rest, args...)
 	if err != nil {
 		return nil, err

@@ -113,6 +113,19 @@ test("a match in progress says what joining it means, and joining leads to the m
   expect(window.location.pathname).toBe(`/match/${ID}`);
 });
 
+test("says that a match is suspended, and why", async () => {
+  const suspended = match({ status: "running", suspended: true });
+  lists = { open: [], mine: [suspended, { ...suspended, id: "2", tutorial: true }] };
+  render(<LobbyScreen />);
+  await settle();
+  const item = part("Your matches").getByRole("listitem");
+  expect(item.textContent).toMatch(
+    /· SuspendedThis match is suspended, because the game was updated.*waits for the operator/,
+  );
+  expect(item.textContent).not.toMatch("Started");
+  expect(part("Tutorial").getByText(/Your tutorial is suspended.*begin a new one/)).toBeTruthy();
+});
+
 test("joins with a code, or says why not", async () => {
   joining = new ApiError("not_found");
   render(<LobbyScreen />);

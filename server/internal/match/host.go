@@ -70,6 +70,9 @@ type Host struct {
 	running map[store.MatchID]*Running
 	// taken holds the matches that this host works on, and those that it has given up.
 	taken map[store.MatchID]bool
+
+	// suspended has the matches of other rules that the log has told of. Only Run uses it.
+	suspended map[store.MatchID]bool
 }
 
 // Running is a match that a Host runs.
@@ -149,13 +152,16 @@ func (h *Host) Run(ctx context.Context) {
 	for {
 		claimed := h.config.Clock.Now() // Before the claim, so that the lease lasts longer than we think.
 		leases, err := h.claim(ctx)
-		if ctx.Err() == nil && (err != nil) != failing { // Not every second again.
-			failing = err != nil
-			h.config.Logger.Warn("looking for matches", "works", !failing, "error", err)
-		}
 		for _, lease := range leases {
 			h.take(lease.Match)
 			matches.Go(func() { h.host(ctx, lease, claimed) })
+		}
+		if err == nil {
+			err = h.notice(ctx)
+		}
+		if ctx.Err() == nil && (err != nil) != failing { // Not every second again.
+			failing = err != nil
+			h.config.Logger.Warn("looking for matches", "works", !failing, "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -168,7 +174,7 @@ func (h *Host) Run(ctx context.Context) {
 func (h *Host) claim(ctx context.Context) ([]store.Lease, error) {
 	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
 	defer cancel()
-	return h.config.Store.ClaimMatches(ctx, h.owner, h.config.LeaseTime, h.untouchable())
+	return h.config.Store.ClaimMatches(ctx, h.owner, h.config.Rules.id(), h.config.LeaseTime, h.untouchable())
 }
 
 func (h *Host) take(id store.MatchID) {
