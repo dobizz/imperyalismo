@@ -163,41 +163,55 @@ func removeContainers(ctx context.Context, run string) error {
 	return nil
 }
 
-// kill ends the processes of a run, and looks again until there are none, because one may just have started another.
+// stopLimit is how long kill waits for processes to stop. One that hangs in the system does not.
+const stopLimit = 10 * time.Second
+
+// kill ends the processes of a run, and looks again until there are none.
+//
+// It stops all of them first. Otherwise one may start another between the look and its end, and that one has no parent any more by
+// which it could be found.
 func kill(ctx context.Context, run string, root int) error {
+	stopUntil := time.Now().Add(stopLimit)
 	for {
-		pids, err := processes(ctx, run, root)
+		pids, moving, err := processes(ctx, run, root)
 		if err != nil {
 			return fmt.Errorf("list the processes of the run: %w", err)
 		}
 		if len(pids) == 0 {
 			return nil
 		}
+		signal, pause := syscall.SIGKILL, 50*time.Millisecond
+		if moving && time.Now().Before(stopUntil) {
+			signal, pause = syscall.SIGSTOP, time.Millisecond // To be faster than what they start.
+		}
 		for _, pid := range pids {
-			_ = syscall.Kill(pid, syscall.SIGKILL) // It may have ended by itself.
+			_ = syscall.Kill(pid, signal) // It may have ended by itself.
 		}
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("the processes %v of the run do not end", pids)
-		case <-time.After(50 * time.Millisecond):
+		case <-time.After(pause):
 		}
 	}
 }
 
-// processes returns those that have the run in their environment, the process root unless it is 0, and all that these started.
+// processes returns those that have the run in their environment, the process root unless it is 0, and all that these started. It
+// also says whether any of them is moving, which means that it is not stopped.
+//
 // macOS does not show the environment of its own programs, such as make and bash, so those are found only as relatives.
-func processes(ctx context.Context, run string, root int) ([]int, error) {
+func processes(ctx context.Context, run string, root int) (found []int, moving bool, err error) {
 	list, err := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,ppid=,stat=,command=").Output()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return find(string(list), run, root), nil
+	found, moving = find(string(list), run, root)
+	return found, moving, nil
 }
 
 // find picks the processes out of a list with the number, the parent, the state and the command with its environment.
-func find(list, run string, root int) (found []int) {
+func find(list, run string, root int) (found []int, moving bool) {
 	children := map[int][]int{}
-	running := map[int]bool{}
+	running, stopped := map[int]bool{}, map[int]bool{}
 	for line := range strings.Lines(list) {
 		fields := strings.Fields(line)
 		if len(fields) < 4 {
@@ -208,7 +222,7 @@ func find(list, run string, root int) (found []int) {
 		if err != nil || parentErr != nil || strings.HasPrefix(fields[2], "Z") {
 			continue // It has ended, and only waits for its parent.
 		}
-		running[pid] = true
+		running[pid], stopped[pid] = true, strings.HasPrefix(fields[2], "T")
 		children[parent] = append(children[parent], pid)
 		if slices.Contains(fields[3:], runVariable+"="+run) {
 			found = append(found, pid)
@@ -224,5 +238,5 @@ func find(list, run string, root int) (found []int) {
 			}
 		}
 	}
-	return found
+	return found, slices.ContainsFunc(found, func(pid int) bool { return !stopped[pid] })
 }

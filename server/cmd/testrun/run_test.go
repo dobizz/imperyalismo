@@ -407,6 +407,42 @@ func TestGuard(t *testing.T) {
 	}
 }
 
+// Each shell starts the next one and waits for it, and macOS hides what they are. One that is started while the others are killed has
+// no parent any more, and would go on unseen. On a very busy computer the last one may end before all are stopped, which is fine too.
+func TestKillMissesNoNewProcess(t *testing.T) {
+	p := newLocalPlace(t)
+	dir := t.TempDir()
+	script, count := filepath.Join(dir, "next"), filepath.Join(dir, "count")
+	if err := os.WriteFile(script, []byte(`[ "$1" -gt 40 ] || { echo "$1" > "$2"; sleep 0.03; /bin/sh "$0" $(($1 + 1)) "$2"; }; :`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		shell := exec.Command("/bin/sh", script, "0", count) //nolint:gosec // The script above.
+		if err := shell.Start(); err != nil {
+			t.Fatal(err)
+		}
+		wait.Until(t, limit, "some shells to start", func() bool {
+			text, err := os.ReadFile(count) //nolint:gosec // In the directory of the test.
+			return err == nil && strings.TrimSpace(string(text)) > "1"
+		})
+		ended := make(chan error, 1)
+		go func() { ended <- shell.Wait() }()
+		if err := kill(t.Context(), p.prefix+someRun, shell.Process.Pid); err != nil {
+			t.Fatal(err)
+		}
+		if err := wait.Receive(t, limit, "the first shell to end", ended); err == nil {
+			t.Fatal("the shells ended by themselves, so this tests nothing")
+		}
+		if left, err := exec.CommandContext(t.Context(), "pgrep", "-f", script).Output(); err == nil { //nolint:gosec // In the directory of the test.
+			t.Errorf("shells go on: %s", strings.Fields(string(left)))
+			_ = exec.CommandContext(t.Context(), "pkill", "-9", "-f", script).Run() //nolint:gosec // In the directory of the test.
+		}
+		if err := os.Remove(count); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestContainersOfARun(t *testing.T) {
 	docker := filepath.Join(t.TempDir(), "docker")
 	calls := docker + ".calls"
@@ -441,7 +477,7 @@ func TestFind(t *testing.T) {
 	const list = `
     1     0 Ss   /sbin/init
    10     1 S    gameserver IMPERYALISMO_TEST_RUN=mine HOME=/
-   11     1 S    gameserver IMPERYALISMO_TEST_RUN=mine_too HOME=/
+   11     1 T    gameserver IMPERYALISMO_TEST_RUN=mine_too HOME=/
    12     1 Z    (gameserver) IMPERYALISMO_TEST_RUN=mine
    20     1 S    make
    21    20 S    bash
@@ -454,12 +490,15 @@ func TestFind(t *testing.T) {
 		root int
 		want string
 	}{
-		{"mine", 0, "[10 30]"},
-		{"mine", 20, "[10 20 30 21 22]"},
-		{"mine", 99, "[10 30]"},
-		{"nobody", 0, "[]"},
+		{"mine", 0, "[10 30] true"},
+		{"mine", 20, "[10 20 30 21 22] true"},
+		{"mine", 99, "[10 30] true"},
+		{"mine_too", 0, "[11] false"},
+		{"mine_too", 20, "[11 20 21 22] true"},
+		{"nobody", 0, "[] false"},
 	} {
-		if got := fmt.Sprint(find(list, c.run, c.root)); got != c.want {
+		found, moving := find(list, c.run, c.root)
+		if got := fmt.Sprint(found, moving); got != c.want {
 			t.Errorf("find(%s, %d) = %s, want %s", c.run, c.root, got, c.want)
 		}
 	}

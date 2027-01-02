@@ -72,7 +72,7 @@ testrun:
 	@cd server && go build -o bin/testrun ./cmd/testrun
 
 # Lists both servers of docker-compose.yaml, or those in DATABASE_URL and TEST_DATABASE_URL.
-test-leftovers: testrun ## List old test databases and directories, also on the server with your own data. DROP=yes removes those that are left over
+test-leftovers: testrun ## List old test databases, directories and containers, also on the server with your own data. DROP=yes removes those that are left over
 	@server/bin/testrun leftovers $(if $(filter yes,$(DROP)),-drop)
 
 down: ## Stop the containers of all worktrees and keep their data, except that of tests

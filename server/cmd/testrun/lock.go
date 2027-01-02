@@ -42,10 +42,12 @@ func (p place) begin(ctx context.Context, name string) (lost <-chan error, free 
 		err = os.Mkdir(dir, 0o700)
 	}
 	if err == nil {
-		err = os.WriteFile(filepath.Join(dir, serverFile), []byte(p.server.Host), 0o600)
+		if err = os.WriteFile(filepath.Join(dir, serverFile), []byte(p.server.Host), 0o600); err != nil {
+			err = errors.Join(err, os.RemoveAll(dir))
+		}
 	}
 	if err != nil {
-		return nil, nil, errors.Join(err, os.RemoveAll(dir), conn.Close(context.WithoutCancel(ctx)))
+		return nil, nil, errors.Join(err, conn.Close(context.WithoutCancel(ctx)))
 	}
 	watch, stopWatching := context.WithCancel(context.WithoutCancel(ctx))
 	broken := make(chan error, 1)
