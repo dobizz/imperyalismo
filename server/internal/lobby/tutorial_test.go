@@ -152,7 +152,7 @@ func TestLeavingEndsATutorial(t *testing.T) {
 	if next := c.tutorial(alice); next.ID == m.ID || next.Status != store.StatusStarting {
 		t.Errorf("the next one is %+v", next)
 	}
-	leases, err := c.store.ClaimMatches(t.Context(), "server", 1e9, nil)
+	leases, err := c.store.ClaimMatches(t.Context(), "server", store.Ruleset{Version: "1", ContentHash: []byte("hash")}, 1e9, nil)
 	if err != nil || len(leases) != 1 || leases[0].Match == m.ID {
 		t.Errorf("claimed %+v, %v", leases, err)
 	}

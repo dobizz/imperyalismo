@@ -65,7 +65,9 @@ type matchSummary struct {
 	Private      bool `json:"private"`
 	Tutorial     bool `json:"tutorial"`
 	// LateJoin says that the match runs, and that one can still join it and take over the nation of a bot.
-	LateJoin  bool      `json:"late_join"`
+	LateJoin bool `json:"late_join"`
+	// Suspended says that the match stands still since the game was updated, until an operator does something.
+	Suspended bool      `json:"suspended"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -112,7 +114,7 @@ func orNull[T comparable](value T) *T {
 func summarize(m store.Match, viewer store.UserID) matchSummary {
 	view := matchSummary{
 		ID: m.ID, Name: m.Name, IsHost: m.Host == viewer, Status: m.Status, DurationDays: orNull(m.DurationDays),
-		MaxSeats: m.MaxSeats, SeatsTaken: len(m.Seats), Private: m.Private, Tutorial: m.Tutorial, LateJoin: !m.Tutorial && m.TakesLateJoins(), CreatedAt: m.CreatedAt,
+		MaxSeats: m.MaxSeats, SeatsTaken: len(m.Seats), Private: m.Private, Tutorial: m.Tutorial, LateJoin: !m.Tutorial && m.TakesLateJoins(), Suspended: m.Suspended, CreatedAt: m.CreatedAt,
 	}
 	if host, ok := m.SeatOf(m.Host); ok && m.Host != "" {
 		view.Host = orNull(host.PlayerName)

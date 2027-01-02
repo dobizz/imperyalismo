@@ -38,6 +38,9 @@ type memory struct {
 	// results are those that were stored, of which there must never be more than one.
 	results []store.Results
 	held    bool
+	// waiting are the matches that are suspended, and asked the rules of the last claim.
+	waiting []store.SuspendedMatch
+	asked   store.Ruleset
 	// pauses are those that were stored.
 	pauses []store.Pause
 	// prunable is what each call of PruneCommands removes, and prunings how many calls there were.
@@ -83,15 +86,28 @@ func (s *memory) set(change func()) {
 	change()
 }
 
-func (s *memory) ClaimMatches(_ context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error) {
+func (s *memory) ClaimMatches(_ context.Context, owner string, rules store.Ruleset, lasts time.Duration, except []store.MatchID) ([]store.Lease, error) {
 	end, err := s.begin("claim")
 	defer end()
+	s.asked = rules // Unlike the real store it hands over a match of other rules too, which the host must then give back.
 	if err != nil || s.held || s.match.Status == store.StatusFinished || s.match.Status == store.StatusPaused || len(except) > 0 || owner == "" || lasts != leaseTime {
 		return nil, err
 	}
 	s.held = true
 	s.token++
 	return []store.Lease{{Match: matchID, Token: s.token}}, nil
+}
+
+func (s *memory) MarkUnfit(context.Context, store.Ruleset) error {
+	end, err := s.begin("mark")
+	defer end()
+	return err
+}
+
+func (s *memory) SuspendedMatches(context.Context) ([]store.SuspendedMatch, error) {
+	end, err := s.begin("suspended")
+	defer end()
+	return slices.Clone(s.waiting), err
 }
 
 // write is begin for an operation that needs the lease.
@@ -708,6 +724,9 @@ func TestMatchesThatCannotRun(t *testing.T) {
 				t.Errorf("%s: runs: %v, after %d attempts", name, ok, attempts)
 			}
 			v.wantLog(t, tt.want)
+			if s.held {
+				t.Errorf("%s: the host keeps the lease", name)
+			}
 			v.stop()
 			if s.newest() > 80 {
 				t.Errorf("%s: a snapshot was written at tick %d", name, s.newest())

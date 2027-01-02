@@ -28,19 +28,25 @@ const heldLease = `
 		SELECT match_id FROM match_leases WHERE match_id = $1 AND fencing_token = $2 FOR SHARE
 	)`
 
-// ClaimMatches takes every match that has started and that no server owns, except the ones given. The
-// leases last for the given time unless they are renewed.
-func (s *Store) ClaimMatches(ctx context.Context, owner string, lasts time.Duration, except []MatchID) ([]Lease, error) {
+// ClaimMatches takes every match that has started with the given rules and that no server owns, except the ones given. A match of
+// other rules is left to a server that has them. The leases last for the given time unless they are renewed.
+func (s *Store) ClaimMatches(ctx context.Context, owner string, rules Ruleset, lasts time.Duration, except []MatchID) ([]Lease, error) {
 	rows, _ := s.pool.Query(ctx, `
-		INSERT INTO match_leases AS old (match_id, owner, fencing_token, expires_at)
-		SELECT m.id, $1, 1, now() + $2::interval FROM matches m
-		WHERE m.status IN ('starting', 'running') AND m.id <> ALL(coalesce($3::uuid[], '{}'))
-			AND NOT EXISTS (SELECT FROM match_leases l WHERE l.match_id = m.id AND l.expires_at > now())
-		ORDER BY m.created_at, m.id
-		ON CONFLICT (match_id) DO UPDATE SET
-			owner = excluded.owner, fencing_token = old.fencing_token + 1, expires_at = excluded.expires_at
-			WHERE old.expires_at <= now()
-		RETURNING match_id, fencing_token`, owner, lasts, except)
+		WITH claimed AS (
+			INSERT INTO match_leases AS old (match_id, owner, fencing_token, expires_at)
+			SELECT m.id, $1, 1, now() + $2::interval FROM matches m
+			WHERE m.status IN ('starting', 'running') AND m.id <> ALL(coalesce($3::uuid[], '{}'))
+				AND m.ruleset_version = $4 AND m.content_hash = $5
+				AND NOT EXISTS (SELECT FROM match_leases l WHERE l.match_id = m.id AND l.expires_at > now())
+			ORDER BY m.created_at, m.id
+			ON CONFLICT (match_id) DO UPDATE SET
+				owner = excluded.owner, fencing_token = old.fencing_token + 1, expires_at = excluded.expires_at
+				WHERE old.expires_at <= now()
+			RETURNING match_id, fencing_token
+		), freed AS (
+			UPDATE matches SET suspended_since = NULL FROM claimed WHERE id = match_id AND suspended_since IS NOT NULL
+		)
+		SELECT match_id, fencing_token FROM claimed`, owner, lasts, except, rules.Version, rules.ContentHash)
 	leases, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Lease])
 	return leases, wrap("claim matches", err)
 }

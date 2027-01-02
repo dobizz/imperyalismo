@@ -89,9 +89,19 @@ type Rules struct {
 	Restore func(snapshot []byte, endTick kernel.Tick) (Game, error)
 }
 
+// id returns what a match must have begun with to run here.
+func (r Rules) id() store.Ruleset {
+	return store.Ruleset{Version: r.Version, ContentHash: r.ContentHash}
+}
+
+// fits reports whether a match that needs some rules can run here.
+func (r Rules) fits(needs store.Ruleset) bool {
+	return needs.Version == r.Version && bytes.Equal(needs.ContentHash, r.ContentHash)
+}
+
 // fit returns ErrOtherRules if a match was started with other rules or game data.
 func (r Rules) fit(m store.MatchToRun) error {
-	if m.RulesetVersion != r.Version || !bytes.Equal(m.ContentHash, r.ContentHash) {
+	if !r.fits(store.Ruleset{Version: m.RulesetVersion, ContentHash: m.ContentHash}) {
 		return fmt.Errorf("%w: rules %s with content %x, this program has %s with %x",
 			ErrOtherRules, m.RulesetVersion, m.ContentHash, r.Version, r.ContentHash)
 	}
@@ -109,7 +119,9 @@ func (r Rules) build(m store.MatchToRun) (Game, error) {
 
 // Store is where matches are kept. [store.Store] implements it.
 type Store interface {
-	ClaimMatches(ctx context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error)
+	ClaimMatches(ctx context.Context, owner string, rules store.Ruleset, lasts time.Duration, except []store.MatchID) ([]store.Lease, error)
+	MarkUnfit(ctx context.Context, rules store.Ruleset) error
+	SuspendedMatches(ctx context.Context) ([]store.SuspendedMatch, error)
 	RenewLease(ctx context.Context, lease store.Lease, lasts time.Duration, tick int64) error
 	ReleaseLease(ctx context.Context, lease store.Lease) error
 	Match(ctx context.Context, id store.MatchID) (store.Match, error)

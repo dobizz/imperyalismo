@@ -99,11 +99,11 @@ func (d *doomed) dies(moment string) bool {
 	return d.dead.Load()
 }
 
-func (d *doomed) ClaimMatches(ctx context.Context, owner string, lasts time.Duration, except []store.MatchID) ([]store.Lease, error) {
+func (d *doomed) ClaimMatches(ctx context.Context, owner string, rules store.Ruleset, lasts time.Duration, except []store.MatchID) ([]store.Lease, error) {
 	if d.dead.Load() {
 		return nil, errDead
 	}
-	return d.Store.ClaimMatches(ctx, owner, lasts, except)
+	return d.Store.ClaimMatches(ctx, owner, rules, lasts, except)
 }
 
 func (d *doomed) RenewLease(ctx context.Context, lease store.Lease, lasts time.Duration, tick int64) error {
@@ -331,7 +331,8 @@ func TestResultsAreWrittenExactlyOnce(t *testing.T) {
 			if want := max(1, len(moments)+1); name != afterResults && name != "again and again" && tokens != want {
 				t.Errorf("the match had %d owners, want %d", tokens, want)
 			}
-			if again, err := s.ClaimMatches(t.Context(), "another", time.Minute, nil); err != nil || len(again) != 0 {
+			rules := shortRules(t)
+			if again, err := s.ClaimMatches(t.Context(), "another", store.Ruleset{Version: rules.Version, ContentHash: rules.ContentHash}, time.Minute, nil); err != nil || len(again) != 0 {
 				t.Errorf("claimed %+v, %v", again, err)
 			}
 		})

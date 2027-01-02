@@ -36,6 +36,7 @@ export function match(changes: Partial<Details> = {}): Details {
     private: false,
     tutorial: false,
     late_join: false,
+    suspended: false,
     winner: null,
     ended_by: null,
     ...changes,

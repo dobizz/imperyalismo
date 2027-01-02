@@ -81,6 +81,8 @@ type AgentPlace struct {
 	Name     string
 	Status   string
 	Tutorial bool
+	// Suspended is as in Match.
+	Suspended bool
 	// Nation is the key of the nation of the seat, or empty as long as it has none.
 	Nation string
 }
@@ -88,10 +90,10 @@ type AgentPlace struct {
 // AgentPlaces lists all matches for which AgentSeat finds a seat, by their IDs.
 func (s *Store) AgentPlaces(ctx context.Context, user UserID, client string) ([]AgentPlace, error) {
 	rows, _ := s.pool.Query(ctx, `
-		SELECT g.id::text, g.match_id, s.seat_no, g.scopes, g.ends_at, m.name, m.status, m.is_tutorial, coalesce(s.nation_key, '') `+agentPlays+`
+		SELECT g.id::text, g.match_id, s.seat_no, g.scopes, g.ends_at, m.name, m.status, m.is_tutorial, `+isSuspended+`, coalesce(s.nation_key, '') `+agentPlays+`
 		ORDER BY g.match_id::text`, user, client)
 	places, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (p AgentPlace, err error) {
-		err = row.Scan(&p.Grant, &p.Match, &p.No, &p.Scopes, &p.EndsAt, &p.Name, &p.Status, &p.Tutorial, &p.Nation)
+		err = row.Scan(&p.Grant, &p.Match, &p.No, &p.Scopes, &p.EndsAt, &p.Name, &p.Status, &p.Tutorial, &p.Suspended, &p.Nation)
 		return p, err
 	})
 	return places, wrap("list matches of an agent", err)
