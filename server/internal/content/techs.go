@@ -36,6 +36,8 @@ const packageTolerance = 5
 type Tech struct {
 	Header
 	Historical
+	// Text tells players what the technology was, or is empty.
+	Text string `content:"text,optional"`
 	// Branch is one of the Branch constants.
 	Branch string `content:"branch"`
 	// AvailableFrom is the historical year before which nothing can unlock the technology. A negative

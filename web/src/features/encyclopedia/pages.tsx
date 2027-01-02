@@ -22,7 +22,7 @@ import {
 } from "./words";
 
 export interface PageProps {
-  /** The key of the good, nation, technology or event. */
+  /** The key of the good, nation, technology, event or topic. */
   id: string;
   catalogue: Catalogue;
   records: Records;
@@ -34,6 +34,7 @@ export const PAGES: Readonly<Record<Kind, (props: PageProps) => ReactNode>> = {
   nation: NationPage,
   technology: TechnologyPage,
   event: EventPage,
+  topic: TopicPage,
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -44,6 +45,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   );
+}
+
+/** What the content says about history, in its own words. */
+function Story({ text }: { text: string }) {
+  return text !== "" && text.split("\n").map((paragraph) => <p key={paragraph}>{paragraph}</p>);
 }
 
 function Difference({ explanation }: { explanation: string }) {
@@ -140,6 +146,7 @@ function GoodPage({ id, catalogue, records }: PageProps) {
   ].filter((use) => use !== false);
   return (
     <>
+      <Story text={good.text} />
       <dl className="facts">
         <dt>{t("encyclopedia.kind")}</dt>
         <dd>{describeTier(good.tier)}</dd>
@@ -221,6 +228,7 @@ function NationPage({ id, catalogue, records }: PageProps) {
   const events = [...records.events.values()].filter(({ actors }) => actors.includes(id));
   return (
     <>
+      <Story text={nation.text} />
       {nation.minor && <p>{t("encyclopedia.aMinorNationWhichNoPlayer")}</p>}
       <dl className="facts">
         {rulers.length > 0 && (
@@ -308,6 +316,7 @@ function TechnologyPage({ id, catalogue, records }: PageProps) {
   const names = (list: typeof nations) => joined(list.map(({ key }) => records.nationName(key)));
   return (
     <>
+      <Story text={record.text} />
       <dl className="facts">
         <dt>{t("encyclopedia.branch")}</dt>
         <dd>{describeBranch(tech.branch)}</dd>
@@ -399,5 +408,18 @@ function EventPage({ id, catalogue, records }: PageProps) {
       <Difference explanation={info.explanation} />
       <SourceSection sources={info.sources} />
     </>
+  );
+}
+
+function TopicPage({ id, records }: PageProps) {
+  const topic = records.topics.get(id);
+  return (
+    topic && (
+      <>
+        <Story text={topic.text} />
+        <Difference explanation={topic.explanation} />
+        <SourceSection sources={topic.sources} />
+      </>
+    )
   );
 }

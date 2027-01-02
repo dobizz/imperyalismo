@@ -169,7 +169,8 @@ async function contentOf(page: Page): Promise<RegExp> {
   const collect = (value: unknown) => {
     if (typeof value === "string") {
       // The address in a source is a link of its own, and splits the text.
-      for (const part of value.split(ADDRESS)) {
+      // So do the paragraphs of a text.
+      for (const part of value.split("\n").flatMap((line) => line.split(ADDRESS))) {
         texts.add(part);
         // Until the names have come, the client shows the key.
         texts.add(part.replaceAll("_", " "));

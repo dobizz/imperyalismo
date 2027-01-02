@@ -2,7 +2,12 @@
 import { useEffect, useState } from "react";
 import { request } from "../../net/api";
 import type { SentAmount } from "../economy/catalogue";
-import { mark } from "./names";
+import { type Kind, mark } from "./names";
+
+/** Its text is about history, and empty if the content has none. Each line is a paragraph. */
+interface Described {
+  readonly text: string;
+}
 
 /** How an entry relates to history. */
 export interface RecordOf {
@@ -14,7 +19,7 @@ export interface RecordOf {
   readonly explanation: string;
 }
 
-export interface GoodRecord extends RecordOf {
+export interface GoodRecord extends RecordOf, Described {
   readonly tier: string;
   readonly deposit: string;
   readonly start: string;
@@ -27,7 +32,7 @@ export interface GoodRecord extends RecordOf {
   readonly regions: readonly (RecordOf & { readonly name: string })[];
 }
 
-export interface NationRecord extends RecordOf {
+export interface NationRecord extends RecordOf, Described {
   readonly name: string;
   /** No player can have it. */
   readonly minor: boolean;
@@ -50,9 +55,14 @@ export interface NationRecord extends RecordOf {
   };
 }
 
-export interface TechRecord extends RecordOf {
+export interface TechRecord extends RecordOf, Described {
   /** Every nation knows it at the start. */
   readonly common: boolean;
+}
+
+/** A part of history that no rule of the game stands for. */
+export interface TopicRecord extends RecordOf, Described {
+  readonly name: string;
 }
 
 /** The text and sources of an event are in the catalogue. */
@@ -73,6 +83,7 @@ export interface SentEncyclopedia {
   readonly nations: readonly NationRecord[];
   readonly techs: readonly TechRecord[];
   readonly events: readonly EventRecord[];
+  readonly topics: readonly TopicRecord[];
   readonly units: readonly { readonly key: string; readonly cost: readonly SentAmount[] }[];
 }
 
@@ -81,9 +92,11 @@ export interface Records {
   readonly nations: ReadonlyMap<string, NationRecord>;
   readonly techs: ReadonlyMap<string, TechRecord>;
   readonly events: ReadonlyMap<string, EventRecord>;
+  readonly topics: ReadonlyMap<string, TopicRecord>;
   readonly units: SentEncyclopedia["units"];
   /** It opens the page of the nation. */
   readonly nationName: (key: string) => string;
+  readonly topicName: (key: string) => string;
 }
 
 const byKey = <T extends { key: string }>(list: readonly T[]) =>
@@ -91,16 +104,20 @@ const byKey = <T extends { key: string }>(list: readonly T[]) =>
 
 export function newRecords(sent: SentEncyclopedia): Records {
   const nations = byKey(sent.nations);
+  const topics = byKey(sent.topics);
+  const nameIn = (kind: Kind, list: ReadonlyMap<string, { name: string }>) => (key: string) => {
+    const name = list.get(key)?.name;
+    return name === undefined ? key : mark(kind, key, name);
+  };
   return {
     goods: byKey(sent.goods),
     nations,
     techs: byKey(sent.techs),
     events: byKey(sent.events),
+    topics,
     units: sent.units,
-    nationName(key) {
-      const name = nations.get(key)?.name;
-      return name === undefined ? key : mark("nation", key, name);
-    },
+    nationName: nameIn("nation", nations),
+    topicName: nameIn("topic", topics),
   };
 }
 

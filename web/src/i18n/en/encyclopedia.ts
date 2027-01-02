@@ -4,8 +4,8 @@ export const encyclopedia = {
   theEncyclopediaCouldNotBeLoaded: "The encyclopedia could not be loaded.",
   tryAgain: "Try again",
   search: "Search",
-  goodsNationsTechnologiesAndHistoricalEvents:
-    "Goods, nations, technologies and historical events. Accents do not matter.",
+  goodsNationsTechnologiesEventsAndTopics:
+    "Goods, nations, technologies, historical events and topics of history. Accents do not matter.",
   back: "Back",
   allPagesAndSearch: "All pages and search",
   close: "Close",
@@ -77,6 +77,8 @@ export const encyclopedia = {
   technology: "Technology",
   historicalEvent: "Historical event",
   historicalEvents: "Historical events",
+  topic: "Topic of history",
+  topics: "Topics of history",
   food: "Food",
   rawMaterial: "Raw material",
   regionalGood: "Regional good",

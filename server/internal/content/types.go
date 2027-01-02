@@ -20,6 +20,7 @@ const (
 	KindTechs     Kind = "techs"
 	KindEvents    Kind = "events"
 	KindBalance   Kind = "balance"
+	KindTopics    Kind = "topics"
 	// KindDeposits is a directory inside that of KindMap.
 	KindDeposits Kind = "map/deposits"
 	// KindRivers is one too.
@@ -114,6 +115,15 @@ type Historical struct {
 type MaybeHistorical struct {
 	Sources []string `content:"sources,optional"`
 	Accuracy
+}
+
+// Topic is a part of history that the encyclopedia describes because no rule of the game stands for it. It has no effect
+// on a match.
+type Topic struct {
+	Header
+	Historical
+	// Text tells players what happened. A line break starts a new paragraph.
+	Text string `content:"text"`
 }
 
 // The size of the map in hexes. The layout is described in docs/design/architecture.md.
@@ -229,6 +239,8 @@ func (r TileRun) validate() []violation {
 type Nation struct {
 	Header
 	Historical
+	// Text tells players about the nation around 1500, or is empty.
+	Text string `content:"text,optional"`
 	// Culture is the main culture of the nation, a value of [Province.Culture].
 	Culture string `content:"culture"`
 	// Minor marks a nation that no player can have. All of them are in every match.
@@ -345,6 +357,8 @@ const (
 type Good struct {
 	Header
 	MaybeHistorical
+	// Text tells players what the good was and why it mattered, or is empty. It needs sources.
+	Text string `content:"text,optional"`
 	// Tier is one of the Tier constants. Every unit of a TierFood good feeds the same.
 	Tier string `content:"tier"`
 	// Deposit is set if the good can be extracted only at a deposit placed by the match seed. A
@@ -365,6 +379,9 @@ func (g Good) Natural() bool {
 
 func (g Good) validate() []violation {
 	var out []violation
+	if g.Text != "" && len(g.Sources) == 0 {
+		out = append(out, violation{"text", "a text about history needs sources"})
+	}
 	switch g.Tier {
 	case TierFood, TierRaw:
 	case TierRegional, TierPrecious:

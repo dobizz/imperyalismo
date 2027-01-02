@@ -99,6 +99,15 @@ func TestLoadValidSet(t *testing.T) {
 	if !reflect.DeepEqual(mill.Recipes, recipes) {
 		t.Errorf("recipes = %+v, want %+v", mill.Recipes, recipes)
 	}
+	if lumber, _ := set.Goods.Get("lumber"); lumber.Text != "It exists only in tests." || !slices.Equal(lumber.Sources, sources) {
+		t.Errorf("good = %+v", lumber)
+	}
+	// A folded text keeps its paragraphs as lines.
+	if topic, _ := set.Topics.Get("example_topic"); !reflect.DeepEqual(topic, Topic{
+		Header{"example_topic", "Example topic"}, Historical{Sources: sources}, "First paragraph, in two lines.\nSecond paragraph.",
+	}) {
+		t.Errorf("topic = %+v", topic)
+	}
 	if p, ok := set.Balance.Get("example_number"); !ok || p.Value != -5 {
 		t.Errorf("parameter = %+v, %v", p, ok)
 	}
@@ -405,6 +414,23 @@ func TestSameKeyInTwoKinds(t *testing.T) {
 	mustLoad(t, files("balance/a.yaml", "- {key: a, value: 1}", "units/a.yaml", "- {key: a, name: A}"))
 }
 
+func TestTextsNeedSources(t *testing.T) {
+	wantProblems(t, files(
+		"goods/a.yaml", "- {key: a, name: A, tier: raw, text: It was old.}",
+		"topics/a.yaml", "- {key: a, name: A, text: It was old.}\n- {key: b, name: B, sources: [A book]}",
+	),
+		"goods/a.yaml:1: text: a text about history needs sources",
+		"topics/a.yaml:1: missing field \"sources\"",
+		"topics/a.yaml:2: missing field \"text\"",
+	)
+	// Nations and technologies have sources in any case.
+	set := mustLoad(t, files("techs/a.yaml", "- {key: a, name: A, sources: [A book], branch: warfare, available_from: 1400, text: It was old.}",
+		"balance/a.yaml", "- {key: tech_value_a, value: 1}"))
+	if tech, _ := set.Techs.Get("a"); tech.Text != "It was old." {
+		t.Errorf("tech = %+v", tech)
+	}
+}
+
 func TestErrorText(t *testing.T) {
 	_, err := Load(files("units/a.yaml", "- {key: a}", "units/b.yaml", ""))
 	want := "invalid content, problems found: 2\nunits/a.yaml:1: missing field \"name\"\nunits/b.yaml: file has no entries"
@@ -490,6 +516,8 @@ func TestHashChangesWithEveryValue(t *testing.T) {
 		{"goods/raw.yaml", "deposit: hidden", "deposit: visible"},
 		{"goods/raw.yaml", "8000", "8001"},
 		{"goods/made.yaml", "luxury: true", "luxury: false"},
+		{"goods/made.yaml", "only in tests", "in tests"},
+		{"topics/topics.yaml", "First paragraph", "One paragraph"},
 		{"units/units.yaml", "Example unit", "Example units"},
 		{"techs/techs.yaml", "1600", "1601"},
 		{"techs/techs.yaml", "branch: industry", "branch: warfare"},
@@ -545,7 +573,7 @@ func TestHashEncoding(t *testing.T) {
 		t.Error("hash does not match the documented encoding")
 	}
 	// The hash of a running match is stored in the database, so it must not change by accident.
-	const golden = "f58e90327fc11bf0de6263e53dc31e61f594ba7d25cde86ecdbe858a1c861d24"
+	const golden = "c795d633e7492bf276ac21b08332aae29872c601e0f364ecff87a27b65ff1cb7"
 	if got := mustLoad(t, os.DirFS("testdata/valid")).Hash.String(); got != golden {
 		t.Errorf("fixture hash = %s, want %s: change hashVersion if the encoding changed", got, golden)
 	}
